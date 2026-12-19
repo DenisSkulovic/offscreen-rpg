@@ -61,7 +61,7 @@ export async function createStoryRuntime(
     dataConverter,
     interceptors: { workflow: [traceIntoExecutions] },
   });
-  const { subscriber, previewSubscriber } = openHintSubscribers(
+  const { subscriber, connected, previewSubscriber } = openHintSubscribers(
     redis,
     previewUrl,
     logger,
@@ -89,6 +89,13 @@ export async function createStoryRuntime(
         ),
     }),
   );
+  // Worker notices reach this process's readers; without them readers recover by the recheck.
+  const stopNotices = connected
+    .then(() => storyPlay.receiveNotices(subscriber))
+    .catch(() => {
+      logger.warn('story notices unavailable');
+      return undefined;
+    });
   let closed: Promise<void> | undefined;
   return {
     release,
@@ -98,6 +105,7 @@ export async function createStoryRuntime(
     inspection,
     close: () =>
       (closed ??= (async () => {
+        await (await stopNotices)?.().catch(() => undefined);
         subscriber.close();
         previewSubscriber?.close();
         objects.destroy();
@@ -119,7 +127,8 @@ function openHintSubscribers(
     logger.warn('redis connection error');
   };
   const subscriber = createSubscriber(redis, report);
-  void subscriber.connect().catch(report);
+  const connected = subscriber.connect();
+  connected.catch(report);
   // `createSubscriber` duplicates the preview client; the original is never connected.
   const previewSubscriber =
     previewUrl === undefined
@@ -128,5 +137,5 @@ function openHintSubscribers(
   if (previewSubscriber !== undefined) {
     void previewSubscriber.connect().catch(report);
   }
-  return { subscriber, previewSubscriber };
+  return { subscriber, connected, previewSubscriber };
 }
