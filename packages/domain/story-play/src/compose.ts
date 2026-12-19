@@ -174,7 +174,7 @@ async function continuationOf(db: Db, storyId: string) {
       ),
     );
   const options = z
-    .array(z.object({ label: z.string() }))
+    .array(z.object({ label: z.string(), risk: z.string().optional() }))
     .parse(latest.options);
   const text = (await readTexts(db, storyId, [latest.textId])).get(
     latest.textId,
@@ -186,7 +186,10 @@ async function continuationOf(db: Db, storyId: string) {
   return {
     number: latest.number,
     latestPassage: text.text,
-    chosenOption: chosen.label,
+    chosenOption:
+      chosen.risk === undefined
+        ? chosen.label
+        : `${chosen.label} (risk: ${chosen.risk})`,
   };
 }
 

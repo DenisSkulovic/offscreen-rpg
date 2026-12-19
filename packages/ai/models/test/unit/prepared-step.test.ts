@@ -174,12 +174,12 @@ test('MOD-36: evidence qualifies whether the output is valid, invalid or refused
       'failed',
     ],
     ['empty answer', () => completion(''), request(), 'failed'],
-    ['unknown tool', () => toolCall('nope', '{}'), request(), 'failed'],
+    ['unknown tool', () => toolCall('nope', '{}'), request(), 'proposals'],
     [
       'invalid input',
       () => toolCall('submit', '{"id":1}'),
       request(),
-      'failed',
+      'proposals',
     ],
   ];
   for (const [name, respond, req, kind] of cases) {

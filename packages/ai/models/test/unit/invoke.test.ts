@@ -165,14 +165,6 @@ test('MOD-11: every kind of failure makes exactly one send', async () => {
           ),
     ],
     ['in-band error', () => sse([{ error: { message: 'boom', code: 500 } }])],
-    [
-      'invalid tool input',
-      () =>
-        completion(null, {
-          finish: 'tool_calls',
-          message: { tool_calls: [call('c1', 'read_record', '{not json')] },
-        }),
-    ],
   ];
   for (const [name, respond] of failures) {
     answer(respond);
@@ -224,10 +216,39 @@ test('MOD-13 MOD-15: tool-calls become proposals in native order with the native
   assert.equal(outcome.result.responseMessages.length, 1);
 });
 
-test('MOD-13: an unknown tool or invalid input fails the step; a call in a step without tools is never accepted', async () => {
+test('MOD-13: a call to a tool not offered is reported as a proposal for the caller to refuse', async () => {
+  answer(() =>
+    completion(null, {
+      finish: 'tool_calls',
+      message: { tool_calls: [call('c1', 'nope', '{"id":"a"}')] },
+    }),
+  );
+  const outcome = await invoke();
+  assert.equal(kind(outcome), 'proposals');
+  assert.ok(outcome.result.kind === 'proposals');
+  assert.deepEqual(outcome.result.calls, [
+    { toolCallId: 'c1', toolName: 'nope', input: { id: 'a' } },
+  ]);
+  assert.equal(outcome.result.responseMessages.length, 1);
+});
+
+test('MOD-13: a call whose input the schema refuses is reported as a proposal for its tool to refuse', async () => {
+  answer(() =>
+    completion(null, {
+      finish: 'tool_calls',
+      message: { tool_calls: [call('c1', 'read_record', '{"id":1}')] },
+    }),
+  );
+  const outcome = await invoke();
+  assert.equal(kind(outcome), 'proposals');
+  assert.ok(outcome.result.kind === 'proposals');
+  assert.deepEqual(outcome.result.calls, [
+    { toolCallId: 'c1', toolName: 'read_record', input: { id: 1 } },
+  ]);
+});
+
+test('MOD-13: a call in a step without tools is never accepted', async () => {
   const cases: [string, string, Over, string?][] = [
-    ['unknown tool', '{"id":"a"}', {}, 'failed'],
-    ['read_record', '{"id":1}', {}, 'failed'],
     ['read_record', '{"id":"a"}', noTools],
   ];
   for (const [name, args, req, expected] of cases) {

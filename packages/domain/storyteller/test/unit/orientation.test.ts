@@ -20,7 +20,7 @@ const opening: StepContext = {
       path: '/story/notes.md',
       title: 'Notes',
       versionId: 'v1',
-      text: 'Notes text.',
+      text: 'The tide table.',
     },
   ],
   references: ['tides'],
@@ -52,6 +52,7 @@ test('STL-6 the profile appears only in the instructions and the context only in
   assert.doesNotMatch(instructions, /lighthouse/);
   assert.match(userInput, /A lighthouse keeper who counts ships\./);
   assert.match(userInput, /\/story\/notes\.md/);
+  assert.match(userInput, /The tide table\./);
   assert.match(userInput, /\/reference\/tides/);
   assert.match(userInput, /"toolCalls":40/);
   assert.doesNotMatch(userInput, /Write with patience/);
