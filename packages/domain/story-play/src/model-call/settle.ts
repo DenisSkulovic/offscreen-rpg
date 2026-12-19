@@ -67,6 +67,27 @@ const acceptable = (outcome: StepOutcome, cancelled: boolean) =>
   outcome.evidence?.qualified === true &&
   !cancelled;
 
+/** A settled call whose result is not used ends the step as failed; a cancelled one records its proposals as never invoked. */
+async function unusedResult(
+  { deps, input }: Call,
+  outcome: StepOutcome,
+  cancelled: boolean,
+): Promise<ModelCallResult> {
+  if (cancelled && outcome.result.kind === 'proposals') {
+    // SP-69: the delivered result is not used, so its tool calls are recorded as never invoked.
+    await recordNotInvoked(
+      deps.db,
+      input.attemptId,
+      outcome.result.calls.map((call) => ({
+        effectKey: `step-${String(input.ordinal)}:${call.toolCallId}`,
+        tool: call.toolName,
+        inputDigest: digestOf(call.toolName, call.input),
+      })),
+    );
+  }
+  return { kind: 'failed', reason: cancelled ? 'cancelled' : 'model_failure' };
+}
+
 /** B: settle the sent call, and accept its result only when Usage reports that exact attempt clear. */
 export async function settle(
   call: Call,
@@ -117,22 +138,7 @@ export async function settle(
     return 'changed';
   }
   if (done === 'settled') {
-    if (cancelled && outcome.result.kind === 'proposals') {
-      // SP-69: the delivered result is not used, so its tool calls are recorded as never invoked.
-      await recordNotInvoked(
-        deps.db,
-        input.attemptId,
-        outcome.result.calls.map((call) => ({
-          effectKey: `step-${String(input.ordinal)}:${call.toolCallId}`,
-          tool: call.toolName,
-          inputDigest: digestOf(call.toolName, call.input),
-        })),
-      );
-    }
-    return {
-      kind: 'failed',
-      reason: cancelled ? 'cancelled' : 'model_failure',
-    };
+    return unusedResult(call, outcome, cancelled);
   }
   return { kind: 'accepted', callId: row.id, digest: done, resultText };
 }
