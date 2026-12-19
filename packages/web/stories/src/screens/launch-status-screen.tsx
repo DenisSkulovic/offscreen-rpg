@@ -1,13 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ApiError } from '@offscreen/web-http';
 import { useEffect, type ReactNode } from 'react';
 import { Button } from '@offscreen/design-system';
 import type { StartState } from '@offscreen/story-play/renewal/schemas';
 import { TEXT_LINK } from '../components/link-styles';
 import { StoriesPage } from '../components/stories-page';
-import { startStateOptions } from '../queries';
+import { postRetry, startStateKey, startStateOptions } from '../queries';
 import { clearStartRecord } from '../use-start';
 
 const ACTIVITY_LABEL: Record<string, string> = {
@@ -42,8 +43,78 @@ function announcementOf(state: StartState | undefined, checking: boolean) {
   return `${ANNOUNCEMENT[state.state]}${activityOf(state)}`;
 }
 
+/** The retry mutation: the start is read again after it, never the retry resent. */
+function useRetryOpening(ownerTag: string, clientKey: string, storyId: string) {
+  const client = useQueryClient();
+  const retry = useMutation({
+    networkMode: 'always',
+    retry: false,
+    mutationFn: async (offered: { attemptId: string; maximum: string }) => {
+      try {
+        await postRetry(ownerTag, storyId, offered.attemptId, offered.maximum);
+      } catch (error) {
+        // The retry may have committed: the start is read again, never resent.
+        if (
+          !(error instanceof ApiError) ||
+          error.code === 'outcome_uncertain'
+        ) {
+          return;
+        }
+        throw error;
+      } finally {
+        await client.invalidateQueries({
+          queryKey: startStateKey(ownerTag, clientKey),
+        });
+      }
+    },
+  });
+  return retry;
+}
+
+/** The retry of the opening step the server offers, sent with the maximum it reported (STW-24). */
+function RetryOpening({
+  ownerTag,
+  clientKey,
+  state,
+}: Readonly<{
+  ownerTag: string;
+  clientKey: string;
+  state: Exclude<StartState, { state: 'not_found' }>;
+}>) {
+  const retry = useRetryOpening(ownerTag, clientKey, state.storyId);
+  const offered = state.step?.state === 'failed' ? state.step.retry : undefined;
+  if (!offered) {
+    return null;
+  }
+  const refused = retry.error instanceof ApiError ? retry.error : undefined;
+  return (
+    <div className="space-y-2">
+      <Button
+        type="button"
+        disabled={retry.isPending}
+        onClick={() => {
+          retry.mutate(offered);
+        }}
+      >
+        Retry the opening
+      </Button>
+      {refused ? (
+        <p role="alert">
+          {refused.code === 'maximum_changed'
+            ? 'The most this may draw changed. Check the status and retry again.'
+            : 'The retry was refused. Nothing was started.'}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 /** The actions the server offers for the reported state (STW-22 to STW-24). */
-function Offered({ state }: Readonly<{ state: StartState }>) {
+function Offered({
+  state,
+  ownerTag,
+  clientKey,
+}: Readonly<{ state: StartState; ownerTag: string; clientKey: string }>) {
   switch (state.state) {
     case 'not_found':
       return (
@@ -56,9 +127,7 @@ function Offered({ state }: Readonly<{ state: StartState }>) {
       );
     case 'failed':
       return (
-        <Link className={TEXT_LINK} href={`/stories/${state.storyId}`}>
-          Open the story to retry its opening
-        </Link>
+        <RetryOpening ownerTag={ownerTag} clientKey={clientKey} state={state} />
       );
     case 'playable':
       return (
@@ -102,7 +171,9 @@ export function LaunchStatusScreen({
       <p role="status" className="text-lg">
         {announcementOf(state, read.isFetching)}
       </p>
-      {state ? <Offered state={state} /> : null}
+      {state ? (
+        <Offered state={state} ownerTag={ownerTag} clientKey={clientKey} />
+      ) : null}
       {read.isError ? (
         <div role="alert" className="space-y-2">
           <p>

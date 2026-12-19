@@ -1,6 +1,9 @@
 import Link from 'next/link';
 import { Button, Checkbox, Label } from '@offscreen/design-system';
+import type { CatalogueProfiles } from '@offscreen/story-play/schemas';
+import type { StartOffer } from '@offscreen/story-play/renewal/schemas';
 import { formatMicrousd, maximumText } from './money';
+import { ProfileSelect } from './profile-select';
 import { TEXT_LINK } from './link-styles';
 import type { StartOutcome, StartRecord } from '../use-start';
 
@@ -154,4 +157,40 @@ export function DeveloperOption({
       <Label htmlFor={id}>{label}</Label>
     </div>
   );
+}
+
+/** The Storyteller choice; without one, the server's default writes. */
+export function StorytellerField({
+  profiles,
+  failed,
+  value,
+  onChange,
+}: Readonly<{
+  profiles: CatalogueProfiles | undefined;
+  failed: boolean;
+  value: string;
+  onChange: (profileId: string) => void;
+}>) {
+  if (profiles) {
+    return (
+      <ProfileSelect profiles={profiles} value={value} onChange={onChange} />
+    );
+  }
+  return (
+    <p className="text-sm">
+      {failed
+        ? 'Storytellers could not be read. The default storyteller will write your story.'
+        : 'Loading storytellers'}
+    </p>
+  );
+}
+
+/** Why the start would be refused now, as the offer reports it. */
+export function blockedText(blocked: NonNullable<StartOffer['blocked']>) {
+  if (typeof blocked === 'object') {
+    return `Today's steps are used up. You can continue after ${new Date(blocked.until).toLocaleString()}.`;
+  }
+  return blocked === 'writer_busy'
+    ? 'The Storyteller is busy. Try again in a moment.'
+    : 'Live writing is not available to you right now.';
 }

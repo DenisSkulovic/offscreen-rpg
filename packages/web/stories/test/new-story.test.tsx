@@ -24,6 +24,27 @@ beforeEach(() => {
   posts = [];
   reads = 0;
   server.use(
+    http.get('*/api/stories/start-offer', () =>
+      HttpResponse.json({ maximum: '1500000' }),
+    ),
+    http.get('*/api/storyteller/profiles', () =>
+      HttpResponse.json({
+        default: null,
+        items: [
+          {
+            profileId: id(1),
+            headRevisionId: id(2),
+            headRevision: 3,
+            kind: 'builtin',
+            builtinKey: 'novelist',
+            name: 'Novelist',
+            description: null,
+            presentation: {},
+            creativeDefaults: null,
+          },
+        ],
+      }),
+    ),
     http.get('*/api/dev/capabilities', () => refusal(404, 'not_found')),
     http.get('*/api/starter/experiences', () =>
       HttpResponse.json({
@@ -61,6 +82,9 @@ async function typed(text = 'Fish') {
     await screen.findByLabelText(/what is your story about/i),
     text,
   );
+  await waitFor(() => {
+    expect(begin()).toBeEnabled();
+  });
   return user;
 }
 
@@ -81,35 +105,83 @@ describe('Beginning a story', () => {
     });
     expect(posts).toHaveLength(1);
     const sent = startInputSchema.parse(posts[0]);
-    expect(sent.source).toEqual({ kind: 'prompt', prompt: 'Fish' });
+    expect(sent.source).toMatchObject({ kind: 'prompt', prompt: 'Fish' });
     // The record is the client key, the maximum and the selection, written before sending.
     expect(JSON.parse(String(storedAtPost))).toEqual(sent);
     expect(push).toHaveBeenCalledWith(`/stories/starts/${sent.clientKey}`);
     expect(stored()).toBeNull();
   });
 
-  it('STW-34 the first start learns the maximum from the refusal and starts nothing; the next sends it as agreement', async () => {
+  it('STW-34 shows the offered maximum before the click and sends it as the agreement, with no cost step', async () => {
+    server.use(
+      http.post('*/api/stories', async ({ request }) => {
+        posts.push(await request.json());
+        return HttpResponse.json(playable);
+      }),
+    );
+    const user = await typed();
+    expect(await screen.findByText(/Up to \$1\.50/)).toBeVisible();
+    await user.click(begin());
+    await waitFor(() => {
+      expect(push).toHaveBeenCalled();
+    });
+    expect(posts[0]).toMatchObject({ maximum: '1500000' });
+  });
+
+  it('STW-34 a maximum_changed refusal shows the new maximum and starts nothing; the next click agrees to it', async () => {
     server.use(
       http.post('*/api/stories', async ({ request }) => {
         const body = startInputSchema.parse(await request.json());
         posts.push(body);
-        return body.maximum === '1500000'
+        return body.maximum === '2000000'
           ? HttpResponse.json(playable)
-          : refusal(409, 'maximum_changed', { maximum: '1500000' });
+          : refusal(409, 'maximum_changed', { maximum: '2000000' });
       }),
     );
     const user = await typed();
     await user.click(begin());
-    expect(await screen.findByText(/Up to \$1\.50/)).toBeVisible();
-    expect(screen.getByRole('alert')).toHaveTextContent('changed to $1.50');
+    expect(await screen.findByText(/Up to \$2\.00/)).toBeVisible();
+    expect(screen.getByRole('alert')).toHaveTextContent('changed to $2.00');
     expect(push).not.toHaveBeenCalled();
     expect(stored()).toBeNull();
     await user.click(begin());
     await waitFor(() => {
       expect(push).toHaveBeenCalled();
     });
-    expect(posts).toHaveLength(2);
-    expect(posts[1]).toMatchObject({ maximum: '1500000' });
+    expect(posts[1]).toMatchObject({ maximum: '2000000' });
+  });
+
+  it('STW-12 STW-34 a chosen Storyteller is sent as its profile and revision number, with the creative settings', async () => {
+    server.use(
+      http.post('*/api/stories', async ({ request }) => {
+        posts.push(await request.json());
+        return HttpResponse.json(playable);
+      }),
+    );
+    const user = await typed();
+    await user.click(screen.getByRole('combobox', { name: /Storyteller/ }));
+    await user.click(await screen.findByRole('option', { name: 'Novelist' }));
+    await user.click(begin());
+    await waitFor(() => {
+      expect(posts).toHaveLength(1);
+    });
+    const sent = startInputSchema.parse(posts[0]);
+    expect(sent.source).toMatchObject({
+      kind: 'prompt',
+      profile: { id: id(1), revision: 3 },
+      customization: { inventionPreset: 'open-world' },
+    });
+    expect(JSON.stringify(sent.source)).not.toContain('inventionCeiling');
+  });
+
+  it('STW-14 shows the reason the offer reports for a start that would be refused now', async () => {
+    server.use(
+      http.get('*/api/stories/start-offer', () =>
+        HttpResponse.json({ maximum: '1500000', blocked: 'writer_busy' }),
+      ),
+    );
+    show();
+    expect(await screen.findByText(/Storyteller is busy/)).toBeVisible();
   });
 
   it('STW-41 STW-21 a refusal before admission removes the record, names its reason and keeps the text', async () => {
@@ -244,7 +316,12 @@ describe('Beginning a story', () => {
 
   it('STW-18 keeps an unreadable record, sends nothing and says so', async () => {
     window.sessionStorage.setItem(KEY, '{"nonsense":true}');
-    const user = await typed();
+    const user = userEvent.setup();
+    show();
+    await user.type(
+      await screen.findByLabelText(/what is your story about/i),
+      'Fish',
+    );
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'cannot read its record',
     );

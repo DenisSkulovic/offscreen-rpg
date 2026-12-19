@@ -1,4 +1,5 @@
 import type { StartInput } from '@offscreen/story-play/renewal/schemas';
+import { customizationFor, type Preset } from './customize-panel';
 import { PREMISE_LIMIT } from './premise-field';
 import type { ChosenReference } from './reference-picker';
 
@@ -16,8 +17,10 @@ export function startSource(input: {
   experience: StarterPin | undefined;
   premise: string;
   references: readonly ChosenReference[];
+  profile: { id: string; revision: number } | undefined;
+  preset: Preset;
 }): StartInput['source'] | null {
-  const { experience, premise, references } = input;
+  const { experience, premise, references, profile, preset } = input;
   if (experience) {
     const { key, version, digest } = experience;
     return { kind: 'prepared', pin: JSON.stringify({ key, version, digest }) };
@@ -28,6 +31,8 @@ export function startSource(input: {
   return {
     kind: 'prompt',
     prompt: premise,
+    ...(profile ? { profile } : {}),
+    customization: customizationFor(preset),
     ...(references.length > 0 && {
       references: references.map(({ collectionId }) => collectionId),
     }),

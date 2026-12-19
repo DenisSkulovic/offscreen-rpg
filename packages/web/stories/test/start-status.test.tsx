@@ -48,7 +48,7 @@ describe('Start status', () => {
     });
   });
 
-  it('STW-24 a failed start says so and leads to the retry of its opening', async () => {
+  it('STW-24 a failed start says so and retries its opening with the reported maximum', async () => {
     answer({
       state: 'failed',
       storyId: id(3),
@@ -58,13 +58,26 @@ describe('Start status', () => {
         retry: { attemptId: id(4), maximum: '1000' },
       },
     });
+    let sent: unknown;
+    server.use(
+      http.post(
+        '*/api/stories/:storyId/attempts/:attemptId/retry',
+        async ({ request }) => {
+          sent = await request.json();
+          return HttpResponse.json({});
+        },
+      ),
+    );
     show();
     expect(
       await screen.findByText(/opening of your story failed/),
     ).toBeVisible();
-    expect(
-      screen.getByRole('link', { name: /retry its opening/ }),
-    ).toHaveAttribute('href', `/stories/${id(3)}`);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Retry the opening' }),
+    );
+    await waitFor(() => {
+      expect(sent).toEqual({ maximum: '1000' });
+    });
   });
 
   it('STW-22 a held start is shown as held and offers only a check', async () => {

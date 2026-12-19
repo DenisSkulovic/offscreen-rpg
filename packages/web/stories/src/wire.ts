@@ -8,3 +8,6 @@ export const problemSchema = z.looseObject({
   until: z.string().optional(),
   maximum: microusdSchema.optional(),
 });
+
+/** A command's success body is only an acknowledgement; the start is read again. */
+export const acknowledgementSchema = z.looseObject({});

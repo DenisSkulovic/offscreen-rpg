@@ -9,3 +9,6 @@ export const startPath = '/api/stories';
 
 export const readStartPath = (clientKey: string): string =>
   `/api/stories/starts/${encodeURIComponent(clientKey)}`;
+
+export const startOfferPath = (mode: string): string =>
+  `/api/stories/start-offer?${new URLSearchParams({ mode })}`;

@@ -30,6 +30,16 @@ describe('My Stories', () => {
     expect(playable).not.toHaveTextContent('Bells');
   });
 
+  it('STW-6 names the profile that writes a story, where it has one', async () => {
+    server.use(
+      http.get('*/api/stories', () =>
+        HttpResponse.json({ items: [{ ...story(1), profileName: 'Noir' }] }),
+      ),
+    );
+    show();
+    expect(await screen.findByText('Noir')).toBeVisible();
+  });
+
   it('STW-7 pages with the server cursor and keeps earlier rows', async () => {
     const cursors: (string | null)[] = [];
     server.use(

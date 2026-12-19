@@ -6,6 +6,7 @@ import {
   catalogueTemplatesSchema,
 } from '@offscreen/story-play/schemas';
 import {
+  startOfferSchema,
   startStateSchema,
   storyPageSchema,
   type StartInput,
@@ -13,8 +14,13 @@ import {
   type StoryPage,
 } from '@offscreen/story-play/renewal/schemas';
 import { ApiError, requestJson, type JsonParser } from '@offscreen/web-http';
-import { readStartPath, startPath, storyListPath } from './paths';
-import { problemSchema } from './wire';
+import {
+  readStartPath,
+  startOfferPath,
+  startPath,
+  storyListPath,
+} from './paths';
+import { acknowledgementSchema, problemSchema } from './wire';
 
 interface Call {
   ownerTag: string;
@@ -226,4 +232,28 @@ export function startStateOptions(ownerTag: string, clientKey: string) {
           )
         : false,
   });
+}
+
+/** What a start would draw at most, and why it would be refused now (SP-200); read before the click. */
+export const startOfferOptions = (ownerTag: string, mode: StartInput['mode']) =>
+  queryOptions({
+    queryKey: ['stories', ownerTag, 'start-offer', mode],
+    queryFn: ({ signal }) =>
+      call(startOfferPath(mode), startOfferSchema, { ownerTag, signal }),
+    staleTime: STALE_TIME_MS,
+    retry: retryTransientOnce,
+  });
+
+/** The retry of a failed opening, with the maximum the participant was shown (SP-40). */
+export function postRetry(
+  ownerTag: string,
+  storyId: string,
+  attemptId: string,
+  maximum: string,
+) {
+  return call(
+    `/api/stories/${encodeURIComponent(storyId)}/attempts/${encodeURIComponent(attemptId)}/retry`,
+    acknowledgementSchema,
+    { ownerTag, method: 'POST', body: { maximum } },
+  );
 }

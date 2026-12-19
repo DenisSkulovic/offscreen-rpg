@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { StartInput } from '@offscreen/story-play/renewal/schemas';
+import { CustomizePanel, type Preset } from '../components/customize-panel';
 import { PreparedList } from '../components/prepared-list';
 import { PremiseField } from '../components/premise-field';
 import {
@@ -14,18 +15,19 @@ import {
   DeveloperOption,
   StartControl,
   StartProblems,
+  StorytellerField,
+  blockedText,
   UnresolvedStart,
 } from '../components/start-form-parts';
 import { TemplateSelect } from '../components/template-select';
 import {
   devCapabilitiesOptions,
   experiencesOptions,
+  profilesOptions,
+  startOfferOptions,
   templatesOptions,
 } from '../queries';
 import { useStart } from '../use-start';
-
-/** The maximum is shown only once the server has reported it; the first start probes for it. */
-const UNREPORTED_MAXIMUM = '0';
 
 export function NewStoryScreen({
   ownerTag,
@@ -34,6 +36,8 @@ export function NewStoryScreen({
   ownerTag: string;
   requestedExecutionMode: StartInput['mode'];
 }>) {
+  const profiles = useQuery(profilesOptions(ownerTag));
+  const offer = useQuery(startOfferOptions(ownerTag, requestedExecutionMode));
   const templates = useQuery(templatesOptions(ownerTag));
   const experiences = useQuery(experiencesOptions(ownerTag));
   const capabilities = useQuery(devCapabilitiesOptions(ownerTag));
@@ -41,6 +45,8 @@ export function NewStoryScreen({
 
   const [premise, setPremise] = useState('');
   const [templateKey, setTemplateKey] = useState('');
+  const [profileId, setProfileId] = useState('');
+  const [preset, setPreset] = useState<Preset>('open-world');
   const [experienceKey, setExperienceKey] = useState('');
   const [references, setReferences] = useState<ChosenReference[]>([]);
   const [inspect, setInspect] = useState(false);
@@ -49,12 +55,25 @@ export function NewStoryScreen({
   const experience = experiences.data?.items.find(
     (e) => e.key === experienceKey,
   );
-  const source = startSource({ experience, premise, references });
-  // The maximum beside the control is the one the server reported with its last refusal.
-  const reported =
+  const chosen = profiles.data?.items.find((p) => p.profileId === profileId);
+  const shownProfile =
+    chosen ??
+    profiles.data?.items.find(
+      (p) => p.profileId === profiles.data.default?.profileId,
+    );
+  const source = startSource({
+    experience,
+    premise,
+    references,
+    profile: chosen && { id: chosen.profileId, revision: chosen.headRevision },
+    preset,
+  });
+  // A refusal's maximum is the newest the server reported; else the offer read before the click.
+  const refusedMaximum =
     typeof start.outcome === 'object' && start.outcome !== null
-      ? (start.outcome.maximum ?? null)
-      : null;
+      ? start.outcome.maximum
+      : undefined;
+  const maximum = refusedMaximum ?? offer.data?.maximum ?? null;
   const unresolved = start.sending ? null : start.record;
 
   return (
@@ -66,10 +85,10 @@ export function NewStoryScreen({
         className="space-y-6"
         onSubmit={(event) => {
           event.preventDefault();
-          if (source) {
+          if (source && maximum !== null) {
             start.start({
               mode: requestedExecutionMode,
-              maximum: reported ?? UNREPORTED_MAXIMUM,
+              maximum,
               source,
               ...(canInspect && inspect ? { inspect: true as const } : {}),
             });
@@ -97,6 +116,17 @@ export function NewStoryScreen({
                 }
               }}
             />
+            <StorytellerField
+              profiles={profiles.data}
+              failed={profiles.isError}
+              value={profileId}
+              onChange={setProfileId}
+            />
+            <CustomizePanel
+              preset={preset}
+              onPreset={setPreset}
+              defaults={shownProfile?.creativeDefaults}
+            />
             <ReferencePicker
               ownerTag={ownerTag}
               value={references}
@@ -118,14 +148,15 @@ export function NewStoryScreen({
             scripted model, not a live provider.
           </p>
         ) : null}
+        {offer.data?.blocked ? <p>{blockedText(offer.data.blocked)}</p> : null}
         <StartProblems outcome={start.outcome} unreadable={start.unreadable} />
         <StartControl
           label={experience ? 'Play' : 'Begin'}
-          maximum={reported}
+          maximum={maximum}
           scripted={requestedExecutionMode === 'scripted'}
           sending={start.sending}
           blocked={start.blocked}
-          disabled={source === null}
+          disabled={source === null || maximum === null}
         />
       </form>
     </main>
