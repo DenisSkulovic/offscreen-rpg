@@ -2,7 +2,13 @@
 // 1280x720 window at 200 %. The axe result of every state is attached to the test.
 import AxeBuilder from '@axe-core/playwright';
 import type { Page, TestInfo } from '@playwright/test';
-import { beginButton, FUNDING, quotePrepared } from '../fixtures/first-story';
+import {
+  openLink,
+  startButton,
+  FUNDING,
+  choosePrepared,
+  startAndOpen,
+} from '../fixtures/first-story';
 import { expect, test } from '../fixtures/test';
 
 async function expectAccessible(
@@ -108,14 +114,13 @@ async function walk(page: Page, info: TestInfo) {
   await expect(page.getByText('No stories yet')).toBeVisible();
   await check(page, info, 'home-empty');
 
-  await quotePrepared(page, true);
+  await choosePrepared(page, true);
   await check(page, info, 'new-story-quoted');
-  await beginButton(page).click();
-  const open = page.getByRole('link', { name: 'Open first scene' });
-  await expect(open).toBeVisible();
-  await check(page, info, 'launch-ready');
+  await startButton(page).click();
+  await expect(openLink(page)).toBeVisible();
+  await check(page, info, 'start-ready');
 
-  await open.click();
+  await openLink(page).click();
   await expect(page.getByRole('heading', { name: 'Passage 1' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Archive' })).toBeVisible();
   await check(page, info, 'now');
@@ -162,9 +167,8 @@ test('loading and error are distinct from empty', async ({
   sessions,
 }, info) => {
   await sessions.signIn(page);
-  await quotePrepared(page, true);
-  await beginButton(page).click();
-  await page.getByRole('link', { name: 'Open first scene' }).click();
+  await choosePrepared(page, true);
+  await startAndOpen(page);
   await page.getByRole('link', { name: 'Journal' }).click();
   await expect(page).toHaveURL(/\/history$/);
   const journal = page.url();

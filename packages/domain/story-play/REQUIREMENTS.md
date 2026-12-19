@@ -176,7 +176,7 @@ Constrained by [operator and developer access](../../../docs/system/identity-and
 
 ### Public surface
 
-- **SP-150** The package exports, through its export map: commands (start, choose, retry) with their refusal set; story reads (story view, story list, passages, one passage, the Library as of a passage); the progress subscription; Worker composition (activities, workflows, recovery schedule); browser-safe request and response schemas; development inspection; and its tables for the migration registry. Nothing else is exported. `(not built)`: the exact names per entry are fixed at construction and proven by the public-surface test.
+- **SP-150** The package exports, through its export map: commands (start, choose, retry) with their refusal set; story reads (story view, story list, passages, one passage, the Library as of a passage); the progress subscription; Worker composition (activities, workflows, recovery schedule); browser-safe request and response schemas; development inspection; and its tables for the migration registry. Nothing else is exported.
 
 ## Owned data
 

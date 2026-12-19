@@ -3,7 +3,7 @@ import { mayRead } from '../commands/story.js';
 import type { Actor, Result } from '../commands/shared.js';
 
 /** SP-198: the limits of progress subscriptions (policy, not caller input). */
-export const SUBSCRIPTION_LIMITS = {
+const SUBSCRIPTION_LIMITS = {
   perUserStory: 2,
   perProcess: 20,
   queuedNotices: 16,

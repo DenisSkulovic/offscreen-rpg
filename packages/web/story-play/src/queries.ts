@@ -8,7 +8,6 @@ import { ApiError, requestJson, type JsonParser } from '@offscreen/web-http';
 import {
   passagePageSchema,
   passageSchema,
-  type Passage,
   type StoryView,
   storyViewSchema,
 } from '@offscreen/story-play/schemas';
@@ -231,8 +230,6 @@ export function passageOptions(
     retry: retryTransient,
   });
 }
-
-export type { Passage };
 
 /** The body of a command: the passage and option it names, or the attempt, and the maximum. */
 export type CommandBody =

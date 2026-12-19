@@ -2,14 +2,14 @@
 import type { APIRequestContext } from '@playwright/test';
 import {
   FUNDING,
-  launchPuts,
+  startPosts,
   premiseBox,
-  quoteCustom,
+  writePrompt,
 } from '../fixtures/first-story';
 import { expect, test } from '../fixtures/test';
 import { readMe } from '../support/api';
 
-const HOME = '/api/stories/home';
+const HOME = '/api/stories';
 
 const ownerTag = async (request: APIRequestContext): Promise<string> =>
   (await readMe(request)).ownerTag;
@@ -42,8 +42,8 @@ test('a switched account cannot spend from the old tab or see its draft', async 
 }) => {
   await sessions.signIn(page, { name: 'A' });
   const oldTag = await ownerTag(page.request);
-  const puts = launchPuts(page);
-  await quoteCustom(page, 'Only A wrote this.', true);
+  const puts = startPosts(page);
+  await writePrompt(page, 'Only A wrote this.', true);
   await sessions.signIn(page, { name: 'B' });
   const newTag = await ownerTag(page.request);
   const refused = page.waitForResponse((response) => response.status() === 409);
@@ -63,7 +63,7 @@ test('a switched account cannot spend from the old tab or see its draft', async 
       later.push(tag);
     }
   });
-  await quoteCustom(page, 'A lighthouse keeper hears a second bell.', true);
+  await writePrompt(page, 'A lighthouse keeper hears a second bell.', true);
   expect(later).toContain(newTag);
   expect(later).not.toContain(oldTag);
   expect(puts).toEqual([]);

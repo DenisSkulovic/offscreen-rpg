@@ -60,7 +60,7 @@ function policyOf(routes: WriterRoutes): ExecutionPolicy {
 }
 
 /** The modes a deployment offers are the modes it has a route for. */
-export function modesOf(routes: WriterRoutes): Mode[] {
+function modesOf(routes: WriterRoutes): Mode[] {
   return (['live', 'scripted'] as const).filter(
     (mode) => routes[mode] !== undefined,
   );

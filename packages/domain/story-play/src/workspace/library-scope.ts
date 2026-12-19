@@ -8,7 +8,7 @@ import {
 import type { Db, Tx } from '@offscreen/db';
 
 /** One Library the Storyteller reads, at the edition the step captured (SP-55). */
-export interface LibraryScope extends EditionRef {
+interface LibraryScope extends EditionRef {
   readonly alias: string;
 }
 

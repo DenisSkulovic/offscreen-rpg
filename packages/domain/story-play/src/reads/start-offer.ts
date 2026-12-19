@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { requireAdmissible, requireModeOffered } from '../commands/admit.js';
+import { requireModeOffered } from '../commands/admit.js';
 import {
   Refused,
   refuse,
