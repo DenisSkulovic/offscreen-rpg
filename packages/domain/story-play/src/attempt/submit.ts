@@ -97,9 +97,11 @@ export function submitBinding(
       outputSchema: z.strictObject({ sealed: z.literal(true) }),
       maxInputBytes: MAX_SUBMIT_BYTES,
     },
-    async (input) => {
+    // SP-57: the seal is the effect; a refusal is known to have none, so the call is never unknown.
+    async (input, _signal, observe) => {
       const checked = checkProposal(input);
       if (!checked.ok) {
+        observe({ kind: 'known-no-effect' });
         throw new LocalToolRefusal(
           'recoverable',
           'invalid-proposal',
@@ -108,6 +110,7 @@ export function submitBinding(
       }
       const problems = await problemsOf(db, context, checked.proposal);
       if (problems.length > 0) {
+        observe({ kind: 'known-no-effect' });
         throw new LocalToolRefusal(
           'recoverable',
           'invalid-proposal',
@@ -115,8 +118,10 @@ export function submitBinding(
         );
       }
       if (!(await seal(db, context, checked.proposal))) {
+        observe({ kind: 'known-no-effect' });
         throw new LocalToolRefusal('failed', 'attempt-ended');
       }
+      observe({ kind: 'known-applied', receiptRef: context.attemptId });
       return { sealed: true } as const;
     },
   );
