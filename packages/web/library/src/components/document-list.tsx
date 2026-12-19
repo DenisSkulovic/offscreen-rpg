@@ -2,7 +2,7 @@ import type {
   InfiniteData,
   UseInfiniteQueryResult,
 } from '@tanstack/react-query';
-import type { LibraryPage } from '@offscreen/story-play/renewal/schemas';
+import type { LibraryPage } from '@offscreen/story-play/schemas';
 import type { OpenDocument } from '../address';
 import { DocumentTree } from './document-tree';
 import { Loading, NextPage, ReadFailure, readOnClick } from './read-status';

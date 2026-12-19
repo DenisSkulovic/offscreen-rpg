@@ -4,7 +4,7 @@ import {
   catalogueExperiencesSchema,
   catalogueProfilesSchema,
   catalogueTemplatesSchema,
-} from '@offscreen/story-play/renewal/schemas';
+} from '@offscreen/story-play/schemas';
 import {
   startOfferSchema,
   startStateSchema,
@@ -12,7 +12,7 @@ import {
   type StartInput,
   type StartState,
   type StoryPage,
-} from '@offscreen/story-play/renewal/schemas';
+} from '@offscreen/story-play/schemas';
 import { ApiError, requestJson, type JsonParser } from '@offscreen/web-http';
 import {
   readStartPath,

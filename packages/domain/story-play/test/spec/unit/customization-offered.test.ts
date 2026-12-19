@@ -1,8 +1,8 @@
 // Specification: a prepared start accepts only the customization its experience exposes (SP-13).
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { customizationOffered } from '../../../src/renewal/commands/offered.js';
-import type { Customization } from '../../../src/renewal/schemas/index.js';
+import { customizationOffered } from '../../../src/commands/offered.js';
+import type { Customization } from '../../../src/schemas/index.js';
 
 const recommended = {
   characters: 'compatible-additions',

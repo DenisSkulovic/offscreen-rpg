@@ -8,7 +8,7 @@ import {
   offscreenDeploymentSchema,
   writerRoutesSchema,
   type WriterRoutes,
-} from '@offscreen/story-play/renewal/schemas';
+} from '@offscreen/story-play/schemas';
 import { STEP_DEADLINE_MS } from '@offscreen/story-play/worker';
 import { readKeyRing } from '@offscreen/temporal-payloads';
 import { z } from 'zod';

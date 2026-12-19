@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@offscreen/web-http';
 import { useEffect, type ReactNode } from 'react';
 import { Button } from '@offscreen/design-system';
-import type { StartState } from '@offscreen/story-play/renewal/schemas';
+import type { StartState } from '@offscreen/story-play/schemas';
 import { TEXT_LINK } from '../components/link-styles';
 import { StoriesPage } from '../components/stories-page';
 import { postRetry, startStateKey, startStateOptions } from '../queries';

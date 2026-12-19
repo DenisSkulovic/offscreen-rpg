@@ -3,7 +3,7 @@ import { isOwnerRefusal } from '@offscreen/web-http';
 
 import { type QueryState, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import type { StoryView } from '@offscreen/story-play/renewal/schemas';
+import type { StoryView } from '@offscreen/story-play/schemas';
 import { type StorySnapshot, storyViewOptions } from '../queries';
 
 const DELAYS_MS = [2_000, 5_000, 10_000] as const;

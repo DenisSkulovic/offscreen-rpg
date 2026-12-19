@@ -10,11 +10,10 @@ import {
   type WireScript,
 } from '@offscreen/models/execution';
 import { createObjectStorage } from '@offscreen/object-storage';
-import type { Mode } from '@offscreen/story-play/renewal';
+import { composeStoryPlayConfig, type Mode } from '@offscreen/story-play';
 import {
   attemptWorkflowsPath,
   composeAttemptDeps,
-  composeStoryPlayConfig,
   createAttemptActivities,
   providerRouting,
   startAttemptWith,

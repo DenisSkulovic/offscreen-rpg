@@ -12,7 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@offscreen/design-system';
-import type { PassagePage } from '@offscreen/story-play/renewal/schemas';
+import type { PassagePage } from '@offscreen/story-play/schemas';
 import { archiveHref, showSelection } from '../address';
 import { Loading, NextPage, ReadFailure, readOnClick } from './read-status';
 import { TEXT_LINK } from './text-link';

@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import {
   receiveNotices,
   type NoticeSource,
-} from '../../../src/renewal/progress/notices.js';
+} from '../../../src/progress/notices.js';
 
 function fakeCache() {
   let listener:

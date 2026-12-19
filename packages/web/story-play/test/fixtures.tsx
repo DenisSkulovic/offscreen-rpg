@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render } from '@testing-library/react';
 import { HttpResponse } from 'msw';
 import type { ReactElement } from 'react';
-import type { Passage, StoryView } from '@offscreen/story-play/renewal/schemas';
+import type { Passage, StoryView } from '@offscreen/story-play/schemas';
 
 export const STORY = '11111111-1111-4111-8111-111111111111';
 export const ORIGIN = 'http://localhost:3000';

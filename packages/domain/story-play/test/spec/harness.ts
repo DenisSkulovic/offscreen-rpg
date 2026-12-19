@@ -42,8 +42,8 @@ import {
 import { provision as provisionDatabase } from '../fixtures/postgres.js';
 import { REPO_ROOT } from '../fixtures/starter.js';
 import { createDriver } from './attempt-driver.js';
-import type { AttemptDeps } from '../../src/renewal/attempt/index.js';
-import type { StoryPlayConfig } from '../../src/renewal/commands/shared.js';
+import type { AttemptDeps } from '../../src/attempt/index.js';
+import type { StoryPlayConfig } from '../../src/commands/shared.js';
 import { deliverEvidence, holdClearance } from './usage-evidence.js';
 import { loadInspection, loadStoryPlay } from './target.js';
 import type {

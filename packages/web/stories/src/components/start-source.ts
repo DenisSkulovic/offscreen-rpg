@@ -1,4 +1,4 @@
-import type { StartInput } from '@offscreen/story-play/renewal/schemas';
+import type { StartInput } from '@offscreen/story-play/schemas';
 import {
   INVENTION_DOMAINS,
   type Invention,

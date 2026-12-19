@@ -3,17 +3,14 @@ import { readStarterRelease } from '@offscreen/content-packages';
 import type { Db } from '@offscreen/db';
 import { createObjectStorage } from '@offscreen/object-storage';
 import type { Logger } from '@offscreen/observability';
-import { createStoryPlay } from '@offscreen/story-play/renewal';
-import { offscreenDeploymentSchema } from '@offscreen/story-play/renewal/schemas';
+import { composeStoryPlayConfig, createStoryPlay } from '@offscreen/story-play';
+import { offscreenDeploymentSchema } from '@offscreen/story-play/schemas';
 import {
   createChangeHub,
   createInspection,
   createPreviewHub,
-} from '@offscreen/story-play/renewal/inspection';
-import {
-  composeStoryPlayConfig,
-  startAttemptWith,
-} from '@offscreen/story-play/worker';
+} from '@offscreen/story-play/inspection';
+import { startAttemptWith } from '@offscreen/story-play/worker';
 import { createDataConverter } from '@offscreen/temporal-payloads';
 import { Client, Connection } from '@temporalio/client';
 import { readInspectionConfig, readStoryConfig } from '../config/env.schema.js';

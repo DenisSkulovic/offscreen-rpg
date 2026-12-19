@@ -1,8 +1,5 @@
 import type { Command, CommandNotice, NoticeCode } from './use-command';
-import type {
-  StepState,
-  StoryView,
-} from '@offscreen/story-play/renewal/schemas';
+import type { StepState, StoryView } from '@offscreen/story-play/schemas';
 
 /** An exact decimal rendering of micro-USD: a maximum is never rounded down. */
 export function formatMicrousd(microusd: string): string {

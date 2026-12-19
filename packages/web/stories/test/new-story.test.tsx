@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { startInputSchema } from '@offscreen/story-play/renewal/schemas';
+import { startInputSchema } from '@offscreen/story-play/schemas';
 import { NewStoryScreen } from '../src';
 import { isPreAdmissionRefusal } from '../src/use-start';
 import { ApiError } from '@offscreen/web-http';

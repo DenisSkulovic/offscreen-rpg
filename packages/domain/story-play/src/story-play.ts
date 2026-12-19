@@ -104,8 +104,7 @@ export function createStoryPlay(given: StoryPlayConfig): StoryPlay {
     },
   };
   return {
-    receiveNotices: (source) =>
-      receiveNotices(source, announce, announceAll),
+    receiveNotices: (source) => receiveNotices(source, announce, announceAll),
     subscribe: (actor, storyId, signal) =>
       subscriptions.subscribe(who(actor), storyId, signal),
     eraseStory: (storyId) => eraseStory(config, storyId),

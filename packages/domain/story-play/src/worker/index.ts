@@ -17,13 +17,6 @@ export const attemptWorkflowsPath = join(__dirname, 'workflows.js');
 
 export {
   composeAttemptDeps,
-  composeStoryPlayConfig,
   providerRouting,
   STEP_DEADLINE_MS,
 } from '../compose.js';
-export type { StoryPlayEnvironment } from '../compose.js';
-export {
-  StoryPlayOutcomeUnknown,
-  StoryPlayUnavailable,
-} from '../commands/shared.js';
-export { SubscriptionLimitReached } from '../progress/subscribe.js';

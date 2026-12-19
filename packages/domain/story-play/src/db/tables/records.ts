@@ -14,7 +14,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { collectionDocument } from '@offscreen/document-collections/db';
 import { story } from '@offscreen/stories/db';
-import { hex64, inList, ts } from '../../../db/tables/columns.js';
+import { hex64, inList, ts } from './columns.js';
 import { storyAttempt, storyStep } from './progression.js';
 import { storyText } from './text.js';
 

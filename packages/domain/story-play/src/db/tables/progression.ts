@@ -17,7 +17,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { story, storyConfiguration } from '@offscreen/stories/db';
 import { usageOperation } from '@offscreen/usage/db';
-import { inList, ts } from '../../../db/tables/columns.js';
+import { inList, ts } from './columns.js';
 import { storyText } from './text.js';
 
 export const STEP_KINDS = ['opening', 'continuation'] as const;

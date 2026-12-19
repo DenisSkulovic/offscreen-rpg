@@ -10,7 +10,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { story } from '@offscreen/stories/db';
-import { bytea, hex64, inList, ts } from '../../../db/tables/columns.js';
+import { bytea, hex64, inList, ts } from './columns.js';
 
 export const TEXT_ENCODINGS = ['raw', 'zstd', 'zstd-delta'] as const;
 /** Delta-chain depth ceiling, matching Text Versioning's `CHAIN_POLICY`. */

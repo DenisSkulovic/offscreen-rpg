@@ -1,9 +1,6 @@
 import 'server-only';
 
-import {
-  storyPageSchema,
-  type StoryPage,
-} from '@offscreen/story-play/renewal/schemas';
+import { storyPageSchema, type StoryPage } from '@offscreen/story-play/schemas';
 import { requestJson } from '@offscreen/web-http/server';
 import { storyListPath } from '../paths';
 import { problemSchema } from '../wire';

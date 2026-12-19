@@ -1,7 +1,7 @@
 'use client';
 import { ApiError, isOwnerRefusal } from '@offscreen/web-http';
-import { startInputSchema } from '@offscreen/story-play/renewal/schemas';
-import type { StartInput } from '@offscreen/story-play/renewal/schemas';
+import { startInputSchema } from '@offscreen/story-play/schemas';
+import type { StartInput } from '@offscreen/story-play/schemas';
 import {
   useMutation,
   useQueryClient,

@@ -4,7 +4,7 @@ import {
   inspectionConfigSchema,
   offscreenDeploymentSchema,
   writerRoutesSchema,
-} from '@offscreen/story-play/renewal/schemas';
+} from '@offscreen/story-play/schemas';
 import { readKeyRing } from '@offscreen/temporal-payloads';
 import { z } from 'zod';
 

@@ -10,7 +10,7 @@ import {
   type MessageEvent,
 } from '@nestjs/common';
 import type { Auth } from '@offscreen/authn';
-import type { InspectionFrame } from '@offscreen/story-play/renewal/schemas';
+import type { InspectionFrame } from '@offscreen/story-play/schemas';
 import type { Observable } from 'rxjs';
 import { z } from 'zod';
 import { RefusalError } from '../../http/refusal-codes.js';

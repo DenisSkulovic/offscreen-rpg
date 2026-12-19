@@ -18,7 +18,7 @@ import { forgetOtherSessions } from '../command-record-key';
 import { isStoryRefused, storyViewOptions } from '../queries';
 import { blockedText, politeText } from '../story-text';
 import { type Command, useCommand } from '../use-command';
-import type { StoryView } from '@offscreen/story-play/renewal/schemas';
+import type { StoryView } from '@offscreen/story-play/schemas';
 import { useNewPassage } from './use-new-passage';
 
 const subscribeOnline = (listener: () => void) =>

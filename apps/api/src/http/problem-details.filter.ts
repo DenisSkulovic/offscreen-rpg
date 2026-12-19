@@ -14,7 +14,7 @@ import {
   StoryPlayOutcomeUnknown,
   StoryPlayUnavailable,
   SubscriptionLimitReached,
-} from '@offscreen/story-play/worker';
+} from '@offscreen/story-play';
 import type { Request, Response } from 'express';
 import {
   REFUSAL_STATUS,

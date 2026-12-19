@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { microusdSchema } from '@offscreen/story-play/renewal/schemas';
+import { microusdSchema } from '@offscreen/story-play/schemas';
 
 /* The browser's parse of what Story Play's response schemas do not own: the HTTP refusal and the change notice. */
 

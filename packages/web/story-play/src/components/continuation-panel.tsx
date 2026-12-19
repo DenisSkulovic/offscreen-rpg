@@ -2,7 +2,7 @@
 
 import { stepText } from '../story-text';
 import type { Command } from '../use-command';
-import type { StepState } from '@offscreen/story-play/renewal/schemas';
+import type { StepState } from '@offscreen/story-play/schemas';
 import { PaidButton } from './paid-button';
 
 export interface ContinuationPanelProps {

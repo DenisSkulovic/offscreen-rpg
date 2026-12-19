@@ -7,7 +7,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@offscreen/design-system';
-import type { CatalogueProfiles } from '@offscreen/story-play/renewal/schemas';
+import type { CatalogueProfiles } from '@offscreen/story-play/schemas';
 
 export function ProfileSelect({
   profiles,

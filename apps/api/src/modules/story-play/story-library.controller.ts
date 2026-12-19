@@ -7,7 +7,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import type { StoryPlay } from '@offscreen/story-play/renewal';
+import type { StoryPlay } from '@offscreen/story-play';
 import { z } from 'zod';
 import { RefusalError } from '../../http/refusal-codes.js';
 import { uuidParam, VALIDATE } from '../../http/validation.js';

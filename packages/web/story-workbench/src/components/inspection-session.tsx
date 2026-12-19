@@ -1,7 +1,7 @@
 'use client';
 
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import type { InspectionSteps } from '@offscreen/story-play/renewal/schemas';
+import type { InspectionSteps } from '@offscreen/story-play/schemas';
 import { useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useDevEvents } from '../live/use-dev-events';

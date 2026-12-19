@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import type { StartInput } from '@offscreen/story-play/renewal/schemas';
+import type { StartInput } from '@offscreen/story-play/schemas';
 import { CustomizePanel, type Preset } from '../components/customize-panel';
 import { ExperienceAdjustments } from '../components/experience-adjustments';
 import { PreparedList } from '../components/prepared-list';

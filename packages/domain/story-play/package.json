@@ -3,25 +3,29 @@
   "version": "0.0.0",
   "private": true,
   "exports": {
-    "./worker": {
-      "types": "./dist/src/renewal/worker/index.d.ts",
-      "default": "./dist/src/renewal/worker/index.js"
-    },
-    "./renewal": {
-      "types": "./dist/src/renewal/index.d.ts",
-      "default": "./dist/src/renewal/index.js"
-    },
-    "./renewal/inspection": {
-      "types": "./dist/src/renewal/inspection/index.d.ts",
-      "default": "./dist/src/renewal/inspection/index.js"
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
     },
     "./db": {
       "types": "./dist/src/db/tables/index.d.ts",
       "default": "./dist/src/db/tables/index.js"
     },
-    "./renewal/schemas": {
-      "types": "./dist/src/renewal/schemas/index.d.ts",
-      "default": "./dist/src/renewal/schemas/index.js"
+    "./inspection": {
+      "types": "./dist/src/inspection/index.d.ts",
+      "default": "./dist/src/inspection/index.js"
+    },
+    "./schemas": {
+      "types": "./dist/src/schemas/index.d.ts",
+      "default": "./dist/src/schemas/index.js"
+    },
+    "./worker": {
+      "types": "./dist/src/worker/index.d.ts",
+      "default": "./dist/src/worker/index.js"
+    },
+    "./workflows": {
+      "types": "./dist/src/worker/workflows.d.ts",
+      "default": "./dist/src/worker/workflows.js"
     }
   },
   "scripts": {

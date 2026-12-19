@@ -34,8 +34,6 @@ export const REFUSAL_STATUS = {
   daily_steps_used_up: 429,
   writing_unavailable: 503,
   writer_busy: 503,
-  // Never sent: an `AuditUnavailable` is concealed as `not_available`.
-  audit_unavailable: 404,
   web_owner_changed: 409,
   body_too_large: 413,
   unsupported_media_type: 415,

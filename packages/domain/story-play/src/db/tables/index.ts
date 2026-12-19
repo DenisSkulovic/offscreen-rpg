@@ -15,7 +15,7 @@ export {
   storyPassage,
   storySetting,
   storyStep,
-} from '../../renewal/db/tables/progression.js';
+} from './progression.js';
 export {
   DOCUMENT_CLASSES,
   TOOL_CALL_STATES,
@@ -24,9 +24,5 @@ export {
   storyModelCall,
   storyToolCall,
   storyWorkspaceRevision,
-} from '../../renewal/db/tables/records.js';
-export {
-  MAX_TEXT_DEPTH,
-  TEXT_ENCODINGS,
-  storyText,
-} from '../../renewal/db/tables/text.js';
+} from './records.js';
+export { MAX_TEXT_DEPTH, TEXT_ENCODINGS, storyText } from './text.js';

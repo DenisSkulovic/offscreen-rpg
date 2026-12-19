@@ -7,7 +7,7 @@ import { createAuth, deriveOwnerTag } from '@offscreen/authn';
 import { spawnSync } from 'node:child_process';
 import process from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
-import { SubscriptionLimitReached } from '@offscreen/story-play/worker';
+import { SubscriptionLimitReached } from '@offscreen/story-play';
 import { createApp } from '../dist/src/app.js';
 import { shutDownGracefully } from '../dist/src/bootstrap/process-lifecycle.js';
 import { buildAppModule } from '../dist/src/app.module.js';

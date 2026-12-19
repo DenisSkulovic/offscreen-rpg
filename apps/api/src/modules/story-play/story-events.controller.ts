@@ -9,7 +9,7 @@ import {
   type MessageEvent,
 } from '@nestjs/common';
 import type { Auth } from '@offscreen/authn';
-import type { StoryPlay } from '@offscreen/story-play/renewal';
+import type { StoryPlay } from '@offscreen/story-play';
 import type { Observable } from 'rxjs';
 import { RefusalError } from '../../http/refusal-codes.js';
 import { uuidParam, VALIDATE } from '../../http/validation.js';

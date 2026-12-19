@@ -5,7 +5,7 @@ import type {
 import type {
   InspectionSteps,
   PublishedChangesPage,
-} from '@offscreen/story-play/renewal/schemas';
+} from '@offscreen/story-play/schemas';
 import { Badge } from '@offscreen/design-system';
 import { ReadFailed } from './read-state';
 import { type Attempt, attemptsOf } from './steps-panel';

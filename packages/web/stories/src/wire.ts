@@ -1,4 +1,4 @@
-import { microusdSchema } from '@offscreen/story-play/renewal/schemas';
+import { microusdSchema } from '@offscreen/story-play/schemas';
 import { z } from 'zod';
 
 /** The refusal's problem document: the code, and `until` or `maximum` where it has one. */

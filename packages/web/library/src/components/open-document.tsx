@@ -1,6 +1,6 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import { DocumentViewer } from '@offscreen/document-viewer';
-import type { LibraryDocument } from '@offscreen/story-play/renewal/schemas';
+import type { LibraryDocument } from '@offscreen/story-play/schemas';
 import { ReadFailure, Loading, readOnClick } from './read-status';
 
 const CONTENT_NOTICE = {
