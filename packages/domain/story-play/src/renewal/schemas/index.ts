@@ -39,6 +39,7 @@ export {
 } from './responses.js';
 export type {
   Passage,
+  PassagePage,
   PassageSummary,
   StartOffer,
   StartState,
@@ -46,3 +47,19 @@ export type {
   StoryView,
   StorySummary,
 } from './responses.js';
+export {
+  inspectionFrameSchema,
+  inspectionStepsSchema,
+  libraryDocumentSchema,
+  libraryHistorySchema,
+  libraryPageSchema,
+  publishedChangesSchema,
+} from './reads.js';
+export type {
+  InspectionFrame,
+  InspectionSteps,
+  LibraryDocument,
+  LibraryHistory,
+  LibraryPage,
+  PublishedChangesPage,
+} from './reads.js';

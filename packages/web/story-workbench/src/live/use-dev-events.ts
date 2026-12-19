@@ -1,35 +1,33 @@
 'use client';
 
-import { useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { type DevEvent, devEventSchema } from '@offscreen/story-play/schemas';
+import {
+  type InspectionFrame,
+  inspectionFrameSchema,
+} from '@offscreen/story-play/renewal/schemas';
 import { devKeys, startRead } from '../queries';
 
 export type DevConnection = 'connecting' | 'live' | 'unavailable';
 
-/** Provisional model text of one step. It is never replayed and never a result. */
+/** Provisional model text of one attempt. It is never replayed and never a result. */
 export interface Preview {
   attemptId: string;
-  stepId: string;
-  lastSeq: number;
+  lastPiece: number;
   text: string;
   interrupted: boolean;
 }
 
-/** A stream that sends no valid frame for this long counts as lost. */
-const SILENCE_LIMIT_MS = 30_000;
+/** A stream that sends no valid frame for this long counts as lost (SWB-8). */
+export const SILENCE_LIMIT_MS = 30_000;
 
-/** Unnamed frames and frames named after their `type` are read alike. */
 const FRAMES = [
   'message',
   'ready',
-  'snapshot',
-  'timeline',
   'changed',
-  'preview',
-  'preview-interrupted',
-  'preview-unavailable',
   'heartbeat',
+  'preview',
+  'preview-unavailable',
 ] as const;
 
 const streamSupported = () => typeof EventSource !== 'undefined';
@@ -39,7 +37,6 @@ const openStream = (storyId: string, ownerTag: string) =>
     `/api/dev/stories/${encodeURIComponent(storyId)}/events?owner=${encodeURIComponent(ownerTag)}`,
   );
 
-/** Every frame goes to `receive`; a transport error to `disconnect`. Returns the removal. */
 function listen(
   source: EventSource,
   receive: (message: Event) => void,
@@ -57,42 +54,153 @@ function listen(
   };
 }
 
-function parseEvent(data: unknown): DevEvent | undefined {
+function parseFrame(data: unknown): InspectionFrame | undefined {
   if (typeof data !== 'string') {
     return undefined;
   }
   try {
-    return devEventSchema.safeParse(JSON.parse(data)).data;
+    return inspectionFrameSchema.safeParse(JSON.parse(data)).data;
   } catch {
     return undefined;
   }
 }
 
-const interrupt = (preview: Preview): Preview => ({
-  ...preview,
-  text: '',
-  interrupted: true,
-});
-
-/** A gap or duplicate clears the step's text; only a new step starts it again. */
+/** A gap in the numbered pieces clears the attempt's text (SWB-10); a new attempt starts again. */
 function nextPreview(
   current: Preview | undefined,
-  event: Extract<DevEvent, { type: 'preview' }>,
+  frame: Extract<InspectionFrame, { type: 'preview' }>,
 ): Preview {
-  const { attemptId, stepId, firstSeq, lastSeq, text } = event;
-  if (current?.attemptId !== attemptId || current.stepId !== stepId) {
-    return { attemptId, stepId, lastSeq, text, interrupted: false };
+  const { attemptId, from, to, text } = frame;
+  if (current?.attemptId !== attemptId) {
+    return { attemptId, lastPiece: to, text, interrupted: false };
   }
-  if (current.interrupted || firstSeq !== current.lastSeq + 1) {
-    return interrupt({ ...current, lastSeq });
+  if (current.interrupted || from !== current.lastPiece + 1) {
+    return { attemptId, lastPiece: to, text: '', interrupted: true };
   }
-  return { ...current, lastSeq, text: current.text + text };
+  return { ...current, lastPiece: to, text: current.text + text };
+}
+
+interface Setters {
+  setConnection: (c: DevConnection) => void;
+  setPreview: (update: (p: Preview | undefined) => Preview | undefined) => void;
+  setPreviewUnavailable: (unavailable: boolean) => void;
+}
+
+/** One connection's state: what it accepted and whether it counts as lost. */
+interface Link {
+  accepted: boolean;
+  lost: boolean;
+}
+
+function isReadyFor(
+  frame: InspectionFrame | undefined,
+  who: { storyId: string; ownerTag: string },
+): boolean {
+  return (
+    frame?.type === 'ready' &&
+    frame.owner === who.ownerTag &&
+    frame.storyId === who.storyId
+  );
+}
+
+/** What one connection does on loss, recovery and silence. */
+function controlsOf(
+  client: QueryClient,
+  who: { storyId: string; ownerTag: string },
+  set: Setters,
+) {
+  const queryKey = devKeys.story(who.ownerTag, who.storyId);
+  const link: Link = { accepted: false, lost: false };
+  let silence: ReturnType<typeof setTimeout> | undefined;
+  const reread = startRead(() =>
+    client.invalidateQueries({ queryKey }, { cancelRefetch: false }),
+  );
+  /** What is on screen may be stale: drop it and read it again, once per loss. */
+  const lose = () => {
+    set.setPreview(() => undefined);
+    if (link.lost) {
+      return;
+    }
+    link.lost = true;
+    set.setConnection('unavailable');
+    startRead(() => client.resetQueries({ queryKey }))();
+  };
+  const recover = () => {
+    link.lost = false;
+    set.setConnection('live');
+    reread();
+  };
+  const awaitNextFrame = () => {
+    clearTimeout(silence);
+    silence = setTimeout(lose, SILENCE_LIMIT_MS);
+  };
+  return {
+    link,
+    reread,
+    lose,
+    recover,
+    awaitNextFrame,
+    stop: () => {
+      clearTimeout(silence);
+    },
+  };
 }
 
 /**
- * The development stream (LWP §4–§5). Timeline frames are only hints: rows are read again
- * through the audited GETs. `EventSource` resends `Last-Event-ID` itself.
+ * Opens the stream. Frames are hints, and rows are read again through the audited reads. Nothing
+ * is accepted before `ready` names this owner and this story (SWB-7). Returns the removal.
  */
+function startStream(
+  client: QueryClient,
+  who: { storyId: string; ownerTag: string },
+  set: Setters,
+): () => void {
+  const source = openStream(who.storyId, who.ownerTag);
+  const c = controlsOf(client, who, set);
+  const disconnect = () => {
+    c.link.accepted = false;
+    c.lose();
+  };
+
+  const receive = (message: Event) => {
+    const frame = parseFrame(Reflect.get(message, 'data'));
+    if (isReadyFor(frame, who)) {
+      c.link.accepted = true;
+      c.awaitNextFrame();
+      set.setPreviewUnavailable(false);
+      c.recover();
+      return;
+    }
+    if (!frame || frame.type === 'ready' || !c.link.accepted) {
+      source.close();
+      disconnect();
+      return;
+    }
+    c.awaitNextFrame();
+    if (c.link.lost) {
+      c.recover();
+    }
+    if (frame.type === 'preview') {
+      set.setPreview((current) => nextPreview(current, frame));
+    } else if (frame.type === 'preview-unavailable') {
+      set.setPreviewUnavailable(true);
+    } else {
+      // A heartbeat reads too: a hint can be lost, and a row can change in place (SWB-9).
+      c.reread();
+    }
+  };
+
+  const stopListening = listen(source, receive, disconnect);
+  c.awaitNextFrame();
+  return () => {
+    stopListening();
+    c.stop();
+    source.close();
+    set.setPreview(() => undefined);
+  };
+}
+
+/** The development stream of one story, for the open panels. */
 export function useDevEvents({
   storyId,
   ownerTag,
@@ -115,89 +223,11 @@ export function useDevEvents({
     if (!streamSupported()) {
       return;
     }
-    const source = openStream(storyId, ownerTag);
-    const queryKey = devKeys.story(ownerTag, storyId);
-    /** This connection has said `ready` for this user and story. */
-    let accepted = false;
-    let lost = false;
-    let silence: ReturnType<typeof setTimeout> | undefined;
-
-    const reread = startRead(() =>
-      client.invalidateQueries({ queryKey }, { cancelRefetch: false }),
+    return startStream(
+      client,
+      { storyId, ownerTag },
+      { setConnection, setPreview, setPreviewUnavailable },
     );
-    /**
-     * What is on screen may be stale: drop it and read it again, once per loss. That read is
-     * also what discovers a revoked designation.
-     */
-    const lose = () => {
-      setPreview(undefined);
-      if (lost) {
-        return;
-      }
-      lost = true;
-      setConnection('unavailable');
-      startRead(() => client.resetQueries({ queryKey }))();
-    };
-    const disconnect = () => {
-      accepted = false;
-      lose();
-    };
-    const recover = () => {
-      lost = false;
-      setConnection('live');
-      reread();
-    };
-    const awaitNextFrame = () => {
-      clearTimeout(silence);
-      silence = setTimeout(lose, SILENCE_LIMIT_MS);
-    };
-
-    const receive = (message: Event) => {
-      const event = parseEvent(Reflect.get(message, 'data'));
-      if (
-        event?.type === 'ready' &&
-        event.owner === ownerTag &&
-        event.storyId === storyId
-      ) {
-        accepted = true;
-        awaitNextFrame();
-        setPreviewUnavailable(false);
-        recover();
-        return;
-      }
-      if (!event || event.type === 'ready' || !accepted) {
-        source.close();
-        disconnect();
-        return;
-      }
-      awaitNextFrame();
-      // The same connection speaks again after a silence.
-      if (lost) {
-        recover();
-      }
-      if (event.type === 'preview') {
-        setPreview((current) => nextPreview(current, event));
-      } else if (event.type === 'preview-interrupted') {
-        setPreview((current) => current && interrupt(current));
-      } else if (event.type === 'preview-unavailable') {
-        setPreviewUnavailable(true);
-      } else {
-        // A heartbeat reads too: a hint can be lost, and a row can change in place.
-        if (event.type === 'snapshot') {
-          setPreview(undefined);
-        }
-        reread();
-      }
-    };
-
-    const stopListening = listen(source, receive, disconnect);
-    awaitNextFrame();
-    return () => {
-      stopListening();
-      clearTimeout(silence);
-      source.close();
-      setPreview(undefined);
-    };
   }, [client, ownerTag, storyId]);
 
   return { connection, preview, previewUnavailable };

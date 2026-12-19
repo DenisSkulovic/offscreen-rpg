@@ -57,6 +57,7 @@ export const passagePageSchema = z.strictObject({
   items: z.array(passageSummarySchema),
   next: z.string().optional(),
 });
+export type PassagePage = z.infer<typeof passagePageSchema>;
 
 export const storySummarySchema = z.strictObject({
   storyId: z.string(),

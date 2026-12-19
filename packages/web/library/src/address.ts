@@ -3,20 +3,19 @@
  * changes it by adding a browser history entry (LW-7, LW-8).
  */
 
-/** A document version open in the archive, read from character `start`. */
+/** A document version open in the archive. */
 export interface OpenDocument {
   documentId: string;
   versionId: string;
-  start: number;
 }
 
 export type ArchiveAddress =
   | { kind: 'latest' }
-  | { kind: 'publication'; publicationId: string; open?: OpenDocument }
+  | { kind: 'passage'; passage: number; open?: OpenDocument }
   | { kind: 'invalid' };
 
 export interface ArchiveSelection {
-  publicationId: string;
+  passage: number;
   open?: OpenDocument;
 }
 
@@ -27,27 +26,26 @@ interface SearchParams {
 const INVALID: ArchiveAddress = { kind: 'invalid' };
 
 export function readArchiveAddress(params: SearchParams): ArchiveAddress {
-  const publicationId = params.get('publication');
+  const passage = params.get('passage');
   const documentId = params.get('document');
   const versionId = params.get('version');
-  const start = params.get('start');
-  const hasDocumentPart = [documentId, versionId, start].some(Boolean);
-  if (!publicationId) {
+  const hasDocumentPart = Boolean(documentId ?? versionId);
+  if (!passage) {
     return hasDocumentPart ? INVALID : { kind: 'latest' };
   }
+  if (!/^(0|[1-9]\d{0,8})$/.test(passage)) {
+    return INVALID;
+  }
   if (!hasDocumentPart) {
-    return { kind: 'publication', publicationId };
+    return { kind: 'passage', passage: Number(passage) };
   }
   if (!documentId || !versionId) {
     return INVALID;
   }
-  if (start && !/^\d+$/.test(start)) {
-    return INVALID;
-  }
   return {
-    kind: 'publication',
-    publicationId,
-    open: { documentId, versionId, start: Number(start ?? 0) },
+    kind: 'passage',
+    passage: Number(passage),
+    open: { documentId, versionId },
   };
 }
 
@@ -55,7 +53,7 @@ export function storyHref(storyId: string): string {
   return `/stories/${encodeURIComponent(storyId)}`;
 }
 
-/** Without a selection, the address of the latest publication. */
+/** Without a selection, the address of the latest passage. */
 export function archiveHref(
   storyId: string,
   selection?: ArchiveSelection,
@@ -64,14 +62,11 @@ export function archiveHref(
   if (!selection) {
     return base;
   }
-  const params = new URLSearchParams({ publication: selection.publicationId });
+  const params = new URLSearchParams({ passage: String(selection.passage) });
   const { open } = selection;
   if (open) {
     params.set('document', open.documentId);
     params.set('version', open.versionId);
-    if (open.start > 0) {
-      params.set('start', String(open.start));
-    }
   }
   return `${base}?${params}`;
 }
