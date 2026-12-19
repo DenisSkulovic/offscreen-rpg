@@ -684,6 +684,17 @@ describe('the story list', () => {
   });
 });
 
+describe('the story list names the profile', () => {
+  it('SP-97 names the profile that writes a started story', async () => {
+    const owner = await h.participant();
+    const started = await h.startedStory(owner, 1);
+    const page = granted(await h.play.listStories(owner));
+    const item = page.items.find((i) => i.storyId === started.storyId);
+    assert.equal(typeof item?.profileName, 'string');
+    assert.notEqual(item?.profileName, '');
+  });
+});
+
 describe('the story list pages', () => {
   it('SP-97 lists newest membership first and refuses a malformed cursor', async () => {
     const owner = await h.participant();

@@ -1,30 +1,27 @@
 'use client';
 
 import { Button, Skeleton } from '@offscreen/design-system';
-import type { Publication } from '@offscreen/story-play/schemas';
+import type { Passage } from '@offscreen/story-play/renewal/schemas';
 import type { ReactNode } from 'react';
 import { PastPassage } from './past-passage';
 
-/** Renders refusal, publication body, retry, or loading for the past-passage screen. */
-export function PublicationPassageContent({
+/** Renders refusal, passage body, retry, or loading for the past-passage screen. */
+export function PassageContent({
   refused,
   data,
   isError,
   onRetry,
 }: Readonly<{
   refused: boolean;
-  data:
-    | { kind: 'publication'; publication: Publication }
-    | { kind: 'refused' }
-    | undefined;
+  data: { kind: 'passage'; passage: Passage } | { kind: 'refused' } | undefined;
   isError: boolean;
   onRetry: () => void;
 }>): ReactNode {
   if (refused) {
     return <p>This passage is not available.</p>;
   }
-  if (data?.kind === 'publication') {
-    return <PastPassage publication={data.publication} />;
+  if (data?.kind === 'passage') {
+    return <PastPassage passage={data.passage} />;
   }
   if (isError) {
     return (

@@ -726,3 +726,50 @@ describe('starting when a fault follows the story insert', () => {
     assert.equal(await storyCount(h, owner), 0);
   });
 });
+
+describe('the start offer', () => {
+  let h: Harness;
+  before(async () => {
+    h = await provision();
+  });
+  beforeEach(async () => {
+    await h.endOpenLiveOperations();
+  });
+  after(async () => {
+    await h.cleanup();
+  });
+
+  it('SP-200 reports the maximum a start must echo, and a start echoing it is admitted', async () => {
+    const owner = await h.participant();
+    const offer = admitted(await h.play.readStartOffer(owner, 'scripted'));
+    assert.equal(offer.maximum, h.policy.opening.scripted.cap);
+    assert.equal(offer.blocked, undefined);
+    admitted(
+      await h.play.start(owner, {
+        ...promptStart(h, 'A harbour at dusk.'),
+        maximum: offer.maximum,
+      }),
+    );
+  });
+
+  it('SP-200 SP-98 reads change nothing and report why a live start would be refused', async () => {
+    const live = await h.participant({
+      allowance: ALLOWANCE,
+      liveWriting: false,
+      dailySteps: 3,
+    });
+    const before = await snapshot(h);
+    assert.deepEqual(await h.play.readStartOffer(live, 'live'), {
+      maximum: h.policy.opening.live.cap,
+      blocked: 'live_writing_unavailable',
+    });
+    assert.deepEqual(await snapshot(h), before);
+  });
+
+  it('SP-200 refuses a mode that is not a mode', async () => {
+    const owner = await h.participant();
+    assert.deepEqual(await h.play.readStartOffer(owner, 'slow' as Mode), {
+      refused: 'invalid_input',
+    });
+  });
+});

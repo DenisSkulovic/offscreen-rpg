@@ -4,12 +4,10 @@ import { onlineManager, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { type RefObject, useEffect, useRef, useSyncExternalStore } from 'react';
 import { Button, Skeleton } from '@offscreen/design-system';
-import type { StoryView } from '@offscreen/story-play/schemas';
 import { ArchiveLink } from '../components/archive-link';
 import { ChoiceList } from '../components/choice-list';
-import { OpeningPanel } from '../components/opening-panel';
+import { ContinuationPanel } from '../components/continuation-panel';
 import { Passage } from '../components/passage';
-import { RetryPanel } from '../components/retry-panel';
 import { StoryAlerts } from '../components/story-alerts';
 import { StoryProgress } from '../components/story-progress';
 import {
@@ -18,8 +16,9 @@ import {
 } from '../live/use-story-events';
 import { forgetOtherSessions } from '../command-record-key';
 import { isStoryRefused, storyViewOptions } from '../queries';
-import { politeText } from '../story-text';
+import { blockedText, politeText } from '../story-text';
 import { type Command, useCommand } from '../use-command';
+import type { StoryView } from '@offscreen/story-play/renewal/schemas';
 import { useNewPassage } from './use-new-passage';
 
 const subscribeOnline = (listener: () => void) =>
@@ -40,8 +39,8 @@ export function NowScreen({ storyId, ownerTag, initial }: NowScreenProps) {
     : initial;
   const story = useQuery(storyViewOptions(ownerTag, storyId, snapshot));
   const connection = useStoryEvents({ storyId, ownerTag });
-  const command = useCommand({ storyId, ownerTag });
   const view = story.data?.kind === 'story' ? story.data.view : undefined;
+  const command = useCommand({ storyId, ownerTag, view });
   const headingRef = useRef<HTMLHeadingElement>(null);
   const passage = useNewPassage(view, headingRef);
   const online = useSyncExternalStore(
@@ -57,16 +56,6 @@ export function NowScreen({ storyId, ownerTag, initial }: NowScreenProps) {
   useEffect(() => {
     forgetOtherSessions(ownerTag);
   }, [ownerTag]);
-
-  const receipt = view?.activeOperation?.operationId;
-  const unresolved = command.pointer?.operationId;
-  const { acknowledge } = command;
-  useEffect(() => {
-    // The story's own receipt of the recorded command resolves it.
-    if (receipt && receipt === unresolved && !command.sending) {
-      acknowledge(receipt);
-    }
-  }, [receipt, unresolved, command.sending, acknowledge]);
 
   let polite = story.isPending ? 'Loading the story.' : '';
   if (story.data?.kind === 'refused') {
@@ -90,7 +79,7 @@ export function NowScreen({ storyId, ownerTag, initial }: NowScreenProps) {
             <ArchiveLink
               storyId={storyId}
               ownerTag={ownerTag}
-              publicationId={view.publication?.id ?? null}
+              passage={view.passage?.number ?? null}
             />
           </nav>
         </header>
@@ -117,8 +106,6 @@ export function NowScreen({ storyId, ownerTag, initial }: NowScreenProps) {
       {view && (
         <Story
           view={view}
-          storyId={storyId}
-          ownerTag={ownerTag}
           command={command}
           headingRef={headingRef}
           connection={online ? connection : 'offline'}
@@ -136,8 +123,6 @@ export function NowScreen({ storyId, ownerTag, initial }: NowScreenProps) {
 
 interface StoryProps {
   view: StoryView;
-  storyId: string;
-  ownerTag: string;
   command: Command;
   headingRef: RefObject<HTMLHeadingElement | null>;
   connection: StreamConnection | 'offline';
@@ -147,42 +132,22 @@ interface StoryProps {
 
 function Story({
   view,
-  storyId,
-  ownerTag,
   command,
   headingRef,
   connection,
   offered,
   onReadNew,
 }: StoryProps) {
-  const { actions, publication } = view;
-  const panel = { command, storyId, ownerTag };
+  const { passage, continuation, next } = view;
   return (
     <>
-      {publication && (
-        <Passage publication={publication} headingRef={headingRef} />
+      {passage && <Passage passage={passage} headingRef={headingRef} />}
+      <StoryProgress command={command} connection={connection} />
+      {continuation && (
+        <ContinuationPanel step={continuation} command={command} />
       )}
-      <StoryProgress view={view} command={command} connection={connection} />
-      {publication && (
-        <ChoiceList
-          publication={publication}
-          expectedPublicationId={actions.choose?.expectedPublicationId}
-          {...panel}
-        />
-      )}
-      {actions.reviewOpeningCost && (
-        <OpeningPanel
-          key={actions.reviewOpeningCost.expectedFoundationId}
-          expectedFoundationId={actions.reviewOpeningCost.expectedFoundationId}
-          {...panel}
-        />
-      )}
-      {actions.retry && (
-        <RetryPanel
-          expectedAttemptId={actions.retry.expectedAttemptId}
-          {...panel}
-        />
-      )}
+      {next?.blocked && <p>{blockedText(next.blocked)}</p>}
+      <ChoiceList view={view} command={command} />
       {offered && (
         <div className="sticky bottom-4">
           <Button onClick={onReadNew}>Read new passage</Button>

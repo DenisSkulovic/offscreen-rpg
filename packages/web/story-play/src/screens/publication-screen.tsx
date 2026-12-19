@@ -2,13 +2,15 @@
 
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import { publicationSequenceSchema } from '@offscreen/story-play/schemas';
-import { PublicationPassageContent } from '../components/publication-passage-content';
-import { publicationOptions, storyViewOptions } from '../queries';
+import { z } from 'zod';
+import { PassageContent } from '../components/passage-content';
+import { passageOptions, storyViewOptions } from '../queries';
 
 /** The journal entry a passage was opened from, so the journal keeps its place. */
-const entryHash = (sequence: number | undefined) =>
-  sequence === undefined ? '' : `#entry-${String(sequence)}`;
+const entryHash = (number: number | undefined) =>
+  number === undefined ? '' : `#entry-${String(number)}`;
+
+const numberSchema = z.coerce.number().int().min(1);
 
 export interface PublicationScreenProps {
   storyId: string;
@@ -22,9 +24,9 @@ export function PublicationScreen({
   sequence,
   ownerTag,
 }: PublicationScreenProps) {
-  const parsed = publicationSequenceSchema.safeParse(sequence);
+  const parsed = numberSchema.safeParse(sequence);
   const read = useQuery({
-    ...publicationOptions(ownerTag, storyId, parsed.data ?? 0),
+    ...passageOptions(ownerTag, storyId, parsed.data ?? 0),
     enabled: parsed.success,
   });
   const story = useQuery({
@@ -50,7 +52,7 @@ export function PublicationScreen({
           Back to the current passage
         </Link>
       </nav>
-      <PublicationPassageContent
+      <PassageContent
         refused={refused}
         data={read.data}
         isError={read.isError}

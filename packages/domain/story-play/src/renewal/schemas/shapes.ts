@@ -35,6 +35,7 @@ export const startInputSchema = z.strictObject({
         .array(referenceSchema)
         .max(STORY_LIMITS.maxReferences)
         .optional(),
+      customization: customizationSchema.optional(),
     }),
     z.strictObject({
       kind: z.literal('prepared'),

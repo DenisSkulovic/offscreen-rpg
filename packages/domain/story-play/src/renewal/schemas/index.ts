@@ -25,3 +25,24 @@ export type {
   StartInput,
   StepState,
 } from './shapes.js';
+export {
+  blockedSchema,
+  contentStateSchema,
+  passagePageSchema,
+  passageSchema,
+  passageSummarySchema,
+  startOfferSchema,
+  startStateSchema,
+  storyPageSchema,
+  storySummarySchema,
+  storyViewSchema,
+} from './responses.js';
+export type {
+  Passage,
+  PassageSummary,
+  StartOffer,
+  StartState,
+  StoryPage,
+  StoryView,
+  StorySummary,
+} from './responses.js';

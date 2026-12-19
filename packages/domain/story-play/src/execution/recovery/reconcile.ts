@@ -76,7 +76,9 @@ export async function reconcile(deps: ReconcileDeps): Promise<ReconcileReport> {
   };
   const each = async <T extends Record<string, unknown>>(
     query: SQL<T>,
-    act: (row: Awaited<ReturnType<typeof deps.db.execute<T>>>['rows'][number]) => Promise<void>,
+    act: (
+      row: Awaited<ReturnType<typeof deps.db.execute<T>>>['rows'][number],
+    ) => Promise<void>,
   ): Promise<void> => {
     const { rows } = await deps.db.execute<T>(query);
     for (const row of rows) {
