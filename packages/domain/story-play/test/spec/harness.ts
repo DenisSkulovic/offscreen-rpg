@@ -66,8 +66,8 @@ export interface Participant extends Actor {
   setLiveWriting(held: boolean): Promise<void>;
   /** Sets the remaining Usage allowance of the user's account. */
   setAllowance(amount: Microusd): Promise<void>;
-  /** Uses up the user's daily steps elsewhere. */
-  useUpDailySteps(): Promise<void>;
+  /** Completes `count` live operations of the user's account elsewhere, as earlier delivered steps. */
+  completeLiveSteps(count: number): Promise<void>;
 }
 
 export interface ProfileRevision {
@@ -80,7 +80,6 @@ export interface ProfileRevision {
 export interface ParticipantOptions {
   readonly allowance?: Microusd;
   readonly liveWriting?: boolean;
-  readonly dailySteps?: number;
 }
 
 /** One scripted model step: the tool calls the model asks for, or a fault. */
@@ -406,25 +405,22 @@ async function setUsageLimit(
   }
 }
 
-/** Sets one Entitlements feature state of a user through Entitlements' operator change. */
-async function setFeatureState(
+/** Sets a user's `live_writing` state through Entitlements' operator change. */
+async function setLiveWritingState(
   money: Money,
   userId: string,
-  feature: 'live_writing' | 'daily_steps',
   held: boolean,
-  limit: number | null,
 ): Promise<void> {
   const [current] = await money.sql<{ version: number }>(
-    'select version from entitlement_feature where user_id = $1 and feature = $2',
-    [userId, feature],
+    `select version from entitlement_feature where user_id = $1 and feature = 'live_writing'`,
+    [userId],
   );
   const result = await money.owner.transaction((tx) =>
     setFeature(tx, {
       changeId: randomUUID(),
       userId,
-      feature,
+      feature: 'live_writing',
       held,
-      limit,
       expectedVersion: current?.version ?? null,
       operator: 'harness',
       reason: 'harness',
@@ -475,40 +471,13 @@ async function newParticipant(
   };
   await setAllowance(options.allowance ?? DEFAULT_ALLOWANCE);
   if (options.liveWriting !== undefined) {
-    await setFeatureState(
-      money,
-      userId,
-      'live_writing',
-      options.liveWriting,
-      null,
-    );
-  }
-  if (options.dailySteps !== undefined) {
-    await setFeatureState(
-      money,
-      userId,
-      'daily_steps',
-      true,
-      options.dailySteps,
-    );
+    await setLiveWritingState(money, userId, options.liveWriting);
   }
   return {
     userId,
     setAllowance,
-    setLiveWriting: (held) =>
-      setFeatureState(money, userId, 'live_writing', held, null),
-    async useUpDailySteps() {
-      const [state] = await money.sql<{
-        held: boolean;
-        daily_limit: number | null;
-      }>(
-        `select held, daily_limit from entitlement_feature where user_id = $1 and feature = 'daily_steps'`,
-        [userId],
-      );
-      const limit = state?.daily_limit ?? 10;
-      if (state === undefined || state.daily_limit === null) {
-        await setFeatureState(money, userId, 'daily_steps', true, limit);
-      }
+    setLiveWriting: (held) => setLiveWritingState(money, userId, held),
+    async completeLiveSteps(count) {
       // A step opens only when no live operation is open (USG-50) and the allowance has room.
       await endOpenLiveOperations(money);
       // Opening a step needs room under the account's allowance; give it room, then restore.
@@ -518,7 +487,7 @@ async function newParticipant(
       );
       const before = BigInt(allowance?.amount_microusd ?? '0');
       await setUsageLimit(money, 'live', 'lifetime', accountId, PLATFORM_LIMIT);
-      for (let i = 0; i < limit; i += 1) {
+      for (let i = 0; i < count; i += 1) {
         const opened = await run(money.runtime, (tx, fin) =>
           openOperation(tx, fin, {
             taskKey: `task/${randomUUID()}`,
@@ -533,7 +502,7 @@ async function newParticipant(
           }),
         );
         if (opened.status !== 'opened') {
-          throw new Error(`harness daily step: ${JSON.stringify(opened)}`);
+          throw new Error(`harness live step: ${JSON.stringify(opened)}`);
         }
         const { operationId } = opened;
         await run(money.runtime, async (tx, fin) => {

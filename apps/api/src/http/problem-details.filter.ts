@@ -111,12 +111,7 @@ export function sendProblem(
     response.end();
     return;
   }
-  const until =
-    exception instanceof RefusalError ? exception.extra?.until : undefined;
-  const retryAfter =
-    until === undefined
-      ? RETRY_AFTER_SECONDS[problem.code]
-      : Math.max(1, Math.ceil((Date.parse(until) - Date.now()) / 1000));
+  const retryAfter = RETRY_AFTER_SECONDS[problem.code];
   // A limiter that knows the exact wait has already set it.
   if (retryAfter !== undefined && !response.hasHeader('Retry-After')) {
     response.setHeader('Retry-After', String(retryAfter));

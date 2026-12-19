@@ -103,7 +103,6 @@ const PRE_ADMISSION_STATUS: ReadonlyMap<string, number> = new Map([
   ['mode_unavailable', 422],
   ['inspection_unavailable', 422],
   ['not_offered', 422],
-  ['daily_steps_used_up', 429],
   ['writing_unavailable', 503],
   ['writer_busy', 503],
 ]);
@@ -124,7 +123,7 @@ export type StartOutcome =
   | 'not_sent'
   | 'unknown'
   | 'never_started'
-  | { refused: string; maximum?: string; until?: string }
+  | { refused: string; maximum?: string }
   | 'sent';
 
 function scopeOf(meta: Record<string, unknown> | undefined) {
@@ -148,11 +147,10 @@ export type StartRequest = Omit<StartInput, 'clientKey'>;
 
 /** What a pre-admission refusal tells the participant. */
 function refusedOutcome(error: ApiError): StartOutcome {
-  const { maximum, until } = error.problem ?? {};
+  const { maximum } = error.problem ?? {};
   return {
     refused: error.code,
     ...(typeof maximum === 'string' && { maximum }),
-    ...(typeof until === 'string' && { until }),
   };
 }
 
