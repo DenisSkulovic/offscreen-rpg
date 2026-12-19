@@ -255,8 +255,8 @@ function parseCommand(
 
 /** Only the `*` wildcard, which is all the tests use. */
 function globMatches(pattern: string, text: string): boolean {
-  const escaped = pattern.split('*').map((part) =>
-    part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'),
-  );
+  const escaped = pattern
+    .split('*')
+    .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'));
   return new RegExp(`^${escaped.join('.*')}$`).test(text);
 }

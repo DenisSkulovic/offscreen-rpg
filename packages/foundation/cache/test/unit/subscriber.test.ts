@@ -268,7 +268,10 @@ test('CA-24 subscribePattern delivers matching channels with their name, restore
 test('CA-24 subscribePattern while not connected rejects at once', async () => {
   const created = subscriber();
   await assert.rejects(
-    within(created.subscribePattern('ca24x:*', () => undefined), 200),
+    within(
+      created.subscribePattern('ca24x:*', () => undefined),
+      200,
+    ),
     (error) => error instanceof Error && error.message !== 'stalled',
   );
 });

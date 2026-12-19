@@ -64,36 +64,16 @@ export function createSubscriber(
     async connect() {
       await connection.connect();
     },
-    async subscribe(channel, listener) {
-      if (!connection.isReady) {
-        throw new Error('Redis subscriber is not connected');
-      }
-      const subscription = { listener };
-      const onMessage = (message: string) => {
-        deliver(listener, message, channel);
-      };
-      await connection.subscribe(channel, onMessage);
-      subscriptions.add(subscription);
-      return async () => {
-        subscriptions.delete(subscription);
-        await connection.unsubscribe(channel, onMessage);
-      };
-    },
-    async subscribePattern(pattern, listener) {
-      if (!connection.isReady) {
-        throw new Error('Redis subscriber is not connected');
-      }
-      const subscription = { listener };
-      const onMessage = (message: string, channel: string) => {
-        deliver(listener, message, channel);
-      };
-      await connection.pSubscribe(pattern, onMessage);
-      subscriptions.add(subscription);
-      return async () => {
-        subscriptions.delete(subscription);
-        await connection.pUnsubscribe(pattern, onMessage);
-      };
-    },
+    subscribe: (channel, listener) =>
+      register(connection, subscriptions, listener, {
+        open: (on) => connection.subscribe(channel, on),
+        close: (on) => connection.unsubscribe(channel, on),
+      }),
+    subscribePattern: (pattern, listener) =>
+      register(connection, subscriptions, listener, {
+        open: (on) => connection.pSubscribe(pattern, on),
+        close: (on) => connection.pUnsubscribe(pattern, on),
+      }),
     close() {
       subscriptions.clear();
       connection.destroy();
@@ -112,4 +92,31 @@ function deliver(
   } catch {
     // Discarded: the listener's owner handles its own failures.
   }
+}
+
+interface Wire {
+  open(on: (message: string, channel?: string) => void): Promise<unknown>;
+  close(on: (message: string, channel?: string) => void): Promise<unknown>;
+}
+
+/** Registers one listener; its release removes only that listener. */
+async function register(
+  connection: { isReady: boolean },
+  subscriptions: Set<{ listener: PatternListener }>,
+  listener: PatternListener,
+  wire: Wire,
+): Promise<() => Promise<void>> {
+  if (!connection.isReady) {
+    throw new Error('Redis subscriber is not connected');
+  }
+  const subscription = { listener };
+  const on = (message: string, channel?: string) => {
+    deliver(listener, message, channel ?? null);
+  };
+  await wire.open(on);
+  subscriptions.add(subscription);
+  return async () => {
+    subscriptions.delete(subscription);
+    await wire.close(on);
+  };
 }
