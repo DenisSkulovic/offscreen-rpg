@@ -15,8 +15,8 @@
   "scripts": {
     "build": "node node_modules/@offscreen/config/bin/tsc-build.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node --test test/unit/*.test.mjs test/public/*.test.mjs",
-    "coverage": "c8 --check-coverage --lines 90 --branches 85 pnpm -s test",
+    "test": "c8 --reporter=json-summary --reporter=json --reporter=text-summary --report-dir coverage pnpm -s test:run",
+    "test:run": "node --test test/unit/*.test.mjs test/public/*.test.mjs",
     "lint": "eslint . --max-warnings 0"
   },
   "devDependencies": {

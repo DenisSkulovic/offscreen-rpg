@@ -52,6 +52,7 @@ const CONTROL_FILES = [
   'eslint.code-suppressions.json',
   'knip.json',
   'scripts/repo-tools/check-structure.mjs',
+  'scripts/repo-tools/check-coverage.mjs',
   '.githooks/pre-push',
   '.github/workflows/structure.yml',
   '.github/workflows/code.yml',

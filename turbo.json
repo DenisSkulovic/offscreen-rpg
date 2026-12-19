@@ -19,7 +19,10 @@
     },
     "test": {
       "dependsOn": ["build"],
-      "outputs": [],
+      "outputs": [
+        "coverage/coverage-summary.json",
+        "coverage/coverage-final.json"
+      ],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/content/**",
@@ -59,7 +62,10 @@
     },
     "@offscreen/web#test": {
       "dependsOn": ["^build"],
-      "outputs": [],
+      "outputs": [
+        "coverage/coverage-summary.json",
+        "coverage/coverage-final.json"
+      ],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/content/**",
@@ -68,7 +74,10 @@
     },
     "@offscreen/authn-web#test": {
       "dependsOn": ["^build"],
-      "outputs": [],
+      "outputs": [
+        "coverage/coverage-summary.json",
+        "coverage/coverage-final.json"
+      ],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/content/**",
@@ -77,7 +86,10 @@
     },
     "@offscreen/design-system#test": {
       "dependsOn": ["^build"],
-      "outputs": [],
+      "outputs": [
+        "coverage/coverage-summary.json",
+        "coverage/coverage-final.json"
+      ],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/content/**",
@@ -86,7 +98,10 @@
     },
     "@offscreen/api-integration#test": {
       "dependsOn": ["^build"],
-      "outputs": [],
+      "outputs": [
+        "coverage/coverage-summary.json",
+        "coverage/coverage-final.json"
+      ],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/content/**",

@@ -71,6 +71,25 @@ jobs:
       # covers the root files a task declares, and replays an unchanged task from the cache.
       - name: Build, typecheck, lint and unit tests
         run: pnpm check
+      # Each unit's test run wrote coverage/coverage-summary.json (replayed from the cache on a hit).
+      # The floors and the refusals live in check-coverage.mjs; the target is main's last numbers.
+      - name: Coverage floors
+        uses: actions/cache/restore@v4
+        with:
+          path: coverage-main.json
+          key: coverage-main-${{ github.sha }}
+          restore-keys: coverage-main-
+      - name: Check against main's numbers
+        run: |
+          [ -f coverage-main.json ] || echo "::warning::no main coverage numbers; reporting only"
+          write=
+          if [ "$GITHUB_REF" = refs/heads/main ] && [ "$GITHUB_EVENT_NAME" = push ]; then write="--write coverage-main.json"; fi
+          node scripts/repo-tools/check-coverage.mjs --target-file coverage-main.json $write
+      - if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' }}
+        uses: actions/cache/save@v4
+        with:
+          path: coverage-main.json
+          key: coverage-main-${{ github.sha }}
       # Entries created over a week ago are dropped so the cache does not grow without bound; a
       # package unchanged for a week is rebuilt once.
       - name: Drop cache entries older than a week

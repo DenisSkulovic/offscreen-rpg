@@ -6,7 +6,6 @@ export default defineConfig({
   test: {
     coverage: {
       include: ['src/**'],
-      thresholds: { lines: 80, branches: 70 },
     },
     environment: 'happy-dom',
     setupFiles: ['./test/setup.ts'],

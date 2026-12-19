@@ -43,7 +43,7 @@ Each unit's coverage command fails when its line or branch coverage of `src/**` 
 
 - **Acceptance criteria:** a unit at or above its floor passes its coverage command; one below fails it.
 - **Checks and verification points:** per-unit coverage commands, `pnpm check:structure`.
-- **Not assigned here:** CI wiring.
+- **Not assigned here:** CI wiring ([HEALTH-10](../health-10-coverage-admission/ISSUE.md)).
 
 ## Footprint
 
@@ -55,7 +55,7 @@ Each unit's coverage command fails when its line or branch coverage of `src/**` 
 
 ## Progress
 
-Floors are enforced in every measurable unit's `coverage` script (c8 `--check-coverage`, Vitest `coverage.thresholds`); `pnpm coverage` runs them one at a time. Units below their floor fail honestly and need tests of required behavior (large gaps, not closed here). CI wiring of `pnpm coverage` is not done: workflows are quality controls.
+The floors have one owner, `scripts/repo-tools/check-coverage.mjs` ([HEALTH-10](../health-10-coverage-admission/ISSUE.md)), reading each unit's test-run summary; `pnpm coverage` reports the units below them and CI refuses a drop. Units below their floor need tests of required behavior (large gaps, not closed here). CI admission is [HEALTH-10](../health-10-coverage-admission/ISSUE.md).
 
 ## Verification record
 
@@ -66,7 +66,7 @@ Enforcement proof: text-versioning and web/http exit 0; entitlements and design-
 
 **Coordinator, before landing:** the floors land as the rule, with `pnpm coverage` reporting the nine units below them (db, entitlements, usage, stories, story-play, storyteller, document-collections, design-system, apps/web branches). Two pieces stay open in this issue:
 
-- **CI admission:** run coverage in the `code` job from the same test run (c8 or Vitest coverage wrapping each unit's `test` task, so tests do not run twice) and refuse a candidate that lowers a unit's coverage against `main`. Until then the requirement is marked not built.
+- **CI admission ([HEALTH-10](../health-10-coverage-admission/ISSUE.md)):** run coverage in the `code` job from the same test run (c8 or Vitest coverage wrapping each unit's `test` task, so tests do not run twice) and refuse a candidate that lowers a unit's coverage against `main`. Until then the requirement is marked not built.
 - **Gaps:** each below-floor unit closes its gap with tests of required behavior, in that unit's conformance work.
 
 **Review 01** (ACCEPT WITH FIXES), applied: `tools/storyteller-publish` has `src/` and now has its 70/60 floor and meets it at 88%/86% after its build moved to the `node` preset, whose source maps coverage needs (the earlier "no `src`" was wrong); `tools/db-migrations` has its floor although it needs PostgreSQL to measure. Open in this issue, beside CI admission: the gate does not protect the floors, so a later change could lower one; the tooling change that brings coverage into CI adds the `coverage` scripts and test configurations to the protected controls. `tools/verification` keeps its code in `runner/` and `suites/`, outside the `src/**` the floor measures.

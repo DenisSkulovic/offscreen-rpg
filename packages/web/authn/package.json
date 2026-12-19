@@ -8,8 +8,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "coverage": "vitest run --coverage.enabled --coverage.reporter=text",
+    "test": "vitest run --coverage.enabled --coverage.reporter=json-summary --coverage.reporter=json",
     "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {

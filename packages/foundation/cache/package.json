@@ -12,8 +12,8 @@
   "scripts": {
     "build": "node node_modules/@offscreen/config/bin/tsc-build.mjs -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "test": "rm -rf build/cache-tests && tsc -p tsconfig.test.json && node --test build/cache-tests/test/unit/*.test.js test/public/exports.test.mjs && tsc --noEmit --strict --skipLibCheck --target ES2023 --module NodeNext --moduleResolution NodeNext test/public/declarations.ts",
-    "coverage": "c8 --check-coverage --lines 90 --branches 85 pnpm -s test",
+    "test": "c8 --reporter=json-summary --reporter=json --reporter=text-summary --report-dir coverage pnpm -s test:run",
+    "test:run": "rm -rf build/cache-tests && tsc -p tsconfig.test.json && node --test build/cache-tests/test/unit/*.test.js test/public/exports.test.mjs && tsc --noEmit --strict --skipLibCheck --target ES2023 --module NodeNext --moduleResolution NodeNext test/public/declarations.ts",
     "test:integration": "rm -rf build/cache-tests && tsc -p tsconfig.test.json && node --test build/cache-tests/test/integration/*.test.js",
     "lint": "eslint . --max-warnings 0"
   },

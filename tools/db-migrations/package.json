@@ -5,13 +5,13 @@
   "scripts": {
     "build": "node node_modules/@offscreen/config/bin/tsc-build.mjs -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "test": "rm -rf build && tsc -p tsconfig.test.json && node --test build/test/*.test.js && node --test scripts/rolling-guards.test.mjs",
+    "test": "c8 --reporter=json-summary --reporter=json --reporter=text-summary --report-dir coverage pnpm -s test:run",
+    "test:run": "rm -rf build && tsc -p tsconfig.test.json && node --test build/test/*.test.js && node --test scripts/rolling-guards.test.mjs",
     "check:schema": "pnpm -w exec turbo run build --filter=@offscreen/db-migrations... && node scripts/check-schema.mjs",
     "check:history": "node scripts/check-history.mjs",
     "review:change": "node scripts/review-change.mjs",
     "generate": "node scripts/check-history.mjs && drizzle-kit generate",
-    "lint": "eslint . --max-warnings 0",
-    "coverage": "c8 --check-coverage --lines 70 --branches 60 pnpm -s test"
+    "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {
     "@offscreen/admin": "workspace:*",

@@ -7,7 +7,6 @@ export default defineConfig({
   test: {
     coverage: {
       include: ['src/**'],
-      thresholds: { lines: 70, branches: 60 },
     },
     // happy-dom keeps Node's fetch so msw/node can intercept; jsdom's fetch bypasses it.
     environment: 'happy-dom',

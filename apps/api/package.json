@@ -19,8 +19,8 @@
     "serve": "bash ../../scripts/dev.sh api-watch",
     "start": "bash ../../scripts/dev.sh api-start",
     "typecheck": "tsc --noEmit",
-    "test": "node --test test/*.test.mjs",
-    "coverage": "c8 --check-coverage --lines 70 --branches 60 pnpm -s test",
+    "test": "c8 --reporter=json-summary --reporter=json --reporter=text-summary --report-dir coverage pnpm -s test:run",
+    "test:run": "node --test test/*.test.mjs",
     "test:integration": "pnpm -C ../../packages/domain/story-play exec tsc -p test/spec/tsconfig.json && node --test --test-concurrency=1 test/integration/*.integration.mjs",
     "lint": "eslint . --max-warnings 0"
   },
