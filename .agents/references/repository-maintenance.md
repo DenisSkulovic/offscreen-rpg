@@ -39,7 +39,7 @@ It is an owner-requested investigation. It is not a CI gate, a quota, a standing
    - Report [`work/archive/`](../../work/archive/README.md) separately, as retained historical volume, and exclude it consistently on both sides of every comparison. Example: append `-- . ':(exclude)work/archive/**'`.
    - Account for any other archive paths you discover rather than hiding current source.
    - Moving to an archive retires coordination material; it does not prove a capability is retired.
-   - Archives are a temporary review cache, not current specifications. Review pruning every few working days under the [retention rules](../../REPOSITORY-STRUCTURE.md). Never delete needed evidence or applied migration history to improve a metric.
+   - Archives are a temporary cache, not current specifications; `pnpm work:prune` applies [retention](../../work/REQUIREMENTS.md) and `pnpm docs:check` fails while an item is overdue. Never delete needed evidence or applied migration history to improve a metric.
 4. **Read the code.**
    - **Triage** sustained growth, abrupt churn, large addition and deletion imbalances, old code left after a claimed cutover, mixed-responsibility files, repetitive scaffolding, duplicated abstractions, and disproportionate tests or planning.
    - **Trace for real:** entry points, callers, imports and exports, ownership, data and transaction boundaries, dependencies, failure paths and representative tests.

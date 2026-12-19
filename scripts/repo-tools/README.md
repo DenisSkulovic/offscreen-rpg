@@ -5,8 +5,8 @@ A script lives here only when Git, pnpm, Turborepo, dependency-cruiser or anothe
 | File | What it does |
 | --- | --- |
 | `check-structure.mjs` | The structure gate, `pnpm check:structure` ([code quality](../../.agents/rules/code-quality.md#structure-gate)) |
-| `orphan-docs.mjs` | `docs/` pages with no link route from `docs/README.md` (`pnpm docs:check` runs it after `remark-validate-links`) |
 | `footprint.mjs` | Lines added and removed by kind of file |
+| `work-prune.mjs` | `pnpm work:prune`: deletes archived work items two days after they close and writes their ledger rows; specified and tested by the [work records requirements](../../work/REQUIREMENTS.md) |
 | `check-commit-message.mjs` | The `commit-msg` hook (`pnpm repo:hooks:install`) |
 | `chatgpt-handoff.py` | Applies and publishes text edits from a ChatGPT session |
 | `stack*.mjs`, `offscreen.mjs`, `headlamp-kubeconfig.mjs`, `repair-docker-desktop.ps1` | Operator commands for the release cluster and the retired release stack |

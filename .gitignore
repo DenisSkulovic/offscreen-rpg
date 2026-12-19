@@ -35,6 +35,9 @@ next-env.d.ts
 work/*
 !work/README.md
 !work/QUEUE.md
+!work/REQUIREMENTS.md
+!work/test/
+!work/test/**
 !work/open/
 !work/open/**
 !work/backlog/

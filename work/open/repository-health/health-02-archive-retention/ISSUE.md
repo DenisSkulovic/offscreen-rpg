@@ -1,7 +1,7 @@
 # HEALTH-02 | One archive retention rule, applied by a command and checked
 
 **Type:** Improvement
-**State:** Selected
+**State:** In progress
 **Blocked:** no.
 **Parent:** [Repository health](../EPIC.md)
 **Target branch:** `main`
@@ -26,19 +26,19 @@
   - The rule text, in one owner, with the others linking to it.
   - The prune command and its check.
   - Pruning the 156 overdue folders (2026-12-08 to 2026-12-11).
-  - Rewriting the existing ledger rows to the fixed columns.
-- **Out of scope:** the backlog (74k lines), which gets its own review if the owner wants one.
+  - Rewriting relative links into a deleted item as permanent links at its locator (WK-7).
+- **Out of scope:** the backlog (74k lines), which gets its own review if the owner wants one. Rewriting the 573 existing ledger rows: they are records and stay as written; only rows written by `work:prune` follow WK-5.
 - **Investigated source:** `work/archive/2026-12/` at `e6c836bb8`; pruning commit `b67e3a50a`.
-- **Removed or replaced:** the contradicting retention paragraphs; 156 archive folders (recoverable from Git at the recorded locators).
+- **Removed or replaced:** the contradicting retention paragraphs; the deletion gate, whose reconciliation steps became the closing gate (WK-1); the per-month archive index; 156 archive folders (recoverable from Git at the recorded locators).
 
 ## Specification impact
 
-| Specification | Disposition | Evidence or decision                                                                                                           |
-| ------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Product       | Unchanged   | Work records are not product                                                                                                   |
-| System        | Unchanged   | No guarantee of the system changes                                                                                             |
-| Component     | Unchanged   | `scripts/repo-tools` has no requirement set today ([README](../../../../scripts/repo-tools/README.md)); HEALTH-04 reports that |
-| Related pages | Changed     | `REPOSITORY-STRUCTURE.md`, `work/README.md`, `WORKFLOW.md` closure line, archive READMEs, ledger                               |
+| Specification | Disposition | Evidence or decision                                                                                                         |
+| ------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Product       | Unchanged   | Work records are not product                                                                                                 |
+| System        | Unchanged   | No guarantee of the system changes                                                                                           |
+| Component     | Changed     | New set [work/REQUIREMENTS.md](../../../REQUIREMENTS.md) (WK-1 to WK-7), proved by `work/test/work.test.mjs` in `docs:check` |
+| Related pages | Changed     | `REPOSITORY-STRUCTURE.md`, `work/README.md`, `WORKFLOW.md` closure line, archive READMEs, ledger                             |
 
 ## Plan
 
@@ -64,4 +64,15 @@
 
 ## Progress
 
-Proposed. Next: owner selection, and D2.
+The set (WK-1 to WK-7), its tests and `pnpm work:prune` are built on `change/health-02-archive-retention`. Review 01 returned REVISE with H1 (a multi-line outcome breaks the row), H2 (duplicate rows for the 55 already-ledgered items) and M1 to M5. All are fixed:
+
+- one-line outcomes;
+- an existing row is kept;
+- every input is checked before any write, including a clean tree and an `origin` remote;
+- link rewriting covers titled, angled, image, definition and emptied-folder links, and skips code blocks;
+- the two-day boundary and every refusal are tested;
+- the docs workflow fetches full history.
+
+WK-7 failing on overdue items is deliberate: whoever runs the checks prunes. Everything else in `work/test` passes.
+
+Next: land the change, then run `pnpm work:prune` on `main`, so every locator is a `main` commit that a squash cannot orphan. Delete the month index `work/archive/2026-12/README.md` in the same commit.

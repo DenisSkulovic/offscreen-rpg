@@ -73,7 +73,7 @@ The coding-agent harness is `AGENTS.md`, `.agents/` and the client adapters. Wha
 | [`work/QUEUE.md`](work/QUEUE.md)            | The owner's current selection, or `none`                                                                         | Changed only by the owner's selection                                                                                                                                                                        |
 | [`work/open/`](work/README.md#open)         | Every current work item the owner intends, in any state from Proposed to In verification, including blocked ones | The top-level item closes as Done or Cancelled and its folder moves to `archive/`. A design proposal can close once its baseline is in the specifications, even while its epic continues as a top-level item |
 | [`work/backlog/`](work/backlog/README.md)   | Worthwhile deferred work, with the reason and the trigger to revisit                                             | Moves to `open/` when the owner makes it current; a rejected item is closed with a ledger entry                                                                                                              |
-| [`work/archive/`](work/archive/README.md)   | Closed items whose results are still being reconciled                                                            | Deleted with a [ledger](work/ledger/) entry once the gate below is met. Age prompts a review; it never authorizes deletion                                                                                   |
+| [`work/archive/`](work/archive/README.md)   | Closed items, for two days                                                                                       | Deleted by `pnpm work:prune` with a [ledger](work/ledger/) row ([retention](work/REQUIREMENTS.md))                                                                                                           |
 | [`work/ledger/`](work/ledger/)              | One line per closed item: disposition, full Git SHA and original path                                            | Kept; compact, never a reprinted archive                                                                                                                                                                     |
 | [`work/sessions/`](work/sessions/README.md) | Session logs for resuming work                                                                                   | Decisions move to their owners; old logs retire                                                                                                                                                              |
 
@@ -103,7 +103,7 @@ Run receipts and experiments are distinct from proposed design dossiers. Histori
 | Product/technical wiki                   | Selected target mislabeled implemented, stale guarantee, contradictory claim      | Semantic review against actual current owners, code, and STATUS; do not rewrite canon merely to flatter code |
 | Architecture/runbooks                    | Diagram shows retired route; command no longer works                              | Verify actual path/command and distinguish target from source                                                |
 | `work/open/`                             | Done or Cancelled but still open; stale blocked reason; no owner or next decision | Verify the actual state, reconcile results and archive; never mark Done without the evidence                 |
-| `work/archive/`, sessions                | Results reconciled and no unique value left                                       | Check the ledger entry, unique evidence and inbound links; delete only when authorized                       |
+| `work/archive/`                          | An item closed more than two days ago                                             | `pnpm work:prune` ([retention](work/REQUIREMENTS.md)); `pnpm docs:check` fails until it runs                 |
 | Evidence/research                        | Duplicate snapshots, missing SHA/context, unlinked result, sensitive old artifact | Curate or preserve, not bulk age deletion                                                                    |
 
 ### Safe read-only scan
@@ -124,16 +124,15 @@ Work item folders (including backlog and archive) are temporary coordination and
 
 Keep entries compact: stable finding ID when available, affected source/contract, observed fact or explicitly unverified risk, consequence, current disposition/limitation, next trigger or proof owner, and immutable source/review provenance. Distinguish a planned capability from realized behavior and a missing proof from a defect. Security findings follow their real severity and applicable exposure boundary; do not demote them to documentation tasks. Preserve unique evidence in `evidence/` or curated `research/`; those historical records support, not replace, the current owner entry. An obsolete, corrected or purely dossier-local finding can close with a brief disposition and immutable provenance rather than pollute current code documentation. Reviewers name destinations in their verdicts; custodians reconcile them without modifying the independently reviewed candidate or inventing owner acceptance. No unapproved implementation follows from an entry. Maintain the same durable entry in later evolutions, removing or updating it only when resolved or superseded with evidence.
 
-### Promotion and deletion gate
+### Closing gate
 
-Before deleting a closed work item:
+Before a top-level work item closes and moves to the archive ([WK-1](work/REQUIREMENTS.md)):
 
-1. Confirm its actual terminal **meaning/status** and where approved output now lives. Reconcile every still-relevant finding, low-resolution area, limitation and deferred proof with its durable owner above; verify the entry and link, or record why it was resolved/obsolete.
+1. Confirm its actual terminal meaning and where its approved output now lives. Reconcile every still-relevant finding, low-resolution area, limitation and deferred proof with its durable owner above, and verify the entry and link, or record why it was resolved or is obsolete.
 2. Preserve unique proof in `evidence/` and distinct concluded findings in `research/`; do not duplicate text wholesale.
-3. Record a compact disposition with **full immutable Git SHA** and original path (plus current owner).
-4. Audit inbound paths/anchors, indexes, queues and external consumers where known; repair references to permanent successor or exact Git history.
-5. Check privacy/rights/retention/operational requirements and get appropriate owner permission for destructive cleanup.
-6. Perform small reversible moves or deletion only after these gates, then run proportionate documentation/maintenance checks. Never infer deletion authority from seven days elapsed.
+3. Check privacy, rights and operational requirements of what it holds.
+
+Deletion two days later needs no further decision: `pnpm work:prune` records the ledger row and rewrites inbound links to permanent links ([retention](work/REQUIREMENTS.md)).
 
 ### Smell: loose planning documents outside an owner
 

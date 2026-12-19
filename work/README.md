@@ -1,6 +1,6 @@
 # Work
 
-Work artifacts and records: the initiatives, design proposals, epics and issues being worked on, and the records of what happened. They are temporary. Their lasting results move into the maintained specifications under `docs/`, the package requirement sets and the code. [How we work](../WORKFLOW.md#work-items) defines the work items, their states and the Definitions of Ready and Done; this page says where they live.
+Work artifacts and records: the initiatives, design proposals, epics and issues being worked on, and the records of what happened. They are temporary. Their lasting results move into the maintained specifications under `docs/`, the package requirement sets and the code. [How we work](../WORKFLOW.md#work-items) defines the work items, their states and the Definitions of Ready and Done; this page says where they live. Requirements: [REQUIREMENTS.md](REQUIREMENTS.md) (filing, retention and the ledger).
 
 ## Layout
 
@@ -37,7 +37,7 @@ open/<issue>/ISSUE.md                        a standalone issue
 
 Supporting folders inside an item: `reviews/` (design and plan reviews, each bound to the revision it reviewed), `prototypes/` (throwaway code that answers a design question; never imported by production code) and `evidence/`.
 
-**State.** The folder (`open/`, `backlog/`, `archive/`) gives the state of the top-level item. A nested item records its own state in its record; a Done issue stays inside its open epic until the epic closes. When a top-level item closes, its whole folder moves to `archive/`. Two days after closing it is deleted with a [ledger](ledger/) entry; Git keeps every version. Move anything it still owns to a maintained home before it closes.
+**State.** The folder (`open/`, `backlog/`, `archive/`) gives the state of the top-level item. A nested item records its own state in its record; a Done issue stays inside its open epic until the epic closes. When a top-level item closes, its whole folder moves to `archive/`; [retention](REQUIREMENTS.md) says when `pnpm work:prune` deletes it.
 
 ## Open
 
