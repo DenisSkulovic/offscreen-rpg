@@ -37,17 +37,7 @@ export async function allCallsKnown(
   },
 ): Promise<boolean> {
   const { db } = config;
-  const [unknownTool] = await db
-    .select({ key: storyToolCall.effectKey })
-    .from(storyToolCall)
-    .where(
-      and(
-        eq(storyToolCall.attemptId, attempt.attemptId),
-        eq(storyToolCall.state, 'unknown'),
-      ),
-    )
-    .limit(1);
-  if (unknownTool !== undefined) {
+  if (await hasUnknownToolEffect(db, attempt.attemptId)) {
     return false;
   }
   const calls = await db
@@ -87,4 +77,22 @@ export async function allCallsKnown(
     known = result.status === 'committed' && result.value && known;
   }
   return known;
+}
+
+/** SP-115: whether any tool effect of the attempt is still unknown. */
+async function hasUnknownToolEffect(
+  db: StoryPlayConfig['db'],
+  attemptId: string,
+): Promise<boolean> {
+  const [unknownTool] = await db
+    .select({ key: storyToolCall.effectKey })
+    .from(storyToolCall)
+    .where(
+      and(
+        eq(storyToolCall.attemptId, attemptId),
+        eq(storyToolCall.state, 'unknown'),
+      ),
+    )
+    .limit(1);
+  return unknownTool !== undefined;
 }
