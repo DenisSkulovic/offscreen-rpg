@@ -4,10 +4,11 @@
 
 **Not built:** `packages/web/stories` (STW-16 to STW-25, STW-34, STW-41) untouched; SPW-18, SPW-39 stay not built.
 
-**Findings:**
+**Decisions 1 and 2 (done):** Story Play owns the response schemas (`packages/domain/story-play/src/renewal/schemas/responses.ts`, temporary entry `@offscreen/story-play/renewal/schemas`, folded by T04); `wire.ts` keeps only the problem, acknowledgement and change-notice parse. `listPassages` returns options in each `PassageSummary` (SP-94 updated); the journal shows them as inert text (SPW-28 built).
 
-1. `@offscreen/story-play/schemas` still exports the legacy schemas, and the renewal has no response schemas (StoryView, Passage, PassageSummary, StorySummary, start state). `wire.ts` holds them transitionally; they belong in Story Play's `./schemas` (T04 export map) and this file then imports them.
-2. SPW-28 (options in the journal): `listPassages` returns `PassageSummary` with a preview and no options. Reported, not derived; the journal shows the preview and links the passage page.
+**Findings still open:**
+
 3. Problem body assumed to keep `status`, `code` and add `until`/`maximum` (web-http requires `status`); T01 must keep `status` or web-http changes.
 4. The event stream frame is assumed to be a JSON `{ storyId }` message and the browser treats `open` as live; T01 to confirm. The `owner` query field is unchanged.
 5. `PublicationScreen` keeps the prop name `sequence` (now the passage number) so `apps/web` needs no edit.
+6. The story view now carries `mode`, and `next.blocked` may be `writer_busy`; the screens show it.

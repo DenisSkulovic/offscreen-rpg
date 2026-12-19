@@ -1,5 +1,5 @@
 import { type RefObject, useLayoutEffect, useRef, useState } from 'react';
-import type { StoryView } from '../wire';
+import type { StoryView } from '@offscreen/story-play/renewal/schemas';
 
 /** Whether the top of the passage is on screen, so replacing it moves nothing being read. */
 function inView(element: HTMLElement | null): boolean {

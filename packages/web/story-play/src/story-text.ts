@@ -1,5 +1,8 @@
 import type { Command, CommandNotice, NoticeCode } from './use-command';
-import type { StepState, StoryView } from './wire';
+import type {
+  StepState,
+  StoryView,
+} from '@offscreen/story-play/renewal/schemas';
 
 /** An exact decimal rendering of micro-USD: a maximum is never rounded down. */
 export function formatMicrousd(microusd: string): string {
@@ -43,6 +46,9 @@ export function blockedText(
 ): string {
   if (blocked === 'live_writing_unavailable') {
     return 'Live writing is not available to you now.';
+  }
+  if (blocked === 'writer_busy') {
+    return 'Another story is being written. You can continue when it finishes.';
   }
   return blocked
     ? `The day's steps are used up. You can continue after ${blocked.until}.`

@@ -19,14 +19,27 @@ describe('Journal', () => {
       http.get(`${API}/passages`, () =>
         HttpResponse.json({
           items: [
-            { number: 2, preview: 'The tide returns.', publishedAt: 'then' },
-            { number: 1, preview: 'The tide is out.', publishedAt: 'then' },
+            {
+              number: 2,
+              preview: 'The tide returns.',
+              options: [{ label: 'Wade in', risk: 'Cold' }, { label: 'Wait' }],
+              publishedAt: 'then',
+            },
+            {
+              number: 1,
+              preview: 'The tide is out.',
+              options: [],
+              publishedAt: 'then',
+            },
           ],
         }),
       ),
     );
     renderWithQuery(<JournalScreen storyId={STORY} ownerTag={OWNER} />);
     expect(await screen.findByText('The tide returns.')).toBeInTheDocument();
+    expect(screen.getByText('Wade in (Cold)')).toBeInTheDocument();
+    expect(screen.getByText('Wait')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Wait' })).toBeNull();
     expect(
       screen.getByRole('link', { name: 'Open passage 1' }),
     ).toHaveAttribute('href', `/stories/${STORY}/history/1`);

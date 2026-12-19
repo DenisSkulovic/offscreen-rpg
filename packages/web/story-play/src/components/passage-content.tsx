@@ -1,7 +1,7 @@
 'use client';
 
 import { Button, Skeleton } from '@offscreen/design-system';
-import type { Passage } from '../wire';
+import type { Passage } from '@offscreen/story-play/renewal/schemas';
 import type { ReactNode } from 'react';
 import { PastPassage } from './past-passage';
 

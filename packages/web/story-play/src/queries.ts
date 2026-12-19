@@ -6,14 +6,13 @@ import {
 import { z } from 'zod';
 import { ApiError, requestJson, type JsonParser } from '@offscreen/web-http';
 import {
-  acknowledgementSchema,
   passagePageSchema,
   passageSchema,
-  problemSchema,
   type Passage,
   type StoryView,
   storyViewSchema,
-} from './wire';
+} from '@offscreen/story-play/renewal/schemas';
+import { acknowledgementSchema, problemSchema } from './wire';
 
 interface CallOptions {
   ownerTag: string;

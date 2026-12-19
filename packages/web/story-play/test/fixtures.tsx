@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render } from '@testing-library/react';
 import { HttpResponse } from 'msw';
 import type { ReactElement } from 'react';
-import type { Passage, StoryView } from '../src/wire';
+import type { Passage, StoryView } from '@offscreen/story-play/renewal/schemas';
 
 export const STORY = '11111111-1111-4111-8111-111111111111';
 export const ORIGIN = 'http://localhost:3000';
@@ -17,6 +17,10 @@ export const passage = (n: number, text: string): Passage => ({
   text,
   content: 'present',
   options: [{ label: 'Open the door' }, { label: 'Walk away', risk: 'Costly' }],
+  provenance: 'storyteller',
+  profile: null,
+  settings: {},
+  edition: 0,
   publishedAt: '2026-12-07T00:00:00.000Z',
 });
 
@@ -26,6 +30,7 @@ export const view = (
 ): StoryView => ({
   storyId: STORY,
   title: 'The Lagoon',
+  mode: 'live',
   passage: current,
   continuation: null,
   next: current ? { maximum: '12000' } : null,

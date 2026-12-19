@@ -3,7 +3,7 @@
 import { Alert, AlertDescription, Button } from '@offscreen/design-system';
 import { noticeText } from '../story-text';
 import type { Command } from '../use-command';
-import type { StoryView } from '../wire';
+import type { StoryView } from '@offscreen/story-play/renewal/schemas';
 
 export interface StoryAlertsProps {
   view: StoryView | undefined;

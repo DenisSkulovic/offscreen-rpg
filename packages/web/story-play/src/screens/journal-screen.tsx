@@ -1,5 +1,6 @@
 'use client';
 
+import type { Option } from '@offscreen/story-play/renewal/schemas';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { Button, Skeleton } from '@offscreen/design-system';
@@ -76,6 +77,7 @@ export function JournalScreen({ storyId, ownerTag }: JournalScreenProps) {
                 <p className="break-words whitespace-pre-wrap">
                   {passage.preview}
                 </p>
+                <InertOptions options={passage.options} />
                 <Link
                   href={`/stories/${storyId}/history/${String(passage.number)}`}
                   className="underline"
@@ -98,5 +100,22 @@ export function JournalScreen({ storyId, ownerTag }: JournalScreenProps) {
         </>
       )}
     </main>
+  );
+}
+
+/** A passage's options in the journal are text: nothing here can be chosen (SPW-28). */
+function InertOptions({ options }: { options: readonly Option[] }) {
+  if (options.length === 0) {
+    return null;
+  }
+  return (
+    <ul className="list-disc pl-6">
+      {options.map((option) => (
+        <li key={option.label}>
+          {option.label}
+          {option.risk ? ` (${option.risk})` : ''}
+        </li>
+      ))}
+    </ul>
   );
 }

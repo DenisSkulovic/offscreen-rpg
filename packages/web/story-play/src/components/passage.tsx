@@ -1,5 +1,5 @@
 import type { Ref } from 'react';
-import type { Passage as PassageData } from '../wire';
+import type { Passage as PassageData } from '@offscreen/story-play/renewal/schemas';
 
 export interface PassageProps {
   passage: PassageData;
