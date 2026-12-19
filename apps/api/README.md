@@ -80,17 +80,13 @@ Two things a trace does not tell you. A child span marked `returned` only came b
 7. To see an operation of the route in its trace, wrap the call in `traceOperation`. A new span name also goes into `OPERATION_NAMES` and the Collector's list; without that it does not compile or is dropped.
 7. Add or extend focused tests under `apps/api/test/` (build first: tests import `dist/`).
 
-## Known gaps
-
-- **`first-story-http` integration test hangs.** It does not finish and is timed out ([Story Play](../../packages/domain/story-play/README.md)).
-
 ## Running and testing
 
 ```bash
 pnpm --filter @offscreen/api build
 pnpm --filter @offscreen/api typecheck
 pnpm --filter @offscreen/api test
-pnpm --filter @offscreen/api test:integration   # optional; compiles story-play test tsconfig first
+pnpm --filter @offscreen/api test:integration   # needs DB_TEST_ADMIN_URL; builds the Story Play spec harness first
 ```
 
 Development host: `pnpm --filter @offscreen/api dev` (checkout launcher via `scripts/dev.sh api-dev`, which runs `dist/src/dev-main.js`). Database role, TLS and ports are described in the [local development guide](../../docs/guides/fresh-clone-bootstrap.md). Deployment and production configuration are owned by application-deployment and infrastructure docs — not duplicated here.
