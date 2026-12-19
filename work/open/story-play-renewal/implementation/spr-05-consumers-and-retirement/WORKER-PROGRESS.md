@@ -8,7 +8,12 @@ Built, one commit each, requirements first:
 4. SP-197 states the MVP step limits (40, 80, 200,000, 5 min).
 5. `readPreviewSubscriberUrl` / `PREVIEW_SUBSCRIBER_REDIS_URL` are now needed (step 2); nothing removed. The launcher test keeps unsetting it (previews stay off in dev launches until the ACL user is proven).
 
+## Follow-up (after the retirement merge)
+
+- Piece numbers: the Worker numbers pieces per attempt from 1 (`publishPreviewsTo`) and publishes `{from,to,text}`; the hub's `receive` keeps them and a batch holds only consecutive pieces, so a piece lost in Redis shows as a gap (SP-149, SP-181). The hub's own numbering (`sink`) is removed. Tests: Story Play spec, fake cache.
+- The three WRK-50/WRK-51 start tests are written in the renewed route shape; Worker unit tests 56 pass.
+- Chart: `starterContentDir` (default `/app/content/starter`) is set on the API and the Worker (WL-20, chart test). The application images do not carry `content/starter`, and there is no Worker image file: marked not built in WL-20.
+
 ## Open
-- Release needs: `STARTER_CONTENT_DIR` in `infra/kubernetes/charts/storyhand/templates/worker.yaml` (and the API's; neither sets it). Not written. Preview needs a preview ACL user on both sides if ever enabled.
-- Worker `start.test.mjs`: three tests (WRK-51/WRK-50 composition) assert the legacy config shape and fail; test env lacked `STARTER_CONTENT_DIR` (added). Not rewritten.
-- Piece numbers are the API hub's, not carried from the Worker; a Redis loss is not visible as a gap.
+- Preview needs a preview ACL user on both sides if ever enabled; launchers keep previews off.
+- Release environment values: nothing written under `infra/environments/release/`; a release must supply the content directory through the image or a volume.
