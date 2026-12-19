@@ -76,12 +76,6 @@ export class StoryPlayOutcomeUnknown extends Error {
   }
 }
 
-/** What an admitted step is made from. */
-export interface Admission {
-  readonly stepId: string;
-  readonly attemptId: string;
-}
-
 export type Capture = Omit<ConfigurationCapture, 'direction'>;
 
 /** A step keeps its captured configuration without the Story Prompt, which Stories owns. */
@@ -90,4 +84,4 @@ export function captureOf(capture: ConfigurationCapture): Capture {
   return rest;
 }
 
-export type { Db, Tx };
+export type { Tx };

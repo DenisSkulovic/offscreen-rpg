@@ -6,23 +6,6 @@ import type {
 } from '@offscreen/models/execution';
 import type { storyModelCall } from '../db/tables/records.js';
 
-/*
- * One guarded model call, from its deadline to its settlement, and its recovery (SPG-D01).
- * The call's row is its only state: `recorded` (deadline fixed and exact input stored,
- * nothing reserved), `reserved`, `authorized` (the one send was permitted, so the call
- * may have been sent and is never sent again), `accepted` (the committed result),
- * `settled` (paid, output not accepted), `released` (proven unsent) and `held`.
- */
-export const MODEL_CALL_STATES = [
-  'recorded',
-  'reserved',
-  'authorized',
-  'accepted',
-  'settled',
-  'released',
-  'held',
-] as const;
-
 /** The money and the identities one call runs under; Story Play's own routing is the caller's. */
 export interface ModelCallInput {
   readonly storyId: string;

@@ -9,7 +9,7 @@ import type { AttemptDeps } from './deps.js';
 import { runStoryteller } from './turn.js';
 
 /** SP-80: how a `pending` publication is retried before it is left to recovery. */
-export interface PublishRetry {
+interface PublishRetry {
   readonly wait: (ms: number) => Promise<void>;
   readonly firstDelayMs: number;
   readonly maxDelayMs: number;
@@ -23,7 +23,7 @@ export const DEFAULT_PUBLISH_RETRY: Omit<PublishRetry, 'wait'> = {
 };
 
 /** Publishes the sealed proposal; `pending` is retried with backoff until the run timeout. */
-export async function publishSealed(
+async function publishSealed(
   deps: Pick<AttemptDeps, 'config'>,
   attemptId: string,
   executionRef: string,
@@ -43,7 +43,7 @@ export async function publishSealed(
 }
 
 /** One run of an attempt: who runs it, how publication is retried and the caller's cancellation. */
-export interface AttemptRun {
+interface AttemptRun {
   readonly attemptId: string;
   readonly executionRef: string;
   readonly retry: PublishRetry;

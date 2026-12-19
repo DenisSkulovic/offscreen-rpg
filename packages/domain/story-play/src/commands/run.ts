@@ -14,7 +14,7 @@ import {
 } from './shared.js';
 
 /** What a thrown creation refusal of Stories means to the caller (SP-12, SP-39, STY-5). */
-export function creationRefusal(error: StoryCreationRefused): Refusal {
+function creationRefusal(error: StoryCreationRefused): Refusal {
   const { outcome } = error;
   if (outcome.kind === 'copy-first') {
     return refuse('profile_unavailable');

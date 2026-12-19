@@ -26,7 +26,7 @@ export const DEFAULT_RECOVERY_LIMITS: RecoveryLimits = {
  * execution exists. `running`: it has not ended. `unknown`: the engine does not know the run. A
  * failed lookup throws.
  */
-export type ExecutionState = 'ended' | 'running' | 'unknown';
+type ExecutionState = 'ended' | 'running' | 'unknown';
 
 export interface RecoveryRun {
   readonly config: StoryPlayConfig;

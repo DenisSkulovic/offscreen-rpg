@@ -19,12 +19,7 @@ import {
   WorkspaceRefusal,
 } from './files.js';
 
-export {
-  MAX_WORKSPACE_FILE_BYTES,
-  MAX_WORKSPACE_FILES,
-  WorkspaceRefusal,
-  workspaceRefusalOf,
-} from './files.js';
+export { workspaceRefusalOf } from './files.js';
 
 export interface WorkspaceFilesystemOptions {
   readonly db: Db;

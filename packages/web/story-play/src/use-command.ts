@@ -177,7 +177,7 @@ function refusalNotice({ code, problem }: ApiError): CommandNotice {
  * passage (it was admitted), another choice or a later passage (the story moved on). A view
  * that shows none of it proves nothing.
  */
-export function isResolved(view: StoryView, pointer: CommandPointer): boolean {
+function isResolved(view: StoryView, pointer: CommandPointer): boolean {
   const { command } = pointer;
   if (command.kind === 'choose') {
     const { passage } = view;

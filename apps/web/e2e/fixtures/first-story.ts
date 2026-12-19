@@ -9,13 +9,10 @@ import { expect } from './test';
  */
 export const FUNDING = '[BLOCKED: test-owned funding seam]';
 
-/** Exactly 24,000 UTF-16 units, all non-BMP. */
-export const LONG_PREMISE = '\u{1F30A}'.repeat(12_000);
-
 export const modelCalls = (modelLog: string) =>
   readFileSync(modelLog, 'utf8').split('\n').filter(Boolean).length;
 
-export const newStoryPath = (scripted: boolean) =>
+const newStoryPath = (scripted: boolean) =>
   scripted ? '/stories/new?scripted=true' : '/stories/new';
 
 export const premiseBox = (page: Page) =>
@@ -28,7 +25,7 @@ export const openLink = (page: Page) =>
   page.getByRole('link', { name: 'Open', exact: true });
 
 /** The maximum a start may draw is shown beside its control once the server has reported it. */
-export async function showCost(page: Page): Promise<void> {
+async function showCost(page: Page): Promise<void> {
   await expect(page.getByText(/^Up to \$/)).toBeVisible();
 }
 
