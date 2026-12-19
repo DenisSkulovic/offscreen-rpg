@@ -2,21 +2,21 @@
 
 Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
-The story archive screen: a story's Library documents as of a chosen publication, with their version history.
+The story archive screen: a story's Library documents as of a chosen passage, with their version history.
 
 ## Entry points
 
 | Entry | Contents |
 | --- | --- |
 | `@offscreen/library-web` | `ArchiveScreen` |
-| `@offscreen/library-web/server` | `loadArchive`: the first view read on the server, or the address of the latest publication to redirect to |
+| `@offscreen/library-web/server` | `loadArchive`: the first view read on the server, or the address of the latest passage to redirect to |
 
 ## Where to start
 
-- `src/address.ts`: the selection lives only in the address (`publication`, `document`, `version`, `start`); a new selection is a history entry (`pushState`, which Next keeps in step with `useSearchParams`).
+- `src/address.ts`: the selection lives only in the address (`passage`, `document`, `version`); a new selection is a history entry (`pushState`, which Next keeps in step with `useSearchParams`).
 - `src/screens/archive-screen.tsx`: reads the address and composes the regions; any read answering 400 or 404 shows "not available".
 - `src/queries.ts`: the archive reads as TanStack Query options, shared by the browser and `src/server/index.ts`.
-- `src/components/`: one component per region (publications, documents, open document, version history), each with its loading, failure, empty and populated states.
+- `src/components/`: one component per region (passages, documents, open document, version history), each with its loading, failure, empty and populated states.
 
 Documents render through [`@offscreen/document-viewer`](../document-viewer/README.md).
 

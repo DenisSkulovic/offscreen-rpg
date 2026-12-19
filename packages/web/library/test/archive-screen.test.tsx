@@ -110,6 +110,12 @@ describe('archive screen', () => {
     );
   });
 
+  it('LW-4 LW-7 accepts passage 0, the Library before the first passage', async () => {
+    visit('?passage=0');
+    show();
+    expect(await screen.findByText('a.txt')).toBeVisible();
+  });
+
   it('LW-2 resolves latest to the newest passage and names it in the address', async () => {
     show();
     await waitFor(() => {

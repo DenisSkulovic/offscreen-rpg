@@ -15,11 +15,23 @@ const ATTEMPT = id(2);
 const steps = [
   {
     stepId: id(3),
+    mode: 'live',
+    configuration: { revision: 1, profile: null, settings: {} },
+    passage: null,
     attempts: [
       {
         attemptId: ATTEMPT,
         state: 'published',
-        calls: [{ input: 'step-one', output: 'done' }],
+        failure: null,
+        coverage: { calls: 'recorded', toolCalls: 'recorded' },
+        calls: [
+          {
+            input: 'step-one',
+            inputContent: 'present',
+            output: 'done',
+            outputContent: 'present',
+          },
+        ],
         toolCalls: [],
         published: [],
         expense: '0',

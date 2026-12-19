@@ -61,6 +61,7 @@ const diffSchema = z
 export const inspectionStepsSchema = z.array(
   z.strictObject({
     stepId: z.string(),
+    mode: z.string(),
     configuration: z.strictObject({
       revision: z.number().int(),
       profile: z
@@ -124,22 +125,25 @@ export const publishedChangesSchema = z.strictObject({
 });
 export type PublishedChangesPage = z.infer<typeof publishedChangesSchema>;
 
-/** One server-sent event of the development stream (SP-148). */
-export const inspectionEventSchema = z.discriminatedUnion('type', [
+/**
+ * One frame of the development stream (SP-148, SP-149). The API adds `owner` (the request's
+ * owner tag) to `ready` and sends `heartbeat` while idle; a client accepts nothing before `ready`.
+ */
+export const inspectionFrameSchema = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('ready'),
+    owner: z.string(),
     storyId: z.string(),
-    developerId: z.string(),
   }),
   z.strictObject({ type: z.literal('changed') }),
+  z.strictObject({ type: z.literal('heartbeat') }),
+  z.strictObject({
+    type: z.literal('preview'),
+    attemptId: z.string(),
+    from: z.number().int(),
+    to: z.number().int(),
+    text: z.string(),
+  }),
+  z.strictObject({ type: z.literal('preview-unavailable') }),
 ]);
-export type InspectionEventData = z.infer<typeof inspectionEventSchema>;
-
-/** One preview batch of the development stream (SP-149). */
-export const previewBatchSchema = z.strictObject({
-  attemptId: z.string(),
-  from: z.number().int(),
-  to: z.number().int(),
-  text: z.string(),
-});
-export type PreviewBatchData = z.infer<typeof previewBatchSchema>;
+export type InspectionFrame = z.infer<typeof inspectionFrameSchema>;

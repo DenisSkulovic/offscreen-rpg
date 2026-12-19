@@ -6,6 +6,7 @@ import { readTexts, type StoredText } from '../content/read.js';
 import {
   storyAttempt,
   storyPassage,
+  storySetting,
   storyStep,
 } from '../db/tables/progression.js';
 import {
@@ -25,6 +26,8 @@ export type Coverage = 'recorded' | 'not applicable';
 
 export interface InspectionStep {
   readonly stepId: string;
+  /** `scripted` amounts are synthetic (SP-146). */
+  readonly mode: string;
   /** The configuration the step captured when it was created (SP-146). */
   readonly configuration: {
     readonly revision: number;
@@ -134,7 +137,19 @@ async function loadRecords(db: Executor, storyId: string) {
     })
     .from(storyPassage)
     .where(eq(storyPassage.storyId, storyId));
-  return { steps, attempts, calls, tools, revisions, passages };
+  const [setting] = await db
+    .select({ mode: storySetting.mode })
+    .from(storySetting)
+    .where(eq(storySetting.storyId, storyId));
+  return {
+    steps,
+    attempts,
+    calls,
+    tools,
+    revisions,
+    passages,
+    mode: setting?.mode ?? 'live',
+  };
 }
 
 type Records = Awaited<ReturnType<typeof loadRecords>>;
@@ -244,6 +259,7 @@ export async function readSteps(
   const texts = await readTexts(db, storyId, textIds);
   return records.steps.map((step) => ({
     stepId: step.id,
+    mode: records.mode,
     configuration: configurationOf(step),
     passage: step.publishedPassage,
     attempts: attemptsOf(step, records, texts),

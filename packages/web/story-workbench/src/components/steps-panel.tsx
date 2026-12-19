@@ -1,9 +1,13 @@
+import type { ReactNode } from 'react';
 import type { InspectionSteps } from '@offscreen/story-play/renewal/schemas';
 import { Badge, Label } from '@offscreen/design-system';
+import type { DevConnection, Preview } from '../live/use-dev-events';
 import { ReadFailed } from './read-state';
 
 type Step = InspectionSteps[number];
 export type Attempt = Step['attempts'][number];
+type Coverage = Attempt['coverage']['calls'];
+type ContentState = Attempt['calls'][number]['inputContent'];
 
 /** Every attempt of the story, oldest first, with the step it belongs to. */
 export const attemptsOf = (steps: InspectionSteps) =>
@@ -35,7 +39,13 @@ export function StepsPanel({
   onRetry,
   picked,
   onPick,
+  live,
 }: Readonly<{
+  live: {
+    connection: DevConnection;
+    preview: Preview | undefined;
+    unavailable: boolean;
+  };
   steps: InspectionSteps | undefined;
   loading: boolean;
   failed: boolean;
@@ -62,10 +72,9 @@ export function StepsPanel({
         following={picked === undefined}
         onPick={onPick}
       />
-      {chosen && <AttemptView attempt={chosen.attempt} />}
-      <p className="text-sm text-muted-foreground">
-        Live preview is unavailable: inspection serves no preview here.
-      </p>
+      {chosen && <AttemptView step={chosen.step} attempt={chosen.attempt} />}
+      {chosen && <Configuration step={chosen.step} />}
+      <PreviewPane live={live} attemptId={chosen?.attempt.attemptId} />
     </div>
   );
 }
@@ -115,24 +124,57 @@ function AttemptSelect({
   );
 }
 
-function AttemptView({ attempt }: Readonly<{ attempt: Attempt }>) {
+/** Withheld and unreadable text are named, never shown as empty (SWB-12). */
+function Text({
+  text,
+  content,
+}: Readonly<{ text: string; content: ContentState }>) {
+  return content === 'present' ? (
+    <pre className="whitespace-pre-wrap">{text}</pre>
+  ) : (
+    <Badge variant="outline">{content}</Badge>
+  );
+}
+
+function Missing({
+  coverage,
+  none,
+}: Readonly<{ coverage: Coverage; none: string }>) {
+  return coverage === 'recorded' ? (
+    <p>{none}</p>
+  ) : (
+    <Badge variant="outline">{coverage}</Badge>
+  );
+}
+
+function AttemptView({
+  step,
+  attempt,
+}: Readonly<{ step: Step; attempt: Attempt }>) {
   return (
     <section aria-label="Attempt" className="space-y-3">
       <p>
-        <Badge>{attempt.state}</Badge> Expense: {attempt.expense} microusd
+        <Badge>{attempt.state}</Badge>{' '}
+        {attempt.failure === null ? null : `Failure: ${attempt.failure}. `}
+        {attempt.state === 'held' ? 'Held: no reason is recorded. ' : null}
+        Expense: {attempt.expense} microusd
+        {step.mode === 'scripted' ? ' (synthetic: scripted run)' : ''}
       </p>
       <h3 className="font-semibold">Model calls</h3>
       {attempt.calls.length === 0 ? (
-        <p>No model call was recorded.</p>
+        <Missing
+          coverage={attempt.coverage.calls}
+          none="No model call was recorded."
+        />
       ) : (
         <ol className="space-y-2">
           {keyed(attempt.calls, (c) => c.input).map(({ item: call, key }) => (
             <li key={key}>
-              <pre className="whitespace-pre-wrap">{call.input}</pre>
-              {call.output === null ? (
+              <Text text={call.input} content={call.inputContent} />
+              {call.output === null || call.outputContent === null ? (
                 <p>No result was recorded.</p>
               ) : (
-                <pre className="whitespace-pre-wrap">{call.output}</pre>
+                <Text text={call.output} content={call.outputContent} />
               )}
             </li>
           ))}
@@ -140,7 +182,10 @@ function AttemptView({ attempt }: Readonly<{ attempt: Attempt }>) {
       )}
       <h3 className="font-semibold">Tool calls</h3>
       {attempt.toolCalls.length === 0 ? (
-        <p>No tool call was recorded.</p>
+        <Missing
+          coverage={attempt.coverage.toolCalls}
+          none="No tool call was recorded."
+        />
       ) : (
         <ul>
           {keyed(attempt.toolCalls, (t) => t.name).map(
@@ -152,6 +197,53 @@ function AttemptView({ attempt }: Readonly<{ attempt: Attempt }>) {
           )}
         </ul>
       )}
+    </section>
+  );
+}
+
+/** What the step captured when it was created (SP-146). */
+function Configuration({ step }: Readonly<{ step: Step }>) {
+  const { configuration } = step;
+  return (
+    <section aria-label="Admitted configuration" className="space-y-1">
+      <h3 className="font-semibold">Admitted configuration</h3>
+      <p className="text-sm text-muted-foreground">
+        Configured, not proof of model input or tool use
+      </p>
+      <p>Configuration revision {configuration.revision}</p>
+      <p className="[overflow-wrap:anywhere]">
+        {configuration.profile === null
+          ? 'Profile: not recorded'
+          : `Profile ${configuration.profile.id} revision ${String(configuration.profile.revision)}`}
+      </p>
+      <pre className="whitespace-pre-wrap">
+        {JSON.stringify(configuration.settings)}
+      </pre>
+    </section>
+  );
+}
+
+function PreviewPane({
+  live,
+  attemptId,
+}: Readonly<{
+  live: Parameters<typeof StepsPanel>[0]['live'];
+  attemptId: string | undefined;
+}>) {
+  const shown =
+    live.preview?.attemptId === attemptId ? live.preview : undefined;
+  let body: ReactNode = <p>No preview yet.</p>;
+  if (live.connection !== 'live' || live.unavailable) {
+    body = <p role="status">The preview is unavailable.</p>;
+  } else if (shown?.interrupted) {
+    body = <p role="status">The preview was interrupted.</p>;
+  } else if (shown) {
+    body = <pre className="whitespace-pre-wrap">{shown.text}</pre>;
+  }
+  return (
+    <section className="space-y-2">
+      <h3 className="font-semibold">Live preview (provisional)</h3>
+      {body}
     </section>
   );
 }

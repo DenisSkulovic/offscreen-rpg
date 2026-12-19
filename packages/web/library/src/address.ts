@@ -33,7 +33,7 @@ export function readArchiveAddress(params: SearchParams): ArchiveAddress {
   if (!passage) {
     return hasDocumentPart ? INVALID : { kind: 'latest' };
   }
-  if (!/^[1-9]\d{0,8}$/.test(passage)) {
+  if (!/^(0|[1-9]\d{0,8})$/.test(passage)) {
     return INVALID;
   }
   if (!hasDocumentPart) {

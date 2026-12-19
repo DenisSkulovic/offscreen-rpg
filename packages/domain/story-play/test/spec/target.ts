@@ -324,6 +324,7 @@ export interface DiffLine {
 }
 export interface InspectionStep {
   readonly stepId: string;
+  readonly mode: string;
   readonly configuration: {
     readonly revision: number;
     readonly profile: { readonly id: string; readonly revision: number } | null;

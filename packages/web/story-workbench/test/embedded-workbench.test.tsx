@@ -18,37 +18,116 @@ const LATEST = id(2);
 const attempt = (attemptId: string, state: string, input: string) => ({
   attemptId,
   state,
-  calls: [{ input, output: null }],
+  failure: state === 'failed' ? 'model_failure' : null,
+  coverage: { calls: 'recorded' as const, toolCalls: 'recorded' as const },
+  calls: [
+    {
+      input,
+      inputContent: 'present' as const,
+      output: null,
+      outputContent: null,
+    },
+  ],
   toolCalls: [{ name: 'write_file', state: 'not_invoked' as const }],
   published: [{ path: 'notes/a.md', version: 3 }],
   expense: '1500',
 });
-const steps = (marker: string) => [
+const steps = (marker: string, mode = 'live') => [
   {
     stepId: id(100),
+    mode,
+    configuration: {
+      revision: 2,
+      profile: { id: id(60), revision: 3 },
+      settings: { tone: 'plain' },
+    },
+    passage: 1,
     attempts: [
       attempt(OLDER, 'failed', `${marker}-older`),
       attempt(LATEST, 'published', `${marker}-latest`),
     ],
-    workspace: [{ path: 'draft.md', revision: 2, text: `${marker}-draft` }],
+    workspace: [
+      {
+        path: 'draft.md',
+        revision: 2,
+        text: `${marker}-draft`,
+        content: 'present' as const,
+        diff: [
+          { kind: 'removed' as const, line: 'old line' },
+          { kind: 'added' as const, line: `${marker}-draft` },
+        ],
+      },
+    ],
   },
 ];
+
+/** Stands in for the browser's EventSource; a test sends the frames. */
+class FakeEventSource {
+  static opened: FakeEventSource[] = [];
+  closed = false;
+  private readonly listeners = new Map<string, ((e: Event) => void)[]>();
+  constructor(readonly url: string) {
+    FakeEventSource.opened.push(this);
+  }
+  addEventListener(name: string, listener: (e: Event) => void) {
+    this.listeners.set(name, [...(this.listeners.get(name) ?? []), listener]);
+  }
+  removeEventListener(name: string, listener: (e: Event) => void) {
+    this.listeners.set(
+      name,
+      (this.listeners.get(name) ?? []).filter((l) => l !== listener),
+    );
+  }
+  close() {
+    this.closed = true;
+  }
+  emit(frame: object | string, name = 'message') {
+    const data = typeof frame === 'string' ? frame : JSON.stringify(frame);
+    for (const l of this.listeners.get(name) ?? []) {
+      l(Object.assign(new Event(name), { data }));
+    }
+  }
+  fail() {
+    for (const l of this.listeners.get('error') ?? []) {
+      l(new Event('error'));
+    }
+  }
+  static open() {
+    return FakeEventSource.opened.filter((s) => !s.closed);
+  }
+}
+const ready = { type: 'ready', owner: OWNER_TAG, storyId: STORY };
+const stream = () => {
+  const source = FakeEventSource.open()[0];
+  if (!source) {
+    throw new Error('no stream is open');
+  }
+  return source;
+};
 
 let requests: string[];
 let answer: () => Response;
 
 beforeEach(() => {
   requests = [];
+  FakeEventSource.opened = [];
+  vi.stubGlobal('EventSource', FakeEventSource);
   answer = () => HttpResponse.json(steps('one'));
   window.history.replaceState(null, '', '/');
   server.events.on('request:start', ({ request }) => {
     requests.push(`${request.method} ${new URL(request.url).pathname}`);
   });
-  server.use(http.get('*/api/dev/stories/:story/steps', () => answer()));
+  server.use(
+    http.get('*/api/dev/stories/:story/steps', () => answer()),
+    http.get('*/api/dev/stories/:story/passages/:n/changes', () =>
+      HttpResponse.json({ items: [] }),
+    ),
+  );
 });
 
 afterEach(() => {
   server.events.removeAllListeners();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
   window.localStorage.clear();
   window.happyDOM.setViewport({ width: 1024 });
@@ -162,10 +241,115 @@ describe('EmbeddedWorkbench', () => {
     expect(document.querySelector('img')).toBeNull();
   });
 
-  it('SWB-10 says the live preview is unavailable', async () => {
+  it('SWB-10 shows provisional preview text, and a gap interrupts it', async () => {
     open(STORY);
     await click('Agent execution');
-    expect(await text(/Live preview is unavailable/)).toBeVisible();
+    expect(await text('The preview is unavailable.')).toBeVisible();
+    act(() => {
+      stream().emit(ready);
+    });
+    await text(/Live preview \(provisional\)/);
+    const piece = (from: number, to: number, t: string) => ({
+      type: 'preview',
+      attemptId: LATEST,
+      from,
+      to,
+      text: t,
+    });
+    act(() => {
+      stream().emit(piece(1, 2, 'Once '));
+      stream().emit(piece(3, 3, 'upon'));
+    });
+    expect(await text('Once upon')).toBeVisible();
+    act(() => {
+      stream().emit(piece(7, 7, 'lost'));
+    });
+    expect(await text('The preview was interrupted.')).toBeVisible();
+  });
+
+  it('SWB-10 says the preview is unavailable where the stream carries none', async () => {
+    open(STORY);
+    await click('Agent execution');
+    act(() => {
+      stream().emit(ready);
+      stream().emit({ type: 'preview-unavailable' });
+    });
+    expect(await text('The preview is unavailable.')).toBeVisible();
+  });
+
+  it('SWB-7 accepts nothing before ready names this owner and story, and closes otherwise', async () => {
+    open(STORY);
+    await click('Agent execution');
+    await text('one-latest');
+    act(() => {
+      stream().emit({ type: 'changed' });
+    });
+    expect(FakeEventSource.open()).toHaveLength(0);
+  });
+
+  it('SWB-7 closes a stream whose ready names another story', async () => {
+    open(STORY);
+    await click('Agent execution');
+    await text('one-latest');
+    act(() => {
+      stream().emit({ ...ready, storyId: OTHER_STORY });
+    });
+    expect(FakeEventSource.open()).toHaveLength(0);
+  });
+
+  it('SWB-8 hides the evidence after a lost stream until a read succeeds again', async () => {
+    open(STORY);
+    await click('Agent execution');
+    expect(await text('one-latest')).toBeVisible();
+    act(() => {
+      stream().emit(ready);
+    });
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.get('*/api/dev/stories/:story/steps', async () => {
+        await gate;
+        return HttpResponse.json(steps('back'));
+      }),
+    );
+    act(() => {
+      stream().fail();
+    });
+    await waitFor(() => {
+      expect(screen.queryByText('one-latest')).not.toBeInTheDocument();
+    });
+    release();
+    expect(await text('back-latest')).toBeVisible();
+  });
+
+  it('SWB-9 reads again when the stream says something changed', async () => {
+    open(STORY);
+    await click('Agent execution');
+    await text('one-latest');
+    act(() => {
+      stream().emit(ready);
+    });
+    answer = () => HttpResponse.json(steps('fresh'));
+    act(() => {
+      stream().emit({ type: 'changed' });
+    });
+    expect(await text('fresh-latest')).toBeVisible();
+  });
+
+  it('SWB-8 treats a silent stream as lost', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    open(STORY);
+    await click('Agent execution');
+    await text('one-latest');
+    act(() => {
+      stream().emit(ready);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(31_000);
+    });
+    expect(await text('The preview is unavailable.')).toBeVisible();
   });
 
   it('SWB-15 shows published documents and workspace files as listed', async () => {
@@ -204,6 +388,138 @@ describe('EmbeddedWorkbench', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('SWB-11 names the failure of a failed attempt and says a held attempt has no reason', async () => {
+    window.history.replaceState(null, '', `/?attempt=${OLDER}`);
+    open(STORY);
+    await click('Agent execution');
+    expect(await text(/Failure: model_failure/)).toBeVisible();
+  });
+
+  it('SWB-11 a held attempt says no reason is recorded', async () => {
+    answer = () =>
+      HttpResponse.json([
+        {
+          ...steps('one')[0],
+          attempts: [attempt(LATEST, 'held', 'held-input')],
+        },
+      ]);
+    open(STORY);
+    await click('Agent execution');
+    expect(await text(/Held: no reason is recorded/)).toBeVisible();
+  });
+
+  it('SWB-12 names not applicable and erased text instead of showing them empty', async () => {
+    answer = () =>
+      HttpResponse.json([
+        {
+          ...steps('one')[0],
+          attempts: [
+            {
+              ...attempt(LATEST, 'admitted', 'x'),
+              calls: [],
+              toolCalls: [],
+              coverage: {
+                calls: 'not applicable',
+                toolCalls: 'not applicable',
+              },
+            },
+            {
+              ...attempt(OLDER, 'published', 'y'),
+              calls: [
+                {
+                  input: '',
+                  inputContent: 'erased',
+                  output: '',
+                  outputContent: 'corrupt',
+                },
+              ],
+            },
+          ],
+        },
+      ]);
+    window.history.replaceState(null, '', `/?attempt=${LATEST}`);
+    open(STORY);
+    await click('Agent execution');
+    expect((await screen.findAllByText('not applicable')).length).toBe(2);
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: 'Attempt' }),
+      OLDER,
+    );
+    expect(await text('erased')).toBeVisible();
+    expect(screen.getByText('corrupt')).toBeVisible();
+  });
+
+  it('SWB-12 shows the admitted configuration as literal text', async () => {
+    open(STORY);
+    await click('Agent execution');
+    expect(await text('Admitted configuration')).toBeVisible();
+    expect(
+      screen.getByText('Configured, not proof of model input or tool use'),
+    ).toBeVisible();
+    expect(screen.getByText(/Configuration revision 2/)).toBeVisible();
+    expect(screen.getByText(/"tone":"plain"/)).toBeVisible();
+  });
+
+  it('SWB-13 labels a scripted run as synthetic', async () => {
+    answer = () => HttpResponse.json(steps('one', 'scripted'));
+    open(STORY);
+    await click('Agent execution');
+    expect(await text(/Expense: 1500 microusd \(synthetic/)).toBeVisible();
+  });
+
+  it('SWB-15 lists the passage changes, pages them, and says bodies are unavailable', async () => {
+    server.use(
+      http.get(
+        '*/api/dev/stories/:story/passages/:n/changes',
+        ({ request }) => {
+          const cursor = new URL(request.url).searchParams.get('cursor');
+          return HttpResponse.json(
+            cursor
+              ? {
+                  items: [
+                    {
+                      documentId: id(72),
+                      kind: 'removed',
+                      before: 'b.md',
+                      after: null,
+                    },
+                  ],
+                }
+              : {
+                  items: [
+                    {
+                      documentId: id(71),
+                      kind: 'added',
+                      before: null,
+                      after: 'a.md',
+                    },
+                  ],
+                  next: id(71),
+                },
+          );
+        },
+      ),
+    );
+    open(STORY);
+    await click('Documents');
+    expect(await text('added: a.md')).toBeVisible();
+    expect(
+      screen.getByText(/Document bodies and differences: unavailable/),
+    ).toBeVisible();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'More Library changes' }),
+    );
+    expect(await text('removed: b.md')).toBeVisible();
+  });
+
+  it('SWB-15 shows the workspace difference of a revision', async () => {
+    open(STORY);
+    await click('Documents');
+    expect(
+      await screen.findByLabelText('Difference of draft.md'),
+    ).toHaveTextContent('- old line');
+  });
+
   it('SWB-12 an empty story says the Storyteller has not worked on it', async () => {
     answer = () => HttpResponse.json([]);
     open(STORY);
@@ -233,7 +549,8 @@ describe('EmbeddedWorkbench', () => {
     expect(await text('other-latest')).toBeVisible();
   });
 
-  it('SWB-9 SWB-23 reads again by polling, and forgets what was read when the panels close', async () => {
+  it('SWB-9 SWB-23 reads again by polling without a stream, and forgets what was read when the panels close', async () => {
+    vi.stubGlobal('EventSource', undefined);
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const { client } = open(STORY);
     await click('Agent execution');
@@ -275,7 +592,4 @@ describe('EmbeddedWorkbench', () => {
     expect(screen.getAllByRole('complementary')).toHaveLength(1);
     expect(screen.queryByRole('separator')).not.toBeInTheDocument();
   });
-
-  it.todo('SWB-7 SWB-8 the event stream: inspection serves none (reported)');
-  it.todo('SWB-13 scripted amounts labelled synthetic: not exposed (reported)');
 });
