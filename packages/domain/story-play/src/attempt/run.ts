@@ -74,7 +74,7 @@ export async function runAttempt(
   }
   const { context } = begun;
   const policy = config.policy[context.kind][context.mode];
-  const deadlineAt = context.startDeadline.getTime() + policy.deadlineMs;
+  const deadlineAt = context.startedAt.getTime() + policy.deadlineMs;
   const turn = await runStoryteller(deps, context, deadlineAt, options.signal);
   if (turn.kind === 'held') {
     await holdAttempt(config, attemptId);

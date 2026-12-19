@@ -49,6 +49,7 @@ async function start(
     .set({
       state: 'running',
       executionRef,
+      startedAt: config.clock().toISOString(),
       updatedAt: config.clock().toISOString(),
     })
     .where(eq(storyAttempt.id, attemptId));
@@ -79,6 +80,9 @@ export async function begin(
     return { kind: 'other', state: 'missing' };
   }
   const { attempt, step, mode } = row;
+  if (attempt.startedAt === null) {
+    throw new Error('a running attempt has no start time');
+  }
   return {
     kind: 'running',
     context: {
@@ -90,7 +94,7 @@ export async function begin(
       actorId: attempt.actorId,
       operationId: attempt.operationId,
       executionRef,
-      startDeadline: new Date(attempt.startDeadline),
+      startedAt: new Date(attempt.startedAt),
       capMicrousd: attempt.capMicrousd,
     },
   };

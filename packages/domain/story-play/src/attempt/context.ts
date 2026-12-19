@@ -19,7 +19,8 @@ export interface AttemptContext {
   readonly actorId: string;
   readonly operationId: string;
   readonly executionRef: string;
-  readonly startDeadline: Date;
+  /** When the attempt began running; its work deadline is `deadlineMs` after this (SP-197). */
+  readonly startedAt: Date;
   readonly capMicrousd: number;
 }
 

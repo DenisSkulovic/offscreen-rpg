@@ -169,6 +169,13 @@
       "when": 1797667818771,
       "tag": "0023_story_play_legacy_drop",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797670709639,
+      "tag": "0024_story_attempt_started_at",
+      "breakpoints": true
     }
   ]
 }
