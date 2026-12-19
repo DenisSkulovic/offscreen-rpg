@@ -1,9 +1,9 @@
 'use client';
 
 import { Alert, AlertDescription, Button } from '@offscreen/design-system';
-import type { StoryView } from '@offscreen/story-play/schemas';
-import { NOTICES, phaseText } from '../story-text';
+import { noticeText } from '../story-text';
 import type { Command } from '../use-command';
+import type { StoryView } from '../wire';
 
 export interface StoryAlertsProps {
   view: StoryView | undefined;
@@ -29,7 +29,7 @@ export function StoryAlerts({
       )
     );
   }
-  const notice = command.notice && NOTICES[command.notice];
+  const notice = command.notice && noticeText(command.notice);
   return (
     <>
       {failed && (
@@ -42,7 +42,6 @@ export function StoryAlerts({
           </AlertDescription>
         </Alert>
       )}
-      {view.phase === 'failed' && <p>{phaseText('failed')}</p>}
       {notice && (
         <Alert>
           <AlertDescription>{notice}</AlertDescription>

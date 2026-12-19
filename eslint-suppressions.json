@@ -814,17 +814,9 @@
       "count": 1
     }
   },
-  "packages/web/story-play/src/live/use-story-events.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "packages/web/story-play/src/queries.ts": {
-    "max-lines": {
-      "count": 1
-    },
     "max-params": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/web/story-play/src/screens/journal-screen.tsx": {
@@ -845,13 +837,13 @@
   },
   "packages/web/story-play/src/use-command.ts": {
     "complexity": {
-      "count": 2
+      "count": 1
     },
     "max-lines": {
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/web/story-workbench/src/components/agent-panel.tsx": {

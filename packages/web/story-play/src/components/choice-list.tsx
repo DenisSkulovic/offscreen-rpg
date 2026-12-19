@@ -1,44 +1,43 @@
 'use client';
 
 import { Button } from '@offscreen/design-system';
-import type { Publication } from '@offscreen/story-play/schemas';
 import type { Command } from '../use-command';
+import type { StoryView } from '../wire';
 import { PaidButton } from './paid-button';
 
 export interface ChoiceListProps {
-  publication: Publication;
-  /** Present only when the server offers a choice at this passage. */
-  expectedPublicationId?: string | undefined;
+  view: StoryView;
   command: Command;
-  storyId: string;
-  ownerTag: string;
 }
 
-export function ChoiceList({
-  publication,
-  expectedPublicationId,
-  command,
-  storyId,
-  ownerTag,
-}: ChoiceListProps) {
-  const open = expectedPublicationId === publication.id;
+/** Only an option of the current passage the story view offers a step for can be chosen. */
+export function ChoiceList({ view, command }: ChoiceListProps) {
+  const { passage, next } = view;
+  if (!passage) {
+    return null;
+  }
+  const open =
+    next !== null &&
+    !next.blocked &&
+    view.continuation === null &&
+    passage.chosen === undefined;
   return (
     <ul aria-label="What you can do" className="space-y-3">
-      {publication.offeredIntentions.map((intention) => (
-        <li key={`${publication.id}:${String(intention.ordinal)}`}>
+      {passage.options.map((option, index) => (
+        <li key={`${String(passage.number)}:${String(index)}`}>
           {open ? (
             <PaidButton
-              label={intention.label}
-              request={{
-                purpose: 'decision',
-                tuple: {
-                  expectedPublicationId: publication.id,
-                  optionOrdinal: intention.ordinal,
-                },
+              label={option.label}
+              maximum={next.maximum}
+              disabled={command.blocked}
+              onSend={() => {
+                command.send({
+                  kind: 'choose',
+                  passage: passage.number,
+                  option: index,
+                  maximum: next.maximum,
+                });
               }}
-              command={command}
-              storyId={storyId}
-              ownerTag={ownerTag}
             />
           ) : (
             <Button
@@ -46,8 +45,13 @@ export function ChoiceList({
               className="h-auto min-h-8 py-1 text-left whitespace-normal"
               disabled
             >
-              {intention.label}
+              {option.label}
             </Button>
+          )}
+          {option.risk && (
+            <span className="text-muted-foreground block text-xs">
+              {option.risk}
+            </span>
           )}
         </li>
       ))}
