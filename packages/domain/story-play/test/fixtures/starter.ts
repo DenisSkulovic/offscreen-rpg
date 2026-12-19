@@ -95,6 +95,7 @@ export function altered(
     inventionMaximum: { ...held.inventionMaximum },
     recommendedInvention: { ...held.recommendedInvention },
     locks: [...held.locks],
+    adjustments: [...held.adjustments],
     recommendedProfile: { ...held.recommendedProfile },
   };
   alter(value);

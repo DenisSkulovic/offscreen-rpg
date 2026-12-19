@@ -17,13 +17,17 @@ Prepare and validate the starter release deterministically, so that downstream o
 **Starter release.**
 
 - `readStarterRelease(dir)` reads a starter tree once and returns the release, or refuses the whole tree. There is no partial release. It refuses an invalid descriptor or body, an item with no inventory entry (`release-unrecorded`), an item whose computed digest differs from its inventory entry (`release-mismatch`), a listed inventory entry with no validated item of the same `(kind, key, version)` (`release-incomplete`; a delisted entry needs no files), a missing or symbolically linked `experiences/` directory, an experience whose key differs from its directory name, and any read the [source boundary](#invariants) refuses.
-- The release lists only `listed` templates and experiences, each with `key`, `version`, `digest`, `title` and `summary`; a template also carries its optional suggested profile key.
+- The release lists only `listed` templates and experiences, each with `key`, `version`, `digest`, `title` and `summary`; an experience also lists its `adjustments` (below); a template also carries its optional suggested profile key.
 - An exact pin `{key, version, digest}` resolves to the listed item with that identity, or to `stale`. An unknown key, another version, another digest or a delisted item is `stale`. Resolution is never by "latest" and never by key alone. `getTemplate(key)` returns a listed template's text for display beside its pin.
 - An item is withdrawn only by recording `listed: false`. Its pin then resolves `stale`; stories already created keep their own provenance and copies.
 
 **Templates.** A template is editable creative input for the participant's Story Prompt: key, version, title, summary, text and an optional suggested profile key. Its digest covers `[format, key, version, title, summary, bodyByteLength, bodySha256]`. The suggested profile key is a nonbinding hint outside the digest. The body is well-formed UTF-8, not blank and contains no NUL.
 
-**Prepared experiences.** A prepared experience is a complete authored composition that needs no world or rule package. It has `START.md`, ordered supporting documents under `documents/`, an opening passage with its offered intentions, a per-domain invention maximum and recommended invention, a preset name, locks, and the exact recommended Storyteller profile release `{key, sourceSequence, digest}`. Validation refuses a recommended invention above its maximum in any domain, an unknown preset, a named preset whose recommended invention differs from its expansion under the maximum (`custom` prescribes none), a duplicate lock and any lock other than `invention.<domain>`. Texts are UTF-8 with LF line endings, not blank and contain no NUL. The digest covers every authored field and byte, and `narrativeStartDigest` is exported so that a consumer can re-verify what it holds.
+**Prepared experiences.** A prepared experience is a complete authored composition that needs no world or rule package. It has `START.md`, ordered supporting documents under `documents/`, an opening passage with its offered intentions, a per-domain invention maximum and recommended invention, a preset name, locks, and the exact recommended Storyteller profile release `{key, sourceSequence, digest}`. Validation refuses a recommended invention above its maximum in any domain, an unknown preset, a named preset whose recommended invention differs from its expansion under the maximum (`custom` prescribes none), a duplicate lock and any lock other than `invention.<domain>`.
+
+**CPK-2** (for [SP-13](../story-play/REQUIREMENTS.md#starting-a-story)) A prepared experience states the customization it exposes as `adjustments`: a unique list drawn from `writer-settings` (the writer-facing overrides) and `invention.<domain>` (a story-level invention level for that domain, up to the experience's maximum). An experience exposes nothing by default; the list is required and may be empty. Validation refuses a domain that is both locked and adjustable and any other entry. The release lists the adjustments in the experience's summary and the prepared value carries them, and the summary also carries the recommended invention and the invention maximum, so that a consumer can offer exactly those adjustments and Story Play can refuse customization outside them.
+
+Texts are UTF-8 with LF line endings, not blank and contain no NUL. The digest covers every authored field and byte, and `narrativeStartDigest` is exported so that a consumer can re-verify what it holds.
 
 **Descriptor text and digest format.** Titles, summaries, document titles and offered intentions contain no NUL and no lone surrogate code unit. The v1 digests fix their field order, including the invention domain order `characters, places, groups, worldElements, history`, so a reordering of Stories' constants cannot change an existing digest.
 
@@ -55,23 +59,23 @@ Reading a release consumes bounded memory and file reads; every limit refuses on
 
 **Shared contractual limits** (owned elsewhere; this package must not exceed them):
 
-| Value | Limit | Owner |
-| --- | --- | --- |
-| Template text, `START.md` text | 24,000 units, the direction bound | [Stories](../stories/REQUIREMENTS.md#bounds), product requirement |
-| Release versions | 1 to 2,147,483,647 | Stories persistence (signed 32-bit `template_version`, `prepared_version`) |
-| Experience title | within the story title bound (1–200 code points) | [Stories](../stories/REQUIREMENTS.md#bounds) |
-| Locks | ≤ 16 | Stories policy |
+| Value                          | Limit                                            | Owner                                                                      |
+| ------------------------------ | ------------------------------------------------ | -------------------------------------------------------------------------- |
+| Template text, `START.md` text | 24,000 units, the direction bound                | [Stories](../stories/REQUIREMENTS.md#bounds), product requirement          |
+| Release versions               | 1 to 2,147,483,647                               | Stories persistence (signed 32-bit `template_version`, `prepared_version`) |
+| Experience title               | within the story title bound (1–200 code points) | [Stories](../stories/REQUIREMENTS.md#bounds)                               |
+| Locks                          | ≤ 16                                             | Stories policy                                                             |
 
 **Engineering policy** (adjustable here with evidence):
 
-| Value | Limit |
-| --- | --- |
-| Descriptors (`releases.json`, `templates.json`, each `experience.json`) | 64 KiB each |
-| Body file | 256 KiB |
-| Templates per catalogue | 1–64 |
-| Experience | 1–32 documents; 1–4 offered intentions (label ≤ 80, text ≤ 500) |
-| Titles, summaries, keys | title ≤ 160, summary ≤ 512; key `[a-z0-9-]{1,64}` |
-| Whole release | 32 MiB read in total; at most 64 experience directories |
+| Value                                                                   | Limit                                                           |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Descriptors (`releases.json`, `templates.json`, each `experience.json`) | 64 KiB each                                                     |
+| Body file                                                               | 256 KiB                                                         |
+| Templates per catalogue                                                 | 1–64                                                            |
+| Experience                                                              | 1–32 documents; 1–4 offered intentions (label ≤ 80, text ≤ 500) |
+| Titles, summaries, keys                                                 | title ≤ 160, summary ≤ 512; key `[a-z0-9-]{1,64}`               |
+| Whole release                                                           | 32 MiB read in total; at most 64 experience directories         |
 
 Every read is charged its actual bytes and is never allowed past the smaller of its own limit and the release's remaining budget. A read allocates its file's opened size plus one byte and refuses a file whose size changes while it is read. Experience directories are enumerated as a stream and refused at the 65th. The current release is 72 KiB on disk with five templates and one experience; those counts are content choices, not product limits.
 
@@ -91,24 +95,24 @@ Not required at all: a CMS, a database-backed catalogue, user-authored templates
 
 ## Source layout
 
-| Path | Responsibility |
-| --- | --- |
-| `src/starter-release/` | Inventory rule, the release reader and the inventory history comparison |
-| `src/starter-templates/` | Template catalogue and digest |
-| `src/narrative-start/` | Prepared experience schema, validation and digest |
-| `src/shared/` | Bounded source reads and the shared key, version, hash and descriptor-text schemas |
-| `scripts/verify-history.mjs` | `verify:history`, the explicit inventory history check |
+| Path                         | Responsibility                                                                     |
+| ---------------------------- | ---------------------------------------------------------------------------------- |
+| `src/starter-release/`       | Inventory rule, the release reader and the inventory history comparison            |
+| `src/starter-templates/`     | Template catalogue and digest                                                      |
+| `src/narrative-start/`       | Prepared experience schema, validation and digest                                  |
+| `src/shared/`                | Bounded source reads and the shared key, version, hash and descriptor-text schemas |
+| `scripts/verify-history.mjs` | `verify:history`, the explicit inventory history check                             |
 
 Runtime dependencies: `zod` and `@offscreen/stories`, through its browser-safe `./schemas` entry only.
 
 ## Public API and consumers
 
-| Export | Consumer |
-| --- | --- |
-| `readStarterRelease`, `StarterRelease`, `StarterPin` | API boot and catalogue; Story Play quote, launch and prepared publication |
-| `narrativeStartDigest`, `PreparedNarrativeStart` | Story Play re-verification (`publication/verify-prepared.ts`) and its test fixtures |
-| `PinResolution`, `TemplateSummary`, `ExperienceSummary`, `PreparedTemplate`, `PreparedNarrativeDocument` | The shape of `StarterRelease` |
-| `StarterReleaseError`, `StarterReleaseErrorCode` | The refusal contract (`release-unrecorded`, `release-mismatch`, `release-incomplete`); the API fails its boot on it |
+| Export                                                                                                   | Consumer                                                                                                            |
+| -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `readStarterRelease`, `StarterRelease`, `StarterPin`                                                     | API boot and catalogue; Story Play quote, launch and prepared publication                                           |
+| `narrativeStartDigest`, `PreparedNarrativeStart`                                                         | Story Play re-verification (`publication/verify-prepared.ts`) and its test fixtures                                 |
+| `PinResolution`, `TemplateSummary`, `ExperienceSummary`, `PreparedTemplate`, `PreparedNarrativeDocument` | The shape of `StarterRelease`                                                                                       |
+| `StarterReleaseError`, `StarterReleaseErrorCode`                                                         | The refusal contract (`release-unrecorded`, `release-mismatch`, `release-incomplete`); the API fails its boot on it |
 
 The release-owned data and summaries are deeply frozen once, before the release is exposed, and typed `readonly`. The `{ status, value }` wrapper a resolution returns is fresh on each call and not frozen; changing it cannot change the held release data. Package tests import internal modules from `dist` directly.
 

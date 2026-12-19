@@ -2,6 +2,7 @@ import {
   INVENTION_DOMAINS,
   INVENTION_LEVELS,
   INVENTION_PRESETS,
+  inventionSchema,
 } from '@offscreen/stories/schemas';
 import {
   profilePinSchema,
@@ -60,6 +61,13 @@ export type CatalogueTemplates = z.infer<typeof catalogueTemplatesSchema>;
 
 /** `200` of `GET /starter/experiences`. */
 export const catalogueExperiencesSchema = z.strictObject({
-  items: z.array(z.strictObject(starterSummary)),
+  items: z.array(
+    z.strictObject({
+      ...starterSummary,
+      adjustments: z.array(z.string()),
+      recommendedInvention: inventionSchema,
+      inventionMaximum: inventionSchema,
+    }),
+  ),
 });
 export type CatalogueExperiences = z.infer<typeof catalogueExperiencesSchema>;

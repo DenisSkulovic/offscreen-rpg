@@ -11,6 +11,7 @@ import { publishPrepared } from '../publication/publish-prepared.js';
 import { storySetting } from '../db/tables/progression.js';
 import type { StartInput } from '../schemas/shapes.js';
 import { requireModeOffered } from './admit.js';
+import { customizationOffered } from './offered.js';
 import { afterCommit, runPlain } from './run.js';
 import {
   replayOf,
@@ -139,6 +140,12 @@ async function body(tx: Tx, request: Request): Promise<Result<Started>> {
     return refuse('experience_unavailable');
   }
   const experience = found.value;
+  if (
+    source.customization !== undefined &&
+    !customizationOffered(experience, source.customization)
+  ) {
+    return refuse('customization_not_offered');
+  }
   return await create(tx, config, actor, {
     input,
     experience,

@@ -49,7 +49,7 @@ test('the Bell release verifies to the exact reviewed bytes and three intentions
   assert.equal(verified.start, bellText('START.md'));
   assert.deepEqual(
     [verified.release.key, verified.release.version, verified.release.digest],
-    ['bell-beneath-the-tide', '1', pin.digest],
+    ['bell-beneath-the-tide', '2', pin.digest],
   );
   assert.deepEqual(verified.release.passage, {
     path: 'passages/0001.md',

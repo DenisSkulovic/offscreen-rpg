@@ -55,6 +55,21 @@ beforeEach(() => {
             digest: 'abc',
             title: 'Tides',
             summary: 'A tide story',
+            adjustments: ['invention.places'],
+            recommendedInvention: {
+              characters: 'reference-only',
+              places: 'reference-only',
+              groups: 'reference-only',
+              worldElements: 'reference-only',
+              history: 'reference-only',
+            },
+            inventionMaximum: {
+              characters: 'broad',
+              places: 'compatible-additions',
+              groups: 'broad',
+              worldElements: 'broad',
+              history: 'broad',
+            },
           },
         ],
       }),
@@ -348,6 +363,45 @@ describe('Beginning a story', () => {
       source: {
         kind: 'prepared',
         pin: JSON.stringify({ key: 'tides', version: 1, digest: 'abc' }),
+      },
+    });
+    expect(posts[0]).not.toHaveProperty('source.customization');
+  });
+
+  it('STW-13 a prepared experience offers exactly the adjustments it exposes and sends only a changed level', async () => {
+    server.use(
+      http.post('*/api/stories', async ({ request }) => {
+        posts.push(await request.json());
+        return HttpResponse.json(playable);
+      }),
+    );
+    const user = userEvent.setup();
+    show();
+    await user.click(await screen.findByRole('radio', { name: /Tides/ }));
+    expect(screen.getByRole('combobox', { name: 'Places' })).toBeVisible();
+    expect(screen.queryByRole('combobox', { name: 'Characters' })).toBeNull();
+    await user.click(screen.getByRole('combobox', { name: 'Places' }));
+    expect(
+      screen.queryByRole('option', { name: 'broad' }),
+    ).not.toBeInTheDocument();
+    await user.click(
+      await screen.findByRole('option', { name: 'compatible-additions' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Play' }));
+    await waitFor(() => {
+      expect(posts).toHaveLength(1);
+    });
+    expect(posts[0]).toMatchObject({
+      source: {
+        kind: 'prepared',
+        customization: {
+          overrides: {},
+          inventionPreset: 'custom',
+          invention: {
+            characters: 'reference-only',
+            places: 'compatible-additions',
+          },
+        },
       },
     });
   });

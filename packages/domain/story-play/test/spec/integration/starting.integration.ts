@@ -286,7 +286,10 @@ describe('starting a story', () => {
 
   it('SP-13 a customization within the invention ceiling and the locks is accepted; one over the ceiling or against a lock is refused with nothing created', async () => {
     // The Bell experience: ceiling places 'compatible-additions', recommended history 'compatible-additions'.
-    const pin = h.preparedPin({ locks: ['invention.history'] });
+    const pin = h.preparedPin({
+      locks: ['invention.history'],
+      adjustments: ['invention.characters', 'invention.places'],
+    });
     const recommended = {
       characters: 'compatible-additions',
       places: 'reference-only',
@@ -311,6 +314,36 @@ describe('starting a story', () => {
     const overCeiling = custom({ ...recommended, places: 'broad' });
     const againstLock = custom({ ...recommended, history: 'broad' });
     for (const refused of [overCeiling, againstLock]) {
+      assert.deepEqual(
+        await keepsNothing(h, () =>
+          h.play.start(other, preparedStart(h, pin, refused)),
+        ),
+        { refused: 'customization_not_offered' },
+      );
+    }
+    assert.equal(await storyCount(h, other), 0);
+  });
+
+  it('SP-13 a customization the experience does not expose is refused with customization_not_offered and nothing created', async () => {
+    const pin = h.preparedPin({ adjustments: ['invention.characters'] });
+    const other = await h.participant();
+    const groups = {
+      overrides: {},
+      invention: {
+        characters: 'compatible-additions',
+        places: 'reference-only',
+        groups: 'compatible-additions',
+        worldElements: 'reference-only',
+        history: 'compatible-additions',
+      },
+      inventionPreset: 'custom',
+    } satisfies Customization;
+    const tone = {
+      ...groups,
+      invention: { ...groups.invention, groups: 'reference-only' },
+      overrides: { tone: { tags: ['wry'] } },
+    } satisfies Customization;
+    for (const refused of [groups, tone]) {
       assert.deepEqual(
         await keepsNothing(h, () =>
           h.play.start(other, preparedStart(h, pin, refused)),

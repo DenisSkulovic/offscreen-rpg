@@ -33,6 +33,16 @@ const lockSchema = z
     error: 'Unsupported narrative-start lock',
   });
 
+/** What a participant may adjust before the story starts (CPK-2). */
+const adjustmentSchema = z
+  .string()
+  .regex(
+    new RegExp(
+      `^(writer-settings|invention\\.(${INVENTION_DOMAINS.join('|')}))$`,
+    ),
+    { error: 'Unsupported narrative-start adjustment' },
+  );
+
 const narrativeStartFormat = 'offscreen.narrative-start.v1';
 
 export const experienceDescriptorSchema = z
@@ -67,6 +77,7 @@ export const experienceDescriptorSchema = z
     inventionMaximum: inventionSchema,
     recommendedInvention: inventionSchema,
     inventionPreset: z.enum(INVENTION_PRESETS),
+    adjustments: z.array(adjustmentSchema).max(INVENTION_DOMAINS.length + 1),
     locks: z.array(lockSchema).max(CREATIVE_SETTINGS_LIMITS.locks),
     recommendedProfile: z.strictObject({
       key: starterKeySchema,
@@ -80,6 +91,13 @@ export const experienceDescriptorSchema = z
       value.documents.length,
     { error: 'Narrative-start document paths must be unique' },
   )
+  .refine(
+    (value) => new Set(value.adjustments).size === value.adjustments.length,
+    { error: 'Narrative-start adjustments must be unique' },
+  )
+  .refine((value) => value.adjustments.every((a) => !value.locks.includes(a)), {
+    error: 'A locked invention domain cannot be adjustable',
+  })
   .refine((value) => new Set(value.locks).size === value.locks.length, {
     error: 'Narrative-start locks must be unique',
   });

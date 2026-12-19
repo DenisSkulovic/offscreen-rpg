@@ -207,6 +207,8 @@ export interface Harness {
     readonly stale?: boolean;
     /** Invention locks of the experience (`invention.<domain>`); the customization may not change them (SP-13). */
     readonly locks?: readonly string[];
+    /** The adjustments the experience exposes; the reviewed experience's own when absent (SP-13). */
+    readonly adjustments?: readonly string[];
   }): string;
   /** Publishes a new revision of the story's profile instructions or route after admission (SP-52). */
   reviseProfile(storyId: string): Promise<void>;
@@ -539,7 +541,11 @@ async function newParticipant(
 
 /** A starter release whose experience can be revised and whose locks are set by `preparedPin`. */
 function harnessRelease(base: StarterRelease, unpublishedNovelist: boolean) {
-  const state = { revision: 0, locks: [] as readonly string[] };
+  const state = {
+    revision: 0,
+    locks: [] as readonly string[],
+    adjustments: undefined as readonly string[] | undefined,
+  };
   const [summary] = base.listExperiences();
   if (summary === undefined) {
     throw new Error('the starter release lists no experience');
@@ -586,6 +592,7 @@ function harnessRelease(base: StarterRelease, unpublishedNovelist: boolean) {
                 passage: `${held.opening.passage} (revised ${String(state.revision)})`,
               },
         locks: state.locks,
+        adjustments: state.adjustments ?? held.adjustments,
         // `withoutNovelist` names a digest nothing published.
         recommendedProfile: unpublishedNovelist
           ? { ...held.recommendedProfile, digest: '0'.repeat(64) }
@@ -932,6 +939,7 @@ export async function provision(
       },
       preparedPin(pinOptions) {
         starter.state.locks = pinOptions?.locks ?? [];
+        starter.state.adjustments = pinOptions?.adjustments;
         const pin = starter.current();
         return JSON.stringify(
           pinOptions?.stale === true ? { ...pin, digest: '0'.repeat(64) } : pin,
