@@ -2,7 +2,7 @@
 
 **Type:** Feature
 **State:** Proposed
-**Blocked:** T01's generated migration waits until Entitlements' `0024` is on `main`, merged into the integration branch. It is not on `main` as of 2026-12-20 (`origin/main` `95c26786b` ends at `0023`). Usage's metering migration may come first; the epic's numbering rule applies.
+**Blocked:** no. Entitlements' `0024` is on `main` at `e69993282` (verified 2026-12-20), and `0025` is unclaimed. T01 merges `main` into the integration branch before generating migration N, which takes the next free number at that moment under the epic's numbering rule.
 **Parent:** [TP-E1](../EPIC.md)
 **Target branch:** `implementation/text-persistence`
 **Selected by:** not selected
@@ -27,7 +27,7 @@
 
 Order: T01 → T02. Shared: migration N, its snapshot, the baseline fixture and the lockfile → T01.
 
-### T01 | Tables, migration N and the database guards | Ready (generation blocked)
+### T01 | Tables, migration N and the database guards | Ready
 
 - **Before `0024` lands:** the schema module, the `./db` entry, the registry entry and the guard and grant SQL as text, with their tests runnable against a locally generated, uncommitted migration.
 - **After:** generate migration N on top, append the hand-written SQL and regenerate the baseline fixture.
