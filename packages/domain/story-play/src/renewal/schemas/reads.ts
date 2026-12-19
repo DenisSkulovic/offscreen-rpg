@@ -48,17 +48,42 @@ export const libraryHistorySchema = z.array(
 );
 export type LibraryHistory = z.infer<typeof libraryHistorySchema>;
 
+const coverageSchema = z.enum(['recorded', 'not applicable']);
+const diffSchema = z
+  .array(
+    z.strictObject({
+      kind: z.enum(['same', 'added', 'removed']),
+      line: z.string(),
+    }),
+  )
+  .nullable();
+
 export const inspectionStepsSchema = z.array(
   z.strictObject({
     stepId: z.string(),
+    configuration: z.strictObject({
+      revision: z.number().int(),
+      profile: z
+        .strictObject({ id: z.string(), revision: z.number().int() })
+        .nullable(),
+      settings: z.record(z.string(), z.unknown()),
+    }),
+    passage: z.number().int().nullable(),
     attempts: z.array(
       z.strictObject({
         attemptId: z.string(),
         state: z.string(),
+        failure: z.string().nullable(),
+        coverage: z.strictObject({
+          calls: coverageSchema,
+          toolCalls: coverageSchema,
+        }),
         calls: z.array(
           z.strictObject({
             input: z.string(),
+            inputContent: contentSchema,
             output: z.string().nullable(),
+            outputContent: contentSchema.nullable(),
           }),
         ),
         toolCalls: z.array(
@@ -78,8 +103,43 @@ export const inspectionStepsSchema = z.array(
         path: z.string(),
         revision: z.number().int(),
         text: z.string(),
+        content: contentSchema,
+        diff: diffSchema,
       }),
     ),
   }),
 );
 export type InspectionSteps = z.infer<typeof inspectionStepsSchema>;
+
+export const publishedChangesSchema = z.strictObject({
+  items: z.array(
+    z.strictObject({
+      documentId: z.string(),
+      kind: z.enum(['added', 'removed', 'replaced']),
+      before: z.string().nullable(),
+      after: z.string().nullable(),
+    }),
+  ),
+  next: z.string().optional(),
+});
+export type PublishedChangesPage = z.infer<typeof publishedChangesSchema>;
+
+/** One server-sent event of the development stream (SP-148). */
+export const inspectionEventSchema = z.discriminatedUnion('type', [
+  z.strictObject({
+    type: z.literal('ready'),
+    storyId: z.string(),
+    developerId: z.string(),
+  }),
+  z.strictObject({ type: z.literal('changed') }),
+]);
+export type InspectionEventData = z.infer<typeof inspectionEventSchema>;
+
+/** One preview batch of the development stream (SP-149). */
+export const previewBatchSchema = z.strictObject({
+  attemptId: z.string(),
+  from: z.number().int(),
+  to: z.number().int(),
+  text: z.string(),
+});
+export type PreviewBatchData = z.infer<typeof previewBatchSchema>;

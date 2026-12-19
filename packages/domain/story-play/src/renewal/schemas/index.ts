@@ -26,16 +26,22 @@ export type {
   StepState,
 } from './shapes.js';
 export {
+  inspectionEventSchema,
   inspectionStepsSchema,
   libraryDocumentSchema,
   libraryHistorySchema,
   libraryPageSchema,
   passageSummaryPageSchema,
+  previewBatchSchema,
+  publishedChangesSchema,
 } from './reads.js';
 export type {
+  InspectionEventData,
   InspectionSteps,
   LibraryDocument,
   LibraryHistory,
   LibraryPage,
   PassageSummaryPage,
+  PreviewBatchData,
+  PublishedChangesPage,
 } from './reads.js';

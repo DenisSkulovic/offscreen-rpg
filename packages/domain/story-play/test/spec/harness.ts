@@ -1167,6 +1167,7 @@ export async function provision(
           deployment: options.deployment ?? 'development',
           allowlist: [developer.userId],
           previews,
+          changes: inspectionEntry.createChangeHub(),
         });
       },
       audits: async () =>

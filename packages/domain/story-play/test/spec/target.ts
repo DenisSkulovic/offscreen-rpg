@@ -318,14 +318,31 @@ export const STORYTELLER_TOOLS = [
 export type StorytellerTool = (typeof STORYTELLER_TOOLS)[number];
 
 /** Development inspection (SP-140 to SP-143); exists only in the development deployment. */
+export interface DiffLine {
+  readonly kind: 'same' | 'added' | 'removed';
+  readonly line: string;
+}
 export interface InspectionStep {
   readonly stepId: string;
+  readonly configuration: {
+    readonly revision: number;
+    readonly profile: { readonly id: string; readonly revision: number } | null;
+    readonly settings: Readonly<Record<string, unknown>>;
+  };
+  readonly passage: number | null;
   readonly attempts: readonly {
     readonly attemptId: string;
     readonly state: string;
+    readonly failure: string | null;
+    readonly coverage: {
+      readonly calls: 'recorded' | 'not applicable';
+      readonly toolCalls: 'recorded' | 'not applicable';
+    };
     readonly calls: readonly {
       readonly input: string;
+      readonly inputContent: ContentState;
       readonly output: string | null;
+      readonly outputContent: ContentState | null;
     }[];
     readonly toolCalls: readonly {
       readonly name: string;
@@ -342,7 +359,35 @@ export interface InspectionStep {
     readonly path: string;
     readonly revision: number;
     readonly text: string;
+    readonly content: ContentState;
+    readonly diff: readonly DiffLine[] | null;
   }[];
+}
+export interface PreviewBatch {
+  readonly from: number;
+  readonly to: number;
+  readonly text: string;
+}
+export interface PublishedChanges {
+  readonly items: readonly {
+    readonly documentId: string;
+    readonly kind: 'added' | 'removed' | 'replaced';
+    readonly before: string | null;
+    readonly after: string | null;
+  }[];
+  readonly next?: string;
+}
+export type InspectionEvent =
+  | {
+      readonly type: 'ready';
+      readonly storyId: string;
+      readonly developerId: string;
+    }
+  | { readonly type: 'changed' };
+export interface ChangeHub {
+  announce(storyId: string): void;
+  announceAll(): void;
+  subscribe(storyId: string, signal: AbortSignal): AsyncIterable<void>;
 }
 export interface Inspection {
   listSteps(
@@ -353,7 +398,18 @@ export interface Inspection {
     developer: Actor,
     attemptId: string,
     signal: AbortSignal,
-  ): Promise<Result<AsyncIterable<string>>>;
+  ): Promise<Result<AsyncIterable<PreviewBatch>>>;
+  listChanges(
+    developer: Actor,
+    storyId: string,
+    passage: number,
+    cursor?: string,
+  ): Promise<Result<PublishedChanges>>;
+  events(
+    developer: Actor,
+    storyId: string,
+    signal: AbortSignal,
+  ): Promise<Result<AsyncIterable<InspectionEvent>>>;
 }
 export interface InspectionConfig {
   readonly db: Db;
@@ -361,6 +417,7 @@ export interface InspectionConfig {
   readonly allowlist: readonly string[];
   /** Where attempts report previews (the hub of `createPreviewHub`). */
   readonly previews: PreviewHub;
+  readonly changes: ChangeHub;
 }
 /** The in-process delivery of live previews to inspectors. */
 export interface PreviewHub {
@@ -369,7 +426,7 @@ export interface PreviewHub {
     attemptId: string,
     signal: AbortSignal,
     permit: () => Promise<boolean>,
-  ): AsyncIterable<string>;
+  ): AsyncIterable<PreviewBatch>;
 }
 
 interface RootEntry {
@@ -394,6 +451,7 @@ const NOT_BUILT =
 interface InspectionEntry {
   readonly createInspection: (config: InspectionConfig) => Inspection | null;
   readonly createPreviewHub: () => PreviewHub;
+  readonly createChangeHub: () => ChangeHub;
 }
 
 function provides<T extends object>(
@@ -418,7 +476,11 @@ export async function loadStoryPlay(): Promise<RootEntry> {
 export async function loadInspection(): Promise<InspectionEntry> {
   const entry: object = await import('../../src/renewal/inspection/index.js');
   if (
-    !provides<InspectionEntry>(entry, ['createInspection', 'createPreviewHub'])
+    !provides<InspectionEntry>(entry, [
+      'createInspection',
+      'createPreviewHub',
+      'createChangeHub',
+    ])
   ) {
     throw new Error(NOT_BUILT);
   }
