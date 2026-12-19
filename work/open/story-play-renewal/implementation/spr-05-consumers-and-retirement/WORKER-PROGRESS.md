@@ -15,5 +15,6 @@ Built, one commit each, requirements first:
 - Chart: `starterContentDir` (default `/app/content/starter`) is set on the API and the Worker (WL-20, chart test). The application images do not carry `content/starter`, and there is no Worker image file: marked not built in WL-20.
 
 ## Open
+
 - Preview needs a preview ACL user on both sides if ever enabled; launchers keep previews off.
 - Release environment values: nothing written under `infra/environments/release/`; a release must supply the content directory through the image or a volume.
