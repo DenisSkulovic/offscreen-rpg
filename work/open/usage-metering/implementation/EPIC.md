@@ -6,7 +6,7 @@ Builds the [baselined USG-D02 increment](../PROPOSAL.md): the `(not built)` stat
 
 **Standing:** planned 2026-12-19; [plan review 01](../reviews/plan-review-01.md) approved USG-D02-01 with conditions and requested changes for 02 to 05; [re-review 02](../reviews/plan-review-02.md) approved the revision with four conditions, all applied (P02-H01 inspection read, P02-M01 recorded greps in 03, P02-M02 admission time beyond admission, P02-M03 changed signatures recorded by 02). Selected by the owner on 2026-12-20 (issues 02 to 05), with the instruction that no existing database is reset. USG-D02-01 is Done and lands on `main` with the baseline.
 
-**Branch:** USG-D02-01 merges to `main` with the baseline (its tests are expected failures, so `main` stays green). Selecting the epic cuts the integration branch `implementation/usage-metering` from that `main`; 02 to 05 merge into it, and the integrator joins it to `main` at final acceptance.
+**Branch:** integration branch `implementation/usage-metering`, cut 2026-12-20 from `main` 95c26786b (the landed baseline, specification tests and this plan); worktree `../offscreen-rpg-usg-metering-int`. 02 to 05 merge into it with `--no-ff`; the integrator joins it to `main` at final acceptance. USG-D02-01 landed on `main` as 95c26786b.
 
 **Done:** every `(not built)` mark of the increment is removed and its test passes at its level; every row of the [verification table](#verification-owners) passes or is NOT RUN with the reason and the owner's decision; `usage_total` and the old totals code are gone.
 
