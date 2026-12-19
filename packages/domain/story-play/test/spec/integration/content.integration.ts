@@ -5,9 +5,9 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
 import { Client } from 'pg';
-import { eraseStoryTexts } from '../../../src/renewal/content/erase.js';
-import { readTexts } from '../../../src/renewal/content/read.js';
-import { prepareText, putText } from '../../../src/renewal/content/write.js';
+import { eraseStoryTexts } from '../../../src/content/erase.js';
+import { readTexts } from '../../../src/content/read.js';
+import { prepareText, putText } from '../../../src/content/write.js';
 import { provision, type StoryPlayFixture } from '../../fixtures/postgres.js';
 import { seedStory } from '../../fixtures/rows.js';
 

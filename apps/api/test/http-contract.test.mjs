@@ -7,7 +7,7 @@ import { createAuth, deriveOwnerTag } from '@offscreen/authn';
 import { spawnSync } from 'node:child_process';
 import process from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
-import { PlayerStreamLimitError } from '@offscreen/story-play/progress';
+import { SubscriptionLimitReached } from '@offscreen/story-play';
 import { createApp } from '../dist/src/app.js';
 import { shutDownGracefully } from '../dist/src/bootstrap/process-lifecycle.js';
 import { buildAppModule } from '../dist/src/app.module.js';
@@ -422,7 +422,7 @@ test("API-66 API-45 a stream refused at Story Play's stream limit is a 429 with 
     {
       collectionOperations: {
         listCollections: async () => {
-          throw new PlayerStreamLimitError();
+          throw new SubscriptionLimitReached();
         },
       },
     },

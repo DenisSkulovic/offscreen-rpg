@@ -5,7 +5,7 @@ import {
   startInputSchema,
   startOfferSchema,
   storySummarySchema,
-} from '../../../src/renewal/schemas/index.js';
+} from '../../../src/schemas/index.js';
 
 const base = {
   clientKey: 'k',

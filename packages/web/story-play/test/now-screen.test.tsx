@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NowScreen } from '../src/screens/now-screen';
-import type { StoryView } from '@offscreen/story-play/renewal/schemas';
+import type { StoryView } from '@offscreen/story-play/schemas';
 import {
   API,
   FakeEventSource,

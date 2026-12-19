@@ -1,12 +1,12 @@
 // Runs this process's one role and records its lifecycle. Loaded after telemetry has started.
 import { createLogger, type Logger } from '@offscreen/observability';
-import type { ActivityReport } from '@offscreen/story-play/activities';
 import { ConfigurationError, readWorkerConfig } from './config/env.schema.js';
 import { createStoryPlayRole } from './roles/story-play.js';
 import { runTemporalWorker } from './transports/temporal.js';
 import { currentUnit } from './units.js';
 
 type RoleLog = (message: string, error?: unknown) => void;
+type ActivityReport = { readonly event: string; readonly activity: string };
 type ReportActivity = (report: ActivityReport) => void;
 
 /** The role's own messages that are logged as written. Any other becomes `worker diagnostic`. */
@@ -38,7 +38,7 @@ async function runRole(
 
 /**
  * Resolves to whether the workload succeeded. Log records are exported, so they hold only
- * fixed text and the fields of an `ActivityReport`: nothing from an error.
+ * fixed text and the fields of an activity report: nothing from an error.
  */
 export async function hostWorker(
   logger: Logger,

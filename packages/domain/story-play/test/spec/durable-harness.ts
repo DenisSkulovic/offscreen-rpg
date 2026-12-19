@@ -12,7 +12,7 @@ import {
   createRecoveryActivities,
   lookupExecutionWith,
   startAttemptWith,
-} from '../../src/renewal/worker/index.js';
+} from '../../src/worker/index.js';
 import {
   provision,
   type AttemptEnd,

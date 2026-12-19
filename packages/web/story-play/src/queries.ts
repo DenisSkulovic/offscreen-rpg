@@ -11,7 +11,7 @@ import {
   type Passage,
   type StoryView,
   storyViewSchema,
-} from '@offscreen/story-play/renewal/schemas';
+} from '@offscreen/story-play/schemas';
 import { acknowledgementSchema, problemSchema } from './wire';
 
 interface CallOptions {

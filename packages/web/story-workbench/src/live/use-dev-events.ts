@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import {
   type InspectionFrame,
   inspectionFrameSchema,
-} from '@offscreen/story-play/renewal/schemas';
+} from '@offscreen/story-play/schemas';
 import { devKeys, startRead } from '../queries';
 
 export type DevConnection = 'connecting' | 'live' | 'unavailable';

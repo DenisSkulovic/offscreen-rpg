@@ -2,8 +2,8 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import type {
   InspectionEvent,
   PreviewBatch,
-} from '@offscreen/story-play/renewal/inspection';
-import type { InspectionFrame } from '@offscreen/story-play/renewal/schemas';
+} from '@offscreen/story-play/inspection';
+import type { InspectionFrame } from '@offscreen/story-play/schemas';
 
 export const HEARTBEAT_MS = 15_000;
 

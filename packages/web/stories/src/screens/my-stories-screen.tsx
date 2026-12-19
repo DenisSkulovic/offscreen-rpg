@@ -8,10 +8,7 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from '@offscreen/design-system';
-import type {
-  StoryPage,
-  StorySummary,
-} from '@offscreen/story-play/renewal/schemas';
+import type { StoryPage, StorySummary } from '@offscreen/story-play/schemas';
 import { ReadFailure, readAgain } from '../components/read-failure';
 import { StoriesPage } from '../components/stories-page';
 import { StoriesSkeleton } from '../components/stories-skeleton';

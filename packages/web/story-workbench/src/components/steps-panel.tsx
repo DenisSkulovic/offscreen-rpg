@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { InspectionSteps } from '@offscreen/story-play/renewal/schemas';
+import type { InspectionSteps } from '@offscreen/story-play/schemas';
 import { Badge, Label } from '@offscreen/design-system';
 import type { DevConnection, Preview } from '../live/use-dev-events';
 import { ReadFailed } from './read-state';

@@ -1,5 +1,5 @@
 import type { StarterRelease } from '@offscreen/content-packages';
-import type { StoryPlay } from '@offscreen/story-play/renewal';
+import type { StoryPlay } from '@offscreen/story-play';
 import type { DevInspection } from '../dev-stories/dev-stories.providers.js';
 
 export const STORY_PLAY = Symbol('STORY_PLAY');

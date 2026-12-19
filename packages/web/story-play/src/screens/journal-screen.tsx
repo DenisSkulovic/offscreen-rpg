@@ -1,6 +1,6 @@
 'use client';
 
-import type { Option } from '@offscreen/story-play/renewal/schemas';
+import type { Option } from '@offscreen/story-play/schemas';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { Button, Skeleton } from '@offscreen/design-system';

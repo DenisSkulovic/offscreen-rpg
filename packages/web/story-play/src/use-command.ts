@@ -20,10 +20,7 @@ import {
 } from './queries';
 import { abortSignalOf } from './abort-signal-of';
 import { pointerKey } from './command-record-key';
-import {
-  microusdSchema,
-  type StoryView,
-} from '@offscreen/story-play/renewal/schemas';
+import { microusdSchema, type StoryView } from '@offscreen/story-play/schemas';
 
 /**
  * A sent command whose outcome is not known yet: its kind, story, the passage and option it

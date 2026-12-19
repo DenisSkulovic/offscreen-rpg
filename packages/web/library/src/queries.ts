@@ -5,7 +5,7 @@ import {
   libraryHistorySchema,
   libraryPageSchema,
   passagePageSchema,
-} from '@offscreen/story-play/renewal/schemas';
+} from '@offscreen/story-play/schemas';
 import { ApiError, requestJson, type JsonParser } from '@offscreen/web-http';
 import type { OpenDocument } from './address';
 

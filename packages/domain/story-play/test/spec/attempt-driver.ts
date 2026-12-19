@@ -17,8 +17,8 @@ import {
   type AttemptDeps,
   type AttemptEnd as ProductEnd,
   type RecoveryRun,
-} from '../../src/renewal/attempt/index.js';
-import type { StoryPlayConfig } from '../../src/renewal/commands/shared.js';
+} from '../../src/attempt/index.js';
+import type { StoryPlayConfig } from '../../src/commands/shared.js';
 import {
   newStoryteller,
   register,
@@ -55,7 +55,7 @@ interface RecoveryEntry {
 }
 
 const NOT_BUILT = 'not built: the attempt recovery does not exist yet';
-const RECOVERY = '../../src/renewal/attempt/index.js';
+const RECOVERY = '../../src/attempt/index.js';
 
 async function loadRecovery(): Promise<RecoveryEntry> {
   // A variable specifier: recovery is T04's and may not exist while this file is typechecked.

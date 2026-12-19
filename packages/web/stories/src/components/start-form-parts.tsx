@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Button, Checkbox, Label } from '@offscreen/design-system';
 import type { CatalogueProfiles } from '@offscreen/story-play/schemas';
-import type { StartOffer } from '@offscreen/story-play/renewal/schemas';
+import type { StartOffer } from '@offscreen/story-play/schemas';
 import { formatMicrousd, maximumText } from './money';
 import { ProfileSelect } from './profile-select';
 import { TEXT_LINK } from './link-styles';

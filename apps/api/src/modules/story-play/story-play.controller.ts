@@ -10,7 +10,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import type { StoryPlay } from '@offscreen/story-play/renewal';
+import type { StoryPlay } from '@offscreen/story-play';
 import { traceOperation } from '../../bootstrap/operation-tracing.js';
 import { RefusalError } from '../../http/refusal-codes.js';
 import { StoryWork } from '../../http/rate-limit.js';

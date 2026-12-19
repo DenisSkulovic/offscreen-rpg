@@ -7,68 +7,33 @@
       "types": "./dist/src/index.d.ts",
       "default": "./dist/src/index.js"
     },
-    "./commands": {
-      "types": "./dist/src/commands/index.d.ts",
-      "default": "./dist/src/commands/index.js"
-    },
-    "./execution": {
-      "types": "./dist/src/execution/index.d.ts",
-      "default": "./dist/src/execution/index.js"
-    },
-    "./activities": {
-      "types": "./dist/src/activities/index.d.ts",
-      "default": "./dist/src/activities/index.js"
-    },
-    "./workflows": {
-      "types": "./dist/src/workflows/index.d.ts",
-      "default": "./dist/src/workflows/index.js"
-    },
-    "./worker": {
-      "types": "./dist/src/renewal/worker/index.d.ts",
-      "default": "./dist/src/renewal/worker/index.js"
-    },
-    "./renewal": {
-      "types": "./dist/src/renewal/index.d.ts",
-      "default": "./dist/src/renewal/index.js"
-    },
-    "./renewal/inspection": {
-      "types": "./dist/src/renewal/inspection/index.d.ts",
-      "default": "./dist/src/renewal/inspection/index.js"
-    },
     "./db": {
       "types": "./dist/src/db/tables/index.d.ts",
       "default": "./dist/src/db/tables/index.js"
     },
-    "./reads": {
-      "types": "./dist/src/reads/index.d.ts",
-      "default": "./dist/src/reads/index.js"
+    "./inspection": {
+      "types": "./dist/src/inspection/index.d.ts",
+      "default": "./dist/src/inspection/index.js"
     },
     "./schemas": {
       "types": "./dist/src/schemas/index.d.ts",
       "default": "./dist/src/schemas/index.js"
     },
-    "./renewal/schemas": {
-      "types": "./dist/src/renewal/schemas/index.d.ts",
-      "default": "./dist/src/renewal/schemas/index.js"
+    "./worker": {
+      "types": "./dist/src/worker/index.d.ts",
+      "default": "./dist/src/worker/index.js"
     },
-    "./progress": {
-      "types": "./dist/src/progress/index.d.ts",
-      "default": "./dist/src/progress/index.js"
-    },
-    "./inspection": {
-      "types": "./dist/src/inspection/index.d.ts",
-      "default": "./dist/src/inspection/index.js"
+    "./workflows": {
+      "types": "./dist/src/worker/workflows.d.ts",
+      "default": "./dist/src/worker/workflows.js"
     }
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json --incremental --tsBuildInfoFile dist/.tsbuildinfo",
     "typecheck": "tsc --noEmit",
-    "test": "rm -rf build && tsc -p tsconfig.test.json && node --test build/test/unit/*.test.js",
-    "test:integration": "rm -rf build && tsc -p tsconfig.test.json && node --test --test-concurrency=1 build/test/integration/*.integration.js",
     "test:spec": "rm -rf build/spec && tsc -p test/spec/tsconfig.json && node --test build/spec/test/spec/unit/*.test.js",
     "test:spec:integration": "rm -rf build/spec && tsc -p test/spec/tsconfig.json && node --test --test-concurrency=1 build/spec/test/spec/integration/*.integration.js",
     "test:spec:durable": "rm -rf build/spec && tsc -p test/spec/tsconfig.json && node --test --test-concurrency=1 build/spec/test/spec/durable/*.durable.js",
-    "test:traced-tree": "bash test/integration/durable/run-traced-tree.sh",
     "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {

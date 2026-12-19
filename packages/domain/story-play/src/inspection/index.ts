@@ -1,27 +1,18 @@
-// Development inspection, for the API host and the Worker. Server only; the DTOs are at `./schemas`.
-export { AuditUnavailable } from './audit.js';
-export { devCapabilities, inspectionConfigSchema } from './config.js';
-export type { InspectionConfig } from './config.js';
-export { inspectionLaunchDeps } from './launch.js';
-export { listAttemptEvents, readDevEvents } from './events.js';
-export type { ListAttemptEventsResult } from './events.js';
-export { readAttemptExpense } from './attempt-expense.js';
-export type { ReadAttemptExpenseResult } from './attempt-expense.js';
-export { readPublicationChanges } from './publication-changes.js';
-export type { ReadPublicationChangesResult } from './publication-changes.js';
-export { readWorkbench } from './workbench.js';
-export type { ReadWorkbenchResult } from './workbench.js';
-export { DEV_STREAM_LIMITS, openDevStream } from './live/stream.js';
+export { createInspection } from './inspection.js';
 export type {
-  DevCursor,
-  DevReplayPage,
-  DevStream,
-  DevStreamDeps,
-  ReadDevEvents,
-} from './live/stream.js';
-export {
-  createPreviewDisclosure,
-  createPreviewPublisher,
-  devChannel,
-  installPreviewPublisher,
-} from './live/preview.js';
+  Inspection,
+  InspectionConfig,
+  InspectionEvent,
+} from './inspection.js';
+export { createChangeHub } from './change-hub.js';
+export type { ChangeHub } from './change-hub.js';
+export type { PublishedChange, PublishedChanges } from './changes.js';
+export type { InspectionStep } from './steps.js';
+export { createPreviewHub } from './preview-hub.js';
+export type { PreviewBatch, PreviewHub } from './preview-hub.js';
+export { bestEffort } from './sinks.js';
+export type {
+  ActivityDiagnostic,
+  DiagnosticSink,
+  PreviewSink,
+} from './sinks.js';

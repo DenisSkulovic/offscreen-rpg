@@ -1,4 +1,4 @@
-import type { LibraryPage } from '@offscreen/story-play/renewal/schemas';
+import type { LibraryPage } from '@offscreen/story-play/schemas';
 import { archiveHref, type OpenDocument } from '../address';
 import { SelectionLink } from './selection-link';
 

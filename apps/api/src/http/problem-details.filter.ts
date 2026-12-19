@@ -9,14 +9,12 @@ import {
 import { BaseExceptionFilter } from '@nestjs/core';
 import { AuthorityDenied } from '@offscreen/stories';
 import type { Logger } from '@offscreen/observability';
-import { AuditUnavailable } from '@offscreen/story-play/inspection';
 import { CodecBusyError } from '@offscreen/text-versioning';
-import { PlayerStreamLimitError } from '@offscreen/story-play/progress';
 import {
   StoryPlayOutcomeUnknown,
   StoryPlayUnavailable,
   SubscriptionLimitReached,
-} from '@offscreen/story-play/renewal';
+} from '@offscreen/story-play';
 import type { Request, Response } from 'express';
 import {
   REFUSAL_STATUS,
@@ -76,13 +74,7 @@ function classify(exception: unknown): Problem {
   if (exception instanceof AuthorityDenied) {
     return refusal('not_available');
   }
-  if (exception instanceof AuditUnavailable) {
-    return refusal('not_available');
-  }
-  if (
-    exception instanceof PlayerStreamLimitError ||
-    exception instanceof SubscriptionLimitReached
-  ) {
+  if (exception instanceof SubscriptionLimitReached) {
     return refusal('rate_limited');
   }
   if (exception instanceof StoryPlayUnavailable) {

@@ -2,7 +2,7 @@ import { once } from 'node:events';
 import type { MessageEvent } from '@nestjs/common';
 import type { Response } from 'express';
 import { Observable } from 'rxjs';
-import type { Refusal } from '@offscreen/story-play/renewal';
+import type { Refusal } from '@offscreen/story-play';
 import { z } from 'zod';
 import { RefusalError } from '../../http/refusal-codes.js';
 

@@ -1,5 +1,5 @@
 import type { UseQueryResult } from '@tanstack/react-query';
-import type { LibraryHistory } from '@offscreen/story-play/renewal/schemas';
+import type { LibraryHistory } from '@offscreen/story-play/schemas';
 import { archiveHref, type OpenDocument } from '../address';
 import { Loading, ReadFailure, readOnClick } from './read-status';
 import { SelectionLink } from './selection-link';

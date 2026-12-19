@@ -1,99 +1,125 @@
 import {
-  PermissionError,
+  FileExistsError,
+  FileNotFoundError,
   type FilesystemInfo,
   type WorkspaceFilesystem,
 } from '@mastra/core/workspace';
-import type { Db, Tx } from '@offscreen/db';
-import type { Fence } from '../writing/attempts/fence.js';
-import type { ReadFence } from '../writing/attempts/read-fence.js';
+import type { ObserveEffect } from '@offscreen/agents/composition';
+import type { Db } from '@offscreen/db';
+import { prepareText } from '../content/write.js';
 import {
-  recordRefusedMutation,
-  type Disclosure,
-  type Invocation,
-} from '../writing/tool-effects/records.js';
-import { workingEdits } from './edit-files.js';
-import { ContentCorruptRefusal, type Refusal } from './file-errors.js';
-import { workingReads } from './read-files.js';
-import { EffectHeldError } from './receipts.js';
-import type { WorkingArea } from './views.js';
+  commitChanges,
+  type Change,
+  type CommitContext,
+} from './file-commit.js';
+import { fileReads, type FileReads } from './file-reads.js';
+import {
+  MAX_WORKSPACE_FILE_BYTES,
+  normalize,
+  WorkspaceRefusal,
+} from './files.js';
 
-export interface WorkingFilesystemOptions {
+export {
+  MAX_WORKSPACE_FILE_BYTES,
+  MAX_WORKSPACE_FILES,
+  WorkspaceRefusal,
+  workspaceRefusalOf,
+} from './files.js';
+
+export interface WorkspaceFilesystemOptions {
   readonly db: Db;
   readonly storyId: string;
-  readonly setId: string;
-  readonly area: WorkingArea;
-  readonly fence: Fence;
-  readonly readFence: ReadFence;
-  readonly invocation: Invocation;
-  /** Reads a base document's body by its collection digest (wired by the composition; candidate only). */
-  readonly readBase?: (tx: Tx, digest: string) => Promise<string>;
-  /** `working:<area>` by default; the observation scope of this mount's served revisions. */
-  readonly scope?: string;
-  /** One read operation's aggregate statement deadline; defaults to `READ_DEADLINE_MS`. */
-  readonly deadlineMs?: number;
-  /**
-   * Set for a composed tool call, whose binding settles or records the call's one effect:
-   * reads and their refusals write no row here, and each body returned is reported. For a
-   * mutation tool those reads are preparation and the report is discarded.
-   */
-  readonly disclose?: (disclosure: Disclosure) => void;
+  readonly stepId: string;
+  readonly attemptId: string;
+  /** The call this filesystem serves: a mutation records it with its revisions in one transaction. */
+  readonly call: CommitContext['call'];
+  readonly observe: ObserveEffect;
+}
+
+const contentText = (content: string | Buffer | Uint8Array): string =>
+  typeof content === 'string' ? content : Buffer.from(content).toString();
+
+const refuse = (): (() => Promise<never>) => () =>
+  Promise.reject(new WorkspaceRefusal('unsupported'));
+
+/** Encodes outside the transaction, as a delta against the file's current text when it has one. */
+async function prepare(
+  reads: FileReads,
+  path: string,
+  content: string,
+): Promise<Change> {
+  if (Buffer.byteLength(content, 'utf8') > MAX_WORKSPACE_FILE_BYTES) {
+    throw new WorkspaceRefusal('file-too-large');
+  }
+  const current = await reads.find(path);
+  const base =
+    current === undefined
+      ? undefined
+      : { id: current.textId, text: await reads.textOf(current) };
+  return { path: normalize(path), text: await prepareText(content, base) };
+}
+
+/** The mutating operations: each commits its changes with the call's row (SP-72, SP-73). */
+function fileWrites(
+  ctx: CommitContext,
+  observe: ObserveEffect,
+  reads: FileReads,
+): Pick<WorkspaceFilesystem, 'writeFile' | 'deleteFile' | 'moveFile'> {
+  const commit = (changes: Change[]) => commitChanges(ctx, observe, changes);
+  return {
+    async writeFile(path, content, opts) {
+      if (opts?.overwrite === false && (await reads.find(path)) !== undefined) {
+        throw new FileExistsError(path);
+      }
+      await commit([await prepare(reads, path, contentText(content))]);
+    },
+
+    async deleteFile(path) {
+      const file = await reads.find(path);
+      if (file === undefined) {
+        throw new FileNotFoundError(path);
+      }
+      await commit([{ path: file.path }]);
+    },
+
+    async moveFile(src, dest, opts) {
+      const from = await reads.find(src);
+      if (from === undefined) {
+        throw new FileNotFoundError(src);
+      }
+      if (opts?.overwrite !== true && (await reads.find(dest)) !== undefined) {
+        throw new FileExistsError(dest);
+      }
+      const moved = await prepare(reads, dest, await reads.textOf(from));
+      await commit([moved, { path: from.path }]);
+    },
+  };
 }
 
 /**
- * Mastra `WorkspaceFilesystem` over one working set and area (WVW-07 CHANGE "Provider",
- * WSP E2 §4). Paths are mount-relative; there is no `resolveAbsolutePath` and no host path.
- * `grep` is added by the bounded executor (T05). `mkdir`, `rmdir`, `appendFile` and
- * `copyFile` are refused: directories are implied by paths and the bound tool set does not
- * use them. Document Collections is never written.
+ * The Mastra filesystem over one step's workspace, for one tool call (SP-70 to SP-73, SP-196).
+ * Paths are mount-relative; directories are implied by paths.
  */
-export function workingFilesystem(
-  options: WorkingFilesystemOptions,
+export function workspaceFilesystem(
+  options: WorkspaceFilesystemOptions,
 ): WorkspaceFilesystem {
-  const { db, storyId, setId, area, fence, invocation } = options;
-  const refuse =
-    (operation: string) =>
-    (path?: string): Promise<never> =>
-      Promise.reject(new PermissionError(path ?? '/', operation));
-
-  const recordRefusal = async (error: Refusal): Promise<void> => {
-    invocation.observe({ kind: 'known-no-effect', reason: error.name });
-    if (error instanceof EffectHeldError) {
-      return;
-    }
-    await recordRefusedMutation(
-      { db, storyId, fence },
-      invocation,
-      error instanceof ContentCorruptRefusal ? 'failed' : 'recoverable',
-    );
-  };
-
-  const reads = workingReads(options, recordRefusal);
-
-  const filesystem: WorkspaceFilesystem = {
-    id: `working:${setId}:${area}`,
-    name: area,
+  const { db, storyId, stepId, attemptId, call, observe } = options;
+  const reads = fileReads(db, storyId, stepId);
+  const info = {
+    id: `workspace:${stepId}`,
+    name: 'workspace',
     provider: 'story-play',
     status: 'ready',
     readOnly: false,
-
-    getInfo(): Promise<FilesystemInfo> {
-      return Promise.resolve({
-        id: filesystem.id,
-        name: filesystem.name,
-        provider: filesystem.provider,
-        status: 'ready',
-        readOnly: false,
-        metadata: { area },
-      });
-    },
-
+  } as const satisfies FilesystemInfo;
+  return {
+    ...info,
+    getInfo: () => Promise.resolve(info),
     ...reads.operations,
-    ...workingEdits(options, reads, recordRefusal),
-
-    appendFile: refuse('append'),
-    copyFile: refuse('copy'),
-    mkdir: refuse('mkdir'),
-    rmdir: refuse('rmdir'),
+    ...fileWrites({ db, storyId, stepId, attemptId, call }, observe, reads),
+    appendFile: refuse(),
+    copyFile: refuse(),
+    mkdir: refuse(),
+    rmdir: refuse(),
   };
-  return filesystem;
 }

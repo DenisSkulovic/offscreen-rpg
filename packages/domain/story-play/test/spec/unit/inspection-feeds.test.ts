@@ -1,12 +1,12 @@
 // Specification: SP-140 (differences), SP-148 (change stream), SP-149 (preview batches).
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { createChangeHub } from '../../../src/renewal/inspection/change-hub.js';
-import { lineDiff } from '../../../src/renewal/inspection/diff.js';
+import { createChangeHub } from '../../../src/inspection/change-hub.js';
+import { lineDiff } from '../../../src/inspection/diff.js';
 import {
   createPreviewHub,
   PREVIEW_QUEUE_PIECES,
-} from '../../../src/renewal/inspection/preview-hub.js';
+} from '../../../src/inspection/preview-hub.js';
 
 const iterate = <T>(feed: AsyncIterable<T>) => feed[Symbol.asyncIterator]();
 

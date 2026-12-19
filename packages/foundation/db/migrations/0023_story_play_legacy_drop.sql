@@ -1,0 +1,4 @@
+-- Drops the legacy Story Play tables (SPR-05 T04); the renewed tables (migration 0022) replace them.
+-- D5 condition, before this runs against any existing development database: every Usage operation
+-- that references a legacy attempt is settled or accounted, otherwise that database is reset whole.
+-- No table outside the dropped set holds a foreign key into them (checked 2026-12-19).

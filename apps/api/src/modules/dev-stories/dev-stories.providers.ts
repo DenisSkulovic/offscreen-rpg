@@ -1,4 +1,4 @@
-import type { Inspection } from '@offscreen/story-play/renewal/inspection';
+import type { Inspection } from '@offscreen/story-play/inspection';
 
 export const DEV_INSPECTION = Symbol('DEV_INSPECTION');
 

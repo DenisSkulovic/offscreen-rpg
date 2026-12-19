@@ -2,7 +2,7 @@ import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import {
   inspectionStepsSchema,
   publishedChangesSchema,
-} from '@offscreen/story-play/renewal/schemas';
+} from '@offscreen/story-play/schemas';
 import { problemSchema } from '@offscreen/story-play/schemas';
 import { ApiError, requestJson } from '@offscreen/web-http';
 

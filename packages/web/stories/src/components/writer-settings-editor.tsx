@@ -8,7 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@offscreen/design-system';
-import type { Customization } from '@offscreen/story-play/renewal/schemas';
+import type { Customization } from '@offscreen/story-play/schemas';
 import { CREATIVE_SETTINGS_LIMITS } from '@offscreen/stories/schemas';
 
 type Overrides = Customization['overrides'];

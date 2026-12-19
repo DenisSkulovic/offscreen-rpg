@@ -1,4 +1,4 @@
-import type { Passage as PassageData } from '@offscreen/story-play/renewal/schemas';
+import type { Passage as PassageData } from '@offscreen/story-play/schemas';
 import { Passage } from './passage';
 
 /** A published passage as it was published; its options are text, nothing can be chosen. */

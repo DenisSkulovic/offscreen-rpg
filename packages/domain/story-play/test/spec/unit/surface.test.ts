@@ -34,7 +34,7 @@ it('SP-150 the export map names exactly the target entries', () => {
   ]);
 });
 
-it('SP-150 the root entry exports only the command surface', async () => {
+it('SP-150 the root entry exports the commands, their errors and the configuration composer', async () => {
   const root = await loadStoryPlay();
   // Importing a CommonJS build adds these names to the namespace; they are not exports.
   const interop = new Set(['__esModule', 'default', 'module.exports']);
@@ -42,6 +42,13 @@ it('SP-150 the root entry exports only the command surface', async () => {
     Object.keys(root)
       .filter((k) => !interop.has(k))
       .sort(),
-    ['STORY_PLAY_REFUSALS', 'createStoryPlay'],
+    [
+      'STORY_PLAY_REFUSALS',
+      'StoryPlayOutcomeUnknown',
+      'StoryPlayUnavailable',
+      'SubscriptionLimitReached',
+      'composeStoryPlayConfig',
+      'createStoryPlay',
+    ],
   );
 });

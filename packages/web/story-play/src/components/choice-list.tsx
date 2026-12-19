@@ -2,7 +2,7 @@
 
 import { Button } from '@offscreen/design-system';
 import type { Command } from '../use-command';
-import type { StoryView } from '@offscreen/story-play/renewal/schemas';
+import type { StoryView } from '@offscreen/story-play/schemas';
 import { PaidButton } from './paid-button';
 
 export interface ChoiceListProps {

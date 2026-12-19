@@ -3,13 +3,13 @@ import {
   readObjectStorageConfig,
   type ObjectStorageConfig,
 } from '@offscreen/object-storage';
-import { offscreenDeploymentSchema } from '@offscreen/story-play';
-import { WRITER_EXECUTION } from '@offscreen/story-play/execution';
 import {
+  inspectionConfigSchema,
+  offscreenDeploymentSchema,
   writerRoutesSchema,
   type WriterRoutes,
-} from '@offscreen/story-play/renewal';
-import { inspectionConfigSchema } from '@offscreen/story-play/inspection';
+} from '@offscreen/story-play/schemas';
+import { STEP_DEADLINE_MS } from '@offscreen/story-play/worker';
 import { readKeyRing } from '@offscreen/temporal-payloads';
 import { z } from 'zod';
 
@@ -94,8 +94,8 @@ const schema = z
     // The Temporal SDK needs at least two Workflow task slots with its cache on.
     WORKER_WORKFLOW_SLOTS: integer(40, 2, 500),
     WORKER_SHUTDOWN_GRACE_MS: integer(
-      WRITER_EXECUTION.stepDeadlineMs + 60_000,
-      WRITER_EXECUTION.stepDeadlineMs + 1,
+      STEP_DEADLINE_MS + 60_000,
+      STEP_DEADLINE_MS + 1,
       3_600_000,
     ),
     // Stopped units get this long to settle after the drain deadline before the process stops them.

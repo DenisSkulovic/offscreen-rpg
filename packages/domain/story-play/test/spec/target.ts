@@ -481,7 +481,7 @@ function provides<T extends object>(
 
 /** Loads the package's root entry; fails each test that needs it until construction provides it. */
 export async function loadStoryPlay(): Promise<RootEntry> {
-  const entry: object = await import('../../src/renewal/index.js');
+  const entry: object = await import('../../src/index.js');
   if (!provides<RootEntry>(entry, ['createStoryPlay'])) {
     throw new Error(NOT_BUILT);
   }
@@ -490,7 +490,7 @@ export async function loadStoryPlay(): Promise<RootEntry> {
 
 /** Loads the `./inspection` entry. */
 export async function loadInspection(): Promise<InspectionEntry> {
-  const entry: object = await import('../../src/renewal/inspection/index.js');
+  const entry: object = await import('../../src/inspection/index.js');
   if (
     !provides<InspectionEntry>(entry, [
       'createInspection',
@@ -505,7 +505,7 @@ export async function loadInspection(): Promise<InspectionEntry> {
 
 /** Loads the proposal rules from the `./schemas` entry. */
 export async function loadProposalRules(): Promise<ProposalEntry> {
-  const entry: object = await import('../../src/renewal/schemas/index.js');
+  const entry: object = await import('../../src/schemas/index.js');
   if (!provides<ProposalEntry>(entry, ['checkProposal', 'activityOf'])) {
     throw new Error(NOT_BUILT);
   }
