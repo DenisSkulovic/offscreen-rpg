@@ -412,9 +412,10 @@ describe('the Storyteller step', () => {
     const nothing = requestAt(searching, 2).messages.at(-1)?.content ?? '';
     assert.ok(!nothing.includes('world/lighthouse.md'));
     assert.match(nothing, /"matches":\s*\[\s*\]/);
-    const step = await firstStep(h, owner, storyId);
+    // The searches ran in the step after the opening one.
+    const step = (await stepsOf(h, owner, storyId)).at(-1);
     const searches =
-      step.attempts[0]?.toolCalls.filter((c) => c.name === 'library_search') ??
+      step?.attempts[0]?.toolCalls.filter((c) => c.name === 'library_search') ??
       [];
     assert.deepEqual(
       searches.map((c) => c.state),
@@ -507,13 +508,20 @@ describe('the Storyteller step', () => {
   it('SP-60 nothing is sent once the deadline has passed, and the failure is known', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);
-    h.clock.advance(h.policy.opening.scripted.deadlineMs + 1);
-    const storyteller = h.storyteller(submitting({}));
+    // The deadline runs from the moment the attempt begins running (SP-197), so the clock passes it
+    // while the first call is being prepared, before anything is sent.
+    const storyteller = h.storyteller([
+      {
+        kind: 'advance_clock',
+        ms: h.policy.opening.scripted.deadlineMs + 1,
+      },
+      ...submitting({}),
+    ]);
     assert.deepEqual(await h.runAttempt(attemptId, storyteller), {
       state: 'failed',
       reason: 'deadline',
     });
-    assert.equal(storyteller.requests.length, 0);
+    assert.ok(storyteller.sends.every((sends) => sends === 0));
     const view = admitted(await h.play.readStory(owner, storyId));
     assert.equal(
       view.continuation?.state === 'failed' ? view.continuation.reason : null,
