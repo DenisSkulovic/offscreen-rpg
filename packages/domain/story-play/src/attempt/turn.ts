@@ -47,10 +47,13 @@ function cancellation(
 function toolPort(
   deps: AttemptDeps,
   context: AttemptContext,
-  cancel: ReturnType<typeof cancellation>,
-  runtime: ReturnType<typeof createToolRuntime>,
-  submission: { refused: boolean },
+  parts: {
+    readonly cancel: ReturnType<typeof cancellation>;
+    readonly runtime: ReturnType<typeof createToolRuntime>;
+    readonly submission: { refused: boolean };
+  },
 ): TurnPorts['invokeTool'] {
+  const { cancel, runtime, submission } = parts;
   const event = {
     activity: 'tool_call',
     attemptId: context.attemptId,
@@ -67,6 +70,32 @@ function toolPort(
     } finally {
       await reportActivity(deps, { ...event, phase: 'end' });
     }
+  };
+}
+
+async function cancelledAtStart(cancel: ReturnType<typeof cancellation>) {
+  await cancel.refresh();
+  return cancel.isCancelled();
+}
+
+/**
+ * SP-46: the work ran out (a limit, or a final step that did not submit, AGT-9); that is an invalid
+ * proposal only when the last submission was refused.
+ */
+function withRunOut(
+  result: TurnResult,
+  turnCode: string,
+  submissionRefused: boolean,
+): TurnResult {
+  const ranOut =
+    result.kind === 'failed' &&
+    (result.reason === 'work_limit' || turnCode === 'invalid-proposal');
+  if (!ranOut) {
+    return result;
+  }
+  return {
+    kind: 'failed',
+    reason: submissionRefused ? 'invalid_proposal' : 'work_limit',
   };
 }
 
@@ -102,8 +131,7 @@ export async function runStoryteller(
   }
   const cancel = cancellation(deps, context, signal);
   // SP-64, SP-131: a cancelled attempt reads nothing and sends nothing; erased content cannot be read.
-  await cancel.refresh();
-  if (cancel.isCancelled()) {
+  if (await cancelledAtStart(cancel)) {
     return { kind: 'failed', reason: 'cancelled' };
   }
   const { instructions, userInput } = await deps.orientation(context);
@@ -122,7 +150,7 @@ export async function runStoryteller(
   const submission = { refused: false };
   const ports: TurnPorts = {
     generateStep: generator.generateStep,
-    invokeTool: toolPort(deps, context, cancel, runtime, submission),
+    invokeTool: toolPort(deps, context, { cancel, runtime, submission }),
     now: () => deps.config.clock().getTime(),
     isCancelled: cancel.isCancelled,
   };
@@ -137,17 +165,9 @@ export async function runStoryteller(
     ports,
   );
   generator.crash();
-  const result = generator.stopped() ?? resultOf(outcome.code);
-  // SP-46: the work ran out (a limit, or a final step that did not submit, AGT-9); that is an invalid
-  // proposal only when the last submission was refused.
-  const ranOut =
-    result.kind === 'failed' &&
-    (result.reason === 'work_limit' || outcome.code === 'invalid-proposal');
-  if (!ranOut) {
-    return result;
-  }
-  return {
-    kind: 'failed',
-    reason: submission.refused ? 'invalid_proposal' : 'work_limit',
-  };
+  return withRunOut(
+    generator.stopped() ?? resultOf(outcome.code),
+    outcome.code,
+    submission.refused,
+  );
 }
