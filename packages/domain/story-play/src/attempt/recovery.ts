@@ -110,8 +110,8 @@ async function recoverUnsealed(run: RecoveryRun, row: AttemptRow) {
       found.mode
     ];
   const late =
-    config.clock().getTime() >=
-    Date.parse(row.startDeadline) + policy.deadlineMs;
+    row.startedAt !== null &&
+    config.clock().getTime() >= Date.parse(row.startedAt) + policy.deadlineMs;
   await failAttempt(
     config,
     {

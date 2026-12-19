@@ -223,7 +223,8 @@ describe('retrying a step', () => {
       await h.play.retry(owner, {
         storyId,
         attemptId,
-        maximum: await h.maximumFor(owner, storyId),
+        // A held step shows no next step, so the maximum is the policy's own (SP-32).
+        maximum: h.policy.continuation.scripted.cap,
       }),
       { refused: 'outcome_uncertain' },
     );
@@ -233,7 +234,8 @@ describe('retrying a step', () => {
   it('SP-40 a published or still running attempt is not_retryable', async () => {
     const owner = await h.participant();
     const running = await chosenStory(h, owner);
-    const maximum = await h.maximumFor(owner, running.storyId);
+    // A running step shows no next step, so the maximum is the policy's own (SP-32).
+    const maximum = h.policy.continuation.scripted.cap;
     assert.deepEqual(
       await h.play.retry(owner, {
         storyId: running.storyId,
@@ -321,7 +323,8 @@ describe('retrying a step', () => {
     const owner = await h.participant({
       allowance: ALLOWANCE,
       liveWriting: true,
-      dailySteps: 1,
+      // The published live opening uses one; the failed step must not use another.
+      dailySteps: 2,
     });
     const { attemptId } = await chosenStory(h, owner, 'live');
     await h.runAttempt(attemptId, h.storyteller([MODEL_FAILURE]));

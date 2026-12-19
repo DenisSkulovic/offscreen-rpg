@@ -212,6 +212,8 @@ export const storyAttempt = pgTable(
     /** Erasure's request that a running attempt stop and fail as cancelled (SP-131). */
     cancelRequestedAt: ts('cancel_requested_at'),
     startDeadline: ts('start_deadline').notNull(),
+    /** When the attempt began running: the work deadline runs from here (SP-197). */
+    startedAt: ts('started_at'),
     proposal: jsonb('proposal'),
     createdAt: ts('created_at').notNull().defaultNow(),
     updatedAt: ts('updated_at').notNull().defaultNow(),

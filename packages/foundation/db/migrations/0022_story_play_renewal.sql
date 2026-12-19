@@ -10,6 +10,7 @@ CREATE TABLE "story_attempt" (
 	"execution_ref" text,
 	"cancel_requested_at" timestamp with time zone,
 	"start_deadline" timestamp with time zone NOT NULL,
+	"started_at" timestamp with time zone,
 	"proposal" jsonb,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -202,4 +203,4 @@ REVOKE DELETE ON TABLE "public"."story_passage", "public"."story_choice", "publi
 REVOKE UPDATE ON TABLE "public"."story_passage", "public"."story_choice", "public"."story_setting", "public"."story_workspace_revision", "public"."story_document_class", "public"."story_inspection_audit", "public"."story_text", "public"."story_step", "public"."story_attempt" FROM "game_runtime";--> statement-breakpoint
 GRANT UPDATE ("base_id", "payload", "erased_at") ON TABLE "public"."story_text" TO "game_runtime";--> statement-breakpoint
 GRANT UPDATE ("published_passage") ON TABLE "public"."story_step" TO "game_runtime";--> statement-breakpoint
-GRANT UPDATE ("state", "failure_reason", "execution_ref", "proposal", "updated_at") ON TABLE "public"."story_attempt" TO "game_runtime";
+GRANT UPDATE ("state", "failure_reason", "execution_ref", "started_at", "proposal", "updated_at") ON TABLE "public"."story_attempt" TO "game_runtime";

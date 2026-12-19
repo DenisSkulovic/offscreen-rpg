@@ -209,7 +209,7 @@ Values marked **Policy** are proposed by the tech lead to satisfy the requiremen
 - **SP-194** **Limit:** a passage is at most 100,000 UTF-16 code units. **Policy.**
 - **SP-195** **Limit:** at most 20 documents at hand after a passage. **Policy.**
 - **SP-196** **Limit:** a workspace holds at most 512 files and 8 MiB per file. **Policy.**
-- **SP-197** **Limit:** the Storyteller's work per attempt (steps, tool calls, tokens, deadline) and the cap per step come from the execution policy carried with the admission. **Policy:** the cap per step is the route's (writer configuration); the work limits are the MVP limits, the same for every mode and step kind: 40 steps, 80 tool calls, 200,000 tokens and 5 minutes ([`compose.ts`](src/renewal/compose.ts)).
+- **SP-197** **Limit:** the Storyteller's work per attempt (steps, tool calls, tokens, deadline) and the cap per step come from the execution policy carried with the admission. **Policy:** the cap per step is the route's (writer configuration); the work limits are the MVP limits, the same for every mode and step kind: 40 steps, 80 tool calls, 200,000 tokens and 5 minutes. The deadline runs from the moment the attempt begins running, recorded once; the start deadline (SP-113) separately bounds how late it may begin ([`compose.ts`](src/renewal/compose.ts)).
 - **SP-198** **Limit:** progress subscriptions per user and story, and per process; queued notices per subscription; heartbeat interval. **Policy.**
 - **SP-199** **Limit:** the recovery pass's interval, rows per pass and run timeout. **Policy.**
 

@@ -61,6 +61,7 @@ export function stepGenerator(
 ) {
   const { config } = deps;
   let stopped: TurnResult | undefined;
+  let crashed: { readonly error: unknown } | undefined;
 
   async function generateStep(
     request: TurnStepRequest,
@@ -81,7 +82,15 @@ export function stepGenerator(
         attemptId: context.attemptId,
       } as const;
       await reportActivity(deps, { ...event, phase: 'start' });
-      const result = await runModelCall(callDeps, input);
+      let result;
+      try {
+        result = await runModelCall(callDeps, input);
+      } catch (error) {
+        // Agents ends a turn whose port throws as a failed generation; an unexpected throw here
+        // leaves the call's outcome unknown, so it is rethrown after the turn (`crash`).
+        crashed = { error };
+        throw error;
+      }
       await reportActivity(deps, { ...event, phase: 'end' });
       if (result.kind === 'accepted') {
         await reportPreview(deps, context.attemptId, result.resultText);
@@ -100,5 +109,14 @@ export function stepGenerator(
     return { kind: 'failed', code: 'unsent' };
   }
 
-  return { generateStep, stopped: () => stopped };
+  return {
+    generateStep,
+    stopped: () => stopped,
+    /** Throws what the model call threw, so the attempt's execution ends and recovery decides. */
+    crash: () => {
+      if (crashed !== undefined) {
+        throw crashed.error;
+      }
+    },
+  };
 }

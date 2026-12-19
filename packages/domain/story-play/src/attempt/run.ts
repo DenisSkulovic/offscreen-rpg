@@ -90,7 +90,7 @@ export async function runAttempt(
   }
   const { context } = begun;
   const policy = config.policy[context.kind][context.mode];
-  const deadlineAt = context.startDeadline.getTime() + policy.deadlineMs;
+  const deadlineAt = context.startedAt.getTime() + policy.deadlineMs;
   if (!(await runsCapturedConfiguration(config.db, context))) {
     const ended = await failAttempt(config, context, 'model_failure');
     return ended === 'failed'

@@ -131,6 +131,7 @@ export async function runStoryteller(
     },
     ports,
   );
+  generator.crash();
   const result = generator.stopped() ?? resultOf(outcome.code);
   // SP-46: the work ran out (a limit, or a final step that did not submit, AGT-9); that is an invalid
   // proposal only when the last submission was refused.

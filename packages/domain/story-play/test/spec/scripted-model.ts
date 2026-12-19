@@ -301,6 +301,14 @@ function answer(
   if (step === undefined) {
     return new Response('upstream error', { status: 500 });
   }
+  if (step.kind === 'failure') {
+    // A known failure: the supplier names the generation and its own record says nothing was charged.
+    KIND_OF_EFFECT.set(effect, { kind: step.kind, cost: '0' });
+    return new Response('upstream error', {
+      status: 500,
+      headers: { 'x-generation-id': effect },
+    });
+  }
   switch (step.kind) {
     case 'failure':
       // A step the supplier charged and recorded whose answer Models refuses (a call to a tool the
