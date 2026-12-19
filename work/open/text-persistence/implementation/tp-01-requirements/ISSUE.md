@@ -62,17 +62,22 @@ Built at `dd88e7c95`; next is the independent review, together with plan review 
 
 ## Verification record
 
-At `dd88e7c95`, on disposable PostgreSQL 18.7 (`tp-spec-pg`, port 55433, started and stopped by this issue):
+At `499bbba27`, on disposable PostgreSQL 18.7 (`tp-spec-pg`, port 55433, started and stopped for each run):
 
-| Suite                                               | Result                                                                                                                               |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| TV unit and surface                                 | 20 pass, 2 todo (TV-43, TV-44 entries missing)                                                                                       |
-| TV store (`test/integration/store.integration.mjs`) | 15 todo; 14 fail because `./store` is not exported, 1 bodiless (statement count)                                                     |
-| DC `spec-collections`                               | 13 pass, 1 todo failing on the missing `body_text_id`                                                                                |
-| SP `erasure`, `owned-data`                          | 11 pass, 5 todo: a cross-story passage text is admitted today; a late call row is not settled without text; no story key on attempts |
-| `pnpm check:trace`                                  | PASS                                                                                                                                 |
+| Suite                                               | Result                                                                                                                                                                                                                                                       |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| TV unit and surface                                 | 20 pass, 2 todo (TV-43, TV-44: the entries are missing)                                                                                                                                                                                                      |
+| TV store (`test/integration/store.integration.mjs`) | 17 todo. The 6 database-guarantee tests (TV-36, TV-37 ×4, TV-38) seed rows with raw SQL and fail on `relation "text_scope" does not exist`. 10 fail because `./store` is not exported. 1 has no body (TV-42 statement count, which needs TP-02's query log). |
+| DC `spec-collections`                               | 13 pass, 1 todo, failing on the missing `body_text_id`                                                                                                                                                                                                       |
+| SP `erasure`, `owned-data`                          | 11 pass, 5 todo, failing on real gaps: a cross-story passage text is admitted today, a late call row is not settled without text, and attempts carry no story key.                                                                                           |
+| `pnpm check:trace`                                  | PASS                                                                                                                                                                                                                                                         |
 
-NOT RUN: the full DC and SP suites (unchanged statements, unchanged code).
+**Accepted gaps, each with its owner:**
+
+- The second SP-204 case (work meeting an erased story without a cancellation request) has no body. It needs a harness hook that settles an attempt which erasure failed directly. TP-03 T03 writes the hook and the body, and the case must fail before T03's change.
+- The TV-42 statement count waits on TP-02 T02.
+
+NOT RUN: the full DC and SP suites, because their statements and code are unchanged.
 
 ## Closure
 

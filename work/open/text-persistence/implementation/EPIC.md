@@ -2,7 +2,7 @@
 
 **State:** Proposed
 
-**Standing:** planned 2026-12-20 from the [baselined design](../PROPOSAL.md) (revision 5, `3ff501f83`); the plan review is [plan review 01](../reviews/plan-review-01.md). Not selected.
+**Standing:** planned 2026-12-20 from the [baselined design](../PROPOSAL.md) (revision 5, `3ff501f83`). [Plan review 01](../reviews/plan-review-01.md) found three High findings, which are closed below; its confirmation is [plan review 01 confirmation](../reviews/plan-review-01-confirmation.md). Not selected.
 
 **Outcome:** Document Collections and Story Play store, read and erase text only through [Text Versioning's store](../../../../packages/foundation/text-versioning/CONTRACT.md#stored-texts); `collection_content`, `story_text` and both content modules are gone; existing rows migrate exactly, in one atomic cutover, or the migration stops.
 
@@ -45,6 +45,16 @@ The design creates the guard triggers after the migration's data steps, so they 
 
 This is the one refinement of the design the plan makes; plan review 01 judges it.
 
+## Joint merge of TP-03, TP-04 and TP-05
+
+1. **Code review.** TP-03 and TP-04 are built on their own branches from the integration branch and get their own code reviews. Their locally generated migrations are never committed.
+2. **Joint branch.** The TP-05 branch is cut from the integration branch, then merges `change/tp-03-…` and `change/tp-04-…` with `--no-ff` once both are reviewed.
+3. **Fixing defects.**
+   - A defect the joint gate finds in Story Play or Document Collections is fixed on its own branch and merged again into TP-05.
+   - A migration defect is fixed on TP-05.
+4. **Integration.** After the joint gate passes, the TP-05 branch merges into the integration branch with `--no-ff`, carrying all three.
+5. **Acceptance.** TP-03 and TP-04 are accepted only after the joint gate.
+
 ## Permissions
 
 Selection authorizes: the integration branch and issue worktrees; local builds; disposable provider-free PostgreSQL containers started and stopped by the developer; pushes of the integration and issue branches. It does not authorize: inspecting, migrating or resetting any existing database (the owner's local development databases included); deployment; paid provider calls; force-pushes. **Existing database contents and developer-only data status remain unconfirmed by the owner.** The read-only preflight of TP-05 is built, never run against an existing database, inside this epic.
@@ -58,7 +68,7 @@ Selection authorizes: the integration branch and issue worktrees; local builds; 
 | Joint gate (TP-03 + TP-04 + TP-05) | DC and SP unit, integration and durable suites; TV suites; `tools/db-migrations` tests including reconstruction and abort                            | the TP-05 worktree with TP-03 and TP-04 merged in |
 | Epic acceptance                    | the whole affected set once on the integration branch; `pnpm docs:check`; the API and scripted play journey (`dev:play` on a fresh disposable stack) | integration branch, test lead                     |
 
-The scripted play journey runs only on a freshly created disposable stack, never on an existing development database.
+The scripted play journey runs only on a freshly created disposable stack, never on an existing development database. Before running it, the test lead confirms from the `dev:play` source which database it attaches to. If it can reach an existing Compose database, the journey uses a separately named stack, or the step stops.
 
 ## Footprint (estimate; actuals at closure)
 

@@ -2,7 +2,7 @@
 
 **Type:** Feature
 **State:** Proposed
-**Blocked:** T01's generated files wait for Entitlements' `0024` on the integration branch
+**Blocked:** T01's generated migration waits until Entitlements' `0024` is on `main`, merged into the integration branch. It is not on `main` as of 2026-12-20 (`origin/main` `95c26786b` ends at `0023`). Usage's metering migration may come first; the epic's numbering rule applies.
 **Parent:** [TP-E1](../EPIC.md)
 **Target branch:** `implementation/text-persistence`
 **Selected by:** not selected
@@ -27,7 +27,10 @@
 
 Order: T01 → T02. Shared: migration N, its snapshot, the baseline fixture and the lockfile → T01.
 
-### T01 | Tables, migration N and the database guards | Ready
+### T01 | Tables, migration N and the database guards | Ready (generation blocked)
+
+- **Before `0024` lands:** the schema module, the `./db` entry, the registry entry and the guard and grant SQL as text, with their tests runnable against a locally generated, uncommitted migration.
+- **After:** generate migration N on top, append the hand-written SQL and regenerate the baseline fixture.
 
 - **Mechanism:** the store's schema: `src/store/tables.ts`, the `./db` entry, `tools/db-migrations/src/registry/text-versioning.ts`, migration N (generated DDL plus hand-written grants and guard triggers), the schema baseline fixture.
 - **Algorithm:** exactly the design's [schema](../../PROPOSAL.md#schema) and [immutability](../../PROPOSAL.md#schema):

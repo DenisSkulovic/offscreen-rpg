@@ -32,26 +32,22 @@ Document Collections stores bodies with `putTexts` under `lockRoot`. It reuses a
 
 ## Subtasks
 
-Order: T01 → T02.
+One subtask: the keys and the writes that satisfy them cannot land apart.
 
-### T01 | Schema: text-id keys within the collection | Ready
+### T01 | Bodies through the store, keyed by text id within the collection | Ready
 
-- **Mechanism:** `src/db/tables.ts` and its registry entry.
-  - `collection_document_version.body_text_id` with `(collection_id, body_text_id) → stored_text (scope_id, id)`.
-  - `collection_search_text (collection_id, text_id)`: primary key, with the same reference.
+- **Mechanism:** `src/db/tables.ts`, its registry entry, the commit path and every read.
+- **Schema:**
+  - `collection_document_version.body_text_id`, with `(collection_id, body_text_id) → stored_text (scope_id, id)`;
+  - `collection_search_text (collection_id, text_id)` as the primary key, with the same reference;
   - `collection_search_chunk (collection_id, text_id) → collection_search_text`, with the existing cascade.
-- **Tests first:** DC-67 and DC-69, the cross-collection case.
-
-### T02 | Bodies through the store | Ready after T01
-
-- **Mechanism:**
-  - the commit path: identical live bodies are reused, then `putTexts`, under `lockRoot`;
-  - every read: `readTexts`, with the indexed-text shortcut verified by digest (DC-76);
-  - search, grep, filesystem, adoption and list-by-path, re-keyed.
-- **Disappears:** `content.ts`, the digest keys.
-- **Tests:** the retained DC unit and integration suites, including exact reads, search, grep, storage and indexed search.
-
-Every subtask's gate is `pnpm check:structure`.
+- **Writes:** reuse an identical live body (`liveTextsByDigest`), then `putTexts`, both under `lockRoot`.
+- **Reads:** `readTexts`, plus the indexed-text shortcut verified by digest (DC-76). Search, grep, filesystem, adoption and list-by-path are re-keyed.
+- **Disappears:** `content.ts`, the digest keys, `collectionContent`, `CONTENT_ENCODINGS`.
+- **Tests first:** DC-67 and DC-69, the cross-collection case. Then the retained DC unit and integration suites: exact reads, search, grep, storage and indexed search.
+- **Leaves runnable:** every DC suite, on a locally generated migration.
+- **Stop:** a read path that needs the digest as identity.
+- **Gate:** `pnpm check:structure`.
 
 ## Verification plan
 

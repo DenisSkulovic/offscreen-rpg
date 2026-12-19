@@ -49,25 +49,35 @@ Story Play writes, reads and erases text only through the store. Every record th
 
 Order: T01 → T02 → T03. They are serial because they share the write sites. Shared: `test/spec/harness.ts` and `commands/admit.ts` (Entitlements edits both) → T01, by textual merge after Entitlements.
 
-### T01 | Story keys and composite references | Ready
+### T01 | Story keys on steps, attempts and their records | Ready
 
-- **Mechanism:** SP Drizzle tables and every insert site of the four tables. Each gains `story_id NOT NULL`. The keys are:
+- **Mechanism:** SP Drizzle tables and every insert site of the four tables. Each table gains `story_id NOT NULL`.
+- **Keys:**
   - `story_step` unique `(story_id, id)`;
   - `story_attempt (story_id, step_id) → story_step (story_id, id)`, and unique `(story_id, id)`;
   - calls and revisions `(story_id, attempt_id) → story_attempt`;
-  - revision `(story_id, step_id) → story_step`;
-  - each text column `(story_id, …_text_id) → stored_text (scope_id, id)`, `MATCH SIMPLE`.
+  - revision `(story_id, step_id) → story_step`.
+- **Not here:** the text columns keep their current references to `story_text` until T02.
 - **Inserts:**
   - `admit.ts` writes `input.storyId`;
   - `recordNotInvoked` gains `storyId` from `settle`'s `input.storyId`.
-- **Tests first:** SP-205, both cases.
+- **Tests first:** SP-205's attempt and step cases: the catalogue key, a model call, tool call or revision naming another story's attempt, and a revision naming another story's step.
+- **Leaves runnable:** every SP suite, on a locally generated migration.
 - **Stop:** an insert site without its story id in scope.
 
-### T02 | Content through the store | Ready after T01
+### T02 | Content through the store, with scope-keyed text references | Ready after T01
 
-- **Mechanism:** every row of the table above calls `putTexts` or `readTexts` with the story as scope. Erasure calls `eraseScope`. Reads map `present`, `erased`, `missing` and `corrupt` onto SP-164.
+- **Mechanism:**
+  - Every text column changes to `(story_id, …_text_id) → stored_text (scope_id, id)`, `MATCH SIMPLE`.
+  - In the same change, every row of the table above calls `putTexts` or `readTexts` with the story as scope.
+  - Erasure calls `eraseScope`.
+  - Reads map `present`, `erased`, `missing` and `corrupt` onto SP-164.
 - **Disappears:** `src/content/`, `db/tables/text.ts`, `storyText`.
-- **Tests:** the retained `content`, `erasure`, `owned-data`, `reading` and `inspection` suites; `stored-data.ts` `tablesContaining` searches decoded store texts.
+- **Tests:**
+  - SP-205's text cases, and the null-reference case;
+  - the retained `content`, `erasure`, `owned-data`, `reading` and `inspection` suites;
+  - `stored-data.ts` `tablesContaining` searches decoded store texts.
+- **Leaves runnable:** every SP suite, on a locally generated migration.
 
 ### T03 | Late work after erasure | Ready after T02
 
@@ -81,7 +91,7 @@ Order: T01 → T02 → T03. They are serial because they share the write sites. 
   - Publication refuses as it refuses `Cancelled`; confirm its check runs under the lock.
   - Any `putTexts` result `{ erased: true }` is the cancelled outcome.
 - **Tests first:**
-  - SP-204, both cases. The second needs a harness hook that settles an attempt that erasure failed directly.
+  - SP-204, both cases. T03 first writes the harness hook that settles an attempt which erasure failed directly, then writes the second case's body (TP-01 left it bodiless). That case must fail before T03's change.
   - Race tests R1–R5, R1b, R1c, R1d, R3b, with two connections and controlled interleaving.
 - **Stop:** a path that cannot learn erasure under its lock.
 
