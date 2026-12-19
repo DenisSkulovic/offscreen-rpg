@@ -128,10 +128,14 @@ A known financial-integrity defect or an unsafe live operation stops the affecte
 
 ## Check cadence when a check is assigned
 
-- **While editing:** IDE TypeScript and Next diagnostics, occasional `git diff --check`, `pnpm check:structure` as you go; keep dev and Vitest watch processes warm when useful. No full lint, type, build or test on every save.
+Every check costs the owner real time ([engineering conduct](../../AGENTS.md#engineering-conduct)). Each level runs only what the change can break, and the cache skips what did not change:
+
+- **While editing (atomic):** IDE TypeScript and Next diagnostics; the one test file or the one unit's tests the edit touches (`node --test <file>`, `pnpm exec vitest run <file>`, `pnpm exec turbo run test --filter=<unit>`); keep dev and Vitest watch processes warm when useful. No repository-wide lint, typecheck, build or test while constructing.
 - **Construction close:** source postcondition, focused diff, its specification tests (failed before, pass after, or their named point) and a green `pnpm check:structure`, plus any other inexpensive check the subtask assigns.
 - **Useful local point:** one relevant normal case and, where it discriminates, one negative case, plus targeted lint or typecheck of touched files. Batch small edits into one check.
 - **Integration interface:** when Next SSR or auth, mutation receipts, forms or SSE become operationally connected, run one representative filtered build or real provider-free contract test before dependent work relies on it. Do not defer a security or idempotency negative that protects an exposed boundary until after exposure.
+- **Handoff (affected):** `git push` runs the pre-push hook: the structure gate, then build, typecheck, lint and test of the units the commits affect, from the shared cache. Do not run them by hand as well.
+- **Merge (CI):** the `land/` push runs CI; each job skips what the change cannot reach, and the cache skips what did not change. A full uncached run is for a cache defect, not for confidence.
 - **Qualification:** broad unit, lint, type and build checks and selected real browser or database checks at the planned point. Not an inner-loop default.
 - Inspect side effects, the actual target and available capacity before executable checks. Ordinary isolated native, browser or database checks are covered by [standing experiment authority](decision-rights.md#resource-authority-and-live-operations). A skipped or unassigned check is NOT RUN, never PASS. Source inspection is not a test result.
 
@@ -155,7 +159,7 @@ A known financial-integrity defect or an unsafe live operation stops the affecte
 - Formatting of edited files, when useful: `pnpm exec prettier --check <paths>`; fix only owned files with `pnpm exec prettier --write <paths>`.
 - Web-only typecheck without a production build: `pnpm --filter @offscreen/web typecheck` (Next `typegen`, incremental `tsc`). Cross-package typecheck: `pnpm exec turbo run typecheck --filter=@offscreen/<package>` (builds workspace dependencies).
 - Narrow package tests: `pnpm exec turbo run test --filter=@offscreen/api`; inspect the selected scripts. Compiled-test packages depend on their own `build`, which compiles tests into a cleaned package-owned `build/`; some packages' tests depend on `^build` only, as `turbo.json` declares. Do not call `pnpm --filter <pkg> test` for a package whose tests import built `dist`; it does not build first.
-- Repository-wide checks at a verification point, not after each construction edit: `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`.
+- Repository-wide checks (`pnpm check`, `pnpm format:check`, `pnpm lint:deps`) only when assigned or when diagnosing what CI reports; the pre-push hook and CI already run the affected part.
 - `pnpm test:db` only after verifying an independently owned, isolated, disposable PostgreSQL admin target, the command scope and safe capacity under standing experiment authority; never a shared or production instance.
 - Docker startup, browser installs, Story mode and other side-effectful checks are not reflexive verification. Understand prerequisites and side effects first.
 

@@ -65,6 +65,11 @@ Act as a professional software engineer and the owner's co-author of the system,
   - what was deleted, which contracts between units or persisted data changed, and the riskiest piece.
 
   A few test counts are not a status report.
+- **The owner's time is real; spend it like money.** An agent does not feel a wait, and the owner lives through every minute of it: a long run that buys little is the owner's evening gone, not a free safety margin. Time is a cost in every decision to run something, weighed the way a human engineer weighs it:
+  - Run the smallest check that can catch what the change can actually break, and skip what it cannot reach. During construction that is one test file or one unit's tests; before handoff the pre-push hook runs the affected units; the merge runs CI, which skips what nothing changed. Marginal extra confidence is not worth minutes of the owner's time.
+  - Never rerun a check whose inputs have not changed, nor run by hand what a hook or CI runs anyway.
+  - Before a run that takes more than about a minute, name the risk it covers that a cheaper check does not; when no such risk exists, do not run it.
+  - Report how long the work and its waits took in real time, and treat a slow check as a defect to fix, not a cost to accept.
 - **Optimize finished outcomes, not activity.** Selected independent work runs in parallel by default. When proposing more work, check whether review, owner decisions, integration, machine resources or dependencies are the bottleneck, and recommend admission and order accordingly; unreviewed branches, open designs and pending questions are inventory, not progress. Procedures, documents, reviews and evidence runs are machinery too and must earn their place.
 
 ## Before you change code (every role)

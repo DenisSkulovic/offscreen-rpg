@@ -6,8 +6,13 @@ set -eu
 cd "$(git rev-parse --show-toplevel)"
 gate=$(git show origin/main:scripts/repo-tools/check-structure.mjs 2>/dev/null || cat scripts/repo-tools/check-structure.mjs) # local copy only before the gate exists on main
 printf '%s\n' "$gate" | node --input-type=module - --target origin/main ${CHECK_STRUCTURE_FLAGS:-}
-# The checks of every unit the pushed commits affect, against origin/main. Results come from the
-# task cache shared by every worktree, so a task that already passed for the same inputs is not run again.
+# The checks of every unit the pushed commits affect, against origin/main. Turbo's affected graph
+# does not see a file outside every unit (root configuration, content, scripts), so such a change
+# checks every unit. Results come from the task cache shared by every worktree, so a task that
+# already passed for the same inputs is not run again.
 # Four tasks at once: wider runs of type-aware lint and tests exhaust a small workstation's memory.
-TURBO_SCM_BASE=origin/main pnpm -s exec turbo run build typecheck lint lint:root test --affected \
+affected=--affected
+git diff --name-only --no-renames "$(git merge-base origin/main HEAD)" HEAD |
+  grep -qvE '^(apps|packages|tools|infra|docs|work)/|\.md$' && affected=
+TURBO_SCM_BASE=origin/main pnpm -s exec turbo run build typecheck lint lint:root test $affected \
   --concurrency=4 --output-logs=errors-only

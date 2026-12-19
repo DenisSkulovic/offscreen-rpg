@@ -9,6 +9,53 @@ concurrency:
   group: code-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  # Which jobs the change can reach. Units come from Turbo's affected graph, the same one the
+  # pre-push hook uses: a changed unit and every unit that depends on it. That graph does not see a
+  # file outside every unit (root configuration, content, scripts), so such a change runs every job,
+  # as does a push to main, a branch with no merge base on main and a change to the workflows. A
+  # job skipped here passes as a required check, so each job also runs when this job did not succeed.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      infrastructure: ${{ steps.reach.outputs.infrastructure }}
+      database: ${{ steps.reach.outputs.database }}
+      identity: ${{ steps.reach.outputs.identity }}
+      design-system: ${{ steps.reach.outputs.design-system }}
+      dependency-rules: ${{ steps.reach.outputs.dependency-rules }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+        with:
+          filter: '.'
+          task-cache: 'false'
+      - id: reach
+        run: |
+          if [ "$GITHUB_REF_NAME" = main ]; then base=; else base=$(git merge-base origin/main HEAD || true); fi
+          git cat-file -e "${base:-none}^{commit}" 2>/dev/null || base=
+          files=$( [ -n "$base" ] && git diff --name-only --no-renames "$base" HEAD || true )
+          if [ -z "$base" ] || grep -qvE '^$|^(apps|packages|tools|infra|docs|work)/|\.md$' <<< "$files"; then
+            base=
+            for job in infrastructure database identity design-system dependency-rules; do echo "$job=true" >> "$GITHUB_OUTPUT"; done
+          else
+            units=" $(TURBO_PRINT_VERSION_DISABLED=1 TURBO_SCM_BASE=$base pnpm -s exec turbo ls --affected --output=json | jq -r '[.packages.items[].name] | join(" ")') "
+            has() { for unit; do [[ "$units" == *" $unit "* ]] && return 0; done; return 1; }
+            reach() { if "$@"; then echo true; else echo false; fi; }
+            {
+              # The infrastructure tests also read the apps' sources and manifests and packages
+              # they compose, which the infra workspaces do not declare: an affected app reaches them.
+              echo "infrastructure=$(reach eval 'grep -q "^infra/" <<< "$files" || has @offscreen/api @offscreen/web @offscreen/worker @offscreen/admin @offscreen/config @offscreen/story-play @offscreen/infra-development @offscreen/infra-verification')"
+              echo "database=$(reach has @offscreen/db)"
+              echo "identity=$(reach has @offscreen/api-integration)"
+              echo "design-system=$(reach has @offscreen/design-system)"
+              echo "dependency-rules=$(reach eval '[ -n "${units// /}" ] || grep -q "^\.dependency-cruiser" <<< "$files"')"
+            } >> "$GITHUB_OUTPUT"
+            echo "Affected units:$units"
+          fi
+          cat "$GITHUB_OUTPUT"
   # Every workspace task in one Turbo run: builds, typechecks, lint (workspaces and the root, with type
   # information) and unit tests, one task per core, each cached by its input hash. A failure never
   # hides an independent result. Do not weaken any check to manufacture a green workflow.
@@ -20,6 +67,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
+      # Every task, selected by its input hash rather than by Turbo's affected graph: the hash also
+      # covers the root files a task declares, and replays an unchanged task from the cache.
       - name: Build, typecheck, lint and unit tests
         run: pnpm check
       # Entries created over a week ago are dropped so the cache does not grow without bound; a
@@ -50,6 +99,8 @@ jobs:
       - name: Check formatting
         run: pnpm format:check
   dependency-rules:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.dependency-rules == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -68,6 +119,8 @@ jobs:
           pnpm exec depcruise-fmt --output-type err-long depcruise.json || true
           jq -e '.summary.error == 0' depcruise.json
   infrastructure:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.infrastructure == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -94,6 +147,8 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm release:check
   database:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.database == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
@@ -119,6 +174,8 @@ jobs:
   # Browser tests, every story under axe in both schemes, and screenshot comparison.
   # Screenshots are only comparable in this pinned image: fonts render per machine.
   design-system-browser:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.design-system == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     container:
@@ -140,6 +197,8 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm --filter @offscreen/design-system storybook:build
   identity:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.identity == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
