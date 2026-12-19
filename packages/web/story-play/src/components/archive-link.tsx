@@ -5,14 +5,14 @@ import { archiveAvailableOptions } from '../queries';
 export function ArchiveLink({
   storyId,
   ownerTag,
-  publicationId,
+  passage,
 }: Readonly<{
   storyId: string;
   ownerTag: string;
-  publicationId: string | null;
+  passage: number | null;
 }>) {
   const available = useQuery(
-    archiveAvailableOptions(ownerTag, storyId, publicationId),
+    archiveAvailableOptions(ownerTag, storyId, passage),
   );
   return available.data ? (
     <Link href={`/stories/${storyId}/archive`} className="underline">

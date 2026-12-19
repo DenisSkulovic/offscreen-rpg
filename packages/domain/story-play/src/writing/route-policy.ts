@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { canonicalIntentJson, sha256Hex } from '../commands/intent.js';
-import { WRITER_POLICY, type WriterPurpose } from "./policy.js";
+import { WRITER_POLICY, type WriterPurpose } from './policy.js';
 
 /*
  * The money and provider side of the writer admission (the turn limits are

@@ -3,27 +3,23 @@ import { isOwnerRefusal } from '@offscreen/web-http';
 
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import {
-  type PlayerEvent,
-  playerEventSchema,
-} from '@offscreen/story-play/schemas';
+import { changeNoticeSchema } from '../wire';
 import { storyKeys } from '../queries';
 import { useProgressFallback } from './use-progress-fallback';
 
 /** `unavailable` means progress shown may be stale. The last passage stays either way. */
 export type StreamConnection = 'connecting' | 'live' | 'unavailable';
 
-/** Unnamed frames and frames named after their `type` are read alike. */
-const FRAMES = ['message', 'ready', 'phase', 'heartbeat'] as const;
-
-function parseEvent(data: unknown): PlayerEvent | undefined {
+/** Whether this frame is a change notice for the story: it names the story and nothing else. */
+function isNoticeFor(data: unknown, storyId: string): boolean {
   if (typeof data !== 'string') {
-    return undefined;
+    return false;
   }
   try {
-    return playerEventSchema.safeParse(JSON.parse(data)).data;
+    const notice = changeNoticeSchema.safeParse(JSON.parse(data));
+    return notice.success && notice.data.storyId === storyId;
   } catch {
-    return undefined;
+    return false;
   }
 }
 
@@ -35,7 +31,7 @@ function readAgain(client: QueryClient, ownerTag: string, storyId: string) {
 }
 
 /**
- * The one player stream of a viewed story (FSX §5.2, LWP §4–§5). It carries hints only: every
+ * The one change stream of a viewed story (SP-100). It carries hints only: every
  * change is read again through the guarded story GET, and polling covers its absence. Call it
  * after the screen's own story query, which holds the server-rendered read.
  */
@@ -64,12 +60,10 @@ export function useStoryEvents({
     const source = new EventSource(
       `/api/stories/${encodeURIComponent(storyId)}/events?owner=${encodeURIComponent(ownerTag)}`,
     );
-    let accepted = false;
     let lost = false;
 
     /** One revalidation per loss, however often the browser retries. */
     const lose = () => {
-      accepted = false;
       if (lost) {
         return;
       }
@@ -77,29 +71,20 @@ export function useStoryEvents({
       setState({ scope, connection: 'unavailable' });
       readAgain(client, ownerTag, storyId);
     };
+    const opened = () => {
+      lost = false;
+      setState({ scope, connection: 'live' });
+    };
     const receive = (message: Event) => {
-      const event = parseEvent(Reflect.get(message, 'data'));
-      const ours =
-        event?.type === 'ready' &&
-        event.owner === ownerTag &&
-        event.storyId === storyId;
-      if (ours) {
-        accepted = true;
-        lost = false;
-        setState({ scope, connection: 'live' });
-      } else if (!accepted || !event || event.type === 'ready') {
-        source.close();
-        lose();
-      } else if (event.type === 'phase') {
+      if (isNoticeFor(Reflect.get(message, 'data'), storyId)) {
         readAgain(client, ownerTag, storyId);
       }
     };
 
     const listening = new AbortController();
     const options = { signal: listening.signal };
-    for (const name of FRAMES) {
-      source.addEventListener(name, receive, options);
-    }
+    source.addEventListener('open', opened, options);
+    source.addEventListener('message', receive, options);
     // A transport error says nothing about the session or the story.
     source.addEventListener('error', lose, options);
     return () => {

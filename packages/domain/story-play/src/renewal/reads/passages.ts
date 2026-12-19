@@ -31,6 +31,7 @@ export interface PassageSummary {
   readonly number: number;
   readonly title?: string;
   readonly preview: string;
+  readonly options: readonly Option[];
   readonly publishedAt: string;
 }
 
@@ -115,6 +116,25 @@ export async function readPassage(
   return row === undefined ? notFound() : await passageOf(tx, row);
 }
 
+function summaryOf(
+  row: PassageRow,
+  text: Awaited<ReturnType<typeof readTexts>> extends Map<string, infer T>
+    ? T | undefined
+    : never,
+): PassageSummary {
+  const preview =
+    text?.state === 'present'
+      ? text.text.slice(0, PREVIEW_UNITS) || '(empty)'
+      : '(unavailable)';
+  return {
+    number: row.number,
+    ...(row.title === '' ? {} : { title: row.title }),
+    preview,
+    options: optionsSchema.parse(row.options),
+    publishedAt: new Date(row.publishedAt).toISOString(),
+  };
+}
+
 export async function listPassages(
   tx: Tx,
   actor: Actor,
@@ -145,19 +165,7 @@ export async function listPassages(
     storyId,
     page.map((r) => r.textId),
   );
-  const items = page.map((r) => {
-    const t = texts.get(r.textId);
-    const preview =
-      t?.state === 'present'
-        ? t.text.slice(0, PREVIEW_UNITS) || '(empty)'
-        : '(unavailable)';
-    return {
-      number: r.number,
-      ...(r.title === '' ? {} : { title: r.title }),
-      preview,
-      publishedAt: new Date(r.publishedAt).toISOString(),
-    };
-  });
+  const items = page.map((r) => summaryOf(r, texts.get(r.textId)));
   const last = page.at(-1);
   return rows.length > PAGE && last !== undefined
     ? { items, next: String(last.number) }

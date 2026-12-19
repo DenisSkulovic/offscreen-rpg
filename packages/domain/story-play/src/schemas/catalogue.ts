@@ -18,6 +18,7 @@ export const catalogueProfilesSchema = z.strictObject({
     z.strictObject({
       profileId: z.uuid(),
       headRevisionId: z.uuid(),
+      headRevision: z.int().min(1),
       kind: z.string(),
       builtinKey: z.string().nullable(),
       name: z.string(),

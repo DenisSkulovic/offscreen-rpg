@@ -97,7 +97,9 @@ export async function recoverStep(
       return { kind: 'content-erased', try: tryNumber };
     }
     try {
-      const texts = await readContentTexts(tx, input.storyId, [step.result_digest]);
+      const texts = await readContentTexts(tx, input.storyId, [
+        step.result_digest,
+      ]);
       return { ...terminal, result: contentTextOf(texts, step.result_digest) };
     } catch (error) {
       if (!(error instanceof ContentErasedError)) {

@@ -11,7 +11,7 @@ function show() {
   const client = new QueryClient();
   render(
     <QueryClientProvider client={client}>
-      <ArchiveLink storyId={STORY} ownerTag="tag" publicationId={null} />
+      <ArchiveLink storyId={STORY} ownerTag="tag" passage={1} />
     </QueryClientProvider>,
   );
   return client;
@@ -28,8 +28,8 @@ describe('archive link', () => {
 
   it('SPW-4 the archive link appears where the archive answers', async () => {
     server.use(
-      http.get('*/api/stories/:storyId/archive', () =>
-        HttpResponse.json({ publicationId: STORY, edition: 1, items: [] }),
+      http.get('*/api/stories/:storyId/passages/:number/library', () =>
+        HttpResponse.json({ items: [] }),
       ),
     );
     show();

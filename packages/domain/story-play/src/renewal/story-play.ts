@@ -17,6 +17,7 @@ import {
   type StorySummary,
   type StoryView,
 } from './reads/story.js';
+import { readStartOffer, type StartOffer } from './reads/start-offer.js';
 import { start, type Started } from './commands/start.js';
 import { eraseStory } from './progress/erase-story.js';
 import { receiveNotices, type NoticeSource } from './progress/notices.js';
@@ -31,6 +32,8 @@ export type { StoryPlayConfig } from './commands/shared.js';
 export interface StoryPlay {
   start(actor: Actor, input: unknown): Promise<Result<Started>>;
   readStart(actor: Actor, clientKey: string): Promise<StartState>;
+  /** SP-200: the maximum a start would draw, before the first click. */
+  readStartOffer(actor: Actor, mode: unknown): Promise<Result<StartOffer>>;
   choose(actor: Actor, input: unknown): Promise<Result<Chosen>>;
   retry(actor: Actor, input: unknown): Promise<Result<Retried>>;
   readStory(actor: Actor, storyId: string): Promise<Result<StoryView>>;
@@ -100,6 +103,10 @@ export function createStoryPlay(given: StoryPlayConfig): StoryPlay {
     eraseStory: (storyId) => eraseStory(config, storyId),
     start: (actor, input) => start(config, who(actor), input),
     readStart: (actor, clientKey) => readStart(config, who(actor), clientKey),
+    readStartOffer: (actor, mode) =>
+      config.db.transaction((tx) =>
+        readStartOffer(tx, config, who(actor), mode),
+      ),
     choose: (actor, input) => choose(config, who(actor), input),
     retry: (actor, input) => retry(config, who(actor), input),
     readStory: (actor, id) =>

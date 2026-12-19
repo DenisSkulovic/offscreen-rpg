@@ -47,6 +47,10 @@
       "types": "./dist/src/schemas/index.d.ts",
       "default": "./dist/src/schemas/index.js"
     },
+    "./renewal/schemas": {
+      "types": "./dist/src/renewal/schemas/index.d.ts",
+      "default": "./dist/src/renewal/schemas/index.js"
+    },
     "./progress": {
       "types": "./dist/src/progress/index.d.ts",
       "default": "./dist/src/progress/index.js"
