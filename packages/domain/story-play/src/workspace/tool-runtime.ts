@@ -14,7 +14,7 @@ export interface ToolRuntimeOptions {
   readonly signal: AbortSignal;
 }
 
-const digestOf = (tool: string, input: unknown): string =>
+export const digestOf = (tool: string, input: unknown): string =>
   createHash('sha256').update(JSON.stringify({ tool, input })).digest('hex');
 
 /**

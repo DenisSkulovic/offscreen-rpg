@@ -13,6 +13,8 @@ import { readTexts } from '../content/read.js';
 import { prepareText, putText } from '../content/write.js';
 import { storyModelCall } from '../db/tables/records.js';
 import { storyText } from '../db/tables/text.js';
+import { recordNotInvoked } from '../workspace/tool-calls.js';
+import { digestOf } from '../workspace/tool-runtime.js';
 import { committed, setState } from './store.js';
 import type { Call, ModelCallResult } from './types.js';
 
@@ -115,6 +117,18 @@ export async function settle(
     return 'changed';
   }
   if (done === 'settled') {
+    if (cancelled && outcome.result.kind === 'proposals') {
+      // SP-69: the delivered result is not used, so its tool calls are recorded as never invoked.
+      await recordNotInvoked(
+        deps.db,
+        input.attemptId,
+        outcome.result.calls.map((call) => ({
+          effectKey: `step-${String(input.ordinal)}:${call.toolCallId}`,
+          tool: call.toolName,
+          inputDigest: digestOf(call.toolName, call.input),
+        })),
+      );
+    }
     return {
       kind: 'failed',
       reason: cancelled ? 'cancelled' : 'model_failure',
