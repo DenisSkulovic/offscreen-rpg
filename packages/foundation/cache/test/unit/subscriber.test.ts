@@ -240,3 +240,35 @@ test('CA-9 a subscriber error event calls the reporter with no arguments, and a 
   stub.publish('ca9', 'still running');
   await until(() => seen.includes('still running'));
 });
+
+test('CA-24 subscribePattern delivers matching channels with their name, restores with null, and releases alone', async () => {
+  const created = await connected();
+  const seen: [string | null, string | null][] = [];
+  const other: (string | null)[] = [];
+  const release = await created.subscribePattern('ca24:*:hint', (m, c) =>
+    seen.push([m, c]),
+  );
+  await created.subscribePattern('ca24:*:hint', (m) => other.push(m));
+  stub.publish('ca24:a:hint', '1');
+  stub.publish('ca24:b:other', 'no');
+  stub.publish('ca24:b:hint', '2');
+  await until(() => seen.length === 2);
+  assert.deepEqual(seen, [
+    ['1', 'ca24:a:hint'],
+    ['2', 'ca24:b:hint'],
+  ]);
+  await release();
+  stub.publish('ca24:c:hint', '3');
+  await until(() => other.includes('3'));
+  assert.equal(seen.length, 2);
+  stub.dropConnections();
+  await until(() => other.includes(null));
+});
+
+test('CA-24 subscribePattern while not connected rejects at once', async () => {
+  const created = subscriber();
+  await assert.rejects(
+    within(created.subscribePattern('ca24x:*', () => undefined), 200),
+    (error) => error instanceof Error && error.message !== 'stalled',
+  );
+});
