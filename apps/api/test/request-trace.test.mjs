@@ -176,10 +176,10 @@ test('API-49 API-51 API-52 each request is one new server span, one observation 
       headers: { cookie: 'x.session_token=boom' },
     }),
     await call('GET', '/api/SECRET-UNMATCHED?token=SECRET-QUERY'),
-    await call('POST', '/api/stories/launch-quotes', {
+    await call('POST', '/api/stories', {
       headers: { origin: 'http://evil.example' },
     }),
-    await call('PUT', `/api/stories/${FIRST}/decisions/${SECOND}`, {
+    await call('POST', `/api/stories/${FIRST}/attempts/${SECOND}/retry`, {
       headers: json,
       body: '{SECRET-BODY',
     }),
@@ -187,9 +187,9 @@ test('API-49 API-51 API-52 each request is one new server span, one observation 
       headers: json,
       body: '{"SECRET-BODY":1}',
     }),
-    await call('GET', `/api/stories/${FIRST}/publications/7`),
+    await call('GET', `/api/stories/${FIRST}/passages/7`),
     // Fails in the guard, after the route's parser has read the body from the socket.
-    await call('POST', '/api/stories/launch-quotes', {
+    await call('POST', '/api/stories', {
       headers: { ...json, cookie: 'x.session_token=boom' },
       body: '{"SECRET-BODY":1}',
     }),
@@ -219,16 +219,16 @@ test('API-49 API-51 API-52 each request is one new server span, one observation 
       ['GET /api/me', 500, 'completed', 2],
       ['GET', 404, 'completed', 0],
       ['POST', 403, 'completed', 0],
-      ['PUT', 400, 'completed', 0],
+      ['POST', 400, 'completed', 0],
       // Sign-out fails on the stub database.
       ['POST /api/auth/sign-out', 500, 'completed', 2],
       [
-        'GET /api/stories/:storyId/publications/:sequence',
+        'GET /api/stories/:storyId/passages/:number',
         statuses[6],
         'completed',
         0,
       ],
-      ['POST /api/stories/launch-quotes', 500, 'completed', 2],
+      ['POST /api/stories', 500, 'completed', 2],
       ['GET /api/dev/stories/:storyId/events', undefined, 'aborted', 0],
       ['GET /api/dev/stories/:storyId/events', 200, 'aborted', 0],
     ],

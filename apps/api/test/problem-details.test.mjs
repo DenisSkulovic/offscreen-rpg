@@ -80,7 +80,8 @@ test('API-41 every table code maps to its status', async () => {
       assertProblem(response, status, code);
       assert.equal(
         response.retryAfter,
-        { content_busy: '1', rate_limited: '5' }[code] ?? null,
+        { content_busy: '1', rate_limited: '5', writer_busy: '5' }[code] ??
+          null,
       );
       // A package refusal is the same value without the class.
       assertProblem(await get({ code }), status, code);
@@ -234,62 +235,17 @@ test('API-43 each 5xx writes one diagnostic of its classification and request id
   assert.ok(!JSON.stringify(lines).includes('secret-'));
 });
 
-const STORY_ENV = {
-  STORY_QUOTE_KEYS: JSON.stringify({
-    current: { kid: 'k1', key: Buffer.alloc(32, 7).toString('base64url') },
-    previous: [],
-  }),
-  REDIS_URL: 'redis://user:placeholder@127.0.0.1:6379',
-  STARTER_CONTENT_DIR: '/srv/starter',
-  TEMPORAL_ADDRESS: '127.0.0.1:7233',
-  TEMPORAL_NAMESPACE: 'default',
-  TEMPORAL_TASK_QUEUE: 'story',
-  PAYLOAD_CODEC_KEYS: JSON.stringify({
-    current: { id: 'k1', key: Buffer.alloc(32, 8).toString('base64url') },
-  }),
-  OFFSCREEN_DEPLOYMENT: 'development-poc',
-  WRITER_ROUTES: JSON.stringify({
-    scripted: {
-      transport: 'scripted',
-      routeId: 'r',
-      routeVersion: '1',
-      providerId: 'p',
-      modelId: 'm',
-      issuer: 'i',
-      billingNamespace: 'b',
-      endpoint: 'https://provider.invalid/v1/chat/completions',
-      priceVersion: '1',
-      unitPrices: {
-        inputMicrousdPerMillionTokens: '1',
-        outputMicrousdPerMillionTokens: '1',
-      },
-      maxPhysicalDispatches: 1,
-      maxOutputTokensPerStep: 65536,
-      capMicrousd: { initialization: '1', opening: '1', continuation: '1' },
-    },
-  }),
-  OBJECT_STORAGE_BUCKET: 'bucket',
-  OBJECT_STORAGE_REGION: 'region',
-};
-
-test('API-6 API-7 story configuration parses, bounds the quote lifetime and reports names only', () => {
-  const config = readStoryConfig(STORY_ENV);
-  assert.equal(config.quoteTtlSeconds, 600);
-  assert.equal(config.quoteKeys.current.kid, 'k1');
-  assert.deepEqual(config.quoteKeys.current.key, Buffer.alloc(32, 7));
-  assert.throws(
-    () => readStoryConfig({ ...STORY_ENV, STORY_QUOTE_TTL: '601' }),
-    /STORY_QUOTE_TTL/,
-  );
-  for (const storyQuoteKeys of [
-    undefined,
-    '{"secret-canary',
-    JSON.stringify({ current: { kid: 'k1', key: 'secret-canary' } }),
-  ]) {
+test('API-6 API-7 story configuration is absent or complete and reports names only', () => {
+  assert.equal(readStoryConfig({}), undefined);
+  for (const PAYLOAD_CODEC_KEYS of ['{"secret-canary', 'secret-canary']) {
     assert.throws(
-      () => readStoryConfig({ ...STORY_ENV, STORY_QUOTE_KEYS: storyQuoteKeys }),
+      () =>
+        readStoryConfig({
+          STARTER_CONTENT_DIR: '/srv/starter',
+          PAYLOAD_CODEC_KEYS,
+        }),
       (error) =>
-        error.message.includes('STORY_QUOTE_KEYS') &&
+        error.message.includes('Invalid API configuration') &&
         !error.message.includes('secret-canary'),
     );
   }
