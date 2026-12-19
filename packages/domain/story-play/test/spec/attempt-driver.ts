@@ -256,6 +256,8 @@ export function createDriver(env: DriverEnvironment) {
         env.clock.advance(ms);
       });
       states.set(latest, latest);
+      // A script made after a bind serves the attempts that follow (an earlier case's bind is spent).
+      bound = undefined;
       return latest;
     },
 
