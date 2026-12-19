@@ -118,7 +118,7 @@ This repository's style follows the characteristics of well-formed requirements 
 
 ## Self-audit
 
-Before handing off, check each item and fix every failure:
+Before handing off, check each item and fix every failure. `pnpm check:trace` enforces items 11, 12, 15 and the README link of item 10 mechanically; run it for the unit first:
 
 1. The first line names the type ("Component requirements of …"), the ID prefix, what the set owns and what it does not own.
 2. Headings are those of the [requirement-set shape](../../rules/documentation.md#requirement-sets), in order; empty ones are left out.

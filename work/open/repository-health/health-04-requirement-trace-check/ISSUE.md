@@ -1,8 +1,8 @@
 # HEALTH-04 | Every requirement statement and every test name each other, checked
 
 **Type:** Improvement
-**State:** Selected
-**Blocked:** waits for HEALTH-01, so it does not land on a red `main`.
+**State:** Done
+**Blocked:** no (HEALTH-01 is done).
 **Parent:** [Repository health](../EPIC.md)
 **Target branch:** `main`
 **Selected by:** owner, 2026-12-19 (whole epic)
@@ -73,4 +73,9 @@ Untraced tests, meaning those with no ID, are reported per unit. They are leads,
 
 ## Progress
 
-Proposed. Next: owner selection after HEALTH-01.
+Done (landing commit below). `scripts/repo-tools/check-trace.mjs` (`pnpm check:trace`, run by `pnpm docs:check` and so by the Documentation checks workflow), its witness `check-trace.test.mjs` (6/6), the engineering-environment requirement, and the self-audit pointer.
+
+- **Blocking:** a test citing a missing or duplicated ID (0 today), and any finding a candidate adds against `main` (`--target origin/main`, the target tree scanned beside it; 1 s). Existing findings report until fixed, with no allowlist, as the no-hidden-debt rule requires.
+- **Reported on `main` today:** rule 1 (statement without test or method) 73, rule 3 (`(not built)` and expected-failure test disagree) 40, rule 4 (unit without a set) 7; untraced tests 1123 in 28 units (leads). Each needs a judgement per statement, so they go to the units' conformance work. `TRACE_VERBOSE=1` lists them.
+- **Not rebuilt:** link resolution of the sets; `pnpm docs:links` owns it.
+- **Process slip:** the developer wrote the script before its witness, which therefore never failed first.
