@@ -59,7 +59,8 @@ export function createAttemptActivities(
         return await runAttempt(deps.depsFor(found.mode), {
           attemptId,
           executionRef: ref,
-          retry: { ...DEFAULT_PUBLISH_RETRY, wait },
+          // One publication try: the Workflow's attemptPublish owns retrying a pending one.
+          retry: { ...DEFAULT_PUBLISH_RETRY, runTimeoutMs: 0, wait },
           signal: context.cancellationSignal,
         });
       } finally {
