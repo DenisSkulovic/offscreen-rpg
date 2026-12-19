@@ -1,12 +1,12 @@
 # Versioned text persistence | design proposal
 
-**State:** Draft (E1, revision 4). **Standing:**
+**State:** Draft (E1, revision 5). **Standing:**
 
 - Review 01 asked for changes to revision 1 (`c46a630dc`), and [review 02](reviews/design-review-02.md) approved revision 2 (`20afb5712`).
 - The owner accepted the direction on 2026-12-20, decided D1 and D3, modified D4, and asked for five corrections ([owner corrections](#owner-corrections-2026-12-20)).
 - Revision 3 (`f1d49ad16`) applied those corrections. [Review 03](reviews/design-review-03.md) approved its changed safeguards with conditions (R3-H1, R3-M1 to M4).
 - Revision 4 (`1540e024e`) closes those conditions in place. The [closure check](reviews/design-review-03-closure.md) confirmed every condition closed, with two Low items for TP-02.
-- Awaiting the owner's final baseline approval.
+- The owner approved the direction and decisions at revision 4 (`e4ebf402d`), subject to two focused corrections (2026-12-20). The owner also adopted the future DC-66 semantics: erasure reaches every occurrence sharing the stored body within its collection, and surviving delta dependents are kept byte for byte. Revision 5 makes the two corrections; their review is [review 04](reviews/design-review-04.md).
 
 Baseline: `main` a8bd45047; rechecked against `origin/main` 9f7214fca, which has no change in scope.
 
@@ -93,12 +93,23 @@ stored_text
   index  (scope_id, digest)  where erased_at is null        DC's digest reuse
   check  (payload is null) = (erased_at is not null)
   check  erased_at is not null or (encoding = 'zstd-delta') = (base_id is not null)
-  check  base_id is not null or depth = 0
+  check  erased_at is not null or base_id is not null or depth = 0
 ```
 
 - **No polymorphic key.** `text_scope.id` is an opaque id its consumer chooses; it has no foreign key to `story` or `document_collection`. Consumer rows tie it to their entity with a composite foreign key `(consumer scope column, text id) → stored_text(scope_id, id)`, so a passage of story S can only name a text of scope S:
   - DC: `collection_document_version (collection_id, body_text_id)` and `collection_search_text (collection_id, text_id)`.
-  - SP: `story_passage (story_id, text_id)`. `story_model_call`, `story_tool_call` and `story_workspace_revision` have no story column; they keep a single-column key to `stored_text(id)`, as they have to `story_text(id)` today. Story Play mints every id it stores, in the same transaction and scope, so no caller supplies one. Erasure's reach for these records rests on that, as it does today; a test proves a text of another scope is never stored for them (review M5).
+  - SP: every text reference is composite, so a record of story S can name only a text of scope S. Story Play's records reach their story through attempt and step today (`model call → attempt → step → story`), which no single-column key can check. The story id is therefore carried down the ownership chain by composite keys, the conventional key-propagation pattern (owner correction 2, 2026-12-20):
+
+    | Table                      | Gains                                        | Composite foreign keys (replacing the single-column ones)                                                                                                   |
+    | -------------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+    | `story_step`               | `unique (story_id, id)`                      | none; target only                                                                                                                                           |
+    | `story_attempt`            | `story_id` not null, `unique (story_id, id)` | `(story_id, step_id) → story_step(story_id, id)`                                                                                                            |
+    | `story_model_call`         | `story_id` not null                          | `(story_id, attempt_id) → story_attempt(story_id, id)`; `(story_id, input_text_id)` and `(story_id, result_text_id) → stored_text(scope_id, id)`            |
+    | `story_tool_call`          | `story_id` not null                          | `(story_id, attempt_id) → story_attempt(story_id, id)`; `(story_id, result_text_id) → stored_text(scope_id, id)`                                            |
+    | `story_workspace_revision` | `story_id` not null                          | `(story_id, step_id) → story_step(story_id, id)`; `(story_id, attempt_id) → story_attempt(story_id, id)`; `(story_id, text_id) → stored_text(scope_id, id)` |
+    | `story_passage`            | none (has `story_id`)                        | `(story_id, text_id) → stored_text(scope_id, id)`                                                                                                           |
+
+    A nullable reference (`result_text_id`, a deleted revision's `text_id`) uses the default `MATCH SIMPLE`, so null stays allowed and a non-null value must be in the story's scope. Every insert site already holds the story id (it is the `putTexts` scope), so transaction boundaries and lock order do not change. Each insert simply writes one more column. A cross-story reference is refused by PostgreSQL, not by application code.
 - **Scope rows are created on first write or first erasure**, so neither consumer changes how it creates stories or collections. The migration backfills the existing ones.
 - **Immutability is enforced by PostgreSQL (D4).** Two kinds of protection apply:
   - _Grants._ The runtime gets `SELECT, INSERT` and `UPDATE (encoding, base_id, depth, chain_bytes, payload, erased_at)` on `stored_text`, and `SELECT, INSERT, UPDATE (erased_at)` on `text_scope`. It gets no `DELETE` or `TRUNCATE` on either. Identity, scope, digest, size and creation time are immutable to the runtime by grant. The frame columns are grantable so that the DC-66 transition below needs no grant change, but the triggers forbid changing them today (review 03 R3-M2).
@@ -231,6 +242,7 @@ One forward migration, numbered after the Entitlements retirement's `0024` (see 
    - Derived rows: the `collection_search_text` count per collection is unchanged, and each row's `text_id` has the digest of its old key. The `collection_search_chunk` count per collection is unchanged.
    - Story Play: every passage, model call, tool call and workspace revision still names an existing text of the same id. Its foreign key is validated on retargeting.
    - Erasure: every story with erasure evidence has an erased scope, and every text in an erased scope is erased.
+   - Scope consistency: `story_id` is backfilled down the chain (attempt from its step, then model and tool calls and revisions from their attempt or step). Before the composite keys are added, every text a Story Play record names is checked to belong to that record's story, and every document version's and search row's text to that row's collection. A mismatch **stops** the migration, naming counts only; it is never repaired.
 7. Retarget Story Play's foreign keys, drop `body_sha256` and the digest keys, then drop `story_text` and `collection_content`.
 
 **Proof by reconstruction:** a real-PostgreSQL migration test builds the 0023 schema and seeds both old tables with codec-produced raw, zstd and delta chains. The seed includes a 32-deep chain, DC bodies shared by several versions and searchable texts with chunks, an erased Story Play story, a story erased while its opening attempt ran and before any text existed, and an empty text. The test migrates, then checks that every id reads back to the exact original text and digest through the new store, and that every reference-level assertion above holds. Further cases seed a payload mismatch and both ambiguous erasure states, and check that the migration aborts and leaves the old tables in place. A read-only reconciliation command decodes and digest-checks every stored text of a database. It is run here only on disposable test databases. Design approval authorizes neither inspecting nor migrating nor resetting any existing database. Applying the migration to a developer database is the owner's own decision and step. Applying it to a shared database is not authorized and not planned. Whether only developer data exists is for the owner to confirm before any such step.
@@ -257,15 +269,15 @@ One forward migration, numbered after the Entitlements retirement's `0024` (see 
 
 Basis: the line counts of the deleted files are measured (`wc -l` at a8bd45047). The new and adapted lines are estimated from the operations above, where `readTexts` and the admission logic move nearly as they are. The count of DC re-keying sites comes from a grep of `bodySha256`, `body_sha256`, `collection_search_text` and `collection_content` in DC `src/`: 81 references in 9 files, outside the two deleted or rewritten files.
 
-| Unit                                     | Change                                                                                                                                                   | Estimate                                                                                                                |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `packages/foundation/text-versioning`    | new `src/store/` (tables, put, read, erase scope, digest lookup), `./db` export, CONTRACT, README; unit and real-PostgreSQL tests                        | +260 source, +450 tests, +60 docs                                                                                       |
-| `packages/platform/document-collections` | delete `content/content.ts` (−401); re-key versions and search in edit, reads, list-by-path, filesystem, adoption, search, grep (81 references, 9 files) | −401, +~170 source; content unit tests move to the store                                                                |
-| `packages/domain/story-play`             | delete `content/*` (−264) and `db/tables/text.ts` (−69); about 10 callers retargeted                                                                     | −333, +~90 source (in-transaction cancellation rechecks); content integration tests move to the store; race tests R1–R5 |
-| `packages/foundation/db/migrations`      | next-numbered SQL and snapshot, with the guard triggers                                                                                                  | generated, plus ~220 hand-written SQL (data, assertions, triggers)                                                      |
-| `tools/db-migrations`                    | registry, schema baseline fixture, migration reconstruction test                                                                                         | +~250 tests; fixture regenerated                                                                                        |
-| `apps/api`                               | none (already maps `CodecBusyError`)                                                                                                                     | 0                                                                                                                       |
-| docs                                     | lock order, information view, building blocks                                                                                                            | small edits                                                                                                             |
+| Unit                                     | Change                                                                                                                                                   | Estimate                                                                                                                                                                 |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `packages/foundation/text-versioning`    | new `src/store/` (tables, put, read, erase scope, digest lookup), `./db` export, CONTRACT, README; unit and real-PostgreSQL tests                        | +260 source, +450 tests, +60 docs                                                                                                                                        |
+| `packages/platform/document-collections` | delete `content/content.ts` (−401); re-key versions and search in edit, reads, list-by-path, filesystem, adoption, search, grep (81 references, 9 files) | −401, +~170 source; content unit tests move to the store                                                                                                                 |
+| `packages/domain/story-play`             | delete `content/*` (−264) and `db/tables/text.ts` (−69); about 10 callers retargeted                                                                     | −333, +~120 source (in-transaction cancellation rechecks; story id on four tables and their insert sites); content integration tests move to the store; race tests R1–R5 |
+| `packages/foundation/db/migrations`      | next-numbered SQL and snapshot, with the guard triggers                                                                                                  | generated, plus ~220 hand-written SQL (data, assertions, triggers)                                                                                                       |
+| `tools/db-migrations`                    | registry, schema baseline fixture, migration reconstruction test                                                                                         | +~250 tests; fixture regenerated                                                                                                                                         |
+| `apps/api`                               | none (already maps `CodecBusyError`)                                                                                                                     | 0                                                                                                                                                                        |
+| docs                                     | lock order, information view, building blocks                                                                                                            | small edits                                                                                                                                                              |
 
 Net hand-written TypeScript source: about −210 lines (−734 deleted, about +520 added), with one implementation in place of two and erasure that holds for late writes. These are estimates; the plan replaces them with a file map.
 
@@ -300,7 +312,7 @@ Everything below runs on real PostgreSQL except the codec; the codec and consume
 - **Standalone scope:** a scope with no collection or story row.
 - **Round trips:** raw, zstd and delta texts, the empty text and a 32-deep historical chain round-trip exactly; a 34-row chain is refused as corrupt.
 - **Admission:** sequential writes against one base never exceed 16 live dependents, including within one batch, and a base of the wrong digest, or an erased base, falls back to a full frame.
-- **Cross-scope:** a base in another scope is refused by the foreign key; a read naming another scope's id returns `missing`; Story Play never records a text of another scope for model calls, tool calls or workspace revisions (M5).
+- **Cross-scope:** a base in another scope is refused by the foreign key; a read naming another scope's id returns `missing`; a reference to another scope's text is refused by a composite foreign key (below).
 - **States:** missing, corrupt (bad digest, broken chain), empty and erased are distinct.
 - **Erasure:**
   - Erasing a scope tombstones every text.
@@ -317,6 +329,8 @@ Everything below runs on real PostgreSQL except the codec; the codec and consume
   - R3b: a tool whose effect already happened races an erasure. The call row has no live result text, and the agent receives `cancelled`.
   - R4: a model input write races an erasure. No live input text exists, and the model is not called.
   - R5: erasure of a story with no texts, then a first write. The write lands erased, and the scope row is erased.
+- **Erasure across encodings:** tombstoning a raw, a zstd, and every level of a multi-level delta chain (depth 1 to 32, each with its depth kept) is admitted by the check constraints and the guard. After whole-scope erasure every former text reads `erased` (owner correction 1).
+- **Scope integrity, negative tests directly against PostgreSQL:** a model call, tool call, workspace revision or passage naming a text of another story; a model call or tool call naming an attempt of another story; an attempt naming a step of another story; a document version or search row naming a text of another collection; a delta base in another scope. Each is refused by a foreign key.
 - **Database guards:** erasing a scope twice succeeds and changes nothing; a live insert concurrent with `eraseScope`, issued without any caller lock, either commits first and is erased or is refused (two connections). Each of the following is refused by PostgreSQL: an update of an erased row, a rebase or frame replacement of a live row, clearing a scope's `erased_at`, a live insert into an erased scope, and `DELETE` or `TRUNCATE` by the runtime role are each refused by PostgreSQL.
 - **Derived data:** search and grep never return the text of an erased body, even when its projection row exists (store-level erasure in a test fixture).
 - **Rollback:** a publication transaction that fails after writing texts leaves no texts and no references.
@@ -342,14 +356,16 @@ Still the owner's: confirming that only developer data exists, before any migrat
 
 ## Owner corrections (2026-12-20)
 
-| Owner point                       | Where it is answered                                                                                                             |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Late settlement after erasure  | [Late work after a story is erased](#late-work-after-a-story-is-erased); race tests R1–R5 ([Verification](#verification-design)) |
-| 2. Erased scopes in the migration | [Migration](#migration) step 4: authoritative evidence, the story with no texts, and the stop cases                              |
-| 3. DC-66 stays supportable        | [How DC-66 is met later](#how-dc-66-is-met-later): no identity, schema or reuse change needed                                    |
-| 4. Caller-owned locking           | The lock map in [Concurrency and lock order](#concurrency-and-lock-order)                                                        |
-| 5. Concurrent worktrees           | [Delivery](#delivery)                                                                                                            |
-| D4 modified                       | [Schema](#schema): guard triggers; [Decisions](#decisions-for-the-owner)                                                         |
+| Owner point                                  | Where it is answered                                                                                                             |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Final correction 1: tombstone-aware check    | [Schema](#schema) `erased_at is not null or base_id is not null or depth = 0`; erasure-across-encodings tests                    |
+| Final correction 2: complete scope integrity | [Schema](#schema) key propagation table; migration scope-consistency assertions; negative tests                                  |
+| 1. Late settlement after erasure             | [Late work after a story is erased](#late-work-after-a-story-is-erased); race tests R1–R5 ([Verification](#verification-design)) |
+| 2. Erased scopes in the migration            | [Migration](#migration) step 4: authoritative evidence, the story with no texts, and the stop cases                              |
+| 3. DC-66 stays supportable                   | [How DC-66 is met later](#how-dc-66-is-met-later): no identity, schema or reuse change needed                                    |
+| 4. Caller-owned locking                      | The lock map in [Concurrency and lock order](#concurrency-and-lock-order)                                                        |
+| 5. Concurrent worktrees                      | [Delivery](#delivery)                                                                                                            |
+| D4 modified                                  | [Schema](#schema): guard triggers; [Decisions](#decisions-for-the-owner)                                                         |
 
 Review 03's conditions: R3-H1 is closed by `scopeErased` as the single fact and by the backstop's binding to the cancelled outcome; R3-M1 by the guarded upsert; R3-M2 by the frame-column grant and restated DC-66 cost; R3-M3 by the `FOR SHARE` insert guard; R3-M4 by tests R1b, R1c, R1d and R3b; R3-L1 and R3-L2 by wording. Review 03 could not run branch diffs; the integrator's diffs behind [Delivery](#delivery) were run on 2026-12-20.
 
@@ -367,7 +383,7 @@ Review 02's deferred findings: M2 and L1 are answered in `putTexts`, L2 in `live
 | M2 join and duplication cost          | Answered: primary-key join replacing an existing join; reuse kept, so no projection growth (DC changes).                                                                                                                                    |
 | M3 lock-order sentence                | Added (Concurrency).                                                                                                                                                                                                                        |
 | M4 starvation                         | Moot: no shared scope lock.                                                                                                                                                                                                                 |
-| M5 single-column references           | Test added (Schema; Verification).                                                                                                                                                                                                          |
+| M5 single-column references           | Superseded by owner correction 2: composite keys on every Story Play text reference (Schema).                                                                                                                                               |
 | L1 depth after materialization        | Moot: no materialization.                                                                                                                                                                                                                   |
 | L2 footprint basis                    | Basis and re-keying count added (Footprint).                                                                                                                                                                                                |
 | L3 unique beside primary key          | Annotated (Schema).                                                                                                                                                                                                                         |
