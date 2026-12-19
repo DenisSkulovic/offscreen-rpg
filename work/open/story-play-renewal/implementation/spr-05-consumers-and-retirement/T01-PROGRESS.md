@@ -23,3 +23,7 @@ Branch `change/spr-04-spr05-t01`. Typecheck of Story Play, `apps/api` and `apps/
 3. Scripted mode: `modes` are the modes with a route; a scripted route is quoted at wire bytes, a live one at `maxInputTokensPerStep`.
 4. Legacy imports left for T04: `offscreenDeploymentSchema` (`.`), `WRITER_EXECUTION` (`./execution`), `PlayerStreamLimitError`/`AuditUnavailable` (dev routes).
 5. Step policy work limits (40 steps, 80 tool calls, 200000 tokens, 5 min) are placeholders in `compose.ts`; no requirement states them yet.
+
+## Step log
+
+1. Structure: library routes moved to `story-library.controller.ts` (one `@Param` locator object), shared refusal mapping and query schemas in `story-play.http.ts`; controller 234 lines. `check:structure` PASS, eslint clean.

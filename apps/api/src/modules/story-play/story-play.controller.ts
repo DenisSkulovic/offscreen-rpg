@@ -15,10 +15,9 @@ import {
   type MessageEvent,
 } from '@nestjs/common';
 import type { Auth } from '@offscreen/authn';
-import type { Refusal, StoryPlay } from '@offscreen/story-play/renewal';
+import type { StoryPlay } from '@offscreen/story-play/renewal';
 import type { Response } from 'express';
 import { Observable } from 'rxjs';
-import { z } from 'zod';
 import { traceOperation } from '../../bootstrap/operation-tracing.js';
 import { RefusalError } from '../../http/refusal-codes.js';
 import { StoryWork } from '../../http/rate-limit.js';
@@ -30,37 +29,13 @@ import {
   type AuthenticatedRequest,
 } from '../auth/auth.guard.js';
 import { OwnerQueryTagGuard, OwnerTagGuard } from '../auth/owner-tag.guard.js';
+import {
+  cursorQuery,
+  numberParam,
+  served,
+  type CursorQuery,
+} from './story-play.http.js';
 import { STORY_PLAY } from './story-play.providers.js';
-
-const numberParam = z.coerce.number().int().min(1);
-const cursorQuery = z.strictObject({
-  cursor: z.string().min(1).max(512).optional(),
-  before: z.string().min(1).max(512).optional(),
-});
-const libraryQuery = z.strictObject({
-  cursor: z.string().min(1).max(512).optional(),
-  versionId: z.uuid().optional(),
-});
-type CursorQuery = z.infer<typeof cursorQuery>;
-type LibraryQuery = z.infer<typeof libraryQuery>;
-
-const isRefusal = (value: unknown): value is Refusal =>
-  typeof value === 'object' && value !== null && 'refused' in value;
-
-/** The method's success value, or the refusal the error filter renders through the table. */
-function served<T>(result: T | Refusal): T {
-  if (!isRefusal(result)) {
-    return result;
-  }
-  const extra =
-    result.refused === 'daily_steps_used_up'
-      ? { until: result.until }
-      : undefined;
-  if (result.refused === 'maximum_changed') {
-    throw new RefusalError(result.refused, { maximum: result.maximum });
-  }
-  throw new RefusalError(result.refused, extra);
-}
 
 /** Pulls only while the socket accepts bytes, so a slow reader never buffers here. */
 function messages(
@@ -224,66 +199,6 @@ export class StoryPlayController {
         { userId: request.user.id },
         storyId,
         number,
-      ),
-    );
-  }
-
-  @Get(':storyId/passages/:number/library')
-  async library(
-    @Req() request: AuthenticatedRequest,
-    @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
-    @Param('number', { schema: numberParam, pipes: [VALIDATE] })
-    passage: number,
-    @Query({ schema: cursorQuery, pipes: [VALIDATE] }) query: CursorQuery,
-  ): Promise<unknown> {
-    return served(
-      await this.play().readLibrary(
-        { userId: request.user.id },
-        {
-          storyId,
-          passage,
-          ...(query.cursor !== undefined && { cursor: query.cursor }),
-        },
-      ),
-    );
-  }
-
-  @Get(':storyId/passages/:number/library/:documentId')
-  async libraryDocument(
-    @Req() request: AuthenticatedRequest,
-    @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
-    @Param('number', { schema: numberParam, pipes: [VALIDATE] })
-    passage: number,
-    @Param('documentId', { schema: uuidParam, pipes: [VALIDATE] })
-    documentId: string,
-    @Query({ schema: libraryQuery, pipes: [VALIDATE] }) query: LibraryQuery,
-  ): Promise<unknown> {
-    return served(
-      await this.play().readLibraryDocument(
-        { userId: request.user.id },
-        {
-          storyId,
-          passage,
-          documentId,
-          ...(query.versionId !== undefined && { versionId: query.versionId }),
-        },
-      ),
-    );
-  }
-
-  @Get(':storyId/passages/:number/library/:documentId/history')
-  async libraryHistory(
-    @Req() request: AuthenticatedRequest,
-    @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
-    @Param('number', { schema: numberParam, pipes: [VALIDATE] })
-    passage: number,
-    @Param('documentId', { schema: uuidParam, pipes: [VALIDATE] })
-    documentId: string,
-  ): Promise<unknown> {
-    return served(
-      await this.play().readLibraryHistory(
-        { userId: request.user.id },
-        { storyId, passage, documentId },
       ),
     );
   }
