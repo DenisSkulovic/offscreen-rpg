@@ -93,7 +93,7 @@ async function continuationOf(
     return null;
   }
   const kind = pending.kind === 'opening' ? 'opening' : 'continuation';
-  return stepStateOf(config, { kind, mode }, attempt) ?? null;
+  return (await stepStateOf(tx, config, { kind, mode }, attempt)) ?? null;
 }
 
 export async function readStory(
@@ -209,7 +209,8 @@ async function openingState(
   const shown =
     attempt === undefined
       ? undefined
-      : stepStateOf(
+      : await stepStateOf(
+          tx,
           config,
           { kind: 'opening', mode: await storyMode(tx, storyId) },
           attempt,

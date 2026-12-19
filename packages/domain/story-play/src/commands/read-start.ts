@@ -6,6 +6,8 @@ import {
   storyMode,
   type StoryAttemptRow,
 } from './story.js';
+import { asc, eq, ne, and } from 'drizzle-orm';
+import { storyToolCall } from '../db/tables/records.js';
 import { activityOf } from '../schemas/proposal.js';
 import { FAILURE_REASONS, type StepState } from '../schemas/shapes.js';
 import type { Actor, Mode, StepKind, StoryPlayConfig, Tx } from './shared.js';
@@ -18,12 +20,28 @@ export type StartState =
       readonly step?: StepState;
     };
 
+/** SP-92: the tools the attempt's committed call records show, in the order they were recorded. */
+async function recordedCalls(tx: Tx, attemptId: string): Promise<string[]> {
+  const rows = await tx
+    .select({ tool: storyToolCall.tool })
+    .from(storyToolCall)
+    .where(
+      and(
+        eq(storyToolCall.attemptId, attemptId),
+        ne(storyToolCall.state, 'not_invoked'),
+      ),
+    )
+    .orderBy(asc(storyToolCall.createdAt));
+  return rows.map((r) => r.tool);
+}
+
 /** A step's state from its latest attempt (SP-18, SP-46); published or absent is not shown. */
-export function stepStateOf(
+export async function stepStateOf(
+  tx: Tx,
   config: StoryPlayConfig,
   step: { kind: StepKind; mode: Mode },
   attempt: StoryAttemptRow,
-): StepState | undefined {
+): Promise<StepState | undefined> {
   switch (attempt.state) {
     case 'published':
       return undefined;
@@ -43,7 +61,10 @@ export function stepStateOf(
         },
       };
     default:
-      return { state: 'writing', activity: activityOf([]) };
+      return {
+        state: 'writing',
+        activity: activityOf(await recordedCalls(tx, attempt.id)),
+      };
   }
 }
 
@@ -69,7 +90,8 @@ async function stateIn(
   const shown =
     attempt === undefined
       ? undefined
-      : stepStateOf(
+      : await stepStateOf(
+          tx,
           config,
           { kind: 'opening', mode: await storyMode(tx, storyId) },
           attempt,
