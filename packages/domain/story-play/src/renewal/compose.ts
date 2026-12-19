@@ -50,6 +50,7 @@ export const writerRoutesSchema = z
 export type WriterRoute = z.infer<typeof route>;
 export type WriterRoutes = z.infer<typeof writerRoutesSchema>;
 
+/** SP-197: the MVP work limits of one attempt, the same for every mode and step kind. */
 const STEP_LIMITS = {
   steps: 40,
   toolCalls: 80,
