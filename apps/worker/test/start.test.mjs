@@ -65,6 +65,7 @@ const valid = {
     current: { id: 'k1', key: Buffer.alloc(32).toString('base64url') },
   }),
   WRITER_ROUTES: WRITER_ROUTES_SCRIPTED,
+  STARTER_CONTENT_DIR: '../../content/starter',
   MODELS_SCRIPT_MODULE: 'script.mjs',
 };
 
