@@ -70,6 +70,13 @@ export async function runAttempt(
   const { attemptId, executionRef } = options;
   const begun = await begin(config, attemptId, executionRef);
   if (begun.kind === 'other') {
+    if (begun.state === 'published') {
+      // SP-82, SP-170: a repeated run of a published attempt returns its passage.
+      const again = await publishStep(config, attemptId, executionRef);
+      if (again.state === 'published') {
+        return again;
+      }
+    }
     return { state: 'left', reason: begun.state };
   }
   const { context } = begun;
