@@ -25,6 +25,7 @@ Run the Storyhand applications in the release environment from their immutable i
 - **WL-14** The route sends no `/healthz` path to either application; only the kubelet reaches the probes.
 - **WL-15** The route removes `traceparent`, `tracestate` and `baggage` from every request it forwards, so a browser cannot set the trace an application request joins ([Web WEB-41](../../../../apps/web/REQUIREMENTS.md), [API request telemetry](../../../../apps/api/REQUIREMENTS.md#required-behavior)).
 - **WL-19** The API trusts exactly one proxy hop, the Gateway, so the client address it uses is the one the Gateway adds (`API_TRUSTED_PROXY_HOPS` 1, [API-30](../../../../apps/api/REQUIREMENTS.md)).
+- **WL-20** The API and the Worker receive the directory of the starter content release, from one value, `starterContentDir` ([WRK-61](../../../../apps/worker/REQUIREMENTS.md#roles), [API configuration](../../../../apps/api/REQUIREMENTS.md)). (not built: the application images do not yet carry `content/starter`, so a release needs the image or a volume to supply it)
 
 **Migration step.** Constrained by [schema changes](../../../../docs/system/compatibility-and-delivery.md#schema-changes).
 
