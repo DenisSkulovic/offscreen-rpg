@@ -9,6 +9,7 @@ import {
   type Cause,
   type LaneNativeResult,
   type LaneStepObservation,
+  withUsage,
   type Sent,
 } from './result.js';
 import { createPreviewHandoff } from './preview-handoff.js';
@@ -206,7 +207,7 @@ async function sentOutcome(
   const tokens =
     sent !== 'hung' && !sent.threw ? (sent.native.tokens ?? {}) : {};
   return {
-    result: outcomeOf(read, step.cause),
+    result: withUsage(outcomeOf(read, step.cause), tokens),
     possiblySent: true,
     evidence: {
       ...(await supplierCharge(deps, {

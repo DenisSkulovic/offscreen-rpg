@@ -396,6 +396,13 @@ test('MOD-19: token counts are the provider-reported ones', async () => {
   assert.deepEqual((await invoke()).evidence?.usage, { input: 4, output: 3 });
 });
 
+test('MOD-37: an answer observation carries the provider-reported input and output counts', async () => {
+  answer(() => completion('hello'));
+  const { result } = await invoke();
+  assert.equal(result.kind, 'answer');
+  assert.deepEqual(result.usage, { inputTokens: 4, outputTokens: 3 });
+});
+
 // ---- effect id and supplier evidence ------------------------------------------------------------------------------
 
 test('MOD-20: the header effect id reaches the port once, before any text, and is the outcome id', async () => {

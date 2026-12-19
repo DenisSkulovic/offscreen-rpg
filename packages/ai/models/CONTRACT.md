@@ -49,6 +49,7 @@ Turn one admitted generation step into either a validated result or a truthful a
 
 - **MOD-35** A prepared native step keeps the admitted request options, supports the answer, object and tool-call terminals, validates its result, and enforces the one-send, cutoff and cleanup bounds of MOD-11, MOD-16 and MOD-30, with no financial port.
 - **MOD-36** Supplier evidence is qualified independently of whether the output is valid, and qualifying it never creates financial authority.
+- **MOD-37** An answer or proposals observation carries the step's input and output token counts, as the provider reported them and only those it reported, so the agent turn can sum them (for AGT-36).
 
 **Public surface.** The declared exports of `package.json`; a runtime name not listed here is not exported.
 

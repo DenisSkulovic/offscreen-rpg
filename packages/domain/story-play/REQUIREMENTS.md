@@ -86,6 +86,7 @@ The next five statements carry the ratified semantics of the [generation-step de
 - **SP-67** A reservation refused or cancelled before its send is released exactly once, and a release counts as done only when Usage has acknowledged it.
 - **SP-68** If the supplier reports two different effect identities for one call, that call's charge stays unresolved and its attempt held; a later report never clears the conflict by itself (I3, I4, H03).
 - **SP-69** A cancelled turn never continues from a model result delivered or recovered after the cancellation; that result's expense is still settled (H05).
+- **SP-201** The result a model call stores keeps the provider-reported input and output token counts of its step, so a replay of the stored result reports the same counts to the turn that the first read did ([MOD-37](../../ai/models/CONTRACT.md), for AGT-36).
 
 ### The workspace
 

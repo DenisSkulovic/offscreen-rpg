@@ -29,6 +29,12 @@ interface LaneProposalCall {
   readonly input: LaneJson;
 }
 
+/** The provider-reported token counts of a step, as the agent turn reads them; a count not reported is absent. */
+export interface LaneUsage {
+  readonly inputTokens?: number;
+  readonly outputTokens?: number;
+}
+
 /** Structural match of record section 3.2 `StepObservation`. */
 export type LaneStepObservation<Msg, Obj> =
   | {
@@ -36,11 +42,13 @@ export type LaneStepObservation<Msg, Obj> =
       readonly text?: string;
       readonly object?: Obj;
       readonly responseMessages: readonly Msg[];
+      readonly usage?: LaneUsage;
     }
   | {
       readonly kind: 'proposals';
       readonly calls: readonly LaneProposalCall[];
       readonly responseMessages: readonly Msg[];
+      readonly usage?: LaneUsage;
     }
   | {
       readonly kind: 'refused' | 'failed' | 'unknown' | 'cancelled';
@@ -212,4 +220,25 @@ export function outcomeOf<Msg, Obj>(
     return stepFailure(verdict.outcome, verdict.code);
   }
   return verdict.observation;
+}
+
+/** An accepted observation with the step's reported token counts (MOD-37); a count not reported is not carried. */
+export function withUsage<Msg, Obj>(
+  observation: Obs<Msg, Obj>,
+  tokens: LaneTokens,
+): Obs<Msg, Obj> {
+  const { input, output } = tokens;
+  if (
+    (observation.kind !== 'answer' && observation.kind !== 'proposals') ||
+    (input === undefined && output === undefined)
+  ) {
+    return observation;
+  }
+  return {
+    ...observation,
+    usage: {
+      ...(input === undefined ? {} : { inputTokens: input }),
+      ...(output === undefined ? {} : { outputTokens: output }),
+    },
+  };
 }
