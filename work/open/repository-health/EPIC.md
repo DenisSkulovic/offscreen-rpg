@@ -19,13 +19,13 @@ The 2026-12-19 audit at `e6c836bb8` ([evidence](evidence/)) found the rules most
 
 ## Issues
 
-| Issue                                                   | Outcome                                                                                                 | Depends on                                    |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| [HEALTH-01](health-01-green-main/ISSUE.md)              | "Green" is defined as `main` CI passing at the merge commit; `main` is green; a red change cannot merge | MONO-FIX-INV (format, lint, dependency rules) |
-| [HEALTH-02](health-02-archive-retention/ISSUE.md)       | One archive retention rule; `pnpm work:prune` applies it and writes the ledger; nothing overdue remains | none                                          |
-| [HEALTH-03](health-03-work-record-check/ISSUE.md)       | `pnpm check:work` refuses inconsistent work records; today's drift is reconciled                        | none                                          |
-| [HEALTH-04](health-04-requirement-trace-check/ISSUE.md) | `pnpm check:trace` refuses broken links between requirement IDs and tests                               | HEALTH-01                                     |
-| [HEALTH-05](health-05-local-hooks/ISSUE.md)             | A clone installs hooks; pre-commit checks staged files; pre-push runs the affected checks, cached       | HEALTH-01                                     |
+| Issue                                                   | Outcome                                                                                                                                            | Depends on                                    |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| [HEALTH-01](health-01-green-main/ISSUE.md)              | "Green" is defined as `main` CI passing at the merge commit; `main` is green; a red change cannot merge                                            | MONO-FIX-INV (format, lint, dependency rules) |
+| [HEALTH-02](health-02-archive-retention/ISSUE.md)       | **Done** (`a401970ae`, prune `9eace9e55`). One archive retention rule; `pnpm work:prune` applies it and writes the ledger; nothing overdue remains | none                                          |
+| [HEALTH-03](health-03-work-record-check/ISSUE.md)       | `pnpm check:work` refuses inconsistent work records; today's drift is reconciled                                                                   | none                                          |
+| [HEALTH-04](health-04-requirement-trace-check/ISSUE.md) | `pnpm check:trace` refuses broken links between requirement IDs and tests                                                                          | HEALTH-01                                     |
+| [HEALTH-05](health-05-local-hooks/ISSUE.md)             | A clone installs hooks; pre-commit checks staged files; pre-push runs the affected checks, cached                                                  | HEALTH-01                                     |
 
 Order: 02 and 03 are documentation tooling and can run beside 01. 04 and 05 add blocking checks, so they wait until `main` is green; otherwise they would block every change on inherited failures.
 

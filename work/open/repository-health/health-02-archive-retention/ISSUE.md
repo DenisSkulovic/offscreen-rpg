@@ -1,7 +1,7 @@
 # HEALTH-02 | One archive retention rule, applied by a command and checked
 
 **Type:** Improvement
-**State:** In progress
+**State:** Done
 **Blocked:** no.
 **Parent:** [Repository health](../EPIC.md)
 **Target branch:** `main`
@@ -56,23 +56,38 @@
 
 ## Footprint
 
-| Lines         | Expected added | Expected removed                        | Actual added | Actual removed |
-| ------------- | -------------- | --------------------------------------- | ------------ | -------------- |
-| Product code  | 0              | 0                                       |              |                |
-| Tests         | ~40            | 0                                       |              |                |
-| Documentation | ~200 (ledger)  | ~183,000 (archive), ~200 (ledger prose) |              |                |
+| Lines                      | Expected added | Expected removed | Actual added | Actual removed |
+| -------------------------- | -------------- | ---------------- | ------------ | -------------- |
+| Product code               | 0              | 0                | 0            | 0              |
+| Tooling (`work-prune.mjs`) | not estimated  | 0                | 214          | 0              |
+| Tests (`work/test`)        | ~40            | 0                | 316          | 0              |
+| Documentation and records  | ~200           | ~183,400         | 399          | 183,730        |
+
+The tests grew past the estimate because review 01 asked for every refusal, the two-day boundary and each link shape.
 
 ## Progress
 
-The set (WK-1 to WK-7), its tests and `pnpm work:prune` are built on `change/health-02-archive-retention`. Review 01 returned REVISE with H1 (a multi-line outcome breaks the row), H2 (duplicate rows for the 55 already-ledgered items) and M1 to M5. All are fixed:
+Done. Next in the epic: HEALTH-03.
 
-- one-line outcomes;
-- an existing row is kept;
-- every input is checked before any write, including a clean tree and an `origin` remote;
-- link rewriting covers titled, angled, image, definition and emptied-folder links, and skips code blocks;
-- the two-day boundary and every refusal are tested;
-- the docs workflow fetches full history.
+## Verification record
 
-WK-7 failing on overdue items is deliberate: whoever runs the checks prunes. Everything else in `work/test` passes.
+- `node --test work/test/work.test.mjs` on `main` at `9eace9e55`: 13/13 PASS.
+- `remark . --frail`: 35 warnings, the same set as before the prune, none into `work/archive/`. They belong to HEALTH-01.
+- `check:structure` (the target's copy) passed at both merges.
+- Independent review 01: REVISE (H1 multi-line outcome, H2 duplicate rows, M1–M5). Review 02 confirmed the fixes: ACCEPT WITH FIXES (a malformed `%` link target, untracked archive files). Both were fixed and tested before the merge.
+- Full `pnpm docs:check`: NOT RUN as a whole, because its link step fails on the 35 inherited links (HEALTH-01).
 
-Next: land the change, then run `pnpm work:prune` on `main`, so every locator is a `main` commit that a squash cannot orphan. Delete the month index `work/archive/2026-12/README.md` in the same commit.
+## Closure
+
+- **Specifications reconciled:**
+  - new [work records requirements](../../../REQUIREMENTS.md);
+  - retention now has one owner, linked from WORKFLOW, REPOSITORY-STRUCTURE (its deletion gate became the closing gate), `work/README.md`, `work/archive/README.md` and repository maintenance;
+  - `docs.yml` fetches full history for the ledger locators.
+- **Removed:**
+  - the contradicting retention text;
+  - the month index `work/archive/2026-12/README.md`;
+  - the stale `orphan-docs.mjs` row in the repo-tools index;
+  - 156 archived items (183,699 lines), recoverable at `a401970ae`.
+  - `pnpm work:prune` wrote 101 ledger rows; 55 items already had one. The prune commit message says 100 and 56, and this record is the correct count.
+- **Merges:** `a401970ae` (squash of `change/health-02-archive-retention`), `9eace9e55` (prune). The worktree `../offscreen-rpg-health-02` and the branch are retired.
+- **Remaining:** none for this issue. HEALTH-05 can add a pre-push prompt to prune.
