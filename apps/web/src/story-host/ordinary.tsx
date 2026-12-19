@@ -7,7 +7,7 @@ import { LaunchStatusScreen } from '@offscreen/stories-web';
 import { NowScreen, type NowScreenProps } from '@offscreen/story-play-web';
 
 export interface LaunchHostProps {
-  launchId: string;
+  clientKey: string;
   ownerTag: string;
 }
 

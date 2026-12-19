@@ -9,13 +9,13 @@ vi.mock('@offscreen/story-play-web', () => ({
 }));
 vi.mock('@offscreen/stories-web', () => ({
   LaunchStatusScreen: ({
-    launchId,
+    clientKey,
     renderFrame,
   }: {
-    launchId: string;
+    clientKey: string;
     renderFrame?: (storyId: string, screen: ReactNode) => ReactNode;
   }) => {
-    const screen = <p>Launch {launchId}</p>;
+    const screen = <p>Start {clientKey}</p>;
     return renderFrame ? renderFrame('story-1', screen) : screen;
   },
 }));
@@ -39,7 +39,7 @@ vi.mock('@offscreen/story-workbench-web', () => ({
 const devHosts: typeof ordinary = dev;
 
 const now = { storyId: 'story-1', ownerTag: 'owner' };
-const launch = { launchId: 'launch-1', ownerTag: 'owner' };
+const launch = { clientKey: 'start-1', ownerTag: 'owner' };
 
 describe('story hosts', () => {
   it('WEB-21 ordinary shows only the player screens', () => {
@@ -50,7 +50,7 @@ describe('story hosts', () => {
       </>,
     );
     expect(screen.getByText('Now story-1')).toBeInTheDocument();
-    expect(screen.getByText('Launch launch-1')).toBeInTheDocument();
+    expect(screen.getByText('Start start-1')).toBeInTheDocument();
     expect(screen.queryByRole('region')).not.toBeInTheDocument();
   });
 
@@ -66,7 +66,7 @@ describe('story hosts', () => {
     });
     expect(frames.map((frame) => frame.textContent)).toEqual([
       'Now story-1',
-      'Launch launch-1',
+      'Start start-1',
     ]);
   });
 });
