@@ -239,7 +239,12 @@ describe('development inspection', () => {
     await h.runAttempt(attemptId, h.storyteller([MODEL_FAILURE]));
     const developer = await h.addMember(storyId, owner, ['read']);
     const inspection = inspectionOf(h, developer);
-    assert.deepEqual(Object.keys(inspection).sort(), ['listSteps', 'preview']);
+    assert.deepEqual(Object.keys(inspection).sort(), [
+      'events',
+      'listChanges',
+      'listSteps',
+      'preview',
+    ]);
 
     const view = granted(await h.play.readStory(owner, storyId));
     assert.ok(view.continuation?.state === 'failed');

@@ -910,10 +910,14 @@ export async function provision(
         };
       },
       async removeMember(storyId, owner, member) {
-        const result = await removeMember(fixture.runtime, owner, {
-          storyId,
-          userId: member.userId,
-        });
+        const result = await removeMember(
+          fixture.runtime,
+          { userId: owner.userId },
+          {
+            storyId,
+            userId: member.userId,
+          },
+        );
         if (result.kind !== 'removed') {
           throw new Error(`harness removeMember: ${JSON.stringify(result)}`);
         }
@@ -986,22 +990,26 @@ export async function provision(
           'select id from storyteller_profile_revision where profile_id = $1 and revision = $2',
           [revised.id, revised.revision],
         );
-        const result = await saveConfiguration(fixture.runtime, owner, {
-          storyId,
-          expectedRevision: config.revision,
-          key: randomUUID(),
-          profilePin: { profileId: revised.id, revisionId: row?.id },
-          direction: config.direction,
-          references: references.map((r) => ({
-            collectionId: r.collection_id,
-            edition: r.edition,
-          })),
-          creativeSettings: {
-            overrides: config.creative_settings.overrides,
-            invention: config.creative_settings.invention,
-            inventionPreset: config.creative_settings.inventionPreset,
+        const result = await saveConfiguration(
+          fixture.runtime,
+          { userId: owner.userId },
+          {
+            storyId,
+            expectedRevision: config.revision,
+            key: randomUUID(),
+            profilePin: { profileId: revised.id, revisionId: row?.id },
+            direction: config.direction,
+            references: references.map((r) => ({
+              collectionId: r.collection_id,
+              edition: r.edition,
+            })),
+            creativeSettings: {
+              overrides: config.creative_settings.overrides,
+              invention: config.creative_settings.invention,
+              inventionPreset: config.creative_settings.inventionPreset,
+            },
           },
-        });
+        );
         if (result.kind !== 'saved') {
           throw new Error(`harness reviseProfile: ${JSON.stringify(result)}`);
         }

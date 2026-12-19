@@ -185,8 +185,10 @@ async function profileNameOf(
   if (step === undefined) {
     return {};
   }
-  const { profile } = pinnedCaptureSchema.parse(step.capture);
-  const revision = await readProfileRevision(tx, profile);
+  const { profileId, revisionId } = pinnedCaptureSchema.parse(
+    step.capture,
+  ).profile;
+  const revision = await readProfileRevision(tx, { profileId, revisionId });
   return { profileName: revision.name };
 }
 
