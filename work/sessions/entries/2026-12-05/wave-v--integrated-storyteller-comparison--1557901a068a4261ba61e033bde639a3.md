@@ -88,7 +88,7 @@ Constraints:
 
 ## Next handoff
 
-The owner reviews [RESULTS](../../../archive/2026-12/other/2026-12-10--domain-capabilities/walkthroughs/prototypes/mastra-reuse/integrated/RESULTS.md) §5–7 and decides whether to commission:
+The owner reviews [RESULTS](https://github.com/DenisSkulovic/offscreen-rpg/blob/a401970ae320c579c47612acaa92fa6a56f00c8a/work/archive/2026-12/other/2026-12-10--domain-capabilities/walkthroughs/prototypes/mastra-reuse/integrated/RESULTS.md) §5–7 and decides whether to commission:
 
 - (a) a capability-by-capability necessity review of `packages/ai/agents` against this baseline;
 - (b) zombie and divergence discriminators.

@@ -2,7 +2,7 @@
 
 **Standing:** central design custody under the owner's technology-consolidation commission (2026-12-05).
 
-- **Baseline:** `main` `5917cddfd`. The central map is [TECHNOLOGY-CONSOLIDATION](../../archive/2026-12/other/2026-12-10--domain-capabilities/TECHNOLOGY-CONSOLIDATION.md).
+- **Baseline:** `main` `5917cddfd`. The central map is [TECHNOLOGY-CONSOLIDATION](https://github.com/DenisSkulovic/offscreen-rpg/blob/a401970ae320c579c47612acaa92fa6a56f00c8a/work/archive/2026-12/other/2026-12-10--domain-capabilities/TECHNOLOGY-CONSOLIDATION.md).
 - **Earlier files remain history and evidence:** [E1-NESTED-TURN](E1-NESTED-TURN.md) and [E1-NATIVE-NESTED](E1-NATIVE-NESTED.md) (offline 13/13; native NOT RUN).
 - **Status (final convergence, owner commission 2026-12-05):** decision rows carry their standing.
   - **Selected:** owner-selected direction.
@@ -10,7 +10,7 @@
   - **Binding:** already accepted.
   - **Open:** still to decide.
 
-  Ratification candidate: [E2-RATIFICATION-CANDIDATE](../../archive/2026-12/other/2026-12-10--domain-capabilities/E2-BASELINE-CANDIDATE.md). **Owner-ratified 2026-12-05** at bounded scope (E2-RATIFICATION-CANDIDATE §10–§11), after independent defense. Not qualified or constructed; **SQ** rows remain conditional on their named proof.
+  Ratification candidate: [E2-RATIFICATION-CANDIDATE](https://github.com/DenisSkulovic/offscreen-rpg/blob/a401970ae320c579c47612acaa92fa6a56f00c8a/work/archive/2026-12/other/2026-12-10--domain-capabilities/E2-BASELINE-CANDIDATE.md). **Owner-ratified 2026-12-05** at bounded scope (E2-RATIFICATION-CANDIDATE §10–§11), after independent defense. Not qualified or constructed; **SQ** rows remain conditional on their named proof.
 
 ## 1. Product responsibilities (unchanged; README §1)
 

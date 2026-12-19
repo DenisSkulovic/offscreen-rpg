@@ -10,7 +10,7 @@ The owner selected the Wave V architecture direction:
 - no Campaign, Workspace, Workbench or Retrieval packages;
 - Text Versioning retirement after a census.
 
-Central custody recorded every decision's standing in the E2 candidates and produced [E2-RATIFICATION-CANDIDATE](../../../archive/2026-12/other/2026-12-10--domain-capabilities/E2-BASELINE-CANDIDATE.md).
+Central custody recorded every decision's standing in the E2 candidates and produced [E2-RATIFICATION-CANDIDATE](https://github.com/DenisSkulovic/offscreen-rpg/blob/a401970ae320c579c47612acaa92fa6a56f00c8a/work/archive/2026-12/other/2026-12-10--domain-capabilities/E2-BASELINE-CANDIDATE.md).
 
 **Changes beyond recording:**
 

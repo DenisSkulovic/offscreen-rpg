@@ -1,2 +1,0 @@
-command: env -i HOME PATH NODE_ENV=production node packages/foundation/db/dist/src/migrations/cli.js
-exit=1

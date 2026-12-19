@@ -12,8 +12,8 @@
 
 ## Delivered
 
-- [Record §13](../../../archive/2026-12/other/2026-12-10--agent-foundation/reviews/portfolio-convergence.md#13-owner-directed-reconciliation-before-construction-2026-12-05): direction, five verdicts (all retained; CTX/AGT clarified), H01 census, programme amendment, owner decisions D1–D4.
-- [OWNER-ACCEPTANCE](../../../archive/2026-12/other/2026-12-10--agent-foundation/BASELINE-APPROVAL.md#owner-clarification-before-construction-2026-12-05) clarification; one pointer bullet in each of the five dossiers; compaction backlog trigger; `agent-core.md`.
+- [Record §13](https://github.com/DenisSkulovic/offscreen-rpg/blob/a401970ae320c579c47612acaa92fa6a56f00c8a/work/archive/2026-12/other/2026-12-10--agent-foundation/reviews/portfolio-convergence.md#13-owner-directed-reconciliation-before-construction-2026-12-05): direction, five verdicts (all retained; CTX/AGT clarified), H01 census, programme amendment, owner decisions D1–D4.
+- [OWNER-ACCEPTANCE](https://github.com/DenisSkulovic/offscreen-rpg/blob/a401970ae320c579c47612acaa92fa6a56f00c8a/work/archive/2026-12/other/2026-12-10--agent-foundation/BASELINE-APPROVAL.md#owner-clarification-before-construction-2026-12-05) clarification; one pointer bullet in each of the five dossiers; compaction backlog trigger; `agent-core.md`.
 - New [AGF-00](../../../archive/2026-12/other/2026-12-10--agent-foundation/implementation/agf-00-legacy-retirement/ISSUE.md) legacy retirement packet, PROPOSED. Group register, AGF-01/02/04 wording, EG-1 standing and the `main` merge step updated.
 
 ## Census evidence (read-only)

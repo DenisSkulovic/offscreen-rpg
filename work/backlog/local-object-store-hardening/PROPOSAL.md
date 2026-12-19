@@ -1,8 +1,8 @@
 # Local object store hardening | deferred design proposal
 
-**State:** deferred 2026-12-10, when the [DEV-D01 design](../../archive/2026-12/other/2026-12-10--dev-d01-platform-services/PROPOSAL.md) closed. Not selected or commissioned.
+**State:** deferred 2026-12-10, when the [DEV-D01 design](https://github.com/DenisSkulovic/offscreen-rpg/blob/a401970ae320c579c47612acaa92fa6a56f00c8a/work/archive/2026-12/other/2026-12-10--dev-d01-platform-services/PROPOSAL.md) closed. Not selected or commissioned.
 
-**Reason for deferral.** The local S3 that was built is a simpler single SeaweedFS `server` container for one checkout's scripted story play ([development environment](../../../infra/development/REQUIREMENTS.md#required-behavior)). Its issue, DEV-D01-06 ([packet](../../archive/2026-12/other/2026-12-10--dev-d01-platform-services/implementation/dev-d01-06-object-store/ISSUE.md)), was never commissioned, and its feasibility check C-G01 failed on the points below.
+**Reason for deferral.** The local S3 that was built is a simpler single SeaweedFS `server` container for one checkout's scripted story play ([development environment](../../../infra/development/REQUIREMENTS.md#required-behavior)). Its issue, DEV-D01-06 ([packet](https://github.com/DenisSkulovic/offscreen-rpg/blob/a401970ae320c579c47612acaa92fa6a56f00c8a/work/archive/2026-12/other/2026-12-10--dev-d01-platform-services/implementation/dev-d01-06-object-store/ISSUE.md)), was never commissioned, and its feasibility check C-G01 failed on the points below.
 
 **Revisit when** a second developer, shared machine or untrusted process needs the local object store, or before it holds anything other than disposable development data.
 

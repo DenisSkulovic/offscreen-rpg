@@ -55,7 +55,7 @@ The owner also set these terms:
 - Multi-process write races
 - Skills execution
 
-**Artifacts:** [FINDINGS](../../../archive/2026-12/other/2026-12-10--domain-capabilities/walkthroughs/prototypes/mastra-reuse/FINDINGS.md) and the receipt with its lockfile under `specimens/mastra-reuse/receipt/`.
+**Artifacts:** [FINDINGS](https://github.com/DenisSkulovic/offscreen-rpg/blob/a401970ae320c579c47612acaa92fa6a56f00c8a/work/archive/2026-12/other/2026-12-10--domain-capabilities/walkthroughs/prototypes/mastra-reuse/FINDINGS.md) and the receipt with its lockfile under `specimens/mastra-reuse/receipt/`.
 
 ## Key observations
 

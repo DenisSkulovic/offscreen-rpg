@@ -1,8 +1,8 @@
 # Infrastructure operational follow-ons | deferred design proposal
 
-**State:** deferred 2026-12-10, when the [INFRA-D01 operational ownership design](../../archive/2026-12/application-deployment/2026-12-10--infra-d01-operational-ownership/PROPOSAL.md) closed with A, B1a and B1b done at source scope. Not selected or commissioned.
+**State:** deferred 2026-12-10, when the [INFRA-D01 operational ownership design](https://github.com/DenisSkulovic/offscreen-rpg/blob/a401970ae320c579c47612acaa92fa6a56f00c8a/work/archive/2026-12/application-deployment/2026-12-10--infra-d01-operational-ownership/PROPOSAL.md) closed with A, B1a and B1b done at source scope. Not selected or commissioned.
 
-**Reason for deferral.** The rows below were candidate outcomes in [E2 §9](../../archive/2026-12/application-deployment/2026-12-10--infra-d01-operational-ownership/E2-OPERATIONAL-OWNERSHIP.md#9-independent-evolutionary-work-proposals), each with bounded scope and stop conditions, not packets. None was selected.
+**Reason for deferral.** The rows below were candidate outcomes in [E2 §9](https://github.com/DenisSkulovic/offscreen-rpg/blob/a401970ae320c579c47612acaa92fa6a56f00c8a/work/archive/2026-12/application-deployment/2026-12-10--infra-d01-operational-ownership/E2-OPERATIONAL-OWNERSHIP.md#9-independent-evolutionary-work-proposals), each with bounded scope and stop conditions, not packets. None was selected.
 
 | Follow-on | What it would do                                                                                                                                                       | Revisit when                                                                         |
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |

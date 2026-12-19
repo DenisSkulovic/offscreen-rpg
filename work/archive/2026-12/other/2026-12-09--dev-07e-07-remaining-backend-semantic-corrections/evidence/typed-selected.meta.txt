@@ -1,1 +1,0 @@
-typed_selected_exit=0

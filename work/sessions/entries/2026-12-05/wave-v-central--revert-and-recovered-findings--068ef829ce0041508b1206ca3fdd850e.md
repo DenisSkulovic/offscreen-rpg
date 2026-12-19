@@ -17,9 +17,9 @@ Some of these cuts were accepted from independent review findings. **The owner r
 
 **Genuine owner decisions made in that session, still valid:** O1 live public access, never editable; O2 Try again retries the same choice; O3 per-document sharing later. **Still open:** continued use of an adopted Storyteller revision after unsharing (favored, not ratified; would amend AUTHZ-D01).
 
-**Recovery (owner-directed):** [recovered findings](../../../archive/2026-12/other/2026-12-10--domain-capabilities/recovered-findings.md) records the valuable mechanisms as inputs for each designer, with an assignment matrix and the explicitly rejected material. Also added:
+**Recovery (owner-directed):** [recovered findings](https://github.com/DenisSkulovic/offscreen-rpg/blob/a401970ae320c579c47612acaa92fa6a56f00c8a/work/archive/2026-12/other/2026-12-10--domain-capabilities/recovered-findings.md) records the valuable mechanisms as inputs for each designer, with an assignment matrix and the explicitly rejected material. Also added:
 
-- three prepared investigations, each with designer assignment pending: [RET-D01 Retrieval](../../../archive/2026-12/other/2026-12-10--domain-capabilities/retrieval/PROPOSAL.md), [AUTHZ-D02 Collaborative Access](../../../archive/2026-12/other/2026-12-10--domain-capabilities/collaborative-access/PROPOSAL.md) and [PLIB-D01 Product Library](../../../archive/2026-12/other/2026-12-10--first-playable/product-library/PROPOSAL.md);
+- three prepared investigations, each with designer assignment pending: [RET-D01 Retrieval](https://github.com/DenisSkulovic/offscreen-rpg/blob/a401970ae320c579c47612acaa92fa6a56f00c8a/work/archive/2026-12/other/2026-12-10--domain-capabilities/retrieval/PROPOSAL.md), [AUTHZ-D02 Collaborative Access](https://github.com/DenisSkulovic/offscreen-rpg/blob/a401970ae320c579c47612acaa92fa6a56f00c8a/work/archive/2026-12/other/2026-12-10--domain-capabilities/collaborative-access/PROPOSAL.md) and [PLIB-D01 Product Library](https://github.com/DenisSkulovic/offscreen-rpg/blob/a401970ae320c579c47612acaa92fa6a56f00c8a/work/archive/2026-12/other/2026-12-10--first-playable/product-library/PROPOSAL.md);
 - Wave V backlog candidates with activation conditions;
 - a "Recovered inputs" pointer in the LIB, WSP, STO, CAM, FND and DOM dossiers.
 
