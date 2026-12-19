@@ -33,6 +33,12 @@ Each unit's coverage command fails when its line or branch coverage of `src/**` 
 | Component     | unchanged   | no unit's provided behavior changes               |
 | Related pages | changed     | MONO-17 record states the reversal                |
 
+## Plan
+
+1. Measure each unit's coverage; write the floors into the engineering environment.
+2. Give every unit a `coverage` command that fails below its floor; `pnpm coverage` runs them all.
+3. Open: run coverage in CI from the same test run and refuse a lowered coverage; protect the floors as controls; close the nine units' gaps in their conformance work.
+
 ## Verification plan
 
 - **Acceptance criteria:** a unit at or above its floor passes its coverage command; one below fails it.
