@@ -90,4 +90,4 @@ Done. Next in the epic: HEALTH-03.
   - 156 archived items (183,699 lines), recoverable at `a401970ae`.
   - `pnpm work:prune` wrote 101 ledger rows; 55 items already had one. The prune commit message says 100 and 56, and this record is the correct count.
 - **Merges:** `a401970ae` (squash of `change/health-02-archive-retention`), `9eace9e55` (prune). The worktree `../offscreen-rpg-health-02` and the branch are retired.
-- **Remaining:** none for this issue. HEALTH-05 can add a pre-push prompt to prune.
+- **Remaining:** none for this issue. HEALTH-06 can add a pre-push prompt to prune.

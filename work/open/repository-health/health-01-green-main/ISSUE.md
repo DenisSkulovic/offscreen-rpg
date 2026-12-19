@@ -1,7 +1,7 @@
 # HEALTH-01 | `main` is green by definition, and a red change cannot merge
 
 **Type:** Fix
-**State:** In progress
+**State:** Done
 **Blocked:** no. The format, lint and dependency-rule part is MONO-FIX-INV.
 **Parent:** [Repository health](../EPIC.md)
 **Target branch:** `main`
@@ -59,13 +59,18 @@
 
 ## Footprint
 
-| Lines         | Expected added                           | Expected removed | Actual added | Actual removed |
-| ------------- | ---------------------------------------- | ---------------- | ------------ | -------------- |
-| Product code  | unknown until the failures are localized |                  |              |                |
-| Tests         | small                                    |                  |              |                |
-| Documentation | ~60                                      | ~40              |              |                |
+| Lines                                                          | Expected added                           | Expected removed | Actual added | Actual removed |
+| -------------------------------------------------------------- | ---------------------------------------- | ---------------- | ------------ | -------------- |
+| Source and configuration (incl. the new Usage testing entry)   | unknown until the failures are localized |                  | 63           | 24             |
+| Tests                                                          | small                                    |                  | 78           | 51             |
+| Quality controls (`code.yml`, `docs.yml`, `eslint.config.mjs`) |                                          |                  | 7            | 28             |
+| Documentation and records                                      | ~60                                      | ~40              | 261          | 226            |
+
+Documentation grew past the estimate: 35 link repairs and 8 prune-formatted records.
 
 ## Progress
+
+Done. Landed on `main` as `1b17bf743`; branch protection applied.
 
 Built on `change/health-01-green-main`. Review 01 (`bb93c88e2`): ACCEPT WITH FIXES: the tooling trailer, a stale "no branch protection" line, the lock held during CI, the structure workflow comment, a stale script name, the polling wording; all fixed. The issue closes only after D1 is applied with "do not allow bypassing", because the rules now state protection as fact.
 
@@ -86,3 +91,37 @@ Built on `change/health-01-green-main`. Review 01 (`bb93c88e2`): ACCEPT WITH FIX
 Local evidence on the branch: format, lint (56/56), typecheck, `lint:deps` (0 violations), `turbo run test` (all workspaces), infrastructure contracts (211 + 53 pass, rest todo), `test:auth` 4/4, remark 0 warnings. `test:db` NOT RUN locally (needs CI's disposable Postgres).
 
 **Required checks for D1:** `code`, `infrastructure`, `database`, `design-system-browser`, `identity` (Code checks), `docs` (Documentation checks), `structure` (Structure gate).
+
+## Verification record
+
+- **Green on the landed commit:** Code checks, Documentation checks and Structure gate all succeeded on `1b17bf743`, first on `land/health-01-green-main` and then on `main`. The reviewed tree `9f5ce55ad` was green before it.
+- **D1 applied 2026-12-19:**
+  - `main` requires `code`, `infrastructure`, `database`, `design-system-browser`, `identity`, `docs` and `structure`;
+  - admins are included (`enforce_admins`);
+  - force pushes and deletion are refused.
+- **Negative case:** PASS. This closure commit, pushed straight to `main` before its checks ran, was refused: `GH006: Protected branch update failed … 7 of 7 required status checks are expected`.
+- **Reviews:**
+  - 01 (`bb93c88e2`): ACCEPT WITH FIXES;
+  - confirmation (`e7cc047ab`): ACCEPT;
+  - control check (`9f5ce55ad`, test concurrency): ACCEPT.
+- **NOT RUN locally:** `test:db` (needs CI's disposable Postgres). CI ran it green.
+
+## Closure
+
+- **Specifications reconciled:**
+  - `engineering-environment.md` (`main` stays green; the "no branch protection" line is removed);
+  - WORKFLOW Definition of Done;
+  - `git-lifecycle.md` (the landing step; required checks);
+  - `verification.md` (a red required check blocks);
+  - Usage USG-60;
+  - work WK-8.
+- **Removed:**
+  - the "detection only" rule and the localized-red-test waiver;
+  - the CI path filters;
+  - Story Play's private `test:spec*` script names;
+  - the stale `provisionDurable` re-export (the cause of the import cycle);
+  - the dev live-route dependency on Story Play's removed `execution` entry.
+- **Merges:** `1b17bf743` (squash of `change/health-01-green-main`). Worktrees and branches retired, remote branches deleted.
+- **Remaining:**
+  - CI takes ~9 min, and now gates every landing. That is [HEALTH-06](../health-06-fast-checks/ISSUE.md), which also takes stale build output.
+  - The `host-tls` certificate flake is watched.
