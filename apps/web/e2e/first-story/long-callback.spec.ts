@@ -8,13 +8,16 @@ import {
   startAndOpen,
 } from '../fixtures/first-story';
 import { expect, test } from '../fixtures/test';
+import { fundUser } from '../support/funding';
 
 test('the Journal shows an earlier passage exactly as it was published', async ({
   page,
   sessions,
+  stack,
 }) => {
   test.setTimeout(90_000);
-  await sessions.signIn(page);
+  const user = await sessions.signIn(page);
+  await fundUser(stack.funding, user.userId);
   await choosePrepared(page);
   await startAndOpen(page);
   const first = await page.getByRole('article').innerText();
