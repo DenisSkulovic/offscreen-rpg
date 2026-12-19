@@ -55,7 +55,9 @@ beforeEach(() => {
             digest: 'abc',
             title: 'Tides',
             summary: 'A tide story',
-            adjustments: ['invention.places'],
+            adjustments: ['invention.places', 'writer-settings'],
+            locks: ['invention.history'],
+            inventionPreset: 'custom',
             recommendedInvention: {
               characters: 'reference-only',
               places: 'reference-only',
@@ -402,6 +404,41 @@ describe('Beginning a story', () => {
             places: 'compatible-additions',
           },
         },
+      },
+    });
+  });
+
+  it('STW-13 a prepared experience shows what it fixes, and locked domains stay fixed', async () => {
+    const user = userEvent.setup();
+    show();
+    await user.click(await screen.findByRole('radio', { name: /Tides/ }));
+    const fixed = await screen.findByRole('group', {
+      name: 'Fixed for the whole story',
+    });
+    expect(fixed).toHaveTextContent('Characters: reference-only');
+    expect(fixed).toHaveTextContent('History: reference-only (locked)');
+    expect(fixed).not.toHaveTextContent('Places');
+  });
+
+  it('STW-13 an exposed writer-settings adjustment offers a tone control whose entry is sent', async () => {
+    server.use(
+      http.post('*/api/stories', async ({ request }) => {
+        posts.push(await request.json());
+        return HttpResponse.json(playable);
+      }),
+    );
+    const user = userEvent.setup();
+    show();
+    await user.click(await screen.findByRole('radio', { name: /Tides/ }));
+    await user.type(screen.getByLabelText('Tone'), 'wry, quiet');
+    await user.click(screen.getByRole('button', { name: 'Play' }));
+    await waitFor(() => {
+      expect(posts).toHaveLength(1);
+    });
+    expect(posts[0]).toMatchObject({
+      source: {
+        kind: 'prepared',
+        customization: { overrides: { tone: { tags: ['wry', 'quiet'] } } },
       },
     });
   });

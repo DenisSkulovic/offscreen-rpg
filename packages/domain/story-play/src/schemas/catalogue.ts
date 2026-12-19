@@ -67,6 +67,8 @@ export const catalogueExperiencesSchema = z.strictObject({
       adjustments: z.array(z.string()),
       recommendedInvention: inventionSchema,
       inventionMaximum: inventionSchema,
+      locks: z.array(z.string()),
+      inventionPreset: z.enum(INVENTION_PRESETS),
     }),
   ),
 });

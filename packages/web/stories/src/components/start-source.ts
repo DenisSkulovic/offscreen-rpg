@@ -1,5 +1,9 @@
 import type { StartInput } from '@offscreen/story-play/renewal/schemas';
-import { INVENTION_DOMAINS, type Invention } from '@offscreen/stories/schemas';
+import {
+  INVENTION_DOMAINS,
+  type Invention,
+  type InventionPreset,
+} from '@offscreen/stories/schemas';
 import { customizationFor, type Preset } from './customize-panel';
 import { PREMISE_LIMIT } from './premise-field';
 import type { ChosenReference } from './reference-picker';
@@ -9,6 +13,15 @@ interface StarterPin {
   version: number;
   digest: string;
   recommendedInvention: Invention;
+  inventionPreset: InventionPreset;
+}
+
+/** The tone tags typed as a comma-separated list. */
+function toneTags(tone: string | undefined): string[] {
+  return (tone ?? '')
+    .split(',')
+    .map((tag) => tag.trim())
+    .filter((tag) => tag !== '');
 }
 
 /**
@@ -22,8 +35,10 @@ export function startSource(input: {
   profile: { id: string; revision: number } | undefined;
   preset: Preset;
   adjusted?: Partial<Invention>;
+  tone?: string;
 }): StartInput['source'] | null {
-  const { experience, premise, references, profile, preset, adjusted } = input;
+  const { experience, premise, references, profile, preset, adjusted, tone } =
+    input;
   if (experience) {
     const { key, version, digest } = experience;
     const pin = JSON.stringify({ key, version, digest });
@@ -33,14 +48,15 @@ export function startSource(input: {
         adjusted?.[domain] !== undefined &&
         adjusted[domain] !== experience.recommendedInvention[domain],
     );
-    return changed
+    const tags = toneTags(tone);
+    return changed || tags.length > 0
       ? {
           kind: 'prepared',
           pin,
           customization: {
-            overrides: {},
+            overrides: tags.length > 0 ? { tone: { tags } } : {},
             invention: { ...experience.recommendedInvention, ...adjusted },
-            inventionPreset: 'custom',
+            inventionPreset: changed ? 'custom' : experience.inventionPreset,
           },
         }
       : { kind: 'prepared', pin };

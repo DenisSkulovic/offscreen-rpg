@@ -3,7 +3,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { StartInput } from '@offscreen/story-play/renewal/schemas';
-import type { Invention } from '@offscreen/stories/schemas';
 import { CustomizePanel, type Preset } from '../components/customize-panel';
 import { ExperienceAdjustments } from '../components/experience-adjustments';
 import { PreparedList } from '../components/prepared-list';
@@ -13,6 +12,7 @@ import {
   type ChosenReference,
 } from '../components/reference-picker';
 import { startSource } from '../components/start-source';
+import { useExperienceChoice } from '../components/use-experience-choice';
 import {
   DeveloperOption,
   StartControl,
@@ -49,15 +49,12 @@ export function NewStoryScreen({
   const [templateKey, setTemplateKey] = useState('');
   const [profileId, setProfileId] = useState('');
   const [preset, setPreset] = useState<Preset>('open-world');
-  const [experienceKey, setExperienceKey] = useState('');
-  const [adjusted, setAdjusted] = useState<Partial<Invention>>({});
+  const choice = useExperienceChoice(experiences.data?.items);
+  const { experience, adjusted, tone } = choice;
   const [references, setReferences] = useState<ChosenReference[]>([]);
   const [inspect, setInspect] = useState(false);
   const canInspect = capabilities.data?.inspect === true;
 
-  const experience = experiences.data?.items.find(
-    (e) => e.key === experienceKey,
-  );
   const chosen = profiles.data?.items.find((p) => p.profileId === profileId);
   const shownProfile =
     chosen ??
@@ -71,6 +68,7 @@ export function NewStoryScreen({
     profile: chosen && { id: chosen.profileId, revision: chosen.headRevision },
     preset,
     adjusted,
+    tone,
   });
   // A refusal's maximum is the newest the server reported; else the offer read before the click.
   const refusedMaximum =
@@ -104,17 +102,16 @@ export function NewStoryScreen({
         </h2>
         <PreparedList
           experiences={experiences.data?.items ?? []}
-          value={experienceKey}
-          onChange={(next) => {
-            setExperienceKey(next);
-            setAdjusted({});
-          }}
+          value={choice.key}
+          onChange={choice.pick}
         />
         {experience ? (
           <ExperienceAdjustments
             experience={experience}
             chosen={adjusted}
-            onChange={setAdjusted}
+            onChange={choice.setAdjusted}
+            tone={tone}
+            onTone={choice.setTone}
           />
         ) : null}
         {experience ? null : (
