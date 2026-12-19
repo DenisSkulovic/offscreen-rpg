@@ -289,6 +289,13 @@ describe('what the next step needs', () => {
     const { attemptId } = await choose(other, held.storyId, 1);
     await h.runAttempt(attemptId, h.storyteller([UNKNOWN_OUTCOME]));
     assert.equal((await viewOf(owner, storyId)).next?.blocked, 'writer_busy');
+    // Settle the held call and let recovery fail the attempt, so the writer is free for the tests after.
+    await h.deliverEvidence(attemptId, 1, 'settled');
+    await h.recover({ executionEnded: true });
+    assert.notEqual(
+      (await viewOf(owner, storyId)).next?.blocked,
+      'writer_busy',
+    );
   });
 
   it('SP-91 reports daily steps used up with the time the day ends', async () => {
