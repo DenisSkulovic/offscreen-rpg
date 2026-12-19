@@ -854,23 +854,7 @@
       "count": 2
     }
   },
-  "packages/web/story-workbench/src/components/agent-panel.tsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/web/story-workbench/src/components/context-view.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "packages/web/story-workbench/src/components/inspection-session.tsx": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }
@@ -878,14 +862,6 @@
   "packages/web/story-workbench/src/components/workbench-layout.tsx": {
     "max-lines-per-function": {
       "count": 1
-    }
-  },
-  "packages/web/story-workbench/src/live/use-dev-events.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
     }
   },
   "packages/web/story-workbench/src/screens/workbench-screen.tsx": {
