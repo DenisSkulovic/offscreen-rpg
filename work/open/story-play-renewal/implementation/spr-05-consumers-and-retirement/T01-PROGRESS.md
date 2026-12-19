@@ -27,3 +27,4 @@ Branch `change/spr-04-spr05-t01`. Typecheck of Story Play, `apps/api` and `apps/
 ## Step log
 
 1. Structure: library routes moved to `story-library.controller.ts` (one `@Param` locator object), shared refusal mapping and query schemas in `story-play.http.ts`; controller 234 lines. `check:structure` PASS, eslint clean.
+2. Contract: the code already sent `status`, `code`, `requestId` and `until`/`maximum` and a bare `message` `{ storyId }` event; the EPIC HTTP contract now says so (no code change needed).
