@@ -25,9 +25,9 @@ The 2026-12-19 audit at `e6c836bb8` ([evidence](evidence/)) found the rules most
 | [HEALTH-02](health-02-archive-retention/ISSUE.md)       | **Done** (`a401970ae`, prune `9eace9e55`). One archive retention rule; `pnpm work:prune` applies it and writes the ledger; nothing overdue remains | none                                          |
 | [HEALTH-03](health-03-work-record-check/ISSUE.md)       | `pnpm check:work` refuses inconsistent work records; today's drift is reconciled                                                                   | none                                          |
 | [HEALTH-04](health-04-requirement-trace-check/ISSUE.md) | `pnpm check:trace` refuses broken links between requirement IDs and tests                                                                          | HEALTH-01                                     |
-| [HEALTH-06](health-06-fast-checks/ISSUE.md)             | One task cache shared by agents, hooks, merge and CI; CI jobs in parallel; builds leave no stale output; local hooks (absorbs HEALTH-05)           | HEALTH-01                                     |
+| [HEALTH-06](health-06-fast-checks/ISSUE.md)             | **Done** (`bb6e8a67c`). One task cache for agents, hooks and merge; CI cached and in parallel (under 3 min warm); clean builds; local hooks        | HEALTH-01                                     |
 
-Order: 06 first, because every landing now waits for CI (owner, 2026-12-19). Then 03 and 04. HEALTH-05 (local hooks) was absorbed into 06, which builds the hooks on the shared cache.
+Order: 06 first, because every landing now waits for CI (owner, 2026-12-19); done. Next 03 and 04. HEALTH-05 (local hooks) was absorbed into 06, which builds the hooks on the shared cache.
 
 ## Routed elsewhere, not duplicated here
 

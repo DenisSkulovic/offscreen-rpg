@@ -63,46 +63,43 @@
 - **Stale output:** removing a source file and rebuilding leaves no output for it.
 - The structure gate passes, and the control change is reviewed.
 
+## Footprint
+
+Squash `bb6e8a67c` against `8e80ec154`: 41 files, +520 −120.
+
+| Kind                                                                                        | Files | Lines    |
+| ------------------------------------------------------------------------------------------- | ----- | -------- |
+| Configuration (workflows, setup action, Turbo, hooks, 21 manifests, ESLint, ignores)        | 30    | +219 −95 |
+| Source (`packages/foundation/config/bin/tsc-build.mjs`)                                     | 1     | +70      |
+| Tests (`@offscreen/config` CFG-5 to CFG-9)                                                  | 2     | +151 −3  |
+| Documentation (engineering environment, guides, Config requirements and README, this issue) | 7     | +75 −21  |
+| Generated (`pnpm-lock.yaml`: TypeScript peer of Config)                                     | 1     | +5 −1    |
+
+Contracts changed: every TypeScript unit's `build` script; the `@offscreen/config` public surface (CFG-5, now with `./tsc-build`); the required checks on `main` (now also `format` and `dependency-rules`). Removed: `build:clean`, the per-package test input overrides of Storyteller, the Worker and Admin, and the duplicate dependency cruise. Riskiest piece: the in-place build command, which every unit's build and the dev watch loop depend on; CFG-6 to CFG-9 specify it.
+
 ## Progress
 
-Built on `change/health-06-fast-checks`; awaiting review (controls: `turbo.json`, `code.yml`, `eslint.config.mjs`, `.githooks/pre-push`).
+Done. Landed on `main` as `bb6e8a67c`; `format` and `dependency-rules` added to the required checks.
 
-- **Cached:**
-  - package `lint` (inputs: ESLint configs, suppressions, every manifest), `lint:root`, the Web build (`.next/types` left to typecheck) and the Web typecheck;
-  - cross-unit test inputs declared for Storyteller, the Worker and Admin.
-- **Clean builds:** all 21 TypeScript builds run `@offscreen/config`'s `tsc-build.mjs`: tsc stages into its own `dist.next-*` folder, and on success `dist` is updated in place (changed files written, outputs of removed sources deleted).
-- **Prettier** `--cache` (content strategy, so CI's fresh checkout can use it). **dependency-cruiser** `--cache` locally (metadata strategy; a new violation is still caught), `--no-cache` in CI.
-- **CI:**
-  - one setup action restores the Turbo cache;
-  - `code` runs `pnpm check` (build, typecheck, lint, lint:root, test) in one graph, one task per core, then saves the cache;
-  - `format` and `dependency-rules` are parallel jobs; the duplicate cruise is gone (one JSON cruise for the gate and the report);
-  - the Storybook build moved to `design-system-browser`.
-- **Hooks:**
-  - `prepare` installs them;
-  - pre-commit checks the staged files' format and lint (0.8 s for a format refusal, 3 s for a lint refusal);
-  - pre-push adds the affected units' build, typecheck, lint and test.
-- **Race fixed:** the schema check's scratch history (`tools/db-migrations/.check-schema-*`) was linted while it was being written; it is now ignored by git (so by the task hash) and by ESLint.
-- **Local timings** (this workstation, concurrency 4):
-  - full lint 67 s cold, 5 s warm;
-  - format check 16 s cold, 5 s warm;
-  - dependency rules 36 s cold, 1 s warm;
-  - `pnpm check`, all 122 tasks: 52 s after a lint config change, 0 s when nothing changed.
+- **One task cache.** Turbo's shared worktree cache serves every worktree, the hooks and the merge; a merged commit re-runs only tasks whose inputs changed. CI restores and saves its own Turbo cache, also after a failed run. Local and CI caches are not shared: that needs a remote cache, an owner decision.
+- **Cached tasks:** package `lint`, `lint:root`, the Web build and typecheck; every test task hashes `content/**` and the Admin grants SQL it may read.
+- **Clean builds:** all 21 TypeScript builds run `@offscreen/config`'s `tsc-build.mjs` (CFG-6 to CFG-9): each build stages in its own folder and updates `dist` in place, so no stale output enters the cache and `node --watch` keeps restarting.
+- **Prettier** and **dependency-cruiser** use their own caches locally; CI keeps Prettier's.
+- **CI jobs in parallel:** `code` (`pnpm check`: build, typecheck, lint, lint:root, test in one graph, 4 at once), `format`, `dependency-rules`, `infrastructure`, `database`, `identity`, `design-system-browser`; the Storybook build moved to the last.
+- **Hooks:** `prepare` installs them outside CI. pre-commit checks the staged files' format and lint (under 3 s); pre-push adds the affected units' build, typecheck, lint and test.
+- **Race fixed:** the schema check's scratch history is ignored by git and ESLint.
 
-**Review 01** (`d7a34d989`) returned REVISE; every finding is fixed:
+**Measured.**
 
-- **H1:** replacing `dist` stopped `node --watch` after the first rebuild. Builds now run `@offscreen/config`'s `tsc-build.mjs`: it compiles to `dist.next`, writes only changed files into `dist`, and deletes outputs the sources no longer produce. The directory is never replaced: `node --watch` restarted 4/4 times, a removed source left no output, and a failed compile kept `dist`. It is called through `node_modules/@offscreen/config`, because a newly declared workspace binary is not linked into existing checkouts.
-- **H2:** pre-commit used the structure gate's suppressions; it now uses `eslint.code-suppressions.json` like `lint:root`, and takes NUL-separated names.
-- **H3:** further tests read `content/` and the Admin grants SQL. Every test task now hashes `content/**` and that file, replacing the per-package overrides.
-- **H4:** generated route types had no owner. Web typecheck owns `.next/types` and `next-env.d.ts`, and Web lint depends on it.
-- **H5:** `format` and `dependency-rules` become required checks at landing.
-- **M:**
-  - Prettier really uses the content strategy;
-  - local `pnpm check` and pre-push run 4 tasks at once (4 is one per core on the CI runner);
-  - the prune comment is corrected;
-  - the jobs without Turbo tasks skip the cache restore;
-  - `build:clean` is removed (`pnpm build --force` is the remedy, documented).
-- **Open, owner:** the CI objective in Bounds.
+| Run                                        | `code` job  | Slowest job            | Run time (parallel jobs) |
+| ------------------------------------------ | ----------- | ---------------------- | ------------------------ |
+| Before (HEALTH-01, serial steps)           | about 8 min | `code`                 | about 8 min              |
+| Cold (no cache to restore)                 | 455–538 s   | `code`                 | about 8–9 min            |
+| Warm (branch cache, root manifest changed) | 118 s       | `infrastructure` 163 s | under 3 min              |
+| pre-push, nothing changed                  | —           | —                      | 9 s (122/122 cached)     |
 
-`pnpm check`: 122/122 green, 164 s with every build hash new, 1 s warm.
+Cold runs happen once per branch until `main`'s runs have saved a cache. `infrastructure` (not a Turbo task) is now the slowest job and the next speed-up.
 
-Next: confirmation review, then CI timings measured on the `land/` run.
+**Reviews:** 01 REVISE (watch loop, hook suppressions, undeclared test inputs, unowned route types, unrequired jobs), all fixed; confirmation ACCEPT WITH FIXES (shared staging folder), fixed; two staging confirmations; three control confirmations, the last at `b9918b9e5`. CFG-5 to CFG-9 were written after the build command, when the pre-push run failed CFG-5; their tests pass but were not seen failing first.
+
+**Open, owner:** the CI objective in [Bounds](../../../../docs/system/engineering-environment.md) (proposed); the remote cache.
