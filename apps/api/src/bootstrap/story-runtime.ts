@@ -1,8 +1,4 @@
-import {
-  createRedisClient,
-  createSubscriber,
-  type RedisClient,
-} from '@offscreen/cache';
+import { createSubscriber, type RedisClient } from '@offscreen/cache';
 import { readStarterRelease } from '@offscreen/content-packages';
 import type { Db } from '@offscreen/db';
 import { createObjectStorage } from '@offscreen/object-storage';
@@ -12,14 +8,14 @@ import {
   composeStoryPlayConfig,
   createStoryPlay,
 } from '@offscreen/story-play/renewal';
+import {
+  createInspection,
+  createPreviewHub,
+} from '@offscreen/story-play/renewal/inspection';
 import { startAttemptWith } from '@offscreen/story-play/worker';
 import { createDataConverter } from '@offscreen/temporal-payloads';
 import { Client, Connection } from '@temporalio/client';
-import {
-  readInspectionConfig,
-  readPreviewSubscriberUrl,
-  readStoryConfig,
-} from '../config/env.schema.js';
+import { readInspectionConfig, readStoryConfig } from '../config/env.schema.js';
 import { traceIntoExecutions } from './execution-trace.js';
 import type { StoryRuntimeDependencies } from '../modules/story-play/story-play.providers.js';
 
@@ -36,8 +32,7 @@ export async function createStoryRuntime(
   db: Db,
 ): Promise<StoryRuntimeDependencies> {
   // Parsed first: a refused inspection setting stops startup with or without story settings.
-  const inspection = readInspectionConfig(env);
-  const previewUrl = readPreviewSubscriberUrl(env);
+  const inspectionConfig = readInspectionConfig(env);
   const config = readStoryConfig(env);
   if (!config) {
     return {};
@@ -61,15 +56,17 @@ export async function createStoryRuntime(
     dataConverter,
     interceptors: { workflow: [traceIntoExecutions] },
   });
-  const { subscriber, connected, previewSubscriber } = openHintSubscribers(
-    redis,
-    previewUrl,
-    logger,
-  );
+  const { subscriber, connected } = openHintSubscribers(redis, logger);
   const deployment = offscreenDeploymentSchema
     .optional()
     .parse(env.OFFSCREEN_DEPLOYMENT);
   const start = startAttemptWith(client, taskQueue);
+  const inspection = createInspection({
+    db,
+    deployment: deployment === 'development-poc' ? 'development' : 'release',
+    allowlist: inspectionConfig.DEV_INSPECTORS ?? [],
+    previews: createPreviewHub(),
+  });
   const storyPlay = createStoryPlay(
     composeStoryPlayConfig({
       db,
@@ -100,42 +97,26 @@ export async function createStoryRuntime(
   return {
     release,
     storyPlay,
-    subscriber,
-    previewSubscriber,
-    inspection,
+    ...(inspection && {
+      dev: { inspection, inspectors: inspectionConfig.DEV_INSPECTORS ?? [] },
+    }),
     close: () =>
       (closed ??= (async () => {
         await (await stopNotices)?.().catch(() => undefined);
         subscriber.close();
-        previewSubscriber?.close();
         objects.destroy();
         await connection.close();
       })()),
   };
 }
 
-/**
- * The story hint subscribers, each on its own connection: one under the process's Redis user, and
- * in development inspection one under the preview user. They connect in the background.
- */
-function openHintSubscribers(
-  redis: RedisClient,
-  previewUrl: string | undefined,
-  logger: Logger,
-) {
+/** The story hint subscriber, on its own connection; it connects in the background. */
+function openHintSubscribers(redis: RedisClient, logger: Logger) {
   const report = (): undefined => {
     logger.warn('redis connection error');
   };
   const subscriber = createSubscriber(redis, report);
   const connected = subscriber.connect();
   connected.catch(report);
-  // `createSubscriber` duplicates the preview client; the original is never connected.
-  const previewSubscriber =
-    previewUrl === undefined
-      ? undefined
-      : createSubscriber(createRedisClient(previewUrl, report), report);
-  if (previewSubscriber !== undefined) {
-    void previewSubscriber.connect().catch(report);
-  }
-  return { subscriber, connected, previewSubscriber };
+  return { subscriber, connected };
 }

@@ -1,3 +1,7 @@
+import { once } from 'node:events';
+import type { MessageEvent } from '@nestjs/common';
+import type { Response } from 'express';
+import { Observable } from 'rxjs';
 import type { Refusal } from '@offscreen/story-play/renewal';
 import { z } from 'zod';
 import { RefusalError } from '../../http/refusal-codes.js';
@@ -24,4 +28,40 @@ export function served<T>(result: T | Refusal): T {
     throw new RefusalError(result.refused, { until: result.until });
   }
   throw new RefusalError(result.refused);
+}
+
+/** Pulls only while the socket accepts bytes, so a slow reader never buffers here. */
+export function messages<T>(
+  items: AsyncIterable<T>,
+  data: (item: T) => string | object,
+  connection: {
+    response: Response;
+    abort: AbortController;
+    stillCurrent: () => Promise<boolean>;
+  },
+): Observable<MessageEvent> {
+  const { response, abort, stillCurrent } = connection;
+  return new Observable((subscriber) => {
+    void (async () => {
+      for await (const item of items) {
+        if (!(await stillCurrent())) {
+          break;
+        }
+        subscriber.next({ data: data(item) });
+        if (response.writableNeedDrain) {
+          await once(response, 'drain', { signal: abort.signal }).catch(
+            () => undefined,
+          );
+        }
+      }
+      subscriber.complete();
+    })().catch(() => {
+      if (!subscriber.closed) {
+        subscriber.complete();
+      }
+    });
+    return () => {
+      abort.abort();
+    };
+  });
 }

@@ -28,3 +28,11 @@ Branch `change/spr-04-spr05-t01`. Typecheck of Story Play, `apps/api` and `apps/
 
 1. Structure: library routes moved to `story-library.controller.ts` (one `@Param` locator object), shared refusal mapping and query schemas in `story-play.http.ts`; controller 234 lines. `check:structure` PASS, eslint clean.
 2. Contract: the code already sent `status`, `code`, `requestId` and `until`/`maximum` and a bare `message` `{ storyId }` event; the EPIC HTTP contract now says so (no code change needed).
+3. API tests rewritten to the contract (`http-contract`, `events-missing-response`, `operation-trace`, `problem-details`, `public-surface`, `request-route`, `request-trace`); old route tests, the launch body parser and `launch-body`/`legacy-document-modes` tests deleted; the telemetry route list names the contract routes. All database-free API test files pass. `first-story-http.test.mjs` (integration, database + Temporal) is NOT rewritten and not run.
+4. `dev-stories`: one `DevInspectionController` over `createInspection`: `GET /dev/capabilities` (`{ inspect }`), `GET /dev/stories/:storyId/steps`, SSE `GET /dev/stories/:storyId/attempts/:attemptId/preview` (`message` events `{ text }`). Old workbench, events and capability code and the preview Redis subscriber in the runtime are gone; `readPreviewSubscriberUrl` remains (launcher test, `main.ts` refusal) until T04. The preview hub is in-process: Worker previews do not reach the API (Worker preview sink not wired).
+5. Notices: change/spr-04-attempt merged; the runtime calls `receiveNotices(subscriber)` after `connect()` and releases it before `subscriber.close()`.
+6. Journey `tools/api-integration/test/story-journey.integration.ts` (start, replay, passage 1, choose, passage 2; env `API_ORIGIN`, `API_COOKIE`, `API_OWNER_TAG`, `STARTER_PIN`); typecheck and eslint PASS, NOT RUN.
+
+## Open for the coordinator
+- Start-offer route `GET /stories/start-offer?mode=`, the profile catalogue `headRevision`, and `startStateSchema` answers need Story Play changes that live on change/spr-04-spr05-t02; NOT built here (they will not typecheck before that merge).
+- `first-story-http` rewrite; `eslint-suppressions.json` pruned.

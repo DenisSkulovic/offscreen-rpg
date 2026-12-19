@@ -46,7 +46,7 @@ const START = ['POST', 'stories', {}, ['story.start']];
 const CHOOSE = [
   'POST',
   `stories/${ID}/passages/1/choice`,
-  { option: 'a', maximum: '1' },
+  { option: 0, maximum: '1' },
   ['story.choose'],
 ];
 const RETRY = [

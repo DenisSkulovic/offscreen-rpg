@@ -1,4 +1,3 @@
-import { once } from 'node:events';
 import {
   Body,
   Controller,
@@ -14,10 +13,9 @@ import {
   UseGuards,
   type MessageEvent,
 } from '@nestjs/common';
+import type { Observable } from 'rxjs';
 import type { Auth } from '@offscreen/authn';
 import type { StoryPlay } from '@offscreen/story-play/renewal';
-import type { Response } from 'express';
-import { Observable } from 'rxjs';
 import { traceOperation } from '../../bootstrap/operation-tracing.js';
 import { RefusalError } from '../../http/refusal-codes.js';
 import { StoryWork } from '../../http/rate-limit.js';
@@ -31,43 +29,12 @@ import {
 import { OwnerQueryTagGuard, OwnerTagGuard } from '../auth/owner-tag.guard.js';
 import {
   cursorQuery,
+  messages,
   numberParam,
   served,
   type CursorQuery,
 } from './story-play.http.js';
 import { STORY_PLAY } from './story-play.providers.js';
-
-/** Pulls only while the socket accepts bytes, so a slow reader never buffers here. */
-function messages(
-  notices: AsyncIterable<{ storyId: string }>,
-  response: Response,
-  abort: AbortController,
-  stillCurrent: () => Promise<boolean>,
-): Observable<MessageEvent> {
-  return new Observable((subscriber) => {
-    void (async () => {
-      for await (const notice of notices) {
-        if (!(await stillCurrent())) {
-          break;
-        }
-        subscriber.next({ data: { storyId: notice.storyId } });
-        if (response.writableNeedDrain) {
-          await once(response, 'drain', { signal: abort.signal }).catch(
-            () => undefined,
-          );
-        }
-      }
-      subscriber.complete();
-    })().catch(() => {
-      if (!subscriber.closed) {
-        subscriber.complete();
-      }
-    });
-    return () => {
-      abort.abort();
-    };
-  });
-}
 
 /** Every route authenticates, calls one Story Play method and maps its refusal (API-31 to API-34). */
 @Controller('stories')
@@ -224,11 +191,10 @@ export class StoryPlayController {
     const notices = served(
       await play.subscribe({ userId: request.user.id }, storyId, abort.signal),
     );
-    return messages(
-      notices,
+    return messages(notices, ({ storyId: id }) => ({ storyId: id }), {
       response,
       abort,
-      sessionStillCurrent(this.auth, this.sessions, request),
-    );
+      stillCurrent: sessionStillCurrent(this.auth, this.sessions, request),
+    });
   }
 }
