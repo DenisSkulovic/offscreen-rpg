@@ -28,15 +28,19 @@ Which proof a change needs is decided by the [verification rule](../../.agents/r
 3. Run the repository checks before you hand off:
 
    ```sh
+   pnpm check          # build, typecheck, lint and unit tests of every unit, as CI's `code` job runs them
    pnpm format:check
-   pnpm lint
-   pnpm typecheck
-   pnpm test
-   pnpm build
+   pnpm lint:deps
    pnpm docs:check
    ```
 
-   None of these needs PostgreSQL, Docker or a model provider.
+   None of these needs PostgreSQL, Docker or a model provider. Every task is cached by its input hash in a cache all your worktrees share. A unit whose inputs did not change replays its earlier result in a second or so, and only the units your change affects really run. `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build` run one task kind alone.
+
+   The hooks run the same checks earlier. `pnpm install` installs them:
+   - **pre-commit:** formatting and lint of the staged files;
+   - **pre-push:** the structure gate, and the build, typecheck, lint and tests of the units your commits affect.
+
+   They warn early and can be bypassed. Never bypass them; `main` accepts only commits on which every required CI check succeeded.
 
 4. If you changed authentication or API startup, run the identity checks. They build the closure of `@offscreen/api-integration` and start the API on an ephemeral loopback port; no real GitHub exchange happens.
 

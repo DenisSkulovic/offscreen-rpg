@@ -13,26 +13,85 @@
       "dependsOn": ["^build"],
       "outputs": ["dist/**", ".next/**", "!.next/cache/**", "!.next/dev/**"]
     },
-    "typecheck": { "dependsOn": ["^build", "build"], "outputs": [] },
-    "test": { "dependsOn": ["build"], "outputs": [] },
-    "lint": { "dependsOn": ["^build", "build"], "cache": false },
-    "//#lint:root": { "cache": false },
+    "typecheck": {
+      "dependsOn": ["^build", "build"],
+      "outputs": []
+    },
+    "test": {
+      "dependsOn": ["build"],
+      "outputs": [],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/content/**",
+        "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql"
+      ]
+    },
+    "lint": {
+      "dependsOn": ["^build", "build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/eslint.config.mjs",
+        "$TURBO_ROOT$/eslint.quality.config.mjs",
+        "$TURBO_ROOT$/eslint.code-suppressions.json",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/apps/*/package.json",
+        "$TURBO_ROOT$/packages/*/*/package.json",
+        "$TURBO_ROOT$/tools/*/package.json"
+      ],
+      "outputs": []
+    },
+    "//#lint:root": {
+      "outputs": []
+    },
     "@offscreen/web#build": {
       "dependsOn": ["^build"],
-      "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**"],
-      "cache": false
+      "env": ["API_INTERNAL_URL", "OFFSCREEN_DEV_WORKBENCH"],
+      "outputs": [
+        ".next/**",
+        "!.next/cache/**",
+        "!.next/dev/**",
+        "!.next/types/**"
+      ]
     },
     "@offscreen/web#typecheck": {
       "dependsOn": ["^build", "build"],
-      "outputs": [],
-      "cache": false
+      "outputs": [".next/types/**", "next-env.d.ts"]
     },
-    "@offscreen/web#test": { "dependsOn": ["^build"], "outputs": [] },
-    "@offscreen/authn-web#test": { "dependsOn": ["^build"], "outputs": [] },
-    "@offscreen/design-system#test": { "dependsOn": ["^build"], "outputs": [] },
+    "@offscreen/web#test": {
+      "dependsOn": ["^build"],
+      "outputs": [],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/content/**",
+        "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql"
+      ]
+    },
+    "@offscreen/authn-web#test": {
+      "dependsOn": ["^build"],
+      "outputs": [],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/content/**",
+        "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql"
+      ]
+    },
+    "@offscreen/design-system#test": {
+      "dependsOn": ["^build"],
+      "outputs": [],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/content/**",
+        "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql"
+      ]
+    },
     "@offscreen/api-integration#test": {
       "dependsOn": ["^build"],
-      "outputs": []
+      "outputs": [],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/content/**",
+        "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql"
+      ]
     },
     "@offscreen/api#serve": {
       "dependsOn": ["build"],
@@ -76,6 +135,20 @@
         "DB_STATEMENT_TIMEOUT_MS",
         "DB_IDLE_TRANSACTION_TIMEOUT_MS"
       ]
+    },
+    "@offscreen/web#lint": {
+      "dependsOn": ["^build", "build", "typecheck"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/eslint.config.mjs",
+        "$TURBO_ROOT$/eslint.quality.config.mjs",
+        "$TURBO_ROOT$/eslint.code-suppressions.json",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/apps/*/package.json",
+        "$TURBO_ROOT$/packages/*/*/package.json",
+        "$TURBO_ROOT$/tools/*/package.json"
+      ],
+      "outputs": []
     }
   }
 }

@@ -18,7 +18,7 @@
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json --incremental --tsBuildInfoFile dist/.tsbuildinfo",
+    "build": "node node_modules/@offscreen/config/bin/tsc-build.mjs -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "schema:generate": "auth generate --config scripts/auth.generate.ts --output src/db/tables.ts --yes",
     "test": "rm -rf build && tsc -p tsconfig.test.json && node --test build/test/*.test.js test/public/*.test.mjs",

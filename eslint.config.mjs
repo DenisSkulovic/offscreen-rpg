@@ -368,7 +368,10 @@ export default ts.config(
   {
     ignores: [
       '**/dist/**',
+      '**/dist.next*/**',
       '**/build/**',
+      // The schema check's scratch history, written while lint may run beside it.
+      '**/.check-schema-*/**',
       '**/.next/**',
       '**/storybook-static/**',
       '**/next-env.d.ts',

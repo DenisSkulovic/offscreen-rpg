@@ -1,0 +1,27 @@
+name: Set up the workspace
+description: pnpm, Node from .node-version, a frozen install, and the Turbo task cache restored from this commit or the newest one this branch may read.
+inputs:
+  filter:
+    description: Optional pnpm install filter (empty installs the whole workspace).
+    default: ''
+  task-cache:
+    description: Restore the Turbo task cache (jobs that run no Turbo task skip it).
+    default: 'true'
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version-file: .node-version
+        cache: pnpm
+    - name: Install dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile ${{ inputs.filter && format('--filter "{0}"', inputs.filter) || '' }}
+    # A hit is a result Turbo already produced for the same input hash; it is never a guess.
+    - if: ${{ inputs.task-cache == 'true' }}
+      uses: actions/cache/restore@v4
+      with:
+        path: .turbo/cache
+        key: turbo-${{ runner.os }}-${{ github.sha }}
+        restore-keys: turbo-${{ runner.os }}-

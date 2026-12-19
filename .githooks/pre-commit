@@ -1,0 +1,13 @@
+#!/bin/sh
+# Installed by `prepare` on pnpm install. Local prevention only: git commit --no-verify skips it.
+# Checks only the staged files, in seconds: formatting, and lint for staged source files. It reads
+# each file as it is in the working tree, which for a partly staged file is more than the commit holds.
+# It fixes nothing and never stashes; run `pnpm format` or fix the reported lines, then stage again.
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+git diff --cached --name-only --diff-filter=ACMR -z |
+  xargs -0 -r pnpm -s exec prettier --check --cache --cache-strategy content --ignore-unknown
+# The suppressions file of product code, as `lint:root` uses; the structure gate keeps its own.
+git diff --cached --name-only --diff-filter=ACMR -z -- '*.ts' '*.tsx' '*.mts' '*.cts' '*.js' '*.mjs' '*.cjs' |
+  xargs -0 -r pnpm -s exec eslint --max-warnings 0 --no-warn-ignored \
+    --suppressions-location eslint.code-suppressions.json --pass-on-unpruned-suppressions

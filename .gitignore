@@ -18,6 +18,8 @@ __pycache__/
 .pytest_cache/
 dist/
 dist-release/
+dist.next*/
+.check-schema-*/
 build/
 coverage/
 out/

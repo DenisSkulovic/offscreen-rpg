@@ -5,9 +5,13 @@
   "exports": {
     "./typescript/base": "./typescript/base.json",
     "./typescript/node": "./typescript/node.json",
-    "./typescript/web": "./typescript/web.json"
+    "./typescript/web": "./typescript/web.json",
+    "./tsc-build": "./bin/tsc-build.mjs"
   },
   "scripts": {
     "test": "node --test test/*.test.mjs"
+  },
+  "peerDependencies": {
+    "typescript": "catalog:"
   }
 }

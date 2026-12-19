@@ -14,7 +14,7 @@
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json --incremental --tsBuildInfoFile dist/.tsbuildinfo",
+    "build": "node node_modules/@offscreen/config/bin/tsc-build.mjs -p tsconfig.json",
     "dev": "bash ../../scripts/dev.sh api-dev",
     "serve": "bash ../../scripts/dev.sh api-watch",
     "start": "bash ../../scripts/dev.sh api-start",

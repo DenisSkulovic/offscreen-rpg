@@ -11,7 +11,7 @@
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json --incremental --tsBuildInfoFile dist/.tsbuildinfo",
+    "build": "node node_modules/@offscreen/config/bin/tsc-build.mjs -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "pnpm run build && node --test test/unit/*.test.mjs test/unit/*.test.ts test/public/*.test.mjs",
     "lint": "eslint . --max-warnings 0"

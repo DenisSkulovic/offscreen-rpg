@@ -59,16 +59,18 @@ test('CFG-4 the web preset uses the DOM, bundler resolution and no emit', async 
   assert.equal(compilerOptions.noEmit, true);
 });
 
-test('CFG-5 the package exports exactly the three presets', async () => {
+test('CFG-5 the package exports exactly the three presets and the build command', async () => {
   const { exports } = JSON.parse(
     await readFile(new URL('../package.json', import.meta.url), 'utf8'),
   );
   assert.deepEqual(Object.keys(exports).sort(), [
+    './tsc-build',
     './typescript/base',
     './typescript/node',
     './typescript/web',
   ]);
-  for (const target of Object.values(exports)) {
-    assert.match(target, /\.json$/);
+  for (const [entry, target] of Object.entries(exports)) {
+    if (entry === './tsc-build') assert.equal(target, './bin/tsc-build.mjs');
+    else assert.match(target, /\.json$/);
   }
 });

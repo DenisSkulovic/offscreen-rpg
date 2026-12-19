@@ -1,7 +1,7 @@
 # HEALTH-06 | Fast checks: one task cache for agents, hooks and CI, and parallel CI
 
 **Type:** Improvement
-**State:** Selected
+**State:** In progress
 **Blocked:** no
 **Parent:** [Repository health](../EPIC.md)
 **Target branch:** `main`
@@ -28,7 +28,7 @@
 ## Scope
 
 - **In scope:**
-  - **One shared local cache.** Turbo `cacheDir` sits under the git common directory, so all worktrees, the integration checkout and the hooks share it.
+  - **One shared local cache.** Already native: Turbo 2.10 keeps one cache in the primary checkout for every linked worktree ("using shared worktree cache"). Nothing to build; it was ineffective only because tasks were uncached or unstable.
   - **Every deterministic task cached, with declared inputs:**
     - `lint` (now `cache: false`, 214 s in CI), `lint:root`, the Web build and typecheck;
     - the dependency rules as a cached root task (now run twice in CI, 72 s each);
@@ -45,7 +45,7 @@
 - **Removed or replaced:**
   - the `cache: false` entries that have no live effect;
   - the duplicate dependency-rule step;
-  - `build:clean`, if every build starts clean.
+  - `build:clean` (removed; `pnpm build --force` covers the cache-hit case).
 
 ## Specification impact
 
@@ -54,7 +54,7 @@
 | Product       | Unchanged   | No product behavior                                                                            |
 | System        | Changed     | `engineering-environment.md` Bounds gains the CI objective; best-effort names the shared cache |
 | Component     | Unchanged   | Unit builds keep their outputs and entries                                                     |
-| Related pages | Changed     | `git-lifecycle.md` (landing wait), contributor guide for hooks                                 |
+| Related pages | Changed     | the testing guide (pnpm check, hooks), the fresh-clone guide (rebuilding)                      |
 
 ## Verification plan
 
@@ -65,4 +65,44 @@
 
 ## Progress
 
-Planned after HEALTH-01 lands.
+Built on `change/health-06-fast-checks`; awaiting review (controls: `turbo.json`, `code.yml`, `eslint.config.mjs`, `.githooks/pre-push`).
+
+- **Cached:**
+  - package `lint` (inputs: ESLint configs, suppressions, every manifest), `lint:root`, the Web build (`.next/types` left to typecheck) and the Web typecheck;
+  - cross-unit test inputs declared for Storyteller, the Worker and Admin.
+- **Clean builds:** all 21 TypeScript builds run `@offscreen/config`'s `tsc-build.mjs`: tsc stages into its own `dist.next-*` folder, and on success `dist` is updated in place (changed files written, outputs of removed sources deleted).
+- **Prettier** `--cache` (content strategy, so CI's fresh checkout can use it). **dependency-cruiser** `--cache` locally (metadata strategy; a new violation is still caught), `--no-cache` in CI.
+- **CI:**
+  - one setup action restores the Turbo cache;
+  - `code` runs `pnpm check` (build, typecheck, lint, lint:root, test) in one graph, one task per core, then saves the cache;
+  - `format` and `dependency-rules` are parallel jobs; the duplicate cruise is gone (one JSON cruise for the gate and the report);
+  - the Storybook build moved to `design-system-browser`.
+- **Hooks:**
+  - `prepare` installs them;
+  - pre-commit checks the staged files' format and lint (0.8 s for a format refusal, 3 s for a lint refusal);
+  - pre-push adds the affected units' build, typecheck, lint and test.
+- **Race fixed:** the schema check's scratch history (`tools/db-migrations/.check-schema-*`) was linted while it was being written; it is now ignored by git (so by the task hash) and by ESLint.
+- **Local timings** (this workstation, concurrency 4):
+  - full lint 67 s cold, 5 s warm;
+  - format check 16 s cold, 5 s warm;
+  - dependency rules 36 s cold, 1 s warm;
+  - `pnpm check`, all 122 tasks: 52 s after a lint config change, 0 s when nothing changed.
+
+**Review 01** (`d7a34d989`) returned REVISE; every finding is fixed:
+
+- **H1:** replacing `dist` stopped `node --watch` after the first rebuild. Builds now run `@offscreen/config`'s `tsc-build.mjs`: it compiles to `dist.next`, writes only changed files into `dist`, and deletes outputs the sources no longer produce. The directory is never replaced: `node --watch` restarted 4/4 times, a removed source left no output, and a failed compile kept `dist`. It is called through `node_modules/@offscreen/config`, because a newly declared workspace binary is not linked into existing checkouts.
+- **H2:** pre-commit used the structure gate's suppressions; it now uses `eslint.code-suppressions.json` like `lint:root`, and takes NUL-separated names.
+- **H3:** further tests read `content/` and the Admin grants SQL. Every test task now hashes `content/**` and that file, replacing the per-package overrides.
+- **H4:** generated route types had no owner. Web typecheck owns `.next/types` and `next-env.d.ts`, and Web lint depends on it.
+- **H5:** `format` and `dependency-rules` become required checks at landing.
+- **M:**
+  - Prettier really uses the content strategy;
+  - local `pnpm check` and pre-push run 4 tasks at once (4 is one per core on the CI runner);
+  - the prune comment is corrected;
+  - the jobs without Turbo tasks skip the cache restore;
+  - `build:clean` is removed (`pnpm build --force` is the remedy, documented).
+- **Open, owner:** the CI objective in Bounds.
+
+`pnpm check`: 122/122 green, 164 s with every build hash new, 1 s warm.
+
+Next: confirmation review, then CI timings measured on the `land/` run.

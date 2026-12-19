@@ -48,18 +48,19 @@ Let a small team and its coding agents change any part of the workspace concurre
 
 - **Automated checks are provider-free.** No build, test, lint or CI check calls a model provider, even a nominally free route, needs a production or personal credential, or changes live infrastructure. Store integration uses only a disposable instance under separate authorization.
 - **Every output has one owning task.** Two tasks never write the same output concurrently, a task never reads an output another task is writing, and a test task never rewrites a build output.
-- **A cached result equals a fresh run** for every consumer. A task whose cache correctness is unproven is not cached, and tasks with external or live effects are never cached.
+- **A build output holds only what the current sources produce.** No file from a removed or renamed source survives a build, so neither a stale output nor a cache entry that captured one hides a broken consumer.
+- **A cached result equals a fresh run** for every consumer. A cached task's inputs name every file it reads outside its unit that no dependency's task already covers. A task whose cache correctness is unproven is not cached, and tasks with external or live effects are never cached.
 - **No check inherits debt.** No suppression baseline or allowance list exists for any check; what a check finds, its ordinary command reports.
 - **One owner per fact.** Each threshold, rule and covered scope has one configuration owner. Several tools enforce the same law only when each serves a distinct purpose.
 
 ## Bounds
 
-No quantitative limit or objective is set for check duration, CI duration or local resource use. Heavy repository-wide runs belong at qualification boundaries, not after each edit. Structural thresholds are policy owned by [code quality](../../.agents/rules/code-quality.md#structure-gate); toolchain versions are policy owned by the pinned manifests.
+**Objective:** when the shared task cache holds the target's results, the required checks of a change that touches one or two units finish in about 3 minutes of CI wall time, and those of a documentation-only change in under 90 seconds. A cold run of every check may take longer. No limit is set for local resource use. Heavy repository-wide runs belong at qualification boundaries, not after each edit. Structural thresholds are policy owned by [code quality](../../.agents/rules/code-quality.md#structure-gate); toolchain versions are policy owned by the pinned manifests.
 
 ## Best effort
 
-- **Affected selection and the local task cache** speed up local work; a wrong or empty plan never replaces the full commands.
-- **Local hooks** warn before integration and can be bypassed; the locked join and the required checks on `main` enforce.
+- **Affected selection and the shared task cache** speed up local work; a wrong or empty plan never replaces the full commands. Every checkout of a workstation shares one task cache (Turbo's shared worktree cache, in the primary checkout), so a task that passed in one worktree is a hit in another, at the locked merge and in the hooks, for the same inputs. CI keeps its own cache between runs. A cache hit restores a unit's outputs over its existing ones, so a file left by a deleted source can survive a hit locally until the unit is built (`pnpm build --force`); CI always starts from a clean checkout.
+- **Local hooks** (installed by `pnpm install`) warn before integration and can be bypassed. Pre-commit checks the staged files, and pre-push runs the affected units' checks on the shared cache. The locked join and the required checks on `main` enforce.
 
 ## Not required
 

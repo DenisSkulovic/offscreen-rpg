@@ -66,7 +66,7 @@ The local system is the development environment of the [deployment view](../arch
 | `pnpm dev:migrate` | Apply migrations after pulling new ones |
 | `pnpm dev` | Run the applications; leave it running while you edit, Ctrl-C stops everything |
 | `pnpm --filter @offscreen/api dev` | Run the API alone, with its dependencies rebuilt on edit |
-| `pnpm build:clean` | Delete every `dist/` and rebuild, after you delete or rename source files (stop `pnpm dev` first) |
+| `pnpm build --force` | Rebuild every unit without the task cache. A build removes output its sources no longer produce, but a cache hit restores files over `dist/` and leaves older extras in place. |
 | `pnpm dev:stop` | Stop this checkout's PostgreSQL; the data is kept |
 
 While `pnpm dev` runs, an edit rebuilds the packages that depend on it and the API restarts on the new output. A compile error prints and writes nothing, so the last good build keeps running. Restart `pnpm dev` yourself after changing dependencies, `.env.*` files, migrations, `turbo.json`, or Worker and Story Play code.
@@ -99,7 +99,7 @@ It refuses while the old directory is still in place. Never copy the key to anot
 | `dev:migrate` reports an unknown outcome | The migration may or may not have committed | Inspect the `drizzle` ledger in the database before running it again |
 | Web shows the service as unavailable | The API is down or still restarting | Restart `pnpm dev` (or the API) and reload |
 | Web refuses to start because of `apps/web/.env*` | Next would load that file | Remove it; the checkout's Web configuration is the root `.env.web` |
-| Deleted code still runs | Builds only add files to `dist/` | Stop `pnpm dev`, run `pnpm build:clean` |
+| Deleted code still runs | A cache hit restored `dist/` over files a deleted source left behind | Run `pnpm build --force` |
 | The first `pnpm dev` on a fresh or cleaned checkout leaves the API down after a compile error | The API had no earlier good build | Fix the error and restart `pnpm dev` |
 | A changed Worker workflow fails stories that were already running | The Worker keeps its pinned build | Finish or discard open stories before changing workflows |
 | Docker Desktop reports a socket that "cannot be accessed by the system" | Stale Windows socket files block Docker Desktop's start | Quit every Docker Desktop process, then run `pnpm infra:repair`; it moves both socket directories aside and restarts Docker Desktop |

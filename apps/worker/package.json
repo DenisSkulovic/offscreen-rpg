@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
+    "build": "node node_modules/@offscreen/config/bin/tsc-build.mjs",
     "serve": "bash ../../scripts/dev.sh play worker",
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.mjs",
