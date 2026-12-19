@@ -46,6 +46,7 @@ Standing is summarized here; each record owns the detail.
 | Item | Standing |
 | --- | --- |
 | [Story Play renewal](open/story-play-renewal/PROPOSAL.md) | Approved 2026-12-18; [SPR-E1](open/story-play-renewal/implementation/EPIC.md) plan reviewed; SPR-01 and SPR-02 built on the integration branch, not joined |
+| [Text persistence](open/text-persistence/PROPOSAL.md) | Baselined 2026-12-20 (revision 5); TP-01 requirements and failing tests built; [TP-E1](open/text-persistence/implementation/EPIC.md) plan under review, not selected |
 | [DC-CONF-01 Document Collections conformance](open/document-collections-conformance/PROPOSAL.md) | Decided 2026-12-10: retirement is built now; public reading, copy and fork wait for their product issue |
 | [ENT-PRD-01 Entitlements](open/entitlements/PROPOSAL.md) | Decided 2026-12-10 and written into the requirement sets; next: Story Play and Admin consume it |
 | [Agent observability](open/agent-observability/EPIC.md) (epic) | Boundary A approved ([design](open/agent-observability/WRITER-QUALITY-EVALUATION.md)); OBS-01 to OBS-03 merged; [OBS-06](open/agent-observability/obs-06-local-acceptance/ISSUE.md) open |

@@ -1,6 +1,8 @@
 # Versioned text persistence | design proposal
 
-**State:** Baselined (E1, revision 5). **Standing:**
+**State:** Baselined
+
+**Revision:** E1, revision 5. **Standing:**
 
 - Review 01 asked for changes to revision 1 (`c46a630dc`), and [review 02](reviews/design-review-02.md) approved revision 2 (`20afb5712`).
 - The owner accepted the direction on 2026-12-20, decided D1 and D3, modified D4, and asked for five corrections ([owner corrections](#owner-corrections-2026-12-20)).
