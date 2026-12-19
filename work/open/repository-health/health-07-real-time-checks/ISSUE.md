@@ -1,7 +1,7 @@
 # HEALTH-07 | Real time is a cost: atomic checks while building, only reached jobs in CI
 
 **Type:** Improvement
-**State:** In progress
+**State:** Done
 **Blocked:** no
 **Parent:** [Repository health](../EPIC.md)
 **Target branch:** `main`
@@ -23,7 +23,7 @@ Agents weigh the owner's real time in every decision to run a check. While build
 
 ## Progress
 
-Built on `change/health-07-real-time-checks`. Reach probes, each change against the commit before it:
+Done. Landed on `main` as `9f0267a1b`. Reach probes, each change against the commit before it:
 
 | Change                                                 | Jobs reached (of infrastructure, database, identity, design system, dependency rules) |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------- |
@@ -36,4 +36,8 @@ Built on `change/health-07-real-time-checks`. Reach probes, each change against 
 
 The `code` job always selects by input hash, not by the affected graph, because the graph does not see files outside units (review 01, High). Pushes to `main` run every job.
 
-Next: CI timings on the `land/` run.
+**Footprint:** `.github/workflows/code.yml` (the `changes` job and job conditions), `.githooks/pre-push` (affected only for changes inside units), `AGENTS.md` (one conduct bullet), `.agents/rules/verification.md` (check levels), `docs/guides/testing.md` (handoff by push), `docs/system/engineering-environment.md` (affected selection), this record. Riskiest piece: the job selection, which can let a change skip a job; a failed selection, a workflow change, a file outside units and every push to `main` run everything.
+
+**Measured:** the land run (a workflow change, so every job) took 210 s, `code` 37 s from `main`'s cache. This closure is documentation only: see its run in the [epic](../EPIC.md).
+
+**Reviews:** 01 REVISE (Turbo's affected graph ignores files outside units; the requirement text claimed otherwise; `main` re-checked only its delta; renames), all fixed; confirmation REVISE (the infrastructure tests read app files), fixed; last confirmation ACCEPT at `19d329f05`.
