@@ -6,6 +6,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parsePlatformServiceSelection } from '../../infra/environments/platform-plan.mjs';
 import { readKindProfile } from '../../infra/clusters/kind/manager/config.mjs';
+import { HELP } from './offscreen-help.mjs';
+import { observeAll, renderInventory } from './offscreen-inventory.mjs';
 import { runReadOnlyCommand } from '../../infra/clusters/kind/manager/host-probe.mjs';
 
 const MODULE_PATH = fileURLToPath(import.meta.url);
@@ -20,52 +22,6 @@ export const ENTRYPOINTS = Object.freeze({
 });
 
 const PROFILES = ['release'];
-
-const HELP = {
-  root: `Offscreen operator entry point (adapter over existing commands)
-
-Usage: pnpm offscreen <command> [options]
-
-  status                          Overview of local Kind clusters (read-only)
-  cluster list|status             Inspect clusters (read-only)
-  platform status <env>           Release platform services, human output
-  release status|down             Release application lifecycle (recovery)
-  postgres plan|ensure|status     PostgreSQL topology (existing options)
-  verify --suite <suite>          Infrastructure verification
-
-Run "pnpm offscreen <command> --help" for details. Native docker, kind, kubectl
-and helm remain your inspection tools.
-`,
-  status: `Usage: pnpm offscreen status [--json]
-
-Read-only overview of the release Kind cluster from Docker and Kind
-inventory. Reports container state only, not Kubernetes readiness.
-`,
-  cluster: `Usage:
-  pnpm offscreen cluster list [--json]
-  pnpm offscreen cluster status [release] [--json]
-`,
-  platform: `Usage: pnpm offscreen platform status release [--services SELECTION] [--json]
-
-SELECTION is core (default), none, all or a comma-separated service list. Human
-output by default; --json prints the existing machine report. Omitted services are
-not stopped.
-`,
-  release: `Usage: pnpm offscreen release <status|down> [--json]
-
-status prints READY / NOT READY for cluster, service and playable separately
-(--json prints the legacy report). down removes application resources, not
-cluster nodes.
-`,
-  postgres: `Usage: pnpm offscreen postgres <plan|ensure|status> --env release [options]
-
-Delegates to "pnpm infra:postgres"; run "pnpm infra:postgres --help" for options.
-`,
-  verify: `Usage: pnpm offscreen verify --suite <suite> [options]
-
-Delegates to "pnpm infra:verify"; run "pnpm infra:verify" options as documented.
-`,
-};
 
 const isHelp = (t) => t === '--help' || t === '-h';
 
@@ -117,137 +73,31 @@ function delegate(deps, entry, args) {
   return { exitCode: result.status ?? 1 };
 }
 
-// ---------------------------------------------------------------- inventory
-
-function parseDockerRows(stdout) {
-  const rows = [];
-  for (const line of stdout.split('\n')) {
-    if (line.trim() === '') continue;
-    const cols = line.split('\t');
-    if (cols.length !== 3) return null;
-    rows.push({ name: cols[0], state: cols[1], role: cols[2] });
-  }
-  return rows;
-}
-
-/** Observe one profile. Never throws; unknown inputs yield UNKNOWN/INCOMPLETE. */
-export function observeCluster(profileId, deps) {
-  const profile = deps.readProfile(profileId);
-  const base = {
-    profile: profileId,
-    clusterName: profile.clusterName,
-    contextName: profile.contextName,
-    expectedNodes: 2,
-  };
-  const unknown = (state) => ({ ...base, state, runningNodes: null });
-
-  const docker = deps.probe('docker', [
-    'ps',
-    '-a',
-    '--filter',
-    `label=io.x-k8s.kind.cluster=${profile.clusterName}`,
-    '--format',
-    '{{.Names}}\t{{.State}}\t{{.Label "io.x-k8s.kind.role"}}',
-  ]);
-  const kind = deps.probe('kind', ['get', 'clusters']);
-  if (!docker.ok || !kind.ok) return unknown('UNKNOWN');
-  const rows = parseDockerRows(docker.stdout);
-  if (rows === null) return unknown('UNKNOWN');
-  const kindNames = kind.stdout
-    .split('\n')
-    .map((l) => l.trim())
-    .filter((l) => l !== '');
-  const inKind = kindNames.includes(profile.clusterName);
-
-  if (rows.length === 0) {
-    return inKind
-      ? unknown('INCOMPLETE')
-      : { ...base, state: 'ABSENT', runningNodes: 0 };
-  }
-  const cp = rows.filter(
-    (r) =>
-      r.name === `${profile.clusterName}-control-plane` &&
-      r.role === 'control-plane',
-  );
-  const wk = rows.filter(
-    (r) => r.name === `${profile.clusterName}-worker` && r.role === 'worker',
-  );
-  if (rows.length !== 2 || cp.length !== 1 || wk.length !== 1)
-    return unknown('INCOMPLETE');
-  const states = [cp[0].state, wk[0].state];
-  const running = states.filter((s) => s === 'running').length;
-  if (running === 2) {
-    // Kind must list a running cluster; disagreement is not trustworthy.
-    return inKind
-      ? { ...base, state: 'RUNNING', runningNodes: 2 }
-      : unknown('INCOMPLETE');
-  }
-  if (states.every((s) => s === 'exited' || s === 'created')) {
-    return { ...base, state: 'STOPPED', runningNodes: 0 };
-  }
-  return { ...base, state: 'INCOMPLETE', runningNodes: running };
-}
-
-function observeAll(profileIds, deps) {
-  return profileIds.map((id) => {
-    try {
-      return observeCluster(id, deps);
-    } catch {
-      return {
-        profile: id,
-        clusterName: null,
-        contextName: null,
-        state: 'UNKNOWN',
-        runningNodes: null,
-        expectedNodes: 2,
-      };
-    }
-  });
-}
-
-function renderInventory(clusters, deps, json) {
-  if (json) {
-    deps.write(`${JSON.stringify({ schemaVersion: 1, clusters })}\n`);
-  } else {
-    for (const c of clusters) {
-      const nodes = c.runningNodes === null ? '?' : c.runningNodes;
-      deps.write(
-        `${c.profile.padEnd(8)} ${String(c.state).padEnd(11)} nodes ${nodes}/${c.expectedNodes}  context ${c.contextName ?? 'unknown'}\n`,
-      );
-    }
-    deps.write(
-      'State is Docker/Kind container observation only, not Kubernetes readiness.\n' +
-        'Next: kubectl --context <context> get nodes ; pnpm offscreen platform status <env>\n',
-    );
-  }
-  return {
-    exitCode: clusters.some(
-      (c) => c.state === 'UNKNOWN' || c.state === 'INCOMPLETE',
-    )
-      ? 1
-      : 0,
-  };
-}
-
 // ---------------------------------------------------------------- release status
 
-function releaseStatus(deps, json) {
-  if (json) return delegate(deps, ENTRYPOINTS.stack, ['status']);
+/** The parsed `stack status` report, or null when it failed or lacks the three levels. */
+function readStatusReport(deps) {
   const r = deps.run(process.execPath, [ENTRYPOINTS.stack, 'status'], {
     cwd: REPO_ROOT,
     encoding: 'utf8',
     stdio: ['inherit', 'pipe', 'ignore'],
   });
-  let report = null;
-  if (!r.error && !r.signal && r.status === 0) {
-    try {
-      report = JSON.parse(r.stdout);
-    } catch {
-      report = null;
-    }
+  if (r.error || r.signal || r.status !== 0) return null;
+  try {
+    const report = JSON.parse(r.stdout);
+    const hasLevels = ['cluster', 'service', 'playable'].every(
+      (k) => typeof report?.[k]?.ready === 'boolean',
+    );
+    return hasLevels ? report : null;
+  } catch {
+    return null;
   }
-  const ok = (k) => report && report[k] && typeof report[k].ready === 'boolean';
-  if (!report || !ok('cluster') || !ok('service') || !ok('playable')) {
+}
+
+function releaseStatus(deps, json) {
+  if (json) return delegate(deps, ENTRYPOINTS.stack, ['status']);
+  const report = readStatusReport(deps);
+  if (!report) {
     deps.writeError(
       'release status: UNKNOWN (status report failed or was malformed). Details: pnpm stack:status\n',
     );
@@ -262,7 +112,138 @@ function releaseStatus(deps, json) {
   return { exitCode: 0 };
 }
 
-// ---------------------------------------------------------------- router
+function runStatus(rest, deps, group) {
+  const s = scan(rest, [], ['--json']);
+  if (s.error || s.positional.length)
+    return refuse(deps, s.error ?? 'unexpected arguments', group);
+  return renderInventory(
+    observeAll(PROFILES, deps),
+    deps,
+    Boolean(s.options['--json']),
+  );
+}
+
+function runCluster(rest, deps, group) {
+  const [verb, ...more] = rest;
+  if (verb === 'start') {
+    return refuse(deps, 'cluster start is not supported', group);
+  }
+  const s = scan(more, [], ['--json']);
+  if (s.error) return refuse(deps, s.error, group);
+  const json = Boolean(s.options['--json']);
+  if (verb === 'list' && s.positional.length === 0) {
+    return renderInventory(observeAll(PROFILES, deps), deps, json);
+  }
+  if (verb === 'status' && s.positional.length <= 1) {
+    const env = s.positional[0];
+    if (env !== undefined && !PROFILES.includes(env))
+      return refuse(deps, `unknown profile: ${env}`, group);
+    return renderInventory(
+      observeAll(env ? [env] : PROFILES, deps),
+      deps,
+      json,
+    );
+  }
+  return refuse(deps, 'invalid cluster command', group);
+}
+
+function runPlatform(rest, deps, group) {
+  const s = scan(rest, ['--services'], ['--json']);
+  if (s.error) return refuse(deps, s.error, group);
+  const [verb, env] = s.positional;
+  if (verb === 'plan' || verb === 'up') {
+    return refuse(deps, `platform ${verb} is not supported`, group);
+  }
+  if (verb !== 'status' || s.positional.length !== 2) {
+    return refuse(deps, 'usage: platform status <env>', group);
+  }
+  if (!PROFILES.includes(env))
+    return refuse(deps, `unknown profile: ${env}`, group);
+  const services = s.options['--services'] ?? 'core';
+  const sel = parsePlatformServiceSelection(env, services);
+  if (!sel.ok)
+    return refuse(deps, `invalid --services: ${sel.refusal.message}`, group);
+  return delegate(deps, ENTRYPOINTS.infra, [
+    verb,
+    '--env',
+    env,
+    '--services',
+    services,
+    s.options['--json'] ? '--json' : '--human',
+  ]);
+}
+
+function runRelease(rest, deps, group) {
+  const s = scan(rest, [], ['--json']);
+  if (s.error) return refuse(deps, s.error, group);
+  const [verb] = s.positional;
+  if (verb === 'up') {
+    return refuse(
+      deps,
+      'release up is retired; use docs/runbooks/release/deploy.md.',
+      group,
+    );
+  }
+  if (s.positional.length !== 1 || !['status', 'down'].includes(verb)) {
+    return refuse(deps, 'usage: release <status|down>', group);
+  }
+  if (s.options['--json'] && verb !== 'status')
+    return refuse(deps, '--json is only supported by release status', group);
+  return verb === 'status'
+    ? releaseStatus(deps, Boolean(s.options['--json']))
+    : delegate(deps, ENTRYPOINTS.stack, [verb]);
+}
+
+function runPostgres(rest, deps, group) {
+  if (!['plan', 'ensure', 'status'].includes(rest[0]))
+    return refuse(
+      deps,
+      'usage: postgres <plan|ensure|status> --env ...',
+      group,
+    );
+  if (!rest.includes('--env'))
+    return refuse(deps, 'postgres requires an explicit --env target', group);
+  return delegate(deps, ENTRYPOINTS.postgres, rest);
+}
+
+function runVerify(rest, deps, group) {
+  if (!rest.includes('--suite'))
+    return refuse(deps, 'verify requires --suite', group);
+  return delegate(deps, ENTRYPOINTS.verify, rest);
+}
+
+const GROUP_HANDLERS = {
+  status: runStatus,
+  cluster: runCluster,
+  platform: runPlatform,
+  release: runRelease,
+  postgres: runPostgres,
+  verify: runVerify,
+};
+
+/** Answers help requests and unknown groups; returns null when the group should run. */
+function answerHelpOrRefuse(group, rest, deps) {
+  if (group === undefined) {
+    deps.write(HELP.root);
+    return { exitCode: 0 };
+  }
+  if (isHelp(group)) {
+    if (rest.length > 0)
+      return refuse(deps, 'unexpected arguments after --help');
+    deps.write(HELP.root);
+    return { exitCode: 0 };
+  }
+  if (!Object.hasOwn(GROUP_HANDLERS, group)) {
+    return refuse(deps, `unknown command: ${group}`);
+  }
+  if (rest.some(isHelp)) {
+    if (rest.filter(isHelp).length > 1)
+      return refuse(deps, 'duplicate option: --help', group);
+    deps.write(HELP[group]);
+    return { exitCode: 0 };
+  }
+  return null;
+}
 
 export function runOffscreenCli(argv, injected = {}) {
   const deps = {
@@ -274,136 +255,10 @@ export function runOffscreenCli(argv, injected = {}) {
     ...injected,
   };
   const [group, ...rest] = argv;
-  if (group === undefined) {
-    deps.write(HELP.root);
-    return { exitCode: 0 };
-  }
-  if (isHelp(group)) {
-    if (rest.length > 0)
-      return refuse(deps, 'unexpected arguments after --help');
-    deps.write(HELP.root);
-    return { exitCode: 0 };
-  }
-  if (!(group in HELP) || group === 'root') {
-    return refuse(deps, `unknown command: ${group}`);
-  }
-  if (rest.some(isHelp)) {
-    if (rest.filter(isHelp).length > 1)
-      return refuse(deps, 'duplicate option: --help', group);
-    deps.write(HELP[group]);
-    return { exitCode: 0 };
-  }
-
-  switch (group) {
-    case 'status': {
-      const s = scan(rest, [], ['--json']);
-      if (s.error || s.positional.length)
-        return refuse(deps, s.error ?? 'unexpected arguments', group);
-      return renderInventory(
-        observeAll(PROFILES, deps),
-        deps,
-        Boolean(s.options['--json']),
-      );
-    }
-    case 'cluster': {
-      const [verb, ...more] = rest;
-      if (verb === 'start') {
-        return refuse(deps, 'cluster start is not supported', group);
-      }
-      const s = scan(more, [], ['--json']);
-      if (s.error) return refuse(deps, s.error, group);
-      const json = Boolean(s.options['--json']);
-      if (verb === 'list' && s.positional.length === 0) {
-        return renderInventory(observeAll(PROFILES, deps), deps, json);
-      }
-      if (verb === 'status' && s.positional.length <= 1) {
-        const env = s.positional[0];
-        if (env !== undefined && !PROFILES.includes(env))
-          return refuse(deps, `unknown profile: ${env}`, group);
-        return renderInventory(
-          observeAll(env ? [env] : PROFILES, deps),
-          deps,
-          json,
-        );
-      }
-      return refuse(deps, 'invalid cluster command', group);
-    }
-    case 'platform': {
-      const s = scan(rest, ['--services'], ['--json']);
-      if (s.error) return refuse(deps, s.error, group);
-      const [verb, env] = s.positional;
-      if (verb === 'plan' || verb === 'up') {
-        return refuse(deps, `platform ${verb} is not supported`, group);
-      }
-      if (verb !== 'status' || s.positional.length !== 2) {
-        return refuse(deps, 'usage: platform status <env>', group);
-      }
-      if (!PROFILES.includes(env))
-        return refuse(deps, `unknown profile: ${env}`, group);
-      const services = s.options['--services'] ?? 'core';
-      const sel = parsePlatformServiceSelection(env, services);
-      if (!sel.ok)
-        return refuse(
-          deps,
-          `invalid --services: ${sel.refusal.message}`,
-          group,
-        );
-      return delegate(deps, ENTRYPOINTS.infra, [
-        verb,
-        '--env',
-        env,
-        '--services',
-        services,
-        s.options['--json'] ? '--json' : '--human',
-      ]);
-    }
-    case 'release': {
-      const s = scan(rest, [], ['--json']);
-      if (s.error) return refuse(deps, s.error, group);
-      const [verb] = s.positional;
-      if (verb === 'up') {
-        return refuse(
-          deps,
-          'release up is retired; use docs/runbooks/release/deploy.md.',
-          group,
-        );
-      }
-      if (s.positional.length !== 1 || !['status', 'down'].includes(verb)) {
-        return refuse(deps, 'usage: release <status|down>', group);
-      }
-      if (s.options['--json'] && verb !== 'status')
-        return refuse(
-          deps,
-          '--json is only supported by release status',
-          group,
-        );
-      return verb === 'status'
-        ? releaseStatus(deps, Boolean(s.options['--json']))
-        : delegate(deps, ENTRYPOINTS.stack, [verb]);
-    }
-    case 'postgres': {
-      if (!['plan', 'ensure', 'status'].includes(rest[0]))
-        return refuse(
-          deps,
-          'usage: postgres <plan|ensure|status> --env ...',
-          group,
-        );
-      if (!rest.includes('--env'))
-        return refuse(
-          deps,
-          'postgres requires an explicit --env target',
-          group,
-        );
-      return delegate(deps, ENTRYPOINTS.postgres, rest);
-    }
-    case 'verify': {
-      if (!rest.includes('--suite'))
-        return refuse(deps, 'verify requires --suite', group);
-      return delegate(deps, ENTRYPOINTS.verify, rest);
-    }
-    default:
-      return refuse(deps, `unknown command: ${group}`);
-  }
+  return (
+    answerHelpOrRefuse(group, rest, deps) ??
+    GROUP_HANDLERS[group](rest, deps, group)
+  );
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === MODULE_PATH) {

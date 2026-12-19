@@ -2,7 +2,8 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runStackPreflight, CONTEXT_NAME } from './stack-preflight.mjs';
+import { runStackPreflight } from './stack-preflight.mjs';
+import { CONTEXT_NAME } from './stack-pins.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const OWNED_RESOURCES_PATH = join(
@@ -50,6 +51,30 @@ const ALLOWED_DOWN_KINDS = new Set([
 ]);
 
 /**
+ * @param {unknown} entry
+ */
+function assertDownEntry(entry) {
+  if (!entry || typeof entry !== 'object') {
+    throw new Error(
+      'downAllowlist entry must be an object with namespace, kind, and name',
+    );
+  }
+  const { namespace, kind, name } =
+    /** @type {{ namespace?: unknown, kind?: unknown, name?: unknown }} */ (
+      entry
+    );
+  if (typeof namespace !== 'string' || !namespace) {
+    throw new Error('downAllowlist entry namespace must be a non-empty string');
+  }
+  if (typeof name !== 'string' || !name) {
+    throw new Error('downAllowlist entry name must be a non-empty string');
+  }
+  if (typeof kind !== 'string' || !ALLOWED_DOWN_KINDS.has(kind)) {
+    throw new Error(`downAllowlist forbids kind ${String(kind)}`);
+  }
+}
+
+/**
  * @param {unknown} allowlist
  */
 export function assertReleaseDownAllowlist(allowlist) {
@@ -61,28 +86,7 @@ export function assertReleaseDownAllowlist(allowlist) {
       `downAllowlist must contain exactly ${RELEASE_DOWN_ALLOWLIST_COUNT} entries, got ${allowlist.length}`,
     );
   }
-  for (const entry of allowlist) {
-    if (!entry || typeof entry !== 'object') {
-      throw new Error(
-        'downAllowlist entry must be an object with namespace, kind, and name',
-      );
-    }
-    const { namespace, kind, name } =
-      /** @type {{ namespace?: unknown, kind?: unknown, name?: unknown }} */ (
-        entry
-      );
-    if (typeof namespace !== 'string' || !namespace) {
-      throw new Error(
-        'downAllowlist entry namespace must be a non-empty string',
-      );
-    }
-    if (typeof name !== 'string' || !name) {
-      throw new Error('downAllowlist entry name must be a non-empty string');
-    }
-    if (typeof kind !== 'string' || !ALLOWED_DOWN_KINDS.has(kind)) {
-      throw new Error(`downAllowlist forbids kind ${String(kind)}`);
-    }
-  }
+  allowlist.forEach(assertDownEntry);
 }
 
 function loadOwnedResources() {

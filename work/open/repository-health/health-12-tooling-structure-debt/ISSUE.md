@@ -1,7 +1,7 @@
 # HEALTH-12 | Structure findings in `scripts/` and `tools/` are removed
 
 **Type:** Improvement
-**State:** In progress
+**State:** Done
 **Blocked:** no
 **Parent:** [Repository health](../EPIC.md)
 **Target branch:** `main`
@@ -43,6 +43,8 @@ Baseline lint findings: `scripts/repo-tools` 54 (3 in `check-structure.mjs`), `t
 
 Done: `tools/storyteller-publish` (13 to 0), `tools/db-migrations` (12 to 0), `tools/verification` (29 to 0), and in `scripts/repo-tools` check-trace, check-work, work-prune and check-commit-message (54 to 43).
 
-Left, all without unit tests, so each needs a characterization test or a smoke comparison first: `offscreen.mjs` (6), `stack.mjs` (5), `stack-acceptance.mjs` (5), `stack-health.mjs` (4), `stack-preflight.mjs` (6), `stack-lifecycle.mjs` (1), `headlamp-kubeconfig.mjs` (13), and 3 in `check-structure.mjs` (gate area, not touched). The issue stays In progress.
+Done in `scripts/repo-tools` part 2: stack-lifecycle, stack-preflight, stack-health, stack, stack-acceptance, offscreen and headlamp-kubeconfig (46 to 0 findings together). Each got characterization tests first (stub runners and stub binaries on PATH, no Docker, Kind or cluster), green before and after the refactor; they run in `pnpm docs:check`. Only the 3 findings in `check-structure.mjs` (gate area, owned by another change) remain, so the issue is Done for its scope.
 
 **Found by review, left open:** `tools/db-migrations` `test` never runs `scripts/review-change.test.mjs`. That suite reads Git history and reports itself unavailable when the branch is behind `main`, so adding it to the unit run needs a hermetic fixture repository first.
+
+**Open:** `scripts/repo-tools/stack-browser-proof.mjs` (`assessBrowserProof`) has no production caller, and no requirement statement names it; it was also unused before this change. Left in place; the owner decides whether to keep or retire it.
