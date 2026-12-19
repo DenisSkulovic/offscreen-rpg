@@ -118,11 +118,46 @@ const reject = (code: string, outcome: 'failed' | 'refused' = 'failed') =>
   ({ kind: 'rejected', outcome, code }) as const;
 const ALLOWED_CONTENT = new Set(['text', 'reasoning', 'tool-call']);
 
+/**
+ * MOD-13: a call to a tool the step did not offer, or with input its schema refuses, is reported
+ * as the supplier sent it. The native layer answered such a call with an error result of its own;
+ * that reply is not the supplier's, so it is dropped here and the caller refuses the call (AGT-9)
+ * or the tool does (AGT-15).
+ */
+function withoutNativeRefusals<Msg, Obj>(
+  native: NativeOk<Msg, Obj>,
+): NativeOk<Msg, Obj> {
+  const refused = native.toolCalls.filter(
+    (call) => call.invalid === true && typeof call.input !== 'string',
+  );
+  const errors = native.content.filter((part) => part.type === 'tool-error');
+  if (refused.length === 0 || errors.length !== refused.length) {
+    return native;
+  }
+  return {
+    ...native,
+    toolCalls: native.toolCalls.map((call) =>
+      refused.includes(call)
+        ? {
+            toolCallId: call.toolCallId,
+            toolName: call.toolName,
+            input: call.input,
+          }
+        : call,
+    ),
+    content: native.content.filter((part) => part.type !== 'tool-error'),
+    responseMessages: native.responseMessages.filter(
+      (message) => !isObject(message) || field(message, 'role') !== 'tool',
+    ),
+  };
+}
+
 /** Validates one native result against the step that asked for it (MOD-12 to MOD-15). */
 function classifyNative<Msg, Obj>(
   request: StepShape,
-  native: NativeOk<Msg, Obj>,
+  supplied: NativeOk<Msg, Obj>,
 ): LaneVerdict<Msg, Obj> {
+  const native = withoutNativeRefusals(supplied);
   if (
     request.finalOnly &&
     (native.toolCalls.length > 0 || native.finishReason === 'tool-calls')
@@ -184,10 +219,9 @@ function answerOf<Msg, Obj>(
       };
 }
 
-/** The rejection code of one proposed call, or undefined when it is a valid, new call of an offered tool. */
+/** The rejection code of one proposed call, or undefined when it is a well-formed, new call. */
 function callProblem(
   call: LaneToolCall,
-  exposed: ReadonlySet<string>,
   seen: Set<string>,
 ): string | undefined {
   if (call.dynamic === true || call.invalid === true) {
@@ -200,10 +234,7 @@ function callProblem(
     return 'duplicate-call-id';
   }
   seen.add(call.toolCallId);
-  if (typeof call.toolName !== 'string' || !exposed.has(call.toolName)) {
-    return 'unknown-tool';
-  }
-  return undefined;
+  return typeof call.toolName === 'string' ? undefined : 'invalid-call';
 }
 
 function proposalsOf<Msg, Obj>(
@@ -217,11 +248,10 @@ function proposalsOf<Msg, Obj>(
   if (native.toolCalls.length === 0) {
     return reject('no-tool-calls');
   }
-  const exposed = new Set(request.exposure);
   const seen = new Set<string>();
   const calls: { toolCallId: string; toolName: string; input: LaneJson }[] = [];
   for (const call of native.toolCalls) {
-    const problem = callProblem(call, exposed, seen);
+    const problem = callProblem(call, seen);
     if (problem !== undefined) {
       return reject(problem);
     }
