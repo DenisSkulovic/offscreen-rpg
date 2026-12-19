@@ -14,14 +14,16 @@ An operator must be able to answer "why can't this participant continue?" and co
 
 ### Reading spending
 
-- For an account, the operator sees its allowance, what has been spent, what is still uncertain, and its spending limit.
+- For an account, the operator sees its allowance, what has been spent, what is still uncertain, and each of its spending limits: what it covers (all spending, a kind of usage, a supplier or a model), its period, what is spent and uncertain in the current period, what remains, and when the period ends.
+- The operator sees the account's spending by kind of usage, supplier and model, a page at a time.
 - An account's ordinary stories and its scripted test play have separate allowances and spending. The operator always sees which one they are reading and changing. Scripted test play never spends real money.
 - Delayed or unavailable figures are shown as delayed or unknown, never as zero.
 
 ### Setting the limit
 
 - An operator can set an account's spending limit, as a recorded change with its reason.
-- A first limit on an account that has already spent counts that spending from the moment it is set; nothing has to be prepared first.
+- A first limit on an account that has already spent counts that spending in its current period from the moment it is set; nothing has to be prepared first. A recurring period that has not started yet has spent nothing.
+- A limit that is removed and set again keeps its current period: removing and re-setting never gives an account a fresh allowance early. Spending made while it was removed is not counted under it.
 - A change shows its outcome as it actually is: saved, refused or unknown.
 
 ### Features

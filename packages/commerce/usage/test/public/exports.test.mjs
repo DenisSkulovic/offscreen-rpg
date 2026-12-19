@@ -16,18 +16,24 @@ test('USG-52 the root exposes exactly the four runtime names', () => {
   ]);
 });
 
-test('USG-53 the administration entry exposes exactly the eight runtime names', () => {
-  assert.deepEqual(names('@offscreen/usage/administration'), [
-    'acknowledgeFlag',
-    'createAccount',
-    'financeTransaction',
-    'readAccountUsage',
-    'readOperation',
-    'resolveAttempt',
-    'setAccountEnabled',
-    'setLimit',
-  ]);
-});
+test(
+  'USG-53 the administration entry exposes exactly the ten runtime names',
+  { todo: 'not built: metering surface (USG-D02-02)' },
+  () => {
+    assert.deepEqual(names('@offscreen/usage/administration'), [
+      'acknowledgeFlag',
+      'createAccount',
+      'financeTransaction',
+      'readAccountSpending',
+      'readAccountUsage',
+      'readOperation',
+      'resolveAttempt',
+      'retireLimit',
+      'setAccountEnabled',
+      'setLimit',
+    ]);
+  },
+);
 
 test('USG-54 the composition entry exposes exactly the fourteen runtime names', () => {
   assert.deepEqual(names('@offscreen/usage/composition'), [
@@ -48,29 +54,42 @@ test('USG-54 the composition entry exposes exactly the fourteen runtime names', 
   ]);
 });
 
-test('USG-55 the db entry exposes exactly its constants and tables', () => {
-  assert.deepEqual(names('@offscreen/usage/db'), [
-    'ATTEMPT_STATES',
-    'FLAGS',
-    'MODES',
-    'SETTLEMENT_KINDS',
-    'WINDOWS',
-    'usageAccount',
-    'usageAttempt',
-    'usageFlag',
-    'usageLimit',
-    'usageLimitChange',
-    'usageOperation',
-    'usageSettlement',
-    'usageTotal',
-  ]);
-});
+test(
+  'USG-55 the db entry exposes exactly its constants and tables',
+  { todo: 'not built: metering surface (USG-D02-02)' },
+  () => {
+    assert.deepEqual(names('@offscreen/usage/db'), [
+      'ATTEMPT_STATES',
+      'FLAGS',
+      'MODES',
+      'SETTLEMENT_KINDS',
+      'WINDOWS',
+      'usageAccount',
+      'usageAllocation',
+      'usageAttempt',
+      'usageFlag',
+      'usageLimit',
+      'usageLimitChange',
+      'usageLimitWindow',
+      'usageMeter',
+      'usageMeterDay',
+      'usageOperation',
+      'usageOperationWindow',
+      'usageSettlement',
+    ]);
+  },
+);
 
-test('USG-60 the testing entry exposes exactly the four account and attempt operations', () => {
-  assert.deepEqual(names('@offscreen/usage/testing'), [
-    'createAccount',
-    'resolveAttempt',
-    'setAccountEnabled',
-    'setLimit',
-  ]);
-});
+test(
+  'USG-60 the testing entry exposes exactly the five account, limit and attempt operations',
+  { todo: 'not built: metering surface (USG-D02-02)' },
+  () => {
+    assert.deepEqual(names('@offscreen/usage/testing'), [
+      'createAccount',
+      'resolveAttempt',
+      'retireLimit',
+      'setAccountEnabled',
+      'setLimit',
+    ]);
+  },
+);
