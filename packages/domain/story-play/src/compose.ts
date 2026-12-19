@@ -193,6 +193,36 @@ async function continuationOf(db: Db, storyId: string) {
   };
 }
 
+/** One library entry at hand, read with its text. */
+async function atHandEntry(
+  db: Db,
+  context: AttemptContext,
+  passage: number,
+  entry: { path: string; documentId: string; versionId: string },
+): Promise<StepContext['atHand'][number]> {
+  const document = await db.transaction((tx) =>
+    readLibraryDocument(
+      tx,
+      { userId: context.actorId },
+      {
+        storyId: context.storyId,
+        passage,
+        documentId: entry.documentId,
+        versionId: entry.versionId,
+      },
+    ),
+  );
+  if ('refused' in document) {
+    throw new Error(`the document at hand ${entry.path} cannot be read`);
+  }
+  return {
+    path: entry.path,
+    title: entry.path,
+    versionId: entry.versionId,
+    text: document.text,
+  };
+}
+
 async function atHandOf(db: Db, context: AttemptContext, passage: number) {
   const atHand: StepContext['atHand'][number][] = [];
   let cursor: string | undefined;
@@ -213,27 +243,7 @@ async function atHandOf(db: Db, context: AttemptContext, passage: number) {
     }
     for (const entry of page.items) {
       if (entry.atHand) {
-        const document = await db.transaction((tx) =>
-          readLibraryDocument(
-            tx,
-            { userId: context.actorId },
-            {
-              storyId: context.storyId,
-              passage,
-              documentId: entry.documentId,
-              versionId: entry.versionId,
-            },
-          ),
-        );
-        if ('refused' in document) {
-          throw new Error(`the document at hand ${entry.path} cannot be read`);
-        }
-        atHand.push({
-          path: entry.path,
-          title: entry.path,
-          versionId: entry.versionId,
-          text: document.text,
-        });
+        atHand.push(await atHandEntry(db, context, passage, entry));
       }
     }
     cursor = page.next;
