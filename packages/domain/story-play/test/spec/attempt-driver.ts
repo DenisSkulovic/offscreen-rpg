@@ -3,7 +3,7 @@
 // helpers built on them (VERIFICATION.md, Harness: storyteller, runAttempt, recover, startedStory).
 //
 // The product carries no test hooks. This file builds the product's `AttemptDeps` (policy, route,
-// quote, an orientation stub) and calls its `runAttempt`; faults are the invoker wrapper (before
+// quote, the product's orientation) and calls its `runAttempt`; faults are the invoker wrapper (before
 // and after a send, cancellation) and database triggers (a failed input record, a failed
 // publication, a tool call whose result cannot be recorded, which the turn reads as unknown).
 // An injected fault is a `FaultInjected` thrown from a port; the product lets it propagate (a
@@ -18,6 +18,7 @@ import {
   type AttemptEnd as ProductEnd,
   type RecoveryRun,
 } from '../../src/attempt/index.js';
+import { orientationOf } from '../../src/compose.js';
 import type { StoryPlayConfig } from '../../src/commands/shared.js';
 import {
   newStoryteller,
@@ -74,13 +75,6 @@ function isRecoveryEntry(entry: unknown): entry is RecoveryEntry {
     typeof Reflect.get(entry, 'recoverAttempts') === 'function'
   );
 }
-
-/** The Storyteller's words are the scripted model's concern; the product only needs some. */
-const orientation: AttemptDeps['orientation'] = () =>
-  Promise.resolve({
-    instructions: 'You are the Storyteller of this story.',
-    userInput: 'Write the next passage and submit it.',
-  });
 
 /** Maps the product's end of an attempt to the harness's. */
 async function endOf(
@@ -186,7 +180,7 @@ export function createDriver(env: DriverEnvironment) {
     return invoker;
   };
 
-  /** The product's `AttemptDeps` over one invoker: policy route, quote, an orientation stub. */
+  /** The product's `AttemptDeps` over one invoker: policy route, quote, the product's orientation. */
   const attemptDepsOf = (
     invoker: Pick<StepInvoker, 'prepareWire' | 'invoke'>,
   ): AttemptDeps => ({
@@ -198,7 +192,7 @@ export function createDriver(env: DriverEnvironment) {
       item: 'openai/gpt-4o-mini',
     },
     quote: () => 100_000n,
-    orientation,
+    orientation: orientationOf(env.config),
     diagnostics: env.diagnostics,
     preview: env.preview,
   });

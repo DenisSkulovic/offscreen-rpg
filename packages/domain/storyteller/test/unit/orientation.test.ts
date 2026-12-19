@@ -15,7 +15,14 @@ const opening: StepContext = {
   direction: 'A lighthouse keeper who counts ships.',
   effectiveSettings: { invention: { places: 'allowed' }, tone: ['wry'] },
   task: { kind: 'opening' },
-  atHand: [{ path: '/story/notes.md', title: 'Notes', versionId: 'v1' }],
+  atHand: [
+    {
+      path: '/story/notes.md',
+      title: 'Notes',
+      versionId: 'v1',
+      text: 'The tide table.',
+    },
+  ],
   references: ['tides'],
   limits: { toolCalls: 40, modelCalls: 6 },
 };
@@ -45,6 +52,7 @@ test('STL-6 the profile appears only in the instructions and the context only in
   assert.doesNotMatch(instructions, /lighthouse/);
   assert.match(userInput, /A lighthouse keeper who counts ships\./);
   assert.match(userInput, /\/story\/notes\.md/);
+  assert.match(userInput, /The tide table\./);
   assert.match(userInput, /\/reference\/tides/);
   assert.match(userInput, /"toolCalls":40/);
   assert.doesNotMatch(userInput, /Write with patience/);
