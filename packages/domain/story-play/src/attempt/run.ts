@@ -2,6 +2,9 @@ import {
   publishStep,
   type PublishOutcome,
 } from '../publication/publish-step.js';
+import { eq } from 'drizzle-orm';
+import { readCaptureForAdmission } from '@offscreen/stories';
+import { storyStep } from '../db/tables/progression.js';
 import { begin } from './begin.js';
 import { failAttempt, holdAttempt } from './close.js';
 import { reportActivity } from './reports.js';
@@ -75,6 +78,12 @@ export async function runAttempt(
   const { context } = begun;
   const policy = config.policy[context.kind][context.mode];
   const deadlineAt = context.startDeadline.getTime() + policy.deadlineMs;
+  if (!(await runsCapturedConfiguration(config.db, context))) {
+    const ended = await failAttempt(config, context, 'model_failure');
+    return ended === 'failed'
+      ? { state: 'failed' }
+      : { state: 'left', reason: 'ended elsewhere' };
+  }
   const turn = await runStoryteller(deps, context, deadlineAt, options.signal);
   if (turn.kind === 'held') {
     await holdAttempt(config, attemptId);
@@ -105,4 +114,19 @@ export async function runAttempt(
   return published.state === 'published'
     ? { state: 'published', passage: published.passage }
     : { state: 'left', reason: `publication ${published.state}` };
+}
+
+/** SP-52: the story's configuration is still the one this step was admitted on. */
+async function runsCapturedConfiguration(
+  db: AttemptDeps['config']['db'],
+  context: { readonly storyId: string; readonly stepId: string },
+): Promise<boolean> {
+  const [step] = await db
+    .select({ revision: storyStep.configurationRevision })
+    .from(storyStep)
+    .where(eq(storyStep.id, context.stepId));
+  const current = await db.transaction((tx) =>
+    readCaptureForAdmission(tx, context.storyId),
+  );
+  return step?.revision === current.configurationRevision;
 }

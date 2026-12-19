@@ -18,6 +18,7 @@ import {
   type AttemptEnd as ProductEnd,
   type RecoveryRun,
 } from '../../src/attempt/index.js';
+import { begin } from '../../src/attempt/begin.js';
 import { orientationOf } from '../../src/compose.js';
 import type { StoryPlayConfig } from '../../src/commands/shared.js';
 import {
@@ -271,6 +272,10 @@ export function createDriver(env: DriverEnvironment) {
         );
       }
       const controller = new AbortController();
+      if (options?.execution !== undefined) {
+        // The attempt already runs under its own execution; the named one is another.
+        await begin(env.config, attemptId, `execution-${attemptId}`);
+      }
       if (!triggers) {
         await installFaultTriggers(env);
         triggers = true;
