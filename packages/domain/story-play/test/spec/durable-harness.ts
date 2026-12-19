@@ -1,0 +1,186 @@
+// The durable harness: the in-process harness plus the real Workflows on the Temporal test
+// server (VERIFICATION.md, Durable). The Temporal CLI path is `TEMPORAL_CLI`.
+import assert from 'node:assert/strict';
+import { sql } from 'drizzle-orm';
+import { Context } from '@temporalio/activity';
+import { WorkflowFailedError } from '@temporalio/client';
+import { TestWorkflowEnvironment } from '@temporalio/testing';
+import { Worker } from '@temporalio/worker';
+import {
+  attemptWorkflowsPath,
+  createAttemptActivities,
+  createRecoveryActivities,
+  lookupExecutionWith,
+  startAttemptWith,
+} from '../../src/renewal/worker/index.js';
+import {
+  provision,
+  type AttemptEnd,
+  type DurableHarness,
+  type ProvisionOptions,
+  type ScriptedStoryteller,
+} from './harness.js';
+
+const TASK_QUEUE = 'story-play-spec';
+const RECOVERY_RUN_TIMEOUT_MS = 4_000;
+const END_TIMEOUT_MS = 60_000;
+
+function cliPath(): string {
+  const cli = process.env.TEMPORAL_CLI;
+  if (cli?.startsWith('/') !== true) {
+    assert.fail('TEMPORAL_CLI is required (an absolute path)');
+  }
+  return cli;
+}
+
+const sleep = (ms: number) =>
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+  });
+
+export async function provisionDurable(
+  options: ProvisionOptions = {},
+): Promise<DurableHarness> {
+  // A command's start does nothing here (the case starts its attempt with `execute`, or leaves
+  // it to recovery); a start made during a recovery pass is the real one.
+  let recovering = false;
+  let realStart: (attemptId: string) => Promise<void> = () => Promise.resolve();
+  const h = await provision({
+    ...options,
+    startFails: false,
+    startWith(attemptId) {
+      if (recovering) {
+        return realStart(attemptId);
+      }
+      return options.startFails === true
+        ? Promise.reject(new Error('injected startAttempt failure'))
+        : Promise.resolve();
+    },
+  });
+  const env = await TestWorkflowEnvironment.createLocal({
+    server: {
+      executable: { type: 'existing-path', path: cliPath() },
+      ip: '127.0.0.1',
+      ui: false,
+    },
+  });
+  const namespace: string = env.namespace ?? 'default';
+  const { config } = h.internals;
+  realStart = startAttemptWith(env.client, TASK_QUEUE);
+  let lookupsFail = false;
+  let stalls = false;
+  const lookup = lookupExecutionWith(env.client);
+  const recovery = createRecoveryActivities({
+    config,
+    lookupExecution: (attempt) =>
+      lookupsFail
+        ? Promise.reject(new Error('injected lookup failure'))
+        : lookup(attempt),
+  });
+  const activities = {
+    ...createAttemptActivities({
+      config,
+      depsFor: () => h.internals.attemptDeps(),
+    }),
+    async recoveryPass() {
+      if (stalls) {
+        const { cancellationSignal, heartbeat } = Context.current();
+        while (!cancellationSignal.aborted) {
+          heartbeat();
+          await sleep(200);
+        }
+        return;
+      }
+      await recovery.recoveryPass();
+    },
+  };
+
+  let worker: Worker | undefined;
+  let running: Promise<void> | undefined;
+  const startWorker = async () => {
+    worker = await Worker.create({
+      connection: env.nativeConnection,
+      namespace,
+      taskQueue: TASK_QUEUE,
+      workflowsPath: attemptWorkflowsPath,
+      activities,
+    });
+    running = worker.run();
+  };
+  const stopWorker = async () => {
+    worker?.shutdown();
+    await running?.catch(() => undefined);
+    worker = undefined;
+    running = undefined;
+  };
+  await startWorker();
+
+  const durable: DurableHarness = {
+    ...h,
+    async execute(attemptId: string, storyteller: ScriptedStoryteller) {
+      h.internals.bind(storyteller);
+      await realStart(attemptId);
+    },
+    async awaitEnd(attemptId: string): Promise<AttemptEnd> {
+      const until = Date.now() + END_TIMEOUT_MS;
+      while (Date.now() < until) {
+        const { rows } = await h.db.execute<{
+          state: string;
+          failure_reason: string | null;
+          passage: number | null;
+        }>(
+          sql`select a.state, a.failure_reason, s.published_passage as passage
+                from story_attempt a join story_step s on s.id = a.step_id
+               where a.id = ${attemptId}`,
+        );
+        const row = rows[0];
+        if (row?.state === 'published' && row.passage !== null) {
+          return { state: 'published', passage: row.passage };
+        }
+        if (row?.state === 'failed') {
+          return { state: 'failed', reason: String(row.failure_reason) };
+        }
+        if (row?.state === 'held') {
+          return { state: 'held' };
+        }
+        if (row?.state === 'fenced') {
+          return { state: 'fenced' };
+        }
+        await sleep(250);
+      }
+      return { state: 'interrupted' };
+    },
+    async runRecovery() {
+      recovering = true;
+      try {
+        await env.client.workflow.execute('storyRecoveryWorkflow', {
+          workflowId: `story-recovery-${crypto.randomUUID()}`,
+          taskQueue: TASK_QUEUE,
+          workflowRunTimeout: RECOVERY_RUN_TIMEOUT_MS,
+        });
+      } catch (error) {
+        // A pass that overran its run timeout is the case SP-114 proves; the next pass runs.
+        if (!(error instanceof WorkflowFailedError)) {
+          throw error;
+        }
+      } finally {
+        recovering = false;
+      }
+    },
+    killWorker: stopWorker,
+    restartWorker: startWorker,
+    failLookups(fail) {
+      lookupsFail = fail;
+    },
+    stallRecovery(stall) {
+      stalls = stall;
+    },
+    recoveryRunTimeoutMs: RECOVERY_RUN_TIMEOUT_MS,
+    async cleanup() {
+      await stopWorker();
+      await env.teardown().catch(() => undefined);
+      await h.cleanup();
+    },
+  };
+  return durable;
+}

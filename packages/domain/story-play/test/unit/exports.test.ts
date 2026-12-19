@@ -263,8 +263,12 @@ test('SP-10 @offscreen/story-play/inspection exports exactly its declared runtim
 
 test('SP-11 @offscreen/story-play/worker exports exactly its declared runtime names', () => {
   assert.deepEqual(names(api11), [
+    'STORY_RECOVERY_SCHEDULE_ID',
     'attemptWorkflowsPath',
     'createAttemptActivities',
+    'createRecoveryActivities',
+    'ensureRecoverySchedule',
+    'lookupExecutionWith',
     'startAttemptWith',
     'storyAttemptWorkflowId',
   ]);

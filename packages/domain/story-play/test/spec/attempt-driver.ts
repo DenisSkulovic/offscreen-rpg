@@ -16,6 +16,7 @@ import {
   runAttempt as runProductAttempt,
   type AttemptDeps,
   type AttemptEnd as ProductEnd,
+  type RecoveryRun,
 } from '../../src/renewal/attempt/index.js';
 import type { StoryPlayConfig } from '../../src/renewal/commands/shared.js';
 import {
@@ -47,16 +48,7 @@ export class FaultInjected extends Error {
   }
 }
 
-export interface RecoveryPorts {
-  readonly db: Db;
-  readonly invoker: Pick<StepInvoker, 'prepareWire' | 'invoke'>;
-  readonly clock: () => Date;
-  /** The engine's answer about an execution reference. */
-  lookupExecution(
-    execution: string | null,
-  ): Promise<'ended' | 'running' | 'unknown'>;
-  startAttempt(attemptId: string): Promise<void>;
-}
+export type RecoveryPorts = RecoveryRun;
 
 interface RecoveryEntry {
   recoverAttempts(ports: RecoveryPorts): Promise<void>;
@@ -194,6 +186,24 @@ export function createDriver(env: DriverEnvironment) {
     return invoker;
   };
 
+  /** The product's `AttemptDeps` over one invoker: policy route, quote, an orientation stub. */
+  const attemptDepsOf = (
+    invoker: Pick<StepInvoker, 'prepareWire' | 'invoke'>,
+  ): AttemptDeps => ({
+    config: env.config,
+    invoker,
+    route: {
+      source: 'llm',
+      provider: 'openai',
+      item: 'openai/gpt-4o-mini',
+    },
+    quote: () => 100_000n,
+    orientation,
+    diagnostics: env.diagnostics,
+    preview: env.preview,
+  });
+  let bound: StorytellerState | undefined;
+
   /** The scripted invoker with the fault of one run applied around its sends. */
   function faulted(
     base: Pick<StepInvoker, 'prepareWire' | 'invoke'>,
@@ -226,6 +236,26 @@ export function createDriver(env: DriverEnvironment) {
   }
 
   const driver = {
+    /** Durable runs: serves every attempt from this script until another is bound (else the latest). */
+    bind(storyteller: ScriptedStoryteller): void {
+      bound = states.get(storyteller);
+    },
+
+    /** Durable runs: deps whose model transport follows the bound, or the latest, script. */
+    attemptDeps(): AttemptDeps {
+      const current = async () => {
+        const state = bound ?? latest;
+        if (state === undefined) {
+          throw new Error('harness: no storyteller was made');
+        }
+        return invokerOf(state);
+      };
+      return attemptDepsOf({
+        prepareWire: async (request) => (await current()).prepareWire(request),
+        invoke: async (request, ctx) => (await current()).invoke(request, ctx),
+      });
+    },
+
     storyteller(steps: readonly ScriptedStep[]): ScriptedStoryteller {
       latest = newStoryteller(steps, (ms) => {
         env.clock.advance(ms);
@@ -266,21 +296,11 @@ export function createDriver(env: DriverEnvironment) {
           [fault.at],
         );
       }
-      const deps: AttemptDeps = {
-        config: env.config,
-        invoker: faulted(await invokerOf(state), state, fault, () => {
+      const deps = attemptDepsOf(
+        faulted(await invokerOf(state), state, fault, () => {
           controller.abort();
         }),
-        route: {
-          source: 'llm',
-          provider: 'openai',
-          item: 'openai/gpt-4o-mini',
-        },
-        quote: () => 100_000n,
-        orientation,
-        diagnostics: env.diagnostics,
-        preview: env.preview,
-      };
+      );
       const retry = {
         ...DEFAULT_PUBLISH_RETRY,
         // A publication that keeps failing is a crashed execution, not a wait.
@@ -324,12 +344,8 @@ export function createDriver(env: DriverEnvironment) {
       } else if (ended === false) {
         answer = 'running';
       }
-      // An attempt nothing binds a script to runs on the most recently created one.
-      const state = latest ?? newStoryteller([], () => undefined);
       await entry.recoverAttempts({
-        db: env.db,
-        invoker: await invokerOf(state),
-        clock: () => env.clock.now(),
+        config: env.config,
         lookupExecution: () => Promise.resolve(answer),
         startAttempt: env.startAttempt,
       });

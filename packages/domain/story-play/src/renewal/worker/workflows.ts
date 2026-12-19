@@ -8,6 +8,7 @@ import {
   sleep,
 } from '@temporalio/workflow';
 import type { AttemptActivities } from './activities.js';
+import type { RecoveryActivities } from './recovery.js';
 
 /** The ceiling of one paid activity; the turn stops itself at its own deadline well before. */
 const RUN_TIMEOUT = '30 minutes';
@@ -65,4 +66,18 @@ export async function storyAttemptWorkflow({
       throw error;
     }
   }
+}
+
+const recovery = proxyActivities<RecoveryActivities>({
+  startToCloseTimeout: '10 minutes',
+  heartbeatTimeout: HEARTBEAT_TIMEOUT,
+  retry: { maximumAttempts: 1 },
+});
+
+/**
+ * One recovery pass (SP-110). The schedule's run timeout ends a pass that stalls (SP-114); a
+ * failed pass is simply followed by the next, because the database decides what is left to do.
+ */
+export async function storyRecoveryWorkflow(): Promise<void> {
+  await recovery.recoveryPass();
 }
