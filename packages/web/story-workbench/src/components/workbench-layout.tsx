@@ -56,16 +56,12 @@ export function useIsNarrow(): boolean {
 function PanelToggles({
   open,
   onToggle,
-  statusRef,
 }: Readonly<{
   open: OpenPanels;
   onToggle: (name: PanelName) => void;
-  statusRef: Ref<HTMLParagraphElement>;
 }>) {
   return (
     <div role="group" aria-label="Developer panels" className="flex gap-2 p-2">
-      {/* Here before any read starts, so screen readers announce its changes. */}
-      <p role="status" ref={statusRef} className="sr-only" />
       {PANEL_NAMES.map((name) => (
         <Button
           key={name}
@@ -97,8 +93,6 @@ export interface WorkbenchLayoutProps {
         onToggle: (name: PanelName) => void;
         /** Receive the empty panel elements; the content is put into them. */
         refs: Record<PanelName, Ref<HTMLElement>>;
-        /** Receives the polite status region; the session puts what is loading into it. */
-        statusRef: Ref<HTMLParagraphElement>;
       }
     | undefined;
 }
@@ -147,13 +141,7 @@ export function WorkbenchLayout({
 
   return (
     <div ref={rootRef} className="w-full">
-      {panels && (
-        <PanelToggles
-          open={panels.open}
-          onToggle={panels.onToggle}
-          statusRef={panels.statusRef}
-        />
-      )}
+      {panels && <PanelToggles open={panels.open} onToggle={panels.onToggle} />}
       <ResizablePanelGroup
         id="workbench-panels"
         orientation="horizontal"

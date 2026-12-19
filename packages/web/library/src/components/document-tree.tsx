@@ -1,8 +1,8 @@
-import type { ArchivePage } from '@offscreen/story-play/schemas';
+import type { LibraryPage } from '@offscreen/story-play/renewal/schemas';
 import { archiveHref, type OpenDocument } from '../address';
 import { SelectionLink } from './selection-link';
 
-type DocumentSummary = ArchivePage['items'][number];
+type DocumentSummary = LibraryPage['items'][number];
 interface Folder {
   folders: Map<string, Folder>;
   files: [string, DocumentSummary][];
@@ -32,7 +32,7 @@ function treeOf(documents: readonly DocumentSummary[]): Folder {
 
 interface TreeProps {
   storyId: string;
-  publicationId: string;
+  passage: number;
   open: OpenDocument | undefined;
 }
 
@@ -49,16 +49,16 @@ function FolderList({ folder, ...props }: TreeProps & { folder: Folder }) {
         <li key={document.documentId}>
           <SelectionLink
             href={archiveHref(props.storyId, {
-              publicationId: props.publicationId,
+              passage: props.passage,
               open: {
                 documentId: document.documentId,
                 versionId: document.versionId,
-                start: 0,
               },
             })}
             isCurrent={document.documentId === props.open?.documentId}
           >
             {name}
+            {document.atHand ? ' (at hand)' : ''}
           </SelectionLink>
         </li>
       ))}

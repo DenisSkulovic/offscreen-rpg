@@ -46,3 +46,21 @@ export type {
   StoryView,
   StorySummary,
 } from './responses.js';
+export {
+  inspectionFrameSchema,
+  inspectionStepsSchema,
+  libraryDocumentSchema,
+  libraryHistorySchema,
+  libraryPageSchema,
+  passageSummaryPageSchema,
+  publishedChangesSchema,
+} from './reads.js';
+export type {
+  InspectionFrame,
+  InspectionSteps,
+  LibraryDocument,
+  LibraryHistory,
+  LibraryPage,
+  PassageSummaryPage,
+  PublishedChangesPage,
+} from './reads.js';

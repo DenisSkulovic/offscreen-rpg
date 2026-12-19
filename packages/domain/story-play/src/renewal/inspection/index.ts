@@ -1,8 +1,15 @@
 export { createInspection } from './inspection.js';
-export type { Inspection, InspectionConfig } from './inspection.js';
+export type {
+  Inspection,
+  InspectionConfig,
+  InspectionEvent,
+} from './inspection.js';
+export { createChangeHub } from './change-hub.js';
+export type { ChangeHub } from './change-hub.js';
+export type { PublishedChange, PublishedChanges } from './changes.js';
 export type { InspectionStep } from './steps.js';
 export { createPreviewHub } from './preview-hub.js';
-export type { PreviewHub } from './preview-hub.js';
+export type { PreviewBatch, PreviewHub } from './preview-hub.js';
 export { bestEffort } from './sinks.js';
 export type {
   ActivityDiagnostic,

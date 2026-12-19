@@ -19,7 +19,7 @@ import {
 import { DocumentList } from '../components/document-list';
 import { NotAvailable } from '../components/not-available';
 import { OpenDocument } from '../components/open-document';
-import { PublicationPicker } from '../components/publication-picker';
+import { PassagePicker } from '../components/passage-picker';
 import { Loading, ReadFailure, readOnClick } from '../components/read-status';
 import { TEXT_LINK } from '../components/text-link';
 import { VersionHistory } from '../components/version-history';
@@ -29,8 +29,8 @@ import {
   documentsOptions,
   historyOptions,
   isUnavailable,
-  latestPublicationOptions,
-  publicationsOptions,
+  latestPassageOptions,
+  passagesOptions,
   type StoryArchive,
 } from '../queries';
 
@@ -72,12 +72,12 @@ function ArchiveContent({
     case 'invalid':
       return <NotAvailable storyId={archive.storyId} offersLatest />;
     case 'latest':
-      return <LatestPublication archive={archive} />;
-    case 'publication':
+      return <LatestPassage archive={archive} />;
+    case 'passage':
       return (
-        <PublicationArchive
+        <PassageArchive
           archive={archive}
-          publicationId={address.publicationId}
+          passage={address.passage}
           open={address.open}
         />
       );
@@ -89,65 +89,68 @@ function ArchiveContent({
 }
 
 /**
- * Resolves the latest publication when the server could not, then names it in the address in
+ * Resolves the latest passage when the server could not, then names it in the address in
  * place, so a reload never moves to a newer one (LW-2).
  */
-function LatestPublication({ archive }: Readonly<{ archive: StoryArchive }>) {
-  const latest = useQuery(latestPublicationOptions(archive));
-  const publicationId = latest.data?.publicationId;
+function LatestPassage({ archive }: Readonly<{ archive: StoryArchive }>) {
+  const latest = useQuery(latestPassageOptions(archive));
+  const passage = latest.data?.items[0]?.number;
   useEffect(() => {
-    if (publicationId) {
-      const href = archiveHref(archive.storyId, { publicationId });
+    if (passage !== undefined) {
+      const href = archiveHref(archive.storyId, { passage });
       window.history.replaceState(null, '', href);
     }
-  }, [archive.storyId, publicationId]);
+  }, [archive.storyId, passage]);
 
-  if (latest.isError && isUnavailable(latest.error)) {
+  if (
+    (latest.isError && isUnavailable(latest.error)) ||
+    (latest.isSuccess && passage === undefined)
+  ) {
     return <NotAvailable storyId={archive.storyId} offersLatest={false} />;
   }
   if (latest.isError) {
     return (
       <ReadFailure
-        title="The latest publication could not be read"
+        title="The latest passage could not be read"
         onRetry={readOnClick(() => latest.refetch())}
         isRetrying={latest.isFetching}
       />
     );
   }
-  return <Loading label="Finding the latest publication" />;
+  return <Loading label="Finding the latest passage" />;
 }
 
-function usePublicationReads(
+function usePassageReads(
   archive: StoryArchive,
-  publicationId: string,
+  passage: number,
   open: Opened | undefined,
 ) {
   const isOpen = open !== undefined;
-  const opened = open ?? { documentId: '', versionId: '', start: 0 };
+  const opened = open ?? { documentId: '', versionId: '' };
   return {
-    publications: useInfiniteQuery(publicationsOptions(archive)),
-    documents: useInfiniteQuery(documentsOptions(archive, publicationId)),
+    passages: useInfiniteQuery(passagesOptions(archive)),
+    documents: useInfiniteQuery(documentsOptions(archive, passage)),
     document: useQuery({
-      ...documentOptions(archive, publicationId, opened),
+      ...documentOptions(archive, passage, opened),
       enabled: isOpen,
     }),
-    history: useInfiniteQuery({
-      ...historyOptions(archive, publicationId, opened.documentId),
+    history: useQuery({
+      ...historyOptions(archive, passage, opened.documentId),
       enabled: isOpen,
     }),
   };
 }
 
-function PublicationArchive({
+function PassageArchive({
   archive,
-  publicationId,
+  passage,
   open,
 }: Readonly<{
   archive: StoryArchive;
-  publicationId: string;
+  passage: number;
   open: Opened | undefined;
 }>) {
-  const reads = usePublicationReads(archive, publicationId, open);
+  const reads = usePassageReads(archive, passage, open);
   const { storyId } = archive;
   // Any read answering "not available" means the address names nothing to show (LW-14).
   if (Object.values(reads).some((read) => isUnavailable(read.error))) {
@@ -155,27 +158,21 @@ function PublicationArchive({
   }
   return (
     <>
-      <PublicationPicker
+      <PassagePicker
         storyId={storyId}
-        publicationId={publicationId}
-        publications={reads.publications}
+        passage={passage}
+        passages={reads.passages}
       />
       <div className="grid gap-6 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
         <DocumentList
           storyId={storyId}
-          publicationId={publicationId}
+          passage={passage}
           open={open}
           documents={reads.documents}
         />
         {open ? (
           <div className="min-w-0 space-y-6">
-            <OpenDocument
-              storyId={storyId}
-              publicationId={publicationId}
-              open={open}
-              document={reads.document}
-              documents={reads.documents}
-            />
+            <OpenDocument document={reads.document} />
             <VersionHistory
               storyId={storyId}
               open={open}

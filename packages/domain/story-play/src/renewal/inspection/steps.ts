@@ -6,6 +6,7 @@ import { readTexts, type StoredText } from '../content/read.js';
 import {
   storyAttempt,
   storyPassage,
+  storySetting,
   storyStep,
 } from '../db/tables/progression.js';
 import {
@@ -15,15 +16,40 @@ import {
   TOOL_CALL_STATES,
 } from '../db/tables/records.js';
 import type { Microusd } from '../schemas/shapes.js';
+import { captureSchema } from '../reads/stored.js';
+import { type DiffLine, lineDiff } from './diff.js';
+
+export type ContentState = 'present' | 'erased' | 'corrupt';
+
+/** Whether a section of an attempt was recorded; an attempt that has not run has nothing yet. */
+export type Coverage = 'recorded' | 'not applicable';
 
 export interface InspectionStep {
   readonly stepId: string;
+  /** `scripted` amounts are synthetic (SP-146). */
+  readonly mode: string;
+  /** The configuration the step captured when it was created (SP-146). */
+  readonly configuration: {
+    readonly revision: number;
+    readonly profile: { readonly id: string; readonly revision: number } | null;
+    readonly settings: Readonly<Record<string, unknown>>;
+  };
+  /** The passage the step published, once it has. */
+  readonly passage: number | null;
   readonly attempts: readonly {
     readonly attemptId: string;
     readonly state: string;
+    /** Why a failed attempt failed (SP-144); null otherwise. */
+    readonly failure: string | null;
+    readonly coverage: {
+      readonly calls: Coverage;
+      readonly toolCalls: Coverage;
+    };
     readonly calls: readonly {
       readonly input: string;
+      readonly inputContent: ContentState;
       readonly output: string | null;
+      readonly outputContent: ContentState | null;
     }[];
     readonly toolCalls: readonly {
       readonly name: string;
@@ -40,6 +66,9 @@ export interface InspectionStep {
     readonly path: string;
     readonly revision: number;
     readonly text: string;
+    readonly content: ContentState;
+    /** Against the previous revision of the path; null when the text is too long to compare (SP-140). */
+    readonly diff: readonly DiffLine[] | null;
   }[];
 }
 
@@ -47,12 +76,13 @@ const proposalPaths = z.object({
   publish: z.array(z.object({ path: z.string() })),
 });
 
-function shown(text: StoredText | undefined): string {
-  if (text?.state === 'present') {
-    return text.text;
-  }
-  return text?.state === 'erased' ? '[erased]' : '[unreadable]';
-}
+const shown = (text: StoredText | undefined): string =>
+  text?.state === 'present' ? text.text : '';
+
+const contentOf = (text: StoredText | undefined): ContentState =>
+  text?.state === 'present' || text?.state === 'erased'
+    ? text.state
+    : 'corrupt';
 
 const toolState = (
   state: string,
@@ -107,10 +137,64 @@ async function loadRecords(db: Executor, storyId: string) {
     })
     .from(storyPassage)
     .where(eq(storyPassage.storyId, storyId));
-  return { steps, attempts, calls, tools, revisions, passages };
+  const [setting] = await db
+    .select({ mode: storySetting.mode })
+    .from(storySetting)
+    .where(eq(storySetting.storyId, storyId));
+  return {
+    steps,
+    attempts,
+    calls,
+    tools,
+    revisions,
+    passages,
+    mode: setting?.mode ?? 'live',
+  };
 }
 
 type Records = Awaited<ReturnType<typeof loadRecords>>;
+
+const coverageOf = (state: string): Coverage =>
+  state === 'admitted' ? 'not applicable' : 'recorded';
+
+function workspaceOf(
+  stepId: string,
+  records: Records,
+  texts: Map<string, StoredText>,
+): InspectionStep['workspace'] {
+  const previous = new Map<string, string>();
+  return records.revisions
+    .filter((r) => r.stepId === stepId)
+    .map((r) => {
+      const text = r.textId === null ? undefined : texts.get(r.textId);
+      const body = r.textId === null ? '' : shown(text);
+      const before = previous.get(r.path) ?? '';
+      previous.set(r.path, body);
+      return {
+        path: r.path,
+        revision: r.revision,
+        text: body,
+        content: r.textId === null ? 'present' : contentOf(text),
+        diff: lineDiff(before, body),
+      };
+    });
+}
+
+function configurationOf(
+  step: Records['steps'][number],
+): InspectionStep['configuration'] {
+  const capture = captureSchema.safeParse(step.capture);
+  return {
+    revision: step.configurationRevision,
+    profile: capture.success
+      ? {
+          id: capture.data.profile.profileId,
+          revision: capture.data.profile.revision,
+        }
+      : null,
+    settings: capture.success ? capture.data.effectiveSettings : {},
+  };
+}
 
 function attemptsOf(
   step: Records['steps'][number],
@@ -129,12 +213,22 @@ function attemptsOf(
       return {
         attemptId: attempt.id,
         state: attempt.state,
+        failure: attempt.failureReason,
+        coverage: {
+          calls: coverageOf(attempt.state),
+          toolCalls: coverageOf(attempt.state),
+        },
         calls: records.calls
           .filter((c) => c.attemptId === attempt.id)
           .map((c) => ({
             input: shown(texts.get(c.inputTextId)),
+            inputContent: contentOf(texts.get(c.inputTextId)),
             output:
               c.resultTextId === null ? null : shown(texts.get(c.resultTextId)),
+            outputContent:
+              c.resultTextId === null
+                ? null
+                : contentOf(texts.get(c.resultTextId)),
           })),
         toolCalls: records.tools
           .filter((t) => t.attemptId === attempt.id)
@@ -165,13 +259,10 @@ export async function readSteps(
   const texts = await readTexts(db, storyId, textIds);
   return records.steps.map((step) => ({
     stepId: step.id,
+    mode: records.mode,
+    configuration: configurationOf(step),
+    passage: step.publishedPassage,
     attempts: attemptsOf(step, records, texts),
-    workspace: records.revisions
-      .filter((r) => r.stepId === step.id)
-      .map((r) => ({
-        path: r.path,
-        revision: r.revision,
-        text: r.textId === null ? '' : shown(texts.get(r.textId)),
-      })),
+    workspace: workspaceOf(step.id, records, texts),
   }));
 }
