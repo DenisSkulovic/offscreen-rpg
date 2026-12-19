@@ -81,7 +81,7 @@ Get a signed-in participant back into the right story, or into a new one, with o
 
 ## Bounds
 
-- **Policy:** start status reads every 2 s for the first answers, then 5 s, then 10 s: constants in [`src/use-launch-status.ts`](src/use-launch-status.ts). Ordinary reads use a 30 s stale time and one retry of a transient failure ([stack web](../../../.agents/rules/stack-web.md#state-and-data)).
+- **Policy:** after the n-th answer, the start state is read again in 2 s × 2ⁿ, at most 15 s: `START_POLL_MS` and `START_POLL_MAX_MS` in [`src/queries.ts`](src/queries.ts). Ordinary reads use a 30 s stale time and one retry of a transient failure ([stack web](../../../.agents/rules/stack-web.md#state-and-data)).
 
 > **Needs clarification:** how long a start may take before it is shown as taking longer than expected ([responsiveness](../../../docs/product/policies/responsiveness.md#required-behavior)).
 

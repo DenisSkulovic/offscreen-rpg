@@ -2,11 +2,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
-import {
-  provisionDurable,
-  submitting,
-  type DurableHarness,
-} from '../harness.js';
+import { provisionDurable } from '../durable-harness.js';
+import { submitting, type DurableHarness } from '../harness.js';
 import { isRefusal, type Result } from '../target.js';
 
 function granted<T>(result: Result<T>): T {

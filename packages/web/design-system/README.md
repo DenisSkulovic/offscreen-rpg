@@ -14,7 +14,7 @@ The captured hashes of the third set are Breadcrumb `5e7a33d921824d659494dc90411
 
 ## Public contract
 
-The requirements of every family are in [REQUIREMENTS.md](REQUIREMENTS.md#primitives). This table names each exported family and the [WAI-ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/patterns/) pattern it implements (DS-20); a family without a pattern renders native semantic HTML.
+The requirements of every family are in [REQUIREMENTS.md](REQUIREMENTS.md#required-behavior). This table names each exported family and the [WAI-ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/patterns/) pattern it implements (DS-20); a family without a pattern renders native semantic HTML.
 
 | Family | Pattern or native element | Rendering |
 | --- | --- | --- |

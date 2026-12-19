@@ -4,7 +4,7 @@ Component requirements of `@offscreen/admin-web`, ID prefix `ADW`. **Owns:** the
 
 ## Purpose
 
-Give a designated operator an honest view of the accounts they were granted and a safe way to change one account's spending limit and features, so they can answer "why can't this participant continue?" ([accounts and spending](../../../docs/product/admin/accounts-and-spending.md#purpose)). Consumer: the `/control` routes of `apps/web`.
+Give a designated operator an honest view of the accounts they were granted and a safe way to change one account's spending limit and features, so they can answer "why can't this participant continue?" ([accounts and spending](../../../docs/product/experience/operator-accounts-and-spending.md#purpose)). Consumer: the `/control` routes of `apps/web`.
 
 ## Required behavior
 
@@ -13,13 +13,13 @@ Give a designated operator an honest view of the accounts they were granted and 
 - **ADW-1** The server admission check answers admitted only when the API's entry read succeeds, matches its schema and lists `control.enter`; it answers refused for `403` or `404`, and unavailable for every other outcome, including a deadline and a malformed body.
 - **ADW-2** The unavailable screen shows that Control is unavailable and nothing from any account.
 
-**Finding an account.** Constrained by [finding an account](../../../docs/product/admin/accounts-and-spending.md#finding-an-account).
+**Finding an account.** Constrained by [finding an account](../../../docs/product/experience/operator-accounts-and-spending.md#finding-an-account).
 
 - **ADW-3** The list shows exactly the accounts the API returns, filtered only in the browser, with a shortcut to the operator's own account only when it is among them.
 - **ADW-4** When the API returns no account, the list says nothing is granted and shows no count.
 - **ADW-5** A refused (`403`) and a missing (`404`) account read the same, "not available", without saying which.
 
-**Reading spending.** Constrained by [reading spending](../../../docs/product/admin/accounts-and-spending.md#reading-spending).
+**Reading spending.** Constrained by [reading spending](../../../docs/product/experience/operator-accounts-and-spending.md#reading-spending).
 
 - **ADW-6** The account page shows the scripted and the live mode separately: for each, the account's and the platform's limits with their window and version, the settled, held, counted and remaining amounts, and the settled cost by source; scripted amounts are labelled as never real money.
 - **ADW-7** Amounts are shown exactly from their integer microdollar text, signed, without rounding; negative headroom stays negative ([exact amounts](../../../docs/system/financial-integrity.md#invariants)).
@@ -27,7 +27,7 @@ Give a designated operator an honest view of the accounts they were granted and 
 - **ADW-9** While a read is loading, the screen says so; if it fails, it says the figures are unavailable and offers a retry; it never shows a failed or unread figure as zero.
 - **ADW-10** Figures kept after a failed refresh are labelled with the time they were read, in the operator's local date and time.
 
-**Setting the limit.** Constrained by [setting the limit](../../../docs/product/admin/accounts-and-spending.md#setting-the-limit), [the result of an action is shown as it actually is](../../../docs/product/admin/authority.md#acting) and the Admin allowance change, replay and outcomes.
+**Setting the limit.** Constrained by [setting the limit](../../../docs/product/experience/operator-accounts-and-spending.md#setting-the-limit), [the result of an action is shown as it actually is](../../../docs/product/policies/operator-authority.md#acting) and the Admin allowance change, replay and outcomes.
 
 - **ADW-11** The change form appears only when the operator holds an allowance grant; whether this account may be changed is decided by the server.
 - **ADW-12** The form sets the whole lifetime limit of one named mode, not an increment, and names that mode in its outcome.
@@ -44,7 +44,7 @@ Give a designated operator an honest view of the accounts they were granted and 
 - **ADW-23** While a change is sending or unconfirmed, leaving the page asks for confirmation.
 - **ADW-24** After the operator submits a change, focus moves to its outcome when the outcome arrives, and the outcome is announced.
 
-**Features.** Constrained by [features](../../../docs/product/admin/accounts-and-spending.md#features).
+**Features.** Constrained by [features](../../../docs/product/experience/operator-accounts-and-spending.md#features).
 
 - **ADW-25** The account page shows each feature, whether the account holds it, its limit, today's use and who last changed it, when and why. (not built: Admin has no features read and the API no route for it)
 - **ADW-26** The operator can grant or revoke a feature, or set its limit, with a required reason, and sees the outcome as saved, refused or unknown under the same identity, retry and refresh rules as a limit change (ADW-18 to ADW-22). (not built: Admin has no features command and the API no route for it)
@@ -66,5 +66,5 @@ Give a designated operator an honest view of the accounts they were granted and 
 
 - Deciding authorization, concealment, audit or financial validity: [Admin](../../domain/admin/REQUIREMENTS.md) and [Usage](../../commerce/usage/REQUIREMENTS.md).
 - A receipt lookup, an audit view, grant management, or any production staff surface ([Admin, not required](../../domain/admin/REQUIREMENTS.md#not-required)).
-- Refunds, goodwill grants and offers ([accounts and spending, not required](../../../docs/product/admin/accounts-and-spending.md#not-required)).
+- Refunds, goodwill grants and offers ([accounts and spending, not required](../../../docs/product/experience/operator-accounts-and-spending.md#not-required)).
 - Latency targets: none is selected ([Admin bounds](../../domain/admin/REQUIREMENTS.md#bounds)).

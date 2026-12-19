@@ -3,7 +3,7 @@
 // through Usage's operations; nothing here writes Usage's tables except the flag a hold raises.
 import { randomUUID } from 'node:crypto';
 import type { Db } from '@offscreen/db';
-import { resolveAttempt } from '@offscreen/usage/administration';
+import { resolveAttempt } from '@offscreen/usage/testing';
 import { financeTransaction } from '@offscreen/usage/composition';
 
 type Sql = (

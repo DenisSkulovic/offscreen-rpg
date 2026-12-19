@@ -52,7 +52,13 @@ const ledgerRows = (base) =>
       );
       const rows = [];
       for (let i = 0; i < lines.length; i++) {
-        if (lines[i].trim() !== ledgerHeader) continue;
+        const cellsOf = (line) =>
+          line
+            .split('|')
+            .slice(1, -1)
+            .map((c) => c.trim())
+            .join('|');
+        if (cellsOf(lines[i]) !== cellsOf(ledgerHeader)) continue;
         for (let j = i + 2; j < lines.length && lines[j].startsWith('|'); j++) {
           rows.push({
             file,
@@ -164,11 +170,8 @@ describe('closing and deleting work items', () => {
       `![shot](../../archive/2026-01/other/2026-01-01--old-item/evidence/shot.png)`,
       `[ref]: ../../archive/2026-01/other/2026-01-01--old-item/ISSUE.md`,
       `[kept](../../archive/README.md) [here](#here) [odd](50%.md)`,
-      '```',
-      `[code](../../archive/2026-01/other/2026-01-01--old-item/ISSUE.md)`,
-      '```',
-      '',
-    ].join('\n');
+      '```\n[code](../../archive/2026-01/other/2026-01-01--old-item/ISSUE.md)\n```\n',
+    ].join('\n\n');
     const { dir, head } = fixture(
       { '2026-01-01--old-item': record('Done') },
       {
@@ -188,12 +191,29 @@ describe('closing and deleting work items', () => {
         `![shot](${at('raw', `${item}/evidence/shot.png`)})`,
         `[ref]: ${at('blob', `${item}/ISSUE.md`)}`,
         `[kept](../../archive/README.md) [here](#here) [odd](50%.md)`,
-        '```',
-        `[code](../../archive/2026-01/other/2026-01-01--old-item/ISSUE.md)`,
-        '```',
-        '',
-      ].join('\n'),
+        '```\n[code](../../archive/2026-01/other/2026-01-01--old-item/ISSUE.md)\n```\n',
+      ].join('\n\n'),
     );
+  });
+
+  test('WK-8 every file work:prune writes passes the format check', () => {
+    const page = [
+      '| Item | Link |',
+      '| ---- | ---- |',
+      '| a    | [old](../../archive/2026-01/other/2026-01-01--old-item/ISSUE.md) |',
+      '',
+    ].join('\n');
+    const { dir } = fixture(
+      { '2026-01-01--old-item': record('Done') },
+      { 'work/open/item/ISSUE.md': page },
+    );
+    assert.equal(runPrune(dir).status, 0);
+    const check = spawnSync(
+      join(root, 'node_modules/.bin/prettier'),
+      ['--check', 'work/open/item/ISSUE.md', 'work/ledger/2026-01.md'],
+      { cwd: dir, encoding: 'utf8' },
+    );
+    assert.equal(check.status, 0, check.stdout + check.stderr);
   });
 
   for (const [cause, setup, today, message] of [

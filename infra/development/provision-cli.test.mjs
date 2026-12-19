@@ -1,4 +1,4 @@
-// Runtime import boundary of the live play scripts against compiled Story Play.
+// The live play scripts read the route through compiled Story Play's writer route schema.
 import assert from 'node:assert/strict';
 import {
   existsSync,
@@ -11,7 +11,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { after, test } from 'node:test';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import {
   setupHost,
   setupPlay,
@@ -20,9 +20,9 @@ import {
 } from './config.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '../..');
-const STORY_PLAY_EXEC = join(
+const STORY_PLAY_SCHEMAS = join(
   REPO,
-  'packages/domain/story-play/dist/src/execution/index.js',
+  'packages/domain/story-play/dist/src/schemas/index.js',
 );
 const OPENROUTER_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
 const FAKE_MODELS_API_KEY = 'sk-or-v1-' + 'a'.repeat(48);
@@ -31,7 +31,7 @@ const disposableRoots = [];
 
 function assertBuiltExports() {
   assert.ok(
-    existsSync(STORY_PLAY_EXEC),
+    existsSync(STORY_PLAY_SCHEMAS),
     'story-play dist missing; run pnpm --filter @offscreen/story-play build',
   );
 }
@@ -103,22 +103,17 @@ after(() => {
     rmSync(root, { recursive: true, force: true });
 });
 
-test('compiled Story Play execution entry exports writer route helpers', async () => {
+test('validateLivePlayRoute returns the live route the Worker reads', async () => {
   assertBuiltExports();
-  const { writerRouteConfigurationSchema, writerAdmissionPolicy } =
-    await import(pathToFileURL(STORY_PLAY_EXEC).href);
-  assert.equal(typeof writerRouteConfigurationSchema.parse, 'function');
-  assert.equal(typeof writerAdmissionPolicy, 'function');
-  const route = writerRouteConfigurationSchema.parse(liveRoute());
-  assert.match(
-    writerAdmissionPolicy(route).initialization.priceDigest,
-    /^[a-f0-9]{64}$/,
-  );
+  const { route } = await validateLivePlayRoute(isolatedLiveCheckout());
+  assert.equal(route.endpoint, OPENROUTER_ENDPOINT);
+  assert.equal(route.modelId, 'openai/gpt-4o-mini');
 });
 
-test('validateLivePlayRoute loads compiled execution exports', async () => {
+test('validateLivePlayRoute refuses a route Story Play does not accept', async () => {
   assertBuiltExports();
   const dir = isolatedLiveCheckout();
-  const { priceDigest } = await validateLivePlayRoute(dir);
-  assert.match(priceDigest, /^[a-f0-9]{64}$/);
+  const broken = { ...liveRoute(), maxOutputTokensPerStep: 0 };
+  write(dir, '.env.play.route.json', `${JSON.stringify(broken)}\n`);
+  await assert.rejects(validateLivePlayRoute(dir), /not a writer route/);
 });

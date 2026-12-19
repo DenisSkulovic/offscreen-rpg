@@ -36,7 +36,7 @@ async function main() {
     console.log(
       `Database: ${target.database} (${target.project}, ${target.role})`,
     );
-    console.log(`Route: ${route.routeId}@${route.routeVersion}`);
+    console.log(`Route: ${route.providerId} ${route.modelId}`);
     for (const [window, amount] of Object.entries(amounts)) {
       console.log(`Set live platform ${window} limit: ${usd(amount)}`);
     }

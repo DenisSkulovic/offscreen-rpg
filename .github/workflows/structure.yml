@@ -1,6 +1,6 @@
 name: Structure gate
-# Post-push detection on main (main has no branch protection); a failing check on pull requests.
-# The locked merge is the only enforcing run.
+# A required check on main (branch protection): a commit lands only when this passed on it.
+# The locked merge alone verifies the authorization a control change declares.
 on:
   push:
   pull_request:

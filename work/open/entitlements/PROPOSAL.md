@@ -64,7 +64,7 @@ _Changed from the draft:_ the draft's three-state account standing (active, rest
 ### D4. Deferred — no feature without a consumer
 
 - **Releasing a product feature to some accounts only** (early access, operator-only tools): D1 already covers it as a boolean feature. Added when the first such feature exists.
-- **A different Storyteller model per account:** one route serves all writing today ([route policy](../../../packages/domain/story-play/src/writing/route-policy.ts)). Added when a second route is offered.
+- **A different Storyteller model per account:** one route serves all writing today ([writer routes](../../../packages/domain/story-play/src/schemas/writer-routes.ts)). Added when a second route is offered.
 
 ## Invariants (for the product policy page)
 

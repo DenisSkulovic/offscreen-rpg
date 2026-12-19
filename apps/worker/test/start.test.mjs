@@ -169,7 +169,10 @@ test('WRK-51: writer routes and provider credentials have no default', () => {
 
 test('WRK-50 WRK-51: live and scripted routes are accepted together', () => {
   const script = join(mkdtempSync(join(tmpdir(), 'worker-')), 'script.mjs');
-  writeFileSync(script, 'export const script = () => new Response();\nexport const generation = () => new Response();\n');
+  writeFileSync(
+    script,
+    'export const script = () => new Response();\nexport const generation = () => new Response();\n',
+  );
   const config = readWorkerConfig({
     ...valid,
     ...database,
@@ -200,7 +203,10 @@ test('WRK-2 WRK-50: the role names a missing database or script setting', () => 
 
 test('WRK-25: a complete configuration composes the role and fails when Temporal is unreachable', () => {
   const script = join(mkdtempSync(join(tmpdir(), 'worker-')), 'script.mjs');
-  writeFileSync(script, 'export const script = () => new Response();\nexport const generation = () => new Response();\n');
+  writeFileSync(
+    script,
+    'export const script = () => new Response();\nexport const generation = () => new Response();\n',
+  );
   assert.equal(
     refusal({ ...valid, ...database, MODELS_SCRIPT_MODULE: script }),
     '',

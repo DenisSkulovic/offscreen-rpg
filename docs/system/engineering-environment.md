@@ -22,6 +22,7 @@ Let a small team and its coding agents change any part of the workspace concurre
 - **Architecture laws are enforced.** The [architecture laws](../../.agents/rules/architecture-boundaries.md) are checked mechanically and blocking. Each law has one enforcing tool and is written once per package family or path convention, not as a list of per-package exceptions; a package narrows what it offers through its declared `exports`. The limits that review owns instead are stated with the laws.
 - **No hidden debt.** No check carries a record of tolerated violations, and every existing violation is reported by the ordinary command until it is fixed. A rule is introduced at full strength even when the code does not yet meet it. An inline exception names its rule and its reason, covers the smallest site, and is reported when it no longer suppresses anything. It cannot disable a correctness-boundary check (`any`, a non-null assertion, an unsafe typed operation, a `@ts-` suppression, a deprecated API, or an unsupported Node builtin): those findings are fixed in the code or decided in the linter configuration. A candidate never adds a violation, so work that reduces existing violations stays admissible while others remain. An unused-code finding is a lead, never permission to delete.
 - **Quality admission by the target.** A candidate is admitted by its target's own quality controls, which the candidate cannot change. CI runs every check over the whole repository for every code change, and one failing check never hides independent results.
+- **`main` stays green.** A revision is **green** when every job of the required workflows (Code checks, Documentation checks and Structure gate) succeeded on that exact commit. A commit lands on `main` only when it is green, and the remote refuses any other: `main` is branch-protected with those checks required, and no one bypasses the protection. A local run is evidence for a candidate, not a substitute for its required checks.
 - **Controls are protected.** The configurations and commands that decide admission change only through an authorized tooling issue bound to its reviewed revision, and every control that materially determines admission refuses an unauthorized change mechanically. The limits left to review are stated in [code quality](../../.agents/rules/code-quality.md#structure-gate). This protects the tools from silent change; it is not a supply-chain guarantee.
 - **New units are covered automatically.** Every applicable check covers a new unit through path conventions and native workspace discovery, without a tooling change or a registry entry.
 - **Enforcement changes carry proof.** A change to an enforcement mechanism shows a case that passes and a case that is refused. A durable automated witness is kept only where a material guarantee needs repeated proof.
@@ -58,12 +59,11 @@ No quantitative limit or objective is set for check duration, CI duration or loc
 ## Best effort
 
 - **Affected selection and the local task cache** speed up local work; a wrong or empty plan never replaces the full commands.
-- **Local hooks and the CI structure check** warn before integration and can be bypassed; only the locked join enforces.
+- **Local hooks** warn before integration and can be bypassed; the locked join and the required checks on `main` enforce.
 
 ## Not required
 
 - Remote caching, a second task orchestrator or a custom dependency graph.
 - General test suites for repository tooling. Scripts that only support developers are fixed when they break; enforcement changes still carry their proof.
-- Absolute bypass prevention: the main branch has no branch protection, and adding it is an owner decision.
 - Making an advisory pattern a rule, or replacing review judgment of duplicated state, speculative abstraction and change amplification.
 - A workstation other than Linux, natively or under WSL.

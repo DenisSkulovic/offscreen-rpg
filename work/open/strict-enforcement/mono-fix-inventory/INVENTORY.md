@@ -11,7 +11,7 @@ Columns of `evidence/lint.tsv`: `workspace`, `file`, `line`, `column`, `rule`, `
 | `pnpm typecheck`       | PASS, 54 of 54 tasks                                                                           |
 | `pnpm lint:deps`       | PASS, no violations                                                                            |
 | `pnpm lint`            | Clear                                                                                          |
-| `pnpm knip`            | FAIL, 254 findings ([Knip](#knip--evidenceknip-txt))                                           |
+| `pnpm knip`            | FAIL, 254 findings ([Knip](#knip--evidencekniptxt))                                            |
 | `pnpm format:check`    | FAIL, three story-play files ([Prettier](#prettier--3-files--evidenceprettier-unformattedtxt)) |
 | `pnpm check:structure` | PASS                                                                                           |
 

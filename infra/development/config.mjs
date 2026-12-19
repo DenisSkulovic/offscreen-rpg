@@ -535,23 +535,21 @@ export function assertLivePlayProvisioning(root) {
   };
 }
 
+/** The live route as the API and Worker read it (`WRITER_ROUTES`), checked by compiled Story Play's schema. */
 export async function validateLivePlayRoute(root) {
   const route = readLiveRoute(root);
-  const storyPlay = join(
+  const schemas = join(
     root,
-    'packages/domain/story-play/dist/src/execution/index.js',
+    'packages/domain/story-play/dist/src/schemas/index.js',
   );
-  const { writerRouteConfigurationSchema, writerAdmissionPolicy } =
-    await import(pathToFileURL(storyPlay).href);
-  const parsed = writerRouteConfigurationSchema.parse(route);
-  if (parsed.transport !== 'live') {
-    throw new Error(`${PLAY_ROUTE_FILE} must declare live transport`);
+  const { writerRoutesSchema } = await import(pathToFileURL(schemas).href);
+  const parsed = writerRoutesSchema.safeParse({ live: route });
+  if (!parsed.success) {
+    throw new Error(
+      `${PLAY_ROUTE_FILE} is not a writer route Story Play accepts`,
+    );
   }
-  const policy = writerAdmissionPolicy(parsed);
-  return {
-    route: parsed,
-    priceDigest: policy.initialization.priceDigest,
-  };
+  return { route: parsed.data.live };
 }
 
 function readLiveRoute(root) {

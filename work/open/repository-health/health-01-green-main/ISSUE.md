@@ -1,7 +1,7 @@
 # HEALTH-01 | `main` is green by definition, and a red change cannot merge
 
 **Type:** Fix
-**State:** Selected
+**State:** In progress
 **Blocked:** no. The format, lint and dependency-rule part is MONO-FIX-INV.
 **Parent:** [Repository health](../EPIC.md)
 **Target branch:** `main`
@@ -34,12 +34,12 @@
 
 ## Specification impact
 
-| Specification | Disposition | Evidence or decision                                                                                                             |
-| ------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Product       | Unchanged   | No product behavior changes                                                                                                      |
-| System        | Changed     | `engineering-environment.md` gains the merge gate statement                                                                      |
-| Component     | Unchanged   | The failing tests are judged against their existing sets. A failure that shows a stale statement goes to its unit's owner first. |
-| Related pages | Changed     | WORKFLOW, `git-lifecycle.md`, `verification.md`, `.githooks/pre-push` comment                                                    |
+| Specification | Disposition | Evidence or decision                                                                                                                                                                                         |
+| ------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Product       | Unchanged   | No product behavior changes                                                                                                                                                                                  |
+| System        | Changed     | `engineering-environment.md` gains the merge gate statement                                                                                                                                                  |
+| Component     | Changed     | Usage gains USG-60, a `./testing` entry, so Story Play's tests seed accounts without the operator entry (the `usage-administration-importers` rule). Other failures were judged against their existing sets. |
+| Related pages | Changed     | WORKFLOW, `git-lifecycle.md`, `verification.md`, the Structure gate workflow comment                                                                                                                         |
 
 ## Plan
 
@@ -67,4 +67,22 @@
 
 ## Progress
 
-Proposed. Next: owner selection, and D1.
+Built on `change/health-01-green-main`. Review 01 (`bb93c88e2`): ACCEPT WITH FIXES: the tooling trailer, a stale "no branch protection" line, the lock held during CI, the structure workflow comment, a stale script name, the polling wording; all fixed. The issue closes only after D1 is applied with "do not allow bypassing", because the rules now state protection as fact.
+
+- **Green defined:** `engineering-environment.md` (`main` stays green), WORKFLOW Definition of Done, `git-lifecycle.md` (land only a green commit through a `land/` branch; required checks replace "detection only"), `verification.md` (a red required check blocks; the localized-red waiver is removed). The open question is settled without a waiver: an obsolete expectation is reconciled, an unbuilt statement is an expected failure.
+- **Workflows:** Code checks and Documentation checks run on every push. With path filters, a required check never reports on a commit outside its paths, and the push would wait forever.
+- **Lint and format** (taken from MONO-FIX-INV, because CI cannot be green without them): duplicate imports in three web packages, the stale `settleAttempt` restriction path, an unused import, an unsafe assertion replaced by `@ts-expect-error`, one `interface`, seven unformatted files.
+- **Dependency rules:** Story Play's spec harness imported the operator entry `@offscreen/usage/administration`; it now uses the new `@offscreen/usage/testing` (USG-60, test-only by `testing-subpath-test-only`). The durable harness cycle is gone: durable tests import `durable-harness.ts` directly.
+- **Test scripts:** Story Play's `test:spec*` renamed to the repository's `test`, `test:integration`, `test:durable` (40 unit tests now in `pnpm test`); `tools/verification` gains `test` (36).
+- **Failures fixed:** `bootstrap.test.ts` compared the whole configuration where API-5/API-6 concern only host and port (now titled with its IDs); the Web error-page tests sent real beacons to `localhost:3000` (the test setup now stubs `sendBeacon`).
+- **Links:** 35 broken links repointed to the pages that own the facts now; two statements of policy were corrected to the code (API body limit 64 KiB on every route since `35ffdcca0` removed the start-route parser; Stories start polling 2 s doubling to 15 s).
+
+- **CI run on `cb1e52b53`** (Code checks red) found what local runs had hidden:
+  - `pnpm dev:play activate-live` validated the route through Story Play's removed `execution` entry. A stale `dist` file kept the test green locally, because `tsc --incremental` never deletes the output of a removed source. It now validates through `@offscreen/story-play/schemas` `writerRoutesSchema`, the schema the Worker applies; its tests prove acceptance and refusal.
+  - The prune (`9eace9e55`) left 8 Markdown files unformatted. They are formatted, and `work:prune` now formats what it writes (new WK-8). It recognizes a padded ledger header by its cells.
+  - Web and Stories Web tests timed out on the runner (a 395 ms test took over 5 s). The cause was oversubscription: Turbo's default of ten test tasks at once, each spawning a worker per core, on a four-core runner. CI's unit-test step now runs one task per core (`--concurrency=100%`); no test timeout was raised.
+- **Observed flake:** `apps/api/test/host-tls.test.mjs` once reported "certificate is not yet valid" under a loaded local run (the certificate starts at the current second). It passed 3/3 on rerun. Not changed; watched in CI.
+
+Local evidence on the branch: format, lint (56/56), typecheck, `lint:deps` (0 violations), `turbo run test` (all workspaces), infrastructure contracts (211 + 53 pass, rest todo), `test:auth` 4/4, remark 0 warnings. `test:db` NOT RUN locally (needs CI's disposable Postgres).
+
+**Required checks for D1:** `code`, `infrastructure`, `database`, `design-system-browser`, `identity` (Code checks), `docs` (Documentation checks), `structure` (Structure gate).

@@ -1,17 +1,7 @@
 name: Code checks
 on:
   push:
-    paths-ignore:
-      &documentation_only # Documentation only. Other Markdown (test fixtures, content/) is read by tests.
-      - 'docs/**'
-      - '.agents/**'
-      - '.claude/**'
-      - 'work/**/*.md'
-      - '.cursor/**/*.mdc'
-      - '*.md'
-      - '**/README.md'
   pull_request:
-    paths-ignore: *documentation_only
   workflow_dispatch:
 permissions:
   contents: read
@@ -46,7 +36,9 @@ jobs:
         run: pnpm typecheck
       - name: Unit tests
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
-        run: pnpm test
+        # One test task per core: each runner spawns its own workers, and ten tasks at once on four
+        # cores starved them past their timeouts.
+        run: pnpm test --concurrency=100%
       - name: Build
         id: build
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}

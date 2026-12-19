@@ -18,6 +18,7 @@ Component requirements of the work records tree `work/`, ID prefix `WK`. **Owns:
 - **WK-3** When `pnpm work:prune` runs, every archived item closed two or more days before today is deleted from the tree, and the ledger `work/ledger/<yyyy-mm>.md` of its closing month holds exactly one row for it: a new row, unless one already names its leaf.
 - **WK-4** When `pnpm work:prune` deletes an item, every relative Markdown link that pointed at a path the deletion removed (the item, a file in it, or a folder it leaves empty) becomes a permanent link to the same path and anchor at the item's locator; links inside code blocks are left as written.
 - **WK-5** If the tree has uncommitted changes to tracked files, `work/archive/` holds any untracked file, an archive folder's name does not match WK-2, `--today` is not a calendar date, or the repository has no `origin` remote, `pnpm work:prune` refuses and names the cause; it deletes nothing, writes no row and rewrites no link.
+- **WK-8** Every file `pnpm work:prune` writes or rewrites passes the repository's format check (`pnpm format:check`), so a prune never turns `main` red.
 
 **The ledger.**
 

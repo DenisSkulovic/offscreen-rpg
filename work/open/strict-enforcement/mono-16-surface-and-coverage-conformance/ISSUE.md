@@ -9,7 +9,7 @@
 
 ## Outcome
 
-The rules now say ([documentation](../../../.agents/rules/documentation.md#requirement-sets), [verification](../../../.agents/rules/verification.md#tests-are-specification)): a package's declared public surface is a requirement; a public-surface specification test proves it against the built export map; a designed but not yet exported name is a `(not built)` statement with a `todo` test; code no specification test exercises is a lead to classify. This issue brings every unit to that rule.
+The rules now say ([documentation](../../../../.agents/rules/documentation.md#requirement-sets), [verification](../../../../.agents/rules/verification.md#tests-are-specification)): a package's declared public surface is a requirement; a public-surface specification test proves it against the built export map; a designed but not yet exported name is a `(not built)` statement with a `todo` test; code no specification test exercises is a lead to classify. This issue brings every unit to that rule.
 
 ## Requirements
 
@@ -28,7 +28,7 @@ The rules now say ([documentation](../../../.agents/rules/documentation.md#requi
 ## Plan
 
 1. A tooling issue adds a per-package coverage run (`node --test --experimental-test-coverage`, Vitest coverage for the web packages) as a script, with no threshold.
-2. Providers before consumers (foundation, platform, ai, commerce, domain, web, apps, tools), one unit per change, with the [component requirements skill](../../../.agents/skills/component-requirements/SKILL.md): write the surface and statements, then the surface test, then conform the export map. Each unit gets one statement per export entry (the exact runtime names, taken from the built package and its consumers, not invented intent) and the surface test; a name no consumer uses and no requirement names is a lead, not removed here.
+2. Providers before consumers (foundation, platform, ai, commerce, domain, web, apps, tools), one unit per change, with the [component requirements skill](../../../../.agents/skills/component-requirements/SKILL.md): write the surface and statements, then the surface test, then conform the export map. Each unit gets one statement per export entry (the exact runtime names, taken from the built package and its consumers, not invented intent) and the surface test; a name no consumer uses and no requirement names is a lead, not removed here.
 3. For each unit, run coverage, list unexercised code, classify it with the owner's requirement, and remove what no requirement needs.
 4. Retire the 81 unverified statements (add the test or the verification method).
 

@@ -7,9 +7,18 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import process from 'node:process';
+import * as prettier from 'prettier';
 
 const LEAF = /^(\d{4}-\d{2}-\d{2})--[a-z0-9][a-z0-9-]*$/;
 const HEADER = '| Item | Closed | Outcome | Locator |';
+// Formatting pads the cells, so a header is recognized by its cell texts.
+const cells = (line) =>
+  line
+    .split('|')
+    .slice(1, -1)
+    .map((c) => c.trim())
+    .join('|');
+const isHeader = (line) => cells(line) === cells(HEADER);
 const OUTCOME_LIMIT = 120;
 
 const git = (...a) =>
@@ -120,6 +129,7 @@ const outcome = ({ month, leaf, path }) => {
 
 // WK-3: one row per item in its closing month's ledger; an existing row is kept.
 const rowsByMonth = new Map();
+const written = new Set();
 for (const item of due) {
   const file = `work/ledger/${item.month}.md`;
   if (
@@ -135,7 +145,7 @@ for (const [file, rows] of rowsByMonth) {
   const lines = existsSync(file)
     ? readFileSync(file, 'utf8').trimEnd().split('\n')
     : [`# Closure ledger | ${month}`];
-  let at = lines.indexOf(HEADER);
+  let at = lines.findIndex(isHeader);
   if (at === -1) {
     lines.push('', '## Pruned items', '', HEADER, '| --- | --- | --- | --- |');
     at = lines.length - 2;
@@ -144,6 +154,7 @@ for (const [file, rows] of rowsByMonth) {
   while (end < lines.length && lines[end].startsWith('|')) end++;
   lines.splice(end, 0, ...rows);
   writeFileSync(file, `${lines.join('\n')}\n`);
+  written.add(file);
 }
 
 for (const { path } of due) git('rm', '-r', '-q', path);
@@ -200,7 +211,19 @@ for (const file of git('ls-files', '*.md')
       );
     })
     .join('\n');
-  if (rewritten !== text) writeFileSync(file, rewritten);
+  if (rewritten !== text) {
+    writeFileSync(file, rewritten);
+    written.add(file);
+  }
+}
+// WK-8: what the prune writes passes the format check.
+for (const file of written) {
+  const options = (await prettier.resolveConfig(file)) ?? {};
+  const text = readFileSync(file, 'utf8');
+  writeFileSync(
+    file,
+    await prettier.format(text, { ...options, filepath: file }),
+  );
 }
 git(
   'add',

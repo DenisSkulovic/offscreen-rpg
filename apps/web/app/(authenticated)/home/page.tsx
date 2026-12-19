@@ -9,7 +9,10 @@ export const metadata: Metadata = { title: 'Home' };
 
 export default async function HomePage() {
   const { ownerTag } = await requireUser();
-  const initialHome = await loadFirstStoryPage({ ...(await apiRequest()), ownerTag });
+  const initialHome = await loadFirstStoryPage({
+    ...(await apiRequest()),
+    ownerTag,
+  });
   return (
     <PageIdentity ownerTag={ownerTag}>
       <HomeScreen ownerTag={ownerTag} initialHome={initialHome} />

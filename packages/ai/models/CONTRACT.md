@@ -79,5 +79,5 @@ Turn one admitted generation step into either a validated result or a truthful a
 - Deciding whether a charge is accepted, held or refunded, and any money arithmetic: [Usage](../../commerce/usage/REQUIREMENTS.md).
 - The agent turn, tool execution and cumulative token limits across steps: [Agents](../agents/REQUIREMENTS.md). Models reports each step's counts only ([who accounts cumulative tokens](../../../docs/system/financial-integrity.md#bounds)).
 - Choosing between the live and the scripted transport, and refusing a scripted transport in a release: the [Worker](../../../apps/worker/README.md).
-- What a trace span may contain: [observability](../../foundation/observability/README.md#requirements) and [privacy](../../../docs/system/privacy-and-data-lifecycle.md#invariants).
+- What a trace span may contain: [observability](../../foundation/observability/REQUIREMENTS.md) and [privacy](../../../docs/system/privacy-and-data-lifecycle.md#invariants).
 - Other providers, modalities, embeddings, general routing, streaming to a client, and a provider abstraction.

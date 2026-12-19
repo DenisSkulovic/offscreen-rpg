@@ -1,20 +1,7 @@
 name: Documentation checks
 on:
   push:
-    paths: &documentation
-      - '**/*.md'
-      - '**/*.mdc'
-      - '.remarkrc.json'
-      - '.remarkignore'
-      - 'docs/test/**'
-      - '.agents/test/**'
-      - '.agnix.toml'
-      - '.claude/**'
-      - '.cursor/**'
-      - 'package.json'
-      - '.github/workflows/docs.yml'
   pull_request:
-    paths: *documentation
   workflow_dispatch:
 permissions:
   contents: read

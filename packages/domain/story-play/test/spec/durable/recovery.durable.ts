@@ -4,8 +4,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
+import { provisionDurable } from '../durable-harness.js';
 import {
-  provisionDurable,
   submitting,
   type DurableHarness,
   type Participant,

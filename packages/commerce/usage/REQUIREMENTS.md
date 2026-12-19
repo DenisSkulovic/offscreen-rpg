@@ -92,6 +92,7 @@ Usage is the one authority over money spent on external providers. It answers "m
 - **USG-53** `@offscreen/usage/administration` exports at runtime exactly `acknowledgeFlag`, `createAccount`, `financeTransaction`, `readAccountUsage`, `readOperation`, `resolveAttempt`, `setAccountEnabled` and `setLimit`. Nothing else is exported.
 - **USG-54** `@offscreen/usage/composition` exports at runtime exactly `attemptClearance`, `authorizeAttempt`, `bindExecution`, `checkHeadroom`, `clearance`, `closeOperation`, `deliverability`, `financeTransaction`, `lockPayer`, `openOperation`, `readOperation`, `releaseAttempt`, `reserveAttempt` and `settleAttempt`. Nothing else is exported.
 - **USG-55** `@offscreen/usage/db` exports at runtime exactly the constants `ATTEMPT_STATES`, `FLAGS`, `MODES`, `SETTLEMENT_KINDS` and `WINDOWS` and the tables `usageAccount`, `usageAttempt`, `usageFlag`, `usageLimit`, `usageLimitChange`, `usageOperation`, `usageSettlement` and `usageTotal`. Nothing else is exported.
+- **USG-60** `@offscreen/usage/testing` exports at runtime exactly `createAccount`, `resolveAttempt`, `setAccountEnabled` and `setLimit`, the account and attempt operations of `@offscreen/usage/administration`, so that a consumer's tests can seed and resolve Usage state without importing the operator entry. Only test files import it (the `testing-subpath-test-only` dependency rule); nothing else is exported.
 
 ## Owned data
 

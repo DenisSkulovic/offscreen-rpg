@@ -65,3 +65,12 @@ test('USG-55 the db entry exposes exactly its constants and tables', () => {
     'usageTotal',
   ]);
 });
+
+test('USG-60 the testing entry exposes exactly the four account and attempt operations', () => {
+  assert.deepEqual(names('@offscreen/usage/testing'), [
+    'createAccount',
+    'resolveAttempt',
+    'setAccountEnabled',
+    'setLimit',
+  ]);
+});

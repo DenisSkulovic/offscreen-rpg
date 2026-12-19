@@ -161,7 +161,6 @@ The custom profile lifecycle (create, save, restore, copy, members, archive, vis
 **Documented read-only joins:**
 
 - Stories' configuration has a composite foreign key to `storyteller_profile_revision (profile_id, id)`, so a configuration can only pin a revision of the profile it names.
-- Story Play's [context metadata](../story-play/src/inspection/context-metadata.ts) reads `storyteller_profile_revision`, `storyteller_profile_revision_skill` and `skill_version` for inspection. It reads metadata only, never writes.
 
 ## Where to look
 

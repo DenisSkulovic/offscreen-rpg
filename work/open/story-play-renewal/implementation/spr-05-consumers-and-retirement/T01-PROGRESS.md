@@ -34,6 +34,7 @@ Branch `change/spr-04-spr05-t01`. Typecheck of Story Play, `apps/api` and `apps/
 6. Journey `tools/api-integration/test/story-journey.integration.ts` (start, replay, passage 1, choose, passage 2; env `API_ORIGIN`, `API_COOKIE`, `API_OWNER_TAG`, `STARTER_PIN`); typecheck and eslint PASS, NOT RUN.
 
 ## Open for the coordinator
+
 - Start-offer route `GET /stories/start-offer?mode=`, the profile catalogue `headRevision`, and `startStateSchema` answers need Story Play changes that live on change/spr-04-spr05-t02; NOT built here (they will not typecheck before that merge).
 - `first-story-http` rewrite; `eslint-suppressions.json` pruned.
 

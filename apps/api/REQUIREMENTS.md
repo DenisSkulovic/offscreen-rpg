@@ -142,7 +142,7 @@ The HTTP host the browser talks to: it admits and authenticates each request, bo
 - **API-64** **Limit:** a connection that has not delivered its request headers within the headers timeout, or its whole request within the request timeout, is closed and no operation is called. Event streams are exempt from the request timeout.
 - **API-65** **Limit:** shutdown completes within the drain deadline. Open event streams end without a payload when the drain begins; work still running at the deadline is abandoned, its outcome left to the owning package's recovery, and the process exits nonzero.
 - **API-66** **Limit:** when [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) refuses a player stream at its per-process or per-user limit, the API answers `429` `rate_limited` with `Retry-After` before any stream byte.
-- **Policy:** body limits 64 KiB, and 256 KiB on the start route: [`launch-body-parser.ts`](src/http/launch-body-parser.ts) and [`configure-http.ts`](src/bootstrap/configure-http.ts).
+- **Policy:** JSON body limit 64 KiB on every route: [`configure-http.ts`](src/bootstrap/configure-http.ts) and [`auth-http.ts`](src/modules/auth/auth-http.ts).
 - **Policy:** request limits per minute (per route 300; story work 20 per account and 60 per address; each authentication operation 30 per address): `RATE_LIMITS` in [`rate-limit.ts`](src/http/rate-limit.ts). Server timeouts (headers 10 s, request 30 s, keep-alive 65 s): `SERVER_TIMEOUTS` in [`app.ts`](src/app.ts). Drain deadline 20 s within a 30 s termination grace period: `DRAIN_DEADLINE_MS` in [`process-lifecycle.ts`](src/bootstrap/process-lifecycle.ts). Trusted proxy hops: `API_TRUSTED_PROXY_HOPS`, 1 in release (the Gateway), 0 by default.
 
 ## Not required

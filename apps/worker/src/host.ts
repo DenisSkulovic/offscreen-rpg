@@ -6,7 +6,10 @@ import { runTemporalWorker } from './transports/temporal.js';
 import { currentUnit } from './units.js';
 
 type RoleLog = (message: string, error?: unknown) => void;
-type ActivityReport = { readonly event: string; readonly activity: string };
+interface ActivityReport {
+  readonly event: string;
+  readonly activity: string;
+}
 type ReportActivity = (report: ActivityReport) => void;
 
 /** The role's own messages that are logged as written. Any other becomes `worker diagnostic`. */

@@ -801,7 +801,8 @@ describe('the start offer', () => {
 
   it('SP-200 refuses a mode that is not a mode', async () => {
     const owner = await h.participant();
-    assert.deepEqual(await h.play.readStartOffer(owner, 'slow' as Mode), {
+    // @ts-expect-error SP-200 feeds a value outside the Mode type on purpose
+    assert.deepEqual(await h.play.readStartOffer(owner, 'slow'), {
       refused: 'invalid_input',
     });
   });

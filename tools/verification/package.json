@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test": "node --test runner/*.test.mjs suites/infra/*.test.mjs",
     "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {

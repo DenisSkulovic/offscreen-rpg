@@ -31,7 +31,7 @@ import {
   createAccount,
   setAccountEnabled,
   setLimit,
-} from '@offscreen/usage/administration';
+} from '@offscreen/usage/testing';
 import {
   bindExecution,
   closeOperation,
@@ -1280,11 +1280,3 @@ export const DIFFERENT_COMMITTED_RESULT: ScriptedStep = {
 export const CONFLICTING_EFFECT_IDS: ScriptedStep = {
   kind: 'conflicting_effect_ids',
 };
-
-export async function provisionDurable(
-  options?: ProvisionOptions,
-): Promise<DurableHarness> {
-  // Loaded when used: the durable harness is built on `provision`.
-  const entry = await import('./durable-harness.js');
-  return entry.provisionDurable(options);
-}

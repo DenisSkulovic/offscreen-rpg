@@ -60,7 +60,7 @@ Let a designated developer see what the Storyteller did for each attempt of a st
 
 ## Not required
 
-- The operators' investigation of a story in release ([investigation](../../../docs/product/admin/investigation.md)): a separate operator surface under grants, not this development workbench.
+- The operators' investigation of a story in release ([investigation](../../../docs/product/experience/operator-investigation.md)): a separate operator surface under grants, not this development workbench.
 - Existence in a release build: excluded by the host ([WEB-19, WEB-20](../../../apps/web/REQUIREMENTS.md)).
 - Browsing the Library's history as a tree: no workbench consumer asks for it yet.
 - Persisting panel sizes.

@@ -149,12 +149,13 @@ test('API binds a native HTTPS listener with a synthetic pair', async () => {
   }
 });
 
-test('configuration rejects invalid ports without echoing supplied values', () => {
+test('API-5 API-6 configuration rejects invalid ports without echoing supplied values', () => {
   for (const port of ['', '0', '-1', '65536', '3.5', 'secret-value']) {
     assert.throws(() => readConfig({ API_PORT: port }), {
       message: 'Invalid API configuration: API_PORT',
     });
   }
-  assert.deepEqual(readConfig({}), { host: '127.0.0.1', port: 3001 });
+  const { host, port } = readConfig({});
+  assert.deepEqual({ host, port }, { host: '127.0.0.1', port: 3001 });
   assert.equal(readConfig({ API_PORT: '4000' }).port, 4000);
 });
