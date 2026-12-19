@@ -369,7 +369,13 @@ export function createDriver(env: DriverEnvironment) {
           driver.storyteller(submittingSteps(`Passage ${String(before + 1)}.`)),
         );
         if (end.state !== 'published') {
-          throw new Error(`startedStory: the attempt ended ${end.state}`);
+          const [row] = await env.sql(
+            'select failure_reason from story_attempt where id = $1',
+            [attemptId],
+          );
+          throw new Error(
+            `startedStory: the attempt ended ${end.state} (${String(row?.failure_reason)})`,
+          );
         }
       };
       const first = await env.play.start(owner, {
