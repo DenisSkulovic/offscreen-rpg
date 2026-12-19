@@ -40,6 +40,7 @@ GET /api/creative-settings/options
 GET /api/starter/templates
 GET /api/starter/experiences
 GET /api/stories
+GET /api/stories/start-offer
 GET /api/stories/starts/:clientKey
 GET /api/stories/:storyId
 GET /api/stories/:storyId/passages

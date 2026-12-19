@@ -36,6 +36,16 @@ import {
 } from './story-play.http.js';
 import { STORY_PLAY } from './story-play.providers.js';
 
+/** A start that was admitted has a valid body, so its key is a string. */
+function clientKeyOf(body: unknown): string {
+  return typeof body === 'object' &&
+    body !== null &&
+    'clientKey' in body &&
+    typeof body.clientKey === 'string'
+    ? body.clientKey
+    : '';
+}
+
 /** Every route authenticates, calls one Story Play method and maps its refusal (API-31 to API-34). */
 @Controller('stories')
 @UseGuards(OwnerTagGuard)
@@ -61,10 +71,20 @@ export class StoryPlayController {
     @Body() body: unknown,
   ): Promise<unknown> {
     const play = this.play();
+    const actor = { userId: request.user.id };
+    served(await traceOperation('story.start', () => play.start(actor, body)));
+    // Admitted and replayed alike answer with the start's state (SP-18).
+    return play.readStart(actor, clientKeyOf(body));
+  }
+
+  /** The maximum a start would draw, before the first click (SP-200). */
+  @Get('start-offer')
+  async startOffer(
+    @Req() request: AuthenticatedRequest,
+    @Query('mode') mode: unknown,
+  ): Promise<unknown> {
     return served(
-      await traceOperation('story.start', () =>
-        play.start({ userId: request.user.id }, body),
-      ),
+      await this.play().readStartOffer({ userId: request.user.id }, mode),
     );
   }
 

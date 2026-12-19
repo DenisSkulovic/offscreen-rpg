@@ -38,6 +38,7 @@ const ROUTES: Readonly<Record<string, ReadonlySet<string>>> = {
     '/api/starter/templates',
     '/api/starter/experiences',
     '/api/stories',
+    '/api/stories/start-offer',
     '/api/stories/starts/:clientKey',
     '/api/stories/:storyId',
     '/api/stories/:storyId/passages',
