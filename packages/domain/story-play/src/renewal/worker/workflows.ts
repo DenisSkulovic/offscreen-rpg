@@ -8,6 +8,7 @@ import {
   sleep,
 } from '@temporalio/workflow';
 import type { AttemptActivities } from './activities.js';
+import type { RecoveryActivities } from './recovery.js';
 
 /** The ceiling of one paid activity; the turn stops itself at its own deadline well before. */
 const RUN_TIMEOUT = '30 minutes';
@@ -23,7 +24,9 @@ const PUBLISH_RUN_TIMEOUT_MS = 10 * 60_000;
 const paid = proxyActivities<AttemptActivities>({
   startToCloseTimeout: RUN_TIMEOUT,
   heartbeatTimeout: HEARTBEAT_TIMEOUT,
-  retry: { maximumAttempts: 1 },
+  // SP-50: a lost Worker is retried in the same run, which replays from the recorded calls and
+  // tool rows under the same execution; a send is never repeated without proven release (SP-67).
+  retry: { maximumAttempts: 3, initialInterval: '5 seconds' },
   cancellationType: ActivityCancellationType.WAIT_CANCELLATION_COMPLETED,
 });
 const publication = proxyActivities<AttemptActivities>({
@@ -65,4 +68,18 @@ export async function storyAttemptWorkflow({
       throw error;
     }
   }
+}
+
+const recovery = proxyActivities<RecoveryActivities>({
+  startToCloseTimeout: '10 minutes',
+  heartbeatTimeout: HEARTBEAT_TIMEOUT,
+  retry: { maximumAttempts: 1 },
+});
+
+/**
+ * One recovery pass (SP-110). The schedule's run timeout ends a pass that stalls (SP-114); a
+ * failed pass is simply followed by the next, because the database decides what is left to do.
+ */
+export async function storyRecoveryWorkflow(): Promise<void> {
+  await recovery.recoveryPass();
 }

@@ -34,6 +34,7 @@ export interface StubRedis {
 export async function startStubRedis(): Promise<StubRedis> {
   const sockets = new Set<Socket>();
   const subscriptions = new Map<Socket, Set<string>>();
+  const patternSubscriptions = new Map<Socket, Set<string>>();
   const commands: StubRedis['commands'] = [];
   let frozen: Promise<void> = Promise.resolve();
   let thaw: () => void = () => undefined;
@@ -60,6 +61,21 @@ export async function startStubRedis(): Promise<StubRedis> {
       case 'SET':
         values.set(must(args[1]), must(args[2]));
         return { simple: 'OK' };
+      case 'PSUBSCRIBE':
+      case 'PUNSUBSCRIBE': {
+        const patterns = patternSubscriptions.get(socket) ?? new Set<string>();
+        patternSubscriptions.set(socket, patterns);
+        const verb = name.toLowerCase();
+        for (const pattern of args.slice(1)) {
+          if (verb === 'psubscribe') {
+            patterns.add(pattern);
+          } else {
+            patterns.delete(pattern);
+          }
+          socket.write(encode([verb, pattern, patterns.size]));
+        }
+        return undefined;
+      }
       case 'SUBSCRIBE':
       case 'UNSUBSCRIBE': {
         const channels = subscriptions.get(socket) ?? new Set<string>();
@@ -87,6 +103,7 @@ export async function startStubRedis(): Promise<StubRedis> {
     socket.on('close', () => {
       sockets.delete(socket);
       subscriptions.delete(socket);
+      patternSubscriptions.delete(socket);
     });
     socket.on('error', () => undefined);
     let buffer = Buffer.alloc(0);
@@ -144,6 +161,14 @@ export async function startStubRedis(): Promise<StubRedis> {
         if (channels.has(channel)) {
           socket.write(encode(['message', channel, message]));
           count += 1;
+        }
+      }
+      for (const [socket, patterns] of patternSubscriptions) {
+        for (const pattern of patterns) {
+          if (globMatches(pattern, channel)) {
+            socket.write(encode(['pmessage', pattern, channel, message]));
+            count += 1;
+          }
         }
       }
       return count;
@@ -226,4 +251,12 @@ function parseCommand(
     offset = size.next + length + 2;
   }
   return { args, length: offset };
+}
+
+/** Only the `*` wildcard, which is all the tests use. */
+function globMatches(pattern: string, text: string): boolean {
+  const escaped = pattern
+    .split('*')
+    .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'));
+  return new RegExp(`^${escaped.join('.*')}$`).test(text);
 }

@@ -19,6 +19,7 @@ import {
 } from './reads/story.js';
 import { start, type Started } from './commands/start.js';
 import { eraseStory } from './progress/erase-story.js';
+import { receiveNotices, type NoticeSource } from './progress/notices.js';
 import {
   createSubscriptions,
   type ChangeNotice,
@@ -66,6 +67,11 @@ export interface StoryPlay {
   ): Promise<Result<readonly { versionId: string; passage: number }[]>>;
   /** Trusted operation, called by the story's erasure (SP-130, SP-131). */
   eraseStory(storyId: string): Promise<void>;
+  /**
+   * Starts this process's intake of notices published by other processes (SP-180); the API
+   * composition calls it once. Resolves when subscribed; the result stops it.
+   */
+  receiveNotices(source: NoticeSource): Promise<() => Promise<void>>;
   subscribe(
     actor: Actor,
     storyId: string,
@@ -87,6 +93,8 @@ export function createStoryPlay(given: StoryPlayConfig): StoryPlay {
     },
   };
   return {
+    receiveNotices: (source) =>
+      receiveNotices(source, subscriptions.announce, subscriptions.announceAll),
     subscribe: (actor, storyId, signal) =>
       subscriptions.subscribe(who(actor), storyId, signal),
     eraseStory: (storyId) => eraseStory(config, storyId),
