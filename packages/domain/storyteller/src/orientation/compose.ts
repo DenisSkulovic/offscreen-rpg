@@ -24,6 +24,8 @@ export interface StepContext {
     readonly path: string;
     readonly title: string;
     readonly versionId: string;
+    /** The document's text at that version. */
+    readonly text: string;
   }[];
   /** Aliases of the reference Libraries in scope. */
   readonly references: readonly string[];
@@ -67,7 +69,10 @@ export function composeOrientation(
     step.atHand.length === 0
       ? 'At hand: none'
       : `At hand:\n${step.atHand
-          .map((d) => `- ${d.path} (${d.title}, version ${d.versionId})`)
+          .map(
+            (d) =>
+              `- ${d.path} (${d.title}, version ${d.versionId})\n<document>\n${d.text}\n</document>`,
+          )
           .join('\n')}`;
   const references = `References: ${step.references.map((a) => `/reference/${a}`).join(', ') || 'none'}`;
 

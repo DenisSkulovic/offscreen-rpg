@@ -5,6 +5,7 @@ import type { StarterRelease } from '@offscreen/content-packages';
 import type { Db } from '@offscreen/db';
 import type { StepInvoker } from '@offscreen/models/execution';
 import { readCaptureForAdmission } from '@offscreen/stories';
+import type { StepContext } from '@offscreen/storyteller';
 import {
   composeOrientation,
   readProfileRevision,
@@ -23,7 +24,7 @@ import {
   storyPassage,
   storyStep,
 } from './db/tables/progression.js';
-import { readLibrary } from './reads/library.js';
+import { readLibrary, readLibraryDocument } from './reads/library.js';
 import { stepContext } from './step-context.js';
 import type { WriterRoute, WriterRoutes } from './schemas/writer-routes.js';
 
@@ -113,7 +114,9 @@ function quoteOf(found: WriterRoute): AttemptDeps['quote'] {
 }
 
 /** SP-53: the Storyteller's words for one step, from the story's captured configuration. */
-function orientationOf(config: StoryPlayConfig): AttemptDeps['orientation'] {
+export function orientationOf(
+  config: StoryPlayConfig,
+): AttemptDeps['orientation'] {
   return async (context: AttemptContext) => {
     const { db } = config;
     const [step] = await db
@@ -188,7 +191,7 @@ async function continuationOf(db: Db, storyId: string) {
 }
 
 async function atHandOf(db: Db, context: AttemptContext, passage: number) {
-  const atHand: { path: string; title: string; versionId: string }[] = [];
+  const atHand: StepContext['atHand'][number][] = [];
   let cursor: string | undefined;
   do {
     const page = await db.transaction((tx) =>
@@ -207,10 +210,26 @@ async function atHandOf(db: Db, context: AttemptContext, passage: number) {
     }
     for (const entry of page.items) {
       if (entry.atHand) {
+        const document = await db.transaction((tx) =>
+          readLibraryDocument(
+            tx,
+            { userId: context.actorId },
+            {
+              storyId: context.storyId,
+              passage,
+              documentId: entry.documentId,
+              versionId: entry.versionId,
+            },
+          ),
+        );
+        if ('refused' in document) {
+          throw new Error(`the document at hand ${entry.path} cannot be read`);
+        }
         atHand.push({
           path: entry.path,
           title: entry.path,
           versionId: entry.versionId,
+          text: document.text,
         });
       }
     }
