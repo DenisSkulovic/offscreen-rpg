@@ -5,7 +5,8 @@
 - Review 01 asked for changes to revision 1 (`c46a630dc`), and [review 02](reviews/design-review-02.md) approved revision 2 (`20afb5712`).
 - The owner accepted the direction on 2026-12-20, decided D1 and D3, modified D4, and asked for five corrections ([owner corrections](#owner-corrections-2026-12-20)).
 - Revision 3 (`f1d49ad16`) applied those corrections. [Review 03](reviews/design-review-03.md) approved its changed safeguards with conditions (R3-H1, R3-M1 to M4).
-- Revision 4 closes those conditions in place. Each closure is a text and test change within the reviewed safeguards.
+- Revision 4 (`1540e024e`) closes those conditions in place. The [closure check](reviews/design-review-03-closure.md) confirmed every condition closed, with two Low items for TP-02.
+- Awaiting the owner's final baseline approval.
 
 Baseline: `main` a8bd45047; rechecked against `origin/main` 9f7214fca, which has no change in scope.
 
