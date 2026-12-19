@@ -18,7 +18,7 @@ Let a participant read their story and steer it, with every state of continuing 
 
 - **SPW-5** Each option shows the maximum the next step may draw from the participant's allowance, as the story view reports it ([SP-91](../../domain/story-play/REQUIREMENTS.md#reading-a-story)). Choosing sends that maximum with the choice, as the participant's agreement ([SP-32](../../domain/story-play/REQUIREMENTS.md#admitting-a-step)). (not built: the screen obtains a signed quote)
 - **SPW-6** Choosing shows at once that the choice was received, and every option stops looking choosable while the next passage is written.
-- **SPW-7** If the server refuses a choice with `maximum_changed`, the screen says that nothing was admitted, shows the new maximum and asks the participant to choose again. (not built)
+- **SPW-7** If the server refuses a choice with `maximum_changed`, the screen says that nothing was admitted, shows the new maximum and asks the participant to choose again.
 - **SPW-8** A choice is sent once, identified by the story, the passage and the option it names; it is never paused for a reconnect, queued, retried or replayed ([durability and recovery](../../../docs/system/durability-and-recovery.md#required-behavior)).
 - **SPW-9** Before a choice is sent, a record of it is written to the tab's storage; if the record cannot be written, nothing is sent and the participant is told.
 - **SPW-10** The record is parsed with a schema when read. If it cannot be read, it is kept, no paid control can be used and the participant is told ([stack web](../../../.agents/rules/stack-web.md#state-and-data)).

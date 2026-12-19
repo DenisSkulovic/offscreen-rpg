@@ -3,26 +3,25 @@
 **Requirements:** [REQUIREMENTS.md](REQUIREMENTS.md) states what this package must do and guarantee.
 This README is the source map, realization notes and known gaps.
 
-**The source predates its requirement set.** The set was renewed on 2026-12-18 ([Story Play renewal](../../../work/open/story-play-renewal/PROPOSAL.md)). The code below still realizes the earlier model: signed quotes and consent, command receipts, a foundation publication followed by an automatic opening, and retained drafts. Its specification tests mark what is not yet built. The source map and notes below describe that code until the renewal's construction epic replaces it.
+**Source.** The renewed Story Play ([Story Play renewal](../../../work/open/story-play-renewal/PROPOSAL.md)). Paths are under `src/`.
 
-**Renewed source: `src/renewal/`.** The renewed Story Play is built beside the old modules and replaces them at SPR-05. Paths below are under `src/renewal/`.
+| Path                        | Holds                                                                                                                                              |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `story-play.ts`, `index.ts` | `createStoryPlay`: the `StoryPlay` surface the hosts call                                                                                          |
+| `compose.ts`                | `composeStoryPlayConfig`                                                                                                                           |
+| `commands/`                 | `start` (prompt and prepared), `choose`, `retry`, `read-start`, admission (`admit.ts`), the finance-transaction runners (`run.ts`), story checks   |
+| `attempt/`                  | the attempt executor: bind, turn, model step, submit, close, cancellation and recovery                                                             |
+| `model-call/`               | one model call's record, transitions and settlement                                                                                                |
+| `workspace/`                | the attempt's private workspace, its files and the Library tools                                                                                   |
+| `publication/`              | `publishStep` (fencing, clearance, one publication), `publish-proposal`, `publish-prepared` (authored opening)                                     |
+| `reads/`                    | story view and list, passages, Library reads, the start offer, stored-shape schemas                                                                |
+| `progress/`                 | change-notice subscriptions and story erasure                                                                                                      |
+| `content/`                  | text storage, reads and erasure (`story_text`)                                                                                                     |
+| `inspection/`               | development inspection reads and the change hub                                                                                                    |
+| `worker/`                   | the Worker entry: activities, workflows, lookup, recovery schedule, start                                                                          |
+| `schemas/`                  | input shapes, responses, refusals, `checkProposal`                                                                                                 |
+| `db/tables/`                | the package's tables                                                                                                                               |
 
-| Path                        | Holds                                                                                                                                                                        |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `story-play.ts`, `index.ts` | `createStoryPlay`: the `StoryPlay` surface the hosts call                                                                                                                    |
-| `commands/`                 | `start` (prompt and prepared), `choose`, `retry`, `read-start`, admission (`admit.ts`), the finance-transaction runners (`run.ts`), story and membership checks (`story.ts`) |
-| `publication/`              | `publishStep` (fencing, clearance, one publication), `publish-proposal` (Library edition, classes, passage), `publish-prepared` (authored opening)                           |
-| `reads/`                    | story view and list, passages, Library reads, stored-shape schemas                                                                                                           |
-| `progress/`                 | change-notice subscriptions (SP-100, SP-198) and story erasure                                                                                                               |
-| `content/`                  | text storage, reads and erasure (`story_text`)                                                                                                                               |
-| `schemas/`                  | input shapes, refusals, `checkProposal`                                                                                                                                      |
-| `db/tables/`                | the renewal's tables (migration 0022)                                                                                                                                        |
-
-Built and not yet run end to end: the attempt executor, recovery and inspection (SPR-04); the spec cases that need them are accepted there.
-
-Playing a story: accept what the participant asked for, run the writer, keep its drafts private,
-publish the result, and show it back. The API host and the Worker host call this package;
-neither holds story logic of its own. All paths below are under `src/`.
 
 **One end-to-end check is missing.** The database and Temporal suites pass on this layout. The
 API's `first-story-http` test (`apps/api`, `test:integration`) does not finish: it hangs until
