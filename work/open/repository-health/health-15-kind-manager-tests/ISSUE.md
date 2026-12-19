@@ -21,7 +21,8 @@
 ## Scope
 
 - **In scope:** `lifecycle.test.mjs` (foreign-context case); the `release:check` script.
-- **Out of scope:** `stack-preflight.mjs`, `cli.mjs`; `infra/clusters/kind/release/up.test.mjs`, which still runs nowhere.
+- **In scope, added 2026-12-19 ("ok so procceed"):** `infra/clusters/kind/release/up.test.mjs`, which ran nowhere, now runs in `release:check` too.
+- **Out of scope:** `stack-preflight.mjs`, `cli.mjs`.
 
 ## Specification impact
 
@@ -35,11 +36,11 @@
 ## Plan
 
 1. Split the test: a foreign current context with the release absent creates and restores that context; with the release present it refuses `foreign-context`.
-2. Add the manager tests to `release:check`.
+2. Add the manager tests and `up.test.mjs` to `release:check`.
 
 ## Verification plan
 
-- **Acceptance criteria:** `node --test infra/clusters/kind/manager/*.test.mjs` passes, 11 tests.
+- **Acceptance criteria:** `node --test infra/clusters/kind/manager/*.test.mjs infra/clusters/kind/release/*.test.mjs` passes, 12 tests.
 - **Not assigned here:** the full `release:check`.
 
 ## Footprint
@@ -52,4 +53,4 @@
 
 ## Progress
 
-Done. The manager suite passed 11 of 11 on this branch.
+Done. The manager suite passed 11 of 11; `up.test.mjs` passes 1 of 1.
