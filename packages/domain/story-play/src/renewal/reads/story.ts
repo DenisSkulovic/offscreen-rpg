@@ -1,4 +1,5 @@
 import { and, desc, eq, isNull } from 'drizzle-orm';
+import { readProfileRevision } from '@offscreen/storyteller';
 import { liveHeld } from '@offscreen/usage';
 import { listMemberStories, readStoryTitle } from '@offscreen/stories';
 import { requireAdmissible } from '../commands/admit.js';
@@ -20,6 +21,7 @@ import {
   storyMode,
 } from '../commands/story.js';
 import { storyPassage, storyStep } from '../db/tables/progression.js';
+import { pinnedCaptureSchema } from './stored.js';
 import type { StepState } from '../schemas/shapes.js';
 import { notFound, passageOf, type Page, type Passage } from './passages.js';
 
@@ -38,18 +40,17 @@ export interface StoryView {
   } | null;
 }
 
-/** The reason the next step would be refused now, if any (SP-91). */
-async function blockedReason(
+export type Blocked = NonNullable<NonNullable<StoryView['next']>['blocked']>;
+
+/** The reason a step would be refused now, if any (SP-91, SP-200). */
+export async function blockedReasonOf(
   tx: Tx,
   config: StoryPlayConfig,
   actor: Actor,
-  next: { mode: Mode; maximum: string },
-): Promise<NonNullable<StoryView['next']>['blocked']> {
+  next: { kind: 'opening' | 'continuation'; mode: Mode; maximum: string },
+): Promise<Blocked | undefined> {
   try {
-    await requireAdmissible(tx, config, actor, {
-      kind: 'continuation',
-      ...next,
-    });
+    await requireAdmissible(tx, config, actor, next);
     // Another live attempt, held or sealed and not yet ended, restricts every live step (USG-50, USG-59).
     return next.mode === 'live' && (await liveHeld(tx)).status === 'held'
       ? 'writer_busy'
@@ -122,7 +123,11 @@ export async function readStory(
     continuation === null &&
     (await mayPlay(tx, actor, storyId));
   const blocked = offersNext
-    ? await blockedReason(tx, config, actor, { mode, maximum })
+    ? await blockedReasonOf(tx, config, actor, {
+        kind: 'continuation',
+        mode,
+        maximum,
+      })
     : undefined;
   return {
     storyId,
@@ -140,6 +145,8 @@ export interface StorySummary {
   readonly storyId: string;
   readonly title: string;
   readonly state: 'being_started' | 'opening_failed' | 'playable';
+  /** The Storyteller profile that writes the story, where its opening step captured one (SP-97). */
+  readonly profileName?: string;
   /** Present when the opening failed (SP-97). */
   readonly retry?: { readonly attemptId: string; readonly maximum: string };
 }
@@ -161,11 +168,26 @@ export async function listStories(
       storyId: row.storyId,
       title: row.title,
       ...(await openingState(tx, config, row.storyId)),
+      ...(await profileNameOf(tx, row.storyId)),
     });
   }
   return page.nextCursor === undefined
     ? { items }
     : { items, next: page.nextCursor };
+}
+
+/** The captured profile's name; a prepared story has no opening step and so names none. */
+async function profileNameOf(
+  tx: Tx,
+  storyId: string,
+): Promise<{ profileName: string } | Record<string, never>> {
+  const step = await openingStep(tx, storyId);
+  if (step === undefined) {
+    return {};
+  }
+  const { profile } = pinnedCaptureSchema.parse(step.capture);
+  const revision = await readProfileRevision(tx, profile);
+  return { profileName: revision.name };
 }
 
 /** A story with no opening step was prepared: its opening is published with it (SP-97). */

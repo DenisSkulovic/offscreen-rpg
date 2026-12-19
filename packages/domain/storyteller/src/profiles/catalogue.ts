@@ -156,6 +156,8 @@ export async function listProfiles(
 export interface SelectableProfileListItem {
   profileId: string;
   headRevisionId: string;
+  /** The head's revision number: what a start names with the profile (SP-11). */
+  headRevision: number;
   kind: ProfileKind;
   builtinKey: string | null;
   name: string;
@@ -192,6 +194,7 @@ export async function listSelectableProfiles(
       id: p.id,
       createdAt: p.createdAt,
       headRevisionId: r.id,
+      headRevision: r.revision,
       kind: p.kind,
       builtinKey: p.builtinKey,
       name: r.name,
@@ -216,6 +219,7 @@ export async function listSelectableProfiles(
     items: page.rows.map((row) => ({
       profileId: row.id,
       headRevisionId: row.headRevisionId,
+      headRevision: row.headRevision,
       kind: row.kind,
       builtinKey: row.builtinKey,
       name: row.name,

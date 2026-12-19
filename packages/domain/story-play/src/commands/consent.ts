@@ -78,8 +78,7 @@ export function readUnverifiedQuoteTerms(
 
 /** The consent stored in a command receipt intent. */
 export function readConsent(intent: string): QuotedConsent {
-  return z.object({ consent: consentSchema }).parse(JSON.parse(intent))
-    .consent;
+  return z.object({ consent: consentSchema }).parse(JSON.parse(intent)).consent;
 }
 
 /**

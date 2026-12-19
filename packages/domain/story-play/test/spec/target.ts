@@ -108,6 +108,11 @@ export interface StoryView {
   } | null;
 }
 
+export type BlockedReason =
+  | 'live_writing_unavailable'
+  | 'writer_busy'
+  | { readonly code: 'daily_steps_used_up'; readonly until: string };
+
 export interface PassageSummary {
   readonly number: number;
   readonly title?: string;
@@ -163,6 +168,7 @@ export type StartSource =
       readonly prompt: string;
       readonly profile?: { readonly id: string; readonly revision: number };
       readonly references?: readonly string[];
+      readonly customization?: Customization;
     }
   | {
       readonly kind: 'prepared';
@@ -198,6 +204,15 @@ export interface StoryPlay {
     }>
   >;
   readStart(actor: Actor, clientKey: string): Promise<StartState>;
+  readStartOffer(
+    actor: Actor,
+    mode: Mode,
+  ): Promise<
+    Result<{
+      readonly maximum: Microusd;
+      readonly blocked?: BlockedReason;
+    }>
+  >;
   choose(
     actor: Actor,
     input: {

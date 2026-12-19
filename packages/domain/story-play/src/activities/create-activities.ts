@@ -258,7 +258,10 @@ export function createActivities(
       missions.set(key, composed);
       composed.catch(() => missions.delete(key));
       if (missions.size > MAX_MISSIONS) {
-        for (const key of missions.keys()) { missions.delete(key); break; }
+        for (const key of missions.keys()) {
+          missions.delete(key);
+          break;
+        }
       }
     }
     return composed;
@@ -658,7 +661,11 @@ export function createActivities(
       activities.closeFinance,
       COMPLETED_DETAIL.closeFinance,
     ),
-    publish: instrument('publish', activities.publish, COMPLETED_DETAIL.publish),
+    publish: instrument(
+      'publish',
+      activities.publish,
+      COMPLETED_DETAIL.publish,
+    ),
     admitOpening: instrument(
       'admitOpening',
       activities.admitOpening,

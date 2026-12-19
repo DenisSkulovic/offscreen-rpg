@@ -9,3 +9,8 @@ export const captureSchema = z.looseObject({
   profile: z.looseObject({ profileId: z.string(), revision: z.int() }),
   effectiveSettings: settingsSchema,
 });
+
+/** The profile pin a step's capture names. */
+export const pinnedCaptureSchema = z.looseObject({
+  profile: z.looseObject({ profileId: z.string(), revisionId: z.string() }),
+});

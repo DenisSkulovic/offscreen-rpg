@@ -31,6 +31,7 @@ export {
   passagePageSchema,
   passageSchema,
   passageSummarySchema,
+  startOfferSchema,
   startStateSchema,
   storyPageSchema,
   storySummarySchema,
@@ -39,6 +40,7 @@ export {
 export type {
   Passage,
   PassageSummary,
+  StartOffer,
   StartState,
   StoryPage,
   StoryView,

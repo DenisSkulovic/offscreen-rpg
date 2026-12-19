@@ -21,7 +21,11 @@ export function isRolledBackConflict(error: unknown): boolean {
 export function causeCodes(error: unknown): unknown[] {
   const codes: unknown[] = [];
   let at = error;
-  for (let depth = 0; typeof at === 'object' && at !== null && depth < 5; depth++) {
+  for (
+    let depth = 0;
+    typeof at === 'object' && at !== null && depth < 5;
+    depth++
+  ) {
     codes.push(Reflect.get(at, 'code'));
     at = Reflect.get(at, 'cause');
   }

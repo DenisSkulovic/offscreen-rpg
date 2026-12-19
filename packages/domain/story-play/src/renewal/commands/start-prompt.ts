@@ -111,12 +111,15 @@ async function body(
     profile,
     direction: source.prompt,
     references: source.references ?? [],
-    creativeSettings: {
-      overrides: {},
-      invention: broad,
-      inventionPreset: 'open-world',
-      inventionCeiling: broad,
-    },
+    creativeSettings:
+      source.customization === undefined
+        ? {
+            overrides: {},
+            invention: broad,
+            inventionPreset: 'open-world',
+            inventionCeiling: broad,
+          }
+        : { ...source.customization, inventionCeiling: broad },
   });
   if (created.kind !== 'created') {
     return valueRefusal(created.kind, false);

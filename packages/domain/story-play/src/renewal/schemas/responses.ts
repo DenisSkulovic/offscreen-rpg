@@ -62,6 +62,7 @@ export const storySummarySchema = z.strictObject({
   storyId: z.string(),
   title: z.string(),
   state: z.enum(['being_started', 'opening_failed', 'playable']),
+  profileName: z.string().optional(),
   retry: z
     .strictObject({ attemptId: z.string(), maximum: microusdSchema })
     .optional(),
@@ -84,3 +85,10 @@ export const startStateSchema = z.discriminatedUnion('state', [
   }),
 ]);
 export type StartState = z.infer<typeof startStateSchema>;
+
+/** What a start would draw at most, and why it would be refused now, if it would (SP-200). */
+export const startOfferSchema = z.strictObject({
+  maximum: microusdSchema,
+  blocked: blockedSchema.optional(),
+});
+export type StartOffer = z.infer<typeof startOfferSchema>;

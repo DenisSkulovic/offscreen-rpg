@@ -8,4 +8,9 @@ export {
   publishSealed,
   DEFAULT_PUBLISH_RETRY,
 } from './attempt/index.js';
-export type { AttemptDeps, AttemptEnd, AttemptRun, PublishRetry } from './attempt/index.js';
+export type {
+  AttemptDeps,
+  AttemptEnd,
+  AttemptRun,
+  PublishRetry,
+} from './attempt/index.js';

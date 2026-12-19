@@ -24,7 +24,11 @@ import type {
   WriterAdmissionPolicy,
   WriterPurposePolicy,
 } from '../route-policy.js';
-import { authorizeStep, consumePermit, type DispatchPermit } from './authorize.js';
+import {
+  authorizeStep,
+  consumePermit,
+  type DispatchPermit,
+} from './authorize.js';
 import type { RunRef } from '../attempts/bind.js';
 import { captureBodies } from './capture.js';
 import { releaseUnsentStep } from './release.js';
@@ -45,7 +49,11 @@ import {
   type SettleStepInput,
 } from './settle.js';
 import { WRITER_EXECUTION } from '../run.js';
-import { asStepObservation, storedOutcome, zodJsonSchema } from './observation.js';
+import {
+  asStepObservation,
+  storedOutcome,
+  zodJsonSchema,
+} from './observation.js';
 import {
   createStepFacts,
   markDispatchConflict,
@@ -133,11 +141,15 @@ export class StepUnacknowledged extends Error {
 }
 
 function requireBinding(binding: AttemptBinding | undefined): AttemptBinding {
-  if (binding === undefined) {throw new StepUnacknowledged();}
+  if (binding === undefined) {
+    throw new StepUnacknowledged();
+  }
   return binding;
 }
 function requirePermit(permit: DispatchPermit | undefined): DispatchPermit {
-  if (permit === undefined) {throw new StepUnacknowledged();}
+  if (permit === undefined) {
+    throw new StepUnacknowledged();
+  }
   return permit;
 }
 type Messages = StepRequest['messages'][number];
@@ -429,12 +441,16 @@ export async function generateStep(
       }),
     authorizeDispatch: () =>
       guard(async () => {
-        const result = await custody.authorizeStep(db, {}, {
-          ...step,
-          run: input.run,
-          binding: requireBinding(binding),
-          signal,
-        });
+        const result = await custody.authorizeStep(
+          db,
+          {},
+          {
+            ...step,
+            run: input.run,
+            binding: requireBinding(binding),
+            signal,
+          },
+        );
         if (result.kind === 'authorized') {
           permit = result.permit;
           return 'authorized';
