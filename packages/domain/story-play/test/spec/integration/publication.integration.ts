@@ -432,7 +432,7 @@ describe('publication', () => {
     );
     const first = admitted(await h.play.readPassage(owner, storyId, 1));
     assert.equal(first.provenance, 'storyteller');
-    assert.equal(first.profile?.id, 'novelist');
+    assert.equal(first.profile?.id, (await h.novelist()).id);
     assert.ok(first.profile);
     assert.equal(typeof first.profile.revision, 'number');
     assert.equal(typeof first.settings, 'object');
@@ -451,10 +451,11 @@ describe('publication', () => {
       second.edition > first.edition,
       'a publication with Library changes makes a new edition',
     );
-    assert.deepEqual(
-      admitted(await h.play.readPassage(owner, storyId, 1)),
-      first,
-    );
+    // Choosing from passage 1 adds the chosen option (SP-95); nothing it was published with changes.
+    assert.deepEqual(admitted(await h.play.readPassage(owner, storyId, 1)), {
+      ...first,
+      chosen: 0,
+    });
   });
 
   it('SP-84 the authored opening of a prepared story is published as authored, with no profile', async () => {
