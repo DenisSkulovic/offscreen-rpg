@@ -101,7 +101,7 @@ function publishing(
       ...documents.map((d, i) =>
         call('write_file', {
           path: `draft/${String(i)}.md`,
-          text: d.text,
+          content: d.text,
         }),
       ),
     ),
