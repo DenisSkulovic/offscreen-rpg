@@ -1,6 +1,5 @@
 import { useId } from 'react';
 import {
-  Input,
   Label,
   Select,
   SelectContent,
@@ -17,6 +16,11 @@ import {
   type InventionDomain,
   type InventionLevel,
 } from '@offscreen/stories/schemas';
+
+import {
+  WriterSettingsEditor,
+  type WritingDraft,
+} from './writer-settings-editor';
 
 type Experience = CatalogueExperiences['items'][number];
 
@@ -117,14 +121,14 @@ export function ExperienceAdjustments({
   experience,
   chosen,
   onChange,
-  tone,
-  onTone,
+  writing,
+  onWriting,
 }: Readonly<{
   experience: Experience;
   chosen: Partial<Invention>;
   onChange: (next: Partial<Invention>) => void;
-  tone: string;
-  onTone: (next: string) => void;
+  writing: WritingDraft;
+  onWriting: (next: WritingDraft) => void;
 }>) {
   const id = useId();
   const domains = adjustableDomains(experience);
@@ -137,17 +141,7 @@ export function ExperienceAdjustments({
         <fieldset className="space-y-3">
           <legend className="font-medium">What you can adjust</legend>
           {experience.adjustments.includes('writer-settings') ? (
-            <div className="space-y-1">
-              <Label htmlFor={`${id}-tone`}>Tone</Label>
-              <Input
-                id={`${id}-tone`}
-                value={tone}
-                placeholder="Comma-separated, such as wry, quiet"
-                onChange={(event) => {
-                  onTone(event.target.value);
-                }}
-              />
-            </div>
+            <WriterSettingsEditor value={writing} onChange={onWriting} />
           ) : null}
           {domains.map((domain) => (
             <LevelSelect

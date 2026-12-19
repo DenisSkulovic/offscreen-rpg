@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { CatalogueExperiences } from '@offscreen/story-play/schemas';
+import { EMPTY_WRITING, type WritingDraft } from './writer-settings-editor';
 import type { Invention } from '@offscreen/stories/schemas';
 
 /** The prepared experience the participant picked and the adjustments made to it (SP-13). */
@@ -8,18 +9,18 @@ export function useExperienceChoice(
 ) {
   const [key, setKey] = useState('');
   const [adjusted, setAdjusted] = useState<Partial<Invention>>({});
-  const [tone, setTone] = useState('');
+  const [writing, setWriting] = useState<WritingDraft>(EMPTY_WRITING);
   return {
     key,
     experience: experiences?.find((e) => e.key === key),
     adjusted,
-    tone,
+    writing,
     pick: (next: string) => {
       setKey(next);
       setAdjusted({});
-      setTone('');
+      setWriting(EMPTY_WRITING);
     },
     setAdjusted,
-    setTone,
+    setWriting,
   };
 }

@@ -420,7 +420,7 @@ describe('Beginning a story', () => {
     expect(fixed).not.toHaveTextContent('Places');
   });
 
-  it('STW-13 an exposed writer-settings adjustment offers a tone control whose entry is sent', async () => {
+  it('STW-13 an exposed writer-settings adjustment offers all five settings, and each entry is sent', async () => {
     server.use(
       http.post('*/api/stories', async ({ request }) => {
         posts.push(await request.json());
@@ -430,7 +430,24 @@ describe('Beginning a story', () => {
     const user = userEvent.setup();
     show();
     await user.click(await screen.findByRole('radio', { name: /Tides/ }));
-    await user.type(screen.getByLabelText('Tone'), 'wry, quiet');
+    await user.type(screen.getByLabelText('Tone'), 'wry, quiet, wry');
+    await user.type(screen.getByLabelText('Tone guidance'), 'Dry humor');
+    await user.type(screen.getByLabelText('Activity emphasis'), 'talk, travel');
+    await user.type(
+      screen.getByLabelText('Activity emphasis guidance'),
+      'More talk',
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Dramatic rhythm' }));
+    await user.click(await screen.findByRole('option', { name: 'quiet' }));
+    await user.type(screen.getByLabelText('Dramatic rhythm guidance'), 'Slow');
+    await user.click(
+      screen.getByRole('combobox', { name: 'Narrative initiative' }),
+    );
+    await user.click(await screen.findByRole('option', { name: 'respond' }));
+    await user.type(
+      screen.getByLabelText('Surprise character guidance'),
+      'Rare',
+    );
     await user.click(screen.getByRole('button', { name: 'Play' }));
     await waitFor(() => {
       expect(posts).toHaveLength(1);
@@ -438,9 +455,28 @@ describe('Beginning a story', () => {
     expect(posts[0]).toMatchObject({
       source: {
         kind: 'prepared',
-        customization: { overrides: { tone: { tags: ['wry', 'quiet'] } } },
+        customization: {
+          overrides: {
+            tone: { tags: ['wry', 'quiet'], guidance: 'Dry humor' },
+            activityEmphasis: {
+              ordered: ['talk', 'travel'],
+              guidance: 'More talk',
+            },
+            dramaticRhythm: { policy: 'quiet', guidance: 'Slow' },
+            narrativeInitiative: { policy: 'respond' },
+            surpriseCharacter: { guidance: 'Rare' },
+          },
+        },
       },
     });
+  });
+
+  it('STW-13 more tags than a setting allows block Play', async () => {
+    const user = userEvent.setup();
+    show();
+    await user.click(await screen.findByRole('radio', { name: /Tides/ }));
+    await user.type(screen.getByLabelText('Tone'), 'a, b, c, d, e, f, g, h, i');
+    expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
   });
 
   it('STW-29 beginning a story is a labelled native form submitted from the keyboard', async () => {

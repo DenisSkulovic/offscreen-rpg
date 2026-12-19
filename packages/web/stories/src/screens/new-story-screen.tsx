@@ -50,7 +50,7 @@ export function NewStoryScreen({
   const [profileId, setProfileId] = useState('');
   const [preset, setPreset] = useState<Preset>('open-world');
   const choice = useExperienceChoice(experiences.data?.items);
-  const { experience, adjusted, tone } = choice;
+  const { experience, adjusted, writing } = choice;
   const [references, setReferences] = useState<ChosenReference[]>([]);
   const [inspect, setInspect] = useState(false);
   const canInspect = capabilities.data?.inspect === true;
@@ -68,7 +68,7 @@ export function NewStoryScreen({
     profile: chosen && { id: chosen.profileId, revision: chosen.headRevision },
     preset,
     adjusted,
-    tone,
+    writing,
   });
   // A refusal's maximum is the newest the server reported; else the offer read before the click.
   const refusedMaximum =
@@ -110,8 +110,8 @@ export function NewStoryScreen({
             experience={experience}
             chosen={adjusted}
             onChange={choice.setAdjusted}
-            tone={tone}
-            onTone={choice.setTone}
+            writing={writing}
+            onWriting={choice.setWriting}
           />
         ) : null}
         {experience ? null : (
