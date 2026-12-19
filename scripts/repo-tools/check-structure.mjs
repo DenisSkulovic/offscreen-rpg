@@ -13,7 +13,15 @@
 // The locked merge runs the target's copy of this script, not the candidate's:
 //   git show <target>:scripts/repo-tools/check-structure.mjs | node --input-type=module - --target <target>
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import process from 'node:process';
 import { ESLint } from 'eslint';
 import ts from 'typescript';
@@ -25,6 +33,19 @@ const SOURCE_GLOBS = [
   'apps/*/{src,app}/**/*.{ts,tsx}',
   'packages/*/*/src/**/*.{ts,tsx}',
 ];
+// Code outside src that the structure rules reached later. Its existing violations are reported
+// and a candidate may not add one: they are compared with the target's own count, never baselined.
+const LATER_GLOBS = [
+  'tools/**/*.{ts,mts,mjs}',
+  'scripts/**/*.mjs',
+  'infra/**/*.mjs',
+];
+const LATER_RULE = 'sonarjs/cognitive-complexity';
+const LATER_FILES = /^(tools|scripts|infra)\//;
+// Duplication: jscpd clones of at least this size, in production code.
+const CLONE = ['--min-lines', '15', '--min-tokens', '100'];
+const CLONE_SKIP =
+  /(^|\/)(node_modules|dist|test|tests|fixtures|__tests__|\.next)\/|\.(test|spec)\.|\.d\.ts$|\.stories\./;
 // Files that decide what passes. Changing them needs an authorized tooling issue.
 const CONTROL_FILES = [
   CONFIG,
@@ -126,6 +147,8 @@ const TOOLS = [
   'eslint-plugin-jsx-a11y-x',
   'eslint-plugin-n',
   'eslint-plugin-unicorn',
+  'eslint-plugin-sonarjs',
+  'jscpd',
   'eslint-plugin-import-x',
   '@eslint-community/eslint-plugin-eslint-comments',
   'globals',
@@ -463,6 +486,8 @@ const eslintArgs = [
   CONFIG,
   '--no-warn-ignored',
   '--quiet',
+  '--rule',
+  `${LATER_RULE}: off`,
   ...SOURCE_GLOBS,
 ];
 if (args.includes('--prune')) {
@@ -488,6 +513,116 @@ else if (lint !== 0)
   failures.push(
     'New structural violations (listed above). Fix the code; never edit controls to pass.',
   );
+
+// 3b. Rules that reached more code later: existing violations are reported, a candidate may not
+// add one. Counts per file and rule are compared with the target's file under the same controls.
+{
+  const later = new ESLint({
+    overrideConfigFile: CONFIG,
+    errorOnUnmatchedPattern: false,
+  });
+  const counts = (results) => {
+    const byKey = new Map();
+    for (const r of results)
+      for (const m of r.messages) {
+        const file = path.relative(process.cwd(), r.filePath || '');
+        if (!m.ruleId || !(LATER_FILES.test(file) || m.ruleId === LATER_RULE))
+          continue;
+        const key = `${file}\0${m.ruleId}`;
+        byKey.set(key, (byKey.get(key) ?? 0) + 1);
+      }
+    return byKey;
+  };
+  const now = counts(await later.lintFiles([...SOURCE_GLOBS, ...LATER_GLOBS]));
+  const worse = [];
+  let reported = 0;
+  for (const [key, count] of now) {
+    const [file, rule] = key.split('\0');
+    reported += count;
+    const text = read(base, file);
+    const before =
+      text === undefined
+        ? 0
+        : (counts(await later.lintText(text, { filePath: file })).get(key) ??
+          0);
+    if (count > before) worse.push(`${file} ${rule}: ${before} -> ${count}`);
+  }
+  console.log(
+    `Existing violations of later rules, reported not blocking: ${reported} (fix them to reduce this).`,
+  );
+  if (worse.length)
+    failures.push(
+      `New structural violations in tools, scripts, infra or cognitive complexity:\n  ${worse.join('\n  ')}`,
+    );
+}
+
+// 3c. Duplication: existing clones are reported, a clone whose text the target did not hold in a
+// changed file is new and refused.
+{
+  const out = mkdtempSync(path.join(tmpdir(), 'jscpd-'));
+  const status = run('pnpm', [
+    'exec',
+    'jscpd',
+    ...CLONE,
+    '--reporters',
+    'json',
+    '--output',
+    out,
+    '--format',
+    'typescript,javascript,tsx',
+    'apps',
+    'packages',
+    'tools',
+    'scripts',
+    'infra',
+  ]);
+  const squash = (text) => text.replace(/\s+/g, ' ');
+  const changed = new Set(changedSince(base));
+  const clones = (() => {
+    try {
+      return JSON.parse(
+        readFileSync(path.join(out, 'jscpd-report.json'), 'utf8'),
+      ).duplicates;
+    } catch {
+      return undefined;
+    }
+  })();
+  rmSync(out, { recursive: true, force: true });
+  if (status !== 0 || clones === undefined)
+    failures.push('Duplication analysis (jscpd) failed.');
+  else {
+    const own = clones.filter(
+      (c) =>
+        !CLONE_SKIP.test(c.firstFile.name) &&
+        !CLONE_SKIP.test(c.secondFile.name),
+    );
+    // A clone is new when a changed file holds its fragment more often than the target's version
+    // did: a copy into another file and a copy within one file both raise the count.
+    const occurrences = (text, fragment) => text.split(fragment).length - 1;
+    const added = own.filter((c) =>
+      [c.firstFile, c.secondFile].some((f) => {
+        if (!changed.has(f.name)) return false;
+        const fragment = squash(c.fragment);
+        return (
+          occurrences(squash(readFileSync(f.name, 'utf8')), fragment) >
+          occurrences(squash(read(base, f.name) ?? ''), fragment)
+        );
+      }),
+    );
+    console.log(
+      `Existing clones, reported not blocking: ${own.length} (${added.length} new).`,
+    );
+    if (added.length)
+      failures.push(
+        `New duplicated code (${CLONE[1]}+ lines):\n  ${added
+          .map(
+            (c) =>
+              `${c.firstFile.name}:${c.firstFile.start}-${c.firstFile.end} = ${c.secondFile.name}:${c.secondFile.start}-${c.secondFile.end}`,
+          )
+          .join('\n  ')}`,
+      );
+  }
+}
 
 // 4. Unused production code: Knip itself enforces every workspace except the inherited ones,
 // which stay in the analysis, so their imports still count as uses.

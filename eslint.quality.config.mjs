@@ -1,19 +1,29 @@
 import tseslint from 'typescript-eslint';
+import sonarjs from 'eslint-plugin-sonarjs';
 
 // Structure gate rules, run by `pnpm check:structure` (scripts/repo-tools/check-structure.mjs).
 // Owner-controlled: product Changes never edit this file, the thresholds or eslint-suppressions.json.
+// Rules introduced later (cognitive complexity, and every rule in tools/scripts/infra) are reported
+// against the target's own count by check-structure.mjs, not baselined here.
 // Inherited debt is counted per file and rule in eslint-suppressions.json and may only shrink.
 export default [
   {
-    files: ['apps/*/{src,app}/**/*.{ts,tsx}', 'packages/*/*/src/**/*.{ts,tsx}'],
+    files: [
+      'apps/*/{src,app}/**/*.{ts,tsx}',
+      'packages/*/*/src/**/*.{ts,tsx}',
+      'tools/**/*.{ts,mts,mjs}',
+      'scripts/**/*.mjs',
+      'infra/**/*.mjs',
+    ],
     ignores: [
-      '**/*.{test,spec}.{ts,tsx}',
+      '**/{node_modules,dist}/**',
+      '**/*.{test,spec}.{ts,tsx,mts,mjs}',
       '**/*.stories.tsx',
       '**/*.d.ts',
       '**/{test,tests,__tests__,fixtures}/**',
     ],
     languageOptions: { parser: tseslint.parser },
-    plugins: { '@typescript-eslint': tseslint.plugin },
+    plugins: { '@typescript-eslint': tseslint.plugin, sonarjs },
     // Inline eslint-disable comments cannot hide structural debt.
     linterOptions: {
       noInlineConfig: true,

@@ -19,14 +19,15 @@ The 2026-12-19 audit at `e6c836bb8` ([evidence](evidence/)) found the rules most
 
 ## Issues
 
-| Issue                                                   | Outcome                                                                                                                                            | Depends on                                    |
-| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| [HEALTH-01](health-01-green-main/ISSUE.md)              | **Done** (`1b17bf743`, protection on). "Green" is defined as `main` CI passing at the merge commit; `main` is green; a red change cannot merge     | MONO-FIX-INV (format, lint, dependency rules) |
-| [HEALTH-02](health-02-archive-retention/ISSUE.md)       | **Done** (`a401970ae`, prune `9eace9e55`). One archive retention rule; `pnpm work:prune` applies it and writes the ledger; nothing overdue remains | none                                          |
-| [HEALTH-03](health-03-work-record-check/ISSUE.md)       | **Done.** `pnpm check:work` refuses inconsistent work records and a stale STATUS; today's drift reconciled                                         | none                                          |
-| [HEALTH-04](health-04-requirement-trace-check/ISSUE.md) | **Done.** `pnpm check:trace` refuses broken requirement-test links and any new trace finding; 120 existing findings reported to the units          | HEALTH-01                                     |
-| [HEALTH-06](health-06-fast-checks/ISSUE.md)             | **Done** (`bb6e8a67c`). One task cache for agents, hooks and merge; CI cached and in parallel (under 3 min warm); clean builds; local hooks        | HEALTH-01                                     |
-| [HEALTH-07](health-07-real-time-checks/ISSUE.md)        | **Done** (`9f0267a1b`). Real time weighed in every check; atomic while building, affected at handoff, CI runs only reached jobs (docs-only 55 s)   | HEALTH-06                                     |
+| Issue                                                   | Outcome                                                                                                                                             | Depends on                                    |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| [HEALTH-01](health-01-green-main/ISSUE.md)              | **Done** (`1b17bf743`, protection on). "Green" is defined as `main` CI passing at the merge commit; `main` is green; a red change cannot merge      | MONO-FIX-INV (format, lint, dependency rules) |
+| [HEALTH-02](health-02-archive-retention/ISSUE.md)       | **Done** (`a401970ae`, prune `9eace9e55`). One archive retention rule; `pnpm work:prune` applies it and writes the ledger; nothing overdue remains  | none                                          |
+| [HEALTH-03](health-03-work-record-check/ISSUE.md)       | **Done.** `pnpm check:work` refuses inconsistent work records and a stale STATUS; today's drift reconciled                                          | none                                          |
+| [HEALTH-04](health-04-requirement-trace-check/ISSUE.md) | **Done.** `pnpm check:trace` refuses broken requirement-test links and any new trace finding; 120 existing findings reported to the units           | HEALTH-01                                     |
+| [HEALTH-06](health-06-fast-checks/ISSUE.md)             | **Done** (`bb6e8a67c`). One task cache for agents, hooks and merge; CI cached and in parallel (under 3 min warm); clean builds; local hooks         | HEALTH-01                                     |
+| [HEALTH-07](health-07-real-time-checks/ISSUE.md)        | **Done** (`9f0267a1b`). Real time weighed in every check; atomic while building, affected at handoff, CI runs only reached jobs (docs-only 55 s)    | HEALTH-06                                     |
+| [HEALTH-09](health-09-structure-outside-src/ISSUE.md)   | Structure rules for `tools/`, `scripts/`, `infra/**/*.mjs`; cognitive complexity 15; duplication (D5). Existing findings reported, new ones refused | HEALTH-06                                     |
 
 Order: 06 first, because every landing now waits for CI (owner, 2026-12-19); done. Next 03 and 04. HEALTH-05 (local hooks) was absorbed into 06, which builds the hooks on the shared cache.
 
