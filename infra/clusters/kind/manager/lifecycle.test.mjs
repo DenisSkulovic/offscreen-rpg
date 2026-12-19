@@ -103,11 +103,28 @@ test('failed restore is reported without masking a create failure', () => {
   assert.equal(result.refusals[1].id, 'context-restore-failed');
 });
 
+test('creating an absent release beside a foreign current context keeps that context', async () => {
+  const calls = [];
+  const result = await executeReleaseClusterCreate({
+    collectProbes: async () =>
+      healthyReleaseProbes({ currentContext: 'minikube' }),
+    run(command, args) {
+      calls.push({ command, args });
+      return { ok: true };
+    },
+  });
+  assert.equal(result.ok, true);
+  assert.deepEqual(calls.at(-1).args, ['config', 'use-context', 'minikube']);
+});
+
 test('foreign or stale release inventory refuses without kind mutations', async () => {
   const calls = [];
   const foreign = await executeReleaseClusterCreate({
     collectProbes: async () =>
-      healthyReleaseProbes({ currentContext: 'minikube' }),
+      healthyReleaseProbes({
+        ownedClusterExists: true,
+        currentContext: 'minikube',
+      }),
     run(command, args) {
       calls.push({ command, args });
       return { ok: true };
