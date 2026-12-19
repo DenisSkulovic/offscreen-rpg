@@ -108,11 +108,15 @@ async function recoverUnsealed(run: RecoveryRun, row: AttemptRow) {
   if (row.state === 'held' && (await everyCallAccepted(config.db, row.id))) {
     // Every model result is committed, so the hold was an effect now resolved: the attempt runs
     // again under its execution and its replay applies the write once (SP-110, SP-172).
-    await config.db
+    const resumed = await config.db
       .update(storyAttempt)
       .set({ state: 'running', updatedAt: config.clock().toISOString() })
-      .where(and(eq(storyAttempt.id, row.id), eq(storyAttempt.state, 'held')));
-    await run.startAttempt(row.id);
+      .where(and(eq(storyAttempt.id, row.id), eq(storyAttempt.state, 'held')))
+      .returning({ id: storyAttempt.id });
+    // Only the pass that moved it out of held starts it.
+    if (resumed.length > 0) {
+      await run.startAttempt(row.id);
+    }
     return;
   }
   const policy =
