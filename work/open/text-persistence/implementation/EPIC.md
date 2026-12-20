@@ -55,6 +55,24 @@ This is the one refinement of the design the plan makes; plan review 01 judges i
 4. **Integration.** After the joint gate passes, the TP-05 branch merges into the integration branch with `--no-ff`, carrying all three.
 5. **Acceptance.** TP-03 and TP-04 are accepted only after the joint gate.
 
+## Joint gate
+
+Passed on 2026-12-20 on `change/tp-05-cutover-migration` at `210abb07a`, one suite at a time on a disposable PostgreSQL 18.7, with 0 failures:
+
+- TV: unit 24, integration 22.
+- DC: unit 186, integration 140. The todos predate this epic, apart from the migration-0005 test, which was un-marked and passed 11 of 11 at `ae23810cb`.
+- SP: unit 41, integration 218, durable 5.
+- `tools/db-migrations`: 15 and 27, integration 46.
+
+TP-02 to TP-05 joined the integration branch in one merge.
+
+**Open epic obligations:**
+
+- TP-06 reconciliation and epic acceptance, including `docs:check` and the scripted play journey on a fresh disposable stack;
+- the owner's authorization before migration `0026` touches any existing database (the read-only preflight `preflight:text-store before` is the first step);
+- DC-66 and erasure authority;
+- the migration numbering against Usage's `0025` at integration to `main`.
+
 ## Permissions
 
 Selection authorizes: the integration branch and issue worktrees; local builds; disposable provider-free PostgreSQL containers started and stopped by the developer; pushes of the integration and issue branches. It does not authorize: inspecting, migrating or resetting any existing database (the owner's local development databases included); deployment; paid provider calls; force-pushes. **Existing database contents and developer-only data status remain unconfirmed by the owner.** The read-only preflight of TP-05 is built, never run against an existing database, inside this epic.
