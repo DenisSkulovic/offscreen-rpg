@@ -31,7 +31,6 @@ export const REFUSAL_STATUS = {
   mode_unavailable: 422,
   inspection_unavailable: 422,
   not_offered: 422,
-  daily_steps_used_up: 429,
   writing_unavailable: 503,
   writer_busy: 503,
   web_owner_changed: 409,
@@ -64,8 +63,8 @@ export function isRefusalCode(value: unknown): value is RefusalCode {
 export class RefusalError extends Error {
   constructor(
     readonly code: RefusalCode,
-    /** `until` (daily_steps_used_up) or `maximum` (maximum_changed), the only fields a refusal adds. */
-    readonly extra?: { readonly until?: string; readonly maximum?: string },
+    /** `maximum` (maximum_changed), the only field a refusal adds. */
+    readonly extra?: { readonly maximum?: string },
   ) {
     super(code);
     this.name = 'RefusalError';

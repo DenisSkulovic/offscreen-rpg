@@ -2,7 +2,15 @@
 // fresh database with the real migration history and removes it, and any role it created, after.
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { resolve } from 'node:path';
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { Client } from 'pg';
 import { createDatabase, readDatabaseConfig, type Db } from '@offscreen/db';
 import { applyMigrations } from '@offscreen/db/migrate';
@@ -16,7 +24,37 @@ export interface TestDatabase {
   readonly db: Db;
   /** A superuser session on the test database, for setup and inspection. */
   readonly admin: Client;
+  /** Applies the rest of the real migration history, as a deployment's upgrade does. */
+  migrate(): Promise<void>;
   close(): Promise<void>;
+}
+
+/** A copy of the migration history that ends at the migration tagged `last`. */
+function historyUpTo(last: string): string {
+  const folder = mkdtempSync(join(tmpdir(), 'entitlements-history-'));
+  mkdirSync(join(folder, 'meta'));
+  const parsed: unknown = JSON.parse(
+    readFileSync(join(HISTORY, 'meta', '_journal.json'), 'utf8'),
+  );
+  assert.ok(typeof parsed === 'object' && parsed !== null);
+  const entries: unknown = Reflect.get(parsed, 'entries');
+  assert.ok(Array.isArray(entries));
+  const tags = entries.map((entry: unknown) => {
+    assert.ok(typeof entry === 'object' && entry !== null);
+    const tag: unknown = Reflect.get(entry, 'tag');
+    assert.ok(typeof tag === 'string');
+    return tag;
+  });
+  const end = tags.indexOf(last);
+  assert.ok(end >= 0, `no migration tagged ${last}`);
+  writeFileSync(
+    join(folder, 'meta', '_journal.json'),
+    JSON.stringify({ ...parsed, entries: entries.slice(0, end + 1) }),
+  );
+  for (const tag of tags.slice(0, end + 1)) {
+    copyFileSync(join(HISTORY, `${tag}.sql`), join(folder, `${tag}.sql`));
+  }
+  return folder;
 }
 
 /** The value, or a descriptive failure when a test premise does not hold. */
@@ -46,7 +84,8 @@ const adminUrl = (
   return url.toString();
 };
 
-export async function createTestDatabase(): Promise<TestDatabase> {
+/** A fresh database migrated through `upTo` (a migration tag), or through the whole history. */
+export async function createTestDatabase(upTo?: string): Promise<TestDatabase> {
   const name = `entitlements_${randomBytes(4).toString('hex')}`;
   const password = randomBytes(12).toString('hex');
   const server = new Client({ connectionString: adminUrl('postgres') });
@@ -78,13 +117,14 @@ export async function createTestDatabase(): Promise<TestDatabase> {
     grant usage on schema public to game_runtime;
     alter default privileges for role game_migrate in schema public
       grant select, insert, update, delete on tables to game_runtime;`);
+  const migrator = {
+    connectionString: adminUrl(name, 'game_migrate', password),
+    expectedDatabase: name,
+    expectedRole: 'game_migrate',
+  };
   await applyMigrations(
-    {
-      connectionString: adminUrl(name, 'game_migrate', password),
-      expectedDatabase: name,
-      expectedRole: 'game_migrate',
-    },
-    HISTORY,
+    migrator,
+    upTo === undefined ? HISTORY : historyUpTo(upTo),
   );
   const database = createDatabase(
     readDatabaseConfig({
@@ -97,6 +137,9 @@ export async function createTestDatabase(): Promise<TestDatabase> {
   return {
     db: database.db,
     admin,
+    async migrate() {
+      await applyMigrations(migrator, HISTORY);
+    },
     async close() {
       await database.close();
       await admin.end();

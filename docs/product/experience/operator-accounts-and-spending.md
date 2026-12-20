@@ -28,13 +28,13 @@ An operator must be able to answer "why can't this participant continue?" and co
 
 ### Features
 
-- For an account, the operator sees each feature, whether the account holds it, its limit and today's use, and who last changed it, when and why ([access and entitlements](../policies/access-and-entitlements.md)).
-- An operator can grant or revoke a feature for an account, or set its limit, as a recorded change with its reason. The change shows its outcome as it actually is: saved, refused or unknown.
+- For an account, the operator sees each feature, whether the account holds it, its configuration, and who last changed it, when and why ([access and entitlements](../policies/access-and-entitlements.md)).
+- An operator can grant or revoke a feature for an account, or change its configuration, as a recorded change with its reason. The change shows its outcome as it actually is: saved, refused or unknown.
 
 ## Invariants
 
 - **Only the targeted account changes.** Setting one account's limit never changes another's.
-- **Features and money stay apart.** Granting or revoking a feature never changes a limit or spending, and setting a limit never grants a feature.
+- **Features and money stay apart.** Granting or revoking a feature never changes a spending limit or spending, and setting a spending limit never grants a feature.
 - **Limits never rewrite spending.** Changing a limit never alters what was already spent or recorded.
 
 ## Not required

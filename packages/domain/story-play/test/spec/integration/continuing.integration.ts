@@ -176,15 +176,13 @@ describe('continuing a story', () => {
     assert.equal(h.started.length, attempts);
   });
 
-  it('SP-22 a repeated live choice returns the same step after the daily steps are used up, the feature is revoked and the allowance is gone', async () => {
+  it('SP-22 a repeated live choice returns the same step after the feature is revoked and the allowance is gone', async () => {
     const owner = await h.participant({
       allowance: ALLOWANCE,
       liveWriting: true,
-      dailySteps: 5,
     });
     const { storyId } = await h.startedStory(owner, 1, 'live');
     const first = admitted(await choose(h, owner, storyId, 1, 0));
-    await owner.useUpDailySteps();
     await owner.setLiveWriting(false);
     await owner.setAllowance('0');
     const attempts = h.started.length;

@@ -1,6 +1,6 @@
 {
-  "id": "40aebab2-7c2d-40a1-b926-a18a19bfc7bd",
-  "prevId": "eaa72762-f749-4e4c-bda8-25f314c97687",
+  "id": "31929d9e-077a-43a3-bd06-257d0223ff1c",
+  "prevId": "40aebab2-7c2d-40a1-b926-a18a19bfc7bd",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1316,23 +1316,11 @@
           "primaryKey": false,
           "notNull": false
         },
-        "previous_limit": {
-          "name": "previous_limit",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "held": {
           "name": "held",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true
-        },
-        "daily_limit": {
-          "name": "daily_limit",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
         },
         "operator_id": {
           "name": "operator_id",
@@ -1400,12 +1388,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "daily_limit": {
-          "name": "daily_limit",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "version": {
           "name": "version",
           "type": "integer",
@@ -1433,11 +1415,7 @@
       "checkConstraints": {
         "entitlement_feature_feature_check": {
           "name": "entitlement_feature_feature_check",
-          "value": "feature in ('live_writing', 'daily_steps')"
-        },
-        "entitlement_feature_daily_limit_check": {
-          "name": "entitlement_feature_daily_limit_check",
-          "value": "\"entitlement_feature\".\"daily_limit\" between 0 and 100000"
+          "value": "feature in ('live_writing')"
         },
         "entitlement_feature_version_check": {
           "name": "entitlement_feature_version_check",

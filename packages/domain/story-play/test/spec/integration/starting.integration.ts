@@ -545,17 +545,15 @@ describe('starting a story', () => {
     assert.equal(await storyCount(h, owner), 1);
   });
 
-  it('SP-16 SP-22 a live start replays unchanged after the allowance is used up, the feature revoked and the daily steps used', async () => {
+  it('SP-16 SP-22 a live start replays unchanged after the allowance is used up, and the feature revoked', async () => {
     const owner = await h.participant({
       allowance: ALLOWANCE,
       liveWriting: true,
-      dailySteps: 3,
     });
     const input = promptStart(h, 'A road with no end.', 'live');
     const first = admitted(await h.play.start(owner, input));
     await owner.setAllowance('0');
     await owner.setLiveWriting(false);
-    await owner.useUpDailySteps();
     const attempts = h.started.length;
     const again = admitted(await h.play.start(owner, input));
     assert.equal(again.storyId, first.storyId);
@@ -665,7 +663,6 @@ describe('starting a story', () => {
     const live = await h.participant({
       allowance: ALLOWANCE,
       liveWriting: false,
-      dailySteps: 3,
     });
     const input = promptStart(h, 'A prompt that must not be kept.', 'live');
     assert.deepEqual(await keepsNothing(h, () => h.play.start(live, input)), {
@@ -699,7 +696,6 @@ describe('starting a story', () => {
     const owner = await h.participant({
       allowance: ALLOWANCE,
       liveWriting: false,
-      dailySteps: 3,
     });
     const prompt = 'A prompt kept only by the browser.';
     assert.deepEqual(
@@ -789,7 +785,6 @@ describe('the start offer', () => {
     const live = await h.participant({
       allowance: ALLOWANCE,
       liveWriting: false,
-      dailySteps: 3,
     });
     const before = await snapshot(h);
     assert.deepEqual(await h.play.readStartOffer(live, 'live'), {

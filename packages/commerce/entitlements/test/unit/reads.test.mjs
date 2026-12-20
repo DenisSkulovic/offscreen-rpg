@@ -5,11 +5,7 @@ import test from 'node:test';
 // Unit checks of the read paths on a fake executor; the database-backed behavior is in
 // test/integration/entitlements.integration.ts (NOT RUN without Docker).
 const require = createRequire(import.meta.url);
-const {
-  checkFeature,
-  checkQuota,
-  readFeatures,
-} = require('@offscreen/entitlements');
+const { checkFeature, readFeatures } = require('@offscreen/entitlements');
 
 /** An executor whose select chain resolves to `rows`, or rejects with `failure`. */
 function fakeDb({ rows = [], failure } = {}) {
@@ -33,15 +29,7 @@ const lookup = { userId: 'user-1' };
 test('ENT-14 a feature check whose state cannot be read rejects instead of answering from the default', async () => {
   const { db } = fakeDb({ failure: unreadable });
   await assert.rejects(
-    checkFeature(db, { ...lookup, feature: 'daily_steps' }),
-    unreadable,
-  );
-});
-
-test('ENT-14 a quota check whose state cannot be read rejects', async () => {
-  const { db } = fakeDb({ failure: unreadable });
-  await assert.rejects(
-    checkQuota(db, { ...lookup, feature: 'daily_steps' }),
+    checkFeature(db, { ...lookup, feature: 'live_writing' }),
     unreadable,
   );
 });
@@ -54,36 +42,23 @@ test('ENT-14 a features read that cannot read the state rejects', async () => {
 test('ENT-2 a feature never changed is answered from the catalog default', async () => {
   const { db } = fakeDb();
   assert.deepEqual(
-    await checkFeature(db, { ...lookup, feature: 'daily_steps' }),
-    { status: 'held' },
-  );
-  assert.deepEqual(
     await checkFeature(db, { ...lookup, feature: 'live_writing' }),
     { status: 'denied', reason: 'feature_not_held' },
   );
 });
 
-test('ENT-2 a revoking last change denies a feature held by default', async () => {
-  const { db } = fakeDb({ rows: [{ held: false, dailyLimit: null }] });
+test('ENT-2 a granting last change holds the feature', async () => {
+  const { db } = fakeDb({ rows: [{ held: true }] });
   assert.deepEqual(
-    await checkFeature(db, { ...lookup, feature: 'daily_steps' }),
-    { status: 'denied', reason: 'feature_not_held' },
+    await checkFeature(db, { ...lookup, feature: 'live_writing' }),
+    { status: 'held' },
   );
 });
 
-test('ENT-3 a quota check on a metered feature the account does not hold is feature_not_held without counting', async () => {
-  const { db, reads } = fakeDb({ rows: [{ held: false, dailyLimit: null }] });
-  assert.deepEqual(
-    await checkQuota(db, { ...lookup, feature: 'daily_steps' }),
-    { status: 'denied', reason: 'feature_not_held' },
-  );
-  assert.equal(reads.length, 1);
-});
-
-test('ENT-3 a quota check on a boolean feature is invalid_input', async () => {
+test('ENT-1 daily_steps is retired: naming it is invalid_input before any read', async () => {
   const { db, reads } = fakeDb();
   assert.deepEqual(
-    await checkQuota(db, { ...lookup, feature: 'live_writing' }),
+    await checkFeature(db, { ...lookup, feature: 'daily_steps' }),
     { status: 'denied', reason: 'invalid_input' },
   );
   assert.equal(reads.length, 0);
@@ -97,31 +72,33 @@ test('ENT-1 ENT-17 a feature outside the catalog or a user outside the bounds is
     invalid,
   );
   assert.deepEqual(
-    await checkFeature(db, { userId: '', feature: 'daily_steps' }),
+    await checkFeature(db, { userId: '', feature: 'live_writing' }),
     invalid,
   );
   assert.deepEqual(
-    await checkFeature(db, { userId: 'x'.repeat(257), feature: 'daily_steps' }),
+    await checkFeature(db, {
+      userId: 'x'.repeat(257),
+      feature: 'live_writing',
+    }),
     invalid,
   );
   assert.deepEqual(await readFeatures(db, { userId: '' }), invalid);
   assert.equal(reads.length, 0);
 });
 
-test('ENT-10 an account never changed shows every feature from the default with no version or last change', async () => {
+test('ENT-10 an account never changed shows the catalog from the default with no version or last change', async () => {
   const { db } = fakeDb();
-  const read = await readFeatures(db, lookup);
-  assert.equal(read.status, 'features');
-  assert.equal(read.features.length, 2);
-  for (const view of read.features) {
-    assert.equal(view.source, 'default');
-    assert.equal(view.version, null);
-    assert.equal(view.lastChange, null);
-  }
-  const steps = read.features.find((view) => view.feature === 'daily_steps');
-  assert.equal(steps.held, true);
-  assert.equal(typeof steps.limit, 'number');
-  const writing = read.features.find((view) => view.feature === 'live_writing');
-  assert.equal(writing.held, false);
-  assert.equal(writing.limit, null);
+  assert.deepEqual(await readFeatures(db, lookup), {
+    status: 'features',
+    features: [
+      {
+        feature: 'live_writing',
+        kind: 'boolean',
+        held: false,
+        source: 'default',
+        version: null,
+        lastChange: null,
+      },
+    ],
+  });
 });

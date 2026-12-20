@@ -32,10 +32,9 @@ export const passageSummarySchema = z.strictObject({
 });
 export type PassageSummary = z.infer<typeof passageSummarySchema>;
 
-export const blockedSchema = z.union([
-  z.literal('live_writing_unavailable'),
-  z.literal('writer_busy'),
-  z.strictObject({ code: z.literal('daily_steps_used_up'), until: z.string() }),
+export const blockedSchema = z.enum([
+  'live_writing_unavailable',
+  'writer_busy',
 ]);
 
 export const storyViewSchema = z.strictObject({
