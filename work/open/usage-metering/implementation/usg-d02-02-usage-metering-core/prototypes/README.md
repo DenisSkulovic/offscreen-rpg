@@ -2,7 +2,7 @@
 
 Measures [USG-49](../../../../../packages/commerce/usage/REQUIREMENTS.md): opening, reserving, authorizing, settling and closing read and write a bounded number of rows found by key whatever the history; target p95 <= 100 ms at 1,000,000 past operations and 20 changes per second.
 
-Files: `measure.mjs` (loader driver, reconciliation, timed runs, plans), `load.sql` (set-based synthetic history), `receipts/usg49-1m.json` (the receipt).
+Files: `measure.mjs` (loader driver, reconciliation, timed runs, plans), `load.sql` (set-based synthetic history), `receipts/usg49-1m.json` (the first run, 7f47ccd8e), `receipts/usg49-1m-final.json` (the run of the final code, 6f9be10d9).
 
 ## Reproduce
 
@@ -47,15 +47,19 @@ Throughput, paced at 20 changes per second for 60 s each (1,201 changes): typica
 
 ## Verdict
 
-The timed runs above are of commit 7f47ccd8e. They met the latency target (largest p95 of any change, under load: 40.9 ms; the worst-case operation total of 153.6 ms over 27 changes is not a target of the objective) and found the one read that was not bounded by key: the newest elapsed window.
+The timed runs above are of commit 7f47ccd8e. They found the one read not bounded by key, the newest elapsed window (seq scan and sort of every window of the account's elapsed limits).
 
-**Corrected.** `newestWindows` in `src/counting.ts` now reads each limit's newest window with one primary-key lookup (a lateral `order by starts_at desc limit 1` per limit, at most 32 per payer). Plan at 160,000 windows over 16 limits, the growth probe's largest case, on PostgreSQL 18.7 with the table's real primary key:
+**Corrected and re-measured.** `newestWindows` in `src/counting.ts` reads each limit's newest window with one primary-key lookup (lateral `order by starts_at desc limit 1`, at most 32 per payer). Plan at 160,000 windows over 16 limits: before, seq scan, hash join and external-merge sort, 160,000 rows, 99.9 ms; after, Index Only Scan Backward on the primary key, 1 row per limit, 0.115 ms.
 
-| Query | Plan | Rows read | Execution |
-| --- | --- | --- | --- |
-| before | Seq Scan, Hash Join, Sort (external merge, 5.3 MB on disk), Unique | 160,000 | 99.9 ms |
-| after | Nested Loop over the limit ids, Limit 1, Index Only Scan Backward on `usage_limit_window_pkey` | 16 (1 per limit) | 0.115 ms |
+Rerun on clean commit 6f9be10d9 (receipt `receipts/usg49-1m-final.json`, same load and machine, quiet): **met**.
 
-Every statement of opening, reserving, authorizing, settling and closing is now a key or key-range access whose row count is bounded by the limit and allocation bounds, so the objective is met by plan. The timed runs were not repeated after the correction (see NOT RUN).
+| Run | All changes p95 | Largest phase p95 |
+| --- | --- | --- |
+| Sequential, typical | — | settle 14.8 ms |
+| Sequential, worst case (8 allocations, 64 limits) | — | open 31.0 ms |
+| 20 changes per second for 60 s, typical (20.01/s achieved) | 11.4 ms | settle 14.7 ms |
+| 20 changes per second for 60 s, worst case (20.01/s achieved) | 22.2 ms | open 42.9 ms |
 
-NOT RUN: the timed runs after the newest-window correction; a lower-history comparison run (the 20,000-operation smoke run showed the same shape but is not recorded); live mode (USG-50 allows one open live operation); concurrent clients (the global lock serializes changes).
+Reconciliation of the load and after the runs: PASS. The timed plans show the newest-window read as an index scan on `usage_limit_window`'s primary key and no seq scan of a large table. The receipt's `newestWindowGrowth` section still times the old query text copied into `measure.mjs`; it documents the defect, not the shipped read.
+
+NOT RUN: a lower-history comparison run (the 20,000-operation smoke run showed the same shape but is not recorded); live mode (USG-50 allows one open live operation); concurrent clients (the global lock serializes changes).

@@ -54,7 +54,6 @@ Starting symbols: `financeTransaction`, `openOperation`, `authorizeAttempt`, `se
 - **Live serialization.** USG-50 is binding: one open live operation and one authorized, unsettled live attempt for all accounts, so one unknown live outcome stops all live spending until it is settled or resolved.
 - **Unknown outcome without an effect identity.** An attempt reported `unknown` with no provider effect identity cannot be looked up; an operator resolves it with evidence gathered by hand through `resolveAttempt`.
 - **One global lock.** All of Usage's changes serialize on advisory lock `714092631`.
-- **USG-49 timed after the last correction: not run.** At 1,000,000 past operations every change measured p95 ≤ 41 ms at 20 changes per second; the one read whose cost grew with history (the newest elapsed window) is now one primary-key lookup per limit, proved by its plan, not yet by a repeated timed run. Receipt: [USG-49 evidence](../../../work/open/usage-metering/implementation/usg-d02-02-usage-metering-core/prototypes/README.md).
 - **Production roles.** Database roles and grants for production are not selected; the runtime login's limits revoke is the only Usage-specific grant in the shipped migrations.
 
 ## Scripts

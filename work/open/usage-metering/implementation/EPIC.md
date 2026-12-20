@@ -22,8 +22,8 @@ Builds the [baselined USG-D02 increment](../PROPOSAL.md): the `(not built)` stat
 | [USG-D02-01](usg-d02-01-specification-tests/ISSUE.md) | Every new or changed statement has a specification test that fails today for its statement's reason                                 | test files of Usage, Story Play, Models, web admin                                                                                                                                                                                                                                                                    | the baseline                                                                                     |
 | [USG-D02-02](usg-d02-02-usage-metering-core/ISSUE.md) | Usage meters, limits, windows, allocations, reads and the migration are built; Usage's marks are removed                            | `packages/commerce/usage`; the metering migration, snapshot and journal in `packages/foundation/db`; `tools/db-migrations` registry, `schema-baseline.json`, `schema-registry-identity.test.ts`; `infra/development/admin-allowance-grants.sql`                                                                       | 01; Entitlements retirement on `main`                                                            |
 | [USG-D02-03](usg-d02-03-route-and-supplier/ISSUE.md)  | Story Play declares and reserves the derived route; the Worker refuses a supplier mismatch; Models transports report their supplier | the files its issue lists from three recorded greps, including Story Play `inspection/steps.ts`, which moves from joining Usage's table to `readOperation`                                                                                                                                                            | T01 (supplier binding): 01 and the Entitlements retirement. T02 (allocation and reservation): 02 |
-| USG-D02-04                                            | Admin reads any number of limits and paged spending; web admin renders them; Admin's start-up check covers the new tables           | `packages/domain/admin` (`accounts.ts`, `allowance.ts`, `schemas.ts`, `src/db/permissions.ts` and tests), `packages/web/admin`, `apps/web` control page                                                                                                                                                               | 02 (schema and grants land first; the permissions check tests against them)                      |
-| USG-D02-05                                            | Provisioning, recovery and admin end-to-end scripts use the new limit shape, allocations and the execution host                     | `infra/development/usage-operator.mjs` and its test, `reconcile-held-openrouter-generation.mjs`, `local-admin.e2e.mjs` (its Usage seeding already uses columns the schema no longer has, `task_namespace` and `lane_id`; 05 rewrites that seeding through Usage's public functions). `config.mjs` is read-only for 05 | 02                                                                                               |
+| [USG-D02-04](usg-d02-04-admin-usage-read/ISSUE.md)    | Admin reads any number of limits and paged spending; web admin renders them; Admin's start-up check covers the new tables           | `packages/domain/admin` (`accounts.ts`, `allowance.ts`, `schemas.ts`, `src/db/permissions.ts` and tests), `packages/web/admin`, `apps/web` control page                                                                                                                                                               | 02 (schema and grants land first; the permissions check tests against them)                      |
+| [USG-D02-05](usg-d02-05-operator-scripts/ISSUE.md)    | Provisioning, recovery and admin end-to-end scripts use the new limit shape, allocations and the execution host                     | `infra/development/usage-operator.mjs` and its test, `reconcile-held-openrouter-generation.mjs`, `local-admin.e2e.mjs` (its Usage seeding already uses columns the schema no longer has, `task_namespace` and `lane_id`; 05 rewrites that seeding through Usage's public functions). `config.mjs` is read-only for 05 | 02                                                                                               |
 
 03 T02, 04 and 05 run in parallel after 02; their paths are disjoint. 03 T01 may start as soon as the Entitlements retirement is on `main`, in parallel with 02.
 
@@ -54,6 +54,10 @@ Builds the [baselined USG-D02 increment](../PROPOSAL.md): the `(not built)` stat
 
 Each expected-failure mark names the issue that removes it; an unexpected pass is a failure to investigate, not a success.
 
+- **`readPlatformLimits` (construction, 2026-12-20).** Provisioning needs the platform's limits before any account exists; without a platform read, `usage-operator.mjs` read them through an arbitrary account. Usage provides the read (USG-36, USG-53) rather than the consumer working around the provider; specification test in `spec-limits`. Built-result review 01 M01.
+- **One commit for 02 to 05.** The commit hook builds every unit `tools/db-migrations` imports, so Usage's interface change could not be committed without its consumers; the issues were built in parallel worktrees and land as 7f47ccd8e (review 01 L07).
+- **Provider query not run.** The owner authorized no inspection of an existing database; the mapping stays frozen and the migration's stop is the guard.
+
 ## Coexistence
 
 None beyond the epic branch. 02 replaces `usage_total` and `totals.ts` in the same change; consumers compile against the new surface in 03 to 05 on the epic branch, which is not joined to `main` until all pass.
@@ -61,3 +65,19 @@ None beyond the epic branch. 02 replaces `usage_total` and `totals.ts` in the sa
 ## Acceptance and remaining obligations
 
 Recorded here as each issue joins. Nothing is accepted yet.
+
+[Built-result review 01](../reviews/built-result-review-01.md): Approved with conditions (no Critical or High).
+
+Owed before epic acceptance:
+
+- `test:admin:e2e` and the scripted `pnpm dev:play` journey through Admin, on a stack whose database is new (an existing local database is never migrated without the owner).
+- The durable (Temporal) Story Play suite on the joined tree.
+
+Follow-ups after acceptance, each its own maintenance change:
+
+- Story Play inspection reads a whole operation per attempt for one figure; Usage offers a light read (review M03).
+- Usage tidying when next touched: one route-key helper, `clockTime` beside admission, unexported file-local types (review M04).
+- Admin's `retired` receipt case: `setLimit` returns `'set' | 'existing'` only (L01).
+- `scope_key` with `COLLATE "C"`, and one owner of its encoding (L03); `calendar.ts` missing column and `limits.ts` null checks (L05); the route file error names a missing `supplier` (L06).
+
+Owner decision reported, not built: a persisted `configuration_fault` reason for `route_mismatch` instead of `model_failure` plus a log line (review L02; a Story Play contract value and migration).
