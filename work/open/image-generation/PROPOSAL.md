@@ -70,6 +70,8 @@ The Workflow is keyed by the illustration id (`illustration/<id>`), so a duplica
 
 ## Alternatives
 
+- **The funded image job in its own package, or in `@offscreen/model-execution` (reviewed 2026-12-20, not chosen for now).** About 1,000 of the ~1,700 Story Play lines are the funded job, not story logic; but every step needs a story check under the same finance transaction (access and passage at authorization and send, the story lock on every hold change, erasure at publication and on every failure), so a split needs five hooks called under locks (+250 to 350 lines), gives up the database-enforced one-live-illustration-per-passage rule, and has no second consumer. The illustration code is one feature folder, `packages/domain/story-play/src/illustrations/`. Moving the job into `@offscreen/model-execution` once it is on main stays an owner option, and is cheap only until `0029_story_illustration` reaches main.
+
 - **fal webhooks instead of polling.** Rejected for the first slice: it needs a public authenticated endpoint and signature verification, and still needs polling for a lost webhook. Polling with durable timers is the learning target.
 - **The official SDK with a guarded `fetch`.** Built first and replaced on the owner's challenge: keeping the SDK took a guard that defeated its retries and backup host through its internals. fal documents the three queue requests directly; plain `fetch` is the simpler standard.
 - **Settle live jobs from the pricing estimate or unit price × billable units.** Rejected: an estimate is not a charge ([distinct quantities](../../../docs/system/financial-integrity.md#invariants)) and account discounts make the product inexact.
