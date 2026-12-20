@@ -50,39 +50,39 @@ A codec and a store for versioned UTF-8 text. The codec, the root entry, is stor
 
 - **TV-25** `@offscreen/text-versioning`, its only export entry, exports at runtime `CHAIN_POLICY`, `CodecBusyError`, `CorruptContentError`, `MAX_TEXT_BYTES`, `acceptDelta`, `decodeChain`, `decodeFrom`, `deltaAllowed`, `digestOf`, `encodeDelta` and `encodeFull`, and nothing else; the types `Frame` and `ContentEncoding` are part of the contract.
 - **TV-45** Importing the root entry loads no database module; only `./store` and `./db` import `@offscreen/db` and `drizzle-orm` (inspection).
-- **TV-43** `@offscreen/text-versioning/store` exports at runtime exactly `eraseScope`, `liveTextsByDigest`, `prepareText`, `putTexts`, `readTexts` and `scopeErased`. `(not built)`
-- **TV-44** `@offscreen/text-versioning/db` exports at runtime exactly `storedText` and `textScope`. `(not built)`
+- **TV-43** `@offscreen/text-versioning/store` exports at runtime exactly `eraseScope`, `liveTextsByDigest`, `prepareText`, `putTexts`, `readTexts` and `scopeErased`.
+- **TV-44** `@offscreen/text-versioning/db` exports at runtime exactly `storedText` and `textScope`.
 
 ### Stored texts
 
 Constrained by [data integrity](../../../docs/system/data-integrity.md#invariants) and [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#erasure). Every store operation runs on the executor or transaction the caller gives it and opens, commits or rolls back nothing itself.
 
-- **TV-26** A stored text has an id the store mints. It belongs to exactly one scope, an id its consumer names (a story for Story Play, a collection for Document Collections), and its id, scope, digest and size never change. `(not built)`
-- **TV-27** A caller of `putTexts` or `eraseScope` holds, in the same transaction, a lock that serializes every write and erasure of that scope. Story Play's story lock and Document Collections' collection lock are those locks. The store's bounds (TV-29) and its erased check (TV-30) rely on it, and the store takes no lock that serializes writers. (inspection) `(not built)`
-- **TV-28** `prepareText(text, base?)` does no database work, so a caller can run it before taking its lock; a caller that learns the delta base only under its lock (Document Collections, after its version check) runs it there. It returns the text's digest, its full frame and, given a base text and that base's id, a delta frame against it. For an invalid or over-limit text or base it throws `RangeError` (TV-5). `(not built)`
-- **TV-29** `putTexts` stores each prepared text in its scope, creating the scope if needed, and returns the new ids in input order. It keeps a prepared delta only when the base is a live text of the same scope with the prepared base digest and `deltaAllowed` and `acceptDelta` admit it, counting dependents added earlier in the same call; otherwise it stores the full frame. A write never fails because a delta is refused. `(not built)`
-- **TV-30** When the scope is erased, `putTexts` stores every given text already erased, with no frame and no base, and reports the scope as erased. `(not built)`
-- **TV-31** `readTexts` gives each requested id of the scope exactly one state: `present` with the exact text, which may be empty; `erased`; `missing` when the scope holds no text of that id, including an id of another scope; or `corrupt` when its chain is broken, starts with a delta, is longer than 33 rows or does not decode to its digest (TV-10, TV-23). It never returns a partial or repaired text. When codec capacity is exhausted it throws `CodecBusyError` and returns nothing. `(not built)`
-- **TV-32** `readTexts` follows every chain the store has ever admitted: up to 32 deltas above a root, the deepest the chain policy allows now or allowed earlier. `(not built)`
-- **TV-33** `liveTextsByDigest` gives, for each digest, the live text of the scope with that digest that was stored first (by creation, then id), and nothing for a digest with no live text. `(not built)`
-- **TV-34** `scopeErased` reports whether the scope is erased. A scope never written is not erased. `(not built)`
-- **TV-35** `eraseScope` marks the scope erased, creating it if needed, then removes the frame and base of every text in it; id, scope, digest, size and the erased state remain. Erasing an erased scope succeeds and changes nothing. It does no codec work. `(not built)`
+- **TV-26** A stored text has an id the store mints. It belongs to exactly one scope, an id its consumer names (a story for Story Play, a collection for Document Collections), and its id, scope, digest and size never change.
+- **TV-27** A caller of `putTexts` or `eraseScope` holds, in the same transaction, a lock that serializes every write and erasure of that scope. Story Play's story lock and Document Collections' collection lock are those locks. The store's bounds (TV-29) and its erased check (TV-30) rely on it, and the store takes no lock that serializes writers. (inspection)
+- **TV-28** `prepareText(text, base?)` does no database work, so a caller can run it before taking its lock; a caller that learns the delta base only under its lock (Document Collections, after its version check) runs it there. It returns the text's digest, its full frame and, given a base text and that base's id, a delta frame against it. For an invalid or over-limit text or base it throws `RangeError` (TV-5).
+- **TV-29** `putTexts` stores each prepared text in its scope, creating the scope if needed, and returns the new ids in input order. It keeps a prepared delta only when the base is a live text of the same scope with the prepared base digest and `deltaAllowed` and `acceptDelta` admit it, counting dependents added earlier in the same call; otherwise it stores the full frame. A write never fails because a delta is refused.
+- **TV-30** When the scope is erased, `putTexts` stores every given text already erased, with no frame and no base, and reports the scope as erased.
+- **TV-31** `readTexts` gives each requested id of the scope exactly one state: `present` with the exact text, which may be empty; `erased`; `missing` when the scope holds no text of that id, including an id of another scope; or `corrupt` when its chain is broken, starts with a delta, is longer than 33 rows or does not decode to its digest (TV-10, TV-23). It never returns a partial or repaired text. When codec capacity is exhausted it throws `CodecBusyError` and returns nothing.
+- **TV-32** `readTexts` follows every chain the store has ever admitted: up to 32 deltas above a root, the deepest the chain policy allows now or allowed earlier.
+- **TV-33** `liveTextsByDigest` gives, for each digest, the live text of the scope with that digest that was stored first (by creation, then id), and nothing for a digest with no live text.
+- **TV-34** `scopeErased` reports whether the scope is erased. A scope never written is not erased.
+- **TV-35** `eraseScope` marks the scope erased, creating it if needed, then removes the frame and base of every text in it; id, scope, digest, size and the erased state remain. Erasing an erased scope succeeds and changes nothing. It does no codec work.
 
 ## Owned data
 
-The store is the authority for scopes and stored texts. The schema is `src/store/tables.ts` and the migrations of [`@offscreen/db`](../db/REQUIREMENTS.md). `(not built)`
+The store is the authority for scopes and stored texts. The schema is `src/store/tables.ts` and the migrations of [`@offscreen/db`](../db/REQUIREMENTS.md).
 
-- **TV-36** Every delta base, and every consumer reference to a stored text, is a foreign key that includes the scope, so PostgreSQL refuses a reference to a text of another scope. `(not built)`
-- **TV-37** PostgreSQL admits only these changes, whichever role issues them. A live text may become erased (frame and base removed, every other column unchanged). An erased text admits no change. A scope's erased mark is set once and never cleared. A live text is never inserted into an erased scope, even by a writer that holds no lock. `(not built)`
-- **TV-38** The application runtime role cannot delete or truncate scopes or stored texts. `(not built)`
+- **TV-36** Every delta base, and every consumer reference to a stored text, is a foreign key that includes the scope, so PostgreSQL refuses a reference to a text of another scope.
+- **TV-37** PostgreSQL admits only these changes, whichever role issues them. A live text may become erased (frame and base removed, every other column unchanged). An erased text admits no change. A scope's erased mark is set once and never cleared. A live text is never inserted into an erased scope, even by a writer that holds no lock.
+- **TV-38** The application runtime role cannot delete or truncate scopes or stored texts.
 - **TV-39** Scopes and stored texts are kept for their consumer's lifetime. Nothing is deleted; erasure follows [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#erasure). (inspection)
 
 ## Invariants
 
 - **TV-17** A returned text is exactly the text that was encoded: decoding never returns a text that failed digest verification, and never a partial text.
 - **TV-18** The codec performs no I/O and holds no state other than the admission limiter (inspection).
-- **TV-40** Erasure is never undone. No operation revives an erased text, gives its id to another text or returns its text, and digest reuse (TV-33) never returns it. `(not built)`
-- **TV-41** Nothing crosses a scope. No delta base, digest reuse or read reaches a text of another scope. `(not built)`
+- **TV-40** Erasure is never undone. No operation revives an erased text, gives its id to another text or returns its text, and digest reuse (TV-33) never returns it.
+- **TV-41** Nothing crosses a scope. No delta base, digest reuse or read reaches a text of another scope.
 - **TV-19** Changing the chain policy, the admission policy or the encoder's compression settings never changes the frame format and never makes a stored frame undecodable.
 - **TV-24** An encoding name, once written, keeps its meaning: a different payload format takes a new name, and decoding keeps accepting every name ever written.
 
@@ -92,7 +92,7 @@ The store is the authority for scopes and stored texts. The schema is `src/store
 - **TV-21** **Limit:** decoding never uses a window larger than 128 MiB (2^27). A frame that requires more fails as corrupt instead of allocating.
 - **Policy:** maximum chain depth, reconstruction cap, chain factor and dependents per base: `CHAIN_POLICY` in [`src/index.ts`](src/index.ts). A consumer may pass its own policy.
 - **Policy:** admission threshold, permits and queue length: `DEFAULT_ADMISSION` in [`src/admission.ts`](src/admission.ts).
-- **TV-42** **Limit:** `readTexts` reads at most 33 rows per chain and holds at most 64 MiB of decoded ancestors per call, and the number of database statements it issues does not grow with the number of ids. `(not built)`
+- **TV-42** **Limit:** `readTexts` reads at most 33 rows per chain and holds at most 64 MiB of decoded ancestors per call, and the number of database statements it issues does not grow with the number of ids.
 
 ## Best effort
 
