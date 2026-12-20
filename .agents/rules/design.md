@@ -11,14 +11,15 @@ Routine work under settled requirements and architecture needs none of this beyo
 1. **Read the current requirement sets** of the affected boundaries: product, system and component. The affected boundaries include every unit the change consumes and every consumer of an interface it changes.
 2. **State the target requirement set:** what is added, changed and removed, and what is explicitly out of scope, each at its strength.
 3. **Settle consequential ambiguities** with their owner before designing on top of them.
-4. **Design the simplest sufficient mechanism for the target set,** starting from the [standard solution](#start-from-the-standard-solution) and the credible alternatives. Inherited machinery is not a constraint.
-5. **Compare it with the existing implementation:** what already meets the target, what is missing, what contradicts it and what no longer needs to exist.
-6. **Plan the transition:** retain, remove, modify and add. Preserve data, external contracts, permissions, financial integrity and any compatibility the move itself needs.
-7. **Baseline the accepted requirements** in their maintained specifications before the work is Ready. A requirement that exists only in a design proposal blocks construction.
-8. **Build, verify and review** completeness and necessity independently.
-9. **Reconcile status and evidence after construction.** That record describes what was built and proved; it does not establish the requirement.
+4. **Allocate each responsibility to its owning unit** and have the allocation independently reviewed ([responsibility allocation](architecture-boundaries.md#responsibility-allocation--before-anything-is-specified)). The target requirement set is written into the owners this step chooses, never into the unit the request arrived through by default.
+5. **Design the simplest sufficient mechanism for the target set,** starting from the [standard solution](#start-from-the-standard-solution) and the credible alternatives. Inherited machinery is not a constraint.
+6. **Compare it with the existing implementation:** what already meets the target, what is missing, what contradicts it and what no longer needs to exist.
+7. **Plan the transition:** retain, remove, modify and add. Preserve data, external contracts, permissions, financial integrity and any compatibility the move itself needs.
+8. **Baseline the accepted requirements** in their maintained specifications before the work is Ready. A requirement that exists only in a design proposal blocks construction.
+9. **Build, verify and review** completeness and necessity independently.
+10. **Reconcile status and evidence after construction.** That record describes what was built and proved; it does not establish the requirement.
 
-Steps 2 to 4 iterate ([Twin Peaks](../../WORKFLOW.md#the-lifecycle)): sketching a design is how a vague requirement becomes precise, and a design can show that a requirement is infeasible or costs more than it is worth. Iterate until both are stable, then baseline. Discovery may read source, consumers and operational evidence; it must keep required intent, implemented behavior and demonstrated qualification apart. What is forbidden is deriving the target from inherited mechanisms: do not promote existing behavior into a requirement because it exists, and do not drop a real requirement, or an intended capability that nothing uses yet, so that its implementation can go. Clean-slate thinking is not permission to delete source or data.
+Steps 2 to 5 iterate ([Twin Peaks](../../WORKFLOW.md#the-lifecycle)): sketching a design is how a vague requirement becomes precise, and a design can show that a requirement is infeasible or costs more than it is worth. Iterate until both are stable, then baseline. Discovery may read source, consumers and operational evidence; it must keep required intent, implemented behavior and demonstrated qualification apart. What is forbidden is deriving the target from inherited mechanisms: do not promote existing behavior into a requirement because it exists, and do not drop a real requirement, or an intended capability that nothing uses yet, so that its implementation can go. Clean-slate thinking is not permission to delete source or data.
 
 | Work                                   | Starting point                                                                           |
 | -------------------------------------- | ---------------------------------------------------------------------------------------- |
@@ -125,7 +126,7 @@ When a consequential decision depends on uncertain behavior of an SDK, database,
 
 Architecturally significant work needs all of these before any planning or construction of the affected scope:
 
-1. a coherent increment with its target requirement set, real alternatives, a requirement behind each mechanism, the final shape and what disappears;
+1. a coherent increment with its target requirement set, a reviewed [allocation table](architecture-boundaries.md#responsibility-allocation--before-anything-is-specified), real alternatives, a requirement behind each mechanism, the final shape and what disappears;
 2. prototypes where behavior was uncertain, and settled interface, lifecycle, security, state and failure contracts, with a feasible verification plan;
 3. an integration and cutover map: consumers, compatibility, authority, retained, replaced and retired state, rollback or refusal;
 4. a passed [self-review](#self-review) and an [independent design review](#independent-design-review) of the exact candidate;

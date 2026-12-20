@@ -22,7 +22,7 @@ Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction; it state
 
 | Rule                                                       | Owns                                                                              |
 | ---------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| [architecture-boundaries](rules/architecture-boundaries.md) | The laws for apps (`web`, `api`, `worker`) and package shape                     |
+| [architecture-boundaries](rules/architecture-boundaries.md) | Responsibility allocation and its gate, the laws for apps (`web`, `api`, `worker`) and package shape |
 | [code-quality](rules/code-quality.md)                      | TypeScript, tests, dependencies, conventions and the structure gate               |
 | [stack-web](rules/stack-web.md), [stack-data](rules/stack-data.md), [stack-server](rules/stack-server.md) | Stack conventions by kind of work |
 | [design](rules/design.md)                                  | Requirements analysis, design, prototypes and design review                       |

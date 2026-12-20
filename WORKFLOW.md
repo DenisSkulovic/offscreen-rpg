@@ -89,7 +89,7 @@ Tailoring chooses the rigor from risk, novelty, uncertainty, blast radius and co
 | **2. Evolutionary**                | The work changes a subsystem within the accepted architecture: component requirements change, a package is reorganized, tooling or observability is extended                                                         | Update the affected requirements first. A short design note only where it records a real decision; an epic only where several issues help. Proportionate review of the changed boundaries                                                     |
 | **3. Architecturally significant** | New durable state authority, a new trust or external boundary, money or provider spend, distributed consistency, complex migration, a major redesign: work that touches **architecturally significant requirements** | A design proposal with real alternatives, prototypes where behavior is uncertain, self-review, an **independent design review**, owner approval of the baseline, ADRs. Then planning, a plan review, an epic and a review of the built result |
 
-Routine work that uncovers a consequential product, authority, transaction, migration, security, financial or durability question stops and moves to the level that question needs.
+At every level, a change that adds or moves a responsibility gets its [allocation](.agents/rules/architecture-boundaries.md#responsibility-allocation--before-anything-is-specified) independently reviewed before its requirements are written. Routine work that uncovers a consequential product, authority, transaction, migration, security, financial or durability question stops and moves to the level that question needs.
 
 ## Artifacts
 

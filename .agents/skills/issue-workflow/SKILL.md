@@ -14,6 +14,7 @@ One issue is one independently mergeable, verifiable outcome ([work items](../..
 
 2. **Write the issue record.**
    - Copy the [issue record template](assets/issue-record.md) to `ISSUE.md` in the issue's own folder ([layout](../../../work/README.md#layout)): inside its epic or other parent, or directly under `work/open/` when it stands alone.
+   - When the issue adds or moves a responsibility, write its [allocation table](../../rules/architecture-boundaries.md#responsibility-allocation--before-anything-is-specified) and get it independently reviewed before writing any requirement.
    - For delegated or multi-part work, follow [planning](../../references/planning.md): source investigation, mechanism map, dependencies, verification plan, [subtasks](../../references/planning.md#subtasks).
    - Get a [plan review](../../rules/review-policy.md#plan-review) when the rigor level requires one. The issue is Ready when it meets the [Definition of Ready](../../../WORKFLOW.md#work-items).
 

@@ -41,7 +41,7 @@ Before writing subtasks, name the current requirements and the target delta, or 
 - **Retain:** it already meets a target requirement. Name the requirement, consumer, protected capability or necessary boundary.
 - **Remove:** it serves no target requirement: superseded code, duplicated state, unnecessary interfaces, unconsumed generality, obsolete tests. Keeping unnecessary machinery is what needs justification.
 - **Modify:** it serves a requirement but contradicts or misses part of it. State the final shape and the observable outcome.
-- **Add:** a required capability or guarantee nothing provides yet.
+- **Add:** a required capability or guarantee nothing provides yet, in the unit the reviewed [allocation table](../rules/architecture-boundaries.md#responsibility-allocation--before-anything-is-specified) names. A plan that adds a responsibility without one is not Ready.
 
 Every target requirement in scope ends up covered by a retained, modified or added mechanism, or is recorded as unverified with its verification owner.
 

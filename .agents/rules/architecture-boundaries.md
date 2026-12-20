@@ -1,6 +1,6 @@
 # Architecture boundaries | binding laws for apps and packages
 
-**Owns:** how agents enforce the architecture: finding severity, the engineering laws, the code-level shape of apps and packages, the standard-first procedure and the review checklist. **Does not own:** the architecture principles P1–P8 ([solution strategy](../../docs/architecture/solution-strategy.md#principles)), code-level craft ([code quality](code-quality.md)), or the package inventory ([packages/README](../../packages/README.md)).
+**Owns:** how agents enforce the architecture: finding severity, the engineering laws, responsibility allocation and its gate, the code-level shape of apps and packages, the standard-first procedure and the review checklist. **Does not own:** the architecture principles P1–P8 ([solution strategy](../../docs/architecture/solution-strategy.md#principles)), code-level craft ([code quality](code-quality.md)), or the package inventory ([packages/README](../../packages/README.md)).
 
 **Applies to every role that writes, plans, reviews or selects code work**: new files, new packages, new folders, new dependencies, new abstractions, and any edit that adds logic to an app. Load it before choosing where code lives. If a plan or diff conflicts with a law below, stop and report; do not rationalize.
 
@@ -64,6 +64,26 @@ The principle is [P1](../../docs/architecture/solution-strategy.md#p1-applicatio
 
 **Shape:** `main.ts` is the generic entrypoint and explicit workload-role switch; `roles/<role>` holds workload composition, distinct from transport hosting when that distinction is useful; `transports/<native-sdk>.ts` hosts one real native transport and keeps that SDK's types and lifecycle (no shared transport interface for symmetry; no empty transport files); `config/` for the compiled workload; `health.ts` or `health/` only when probes exist; `bootstrap.ts` and `lifecycle/` only when they hold real code; `test/`. Only real registered roles are selectable—no default role, no transport-only role, no plugin registry. No `services/`, `repositories/`, `entities/` or `business-logic/` directories.
 
+## Responsibility allocation | before anything is specified
+
+**Every new responsibility is allocated to its owning unit, and the allocation is independently reviewed, before its requirements are written into any unit and before any code.** A misplaced responsibility found after construction costs a redesign, a migration and a second review; found in the plan it costs a paragraph. A monorepo exists to give each responsibility one owner: allocation is the decision that makes that true.
+
+**When it applies:** at every [rigor level](../../WORKFLOW.md#rigor-levels), to any change that adds or moves a responsibility: new state or a table, a rule, a lifecycle, an external or provider effect, money, a workflow, a queue, a schedule, a retry, deadline or polling policy, a stored asset, or a change to any unit's **Owns** line. A defect fix or simplification that keeps every responsibility where it is needs no allocation.
+
+**The allocation.** Before writing requirements, list each responsibility the change introduces or touches, one row each, and give it an owner with evidence:
+
+1. **Name it by what it is, not by who asked for it.** "A funded asynchronous provider job with deadline, polling and disposal" is a responsibility; "the illustration feature" is a request.
+2. **Test it against each candidate's Owns and Does not own** in its requirement set ([component requirements](../skills/component-requirements/SKILL.md)). The owner is the unit whose stated purpose covers it, not the unit the request arrived through.
+3. **Apply the discriminating tests.** It belongs to a domain unit only if it states a fact or rule of that domain's own nouns (for Story Play: stories, passages, choices, participants, publication). It does not belong there when it would be copied by the next consumer of the same kind of work, when it can be described without the domain's nouns, or when it is a general mechanism (funded provider calls, queues and their drains, retries, deadlines, polling, scheduling, storage and disposal of assets, notification delivery, external protocols) that the domain merely uses.
+4. **A responsibility no unit owns gets an owner,** by extending a unit's Owns through its requirement set or by a new package, never by placing it in the nearest convenient consumer. Extending another unit is the normal case ([dependencies are not fixed](../../AGENTS.md#before-you-change-code-every-role)).
+5. **Split each request into its parts:** the domain unit keeps what is about its domain and reaches the general mechanism through that mechanism's interface (hooks, functions, events), as a consumer.
+
+Record the result as an **allocation table** in the design proposal, design note or issue plan: responsibility, owning unit, the Owns clause or new statement that covers it, and the rejected placements with one reason each.
+
+**The gate.** An independent reviewer who did not write the allocation runs the [architecture boundary review](../skills/architecture-boundary-review/SKILL.md) on the table before the requirements are baselined. A responsibility placed in a unit whose Owns does not cover it, a general mechanism inside a domain unit, or a missing allocation table for a change in scope is a **High** finding that blocks requirements, planning and construction of the affected scope. The same question is asked again at plan review and at the review of the built result ([what every review checks](review-policy.md#what-every-review-checks)).
+
+**Composition-heavy domain units attract misplacement.** A unit that composes the product's central journey, such as Story Play, is where every feature arrives first and where it is easiest to put everything. Additions to such a unit carry the burden of proof: each row placed there states which of the unit's own domain facts it is about.
+
 ## Packages | standard internal shape
 
 Workspaces live at `packages/<family>/<leaf>/` in one of six families (domain, ai, commerce, platform, foundation, **web**) with a unique `@offscreen/<name>` identity; a family directory is navigation and never a workspace. Start as one cohesive package; split only for a concrete dependency, runtime, security or ownership reason, never for symmetry (no automatic core/server/contracts/web quartet).
@@ -121,6 +141,8 @@ Screens and UI live in `packages/web/<leaf>/`, as packages **separate from the s
 ## Checklist for tech leads, developers and reviewers
 
 Answer each in the plan, handoff or review; any "no" is a finding.
+
+- Is there an allocation table for every responsibility the change adds or moves, with an independent boundary review before the requirements were written ([responsibility allocation](#responsibility-allocation--before-anything-is-specified))? Does each responsibility sit in the unit whose Owns covers it?
 
 - Does every changed app file only run, route, host, configure or compose, with the real logic in a package?
 - Does each new directory/package/file contain real code now, under a name from the fixed vocabulary?

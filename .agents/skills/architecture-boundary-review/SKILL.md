@@ -1,6 +1,6 @@
 ---
 name: architecture-boundary-review
-description: 'Use when a change moves responsibility between packages or apps, adds a package dependency, splits an oversized module or changes who owns some state, before proposing the refactor. Produces a small evidence-backed decision, not code. Not for reviewing a whole feature design (design-review).'
+description: "Use before the requirements of any change that adds or moves a responsibility are written (a feature, state, workflow, queue, provider effect or a unit's Owns), and when a change moves responsibility between packages, adds a package dependency, splits an oversized module or changes who owns some state. Produces a reviewed allocation table or a small evidence-backed decision, not code. Not for reviewing a whole feature design (design-review)."
 ---
 
 # Architecture boundary review
@@ -34,6 +34,10 @@ For a nontrivial change, review the needed section in [architecture decision spa
 - **Complexity:** Is the code hard to reason about because one module owns several independently changing responsibilities, or merely long due to cohesive schemas/tests? Count unrelated reasons-to-change and caller fanout, not lines alone.
 - **Operational cost:** Does a new abstraction require another service, another model read, more cross-package builds or recurring broad context discovery? What can existing operations support?
 - **Participant outcome:** Would the proposed refactor improve an actually tested flow, or are we optimizing infrastructure while the participant journey it serves is still not demonstrated?
+
+## Review an allocation table
+
+Before requirements are baselined, review the change's [allocation table](../../rules/architecture-boundaries.md#responsibility-allocation--before-anything-is-specified) as someone who did not write it. For each row, read the owning unit's Owns and Does not own and the rejected candidates', and apply the discriminating tests there. Derive the responsibility list yourself from the request before reading the author's rows, so a responsibility the author never named is found. Report each misplaced or missing row as a High finding with the owner it belongs to, and a verdict on the table. A table that places a general mechanism in a domain unit is never approved on the grounds that the other owner would need an interface change: changing that owner is the expected result.
 
 ## Produce a decision, not another system
 
