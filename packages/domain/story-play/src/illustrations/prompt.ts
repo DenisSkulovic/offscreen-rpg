@@ -1,5 +1,5 @@
 // An illustration's prompt: derived from the published passage's text when the job is prepared,
-// never stored, never from erased, missing or corrupt text (SP-214).
+// never stored, never from erased, missing or corrupt text (SP-216).
 import { and, eq } from 'drizzle-orm';
 import type { ImageGenerator, PreparedImageJob } from '@offscreen/images';
 import { storyPassage } from '../db/tables/progression.js';

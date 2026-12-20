@@ -371,7 +371,7 @@ export function illustrationGenerator(
   };
 }
 
-/** The scripted generator's price per megapixel; an illustration is one megapixel at most (SP-218). */
+/** The scripted generator's price per megapixel; an illustration is one megapixel at most (SP-220). */
 export const ILLUSTRATION_UNIT_PRICE_MICROUSD = 40_000;
 
 export interface ProvisionOptions {

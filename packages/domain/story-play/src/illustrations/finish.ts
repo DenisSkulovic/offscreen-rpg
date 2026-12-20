@@ -1,5 +1,5 @@
 // Reading a job's status, then the last Activity: settle its cost, store the image privately and
-// attach it to its passage, or fail (SP-212, SP-214). The provider's image URL is used here and
+// attach it to its passage, or fail (SP-214, SP-216). The provider's image URL is used here and
 // nowhere else: it never reaches Workflow history or the database.
 import { and, eq } from 'drizzle-orm';
 import { Context } from '@temporalio/activity';
@@ -37,7 +37,7 @@ const STATUS_KIND = {
   unavailable: 'waiting',
 } as const;
 
-/** One status read of the job; a read that did not answer is waiting, bounded by the deadline (SP-218). */
+/** One status read of the job; a read that did not answer is waiting, bounded by the deadline (SP-220). */
 export async function statusOf(
   deps: IllustrationActivityDeps,
   row: IllustrationRow | undefined,
@@ -143,7 +143,7 @@ async function find(
   }
 }
 
-/** The image's bytes are stored once; an object already there must be the same bytes (SP-214). */
+/** The image's bytes are stored once; an object already there must be the same bytes (SP-216). */
 async function store(
   deps: IllustrationActivityDeps,
   row: IllustrationRow,

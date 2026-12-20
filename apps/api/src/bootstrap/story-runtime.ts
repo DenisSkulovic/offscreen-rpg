@@ -138,7 +138,7 @@ function hintOf(redis: RedisClient) {
     );
 }
 
-/** Live generation stays disabled: the composer offers only the development generator (SP-209). */
+/** Live generation stays disabled: the composer offers only the development generator (SP-211). */
 function illustrationsOf(
   storage: ObjectStorage,
   client: Client,
@@ -148,7 +148,7 @@ function illustrationsOf(
   const start = startIllustrationWith(client, taskQueue);
   return {
     storage,
-    // A failed start is left to recovery (SP-219); only this fixed text is logged.
+    // A failed start is left to recovery (SP-221); only this fixed text is logged.
     startIllustration: (illustrationId: string) =>
       start(illustrationId).catch(() => {
         logger.warn('story play illustration start failed; left to recovery');

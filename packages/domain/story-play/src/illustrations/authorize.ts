@@ -1,4 +1,4 @@
-// Authorizing an illustration's job: reserve, then authorize under the story's lock (SP-212).
+// Authorizing an illustration's job: reserve, then authorize under the story's lock (SP-214).
 import { and, eq } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import type { ImageGenerator } from '@offscreen/images';
@@ -90,7 +90,7 @@ async function reserve(
   });
 }
 
-/** SP-212: play authority, a live story and the passage are checked in the finance transaction that authorizes. */
+/** SP-214: play authority, a live story and the passage are checked in the finance transaction that authorizes. */
 async function authorize(
   deps: IllustrationActivityDeps,
   row: IllustrationRow,

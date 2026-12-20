@@ -88,7 +88,7 @@ export interface Passage {
   readonly settings: Readonly<Record<string, unknown>>;
   readonly edition: number;
   readonly publishedAt: string;
-  /** SP-211: absent when the story's mode has no generator. */
+  /** SP-213: absent when the story's mode has no generator. */
   readonly illustration?:
     | { readonly state: 'none' | 'failed'; readonly maximum: Microusd }
     | { readonly state: 'pending' }

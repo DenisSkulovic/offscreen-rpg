@@ -1,5 +1,5 @@
 // What the illustration Activities share: the record, the one execution a job runs under, and
-// the one finance transaction shape that ends it (SP-212 to SP-214).
+// the one finance transaction shape that ends it (SP-214 to SP-216).
 import { and, eq } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
 import type { ChargeEvidence, ImageGenerator } from '@offscreen/images';
@@ -37,7 +37,7 @@ export type IllustrationStep =
   | {
       readonly next: 'poll';
       readonly pollMs: number;
-      /** When the job's time is up, in epoch milliseconds, from the record (SP-218). */
+      /** When the job's time is up, in epoch milliseconds, from the record (SP-220). */
       readonly untilMs: number;
     };
 
@@ -52,11 +52,11 @@ export type IllustrationStatus = { readonly kind: 'waiting' } | IllustrationEnd;
 export const END: IllustrationStep = { next: 'end' };
 export const SUBMIT: IllustrationStep = { next: 'submit' };
 
-/** SP-218: a job's time runs from its record, so a restart never extends it. */
+/** SP-220: a job's time runs from its record, so a restart never extends it. */
 export const untilOf = (row: IllustrationRow): number =>
   Date.parse(row.createdAt) + ILLUSTRATION_DEADLINE_MS;
 
-/** SP-212: how often a job is asked for its status. */
+/** SP-214: how often a job is asked for its status. */
 export const pollMsOf = (generator: ImageGenerator | undefined): number =>
   generator?.supplier === 'scripted' ? 2_000 : 5_000;
 
@@ -86,7 +86,7 @@ export async function loadRow(
   return row;
 }
 
-/** The generator of the story's mode (SP-209), or none. */
+/** The generator of the story's mode (SP-211), or none. */
 export async function generatorOf(
   deps: IllustrationActivityDeps,
   row: IllustrationRow,
@@ -126,7 +126,7 @@ export interface Job {
   readonly tx: Tx;
   readonly fin: FinanceLock;
   /**
-   * The illustration fails and its operation closes as failed. SP-216: a story erased meanwhile
+   * The illustration fails and its operation closes as failed. SP-218: a story erased meanwhile
    * leaves no record, whatever the failure: the job that closes the operation also deletes the row.
    */
   fail(ending: Ending): Promise<void>;
@@ -221,7 +221,7 @@ export async function inJob<T>(
   return value;
 }
 
-/** Tells the story's readers its illustration changed; a lost notice is only a refresh hint (SP-214). */
+/** Tells the story's readers its illustration changed; a lost notice is only a refresh hint (SP-216). */
 export async function announce(
   deps: IllustrationActivityDeps,
   storyId: string,
@@ -243,7 +243,7 @@ export async function endJob(
   return END;
 }
 
-/** A job whose submission is unknown stays held; the request id is reported when known (USG-24, SP-213). */
+/** A job whose submission is unknown stays held; the request id is reported when known (USG-24, SP-215). */
 export function unknownOutcome(requestId: string | null): Outcome {
   return requestId === null
     ? { kind: 'unknown' }
@@ -252,7 +252,7 @@ export function unknownOutcome(requestId: string | null): Outcome {
 
 /**
  * The job's outcome is not provable as unsent: its hold stays, with the id when known, and the
- * illustration fails, so no record is left without a way to finish (SP-213).
+ * illustration fails, so no record is left without a way to finish (SP-215).
  */
 export async function holdAndFail(
   deps: IllustrationActivityDeps,

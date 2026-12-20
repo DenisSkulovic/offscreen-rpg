@@ -1,5 +1,5 @@
-// Specification: asking for an illustration of a passage, SP-206 to SP-211 (VERIFICATION.md, Integration).
-// The workflow is tested in the durable specification; the image read and erasure (SP-215, SP-216) are here too.
+// Specification: asking for an illustration of a passage, SP-208 to SP-213 (VERIFICATION.md, Integration).
+// The workflow is tested in the durable specification; the image read and erasure (SP-217, SP-218) are here too.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
@@ -44,8 +44,8 @@ async function story(passages = 1) {
 const count = async (sql: string, params: unknown[]) =>
   Number((await h.rows<{ n: string }>(sql, params))[0]?.n);
 
-describe('SP-206 to SP-211 illustrations', () => {
-  it('SP-210 an admitted request opens one image operation capped at the quote and starts the workflow once', async () => {
+describe('SP-208 to SP-213 illustrations', () => {
+  it('SP-212 an admitted request opens one image operation capped at the quote and starts the workflow once', async () => {
     const { owner, storyId } = await story();
     const asked = granted(await ask(owner, storyId));
     assert.equal(asked.replayed, false);
@@ -74,7 +74,7 @@ describe('SP-206 to SP-211 illustrations', () => {
     ]);
   });
 
-  it('SP-207 a second request returns the live illustration and opens nothing', async () => {
+  it('SP-209 a second request returns the live illustration and opens nothing', async () => {
     const { owner, storyId } = await story();
     const first = granted(await ask(owner, storyId));
     const started = h.illustrationsStarted.length;
@@ -93,7 +93,7 @@ describe('SP-206 to SP-211 illustrations', () => {
     );
   });
 
-  it('SP-206 a non-participant and a reader without play capability are answered not_found', async () => {
+  it('SP-208 a non-participant and a reader without play capability are answered not_found', async () => {
     const { owner, storyId } = await story();
     const stranger = await h.participant();
     const reader = await h.addMember(storyId, owner, ['read']);
@@ -109,7 +109,7 @@ describe('SP-206 to SP-211 illustrations', () => {
     );
   });
 
-  it('SP-206 a passage that is not published is answered not_found, and a malformed request invalid_input', async () => {
+  it('SP-208 a passage that is not published is answered not_found, and a malformed request invalid_input', async () => {
     const { owner, storyId } = await story();
     assert.deepEqual(await ask(owner, storyId, 2), { refused: 'not_found' });
     assert.deepEqual(
@@ -118,7 +118,7 @@ describe('SP-206 to SP-211 illustrations', () => {
     );
   });
 
-  it('SP-208 a maximum other than the quote is refused with the current one', async () => {
+  it('SP-210 a maximum other than the quote is refused with the current one', async () => {
     const { owner, storyId } = await story();
     assert.deepEqual(await ask(owner, storyId, 1, '1'), {
       refused: 'maximum_changed',
@@ -133,13 +133,13 @@ describe('SP-206 to SP-211 illustrations', () => {
     );
   });
 
-  it('SP-206 an erased story is answered not_found', async () => {
+  it('SP-208 an erased story is answered not_found', async () => {
     const { owner, storyId } = await story();
     await h.play.eraseStory(storyId);
     assert.deepEqual(await ask(owner, storyId), { refused: 'not_found' });
   });
 
-  it('SP-211 the passage shows the offer, then pending; a reader sees no offer', async () => {
+  it('SP-213 the passage shows the offer, then pending; a reader sees no offer', async () => {
     const { owner, storyId } = await story();
     const reader = await h.addMember(storyId, owner, ['read']);
     const offered = granted(await h.play.readPassage(owner, storyId, 1));
@@ -189,7 +189,7 @@ async function shown(owner: Participant, storyId: string, passage = 1) {
   return { illustrationId, key };
 }
 
-describe('SP-215 reading the stored image', () => {
+describe('SP-217 reading the stored image', () => {
   it('a reader gets the stored bytes and content type of a shown illustration', async () => {
     const { owner, storyId } = await story();
     await shown(owner, storyId);
@@ -247,7 +247,7 @@ describe('SP-215 reading the stored image', () => {
   });
 });
 
-describe('SP-216 erasure of illustrations', () => {
+describe('SP-218 erasure of illustrations', () => {
   it('erasing the story deletes shown and failed records, answers the read not_found and keeps the bytes', async () => {
     const { owner, storyId } = await story(2);
     const { illustrationId: failed } = granted(await ask(owner, storyId, 2));
@@ -268,7 +268,7 @@ describe('SP-216 erasure of illustrations', () => {
     assert.deepEqual(await storage().get(key, 1 << 20), IMAGE);
   });
 
-  it('a pending record stays for its job to end, which deletes it (SP-214)', async () => {
+  it('a pending record stays for its job to end, which deletes it (SP-216)', async () => {
     const { owner, storyId } = await story();
     granted(await ask(owner, storyId));
     await h.play.eraseStory(storyId);
@@ -282,8 +282,8 @@ describe('SP-216 erasure of illustrations', () => {
   });
 });
 
-describe('SP-217 the illustration record', () => {
-  it('SP-217 holds only the record facts, no prompt or passage text', async () => {
+describe('SP-219 the illustration record', () => {
+  it('SP-219 holds only the record facts, no prompt or passage text', async () => {
     const columns = await h.rows<{ column_name: string }>(
       `select column_name from information_schema.columns
         where table_name = 'story_illustration' order by column_name`,
@@ -312,7 +312,7 @@ describe('SP-217 the illustration record', () => {
     );
   });
 
-  it("SP-217 the database keeps one live record per passage and refuses another story's passage", async () => {
+  it("SP-219 the database keeps one live record per passage and refuses another story's passage", async () => {
     const { owner, storyId } = await story();
     const first = granted(await ask(owner, storyId));
     await h.exec(

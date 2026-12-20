@@ -26,9 +26,9 @@ export interface RecoveryActivities {
 }
 
 /**
- * SP-219: a pending illustration is started again, oldest first up to the row limit. A running
+ * SP-221: a pending illustration is started again, oldest first up to the row limit. A running
  * Workflow is left alone and a lost start is made good; a restart sends nothing a second time
- * because the record guards the submission (SP-213).
+ * because the record guards the submission (SP-215).
  */
 async function recoverIllustrations(
   deps: RecoveryActivityDeps,

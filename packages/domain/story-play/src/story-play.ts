@@ -44,12 +44,12 @@ export interface StoryPlay {
   readStartOffer(actor: Actor, mode: unknown): Promise<Result<StartOffer>>;
   choose(actor: Actor, input: unknown): Promise<Result<Chosen>>;
   retry(actor: Actor, input: unknown): Promise<Result<Retried>>;
-  /** SP-206 to SP-210: asks for an illustration of a published passage. */
+  /** SP-208 to SP-212: asks for an illustration of a published passage. */
   requestIllustration(
     actor: Actor,
     input: unknown,
   ): Promise<Result<IllustrationRequested>>;
-  /** SP-215: the stored image of a shown illustration; every other case is `not_found`. */
+  /** SP-217: the stored image of a shown illustration; every other case is `not_found`. */
   readIllustration(
     actor: Actor,
     at: { storyId: string; passage: number },

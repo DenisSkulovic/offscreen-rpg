@@ -14,7 +14,7 @@ The story screen shows a passage's illustration below its text, quiet pending an
 ## Requirements
 
 - **Kind of change:** requirements change, baselined 2026-12-20 ([ILL-D01](../../PROPOSAL.md)); the web statements SPW-45 to SPW-48 are written with this issue.
-- **Requirements built to:** [reading and choosing: illustrations](../../../../../docs/product/experience/reading-and-choosing.md#illustrations), [accessibility](../../../../../docs/product/experience/reading-and-choosing.md#accessibility); Story Play SP-206 to SP-218 (the passage `illustration` field and the request command); [web requirements](../../../../../packages/web/story-play/REQUIREMENTS.md#reading-and-choosing).
+- **Requirements built to:** [reading and choosing: illustrations](../../../../../docs/product/experience/reading-and-choosing.md#illustrations), [accessibility](../../../../../docs/product/experience/reading-and-choosing.md#accessibility); Story Play SP-208 to SP-220 (the passage `illustration` field and the request command); [web requirements](../../../../../packages/web/story-play/REQUIREMENTS.md#reading-and-choosing).
 - **Contract with ILL-03:** `POST /api/stories/:storyId/passages/:number/illustration` with `{maximum}` answers 202; `GET` on the same path returns the image bytes (`Cache-Control: private, no-store`).
 - **Open questions:** none.
 

@@ -60,7 +60,7 @@ The record (`pending`, `shown` or `failed`, plus the job's submission state and 
 7. **Acquired.** The image is downloaded from its trusted URL, validated, and written with `putIfAbsent` under `illustrations/<illustration id>`; an object already there must have the same SHA-256.
 8. **Published.** Under the story's lock, the illustration is shown only when the story still exists and Usage reports the operation deliverable; publication closes the operation as delivered. Publication does not check the requester again. A blocked publication fails the illustration with its financial records kept and its image unpublished.
 
-Every ending has a terminal state: a job that cannot be read, has no attempt, or whose report Usage refuses fails the illustration, keeping the hold when its outcome is not provably unsent. A failure after erasure deletes the record whatever its reason (SP-216).
+Every ending has a terminal state: a job that cannot be read, has no attempt, or whose report Usage refuses fails the illustration, keeping the hold when its outcome is not provably unsent. A failure after erasure deletes the record whatever its reason (SP-218).
 
 The Workflow is keyed by the illustration id (`illustration/<id>`), so a duplicate start is refused by Temporal. Its arguments are the illustration id only, and its history carries only step results and charge evidence: no prompt, URL or bytes.
 

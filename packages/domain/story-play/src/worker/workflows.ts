@@ -87,7 +87,7 @@ export async function storyRecoveryWorkflow(): Promise<void> {
 }
 
 // Each Activity is one transaction or one provider call. A submit is never retried: a rerun
-// finds its recorded transition and sends nothing (SP-213).
+// finds its recorded transition and sends nothing (SP-215).
 const authorizing = proxyActivities<IllustrationActivities>({
   startToCloseTimeout: '2 minutes',
   retry: { maximumAttempts: 5, initialInterval: '2 seconds' },
@@ -105,7 +105,7 @@ const finishing = proxyActivities<IllustrationActivities>({
   retry: { maximumAttempts: 3, initialInterval: '2 seconds' },
 });
 
-/** SP-212, SP-213: authorize, submit once, poll on durable timers, then settle, store and publish. */
+/** SP-214, SP-215: authorize, submit once, poll on durable timers, then settle, store and publish. */
 export async function storyIllustrationWorkflow({
   illustrationId,
 }: {
@@ -121,7 +121,7 @@ export async function storyIllustrationWorkflow({
   if (submitted.next !== 'poll') {
     return;
   }
-  // SP-218: the job's time is up when its record says; each status read checks it, and this
+  // SP-220: the job's time is up when its record says; each status read checks it, and this
   // bound only stops a loop whose reads keep failing.
   let end: IllustrationEnd = { kind: 'timeout' };
   while (Date.now() < submitted.untilMs) {

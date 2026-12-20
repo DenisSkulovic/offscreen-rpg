@@ -83,7 +83,7 @@ export interface StoryPlayEnvironment {
   readonly startAttempt: (attemptId: string) => Promise<void>;
   readonly notify: (storyId: string) => void | Promise<void>;
   readonly changes?: ChangeHub;
-  /** Where illustrations are offered: their storage and start. The generators are the composer's (SP-209). */
+  /** Where illustrations are offered: their storage and start. The generators are the composer's (SP-211). */
   readonly illustrations?: Omit<
     NonNullable<StoryPlayConfig['illustrations']>,
     'generators'
@@ -91,7 +91,7 @@ export interface StoryPlayEnvironment {
   readonly clock?: () => Date;
 }
 
-/** SP-209: development offers a scripted generator for the scripted mode; live illustrations are disabled. */
+/** SP-211: development offers a scripted generator for the scripted mode; live illustrations are disabled. */
 function illustrationGenerators(
   deployment: StoryPlayEnvironment['deployment'],
 ): NonNullable<StoryPlayConfig['illustrations']>['generators'] {

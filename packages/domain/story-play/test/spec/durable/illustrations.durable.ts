@@ -1,4 +1,4 @@
-// Specification: the illustration workflow through the real Workflows, SP-212 to SP-214
+// Specification: the illustration workflow through the real Workflows, SP-214 to SP-216
 // (VERIFICATION.md, Durable). Each case provisions its own generator script.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -92,7 +92,7 @@ async function stored(storage: ObjectStorage, illustrationId: string) {
   }
 }
 
-/** Waits until the illustration's record is deleted (SP-216). */
+/** Waits until the illustration's record is deleted (SP-218). */
 async function awaitDeleted(h: DurableHarness, illustrationId: string) {
   const until = Date.now() + 30_000;
   for (;;) {
@@ -108,7 +108,7 @@ async function awaitDeleted(h: DurableHarness, illustrationId: string) {
   }
 }
 
-/** Makes the record look as old as it is when only `leftMs` of the job's time remain (SP-218). */
+/** Makes the record look as old as it is when only `leftMs` of the job's time remain (SP-220). */
 async function leaveOnly(
   h: DurableHarness,
   illustrationId: string,
@@ -138,8 +138,8 @@ async function awaitAccepted(h: DurableHarness, illustrationId: string) {
   }
 }
 
-describe('SP-212 to SP-214 the illustration workflow', () => {
-  it('SP-212 SP-214 a scripted success is stored, shown, settled as charged and closed delivered', async () => {
+describe('SP-214 to SP-216 the illustration workflow', () => {
+  it('SP-214 SP-216 a scripted success is stored, shown, settled as charged and closed delivered', async () => {
     await withCase(
       {},
       async ({ h, generator, storyId, illustrationId, storage }) => {
@@ -174,7 +174,7 @@ describe('SP-212 to SP-214 the illustration workflow', () => {
     );
   });
 
-  it('SP-213 a duplicate workflow start and a rerun submit exactly one job', async () => {
+  it('SP-215 a duplicate workflow start and a rerun submit exactly one job', async () => {
     await withCase({}, async ({ h, generator, illustrationId }) => {
       await Promise.all([
         h.startIllustration(illustrationId),
@@ -190,7 +190,7 @@ describe('SP-212 to SP-214 the illustration workflow', () => {
   });
 
   for (const submit of ['lost', 'lost_with_id'] as const) {
-    it(`SP-213 a lost submit response (${submit}) is never sent again: the hold stays and the illustration fails`, async () => {
+    it(`SP-215 a lost submit response (${submit}) is never sent again: the hold stays and the illustration fails`, async () => {
       await withCase({ submit }, async ({ h, generator, illustrationId }) => {
         await h.startIllustration(illustrationId);
         const done = await h.awaitIllustration(illustrationId);
@@ -214,7 +214,7 @@ describe('SP-212 to SP-214 the illustration workflow', () => {
     });
   }
 
-  it('SP-212 a provider failure with exact zero cost settles as not charged and fails', async () => {
+  it('SP-214 a provider failure with exact zero cost settles as not charged and fails', async () => {
     await withCase(
       { result: 'failure' },
       async ({ h, illustrationId, storage }) => {
@@ -231,7 +231,7 @@ describe('SP-212 to SP-214 the illustration workflow', () => {
     );
   });
 
-  it('SP-214 an expired result fails with the hold kept and publishes nothing', async () => {
+  it('SP-216 an expired result fails with the hold kept and publishes nothing', async () => {
     await withCase(
       { result: 'expired' },
       async ({ h, illustrationId, storage }) => {
@@ -247,7 +247,7 @@ describe('SP-212 to SP-214 the illustration workflow', () => {
     );
   });
 
-  it('SP-214 an invalid image fails after settling the charge and publishes nothing', async () => {
+  it('SP-216 an invalid image fails after settling the charge and publishes nothing', async () => {
     await withCase(
       { image: 'invalid' },
       async ({ h, illustrationId, storage }) => {
@@ -264,7 +264,7 @@ describe('SP-212 to SP-214 the illustration workflow', () => {
     );
   });
 
-  it('SP-214 a flagged image is charged and never stored or shown: the illustration fails image_flagged', async () => {
+  it('SP-216 a flagged image is charged and never stored or shown: the illustration fails image_flagged', async () => {
     await withCase(
       { result: 'flagged' },
       async ({ h, illustrationId, storage }) => {
@@ -282,7 +282,7 @@ describe('SP-212 to SP-214 the illustration workflow', () => {
     );
   });
 
-  it('SP-204 SP-214 SP-216 a story erased before the job finishes stores nothing, closes its operation failed and leaves no record', async () => {
+  it('SP-204 SP-216 SP-218 a story erased before the job finishes stores nothing, closes its operation failed and leaves no record', async () => {
     await withCase(
       { delayMs: 3000 },
       async ({ h, storyId, illustrationId, storage }) => {
@@ -301,7 +301,7 @@ describe('SP-212 to SP-214 the illustration workflow', () => {
     );
   });
 
-  it('SP-216 a story erased before the job ends by a provider failure leaves no record', async () => {
+  it('SP-218 a story erased before the job ends by a provider failure leaves no record', async () => {
     await withCase(
       { delayMs: 2000, result: 'failure' },
       async ({ h, storyId, illustrationId }) => {
@@ -319,7 +319,7 @@ describe('SP-212 to SP-214 the illustration workflow', () => {
     );
   });
 
-  it('SP-216 SP-218 a story erased before the job reaches its deadline leaves no record', async () => {
+  it('SP-218 SP-220 a story erased before the job reaches its deadline leaves no record', async () => {
     await withCase(
       { delayMs: 120_000 },
       async ({ h, storyId, illustrationId }) => {
@@ -332,7 +332,7 @@ describe('SP-212 to SP-214 the illustration workflow', () => {
     );
   });
 
-  it('SP-213 a job left at sending when the workflow restarts is never sent again: the hold stays and the illustration fails', async () => {
+  it('SP-215 a job left at sending when the workflow restarts is never sent again: the hold stays and the illustration fails', async () => {
     let attempts = 0;
     const base = illustrationGenerator();
     const crashing = {
@@ -383,7 +383,7 @@ describe('SP-212 to SP-214 the illustration workflow', () => {
     }
   });
 
-  it('SP-218 a completion later than the deadline settles unknown with the request id and publishes nothing', async () => {
+  it('SP-220 a completion later than the deadline settles unknown with the request id and publishes nothing', async () => {
     await withCase(
       { delayMs: 120_000 },
       async ({ h, illustrationId, storage }) => {
@@ -404,7 +404,7 @@ describe('SP-212 to SP-214 the illustration workflow', () => {
     );
   });
 
-  it('SP-218 a job with less than its send margin left is never sent: the attempt is released and nothing is spent', async () => {
+  it('SP-220 a job with less than its send margin left is never sent: the attempt is released and nothing is spent', async () => {
     await withCase({}, async ({ h, illustrationId, generator }) => {
       await leaveOnly(h, illustrationId, 60_000);
       await h.startIllustration(illustrationId);
@@ -419,7 +419,7 @@ describe('SP-212 to SP-214 the illustration workflow', () => {
     });
   });
 
-  it('SP-212 a requester who lost the play capability before authorization is refused: nothing is spent', async () => {
+  it('SP-214 a requester who lost the play capability before authorization is refused: nothing is spent', async () => {
     const generator = illustrationGenerator();
     const h = await provisionDurable({ illustrations: { generator } });
     try {
@@ -448,7 +448,7 @@ describe('SP-212 to SP-214 the illustration workflow', () => {
     }
   });
 
-  it('SP-219 recovery starts a pending illustration whose start was lost, and a running one is left alone', async () => {
+  it('SP-221 recovery starts a pending illustration whose start was lost, and a running one is left alone', async () => {
     await withCase({}, async ({ h, generator, illustrationId }) => {
       // The request committed and the host's start was lost: nothing runs the record.
       await h.runRecovery();
@@ -460,7 +460,7 @@ describe('SP-212 to SP-214 the illustration workflow', () => {
     });
   });
 
-  it('SP-211 reading and choosing work while an illustration is pending', async () => {
+  it('SP-213 reading and choosing work while an illustration is pending', async () => {
     await withCase(
       { delayMs: 4000 },
       async ({ h, owner, storyId, illustrationId }) => {

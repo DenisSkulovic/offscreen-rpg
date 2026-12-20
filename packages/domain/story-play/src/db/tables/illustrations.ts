@@ -23,7 +23,7 @@ export const ILLUSTRATION_SUBMISSIONS = [
 ] as const;
 
 /**
- * One illustration of a published passage and the job that makes it (SP-217). The prompt
+ * One illustration of a published passage and the job that makes it (SP-219). The prompt
  * is not stored: it is derived from the passage text when the job is prepared.
  */
 export const storyIllustration = pgTable(

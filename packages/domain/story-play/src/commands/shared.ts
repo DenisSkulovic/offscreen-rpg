@@ -35,7 +35,7 @@ export interface StoryPlayConfig {
   notify(storyId: string): void | Promise<void>;
   /** Development only: told of every notice, as the subscribers are (SP-148). */
   readonly changes?: ChangeHub;
-  /** SP-209: absent where illustrations are not offered; a mode without a generator offers none. */
+  /** SP-211: absent where illustrations are not offered; a mode without a generator offers none. */
   readonly illustrations?: {
     readonly generators: Readonly<Partial<Record<Mode, ImageGenerator>>>;
     readonly storage: ObjectStorage;

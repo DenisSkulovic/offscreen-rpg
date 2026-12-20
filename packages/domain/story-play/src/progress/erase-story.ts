@@ -15,7 +15,7 @@ const nonFinal = sql.raw(
  * and fails every other non-final attempt as `cancelled`. The Usage operations are not touched,
  * so settlement stays possible.
  *
- * SP-216: the story's shown and failed illustration records, which are derived copies, are
+ * SP-218: the story's shown and failed illustration records, which are derived copies, are
  * deleted; the stored bytes are not. A pending one stays until its job meets the erasure, ends
  * and deletes itself, because only that job can close its funded operation.
  */

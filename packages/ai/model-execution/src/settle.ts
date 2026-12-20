@@ -7,7 +7,6 @@ import {
   settleAttempt,
   type FinanceLock,
   type Outcome,
-  type Settled,
 } from '@offscreen/usage/composition';
 import {
   prepareText,
@@ -39,16 +38,6 @@ function outcomesOf(outcome: StepOutcome): Outcome[] {
   return ids.length === 0
     ? [{ kind: 'unknown' }]
     : ids.map((effectId) => ({ kind: 'unknown', effectId }));
-}
-
-/** Reports one outcome of an attempt to Usage; the one place Story Play settles, also for an illustration's job. */
-export async function reportOutcome(
-  tx: Tx,
-  fin: FinanceLock,
-  attemptId: string,
-  outcome: Outcome,
-): Promise<Settled | { readonly reason: string }> {
-  return settleAttempt(tx, fin, { attemptId, outcome });
 }
 
 /** Reports every outcome the evidence supports to Usage; false when Usage refuses one. */

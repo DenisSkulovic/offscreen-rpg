@@ -1,4 +1,4 @@
-// Sending an illustration's job at most once (SP-212, SP-213). The database says where a job
+// Sending an illustration's job at most once (SP-214, SP-215). The database says where a job
 // is, so a rerun finds its recorded transition and sends nothing a second time.
 import { and, eq } from 'drizzle-orm';
 import { Context } from '@temporalio/activity';
@@ -32,7 +32,7 @@ const pollOf = (
   untilMs: untilOf(row),
 });
 
-/** The job is proven unsent: the hold is released and the illustration fails (SP-213). */
+/** The job is proven unsent: the hold is released and the illustration fails (SP-215). */
 const releaseUnsent = (
   deps: IllustrationActivityDeps,
   row: IllustrationRow,
@@ -47,7 +47,7 @@ const releaseUnsent = (
 
 /**
  * The transition to `sending` is committed before anything is sent, together with a fresh check
- * of the requester, the story, the passage and the deadline under the story's lock (SP-212); a
+ * of the requester, the story, the passage and the deadline under the story's lock (SP-214); a
  * rerun finds the transition and sends nothing. A refused job is released unsent and fails.
  */
 async function gateSending(
@@ -161,7 +161,7 @@ async function sendAuthorized(
     : send(deps, row, attempt.attemptId, { generator, job });
 }
 
-/** SP-213: the one submission of a job; anything not provably unsent keeps its hold. */
+/** SP-215: the one submission of a job; anything not provably unsent keeps its hold. */
 export async function submitStep(
   deps: IllustrationActivityDeps,
   row: IllustrationRow,

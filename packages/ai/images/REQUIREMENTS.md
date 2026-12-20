@@ -64,7 +64,7 @@ Turn one admitted illustration into a validated image, or into a truthful accoun
 
 ## Not required
 
-- Waiting for a job, the polling schedule and the job deadline: the durable caller ([Story Play SP-212 to SP-218](../../domain/story-play/REQUIREMENTS.md)).
+- Waiting for a job, the polling schedule and the job deadline: the durable caller ([Story Play SP-214 to SP-220](../../domain/story-play/REQUIREMENTS.md)).
 - Webhooks, streaming status and cancellation: production-hardening gaps of ILL-D01.
 - Other providers, models, image editing, several images per job and a model choice by the participant.
 - Settling the job's charge: the caller reports this evidence to Usage.

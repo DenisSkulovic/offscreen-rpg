@@ -1,4 +1,4 @@
-// The illustration Activities (SP-212 to SP-214). Each is one transaction or one provider call,
+// The illustration Activities (SP-214 to SP-216). Each is one transaction or one provider call,
 // and the database says where a job is, so none of them repeats a send.
 import { finishJob, statusOf } from './finish.js';
 import {

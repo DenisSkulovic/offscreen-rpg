@@ -59,7 +59,7 @@ Let a participant read their story and steer it, with every state of continuing 
 
 - **SPW-44** Before passage 1 exists, the screen shows the opening step's state from the story view: being written with the Storyteller's activity, failed with its retry (under SPW-5 to SPW-13), or charge uncertain. (not built: the screen knows a blocked opening instead)
 
-**Illustrations.** Constrained by [reading and choosing: illustrations](../../../docs/product/experience/reading-and-choosing.md#illustrations) and [SP-211](../../domain/story-play/REQUIREMENTS.md).
+**Illustrations.** Constrained by [reading and choosing: illustrations](../../../docs/product/experience/reading-and-choosing.md#illustrations) and [SP-213](../../domain/story-play/REQUIREMENTS.md).
 
 - **SPW-45** An illustration, or its state, appears below the passage text and never replaces, moves or covers the text or the options; where the passage carries none, nothing appears, and an image that cannot be loaded is hidden without a message.
 - **SPW-46** A shown illustration is the stored image at its reported size, loaded lazily, with the alternative text "Illustration of passage N".

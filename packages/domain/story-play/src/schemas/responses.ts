@@ -5,7 +5,7 @@ import { microusdSchema, optionSchema, stepStateSchema } from './shapes.js';
 
 export const contentStateSchema = z.enum(['present', 'erased', 'corrupt']);
 
-/** SP-211: what a passage's illustration offers or shows; absent when the story's mode has no generator. */
+/** SP-213: what a passage's illustration offers or shows; absent when the story's mode has no generator. */
 export const illustrationSchema = z.discriminatedUnion('state', [
   z.strictObject({
     state: z.enum(['none', 'failed']),

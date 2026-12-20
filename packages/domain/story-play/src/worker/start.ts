@@ -43,7 +43,7 @@ const ILLUSTRATION_WORKFLOW_TYPE = 'storyIllustrationWorkflow';
 /**
  * `StoryPlayConfig.illustrations.startIllustration` over Temporal. The committed illustration
  * row is the start intent; a repeated start finds the record's own submission guard and sends
- * nothing twice (SP-213).
+ * nothing twice (SP-215).
  */
 export function startIllustrationWith(
   client: Pick<Client, 'workflow'>,

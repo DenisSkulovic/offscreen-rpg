@@ -4,7 +4,7 @@
 
 ## Intended capability
 
-Passage illustrations generated live by fal (`fal-ai/flux/schnell`) instead of the scripted development generator, funded through Usage exactly as the scripted path is ([Story Play SP-206 to SP-219](../../../packages/domain/story-play/REQUIREMENTS.md), [Images PIX](../../../packages/ai/images/REQUIREMENTS.md)).
+Passage illustrations generated live by fal (`fal-ai/flux/schnell`) instead of the scripted development generator, funded through Usage exactly as the scripted path is ([Story Play SP-208 to SP-221](../../../packages/domain/story-play/REQUIREMENTS.md), [Images PIX](../../../packages/ai/images/REQUIREMENTS.md)).
 
 ## Blockers to activation
 

@@ -27,7 +27,7 @@ export interface IllustrationRequested {
   readonly replayed: boolean;
 }
 
-/** SP-206: the payer, then play authority, a live story and a published passage; anything else is `not_found`. */
+/** SP-208: the payer, then play authority, a live story and a published passage; anything else is `not_found`. */
 async function authorize(
   funded: Funded,
   input: RequestIllustrationInput,
@@ -63,7 +63,7 @@ function refusalOf(reason: string) {
   return code;
 }
 
-/** SP-210: the one funded operation and the illustration record, in the finance transaction. */
+/** SP-212: the one funded operation and the illustration record, in the finance transaction. */
 async function open(
   funded: Funded,
   input: RequestIllustrationInput,
@@ -109,7 +109,7 @@ async function open(
   return illustrationId;
 }
 
-/** SP-206 to SP-210 inside the finance transaction. */
+/** SP-208 to SP-212 inside the finance transaction. */
 async function admit(
   funded: Funded,
   input: RequestIllustrationInput,
@@ -159,7 +159,7 @@ export async function requestIllustration(
   if ('refused' in outcome || outcome.replayed) {
     return outcome;
   }
-  // A start lost after the commit is not a refusal; the illustration stays pending (SP-210).
+  // A start lost after the commit is not a refusal; the illustration stays pending (SP-212).
   try {
     await config.illustrations?.startIllustration(outcome.illustrationId);
   } catch (error) {

@@ -23,7 +23,7 @@ export class StoryIllustrationController {
     @Inject(STORY_PLAY) private readonly storyPlay: StoryPlay | undefined,
   ) {}
 
-  /** The stored image of a shown illustration (SP-215); never cached, never sniffed (API-76). */
+  /** The stored image of a shown illustration (SP-217); never cached, never sniffed (API-76). */
   @Get(':storyId/passages/:number/illustration')
   @UseGuards(OwnerQueryTagGuard)
   @Header('Cache-Control', 'private, no-store')

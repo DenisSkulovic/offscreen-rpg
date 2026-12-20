@@ -1,4 +1,4 @@
-// Specification: a story whose mode has no illustration generator, SP-209 (VERIFICATION.md, Integration).
+// Specification: a story whose mode has no illustration generator, SP-211 (VERIFICATION.md, Integration).
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import {
@@ -10,7 +10,7 @@ import { isRefusal } from '../target.js';
 
 const QUOTE = String(ILLUSTRATION_UNIT_PRICE_MICROUSD);
 
-describe('SP-209 a story without a generator', () => {
+describe('SP-211 a story without a generator', () => {
   let bare: Harness;
   before(async () => {
     bare = await provision();
@@ -19,7 +19,7 @@ describe('SP-209 a story without a generator', () => {
     await bare.cleanup();
   });
 
-  it('SP-209 asking is refused writing_unavailable and the passage carries no illustration', async () => {
+  it('SP-211 asking is refused writing_unavailable and the passage carries no illustration', async () => {
     const owner = await bare.participant();
     const { storyId } = await bare.startedStory(owner);
     assert.deepEqual(
