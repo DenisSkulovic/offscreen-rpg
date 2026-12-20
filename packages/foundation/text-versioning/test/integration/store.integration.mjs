@@ -350,11 +350,12 @@ describe('owned data, enforced by PostgreSQL', () => {
     const base = await liveRow(scope);
     const text = await liveRow(scope, { base });
     for (const url of [fx.runtimeUrl, fx.migratorUrl]) {
+      // The runtime has no UPDATE on identity columns, so its grant refuses first (42501).
       await refused(
         url,
         `UPDATE stored_text SET digest = repeat('0', 64) WHERE id = $1`,
         [text],
-        'P0001',
+        url === fx.runtimeUrl ? '42501' : 'P0001',
       );
       await refused(
         url,
