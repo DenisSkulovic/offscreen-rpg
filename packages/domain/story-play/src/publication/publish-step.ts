@@ -11,12 +11,8 @@ import { mayPlay } from '../commands/story.js';
 import type { StoryPlayConfig, Tx } from '../commands/shared.js';
 import { storyAttempt, storyStep } from '../db/tables/progression.js';
 import { checkProposal } from '../schemas/proposal.js';
-import {
-  publish,
-  readSealedTexts,
-  type SealedTexts,
-  type StepRow,
-} from './publish-proposal.js';
+import { publish, type StepRow } from './publish-proposal.js';
+import { readSealedTexts, type SealedTexts } from './sealed-texts.js';
 
 export type PublishOutcome =
   | { readonly state: 'published'; readonly passage: number }

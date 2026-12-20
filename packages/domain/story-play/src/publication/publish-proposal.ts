@@ -1,4 +1,4 @@
-import { and, count, desc, eq } from 'drizzle-orm';
+import { and, count, eq } from 'drizzle-orm';
 import {
   commitManagedEdition,
   getManagedEdition,
@@ -6,61 +6,19 @@ import {
   prepareManagedEdition,
 } from '@offscreen/document-collections';
 import { readCaptureForAdmission } from '@offscreen/stories';
-import type { Db, Executor } from '@offscreen/db';
+import type { Db } from '@offscreen/db';
 import type { StoryPlayConfig, Tx } from '../commands/shared.js';
-import {
-  putText,
-  readTexts,
-  prepareText,
-  StoryErased,
-  type PreparedText,
-} from '../text.js';
+import { putText } from '../text.js';
+import type { SealedTexts } from './sealed-texts.js';
 import {
   storyAttempt,
   storyPassage,
   storyStep,
 } from '../db/tables/progression.js';
-import {
-  storyDocumentClass,
-  storyWorkspaceRevision,
-} from '../db/tables/records.js';
+import { storyDocumentClass } from '../db/tables/records.js';
 import { captureSchema } from '../reads/stored.js';
-import {
-  PASSAGE_UNITS,
-  SPOILER_DOCUMENT_LIMIT,
-  type Proposal,
-} from '../schemas/proposal.js';
+import { SPOILER_DOCUMENT_LIMIT, type Proposal } from '../schemas/proposal.js';
 import { MEDIA_TYPE, managerOf } from './publish-prepared.js';
-
-async function workspaceText(
-  tx: Executor,
-  storyId: string,
-  stepId: string,
-  path: string,
-): Promise<string> {
-  const [rev] = await tx
-    .select({ textId: storyWorkspaceRevision.textId })
-    .from(storyWorkspaceRevision)
-    .where(
-      and(
-        eq(storyWorkspaceRevision.stepId, stepId),
-        eq(storyWorkspaceRevision.path, path),
-      ),
-    )
-    .orderBy(desc(storyWorkspaceRevision.revision))
-    .limit(1);
-  const text =
-    rev?.textId == null
-      ? undefined
-      : (await readTexts(tx, storyId, [rev.textId])).get(rev.textId);
-  if (text?.state === 'erased') {
-    throw new StoryErased(storyId);
-  }
-  if (text?.state !== 'present') {
-    throw new Error(`sealed proposal file ${path} is not readable`);
-  }
-  return text.text;
-}
 
 interface Live {
   readonly documentId: string;
@@ -229,33 +187,6 @@ async function commitLibrary(
     );
   }
   return committed.edition;
-}
-
-/** The sealed proposal's texts, read and encoded before the transaction so no codec work runs under a lock. */
-export interface SealedTexts {
-  readonly passage: PreparedText;
-  readonly files: ReadonlyMap<string, string>;
-}
-
-export async function readSealedTexts(
-  db: Executor,
-  step: StepRow['step'],
-  proposal: Proposal,
-): Promise<SealedTexts> {
-  const read = (path: string) => workspaceText(db, step.storyId, step.id, path);
-  const files = new Map<string, string>();
-  for (const p of proposal.publish) {
-    files.set(p.file, await read(p.file));
-  }
-  const passage =
-    'file' in proposal.passage
-      ? await read(proposal.passage.file)
-      : proposal.passage.text;
-  if (passage.length > PASSAGE_UNITS) {
-    // SP-194 also binds a passage given as a workspace file; nothing is stored.
-    throw new Error('the sealed passage exceeds the passage length limit');
-  }
-  return { passage: await prepareText(passage), files };
 }
 
 /** Publishes the sealed proposal: the Library edition, the classes and the passage, all in `tx`. */
