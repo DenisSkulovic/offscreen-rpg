@@ -9,10 +9,11 @@ import {
   type FinanceLock,
   type Outcome,
 } from '@offscreen/usage/composition';
-import { putText, readTexts, prepareText } from '../text.js';
+import { putText, readTexts, prepareText, storyErased } from '../text.js';
 import { recordNotInvoked } from '../workspace/tool-calls.js';
 import { digestOf } from '../workspace/tool-runtime.js';
 import { committed, setState } from './store.js';
+import { cancelRequestedUnderLock } from '../attempt/cancellation.js';
 import type { Call, ModelCallResult } from './types.js';
 
 /** What the supplier's evidence reports to Usage; it never invents a charge (SP-172). */
@@ -101,6 +102,10 @@ export async function settle(
   const done = committed(
     await financeTransaction(deps.db, async (tx, fin) => {
       await lockStoryRoot(tx, input.storyId);
+      // Read under the lock: erasure and its cancellation request commit under it too (SP-204).
+      const stopped =
+        (await storyErased(tx, input.storyId)) ||
+        (await cancelRequestedUnderLock(tx, input.attemptId));
       if (!(await report(tx, fin, usageAttemptId, outcome))) {
         return 'unresolved' as const;
       }
@@ -113,9 +118,9 @@ export async function settle(
         await setState(tx, row, 'authorized', { state: 'held', evidence });
         return 'unresolved' as const;
       }
-      if (prepared === undefined) {
+      if (prepared === undefined || stopped) {
         await setState(tx, row, 'authorized', { state: 'settled', evidence });
-        return 'settled' as const;
+        return stopped ? ('stopped' as const) : ('settled' as const);
       }
       const resultTextId = await putText(tx, input.storyId, prepared);
       const stored = await setState(tx, row, 'authorized', {
@@ -134,8 +139,8 @@ export async function settle(
   if (done === 'changed') {
     return 'changed';
   }
-  if (done === 'settled') {
-    return unusedResult(call, outcome, cancelled);
+  if (done === 'settled' || done === 'stopped') {
+    return unusedResult(call, outcome, cancelled || done === 'stopped');
   }
   return { kind: 'accepted', callId: row.id, digest: done, resultText };
 }

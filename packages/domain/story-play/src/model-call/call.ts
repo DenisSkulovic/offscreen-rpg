@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import type { PreparedWire } from '@offscreen/models/execution';
+import { StoryErased } from '../text.js';
 import { storyModelCall } from '../db/tables/records.js';
 import { resolveAccepted, settle } from './settle.js';
 import { loadRow, record } from './store.js';
@@ -158,7 +159,16 @@ export async function runModelCall(
   deps: ModelCallDeps,
   input: ModelCallInput,
 ): Promise<ModelCallResult> {
-  const row = await rowToRun(deps, input);
+  let row;
+  try {
+    row = await rowToRun(deps, input);
+  } catch (error) {
+    if (error instanceof StoryErased) {
+      // The input could not be stored, so the call is not sent (SP-204).
+      return { kind: 'failed', reason: 'cancelled' };
+    }
+    throw error;
+  }
   if (row === undefined) {
     return { kind: 'failed', reason: 'deadline' };
   }
