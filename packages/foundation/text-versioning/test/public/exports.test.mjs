@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { test } from 'node:test';
 
 // Post-build check of the public surface through the package's own export map.
@@ -37,12 +38,13 @@ test(
   },
 );
 
-test(
-  'TV-44 the db entry exposes exactly the two tables',
-  { todo: 'TP-02 builds the store' },
-  async () => {
-    const entry = '@offscreen/text-versioning/db'; // not in the export map until TP-02
-    const api = await import(entry);
-    assert.deepEqual(Object.keys(api).sort(), ['storedText', 'textScope']);
-  },
-);
+test('TV-44 the db entry exposes exactly the two tables', async () => {
+  const api = await import('@offscreen/text-versioning/db');
+  assert.deepEqual(Object.keys(api).sort(), ['storedText', 'textScope']);
+});
+
+test('TV-16 a CommonJS consumer can require the db entry', () => {
+  const require = createRequire(import.meta.url);
+  const api = require('@offscreen/text-versioning/db');
+  assert.deepEqual(Object.keys(api).sort(), ['storedText', 'textScope']);
+});
