@@ -124,6 +124,7 @@ async function leaveOnly(
 
 /** Waits until the job has been sent and accepted, so the deadline can then be brought close. */
 async function awaitAccepted(h: DurableHarness, illustrationId: string) {
+  const until = Date.now() + 30_000;
   for (;;) {
     const [row] = await h.rows<{ submission: string }>(
       'select submission from story_illustration where id = $1',
@@ -132,6 +133,7 @@ async function awaitAccepted(h: DurableHarness, illustrationId: string) {
     if (row?.submission === 'accepted') {
       return;
     }
+    assert.ok(Date.now() < until, 'the job was not accepted in time');
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
 }
