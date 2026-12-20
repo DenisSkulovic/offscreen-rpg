@@ -1,7 +1,7 @@
 # TP-05 | One migration moves both tables' rows into the store exactly, or stops
 
 **Type:** Feature
-**State:** In verification
+**State:** Done
 **Blocked:** no (after TP-03 and TP-04 are built)
 **Parent:** [TP-E1](../EPIC.md)
 **Target branch:** `implementation/text-persistence`. TP-03, TP-04 and TP-05 join in one merge.
@@ -133,3 +133,14 @@ Built-result review 01 (independent, read-only, 2026-12-20): **APPROVED WITH CON
 - **L1, closed:** the abort snapshot compares content checksums.
 - **Accepted:** the preflight and migration repeat some queries on purpose (tests tie them to the migration's messages).
 - **Risk noted, not blocking at developer data sizes:** the per-row guard, the correlated assertions and the long exclusive locks. Revisit before any large database.
+
+## Closure
+
+- **Joint gate:** PASS on 2026-12-20 at `210abb07a`, with no source change since then. The only later commit un-marks the migration-0005 test, which passes 11 of 11 at `ae23810cb`. All suites ran on one disposable PostgreSQL 18.7, one at a time, with 0 failures:
+  - TV: unit 24, integration 22;
+  - DC: unit 186 (1 todo, DC-49), integration 140 (13 todo in `spec-unbuilt` that predate this epic, plus the migration-0005 test, since built);
+  - SP: unit 41 (3 todo), integration 218 (4 todo), durable 5;
+  - `tools/db-migrations`: 15 and 27, integration 46.
+- **Pre-push:** PASS on `change/tp-05-cutover-migration` at `ae23810cb`.
+- **Join:** joins `implementation/text-persistence` with TP-02, TP-03, TP-04 and TP-05 in one `--no-ff` merge.
+- **Open epic obligations:** TP-06 reconciliation; owner authorization before any existing database is migrated; DC-66; erasure authority.

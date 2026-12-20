@@ -1,7 +1,7 @@
 # TP-03 | Story Play uses the store, its records carry their story, and late work after erasure leaves no readable text
 
 **Type:** Feature
-**State:** In verification
+**State:** Done
 **Blocked:** no (after TP-02)
 **Parent:** [TP-E1](../EPIC.md)
 **Target branch:** `implementation/text-persistence`, in one merge with TP-04 and TP-05
@@ -149,3 +149,14 @@ Built-result review 01 (independent, read-only, 2026-12-20): **REVISE**. Its con
   - `write_file` into an erased story is tested through the tool runtime (R3c);
   - the `storyErased` alias is removed;
   - `cancelRequestedUnderLock` is kept, as the design prescribes.
+
+## Closure
+
+- **Joint gate:** PASS on 2026-12-20 at `210abb07a`, with no source change since then. The only later commit un-marks the migration-0005 test, which passes 11 of 11 at `ae23810cb`. All suites ran on one disposable PostgreSQL 18.7, one at a time, with 0 failures:
+  - TV: unit 24, integration 22;
+  - DC: unit 186 (1 todo, DC-49), integration 140 (13 todo in `spec-unbuilt` that predate this epic, plus the migration-0005 test, since built);
+  - SP: unit 41 (3 todo), integration 218 (4 todo), durable 5;
+  - `tools/db-migrations`: 15 and 27, integration 46.
+- **Pre-push:** PASS on `change/tp-05-cutover-migration` at `ae23810cb`.
+- **Join:** joins `implementation/text-persistence` with TP-02, TP-03, TP-04 and TP-05 in one `--no-ff` merge.
+- **Open epic obligations:** TP-06 reconciliation; owner authorization before any existing database is migrated; DC-66; erasure authority.

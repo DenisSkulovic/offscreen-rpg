@@ -1,7 +1,7 @@
 # TP-02 | The store works on its own tables, with PostgreSQL enforcing scope, immutability and erasure
 
 **Type:** Feature
-**State:** In verification
+**State:** Done
 **Blocked:** no. Entitlements' `0024` is on `main` at `e69993282` (verified 2026-12-20), and `0025` is unclaimed. T01 merges `main` into the integration branch before generating migration N, which takes the next free number at that moment under the epic's numbering rule.
 **Parent:** [TP-E1](../EPIC.md)
 **Target branch:** `implementation/text-persistence`
@@ -95,3 +95,14 @@ On disposable PostgreSQL 18.7 (`tp-spec-pg`, started and stopped per run):
 ## Review
 
 Built-result review 01 (independent, read-only, 2026-12-20): **APPROVED WITH CONDITIONS**, no Critical or High. Closed: the guard's unchanged-column conjuncts are tested (M), the guard cost is recorded above (M), a tombstone in an erased scope keeps its encoding name and depth 0 (L), `prepareText`'s `RangeError` is tested (L). Accepted: a `clock_timestamp()` tie within one statement falls back to id order, as the design's "then `id`" rule allows; ancestor rows repeat per target in the bounded read, as in Document Collections today. Remaining conditions: join only with the consumers; confirm `0025` is still unclaimed on `main` at the epic's integration; the `(not built)` marks go at TP-06.
+
+## Closure
+
+- **Joint gate:** PASS on 2026-12-20 at `210abb07a`, with no source change since then. The only later commit un-marks the migration-0005 test, which passes 11 of 11 at `ae23810cb`. All suites ran on one disposable PostgreSQL 18.7, one at a time, with 0 failures:
+  - TV: unit 24, integration 22;
+  - DC: unit 186 (1 todo, DC-49), integration 140 (13 todo in `spec-unbuilt` that predate this epic, plus the migration-0005 test, since built);
+  - SP: unit 41 (3 todo), integration 218 (4 todo), durable 5;
+  - `tools/db-migrations`: 15 and 27, integration 46.
+- **Pre-push:** PASS on `change/tp-05-cutover-migration` at `ae23810cb`.
+- **Join:** joins `implementation/text-persistence` with TP-02, TP-03, TP-04 and TP-05 in one `--no-ff` merge.
+- **Open epic obligations:** TP-06 reconciliation; owner authorization before any existing database is migrated; DC-66; erasure authority.

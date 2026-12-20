@@ -1,7 +1,7 @@
 # TP-04 | Document Collections uses the store, with versions and search keyed by stored-text id
 
 **Type:** Feature
-**State:** In verification
+**State:** Done
 **Blocked:** no (after TP-02)
 **Parent:** [TP-E1](../EPIC.md)
 **Target branch:** `implementation/text-persistence`, in one merge with TP-03 and TP-05
@@ -85,3 +85,14 @@ Built-result review 01 (independent, read-only, 2026-12-20): **APPROVED WITH CON
 - **M3:** indexed search returned unverified search text (DC-67). It now joins the live stored text and checks the digest, and a tampered row fails with the integrity error. The test failed before the fix.
 - **L1–L4:** tighter constraint assertions, reuse within and across collections tested, an impossible state throws, and `documents/store-bodies.ts` is extracted.
 - **Accepted (L5):** an edit fails when its predecessor body is unreadable, as before (DC-76).
+
+## Closure
+
+- **Joint gate:** PASS on 2026-12-20 at `210abb07a`, with no source change since then. The only later commit un-marks the migration-0005 test, which passes 11 of 11 at `ae23810cb`. All suites ran on one disposable PostgreSQL 18.7, one at a time, with 0 failures:
+  - TV: unit 24, integration 22;
+  - DC: unit 186 (1 todo, DC-49), integration 140 (13 todo in `spec-unbuilt` that predate this epic, plus the migration-0005 test, since built);
+  - SP: unit 41 (3 todo), integration 218 (4 todo), durable 5;
+  - `tools/db-migrations`: 15 and 27, integration 46.
+- **Pre-push:** PASS on `change/tp-05-cutover-migration` at `ae23810cb`.
+- **Join:** joins `implementation/text-persistence` with TP-02, TP-03, TP-04 and TP-05 in one `--no-ff` merge.
+- **Open epic obligations:** TP-06 reconciliation; owner authorization before any existing database is migrated; DC-66; erasure authority.
