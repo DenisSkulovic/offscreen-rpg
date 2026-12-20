@@ -12,6 +12,7 @@ import {
   financeTransaction,
   type Outcome,
 } from '@offscreen/usage/composition';
+import { reportOutcome } from '../model-call/settle.js';
 import { storyIllustration } from '../db/tables/illustrations.js';
 import { ILLUSTRATION_SIZE } from '../illustration.js';
 import { StoryErased, assertStoryLive } from '../text.js';
@@ -23,12 +24,12 @@ import {
   failIn,
   generatorOf,
   loadRow,
-  reportOutcome,
   settleAndFail,
   type IllustrationActivityDeps,
+  type IllustrationEnd,
   type IllustrationRow,
 } from './illustration-job.js';
-import { find, type End, type ProviderImage } from './illustration-result.js';
+import { find, type ProviderImage } from './illustration-result.js';
 import type { IllustrationActivities } from './illustrations.js';
 
 /** Reports the cost to Usage, under the story's lock after Usage's; true only when it is settled. */
@@ -42,7 +43,7 @@ async function settle(
     await financeTransaction(deps.db, async (tx, fin) => {
       await lockStoryRoot(tx, row.storyId);
       const settled = await reportOutcome(tx, fin, attemptId, outcome);
-      return settled.status === 'settled';
+      return 'status' in settled && settled.status === 'settled';
     }),
     'the settlement',
   );
@@ -195,7 +196,7 @@ async function storeAndPublish(
 async function finish(
   deps: IllustrationActivityDeps,
   row: IllustrationRow,
-  end: End,
+  end: IllustrationEnd,
 ): Promise<void> {
   const { cancellationSignal: signal } = Context.current();
   const attempt = await attemptOf(deps.db, row);

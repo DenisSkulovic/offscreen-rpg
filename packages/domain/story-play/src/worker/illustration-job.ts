@@ -2,7 +2,7 @@
 // the finance transactions that end it (SP-212 to SP-214).
 import { and, eq } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
-import type { ImageGenerator } from '@offscreen/images';
+import type { ChargeEvidence, ImageGenerator } from '@offscreen/images';
 import { lockStoryRoot } from '@offscreen/stories';
 import {
   closeOperation,
@@ -12,11 +12,12 @@ import {
   type FinanceLock,
   type FinanceResult,
   type Outcome,
-  type Settled,
 } from '@offscreen/usage/composition';
-import { reportOutcome as report } from '../model-call/settle.js';
+import { reportOutcome } from '../model-call/settle.js';
 import { storyIllustration } from '../db/tables/illustrations.js';
 import { storyMode } from '../commands/story.js';
+import { ILLUSTRATION_DEADLINE_MS } from '../illustration.js';
+import { StoryErased, assertStoryLive } from '../text.js';
 import type { StoryPlayConfig } from '../commands/shared.js';
 
 export interface IllustrationActivityDeps {
@@ -37,7 +38,23 @@ export type IllustrationStep =
       readonly next: 'poll';
       readonly requestId: string;
       readonly pollMs: number;
+      /** When the job's time is up, in epoch milliseconds, from the record (SP-218). */
+      readonly untilMs: number;
     };
+
+/** How a job ended, as the Workflow carries it to the last Activity; a failure brings its own charge evidence. */
+export type IllustrationEnd =
+  | { readonly kind: 'completed' | 'timeout' | 'lost' }
+  | { readonly kind: 'failed'; readonly charge: ChargeEvidence };
+
+/** One status read: the job is still going, or it ended. */
+export type IllustrationStatus =
+  | { readonly kind: 'waiting' }
+  | Exclude<IllustrationEnd, { readonly kind: 'timeout' }>;
+
+/** SP-218: a job's time runs from its record, so a restart never extends it. */
+export const untilOf = (row: IllustrationRow): number =>
+  Date.parse(row.createdAt) + ILLUSTRATION_DEADLINE_MS;
 
 export const END: IllustrationStep = { next: 'end' };
 
@@ -104,13 +121,18 @@ export interface Run {
   readonly deps: IllustrationActivityDeps;
 }
 
-/** The illustration fails and its operation closes as failed, in the caller's finance transaction. */
+/**
+ * The illustration fails and its operation closes as failed, in the caller's finance transaction,
+ * under the story's lock after Usage's. SP-216: a story erased meanwhile leaves no record, whatever
+ * the failure: the job that closes the operation also deletes the row.
+ */
 export async function failIn(
   { tx, fin, deps }: Run,
   row: IllustrationRow,
   failure: string,
   submission?: IllustrationRow['submission'],
 ): Promise<void> {
+  await lockStoryRoot(tx, row.storyId);
   await tx
     .update(storyIllustration)
     .set({
@@ -136,24 +158,14 @@ export async function failIn(
       `the illustration's operation was not closed: ${closed.status}`,
     );
   }
-  // SP-216: erasure leaves a pending record to the job that must close its operation; that job ends it.
-  if (failure === 'story_erased') {
+  try {
+    await assertStoryLive(tx, row.storyId);
+  } catch (error) {
+    if (!(error instanceof StoryErased)) {
+      throw error;
+    }
     await tx.delete(storyIllustration).where(eq(storyIllustration.id, row.id));
   }
-}
-
-/** Reports one outcome to Usage through the model call's settlement owner; Usage's refusal is a defect here. */
-export async function reportOutcome(
-  tx: Tx,
-  fin: FinanceLock,
-  attemptId: string,
-  outcome: Outcome,
-): Promise<Settled> {
-  const settled = await report(tx, fin, attemptId, outcome);
-  if ('reason' in settled) {
-    throw new Error(`Usage refused the report: ${settled.reason}`);
-  }
-  return settled;
 }
 
 /** What ends a job: the cost known of it (none: nothing was sent) and why the illustration fails. */
@@ -178,6 +190,7 @@ export async function settleAndFail(
     await financeTransaction(deps.db, async (tx, fin) => {
       await lockStoryRoot(tx, row.storyId);
       if (attemptId !== undefined && outcome !== undefined) {
+        // A report Usage refuses leaves the hold in place; the illustration still ends (SP-172).
         await reportOutcome(tx, fin, attemptId, outcome);
       }
       await failIn({ tx, fin, deps }, row, failure, submission);

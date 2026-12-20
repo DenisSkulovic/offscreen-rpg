@@ -8,7 +8,9 @@ import {
   attemptOf,
   loadRow,
   type IllustrationActivityDeps,
+  type IllustrationEnd,
   type IllustrationRow,
+  type IllustrationStatus,
   type IllustrationStep,
 } from './illustration-job.js';
 import {
@@ -30,11 +32,11 @@ export interface IllustrationActivities {
   /** One status read of the job. */
   illustrationStatus(input: {
     illustrationId: string;
-  }): Promise<'waiting' | 'completed' | 'failed' | 'lost'>;
+  }): Promise<IllustrationStatus>;
   /** Settles the job, then stores and publishes the image or fails the illustration. */
   illustrationFinish(input: {
     illustrationId: string;
-    end: 'completed' | 'failed' | 'timeout' | 'lost';
+    end: IllustrationEnd;
   }): Promise<void>;
 }
 
@@ -65,7 +67,8 @@ async function authorizeStep(
     return { next: 'submit' };
   }
   if (attempt?.state !== 'reserved') {
-    return END;
+    // Neither reserved nor authorized: not provable unsent, so the hold stays and the job fails.
+    return holdAndFail(deps, row, 'no_attempt');
   }
   if ((await authorize(deps, row, attempt.attemptId)) === 'refused') {
     await announce(deps, row.storyId);

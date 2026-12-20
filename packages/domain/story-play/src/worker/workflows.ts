@@ -9,6 +9,7 @@ import {
 } from '@temporalio/workflow';
 import type { AttemptActivities } from './activities.js';
 import type { IllustrationActivities } from './illustrations.js';
+import type { IllustrationEnd } from './illustration-job.js';
 import type { RecoveryActivities } from './recovery.js';
 
 /** The ceiling of one paid activity; the turn stops itself at its own deadline well before. */
@@ -85,9 +86,6 @@ export async function storyRecoveryWorkflow(): Promise<void> {
   await recovery.recoveryPass();
 }
 
-/** SP-218: one job runs at most this long; the Workflow carries its own copy because it imports nothing. */
-const ILLUSTRATION_DEADLINE_MS = 10 * 60_000;
-
 // Each Activity is one transaction or one provider call. A submit is never retried: a rerun
 // finds its recorded transition and sends nothing (SP-213).
 const authorizing = proxyActivities<IllustrationActivities>({
@@ -123,12 +121,12 @@ export async function storyIllustrationWorkflow({
   if (submitted.next !== 'poll') {
     return;
   }
-  const until = Date.now() + ILLUSTRATION_DEADLINE_MS;
-  let end: 'completed' | 'failed' | 'timeout' | 'lost' = 'timeout';
-  while (Date.now() < until) {
+  // SP-218: the job's time is up at the moment its record says, so a restart does not extend it.
+  let end: IllustrationEnd = { kind: 'timeout' };
+  while (Date.now() < submitted.untilMs) {
     await sleep(submitted.pollMs);
     const status = await polling.illustrationStatus({ illustrationId });
-    if (status !== 'waiting') {
+    if (status.kind !== 'waiting') {
       end = status;
       break;
     }

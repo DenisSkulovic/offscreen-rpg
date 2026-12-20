@@ -1,5 +1,6 @@
 // Authorizing an illustration's job: reserve, then authorize under the story's lock (SP-212).
 import { and, eq } from 'drizzle-orm';
+import type { Tx } from '@offscreen/db';
 import { lockStoryRoot } from '@offscreen/stories';
 import {
   authorizeAttempt,
@@ -21,7 +22,6 @@ import {
   generatorOf,
   type IllustrationActivityDeps,
   type IllustrationRow,
-  type Run,
 } from './illustration-job.js';
 
 const TRANSIENT = new Set(['busy', 'transaction_failed', 'live_busy']);
@@ -69,9 +69,9 @@ export async function reserve(
   );
 }
 
-/** Why the job may not spend now, read under the story's lock; none when it may. */
-async function refusalOf(
-  { tx }: Run,
+/** Why the job may not spend or send now, read under the story's lock; none when it may. */
+export async function refusalOf(
+  tx: Tx,
   row: IllustrationRow,
 ): Promise<string | undefined> {
   try {
@@ -108,7 +108,7 @@ export async function authorize(
       await lockStoryRoot(tx, row.storyId);
       const run = { tx, fin, deps };
       const execution = executionOf(row.id);
-      let refusal = await refusalOf(run, row);
+      let refusal = await refusalOf(tx, row);
       if (refusal === undefined) {
         const granted = await authorizeAttempt(tx, fin, {
           attemptId,
@@ -122,7 +122,10 @@ export async function authorize(
         }
         refusal = 'not_authorized';
       }
-      await releaseAttempt(tx, fin, { attemptId, execution });
+      const released = await releaseAttempt(tx, fin, { attemptId, execution });
+      if (released.status !== 'released') {
+        throw new Error(`the release was refused: ${released.status}`);
+      }
       await failIn(run, row, refusal);
       return 'refused' as const;
     }),

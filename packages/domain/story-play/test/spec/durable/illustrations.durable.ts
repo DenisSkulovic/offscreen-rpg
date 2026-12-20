@@ -87,6 +87,36 @@ async function stored(storage: ObjectStorage, illustrationId: string) {
   }
 }
 
+/** Waits until the illustration's record is deleted (SP-216). */
+async function awaitDeleted(h: DurableHarness, illustrationId: string) {
+  const until = Date.now() + 30_000;
+  for (;;) {
+    const [left] = await h.rows<{ n: string }>(
+      'select count(*) n from story_illustration where id = $1',
+      [illustrationId],
+    );
+    if (left?.n === '0') {
+      return;
+    }
+    assert.ok(Date.now() < until, 'the record was not deleted in time');
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+}
+
+/** Makes the record look as old as it is when only `leftMs` of the job's time remain (SP-218). */
+async function leaveOnly(
+  h: DurableHarness,
+  illustrationId: string,
+  leftMs: number,
+) {
+  await h.exec(
+    `update story_illustration
+        set created_at = now() - make_interval(secs => $2::int)
+      where id = $1`,
+    [illustrationId, Math.round((600_000 - leftMs) / 1000)],
+  );
+}
+
 describe('SP-212 to SP-214 the illustration workflow', () => {
   it('SP-212 SP-214 a scripted success is stored, shown, settled as charged and closed delivered', async () => {
     await withCase({}, async ({ h, generator, illustrationId, storage }) => {
@@ -215,18 +245,7 @@ describe('SP-212 to SP-214 the illustration workflow', () => {
         await h.startIllustration(illustrationId);
         await new Promise((resolve) => setTimeout(resolve, 500));
         await h.eraseWithoutRequest(storyId);
-        const until = Date.now() + 30_000;
-        for (;;) {
-          const [left] = await h.rows<{ n: string }>(
-            'select count(*) n from story_illustration where id = $1',
-            [illustrationId],
-          );
-          if (left?.n === '0') {
-            break;
-          }
-          assert.ok(Date.now() < until, 'the record was not deleted in time');
-          await new Promise((resolve) => setTimeout(resolve, 250));
-        }
+        await awaitDeleted(h, illustrationId);
         assert.equal(await stored(storage, illustrationId), undefined);
         const [operation] = await h.rows<{ outcome: string | null }>(
           `select outcome from usage_operation
@@ -236,6 +255,137 @@ describe('SP-212 to SP-214 the illustration workflow', () => {
         assert.equal(operation?.outcome, 'failed');
       },
     );
+  });
+
+  it('SP-216 a story erased before the job ends by a provider failure leaves no record', async () => {
+    await withCase(
+      { delayMs: 2000, result: 'failure' },
+      async ({ h, storyId, illustrationId }) => {
+        await h.startIllustration(illustrationId);
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        await h.eraseWithoutRequest(storyId);
+        await awaitDeleted(h, illustrationId);
+        const [operation] = await h.rows<{ outcome: string | null }>(
+          `select outcome from usage_operation
+            where story_id = $1 and purpose = 'story-illustration'`,
+          [storyId],
+        );
+        assert.equal(operation?.outcome, 'failed');
+      },
+    );
+  });
+
+  it('SP-216 SP-218 a story erased before the job reaches its deadline leaves no record', async () => {
+    await withCase(
+      { delayMs: 120_000 },
+      async ({ h, storyId, illustrationId }) => {
+        await leaveOnly(h, illustrationId, 6_000);
+        await h.startIllustration(illustrationId);
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        await h.eraseWithoutRequest(storyId);
+        await awaitDeleted(h, illustrationId);
+      },
+    );
+  });
+
+  it('SP-213 a job left at sending when the workflow restarts is never sent again: the hold stays and the illustration fails', async () => {
+    let attempts = 0;
+    const base = illustrationGenerator();
+    const crashing = {
+      ...base,
+      submit: () => {
+        attempts += 1;
+        return Promise.reject(new Error('the worker was lost while sending'));
+      },
+    };
+    const h = await provisionDurable({
+      illustrations: { generator: crashing },
+    });
+    try {
+      const owner = await h.participant();
+      const { storyId } = await h.startedStory(owner, 1);
+      const { illustrationId } = granted(
+        await h.play.requestIllustration(owner, {
+          storyId,
+          passage: 1,
+          maximum: QUOTE,
+        }),
+      );
+      await h.startIllustration(illustrationId);
+      for (;;) {
+        const [row] = await h.rows<{ submission: string }>(
+          'select submission from story_illustration where id = $1',
+          [illustrationId],
+        );
+        if (row?.submission === 'sending') {
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      assert.equal(attempts, 1);
+      await h.startIllustration(illustrationId);
+      const done = await h.awaitIllustration(illustrationId);
+      assert.equal(done.state, 'failed');
+      assert.equal(done.submission, 'unknown');
+      assert.equal(done.failure, 'submission_unknown');
+      assert.equal(attempts, 1);
+      const operation = await operationOf(h, illustrationId);
+      assert.equal(operation.attempt_state, 'authorized');
+      assert.equal(operation.cost, null);
+      assert.equal(operation.flags, '1');
+    } finally {
+      await h.cleanup();
+    }
+  });
+
+  it('SP-218 a completion later than the deadline settles unknown with the request id and publishes nothing', async () => {
+    await withCase(
+      { delayMs: 120_000 },
+      async ({ h, illustrationId, storage }) => {
+        await leaveOnly(h, illustrationId, 5_000);
+        await h.startIllustration(illustrationId);
+        const done = await h.awaitIllustration(illustrationId);
+        assert.equal(done.state, 'failed');
+        assert.equal(done.failure, 'deadline');
+        assert.ok(done.requestId !== null);
+        const operation = await operationOf(h, illustrationId);
+        assert.equal(operation.attempt_state, 'authorized');
+        assert.equal(operation.cost, null);
+        assert.equal(operation.flags, '1');
+        assert.equal(operation.effect_id, done.requestId);
+        assert.equal(await stored(storage, illustrationId), undefined);
+      },
+    );
+  });
+
+  it('SP-212 a requester who lost the play capability before authorization is refused: nothing is spent', async () => {
+    const generator = illustrationGenerator();
+    const h = await provisionDurable({ illustrations: { generator } });
+    try {
+      const owner = await h.participant();
+      const { storyId } = await h.startedStory(owner, 1);
+      const member = await h.addMember(storyId, owner, ['read', 'play']);
+      const { illustrationId } = granted(
+        await h.play.requestIllustration(member, {
+          storyId,
+          passage: 1,
+          maximum: QUOTE,
+        }),
+      );
+      await h.removeMember(storyId, owner, member);
+      await h.startIllustration(illustrationId);
+      const done = await h.awaitIllustration(illustrationId);
+      assert.equal(done.state, 'failed');
+      assert.equal(done.failure, 'not_allowed');
+      assert.equal(generator.submits, 0);
+      const operation = await operationOf(h, illustrationId);
+      assert.equal(operation.attempt_state, 'released');
+      assert.equal(operation.cost, null);
+      assert.equal(operation.outcome, 'failed');
+    } finally {
+      await h.cleanup();
+    }
   });
 
   it('SP-219 recovery starts a pending illustration whose start was lost, and a running one is left alone', async () => {

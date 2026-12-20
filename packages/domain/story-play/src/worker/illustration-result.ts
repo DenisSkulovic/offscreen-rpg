@@ -5,11 +5,11 @@ import {
   generatorOf,
   unknownOutcome,
   type IllustrationActivityDeps,
+  type IllustrationEnd,
   type IllustrationRow,
 } from './illustration-job.js';
 
 export type ProviderImage = Parameters<ImageGenerator['acquire']>[0];
-export type End = 'completed' | 'failed' | 'timeout' | 'lost';
 
 const ZERO = /^0*(?:\.0*)?$/u;
 
@@ -76,42 +76,28 @@ async function resultOf(
   }
 }
 
-/** A failed job reports its own charge evidence; without it the outcome is unknown. */
-async function failureOf(
-  deps: IllustrationActivityDeps,
-  row: IllustrationRow,
-  requestId: string,
-  signal: AbortSignal,
-): Promise<Found> {
-  const status = await (
-    await generatorOf(deps, row)
-  )?.status(requestId, { signal });
-  return status?.kind === 'failed'
-    ? {
-        kind: 'failed',
-        outcome: outcomeOf(status.charge, true),
-        why: 'provider_failed',
-      }
-    : unknownFound(row, 'provider_failed');
-}
-
 export async function find(
   deps: IllustrationActivityDeps,
   row: IllustrationRow,
-  end: End,
+  end: IllustrationEnd,
   signal: AbortSignal,
 ): Promise<Found> {
   const { requestId } = row;
   if (requestId === null) {
     return unknownFound(row, 'no_job');
   }
-  switch (end) {
+  switch (end.kind) {
     case 'timeout':
       return unknownFound(row, 'deadline');
     case 'lost':
       return unknownFound(row, 'job_lost');
     case 'failed':
-      return failureOf(deps, row, requestId, signal);
+      // A failed job reports the charge evidence its status carried.
+      return {
+        kind: 'failed',
+        outcome: outcomeOf(end.charge, true),
+        why: 'provider_failed',
+      };
     case 'completed':
       return resultOf(deps, row, requestId, signal);
   }
