@@ -37,7 +37,7 @@ entries import `@offscreen/db` and `drizzle-orm`; the root entry stays the codec
 | File                   | Holds                                                               |
 | ---------------------- | ------------------------------------------------------------------- |
 | `src/store/tables.ts`  | the tables (the `./db` entry)                                       |
-| `src/store/prepare.ts` | `prepareText`, outside any transaction                              |
+| `src/store/prepare.ts` | `prepareText`, no database work                                     |
 | `src/store/write.ts`   | `putTexts`: base admission, erased-scope tombstones                 |
 | `src/store/read.ts`    | `readTexts`: one recursive statement, root-first decode with a memo |
 | `src/store/scope.ts`   | `scopeErased`, `eraseScope`, `liveTextsByDigest`                    |
