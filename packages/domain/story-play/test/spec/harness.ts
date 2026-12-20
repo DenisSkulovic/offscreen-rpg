@@ -148,6 +148,20 @@ export type AttemptEnd =
   | { readonly state: 'fenced' }
   | { readonly state: 'interrupted' };
 
+/** One recovery pass's engine answers and limits. */
+export interface RecoverOptions {
+  readonly executionEnded?: boolean | 'unknown';
+  /** The engine's answer per attempt; overrides `executionEnded`. A rejection is a failed lookup. */
+  readonly lookup?: (
+    attemptId: string,
+  ) => Promise<'ended' | 'running' | 'unknown'>;
+  /** Rows per pass (SP-199). */
+  readonly rows?: number;
+  readonly signal?: AbortSignal;
+  /** Receives, in order, each attempt the pass looked up or started. */
+  readonly examined?: string[];
+}
+
 /** What the durable harness needs of the in-process one: the product's config and attempt deps. */
 export interface HarnessInternals {
   readonly config: StoryPlayConfig;
@@ -199,9 +213,7 @@ export interface Harness {
     options?: { readonly execution?: string },
   ): Promise<AttemptEnd>;
   /** Runs one recovery pass. `executionEnded: true` is the engine affirming no execution runs. */
-  recover(engine?: {
-    readonly executionEnded?: boolean | 'unknown';
-  }): Promise<void>;
+  recover(engine?: RecoverOptions): Promise<void>;
   /** A prompt story already at passage `passages`, made through the public commands. */
   startedStory(
     owner: Participant,

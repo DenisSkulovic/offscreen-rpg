@@ -137,11 +137,12 @@ Constrained by [reading and choosing](../../../docs/product/experience/reading-a
 Constrained by [durability and recovery](../../../docs/system/durability-and-recovery.md#required-behavior).
 
 - **SP-110** A periodic bounded pass starts admitted attempts that were not started, publishes sealed attempts whose execution ended, classifies attempts whose execution ended without a seal, and resolves held attempts whose outcomes have become known.
-- **SP-111** An execution counts as ended only on the engine's affirmative answer, or after its run timeout has passed with the engine not knowing it. A failed lookup changes nothing ([unknown outcomes are resolved from the authoritative record](../../../docs/system/durability-and-recovery.md#required-behavior)).
+- **SP-111** An execution counts as ended only on the engine's affirmative answer, or after its run timeout has passed with the engine not knowing it. A failed lookup changes nothing but the examination time (SP-116) ([unknown outcomes are resolved from the authoritative record](../../../docs/system/durability-and-recovery.md#required-behavior)).
 - **SP-115** Recovery of a model call reads the authoritative call and finance records and changes nothing until they are known; it then resolves the call as settled, released or held (H06).
 - **SP-112** An attempt whose execution ended without a seal becomes failed only when every model call is settled or released and every tool effect is resolved; otherwise it is held. A workspace write commits its revisions in the same transaction as its call row, so once the execution has ended an `unknown` tool effect with no revision is proved unapplied: recovery removes its row and, when every model call holds its committed result, lets the held attempt run again under its execution, whose replay applies the write once. An attempt without such proof stays held. Recovery never sends, regenerates or retries a model call.
 - **SP-113** An attempt never started by its start deadline is ended as failed only with proof that no execution ran it.
 - **SP-114** A pass that does not finish within its run timeout ends, so it never prevents the next pass.
+- **SP-116** A pass takes the non-final attempts that have waited longest since recovery last examined them, counting from admission for one never examined (or, for an attempt that existed before this order was introduced, from its introduction), with ties broken by attempt id. No attempt is examined again while another has waited longer, whatever its examination did: changed it, left it unchanged or failed. The examination is recorded just before it starts, as a recovery time kept apart from every time a deadline, timeout or expiry is judged by; recording it changes nothing else. When a pass stops early, the attempts it did not reach keep their place.
 
 ### Execution modes
 
@@ -190,7 +191,7 @@ The interface specification is the schema in `src/db/` and its migrations ([stac
 - **SP-163** The records of each step (attempts, model inputs and outputs, tool calls and results, workspace revisions, failures and refusals) are kept for the story's lifetime, whether or not anyone inspects them ([operator investigation](../../../docs/product/experience/operator-investigation.md#required-behavior)).
 - **SP-164** Missing, erased, corrupt and empty content are distinct and reported as such, as the store reports them (TV-31); nothing is reconstructed to look complete.
 - **SP-205** Every record that names a stored text, a step or an attempt names one of the same story, which the database enforces: a passage, model call, tool call or workspace revision cannot reference a text, an attempt or a step of another story.
-- **SP-165** The access paths are: the current passage and its continuation state by story; passages by story and number, newest first; a step by story and base; attempts awaiting start, held or with ended executions, for recovery. Each is served by an index, not a scan of history ([work is bounded by construction](../../../docs/system/performance-and-capacity.md#required-behavior)).
+- **SP-165** The access paths are: the current passage and its continuation state by story; passages by story and number, newest first; a step by story and base; non-final attempts, longest waiting since recovery examined them first, for recovery (SP-116). Each is served by an index, not a scan of history ([work is bounded by construction](../../../docs/system/performance-and-capacity.md#required-behavior)).
 
 ## Invariants
 

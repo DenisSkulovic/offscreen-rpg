@@ -25,14 +25,18 @@ function quoted(table: TableName): string {
   return `"${table.table_schema}"."${table.table_name}"`;
 }
 
-/** The row count and a content digest of every table: equal snapshots mean nothing stored changed. */
+/**
+ * The row count and a content digest of every table: equal snapshots mean nothing stored changed.
+ * Recovery's examination time (`story_attempt.recovery_examined_at`, the only column of that name)
+ * is left out: it is the pass's own bookkeeping (SP-116).
+ */
 export async function snapshot(
   h: Harness,
 ): Promise<Readonly<Record<string, string>>> {
   const result: Record<string, string> = {};
   for (const table of await baseTables(h)) {
     const [row] = await h.rows<{ readonly n: string; readonly digest: string }>(
-      `select count(*)::text as n, md5(coalesce(string_agg(x::text, '' order by x::text), '')) as digest
+      `select count(*)::text as n, md5(coalesce(string_agg((to_jsonb(x) - 'recovery_examined_at')::text, '' order by (to_jsonb(x) - 'recovery_examined_at')::text), '')) as digest
          from ${quoted(table)} x`,
     );
     result[`${table.table_schema}.${table.table_name}`] =
