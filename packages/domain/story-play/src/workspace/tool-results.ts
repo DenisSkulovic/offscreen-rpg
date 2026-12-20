@@ -2,8 +2,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import type { ToolInvocation, ToolOutcome } from '@offscreen/agents/turn';
 import type { Db } from '@offscreen/db';
 import { lockStoryRoot } from '@offscreen/stories';
-import { prepareText, putText } from '../content/write.js';
-import { readTexts } from '../content/read.js';
+import { putText, readTexts, prepareText } from '../text.js';
 import { storyToolCall } from '../db/tables/records.js';
 import { recordedToolCall } from './tool-calls.js';
 
@@ -78,6 +77,7 @@ export async function recordCall(
     await tx
       .insert(storyToolCall)
       .values({
+        storyId,
         attemptId,
         effectKey: call.effectKey,
         tool: call.toolName,

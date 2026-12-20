@@ -8,8 +8,7 @@ import {
 import { readCaptureForAdmission } from '@offscreen/stories';
 import type { Db, Executor } from '@offscreen/db';
 import type { StoryPlayConfig, Tx } from '../commands/shared.js';
-import { prepareText, putText, type PreparedText } from '../content/write.js';
-import { readTexts } from '../content/read.js';
+import { putText, readTexts, prepareText, type PreparedText } from '../text.js';
 import {
   storyAttempt,
   storyPassage,

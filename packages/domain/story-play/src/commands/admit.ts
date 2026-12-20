@@ -120,6 +120,7 @@ export async function admitAttempt(
   }
   await tx.insert(storyAttempt).values({
     id: attemptId,
+    storyId: input.storyId,
     stepId: input.stepId,
     number: input.number,
     state: 'admitted',

@@ -1,4 +1,4 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import type { StepOutcome } from '@offscreen/models/execution';
 import { lockStoryRoot } from '@offscreen/stories';
@@ -9,10 +9,7 @@ import {
   type FinanceLock,
   type Outcome,
 } from '@offscreen/usage/composition';
-import { readTexts } from '../content/read.js';
-import { prepareText, putText } from '../content/write.js';
-import { storyModelCall } from '../db/tables/records.js';
-import { storyText } from '../db/tables/text.js';
+import { putText, readTexts, prepareText } from '../text.js';
 import { recordNotInvoked } from '../workspace/tool-calls.js';
 import { digestOf } from '../workspace/tool-runtime.js';
 import { committed, setState } from './store.js';
@@ -77,7 +74,7 @@ async function unusedResult(
     // SP-69: the delivered result is not used, so its tool calls are recorded as never invoked.
     await recordNotInvoked(
       deps.db,
-      input.attemptId,
+      { storyId: input.storyId, attemptId: input.attemptId },
       outcome.result.calls.map((call) => ({
         effectKey: `step-${String(input.ordinal)}:${call.toolCallId}`,
         tool: call.toolName,
@@ -163,19 +160,12 @@ export async function resolveAccepted(call: Call): Promise<ModelCallResult> {
         attemptKey: row.reservationKey,
         binding: input.executorRef,
       });
-      const [still] = await tx
-        .select({ id: storyModelCall.id })
-        .from(storyModelCall)
-        .innerJoin(storyText, eq(storyText.id, storyModelCall.resultTextId))
-        .where(
-          and(
-            eq(storyModelCall.id, row.id),
-            eq(storyModelCall.state, 'accepted'),
-            eq(storyModelCall.resultTextId, resultTextId),
-            isNull(storyText.erasedAt),
-          ),
-        );
-      return clearance.status === 'clear' && still !== undefined;
+      const { rows: still } = await tx.execute(sql`
+        select 1 from story_model_call c
+        join stored_text t on t.scope_id = c.story_id and t.id = c.result_text_id
+        where c.id = ${row.id} and c.state = 'accepted'
+          and c.result_text_id = ${resultTextId} and t.erased_at is null`);
+      return clearance.status === 'clear' && still.length > 0;
     }),
     'the delivery check',
   );

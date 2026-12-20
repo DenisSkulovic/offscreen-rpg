@@ -2,7 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
 import { lockStoryRoot } from '@offscreen/stories';
 import type { FinanceResult } from '@offscreen/usage/composition';
-import { prepareText, putText } from '../content/write.js';
+import { putText, prepareText } from '../text.js';
 import { storyModelCall } from '../db/tables/records.js';
 import {
   keyOf,
@@ -46,6 +46,7 @@ export async function record(deps: ModelCallDeps, input: ModelCallInput) {
       .insert(storyModelCall)
       .values({
         id: crypto.randomUUID(),
+        storyId: input.storyId,
         attemptId: input.attemptId,
         ordinal: input.ordinal,
         deadline: input.deadline.toISOString(),

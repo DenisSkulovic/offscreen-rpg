@@ -2,7 +2,7 @@ import { and, desc, eq } from 'drizzle-orm';
 import type { ObserveEffect } from '@offscreen/agents/composition';
 import type { Db, Tx } from '@offscreen/db';
 import { lockStoryRoot } from '@offscreen/stories';
-import { putText, type PreparedText } from '../content/write.js';
+import { putText, type PreparedText } from '../text.js';
 import { storyStep } from '../db/tables/progression.js';
 import { storyToolCall, storyWorkspaceRevision } from '../db/tables/records.js';
 import { liveFiles, MAX_WORKSPACE_FILES, WorkspaceRefusal } from './files.js';
@@ -45,6 +45,7 @@ async function insertRevision(
   const textId =
     change.text === undefined ? null : await putText(tx, storyId, change.text);
   await tx.insert(storyWorkspaceRevision).values({
+    storyId,
     stepId,
     path: change.path,
     revision: (last?.revision ?? 0) + 1,
@@ -83,6 +84,7 @@ async function writeChanges(
       throw new WorkspaceRefusal('too-many-files');
     }
     await tx.insert(storyToolCall).values({
+      storyId,
       attemptId,
       effectKey: call.effectKey,
       tool: call.tool,

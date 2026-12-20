@@ -16,7 +16,6 @@ This README is the source map, realization notes and known gaps.
 | `publication/`              | `publishStep` (fencing, clearance, one publication), `publish-proposal`, `publish-prepared` (authored opening)                                   |
 | `reads/`                    | story view and list, passages, Library reads, the start offer, stored-shape schemas                                                              |
 | `progress/`                 | change-notice subscriptions and story erasure                                                                                                    |
-| `content/`                  | text storage, reads and erasure (`story_text`)                                                                                                   |
 | `inspection/`               | development inspection reads and the change hub                                                                                                  |
 | `worker/`                   | the Worker entry: activities, workflows, lookup, recovery schedule, start                                                                        |
 | `schemas/`                  | input shapes, responses, refusals, `checkProposal`                                                                                               |
