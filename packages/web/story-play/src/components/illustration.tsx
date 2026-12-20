@@ -5,7 +5,10 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ApiError } from '@offscreen/web-http';
 import type { Passage } from '@offscreen/story-play/schemas';
-import { illustrationPath, postIllustration } from '../illustration-request';
+import {
+  illustrationImagePath,
+  postIllustration,
+} from '../illustration-request';
 import { storyKeys } from '../queries';
 import { formatMicrousd, noticeText } from '../story-text';
 import { refusalNotice } from '../use-command';
@@ -46,7 +49,11 @@ export function Illustration({
   if (illustration?.state === 'shown') {
     return broken ? null : (
       <img
-        src={illustrationPath(where.storyId, where.passage)}
+        src={illustrationImagePath(
+          where.ownerTag,
+          where.storyId,
+          where.passage,
+        )}
         width={illustration.width}
         height={illustration.height}
         alt={`Illustration of passage ${String(where.passage)}`}

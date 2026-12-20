@@ -72,7 +72,7 @@ test('API-75 API-76 an illustration is requested with its maximum and read as by
   };
   await withApp(
     { story: { storyPlay: illustrating } },
-    async (_get, _o, raw) => {
+    async (_get, owner, raw) => {
       const asked = await raw(`stories/${ID}/passages/1/illustration`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -85,7 +85,9 @@ test('API-75 API-76 an illustration is requested with its maximum and read as by
       });
       assert.deepEqual(seen, [{ maximum: '31457', storyId: ID, passage: 1 }]);
 
-      const image = await raw(`stories/${ID}/passages/1/illustration`);
+      const image = await raw(
+        `stories/${ID}/passages/1/illustration?owner=${owner}`,
+      );
       assert.equal(image.status, 200);
       assert.equal(image.headers.get('content-type'), 'image/png');
       assert.equal(image.headers.get('cache-control'), 'private, no-store');
@@ -95,7 +97,9 @@ test('API-75 API-76 an illustration is requested with its maximum and read as by
         [1, 2, 3],
       );
 
-      const missing = await raw(`stories/${ID}/passages/2/illustration`);
+      const missing = await raw(
+        `stories/${ID}/passages/2/illustration?owner=${owner}`,
+      );
       assert.equal(missing.status, 404);
       assert.equal((await missing.json()).code, 'not_found');
     },

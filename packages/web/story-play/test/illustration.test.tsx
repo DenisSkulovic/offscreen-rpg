@@ -57,7 +57,7 @@ describe('Illustrations', () => {
     });
     expect(image).toHaveAttribute(
       'src',
-      `/api/stories/${STORY}/passages/1/illustration`,
+      `/api/stories/${STORY}/passages/1/illustration?owner=${encodeURIComponent(OWNER)}`,
     );
     expect(image).toHaveAttribute('width', '1024');
     expect(image).toHaveAttribute('height', '768');
