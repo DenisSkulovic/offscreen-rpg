@@ -3,12 +3,12 @@ import {
   collectionDocumentVersion,
   collectionEdition,
   collectionGrant,
-  collectionContent,
   documentCollection,
 } from '../db/tables.js';
 import { NOT_AVAILABLE, type Actor, type NotAvailable } from '../operations.js';
 import type { Db, Tx } from '@offscreen/db';
-import { readTexts } from '../content/content.js';
+import { storedText } from '@offscreen/text-versioning/db';
+import { readBodies } from '../read-bodies.js';
 import { sliceUtf16 } from './range.js';
 import {
   maskedOut,
@@ -170,17 +170,14 @@ async function pageDocuments(
       title: collectionDocumentVersion.title,
       mediaType: collectionDocumentVersion.mediaType,
       labels: collectionDocumentVersion.labels,
-      utf8Bytes: collectionContent.byteLength,
+      utf8Bytes: storedText.byteLength,
     })
     .from(collectionDocumentVersion)
     .innerJoin(
-      collectionContent,
+      storedText,
       and(
-        eq(
-          collectionContent.collectionId,
-          collectionDocumentVersion.collectionId,
-        ),
-        eq(collectionContent.digest, collectionDocumentVersion.bodySha256),
+        eq(storedText.scopeId, collectionDocumentVersion.collectionId),
+        eq(storedText.id, collectionDocumentVersion.bodyTextId),
       ),
     )
     .where(
@@ -227,18 +224,15 @@ async function readLive(
       title: collectionDocumentVersion.title,
       mediaType: collectionDocumentVersion.mediaType,
       labels: collectionDocumentVersion.labels,
-      utf8Bytes: collectionContent.byteLength,
-      digest: collectionDocumentVersion.bodySha256,
+      utf8Bytes: storedText.byteLength,
+      textId: collectionDocumentVersion.bodyTextId,
     })
     .from(collectionDocumentVersion)
     .innerJoin(
-      collectionContent,
+      storedText,
       and(
-        eq(
-          collectionContent.collectionId,
-          collectionDocumentVersion.collectionId,
-        ),
-        eq(collectionContent.digest, collectionDocumentVersion.bodySha256),
+        eq(storedText.scopeId, collectionDocumentVersion.collectionId),
+        eq(storedText.id, collectionDocumentVersion.bodyTextId),
       ),
     )
     .where(
@@ -254,8 +248,8 @@ async function readLive(
     return NOT_AVAILABLE;
   }
 
-  const text = (await readTexts(tx, ref.collectionId, [row.digest])).get(
-    row.digest,
+  const text = (await readBodies(tx, ref.collectionId, [row.textId])).get(
+    row.textId,
   );
   if (text === undefined) {
     throw new Error('document text is missing');

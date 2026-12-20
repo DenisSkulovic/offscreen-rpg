@@ -240,50 +240,72 @@ describe('erasing a story', () => {
     assert.equal(operation.cap, opened.cap);
   });
 
-  it(
-    'SP-204 a model result delivered after erasure is settled with no result text and reaches no passage, and the attempt fails cancelled',
-    { todo: 'TP-03 builds the late-work outcome' },
-    async () => {
-      const owner = await h.participant();
-      const { storyId } = await h.startedStory(owner, 1);
-      const attemptId = await chooseFirst(owner, storyId);
-      const late = marker('late');
-      const storyteller = h.storyteller(submitting({ text: late }));
-      assert.equal(
-        (
-          await h.runAttempt(attemptId, storyteller, {
-            at: 'after_send',
-            call: 1,
-          })
-        ).state,
-        'interrupted',
-      );
+  it('SP-204 a model result delivered after erasure is settled with no result text and reaches no passage, and the attempt fails cancelled', async () => {
+    const owner = await h.participant();
+    const { storyId } = await h.startedStory(owner, 1);
+    const attemptId = await chooseFirst(owner, storyId);
+    const late = marker('late');
+    const storyteller = h.storyteller(submitting({ text: late }));
+    const previewed = h.previewed.length;
 
-      await h.play.eraseStory(storyId);
-      const end = await h.runAttempt(attemptId, storyteller);
+    // R1: erasure commits after the result arrived and before settlement begins.
+    const end = await h.runAttempt(attemptId, storyteller, {
+      at: 'after_answer',
+      call: 1,
+      run: () => h.play.eraseStory(storyId),
+    });
 
-      assert.deepEqual(end, { state: 'failed', reason: 'cancelled' });
-      assert.deepEqual(await tablesContaining(h, late), []);
-      const calls = await h.rows<{
-        state: string;
-        result_text_id: string | null;
-      }>(
-        'SELECT state, result_text_id FROM story_model_call WHERE attempt_id = $1',
-        [attemptId],
-      );
-      assert.ok(calls.length > 0);
-      assert.ok(
-        calls.every((c) => c.state === 'settled' && c.result_text_id === null),
-      );
-      assert.notEqual((await h.operationOf(attemptId))?.state, 'open');
-      assert.deepEqual(await h.play.readPassage(owner, storyId, 2), {
-        refused: 'not_found',
-      });
-    },
-  );
+    assert.deepEqual(end, { state: 'failed', reason: 'cancelled' });
+    assert.deepEqual(await tablesContaining(h, late), []);
+    const calls = await h.rows<{
+      state: string;
+      result_text_id: string | null;
+    }>(
+      'SELECT state, result_text_id FROM story_model_call WHERE attempt_id = $1',
+      [attemptId],
+    );
+    assert.ok(calls.length > 0);
+    assert.ok(
+      calls.every((c) => c.state === 'settled' && c.result_text_id === null),
+    );
+    assert.notEqual((await h.operationOf(attemptId))?.state, 'open');
+    assert.deepEqual(h.previewed.slice(previewed), []);
+    assert.deepEqual(await h.play.readPassage(owner, storyId, 2), {
+      refused: 'not_found',
+    });
+  });
 
-  it(
-    'SP-204 work that meets an erased story without a cancellation request stores nothing readable and returns nothing (needs construction: a harness hook that settles an attempt erasure failed directly)',
-    { todo: 'TP-03 builds the late-work outcome' },
-  );
+  it('SP-204 work that meets an erased story without a cancellation request stores nothing readable and returns nothing', async () => {
+    const owner = await h.participant();
+    const { storyId } = await h.startedStory(owner, 1);
+    const attemptId = await chooseFirst(owner, storyId);
+    const late = marker('late');
+    const storyteller = h.storyteller(submitting({ text: late }));
+    const previewed = h.previewed.length;
+
+    const end = await h.runAttempt(attemptId, storyteller, {
+      at: 'after_answer',
+      call: 1,
+      run: () => h.eraseWithoutRequest(storyId),
+    });
+
+    assert.deepEqual(end, { state: 'failed', reason: 'cancelled' });
+    assert.deepEqual(await tablesContaining(h, late), []);
+    const calls = await h.rows<{
+      state: string;
+      result_text_id: string | null;
+      result_digest: string | null;
+    }>(
+      'SELECT state, result_text_id, result_digest FROM story_model_call WHERE attempt_id = $1',
+      [attemptId],
+    );
+    assert.equal(calls.length, 1);
+    assert.deepEqual(calls[0], {
+      state: 'settled',
+      result_text_id: null,
+      result_digest: null,
+    });
+    assert.notEqual((await h.operationOf(attemptId))?.state, 'open');
+    assert.deepEqual(h.previewed.slice(previewed), []);
+  });
 });

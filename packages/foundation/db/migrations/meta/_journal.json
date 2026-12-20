@@ -176,6 +176,20 @@
       "when": 1797708693903,
       "tag": "0024_entitlements_retire_daily_steps",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797756683325,
+      "tag": "0025_text_store",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797759727900,
+      "tag": "0026_text_store_cutover",
+      "breakpoints": true
     }
   ]
 }

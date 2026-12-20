@@ -1,7 +1,7 @@
 # TP-05 | One migration moves both tables' rows into the store exactly, or stops
 
 **Type:** Feature
-**State:** Proposed
+**State:** Done
 **Blocked:** no (after TP-03 and TP-04 are built)
 **Parent:** [TP-E1](../EPIC.md)
 **Target branch:** `implementation/text-persistence`. TP-03, TP-04 and TP-05 join in one merge.
@@ -100,3 +100,47 @@ Every subtask's gate is `pnpm check:structure` and the migration review suite.
 | SQL   | ~220 hand-written, plus generated | 0                |
 | Tests | ~250                              | 0                |
 | Tool  | ~80                               | 0                |
+
+## Progress
+
+`change/tp-05-cutover-migration` is the joint branch. It merges `change/tp-02-store`, `change/tp-04-collections-cutover` and `change/tp-03-story-play-cutover` into the integration branch's tip.
+
+- **T01:** at `48e489ffc` and `2bdb4a218`. Migration `0026_text_store_cutover` is generated from the combined schema and hand-ordered into the ten steps. The guards of `0025` stay in force throughout.
+- **T02:** at `aef441542`.
+- **T03:** at `1f3d9b6a8`, with review fixes at `eaa5e62f6` and `d18761a83`.
+- **The ESLint suppression baseline** was pruned at `474af70c3`.
+
+**Deviations:**
+
+- `collection_content` has no `created_at`, so its copies take the store's default.
+- The helper tables are ordinary `tp_cutover_*` tables, created and dropped inside the migration, because the migrator role has no `TEMPORARY` privilege.
+- Erasure evidence (`cancel_requested_at`) is written by `eraseStory` alone, in source and in every earlier migration. This was verified on 2026-12-20.
+
+## Verification record
+
+| Check                                                                  | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tools/db-migrations` `test:integration` on disposable PostgreSQL 18.7 | 46 pass at `eaa5e62f6`. Covers:<ul><li>reconstruction through the real store: raw, zstd, delta, 32-deep chains, the empty text, shared bodies, erased stories with and without texts;</li><li>every stop case and assertion family, aborting with old tables, row counts, content checksums and ledger unchanged;</li><li>an abort after step 9 with both key sets present;</li><li>the preflight in both modes, including one damaged frame and a writable-session refusal.</li></ul> |
+| `@offscreen/db-migrations` provider-free tests                         | 15 and 27 pass                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `pnpm check:structure` on the joint branch                             | PASS (after TP-03 moved its sealed-text reads into `sealed-texts.ts`)                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| The preflight or the migration against any existing database           | NOT RUN, and not authorized                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+
+## Review
+
+Built-result review 01 (independent, read-only, 2026-12-20): **APPROVED WITH CONDITIONS**, no Critical or High.
+
+- **M1, closed at `eaa5e62f6`:** `before` mode missed legacy rows that the stricter `stored_text` checks would refuse. It now counts a violation of every check in `0025` in both legacy tables. Two such data cases abort the migration with the named constraint.
+- **L1, closed:** the abort snapshot compares content checksums.
+- **Accepted:** the preflight and migration repeat some queries on purpose (tests tie them to the migration's messages).
+- **Risk noted, not blocking at developer data sizes:** the per-row guard, the correlated assertions and the long exclusive locks. Revisit before any large database.
+
+## Closure
+
+- **Joint gate:** PASS on 2026-12-20 at `210abb07a`, with no source change since then. The only later commit un-marks the migration-0005 test, which passes 11 of 11 at `ae23810cb`. All suites ran on one disposable PostgreSQL 18.7, one at a time, with 0 failures:
+  - TV: unit 24, integration 22;
+  - DC: unit 186 (1 todo, DC-49), integration 140 (13 todo in `spec-unbuilt` that predate this epic, plus the migration-0005 test, since built);
+  - SP: unit 41 (3 todo), integration 218 (4 todo), durable 5;
+  - `tools/db-migrations`: 15 and 27, integration 46.
+- **Pre-push:** PASS on `change/tp-05-cutover-migration` at `ae23810cb`.
+- **Join:** joins `implementation/text-persistence` with TP-02, TP-03, TP-04 and TP-05 in one `--no-ff` merge.
+- **Open epic obligations:** TP-06 reconciliation; owner authorization before any existing database is migrated; DC-66; erasure authority.

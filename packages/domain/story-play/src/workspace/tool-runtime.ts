@@ -42,12 +42,15 @@ export function createToolRuntime(options: ToolRuntimeOptions) {
     const ran =
       binding.kind === 'read' || result.disposition.kind === 'known-applied';
     const kept = outcome.kind === 'ok' || outcome.kind === 'recoverable';
-    await recordCall(db, scope, call, {
+    const erased = await recordCall(db, scope, call, {
       state: ran ? 'applied' : 'not_invoked',
       inputDigest: digest,
       outcome: kept ? outcome : undefined,
     });
-    return outcome;
+    // The story was erased meanwhile: the agent gets no result of the late work (SP-204).
+    return erased
+      ? { kind: 'cancelled', effect: ran ? 'applied' : 'none' }
+      : outcome;
   }
 
   async function invokeTool(call: ToolInvocation): Promise<ToolOutcome> {
@@ -58,12 +61,14 @@ export function createToolRuntime(options: ToolRuntimeOptions) {
     const binding = byName.get(call.toolName);
     if (binding === undefined) {
       const digest = digestOf(call.toolName, call.input);
-      await recordCall(db, scope, call, {
+      const erased = await recordCall(db, scope, call, {
         state: 'not_invoked',
         inputDigest: digest,
         outcome: undefined,
       });
-      return { kind: 'recoverable', code: 'unknown-tool' };
+      return erased
+        ? { kind: 'cancelled', effect: 'none' }
+        : { kind: 'recoverable', code: 'unknown-tool' };
     }
     const result = await binding.invoke(call.input, {
       effectKey: call.effectKey,

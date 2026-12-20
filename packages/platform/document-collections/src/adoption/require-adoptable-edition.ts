@@ -113,19 +113,19 @@ async function pinEdition(tx: Tx, pin: AdoptableEdition): Promise<void> {
     );
   }
   const { rows } = await tx.execute<{
-    digest: string;
+    text_id: string;
     byte_length: number;
   }>(sql`
-    select distinct c.digest, c.byte_length
+    select distinct c.id as text_id, c.byte_length
     from collection_document_version v
-    join collection_content c
-      on c.collection_id = v.collection_id and c.digest = v.body_sha256
+    join stored_text c
+      on c.scope_id = v.collection_id and c.id = v.body_text_id
     where v.collection_id = ${pin.collectionId}
       and v.from_edition <= ${pin.edition}
       and (v.to_edition is null or v.to_edition > ${pin.edition})
       and not exists (
         select 1 from collection_search_text t
-        where t.collection_id = c.collection_id and t.digest = c.digest)`);
+        where t.collection_id = c.scope_id and t.text_id = c.id)`);
   const bytes = rows.reduce((sum, row) => sum + row.byte_length, 0);
   const eager =
     bytes <= MAX_WORKING_TOTAL_BYTES && rows.length <= MAX_WORKING_BODIES;
@@ -142,7 +142,7 @@ async function pinEdition(tx: Tx, pin: AdoptableEdition): Promise<void> {
     await ensureIndexed(
       tx,
       pin.collectionId,
-      new Map(rows.map((row) => [row.digest, undefined])),
+      new Map(rows.map((row) => [row.text_id, undefined])),
     );
   }
 }

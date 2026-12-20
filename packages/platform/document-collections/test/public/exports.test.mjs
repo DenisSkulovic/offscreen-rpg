@@ -70,13 +70,11 @@ test('DC-97 ./db exposes exactly the declared tables and constants', () => {
   const api = require('@offscreen/document-collections/db');
   assert.deepEqual(Object.keys(api).sort(), [
     'COLLECTION_MODES',
-    'CONTENT_ENCODINGS',
     'GRANT_ROLES',
     'INDEXED_EDITION_MODES',
     'MAX_BODY_BYTES',
     'OPERATION_ACTIONS',
     'OPERATION_RESULT_KINDS',
-    'collectionContent',
     'collectionDocument',
     'collectionDocumentVersion',
     'collectionEdition',

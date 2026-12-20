@@ -1,7 +1,7 @@
 # TP-02 | The store works on its own tables, with PostgreSQL enforcing scope, immutability and erasure
 
 **Type:** Feature
-**State:** Proposed
+**State:** Done
 **Blocked:** no. Entitlements' `0024` is on `main` at `e69993282` (verified 2026-12-20), and `0025` is unclaimed. T01 merges `main` into the integration branch before generating migration N, which takes the next free number at that moment under the epic's numbering rule.
 **Parent:** [TP-E1](../EPIC.md)
 **Target branch:** `implementation/text-persistence`
@@ -74,3 +74,35 @@ Order: T01 → T02. Shared: migration N, its snapshot, the baseline fixture and 
 | Product code  | ~260 TS, ~60 SQL | 0                |
 | Tests         | ~450             | 0                |
 | Documentation | README section   | 0                |
+
+## Progress
+
+T01 built at `5f4dcfb7a` (TV-37 runtime expectation corrected at `2d94ffbf7`); T02 at `c2ffa19a2`, with test additions at `0e989fc86` and after [built-result review 01](#review). The issue joins the integration branch with its consumers ([joint merge](../EPIC.md#joint-merge-of-tp-03-tp-04-and-tp-05)), because Knip refuses store exports that nothing calls yet.
+
+## Verification record
+
+On disposable PostgreSQL 18.7 (`tp-spec-pg`, started and stopped per run):
+
+| Check                                            | Result                                                                                                                              |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| TV integration (`test:integration`)              | 22 pass, 0 fail, 0 todo                                                                                                             |
+| TV unit and public (`test`)                      | 23 pass, 0 fail, 0 todo                                                                                                             |
+| `@offscreen/db-migrations` tests, `check:schema` | 27 pass; ok                                                                                                                         |
+| TV-42 statement count                            | one statement for 1 id and for 61 ids over a 30-deep chain                                                                          |
+| Insert guard cost (R3-L4)                        | `putTexts` of 1,000 texts of ~220 bytes in one transaction: median 63.9 ms with the guard, 62.2 ms without (about 3%, within noise) |
+| `pnpm check:structure`                           | FAIL on Knip only: the six store exports have no consumer until TP-03 and TP-04. Everything else passes.                            |
+
+## Review
+
+Built-result review 01 (independent, read-only, 2026-12-20): **APPROVED WITH CONDITIONS**, no Critical or High. Closed: the guard's unchanged-column conjuncts are tested (M), the guard cost is recorded above (M), a tombstone in an erased scope keeps its encoding name and depth 0 (L), `prepareText`'s `RangeError` is tested (L). Accepted: a `clock_timestamp()` tie within one statement falls back to id order, as the design's "then `id`" rule allows; ancestor rows repeat per target in the bounded read, as in Document Collections today. Remaining conditions: join only with the consumers; confirm `0025` is still unclaimed on `main` at the epic's integration; the `(not built)` marks go at TP-06.
+
+## Closure
+
+- **Joint gate:** PASS on 2026-12-20 at `210abb07a`, with no source change since then. The only later commit un-marks the migration-0005 test, which passes 11 of 11 at `ae23810cb`. All suites ran on one disposable PostgreSQL 18.7, one at a time, with 0 failures:
+  - TV: unit 24, integration 22;
+  - DC: unit 186 (1 todo, DC-49), integration 140 (13 todo in `spec-unbuilt` that predate this epic, plus the migration-0005 test, since built);
+  - SP: unit 41 (3 todo), integration 218 (4 todo), durable 5;
+  - `tools/db-migrations`: 15 and 27, integration 46.
+- **Pre-push:** PASS on `change/tp-05-cutover-migration` at `ae23810cb`.
+- **Join:** joins `implementation/text-persistence` with TP-02, TP-03, TP-04 and TP-05 in one `--no-ff` merge.
+- **Open epic obligations:** TP-06 reconciliation; owner authorization before any existing database is migrated; DC-66; erasure authority.

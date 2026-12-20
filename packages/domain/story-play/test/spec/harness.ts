@@ -128,7 +128,13 @@ export type Fault =
   /** The tool call's effect is applied but its acknowledgement is lost (SP-57). */
   | { readonly at: 'tool_unknown'; readonly call: number }
   /** Recording the model call's exact input fails (SP-59). */
-  | { readonly at: 'record_input_fails'; readonly call: number };
+  | { readonly at: 'record_input_fails'; readonly call: number }
+  /** `run` happens after call N was answered and before its settlement begins (late-work races, SP-204). */
+  | {
+      readonly at: 'after_answer';
+      readonly call: number;
+      readonly run: () => Promise<void>;
+    };
 
 export type AttemptEnd =
   | { readonly state: 'published'; readonly passage: number }
@@ -152,6 +158,8 @@ export interface Harness {
   readonly started: readonly string[];
   /** Story ids passed to `notify`, in order. */
   readonly notices: readonly string[];
+  /** Every live preview text the sink received, in order. */
+  readonly previewed: readonly string[];
   /** Captured log lines of the whole run. */
   readonly logs: readonly string[];
   readonly clock: { now(): Date; advance(ms: number): void };
@@ -271,6 +279,11 @@ export interface Harness {
   ): Promise<void>;
   /** The document id behind a Library path, including a withheld spoiler-sensitive one. */
   documentId(storyId: string, path: string): Promise<string>;
+  /**
+   * Erases the story, then removes the cancellation request erasure recorded on its attempts: the
+   * work that meets the erased story was not told (an attempt not running at erasure, SP-204).
+   */
+  eraseWithoutRequest(storyId: string): Promise<void>;
   /** Overwrites the stored content of a passage so that it fails its integrity check (SP-164). */
   corrupt(storyId: string, passage: number): Promise<void>;
   /** Activity diagnostics reported to the host (SP-182). */
@@ -806,6 +819,7 @@ export async function provision(
     const inspectionEntry = await loadInspection().catch(() => undefined);
     const previews = inspectionEntry?.createPreviewHub();
     const previewCounts = new Map<string, number>();
+    const previewed: string[] = [];
     const diagnostics: {
       activity: string;
       phase: 'start' | 'end';
@@ -841,6 +855,7 @@ export async function provision(
         if (options.previewFails === true) {
           throw new Error('injected preview failure');
         }
+        previewed.push(text);
         const number = (previewCounts.get(attemptId) ?? 0) + 1;
         previewCounts.set(attemptId, number);
         previews?.receive(attemptId, { from: number, to: number, text });
@@ -860,6 +875,7 @@ export async function provision(
       started,
       notices,
       logs,
+      previewed,
       clock,
       policy,
       participant: (participantOptions) =>
@@ -1145,13 +1161,32 @@ export async function provision(
         }
         return row.document_id;
       },
-      async corrupt(storyId, passage) {
+      async eraseWithoutRequest(storyId) {
+        await play.eraseStory(storyId);
         await sql(
-          `update story_text t set payload = decode(repeat('7a', t.byte_length), 'hex')
-             from story_passage p
-            where p.story_id = $1 and p.number = $2 and t.id = p.text_id`,
-          [storyId, passage],
+          `update story_attempt set cancel_requested_at = null
+            where step_id in (select id from story_step where story_id = $1)`,
+          [storyId],
         );
+      },
+      async corrupt(storyId, passage) {
+        // The store's guard admits only erasure; the damage is done with the guard off.
+        await sql(
+          'alter table stored_text disable trigger stored_text_guard_update',
+        );
+        try {
+          await sql(
+            `update stored_text t set payload = decode(repeat('7a', t.byte_length), 'hex')
+               from story_passage p
+              where p.story_id = $1 and p.number = $2
+                and t.scope_id = p.story_id and t.id = p.text_id`,
+            [storyId, passage],
+          );
+        } finally {
+          await sql(
+            'alter table stored_text enable trigger stored_text_guard_update',
+          );
+        }
       },
       cleanup,
       storyteller: (steps) => driver.storyteller(steps),

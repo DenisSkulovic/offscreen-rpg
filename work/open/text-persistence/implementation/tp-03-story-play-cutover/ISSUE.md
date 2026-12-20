@@ -1,7 +1,7 @@
 # TP-03 | Story Play uses the store, its records carry their story, and late work after erasure leaves no readable text
 
 **Type:** Feature
-**State:** Proposed
+**State:** Done
 **Blocked:** no (after TP-02)
 **Parent:** [TP-E1](../EPIC.md)
 **Target branch:** `implementation/text-persistence`, in one merge with TP-04 and TP-05
@@ -108,3 +108,55 @@ Every subtask's gate is `pnpm check:structure`.
 | ------------ | --------------- | ------------------- |
 | Product code | ~120            | ~333                |
 | Tests        | race tests ~300 | content tests moved |
+
+## Progress
+
+Built on `change/tp-03-story-play-cutover`, which carries `change/tp-02-store`:
+
+- T01 at `82a389629`;
+- T02 at `6aed831e7`, `d776392b4` and `99b93e374`;
+- T03 at `590d9f0c1`;
+- review fixes at `c5dcb4a1f`.
+
+It joins with TP-02, TP-04 and TP-05 after the joint gate.
+
+## Verification record
+
+Suites ran one at a time on a disposable PostgreSQL 18.7 (`tp-sp-pg`), against a locally generated migration that was never committed:
+
+| Suite                        | Result                                                                                        |
+| ---------------------------- | --------------------------------------------------------------------------------------------- |
+| SP unit                      | 41 pass, 0 fail                                                                               |
+| SP integration               | 218 pass, 0 fail, 4 todo (route allocation, owned data, inspection; these predate this issue) |
+| SP durable                   | 5 pass                                                                                        |
+| Red runs before T03's change | R1, R1b, R1c, R1d, R2, R3, R3b, R4 and SP-204 case 2 failed; R2b failed before the review fix |
+| SP-204 and SP-205            | no todo mark left                                                                             |
+
+**Accepted coverage choices:**
+
+- R5 is the store's TV-30 test.
+- R2 and R2b erase the scope while the attempt is still sealed. The real erasure also fails that attempt, so the under-lock check is defence in depth.
+- The 5-level delta-chain erasure test passed before T03's change as well; erasure across chains already worked.
+
+## Review
+
+Built-result review 01 (independent, read-only, 2026-12-20): **REVISE**. Its conditions are closed at `c5dcb4a1f`, verified by the coordinator from the diff.
+
+- **High-1:** the registry identity test still listed `storyText`.
+- **Medium-1 (SP-204):** an erased sealed text escaped publication as a plain error. It now throws `StoryErased`, and the read runs inside the try that maps it to `cancelled`. The new test R2b covers it.
+- **Medium-2:** R2 now asserts its exact outcome.
+- **Low:**
+  - `write_file` into an erased story is tested through the tool runtime (R3c);
+  - the `storyErased` alias is removed;
+  - `cancelRequestedUnderLock` is kept, as the design prescribes.
+
+## Closure
+
+- **Joint gate:** PASS on 2026-12-20 at `210abb07a`, with no source change since then. The only later commit un-marks the migration-0005 test, which passes 11 of 11 at `ae23810cb`. All suites ran on one disposable PostgreSQL 18.7, one at a time, with 0 failures:
+  - TV: unit 24, integration 22;
+  - DC: unit 186 (1 todo, DC-49), integration 140 (13 todo in `spec-unbuilt` that predate this epic, plus the migration-0005 test, since built);
+  - SP: unit 41 (3 todo), integration 218 (4 todo), durable 5;
+  - `tools/db-migrations`: 15 and 27, integration 46.
+- **Pre-push:** PASS on `change/tp-05-cutover-migration` at `ae23810cb`.
+- **Join:** joins `implementation/text-persistence` with TP-02, TP-03, TP-04 and TP-05 in one `--no-ff` merge.
+- **Open epic obligations:** TP-06 reconciliation; owner authorization before any existing database is migrated; DC-66; erasure authority.
