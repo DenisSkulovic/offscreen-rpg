@@ -1,0 +1,257 @@
+// Unit test of the text store preflight (src/text-store-preflight.ts) against a fake database boundary:
+// the transaction and its execute function. Provider-free; the real PostgreSQL run is the integration test.
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import path from 'node:path';
+import test from 'node:test';
+import { scriptedDatabase } from '@offscreen/db/testing';
+import { BEFORE_CHECKS } from '../src/text-store-preflight-checks.js';
+import { preflight } from '../src/text-store-preflight.js';
+
+type Row = Record<string, unknown>;
+
+interface FakeOptions {
+  readonly readOnly?: string;
+  readonly legacyTables?: boolean;
+  /** The count each BEFORE check returns, by position; default 0. */
+  readonly counts?: readonly number[];
+  /** Pages of the id listing; an empty page follows the last. */
+  readonly pages?: readonly Row[][];
+  readonly chains?: readonly Row[];
+}
+
+type Kind = 'control' | 'show' | 'exists' | 'page' | 'chain' | 'check';
+
+function kindOf(text: string): Kind {
+  if (/^\s*(begin|commit|rollback)\b/i.test(text)) {
+    return 'control';
+  }
+  if (text.includes('transaction_read_only')) {
+    return 'show';
+  }
+  if (text.includes('to_regclass')) {
+    return 'exists';
+  }
+  if (text.includes('is_story')) {
+    return 'page';
+  }
+  return text.includes('with recursive') ? 'chain' : 'check';
+}
+
+/** The real Drizzle database over a scripted pg driver that answers as the preflight's queries expect. */
+function fake(options: FakeOptions = {}) {
+  let checkIndex = 0;
+  let pageIndex = 0;
+  const { db, statements } = scriptedDatabase((statement) => {
+    switch (kindOf(statement.text)) {
+      case 'control':
+        return [];
+      case 'show':
+        return [{ transaction_read_only: options.readOnly ?? 'on' }];
+      case 'exists':
+        return [{ found: options.legacyTables ?? false }];
+      case 'page':
+        return options.pages?.[pageIndex++] ?? [];
+      case 'chain':
+        return options.chains ?? [];
+      case 'check':
+        return [{ n: String(options.counts?.[checkIndex++] ?? 0) }];
+    }
+  });
+  return {
+    db,
+    begins: () => statements.filter((s) => /^\s*begin\b/i.test(s.text)),
+    queries: () =>
+      statements.map((s) => kindOf(s.text)).filter((k) => k !== 'control'),
+  };
+}
+
+const SCOPE = '11111111-1111-1111-1111-111111111111';
+const ids = [1, 2, 3, 4].map(
+  (n) => `00000000-0000-0000-0000-00000000000${String(n)}`,
+);
+const digest = (text: string) =>
+  createHash('sha256').update(text).digest('hex');
+const chainRow = (
+  index: number,
+  over: { text?: string; erased?: boolean; digestOf?: string } = {},
+): Row => {
+  const text = over.text ?? 'hello';
+  return {
+    target: ids[index],
+    id: ids[index],
+    digest: digest(over.digestOf ?? text),
+    base_id: null,
+    encoding: 'raw',
+    payload: Buffer.from(text),
+    erased_at: over.erased ? '2026-01-01T00:00:00Z' : null,
+  };
+};
+
+test('every mode runs in a read only transaction', async () => {
+  for (const mode of ['before', 'after'] as const) {
+    const { db, begins } = fake();
+    await preflight(db, mode);
+    assert.equal(begins().length, 1);
+    assert.match(begins()[0]?.text ?? '', /read only/i);
+  }
+});
+
+test('a session that is not read only is refused before anything else runs', async () => {
+  for (const mode of ['before', 'after'] as const) {
+    const { db, queries } = fake({ readOnly: 'off' });
+    await assert.rejects(preflight(db, mode), /not read only/);
+    assert.deepEqual(queries(), ['show']);
+  }
+});
+
+test('before: all counts zero is ok and every check is reported by name', async () => {
+  const report = await preflight(fake({ legacyTables: true }).db, 'before');
+  assert.equal(report.ok, true);
+  assert.equal(report.lines.length, BEFORE_CHECKS.length);
+  assert.deepEqual(
+    report.lines,
+    BEFORE_CHECKS.map(([name]) => `${name}: 0`),
+  );
+});
+
+test('before: any single non-zero check turns the report not ok and shows its count', async () => {
+  for (let index = 0; index < BEFORE_CHECKS.length; index += 1) {
+    const counts = BEFORE_CHECKS.map((_, i) => (i === index ? 3 : 0));
+    const report = await preflight(
+      fake({ counts, legacyTables: true }).db,
+      'before',
+    );
+    const name = BEFORE_CHECKS[index]?.[0] ?? '';
+    assert.equal(report.ok, false, name);
+    assert.ok(report.lines.includes(`${name}: 3`));
+    assert.equal(report.lines.filter((l) => !l.endsWith(': 0')).length, 1);
+  }
+});
+
+test('before: refuses a database whose legacy tables are gone, running no check', async () => {
+  const { db, queries } = fake({ legacyTables: false });
+  const report = await preflight(db, 'before');
+  assert.equal(report.ok, false);
+  assert.match(report.lines.join(), /use mode after/);
+  assert.ok(queries().every((q) => q !== 'check'));
+});
+
+test('after: refuses a database that still has the legacy tables', async () => {
+  const { db, queries } = fake({ legacyTables: true });
+  const report = await preflight(db, 'after');
+  assert.equal(report.ok, false);
+  assert.match(report.lines.join(), /use mode before/);
+  assert.ok(queries().every((q) => q === 'show' || q === 'exists'));
+});
+
+test('after: an empty store is ok with all counts zero', async () => {
+  const report = await preflight(fake().db, 'after');
+  assert.equal(report.ok, true);
+  const zero = 'present 0, erased 0, missing 0, corrupt 0';
+  assert.deepEqual(report.lines, [
+    `story scopes: ${zero}`,
+    `collection scopes: ${zero}`,
+    `total: ${zero}`,
+  ]);
+});
+
+const page = (rows: [number, boolean][]): Row[] =>
+  rows.map(([index, isStory]) => ({
+    scope_id: SCOPE,
+    id: ids[index],
+    is_story: isStory,
+  }));
+
+test('after: tallies present and erased texts per scope kind across pages', async () => {
+  const report = await preflight(
+    fake({
+      pages: [page([[0, true]]), page([[1, false]])],
+      chains: [chainRow(0), chainRow(1, { erased: true })],
+    }).db,
+    'after',
+  );
+  assert.equal(report.ok, true);
+  assert.deepEqual(report.lines, [
+    'story scopes: present 1, erased 0, missing 0, corrupt 0',
+    'collection scopes: present 0, erased 1, missing 0, corrupt 0',
+    'total: present 1, erased 1, missing 0, corrupt 0',
+  ]);
+});
+
+test('after: a missing text makes the report not ok', async () => {
+  const report = await preflight(
+    fake({ pages: [page([[0, true]])], chains: [] }).db,
+    'after',
+  );
+  assert.equal(report.ok, false);
+  assert.equal(
+    report.lines.at(-1),
+    'total: present 0, erased 0, missing 1, corrupt 0',
+  );
+});
+
+test('after: a text whose digest does not match is corrupt and not ok', async () => {
+  const report = await preflight(
+    fake({
+      pages: [
+        page([
+          [0, true],
+          [1, true],
+        ]),
+      ],
+      chains: [chainRow(0), chainRow(1, { digestOf: 'other' })],
+    }).db,
+    'after',
+  );
+  assert.equal(report.ok, false);
+  assert.equal(
+    report.lines[0],
+    'story scopes: present 1, erased 0, missing 0, corrupt 1',
+  );
+});
+
+test('after: the output carries counts only, never an id, digest or text', async () => {
+  const report = await preflight(
+    fake({
+      pages: [page([[0, true]])],
+      chains: [chainRow(0, { text: 'secret' })],
+    }).db,
+    'after',
+  );
+  const output = report.lines.join('\n');
+  assert.doesNotMatch(output, /secret|[0-9a-f]{8}-[0-9a-f]{4}|[0-9a-f]{40}/);
+});
+
+const script = path.resolve(__dirname, '../src/text-store-preflight.js');
+const run = (args: string[], url?: string) =>
+  spawnSync(process.execPath, [script, ...args], {
+    env: {
+      PATH: process.env.PATH,
+      ...(url === undefined ? {} : { TEXT_STORE_PREFLIGHT_URL: url }),
+      NODE_V8_COVERAGE: process.env.NODE_V8_COVERAGE,
+    },
+    encoding: 'utf8',
+    timeout: 30_000,
+  });
+
+test('the command exits 2 with usage for an unknown mode or a missing url', () => {
+  for (const result of [
+    run(['sideways'], 'postgres://u:p@127.0.0.1:1/db'),
+    run([], 'postgres://u:p@127.0.0.1:1/db'),
+    run(['before']),
+    run(['after'], ''),
+  ]) {
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /usage: TEXT_STORE_PREFLIGHT_URL/);
+    assert.equal(result.stdout, '');
+  }
+});
+
+test('the command exits 1 on a connection failure and does not print the url', () => {
+  const result = run(['before'], 'postgres://user:hunter2@127.0.0.1:1/db');
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /^failed: \w+/);
+  assert.doesNotMatch(result.stderr + result.stdout, /hunter2|127\.0\.0\.1/);
+});
