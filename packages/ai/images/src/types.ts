@@ -12,7 +12,7 @@ export interface FalGeneratorConfig {
 }
 
 /** What a scripted job does at each step of its lifecycle (PIX-15). */
-export interface ScriptedImageScript {
+interface ScriptedImageScript {
   readonly submit: 'accept' | 'lost' | 'lost_with_id';
   /** Time from submission to completion; the first half is queued, the second running. */
   readonly delayMs: number;

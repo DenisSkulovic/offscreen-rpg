@@ -3,15 +3,10 @@ import { createScriptedGenerator } from './scripted.js';
 import type { ImageGenerator, ImageGeneratorConfig } from './types.js';
 
 export type {
-  AcquireOutcome,
   ChargeEvidence,
   ImageGenerator,
   ImageGeneratorConfig,
   PreparedImageJob,
-  ResultOutcome,
-  ScriptedImageScript,
-  StatusOutcome,
-  SubmitOutcome,
 } from './types.js';
 
 /** PIX-1: a live fal generator or a scripted one; any other kind throws before any I/O. */

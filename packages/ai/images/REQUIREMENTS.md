@@ -49,7 +49,7 @@ Turn one admitted illustration into a validated image, or into a truthful accoun
 
 **Public surface.**
 
-- **PIX-17** `@offscreen/images` exports at runtime exactly `createImageGenerator`, and the types `AcquireOutcome`, `ChargeEvidence`, `ImageGenerator`, `ImageGeneratorConfig`, `PreparedImageJob`, `ResultOutcome`, `ScriptedImageScript`, `StatusOutcome` and `SubmitOutcome`. Nothing else is exported.
+- **PIX-17** `@offscreen/images` exports at runtime exactly `createImageGenerator`, and the types `ChargeEvidence`, `ImageGenerator`, `ImageGeneratorConfig` and `PreparedImageJob`; the outcome types are reachable through `ImageGenerator`'s method signatures. Nothing else is exported.
 
 ## Invariants
 
