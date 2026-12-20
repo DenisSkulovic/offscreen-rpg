@@ -38,6 +38,11 @@ Turn one admitted generation step into either a validated result or a truthful a
 - **MOD-19** The outcome reports the provider's input and output token counts only as the provider reported them. A count the provider did not report is absent, never zero, and none is estimated.
 - **MOD-20** The step reports the provider effect id to the caller's effect-id port once, as soon as it is seen: the first configured response header that carries one, or else the first response id in the stream. The outcome's evidence lists the same id, and a second, different id if the stream names one. A failing or slow port never delays or changes the step.
 
+**Quote and routing.** Constrained by [the amount held for a send is derived from the exact final request, the approved immutable price and conservative maxima, rounded up](../../../docs/system/financial-integrity.md#required-behavior). The caller chooses the route, its prices and its bounds; Models only computes from them.
+
+- **MOD-39** `quoteMicrousd(prices, bounds)` returns, for a prepared wire, the micro-USD to reserve: the input bound (the caller's input-token ceiling, or the wire's byte length when there is none, since a token is never shorter than a byte) at the input price plus the output-token bound at the output price, each rounded up to a whole micro-USD. Prices are whole micro-USD per million tokens, written as decimal strings.
+- **MOD-40** `openRouterRouting(providerId, maxPrice?)` returns OpenRouter's provider routing for one provider: only that provider, no fallbacks, required parameters, no data collection, zero data retention, and, when maximum prices are given (in the same form as MOD-39), those prices converted to USD per million tokens, with a per-request price of zero.
+
 **Supplier evidence.** Constrained by [a known charge is recorded once, at the exact supplier amount, matched by the supplier's durable identity](../../../docs/system/financial-integrity.md#required-behavior).
 
 - **MOD-21** After a possibly sent step with an effect id, the outcome's `evidence` carries the supplier's charge for that effect, read from the provider's generation record: the exact cost text the supplier wrote, and its input and output token counts. The read is a `GET`, never a generation request.

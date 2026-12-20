@@ -24,6 +24,8 @@ export type {
   StepTokens,
 } from './invoke.js';
 export type { SupplierCharge } from './supplier-charge.js';
+export { openRouterRouting, quoteMicrousd } from './quote.js';
+export type { QuoteBounds, UnitPrices } from './quote.js';
 
 // Legacy, for Story Play's own step lane until it calls `invoke` (README, known gaps). Not part of the contract.
 export { stepOperation } from './execute-generation.js';
