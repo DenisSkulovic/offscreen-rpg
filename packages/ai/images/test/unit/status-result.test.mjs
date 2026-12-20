@@ -66,6 +66,11 @@ test('PIX-9 not found is not_found; other failures are unavailable, each one req
     [() => json(500, { detail: 'x' }), 'unavailable'],
     [() => json(503, { detail: 'x' }), 'unavailable'],
     [() => json(401, { detail: 'x' }), 'unavailable'],
+    [
+      () =>
+        new Response(null, { status: 302, headers: { location: STATUS_URL } }),
+      'unavailable',
+    ],
     [() => json(200, { status: 'SOMETHING' }), 'unavailable'],
     [transportFailure, 'unavailable'],
   ]) {
@@ -90,7 +95,7 @@ const image = {
   content_type: 'image/jpeg',
 };
 
-test('PIX-10 one https image is succeeded, with its declared type and dimensions', async () => {
+test('PIX-10 PIX-24 one https image is succeeded, its URL unchanged, with its declared type and dimensions', async () => {
   const { g, stub } = withRoute('GET', RESULT_URL, () =>
     json(200, output([image]), { 'x-fal-billable-units': '0.262144' }),
   );

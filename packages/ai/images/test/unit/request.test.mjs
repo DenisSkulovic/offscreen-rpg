@@ -17,6 +17,8 @@ test('PIX-1 an invalid configuration throws TypeError and sends nothing', () => 
     { ...base, model: 'flux' },
     { ...base, model: 'fal-ai/flux/../x' },
     { ...base, model: 'fal-ai/fl ux' },
+    { ...base, model: 'workflows/me/flow' },
+    { ...base, model: 'comfy/me/flow' },
     { ...base, unitPriceMicrousd: 0 },
     { ...base, unitPriceMicrousd: 1.5 },
     { ...base, unitPriceMicrousd: Number.MAX_SAFE_INTEGER + 1 },

@@ -53,7 +53,7 @@ Each fact is committed separately in Story Play's illustration record, and each 
 1. **Admitted.** The request command, inside `financeTransaction`, checks play capability on the published passage, opens a Usage operation (task key `story-play:illustration:<id>`, one allocation of the configured maximum on route `image`/`fal`/model), reserves its one attempt and inserts the illustration (`admitted`). The prompt is derived here from the passage's published text, bounded (PIX-20), and stored on the record.
 2. **Authorized.** An Activity authorizes the attempt (USG-19) and records `authorized` in the same transaction. Only the call that made that change submits; a restart that finds `authorized` without a request id does not submit again: it ends `submit_unknown`.
 3. **Submitted.** The generator's `submit` sends once with the permit. `accepted` records the request id (`submitted`). `not_sent` releases the attempt with proof (USG-21) and fails the illustration. `unknown` settles the attempt `unknown` (with the request id when an error response carried one) and records `submit_unknown`: held, never resubmitted, resolved only by an operator.
-4. **Completed.** The Workflow polls `status` through a short Activity (one request, no SDK retry) and waits between polls on a durable timer with backoff (2 s doubling to 30 s), up to the job deadline (10 minutes). Past the deadline the illustration is `timed_out`: the attempt is settled `unknown` with its request id.
+4. **Completed.** The Workflow polls `status` through a short Activity (one request, no SDK retry) and waits between polls on a durable timer with backoff (2 s doubling to 30 s), up to the job deadline (10 minutes). Past the deadline the illustration is `timed_out`: the attempt is settled `unknown` with its request id. The provider's image URL (PIX-24) is passed straight from the result Activity's record to acquisition and never enters Workflow history.
 5. **Retrieved.** `COMPLETED` with an error, or a result that is missing, expired or invalid, ends the job `failed` and settles the attempt with the generator's charge evidence. A valid result moves on at once.
 6. **Settled.** Scripted: `charged` at the script's exact cost with the request id as effect identity. Live: `unknown` with the request id and the billable units as measurements (OD-3).
 7. **Acquired.** An Activity downloads the image from its trusted URL, validates format, size and dimensions, and writes it with `putIfAbsent` under `illustrations/<illustration id>`. `already-exists` or `unavailable` is settled by reading the key back and comparing its SHA-256; only matching bytes count as stored. The record then holds the key, digest, size, type and dimensions (`acquired`). A provider URL is never stored as the asset.
@@ -63,7 +63,7 @@ The Workflow is keyed by the illustration id (`illustration/<id>`), so a duplica
 
 ### Serving the asset
 
-`GET /stories/:storyId/illustrations/:illustrationId` checks, on every request, that the reader is a current participant of an unerased story and the illustration is published, then streams the stored bytes with `Cache-Control: private, no-store` and the stored content type. The key is never shown to the browser and is not authorization.
+`GET /stories/:storyId/illustrations/:illustrationId` checks, on every request, that the reader is a current participant of an unerased story and the illustration is published, then streams the stored bytes with `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff` and the stored content type. Acquisition checks the format's header and dimensions, not the whole image, so the browser must never sniff the bytes as anything else. The key is never shown to the browser and is not authorization.
 
 ## Alternatives
 
@@ -102,4 +102,5 @@ The Workflow is keyed by the illustration id (`illustration/<id>`), so a duplica
 - Cancelling a job at its deadline (`PUT …/cancel`) to stop a queued job being billed.
 - Physical deletion of erased images (OD-4).
 - Content moderation beyond fal's safety checker, and a privacy review of sending passage text to fal.
+- An `unknown` submission without a request id (a lost response before any header) cannot be looked up at fal; its hold needs an operator rule (manual review against fal's aggregate usage, or a written-off liability), decided before live activation.
 - Concurrency limits for live jobs beyond Usage's live restriction (USG-50).

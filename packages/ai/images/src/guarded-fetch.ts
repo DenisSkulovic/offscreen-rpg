@@ -16,7 +16,7 @@ class GuardStop extends Error {
 /** What one guarded call did: whether it sent, and what its one response said. */
 export interface GuardRecord {
   sent: boolean;
-  notSent?: 'permit_refused' | 'aborted';
+  notSent?: 'permit_refused' | 'aborted' | 'refused';
   failure?: CallFailure;
   status?: number;
   requestId?: string;
@@ -35,7 +35,8 @@ export interface GuardRules {
 
 const BILLABLE_UNITS = /^\d{1,20}(?:\.\d{1,12})?$/u;
 
-function retryable(status: number): boolean {
+/** The statuses the guard ends a call on, because the client would retry or follow them. */
+function stopsHere(status: number): boolean {
   return status === 429 || status >= 500 || (status >= 300 && status < 400);
 }
 
@@ -55,10 +56,17 @@ function admit(
     request.target.split('?')[0] !== rules.url
   ) {
     // A second request, or one to any other place, is never sent.
+    if (!record.sent) {
+      record.notSent = 'refused';
+      record.failure = 'refused';
+    }
     return false;
   }
   if (rules.body !== undefined && request.body !== rules.body) {
-    throw new Error('the fal client changed the request body');
+    // The client changed the prepared bytes: what the permit would see is not what was prepared.
+    record.notSent = 'refused';
+    record.failure = 'refused';
+    return false;
   }
   if (rules.signal?.aborted === true) {
     record.notSent = 'aborted';
@@ -123,7 +131,7 @@ export function guardedFetch(
       redirect: 'manual',
     }).catch(ended);
     note(record, response);
-    if (retryable(response.status)) {
+    if (stopsHere(response.status)) {
       await response.body?.cancel().catch(() => undefined);
       return stop('http_status');
     }

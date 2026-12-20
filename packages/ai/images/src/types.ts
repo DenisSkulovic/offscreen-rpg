@@ -63,7 +63,10 @@ export type ChargeEvidence =
 
 export type SubmitOutcome =
   | { readonly kind: 'accepted'; readonly requestId: string }
-  | { readonly kind: 'not_sent'; readonly reason: 'permit_refused' | 'aborted' }
+  | {
+      readonly kind: 'not_sent';
+      readonly reason: 'permit_refused' | 'aborted' | 'refused';
+    }
   | {
       readonly kind: 'unknown';
       readonly reason:
@@ -117,7 +120,12 @@ export type AcquireOutcome =
 
 /** Why a read did not answer. */
 export type CallFailure =
-  'transport' | 'deadline' | 'aborted' | 'http_status' | 'malformed';
+  | 'transport'
+  | 'deadline'
+  | 'aborted'
+  | 'http_status'
+  | 'malformed'
+  | 'refused';
 
 export interface CallOptions {
   readonly signal?: AbortSignal;

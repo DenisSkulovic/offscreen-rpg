@@ -68,7 +68,7 @@ test('PIX-6 an already aborted signal sends nothing and asks no permit', async (
   assert.equal(seen.length, 0);
 });
 
-test('PIX-7 the submission carries the credential only in Authorization and the no-retry, no-fallback, no-store and expiry headers', async () => {
+test('PIX-23 the submission carries the credential only in Authorization and the no-retry, no-fallback, no-store and expiry headers', async () => {
   const { outcome, stub } = submitWith(() => accepted());
   await outcome;
   const { headers, url } = stub.calls[0];
@@ -95,6 +95,14 @@ for (const [name, respond] of [
   ['503', () => json(503, { detail: 'unavailable' })],
   ['504', () => json(504, { detail: 'timeout' })],
   ['429', () => json(429, { detail: 'too many' })],
+  [
+    'a redirect',
+    () =>
+      new Response(null, {
+        status: 307,
+        headers: { location: 'https://queue.falrun.com/fal-ai/flux/schnell' },
+      }),
+  ],
   ['a transport failure after connecting', transportFailure],
   [
     'a connection failure',

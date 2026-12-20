@@ -1,7 +1,7 @@
 # ILL-01 | One asynchronous fal image job, sent at most once, with a scripted twin
 
 **Type:** Feature
-**State:** In progress
+**State:** In verification
 **Blocked:** no
 **Parent:** [ILL-E1](../EPIC.md)
 **Target branch:** `implementation/image-generation`
@@ -53,14 +53,16 @@ Requirements, then the specification tests against an empty stub (they fail), th
 
 ## Progress
 
-Built and tested on the issue branch. The structure gate's only findings are the package's exports having no consumer yet, which ILL-02 resolves; the issue therefore merges into the epic branch, not `main`. Next: independent diff review.
+Built, reviewed and corrected on the issue branch; merges into the epic branch, not `main`, because the structure gate's only findings are the package's exports having no consumer before ILL-02.
+
+**Review.** Independent diff review 2026-12-20: approve with conditions, no Critical or High. Applied: M1 (the `workflows` and `comfy` namespaces are refused, PIX-1, because their status path differs), M2 (PIX-16 narrowed to reasons, errors and messages; new PIX-24 says the image URL is a short-lived capability the caller must not persist or log), M3 (a `refused` label for a request the guard will not send), L1 (rename), L2 (one aborted check), L5 (PIX-11 states the scripted failure's zero cost), L6 in part (PIX-7 split, headers are PIX-23), L7 in part (redirect on submit and status tested). Moved to ILL-D01: L3 (an unknown submission without a request id needs an operator rule before live activation), L4 (serving sends `nosniff`). Kept: PIX-15 as one lifecycle statement; PIX-22 by inspection.
 
 ## Verification record
 
 At the issue branch tip, WSL2 Ubuntu 24.04, Node 24.19.0, offline:
 
 - `pnpm --filter @offscreen/images build`: PASS.
-- `node --test test/unit/*.test.mjs test/public/exports.test.mjs` in `packages/ai/images`: PASS, 56 of 56. Before implementation, 55 of 56 failed against a stub (the export-surface test passed).
+- `node --test test/unit/*.test.mjs test/public/exports.test.mjs` in `packages/ai/images`: PASS, 57 of 57 after the review corrections. Before implementation, 55 of 56 failed against a stub (the export-surface test passed).
 - `pnpm exec eslint src test --max-warnings 0` in `packages/ai/images`: PASS.
 - `pnpm check:structure`: FAIL only on Knip's unused `createImageGenerator` and its exported types (no consumer before ILL-02); no other finding.
 - Live fal calls: NOT RUN, not authorized.

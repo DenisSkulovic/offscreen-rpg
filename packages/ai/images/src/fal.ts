@@ -132,9 +132,6 @@ export function createFalGenerator(config: FalGeneratorConfig): ImageGenerator {
     prepare: (request) => prepareJob(request, unitPriceMicrousd),
 
     async submit(job, { permit, signal }): Promise<SubmitOutcome> {
-      if (signal?.aborted === true) {
-        return { kind: 'not_sent', reason: 'aborted' };
-      }
       const { client, record } = guarded({
         method: 'POST',
         url: `${QUEUE}/${model}`,
@@ -155,9 +152,13 @@ export function createFalGenerator(config: FalGeneratorConfig): ImageGenerator {
         });
       } catch {
         if (!record.sent) {
-          return { kind: 'not_sent', reason: record.notSent ?? 'aborted' };
+          return { kind: 'not_sent', reason: record.notSent ?? 'refused' };
         }
-        const reason = record.failure ?? 'http_status';
+        // Once sent, the guard refuses only a later request; the sent one decides the outcome.
+        const reason =
+          record.failure === undefined || record.failure === 'refused'
+            ? 'http_status'
+            : record.failure;
         return isRequestId(record.requestId)
           ? { kind: 'unknown', reason, requestId: record.requestId }
           : { kind: 'unknown', reason };

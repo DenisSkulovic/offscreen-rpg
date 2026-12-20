@@ -10,7 +10,7 @@ Turn one admitted illustration into a validated image, or into a truthful accoun
 
 **Configuration.** The interface specification is `ImageGeneratorConfig` in [`src/types.ts`](src/types.ts).
 
-- **PIX-1** `createImageGenerator(config)` returns a generator of kind `fal` or `scripted`. A configuration with another kind, an empty credential, a model that is not a fal endpoint id (`owner/alias`, optionally followed by `/path` segments of letters, digits, `.`, `_` and `-`), or a unit price that is not a positive safe integer of micro-USD per megapixel throws `TypeError` and sends nothing.
+- **PIX-1** `createImageGenerator(config)` returns a generator of kind `fal` or `scripted`. A configuration with another kind, an empty credential, a model that is not a fal endpoint id (`owner/alias`, optionally followed by `/path` segments of letters, digits, `.`, `_` and `-`) or names the `workflows` or `comfy` namespace, or a unit price that is not a positive safe integer of micro-USD per megapixel throws `TypeError` and sends nothing.
 - **PIX-2** A generator reports its billing supplier, `fal` or `scripted`, and its configured model. Consumer: the caller's Usage route (source `image`, the supplier, the model).
 
 **Request.** Constrained by [the amount held derives from the exact final request](../../../docs/system/financial-integrity.md#required-behavior).
@@ -21,15 +21,16 @@ Turn one admitted illustration into a validated image, or into a truthful accoun
 
 **Submission.** Constrained by [each physical send is authorized individually and at most once](../../../docs/system/financial-integrity.md#required-behavior). Interface: `SubmitOutcome` in [`src/types.ts`](src/types.ts).
 
-- **PIX-6** `submit(prepared, { permit, signal })` passes the exact request bytes to the caller's synchronous permit before any I/O. If the permit does not return `true`, or the signal is already aborted, nothing is sent and the outcome is `not_sent`. The bytes sent are exactly the bytes the permit saw.
-- **PIX-7** A submission makes at most one physical request, whatever its response: no client retry, no backup host and no second send. A live submission goes to the configured model's queue endpoint on `queue.fal.run` with the credential only in the `Authorization` header and asks the provider not to retry it (`X-Fal-No-Retry: 1`), not to fall back to another endpoint (`x-app-fal-disable-fallback: true`), not to keep the request payload (`X-Fal-Store-IO: 0`) and to expire its output files after one hour (`X-Fal-Object-Lifecycle-Preference`).
+- **PIX-6** `submit(prepared, { permit, signal })` passes the exact request bytes to the caller's synchronous permit before any I/O. If the permit does not return `true`, the signal is already aborted or the client would send anything other than the prepared bytes to the submit endpoint, nothing is sent and the outcome is `not_sent`. The bytes sent are exactly the bytes the permit saw.
+- **PIX-7** A submission makes at most one physical request, whatever its response: no client retry, no backup host and no second send.
+- **PIX-23** A live submission goes to the configured model's queue endpoint on `queue.fal.run` with the credential only in the `Authorization` header and asks the provider not to retry it (`X-Fal-No-Retry: 1`), not to fall back to another endpoint (`x-app-fal-disable-fallback: true`), not to keep the request payload (`X-Fal-Store-IO: 0`) and to expire its output files after one hour (`X-Fal-Object-Lifecycle-Preference`).
 - **PIX-8** A successful response carrying a request id gives `accepted` with that id. Any other end after the request may have been sent (a transport failure, the call deadline, an abort during the request, an error status or a malformed body) gives `unknown`, with the request id when the response carried one, and is never `not_sent`.
 
 **Status and result.** Constrained by [a provider job reporting completion is not by itself success](../../../work/open/image-generation/PROPOSAL.md#provider-facts-read-2026-12-20). Interfaces: `StatusOutcome` and `ResultOutcome` in [`src/types.ts`](src/types.ts).
 
 - **PIX-9** `status(requestId)` makes one read: `queued`, `running`, `completed`, or `failed` with the provider's error type when the provider reports the job completed with an error. The provider's answer that the request does not exist gives `not_found`; any other failure gives `unavailable`. It never sends a job.
 - **PIX-10** `result(requestId)` makes one read. A response with exactly one image, an `https:` URL and no other image gives `succeeded` with the image's URL, its declared type and dimensions, and whether the safety checker flagged it. A response that is not that shape gives `invalid`; the provider's answer that the result does not exist (expired or unknown) gives `expired`; any other failure gives `unavailable`.
-- **PIX-11** Every `succeeded`, `invalid` and `failed` outcome carries the charge evidence of its job: a live job's evidence is `unresolved` with the request id as the effect identity and the provider's billable units when it reported them, because fal reports no per-request billed amount; a scripted job's is `exact` with its scripted cost and the request id.
+- **PIX-11** Every `succeeded`, `invalid` and `failed` outcome carries the charge evidence of its job: a live job's evidence is `unresolved` with the request id as the effect identity and the provider's billable units when it reported them, because fal reports no per-request billed amount; a scripted job's is `exact` with the request id, at its scripted cost for a result and at zero for a failure.
 - **PIX-12** A request id that is not 1 to 128 letters, digits and `-` throws `TypeError` and sends nothing.
 
 **Acquisition.** Constrained by [untrusted input](../../../docs/system/security-boundaries.md) and [bounded reads](../../../docs/system/performance-and-capacity.md#required-behavior). Interface: `AcquireOutcome` in [`src/types.ts`](src/types.ts).
@@ -43,7 +44,8 @@ Turn one admitted illustration into a validated image, or into a truthful accoun
 
 **Failures.** Constrained by [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants).
 
-- **PIX-16** An outcome's reason is a fixed label. No outcome, error or thrown message carries the prompt, the credential, a provider response body or an image URL's query.
+- **PIX-16** An outcome's reason is a fixed label, including `refused` for a request the guard would not send. No outcome reason, error or thrown message carries the prompt, the credential or a provider response body.
+- **PIX-24** A `succeeded` outcome carries the provider's image URL unchanged, because acquisition needs it whole. It is a short-lived link to private generated content: the caller passes it to `acquire` and does not log it, record it in durable execution history or keep it after the job.
 
 **Public surface.**
 

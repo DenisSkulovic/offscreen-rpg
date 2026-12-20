@@ -9,6 +9,7 @@ const DIMENSION_STEP = 16;
 const PIXELS_PER_MEGAPIXEL = 1_000_000;
 
 const ENDPOINT_ID = /^[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/u;
+const NAMESPACES = new Set(['workflows', 'comfy']);
 const REQUEST_ID = /^[A-Za-z0-9-]{1,128}$/u;
 
 const LINE_FEED = 0x0a;
@@ -33,7 +34,9 @@ export function checkModelAndPrice(
   if (
     typeof model !== 'string' ||
     !ENDPOINT_ID.test(model) ||
-    model.split('/').some((segment) => segment === '.' || segment === '..')
+    model.split('/').some((segment) => segment === '.' || segment === '..') ||
+    // Namespaced endpoints keep their status under a longer path; only plain ids are supported.
+    NAMESPACES.has(model.split('/')[0] ?? '')
   ) {
     throw new TypeError('image model is not a fal endpoint id');
   }
