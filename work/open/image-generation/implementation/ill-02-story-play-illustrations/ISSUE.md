@@ -38,7 +38,26 @@ In scripted mode, a participant requests an illustration of a published passage;
 
 ## Plan
 
-Build on the merged Story Play of TP-03 and USG-D02-02/03 as soon as they join their epic branches: requirements and failing specification tests, then the table and migration, admission, Workflow, acquisition and storage, publication, the view field and the asset read.
+### Design
+
+- **Record.** `story_illustration` (Story Play): `id` uuid key; `story_id`, `passage_number` with a composite foreign key to `story_passage (story_id, number)` (SP-205); `actor_id`; `operation_id` unique, to `usage_operation`; `state` `pending | shown | failed`, `failure` text; `submission` `unsent | sending | accepted | not_sent | unknown`; `request_id` (provider job id, the Usage effect id); `prompt_sha256`; `object_key`, `content_type`, `width`, `height`, `byte_size`, `image_sha256`; timestamps. A partial unique index on `(story_id, passage_number)` where `state <> 'failed'` keeps at most one live illustration per passage. The prompt is not stored: it is derived from the passage text when the job is prepared, so the record holds no copy of story text.
+- **Admission** `requestIllustration(actor, {storyId, passage, maximum})`, a funded command: `lockPayer`, `lockAndAuthorize`, `assertStoryLive`; the passage is published; an existing pending or shown illustration is returned as is; the story's mode gives the generator (live has none while live illustrations are disabled: refused `writing_unavailable`); `maximum` must equal the quote (`maximum_changed` otherwise); `openOperation` with one allocation `{source: 'image', provider, item: model, maxMicrousd: quote}`, one attempt, a deadline; insert the row; after commit start `storyIllustrationWorkflow` with id `illustration/<id>`.
+- **Workflow** `storyIllustrationWorkflow({illustrationId})` with Activities, each one transaction or one provider call:
+  1. `authorize`: finance transaction, `reserveAttempt` (commit) then a second finance transaction that locks the story, re-checks the actor's play authority, the story is live and the passage exists, then `authorizeAttempt`. Refused → release, close failed, illustration failed.
+  2. `submit` (one Activity attempt, no retry): a committed `unsent → sending` transition first; if the row is not `unsent`, nothing is sent and the outcome is `unknown`. Then prepare the job from the passage text (no prompt from erased, missing or corrupt text: release not-sent, fail) and `submit` once. `accepted` records `request_id`; `not_sent` releases with `notSent`; `unknown` records `unknown` and settles `unknown` with the request id if any: the hold stays, the illustration fails.
+  3. Poll `status` on a durable timer (2 s scripted, 5 s live) until completed or failed, within a deadline (10 minutes); a deadline or `not_found` settles `unknown` and fails.
+  4. `finish`: `result`, settle with its charge evidence (`exact` → `charged`; `unresolved` → `unknown` with the request id; a failure with exact zero → `not_charged`). Only a `settled` attempt with a succeeded image goes on: a transaction under the story lock checks the story is live, then `acquire`, validate, `putIfAbsent('illustrations/<id>')` (`already-exists` is read back and compared by sha256), then publication under the story lock: story live, `deliverability` clear, row to `shown` with the asset facts, `closeOperation delivered`. Anything else: `closeOperation failed`, row `failed`.
+- **Reads.** The passage view gains `illustration`: `{state: 'none' | 'failed', maximum}` (offered), `{state: 'pending'}`, `{state: 'shown', width, height}`. `readIllustration(actor, storyId, passage)` checks read authority afresh and the story is live, then returns the stored bytes and content type of the shown illustration; anything else is `not_found`.
+- **Erasure.** `eraseStory` deletes the story's illustration rows (references only; stored bytes stay, OD-4). A Workflow meeting an erased story stores and publishes nothing (`StoryErased`).
+- **Composition.** `StoryPlayConfig.illustrations` (optional): `generators` by mode, `storage`, `startIllustration`. Worker and API wiring is ILL-03.
+
+### Subtasks
+
+| Id  | Outcome                                                                                                                               |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| T01 | Story Play illustration statements; table, registry and migration; `requestIllustration`; view field; integration tests for admission |
+| T02 | Workflow and Activities through acquisition, storage, settlement and publication; durable tests for the verification scenarios        |
+| T03 | `readIllustration`, erasure; integration tests                                                                                        |
 
 ## Verification plan
 
