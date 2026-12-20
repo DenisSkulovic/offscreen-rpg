@@ -64,14 +64,26 @@ None beyond the epic branch. 02 replaces `usage_total` and `totals.ts` in the sa
 
 ## Acceptance and remaining obligations
 
-Recorded here as each issue joins. Nothing is accepted yet.
+Recorded here as each issue joins. Nothing is accepted by the owner yet.
 
 [Built-result review 01](../reviews/built-result-review-01.md): Approved with conditions (no Critical or High).
 
-Owed before epic acceptance:
+Acceptance evidence (2026-12-20, epic head 4304d15e7 plus 9c4549fe7, fresh worktree, disposable services, no provider call):
 
-- `test:admin:e2e` and the scripted `pnpm dev:play` journey through Admin, on a stack whose database is new (an existing local database is never migrated without the owner).
-- The durable (Temporal) Story Play suite on the joined tree.
+| Check                                                                                                                            | Result                                                                          |
+| -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| USG-49 on 6f9be10d9                                                                                                              | met: largest phase p95 42.9 ms at 20.01 changes per second, reconciliation PASS |
+| Scripted story journey, `apps/web` `test:e2e first-story` (Playwright, disposable PostgreSQL, Redis, Temporal 1.10.1, SeaweedFS) | 13 PASS, 2 skipped (existing `fixme`)                                           |
+| `test:admin:e2e` on its own fresh Compose project                                                                                | 18 PASS, 1 FAIL (below)                                                         |
+| Story Play integration after the main merge                                                                                      | 215 PASS, 0 fail, 2 todo                                                        |
+| Pre-push on 4304d15e7                                                                                                            | 92/92 tasks                                                                     |
+
+The first `test:admin:e2e` run (14 of 19) found two defects and stale test expectations, fixed in 9c4549fe7:
+
+- **Admin refused the API's problem body.** `adminProblemSchema` is strict and had no `requestId`, which every API error body carries (API-42, since c5de21470), so every definite refusal showed "Not confirmed" (ADW-20). Pre-existing on `main`; web admin's tests now use the real body.
+- **The rewritten e2e expected the old figures.** An open operation holds its whole cap (USG-10, USG-33) and one route meters five scopes (USG-65); the test expected the attempt reservation alone and one scope. `provision-live` has no digest prompt since ca1c9b7b8; the test waited for one.
+
+**Open, pre-existing, not this epic's code:** "shutdown waits for the change in flight, then closes the Admin pool" fails. Traced: after SIGTERM `beforeApplicationShutdown` runs and `onApplicationShutdown` never starts within 15 s, so Nest is held in the HTTP server's close (Express on a Node HTTPS server with a 65 s keep-alive, `apps/api/src/app.ts:29`) by a connection still open; the Admin pool's connections sit idle, and a shutdown with no change in flight (the suite's last case) completes. On `main` the case could not reach this point: `drizzleOf` refused the transaction (fixed in USG-D02-04), so the write never blocked. It belongs to the API's drain (API-65): a maintenance change owned by `apps/api`, not commissioned here.
 
 Follow-ups after acceptance, each its own maintenance change:
 

@@ -1,7 +1,7 @@
 # USG-D02-02 | Usage meters spending by scope and enforces scoped, windowed limits on route allocations
 
 **Type:** Feature
-**State:** In review
+**State:** Done
 **Blocked:** no
 **Parent:** [USG-D02-E1](../EPIC.md)
 **Target branch:** `implementation/usage-metering`

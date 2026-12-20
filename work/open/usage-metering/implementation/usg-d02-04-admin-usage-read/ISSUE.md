@@ -1,7 +1,7 @@
 # USG-D02-04 | Admin and web admin read any number of limits and paged spending
 
 **Type:** Feature
-**State:** In review
+**State:** Done
 **Parent:** [USG-D02-E1](../EPIC.md)
 **Target branch:** `implementation/usage-metering`
 **Branch:** built inside 7f47ccd8e on `change/usg-d02-02-usage-metering-core` (see [02](../usg-d02-02-usage-metering-core/ISSUE.md#construction-record-2026-12-20))
