@@ -45,12 +45,12 @@ export const storyModelCall = pgTable(
       foreignColumns: [storyAttempt.storyId, storyAttempt.id],
     }).onDelete('restrict'),
     foreignKey({
-      name: 'story_model_call_input_text_id_fkey',
+      name: 'story_model_call_story_id_input_text_id_fkey',
       columns: [t.storyId, t.inputTextId],
       foreignColumns: storedTextKey(),
     }).onDelete('restrict'),
     foreignKey({
-      name: 'story_model_call_result_text_id_fkey',
+      name: 'story_model_call_story_id_result_text_id_fkey',
       columns: [t.storyId, t.resultTextId],
       foreignColumns: storedTextKey(),
     }).onDelete('restrict'),
@@ -95,7 +95,7 @@ export const storyToolCall = pgTable(
       foreignColumns: [storyAttempt.storyId, storyAttempt.id],
     }).onDelete('restrict'),
     foreignKey({
-      name: 'story_tool_call_result_text_id_fkey',
+      name: 'story_tool_call_story_id_result_text_id_fkey',
       columns: [t.storyId, t.resultTextId],
       foreignColumns: storedTextKey(),
     }).onDelete('restrict'),
@@ -138,7 +138,7 @@ export const storyWorkspaceRevision = pgTable(
       foreignColumns: [storyAttempt.storyId, storyAttempt.id],
     }).onDelete('restrict'),
     foreignKey({
-      name: 'story_workspace_revision_text_id_fkey',
+      name: 'story_workspace_revision_story_id_text_id_fkey',
       columns: [t.storyId, t.textId],
       foreignColumns: storedTextKey(),
     }).onDelete('restrict'),

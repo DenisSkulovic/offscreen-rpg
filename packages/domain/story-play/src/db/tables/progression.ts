@@ -75,7 +75,7 @@ export const storyPassage = pgTable(
       foreignColumns: [story.id],
     }).onDelete('restrict'),
     foreignKey({
-      name: 'story_passage_text_id_fkey',
+      name: 'story_passage_story_id_text_id_fkey',
       columns: [t.storyId, t.textId],
       foreignColumns: storedTextKey(),
     }).onDelete('restrict'),

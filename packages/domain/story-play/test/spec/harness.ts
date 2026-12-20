@@ -1146,10 +1146,11 @@ export async function provision(
         return row.document_id;
       },
       async corrupt(storyId, passage) {
-        // The store's guard admits only erasure; replication role mode skips it for this damage.
-        await sql('begin');
+        // The store's guard admits only erasure; the damage is done with the guard off.
+        await sql(
+          'alter table stored_text disable trigger stored_text_guard_update',
+        );
         try {
-          await sql('set local session_replication_role = replica');
           await sql(
             `update stored_text t set payload = decode(repeat('7a', t.byte_length), 'hex')
                from story_passage p
@@ -1157,10 +1158,10 @@ export async function provision(
                 and t.scope_id = p.story_id and t.id = p.text_id`,
             [storyId, passage],
           );
-          await sql('commit');
-        } catch (error) {
-          await sql('rollback');
-          throw error;
+        } finally {
+          await sql(
+            'alter table stored_text enable trigger stored_text_guard_update',
+          );
         }
       },
       cleanup,

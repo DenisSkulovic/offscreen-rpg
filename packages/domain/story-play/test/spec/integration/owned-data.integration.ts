@@ -466,7 +466,7 @@ describe('scope integrity of the stored records', () => {
     const otherKey = fresh();
     await h.db.execute(
       sql.raw(
-        `INSERT INTO story_tool_call SELECT (jsonb_populate_record(NULL::story_tool_call, to_jsonb(t) || '${JSON.stringify({ story_id: b.storyId, attempt_id: theirs.attempt_id, effect_key: otherKey })}'::jsonb)).* FROM story_tool_call t WHERE ${call} LIMIT 1`,
+        `INSERT INTO story_tool_call SELECT (jsonb_populate_record(NULL::story_tool_call, to_jsonb(t) || '${JSON.stringify({ story_id: b.storyId, attempt_id: theirs.attempt_id, effect_key: otherKey, result_text_id: null })}'::jsonb)).* FROM story_tool_call t WHERE ${call} LIMIT 1`,
       ),
     );
     const revision = `step_id = '${mine.step_id}'`;
@@ -495,8 +495,8 @@ describe('scope integrity of the stored records', () => {
     });
     const call = `attempt_id = '${mine.attempt_id}'`;
     for (const patch of [
-      { id: fresh(), input_text_id: theirs.text_id },
-      { id: fresh(), result_text_id: theirs.text_id },
+      { id: fresh(), ordinal: 998, input_text_id: theirs.text_id },
+      { id: fresh(), ordinal: 997, result_text_id: theirs.text_id },
     ]) {
       await refusedAcrossStories('story_model_call', call, patch);
     }
