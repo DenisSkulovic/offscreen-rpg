@@ -1,0 +1,181 @@
+// Specification: the sealed proposal's texts are read before the publication lock (SP-194, SP-204)
+// and the text store's scope states decide what a read or a write may do (SP-204, SP-205).
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
+import { scriptedDatabase, type Statement } from '@offscreen/db/testing';
+import { digestOf, encodeFull } from '@offscreen/text-versioning';
+import { prepareText } from '@offscreen/text-versioning/store';
+import { readSealedTexts } from '../../../src/publication/sealed-texts.js';
+import {
+  assertStoryLive,
+  contentState,
+  putText,
+  readTexts,
+  StoryErased,
+} from '../../../src/text.js';
+import { PASSAGE_UNITS, type Proposal } from '../../../src/schemas/proposal.js';
+
+const STORY = '00000000-0000-4000-8000-000000000001';
+const STEP = '00000000-0000-4000-8000-000000000002';
+const TEXT_ID = '00000000-0000-4000-8000-000000000003';
+
+const proposalOf = (
+  passage: { text: string } | { file: string },
+  files: string[] = [],
+): Proposal => ({
+  passage,
+  options: [],
+  publish: files.map((file) => ({ file, path: file, spoiler: false })),
+  remove: [],
+  atHand: [],
+});
+
+async function chainRow(text: string, erased = false) {
+  const frame = await encodeFull(text);
+  return {
+    target: TEXT_ID,
+    id: TEXT_ID,
+    digest: digestOf(text),
+    base_id: null,
+    encoding: frame.encoding,
+    payload: erased ? null : frame.payload,
+    erased_at: erased ? '2026-01-01' : null,
+  };
+}
+
+/** A store holding one workspace revision per path (or none), and the given chain rows. */
+function storeWith(
+  revisionTextId: string | null | undefined,
+  chain: Record<string, unknown>[],
+) {
+  return scriptedDatabase((s: Statement) => {
+    if (s.text.includes('recursive')) {
+      return chain;
+    }
+    return revisionTextId === undefined ? [] : [{ textId: revisionTextId }];
+  });
+}
+
+it('SP-194: a sealed proposal reads its passage and published files from the text store', async () => {
+  const { db } = storeWith(TEXT_ID, [await chainRow('from the store')]);
+  const sealed = await readSealedTexts(
+    db,
+    { id: STEP, storyId: STORY },
+    proposalOf({ file: 'p.md' }, ['a.md']),
+  );
+  assert.equal(sealed.passage.text, 'from the store');
+  assert.deepEqual([...sealed.files], [['a.md', 'from the store']]);
+});
+
+it('SP-194: a passage given inline is not read from the store', async () => {
+  const { db, statements } = storeWith(undefined, []);
+  const sealed = await readSealedTexts(
+    db,
+    { id: STEP, storyId: STORY },
+    proposalOf({ text: 'inline' }),
+  );
+  assert.equal(sealed.passage.text, 'inline');
+  assert.equal(statements.length, 0);
+});
+
+it('SP-194: a passage over the length limit is refused, inline or as a file', async () => {
+  const long = 'x'.repeat(PASSAGE_UNITS + 1);
+  const inline = storeWith(undefined, []);
+  await assert.rejects(
+    readSealedTexts(
+      inline.db,
+      { id: STEP, storyId: STORY },
+      proposalOf({ text: long }),
+    ),
+    /passage length limit/,
+  );
+  const file = storeWith(TEXT_ID, [await chainRow(long)]);
+  await assert.rejects(
+    readSealedTexts(
+      file.db,
+      { id: STEP, storyId: STORY },
+      proposalOf({ file: 'p.md' }),
+    ),
+    /passage length limit/,
+  );
+});
+
+it('SP-204: a sealed file of an erased story is StoryErased', async () => {
+  const { db } = storeWith(TEXT_ID, [await chainRow('gone', true)]);
+  await assert.rejects(
+    readSealedTexts(
+      db,
+      { id: STEP, storyId: STORY },
+      proposalOf({ text: 'x' }, ['a.md']),
+    ),
+    StoryErased,
+  );
+});
+
+it('SP-164: a sealed file with no revision, no text or an unreadable text is an error', async () => {
+  for (const [revision, chain] of [
+    [undefined, []],
+    [null, []],
+    [TEXT_ID, []],
+  ] as const) {
+    const { db } = storeWith(revision, [...chain]);
+    await assert.rejects(
+      readSealedTexts(
+        db,
+        { id: STEP, storyId: STORY },
+        proposalOf({ text: 'x' }, ['a.md']),
+      ),
+      /not readable/,
+    );
+  }
+});
+
+it('SP-164: the store states read as present, erased or corrupt', async () => {
+  const present = storeWith(null, [await chainRow('hello')]);
+  assert.deepEqual(
+    [...(await readTexts(present.db, STORY, [TEXT_ID]))],
+    [[TEXT_ID, { state: 'present', text: 'hello' }]],
+  );
+  const erased = storeWith(null, [await chainRow('gone', true)]);
+  assert.equal(
+    (await readTexts(erased.db, STORY, [TEXT_ID])).get(TEXT_ID)?.state,
+    'erased',
+  );
+  const missing = storeWith(null, []);
+  const state = (await readTexts(missing.db, STORY, [TEXT_ID])).get(TEXT_ID);
+  assert.equal(state?.state, 'missing');
+  assert.equal(contentState(state), 'corrupt');
+  assert.equal(contentState(undefined), 'corrupt');
+  assert.equal(contentState({ state: 'present', text: '' }), 'present');
+  assert.equal(contentState({ state: 'erased' }), 'erased');
+});
+
+it('SP-204: a live story stores a text and returns its id; an erased one throws StoryErased', async () => {
+  const prepared = await prepareText('a passage');
+  for (const erased of [false, true]) {
+    const { db, statements } = scriptedDatabase((s) =>
+      s.text.includes('from text_scope') ? [{ erased }] : [],
+    );
+    const outcome = db.transaction((tx) => putText(tx, STORY, prepared));
+    if (erased) {
+      await assert.rejects(outcome, StoryErased);
+    } else {
+      assert.match(await outcome, /^[0-9a-f-]{36}$/);
+    }
+    assert.ok(
+      statements.some((s) => s.text.includes('insert into "stored_text"')),
+    );
+  }
+});
+
+it('SP-205: work on an erased story stops at the liveness check, and a live one proceeds', async () => {
+  for (const erased of [false, true]) {
+    const { db } = scriptedDatabase(() => [{ erased }]);
+    const check = db.transaction((tx) => assertStoryLive(tx, STORY));
+    if (erased) {
+      await assert.rejects(check, StoryErased);
+    } else {
+      await check;
+    }
+  }
+});
