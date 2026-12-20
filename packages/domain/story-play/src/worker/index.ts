@@ -10,7 +10,16 @@ export {
 } from './recovery.js';
 export type { RecoveryActivities, RecoveryActivityDeps } from './recovery.js';
 export { lookupExecutionWith } from './lookup.js';
-export { startAttemptWith, storyAttemptWorkflowId } from './start.js';
+export {
+  createIllustrationActivities,
+  type IllustrationActivities,
+} from '../illustrations/activities.js';
+export type { IllustrationActivityDeps } from '../illustrations/job.js';
+export {
+  startAttemptWith,
+  startIllustrationWith,
+  storyAttemptWorkflowId,
+} from './start.js';
 
 /** The file the Worker bundles for the Workflow sandbox. */
 export const attemptWorkflowsPath = join(__dirname, 'workflows.js');

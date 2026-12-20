@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { z } from 'zod';
 import { PassageContent } from '../components/passage-content';
+import { passagePollDelay } from '../live/use-progress-fallback';
 import { passageOptions, storyViewOptions } from '../queries';
 
 /** The journal entry a passage was opened from, so the journal keeps its place. */
@@ -28,6 +29,7 @@ export function PublicationScreen({
   const read = useQuery({
     ...passageOptions(ownerTag, storyId, parsed.data ?? 0),
     enabled: parsed.success,
+    refetchInterval: passagePollDelay,
   });
   const story = useQuery({
     ...storyViewOptions(ownerTag, storyId),
@@ -53,6 +55,8 @@ export function PublicationScreen({
         </Link>
       </nav>
       <PassageContent
+        storyId={storyId}
+        ownerTag={ownerTag}
         refused={refused}
         data={read.data}
         isError={read.isError}

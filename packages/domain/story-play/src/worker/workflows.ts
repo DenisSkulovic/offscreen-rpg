@@ -8,6 +8,8 @@ import {
   sleep,
 } from '@temporalio/workflow';
 import type { AttemptActivities } from './activities.js';
+import type { IllustrationActivities } from '../illustrations/activities.js';
+import type { IllustrationEnd } from '../illustrations/job.js';
 import type { RecoveryActivities } from './recovery.js';
 
 /** The ceiling of one paid activity; the turn stops itself at its own deadline well before. */
@@ -82,4 +84,53 @@ const recovery = proxyActivities<RecoveryActivities>({
  */
 export async function storyRecoveryWorkflow(): Promise<void> {
   await recovery.recoveryPass();
+}
+
+// Each Activity is one transaction or one provider call. A submit is never retried: a rerun
+// finds its recorded transition and sends nothing (SP-215).
+const authorizing = proxyActivities<IllustrationActivities>({
+  startToCloseTimeout: '2 minutes',
+  retry: { maximumAttempts: 5, initialInterval: '2 seconds' },
+});
+const submitting = proxyActivities<IllustrationActivities>({
+  startToCloseTimeout: '2 minutes',
+  retry: { maximumAttempts: 1 },
+});
+const polling = proxyActivities<IllustrationActivities>({
+  startToCloseTimeout: '1 minute',
+  retry: { maximumAttempts: 3, initialInterval: '1 second' },
+});
+const finishing = proxyActivities<IllustrationActivities>({
+  startToCloseTimeout: '5 minutes',
+  retry: { maximumAttempts: 3, initialInterval: '2 seconds' },
+});
+
+/** SP-214, SP-215: authorize, submit once, poll on durable timers, then settle, store and publish. */
+export async function storyIllustrationWorkflow({
+  illustrationId,
+}: {
+  readonly illustrationId: string;
+}): Promise<void> {
+  const authorized = await authorizing.illustrationAuthorize({
+    illustrationId,
+  });
+  const submitted =
+    authorized.next === 'submit'
+      ? await submitting.illustrationSubmit({ illustrationId })
+      : authorized;
+  if (submitted.next !== 'poll') {
+    return;
+  }
+  // SP-220: the job's time is up when its record says; each status read checks it, and this
+  // bound only stops a loop whose reads keep failing.
+  let end: IllustrationEnd = { kind: 'timeout' };
+  while (Date.now() < submitted.untilMs) {
+    await sleep(submitted.pollMs);
+    const status = await polling.illustrationStatus({ illustrationId });
+    if (status.kind !== 'waiting') {
+      end = status;
+      break;
+    }
+  }
+  await finishing.illustrationFinish({ illustrationId, end });
 }

@@ -475,6 +475,18 @@ importers:
         specifier: 'catalog:'
         version: 5.9.3
 
+  packages/ai/images:
+    devDependencies:
+      '@offscreen/config':
+        specifier: workspace:*
+        version: link:../../foundation/config
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.4
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+
   packages/ai/model-execution:
     dependencies:
       '@offscreen/agents':
@@ -767,12 +779,18 @@ importers:
       '@offscreen/entitlements':
         specifier: workspace:*
         version: link:../../commerce/entitlements
+      '@offscreen/images':
+        specifier: workspace:*
+        version: link:../../ai/images
       '@offscreen/model-execution':
         specifier: workspace:*
         version: link:../../ai/model-execution
       '@offscreen/models':
         specifier: workspace:*
         version: link:../../ai/models
+      '@offscreen/object-storage':
+        specifier: workspace:*
+        version: link:../../foundation/object-storage
       '@offscreen/stories':
         specifier: workspace:*
         version: link:../stories

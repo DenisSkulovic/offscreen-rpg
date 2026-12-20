@@ -126,7 +126,8 @@ export async function readStory(
     storyId,
     title,
     mode,
-    passage: latest === undefined ? null : await passageOf(tx, latest),
+    passage:
+      latest === undefined ? null : await passageOf(tx, config, actor, latest),
     continuation,
     next: offersNext
       ? { maximum, ...(blocked === undefined ? {} : { blocked }) }

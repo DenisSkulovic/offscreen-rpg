@@ -88,6 +88,15 @@ export interface Passage {
   readonly settings: Readonly<Record<string, unknown>>;
   readonly edition: number;
   readonly publishedAt: string;
+  /** SP-213: absent when the story's mode has no generator. */
+  readonly illustration?:
+    | { readonly state: 'none' | 'failed'; readonly maximum: Microusd }
+    | { readonly state: 'pending' }
+    | {
+        readonly state: 'shown';
+        readonly width: number;
+        readonly height: number;
+      };
 }
 
 export interface StoryView {
@@ -222,6 +231,22 @@ export interface StoryPlay {
     },
   ): Promise<
     Result<{ readonly attemptId: string; readonly replayed: boolean }>
+  >;
+  requestIllustration(
+    actor: Actor,
+    input: {
+      readonly storyId: string;
+      readonly passage: number;
+      readonly maximum?: Microusd;
+    },
+  ): Promise<
+    Result<{ readonly illustrationId: string; readonly replayed: boolean }>
+  >;
+  readIllustration(
+    actor: Actor,
+    at: { readonly storyId: string; readonly passage: number },
+  ): Promise<
+    Result<{ readonly bytes: Uint8Array; readonly contentType: string }>
   >;
   readStory(actor: Actor, storyId: string): Promise<Result<StoryView>>;
   listStories(

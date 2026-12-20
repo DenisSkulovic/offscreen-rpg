@@ -5,7 +5,10 @@ import {
 } from '@offscreen/cache';
 import { readStarterRelease } from '@offscreen/content-packages';
 import type { Db } from '@offscreen/db';
-import { createObjectStorage } from '@offscreen/object-storage';
+import {
+  createObjectStorage,
+  type ObjectStorage,
+} from '@offscreen/object-storage';
 import type { Logger } from '@offscreen/observability';
 import { composeStoryPlayConfig, createStoryPlay } from '@offscreen/story-play';
 import { offscreenDeploymentSchema } from '@offscreen/story-play/schemas';
@@ -16,7 +19,10 @@ import {
   receivePreviews,
   type PreviewHub,
 } from '@offscreen/story-play/inspection';
-import { startAttemptWith } from '@offscreen/story-play/worker';
+import {
+  startAttemptWith,
+  startIllustrationWith,
+} from '@offscreen/story-play/worker';
 import { createDataConverter } from '@offscreen/temporal-payloads';
 import { Client, Connection } from '@temporalio/client';
 import {
@@ -85,17 +91,13 @@ export async function createStoryRuntime(
       deployment: deployment === 'development-poc' ? 'development' : 'release',
       routes: config.writerRoutes,
       changes,
+      illustrations: illustrationsOf(objects, client, taskQueue, logger),
       // A failed start is left to recovery (API-33); only this fixed text is logged.
       startAttempt: (attemptId) =>
         start(attemptId).catch(() => {
           logger.warn('story play attempt start failed; left to recovery');
         }),
-      // Content-free and best effort (SP-180).
-      notify: (storyId) =>
-        redis.publish(`story:${storyId}:hint`, '1').then(
-          () => undefined,
-          () => undefined,
-        ),
+      notify: hintOf(redis),
     }),
   );
   // Worker notices reach this process's readers; without them readers recover by the recheck.
@@ -124,6 +126,33 @@ export async function createStoryRuntime(
         objects.destroy();
         await connection.close();
       })()),
+  };
+}
+
+/** Content-free and best effort (SP-180). */
+function hintOf(redis: RedisClient) {
+  return (storyId: string) =>
+    redis.publish(`story:${storyId}:hint`, '1').then(
+      () => undefined,
+      () => undefined,
+    );
+}
+
+/** Live generation stays disabled: the composer offers only the development generator (SP-211). */
+function illustrationsOf(
+  storage: ObjectStorage,
+  client: Client,
+  taskQueue: string,
+  logger: Logger,
+) {
+  const start = startIllustrationWith(client, taskQueue);
+  return {
+    storage,
+    // A failed start is left to recovery (SP-221); only this fixed text is logged.
+    startIllustration: (illustrationId: string) =>
+      start(illustrationId).catch(() => {
+        logger.warn('story play illustration start failed; left to recovery');
+      }),
   };
 }
 

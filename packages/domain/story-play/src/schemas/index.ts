@@ -10,6 +10,7 @@ export {
   customizationSchema,
   microusdSchema,
   optionSchema,
+  requestIllustrationInputSchema,
   retryInputSchema,
   startInputSchema,
   stepStateSchema,
@@ -21,6 +22,7 @@ export type {
   FailureReason,
   Microusd,
   Option,
+  RequestIllustrationInput,
   RetryInput,
   StartInput,
   StepState,
@@ -28,6 +30,7 @@ export type {
 export {
   blockedSchema,
   contentStateSchema,
+  illustrationSchema,
   passagePageSchema,
   passageSchema,
   passageSummarySchema,
@@ -38,6 +41,7 @@ export {
   storyViewSchema,
 } from './responses.js';
 export type {
+  Illustration,
   Passage,
   PassagePage,
   PassageSummary,

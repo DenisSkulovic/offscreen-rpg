@@ -6,6 +6,7 @@ import {
   type OnApplicationShutdown,
 } from '@nestjs/common';
 import { StoryPlayController } from './story-play.controller.js';
+import { StoryIllustrationController } from './story-illustration.controller.js';
 import { StoryEventsController } from './story-events.controller.js';
 import { StoryLibraryController } from './story-library.controller.js';
 import {
@@ -41,6 +42,7 @@ export class StoryPlayModule {
         StoryPlayController,
         StoryLibraryController,
         StoryEventsController,
+        StoryIllustrationController,
       ],
       providers: [
         StoryConnections,

@@ -19,6 +19,12 @@ import {
 } from '@offscreen/db';
 import { applyBatch, createCollection } from '@offscreen/document-collections';
 import { setFeature } from '@offscreen/entitlements';
+import {
+  createImageGenerator,
+  type ImageGenerator,
+  type ImageGeneratorConfig,
+} from '@offscreen/images';
+import { MemoryObjectStorage } from '@offscreen/object-storage/testing';
 import { removeMember, saveConfiguration } from '@offscreen/stories';
 import {
   builtinManifestSchema,
@@ -65,6 +71,11 @@ import type {
   StorySummary,
   StorytellerTool,
 } from './target.js';
+
+type ScriptedImageScript = Extract<
+  ImageGeneratorConfig,
+  { kind: 'scripted' }
+>['script'];
 
 export interface Participant extends Actor {
   /** Grants or revokes Entitlements' `live_writing` for this user. */
@@ -181,6 +192,8 @@ export interface Harness {
   readonly db: Db;
   /** Attempt ids passed to `startAttempt`, in order. */
   readonly started: readonly string[];
+  /** Illustration ids passed to `startIllustration`, in order. */
+  readonly illustrationsStarted: readonly string[];
   /** Story ids passed to `notify`, in order. */
   readonly notices: readonly string[];
   /** Every live preview text the sink received, in order. */
@@ -235,6 +248,8 @@ export interface Harness {
     sql: string,
     params?: readonly unknown[],
   ): Promise<readonly T[]>;
+  /** SQL that changes stored data, to put a record in a state the workflow would leave it in. */
+  exec(sql: string, params?: readonly unknown[]): Promise<void>;
   /** The maximum the story view shows for the next step, or the mode's continuation maximum while a step is in flight. */
   maximumFor(actor: Actor, storyId: string): Promise<Microusd>;
   /** An exact prepared-experience pin from the harness release; `stale` names a superseded one. */
@@ -320,6 +335,45 @@ export interface Harness {
   cleanup(): Promise<void>;
 }
 
+/** A scripted illustration generator that counts its submissions; `script` overrides the successful default. */
+export function illustrationGenerator(
+  script: Partial<ScriptedImageScript> = {},
+): ImageGenerator & { readonly submits: number } {
+  const inner = createImageGenerator({
+    kind: 'scripted',
+    model: 'e2e/image',
+    unitPriceMicrousd: ILLUSTRATION_UNIT_PRICE_MICROUSD,
+    script: {
+      submit: 'accept',
+      delayMs: 1000,
+      result: 'success',
+      image: 'valid',
+      costUsd: '0.04',
+      ...script,
+    },
+  });
+  let submits = 0;
+  return {
+    supplier: inner.supplier,
+    model: inner.model,
+    prepare: (request) => inner.prepare(request),
+    submit(job, options) {
+      submits += 1;
+      return inner.submit(job, options);
+    },
+    status: (id, options) => inner.status(id, options),
+    result: (id, options) => inner.result(id, options),
+    acquire: (image, expected, options) =>
+      inner.acquire(image, expected, options),
+    get submits() {
+      return submits;
+    },
+  };
+}
+
+/** The scripted generator's price per megapixel; an illustration is one megapixel at most (SP-220). */
+export const ILLUSTRATION_UNIT_PRICE_MICROUSD = 40_000;
+
 export interface ProvisionOptions {
   readonly modes?: readonly Mode[];
   readonly deployment?: 'development' | 'release';
@@ -328,6 +382,8 @@ export interface ProvisionOptions {
   readonly startFails?: boolean;
   /** The durable harness's real start: runs after the attempt id is recorded in `started`. */
   readonly startWith?: (attemptId: string) => Promise<void>;
+  /** Configures a scripted illustration generator (unit price {@link ILLUSTRATION_UNIT_PRICE_MICROUSD}) for the scripted mode, or this one; the storage is a real in-memory one. */
+  readonly illustrations?: boolean | { readonly generator: ImageGenerator };
   /** Makes `notify` throw. */
   readonly notifyFails?: boolean;
   /** Removes the built-in `novelist` profile's current revision. */
@@ -363,6 +419,17 @@ export interface DurableHarness extends Harness {
   /** Makes the recovery pass stall past its run timeout (SP-114). */
   stallRecovery(stall: boolean): void;
   readonly recoveryRunTimeoutMs: number;
+  /** Starts the illustration's real workflow; the same call twice is a duplicate start. */
+  startIllustration(illustrationId: string): Promise<void>;
+  /** Waits until the illustration is no longer pending and returns its record. */
+  awaitIllustration(illustrationId: string): Promise<{
+    readonly state: string;
+    readonly failure: string | null;
+    readonly submission: string;
+    readonly requestId: string | null;
+    readonly objectKey: string | null;
+    readonly width: number | null;
+  }>;
 }
 
 const NOT_BUILT =
@@ -766,6 +833,7 @@ export async function provision(
     };
 
     const started: string[] = [];
+    const illustrationsStarted: string[] = [];
     const notices: string[] = [];
     const logs: string[] = [];
     for (const level of ['log', 'info', 'warn', 'error', 'debug'] as const) {
@@ -832,6 +900,22 @@ export async function provision(
           throw new Error('injected notify failure');
         }
       },
+      ...(options.illustrations !== undefined &&
+        options.illustrations !== false && {
+          illustrations: {
+            generators: {
+              scripted:
+                options.illustrations === true
+                  ? illustrationGenerator()
+                  : options.illustrations.generator,
+            },
+            storage: new MemoryObjectStorage(),
+            startIllustration(illustrationId: string) {
+              illustrationsStarted.push(illustrationId);
+              return Promise.resolve();
+            },
+          },
+        }),
       clock: () => clock.now(),
     };
     const play = createStoryPlay(config);
@@ -963,6 +1047,7 @@ export async function provision(
       play,
       db: fixture.runtime,
       started,
+      illustrationsStarted,
       notices,
       logs,
       previewed,
@@ -1009,6 +1094,9 @@ export async function provision(
         if (result.kind !== 'removed') {
           throw new Error(`harness removeMember: ${JSON.stringify(result)}`);
         }
+      },
+      async exec(text, params = []) {
+        await sql(text, params);
       },
       async rows<T extends Record<string, unknown> = Record<string, unknown>>(
         text: string,

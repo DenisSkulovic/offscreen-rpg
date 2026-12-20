@@ -1,6 +1,6 @@
 {
-  "id": "fffb1678-68b3-4052-92f7-9e943584a2be",
-  "prevId": "49c40e22-0914-4c35-ae02-cea5e923eba7",
+  "id": "54b7ab37-c357-47d3-846b-89b0c195663d",
+  "prevId": "fffb1678-68b3-4052-92f7-9e943584a2be",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4927,6 +4927,199 @@
         "story_document_class_class_check": {
           "name": "story_document_class_class_check",
           "value": "class in ('spoiler_sensitive', 'ordinary')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.story_illustration": {
+      "name": "story_illustration",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "story_id": {
+          "name": "story_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "passage_number": {
+          "name": "passage_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor_id": {
+          "name": "actor_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "operation_id": {
+          "name": "operation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "failure": {
+          "name": "failure",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "submission": {
+          "name": "submission",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'unsent'"
+        },
+        "request_id": {
+          "name": "request_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "object_key": {
+          "name": "object_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "content_type": {
+          "name": "content_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "width": {
+          "name": "width",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "height": {
+          "name": "height",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "byte_size": {
+          "name": "byte_size",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "image_sha256": {
+          "name": "image_sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "story_illustration_operation_id_idx": {
+          "name": "story_illustration_operation_id_idx",
+          "columns": [
+            {
+              "expression": "operation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "story_illustration_live_passage_idx": {
+          "name": "story_illustration_live_passage_idx",
+          "columns": [
+            {
+              "expression": "story_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "passage_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "state <> 'failed'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "story_illustration_story_id_passage_number_fkey": {
+          "name": "story_illustration_story_id_passage_number_fkey",
+          "tableFrom": "story_illustration",
+          "tableTo": "story_passage",
+          "columnsFrom": ["story_id", "passage_number"],
+          "columnsTo": ["story_id", "number"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "story_illustration_operation_id_fkey": {
+          "name": "story_illustration_operation_id_fkey",
+          "tableFrom": "story_illustration",
+          "tableTo": "usage_operation",
+          "columnsFrom": ["operation_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "story_illustration_state_check": {
+          "name": "story_illustration_state_check",
+          "value": "state in ('pending', 'shown', 'failed')"
+        },
+        "story_illustration_submission_check": {
+          "name": "story_illustration_submission_check",
+          "value": "submission in ('unsent', 'sending', 'accepted', 'not_sent', 'unknown')"
+        },
+        "story_illustration_image_sha256_check": {
+          "name": "story_illustration_image_sha256_check",
+          "value": "image_sha256 is null or image_sha256 ~ '^[0-9a-f]{64}$'"
+        },
+        "story_illustration_shown_check": {
+          "name": "story_illustration_shown_check",
+          "value": "state <> 'shown' or (object_key is not null and content_type is not null and width is not null and height is not null and byte_size is not null and image_sha256 is not null)"
         }
       },
       "isRLSEnabled": false

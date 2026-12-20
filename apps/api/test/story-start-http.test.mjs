@@ -57,3 +57,51 @@ test('API-32 a start answers the start state under its client key', async () => 
     assert.deepEqual(read.body, { state: 'being_started', storyId: ID });
   });
 });
+
+test('API-78 API-79 an illustration is requested with its maximum and read as bytes', async () => {
+  const seen = [];
+  const illustrating = {
+    requestIllustration: async (_actor, input) => {
+      seen.push(input);
+      return { illustrationId: ID, replayed: false };
+    },
+    readIllustration: async (_actor, at) =>
+      at.passage === 2
+        ? { refused: 'not_found' }
+        : { bytes: new Uint8Array([1, 2, 3]), contentType: 'image/png' },
+  };
+  await withApp(
+    { story: { storyPlay: illustrating } },
+    async (_get, owner, raw) => {
+      const asked = await raw(`stories/${ID}/passages/1/illustration`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ maximum: '31457' }),
+      });
+      assert.equal(asked.status, 202);
+      assert.deepEqual(await asked.json(), {
+        illustrationId: ID,
+        replayed: false,
+      });
+      assert.deepEqual(seen, [{ maximum: '31457', storyId: ID, passage: 1 }]);
+
+      const image = await raw(
+        `stories/${ID}/passages/1/illustration?owner=${owner}`,
+      );
+      assert.equal(image.status, 200);
+      assert.equal(image.headers.get('content-type'), 'image/png');
+      assert.equal(image.headers.get('cache-control'), 'private, no-store');
+      assert.equal(image.headers.get('x-content-type-options'), 'nosniff');
+      assert.deepEqual(
+        [...new Uint8Array(await image.arrayBuffer())],
+        [1, 2, 3],
+      );
+
+      const missing = await raw(
+        `stories/${ID}/passages/2/illustration?owner=${owner}`,
+      );
+      assert.equal(missing.status, 404);
+      assert.equal((await missing.json()).code, 'not_found');
+    },
+  );
+});

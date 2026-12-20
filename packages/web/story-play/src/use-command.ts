@@ -157,7 +157,7 @@ const NOTICE_OF_CODE: Record<string, NoticeCode> = {
 };
 
 /** The refusal's notice, carrying only the maximum the server sent. */
-function refusalNotice({ code, problem }: ApiError): CommandNotice {
+export function refusalNotice({ code, problem }: ApiError): CommandNotice {
   const { maximum } = problem ?? {};
   return {
     code: NOTICE_OF_CODE[code] ?? 'refused',

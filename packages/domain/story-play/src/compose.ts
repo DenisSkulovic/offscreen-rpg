@@ -3,6 +3,7 @@ import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { StarterRelease } from '@offscreen/content-packages';
 import type { Db } from '@offscreen/db';
+import { createImageGenerator } from '@offscreen/images';
 import {
   openRouterRouting,
   quoteMicrousd,
@@ -82,7 +83,34 @@ export interface StoryPlayEnvironment {
   readonly startAttempt: (attemptId: string) => Promise<void>;
   readonly notify: (storyId: string) => void | Promise<void>;
   readonly changes?: ChangeHub;
+  /** Where illustrations are offered: their storage and start. The generators are the composer's (SP-211). */
+  readonly illustrations?: Omit<
+    NonNullable<StoryPlayConfig['illustrations']>,
+    'generators'
+  >;
   readonly clock?: () => Date;
+}
+
+/** SP-211: development offers a scripted generator for the scripted mode; live illustrations are disabled. */
+function illustrationGenerators(
+  deployment: StoryPlayEnvironment['deployment'],
+): NonNullable<StoryPlayConfig['illustrations']>['generators'] {
+  return deployment === 'development'
+    ? {
+        scripted: createImageGenerator({
+          kind: 'scripted',
+          model: 'scripted/image',
+          unitPriceMicrousd: 40_000,
+          script: {
+            submit: 'accept',
+            delayMs: 3000,
+            result: 'success',
+            image: 'valid',
+            costUsd: '0.03',
+          },
+        }),
+      }
+    : {};
 }
 
 /** The one place the apps' settings become Story Play's configuration. */
@@ -100,6 +128,12 @@ export function composeStoryPlayConfig(
     startAttempt: environment.startAttempt,
     notify: environment.notify,
     ...(environment.changes && { changes: environment.changes }),
+    ...(environment.illustrations && {
+      illustrations: {
+        ...environment.illustrations,
+        generators: illustrationGenerators(environment.deployment),
+      },
+    }),
     clock: environment.clock ?? (() => new Date()),
   };
 }

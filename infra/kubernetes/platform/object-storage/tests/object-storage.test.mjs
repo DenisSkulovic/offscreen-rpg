@@ -110,3 +110,12 @@ test(
     assert.match(text, /"?[Dd]ays"?\W+9/);
   },
 );
+
+test(
+  'OS-9 no expiry rule covers the illustrations prefix',
+  NOT_BUILT('OS-9'),
+  () => {
+    const text = JSON.stringify(docs());
+    assert.doesNotMatch(text, /illustrations\//);
+  },
+);

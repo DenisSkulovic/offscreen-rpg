@@ -59,6 +59,14 @@ These stay distinct, each with its own wording:
 - Scene styling never changes how system status, focus or options look or what they mean. System status is never disguised as part of the fiction.
 - The participant's own display and accessibility preferences outrank any styling a story suggests ([settings](settings.md)).
 
+### Illustrations
+
+- A participant who can steer the story may ask for an illustration of any published passage. The request shows its maximum cost first, like a choice, and is refused for the same reasons a step is (allowance used up, writing not available); it does not count as one of the day's steps.
+- A passage has at most one illustration. Asking again while one is pending or shown shows that one; asking again is offered only after the earlier request failed.
+- While an illustration is being made, the passage shows a quiet **Illustration pending** state; when it fails, a quiet **Illustration unavailable** state with the option to ask again. Neither replaces, moves or covers the passage text or the options, and neither is announced as a story event.
+- The participant's allowance bears an illustration only when it is shown. A failed illustration costs the participant nothing ([charges and spending](../policies/charges-and-spending.md#invariants)).
+- An illustration is shown only to the story's current participants, is described to assistive technology as an illustration of that passage, and is never shown for another passage, even if it arrives after the story has moved on.
+
 ### Accessibility
 
 - At narrow widths down to 320 pixels, with enlarged text, by keyboard and with reduced motion, every paragraph of the current passage and every current option is reachable, and none is clipped or omitted.

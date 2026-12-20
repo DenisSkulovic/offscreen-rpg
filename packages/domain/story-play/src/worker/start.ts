@@ -1,6 +1,10 @@
 import type { Client } from '@temporalio/client';
 import { WorkflowExecutionAlreadyStartedError } from '@temporalio/client';
 import { ATTEMPT_RUN_TIMEOUT_MS } from '../attempt/index.js';
+import {
+  ILLUSTRATION_DEADLINE_MS,
+  executionOf,
+} from '../illustrations/policy.js';
 
 /** The Workflow's type and id: one Workflow per attempt, started at most once. */
 const WORKFLOW_TYPE = 'storyAttemptWorkflow';
@@ -24,6 +28,34 @@ export function startAttemptWith(
         workflowRunTimeout: ATTEMPT_RUN_TIMEOUT_MS,
         // A closed execution may start again (a held attempt resumes, SP-110); the attempt's own state
         // decides what a run does, and a live execution is never started twice.
+        workflowIdReusePolicy: 'ALLOW_DUPLICATE',
+      });
+    } catch (error) {
+      if (!(error instanceof WorkflowExecutionAlreadyStartedError)) {
+        throw error;
+      }
+    }
+  };
+}
+
+const ILLUSTRATION_WORKFLOW_TYPE = 'storyIllustrationWorkflow';
+
+/**
+ * `StoryPlayConfig.illustrations.startIllustration` over Temporal. The committed illustration
+ * row is the start intent; a repeated start finds the record's own submission guard and sends
+ * nothing twice (SP-215).
+ */
+export function startIllustrationWith(
+  client: Pick<Client, 'workflow'>,
+  taskQueue: string,
+): (illustrationId: string) => Promise<void> {
+  return async (illustrationId) => {
+    try {
+      await client.workflow.start(ILLUSTRATION_WORKFLOW_TYPE, {
+        workflowId: executionOf(illustrationId),
+        taskQueue,
+        args: [{ illustrationId }],
+        workflowRunTimeout: 2 * ILLUSTRATION_DEADLINE_MS,
         workflowIdReusePolicy: 'ALLOW_DUPLICATE',
       });
     } catch (error) {

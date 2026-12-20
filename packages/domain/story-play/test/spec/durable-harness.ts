@@ -9,9 +9,11 @@ import { Worker } from '@temporalio/worker';
 import {
   attemptWorkflowsPath,
   createAttemptActivities,
+  createIllustrationActivities,
   createRecoveryActivities,
   lookupExecutionWith,
   startAttemptWith,
+  startIllustrationWith,
 } from '../../src/worker/index.js';
 import {
   provision,
@@ -75,14 +77,34 @@ export async function provisionDurable(
   let lookupsFail = false;
   let stalls = false;
   const lookup = lookupExecutionWith(env.client);
+  const { illustrations } = config;
+  const startIllustrationReal = startIllustrationWith(env.client, TASK_QUEUE);
   const recovery = createRecoveryActivities({
-    config,
+    // Recovery starts illustrations for real, where the in-process config only records the start.
+    config:
+      illustrations === undefined
+        ? config
+        : {
+            ...config,
+            illustrations: {
+              ...illustrations,
+              startIllustration: startIllustrationReal,
+            },
+          },
     lookupExecution: (attempt) =>
       lookupsFail
         ? Promise.reject(new Error('injected lookup failure'))
         : lookup(attempt),
   });
   const activities = {
+    ...(illustrations === undefined
+      ? {}
+      : createIllustrationActivities({
+          db: config.db,
+          illustrations,
+          clock: config.clock,
+          notify: (storyId) => config.notify(storyId),
+        })),
     ...createAttemptActivities({
       config,
       depsFor: (mode) => h.internals.attemptDeps(mode),
@@ -154,6 +176,38 @@ export async function provisionDurable(
         await sleep(250);
       }
       return { state: 'interrupted' };
+    },
+    startIllustration: startIllustrationReal,
+    async awaitIllustration(illustrationId: string) {
+      const until = Date.now() + END_TIMEOUT_MS;
+      for (;;) {
+        const { rows } = await h.db.execute<{
+          state: string;
+          failure: string | null;
+          submission: string;
+          request_id: string | null;
+          object_key: string | null;
+          width: number | null;
+        }>(
+          sql`select state, failure, submission, request_id, object_key, width
+                from story_illustration where id = ${illustrationId}`,
+        );
+        const row = rows[0];
+        if (row !== undefined && row.state !== 'pending') {
+          return {
+            state: row.state,
+            failure: row.failure,
+            submission: row.submission,
+            requestId: row.request_id,
+            objectKey: row.object_key,
+            width: row.width,
+          };
+        }
+        if (Date.now() > until) {
+          assert.fail('the illustration did not end in time');
+        }
+        await sleep(250);
+      }
     },
     async runRecovery() {
       recovering = true;

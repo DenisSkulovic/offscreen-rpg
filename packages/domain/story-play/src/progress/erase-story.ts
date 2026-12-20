@@ -1,7 +1,8 @@
-import { sql } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import { lockStoryRoot } from '@offscreen/stories';
 import { eraseScope } from '@offscreen/text-versioning/store';
 import type { StoryPlayConfig } from '../commands/shared.js';
+import { storyIllustration } from '../db/tables/illustrations.js';
 import { NON_FINAL_ATTEMPT_STATES } from '../db/tables/progression.js';
 
 const nonFinal = sql.raw(
@@ -13,6 +14,10 @@ const nonFinal = sql.raw(
  * cancellation request on each running attempt (its executor stops, settles and fails it, SP-64)
  * and fails every other non-final attempt as `cancelled`. The Usage operations are not touched,
  * so settlement stays possible.
+ *
+ * SP-218: the story's shown and failed illustration records, which are derived copies, are
+ * deleted; the stored bytes are not. A pending one stays until its job meets the erasure, ends
+ * and deletes itself, because only that job can close its funded operation.
  */
 export async function eraseStory(
   config: StoryPlayConfig,
@@ -23,6 +28,14 @@ export async function eraseStory(
       return;
     }
     await eraseScope(tx, storyId);
+    await tx
+      .delete(storyIllustration)
+      .where(
+        and(
+          eq(storyIllustration.storyId, storyId),
+          ne(storyIllustration.state, 'pending'),
+        ),
+      );
     const inStory = sql`step_id in (select id from story_step where story_id = ${storyId})`;
     await tx.execute(sql`
       update story_attempt set cancel_requested_at = now(), updated_at = now()

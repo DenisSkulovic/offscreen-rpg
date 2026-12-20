@@ -127,6 +127,25 @@ export class StoryPlayController {
     );
   }
 
+  @Post(':storyId/passages/:number/illustration')
+  @StoryWork()
+  @HttpCode(202)
+  async requestIllustration(
+    @Req() request: AuthenticatedRequest,
+    @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
+    @Param('number', { schema: numberParam, pipes: [VALIDATE] })
+    passage: number,
+    @Body() body: unknown,
+  ): Promise<unknown> {
+    const input = typeof body === 'object' && body !== null ? body : {};
+    return served(
+      await this.play().requestIllustration(
+        { userId: request.user.id },
+        { ...input, storyId, passage },
+      ),
+    );
+  }
+
   @Get()
   async list(
     @Req() request: AuthenticatedRequest,

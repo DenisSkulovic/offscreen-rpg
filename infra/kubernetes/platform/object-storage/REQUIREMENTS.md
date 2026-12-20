@@ -15,6 +15,7 @@ Provide S3-compatible object storage to the API, the Worker and PostgreSQL backu
 - **OS-5** The S3 endpoint accepts connections only from inside the cluster, and only from its consumers; administrative interfaces are not reachable from outside the cluster.
 - **OS-6** The release's `helm test` writes, reads and deletes one object with a consumer credential, and is refused access to another consumer's bucket.
 - **OS-8** Expiry rules for a bucket prefix are declared in values and applied to the bucket, and apply converges a bucket's rules to those values. The Temporal payload prefix expires after a period longer than its namespace's history retention plus the longest open execution, as [Temporal payloads](../../../../packages/foundation/temporal-payloads/REQUIREMENTS.md) relies on.
+- **OS-9** No expiry rule covers the `illustrations/` prefix: Story Play's stored illustration images are kept until a deletion requirement says otherwise ([Story Play](../../../../packages/domain/story-play/REQUIREMENTS.md), SP-216).
 
 ## Owned data
 
