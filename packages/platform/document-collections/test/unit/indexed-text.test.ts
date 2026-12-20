@@ -4,14 +4,14 @@ import type { Tx } from '@offscreen/db';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { ensureIndexed, pruneIndexed } from '../../src/search/indexed-text.js';
 
-/** A real transaction over a scripted driver; the one lookup answers the digests already stored. */
+/** A real transaction over a scripted driver; the one lookup answers the text ids already indexed. */
 async function withFakeTx<T>(
-  presentDigests: string[],
+  presentIds: string[],
   run: (tx: Tx) => Promise<T>,
 ) {
   const { db, statements } = scriptedDatabase((statement) =>
-    statement.text.includes('select digest from collection_search_text')
-      ? presentDigests.map((digest) => ({ digest }))
+    statement.text.includes('select text_id from collection_search_text')
+      ? presentIds.map((id) => ({ text_id: id }))
       : [],
   );
   await db.transaction(run);
@@ -22,7 +22,7 @@ async function withFakeTx<T>(
 
 const COLLECTION = '00000000-0000-4000-8000-000000000001';
 
-test('ensureIndexed writes the text row and chunks for a missing digest only', async () => {
+test('ensureIndexed writes the text row and chunks for a missing text id only', async () => {
   const statements = await withFakeTx(['a'], (tx) =>
     ensureIndexed(
       tx,
@@ -45,7 +45,7 @@ test('ensureIndexed writes the text row and chunks for a missing digest only', a
   );
 });
 
-test('ensureIndexed with every digest present writes nothing', async () => {
+test('ensureIndexed with every text id present writes nothing', async () => {
   const statements = await withFakeTx(['a'], (tx) =>
     ensureIndexed(tx, COLLECTION, new Map([['a', 'x']])),
   );
@@ -56,7 +56,7 @@ test('ensureIndexed with every digest present writes nothing', async () => {
   assert.ok(!statements.some((s) => s.includes('insert into')));
 });
 
-test('pruneIndexed keeps open versions and eager-covered editions, and ignores no digests', async () => {
+test('pruneIndexed keeps open versions and eager-covered editions, and ignores no text ids', async () => {
   const none = await withFakeTx([], (tx) => pruneIndexed(tx, COLLECTION, []));
   assert.equal(none.length, 0);
 

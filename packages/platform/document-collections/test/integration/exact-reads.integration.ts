@@ -149,10 +149,13 @@ test('DC-76 a corrupt body fails the read with an integrity error, never not-ava
     create('c.md', 'x'.repeat(2000)),
   ]);
   await tamper([
+    // Only a superuser with the store's guard triggers off can damage a stored frame.
+    ['set session_replication_role = replica', []],
     [
-      "update collection_content set payload = '\\x00'::bytea where collection_id = $1",
+      "update stored_text set payload = '\\x00'::bytea where scope_id = $1",
       [id],
     ],
+    ['set session_replication_role = origin', []],
     // Without its derived copy, the read must decode the corrupt committed body.
     ['delete from collection_search_text where collection_id = $1', [id]],
   ]);

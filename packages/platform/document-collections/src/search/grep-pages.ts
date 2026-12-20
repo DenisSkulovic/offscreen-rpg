@@ -1,11 +1,11 @@
 // The PostgreSQL page queries of grep: candidate scope and keyset pages.
-import { and, asc, eq, sql, type SQL } from 'drizzle-orm';
+import { storedText } from '@offscreen/text-versioning/db';
+import { and, asc, eq, isNull, sql, type SQL } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 
 /** What the page statements need of a transaction: only the select builder. */
 type PageBuilder = Pick<Tx, 'select'>;
 import {
-  collectionContent,
   collectionDocumentVersion,
   collectionSearchText,
 } from '../db/tables.js';
@@ -39,7 +39,7 @@ export function buildCandidateWhere(
   );
 }
 
-/** Where a page's text comes from: the search projection, or decoded from content rows. */
+/** Where a page's text comes from: the search projection, or decoded from stored texts. */
 export type PageSource = 'indexed' | 'on-demand';
 
 export interface CandidateRow {
@@ -76,13 +76,26 @@ export interface PageQuery {
   readonly maxBytes: number;
 }
 
-/** The keyset-ordered `size` candidate rows: ids, path, body hash and size, no text. */
+/** The keyset-ordered `size` candidate rows: ids, path, body id and size, no text. */
 function orderedRows(page: PageBuilder, q: PageQuery, source: PageSource) {
-  const sized = source === 'indexed' ? collectionSearchText : collectionContent;
+  const sized = source === 'indexed' ? collectionSearchText : storedText;
   const sizeColumn =
     source === 'indexed'
       ? collectionSearchText.utf8Bytes
-      : collectionContent.byteLength;
+      : storedText.byteLength;
+  const sizedOn =
+    source === 'indexed'
+      ? and(
+          eq(
+            collectionSearchText.collectionId,
+            collectionDocumentVersion.collectionId,
+          ),
+          eq(collectionSearchText.textId, collectionDocumentVersion.bodyTextId),
+        )
+      : and(
+          eq(storedText.scopeId, collectionDocumentVersion.collectionId),
+          eq(storedText.id, collectionDocumentVersion.bodyTextId),
+        );
   const path = sql`${collectionDocumentVersion.path} collate "C"`;
   return page
     .select({
@@ -90,17 +103,11 @@ function orderedRows(page: PageBuilder, q: PageQuery, source: PageSource) {
       documentId: collectionDocumentVersion.documentId,
       versionId: collectionDocumentVersion.versionId,
       path: collectionDocumentVersion.path,
-      bodySha256: collectionDocumentVersion.bodySha256,
+      bodyTextId: collectionDocumentVersion.bodyTextId,
       utf8Bytes: sizeColumn,
     })
     .from(collectionDocumentVersion)
-    .innerJoin(
-      sized,
-      and(
-        eq(sized.collectionId, collectionDocumentVersion.collectionId),
-        eq(sized.digest, collectionDocumentVersion.bodySha256),
-      ),
-    )
+    .innerJoin(sized, sizedOn)
     .where(
       and(
         q.where,
@@ -117,13 +124,13 @@ function orderedRows(page: PageBuilder, q: PageQuery, source: PageSource) {
 /**
  * The page statement: the keyset-ordered `size` rows (masking and scope already in
  * `where`) with a running byte total over that order; rows are kept while the total is
- * within the budget, plus always the first. Only ids, path, size and the body hash travel
+ * within the budget, plus always the first. Only ids, path, size and the body id travel
  * through the limit and the window; the body text is joined for the kept rows alone, so
  * a page never sorts or windows megabytes of text. The cap is applied to the
  * already-limited prefix, so the window never runs over the whole candidate set.
  * An `indexed` page reads sizes and text from `collection_search_text`; an `on-demand`
- * page reads `byte_length` from `collection_content` and selects the body digest, no text
- * (the fetcher decodes it with `readTexts`).
+ * page reads `byte_length` from `stored_text` and selects the body id, no text
+ * (the fetcher decodes it with `readBodies`).
  */
 function pageWindow(page: PageBuilder, q: PageQuery, source: PageSource) {
   const ordered = orderedRows(page, q, source);
@@ -134,7 +141,7 @@ function pageWindow(page: PageBuilder, q: PageQuery, source: PageSource) {
       documentId: ordered.documentId,
       versionId: ordered.versionId,
       path: ordered.path,
-      bodySha256: ordered.bodySha256,
+      bodyTextId: ordered.bodyTextId,
       utf8Bytes: ordered.utf8Bytes,
       running: sql<number>`sum(${ordered.utf8Bytes}) over (${win})`.as(
         'running',
@@ -156,7 +163,10 @@ const pageOrder = (counted: Counted) =>
 const byteCutOf = (counted: Counted, maxBytes: number) =>
   sql<boolean>`coalesce(${counted.running} + ${counted.nextBytes} > ${maxBytes}::bigint, false)`;
 
-/** Indexed page: ids, path, digest, text and size, from `collection_search_text`. */
+/**
+ * Indexed page: ids, path, the body's digest, text and size, from `collection_search_text`
+ * joined to the body's live stored text.
+ */
 export function buildPageQuery(page: PageBuilder, q: PageQuery) {
   const counted = pageWindow(page, q, 'indexed');
   return page
@@ -164,7 +174,8 @@ export function buildPageQuery(page: PageBuilder, q: PageQuery) {
       documentId: counted.documentId,
       versionId: counted.versionId,
       path: counted.path,
-      digest: counted.bodySha256,
+      textId: counted.bodyTextId,
+      digest: storedText.digest,
       text: collectionSearchText.text,
       utf8Bytes: counted.utf8Bytes,
       byteCut: byteCutOf(counted, q.maxBytes),
@@ -174,14 +185,22 @@ export function buildPageQuery(page: PageBuilder, q: PageQuery) {
       collectionSearchText,
       and(
         eq(collectionSearchText.collectionId, counted.collectionId),
-        eq(collectionSearchText.digest, counted.bodySha256),
+        eq(collectionSearchText.textId, counted.bodyTextId),
+      ),
+    )
+    .innerJoin(
+      storedText,
+      and(
+        eq(storedText.scopeId, counted.collectionId),
+        eq(storedText.id, counted.bodyTextId),
+        isNull(storedText.erasedAt),
       ),
     )
     .where(keptRows(counted, q.maxBytes))
     .orderBy(...pageOrder(counted));
 }
 
-/** On-demand page: sizes from `collection_content.byte_length`, the body digest, no text. */
+/** On-demand page: sizes from `stored_text.byte_length`, the body id, no text. */
 export function buildOnDemandPageQuery(page: PageBuilder, q: PageQuery) {
   const counted = pageWindow(page, q, 'on-demand');
   return page
@@ -189,7 +208,7 @@ export function buildOnDemandPageQuery(page: PageBuilder, q: PageQuery) {
       documentId: counted.documentId,
       versionId: counted.versionId,
       path: counted.path,
-      digest: counted.bodySha256,
+      textId: counted.bodyTextId,
       utf8Bytes: counted.utf8Bytes,
       byteCut: byteCutOf(counted, q.maxBytes),
     })

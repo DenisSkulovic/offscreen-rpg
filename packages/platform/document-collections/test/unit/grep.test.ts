@@ -233,11 +233,11 @@ test('page statement: keyset order, window byte cap, first row always kept', () 
   const lastFrom = q.sql.lastIndexOf(' from ');
   assert.match(
     q.sql.slice(0, lastFrom),
-    /^select "page_running"."document_id", "page_running"."version_id", "page_running"."path", "page_running"."body_sha256", "collection_search_text"."text"/,
+    /^select "page_running"."document_id", "page_running"."version_id", "page_running"."path", "page_running"."body_text_id", "stored_text"."digest", "collection_search_text"."text"/,
   );
   assert.match(
     q.sql.slice(lastFrom),
-    /inner join "collection_search_text" on \("collection_search_text"."collection_id" = "page_running"."collection_id" and "collection_search_text"."digest" = "page_running"."body_sha256"\)/,
+    /inner join "collection_search_text" on \("collection_search_text"."collection_id" = "page_running"."collection_id" and "collection_search_text"."text_id" = "page_running"."body_text_id"\)/,
   );
   assert.ok(q.params.includes(500) && q.params.includes(1234));
 });
@@ -325,7 +325,7 @@ function snapshotTx(level = 'repeatable read', indexed = true, exists = true) {
   };
 }
 
-test('on-demand page query: sizes from collection_content, no text and no collection_search_*', () => {
+test('on-demand page query: sizes from stored_text, no text and no collection_search_*', () => {
   const q = new PgDialect().sqlToQuery(
     buildOnDemandPageQuery(drizzle.mock(), {
       where: undefined,
@@ -334,20 +334,20 @@ test('on-demand page query: sizes from collection_content, no text and no collec
       maxBytes: 1234,
     }).getSQL(),
   );
-  assert.match(q.sql, /"collection_content"\."byte_length"/);
+  assert.match(q.sql, /"stored_text"\."byte_length"/);
   assert.match(
     q.sql,
-    /"collection_content"\."collection_id" = "collection_document_version"\."collection_id"/,
+    /"stored_text"\."scope_id" = "collection_document_version"\."collection_id"/,
   );
   assert.match(
     q.sql,
-    /"collection_content"\."digest" = "collection_document_version"\."body_sha256"/,
+    /"stored_text"\."id" = "collection_document_version"\."body_text_id"/,
   );
   assert.doesNotMatch(q.sql, /collection_search_/);
   assert.doesNotMatch(q.sql, /"text"/);
   assert.match(
     q.sql,
-    /select "document_id", "version_id", "path", "body_sha256", "byte_length", /,
+    /select "document_id", "version_id", "path", "body_text_id", "byte_length", /,
   );
 });
 
@@ -487,11 +487,11 @@ test('DC-57 a grep of an edition that does not exist returns not-available and i
 test('on-demand decode batches hold at most 8 MiB each, keep path order and never split a body', () => {
   const MiB = 1024 * 1024;
   const rows = [
-    { digest: 'a', utf8Bytes: 5 * MiB },
-    { digest: 'b', utf8Bytes: 3 * MiB },
-    { digest: 'c', utf8Bytes: 1 },
-    { digest: 'd', utf8Bytes: 8 * MiB },
-    { digest: 'e', utf8Bytes: 9 * MiB },
+    { textId: 'a', utf8Bytes: 5 * MiB },
+    { textId: 'b', utf8Bytes: 3 * MiB },
+    { textId: 'c', utf8Bytes: 1 },
+    { textId: 'd', utf8Bytes: 8 * MiB },
+    { textId: 'e', utf8Bytes: 9 * MiB },
   ];
   assert.deepEqual(decodeBatches(rows), [['a', 'b'], ['c'], ['d'], ['e']]);
   assert.deepEqual(decodeBatches([]), []);

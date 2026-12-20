@@ -159,7 +159,7 @@ test('content statement is scoped, masked before ranking, per chunk and keyset o
   );
   assert.match(
     text,
-    /"collection_search_chunk"\."collection_id" = "collection_document_version"\."collection_id" and "collection_search_chunk"\."digest" = "collection_document_version"\."body_sha256"/,
+    /"collection_search_chunk"\."collection_id" = "collection_document_version"\."collection_id" and "collection_search_chunk"\."text_id" = "collection_document_version"\."body_text_id"/,
   );
 });
 
@@ -556,13 +556,17 @@ function onDemandDb(opts: {
         document_id: docId(v.id),
         version_id: docId(v.id),
         path: v.path,
-        digest: digest(v.id),
+        text_id: `text-${String(v.id)}`,
         byte_length: v.bytes,
       }));
     }
     if (text.includes('from collection_search_text')) {
       await setTimeout(opts.decodeDelayMs ?? 0);
-      return opts.versions.map((v) => ({ digest: digest(v.id), text: v.text }));
+      return opts.versions.map((v) => ({
+        text_id: `text-${String(v.id)}`,
+        digest: digest(v.id),
+        text: v.text,
+      }));
     }
     if (text.includes('jsonb_to_recordset')) {
       return Object.entries(opts.scores).map(([id, score]) => ({
@@ -682,7 +686,7 @@ test('DC-78 DC-89 on-demand ranked search: the statement budget returns incomple
 test('negative: the on-demand selection never references collection_search_*', () => {
   const { sql: text } = render(buildOnDemandSelection(ref, new Set([M1]), 501));
   assert.doesNotMatch(text, /collection_search_/);
-  assert.match(text, /"collection_content"\."byte_length"/);
+  assert.match(text, /"stored_text"\."byte_length"/);
   assert.match(
     text,
     /order by "collection_document_version"\."path" collate "C", /,

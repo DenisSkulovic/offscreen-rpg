@@ -106,7 +106,7 @@ test('DC-67 DC-76 grep over indexed text that does not match its digest matches 
   await admin.connect();
   try {
     const { rowCount } = await admin.query(
-      'update collection_search_text set text = upper(text) where collection_id = $1 and digest = $2',
+      'update collection_search_text set text = upper(text) where collection_id = $1 and text_id = (select id from stored_text where scope_id = $1 and digest = $2)',
       [id, digestOf(body)],
     );
     assert.equal(rowCount, 1);

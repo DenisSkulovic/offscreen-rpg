@@ -1,8 +1,13 @@
 import { randomUUID } from 'node:crypto';
+import { storedText } from '@offscreen/text-versioning/db';
+import {
+  prepareText,
+  putTexts,
+  liveTextsByDigest,
+} from '@offscreen/text-versioning/store';
 import { and, eq, inArray, isNull, max, sql } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
 import type { PreparedBody } from '../bodies.js';
-import { writeContents } from '../content/content.js';
 import {
   collectionDocument,
   collectionDocumentVersion,
@@ -30,6 +35,7 @@ import {
   type PreparedBatch,
   type PreparedChange,
 } from './changes.js';
+import { readBodies } from '../read-bodies.js';
 import { ensureIndexed, pruneIndexed } from '../search/indexed-text.js';
 import { pathSetCollision, type PathCollision } from './path.js';
 
@@ -109,22 +115,25 @@ interface OpenVersion {
   title: string;
   mediaType: string;
   labels: string[];
-  bodySha256: string;
+  bodyTextId: string;
+  bodyDigest: string;
 }
 
+/** A version to open; `bodyTextId` is absent while its body is not stored yet. */
 interface NewVersion {
   documentId: string;
   path: string;
   title: string;
   mediaType: string;
   labels: string[];
-  bodySha256: string;
+  bodyDigest: string;
+  bodyTextId?: string;
 }
 
-/** A body to store, with the digest of the version it replaces (its delta base) when it has one. */
+/** A body to store, with the stored text of the version it replaces (its delta base) when it has one. */
 interface PlannedBody {
   body: PreparedBody;
-  baseDigest?: string;
+  baseTextId?: string;
 }
 
 type Plan =
@@ -267,16 +276,12 @@ export async function commitEdit(
     return { kind: 'path-conflict', collision };
   }
 
-  // 7. Contents are immutable and deduplicated; an edit's body may delta against its predecessor.
-  await writeContents(
-    tx,
-    collectionId,
-    plan.bodies.map(({ body, baseDigest }) => ({
-      digest: body.sha256,
-      text: body.text,
-      ...(baseDigest === undefined ? {} : { baseDigest }),
-    })),
-  );
+  // 7. Bodies are immutable and deduplicated; an edit's body may delta against its predecessor.
+  const storedIds = await storeBodies(tx, collectionId, plan.bodies);
+  const opens = plan.opens.map((version) => ({
+    ...version,
+    bodyTextId: version.bodyTextId ?? storedIds.get(version.bodyDigest),
+  }));
 
   // 8. Receipt, edition, close the old intervals, then open the new ones.
   const edition = headEdition + 1;
@@ -298,9 +303,9 @@ export async function commitEdit(
       .insert(collectionDocument)
       .values(plan.creates.map((id) => ({ id, collectionId })));
   }
-  if (plan.opens.length > 0) {
+  if (opens.length > 0) {
     await tx.insert(collectionDocumentVersion).values(
-      plan.opens.map((version) => ({
+      opens.map((version) => ({
         collectionId,
         documentId: version.documentId,
         fromEdition: edition,
@@ -309,23 +314,76 @@ export async function commitEdit(
         title: version.title,
         mediaType: version.mediaType,
         labels: version.labels,
-        bodySha256: version.bodySha256,
+        bodyTextId: bodyTextIdOf(version),
       })),
     );
   }
   // 9. Search text follows the open versions: index what opened, prune what closed.
-  const texts = new Map<string, string | undefined>();
-  for (const { body } of plan.bodies) {
-    texts.set(body.sha256, body.text);
-  }
+  const texts = new Map(
+    plan.bodies.map(({ body }) => [body.sha256, body.text]),
+  );
   const opened = new Map<string, string | undefined>(
-    plan.opens.map((v) => [v.bodySha256, texts.get(v.bodySha256)]),
+    opens.map((v) => [bodyTextIdOf(v), texts.get(v.bodyDigest)]),
   );
   await ensureIndexed(tx, collectionId, opened);
   await pruneIndexed(tx, collectionId, [
-    ...new Set(plan.closes.map((v) => v.bodySha256)),
+    ...new Set(plan.closes.map((v) => v.bodyTextId)),
   ]);
   return readCommitted(tx, collectionId, edition, false);
+}
+
+/** A new version's stored body, which `storeBodies` has written before the version is. */
+function bodyTextIdOf(version: { bodyTextId: string | undefined }): string {
+  if (version.bodyTextId === undefined) {
+    throw new Error('Version body was not stored');
+  }
+  return version.bodyTextId;
+}
+
+/**
+ * Stores each distinct new body as a text of the collection, reusing an identical live one,
+ * and returns the stored-text id of every body by digest. The root lock is held. A body edited
+ * from another is stored as a delta against it when the store's chain policy allows.
+ */
+async function storeBodies(
+  tx: Tx,
+  collectionId: string,
+  bodies: readonly PlannedBody[],
+): Promise<Map<string, string>> {
+  const distinct = [...new Map(bodies.map((b) => [b.body.sha256, b])).values()];
+  const ids = await liveTextsByDigest(
+    tx,
+    collectionId,
+    distinct.map(({ body }) => body.sha256),
+  );
+  const fresh = distinct.filter(({ body }) => !ids.has(body.sha256));
+  const baseTexts = await readBodies(
+    tx,
+    collectionId,
+    fresh.flatMap(({ baseTextId }) =>
+      baseTextId === undefined ? [] : [baseTextId],
+    ),
+  );
+  const prepared = await Promise.all(
+    fresh.map(({ body, baseTextId }) => {
+      const baseText =
+        baseTextId === undefined ? undefined : baseTexts.get(baseTextId);
+      return prepareText(
+        body.text,
+        baseTextId === undefined || baseText === undefined
+          ? undefined
+          : { id: baseTextId, text: baseText },
+      );
+    }),
+  );
+  const put = await putTexts(tx, collectionId, prepared);
+  if (put.erased) {
+    throw new Error('Collection content is erased');
+  }
+  fresh.forEach(({ body }, index) => {
+    ids.set(body.sha256, put.ids[index] ?? '');
+  });
+  return ids;
 }
 
 /**
@@ -342,6 +400,13 @@ function isSingleDocumentEdit(batch: PreparedBatch): boolean {
   );
 }
 
+/** The join of a version to its body, a stored text of the version's own collection. */
+const bodyOf = (version: typeof collectionDocumentVersion) =>
+  and(
+    eq(storedText.scopeId, version.collectionId),
+    eq(storedText.id, version.bodyTextId),
+  );
+
 async function loadOpenVersions(
   tx: Tx,
   collectionId: string,
@@ -354,9 +419,11 @@ async function loadOpenVersions(
       title: collectionDocumentVersion.title,
       mediaType: collectionDocumentVersion.mediaType,
       labels: collectionDocumentVersion.labels,
-      bodySha256: collectionDocumentVersion.bodySha256,
+      bodyTextId: collectionDocumentVersion.bodyTextId,
+      bodyDigest: storedText.digest,
     })
     .from(collectionDocumentVersion)
+    .innerJoin(storedText, bodyOf(collectionDocumentVersion))
     .where(
       and(
         eq(collectionDocumentVersion.collectionId, collectionId),
@@ -389,7 +456,7 @@ async function planChanges(
         title: change.title,
         mediaType: change.mediaType,
         labels: change.labels,
-        bodySha256: change.body.sha256,
+        bodyDigest: change.body.sha256,
       });
       plan.bodies.push({ body: change.body });
       continue;
@@ -430,25 +497,26 @@ async function planChanges(
       plan.closes.push(current);
       continue;
     }
+    const newBody =
+      change.body !== undefined && change.body.sha256 !== current.bodyDigest
+        ? change.body
+        : undefined;
     const next: NewVersion = {
       documentId: current.documentId,
       path: change.path ?? current.path,
       title: change.title ?? current.title,
       mediaType: change.mediaType ?? current.mediaType,
       labels: change.labels ?? current.labels,
-      bodySha256: change.body?.sha256 ?? current.bodySha256,
+      bodyDigest: newBody?.sha256 ?? current.bodyDigest,
+      ...(newBody === undefined ? { bodyTextId: current.bodyTextId } : {}),
     };
     if (sameVersion(current, next)) {
       continue;
     }
     plan.closes.push(current);
     plan.opens.push(next);
-    if (change.body !== undefined) {
-      plan.bodies.push(
-        current.bodySha256 === change.body.sha256
-          ? { body: change.body }
-          : { body: change.body, baseDigest: current.bodySha256 },
-      );
+    if (newBody !== undefined) {
+      plan.bodies.push({ body: newBody, baseTextId: current.bodyTextId });
     }
   }
   return plan;
@@ -459,7 +527,7 @@ function sameVersion(current: OpenVersion, next: NewVersion): boolean {
     current.path === next.path &&
     current.title === next.title &&
     current.mediaType === next.mediaType &&
-    current.bodySha256 === next.bodySha256 &&
+    current.bodyDigest === next.bodyDigest &&
     current.labels.length === next.labels.length &&
     current.labels.every((label, index) => label === next.labels[index])
   );
@@ -479,9 +547,11 @@ async function readRetainedVersion(
       title: collectionDocumentVersion.title,
       mediaType: collectionDocumentVersion.mediaType,
       labels: collectionDocumentVersion.labels,
-      bodySha256: collectionDocumentVersion.bodySha256,
+      bodyTextId: collectionDocumentVersion.bodyTextId,
+      bodyDigest: storedText.digest,
     })
     .from(collectionDocumentVersion)
+    .innerJoin(storedText, bodyOf(collectionDocumentVersion))
     .where(
       and(
         eq(collectionDocumentVersion.collectionId, collectionId),
