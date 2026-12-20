@@ -22,6 +22,7 @@ import {
   failIn,
   generatorOf,
   pollMsOf,
+  tooLate,
   untilOf,
   settleAndFail,
   unknownOutcome,
@@ -202,7 +203,7 @@ async function gateSending(
   const gate = committed(
     await financeTransaction(deps.db, async (tx, fin) => {
       await lockStoryRoot(tx, row.storyId);
-      const refusal = await refusalOf(tx, row);
+      const refusal = (await refusalOf(tx, row)) ?? tooLate(deps, row);
       if (refusal !== undefined) {
         const released = await releaseAttempt(tx, fin, {
           attemptId,

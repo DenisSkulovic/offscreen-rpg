@@ -16,7 +16,10 @@ import {
 import { reportOutcome } from '../model-call/settle.js';
 import { storyIllustration } from '../db/tables/illustrations.js';
 import { storyMode } from '../commands/story.js';
-import { ILLUSTRATION_DEADLINE_MS } from '../illustration.js';
+import {
+  ILLUSTRATION_DEADLINE_MS,
+  ILLUSTRATION_SEND_MARGIN_MS,
+} from '../illustration.js';
 import { StoryErased, assertStoryLive } from '../text.js';
 import type { StoryPlayConfig } from '../commands/shared.js';
 
@@ -47,14 +50,22 @@ export type IllustrationEnd =
   | { readonly kind: 'completed' | 'timeout' | 'lost' }
   | { readonly kind: 'failed'; readonly charge: ChargeEvidence };
 
-/** One status read: the job is still going, or it ended. */
-export type IllustrationStatus =
-  | { readonly kind: 'waiting' }
-  | Exclude<IllustrationEnd, { readonly kind: 'timeout' }>;
+/** One status read: the job is still going, or it ended (its record's deadline passed: `timeout`). */
+export type IllustrationStatus = { readonly kind: 'waiting' } | IllustrationEnd;
 
 /** SP-218: a job's time runs from its record, so a restart never extends it. */
 export const untilOf = (row: IllustrationRow): number =>
   Date.parse(row.createdAt) + ILLUSTRATION_DEADLINE_MS;
+
+/** SP-218: a job is not sent once too little of its deadline is left to finish it. */
+export function tooLate(
+  deps: IllustrationActivityDeps,
+  row: IllustrationRow,
+): string | undefined {
+  return deps.clock().getTime() > untilOf(row) - ILLUSTRATION_SEND_MARGIN_MS
+    ? 'deadline'
+    : undefined;
+}
 
 export const END: IllustrationStep = { next: 'end' };
 
@@ -191,7 +202,12 @@ export async function settleAndFail(
       await lockStoryRoot(tx, row.storyId);
       if (attemptId !== undefined && outcome !== undefined) {
         // A report Usage refuses leaves the hold in place; the illustration still ends (SP-172).
-        await reportOutcome(tx, fin, attemptId, outcome);
+        const reported = await reportOutcome(tx, fin, attemptId, outcome);
+        if (!('flags' in reported)) {
+          console.error(
+            `story play: illustration ${row.id} ${outcome.kind} report was refused`,
+          );
+        }
       }
       await failIn({ tx, fin, deps }, row, failure, submission);
     }),

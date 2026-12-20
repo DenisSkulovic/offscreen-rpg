@@ -5,6 +5,7 @@ import type { Outcome } from '@offscreen/usage/composition';
 import {
   generatorOf,
   unknownOutcome,
+  untilOf,
   type IllustrationActivityDeps,
   type IllustrationEnd,
   type IllustrationStatus,
@@ -113,6 +114,9 @@ export async function statusOf(
   const generator = row ? await generatorOf(deps, row) : undefined;
   if (row?.state !== 'pending' || row.requestId === null || !generator) {
     return { kind: 'lost' };
+  }
+  if (deps.clock().getTime() >= untilOf(row)) {
+    return { kind: 'timeout' };
   }
   const status = await generator.status(row.requestId, {
     signal: Context.current().cancellationSignal,

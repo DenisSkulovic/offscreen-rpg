@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { describe, it } from 'node:test';
 import type { ObjectStorage } from '@offscreen/object-storage';
-import type { ScriptedImageScript } from '@offscreen/images';
+import type { ImageGeneratorConfig } from '@offscreen/images';
 import { provisionDurable } from '../durable-harness.js';
 import {
   ILLUSTRATION_UNIT_PRICE_MICROUSD,
@@ -15,6 +15,11 @@ import { isRefusal, type Result } from '../target.js';
 
 const QUOTE = String(ILLUSTRATION_UNIT_PRICE_MICROUSD);
 const SCRIPT_DELAY_MS = 200;
+
+type ScriptedImageScript = Extract<
+  ImageGeneratorConfig,
+  { kind: 'scripted' }
+>['script'];
 
 function granted<T>(result: Result<T>): T {
   if (isRefusal(result)) {
@@ -115,6 +120,20 @@ async function leaveOnly(
       where id = $1`,
     [illustrationId, Math.round((600_000 - leftMs) / 1000)],
   );
+}
+
+/** Waits until the job has been sent and accepted, so the deadline can then be brought close. */
+async function awaitAccepted(h: DurableHarness, illustrationId: string) {
+  for (;;) {
+    const [row] = await h.rows<{ submission: string }>(
+      'select submission from story_illustration where id = $1',
+      [illustrationId],
+    );
+    if (row?.submission === 'accepted') {
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
 }
 
 describe('SP-212 to SP-214 the illustration workflow', () => {
@@ -279,9 +298,9 @@ describe('SP-212 to SP-214 the illustration workflow', () => {
     await withCase(
       { delayMs: 120_000 },
       async ({ h, storyId, illustrationId }) => {
-        await leaveOnly(h, illustrationId, 6_000);
         await h.startIllustration(illustrationId);
-        await new Promise((resolve) => setTimeout(resolve, 500));
+        await awaitAccepted(h, illustrationId);
+        await leaveOnly(h, illustrationId, 6_000);
         await h.eraseWithoutRequest(storyId);
         await awaitDeleted(h, illustrationId);
       },
@@ -343,8 +362,9 @@ describe('SP-212 to SP-214 the illustration workflow', () => {
     await withCase(
       { delayMs: 120_000 },
       async ({ h, illustrationId, storage }) => {
-        await leaveOnly(h, illustrationId, 5_000);
         await h.startIllustration(illustrationId);
+        await awaitAccepted(h, illustrationId);
+        await leaveOnly(h, illustrationId, 3_000);
         const done = await h.awaitIllustration(illustrationId);
         assert.equal(done.state, 'failed');
         assert.equal(done.failure, 'deadline');
@@ -357,6 +377,21 @@ describe('SP-212 to SP-214 the illustration workflow', () => {
         assert.equal(await stored(storage, illustrationId), undefined);
       },
     );
+  });
+
+  it('SP-218 a job with less than its send margin left is never sent: the attempt is released and nothing is spent', async () => {
+    await withCase({}, async ({ h, illustrationId, generator }) => {
+      await leaveOnly(h, illustrationId, 60_000);
+      await h.startIllustration(illustrationId);
+      const done = await h.awaitIllustration(illustrationId);
+      assert.equal(done.state, 'failed');
+      assert.equal(done.failure, 'deadline');
+      assert.equal(done.submission, 'not_sent');
+      assert.equal(generator.submits, 0);
+      const operation = await operationOf(h, illustrationId);
+      assert.equal(operation.attempt_state, 'released');
+      assert.equal(operation.cost, null);
+    });
   });
 
   it('SP-212 a requester who lost the play capability before authorization is refused: nothing is spent', async () => {

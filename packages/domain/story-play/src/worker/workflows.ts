@@ -121,7 +121,8 @@ export async function storyIllustrationWorkflow({
   if (submitted.next !== 'poll') {
     return;
   }
-  // SP-218: the job's time is up at the moment its record says, so a restart does not extend it.
+  // SP-218: the job's time is up when its record says; each status read checks it, and this
+  // bound only stops a loop whose reads keep failing.
   let end: IllustrationEnd = { kind: 'timeout' };
   while (Date.now() < submitted.untilMs) {
     await sleep(submitted.pollMs);

@@ -22,7 +22,7 @@ import { setFeature } from '@offscreen/entitlements';
 import {
   createImageGenerator,
   type ImageGenerator,
-  type ScriptedImageScript,
+  type ImageGeneratorConfig,
 } from '@offscreen/images';
 import { MemoryObjectStorage } from '@offscreen/object-storage/testing';
 import { removeMember, saveConfiguration } from '@offscreen/stories';
@@ -71,6 +71,11 @@ import type {
   StorySummary,
   StorytellerTool,
 } from './target.js';
+
+type ScriptedImageScript = Extract<
+  ImageGeneratorConfig,
+  { kind: 'scripted' }
+>['script'];
 
 export interface Participant extends Actor {
   /** Grants or revokes Entitlements' `live_writing` for this user. */
