@@ -12,7 +12,8 @@
     "review:change": "node scripts/review-change.mjs",
     "generate": "node scripts/check-history.mjs && drizzle-kit generate",
     "lint": "eslint . --max-warnings 0",
-    "test:integration": "rm -rf build && tsc -p tsconfig.test.json && node --test --test-concurrency=1 build/test/*.integration.js"
+    "test:integration": "rm -rf build && tsc -p tsconfig.test.json && node --test --test-concurrency=1 build/test/*.integration.js",
+    "preflight:text-store": "pnpm -s build && node dist/src/text-store-preflight.js"
   },
   "dependencies": {
     "@offscreen/admin": "workspace:*",
