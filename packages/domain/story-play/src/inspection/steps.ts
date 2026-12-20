@@ -4,10 +4,10 @@ import type { Executor } from '@offscreen/db';
 import { usageOperation } from '@offscreen/usage/db';
 import {
   contentState,
-  readStoryTexts,
+  readTexts,
   type ContentState,
   type StoredText,
-} from '../stored-text.js';
+} from '../text.js';
 import {
   storyAttempt,
   storyPassage,
@@ -256,7 +256,7 @@ export async function readSteps(
     ),
     ...records.revisions.flatMap((r) => (r.textId === null ? [] : [r.textId])),
   ];
-  const texts = await readStoryTexts(db, storyId, textIds);
+  const texts = await readTexts(db, storyId, textIds);
   return records.steps.map((step) => ({
     stepId: step.id,
     mode: records.mode,

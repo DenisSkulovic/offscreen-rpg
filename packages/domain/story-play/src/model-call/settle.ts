@@ -9,8 +9,7 @@ import {
   type FinanceLock,
   type Outcome,
 } from '@offscreen/usage/composition';
-import { prepareText } from '@offscreen/text-versioning/store';
-import { putText, readStoryTexts } from '../stored-text.js';
+import { putText, readTexts, prepareText } from '../text.js';
 import { recordNotInvoked } from '../workspace/tool-calls.js';
 import { digestOf } from '../workspace/tool-runtime.js';
 import { committed, setState } from './store.js';
@@ -148,9 +147,9 @@ export async function resolveAccepted(call: Call): Promise<ModelCallResult> {
   if (resultTextId === null || resultDigest === null) {
     return { kind: 'held' };
   }
-  const found = (
-    await readStoryTexts(deps.db, input.storyId, [resultTextId])
-  ).get(resultTextId);
+  const found = (await readTexts(deps.db, input.storyId, [resultTextId])).get(
+    resultTextId,
+  );
   if (found?.state !== 'present') {
     return { kind: 'held' };
   }

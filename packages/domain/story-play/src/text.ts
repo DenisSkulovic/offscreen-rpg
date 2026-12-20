@@ -1,9 +1,12 @@
 import type { Executor, Tx } from '@offscreen/db';
 import {
+  prepareText,
   putTexts,
-  readTexts,
+  readTexts as readStoreTexts,
   type PreparedText,
 } from '@offscreen/text-versioning/store';
+
+export { prepareText, type PreparedText };
 
 /** What a text id of the story holds, as the store reports it (SP-164). */
 export type StoredText =
@@ -36,13 +39,13 @@ export async function putText(
 }
 
 /** The state of each text id of the story, by id. */
-export async function readStoryTexts(
+export async function readTexts(
   db: Executor,
   storyId: string,
   ids: readonly string[],
 ): Promise<Map<string, StoredText>> {
   return new Map(
-    (await readTexts(db, storyId, ids)).map(({ id, state, text }) => [
+    (await readStoreTexts(db, storyId, ids)).map(({ id, state, text }) => [
       id,
       state === 'present' && text !== undefined
         ? { state, text }

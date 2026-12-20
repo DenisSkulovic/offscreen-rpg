@@ -16,8 +16,9 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { story, storyConfiguration } from '@offscreen/stories/db';
+import { storedText } from '@offscreen/text-versioning/db';
 import { usageOperation } from '@offscreen/usage/db';
-import { inList, storedTextKey, ts } from './columns.js';
+import { inList, ts } from './columns.js';
 
 export const STEP_KINDS = ['opening', 'continuation'] as const;
 export const STEP_MODES = ['live', 'scripted'] as const;
@@ -77,7 +78,7 @@ export const storyPassage = pgTable(
     foreignKey({
       name: 'story_passage_story_id_text_id_fkey',
       columns: [t.storyId, t.textId],
-      foreignColumns: storedTextKey(),
+      foreignColumns: [storedText.scopeId, storedText.id],
     }).onDelete('restrict'),
     foreignKey({
       name: 'story_passage_step_id_fkey',

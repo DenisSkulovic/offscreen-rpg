@@ -17,7 +17,7 @@ import type {
   StepPolicy,
   StoryPlayConfig,
 } from './commands/shared.js';
-import { readStoryTexts } from './stored-text.js';
+import { readTexts } from './text.js';
 import {
   storyChoice,
   storyPassage,
@@ -175,7 +175,7 @@ async function continuationOf(db: Db, storyId: string) {
   const options = z
     .array(z.object({ label: z.string(), risk: z.string().optional() }))
     .parse(latest.options);
-  const text = (await readStoryTexts(db, storyId, [latest.textId])).get(
+  const text = (await readTexts(db, storyId, [latest.textId])).get(
     latest.textId,
   );
   const chosen = choice === undefined ? undefined : options[choice.option];

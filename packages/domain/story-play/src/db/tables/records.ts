@@ -14,7 +14,8 @@ import {
 } from 'drizzle-orm/pg-core';
 import { collectionDocument } from '@offscreen/document-collections/db';
 import { story } from '@offscreen/stories/db';
-import { hex64, inList, storedTextKey, ts } from './columns.js';
+import { storedText } from '@offscreen/text-versioning/db';
+import { hex64, inList, ts } from './columns.js';
 import { storyAttempt, storyStep } from './progression.js';
 
 export const TOOL_CALL_STATES = ['applied', 'not_invoked', 'unknown'] as const;
@@ -47,12 +48,12 @@ export const storyModelCall = pgTable(
     foreignKey({
       name: 'story_model_call_story_id_input_text_id_fkey',
       columns: [t.storyId, t.inputTextId],
-      foreignColumns: storedTextKey(),
+      foreignColumns: [storedText.scopeId, storedText.id],
     }).onDelete('restrict'),
     foreignKey({
       name: 'story_model_call_story_id_result_text_id_fkey',
       columns: [t.storyId, t.resultTextId],
-      foreignColumns: storedTextKey(),
+      foreignColumns: [storedText.scopeId, storedText.id],
     }).onDelete('restrict'),
     unique('story_model_call_attempt_id_ordinal_key').on(
       t.attemptId,
@@ -97,7 +98,7 @@ export const storyToolCall = pgTable(
     foreignKey({
       name: 'story_tool_call_story_id_result_text_id_fkey',
       columns: [t.storyId, t.resultTextId],
-      foreignColumns: storedTextKey(),
+      foreignColumns: [storedText.scopeId, storedText.id],
     }).onDelete('restrict'),
     check('story_tool_call_input_digest_check', hex64('input_digest')),
     check('story_tool_call_state_check', inList('state', TOOL_CALL_STATES)),
@@ -140,7 +141,7 @@ export const storyWorkspaceRevision = pgTable(
     foreignKey({
       name: 'story_workspace_revision_story_id_text_id_fkey',
       columns: [t.storyId, t.textId],
-      foreignColumns: storedTextKey(),
+      foreignColumns: [storedText.scopeId, storedText.id],
     }).onDelete('restrict'),
     foreignKey({
       name: 'story_workspace_revision_tool_call_fkey',

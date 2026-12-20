@@ -6,7 +6,7 @@ import {
   type WorkspaceFilesystem,
 } from '@offscreen/agents/composition';
 import type { Db } from '@offscreen/db';
-import { readStoryTexts } from '../stored-text.js';
+import { readTexts } from '../text.js';
 import { liveFiles, normalize, type CurrentFile } from './files.js';
 
 export interface FileReads {
@@ -86,7 +86,7 @@ export function fileReads(db: Db, storyId: string, stepId: string): FileReads {
     (await liveFiles(db, stepId)).find((f) => f.path === normalize(path));
 
   const textOf = async (file: CurrentFile): Promise<string> => {
-    const stored = (await readStoryTexts(db, storyId, [file.textId])).get(
+    const stored = (await readTexts(db, storyId, [file.textId])).get(
       file.textId,
     );
     if (stored?.state !== 'present') {

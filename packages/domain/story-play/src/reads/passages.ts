@@ -1,10 +1,10 @@
 import { and, desc, eq, lt } from 'drizzle-orm';
 import {
   contentState,
-  readStoryTexts,
+  readTexts,
   type ContentState,
   type StoredText,
-} from '../stored-text.js';
+} from '../text.js';
 import {
   storyChoice,
   storyPassage,
@@ -81,9 +81,7 @@ async function profileOf(tx: Tx, row: PassageRow) {
 
 /** One stored passage as published, with the option chosen from it (SP-95). */
 export async function passageOf(tx: Tx, row: PassageRow): Promise<Passage> {
-  const text = (await readStoryTexts(tx, row.storyId, [row.textId])).get(
-    row.textId,
-  );
+  const text = (await readTexts(tx, row.storyId, [row.textId])).get(row.textId);
   const chosen = await chosenOption(tx, row);
   return {
     number: row.number,
@@ -165,7 +163,7 @@ export async function listPassages(
     .orderBy(desc(storyPassage.number))
     .limit(PAGE + 1);
   const page = rows.slice(0, PAGE);
-  const texts = await readStoryTexts(
+  const texts = await readTexts(
     tx,
     storyId,
     page.map((r) => r.textId),

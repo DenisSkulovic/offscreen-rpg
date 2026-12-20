@@ -5,7 +5,7 @@ import {
   type LocalToolBinding,
 } from '@offscreen/agents/composition';
 import type { Db } from '@offscreen/db';
-import { readStoryTexts } from '../stored-text.js';
+import { readTexts } from '../text.js';
 import { findPassage } from '../reads/passages.js';
 
 const passageOutput = z.object({
@@ -34,7 +34,7 @@ export function passageReadBinding(o: {
         const read =
           found === undefined
             ? undefined
-            : (await readStoryTexts(tx, o.storyId, [found.textId])).get(
+            : (await readTexts(tx, o.storyId, [found.textId])).get(
                 found.textId,
               );
         return { row: found, text: read };

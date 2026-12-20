@@ -2,8 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
 import { lockStoryRoot } from '@offscreen/stories';
 import type { FinanceResult } from '@offscreen/usage/composition';
-import { prepareText } from '@offscreen/text-versioning/store';
-import { putText } from '../stored-text.js';
+import { putText, prepareText } from '../text.js';
 import { storyModelCall } from '../db/tables/records.js';
 import {
   keyOf,
