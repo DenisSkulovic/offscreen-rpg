@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NowScreen } from '../src/screens/now-screen';
+import { PublicationScreen } from '../src/screens/publication-screen';
 import type { Passage } from '@offscreen/story-play/schemas';
 import {
   API,
@@ -159,5 +160,32 @@ describe('Illustrations', () => {
     await waitFor(() => expect(button).toBeEnabled());
     await userEvent.click(button);
     expect(await screen.findByText(/allowance cannot pay/)).toBeInTheDocument();
+  });
+
+  it('SPW-47 offers the request on a past passage, sends its maximum and shows it pending after reading it again', async () => {
+    let past = withIllustration({ state: 'none', maximum: '40000' });
+    server.use(http.get(`${API}/passages/1`, () => HttpResponse.json(past)));
+    const sent: unknown[] = [];
+    server.use(
+      http.post(`${API}/passages/1/illustration`, async ({ request }) => {
+        sent.push(await request.json());
+        past = withIllustration({ state: 'pending' });
+        return HttpResponse.json(
+          { illustrationId: uuid(9), replayed: false },
+          { status: 202 },
+        );
+      }),
+    );
+    renderWithQuery(
+      <PublicationScreen storyId={STORY} ownerTag={OWNER} sequence="1" />,
+    );
+    const button = await screen.findByRole('button', {
+      name: 'Illustrate this passage',
+    });
+    expect(screen.getByText(/Draws at most US\$0\.04 /)).toBeInTheDocument();
+    await waitFor(() => expect(button).toBeEnabled());
+    await userEvent.click(button);
+    expect(await screen.findByText('Illustration pending')).toBeVisible();
+    expect(sent).toEqual([{ maximum: '40000' }]);
   });
 });

@@ -53,6 +53,8 @@ export function PublicationScreen({
         </Link>
       </nav>
       <PassageContent
+        storyId={storyId}
+        ownerTag={ownerTag}
         refused={refused}
         data={read.data}
         isError={read.isError}

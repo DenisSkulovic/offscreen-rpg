@@ -33,10 +33,7 @@ function refusalText(error: unknown): string {
   if (!(error instanceof ApiError)) {
     return 'The request could not be sent. Nothing was started.';
   }
-  const notice = refusalNotice(error);
-  return notice.code === 'maximumChanged' && notice.maximum
-    ? `The maximum changed, so nothing was admitted. It is now ${formatMicrousd(notice.maximum)}. Ask again to agree to it.`
-    : noticeText(notice);
+  return noticeText(refusalNotice(error), 'Ask again');
 }
 
 /** The passage's illustration or the quiet state of it; it never blocks reading or choosing (SPW-45). */
@@ -93,9 +90,14 @@ function Offer({
       try {
         await postIllustration(ownerTag, storyId, passage, maximum);
       } finally {
-        await client.invalidateQueries({
-          queryKey: storyKeys.story(ownerTag, storyId),
-        });
+        await Promise.all([
+          client.invalidateQueries({
+            queryKey: storyKeys.story(ownerTag, storyId),
+          }),
+          client.invalidateQueries({
+            queryKey: storyKeys.passages(ownerTag, storyId),
+          }),
+        ]);
       }
     },
   });
