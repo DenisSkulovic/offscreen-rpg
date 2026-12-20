@@ -16,7 +16,7 @@ export interface PreparedText {
 }
 
 /**
- * Encodes `text` outside any transaction. With `base` (the stored text it was edited from, its
+ * Encodes `text` with no database work, so callers can run it before their lock. With `base` (the stored text it was edited from, its
  * id and text) a delta is prepared; `putTexts` decides whether to keep it. Throws `RangeError`
  * for text that is not well-formed or is over the text limit.
  */
