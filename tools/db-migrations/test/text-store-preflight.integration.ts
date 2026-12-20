@@ -11,7 +11,7 @@ import {
   type Mode,
 } from '../src/text-store-preflight';
 import {
-  HISTORY,
+  historyCopy,
   clone,
   dataCases,
   legacy,
@@ -89,7 +89,7 @@ let migrated: Clone;
 
 test('after: every stored text decodes and digest-checks; counts only', async () => {
   migrated = await clone('pf-after');
-  await migrate(migrated, HISTORY);
+  await migrate(migrated, historyCopy('preflight-0026', {}));
   const result = await report(migrated, 'after');
   assert.equal(result.ok, true, result.lines.join('\n'));
   const total = result.lines.find((line) => line.startsWith('total:'));
@@ -108,7 +108,7 @@ test('after: every stored text decodes and digest-checks; counts only', async ()
 
 test('after: one damaged frame is exactly one corrupt text and a non-zero exit', async () => {
   const target = await clone('pf-damaged');
-  await migrate(target, HISTORY);
+  await migrate(target, historyCopy('preflight-0026', {}));
   const id = await scalar(
     target.superUrl,
     `SELECT t.id::text AS v FROM stored_text t WHERE t.scope_id = '${seed.s1.id}' AND t.erased_at IS NULL

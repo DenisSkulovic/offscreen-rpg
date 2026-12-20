@@ -3,9 +3,8 @@
 import { and, eq } from 'drizzle-orm';
 import { Context } from '@temporalio/activity';
 import type { ImageGenerator, PreparedImageJob } from '@offscreen/images';
-import { reportOutcome } from '../model-call/settle.js';
 import { storyIllustration } from '../db/tables/illustrations.js';
-import type { AttemptView } from '@offscreen/usage/composition';
+import { settleAttempt, type AttemptView } from '@offscreen/usage/composition';
 import { ILLUSTRATION_SEND_MARGIN_MS } from './policy.js';
 import { refusalOf } from './authorize.js';
 import { prepareJob } from './prompt.js';
@@ -102,7 +101,10 @@ async function recordAccepted(
     .where(eq(storyIllustration.id, row.id));
   try {
     await inJob(deps, row, 'the early report', (job) =>
-      reportOutcome(job.tx, job.fin, attemptId, unknownOutcome(requestId)),
+      settleAttempt(job.tx, job.fin, {
+        attemptId: attemptId,
+        outcome: unknownOutcome(requestId),
+      }),
     );
   } catch (error) {
     // The settlement reports the id again.

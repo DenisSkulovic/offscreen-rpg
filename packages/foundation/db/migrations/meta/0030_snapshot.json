@@ -1,5 +1,5 @@
 {
-  "id": "b687c88f-4278-4546-bbb7-d00f8242c263",
+  "id": "fffb1678-68b3-4052-92f7-9e943584a2be",
   "prevId": "49c40e22-0914-4c35-ae02-cea5e923eba7",
   "version": "7",
   "dialect": "postgresql",
@@ -5312,209 +5312,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.story_illustration": {
-      "name": "story_illustration",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "story_id": {
-          "name": "story_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "passage_number": {
-          "name": "passage_number",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "actor_id": {
-          "name": "actor_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "operation_id": {
-          "name": "operation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'pending'"
-        },
-        "failure": {
-          "name": "failure",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "submission": {
-          "name": "submission",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'unsent'"
-        },
-        "request_id": {
-          "name": "request_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "object_key": {
-          "name": "object_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "content_type": {
-          "name": "content_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "width": {
-          "name": "width",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "height": {
-          "name": "height",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "byte_size": {
-          "name": "byte_size",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "image_sha256": {
-          "name": "image_sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "story_illustration_operation_id_idx": {
-          "name": "story_illustration_operation_id_idx",
-          "columns": [
-            {
-              "expression": "operation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "story_illustration_live_passage_idx": {
-          "name": "story_illustration_live_passage_idx",
-          "columns": [
-            {
-              "expression": "story_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "passage_number",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "state <> 'failed'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "story_illustration_story_id_passage_number_fkey": {
-          "name": "story_illustration_story_id_passage_number_fkey",
-          "tableFrom": "story_illustration",
-          "tableTo": "story_passage",
-          "columnsFrom": [
-            "story_id",
-            "passage_number"
-          ],
-          "columnsTo": [
-            "story_id",
-            "number"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "story_illustration_operation_id_fkey": {
-          "name": "story_illustration_operation_id_fkey",
-          "tableFrom": "story_illustration",
-          "tableTo": "usage_operation",
-          "columnsFrom": [
-            "operation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "story_illustration_state_check": {
-          "name": "story_illustration_state_check",
-          "value": "state in ('pending', 'shown', 'failed')"
-        },
-        "story_illustration_submission_check": {
-          "name": "story_illustration_submission_check",
-          "value": "submission in ('unsent', 'sending', 'accepted', 'not_sent', 'unknown')"
-        },
-        "story_illustration_image_sha256_check": {
-          "name": "story_illustration_image_sha256_check",
-          "value": "image_sha256 is null or image_sha256 ~ '^[0-9a-f]{64}$'"
-        },
-        "story_illustration_shown_check": {
-          "name": "story_illustration_shown_check",
-          "value": "state <> 'shown' or (object_key is not null and content_type is not null and width is not null and height is not null and byte_size is not null and image_sha256 is not null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.story_inspection_audit": {
       "name": "story_inspection_audit",
       "schema": "",
@@ -5602,188 +5399,6 @@
         "story_inspection_audit_subject_check": {
           "name": "story_inspection_audit_subject_check",
           "value": "char_length(subject) between 1 and 256"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.story_model_call": {
-      "name": "story_model_call",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "story_id": {
-          "name": "story_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "attempt_id": {
-          "name": "attempt_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ordinal": {
-          "name": "ordinal",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "deadline": {
-          "name": "deadline",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "input_text_id": {
-          "name": "input_text_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reservation_key": {
-          "name": "reservation_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "physical_attempt_key": {
-          "name": "physical_attempt_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "result_text_id": {
-          "name": "result_text_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "result_digest": {
-          "name": "result_digest",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "evidence": {
-          "name": "evidence",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "story_model_call_attempt_id_state_idx": {
-          "name": "story_model_call_attempt_id_state_idx",
-          "columns": [
-            {
-              "expression": "attempt_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "state",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "story_model_call_story_id_attempt_id_fkey": {
-          "name": "story_model_call_story_id_attempt_id_fkey",
-          "tableFrom": "story_model_call",
-          "tableTo": "story_attempt",
-          "columnsFrom": [
-            "story_id",
-            "attempt_id"
-          ],
-          "columnsTo": [
-            "story_id",
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "story_model_call_story_id_input_text_id_fkey": {
-          "name": "story_model_call_story_id_input_text_id_fkey",
-          "tableFrom": "story_model_call",
-          "tableTo": "stored_text",
-          "columnsFrom": [
-            "story_id",
-            "input_text_id"
-          ],
-          "columnsTo": [
-            "scope_id",
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "story_model_call_story_id_result_text_id_fkey": {
-          "name": "story_model_call_story_id_result_text_id_fkey",
-          "tableFrom": "story_model_call",
-          "tableTo": "stored_text",
-          "columnsFrom": [
-            "story_id",
-            "result_text_id"
-          ],
-          "columnsTo": [
-            "scope_id",
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "story_model_call_attempt_id_ordinal_key": {
-          "name": "story_model_call_attempt_id_ordinal_key",
-          "nullsNotDistinct": false,
-          "columns": [
-            "attempt_id",
-            "ordinal"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "story_model_call_ordinal_check": {
-          "name": "story_model_call_ordinal_check",
-          "value": "ordinal >= 1"
-        },
-        "story_model_call_state_check": {
-          "name": "story_model_call_state_check",
-          "value": "char_length(state) between 1 and 64"
-        },
-        "story_model_call_result_digest_check": {
-          "name": "story_model_call_result_digest_check",
-          "value": "result_digest is null or result_digest ~ '^[0-9a-f]{64}$'"
         }
       },
       "isRLSEnabled": false
@@ -6814,6 +6429,198 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.model_call": {
+      "name": "model_call",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "operation_id": {
+          "name": "operation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ordinal": {
+          "name": "ordinal",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scope_id": {
+          "name": "scope_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "deadline": {
+          "name": "deadline",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "input_text_id": {
+          "name": "input_text_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reservation_key": {
+          "name": "reservation_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "usage_attempt_id": {
+          "name": "usage_attempt_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "result_text_id": {
+          "name": "result_text_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "result_digest": {
+          "name": "result_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "evidence": {
+          "name": "evidence",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "model_call_operation_id_fkey": {
+          "name": "model_call_operation_id_fkey",
+          "tableFrom": "model_call",
+          "tableTo": "usage_operation",
+          "columnsFrom": [
+            "operation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "model_call_scope_id_fkey": {
+          "name": "model_call_scope_id_fkey",
+          "tableFrom": "model_call",
+          "tableTo": "text_scope",
+          "columnsFrom": [
+            "scope_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "model_call_usage_attempt_id_fkey": {
+          "name": "model_call_usage_attempt_id_fkey",
+          "tableFrom": "model_call",
+          "tableTo": "usage_attempt",
+          "columnsFrom": [
+            "usage_attempt_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "model_call_scope_id_input_text_id_fkey": {
+          "name": "model_call_scope_id_input_text_id_fkey",
+          "tableFrom": "model_call",
+          "tableTo": "stored_text",
+          "columnsFrom": [
+            "scope_id",
+            "input_text_id"
+          ],
+          "columnsTo": [
+            "scope_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "model_call_scope_id_result_text_id_fkey": {
+          "name": "model_call_scope_id_result_text_id_fkey",
+          "tableFrom": "model_call",
+          "tableTo": "stored_text",
+          "columnsFrom": [
+            "scope_id",
+            "result_text_id"
+          ],
+          "columnsTo": [
+            "scope_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "model_call_operation_id_ordinal_key": {
+          "name": "model_call_operation_id_ordinal_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "operation_id",
+            "ordinal"
+          ]
+        },
+        "model_call_operation_id_reservation_key_key": {
+          "name": "model_call_operation_id_reservation_key_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "operation_id",
+            "reservation_key"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "model_call_ordinal_check": {
+          "name": "model_call_ordinal_check",
+          "value": "ordinal >= 1"
+        },
+        "model_call_state_check": {
+          "name": "model_call_state_check",
+          "value": "state in ('recorded','reserved','authorized','held','accepted','settled','released')"
+        },
+        "model_call_result_digest_check": {
+          "name": "model_call_result_digest_check",
+          "value": "result_digest is null or result_digest ~ '^[0-9a-f]{64}$'"
+        }
+      },
       "isRLSEnabled": false
     }
   },

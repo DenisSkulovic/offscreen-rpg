@@ -261,7 +261,7 @@ describe('erasing a story', () => {
       state: string;
       result_text_id: string | null;
     }>(
-      'SELECT state, result_text_id FROM story_model_call WHERE attempt_id = $1',
+      'SELECT state, result_text_id FROM model_call WHERE operation_id = (select operation_id from story_attempt where id = $1)',
       [attemptId],
     );
     assert.ok(calls.length > 0);
@@ -296,7 +296,7 @@ describe('erasing a story', () => {
       result_text_id: string | null;
       result_digest: string | null;
     }>(
-      'SELECT state, result_text_id, result_digest FROM story_model_call WHERE attempt_id = $1',
+      'SELECT state, result_text_id, result_digest FROM model_call WHERE operation_id = (select operation_id from story_attempt where id = $1)',
       [attemptId],
     );
     assert.equal(calls.length, 1);

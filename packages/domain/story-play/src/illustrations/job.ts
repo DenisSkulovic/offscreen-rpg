@@ -6,6 +6,7 @@ import type { ChargeEvidence, ImageGenerator } from '@offscreen/images';
 import { lockStoryRoot } from '@offscreen/stories';
 import { scopeErased } from '@offscreen/text-versioning/store';
 import {
+  settleAttempt,
   closeOperation,
   financeTransaction,
   readOperation,
@@ -15,7 +16,6 @@ import {
   type FinanceResult,
   type Outcome,
 } from '@offscreen/usage/composition';
-import { reportOutcome } from '../model-call/settle.js';
 import { storyIllustration } from '../db/tables/illustrations.js';
 import { storyMode } from '../commands/story.js';
 import { ILLUSTRATION_DEADLINE_MS, executionOf } from './policy.js';
@@ -150,7 +150,9 @@ async function failIn(
       if (released.status !== 'released') {
         throw new Error(`the release was refused: ${released.status}`);
       }
-    } else if ('reason' in (await reportOutcome(tx, fin, id, as))) {
+    } else if (
+      'reason' in (await settleAttempt(tx, fin, { attemptId: id, outcome: as }))
+    ) {
       // A report Usage refuses leaves the hold in place; the illustration still ends (SP-172).
       console.error(
         `story play: illustration ${row.id} ${as.kind} report was refused`,

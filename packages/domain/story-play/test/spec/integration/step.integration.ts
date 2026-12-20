@@ -181,6 +181,24 @@ function requestAt(storyteller: ScriptedStoryteller, index: number) {
   return request;
 }
 
+/** The first call stopped before its send: its row and Usage attempt are released and nothing stays authorized (SP-207). */
+async function assertReleasedUnsent(h: Harness, attemptId: string) {
+  const [call] = await h.rows<{ state: string; usage: string | null }>(
+    `select c.state, u.state as usage from model_call c
+       join story_attempt a on a.operation_id = c.operation_id
+       left join usage_attempt u on u.id = c.usage_attempt_id
+      where a.id = $1 and c.ordinal = 1`,
+    [attemptId],
+  );
+  assert.deepEqual(call, { state: 'released', usage: 'released' });
+  const open = await h.rows(
+    `select u.id from usage_attempt u join story_attempt a on a.operation_id = u.operation_id
+      where a.id = $1 and u.state = 'authorized'`,
+    [attemptId],
+  );
+  assert.deepEqual(open, []);
+}
+
 describe('the Storyteller step', () => {
   let h: Harness;
   before(async () => {
@@ -560,6 +578,52 @@ describe('the Storyteller step', () => {
       step.workspace.map((file) => [file.path, file.text]),
       [['passage.md', 'Kept.']],
     );
+  });
+
+  it('SP-64 SP-207 a revocation committed after the turn refreshed and before the authorization prevents the send, and the reservation is released', async () => {
+    const owner = await h.participant();
+    const { storyId } = await openStory(h, owner);
+    const member: Participant = await h.addMember(storyId, owner, [
+      'read',
+      'play',
+    ]);
+    const attemptId = await choose(h, member, storyId, 1);
+    const storyteller = h.storyteller(submitting({}));
+    const end = await h.runAttempt(attemptId, storyteller, {
+      at: 'before_authorize',
+      call: 1,
+      run: () => h.removeMember(storyId, owner, member),
+    });
+    assert.deepEqual(end, { state: 'failed', reason: 'cancelled' });
+    assert.ok(
+      storyteller.sends.every((n) => n === 0),
+      'nothing was sent',
+    );
+    assert.notEqual(
+      (await h.operationOf(attemptId))?.state,
+      'open',
+      'the reservation is released',
+    );
+    await assertReleasedUnsent(h, attemptId);
+  });
+
+  it('SP-64 SP-207 an erasure committed after the turn refreshed and before the authorization prevents the send', async () => {
+    const owner = await h.participant();
+    const { storyId } = await openStory(h, owner);
+    const attemptId = await choose(h, owner, storyId, 1);
+    const storyteller = h.storyteller(submitting({}));
+    const end = await h.runAttempt(attemptId, storyteller, {
+      at: 'before_authorize',
+      call: 1,
+      run: () => h.play.eraseStory(storyId),
+    });
+    assert.deepEqual(end, { state: 'failed', reason: 'cancelled' });
+    assert.ok(
+      storyteller.sends.every((n) => n === 0),
+      'nothing was sent',
+    );
+    assert.notEqual((await h.operationOf(attemptId))?.state, 'open');
+    await assertReleasedUnsent(h, attemptId);
   });
 
   it('SP-64 a participant who lost play capability gets settlement but no read, retry or publication', async () => {

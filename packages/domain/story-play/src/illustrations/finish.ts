@@ -7,12 +7,12 @@ import { maximumObjectBytes } from '@offscreen/object-storage';
 import type { ChargeEvidence, ImageGenerator } from '@offscreen/images';
 import { scopeErased } from '@offscreen/text-versioning/store';
 import {
+  settleAttempt,
   closeOperation,
   deliverability,
   type Outcome,
 } from '@offscreen/usage/composition';
 import { createHash } from 'node:crypto';
-import { reportOutcome } from '../model-call/settle.js';
 import { storyIllustration } from '../db/tables/illustrations.js';
 import { ILLUSTRATION_SIZE, executionOf } from './policy.js';
 import {
@@ -233,7 +233,10 @@ function settle(
   outcome: Outcome,
 ): Promise<boolean> {
   return inJob(deps, row, 'the settlement', async ({ tx, fin }) => {
-    const settled = await reportOutcome(tx, fin, attemptId, outcome);
+    const settled = await settleAttempt(tx, fin, {
+      attemptId: attemptId,
+      outcome: outcome,
+    });
     return 'status' in settled && settled.status === 'settled';
   });
 }

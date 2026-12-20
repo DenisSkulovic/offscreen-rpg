@@ -140,7 +140,7 @@ describe('late work after erasure', () => {
       state: string;
       result_text_id: string | null;
     }>(
-      'select state, result_text_id from story_model_call where attempt_id = $1',
+      'select state, result_text_id from model_call where operation_id = (select operation_id from story_attempt where id = $1)',
       [attemptId],
     );
     assert.deepEqual(row, { state: 'settled', result_text_id: null });
@@ -349,7 +349,7 @@ describe('late work after erasure', () => {
     assert.equal(storyteller.requests.length, 0);
     assert.equal(await liveTexts(storyId), 0);
     const [row] = await h.rows<{ n: string }>(
-      'select count(*)::text as n from story_model_call where attempt_id = $1',
+      'select count(*)::text as n from model_call where operation_id = (select operation_id from story_attempt where id = $1)',
       [attemptId],
     );
     assert.equal(row?.n, '0');

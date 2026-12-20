@@ -24,6 +24,7 @@ Each row is one pnpm workspace with a unique `@offscreen/<name>` identity. READM
 | | story-play | [domain/story-play](domain/story-play/) |
 | | storyteller | [domain/storyteller](domain/storyteller/) |
 | **ai** | agents | [ai/agents](ai/agents/) |
+| | model-execution | [ai/model-execution](ai/model-execution/) |
 | | models | [ai/models](ai/models/) |
 | **commerce** | usage | [commerce/usage](commerce/usage/) |
 | | entitlements | [commerce/entitlements](commerce/entitlements/) |
@@ -49,7 +50,7 @@ Each row is one pnpm workspace with a unique `@offscreen/<name>` identity. READM
 | | object-storage | [foundation/object-storage](foundation/object-storage/) |
 | | observability | [foundation/observability](foundation/observability/) |
 
-The four **commerce** owners are pricing, billing, entitlements and usage. The **ai** family has two workspaces; see [ai/README.md](ai/README.md). `@offscreen/agents` has no API or Web consumer.
+The four **commerce** owners are pricing, billing, entitlements and usage. The **ai** family has three workspaces; see [ai/README.md](ai/README.md). `@offscreen/agents` has no API or Web consumer.
 
 ## Responsibility candidates
 

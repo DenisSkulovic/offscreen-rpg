@@ -25,11 +25,10 @@ async function usageAttemptOf(
           [attemptId],
         )
       : await sql(
-          `select u.id from story_model_call c
-             join story_attempt a on a.id = c.attempt_id
-             join usage_attempt u on u.operation_id = a.operation_id
-              and u.id = c.physical_attempt_key::uuid
-            where c.attempt_id = $1 and c.ordinal = $2`,
+          `select u.id from model_call c
+             join story_attempt a on a.operation_id = c.operation_id
+             join usage_attempt u on u.id = c.usage_attempt_id
+            where a.id = $1 and c.ordinal = $2`,
           [attemptId, call],
         );
   const id = rows[0]?.id;

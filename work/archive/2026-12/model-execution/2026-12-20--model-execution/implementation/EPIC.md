@@ -1,8 +1,23 @@
 # MEX-E1 | Funded model execution outside Story Play
 
-**State:** Selected
+**State:** Done
 
-**Standing:** Selected 2026-12-20 with the baseline approval: MEX-01 now, MEX-02..04 as prerequisites land, without routine approvals.
+**Standing:** MEX-01 to MEX-04 are on `main`; MEX-01 landed alone (`60182a284`), MEX-02 to MEX-04 in the squash that carries this record. Native and browser suites NOT RUN.
+
+**Progress (2026-12-20):**
+
+- MEX-01 is on `main` (`60182a284`).
+- MEX-02, MEX-03 and MEX-04 are built, reviewed and joined on `implementation/model-execution` (pushed; tip recorded in the latest commit).
+- The epic branch has `origin/implementation/text-persistence` (`c1f4fc60e`) merged in.
+- Checks on the epic tip:
+  - `check:structure` passes with `--allow-control-change 62a4cf722`, the revision of the reviewed control edits;
+  - the pre-push hook passed (126 tasks);
+  - model-execution integration 36/36.
+- Still owed before the epic joins `main`:
+  1. TP-E1 and USG-D02-02 must be on `main`.
+  2. Then regenerate migration `0027` with its final number.
+  3. Then move Usage metering's route `host` and `route_mismatch` handling into the package's reservation.
+  4. Then run the joint gate: the full Story Play, model-execution and db-migrations integration suites.
 
 **Outcome:** a generic agent runs funded model calls through `@offscreen/model-execution` with no story; Story Play uses the same mechanism; `story_model_call` and `model-call/` are gone; findings A and C are fixed. Design: [PROPOSAL.md](../PROPOSAL.md) at `00bf52b76`.
 

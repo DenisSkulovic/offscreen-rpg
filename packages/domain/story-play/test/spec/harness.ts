@@ -145,6 +145,12 @@ export type Fault =
   | { readonly at: 'tool_unknown'; readonly call: number }
   /** Recording the model call's exact input fails (SP-59). */
   | { readonly at: 'record_input_fails'; readonly call: number }
+  /** `run` happens after the turn's refresh and before call N is authorized (dispatch revocation cutoff, SP-64, SP-207). */
+  | {
+      readonly at: 'before_authorize';
+      readonly call: number;
+      readonly run: () => Promise<void>;
+    }
   /** `run` happens after call N was answered and before its settlement begins (late-work races, SP-204). */
   | {
       readonly at: 'after_answer';

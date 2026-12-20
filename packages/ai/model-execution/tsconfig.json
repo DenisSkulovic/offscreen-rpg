@@ -1,0 +1,12 @@
+{
+  "extends": "@offscreen/config/typescript/node",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "dist",
+    "lib": ["ES2024"],
+    "types": ["node"],
+    "declaration": false
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts"],
+  "exclude": ["dist", "node_modules"]
+}
