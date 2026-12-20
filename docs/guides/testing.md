@@ -55,7 +55,20 @@ Which proof a change needs is decided by the [verification rule](../../.agents/r
    pnpm test:admin:e2e
    ```
 
-7. If you changed starter content, follow [author starter content](content-package-authoring.md).
+7. If you changed a participant journey, the API, the Worker or Web, run the browser journey suite in [`apps/web/e2e`](../../apps/web/e2e). CI does not run it. Its global setup builds and starts the whole stack and stops with `NOT RUN` naming what is missing. It needs, all on loopback and started for this run only:
+   - `DB_TEST_ADMIN_URL`: the `postgres` superuser of a throwaway PostgreSQL;
+   - `CACHE_TEST_REDIS_URL`: a Redis URL with a named user that is not `default` and a password (for example `redis-server --user e2e on '>secret' '~*' '&*' '+@all' --user default off`), since the API refuses any other;
+   - `E2E_S3_ENDPOINT`, `E2E_S3_BUCKET`, `E2E_S3_ACCESS_KEY_ID`, `E2E_S3_SECRET_ACCESS_KEY`: an S3-compatible store with that bucket created, such as the SeaweedFS image in `compose.objects.yaml`;
+   - `TEMPORAL_CLI`: the absolute path of the pinned Temporal CLI;
+   - no provider credentials in the environment.
+
+   ```sh
+   pnpm --filter @offscreen/web test:e2e
+   ```
+
+   Recreate the PostgreSQL instance before a rerun: an interrupted run leaves its roles behind and the next one refuses them.
+
+8. If you changed starter content, follow [author starter content](content-package-authoring.md).
 
 ## Result
 
