@@ -27,6 +27,7 @@ const ROUTES: Readonly<Record<string, ReadonlySet<string>>> = {
     '/api/admin/accounts',
     '/api/admin/accounts/:userId',
     '/api/admin/accounts/:userId/usage',
+    '/api/billing',
     '/api/collections',
     '/api/collections/:collectionId/editions/:edition/documents',
     '/api/collections/:collectionId/editions/:edition/documents/:documentId',
@@ -52,6 +53,10 @@ const ROUTES: Readonly<Record<string, ReadonlySet<string>>> = {
   POST: new Set([
     '/api/auth/sign-in/social',
     '/api/auth/sign-out',
+    '/api/billing/checkout',
+    '/api/billing/portal',
+    '/api/billing/refresh',
+    '/api/billing/webhook',
     '/api/stories',
     '/api/stories/:storyId/passages/:number/choice',
     '/api/stories/:storyId/attempts/:attemptId/retry',

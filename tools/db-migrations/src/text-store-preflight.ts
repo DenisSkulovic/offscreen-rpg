@@ -1,10 +1,10 @@
-// Read-only reconciliation of the text store cutover (migration 0026), run by an operator before and
+// Read-only reconciliation of the text store cutover (migration 0027), run by an operator before and
 // after the cutover. Usage: TEXT_STORE_PREFLIGHT_URL=<connection url> text-store-preflight before|after
 //
 // Everything runs in one READ ONLY transaction, and the command refuses a session that is writable.
 // It prints counts only: never text, digests, ids or the connection string.
-//   before: the database is at 0025. Counts, as SELECTs, the rows on which 0026 would stop or abort.
-//   after:  0026 is applied. Decodes and digest-checks every stored text through the store's reader.
+//   before: the database is at 0026. Counts, as SELECTs, the rows on which 0027 would stop or abort.
+//   after:  0027 is applied. Decodes and digest-checks every stored text through the store's reader.
 import { sql } from 'drizzle-orm';
 import {
   createDatabase,

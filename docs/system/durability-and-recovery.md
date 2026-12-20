@@ -18,6 +18,7 @@ A participant who comes back days later must find their story exactly as they le
 - When the outcome of a commit, a provider send, a publication, a tool effect or an infrastructure change is unknown, it is resolved by reading the authoritative record by its stable identity, on the authoritative copy. The lookup distinguishes committed, absent, conflicting and unavailable, and changes nothing. The action is never repeated, and the outcome is never assumed to be success or failure.
 - An unknown effect is reported by the unit that executed it and resolved only by the unit that owns the effect.
 - After an unknown outcome, a client reads the same operation. It never submits the command again by itself and never shows the outcome as success or failure ([states](../product/experience/reading-and-choosing.md#states)).
+- A read that finds an operation absent does not prove it can no longer commit. A client keeps the operation's identity and request, and resolves the absence only by reading again or by the participant explicitly submitting the same command under the same identity, which the owning unit replays or admits once. Absence is never treated as non-execution because time has passed.
 
 **Retries.**
 
@@ -45,5 +46,5 @@ A participant who comes back days later must find their story exactly as they le
 
 ## Not required
 
-- Recovering from an unknown outcome by repeating the action.
+- Recovering from an unknown outcome by repeating the action automatically.
 - Deciding who bears an uncertain expense while it is unresolved: [financial integrity](financial-integrity.md#invariants).

@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -268,20 +268,131 @@ describe('Beginning a story', () => {
     expect(stored()).toBeNull();
   });
 
-  it('STW-25 shows the start as never started, and clears the record, only when the read finds nothing', async () => {
+  it('STW-19 STW-25 a read that finds nothing keeps the record while the lost start commits later', async () => {
+    const committed = new Set<string>();
     server.use(
-      http.post('*/api/stories', () => HttpResponse.error()),
+      http.post('*/api/stories', async ({ request }) => {
+        const sent = startInputSchema.parse(await request.json());
+        posts.push(sent);
+        // The response is lost and the transaction commits after the browser has read.
+        setTimeout(() => committed.add(sent.clientKey), 30);
+        return HttpResponse.error();
+      }),
+      http.get('*/api/stories/starts/:clientKey', ({ params }) =>
+        HttpResponse.json(
+          committed.has(String(params.clientKey))
+            ? { state: 'being_started', storyId: id(3) }
+            : { state: 'not_found' },
+        ),
+      ),
+    );
+    const user = await typed();
+    await user.click(begin());
+    expect(
+      await screen.findByText(/no record of that start yet/),
+    ).toBeVisible();
+    await waitFor(() => {
+      expect(committed.size).toBe(1);
+    });
+    expect(screen.queryByText(/not started|never started/)).toBeNull();
+    expect(startInputSchema.parse(JSON.parse(String(stored())))).toEqual(
+      posts[0],
+    );
+    expect(begin()).toBeDisabled();
+    await user.click(begin());
+    expect(posts).toHaveLength(1);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('STW-16 STW-25 a start that never arrived is sent again only by the participant, with the same key and request', async () => {
+    let arrived = 0;
+    server.use(
+      http.post('*/api/stories', async ({ request }) => {
+        posts.push(await request.json());
+        if (posts.length === 1) {
+          return HttpResponse.error();
+        }
+        arrived += 1;
+        return HttpResponse.json(playable);
+      }),
+      http.get('*/api/stories/starts/:clientKey', () => {
+        reads += 1;
+        return HttpResponse.json({ state: 'not_found' });
+      }),
+    );
+    const user = await typed();
+    await user.click(begin());
+    const again = await screen.findByRole('button', {
+      name: 'Send the same start again',
+    });
+    expect([posts.length, reads]).toEqual([1, 1]);
+    await user.dblClick(again);
+    await waitFor(() => {
+      expect(push).toHaveBeenCalledTimes(1);
+    });
+    expect([posts.length, arrived]).toEqual([2, 1]);
+    expect(posts[1]).toEqual(posts[0]);
+    const { clientKey } = startInputSchema.parse(posts[0]);
+    expect(push).toHaveBeenCalledWith(`/stories/starts/${clientKey}`);
+    expect(stored()).toBeNull();
+  });
+
+  it('STW-16 STW-19 a reload during an uncertain start keeps its identity, and repeated sends never use another key', async () => {
+    server.use(
+      http.post('*/api/stories', async ({ request }) => {
+        posts.push(await request.json());
+        return HttpResponse.error();
+      }),
+      http.get('*/api/stories/starts/:clientKey', () => HttpResponse.error()),
+    );
+    const user = await typed();
+    await user.click(begin());
+    await screen.findByRole('link', { name: 'Check status' });
+    const before = stored();
+    cleanup();
+    show();
+    const again = await screen.findByRole('button', {
+      name: 'Send the same start again',
+    });
+    expect(stored()).toBe(before);
+    expect(screen.getByRole('button', { name: 'Begin' })).toBeDisabled();
+    await user.click(again);
+    await waitFor(() => {
+      expect(posts).toHaveLength(2);
+    });
+    await user.click(
+      await screen.findByRole('button', { name: 'Send the same start again' }),
+    );
+    await waitFor(() => {
+      expect(posts).toHaveLength(3);
+    });
+    expect(new Set(posts.map((p) => JSON.stringify(p))).size).toBe(1);
+    expect(stored()).toBe(before);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('STW-21 STW-25 a refusal before admission of the same start sent again removes the record and names its reason', async () => {
+    server.use(
+      http.post('*/api/stories', async ({ request }) => {
+        posts.push(await request.json());
+        return posts.length === 1
+          ? HttpResponse.error()
+          : refusal(409, 'maximum_changed', { maximum: '2000000' });
+      }),
       http.get('*/api/stories/starts/:clientKey', () =>
         HttpResponse.json({ state: 'not_found' }),
       ),
     );
     const user = await typed();
     await user.click(begin());
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'no record of that start',
+    await user.click(
+      await screen.findByRole('button', { name: 'Send the same start again' }),
     );
-    expect(stored()).toBeNull();
-    expect(push).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(stored()).toBeNull();
+    });
+    expect(posts[1]).toEqual(posts[0]);
+    expect(screen.getByRole('alert')).toHaveTextContent(/most/i);
   });
 
   it('STW-25 a failed read keeps the record: the start stays uncertain', async () => {

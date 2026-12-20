@@ -4,7 +4,7 @@ Component requirements of `@offscreen/text-versioning`, ID prefix `TV`. **Owns:*
 
 ## Purpose
 
-A codec and a store for versioned UTF-8 text. The codec, the root entry, is storage-free: it encodes a text as a self-describing frame, optionally as a delta against a base text, and rebuilds the exact text from a chain of frames. The store, the `./store` and `./db` entries, keeps those frames in PostgreSQL inside its consumers' transactions, so that [Document Collections](../../platform/document-collections/REQUIREMENTS.md) and [Story Play](../../domain/story-play/REQUIREMENTS.md) share one implementation of stored text ([design](../../../work/open/text-persistence/PROPOSAL.md)).
+A codec and a store for versioned UTF-8 text. The codec, the root entry, is storage-free: it encodes a text as a self-describing frame, optionally as a delta against a base text, and rebuilds the exact text from a chain of frames. The store, the `./store` and `./db` entries, keeps those frames in PostgreSQL inside its consumers' transactions, so that [Document Collections](../../platform/document-collections/REQUIREMENTS.md) and [Story Play](../../domain/story-play/REQUIREMENTS.md) share one implementation of stored text ([design](../../../work/archive/2026-12/text-versioning/2026-12-20--text-persistence/PROPOSAL.md)).
 
 ## Required behavior
 

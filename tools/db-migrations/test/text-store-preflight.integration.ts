@@ -1,5 +1,5 @@
 // Specification test of the read-only text store preflight (src/text-store-preflight.ts) on a real PostgreSQL,
-// on the legacy fixtures of the 0026 suite. Only the disposable instance of DB_TEST_ADMIN_URL is touched.
+// on the legacy fixtures of the 0027 suite. Only the disposable instance of DB_TEST_ADMIN_URL is touched.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';

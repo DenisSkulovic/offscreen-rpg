@@ -14,7 +14,7 @@
 ## Requirements
 
 - **Kind of change:** requirements change (built to the TP-01 baseline).
-- **Requirements built to:** [stored texts](../../../../../packages/foundation/text-versioning/CONTRACT.md#stored-texts), [owned data](../../../../../packages/foundation/text-versioning/CONTRACT.md#owned-data), invariants TV-40, TV-41, bound TV-42, public surface TV-43–45, and the unchanged codec statements TV-1–25.
+- **Requirements built to:** [stored texts](../../../../../../../packages/foundation/text-versioning/CONTRACT.md#stored-texts), [owned data](../../../../../../../packages/foundation/text-versioning/CONTRACT.md#owned-data), invariants TV-40, TV-41, bound TV-42, public surface TV-43–45, and the unchanged codec statements TV-1–25.
 
 ## Scope
 

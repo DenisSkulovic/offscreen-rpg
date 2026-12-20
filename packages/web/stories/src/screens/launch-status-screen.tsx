@@ -9,7 +9,7 @@ import type { StartState } from '@offscreen/story-play/schemas';
 import { TEXT_LINK } from '../components/link-styles';
 import { StoriesPage } from '../components/stories-page';
 import { postRetry, startStateKey, startStateOptions } from '../queries';
-import { clearStartRecord } from '../use-start';
+import { clearStartRecord, useStartRecord } from '../use-start';
 
 const ACTIVITY_LABEL: Record<string, string> = {
   orienting: 'getting oriented',
@@ -21,7 +21,7 @@ const ACTIVITY_LABEL: Record<string, string> = {
 };
 
 const ANNOUNCEMENT: Record<StartState['state'], string> = {
-  not_found: 'This story was never started.',
+  not_found: 'This start is not found yet.',
   being_started: 'Your story is being written.',
   failed: 'The opening of your story failed.',
   held: 'The opening of your story is held.',
@@ -41,6 +41,11 @@ function announcementOf(state: StartState | undefined, checking: boolean) {
     return checking ? 'Checking whether your story started.' : '';
   }
   return `${ANNOUNCEMENT[state.state]}${activityOf(state)}`;
+}
+
+/** A check is offered while the read failed or the state can still change by itself. */
+function offersCheck(state: StartState | undefined, failed: boolean) {
+  return failed || state?.state === 'held' || state?.state === 'not_found';
 }
 
 /** The retry mutation: the start is read again after it, never the retry resent. */
@@ -115,14 +120,22 @@ function Offered({
   ownerTag,
   clientKey,
 }: Readonly<{ state: StartState; ownerTag: string; clientKey: string }>) {
+  // Only this tab's own record of the start can be sent again (STW-16).
+  const recorded = useStartRecord(ownerTag)?.clientKey === clientKey;
   switch (state.state) {
     case 'not_found':
       return (
         <div role="alert" className="space-y-2">
-          <p>The server has no record of this start, so nothing was started.</p>
-          <Link className={TEXT_LINK} href="/stories/new">
-            Start again
-          </Link>
+          <p>
+            The server has no record of this start yet. It may still arrive, or
+            it may never have arrived. Do not begin a different story: check
+            again, or send this same start again, which can start it only once.
+          </p>
+          {recorded ? (
+            <Link className={TEXT_LINK} href="/stories/new">
+              Send the same start again
+            </Link>
+          ) : null}
         </div>
       );
     case 'failed':
@@ -157,13 +170,13 @@ export function LaunchStatusScreen({
   const read = useQuery(startStateOptions(ownerTag, clientKey));
   const state = read.data;
 
-  // Whatever the server answers resolves this tab's record of the start.
-  const answered = state !== undefined;
+  // Only a read that finds the start resolves this tab's record of it (STW-19, STW-25).
+  const found = state !== undefined && state.state !== 'not_found';
   useEffect(() => {
-    if (answered) {
+    if (found) {
       clearStartRecord(ownerTag, clientKey);
     }
-  }, [answered, ownerTag, clientKey]);
+  }, [found, ownerTag, clientKey]);
 
   const screen = (
     <StoriesPage title="Starting your story">
@@ -183,7 +196,7 @@ export function LaunchStatusScreen({
           </p>
         </div>
       ) : null}
-      {read.isError || state?.state === 'held' ? (
+      {offersCheck(state, read.isError) ? (
         <Button
           type="button"
           disabled={read.isFetching}

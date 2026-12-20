@@ -116,13 +116,14 @@ export function isPreAdmissionRefusal(error: unknown): error is ApiError {
 
 /**
  * `not_sent`: nothing was recorded or sent. `unknown`: the start may have been admitted and the
- * server's read by client key has not answered; only that read can tell.
+ * server's read by client key has not answered. `not_found`: that read found nothing yet, which
+ * does not prove the start will not commit (STW-25).
  */
 export type StartOutcome =
   | 'storage_unavailable'
   | 'not_sent'
   | 'unknown'
-  | 'never_started'
+  | 'not_found'
   | { refused: string; maximum?: string }
   | 'sent';
 
@@ -145,6 +146,18 @@ function writeRecord(key: string, record: StartRecord) {
 /** What the participant chose, before the tab gives it a client key. */
 export type StartRequest = Omit<StartInput, 'clientKey'>;
 
+/** A new start gets a client key and is recorded before it is sent; one sent again is the record. */
+function recordToSend(
+  key: string,
+  sent: StartRequest | StartRecord,
+): StartRecord | null {
+  if ('clientKey' in sent) {
+    return sent;
+  }
+  const record = { clientKey: crypto.randomUUID(), ...sent };
+  return writeRecord(key, record) ? record : null;
+}
+
 /** What a pre-admission refusal tells the participant. */
 function refusedOutcome(error: ApiError): StartOutcome {
   const { maximum } = error.problem ?? {};
@@ -159,17 +172,13 @@ async function readByClientKey(
   queryClient: QueryClient,
   ownerTag: string,
   clientKey: string,
-): Promise<'found' | 'never_started' | 'unknown'> {
+): Promise<'found' | 'not_found' | 'unknown'> {
   try {
     const state = await queryClient.query(
       startStateOptions(ownerTag, clientKey),
     );
-    if (state.state !== 'not_found') {
-      return 'found';
-    }
-    // Only a read that finds nothing proves the start never happened.
-    clearStartRecord(ownerTag, clientKey);
-    return 'never_started';
+    // Finding nothing is not proof: the lost request may still commit, so the record stays.
+    return state.state === 'not_found' ? 'not_found' : 'found';
   } catch (error) {
     if (isOwnerRefusal(error)) {
       throw error;
@@ -178,7 +187,10 @@ async function readByClientKey(
   }
 }
 
-/** Sends the start once; a lost answer is followed by one read by client key, never a resend. */
+/**
+ * Sends a new start, or the recorded one again at the participant's request (STW-16). A lost
+ * answer is followed by one read by client key, never an automatic resend.
+ */
 function useStartMutation(
   ownerTag: string,
   onSent: (clientKey: string) => void,
@@ -190,7 +202,7 @@ function useStartMutation(
     networkMode: 'always',
     retry: false,
     mutationFn: async (
-      request: StartRequest,
+      sent: StartRequest | StartRecord,
       { meta },
     ): Promise<StartOutcome> => {
       // Aborted once the session scope is known to be over.
@@ -198,11 +210,8 @@ function useStartMutation(
       if (scope?.aborted) {
         return 'not_sent';
       }
-      const record: StartRecord = {
-        clientKey: crypto.randomUUID(),
-        ...request,
-      };
-      if (!writeRecord(key, record)) {
+      const record = recordToSend(key, sent);
+      if (!record) {
         return 'storage_unavailable';
       }
       const { clientKey } = record;
@@ -248,6 +257,23 @@ export function useStart({ ownerTag }: Readonly<{ ownerTag: string }>) {
   const start = useStartMutation(ownerTag, (clientKey) => {
     router.push(`/stories/starts/${encodeURIComponent(clientKey)}`);
   });
+  const send = (sent: StartRequest | StartRecord) => {
+    // Synchronous guards: pending state alone lets a double click through, and a scope
+    // already over sends nothing. A new start never overwrites an unresolved record.
+    const scope = scopeOf(queryClient.getDefaultOptions().mutations?.meta);
+    if (sentRef.current || scope?.aborted) {
+      return;
+    }
+    sentRef.current = true;
+    start.mutate(sent, {
+      onSettled: (outcome) => {
+        // A sent start stays sent: this screen never sends another before it navigates.
+        if (outcome !== 'sent') {
+          sentRef.current = false;
+        }
+      },
+    });
+  };
 
   return {
     record: typeof stored === 'string' ? null : stored,
@@ -257,21 +283,16 @@ export function useStart({ ownerTag }: Readonly<{ ownerTag: string }>) {
     sending: start.isPending,
     outcome: start.data ?? (start.isError ? ('unknown' as const) : null),
     start(request: StartRequest) {
-      // Synchronous guards: pending state alone lets a double click through. An
-      // unresolved record is never overwritten, and a scope already over sends nothing.
-      const scope = scopeOf(queryClient.getDefaultOptions().mutations?.meta);
-      if (sentRef.current || readRaw(key) !== null || scope?.aborted) {
-        return;
+      if (readRaw(key) === null) {
+        send(request);
       }
-      sentRef.current = true;
-      start.mutate(request, {
-        onSettled: (outcome) => {
-          // A sent start stays sent: this screen never sends another before it navigates.
-          if (outcome !== 'sent') {
-            sentRef.current = false;
-          }
-        },
-      });
+    },
+    /** The participant's explicit send of the unresolved start, exactly as recorded (STW-16). */
+    sendAgain: () => {
+      const recorded = parseStored(readRaw(key));
+      if (typeof recorded !== 'string') {
+        send(recorded);
+      }
     },
   };
 }

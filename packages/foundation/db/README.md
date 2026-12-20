@@ -57,3 +57,4 @@ packages/foundation/db/
 
 - No census of direct `database.db` callers classifies migration versus managed-SQL ownership.
 - Mixed-version rollout and release sequencing of migrations are not tested here.
+- **Cutover cost on large data is unmeasured.** `0027` copies row by row under the store's insert guard, runs correlated assertions and holds exclusive locks for its whole transaction. That is fine at developer data sizes. Measure it before migrating a large database.

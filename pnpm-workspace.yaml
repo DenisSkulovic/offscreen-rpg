@@ -40,6 +40,9 @@ allowBuilds:
   '@swc/core': true
   protobufjs: true
   msw: true
+  # Optional native speed-ups of ssh2 (Testcontainers' Docker client); it runs without them.
+  cpu-features: false
+  ssh2: false
 patchedDependencies:
   '@better-auth/core@1.7.30': patches/@better-auth__core@1.7.30.patch
   drizzle-orm@0.45.2: patches/drizzle-orm@0.45.2.patch

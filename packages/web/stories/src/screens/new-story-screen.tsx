@@ -76,12 +76,11 @@ export function NewStoryScreen({
       ? start.outcome.maximum
       : undefined;
   const maximum = refusedMaximum ?? offer.data?.maximum ?? null;
-  const unresolved = start.sending ? null : start.record;
 
   return (
     <main className="mx-auto w-full max-w-xl space-y-6 px-4 py-8 sm:px-6 sm:py-12">
       <h1 className="text-2xl font-semibold">New story</h1>
-      {unresolved ? <UnresolvedStart record={unresolved} /> : null}
+      <UnresolvedStart start={start} />
       <form
         aria-labelledby="new-story-title"
         className="space-y-6"

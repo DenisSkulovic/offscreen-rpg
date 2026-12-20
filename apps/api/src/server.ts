@@ -65,6 +65,7 @@ export async function run(
         localInspection,
         trustedProxyHops: config.trustedProxyHops,
         redis,
+        billing: config.billing,
       },
     );
     await app.listen(config.port, config.host);

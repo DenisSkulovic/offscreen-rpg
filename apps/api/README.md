@@ -26,6 +26,7 @@ src/
     auth/                 # Better Auth mount, AuthGuard, owner-tag guards, GET /api/me
     stories/              # static stories/home and catalogue before parameterized story routes
     story-play/           # quotes, commands, reads, SSE events (four controllers)
+    billing/              # membership routes and the Stripe webhook
     collections/          # document collection previews
     story-archive/        # member archive reads (registered only when configured)
     dev-stories/          # development-poc inspection workbench (local entries only)
@@ -54,6 +55,7 @@ Same pattern elsewhere: authorize → parse → delegate to owning package → m
 | **Health** | `GET /healthz/live`, `GET /healthz/ready` | Always |
 | **Stories** | `GET /stories/home`, `GET /stories`, starter catalogue | When story runtime settings are present (`createApp({ story })`) |
 | **Story Play** | launch quotes, commands, reads, `/:storyId/events` SSE | Same as Stories |
+| **Billing** | `GET /billing`, `POST /billing/checkout`, `/billing/portal`, `/billing/refresh`; public `POST /billing/webhook` (raw body, Stripe signature) | Only when the three Stripe settings are set ([API-75 to API-77](REQUIREMENTS.md)); `@offscreen/billing` owns the operations |
 | **Collections** | `GET /collections/...` previews | Always (operations may refuse when data unavailable) |
 | **Story Archive** | `GET /stories/:storyId/archive/...` | When `readStoryArchiveEnabled` env is set |
 | **Developer Workbench** | `GET /dev/capabilities`, `GET /dev/stories/...` | Only through `dev-main.ts` or `admin-dev-main.ts` with `OFFSCREEN_DEPLOYMENT=development-poc`. Each user must be listed in `DEV_INSPECTORS` ([local opt-in](../../docs/guides/story-play.md#inspection-panels-optional)). Not in the release image. |

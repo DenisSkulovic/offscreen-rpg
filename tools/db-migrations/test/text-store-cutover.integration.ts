@@ -1,4 +1,4 @@
-// Specification test of migration 0026 (the text store cutover) on a real PostgreSQL. The fixture module
+// Specification test of migration 0027 (the text store cutover) on a real PostgreSQL. The fixture module
 // provisions the throwaway roles and databases, the legacy seed and the per-case clones.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
@@ -43,7 +43,7 @@ interface Migrated {
 }
 let migrated: Migrated;
 
-test('0026 migrates legacy data: every text reads back exactly, in its own scope', async () => {
+test('0027 migrates legacy data: every text reads back exactly, in its own scope', async () => {
   const target = await clone('main');
   const createdAt = new Map<string, string>();
   await withClient(target.superUrl, async (client) => {
@@ -127,7 +127,7 @@ async function scalarRows(url: string, text: string, params: unknown[] = []) {
   );
 }
 
-test('0026 keeps every reference resolvable in its own scope, under composite keys', async () => {
+test('0027 keeps every reference resolvable in its own scope, under composite keys', async () => {
   const url = migrated.target.superUrl;
   const unresolved = await scalar(
     url,
@@ -171,7 +171,7 @@ test('0026 keeps every reference resolvable in its own scope, under composite ke
   );
 });
 
-test('0026 erases the scope of every erased story, including one that never had a text', async () => {
+test('0027 erases the scope of every erased story, including one that never had a text', async () => {
   const url = migrated.target.superUrl;
   for (const [story, at] of seed.erasedAt) {
     const row = (
@@ -219,7 +219,7 @@ test('0026 erases the scope of every erased story, including one that never had 
   }
 });
 
-test('0026 shares one text per body of a collection and keeps search rows', async () => {
+test('0027 shares one text per body of a collection and keeps search rows', async () => {
   const url = migrated.target.superUrl;
   const sharing = await scalarRows(
     url,
@@ -282,7 +282,7 @@ test('0026 shares one text per body of a collection and keeps search rows', asyn
   );
 });
 
-test('0026 removes the old tables, the digest columns and the helper tables', async () => {
+test('0027 removes the old tables, the digest columns and the helper tables', async () => {
   const url = migrated.target.superUrl;
   const left = await scalar(
     url,
@@ -302,7 +302,7 @@ test('0026 removes the old tables, the digest columns and the helper tables', as
       url,
       'SELECT count(*)::text AS v FROM drizzle.__drizzle_migrations',
     ),
-    '27',
+    '28',
   );
 });
 
@@ -395,7 +395,7 @@ async function aborts(
   }
   const before = await snapshot(target);
   assert.equal(before.counts.stored_text, 0);
-  assert.equal(before.counts.ledger, 26, 'history up to 0025 is recorded');
+  assert.equal(before.counts.ledger, 27, 'history up to 0026 is recorded');
   await assert.rejects(migrate(target, folder), (error: unknown) => {
     assert.match(messages(error), expected);
     return true;
@@ -417,7 +417,7 @@ for (const c of dataCases(() => seed)) {
 }
 
 // Assertion families 7a to 7f. A correct copy never fails them, so each case is either a legacy row only an
-// old defect could have written (7b, 7c orphans, 7d, 7f: they pass every stop check) or a copy of 0026 with
+// old defect could have written (7b, 7c orphans, 7d, 7f: they pass every stop check) or a copy of 0027 with
 // one step corrupted exactly where that family guards (7a, 7c counts, 7e).
 const STEP_6 = '-- Step 6: backfill';
 

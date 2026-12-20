@@ -28,6 +28,7 @@ A participant's account details, Story Prompts, guidance, stories and Library ar
 - **No private content in ordinary telemetry.** Logs, metrics, traces, worker events, operator reports and verification receipts never contain story or account content, prompts, instructions, messages, model output, tool inputs or results, raw requests, headers, URLs carrying identifying markers, query strings, SQL or its parameters, exception messages, credentials, or user identifiers. They carry bounded identifiers, sizes, digests and outcome labels.
 - **No private data in keys.** Cache keys and other derived identifiers never contain credentials, private text or email addresses.
 - **Omission grants nothing.** A body omitted from a trace or diagnostic grants no right to read the stored body.
+- **No payment details.** No unit receives or stores card or payment-method details, and Billing keeps no email, name or address of a payer: the payment service holds them, and Billing keeps only its identifiers and statuses ([customer payments](financial-integrity.md#required-behavior)).
 - **Erasure is not undone.** No replay, carried-forward save, recovery or later read restores erased text, and settlement never depends on erased content.
 - **Telemetry never blocks erasure.** Unavailable observability never holds an erasure pending.
 

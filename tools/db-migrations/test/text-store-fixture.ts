@@ -1,11 +1,11 @@
-// Fixture of the migration 0026 suites: provisioning, legacy seed and clones on a real PostgreSQL.
-// (Specification test of migration 0026 (the text store cutover) on a real PostgreSQL.
+// Fixture of the migration 0027 suites: provisioning, legacy seed and clones on a real PostgreSQL.
+// (Specification test of migration 0027 (the text store cutover) on a real PostgreSQL.
 //
 // DB_TEST_ADMIN_URL names a loopback superuser of a throwaway instance, never a real one. The suite
 // creates the `game_migrate` and `game_runtime` roles the history expects (refusing to adopt existing
-// ones), builds the schema of migration 0025 from a copy of the history without 0026, seeds old-format
+// ones), builds the schema of migration 0026 from a copy of the history without 0027, seeds old-format
 // data with real codec frames, and keeps that database as a template. Every case clones the template,
-// applies the real 0026 (or a deliberately broken copy of it) through the production migrator, and drops
+// applies the real 0027 (or a deliberately broken copy of it) through the production migrator, and drops
 // what it created. Legacy data is written as a superuser with triggers and foreign keys off
 // (session_replication_role = replica), because legacy rows that violate the old keys are exactly what the
 // stop cases and assertion families have to meet. Serial use only. Not part of the provider-free default run.)
@@ -32,7 +32,7 @@ export const HISTORY = path.resolve(
 export const ROLES = ['game_migrate', 'game_runtime'];
 export const ORDINARY =
   'LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS';
-export const MIGRATION = '0026_text_store_cutover.sql';
+export const MIGRATION = '0027_text_store_cutover.sql';
 export const SEPARATOR = '--> statement-breakpoint';
 export const NEW_ONLY = [
   'collection_document_version_collection_id_body_text_id_fkey',
@@ -152,15 +152,15 @@ export async function legacy(
   });
 }
 
-/** A copy of the history in a scratch folder, optionally without 0026 and with 0026 rewritten. */
+/** A copy of the history in a scratch folder, optionally without 0027 and with 0027 rewritten. */
 export function historyCopy(
   name: string,
-  options: { without0026?: boolean; patch?: (sql: string) => string },
+  options: { without0027?: boolean; patch?: (sql: string) => string },
 ): string {
   const folder = path.join(scratch, name);
   mkdirSync(path.join(folder, 'meta'), { recursive: true });
   for (const file of readdirSync(HISTORY).filter((f) => f.endsWith('.sql'))) {
-    if (file === MIGRATION && options.without0026) {
+    if (file === MIGRATION && options.without0027) {
       continue;
     }
     const source = readFileSync(path.join(HISTORY, file), 'utf8');
@@ -182,7 +182,7 @@ export function historyCopy(
   const kept: unknown[] = entries.filter(
     (entry: unknown) =>
       !(
-        options.without0026 &&
+        options.without0027 &&
         typeof entry === 'object' &&
         entry !== null &&
         'tag' in entry &&
@@ -196,7 +196,7 @@ export function historyCopy(
   return folder;
 }
 
-/** The real 0026 with one exact snippet replaced; a drifted snippet fails the test, not silently passes. */
+/** The real 0027 with one exact snippet replaced; a drifted snippet fails the test, not silently passes. */
 export function broken(
   name: string,
   snippet: string,
@@ -204,7 +204,7 @@ export function broken(
 ): string {
   return historyCopy(name, {
     patch: (sql) => {
-      assert.ok(sql.includes(snippet), `0026 no longer contains: ${snippet}`);
+      assert.ok(sql.includes(snippet), `0027 no longer contains: ${snippet}`);
       return sql.replace(snippet, () => replacement);
     },
   });
@@ -696,14 +696,14 @@ export async function provision(): Promise<Seed> {
     'ALTER DEFAULT PRIVILEGES FOR ROLE game_migrate IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO game_runtime',
     'ALTER DEFAULT PRIVILEGES FOR ROLE game_migrate IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO game_runtime',
   ]);
-  // The "before" state: the real history up to and including 0025.
+  // The "before" state: the real history up to and including 0026.
   await applyMigrations(
     {
       connectionString: at(adminBase, 'game_migrate', password, baseDatabase),
       expectedDatabase: baseDatabase,
       expectedRole: 'game_migrate',
     },
-    historyCopy('before', { without0026: true }),
+    historyCopy('before', { without0027: true }),
   );
   return withClient(superUrl, seedLegacy);
 }
@@ -720,7 +720,7 @@ export async function teardown() {
   rmSync(scratch, { recursive: true, force: true });
 }
 
-/** Legacy rows on which 0026 stops or aborts: the violation, the error 0026 raises and the preflight check that counts it. */
+/** Legacy rows on which 0027 stops or aborts: the violation, the error 0027 raises and the preflight check that counts it. */
 export function dataCases(seedOf: () => Seed) {
   return [
     {

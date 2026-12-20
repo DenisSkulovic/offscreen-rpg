@@ -1,10 +1,11 @@
 # TP-E1 | One implementation of persisted versioned text
 
-**State:** In progress
+**State:** Done
+Closed 2026-12-20: accepted by the owner and merged to `main`. Its migrations landed as `0026_text_store` and `0027_text_store_cutover`, after Billing's `0025`. Remaining items live in maintained homes: the existing-database decision and cutover cost in the [db README](../../../../../../packages/foundation/db/README.md#known-gaps), DC-66 and erasure authority in the [Document Collections README](../../../../../../packages/platform/document-collections/README.md#known-limitations-and-deferred-proof).
 
 **Standing:** planned 2026-12-20 from the [baselined design](../PROPOSAL.md) (revision 5, `3ff501f83`). [Plan review 01](../reviews/plan-review-01.md) found three High findings, all closed; its [confirmation](../reviews/plan-review-01-confirmation.md) approved the plan at `7a38d6464`. Selected whole by the owner on 2026-12-20, issues TP-01 through TP-06.
 
-**Outcome:** Document Collections and Story Play store, read and erase text only through [Text Versioning's store](../../../../packages/foundation/text-versioning/CONTRACT.md#stored-texts); `collection_content`, `story_text` and both content modules are gone; existing rows migrate exactly, in one atomic cutover, or the migration stops.
+**Outcome:** Document Collections and Story Play store, read and erase text only through [Text Versioning's store](../../../../../../packages/foundation/text-versioning/CONTRACT.md#stored-texts); `collection_content`, `story_text` and both content modules are gone; existing rows migrate exactly, in one atomic cutover, or the migration stops.
 
 **Done:** every TV, DC and SP statement the [TP-01 baseline](tp-01-requirements/ISSUE.md) marks `(not built)` passes its specification test and loses the mark; the retained DC and SP suites pass; the reconstruction and abort tests of the cutover migration pass on disposable PostgreSQL; no table other than `stored_text` holds frames. Applying the migration to any existing database is outside this epic and needs the owner's separate authorization ([data status](#permissions)).
 
@@ -70,10 +71,8 @@ TP-02 to TP-05 joined the integration branch in one merge.
 
 **Open epic obligations:**
 
-- owner acceptance of the epic and its integration to `main`;
 - the owner's authorization before migration `0026` touches any existing database (the read-only preflight `preflight:text-store before` is the first step);
 - DC-66 and erasure authority;
-- the migration numbering against Usage's `0025` at integration to `main`.
 
 ## Permissions
 

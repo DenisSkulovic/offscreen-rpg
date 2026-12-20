@@ -17,6 +17,8 @@ import * as usage from '../src/registry/usage.js';
 import * as usageSource from '@offscreen/usage/db';
 import * as entitlements from '../src/registry/entitlements.js';
 import * as entitlementsSource from '@offscreen/entitlements/db';
+import * as billing from '../src/registry/billing.js';
+import * as billingSource from '@offscreen/billing/db';
 import * as storyteller from '../src/registry/storyteller.js';
 import * as storytellerSource from '@offscreen/storyteller/db';
 import * as collections from '../src/registry/collections.js';
@@ -133,7 +135,7 @@ const AUTH_RELATION_EXPORTS = [
   'accountRelations',
 ] as const;
 
-const MIGRATION_TERMINAL_TAG = '0028_story_illustration';
+const MIGRATION_TERMINAL_TAG = '0029_story_illustration';
 
 const TEXT_VERSIONING_TABLE_EXPORTS = ['textScope', 'storedText'] as const;
 
@@ -187,7 +189,7 @@ const STORY_PLAY_TERMINAL_TABLES = [
 ] as const;
 
 const MIGRATION_JOURNAL_DIGEST =
-  '18a743940542fb988c67297eca508e7aaf534052ffb87b2b0c4477c14bd448ba';
+  '6f4c678f1c3a2f55bbf53432e38f65ff2d0b4631ea64f8303c6423d54f388a96';
 
 const fixturePath = path.resolve('test/fixtures/schema-baseline.json');
 
@@ -311,6 +313,7 @@ const partitions = [
   admin,
   usage,
   entitlements,
+  billing,
   storyteller,
   collections,
   stories,
@@ -342,6 +345,7 @@ test('duplicate, omitted, unexpected and shadowed table exports are refused', ()
         admin,
         usage,
         entitlements,
+        billing,
         storyteller,
         collections,
         stories,
@@ -359,6 +363,7 @@ test('duplicate, omitted, unexpected and shadowed table exports are refused', ()
         admin,
         usage,
         entitlements,
+        billing,
         storyteller,
         collections,
         stories,
@@ -433,6 +438,30 @@ test('usage registry partition exposes exactly the seven finance tables by objec
     return `${cfg.schema ?? 'public'}.${cfg.name}`;
   });
   assert.deepEqual([...qualified].sort(), [...USAGE_TERMINAL_TABLES].sort());
+});
+
+test('billing registry partition exposes exactly its five tables by object identity', () => {
+  const tables = [
+    'billingCustomer',
+    'billingEvent',
+    'billingInvoice',
+    'billingOperation',
+    'billingSubscription',
+  ] as const;
+  assert.deepEqual([...collectTables(billing).keys()].sort(), [...tables]);
+  for (const name of tables) {
+    assert.equal(
+      billing[name],
+      billingSource[name],
+      `${name} is not the @offscreen/billing/db object`,
+    );
+    assert.equal(
+      registry[name],
+      billingSource[name],
+      `${name} is not on the root registry`,
+    );
+  }
+  assert.equal(billing.billingSyncTicket, billingSource.billingSyncTicket);
 });
 
 test('entitlements registry partition exposes exactly the feature and change tables by object identity', () => {
@@ -604,7 +633,7 @@ test('migration journal on this branch is unchanged', () => {
   const digest = createHash('sha256').update(journalText).digest('hex');
   assert.equal(digest, MIGRATION_JOURNAL_DIGEST);
   const journal = parseJournal(journalText);
-  assert.equal(journal.length, 29);
+  assert.equal(journal.length, 30);
   assert.equal(journal.at(-1)?.tag, MIGRATION_TERMINAL_TAG);
 });
 

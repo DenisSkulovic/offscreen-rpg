@@ -7,6 +7,7 @@ import {
 import express from 'express';
 import type { HostTlsOptions } from './config/host-tls.js';
 import type { Logger } from '@offscreen/observability';
+import { createStripeClient, type BillingConfig } from '@offscreen/billing';
 import type { Database } from '@offscreen/db';
 import type { Auth } from '@offscreen/authn';
 import { buildAppModule } from './app.module.js';
@@ -45,6 +46,8 @@ export type CreateAppOptions = Readonly<{
   localInspection?: BuildAppModuleInput['localInspection'];
   /** Proxies in front of the API whose `X-Forwarded-For` entry is trusted; 0 trusts none. */
   trustedProxyHops?: number;
+  /** The billing settings; absent or null means the billing routes are not registered (API-75). */
+  billing?: BillingConfig | null | undefined;
   /** Shares the rate-limit counts with the other API processes; absent counts in this process. */
   redis?: BuildAppModuleInput['redis'];
 }>;
@@ -94,6 +97,17 @@ export async function createApp(
         localInspection: options.localInspection,
         admin: options.admin,
         redis: options.redis,
+        billing: options.billing
+          ? {
+              deps: {
+                db: database.db,
+                stripe: createStripeClient(options.billing),
+                config: options.billing,
+              },
+              returnUrl: `${origin}/account/billing`,
+              logger: options.logger,
+            }
+          : undefined,
       }),
       new ExpressAdapter(server),
       nestOptions(options),

@@ -449,10 +449,3 @@ test('API-60 an unhandled rejection writes one fixed record and exits nonzero', 
     ['api fatal error'],
   );
 });
-
-test.todo(
-  'API-70: a webhook delivery with a missing or invalid signature is refused and nothing is recorded',
-);
-test.todo(
-  'API-71: a verified provider event is recorded once per event identity before success is answered',
-);

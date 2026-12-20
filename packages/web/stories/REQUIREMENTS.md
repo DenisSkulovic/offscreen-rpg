@@ -43,11 +43,11 @@ Get a signed-in participant back into the right story, or into a new one, with o
 
 **Starting once.** Constrained by [starting](../../../docs/product/experience/story-creation.md#starting), its [invariants](../../../docs/product/experience/story-creation.md#invariants) and [durability and recovery](../../../docs/system/durability-and-recovery.md#required-behavior).
 
-- **STW-16** A start is sent at most once per client key ([SP-16](../../domain/story-play/REQUIREMENTS.md#starting-a-story)): a double click, a reload or a lost response never sends it again, and the command is never paused for a reconnect, queued or retried.
+- **STW-16** A start is sent once, and sent again only when the participant explicitly sends the same recorded start again (STW-25), with its client key and request unchanged, so the server replays it or admits it once ([SP-16](../../domain/story-play/REQUIREMENTS.md#starting-a-story)): a double click, a reload or a lost response never sends it again, and the command is never paused for a reconnect, queued or retried automatically.
 - **STW-17** Before a start is sent, a record of it is written to the tab's storage; if the record cannot be written, nothing is sent and the participant is told.
 - **STW-18** The record is parsed with a schema when read. If it cannot be read, it is kept, nothing can be started from this tab and the participant is told.
-- **STW-19** The record holds only the client key, the maximum sent and the participant's own selection, belongs to the session incarnation that wrote it, and is removed when the start resolves.
-- **STW-20** After a lost response or an unacknowledged result, the screen reads the state of that same start by its client key ([SP-18](../../domain/story-play/REQUIREMENTS.md#starting-a-story)) and shows it as uncertain until that read answers, never as started or failed.
+- **STW-19** The record holds only the client key, the maximum sent and the participant's own selection, belongs to the session incarnation that wrote it, and is removed when the start resolves: it is refused before admission (STW-21), its response arrives, or the server's read by client key finds it. A read that finds nothing does not resolve it (STW-25).
+- **STW-20** After a lost response or an unacknowledged result, the screen reads the state of that same start by its client key ([SP-18](../../domain/story-play/REQUIREMENTS.md#starting-a-story)) and shows it as uncertain until that read finds it, never as started or failed.
 - **STW-21** A refusal that the API's published refusal codes mark as made before admission removes the record and shows its reason; any other failure keeps it.
 
 **Start progress.** Constrained by [starting](../../../docs/product/experience/story-creation.md#starting) and Story Play's [start state](../../domain/story-play/REQUIREMENTS.md#starting-a-story).
@@ -55,7 +55,7 @@ Get a signed-in participant back into the right story, or into a new one, with o
 - **STW-22** The status screen shows a start as being written (with the Storyteller's activity), charge uncertain, failed or ready, and offers only the actions the server offers ([SP-18, SP-89](../../domain/story-play/REQUIREMENTS.md#reading-a-story)).
 - **STW-23** A ready start shows an explicit Open for the first passage; opening is navigation.
 - **STW-24** A failed start says so and offers the retry of its opening step, which continues from the preparation already made ([SP-40, SP-43](../../domain/story-play/REQUIREMENTS.md#retrying-a-step)).
-- **STW-25** A start is shown as never started only when the server's read by client key finds nothing for it; until a read answers, it is shown as uncertain and the participant can check again.
+- **STW-25** A start is never shown as never started. A read by client key that finds nothing shows it as not found yet, since the lost request may still commit or may never have arrived; a read that fails shows it as uncertain. In both, the record is kept, no other start can be sent from the tab, and the participant can check again or send the same recorded start again (STW-16), which can start it only once ([SP-18](../../domain/story-play/REQUIREMENTS.md#starting-a-story)).
 - **STW-26** While a start is moving, its status is read at bounded, backing-off intervals, paused in a hidden tab and stopped at a final state or a failed read.
 - **STW-27** The host can frame the status screen with the story once the status names it, without remounting the screen or reading again.
 

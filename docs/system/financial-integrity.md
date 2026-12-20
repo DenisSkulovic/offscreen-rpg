@@ -45,6 +45,17 @@ The Storyteller's work costs real money. Every provider charge must stay within 
 - A refusal of funded work, for a limit or a restriction, is typed, is never a reason to resend, and never promises an automatic resumption.
 - Live funded execution requires an explicit, bounded live permission from the owner. A test, fixture, document or source review is not that permission, and a test result is not a price, a charge or a receipt.
 
+**Customer payments.** Constrained by [membership and payments](../product/policies/membership-and-payments.md). [Billing](../../packages/commerce/billing/REQUIREMENTS.md) owns them.
+
+- Payments go through Stripe's hosted pages only. No unit receives, stores or logs card or payment-method details.
+- Every payment-service mutation whose outcome can be lost (a timeout, a crash, a lost response) has a stable operation identity and an idempotency key committed before it is sent. A retry of that operation sends the same request with the same key; a new key is used only for a new operation, never because an earlier request timed out.
+- A payment-service event is accepted only with a valid signature over the exact bytes received, and is stored durably before it is acknowledged. Its effect is decided from the payment service's current objects, read by id, never from the event's payload or arrival order, and a repeated or late event never repeats or reverses an effect.
+- A browser's return from a payment page grants nothing. Only the payment service's own objects make an account a member.
+- The account a payment belongs to is the authenticated actor, and a payment-service object belongs to an account only through Billing's own customer mapping. The offer and price come from the server's configuration, never from the client.
+- No payment-service call runs inside a database transaction.
+- While payments are in test mode, a test-mode key, object or event never funds live spending, and a live-mode one is refused.
+- Customer payments, the participant's allowance and supplier expense are distinct quantities. Billing never changes a Usage limit, meter or operation, nor an Entitlements feature; a later handoff that does is specified with its consumer.
+
 ## Invariants
 
 - **Never beyond the limit.** Concurrent admissions, however they interleave, never together allocate more than any account or platform limit allows ([never beyond the limit](../product/policies/charges-and-spending.md#invariants)).
@@ -63,7 +74,7 @@ The Storyteller's work costs real money. Every provider charge must stay within 
 ## Not required
 
 - Per-story budgets, allowances or spending limits.
-- Payments, subscriptions, tiers, offers, top-ups or refunds ([charges and spending](../product/policies/charges-and-spending.md#not-required)).
+- Tiers, top-ups, credit purchases or refunds ([membership and payments](../product/policies/membership-and-payments.md#not-required)).
 - Continuing automatically once an allowance is replenished: backlog.
 - The mechanism of admission, dispatch authorization and settlement (locks, transaction composition, roles, tables): Usage's design and [cost control](../architecture/concepts/cost-control.md).
 - Usage's windows, arithmetic, flags, recovery functions and administration: [Usage requirements](../../packages/commerce/usage/REQUIREMENTS.md).

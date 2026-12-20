@@ -35,6 +35,6 @@ The Storyteller's work runs on real models whose cost the platform carries. The 
 
 ## Not required
 
-- Plans, tiers, subscriptions or buying features ([charges and spending](charges-and-spending.md)).
+- Plans, tiers or buying features. A membership ([membership and payments](membership-and-payments.md)) grants no feature in its first increment.
 - Releasing a product feature to some accounts only, or a different Storyteller model per account: added as features when the first one exists.
 - Stopping an account from signing in at all.

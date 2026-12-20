@@ -26,11 +26,13 @@ What Storyhand must do, for whom and why. Each document answers one question; re
 | [Story context](experience/story-context.md) | Experience specification | Where can a participant look up a story's people, places and threads? |
 | [Journal and return](experience/journal-and-return.md) | Experience specification | How does a participant return after a break and read history? |
 | [Settings](experience/settings.md) | Experience specification | What can a participant set for themselves? |
+| [Membership](experience/membership.md) | Experience specification | How does a participant start, see and manage a membership? |
 | [Operator accounts and spending](experience/operator-accounts-and-spending.md) | Experience specification | How does an operator read and limit an account's spending? |
 | [Operator investigation](experience/operator-investigation.md) | Experience specification | How does an operator find out why a story turned out as it did? |
 | [Operator service health](experience/operator-service-health.md) | Experience specification | How does an operator see that a specialized service has failed or fallen behind? |
 | [Privacy and data](policies/privacy-and-data.md) | Product policy | Who may see a story, and what is promised about personal data? |
 | [Charges and spending](policies/charges-and-spending.md) | Product policy | What costs money, and what is promised about charges? |
+| [Membership and payments](policies/membership-and-payments.md) | Product policy | What can an account buy, how does it pay, and what is promised about payments? |
 | [Access and entitlements](policies/access-and-entitlements.md) | Product policy | Which features does an account hold, and who decides? |
 | [Content safety](policies/content-safety.md) | Product policy | What content limits apply? |
 | [Accessibility](policies/accessibility.md) | Product policy | What accessibility does the product owe? |

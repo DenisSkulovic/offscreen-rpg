@@ -28,7 +28,7 @@ Beginning a story should take one step: play something ready-made, or say in you
 - Pressing Play or submitting a Story Prompt starts the story once. The participant sees whether it is queued, being written, uncertain or failed.
 - When the first passage is published, the participant sees an explicit **Open** for it. Opening is navigation, not a second confirmation.
 - After a reload or a lost response, the screen shows the state of that same start. It never starts the story again by itself: there is one story and one charge, however the connection behaved.
-- When the outcome is uncertain, the participant can check it again. Losing track of a start on this device is not proof that it never happened.
+- When the outcome is uncertain, the participant can check it again, or send that same start again, which can start it only once. Finding no record of it is not proof that it never happened: it may still arrive. Losing track of a start on this device is not proof either.
 - When the first passage fails, the participant sees that it failed and can try again ([options and choices](../story/options-and-choices.md#continuing-a-story)). The Story Prompt is kept.
 
 ### Accessibility

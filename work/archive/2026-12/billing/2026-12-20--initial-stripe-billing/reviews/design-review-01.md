@@ -1,0 +1,13 @@
+# BIL-D01 design and plan review 01
+
+**Reviewed:** PROPOSAL.md and the Billing and Pricing requirement sets as first written on 2026-12-20, on `change/bil-01-stripe-subscription` from 95c26786b. **Reviewer:** an independent design-review agent (read-only, one pass). **Verdict:** sound and conventional; no Critical or High finding.
+
+| #   | Severity | Finding                                                                                                              | Disposition                                                                                                        |
+| --- | -------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| 1   | Medium   | An event whose object Stripe deleted (`resource_missing`) would be retried forever and could fill the sweep          | Applied: outcome `gone`; sweep least recently attempted first; `failed` after 10 attempts (BIL-14, BIL-24, BIL-35) |
+| 2   | Medium   | The sync ticket orders syncs, not Stripe reads: two reads can reach Stripe in the other order                        | Applied: BIL-18 states convergence at the next sync of the Customer; refresh and the sweep re-sync                 |
+| 3   | Medium   | Processing inside the webhook request can outlast Stripe's delivery timeout and run concurrently with the reconciler | Applied: `200` right after the commit, processing after the response, one-minute claim (BIL-14, API-77)            |
+| 4   | Medium   | BIL-6 read only the lagging projection                                                                               | Applied: `startCheckout` lists the Customer's subscriptions from Stripe before creating a session (BIL-6)          |
+| 5   | Low      | `refresh` is an unthrottled Stripe call                                                                              | Applied: skipped within 10 s of the Customer's last sync (BIL-23), besides the route limit                         |
+| 6   | Low      | A checkout replay after 30 minutes fails Stripe's expiry minimum                                                     | Applied: checkout replay window 25 minutes (BIL-8, BIL-35)                                                         |
+| 7   | Low      | Portal and Checkout Dashboard settings unconstrained                                                                 | Applied: the sandbox guide in the Billing README requires them                                                     |

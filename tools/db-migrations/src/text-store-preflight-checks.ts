@@ -1,9 +1,9 @@
-// The SQL of the preflight's before mode: counts of legacy rows on which migration 0026 would stop or abort.
+// The SQL of the preflight's before mode: counts of legacy rows on which migration 0027 would stop or abort.
 
 const HAS_BASE = `EXISTS (SELECT 1 FROM collection_content b WHERE b.collection_id = c.collection_id AND b.digest = c.base_digest)`;
 
 /**
- * Steps 3 and 5 copy every legacy text into stored_text, whose CHECK constraints (migration 0025) are
+ * Steps 3 and 5 copy every legacy text into stored_text, whose CHECK constraints (migration 0026) are
  * stricter than the legacy tables'. One count per constraint over both tables; a copied erased story text keeps
  * only its digest, length, encoding, depth and chain bytes, and a collection text is always live.
  * A collection text's base is the row of its base_digest in the same collection.
@@ -56,7 +56,7 @@ const copyChecks = COPY_CHECKS.map(
     ] as const,
 );
 
-/** The same queries as the stop checks (steps 4 and 6) and assertion families (7a to 7f) of 0026. */
+/** The same queries as the stop checks (steps 4 and 6) and assertion families (7a to 7f) of 0027. */
 export const BEFORE_CHECKS: readonly (readonly [string, string])[] = [
   ...copyChecks,
   // Step 4 stops.

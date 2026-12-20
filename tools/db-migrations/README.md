@@ -17,7 +17,7 @@ Generate schema migrations from the explicit registry of server-owned schema dec
 - The history check is offline. It validates the journal, SQL inventory, terminal snapshot and lineage, and never repairs metadata or inspects a database (only the text store preflight reads one).
 - The schema check compares an independently generated snapshot with the tracked terminal snapshot, so a schema that differs from its metadata fails.
 - A custom SQL migration needs corresponding reviewed generator metadata before normal generation resumes.
-- The text store preflight (`pnpm preflight:text-store before|after`, connection url in `TEXT_STORE_PREFLIGHT_URL`) is the one command that reads a database. It runs in a read only transaction, refuses a writable one, and prints counts only: before the cutover (migration 0026) the rows on which its stop checks and assertions would fail, after it every stored text decoded and digest-checked per scope kind. It exits non-zero on any such row, corrupt text or missing text.
+- The text store preflight (`pnpm preflight:text-store before|after`, connection url in `TEXT_STORE_PREFLIGHT_URL`) is the one command that reads a database. It runs in a read only transaction, refuses a writable one, and prints counts only: before the cutover (migration 0027) the rows on which its stop checks and assertions would fail, after it every stored text decoded and digest-checked per scope kind. It exits non-zero on any such row, corrupt text or missing text.
 - Change review is read-only and needs no database. Its risk hints are heuristic: the absence of hints never means a migration is safe.
 
 ### Invariants

@@ -7,7 +7,7 @@ import type {
 import { formatMicrousd, maximumText } from './money';
 import { ProfileSelect } from './profile-select';
 import { TEXT_LINK } from './link-styles';
-import type { StartOutcome, StartRecord } from '../use-start';
+import type { StartOutcome, useStart } from '../use-start';
 
 const REFUSALS = new Map<string, string>([
   ['allowance_used_up', 'Your sponsored allowance is not enough for this.'],
@@ -41,8 +41,8 @@ function problemText(outcome: StartOutcome | null): string | null {
   if (outcome === 'storage_unavailable') {
     return 'This browser cannot keep a record of the start, so nothing was sent. Allow site storage and try again.';
   }
-  if (outcome === 'never_started') {
-    return 'The server has no record of that start, so it was not started. You can begin again.';
+  if (outcome === 'not_found') {
+    return 'The server has no record of that start yet. It may still arrive, or it may never have arrived.';
   }
   if (typeof outcome === 'object' && outcome !== null) {
     return refusalText(outcome.refused, outcome.maximum);
@@ -70,13 +70,23 @@ export function StartProblems({
   );
 }
 
-export function UnresolvedStart({ record }: Readonly<{ record: StartRecord }>) {
+/** Check again, or send that same start again: it can start only once (STW-25). */
+export function UnresolvedStart({
+  start,
+}: Readonly<{ start: ReturnType<typeof useStart> }>) {
+  const { record, sendAgain } = start;
+  if (start.sending || !record) {
+    return null;
+  }
   return (
-    <div role="alert" className="space-y-1">
+    <div role="alert" className="space-y-2">
       <p>
-        We do not know yet whether your last story started. Check it before
-        beginning another.
+        We do not know yet whether your last story started. Check it, or send
+        that same start again: it can start only once.
       </p>
+      <Button type="button" onClick={sendAgain}>
+        Send the same start again
+      </Button>
       <Link
         className={TEXT_LINK}
         href={`/stories/starts/${encodeURIComponent(record.clientKey)}`}
