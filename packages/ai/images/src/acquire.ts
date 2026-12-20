@@ -25,12 +25,6 @@ function trusted(raw: string): URL | undefined {
   return url.protocol === 'https:' && falMedia && plain ? url : undefined;
 }
 
-function signalOption(signal: AbortSignal | undefined): {
-  signal?: AbortSignal;
-} {
-  return signal === undefined ? {} : { signal };
-}
-
 /** A storage read token for private output, exchanged from the key; undefined if refused. */
 async function readToken(
   base: typeof fetch,
@@ -46,7 +40,7 @@ async function readToken(
     },
     body: JSON.stringify({ expiration_seconds: TOKEN_SECONDS }),
     maxBytes: TOKEN_MAX_BYTES,
-    ...signalOption(signal),
+    signal,
   });
   if (sent.kind !== 'response' || sent.status !== 200) {
     return undefined;
@@ -83,7 +77,7 @@ export async function acquireLive(
     url: url.href,
     headers: { authorization: `Bearer ${token}` },
     maxBytes: IMAGE_MAX_BYTES,
-    ...signalOption(options.signal),
+    signal: options.signal,
   });
   if (sent.kind === 'failed') {
     // The one bounded read that overflows is reported as malformed by sendOnce.

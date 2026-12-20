@@ -49,15 +49,15 @@ export function checkModelAndPrice(
   }
 }
 
-/** PIX-12. */
-export function checkRequestId(requestId: string): void {
-  if (typeof requestId !== 'string' || !REQUEST_ID.test(requestId)) {
-    throw new TypeError('request id is malformed');
-  }
-}
-
 export function isRequestId(value: unknown): value is string {
   return typeof value === 'string' && REQUEST_ID.test(value);
+}
+
+/** PIX-12. */
+export function checkRequestId(requestId: string): void {
+  if (!isRequestId(requestId)) {
+    throw new TypeError('request id is malformed');
+  }
 }
 
 function checkDimension(value: number): void {

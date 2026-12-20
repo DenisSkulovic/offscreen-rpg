@@ -48,7 +48,7 @@ function positiveInteger(value: unknown): number | undefined {
     : undefined;
 }
 
-function succeeded(sent: Sent & { kind: 'response' }): boolean {
+function isSuccess(sent: Sent & { kind: 'response' }): boolean {
   return sent.status >= 200 && sent.status < 300;
 }
 
@@ -97,12 +97,6 @@ function parseImage(
   return { image, flagged: Array.isArray(flags) && flags[0] === true };
 }
 
-function signalOption(signal: AbortSignal | undefined): {
-  signal?: AbortSignal;
-} {
-  return signal === undefined ? {} : { signal };
-}
-
 interface Wire {
   readonly base: typeof fetch;
   readonly authorization: { readonly authorization: string };
@@ -116,7 +110,7 @@ function read(wire: Wire, url: string, signal: AbortSignal | undefined) {
     url,
     headers: wire.authorization,
     maxBytes: RESPONSE_MAX_BYTES,
-    ...signalOption(signal),
+    signal,
   });
 }
 
@@ -139,14 +133,14 @@ async function submitJob(
     headers: { ...wire.authorization, ...SUBMIT_HEADERS },
     body: job.body,
     maxBytes: RESPONSE_MAX_BYTES,
-    ...signalOption(signal),
+    signal,
   });
   if (sent.kind === 'failed') {
     return { kind: 'unknown', reason: sent.reason };
   }
-  const body = parseJson(sent.bytes);
-  const requestId = isRecord(body) ? body.request_id : undefined;
-  if (succeeded(sent)) {
+  if (isSuccess(sent)) {
+    const body = parseJson(sent.bytes);
+    const requestId = isRecord(body) ? body.request_id : undefined;
     return isRequestId(requestId)
       ? { kind: 'accepted', requestId }
       : { kind: 'unknown', reason: 'malformed' };
@@ -201,10 +195,9 @@ async function requestStatus(
     return { kind: 'not_found' };
   }
   const body = parseJson(sent.bytes);
-  if (!succeeded(sent) || !isRecord(body)) {
-    return { kind: 'unavailable', reason: 'http_status' };
-  }
-  return statusOfBody(body, requestId);
+  return isSuccess(sent) && isRecord(body)
+    ? statusOfBody(body, requestId)
+    : { kind: 'unavailable', reason: 'http_status' };
 }
 
 async function requestResult(
@@ -224,7 +217,7 @@ async function requestResult(
   if (sent.status === 404) {
     return { kind: 'expired' };
   }
-  if (!succeeded(sent)) {
+  if (!isSuccess(sent)) {
     return { kind: 'unavailable', reason: 'http_status' };
   }
   const parsed = parseImage(parseJson(sent.bytes));

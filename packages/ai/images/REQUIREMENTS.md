@@ -40,7 +40,7 @@ Turn one admitted illustration into a validated image, or into a truthful accoun
 
 **Scripted generator.** Consumer: Story Play's durable specification tests and provider-free development.
 
-- **PIX-15** A scripted generator reaches no network and runs the same lifecycle from its script: the submission is accepted or its response is lost (with or without a request id); the job reports `queued`, then `running`, then completes after the scripted delay from its submission, measured from the submission time carried in its request id, so any process answers it the same; the result succeeds, fails, is invalid, is flagged or has expired; and the image is valid, invalid or expired. Its image is a PNG of the requested dimensions, acquired through the same validation as a live one.
+- **PIX-15** A scripted generator reaches no network and runs the same lifecycle from its script: the submission is accepted or its response is lost (with or without a request id); the job reports `queued`, then `running`, then completes after the scripted delay from its submission, measured from the submission time carried in its request id, so any process answers it the same; the result succeeds, fails or has expired; and the image is valid or invalid. A script option is added only when a consumer's test or development composition needs it. Its image is a PNG of the requested dimensions, acquired through the same validation as a live one.
 
 **Failures.** Constrained by [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants).
 

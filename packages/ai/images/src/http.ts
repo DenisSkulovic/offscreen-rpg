@@ -13,7 +13,7 @@ export type Sent =
     }
   | {
       readonly kind: 'failed';
-      readonly reason: Exclude<CallFailure, 'refused'>;
+      readonly reason: CallFailure;
     };
 
 export interface SendRequest {
@@ -21,7 +21,7 @@ export interface SendRequest {
   readonly url: string;
   readonly headers: Record<string, string>;
   readonly body?: string;
-  readonly signal?: AbortSignal;
+  readonly signal: AbortSignal | undefined;
   /** The most of the response body that is read; past it the call fails as `malformed`. */
   readonly maxBytes: number;
 }

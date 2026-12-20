@@ -17,16 +17,6 @@ import type {
 const SCRIPTED_URL = 'scripted://image/';
 // The submission time and the size travel in the id, so any process answers it the same (PIX-15).
 const SCRIPTED_ID = /^scripted-(\d{1,15})-(\d{1,4})x(\d{1,4})-[0-9a-f-]{36}$/u;
-const SUBMITS = new Set(['accept', 'lost', 'lost_with_id']);
-const RESULTS = new Set([
-  'success',
-  'failure',
-  'invalid',
-  'flagged',
-  'expired',
-]);
-const IMAGES = new Set(['valid', 'invalid', 'expired']);
-const USD = /^\d{1,12}(?:\.\d{1,12})?$/u;
 
 function chunk(type: string, data: Buffer): Buffer {
   const head = Buffer.alloc(8);
@@ -54,22 +44,6 @@ function greyPng(width: number, height: number): Uint8Array {
       chunk('IEND', Buffer.alloc(0)),
     ]),
   );
-}
-
-function checkScript(config: ScriptedGeneratorConfig): void {
-  const { script } = config;
-  const valid =
-    typeof script === 'object' &&
-    SUBMITS.has(script.submit) &&
-    RESULTS.has(script.result) &&
-    IMAGES.has(script.image) &&
-    Number.isSafeInteger(script.delayMs) &&
-    script.delayMs >= 0 &&
-    typeof script.costUsd === 'string' &&
-    USD.test(script.costUsd);
-  if (!valid) {
-    throw new TypeError('image script is invalid');
-  }
 }
 
 interface ScriptedJob {
@@ -162,10 +136,6 @@ function scriptedResult(
   if (job.elapsed < script.delayMs || script.result === 'failure') {
     return { kind: 'unavailable', reason: 'http_status' };
   }
-  const charge = exact(requestId, script.costUsd);
-  if (script.result === 'invalid') {
-    return { kind: 'invalid', charge };
-  }
   return {
     kind: 'succeeded',
     image: {
@@ -174,8 +144,8 @@ function scriptedResult(
       width: job.width,
       height: job.height,
     },
-    flagged: script.result === 'flagged',
-    charge,
+    flagged: false,
+    charge: exact(requestId, script.costUsd),
   };
 }
 
@@ -192,9 +162,6 @@ function scriptedAcquire(
   if (job === undefined) {
     return { kind: 'refused' };
   }
-  if (script.image === 'expired') {
-    return { kind: 'expired' };
-  }
   const bytes =
     script.image === 'valid'
       ? greyPng(job.width, job.height)
@@ -207,7 +174,6 @@ export function createScriptedGenerator(
   config: ScriptedGeneratorConfig,
 ): ImageGenerator {
   checkModelAndPrice(config.model, config.unitPriceMicrousd);
-  checkScript(config);
   const { script, model, unitPriceMicrousd } = config;
   const now = config.clock ?? Date.now;
 

@@ -99,47 +99,23 @@ test('PIX-15 a scripted failure is failed with exact evidence', async () => {
   });
 });
 
-for (const [result, check] of [
-  ['expired', (o) => assert.deepEqual(o, { kind: 'expired' })],
-  [
-    'invalid',
-    (o, id) =>
-      assert.deepEqual(o, {
-        kind: 'invalid',
-        charge: { state: 'exact', costUsd: '0.003', effectId: id },
-      }),
-  ],
-  [
-    'flagged',
-    (o) => {
-      assert.equal(o.kind, 'succeeded');
-      assert.equal(o.flagged, true);
-    },
-  ],
-]) {
-  test(`PIX-15 a scripted ${result} result`, async () => {
-    const { g, clock, job } = scripted({ result });
-    const { requestId } = await g.submit(job, { permit });
-    clock.now += 1000;
-    check(await g.result(requestId), requestId);
-  });
-}
+test('PIX-15 an expired scripted result is expired', async () => {
+  const { g, clock, job } = scripted({ result: 'expired' });
+  const { requestId } = await g.submit(job, { permit });
+  clock.now += 1000;
+  assert.deepEqual(await g.result(requestId), { kind: 'expired' });
+});
 
-for (const [image, expected] of [
-  ['invalid', { kind: 'invalid', reason: 'signature' }],
-  ['expired', { kind: 'expired' }],
-]) {
-  test(`PIX-15 a scripted ${image} image goes through the same validation`, async () => {
-    const { g, clock, job } = scripted({ image });
-    const { requestId } = await g.submit(job, { permit });
-    clock.now += 1000;
-    const result = await g.result(requestId);
-    assert.deepEqual(
-      await g.acquire(result.image, { width: 256, height: 512 }),
-      expected,
-    );
+test('PIX-15 an invalid scripted image goes through the same validation', async () => {
+  const { g, clock, job } = scripted({ image: 'invalid' });
+  const { requestId } = await g.submit(job, { permit });
+  clock.now += 1000;
+  const result = await g.result(requestId);
+  assert.deepEqual(await g.acquire(result.image, { width: 256, height: 512 }), {
+    kind: 'invalid',
+    reason: 'signature',
   });
-}
+});
 
 test('PIX-15 a scripted generator refuses a live URL and a mismatched size', async () => {
   const { g, clock, job } = scripted();
