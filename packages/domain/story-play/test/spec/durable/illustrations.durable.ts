@@ -259,6 +259,24 @@ describe('SP-212 to SP-214 the illustration workflow', () => {
     );
   });
 
+  it('SP-214 a flagged image is charged and never stored or shown: the illustration fails image_flagged', async () => {
+    await withCase(
+      { result: 'flagged' },
+      async ({ h, illustrationId, storage }) => {
+        await h.startIllustration(illustrationId);
+        const done = await h.awaitIllustration(illustrationId);
+        assert.equal(done.state, 'failed');
+        assert.equal(done.failure, 'image_flagged');
+        assert.equal(done.objectKey, null);
+        const operation = await operationOf(h, illustrationId);
+        assert.equal(operation.attempt_state, 'settled');
+        assert.equal(Number(operation.cost), 0.04);
+        assert.equal(operation.outcome, 'failed');
+        assert.equal(await stored(storage, illustrationId), undefined);
+      },
+    );
+  });
+
   it('SP-204 SP-214 SP-216 a story erased before the job finishes stores nothing, closes its operation failed and leaves no record', async () => {
     await withCase(
       { delayMs: 3000 },

@@ -1,7 +1,10 @@
 import type { Client } from '@temporalio/client';
 import { WorkflowExecutionAlreadyStartedError } from '@temporalio/client';
 import { ATTEMPT_RUN_TIMEOUT_MS } from '../attempt/index.js';
-import { ILLUSTRATION_DEADLINE_MS } from '../illustration.js';
+import {
+  ILLUSTRATION_DEADLINE_MS,
+  executionOf,
+} from '../illustrations/policy.js';
 
 /** The Workflow's type and id: one Workflow per attempt, started at most once. */
 const WORKFLOW_TYPE = 'storyAttemptWorkflow';
@@ -36,8 +39,6 @@ export function startAttemptWith(
 }
 
 const ILLUSTRATION_WORKFLOW_TYPE = 'storyIllustrationWorkflow';
-export const storyIllustrationWorkflowId = (illustrationId: string): string =>
-  `illustration/${illustrationId}`;
 
 /**
  * `StoryPlayConfig.illustrations.startIllustration` over Temporal. The committed illustration
@@ -51,7 +52,7 @@ export function startIllustrationWith(
   return async (illustrationId) => {
     try {
       await client.workflow.start(ILLUSTRATION_WORKFLOW_TYPE, {
-        workflowId: storyIllustrationWorkflowId(illustrationId),
+        workflowId: executionOf(illustrationId),
         taskQueue,
         args: [{ illustrationId }],
         workflowRunTimeout: 2 * ILLUSTRATION_DEADLINE_MS,

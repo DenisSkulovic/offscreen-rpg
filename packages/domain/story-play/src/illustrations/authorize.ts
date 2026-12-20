@@ -10,21 +10,20 @@ import {
 } from '@offscreen/usage/composition';
 import { mayPlay } from '../commands/story.js';
 import { storyPassage } from '../db/tables/progression.js';
-import { illustrationQuote } from '../illustration.js';
+import { executionOf, illustrationQuote } from './policy.js';
 import {
   END,
   IllustrationUnacknowledged,
   SUBMIT,
   attemptKeyOf,
   attemptOf,
-  executionOf,
   generatorOf,
   holdAndFail,
   inJob,
   type IllustrationActivityDeps,
   type IllustrationRow,
   type IllustrationStep,
-} from './illustration-job.js';
+} from './job.js';
 
 /** Reasons Usage gives that a rerun can get past. */
 const TRANSIENT = new Set(['busy', 'transaction_failed', 'live_busy']);

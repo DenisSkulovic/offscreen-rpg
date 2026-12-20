@@ -16,7 +16,7 @@ interface ScriptedImageScript {
   readonly submit: 'accept' | 'lost' | 'lost_with_id';
   /** Time from submission to completion; the first half is queued, the second running. */
   readonly delayMs: number;
-  readonly result: 'success' | 'failure' | 'expired';
+  readonly result: 'success' | 'failure' | 'expired' | 'flagged';
   readonly image: 'valid' | 'invalid';
   /** The exact cost a scripted success reports, as USD decimal text. */
   readonly costUsd: string;

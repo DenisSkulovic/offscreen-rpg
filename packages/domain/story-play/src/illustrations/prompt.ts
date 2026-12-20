@@ -3,12 +3,9 @@
 import { and, eq } from 'drizzle-orm';
 import type { ImageGenerator, PreparedImageJob } from '@offscreen/images';
 import { storyPassage } from '../db/tables/progression.js';
-import { ILLUSTRATION_SIZE } from '../illustration.js';
+import { ILLUSTRATION_SIZE } from './policy.js';
 import { readTexts } from '../text.js';
-import type {
-  IllustrationActivityDeps,
-  IllustrationRow,
-} from './illustration-job.js';
+import type { IllustrationActivityDeps, IllustrationRow } from './job.js';
 
 const PROMPT_PREFIX = 'Illustration of this story passage: ';
 /** PIX-20: a prompt is at most this many UTF-8 bytes. */

@@ -3,13 +3,13 @@ import { readStart, type StartState } from './commands/read-start.js';
 import {
   requestIllustration,
   type IllustrationRequested,
-} from './commands/request-illustration.js';
+} from './illustrations/request.js';
 import { retry, type Retried } from './commands/retry.js';
 import type { Actor, Result, StoryPlayConfig } from './commands/shared.js';
 import {
   readIllustration,
   type IllustrationImage,
-} from './reads/illustration.js';
+} from './illustrations/read.js';
 import { listPassages, readPassage } from './reads/passages.js';
 import type { Page, Passage, PassageSummary } from './reads/passages.js';
 import {

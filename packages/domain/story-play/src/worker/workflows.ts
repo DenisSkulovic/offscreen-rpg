@@ -8,8 +8,8 @@ import {
   sleep,
 } from '@temporalio/workflow';
 import type { AttemptActivities } from './activities.js';
-import type { IllustrationActivities } from './illustrations.js';
-import type { IllustrationEnd } from './illustration-job.js';
+import type { IllustrationActivities } from '../illustrations/activities.js';
+import type { IllustrationEnd } from '../illustrations/job.js';
 import type { RecoveryActivities } from './recovery.js';
 
 /** The ceiling of one paid activity; the turn stops itself at its own deadline well before. */

@@ -14,3 +14,7 @@ export function illustrationQuote(generator: ImageGenerator): bigint {
   return generator.prepare({ prompt: 'quote', ...ILLUSTRATION_SIZE })
     .quoteMicrousd;
 }
+
+/** The execution and the Workflow id one job runs under: stable across Workflow runs, because a job is never resent. */
+export const executionOf = (illustrationId: string): string =>
+  `illustration/${illustrationId}`;

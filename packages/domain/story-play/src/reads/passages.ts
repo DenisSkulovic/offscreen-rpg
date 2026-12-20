@@ -20,7 +20,7 @@ import type {
 import { refuse } from '../commands/shared.js';
 import type { Illustration } from '../schemas/responses.js';
 import type { Option } from '../schemas/shapes.js';
-import { illustrationOf } from './illustration.js';
+import { illustrationOf } from '../illustrations/read.js';
 import { captureSchema, optionsSchema, settingsSchema } from './stored.js';
 
 export type { ContentState };

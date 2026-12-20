@@ -1,6 +1,6 @@
 // The illustration Activities (SP-212 to SP-214). Each is one transaction or one provider call,
 // and the database says where a job is, so none of them repeats a send.
-import { finishJob, statusOf } from './illustration-finish.js';
+import { finishJob, statusOf } from './finish.js';
 import {
   END,
   loadRow,
@@ -8,9 +8,9 @@ import {
   type IllustrationEnd,
   type IllustrationStatus,
   type IllustrationStep,
-} from './illustration-job.js';
-import { authorizeStep } from './illustration-authorize.js';
-import { submitStep } from './illustration-send.js';
+} from './job.js';
+import { authorizeStep } from './authorize.js';
+import { submitStep } from './send.js';
 
 export interface IllustrationActivities {
   /** Reserves, then authorizes under the story's lock; a refusal spends nothing. */

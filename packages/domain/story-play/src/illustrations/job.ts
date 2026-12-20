@@ -18,7 +18,7 @@ import {
 import { reportOutcome } from '../model-call/settle.js';
 import { storyIllustration } from '../db/tables/illustrations.js';
 import { storyMode } from '../commands/story.js';
-import { ILLUSTRATION_DEADLINE_MS } from '../illustration.js';
+import { ILLUSTRATION_DEADLINE_MS, executionOf } from './policy.js';
 import type { StoryPlayConfig } from '../commands/shared.js';
 
 export interface IllustrationActivityDeps {
@@ -55,10 +55,6 @@ export const SUBMIT: IllustrationStep = { next: 'submit' };
 /** SP-218: a job's time runs from its record, so a restart never extends it. */
 export const untilOf = (row: IllustrationRow): number =>
   Date.parse(row.createdAt) + ILLUSTRATION_DEADLINE_MS;
-
-/** The execution one job runs under: stable across Workflow runs, because a job is never resent. */
-export const executionOf = (illustrationId: string): string =>
-  `illustration/${illustrationId}`;
 
 /** SP-212: how often a job is asked for its status. */
 export const pollMsOf = (generator: ImageGenerator | undefined): number =>

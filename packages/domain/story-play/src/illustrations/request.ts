@@ -5,24 +5,21 @@ import type { ImageGenerator } from '@offscreen/images';
 import { scopeErased } from '@offscreen/text-versioning/store';
 import { storyIllustration } from '../db/tables/illustrations.js';
 import { storyPassage } from '../db/tables/progression.js';
-import {
-  ILLUSTRATION_DEADLINE_MS,
-  illustrationQuote,
-} from '../illustration.js';
+import { ILLUSTRATION_DEADLINE_MS, illustrationQuote } from './policy.js';
 import {
   requestIllustrationInputSchema,
   type RequestIllustrationInput,
 } from '../schemas/shapes.js';
-import { USAGE_REFUSALS, type Funded } from './admit.js';
-import { runFunded } from './run.js';
-import { lockAndAuthorize, storyMode } from './story.js';
+import { USAGE_REFUSALS, type Funded } from '../commands/admit.js';
+import { runFunded } from '../commands/run.js';
+import { lockAndAuthorize, storyMode } from '../commands/story.js';
 import {
   Refused,
   refuse,
   type Actor,
   type Result,
   type StoryPlayConfig,
-} from './shared.js';
+} from '../commands/shared.js';
 
 export interface IllustrationRequested {
   readonly illustrationId: string;

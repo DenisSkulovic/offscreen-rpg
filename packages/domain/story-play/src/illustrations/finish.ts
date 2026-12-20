@@ -14,11 +14,10 @@ import {
 import { createHash } from 'node:crypto';
 import { reportOutcome } from '../model-call/settle.js';
 import { storyIllustration } from '../db/tables/illustrations.js';
-import { ILLUSTRATION_SIZE } from '../illustration.js';
+import { ILLUSTRATION_SIZE, executionOf } from './policy.js';
 import {
   attemptOf,
   endJob,
-  executionOf,
   generatorOf,
   inJob,
   unknownOutcome,
@@ -27,7 +26,7 @@ import {
   type IllustrationEnd,
   type IllustrationRow,
   type IllustrationStatus,
-} from './illustration-job.js';
+} from './job.js';
 
 const STATUS_KIND = {
   completed: 'completed',

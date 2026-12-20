@@ -10,7 +10,7 @@ import {
 } from '../commands/shared.js';
 import { mayPlay, mayRead, storyMode } from '../commands/story.js';
 import { storyIllustration } from '../db/tables/illustrations.js';
-import { illustrationQuote } from '../illustration.js';
+import { illustrationQuote } from './policy.js';
 import type { Illustration } from '../schemas/responses.js';
 import { requestIllustrationInputSchema } from '../schemas/shapes.js';
 

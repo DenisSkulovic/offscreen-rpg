@@ -99,6 +99,16 @@ test('PIX-15 a scripted failure is failed with exact evidence', async () => {
   });
 });
 
+test('PIX-15 a flagged scripted result succeeds with the flag and the exact charge', async () => {
+  const { g, clock, job } = scripted({ result: 'flagged' });
+  const { requestId } = await g.submit(job, { permit });
+  clock.now += 1000;
+  const result = await g.result(requestId);
+  assert.equal(result.kind, 'succeeded');
+  assert.equal(result.flagged, true);
+  assert.equal(result.charge.costUsd, '0.003');
+});
+
 test('PIX-15 an expired scripted result is expired', async () => {
   const { g, clock, job } = scripted({ result: 'expired' });
   const { requestId } = await g.submit(job, { permit });

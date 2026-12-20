@@ -144,7 +144,7 @@ function scriptedResult(
       width: job.width,
       height: job.height,
     },
-    flagged: false,
+    flagged: script.result === 'flagged',
     charge: exact(requestId, script.costUsd),
   };
 }

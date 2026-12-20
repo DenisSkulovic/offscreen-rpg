@@ -13,13 +13,12 @@ export { lookupExecutionWith } from './lookup.js';
 export {
   createIllustrationActivities,
   type IllustrationActivities,
-} from './illustrations.js';
-export type { IllustrationActivityDeps } from './illustration-job.js';
+} from '../illustrations/activities.js';
+export type { IllustrationActivityDeps } from '../illustrations/job.js';
 export {
   startAttemptWith,
   startIllustrationWith,
   storyAttemptWorkflowId,
-  storyIllustrationWorkflowId,
 } from './start.js';
 
 /** The file the Worker bundles for the Workflow sandbox. */
