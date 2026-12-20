@@ -136,6 +136,10 @@ export async function failIn(
       `the illustration's operation was not closed: ${closed.status}`,
     );
   }
+  // SP-216: erasure leaves a pending record to the job that must close its operation; that job ends it.
+  if (failure === 'story_erased') {
+    await tx.delete(storyIllustration).where(eq(storyIllustration.id, row.id));
+  }
 }
 
 /** Reports one outcome to Usage through the model call's settlement owner; Usage's refusal is a defect here. */

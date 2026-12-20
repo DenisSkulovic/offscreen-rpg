@@ -208,21 +208,46 @@ describe('SP-212 to SP-214 the illustration workflow', () => {
     );
   });
 
-  it('SP-204 SP-214 a story erased before the job finishes stores and publishes nothing', async () => {
+  it('SP-204 SP-214 SP-216 a story erased before the job finishes stores nothing, closes its operation failed and leaves no record', async () => {
     await withCase(
       { delayMs: 3000 },
       async ({ h, storyId, illustrationId, storage }) => {
         await h.startIllustration(illustrationId);
         await new Promise((resolve) => setTimeout(resolve, 500));
         await h.eraseWithoutRequest(storyId);
-        const done = await h.awaitIllustration(illustrationId);
-        assert.equal(done.state, 'failed');
-        assert.equal(done.failure, 'story_erased');
-        assert.equal(done.objectKey, null);
+        const until = Date.now() + 30_000;
+        for (;;) {
+          const [left] = await h.rows<{ n: string }>(
+            'select count(*) n from story_illustration where id = $1',
+            [illustrationId],
+          );
+          if (left?.n === '0') {
+            break;
+          }
+          assert.ok(Date.now() < until, 'the record was not deleted in time');
+          await new Promise((resolve) => setTimeout(resolve, 250));
+        }
         assert.equal(await stored(storage, illustrationId), undefined);
-        assert.equal((await operationOf(h, illustrationId)).outcome, 'failed');
+        const [operation] = await h.rows<{ outcome: string | null }>(
+          `select outcome from usage_operation
+            where story_id = $1 and purpose = 'story-illustration'`,
+          [storyId],
+        );
+        assert.equal(operation?.outcome, 'failed');
       },
     );
+  });
+
+  it('SP-219 recovery starts a pending illustration whose start was lost, and a running one is left alone', async () => {
+    await withCase({}, async ({ h, generator, illustrationId }) => {
+      // The request committed and the host's start was lost: nothing runs the record.
+      await h.runRecovery();
+      assert.equal((await h.awaitIllustration(illustrationId)).state, 'shown');
+      assert.equal(generator.submits, 1);
+      // A finished record is no longer pending, so a further pass starts nothing.
+      await h.runRecovery();
+      assert.equal(generator.submits, 1);
+    });
   });
 
   it('SP-211 reading and choosing work while an illustration is pending', async () => {

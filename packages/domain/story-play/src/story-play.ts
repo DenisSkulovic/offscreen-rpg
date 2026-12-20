@@ -6,6 +6,10 @@ import {
 } from './commands/request-illustration.js';
 import { retry, type Retried } from './commands/retry.js';
 import type { Actor, Result, StoryPlayConfig } from './commands/shared.js';
+import {
+  readIllustration,
+  type IllustrationImage,
+} from './reads/illustration.js';
 import { listPassages, readPassage } from './reads/passages.js';
 import type { Page, Passage, PassageSummary } from './reads/passages.js';
 import {
@@ -45,6 +49,11 @@ export interface StoryPlay {
     actor: Actor,
     input: unknown,
   ): Promise<Result<IllustrationRequested>>;
+  /** SP-215: the stored image of a shown illustration; every other case is `not_found`. */
+  readIllustration(
+    actor: Actor,
+    at: { storyId: string; passage: number },
+  ): Promise<Result<IllustrationImage>>;
   readStory(actor: Actor, storyId: string): Promise<Result<StoryView>>;
   listStories(
     actor: Actor,
@@ -127,6 +136,7 @@ export function createStoryPlay(given: StoryPlayConfig): StoryPlay {
     retry: (actor, input) => retry(config, who(actor), input),
     requestIllustration: (actor, input) =>
       requestIllustration(config, who(actor), input),
+    readIllustration: (actor, at) => readIllustration(config, who(actor), at),
     readStory: (actor, id) =>
       config.db.transaction((tx) => readStory(tx, config, who(actor), id)),
     listStories: (actor, cursor) =>

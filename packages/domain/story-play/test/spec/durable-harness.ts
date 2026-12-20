@@ -72,15 +72,25 @@ export async function provisionDurable(
   let lookupsFail = false;
   let stalls = false;
   const lookup = lookupExecutionWith(env.client);
+  const { illustrations } = config;
+  const startIllustrationReal = startIllustrationWith(env.client, TASK_QUEUE);
   const recovery = createRecoveryActivities({
-    config,
+    // Recovery starts illustrations for real, where the in-process config only records the start.
+    config:
+      illustrations === undefined
+        ? config
+        : {
+            ...config,
+            illustrations: {
+              ...illustrations,
+              startIllustration: startIllustrationReal,
+            },
+          },
     lookupExecution: (attempt) =>
       lookupsFail
         ? Promise.reject(new Error('injected lookup failure'))
         : lookup(attempt),
   });
-  const { illustrations } = config;
-  const startIllustrationReal = startIllustrationWith(env.client, TASK_QUEUE);
   const activities = {
     ...(illustrations === undefined
       ? {}

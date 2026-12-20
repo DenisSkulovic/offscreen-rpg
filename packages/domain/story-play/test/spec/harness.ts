@@ -225,6 +225,8 @@ export interface Harness {
     sql: string,
     params?: readonly unknown[],
   ): Promise<readonly T[]>;
+  /** SQL that changes stored data, to put a record in a state the workflow would leave it in. */
+  exec(sql: string, params?: readonly unknown[]): Promise<void>;
   /** The maximum the story view shows for the next step, or the mode's continuation maximum while a step is in flight. */
   maximumFor(actor: Actor, storyId: string): Promise<Microusd>;
   /** An exact prepared-experience pin from the harness release; `stale` names a superseded one. */
@@ -1069,6 +1071,9 @@ export async function provision(
         if (result.kind !== 'removed') {
           throw new Error(`harness removeMember: ${JSON.stringify(result)}`);
         }
+      },
+      async exec(text, params = []) {
+        await sql(text, params);
       },
       async rows<T extends Record<string, unknown> = Record<string, unknown>>(
         text: string,

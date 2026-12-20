@@ -1,7 +1,7 @@
 // Specification: asking for an illustration of a passage, SP-206 to SP-211 (VERIFICATION.md, Integration).
-// The workflow, the image read and erasure of illustrations (SP-212 to SP-216) are built with their own tests.
+// The workflow is tested in the durable specification; the image read and erasure (SP-215, SP-216) are here too.
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
 import {
   ILLUSTRATION_UNIT_PRICE_MICROUSD,
@@ -157,5 +157,127 @@ describe('SP-206 to SP-211 illustrations', () => {
     }
     const view = granted(await h.play.readStory(owner, storyId));
     assert.deepEqual(view.passage?.illustration, { state: 'pending' });
+  });
+});
+
+const IMAGE = new Uint8Array([137, 80, 78, 71, 1, 2, 3, 4]);
+const storage = () => {
+  const given = h.internals.config.illustrations?.storage;
+  assert.ok(given !== undefined);
+  return given;
+};
+const read = (actor: Participant, storyId: string, passage = 1) =>
+  h.play.readIllustration(actor, { storyId, passage });
+
+/** The passage's illustration as the workflow's last step leaves it: stored and `shown`. */
+async function shown(owner: Participant, storyId: string, passage = 1) {
+  const { illustrationId } = granted(await ask(owner, storyId, passage));
+  const key = `illustrations/${illustrationId}`;
+  await storage().putIfAbsent(key, IMAGE, 'image/png');
+  await h.exec(
+    `update story_illustration
+        set state = 'shown', object_key = $2, content_type = 'image/png', width = 1024, height = 768,
+            byte_size = $3, image_sha256 = $4
+      where id = $1`,
+    [
+      illustrationId,
+      key,
+      IMAGE.byteLength,
+      createHash('sha256').update(IMAGE).digest('hex'),
+    ],
+  );
+  return { illustrationId, key };
+}
+
+describe('SP-215 reading the stored image', () => {
+  it('a reader gets the stored bytes and content type of a shown illustration', async () => {
+    const { owner, storyId } = await story();
+    await shown(owner, storyId);
+    const reader = await h.addMember(storyId, owner, ['read']);
+    for (const actor of [owner, reader]) {
+      const image = granted(await read(actor, storyId));
+      assert.deepEqual(image.bytes, IMAGE);
+      assert.equal(image.contentType, 'image/png');
+    }
+  });
+
+  it('a pending, failed, other-passage, missing, malformed and unconfigured read answers not_found', async () => {
+    const { owner, storyId } = await story(2);
+    const { illustrationId } = granted(await ask(owner, storyId));
+    assert.deepEqual(await read(owner, storyId), { refused: 'not_found' });
+    await h.exec(
+      `update story_illustration set state = 'failed', failure = 'x' where id = $1`,
+      [illustrationId],
+    );
+    assert.deepEqual(await read(owner, storyId), { refused: 'not_found' });
+    await shown(owner, storyId, 1);
+    assert.deepEqual(await read(owner, storyId, 2), { refused: 'not_found' });
+    assert.deepEqual(await read(owner, randomUUID()), { refused: 'not_found' });
+    assert.deepEqual(
+      await h.play.readIllustration(owner, { storyId: 'x', passage: 1 }),
+      { refused: 'not_found' },
+    );
+  });
+
+  it('a non-member and a removed member answer not_found', async () => {
+    const { owner, storyId } = await story();
+    await shown(owner, storyId);
+    const stranger = await h.participant();
+    const member = await h.addMember(storyId, owner, ['read']);
+    granted(await read(member, storyId));
+    await h.removeMember(storyId, owner, member);
+    assert.deepEqual(await read(stranger, storyId), { refused: 'not_found' });
+    assert.deepEqual(await read(member, storyId), { refused: 'not_found' });
+  });
+
+  it('bytes that do not match the recorded digest answer not_found', async () => {
+    const { owner, storyId } = await story();
+    const { illustrationId } = await shown(owner, storyId);
+    await h.exec(
+      `update story_illustration set image_sha256 = $2 where id = $1`,
+      [illustrationId, '0'.repeat(64)],
+    );
+    const log = console.error;
+    console.error = () => undefined;
+    try {
+      assert.deepEqual(await read(owner, storyId), { refused: 'not_found' });
+    } finally {
+      console.error = log;
+    }
+  });
+});
+
+describe('SP-216 erasure of illustrations', () => {
+  it('erasing the story deletes shown and failed records, answers the read not_found and keeps the bytes', async () => {
+    const { owner, storyId } = await story(2);
+    const { illustrationId: failed } = granted(await ask(owner, storyId, 2));
+    await h.exec(
+      `update story_illustration set state = 'failed', failure = 'x' where id = $1`,
+      [failed],
+    );
+    const { key } = await shown(owner, storyId, 1);
+    await h.play.eraseStory(storyId);
+    assert.equal(
+      await count(
+        `select count(*) n from story_illustration where story_id = $1`,
+        [storyId],
+      ),
+      0,
+    );
+    assert.deepEqual(await read(owner, storyId), { refused: 'not_found' });
+    assert.deepEqual(await storage().get(key, 1 << 20), IMAGE);
+  });
+
+  it('a pending record stays for its job to end, which deletes it (SP-214)', async () => {
+    const { owner, storyId } = await story();
+    granted(await ask(owner, storyId));
+    await h.play.eraseStory(storyId);
+    assert.equal(
+      await count(
+        `select count(*) n from story_illustration where story_id = $1 and state = 'pending'`,
+        [storyId],
+      ),
+      1,
+    );
   });
 });

@@ -242,6 +242,12 @@ export interface StoryPlay {
   ): Promise<
     Result<{ readonly illustrationId: string; readonly replayed: boolean }>
   >;
+  readIllustration(
+    actor: Actor,
+    at: { readonly storyId: string; readonly passage: number },
+  ): Promise<
+    Result<{ readonly bytes: Uint8Array; readonly contentType: string }>
+  >;
   readStory(actor: Actor, storyId: string): Promise<Result<StoryView>>;
   listStories(
     actor: Actor,
