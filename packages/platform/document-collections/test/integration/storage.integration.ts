@@ -452,3 +452,23 @@ test('DC-67 the same body in two collections is stored once per collection; an i
   );
   assert.equal(versions.rowCount, 1, 'both versions name the one live text');
 });
+
+test('DC-94 a document whose body chain reaches the deepest depth the store admits reads back exact at every edition', async () => {
+  const collectionId = await newCollection();
+  const base = prose('deep');
+  const versions = await createAndEdit(
+    collectionId,
+    'deep.md',
+    Array.from({ length: 40 }, (_, i) => `${base}\nrevision ${String(i)}\n`),
+  );
+  const deepest = must(
+    (
+      await admin.query<{ depth: number }>(
+        'select max(depth)::int depth from stored_text where scope_id = $1',
+        [collectionId],
+      )
+    ).rows[0],
+  ).depth;
+  assert.equal(deepest, 32);
+  await assertAllExact(collectionId, versions);
+});
