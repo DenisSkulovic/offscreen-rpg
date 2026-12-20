@@ -1,5 +1,6 @@
 import { errorField } from './error-field.js';
 import { createHash } from 'node:crypto';
+import { CorruptContentError } from '@offscreen/text-versioning';
 import { storedText } from '@offscreen/text-versioning/db';
 import { sql, type SQL } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
@@ -340,11 +341,16 @@ export function buildContentStatement(
     )
     select page.document_id, page.version_id, page.path, page.score::text as score,
       substr(${collectionSearchText.text}, page.start_cp + 1, page.end_cp - page.start_cp) as chunk_text,
-      length(pre.t) - length(replace(pre.t, E'\n', '')) as lines_before
+      length(pre.t) - length(replace(pre.t, E'\n', '')) as lines_before,
+      encode(sha256(convert_to(${collectionSearchText.text}, 'UTF8')), 'hex') = ${storedText.digest} as verified
     from page
     join ${collectionSearchText}
       on ${collectionSearchText.collectionId} = ${ref.collectionId}::uuid
       and ${collectionSearchText.textId} = page.body_text_id
+    join ${storedText}
+      on ${storedText.scopeId} = ${ref.collectionId}::uuid
+      and ${storedText.id} = page.body_text_id
+      and ${storedText.erasedAt} is null
     cross join lateral (select left(${collectionSearchText.text}, page.start_cp) as t) pre
     order by page.score desc, page.path collate "C", page.document_id`;
 }
@@ -428,6 +434,7 @@ interface ContentRow extends Record<string, unknown> {
   score: string;
   chunk_text: string | null;
   lines_before: string | number | null;
+  verified: boolean;
 }
 interface MetadataRow extends Record<string, unknown> {
   document_id: string;
@@ -679,6 +686,9 @@ async function rankInSnapshot(
           buildContentStatement(scope, input.query, masked, after, fetch),
         ),
       );
+      if (rows.some((row) => !row.verified)) {
+        throw new CorruptContentError('search text does not match its body');
+      }
       items = rows.map((row) => ({
         documentId: row.document_id,
         versionId: row.version_id,

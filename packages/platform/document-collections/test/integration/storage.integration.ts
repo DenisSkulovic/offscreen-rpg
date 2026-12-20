@@ -414,3 +414,41 @@ test('DC-23 DC-75 concurrent edits of two documents sharing one stored body both
   );
   assert.equal(await contentCount(collectionId), 3);
 });
+
+test('DC-67 the same body in two collections is stored once per collection; an identical body in a later commit of one collection reuses its live text', async () => {
+  const body = prose('scoped');
+  const [one, two] = [await newCollection(), await newCollection()];
+  for (const id of [one, two]) {
+    committed(
+      await applyBatch(db, alice, {
+        collectionId: id,
+        operationId: op(),
+        baseEdition: await headOf(id),
+        changes: [createDoc('a.md', body)],
+      }),
+    );
+  }
+  const scopes = async () =>
+    (
+      await admin.query<{ scope_id: string }>(
+        'select scope_id from stored_text where digest = $1 and scope_id = any($2)',
+        [sha(body), [one, two]],
+      )
+    ).rows.map((row) => row.scope_id);
+  assert.deepEqual((await scopes()).sort(), [one, two].sort());
+
+  committed(
+    await applyBatch(db, alice, {
+      collectionId: one,
+      operationId: op(),
+      baseEdition: await headOf(one),
+      changes: [createDoc('b.md', body)],
+    }),
+  );
+  assert.equal((await scopes()).length, 2, 'the later commit stored nothing');
+  const versions = await admin.query<{ body_text_id: string }>(
+    'select distinct body_text_id from collection_document_version where collection_id = $1',
+    [one],
+  );
+  assert.equal(versions.rowCount, 1, 'both versions name the one live text');
+});

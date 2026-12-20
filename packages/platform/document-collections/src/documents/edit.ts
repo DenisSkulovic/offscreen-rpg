@@ -1,13 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { storedText } from '@offscreen/text-versioning/db';
-import {
-  prepareText,
-  putTexts,
-  liveTextsByDigest,
-} from '@offscreen/text-versioning/store';
 import { and, eq, inArray, isNull, max, sql } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
-import type { PreparedBody } from '../bodies.js';
 import {
   collectionDocument,
   collectionDocumentVersion,
@@ -35,7 +29,12 @@ import {
   type PreparedBatch,
   type PreparedChange,
 } from './changes.js';
-import { readBodies } from '../read-bodies.js';
+import {
+  bodyOf,
+  bodyTextIdOf,
+  storeBodies,
+  type PlannedBody,
+} from './store-bodies.js';
 import { ensureIndexed, pruneIndexed } from '../search/indexed-text.js';
 import { pathSetCollision, type PathCollision } from './path.js';
 
@@ -128,12 +127,6 @@ interface NewVersion {
   labels: string[];
   bodyDigest: string;
   bodyTextId?: string;
-}
-
-/** A body to store, with the stored text of the version it replaces (its delta base) when it has one. */
-interface PlannedBody {
-  body: PreparedBody;
-  baseTextId?: string;
 }
 
 type Plan =
@@ -332,60 +325,6 @@ export async function commitEdit(
   return readCommitted(tx, collectionId, edition, false);
 }
 
-/** A new version's stored body, which `storeBodies` has written before the version is. */
-function bodyTextIdOf(version: { bodyTextId: string | undefined }): string {
-  if (version.bodyTextId === undefined) {
-    throw new Error('Version body was not stored');
-  }
-  return version.bodyTextId;
-}
-
-/**
- * Stores each distinct new body as a text of the collection, reusing an identical live one,
- * and returns the stored-text id of every body by digest. The root lock is held. A body edited
- * from another is stored as a delta against it when the store's chain policy allows.
- */
-async function storeBodies(
-  tx: Tx,
-  collectionId: string,
-  bodies: readonly PlannedBody[],
-): Promise<Map<string, string>> {
-  const distinct = [...new Map(bodies.map((b) => [b.body.sha256, b])).values()];
-  const ids = await liveTextsByDigest(
-    tx,
-    collectionId,
-    distinct.map(({ body }) => body.sha256),
-  );
-  const fresh = distinct.filter(({ body }) => !ids.has(body.sha256));
-  const baseTexts = await readBodies(
-    tx,
-    collectionId,
-    fresh.flatMap(({ baseTextId }) =>
-      baseTextId === undefined ? [] : [baseTextId],
-    ),
-  );
-  const prepared = await Promise.all(
-    fresh.map(({ body, baseTextId }) => {
-      const baseText =
-        baseTextId === undefined ? undefined : baseTexts.get(baseTextId);
-      return prepareText(
-        body.text,
-        baseTextId === undefined || baseText === undefined
-          ? undefined
-          : { id: baseTextId, text: baseText },
-      );
-    }),
-  );
-  const put = await putTexts(tx, collectionId, prepared);
-  if (put.erased) {
-    throw new Error('Collection content is erased');
-  }
-  fresh.forEach(({ body }, index) => {
-    ids.set(body.sha256, put.ids[index] ?? '');
-  });
-  return ids;
-}
-
 /**
  * One update, rename or remove of an existing document and no edition title: the only batch
  * whose expected version is its whole precondition. A create, a restore or a title has no
@@ -399,13 +338,6 @@ function isSingleDocumentEdit(batch: PreparedBatch): boolean {
     (change?.kind === 'update' || change?.kind === 'remove')
   );
 }
-
-/** The join of a version to its body, a stored text of the version's own collection. */
-const bodyOf = (version: typeof collectionDocumentVersion) =>
-  and(
-    eq(storedText.scopeId, version.collectionId),
-    eq(storedText.id, version.bodyTextId),
-  );
 
 async function loadOpenVersions(
   tx: Tx,

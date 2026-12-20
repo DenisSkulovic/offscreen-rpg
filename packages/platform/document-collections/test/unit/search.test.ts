@@ -394,6 +394,7 @@ test('DC-50 a page gets a next cursor from the limit-th row; a limit over 100 re
     score: '0.1',
     chunk_text: 'a dragon',
     lines_before: '4',
+    verified: true,
   }));
   const fake = fakeDb([{ edition: 3 }], [[{ indexed: true }], [], rows]);
   const result = await searchDocuments(fake.db, ref, {

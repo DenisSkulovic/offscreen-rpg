@@ -933,6 +933,7 @@ async function refusedAcrossCollections(
   table: string,
   where: string,
   patch: Record<string, unknown>,
+  constraint: RegExp,
 ): Promise<void> {
   const client = new Client({ connectionString: must(fx).superUrl });
   await client.connect();
@@ -952,7 +953,7 @@ async function refusedAcrossCollections(
         );
         assert.match(
           String(Reflect.get(Object(error), 'constraint')),
-          /collection_id/,
+          constraint,
         );
         return true;
       },
@@ -988,15 +989,18 @@ test('DC-67 DC-69 a document version, search text or search chunk naming a body 
       path: 'copy.md',
       body_text_id: text,
     },
+    /body_text_id/,
   );
   await refusedAcrossCollections(
     'collection_search_text',
     `collection_id = '${a}'`,
     { text_id: text },
+    /text_id/,
   );
   await refusedAcrossCollections(
     'collection_search_chunk',
     `collection_id = '${a}'`,
     { text_id: text },
+    /text_id/,
   );
 });
