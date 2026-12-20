@@ -2,7 +2,6 @@
   "name": "@offscreen/text-versioning",
   "version": "0.0.0",
   "private": true,
-  "type": "module",
   "engines": {
     "node": ">=24.19.0 <25"
   },
@@ -10,6 +9,14 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./store": {
+      "types": "./dist/store/index.d.ts",
+      "default": "./dist/store/index.js"
+    },
+    "./db": {
+      "types": "./dist/store/tables.d.ts",
+      "default": "./dist/store/tables.js"
     }
   },
   "scripts": {
@@ -20,9 +27,12 @@
     "lint": "eslint . --max-warnings 0",
     "test:integration": "node --test --test-concurrency=1 test/integration/*.integration.mjs"
   },
+  "dependencies": {
+    "@offscreen/db": "workspace:*",
+    "drizzle-orm": "catalog:"
+  },
   "devDependencies": {
     "@offscreen/config": "workspace:*",
-    "@offscreen/db": "workspace:*",
     "@types/node": "catalog:",
     "pg": "8.23.0",
     "typescript": "catalog:"

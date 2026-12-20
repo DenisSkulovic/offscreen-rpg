@@ -16,7 +16,6 @@
   "packages/foundation/object-storage",
   "packages/foundation/observability",
   "packages/foundation/temporal-payloads",
-  "packages/foundation/text-versioning",
   "packages/platform/authn",
   "packages/platform/document-collections",
   "packages/web/design-system",

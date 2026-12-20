@@ -1,6 +1,6 @@
 {
-  "id": "31929d9e-077a-43a3-bd06-257d0223ff1c",
-  "prevId": "40aebab2-7c2d-40a1-b926-a18a19bfc7bd",
+  "id": "e4b56fdc-6979-4e1a-a642-44cc5d413d6d",
+  "prevId": "31929d9e-077a-43a3-bd06-257d0223ff1c",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -5205,6 +5205,214 @@
           "value": "(\"admin\".\"access_audit\".\"outcome\" = 'disclosure-authorized' and \"admin\".\"access_audit\".\"coverage\" = 'subject'\n          and \"admin\".\"access_audit\".\"subject_user_id\" is not null\n          and \"admin\".\"access_audit\".\"action\" in ('account.summary.read', 'account.usage.read'))\n        or (\"admin\".\"access_audit\".\"outcome\" = 'disclosure-authorized' and \"admin\".\"access_audit\".\"coverage\" = 'empty-list'\n          and \"admin\".\"access_audit\".\"subject_user_id\" is null and \"admin\".\"access_audit\".\"action\" = 'account.summary.read')\n        or (\"admin\".\"access_audit\".\"outcome\" = 'mutation-authorized' and \"admin\".\"access_audit\".\"coverage\" = 'subject'\n          and \"admin\".\"access_audit\".\"subject_user_id\" is not null and \"admin\".\"access_audit\".\"action\" = 'account.allowance.set')\n        or (\"admin\".\"access_audit\".\"outcome\" = 'denied' and \"admin\".\"access_audit\".\"coverage\" = 'denial'\n          and \"admin\".\"access_audit\".\"subject_user_id\" is null)"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.stored_text": {
+      "name": "stored_text",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "scope_id": {
+          "name": "scope_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "digest": {
+          "name": "digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "byte_length": {
+          "name": "byte_length",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "encoding": {
+          "name": "encoding",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "base_id": {
+          "name": "base_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "depth": {
+          "name": "depth",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "chain_bytes": {
+          "name": "chain_bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payload": {
+          "name": "payload",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "erased_at": {
+          "name": "erased_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "stored_text_base_idx": {
+          "name": "stored_text_base_idx",
+          "columns": [
+            {
+              "expression": "scope_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "base_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "base_id is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "stored_text_digest_idx": {
+          "name": "stored_text_digest_idx",
+          "columns": [
+            {
+              "expression": "scope_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "digest",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "erased_at is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "stored_text_scope_id_fkey": {
+          "name": "stored_text_scope_id_fkey",
+          "tableFrom": "stored_text",
+          "tableTo": "text_scope",
+          "columnsFrom": ["scope_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "stored_text_base_fkey": {
+          "name": "stored_text_base_fkey",
+          "tableFrom": "stored_text",
+          "tableTo": "stored_text",
+          "columnsFrom": ["scope_id", "base_id"],
+          "columnsTo": ["scope_id", "id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "stored_text_scope_id_id_key": {
+          "name": "stored_text_scope_id_id_key",
+          "nullsNotDistinct": false,
+          "columns": ["scope_id", "id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "stored_text_digest_check": {
+          "name": "stored_text_digest_check",
+          "value": "digest ~ '^[0-9a-f]{64}$'"
+        },
+        "stored_text_byte_length_check": {
+          "name": "stored_text_byte_length_check",
+          "value": "byte_length between 0 and 8388608"
+        },
+        "stored_text_encoding_check": {
+          "name": "stored_text_encoding_check",
+          "value": "encoding in ('raw', 'zstd', 'zstd-delta')"
+        },
+        "stored_text_depth_check": {
+          "name": "stored_text_depth_check",
+          "value": "depth between 0 and 32"
+        },
+        "stored_text_chain_bytes_check": {
+          "name": "stored_text_chain_bytes_check",
+          "value": "chain_bytes >= 0"
+        },
+        "stored_text_erased_payload_check": {
+          "name": "stored_text_erased_payload_check",
+          "value": "(payload is null) = (erased_at is not null)"
+        },
+        "stored_text_delta_base_check": {
+          "name": "stored_text_delta_base_check",
+          "value": "erased_at is not null or (encoding = 'zstd-delta') = (base_id is not null)"
+        },
+        "stored_text_root_depth_check": {
+          "name": "stored_text_root_depth_check",
+          "value": "erased_at is not null or base_id is not null or depth = 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.text_scope": {
+      "name": "text_scope",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "erased_at": {
+          "name": "erased_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },
