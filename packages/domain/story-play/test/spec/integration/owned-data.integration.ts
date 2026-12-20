@@ -432,9 +432,59 @@ async function refusedAcrossStories(
 }
 
 describe('scope integrity of the stored records', () => {
+  it('SP-205 a model call, tool call or workspace revision naming an attempt or step of another story, and an attempt keyed outside its step, are refused by the database', async () => {
+    // An attempt cannot be copied (its Usage operation is unique), so the key is read from the catalogue.
+    const keys = await h.rows<{ definition: string }>(
+      `SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint
+        WHERE conrelid = 'story_attempt'::regclass AND contype = 'f'`,
+    );
+    assert.ok(
+      keys.some((k) =>
+        k.definition.includes(
+          'FOREIGN KEY (story_id, step_id) REFERENCES story_step(story_id, id)',
+        ),
+      ),
+      JSON.stringify(keys),
+    );
+    const owner = await h.participant();
+    const a = await h.startedStory(owner, 2);
+    const b = await h.startedStory(owner, 2);
+    const theirs = await recordsOf(b.storyId);
+    const mine = await recordsOf(a.storyId);
+    const fresh = () => randomUUID();
+    const call = `attempt_id = '${mine.attempt_id}'`;
+    await refusedAcrossStories('story_model_call', call, {
+      id: fresh(),
+      attempt_id: theirs.attempt_id,
+      ordinal: 999,
+    });
+    await refusedAcrossStories('story_tool_call', call, {
+      effect_key: fresh(),
+      attempt_id: theirs.attempt_id,
+    });
+    // The other story's attempt gets a tool call of its own, so only the story key can refuse the revision.
+    const otherKey = fresh();
+    await h.db.execute(
+      sql.raw(
+        `INSERT INTO story_tool_call SELECT (jsonb_populate_record(NULL::story_tool_call, to_jsonb(t) || '${JSON.stringify({ story_id: b.storyId, attempt_id: theirs.attempt_id, effect_key: otherKey })}'::jsonb)).* FROM story_tool_call t WHERE ${call} LIMIT 1`,
+      ),
+    );
+    const revision = `step_id = '${mine.step_id}'`;
+    for (const patch of [
+      { path: fresh(), step_id: theirs.step_id },
+      {
+        path: fresh(),
+        attempt_id: theirs.attempt_id,
+        tool_call_key: otherKey,
+      },
+    ]) {
+      await refusedAcrossStories('story_workspace_revision', revision, patch);
+    }
+  });
+
   it(
-    'SP-205 a passage, model call, tool call or workspace revision naming a text, attempt or step of another story is refused by the database',
-    { todo: 'TP-03 adds the story keys' },
+    'SP-205 a passage, model call, tool call or workspace revision naming a text of another story is refused by the database, and a null text reference is admitted',
+    { todo: 'TP-03 T02 adds the scope-keyed text references' },
     async () => {
       const owner = await h.participant();
       const a = await h.startedStory(owner, 2);
@@ -448,49 +498,20 @@ describe('scope integrity of the stored records', () => {
       });
       const call = `attempt_id = '${mine.attempt_id}'`;
       for (const patch of [
-        { id: fresh(), attempt_id: theirs.attempt_id },
         { id: fresh(), input_text_id: theirs.text_id },
         { id: fresh(), result_text_id: theirs.text_id },
       ]) {
         await refusedAcrossStories('story_model_call', call, patch);
       }
-      for (const patch of [
-        { effect_key: fresh(), attempt_id: theirs.attempt_id },
-        { effect_key: fresh(), result_text_id: theirs.text_id },
-      ]) {
-        await refusedAcrossStories('story_tool_call', call, patch);
-      }
-      const revision = `step_id = '${mine.step_id}'`;
-      for (const patch of [
-        { path: fresh(), step_id: theirs.step_id },
-        { path: fresh(), attempt_id: theirs.attempt_id },
+      await refusedAcrossStories('story_tool_call', call, {
+        effect_key: fresh(),
+        result_text_id: theirs.text_id,
+      });
+      await refusedAcrossStories(
+        'story_workspace_revision',
+        `step_id = '${mine.step_id}'`,
         { path: fresh(), text_id: theirs.text_id },
-      ]) {
-        await refusedAcrossStories('story_workspace_revision', revision, patch);
-      }
-    },
-  );
-
-  it(
-    'SP-205 an attempt is keyed to its step within the story, and a null text reference is admitted',
-    { todo: 'TP-03 adds the story keys' },
-    async () => {
-      // An attempt cannot be copied (its Usage operation is unique), so the key is read from the catalogue.
-      const keys = await h.rows<{ definition: string }>(
-        `SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint
-          WHERE conrelid = 'story_attempt'::regclass AND contype = 'f'`,
       );
-      assert.ok(
-        keys.some((k) =>
-          k.definition.includes(
-            'FOREIGN KEY (story_id, step_id) REFERENCES story_step(story_id, id)',
-          ),
-        ),
-        JSON.stringify(keys),
-      );
-      const owner = await h.participant();
-      const { storyId } = await h.startedStory(owner, 1);
-      const mine = await recordsOf(storyId);
       await h.db.execute(
         sql.raw(
           `INSERT INTO story_model_call SELECT (jsonb_populate_record(NULL::story_model_call, to_jsonb(t) || '{"id": "${randomUUID()}", "result_text_id": null, "ordinal": 999}'::jsonb)).* FROM story_model_call t WHERE attempt_id = '${mine.attempt_id}' LIMIT 1`,

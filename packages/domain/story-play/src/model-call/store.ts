@@ -46,6 +46,7 @@ export async function record(deps: ModelCallDeps, input: ModelCallInput) {
       .insert(storyModelCall)
       .values({
         id: crypto.randomUUID(),
+        storyId: input.storyId,
         attemptId: input.attemptId,
         ordinal: input.ordinal,
         deadline: input.deadline.toISOString(),

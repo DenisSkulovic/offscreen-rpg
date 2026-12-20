@@ -45,6 +45,7 @@ async function insertRevision(
   const textId =
     change.text === undefined ? null : await putText(tx, storyId, change.text);
   await tx.insert(storyWorkspaceRevision).values({
+    storyId,
     stepId,
     path: change.path,
     revision: (last?.revision ?? 0) + 1,
@@ -83,6 +84,7 @@ async function writeChanges(
       throw new WorkspaceRefusal('too-many-files');
     }
     await tx.insert(storyToolCall).values({
+      storyId,
       attemptId,
       effectKey: call.effectKey,
       tool: call.tool,

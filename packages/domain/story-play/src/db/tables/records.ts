@@ -26,6 +26,7 @@ export const storyModelCall = pgTable(
   'story_model_call',
   {
     id: uuid('id').primaryKey(),
+    storyId: uuid('story_id').notNull(),
     attemptId: uuid('attempt_id').notNull(),
     ordinal: integer('ordinal').notNull(),
     deadline: ts('deadline').notNull(),
@@ -40,9 +41,9 @@ export const storyModelCall = pgTable(
   },
   (t) => [
     foreignKey({
-      name: 'story_model_call_attempt_id_fkey',
-      columns: [t.attemptId],
-      foreignColumns: [storyAttempt.id],
+      name: 'story_model_call_story_id_attempt_id_fkey',
+      columns: [t.storyId, t.attemptId],
+      foreignColumns: [storyAttempt.storyId, storyAttempt.id],
     }).onDelete('restrict'),
     foreignKey({
       name: 'story_model_call_input_text_id_fkey',
@@ -75,6 +76,7 @@ export const storyModelCall = pgTable(
 export const storyToolCall = pgTable(
   'story_tool_call',
   {
+    storyId: uuid('story_id').notNull(),
     attemptId: uuid('attempt_id').notNull(),
     effectKey: text('effect_key').notNull(),
     tool: text('tool').notNull(),
@@ -89,9 +91,9 @@ export const storyToolCall = pgTable(
       columns: [t.attemptId, t.effectKey],
     }),
     foreignKey({
-      name: 'story_tool_call_attempt_id_fkey',
-      columns: [t.attemptId],
-      foreignColumns: [storyAttempt.id],
+      name: 'story_tool_call_story_id_attempt_id_fkey',
+      columns: [t.storyId, t.attemptId],
+      foreignColumns: [storyAttempt.storyId, storyAttempt.id],
     }).onDelete('restrict'),
     foreignKey({
       name: 'story_tool_call_result_text_id_fkey',
@@ -111,6 +113,7 @@ export const storyToolCall = pgTable(
 export const storyWorkspaceRevision = pgTable(
   'story_workspace_revision',
   {
+    storyId: uuid('story_id').notNull(),
     stepId: uuid('step_id').notNull(),
     path: text('path').notNull(),
     revision: integer('revision').notNull(),
@@ -126,9 +129,14 @@ export const storyWorkspaceRevision = pgTable(
       columns: [t.stepId, t.path, t.revision],
     }),
     foreignKey({
-      name: 'story_workspace_revision_step_id_fkey',
-      columns: [t.stepId],
-      foreignColumns: [storyStep.id],
+      name: 'story_workspace_revision_story_id_step_id_fkey',
+      columns: [t.storyId, t.stepId],
+      foreignColumns: [storyStep.storyId, storyStep.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'story_workspace_revision_story_id_attempt_id_fkey',
+      columns: [t.storyId, t.attemptId],
+      foreignColumns: [storyAttempt.storyId, storyAttempt.id],
     }).onDelete('restrict'),
     foreignKey({
       name: 'story_workspace_revision_text_id_fkey',

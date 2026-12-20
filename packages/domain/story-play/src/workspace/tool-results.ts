@@ -78,6 +78,7 @@ export async function recordCall(
     await tx
       .insert(storyToolCall)
       .values({
+        storyId,
         attemptId,
         effectKey: call.effectKey,
         tool: call.toolName,

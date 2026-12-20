@@ -77,7 +77,7 @@ async function unusedResult(
     // SP-69: the delivered result is not used, so its tool calls are recorded as never invoked.
     await recordNotInvoked(
       deps.db,
-      input.attemptId,
+      { storyId: input.storyId, attemptId: input.attemptId },
       outcome.result.calls.map((call) => ({
         effectKey: `step-${String(input.ordinal)}:${call.toolCallId}`,
         tool: call.toolName,
