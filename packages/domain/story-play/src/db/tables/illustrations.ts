@@ -38,7 +38,6 @@ export const storyIllustration = pgTable(
     failure: text('failure'),
     submission: text('submission').notNull().default('unsent'),
     requestId: text('request_id'),
-    promptSha256: text('prompt_sha256'),
     objectKey: text('object_key'),
     contentType: text('content_type'),
     width: integer('width'),
@@ -70,10 +69,6 @@ export const storyIllustration = pgTable(
     check(
       'story_illustration_submission_check',
       inList('submission', ILLUSTRATION_SUBMISSIONS),
-    ),
-    check(
-      'story_illustration_prompt_sha256_check',
-      sql`prompt_sha256 is null or ${hex64('prompt_sha256')}`,
     ),
     check(
       'story_illustration_image_sha256_check',

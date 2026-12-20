@@ -7,6 +7,8 @@ import {
   financeTransaction,
   releaseAttempt,
 } from '@offscreen/usage/composition';
+import { reportOutcome } from '../model-call/settle.js';
+import { refusalOf } from './illustration-authorize.js';
 import { storyIllustration } from '../db/tables/illustrations.js';
 import { storyPassage } from '../db/tables/progression.js';
 import { ILLUSTRATION_SIZE } from '../illustration.js';
@@ -20,7 +22,7 @@ import {
   failIn,
   generatorOf,
   pollMsOf,
-  reportOutcome,
+  untilOf,
   settleAndFail,
   unknownOutcome,
   type IllustrationActivityDeps,
@@ -98,22 +100,37 @@ export async function pollStep(
   row: IllustrationRow,
 ): Promise<IllustrationStep> {
   const generator = await generatorOf(deps, row);
-  return generator === undefined || row.requestId === null
-    ? END
-    : { next: 'poll', requestId: row.requestId, pollMs: pollMsOf(generator) };
+  if (generator === undefined) {
+    // An accepted job nobody can read any more: it is not provable unsent, so its hold stays.
+    return holdAndFail(deps, row, 'no_generator');
+  }
+  return row.requestId === null
+    ? holdAndFail(deps, row, 'no_job')
+    : {
+        next: 'poll',
+        requestId: row.requestId,
+        pollMs: pollMsOf(generator),
+        untilMs: untilOf(row),
+      };
 }
 
-/** The job's submission is not provable as unsent: its hold stays, with the id when known (SP-213). */
+/**
+ * The job's outcome is not provable as unsent: its hold stays, with the id when known, and the
+ * illustration fails, so no record is left without a way to finish (SP-213).
+ */
 export async function holdAndFail(
   deps: IllustrationActivityDeps,
   row: IllustrationRow,
+  failure = 'submission_unknown',
 ): Promise<IllustrationStep> {
   const attempt = await attemptOf(deps.db, row);
   await settleAndFail(deps, row, {
     attemptId: attempt?.attemptId,
     outcome: unknownOutcome(row.requestId),
-    failure: 'submission_unknown',
-    submission: 'unknown',
+    failure,
+    ...(row.submission === 'accepted'
+      ? {}
+      : { submission: 'unknown' as const }),
   });
   return END;
 }
@@ -172,28 +189,80 @@ async function recordAccepted(
   }
 }
 
-/** The transition to `sending` is committed before anything is sent; a rerun finds it and sends nothing. */
-async function markSending(
+/**
+ * The transition to `sending` is committed before anything is sent, together with a fresh check
+ * of the requester, the story and the passage under the story's lock (SP-212); a rerun finds the
+ * transition and sends nothing. A refused job is released unsent and fails.
+ */
+async function gateSending(
   deps: IllustrationActivityDeps,
   row: IllustrationRow,
-  job: PreparedImageJob,
-): Promise<boolean> {
-  const sending = await deps.db
-    .update(storyIllustration)
-    .set({
-      submission: 'sending',
-      promptSha256: job.sha256,
-      updatedAt: deps.clock().toISOString(),
-    })
-    .where(
-      and(
-        eq(storyIllustration.id, row.id),
-        eq(storyIllustration.state, 'pending'),
-        eq(storyIllustration.submission, 'unsent'),
-      ),
-    )
-    .returning({ id: storyIllustration.id });
-  return sending.length > 0;
+  attemptId: string,
+): Promise<'sending' | 'taken' | 'refused'> {
+  const gate = committed(
+    await financeTransaction(deps.db, async (tx, fin) => {
+      await lockStoryRoot(tx, row.storyId);
+      const refusal = await refusalOf(tx, row);
+      if (refusal !== undefined) {
+        const released = await releaseAttempt(tx, fin, {
+          attemptId,
+          execution: executionOf(row.id),
+          notSent: true,
+        });
+        if (released.status !== 'released') {
+          throw new Error(`the release was refused: ${released.status}`);
+        }
+        await failIn({ tx, fin, deps }, row, refusal, 'not_sent');
+        return 'refused' as const;
+      }
+      const sending = await tx
+        .update(storyIllustration)
+        .set({
+          submission: 'sending',
+          updatedAt: deps.clock().toISOString(),
+        })
+        .where(
+          and(
+            eq(storyIllustration.id, row.id),
+            eq(storyIllustration.state, 'pending'),
+            eq(storyIllustration.submission, 'unsent'),
+          ),
+        )
+        .returning({ id: storyIllustration.id });
+      return sending.length > 0 ? ('sending' as const) : ('taken' as const);
+    }),
+    'the send gate',
+  );
+  if (gate === 'refused') {
+    await announce(deps, row.storyId);
+  }
+  return gate;
+}
+
+/** Sends the job once; what the provider answered decides the release, the hold or the polling. */
+async function send(
+  deps: IllustrationActivityDeps,
+  row: IllustrationRow,
+  prepared: { generator: ImageGenerator; job: PreparedImageJob },
+  attemptId: string,
+): Promise<IllustrationStep> {
+  const { generator, job } = prepared;
+  const outcome = await generator.submit(job, {
+    permit: () => true,
+    signal: Context.current().cancellationSignal,
+  });
+  if (outcome.kind === 'not_sent') {
+    return releaseUnsent(deps, row, attemptId, 'not_sent');
+  }
+  if (outcome.kind === 'unknown') {
+    return holdAndFail(deps, { ...row, requestId: outcome.requestId ?? null });
+  }
+  await recordAccepted(deps, row, attemptId, outcome.requestId);
+  return pollStep(deps, {
+    ...row,
+    submission: 'accepted',
+    requestId: outcome.requestId,
+  });
 }
 
 /** SP-213: the one submission of a job; anything not provably unsent keeps its hold. */
@@ -203,50 +272,19 @@ export async function submit(
 ): Promise<IllustrationStep> {
   const generator = await generatorOf(deps, row);
   const attempt = await attemptOf(deps.db, row);
-  if (generator === undefined || attempt?.state !== 'authorized') {
-    return END;
+  if (attempt?.state !== 'authorized') {
+    return holdAndFail(deps, row, 'no_attempt');
+  }
+  if (generator === undefined) {
+    return releaseUnsent(deps, row, attempt.attemptId, 'no_generator');
   }
   const job = prepare(generator, await promptOf(deps, row));
   if (job?.quoteMicrousd !== attempt.amountMicrousd) {
     return releaseUnsent(deps, row, attempt.attemptId, 'prompt_unavailable');
   }
-  if (!(await markSending(deps, row, job))) {
-    return holdAndFail(deps, row);
+  const gate = await gateSending(deps, row, attempt.attemptId);
+  if (gate !== 'sending') {
+    return gate === 'taken' ? holdAndFail(deps, row) : END;
   }
-  const outcome = await generator.submit(job, {
-    permit: () => true,
-    signal: Context.current().cancellationSignal,
-  });
-  if (outcome.kind === 'not_sent') {
-    return releaseUnsent(deps, row, attempt.attemptId, 'not_sent');
-  }
-  if (outcome.kind === 'unknown') {
-    return holdAndFail(deps, { ...row, requestId: outcome.requestId ?? null });
-  }
-  await recordAccepted(deps, row, attempt.attemptId, outcome.requestId);
-  return pollStep(deps, { ...row, requestId: outcome.requestId });
-}
-
-const STATUS_STEP = {
-  completed: 'completed',
-  failed: 'failed',
-  not_found: 'lost',
-  queued: 'waiting',
-  running: 'waiting',
-  unavailable: 'waiting',
-} as const;
-
-/** One status read of the job; a read that did not answer is waiting, bounded by the deadline. */
-export async function statusOf(
-  deps: IllustrationActivityDeps,
-  row: IllustrationRow | undefined,
-): Promise<'waiting' | 'completed' | 'failed' | 'lost'> {
-  const generator = row ? await generatorOf(deps, row) : undefined;
-  if (row?.state !== 'pending' || row.requestId === null || !generator) {
-    return 'lost';
-  }
-  const status = await generator.status(row.requestId, {
-    signal: Context.current().cancellationSignal,
-  });
-  return STATUS_STEP[status.kind];
+  return send(deps, row, { generator, job }, attempt.attemptId);
 }

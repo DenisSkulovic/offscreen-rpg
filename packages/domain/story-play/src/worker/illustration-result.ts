@@ -1,15 +1,17 @@
 // What a finished job tells: the cost to report, and the image when there is one to store.
+import { Context } from '@temporalio/activity';
 import type { ChargeEvidence, ImageGenerator } from '@offscreen/images';
 import type { Outcome } from '@offscreen/usage/composition';
 import {
   generatorOf,
   unknownOutcome,
   type IllustrationActivityDeps,
+  type IllustrationEnd,
+  type IllustrationStatus,
   type IllustrationRow,
 } from './illustration-job.js';
 
 export type ProviderImage = Parameters<ImageGenerator['acquire']>[0];
-export type End = 'completed' | 'failed' | 'timeout' | 'lost';
 
 const ZERO = /^0*(?:\.0*)?$/u;
 
@@ -76,43 +78,55 @@ async function resultOf(
   }
 }
 
-/** A failed job reports its own charge evidence; without it the outcome is unknown. */
-async function failureOf(
-  deps: IllustrationActivityDeps,
-  row: IllustrationRow,
-  requestId: string,
-  signal: AbortSignal,
-): Promise<Found> {
-  const status = await (
-    await generatorOf(deps, row)
-  )?.status(requestId, { signal });
-  return status?.kind === 'failed'
-    ? {
-        kind: 'failed',
-        outcome: outcomeOf(status.charge, true),
-        why: 'provider_failed',
-      }
-    : unknownFound(row, 'provider_failed');
-}
-
 export async function find(
   deps: IllustrationActivityDeps,
   row: IllustrationRow,
-  end: End,
+  end: IllustrationEnd,
   signal: AbortSignal,
 ): Promise<Found> {
   const { requestId } = row;
   if (requestId === null) {
     return unknownFound(row, 'no_job');
   }
-  switch (end) {
+  switch (end.kind) {
     case 'timeout':
       return unknownFound(row, 'deadline');
     case 'lost':
       return unknownFound(row, 'job_lost');
     case 'failed':
-      return failureOf(deps, row, requestId, signal);
+      // A failed job reports the charge evidence its status carried.
+      return {
+        kind: 'failed',
+        outcome: outcomeOf(end.charge, true),
+        why: 'provider_failed',
+      };
     case 'completed':
       return resultOf(deps, row, requestId, signal);
   }
 }
+
+/** One status read of the job; a read that did not answer is waiting, bounded by the deadline. A failure brings its charge evidence, which the last Activity reports. */
+export async function statusOf(
+  deps: IllustrationActivityDeps,
+  row: IllustrationRow | undefined,
+): Promise<IllustrationStatus> {
+  const generator = row ? await generatorOf(deps, row) : undefined;
+  if (row?.state !== 'pending' || row.requestId === null || !generator) {
+    return { kind: 'lost' };
+  }
+  const status = await generator.status(row.requestId, {
+    signal: Context.current().cancellationSignal,
+  });
+  if (status.kind === 'failed') {
+    return { kind: 'failed', charge: status.charge };
+  }
+  return { kind: STATUS_KIND[status.kind] };
+}
+
+const STATUS_KIND = {
+  completed: 'completed',
+  not_found: 'lost',
+  queued: 'waiting',
+  running: 'waiting',
+  unavailable: 'waiting',
+} as const;

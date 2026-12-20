@@ -80,7 +80,7 @@ export interface IllustrationImage {
 /**
  * SP-215: the image of a shown illustration, for an actor who can read the story now. A missing,
  * erased or foreign story, a removed member, a pending or failed illustration, another passage's
- * illustration and bytes that do not match their digest all answer `not_found` (SP-99).
+ * illustration and bytes that are missing or do not match their digest all answer `not_found` (SP-99).
  */
 export async function readIllustration(
   config: StoryPlayConfig,
@@ -124,7 +124,16 @@ export async function readIllustration(
   ) {
     return refuse('not_found');
   }
-  const bytes = await storage.get(shown.objectKey, shown.byteSize);
+  let bytes: Uint8Array;
+  try {
+    bytes = await storage.get(shown.objectKey, shown.byteSize);
+  } catch (error) {
+    console.error(
+      `story play: the stored image of illustration ${shown.id} could not be read`,
+      error,
+    );
+    return refuse('not_found');
+  }
   if (createHash('sha256').update(bytes).digest('hex') !== shown.imageSha256) {
     console.error(
       `story play: the stored image of illustration ${shown.id} does not match its digest`,

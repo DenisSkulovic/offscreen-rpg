@@ -187,7 +187,7 @@ const STORY_PLAY_TERMINAL_TABLES = [
 ] as const;
 
 const MIGRATION_JOURNAL_DIGEST =
-  '36d635c2d86707af629e14269678d3a1d5d2be97ab3c706e3427aa6ab79c4785';
+  '18a743940542fb988c67297eca508e7aaf534052ffb87b2b0c4477c14bd448ba';
 
 const fixturePath = path.resolve('test/fixtures/schema-baseline.json');
 
