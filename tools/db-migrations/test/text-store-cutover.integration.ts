@@ -7,7 +7,7 @@ import { createDatabase, readDatabaseConfig, type Db } from '@offscreen/db';
 import { digestOf } from '@offscreen/text-versioning';
 import { eraseScope, readTexts } from '@offscreen/text-versioning/store';
 import {
-  HISTORY,
+  historyCopy,
   NEW_ONLY,
   SEPARATOR,
   broken,
@@ -54,7 +54,7 @@ test('0027 migrates legacy data: every text reads back exactly, in its own scope
       createdAt.set(row.id, row.created_at);
     }
   });
-  await migrate(target, HISTORY);
+  await migrate(target, historyCopy('cutover-0026', {}));
   const opened = createDatabase(
     readDatabaseConfig({ DATABASE_URL: target.runtimeUrl, DB_POOL_MAX: '4' }),
     () => undefined,
@@ -412,7 +412,12 @@ async function aborts(
 // Stop cases of steps 4 and 6 and the data-seeded assertion cases of step 7.
 for (const c of dataCases(() => seed)) {
   test(`abort: ${c.check}`, async () => {
-    await aborts(c.name, c.violate, HISTORY, c.expected);
+    await aborts(
+      c.name,
+      c.violate,
+      historyCopy('cutover-0026', {}),
+      c.expected,
+    );
   });
 }
 

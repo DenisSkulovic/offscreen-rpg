@@ -29,6 +29,8 @@ import * as storyPlaySource from '@offscreen/story-play/db';
 import * as storiesSource from '@offscreen/stories/db';
 import * as textVersioning from '../src/registry/text-versioning.js';
 import * as textVersioningSource from '@offscreen/text-versioning/db';
+import * as modelExecution from '../src/registry/model-execution.js';
+import * as modelExecutionSource from '@offscreen/model-execution/db';
 import * as registry from '../src/registry/index.js';
 import {
   accountRelations as sourceAccountRelations,
@@ -135,7 +137,7 @@ const AUTH_RELATION_EXPORTS = [
   'accountRelations',
 ] as const;
 
-const MIGRATION_TERMINAL_TAG = '0029_story_attempt_recovery_order';
+const MIGRATION_TERMINAL_TAG = '0030_model_call_cutover';
 
 const TEXT_VERSIONING_TABLE_EXPORTS = ['textScope', 'storedText'] as const;
 
@@ -143,6 +145,10 @@ const TEXT_VERSIONING_TERMINAL_TABLES = [
   'public.stored_text',
   'public.text_scope',
 ] as const;
+
+const MODEL_EXECUTION_TABLE_EXPORTS = ['modelCall'] as const;
+
+const MODEL_EXECUTION_TERMINAL_TABLES = ['public.model_call'] as const;
 
 const STORIES_TABLE_EXPORTS = [
   'story',
@@ -166,7 +172,6 @@ const STORY_PLAY_TABLE_EXPORTS = [
   'storySetting',
   'storyStep',
   'storyAttempt',
-  'storyModelCall',
   'storyToolCall',
   'storyWorkspaceRevision',
   'storyDocumentClass',
@@ -178,7 +183,6 @@ const STORY_PLAY_TERMINAL_TABLES = [
   'public.story_choice',
   'public.story_document_class',
   'public.story_inspection_audit',
-  'public.story_model_call',
   'public.story_passage',
   'public.story_setting',
   'public.story_step',
@@ -187,7 +191,7 @@ const STORY_PLAY_TERMINAL_TABLES = [
 ] as const;
 
 const MIGRATION_JOURNAL_DIGEST =
-  '1ec628c4b2944f3011dcb2742f9a39442b340303ac8b13ca8790dec436c97f38';
+  '619a4a11b257ff607760dcb11fda49ce6a25e61b4160dfd4f6506cb77023e7e7';
 
 const fixturePath = path.resolve('test/fixtures/schema-baseline.json');
 
@@ -317,6 +321,7 @@ const partitions = [
   stories,
   storyPlay,
   textVersioning,
+  modelExecution,
 ];
 
 test('actual explicit registry and root exports match rolling terminal identity', () => {
@@ -349,6 +354,7 @@ test('duplicate, omitted, unexpected and shadowed table exports are refused', ()
         stories,
         storyPlay,
         textVersioning,
+        modelExecution,
       ],
       registry,
       expected,
@@ -367,6 +373,7 @@ test('duplicate, omitted, unexpected and shadowed table exports are refused', ()
         stories,
         storyPlay,
         textVersioning,
+        modelExecution,
       ],
       withoutRootUser,
       expected,
@@ -623,6 +630,26 @@ test('text-versioning registry partition exposes exactly the two store tables by
   );
 });
 
+test('model-execution registry partition exposes exactly the model_call table by object identity', () => {
+  const partitionTables = collectTables(modelExecution);
+  assert.deepEqual(
+    [...partitionTables.keys()].sort(),
+    [...MODEL_EXECUTION_TABLE_EXPORTS].sort(),
+  );
+  for (const name of MODEL_EXECUTION_TABLE_EXPORTS) {
+    assert.equal(modelExecution[name], modelExecutionSource[name]);
+    assert.equal(registry[name], modelExecutionSource[name]);
+  }
+  const qualified = [...partitionTables.values()].map((table) => {
+    const cfg = getTableConfig(table);
+    return `${cfg.schema ?? 'public'}.${cfg.name}`;
+  });
+  assert.deepEqual(
+    [...qualified].sort(),
+    [...MODEL_EXECUTION_TERMINAL_TABLES].sort(),
+  );
+});
+
 test('migration journal on this branch is unchanged', () => {
   const journalPath = path.resolve(
     '../../packages/foundation/db/migrations/meta/_journal.json',
@@ -631,7 +658,7 @@ test('migration journal on this branch is unchanged', () => {
   const digest = createHash('sha256').update(journalText).digest('hex');
   assert.equal(digest, MIGRATION_JOURNAL_DIGEST);
   const journal = parseJournal(journalText);
-  assert.equal(journal.length, 30);
+  assert.equal(journal.length, 31);
   assert.equal(journal.at(-1)?.tag, MIGRATION_TERMINAL_TAG);
 });
 

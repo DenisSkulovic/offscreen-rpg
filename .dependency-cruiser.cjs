@@ -283,9 +283,12 @@ module.exports = {
     {
       name: 'usage-composition-importers',
       comment:
-        '@offscreen/usage/composition is imported only by story-play and by Usage itself, tests included.',
+        '@offscreen/usage/composition is imported only by story-play, model-execution and by Usage itself, tests included.',
       severity: 'error',
-      from: { pathNot: '^packages/(domain/story-play|commerce/usage)/' },
+      from: {
+        pathNot:
+          '^packages/(domain/story-play|ai/model-execution|commerce/usage)/',
+      },
       to: {
         path: '^packages/commerce/usage/dist/src/composition/index\\.js$',
       },

@@ -21,7 +21,6 @@ export {
   TOOL_CALL_STATES,
   storyDocumentClass,
   storyInspectionAudit,
-  storyModelCall,
   storyToolCall,
   storyWorkspaceRevision,
 } from './records.js';

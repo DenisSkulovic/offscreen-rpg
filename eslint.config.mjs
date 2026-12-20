@@ -639,8 +639,8 @@ export default ts.config(
     },
   },
   {
-    files: ['packages/domain/story-play/src/**/*.ts'],
-    ignores: ['packages/domain/story-play/src/model-call/settle.ts'],
+    files: ['packages/ai/model-execution/src/**/*.ts'],
+    ignores: ['packages/ai/model-execution/src/settle.ts'],
     rules: {
       '@typescript-eslint/no-restricted-imports': [
         'error',
@@ -650,7 +650,7 @@ export default ts.config(
               name: '@offscreen/usage/composition',
               importNames: ['settleAttempt'],
               message:
-                'Only model-call/settle.ts (transaction B) may import settleAttempt.',
+                'Only settle.ts (transaction B and the early report) may import settleAttempt.',
             },
           ],
         },

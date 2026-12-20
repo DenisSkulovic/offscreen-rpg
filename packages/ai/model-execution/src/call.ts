@@ -1,22 +1,21 @@
 import { createHash } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import type { PreparedWire } from '@offscreen/models/execution';
-import { StoryErased } from '../text.js';
-import { storyModelCall } from '../db/tables/records.js';
-import { resolveAccepted, settle } from './settle.js';
-import { loadRow, record } from './store.js';
+import { modelCall } from './db/tables.js';
+import { earlyReports, resolveAccepted, settle } from './settle.js';
+import { assertScope, loadRow, record } from './store.js';
 import { authorize, release, reserve, workLimit } from './transitions.js';
 import {
   attemptOf,
   keyOf,
+  ScopeErased,
+  ScopeMismatch,
   type Call,
   type ModelCallDeps,
   type ModelCallInput,
   type ModelCallResult,
   type Row,
 } from './types.js';
-
-export * from './types.js';
 
 /**
  * Recovery reads the call's row and Usage's record and sends nothing. A call that may
@@ -30,37 +29,36 @@ async function recover(
   if (row === undefined) {
     return { kind: 'held' };
   }
-  switch (row.state) {
-    case 'accepted':
-      return resolveAccepted({ deps, input, row });
-    case 'settled':
-      return { kind: 'failed', reason: 'model_failure' };
-    case 'released':
-      return { kind: 'released' };
-    default:
-      return { kind: 'held' };
+  if (row.state === 'accepted') {
+    return resolveAccepted({ deps, input, row });
   }
+  if (row.state === 'settled') {
+    return { kind: 'failed', reason: 'model_failure' };
+  }
+  return row.state === 'released' ? { kind: 'released' } : { kind: 'held' };
 }
 
-/** The row to run: recorded first, or reset for another try of a call proven unsent. */
+/** The row to run: recorded first, or reset for another try of a call proven unsent (MEX-10). */
 async function rowToRun(deps: ModelCallDeps, input: ModelCallInput) {
   const row = await loadRow(deps.db, input);
   if (row === undefined) {
     return deps.clock() >= input.deadline ? undefined : record(deps, input);
   }
+  if (row.scopeId !== input.scope.id) {
+    // Another run bound the operation to its scope after the first check (MEX-3).
+    throw new ScopeMismatch(input.operationId);
+  }
   if (row.state !== 'released') {
     return row;
   }
   const [reset] = await deps.db
-    .update(storyModelCall)
+    .update(modelCall)
     .set({
       state: 'recorded',
-      reservationKey: keyOf(input, attemptOf(row.reservationKey) + 1),
-      physicalAttemptKey: null,
+      reservationKey: keyOf(row.id, attemptOf(row.reservationKey) + 1),
+      usageAttemptId: null,
     })
-    .where(
-      and(eq(storyModelCall.id, row.id), eq(storyModelCall.state, 'released')),
-    )
+    .where(and(eq(modelCall.id, row.id), eq(modelCall.state, 'released')))
     .returning();
   return reset ?? loadRow(deps.db, input);
 }
@@ -68,13 +66,14 @@ async function rowToRun(deps: ModelCallDeps, input: ModelCallInput) {
 const digestOfBytes = (bytes: Uint8Array) =>
   createHash('sha256').update(bytes).digest('hex');
 
-/** Sends once under one permit that matches the exact wire, then settles. */
+/** Sends once under one permit that matches the exact wire, then settles (MEX-8). */
 async function send(
   call: Call,
   usageAttemptId: string,
   wire: PreparedWire,
 ): Promise<ModelCallResult> {
   const { deps, input, row } = call;
+  const early = earlyReports(deps.db, usageAttemptId);
   let permit = true;
   const outcome = await deps.invoker.invoke(input.request, {
     deadlineAt: Date.parse(row.deadline),
@@ -83,7 +82,9 @@ async function send(
       permit = false;
       return allowed;
     },
+    onEffectId: early.onEffectId,
   });
+  await early.settled();
   if (!outcome.possiblySent) {
     // Models proved nothing was sent, so Usage releases the authorized reservation (USG-21).
     return (await release(call, usageAttemptId, 'authorized'))
@@ -99,7 +100,7 @@ async function send(
   return settled === 'changed' ? recover(deps, input) : settled;
 }
 
-/** A stable wire, or none: the request is serialized twice and must give identical bytes. */
+/** A stable wire, or none: the request is serialized twice and must give identical bytes (MEX-4). */
 async function stableWire(call: Call) {
   const { invoker } = call.deps;
   const wire = await invoker.prepareWire(call.input.request);
@@ -107,7 +108,7 @@ async function stableWire(call: Call) {
   return wire.sha256 === again.sha256 ? wire : undefined;
 }
 
-/** A call that reached its cutoff or was cancelled before its send is released, never sent. */
+/** A call that reached its cutoff or was cancelled before its send is released, never sent (MEX-9). */
 async function stopBeforeSend(
   call: Call,
   usageAttemptId: string,
@@ -124,6 +125,31 @@ async function stopBeforeSend(
     : { kind: 'held' };
 }
 
+/** What the authorization allows: the one send, or the stop it says (MEX-6, MEX-8). */
+function afterAuthorization(
+  call: Call,
+  usageAttemptId: string,
+  wire: PreparedWire,
+  granted: Awaited<ReturnType<typeof authorize>>,
+): Promise<ModelCallResult> | ModelCallResult {
+  switch (granted.kind) {
+    case 'revoked':
+      return { kind: 'failed', reason: 'cancelled' };
+    case 'refused':
+      return refusal(granted.reason);
+    case 'unknown':
+    case 'unreleased':
+      return { kind: 'held' };
+    case 'authorized':
+      return send(call, usageAttemptId, wire);
+  }
+}
+
+const refusal = (reason: string): ModelCallResult =>
+  reason === 'attempts_exhausted' || reason === 'envelope_exceeded'
+    ? workLimit(reason)
+    : { kind: 'released' };
+
 /** Reserves, authorizes once and sends once; every stop before the send leaves the call unsent. */
 async function dispatch(call: Call): Promise<ModelCallResult> {
   const wire = await stableWire(call);
@@ -139,32 +165,30 @@ async function dispatch(call: Call): Promise<ModelCallResult> {
   if (stopped !== undefined) {
     return stopped;
   }
-  const granted = await authorize(call, usageAttemptId);
-  if (granted.kind === 'refused') {
-    return granted.reason === 'attempts_exhausted' ||
-      granted.reason === 'envelope_exceeded'
-      ? workLimit(granted.reason)
-      : { kind: 'released' };
-  }
-  return granted.kind === 'unknown'
-    ? { kind: 'held' }
-    : send(call, usageAttemptId, wire);
+  return afterAuthorization(
+    call,
+    usageAttemptId,
+    wire,
+    await authorize(call, usageAttemptId),
+  );
 }
 
 const sendable = (row: Row) =>
   row.state === 'recorded' || row.state === 'reserved';
 
-/** Sends the call once, or resolves it from its record; see `types.ts` for the states. */
+/** Sends the call once, or resolves it from its record; see `db/tables.ts` for the states (MEX-1). */
 export async function runModelCall(
   deps: ModelCallDeps,
   input: ModelCallInput,
 ): Promise<ModelCallResult> {
+  // Before any lock, write, read of text or send (MEX-3).
+  await assertScope(deps.db, input.operationId, input.scope.id);
   let row;
   try {
     row = await rowToRun(deps, input);
   } catch (error) {
-    if (error instanceof StoryErased) {
-      // The input could not be stored, so the call is not sent (SP-204).
+    if (error instanceof ScopeErased) {
+      // The input could not be stored, so the call is not sent (MEX-2).
       return { kind: 'failed', reason: 'cancelled' };
     }
     throw error;

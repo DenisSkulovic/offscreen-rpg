@@ -4,7 +4,6 @@ export {
   storySetting,
   storyStep,
   storyAttempt,
-  storyModelCall,
   storyToolCall,
   storyWorkspaceRevision,
   storyDocumentClass,

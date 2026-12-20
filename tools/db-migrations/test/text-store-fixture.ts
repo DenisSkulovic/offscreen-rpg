@@ -152,14 +152,25 @@ export async function legacy(
   });
 }
 
-/** A copy of the history in a scratch folder, optionally without 0027 and with 0027 rewritten. */
+/**
+ * A copy of the history in a scratch folder, optionally without 0027 and with 0027 rewritten. It stops at
+ * `through` (default: the text-store cutover); later migrations are other cutovers with their own suites.
+ */
 export function historyCopy(
   name: string,
-  options: { without0027?: boolean; patch?: (sql: string) => string },
+  options: {
+    without0027?: boolean;
+    patch?: (sql: string) => string;
+    through?: string;
+  },
 ): string {
   const folder = path.join(scratch, name);
   mkdirSync(path.join(folder, 'meta'), { recursive: true });
-  for (const file of readdirSync(HISTORY).filter((f) => f.endsWith('.sql'))) {
+  const through = options.through ?? MIGRATION;
+  const upToCutover = (file: string) => file <= through;
+  for (const file of readdirSync(HISTORY).filter(
+    (f) => f.endsWith('.sql') && upToCutover(f),
+  )) {
     if (file === MIGRATION && options.without0027) {
       continue;
     }
@@ -181,13 +192,12 @@ export function historyCopy(
   const entries: unknown[] = journal.entries;
   const kept: unknown[] = entries.filter(
     (entry: unknown) =>
-      !(
-        options.without0027 &&
-        typeof entry === 'object' &&
-        entry !== null &&
-        'tag' in entry &&
-        entry.tag === MIGRATION.slice(0, -4)
-      ),
+      typeof entry === 'object' &&
+      entry !== null &&
+      'tag' in entry &&
+      typeof entry.tag === 'string' &&
+      upToCutover(`${entry.tag}.sql`) &&
+      !(options.without0027 && entry.tag === MIGRATION.slice(0, -4)),
   );
   writeFileSync(
     path.join(folder, 'meta', '_journal.json'),

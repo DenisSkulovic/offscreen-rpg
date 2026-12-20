@@ -1,5 +1,5 @@
 import type { StepInvoker } from '@offscreen/models/execution';
-import type { ModelCallInput } from '../model-call/call.js';
+import type { ModelCallInput } from '@offscreen/model-execution';
 import type { StoryPlayConfig } from '../commands/shared.js';
 import type { AttemptContext } from './context.js';
 

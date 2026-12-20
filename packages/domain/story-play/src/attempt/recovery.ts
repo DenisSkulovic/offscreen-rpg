@@ -7,7 +7,8 @@ import {
 import { publishStep } from '../publication/publish-step.js';
 import { failAttempt, holdAttempt } from './close.js';
 import { readAttempt } from './context.js';
-import { allCallsKnown, everyCallAccepted } from './recovery-calls.js';
+import { everyCallAccepted } from '@offscreen/model-execution';
+import { allCallsKnown } from './recovery-calls.js';
 
 /** The longest an attempt's Workflow runs; the engine not knowing a run after this is its answer (SP-111). */
 export const ATTEMPT_RUN_TIMEOUT_MS = 24 * 60 * 60 * 1000;
@@ -94,7 +95,10 @@ async function recoverSealed(run: RecoveryRun, row: AttemptRow) {
  */
 async function resumeResolvedHold(run: RecoveryRun, row: AttemptRow) {
   const { config } = run;
-  if (row.state !== 'held' || !(await everyCallAccepted(config.db, row.id))) {
+  if (
+    row.state !== 'held' ||
+    !(await everyCallAccepted(config.db, row.operationId))
+  ) {
     return false;
   }
   const resumed = await config.db

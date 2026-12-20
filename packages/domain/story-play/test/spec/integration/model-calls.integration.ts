@@ -110,6 +110,36 @@ describe('the guarded model call', () => {
     );
   });
 
+  it('SP-58 SP-59 a call is a model_call row of the attempt operation, and Story Play keeps no call table of its own', async () => {
+    const owner = await h.participant();
+    const { attemptId } = await begin(h, owner);
+    const storyteller = h.storyteller(submitting({}));
+    await h.runAttempt(attemptId, storyteller);
+    const calls = await h.rows<{ state: string; ordinal: number }>(
+      `select c.state, c.ordinal from model_call c
+         join story_attempt a on a.operation_id = c.operation_id
+        where a.id = $1 order by c.ordinal`,
+      [attemptId],
+    );
+    assert.equal(calls.length, storyteller.requests.length);
+    assert.ok(calls.every((c) => c.state === 'accepted'));
+    const [foreign] = await h.rows<{ n: string }>(
+      `select count(*)::text as n from model_call c
+         join story_attempt a on a.operation_id = c.operation_id
+        where a.id = $1 and c.scope_id <> a.story_id`,
+      [attemptId],
+    );
+    assert.equal(
+      foreign?.n,
+      '0',
+      'SP-205: a call is in its attempt story scope',
+    );
+    const [legacy] = await h.rows<{ name: string | null }>(
+      `select to_regclass('story_model_call')::text as name`,
+    );
+    assert.equal(legacy?.name, null);
+  });
+
   it('SP-58 SP-67 a call proven unsent is released, and the next try sends it exactly once', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);

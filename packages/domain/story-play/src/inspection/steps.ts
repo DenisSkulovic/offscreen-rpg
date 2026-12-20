@@ -1,6 +1,7 @@
 import { asc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Executor } from '@offscreen/db';
+import { modelCall } from '@offscreen/model-execution/db';
 import { readOperation } from '@offscreen/usage/composition';
 import {
   contentState,
@@ -15,7 +16,6 @@ import {
   storyStep,
 } from '../db/tables/progression.js';
 import {
-  storyModelCall,
   storyToolCall,
   storyWorkspaceRevision,
   TOOL_CALL_STATES,
@@ -113,13 +113,8 @@ async function withExpense(
   );
 }
 
-async function loadRecords(db: Executor, storyId: string) {
-  const steps = await db
-    .select()
-    .from(storyStep)
-    .where(eq(storyStep.storyId, storyId))
-    .orderBy(asc(storyStep.base));
-  const stepIds = steps.map((s) => s.id);
+/** The steps' attempts with their expense, and the model calls of those attempts (through the attempt's operation). */
+async function loadAttemptRecords(db: Executor, stepIds: string[]) {
   const attemptRows = await db
     .select()
     .from(storyAttempt)
@@ -128,10 +123,30 @@ async function loadRecords(db: Executor, storyId: string) {
   const attempts = await withExpense(db, attemptRows);
   const attemptIds = attemptRows.map((a) => a.id);
   const calls = await db
+    .select({
+      attemptId: storyAttempt.id,
+      inputTextId: modelCall.inputTextId,
+      resultTextId: modelCall.resultTextId,
+    })
+    .from(modelCall)
+    .innerJoin(
+      storyAttempt,
+      eq(storyAttempt.operationId, modelCall.operationId),
+    )
+    .where(inArray(storyAttempt.id, attemptIds))
+    .orderBy(asc(modelCall.ordinal));
+  return { attempts, calls };
+}
+
+async function loadRecords(db: Executor, storyId: string) {
+  const steps = await db
     .select()
-    .from(storyModelCall)
-    .where(inArray(storyModelCall.attemptId, attemptIds))
-    .orderBy(asc(storyModelCall.ordinal));
+    .from(storyStep)
+    .where(eq(storyStep.storyId, storyId))
+    .orderBy(asc(storyStep.base));
+  const stepIds = steps.map((s) => s.id);
+  const { attempts, calls } = await loadAttemptRecords(db, stepIds);
+  const attemptIds = attempts.map((a) => a.attempt.id);
   const tools = await db
     .select()
     .from(storyToolCall)

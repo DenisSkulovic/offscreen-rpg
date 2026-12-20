@@ -134,13 +134,13 @@ async function installFaultTriggers(env: DriverEnvironment): Promise<void> {
   await env.sql(
     `create or replace function harness_fault_fires() returns trigger language plpgsql as
        $$ begin
-            if tg_table_name = 'story_model_call' then
+            if tg_table_name = 'model_call' then
               if exists (select 1 from harness_fault where kind = 'record_input_fails' and call = new.ordinal) then
                 raise exception 'injected failure: recording the input';
               end if;
             elsif tg_table_name = 'story_tool_call' then
               if exists (select 1 from harness_fault where kind = 'tool_unknown'
-                  and call = (select count(*) from story_model_call where attempt_id = new.attempt_id)) then
+                  and call = (select count(*) from model_call c join story_attempt a on a.operation_id = c.operation_id where a.id = new.attempt_id)) then
                 raise exception 'injected failure: recording the tool result';
               end if;
             elsif exists (select 1 from harness_fault where kind in ('before_publish_commit', 'after_seal')) then
@@ -149,11 +149,9 @@ async function installFaultTriggers(env: DriverEnvironment): Promise<void> {
             return new;
           end $$`,
   );
+  await env.sql(`drop trigger if exists harness_record_input on model_call`);
   await env.sql(
-    `drop trigger if exists harness_record_input on story_model_call`,
-  );
-  await env.sql(
-    `create trigger harness_record_input before insert on story_model_call
+    `create trigger harness_record_input before insert on model_call
        for each row execute function harness_fault_fires()`,
   );
   await env.sql(
@@ -211,6 +209,7 @@ export function createDriver(env: DriverEnvironment) {
     cancel: () => void,
   ): Pick<StepInvoker, 'prepareWire' | 'invoke'> {
     let unsentProven = false;
+    let injected = false;
     return {
       async prepareWire(request) {
         if (unsentProven) {
@@ -220,6 +219,14 @@ export function createDriver(env: DriverEnvironment) {
         const index = register(state, wire.bytes);
         if (fault?.at === 'before_send' && fault.call === index + 1) {
           throw new FaultInjected(fault);
+        }
+        if (
+          fault?.at === 'before_authorize' &&
+          fault.call === index + 1 &&
+          !injected
+        ) {
+          injected = true;
+          await fault.run();
         }
         return wire;
       },

@@ -5,11 +5,9 @@ import {
   foreignKey,
   index,
   integer,
-  jsonb,
   pgTable,
   primaryKey,
   text,
-  unique,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { collectionDocument } from '@offscreen/document-collections/db';
@@ -20,57 +18,6 @@ import { storyAttempt, storyStep } from './progression.js';
 
 export const TOOL_CALL_STATES = ['applied', 'not_invoked', 'unknown'] as const;
 export const DOCUMENT_CLASSES = ['spoiler_sensitive', 'ordinary'] as const;
-
-/** One model call of an attempt (the generation-step call record). */
-export const storyModelCall = pgTable(
-  'story_model_call',
-  {
-    id: uuid('id').primaryKey(),
-    storyId: uuid('story_id').notNull(),
-    attemptId: uuid('attempt_id').notNull(),
-    ordinal: integer('ordinal').notNull(),
-    deadline: ts('deadline').notNull(),
-    inputTextId: uuid('input_text_id').notNull(),
-    reservationKey: text('reservation_key').notNull(),
-    physicalAttemptKey: text('physical_attempt_key'),
-    state: text('state').notNull(),
-    resultTextId: uuid('result_text_id'),
-    resultDigest: text('result_digest'),
-    evidence: jsonb('evidence'),
-    createdAt: ts('created_at').notNull().defaultNow(),
-  },
-  (t) => [
-    foreignKey({
-      name: 'story_model_call_story_id_attempt_id_fkey',
-      columns: [t.storyId, t.attemptId],
-      foreignColumns: [storyAttempt.storyId, storyAttempt.id],
-    }).onDelete('restrict'),
-    foreignKey({
-      name: 'story_model_call_story_id_input_text_id_fkey',
-      columns: [t.storyId, t.inputTextId],
-      foreignColumns: [storedText.scopeId, storedText.id],
-    }).onDelete('restrict'),
-    foreignKey({
-      name: 'story_model_call_story_id_result_text_id_fkey',
-      columns: [t.storyId, t.resultTextId],
-      foreignColumns: [storedText.scopeId, storedText.id],
-    }).onDelete('restrict'),
-    unique('story_model_call_attempt_id_ordinal_key').on(
-      t.attemptId,
-      t.ordinal,
-    ),
-    index('story_model_call_attempt_id_state_idx').on(t.attemptId, t.state),
-    check('story_model_call_ordinal_check', sql`ordinal >= 1`),
-    check(
-      'story_model_call_state_check',
-      sql`char_length(state) between 1 and 64`,
-    ),
-    check(
-      'story_model_call_result_digest_check',
-      sql`result_digest is null or result_digest ~ '^[0-9a-f]{64}$'`,
-    ),
-  ],
-);
 
 /** One tool call of an attempt, identified by its effect key. */
 export const storyToolCall = pgTable(
