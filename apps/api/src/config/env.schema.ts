@@ -91,7 +91,6 @@ const storySchema = z
   .superRefine((env, context) => {
     if (
       env.WRITER_ROUTES.scripted !== undefined &&
-      env.OFFSCREEN_DEPLOYMENT !== undefined &&
       env.OFFSCREEN_DEPLOYMENT !== 'development-poc'
     ) {
       context.addIssue({ code: 'custom', path: ['WRITER_ROUTES'] });

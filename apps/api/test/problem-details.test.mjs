@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { HttpException, NotFoundException } from '@nestjs/common';
 import { createAuth } from '@offscreen/authn';
@@ -250,6 +251,44 @@ test('API-6 API-7 story configuration is absent or complete and reports names on
       (error) =>
         error.message.includes('Invalid API configuration') &&
         !error.message.includes('secret-canary'),
+    );
+  }
+});
+
+test('API-7 SP-122 a scripted writer route is accepted only in the development deployment', () => {
+  const route = JSON.parse(
+    readFileSync(
+      new URL(
+        '../../../infra/development/scripted-route.json',
+        import.meta.url,
+      ),
+      'utf8',
+    ),
+  );
+  const env = {
+    STARTER_CONTENT_DIR: '/srv/starter',
+    TEMPORAL_ADDRESS: '127.0.0.1:7233',
+    TEMPORAL_NAMESPACE: 'default',
+    TEMPORAL_TASK_QUEUE: 'story',
+    PAYLOAD_CODEC_KEYS: JSON.stringify({
+      current: { id: 'k', key: Buffer.alloc(32, 1).toString('base64url') },
+      previous: [],
+    }),
+    WRITER_ROUTES: JSON.stringify({ scripted: route }),
+    REDIS_URL: 'redis://cache:secret-canary@127.0.0.1:6379',
+    OBJECT_STORAGE_BUCKET: 'bucket',
+    OBJECT_STORAGE_REGION: 'us-east-1',
+    OBJECT_STORAGE_ENDPOINT: 'http://127.0.0.1:9',
+    OBJECT_STORAGE_ACCESS_KEY_ID: 'a',
+    OBJECT_STORAGE_SECRET_ACCESS_KEY: 'b',
+  };
+  assert.ok(
+    readStoryConfig({ ...env, OFFSCREEN_DEPLOYMENT: 'development-poc' }),
+  );
+  for (const deployment of [undefined, 'staging', 'production']) {
+    assert.throws(
+      () => readStoryConfig({ ...env, OFFSCREEN_DEPLOYMENT: deployment }),
+      /Invalid API configuration: WRITER_ROUTES, OFFSCREEN_DEPLOYMENT/,
     );
   }
 });

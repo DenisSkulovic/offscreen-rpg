@@ -4,7 +4,11 @@ import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { choosePrepared, startAndOpen } from '../fixtures/first-story';
+import {
+  choosePrepared,
+  PREPARED_OPENING_TITLE,
+  startAndOpen,
+} from '../fixtures/first-story';
 import { expect, test } from '../fixtures/test';
 import {
   freePort,
@@ -44,7 +48,7 @@ async function environment(
           apiPort: 0,
           workerHealthPort: 0,
           databaseUrl: 'postgres://nobody:nothing@127.0.0.1:9/none',
-          redisUrl: 'redis://127.0.0.1:9',
+          redisUrl: 'redis://gating:gating-secret@127.0.0.1:9',
           objectStorage: {
             endpoint: 'http://127.0.0.1:9',
             bucket: 'none',
@@ -142,7 +146,7 @@ for (const deployment of [undefined, 'staging', 'production']) {
       expect(output).toMatch(REFUSAL[entry]);
     });
   }
-  test(`the release API refuses the story archive with deployment ${deployment ?? 'unset'}`, async ({
+  test(`the release API refuses a scripted writer route with deployment ${deployment ?? 'unset'}`, async ({
     stack,
   }, info) => {
     const { status, output } = await boot(
@@ -194,7 +198,9 @@ test('the release stack has no inspection routes or panels, and the story still 
     page.getByRole('checkbox', { name: 'Inspect (developer)' }),
   ).toHaveCount(0);
   await startAndOpen(page);
-  await expect(page.getByRole('heading', { name: 'Passage 1' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 2, name: PREPARED_OPENING_TITLE }),
+  ).toBeVisible();
 
   const storyId = must(
     new URL(page.url()).pathname.split('/').at(-1),

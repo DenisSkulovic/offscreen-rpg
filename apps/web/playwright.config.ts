@@ -29,7 +29,7 @@ export default defineConfig({
     {
       name: 'desktop',
       use: { ...devices['Desktop Chrome'] },
-      grepInvert: /@narrow/,
+      grepInvert: /@narrow|@quiet/,
     },
     {
       name: 'narrow',
@@ -38,6 +38,14 @@ export default defineConfig({
         viewport: { width: 320, height: 720 },
       },
       grep: /@narrow/,
+    },
+    {
+      // A case that counts the shared stack's model calls runs after every other case has finished,
+      // so no other worker's story can add a call to the count.
+      name: 'quiet',
+      use: { ...devices['Desktop Chrome'] },
+      grep: /@quiet/,
+      dependencies: ['desktop', 'narrow'],
     },
   ],
 });

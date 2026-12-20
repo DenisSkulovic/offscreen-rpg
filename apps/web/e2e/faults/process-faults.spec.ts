@@ -6,6 +6,7 @@ import {
   startButton,
   openLink,
   FUNDING,
+  PREPARED_OPENING_TITLE,
   modelCalls,
   choosePrepared,
   startAndOpen,
@@ -103,7 +104,10 @@ test.describe('on a spec-owned stack', () => {
     const { page, close } = await player(browser, fault, egress);
     await choosePrepared(page, true);
     await startAndOpen(page);
-    const passage = page.getByRole('heading', { name: 'Passage 1' });
+    const passage = page.getByRole('heading', {
+      level: 2,
+      name: PREPARED_OPENING_TITLE,
+    });
     await expect(passage).toBeVisible();
     const lost = page.getByText('Live updates are unavailable.');
 

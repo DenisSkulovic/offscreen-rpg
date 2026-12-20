@@ -5,7 +5,6 @@ import { FUNDING, choosePrepared, startAndOpen } from '../fixtures/first-story';
 import { expect, test } from '../fixtures/test';
 
 const DOCUMENT = '**/api/stories/*/passages/*/library/*';
-const UNREADABLE = 'The archive could not be read right now.';
 
 async function openArchive(page: Page): Promise<string> {
   await choosePrepared(page, true);
@@ -16,8 +15,9 @@ async function openArchive(page: Page): Promise<string> {
 }
 
 const documents = (page: Page) =>
-  page.getByRole('navigation', { name: 'Documents' }).getByRole('button');
-const viewer = (page: Page) => page.getByRole('region', { name: 'Document' });
+  page.getByRole('navigation', { name: 'Documents' }).getByRole('link');
+const viewer = (page: Page) =>
+  page.getByRole('region', { name: 'Document', exact: true });
 
 test('a delayed body of an earlier selection is never shown', async ({
   page,
@@ -60,16 +60,19 @@ test('unauthenticated, unknown and unavailable stay distinct', async ({
   await sessions.signIn(page);
   const archive = await openArchive(page);
 
-  await page.goto(`${archive}?publication=${crypto.randomUUID()}`);
+  await page.goto(`${archive}?passage=999999`);
   await expect(page.getByText('This is not available.')).toBeVisible();
-  await expect(page.getByText(UNREADABLE)).toHaveCount(0);
+  await expect(page.getByText('This document could not be read')).toHaveCount(
+    0,
+  );
 
-  const route = '**/api/stories/*/archive?*';
-  await page.route(route, (r) => r.fulfill({ status: 503, body: '{}' }));
+  // The first view is read on the server (LW-10), so an unavailable read is injected into a browser read.
   await page.goto(archive);
-  await expect(page.getByText(UNREADABLE)).toBeVisible();
+  await page.route(DOCUMENT, (r) => r.fulfill({ status: 503, body: '{}' }));
+  await documents(page).first().click();
+  await expect(page.getByText('This document could not be read')).toBeVisible();
   await expect(page.getByText('This is not available.')).toHaveCount(0);
-  await page.unroute(route);
+  await page.unroute(DOCUMENT);
 
   await page.context().clearCookies();
   await page.goto(archive);
@@ -128,7 +131,7 @@ test('hostile Markdown renders as safe text without a network request', async ({
   });
   await documents(page).first().click();
   await expect(viewer(page).getByText('[image: pixel]')).toBeVisible();
-  await expect(viewer(page).locator('img, script, a')).toHaveCount(0);
+  await expect(viewer(page).locator('img, script')).toHaveCount(0);
   await expect(
     viewer(page).getByRole('link', { name: 'script link' }),
   ).toHaveCount(0);

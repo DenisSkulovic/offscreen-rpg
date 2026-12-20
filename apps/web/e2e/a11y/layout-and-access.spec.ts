@@ -6,6 +6,7 @@ import {
   openLink,
   startButton,
   FUNDING,
+  PREPARED_OPENING_TITLE,
   choosePrepared,
   startAndOpen,
 } from '../fixtures/first-story';
@@ -57,7 +58,12 @@ async function expectKeyboardOnce(page: Page, state: string) {
         'a[href], button, input, select, textarea, [tabindex="0"]',
       ),
     ].filter((element) => {
-      if (element.matches(':disabled') || !element.checkVisibility()) {
+      // A tabindex of -1 takes an element out of the Tab order: the hidden form inputs that
+      // Base UI keeps beside its custom controls are no control a person operates.
+      if (
+        element.matches(':disabled, [tabindex="-1"]') ||
+        !element.checkVisibility()
+      ) {
         return false;
       }
       if (element instanceof HTMLInputElement && element.type === 'radio') {
@@ -121,18 +127,22 @@ async function walk(page: Page, info: TestInfo) {
   await check(page, info, 'start-ready');
 
   await openLink(page).click();
-  await expect(page.getByRole('heading', { name: 'Passage 1' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 2, name: PREPARED_OPENING_TITLE }),
+  ).toBeVisible();
   await expect(page.getByRole('link', { name: 'Archive' })).toBeVisible();
   await check(page, info, 'now');
   const story = new URL(page.url()).pathname;
 
   await page.goto(`${story}/history`);
-  await expect(page.getByRole('heading', { name: 'Passage 1' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 2, name: PREPARED_OPENING_TITLE }),
+  ).toBeVisible();
   await check(page, info, 'journal');
 
   await page.goto(`${story}/archive`);
   const documents = page.getByRole('navigation', { name: 'Documents' });
-  await documents.getByRole('button').first().click();
+  await documents.getByRole('link').first().click();
   await expect(
     page.getByRole('region', { name: 'Version history' }),
   ).toBeVisible();
@@ -179,7 +189,7 @@ test('loading and error are distinct from empty', async ({
   };
   const held = new Promise<void>((resolve) => (release = resolve));
   let fail = false;
-  await page.route('**/api/stories/*/publications*', async (route) => {
+  await page.route('**/api/stories/*/passages*', async (route) => {
     if (fail) {
       return route.fulfill({ status: 503, body: '{}' });
     }
@@ -193,7 +203,9 @@ test('loading and error are distinct from empty', async ({
   await expect(page.getByText('There are no passages yet.')).toHaveCount(0);
   await expectAccessible(page, info, 'journal-loading');
   release();
-  await expect(page.getByRole('heading', { name: 'Passage 1' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 2, name: PREPARED_OPENING_TITLE }),
+  ).toBeVisible();
 
   fail = true;
   await page.reload();

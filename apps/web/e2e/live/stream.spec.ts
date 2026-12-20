@@ -3,6 +3,7 @@
 import type { Page } from '@playwright/test';
 import {
   FUNDING,
+  PREPARED_OPENING_TITLE,
   modelCalls,
   choosePrepared,
   startAndOpen,
@@ -17,7 +18,9 @@ const EVENTS = '**/api/stories/*/events*';
 async function preparedStory(page: Page): Promise<string> {
   await choosePrepared(page, true);
   await startAndOpen(page);
-  await expect(page.getByRole('heading', { name: 'Passage 1' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 2, name: PREPARED_OPENING_TITLE }),
+  ).toBeVisible();
   return must(
     new URL(page.url()).pathname.split('/').at(-1),
     'story id in the URL',
@@ -39,7 +42,9 @@ test('a lost stream is stated, keeps the passage and does not poll a settled sto
   });
   await page.reload();
   await expect(page.getByText(LOST)).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Passage 1' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 2, name: PREPARED_OPENING_TITLE }),
+  ).toBeVisible();
   // Time bound: let the one revalidation of the loss finish, then cover the longest poll delay.
   await page.waitForTimeout(3_000);
   const settled = reads;
@@ -73,13 +78,13 @@ test('another user gets neither the story nor its stream', async ({
   await expect(
     other.getByRole('heading', { name: /not available|not found|404/i }),
   ).toBeVisible();
-  await expect(other.getByRole('heading', { name: 'Passage 1' })).toHaveCount(
-    0,
-  );
+  await expect(
+    other.getByRole('heading', { level: 2, name: PREPARED_OPENING_TITLE }),
+  ).toHaveCount(0);
   await context.close();
 });
 
-test('viewing a settled story makes no model call', async ({
+test('@quiet viewing a settled story makes no model call', async ({
   page,
   sessions,
   stack,
@@ -88,7 +93,9 @@ test('viewing a settled story makes no model call', async ({
   const before = modelCalls(stack.modelLog);
   await preparedStory(page);
   await page.getByRole('link', { name: 'Journal' }).click();
-  await expect(page.getByRole('heading', { name: 'Passage 1' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 2, name: PREPARED_OPENING_TITLE }),
+  ).toBeVisible();
   expect(modelCalls(stack.modelLog)).toBe(before);
 });
 
