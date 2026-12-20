@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { after, before, test } from 'node:test';
+import { after, afterEach, before, test } from 'node:test';
 import {
   acknowledgeFlag,
   setAccountEnabled,
@@ -18,6 +18,7 @@ import {
   type Outcome,
 } from '../../src/composition/index.js';
 import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
+import { assertReconciled } from '../fixtures/reconcile.js';
 import { must } from '../fixtures/must.js';
 import {
   authorized,
@@ -34,6 +35,7 @@ before(async () => {
 after(async () => {
   await t.close();
 });
+afterEach(() => assertReconciled(t.admin));
 
 const effect = () => `gen-${randomUUID()}`;
 const settle = (attemptId: string, outcome: Outcome) =>

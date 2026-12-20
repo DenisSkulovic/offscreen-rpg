@@ -156,12 +156,38 @@ const MODES = ['scripted', 'live'] as const;
 export const modeSchema = z.enum(MODES);
 export type Mode = z.infer<typeof modeSchema>;
 
-/** One Usage limit and what it counts, in its account's or the platform's scope. */
+/* A part of a Usage scope: a source, a supplier or a model name; an absent part covers all. */
+const scopePartSchema = boundedText(256).refine(
+  (value) => !value.includes('\u001f'),
+  'unit separator is not allowed',
+);
+
+/** What a limit or a spending row covers: source, then provider, then item. */
+const usageScopeSchema = z
+  .strictObject({
+    source: scopePartSchema.nullable(),
+    provider: scopePartSchema.nullable(),
+    item: scopePartSchema.nullable(),
+  })
+  .refine(
+    (scope) =>
+      scope.item === null || (scope.source !== null && scope.provider !== null),
+    'a model is named with its source and supplier',
+  );
+export type UsageScope = z.infer<typeof usageScopeSchema>;
+
+/** One Usage limit and what it counts, held by the account or by the platform. */
 const limitUsageSchema = z.strictObject({
-  scope: z.enum(['account', 'platform']),
-  window: z.enum(['lifetime', 'day']),
+  payer: z.enum(['account', 'platform']),
+  scope: usageScopeSchema,
+  window: z.enum(['lifetime', 'day', 'week', 'month', 'elapsed']),
+  /** Whole minutes of an `elapsed` window; null for every other window. */
+  durationMinutes: z.number().int().positive().nullable(),
   limitMicrousd: capSchema,
   version: positiveRevisionSchema,
+  /** The current period; null for `lifetime` and for an elapsed limit with no current window. */
+  periodStart: instantSchema.nullable(),
+  periodEnd: instantSchema.nullable(),
   countedMicrousd: totalSchema,
   settledMicrousd: totalSchema,
   heldMicrousd: totalSchema,
@@ -169,20 +195,26 @@ const limitUsageSchema = z.strictObject({
 });
 export type LimitUsage = z.infer<typeof limitUsageSchema>;
 
-/* Usage keeps one account and one platform limit per mode, scope and window. */
-const MAX_LIMITS = 4;
-/* Sources are Usage's own short names; a handful exist. */
-const MAX_SOURCES = 20;
+/* Usage allows 32 active limits per mode for the platform and 32 for each account. */
+const MAX_LIMITS = 64;
+const MAX_SPENDING_PAGE = 100; /* Usage's own page bound */
+
+const spendingScopeSchema = z.strictObject({
+  scope: usageScopeSchema,
+  settledMicrousd: totalSchema,
+  heldMicrousd: totalSchema,
+});
+
+/** One page of the account's spending by scope; `next` is the scope to resume after, null on the last page. */
+const spendingPageShape = {
+  scopes: z.array(spendingScopeSchema).max(MAX_SPENDING_PAGE),
+  next: usageScopeSchema.nullable(),
+};
 
 const modeUsageSchema = z.strictObject({
   limits: z.array(limitUsageSchema).max(MAX_LIMITS),
-  /** The account's settled cost by source, failed operations excluded. */
-  settledBySource: z
-    .record(boundedText(256), totalSchema)
-    .refine(
-      (value) => Object.keys(value).length <= MAX_SOURCES,
-      'too many sources',
-    ),
+  /** The first page of the account's settled and held spending by scope. */
+  spending: z.strictObject(spendingPageShape),
 });
 export type ModeUsage = z.infer<typeof modeUsageSchema>;
 
@@ -200,6 +232,39 @@ export const accountUsageSchema = z.discriminatedUnion('status', [
   }),
 ]);
 export type AccountUsage = z.infer<typeof accountUsageSchema>;
+
+/* ---------- GET .../usage/spending?mode=&after= ---------- */
+
+/** A later page of one mode's spending; `after` is the previous page's `next`, as JSON text. */
+export const spendingQuerySchema = z.strictObject({
+  mode: modeSchema,
+  after: z
+    .string()
+    .max(2048)
+    .transform((text, context) => {
+      try {
+        return JSON.parse(text) as unknown;
+      } catch {
+        context.addIssue({ code: 'custom', message: 'not JSON' });
+        return z.NEVER;
+      }
+    })
+    .pipe(usageScopeSchema),
+});
+export type SpendingQuery = z.infer<typeof spendingQuerySchema>;
+
+export const spendingPageSchema = z.discriminatedUnion('status', [
+  z.strictObject({
+    status: z.literal('missingAccount'),
+    observedAt: instantSchema,
+  }),
+  z.strictObject({
+    status: z.literal('page'),
+    observedAt: instantSchema,
+    ...spendingPageShape,
+  }),
+]);
+export type SpendingPage = z.infer<typeof spendingPageSchema>;
 
 /* ---------- PUT .../usage/allowance/:commandId ---------- */
 

@@ -177,38 +177,46 @@ async function call(path, { method = 'GET', body, headers = {} } = {}) {
   return { status: response.status, body: await response.json() };
 }
 
-/** The lane of the last figures read; a change names it, as the browser does. */
-let readLane;
-
 async function usage() {
   const { body } = await call(`/accounts/${userId}/usage`);
-  readLane = body.laneId;
   return body;
 }
+
+const isEverything = (scope) =>
+  scope.source === null && scope.provider === null && scope.item === null;
+
+/** The account's lifetime limit over all usage in one mode, as Admin shows it; undefined when none. */
+const accountLimit = (figures, mode = 'scripted') =>
+  figures.modes[mode].limits.find(
+    (limit) =>
+      limit.payer === 'account' &&
+      limit.window === 'lifetime' &&
+      isEverything(limit.scope),
+  );
 
 const setAllowance = (
   accountId,
   commandId,
-  expectedRevision,
+  expectedVersion,
   limitMicrousd,
   headers,
+  mode = 'scripted',
 ) =>
   call(`/accounts/${userId}/usage/allowance/${commandId}`, {
     method: 'PUT',
     headers,
-    body: {
-      laneId: readLane,
-      accountId,
-      expectedRevision,
-      limitMicrousd,
-      reason: 'e2e',
-    },
+    body: { mode, accountId, expectedVersion, limitMicrousd, reason: 'e2e' },
   });
 
-/** The account's current allowance as a change that raises it by one step. */
+/** The account's scripted limit as a change that sets it to a new amount. */
 async function nextChange(limitMicrousd) {
-  const { accountId, allowance } = await usage();
-  return [accountId, randomUUID(), allowance.revision, limitMicrousd];
+  const figures = await usage();
+  return [
+    figures.accountId,
+    randomUUID(),
+    accountLimit(figures).version,
+    limitMicrousd,
+  ];
 }
 
 async function createUser(email, name) {
@@ -283,17 +291,14 @@ async function holdTable(table, mode = 'exclusive') {
   };
 }
 
-/** A signed-up user with a session, one lane, their Usage account and a platform policy. */
-async function createUserAndUsageAccount() {
-  userId = await createUser(EMAIL, NAME);
-  const session = await signIn(userId);
-  sessionId = session.sessionId;
-  cookie = session.headers.cookie;
-  ownerTag = session.headers['x-offscreen-owner'];
-
-  const { executeAdminCommand } = load('packages/commerce/usage')(
-    './dist/src/admin.js',
-  );
+/**
+ * Runs `body` with Usage's public functions as the migrator, the login that may set limits and
+ * write the ledger. `run` is one finance transaction that must commit.
+ */
+async function withUsage(body) {
+  const usageModule = load('packages/commerce/usage');
+  const admin = usageModule('./dist/src/account-administration.js');
+  const composition = usageModule('./dist/src/composition/index.js');
   const { createDatabase, readDatabaseConfig } = load('packages/foundation/db')(
     './dist/src/index.js',
   );
@@ -306,56 +311,59 @@ async function createUserAndUsageAccount() {
       void 0;
     },
   );
-  const laneId = randomUUID();
-  const run = async (command) => {
-    const result = await executeAdminCommand(
-      migrator.db,
-      { authorize: async () => ({ ok: true }) },
-      {
-        operatorId: 'e2e',
-        reason: 'e2e',
-        evidenceDigest: 'a'.repeat(64),
-        commandId: randomUUID(),
-        ...command,
-      },
+  const run = async (work) => {
+    const result = await admin.financeTransaction(migrator.db, work);
+    assert.equal(
+      result.status,
+      'committed',
+      JSON.stringify(result, (_key, v) =>
+        typeof v === 'bigint' ? String(v) : v,
+      ),
     );
-    assert.equal(result.status, 'applied', JSON.stringify(result));
+    return result.value;
   };
   try {
-    await run({
-      kind: 'create_lane',
-      commandId: laneId,
-      issuer: 'e2e',
-      billingNamespace: 'e2e',
-    });
-    await run({
-      kind: 'create_account',
-      laneId,
-      accountKey: 'e2e',
-      ownerUserId: userId,
-    });
-    await run({
-      kind: 'publish_policy',
-      laneId,
-      scopeKind: 'platform',
-      scopeKey: 'platform',
-      expectedRevision: '0',
-      rules: [
-        {
-          key: 'p-life',
-          limitMicrousd: '5000000',
-          window: { kind: 'lifetime' },
-        },
-        {
-          key: 'p-day',
-          limitMicrousd: '5000000',
-          window: { kind: 'local_day', zone: 'Europe/Vilnius' },
-        },
-      ],
-    });
+    return await body({ admin, composition, db: migrator.db, run });
   } finally {
     await migrator.close();
   }
+}
+
+/** A signed-up user with a session, their enabled Usage account and the scripted platform limits. */
+async function createUserAndUsageAccount() {
+  userId = await createUser(EMAIL, NAME);
+  const session = await signIn(userId);
+  sessionId = session.sessionId;
+  cookie = session.headers.cookie;
+  ownerTag = session.headers['x-offscreen-owner'];
+
+  await withUsage(async ({ admin, run }) => {
+    const account = await run((tx, fin) =>
+      admin.createAccount(tx, fin, userId),
+    );
+    assert.equal(account.status, 'account');
+    await run((tx, fin) =>
+      admin.setAccountEnabled(tx, fin, {
+        accountId: account.accountId,
+        enabled: true,
+      }),
+    );
+    for (const window of ['lifetime', 'day']) {
+      const set = await run((tx, fin) =>
+        admin.setLimit(tx, fin, {
+          changeId: randomUUID(),
+          mode: 'scripted',
+          accountId: null,
+          window,
+          amountMicrousd: 5_000_000n,
+          expectedVersion: null,
+          operatorId: 'e2e',
+          reason: 'e2e',
+        }),
+      );
+      assert.equal(set.status, 'set');
+    }
+  });
 }
 
 /** Containers, volumes and networks of this checkout's project; there were none before. */
@@ -469,9 +477,9 @@ test('an allowance login with an extra or missing grant is refused', () => {
       /parameter privilege/,
     ],
     [
-      'revoke select (revision) on usage_account from game_admin_allowance',
-      'grant select (revision) on usage_account to game_admin_allowance',
-      /missing: \[column public\.usage_account\.revision SELECT\]/,
+      'revoke select (enabled) on usage_account from game_admin_allowance',
+      'grant select (enabled) on usage_account to game_admin_allowance',
+      /missing: \[column public\.usage_account\.enabled SELECT\]/,
     ],
   ]) {
     asSuperuser(change);
@@ -485,7 +493,7 @@ test('an allowance login with an extra or missing grant is refused', () => {
 
 test('an ordinary login with more than it should have stops the Admin API', async () => {
   const owner = asSuperuser(
-    `select relowner::regrole from pg_class where oid = 'usage_admin_action'::regclass`,
+    `select relowner::regrole from pg_class where oid = 'usage_limit_change'::regclass`,
   ).trim();
   for (const [change, undo, problem] of [
     [
@@ -494,9 +502,9 @@ test('an ordinary login with more than it should have stops the Admin API', asyn
       /audit table can be read/,
     ],
     [
-      'grant insert (reason) on usage_admin_action to game_runtime',
-      'revoke insert (reason) on usage_admin_action from game_runtime',
-      /usage_admin_action can be written/,
+      'grant insert (reason) on usage_limit_change to game_runtime',
+      'revoke insert (reason) on usage_limit_change from game_runtime',
+      /usage_limit_change can be written/,
     ],
     [
       'grant game_migrate to game_runtime with inherit false',
@@ -504,9 +512,9 @@ test('an ordinary login with more than it should have stops the Admin API', asyn
       /member of another role/,
     ],
     [
-      'grant trigger on usage_policy_revision to game_runtime',
-      'revoke trigger on usage_policy_revision from game_runtime',
-      /usage_policy_revision can be written/,
+      'grant trigger on usage_limit to game_runtime',
+      'revoke trigger on usage_limit from game_runtime',
+      /usage_limit can be written/,
     ],
     [
       'grant insert on admin.access_audit to game_runtime with grant option',
@@ -514,9 +522,9 @@ test('an ordinary login with more than it should have stops the Admin API', asyn
       /audit insert right can be passed on/,
     ],
     [
-      'alter table usage_admin_action owner to game_runtime',
-      `alter table usage_admin_action owner to ${owner}`,
-      /usage_admin_action is owned by the login/,
+      'alter table usage_limit_change owner to game_runtime',
+      `alter table usage_limit_change owner to ${owner}`,
+      /usage_limit_change is owned by the login/,
     ],
     [
       'create function public.e2e_definer() returns int language sql security definer as $$select 1$$',
@@ -534,9 +542,9 @@ test('an ordinary login with more than it should have stops the Admin API', asyn
       /audit table can be read, changed, emptied, referenced or maintained/,
     ],
     [
-      'grant update (reason) on usage_admin_action to public',
-      'revoke update (reason) on usage_admin_action from public',
-      /usage_admin_action can be written/,
+      'grant update (reason) on usage_limit_change to public',
+      'revoke update (reason) on usage_limit_change from public',
+      /usage_limit_change can be written/,
     ],
   ]) {
     asSuperuser(change);
@@ -570,19 +578,21 @@ test('the operator reads their own account and sets its allowance', async () => 
   assert.equal((await call('/accounts/someoneelse')).status, 404);
 
   const first = await usage();
-  assert.equal(first.allowance.status, 'missing');
-  const zero = await setAllowance(first.accountId, randomUUID(), '0', '0');
+  assert.equal(first.status, 'account');
+  assert.equal(accountLimit(first), undefined, 'no account limit is set yet');
+  const zero = await setAllowance(first.accountId, randomUUID(), null, '0');
   assert.equal(zero.body.status, 'applied');
+  assert.equal(zero.body.version, '1');
   const commandId = randomUUID();
   const positive = () =>
     setAllowance(first.accountId, commandId, '1', '250000');
-  assert.equal((await positive()).body.resultRevision, '2');
+  assert.equal((await positive()).body.version, '2');
   assert.equal((await positive()).body.status, 'sameCommand');
   const stale = await setAllowance(first.accountId, randomUUID(), '1', '9');
   assert.equal(stale.body.code, 'allowance_revision_mismatch');
   const reused = await setAllowance(first.accountId, commandId, '1', '9');
   assert.equal(reused.body.code, 'allowance_command_conflict');
-  assert.equal((await usage()).allowance.limitMicrousd, '250000');
+  assert.equal(accountLimit(await usage()).limitMicrousd, '250000');
   assert.match(
     asSuperuser('select count(*) from admin.access_audit'),
     /^[1-9]/,
@@ -624,17 +634,16 @@ test('the browser saves, recovers a lost response and refuses a stale change', a
     });
     await page.goto(`${apiEnv.APP_ORIGIN}/control`);
     await page.getByRole('link', { name: new RegExp(NAME) }).click();
-    const form = page.getByRole('form', { name: 'Set allowance' });
+    const form = page.getByRole('form', { name: 'Set limit' });
     const submit = async (amount) => {
-      await form.getByLabel('New total allowance (USD)').fill(amount);
-      await form.getByRole('button', { name: 'Set allowance' }).click();
+      await form.getByLabel('New lifetime limit (USD)').fill(amount);
+      await form.getByLabel('Reason', { exact: true }).fill('e2e');
+      await form.getByRole('button', { name: 'Set limit' }).click();
     };
 
     await submit('0.5');
-    await page
-      .getByText('Saved to the scripted lane as policy revision 3')
-      .waitFor();
-    assert.equal((await usage()).allowance.limitMicrousd, '500000');
+    await page.getByText('Saved to the scripted mode as version 3').waitFor();
+    assert.equal(accountLimit(await usage()).limitMicrousd, '500000');
 
     // The server saves the change, but the browser never hears back.
     await page.route(
@@ -648,7 +657,7 @@ test('the browser saves, recovers a lost response and refuses a stale change', a
     await submit('0.6');
     await page.getByRole('button', { name: 'Retry the same change' }).click();
     await page
-      .getByText('Already saved to the scripted lane as policy revision 4')
+      .getByText('Already saved to the scripted mode as version 4')
       .waitFor();
     assert.equal(writes.length, 3);
     assert.equal(writes[2], writes[1], 'the retry reuses the command ID');
@@ -657,12 +666,9 @@ test('the browser saves, recovers a lost response and refuses a stale change', a
     const { accountId } = await usage();
     await setAllowance(accountId, randomUUID(), '4', '100000');
     await submit('0');
-    // The outcome sits beside the draft, so it outlives a lane change.
-    await page
-      .getByRole('region', { name: 'Usage' })
-      .getByRole('alert')
-      .waitFor();
-    assert.equal((await usage()).allowance.limitMicrousd, '100000');
+    // The outcome sits beside the draft, so it outlives a refresh of the figures.
+    await page.getByText(/Not saved to the scripted mode/).waitFor();
+    assert.equal(accountLimit(await usage()).limitMicrousd, '100000');
     assert.equal(writes.length, 4, 'one request per submit');
 
     const guest = await (await browser.newContext()).newPage();
@@ -701,14 +707,14 @@ test('other users get nothing, and a real one looks like a missing one', async (
 
 test('a fifth request is refused while four are still running', async () => {
   // Two reads wait inside the database and two for the Admin pool's two connections.
-  const attempts = await holdTable('usage_attempt', 'access exclusive');
+  const limits = await holdTable('usage_limit', 'access exclusive');
   const four = [1, 2, 3, 4].map(() => call(`/accounts/${userId}/usage`));
   try {
-    await attempts.waiting(2);
+    await limits.waiting(2);
     await sleep(200);
     assert.equal((await call(`/accounts/${userId}/usage`)).status, 503);
   } finally {
-    await attempts.release();
+    await limits.release();
   }
   const statuses = (await Promise.all(four)).map((answer) => answer.status);
   assert.deepEqual(statuses, [200, 200, 200, 200]);
@@ -732,7 +738,7 @@ test('a session that ends during a read releases nothing', async () => {
 test('a session lost while a change is saved withholds the receipt, and the retry finds it', async () => {
   const session = await signIn(userId);
   const change = await nextChange('300000');
-  const policy = await holdTable('usage_policy_revision');
+  const policy = await holdTable('usage_limit_change');
   const write = setAllowance(...change, session.headers);
   try {
     await policy.waiting(1);
@@ -742,8 +748,8 @@ test('a session lost while a change is saved withholds the receipt, and the retr
   }
   const answer = await write;
   assert.equal(answer.status, 401);
-  assert.equal(answer.body.resultRevision, undefined);
-  assert.equal((await usage()).allowance.limitMicrousd, '300000');
+  assert.equal(answer.body.version, undefined);
+  assert.equal(accountLimit(await usage()).limitMicrousd, '300000');
 
   // The same person signs in again and sends the same command.
   const again = await signIn(userId);
@@ -759,7 +765,7 @@ test('a session lost while a change is saved withholds the receipt, and the retr
 
 test('shutdown waits for the change in flight, then closes the Admin pool', async () => {
   const change = await nextChange('310000');
-  const policy = await holdTable('usage_policy_revision');
+  const policy = await holdTable('usage_limit_change');
   const write = setAllowance(...change);
   try {
     await policy.waiting(1);
@@ -800,7 +806,7 @@ test('a grant that expires mid-request stops the answer, not a change already au
   // A wide margin: under WSL2 the wall clock, which expiry uses, can step by seconds.
   await sleep(expiresAt - 4_000 - Date.now());
 
-  const policy = await holdTable('usage_policy_revision');
+  const policy = await holdTable('usage_limit_change');
   const write = setAllowance(...change);
   await policy.waiting(1);
   // The write is past its own audit row; hold a read at its audit row.
@@ -823,7 +829,7 @@ test('a grant that expires mid-request stops the answer, not a change already au
   assert.equal((await call('/me')).status, 403);
   assert.equal(
     asSuperuser(
-      `select count(*) from usage_admin_action where id = '${change[1]}'`,
+      `select count(*) from usage_limit_change where change_id = '${change[1]}'`,
     ).trim(),
     '1',
   );
@@ -835,47 +841,81 @@ test('a grant that expires mid-request stops the answer, not a change already au
 
 // ---------- What the screen shows ----------
 
-/** Spend and an unresolved send, written directly: no model is ever called. */
-function addSettledAndUnresolvedSpend(accountId) {
-  const lane = asSuperuser('select id from usage_lane').trim();
-  const digest = 'b'.repeat(64);
-  const operation = (id, task) => `
-    insert into usage_operation (id, task_namespace, task_id, account_id, lane_id, actor_id,
-      beneficiary_user_id, purpose, capability, route_id, route_version, provider_id, model_id,
-      price_digest, admission_digest, scope_revisions, execution_binding, cap_microusd,
-      max_physical_dispatches, expires_at, created_at)
-    values ('${id}', 'e2e', '${task}', '${accountId}', '${lane}', '${userId}', '${userId}',
-      'e2e', 'e2e', 'r', '1', 'p', 'm', '${digest}', '${digest}', '[]', '{}', 200000, 1,
-      now() + interval '1 day', now());`;
-  const attempt = (id, operationId, state) => `
-    insert into usage_attempt (id, operation_id, lane_id, logical_attempt_id,
-      physical_dispatch_key, execution_binding, wire_digest, quote_digest, quote_evidence,
-      reserved_microusd, ordinal, created_at, quote_expires_at, permit_expires_at,
-      dispatch_committed_at, state)
-    values ('${id}', '${operationId}', '${lane}', 'l', 'k', '{}', '${digest}', '${digest}',
-      '{}', 200000, 1, now(), now() + interval '1 hour', now() + interval '1 hour', now(),
-      '${state}');`;
-  const observation = (id, attemptId, kind, hold) => `
-    insert into usage_observation (id, attempt_id, kind, evidence, digest, actor_id, source,
-      observed_at, requires_hold, hold_lane_revision)
-    values ('${id}', '${attemptId}', '${kind}', '{}', '${digest}', 'e2e', 'runtime', now(),
-      ${hold !== null}, ${hold});`;
-  const [op1, op2, sent, unsure, charge, doubt] = Array.from(
-    { length: 6 },
-    () => randomUUID(),
-  );
-  asSuperuser(
-    [
-      operation(op1, 'settled'),
-      attempt(sent, op1, 'dispatch_committed'),
-      observation(charge, sent, 'final_charge', null),
-      `update usage_attempt set state = 'settled', actual_usd = 0.15,
-         finalized_at = now(), final_observation_id = '${charge}' where id = '${sent}';`,
-      operation(op2, 'unresolved'),
-      attempt(unsure, op2, 'uncertain'),
-      observation(doubt, unsure, 'uncertain', 1),
-    ].join('\n'),
-  );
+/**
+ * Spend and an unresolved send, through Usage's public functions: no model is ever called.
+ * One operation settles 0.15 USD; the other sends 0.25 USD and ends unknown, so it stays held.
+ */
+async function addSettledAndUnresolvedSpend(accountId) {
+  await withUsage(async ({ admin, composition, db, run }) => {
+    // Room for both operations: the limit the earlier tests left is smaller than their caps.
+    const figures = await admin.readAccountUsage(db, {
+      userId,
+      mode: 'scripted',
+    });
+    const limit = figures.limits.find(
+      (l) => l.accountId !== null && l.window === 'lifetime',
+    );
+    const raised = await run((tx, fin) =>
+      admin.setLimit(tx, fin, {
+        changeId: randomUUID(),
+        mode: 'scripted',
+        accountId,
+        window: 'lifetime',
+        amountMicrousd: 1_000_000n,
+        expectedVersion: limit?.version ?? null,
+        operatorId: 'e2e',
+        reason: 'e2e',
+      }),
+    );
+    assert.equal(raised.status, 'set');
+
+    const route = { source: 'e2e', provider: 'scripted', item: 'e2e/scripted' };
+    const send = async (task, capMicrousd, outcome) => {
+      const opened = await run((tx, fin) =>
+        composition.openOperation(tx, fin, {
+          taskKey: `e2e/${task}`,
+          mode: 'scripted',
+          accountId,
+          allocations: [{ ...route, maxMicrousd: capMicrousd }],
+          maxAttempts: 1,
+          deadline: new Date(Date.now() + 86_400_000).toISOString(),
+          actorId: userId,
+          purpose: 'e2e',
+          storyId: null,
+        }),
+      );
+      assert.equal(opened.status, 'opened');
+      const { operationId } = opened;
+      const bound = await run((tx, fin) =>
+        composition.bindExecution(tx, fin, { operationId, execution: task }),
+      );
+      assert.equal(bound.status, 'bound');
+      const reserved = await run((tx, fin) =>
+        composition.reserveAttempt(tx, fin, {
+          operationId,
+          execution: task,
+          attemptKey: task,
+          ...route,
+          amountMicrousd: capMicrousd,
+        }),
+      );
+      assert.equal(reserved.status, 'reserved');
+      const { attemptId } = reserved;
+      const authorized = await run((tx, fin) =>
+        composition.authorizeAttempt(tx, fin, { attemptId, execution: task }),
+      );
+      assert.equal(authorized.status, 'authorized');
+      await run((tx, fin) =>
+        composition.settleAttempt(tx, fin, { attemptId, outcome }),
+      );
+    };
+    await send('settled', 200_000n, {
+      kind: 'charged',
+      costUsd: '0.15',
+      effectId: 'e2e-effect',
+    });
+    await send('unresolved', 250_000n, { kind: 'unknown' });
+  });
 }
 
 async function openControl(browser) {
@@ -898,7 +938,7 @@ async function openControl(browser) {
 test('the browser tells disabled, held, over-spent and missing apart', async () => {
   const { accountId } = await usage();
   const accountPage = `${apiEnv.APP_ORIGIN}/control/${userId}`;
-  addSettledAndUnresolvedSpend(accountId);
+  await addSettledAndUnresolvedSpend(accountId);
   asSuperuser(
     `update usage_account set enabled = false where id = '${accountId}'`,
   );
@@ -908,48 +948,56 @@ test('the browser tells disabled, held, over-spent and missing apart', async () 
     const { page } = await openControl(browser);
     await page.goto(accountPage);
     const shows = (text) => page.getByText(text).first().waitFor();
-    await shows('The account is disabled.');
-    await shows('An effect is unresolved.');
-    await shows('A hold is not acknowledged.');
-    await shows('Settled: $0.15');
-    await shows('Held: $0.25');
+    await shows('The account is disabled. Setting a limit does not enable it.');
+    await shows(/settled \$0\.15, held \$0\.25/);
 
-    // Below what is already spent: it needs a second yes, and changes only the cap.
-    const form = page.getByRole('form', { name: 'Set allowance' });
-    const save = form.getByRole('button', { name: 'Set allowance' });
-    await form.getByLabel('New total allowance (USD)').fill('0.1');
+    // Below what the limit already counts: it needs a second yes, and changes only the limit.
+    const form = page.getByRole('form', { name: 'Set limit' });
+    const save = form.getByRole('button', { name: 'Set limit' });
+    await form.getByLabel('New lifetime limit (USD)').fill('0.1');
+    await form.getByLabel('Reason', { exact: true }).fill('e2e');
     await shows(/Remaining after this change: -\$0\.3/);
     assert.ok(await save.isDisabled());
     await form.getByRole('checkbox').click();
     await save.click();
-    await shows(/Saved to the \w+ lane as policy revision/);
-    await shows(/Sponsored lifetime allowance: \$0\.1/);
+    await shows(/Saved to the scripted mode as version/);
     const after = await usage();
     assert.equal(after.enabled, false);
-    assert.equal(after.administrativeContext.unacknowledgedHold, true);
-    assert.equal(after.lifetimeUsage.heldMicrousd, '250000');
+    assert.equal(accountLimit(after).limitMicrousd, '100000');
+    assert.equal(accountLimit(after).countedMicrousd, '400000');
+    assert.equal(accountLimit(after).heldMicrousd, '250000');
+    assert.equal(accountLimit(after).remainingMicrousd, '-300000');
 
-    await form.getByLabel('New total allowance (USD)').fill('0');
-    await form.getByRole('checkbox').click();
-    await save.click();
-    await shows(/Sponsored lifetime allowance: \$0(\.00)? \(/);
-
-    asSuperuser(
-      `delete from usage_admin_action where scope_key = '${accountId}';
-       delete from usage_policy_revision where scope_key = '${accountId}';`,
+    // Spending by scope is paged: the single scope fills the first page and no page follows.
+    const [{ scope, settledMicrousd, heldMicrousd }] =
+      after.modes.scripted.spending.scopes;
+    assert.deepEqual(
+      [scope, settledMicrousd, heldMicrousd],
+      [
+        { source: 'e2e', provider: 'scripted', item: 'e2e/scripted' },
+        '150000',
+        '250000',
+      ],
     );
-    await page.reload();
-    await shows('No sponsored lifetime allowance is set.');
-    await shows('Settled: $0.15');
+    assert.equal(after.modes.scripted.spending.next, null);
+    const later = await call(
+      `/accounts/${userId}/usage/spending?mode=scripted&after=${encodeURIComponent(JSON.stringify(scope))}`,
+    );
+    assert.equal(later.body.status, 'page');
+    assert.deepEqual(later.body.scopes, []);
 
     asSuperuser(
-      `update usage_account set owner_user_id = 'someoneelse' where id = '${accountId}'`,
+      `update usage_account set user_id = 'someoneelse' where id = '${accountId}'`,
     );
     await page.reload();
     await shows('This user has no Usage account.');
     assert.equal(await form.count(), 0);
+    const missing = await call(
+      `/accounts/${userId}/usage/spending?mode=scripted&after=${encodeURIComponent(JSON.stringify(scope))}`,
+    );
+    assert.equal(missing.body.status, 'missingAccount');
     asSuperuser(
-      `update usage_account set owner_user_id = '${userId}', enabled = true where id = '${accountId}'`,
+      `update usage_account set user_id = '${userId}', enabled = true where id = '${accountId}'`,
     );
 
     // The ordinary API behind the same web server: the pages hold nothing private.
@@ -1045,7 +1093,7 @@ async function approveShownDigest(...args) {
   assert.equal(code, 0, log);
 }
 
-test('with an independent live lane Admin administers it, keeps the scripted policy and the API holds no model key', async () => {
+test('with live story play configured Admin administers the live limits, keeps the scripted ones and the API holds no model key', async () => {
   for (const [service, ...ports] of [
     ['redis', await freePort()],
     ['temporal', await freePort(), await freePort()],
@@ -1058,6 +1106,7 @@ test('with an independent live lane Admin administers it, keeps the scripted pol
     transport: 'live',
     routeId: 'e2e-live',
     routeVersion: '1',
+    supplier: 'openrouter',
     providerId: 'openai',
     modelId: 'openai/gpt-4o-mini',
     issuer: 'e2e-live',
@@ -1088,49 +1137,40 @@ test('with an independent live lane Admin administers it, keeps the scripted pol
   // Also grants the ordinary login the Usage rights story play needs.
   dev('play', 'prepare', await freePort());
 
-  const lanes = () =>
-    asSuperuser(
-      `select transport || ':' || mode from usage_lane order by 1`,
-    ).trim();
-  const scriptedPolicies = () =>
-    asSuperuser(
-      `select scope_kind || ':' || scope_key || ':' || revision || ':' || digest
-       from usage_policy_revision
-       where lane_id = (select id from usage_lane where transport = 'scripted')
-       order by 1`,
-    );
-  const scriptedBefore = scriptedPolicies();
-  const lanesBefore = lanes();
-  assert.match(lanesBefore, /^scripted:\w+$/);
+  await startApi();
+  const scriptedBefore = accountLimit(await usage());
+  assert.equal(accountLimit(await usage(), 'live'), undefined);
+  await stop(api);
 
   // The protected path asks for the digest it shows, on a terminal; the operator types exactly it.
   await approveShownDigest('play', 'provision-live', EMAIL);
-  // A new lane beside the unchanged scripted one, created disabled: nothing can spend.
-  assert.equal(lanes(), `live:disabled\n${lanesBefore}`);
-  // Provisioning may add the payer's missing simulated policy; it replaces none.
-  const scriptedProvisioned = scriptedPolicies();
-  for (const revision of scriptedBefore.split('\n'))
-    assert.ok(scriptedProvisioned.includes(revision));
 
   await startApi();
   const figures = await usage();
-  assert.equal(figures.transport, 'live');
-  assert.equal(figures.accountPolicy.revision, '1');
+  // The existing account is kept and gains a zero live limit; no platform limit makes live spendable.
+  const live = accountLimit(figures, 'live');
+  assert.deepEqual([live.version, live.limitMicrousd], ['1', '0']);
+  assert.ok(figures.modes.live.limits.every((l) => l.payer === 'account'));
   const raised = await setAllowance(
     figures.accountId,
     randomUUID(),
-    figures.accountPolicy.revision,
+    live.version,
     '550000',
+    undefined,
+    'live',
   );
   assert.equal(raised.body.status, 'applied', JSON.stringify(raised));
   const after = await usage();
-  assert.equal(after.laneId, figures.laneId);
-  assert.equal(after.allowance.limitMicrousd, '550000');
-  assert.equal(scriptedPolicies(), scriptedProvisioned);
+  assert.equal(accountLimit(after, 'live').limitMicrousd, '550000');
+  assert.deepEqual(accountLimit(after), scriptedBefore);
 
   assert.deepEqual(
-    Object.keys(JSON.parse(emitted('api').WRITER_ROUTES)).sort(),
-    ['live', 'scripted'],
+    Object.fromEntries(
+      Object.entries(JSON.parse(emitted('api').WRITER_ROUTES)).map(
+        ([transport, writer]) => [transport, writer.supplier],
+      ),
+    ),
+    { live: 'openrouter', scripted: 'scripted' },
   );
   const environment = readFileSync(`/proc/${api.child.pid}/environ`, 'utf8');
   assert.match(environment, /ADMIN_DATABASE_URL=/);

@@ -45,18 +45,6 @@ function fakeUsage({
           state.accounts.filter((a) => a.enabled).map(({ id }) => ({ id })),
         );
       }
-      if (/from usage_limit/i.test(text)) {
-        return rows(
-          [...state.limits]
-            .map(([k, amount]) => [k.split(':'), amount])
-            .filter(([[, scope]]) => scope === 'platform')
-            .map(([[mode, , window], amount]) => ({
-              mode,
-              window,
-              amount: String(amount),
-            })),
-        );
-      }
       throw new Error(`unexpected query: ${text}`);
     },
     $client: {
@@ -106,6 +94,11 @@ function fakeUsage({
     async setLimit(_tx, _fin, input) {
       assert.match(input.changeId, /^[0-9a-f-]{36}$/);
       assert.ok(input.operatorId && input.reason);
+      assert.deepEqual(input.scope, {
+        source: null,
+        provider: null,
+        item: null,
+      });
       const k = key(input.mode, input.accountId, input.window);
       if (state.limits.has(k) !== (input.expectedVersion !== null)) {
         return { status: 'denied', reason: 'version_mismatch' };
@@ -113,11 +106,43 @@ function fakeUsage({
       state.limits.set(k, input.amountMicrousd);
       return { status: 'set', version: 1 };
     },
-    async readAccountUsage(_db, { userId }) {
+    async readPlatformLimits(_db, { mode }) {
+      return {
+        mode,
+        limits: [...state.limits]
+          .map(([k, amount]) => [k.split(':'), amount])
+          .filter(([[m, owner]]) => m === mode && owner === 'platform')
+          .map(([[, , window], amount]) => ({
+            accountId: null,
+            scope: { source: null, provider: null, item: null },
+            window,
+            limitMicrousd: amount,
+          })),
+      };
+    },
+    async readAccountUsage(_db, { userId, mode }) {
       const account = state.accounts.find((a) => a.userId === userId);
-      return account
-        ? { status: 'account', accountId: account.id, enabled: account.enabled }
-        : { status: 'account_missing' };
+      if (!account) return { status: 'account_missing' };
+      const limit = (scope, window, amount) => ({
+        accountId: scope === 'platform' ? null : account.id,
+        scope: { source: null, provider: null, item: null },
+        window,
+        limitMicrousd: amount,
+      });
+      const limits = [...state.limits]
+        .map(([k, amount]) => [k.split(':'), amount])
+        .filter(
+          ([[m, owner]]) =>
+            m === mode && (owner === 'platform' || owner === account.id),
+        )
+        .map(([[, owner, window], amount]) => limit(owner, window, amount));
+      return {
+        status: 'account',
+        accountId: account.id,
+        enabled: account.enabled,
+        mode,
+        limits,
+      };
     },
     async readOperation(_db, { operationId }) {
       return operations.find((o) => o.operationId === operationId);
@@ -231,19 +256,25 @@ test('provision-live refuses a disabled account and changes nothing', async () =
 });
 
 test('activate-live sets the approved live platform limits where absent and keeps existing ones', async () => {
-  const f = fakeUsage({ limits: { 'scripted:platform:day': 9n } });
-  assert.deepEqual(await readLivePlatformLimits(f.db), {});
+  const f = fakeUsage({
+    accounts: [{ id: 'a1', userId: 'u1', enabled: true }],
+    limits: { 'scripted:platform:day': 9n },
+  });
+  assert.deepEqual(await readLivePlatformLimits(f.usage, f.db), {});
   assert.deepEqual(missingLivePlatformLimits({}), { lifetime: USD, day: USD });
   assert.deepEqual(missingLivePlatformLimits({ day: 5n }), { lifetime: USD });
   assert.deepEqual(await activateLive(f.usage, f.db), ['lifetime', 'day']);
   assert.equal(f.state.limits.get('live:platform:lifetime'), USD);
   assert.equal(f.state.limits.get('live:platform:day'), USD);
-  assert.deepEqual(await readLivePlatformLimits(f.db), {
+  assert.deepEqual(await readLivePlatformLimits(f.usage, f.db), {
     lifetime: USD,
     day: USD,
   });
 
-  const partial = fakeUsage({ limits: { 'live:platform:day': 5n } });
+  const partial = fakeUsage({
+    accounts: [{ id: 'a1', userId: 'u1', enabled: true }],
+    limits: { 'live:platform:day': 5n },
+  });
   assert.deepEqual(await activateLive(partial.usage, partial.db), ['lifetime']);
   assert.equal(
     partial.state.limits.get('live:platform:day'),
@@ -255,6 +286,11 @@ test('activate-live sets the approved live platform limits where absent and keep
     [],
     'a rerun changes nothing',
   );
+});
+
+test('activation reads the platform limits without any account', async () => {
+  const f = fakeUsage();
+  assert.deepEqual(await readLivePlatformLimits(f.usage, f.db), {});
 });
 
 test('the activation approval names the database and the amounts it sets', () => {
@@ -272,7 +308,8 @@ test('the activation approval names the database and the amounts it sets', () =>
 const heldAttempt = (overrides = {}) => ({
   attemptId: 'at1',
   state: 'authorized',
-  provider: 'openai',
+  provider: 'openrouter',
+  host: 'openai',
   item: 'openai/gpt-4o-mini',
   effectId: 'gen-1',
   flags: ['unknown_outcome'],
@@ -311,6 +348,8 @@ test('reconcile refuses an attempt that is not a held live one', async () => {
   for (const [operation, message] of [
     [liveOperation(heldAttempt({ state: 'settled' })), /settled, not held/],
     [liveOperation(heldAttempt(), 'scripted'), /not a live attempt/],
+    [liveOperation(heldAttempt({ provider: 'scripted' })), /not openrouter/],
+    [liveOperation(heldAttempt({ host: null })), /no recorded execution host/],
   ]) {
     const f = fakeUsage({
       attempts: [{ attemptId: 'at1', operationId: 'op1', effectId: 'gen-1' }],

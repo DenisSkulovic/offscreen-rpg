@@ -1,0 +1,218 @@
+import { randomUUID } from 'node:crypto';
+import { readAdminAccount } from '@offscreen/authn';
+import {
+  readAccountSpending,
+  readAccountUsage,
+  type LimitUsage,
+  type Mode,
+  type ScopeSpending,
+} from '@offscreen/usage/administration';
+import {
+  checkTarget,
+  ENTER_CONTROL,
+  refused,
+  refuseTarget,
+  succeeded,
+  type AdminCaller,
+  type AdminDependencies,
+  type AdminResult,
+} from './authorization.js';
+import { writeAccessAudit } from './db/queries.js';
+import { inStep } from './failures.js';
+import { disclosureOf } from './accounts.js';
+import {
+  accountUsageSchema,
+  spendingPageSchema,
+  type AccountUsage,
+  type SpendingPage,
+  type SpendingQuery,
+  type UsageScope,
+} from './schemas.js';
+
+/* The staff reads of Usage's figures: both modes of an account, and later pages of spending. */
+
+/** Scopes shown in one page of spending. */
+const PAGE_SIZE = 50;
+
+const scopeOf = ({
+  source,
+  provider,
+  item,
+}: Pick<ScopeSpending, 'source' | 'provider' | 'item'>) => ({
+  source,
+  provider,
+  item,
+});
+
+const limitOf = (limit: LimitUsage) => ({
+  payer: limit.accountId === null ? 'platform' : 'account',
+  scope: scopeOf(limit.scope),
+  window: limit.window,
+  durationMinutes: limit.durationMinutes,
+  limitMicrousd: limit.limitMicrousd.toString(),
+  version: String(limit.version),
+  periodStart: limit.periodStart,
+  periodEnd: limit.periodEnd,
+  countedMicrousd: limit.countedMicrousd.toString(),
+  settledMicrousd: limit.settledMicrousd.toString(),
+  heldMicrousd: limit.heldMicrousd.toString(),
+  remainingMicrousd: limit.remainingMicrousd.toString(),
+});
+
+/**
+ * One page of the account's spending by scope after `after`, or account_missing. Usage is
+ * asked for one scope more than the page, so `next` is set only when another page exists.
+ * Throws when Usage refuses.
+ */
+async function spendingPageOf(
+  usageDb: AdminDependencies['usageDb'],
+  userId: string,
+  mode: Mode,
+  after: UsageScope | null,
+) {
+  const page = await readAccountSpending(usageDb, {
+    userId,
+    mode,
+    after,
+    limit: PAGE_SIZE + 1,
+  });
+  if (page.status === 'denied') {
+    throw new Error(`Usage refused the spending read: ${page.reason}`);
+  }
+  if (page.status === 'account_missing') {
+    return page;
+  }
+  const shown = page.scopes.slice(0, PAGE_SIZE);
+  const last = shown.at(-1);
+  return {
+    status: 'page' as const,
+    scopes: shown.map((spent) => ({
+      scope: scopeOf(spent),
+      settledMicrousd: spent.settledMicrousd.toString(),
+      heldMicrousd: spent.heldMicrousd.toString(),
+    })),
+    next: page.scopes.length > PAGE_SIZE && last ? scopeOf(last) : null,
+  };
+}
+
+/** One mode of the user's Usage account, or missingAccount. Throws on any failure. */
+async function readMode(
+  usageDb: AdminDependencies['usageDb'],
+  userId: string,
+  mode: Mode,
+) {
+  const usage = await readAccountUsage(usageDb, { userId, mode });
+  const spending = await spendingPageOf(usageDb, userId, mode, null);
+  if (usage.status === 'account_missing' || spending.status !== 'page') {
+    return undefined;
+  }
+  const { scopes, next } = spending;
+  return {
+    accountId: usage.accountId,
+    enabled: usage.enabled,
+    mode: { limits: usage.limits.map(limitOf), spending: { scopes, next } },
+  };
+}
+
+/** Both modes of the user's Usage account, or missingAccount. Throws on any failure. */
+async function readBothModes(
+  usageDb: AdminDependencies['usageDb'],
+  userId: string,
+  observedAt: string,
+): Promise<unknown> {
+  const scripted = await readMode(usageDb, userId, 'scripted');
+  const live = await readMode(usageDb, userId, 'live');
+  if (!scripted || !live) {
+    return { status: 'missingAccount', observedAt };
+  }
+  return {
+    status: 'account',
+    accountId: live.accountId,
+    enabled: live.enabled,
+    observedAt,
+    modes: { scripted: scripted.mode, live: live.mode },
+  };
+}
+
+/** What one disclosure reads, and the shape it must have before it is released. */
+interface UsageRead<T> {
+  schema: { parse(value: unknown): T };
+  read: (observedAt: string) => Promise<unknown>;
+}
+
+/**
+ * A disclosure from Usage: the grant checked by the database clock before and after the
+ * read, the audit row, then the session and grants again. A failed read or an out-of-range
+ * figure throws: the answer is `unavailable`, never partial totals.
+ */
+async function readFromUsage<T>(
+  dependencies: AdminDependencies,
+  caller: AdminCaller,
+  targetUserId: string,
+  { schema, read }: UsageRead<T>,
+): Promise<AdminResult<T>> {
+  const { db, usageDb, environment, access, now } = dependencies;
+  const action = 'account.usage.read';
+  const allowed = await checkTarget(dependencies, caller, action, targetUserId);
+  if (!allowed.ok) {
+    return allowed;
+  }
+  if (!(await inStep('account-lookup', readAdminAccount(db, targetUserId)))) {
+    return refuseTarget(dependencies, caller, action, allowed.shell);
+  }
+  // The grants by the database clock, before reading and again before releasing.
+  const current = () =>
+    access.currentAtDatabase(usageDb, caller.actorId, allowed.permission);
+  if (!(await inStep('grant-check', current()))) {
+    return refused('not_available');
+  }
+  const response = schema.parse(
+    await inStep('usage-read', read(now().toISOString())),
+  );
+  if (!(await inStep('grant-check', current()))) {
+    return refused('not_available');
+  }
+  await writeAccessAudit(db, environment, [
+    disclosureOf(allowed.grant, action, targetUserId, randomUUID()),
+  ]);
+  const refusal = await access.whyNoLongerAllowed(caller, [
+    ENTER_CONTROL,
+    allowed.permission,
+  ]);
+  return refusal ? refused(refusal) : succeeded(response);
+}
+
+export function readUsage(
+  dependencies: AdminDependencies,
+  caller: AdminCaller,
+  targetUserId: string,
+): Promise<AdminResult<AccountUsage>> {
+  return readFromUsage(dependencies, caller, targetUserId, {
+    schema: accountUsageSchema,
+    read: (observedAt) =>
+      readBothModes(dependencies.usageDb, targetUserId, observedAt),
+  });
+}
+
+/** A later page of one mode's spending, resumed after the previous page's `next`. */
+export function readSpending(
+  dependencies: AdminDependencies,
+  caller: AdminCaller,
+  targetUserId: string,
+  { mode, after }: SpendingQuery,
+): Promise<AdminResult<SpendingPage>> {
+  return readFromUsage(dependencies, caller, targetUserId, {
+    schema: spendingPageSchema,
+    read: async (observedAt) => {
+      const page = await spendingPageOf(
+        dependencies.usageDb,
+        targetUserId,
+        mode,
+        after,
+      );
+      return page.status === 'page'
+        ? { ...page, observedAt }
+        : { status: 'missingAccount', observedAt };
+    },
+  });
+}

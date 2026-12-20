@@ -2,6 +2,7 @@
 // written as types so the specification tests compile before the package provides it.
 // Construction replaces this file with re-exports from the package's own entries.
 import type { Db } from '@offscreen/db';
+import type { WriterRoutes } from '../../src/schemas/writer-routes.js';
 
 export type Microusd = string;
 export interface Actor {
@@ -282,6 +283,8 @@ export interface StoryPlayConfig {
   readonly db: Db;
   readonly release: unknown;
   readonly policy: ExecutionPolicy;
+  /** The writer routes; admission derives the operation's allocation from the mode's route (SP-202). */
+  readonly routes: WriterRoutes;
   readonly modes: readonly Mode[];
   readonly deployment: 'development' | 'release';
   startAttempt(attemptId: string): Promise<void>;

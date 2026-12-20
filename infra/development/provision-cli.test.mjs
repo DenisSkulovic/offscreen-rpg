@@ -41,6 +41,7 @@ function liveRoute() {
     transport: 'live',
     routeId: 'live-test',
     routeVersion: '1',
+    supplier: 'openrouter',
     providerId: 'openai',
     modelId: 'openai/gpt-4o-mini',
     issuer: 'dev',

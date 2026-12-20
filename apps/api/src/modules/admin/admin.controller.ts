@@ -5,6 +5,7 @@ import {
   Inject,
   Param,
   Put,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -15,8 +16,10 @@ import type {
 } from '@offscreen/admin';
 import {
   setAllowanceSchema,
+  spendingQuerySchema,
   userIdSchema,
   type SetAllowance,
+  type SpendingQuery,
 } from '@offscreen/admin/schemas';
 import type { Auth } from '@offscreen/authn';
 import { RefusalError } from '../../http/refusal-codes.js';
@@ -84,6 +87,19 @@ export class AdminController {
   ) {
     return valueOrRefusal(
       await this.admin.readUsage(this.caller(request), userId),
+    );
+  }
+
+  @Get('accounts/:userId/usage/spending')
+  async spending(
+    @Req() request: AuthenticatedRequest,
+    @Param('userId', { schema: userIdSchema, pipes: [VALIDATE] })
+    userId: string,
+    @Query({ schema: spendingQuerySchema, pipes: [VALIDATE] })
+    query: SpendingQuery,
+  ) {
+    return valueOrRefusal(
+      await this.admin.readSpending(this.caller(request), userId, query),
     );
   }
 

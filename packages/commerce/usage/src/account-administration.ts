@@ -10,8 +10,21 @@ export {
   type Refusal,
 } from './transaction.js';
 export { createAccount, setAccountEnabled } from './accounts.js';
-export { setLimit } from './limits.js';
-export type { LimitUsage } from './totals.js';
+export { retireLimit, setLimit } from './limits.js';
 export { acknowledgeFlag, resolveAttempt, type Settled } from './settlement.js';
-export { readAccountUsage, readOperation, type AccountUsage } from './reads.js';
-export type { Mode, SetLimitInput } from './inputs.js';
+export {
+  readAccountSpending,
+  readAccountUsage,
+  readPlatformLimits,
+  type AccountSpending,
+  type AccountUsage,
+  type LimitUsage,
+  type ScopeSpending,
+} from './account-usage.js';
+export { readOperation } from './reads.js';
+export type {
+  Mode,
+  RetireLimitInput,
+  SetLimitInput,
+  SpendingInput,
+} from './inputs.js';

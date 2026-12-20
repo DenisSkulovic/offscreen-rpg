@@ -29,6 +29,16 @@ test('the allowance login may set limits and read figures, and change nothing el
   assert.ok(
     expected.includes('column public.usage_limit_change.reason INSERT'),
   );
+  // It reads the meters and windows its figures come from, and never writes them.
+  for (const read of [
+    'usage_meter.settled_microusd',
+    'usage_meter.scope_key',
+    'usage_meter_day.settled_microusd',
+    'usage_limit_window.ends_at',
+  ]) {
+    assert.ok(expected.includes(`column public.${read} SELECT`), read);
+  }
+  assert.ok(!expected.some((line) => /usage_(attempt|total)/.test(line)));
   assert.ok(expected.includes('database game CONNECT'));
   assert.ok(expected.includes('schema public USAGE'));
   // No write to operations, attempts, settlements, flags, totals or accounts.

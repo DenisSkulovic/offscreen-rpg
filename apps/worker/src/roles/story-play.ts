@@ -8,10 +8,12 @@ import {
   createStepInvoker,
   createTransport,
   type GenerationScript,
+  type Transport,
   type WireScript,
 } from '@offscreen/models/execution';
 import { createObjectStorage } from '@offscreen/object-storage';
 import { composeStoryPlayConfig, type Mode } from '@offscreen/story-play';
+import { checkTransportSuppliers } from '@offscreen/story-play/schemas';
 import { publishPreviewsTo } from '@offscreen/story-play/inspection';
 import {
   composeAttemptDeps,
@@ -119,11 +121,7 @@ async function scriptedTransport(config: WorkerConfig) {
   });
 }
 
-function invokerFor(
-  mode: Mode,
-  transport: Awaited<ReturnType<typeof createTransport>>,
-  config: WorkerConfig,
-) {
+function invokerFor(mode: Mode, transport: Transport, config: WorkerConfig) {
   const route = required(config.writerRoutes[mode], 'WRITER_ROUTES');
   return createStepInvoker({
     transport,
@@ -131,6 +129,40 @@ function invokerFor(
     routing: providerRouting(route, mode),
     caps: STREAM_CAPS,
   });
+}
+
+/** The transports this Worker's routes use; a route naming a supplier other than its transport's stops it before any work (SP-203). */
+async function transportsFor(config: WorkerConfig) {
+  const transports: Partial<Record<Mode, Transport>> = {};
+  if (config.writerRoutes.live) {
+    transports.live = await liveTransport(config);
+  }
+  if (config.writerRoutes.scripted) {
+    transports.scripted = await scriptedTransport(config);
+  }
+  try {
+    checkTransportSuppliers(config.writerRoutes, transports);
+  } catch (error) {
+    throw new ConfigurationError(
+      `Invalid Worker configuration: WRITER_ROUTES (${error instanceof Error ? error.message : 'supplier'})`,
+    );
+  }
+  return transports;
+}
+
+function invokersFor(
+  transports: Partial<Record<Mode, Transport>>,
+  config: WorkerConfig,
+) {
+  const invokers: Partial<Record<Mode, ReturnType<typeof createStepInvoker>>> =
+    {};
+  for (const mode of ['live', 'scripted'] as const) {
+    const transport = transports[mode];
+    if (transport) {
+      invokers[mode] = invokerFor(mode, transport, config);
+    }
+  }
+  return invokers;
 }
 
 /** The database package's refusal names variables only, so it is safe to print. */
@@ -151,18 +183,7 @@ export async function createStoryPlayRole(
   _reportActivity?: unknown,
 ) {
   const databaseConfig = databaseSettings();
-  const invokers: Partial<Record<Mode, ReturnType<typeof createStepInvoker>>> =
-    {};
-  if (config.writerRoutes.live) {
-    invokers.live = invokerFor('live', await liveTransport(config), config);
-  }
-  if (config.writerRoutes.scripted) {
-    invokers.scripted = invokerFor(
-      'scripted',
-      await scriptedTransport(config),
-      config,
-    );
-  }
+  const invokers = invokersFor(await transportsFor(config), config);
   const release = await readStarterRelease(
     required(config.STARTER_CONTENT_DIR, 'STARTER_CONTENT_DIR'),
   );

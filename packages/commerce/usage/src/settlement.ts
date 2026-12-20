@@ -1,7 +1,6 @@
 import { and, eq, ne, sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
-import { lockAttempt, type AttemptRow } from './attempts.js';
-import { usageAttempt, usageFlag } from './db/tables.js';
+import { usageAttempt, usageFlag } from './db/tables/index.js';
 import {
   costOf,
   openFlags,
@@ -26,7 +25,13 @@ import {
   microusdCeil,
   parseDecimal,
 } from './money.js';
-import { lockOperation, updateOperationMoney } from './operations.js';
+import {
+  lockAllocation,
+  lockAttempt,
+  lockOperation,
+  type AttemptRow,
+  updateAllocation,
+} from './operations.js';
 import {
   assertActive,
   denied,
@@ -139,9 +144,13 @@ async function book(
       endedAt: sql`now()`,
     })
     .where(eq(usageAttempt.id, attempt.id));
-  await updateOperationMoney(tx, op, {
-    settledMicrousd: op.settledMicrousd + costMicrousd,
-    reservedMicrousd: op.reservedMicrousd - attempt.amountMicrousd,
+  const allocation = await lockAllocation(tx, op.id, attempt);
+  if (allocation === undefined) {
+    throw new Error('an attempt without its allocation');
+  }
+  await updateAllocation(tx, op, allocation, {
+    settledMicrousd: allocation.settledMicrousd + costMicrousd,
+    reservedMicrousd: allocation.reservedMicrousd - attempt.amountMicrousd,
   });
   await recordReport(tx, attempt.id, report);
   await tx

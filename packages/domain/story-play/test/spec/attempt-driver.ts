@@ -19,8 +19,9 @@ import {
   type RecoveryRun,
 } from '../../src/attempt/index.js';
 import { begin } from '../../src/attempt/begin.js';
-import { orientationOf } from '../../src/compose.js';
+import { orientationOf, reservationRoute } from '../../src/compose.js';
 import type { StoryPlayConfig } from '../../src/commands/shared.js';
+import type { WriterRoute } from '../../src/schemas/writer-routes.js';
 import {
   newStoryteller,
   register,
@@ -102,6 +103,11 @@ async function endOf(
 export interface DriverEnvironment {
   readonly db: Db;
   readonly config: StoryPlayConfig;
+  /** The routes the Worker's model calls reserve under; they differ from the config's only in a drift case (SP-203). */
+  readonly workerRoutes: {
+    readonly live: WriterRoute;
+    readonly scripted: WriterRoute;
+  };
   readonly play: StoryPlay;
   readonly started: readonly string[];
   readonly clock: { now(): Date; advance(ms: number): void };
@@ -184,14 +190,11 @@ export function createDriver(env: DriverEnvironment) {
   /** The product's `AttemptDeps` over one invoker: policy route, quote, the product's orientation. */
   const attemptDepsOf = (
     invoker: Pick<StepInvoker, 'prepareWire' | 'invoke'>,
+    mode: Mode,
   ): AttemptDeps => ({
     config: env.config,
     invoker,
-    route: {
-      source: 'llm',
-      provider: 'openai',
-      item: 'openai/gpt-4o-mini',
-    },
+    route: reservationRoute(env.workerRoutes[mode]),
     quote: () => 100_000n,
     orientation: orientationOf(env.config),
     diagnostics: env.diagnostics,
@@ -246,7 +249,7 @@ export function createDriver(env: DriverEnvironment) {
     },
 
     /** Durable runs: deps whose model transport follows the bound, or the latest, script. */
-    attemptDeps(): AttemptDeps {
+    attemptDeps(mode: Mode): AttemptDeps {
       const current = async () => {
         const state = bound ?? latest;
         if (state === undefined) {
@@ -254,10 +257,15 @@ export function createDriver(env: DriverEnvironment) {
         }
         return invokerOf(state);
       };
-      return attemptDepsOf({
-        prepareWire: async (request) => (await current()).prepareWire(request),
-        invoke: async (request, ctx) => (await current()).invoke(request, ctx),
-      });
+      return attemptDepsOf(
+        {
+          prepareWire: async (request) =>
+            (await current()).prepareWire(request),
+          invoke: async (request, ctx) =>
+            (await current()).invoke(request, ctx),
+        },
+        mode,
+      );
     },
 
     storyteller(steps: readonly ScriptedStep[]): ScriptedStoryteller {
@@ -306,10 +314,15 @@ export function createDriver(env: DriverEnvironment) {
           [fault.at],
         );
       }
+      const [operation] = await env.sql(
+        `select o.mode from story_attempt a join usage_operation o on o.id = a.operation_id where a.id = $1`,
+        [attemptId],
+      );
       const deps = attemptDepsOf(
         faulted(await invokerOf(state), state, fault, () => {
           controller.abort();
         }),
+        operation?.mode === 'scripted' ? 'scripted' : 'live',
       );
       const retry = {
         ...DEFAULT_PUBLISH_RETRY,

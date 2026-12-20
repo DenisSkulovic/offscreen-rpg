@@ -4,6 +4,7 @@ import type { ConfigurationCapture } from '@offscreen/stories';
 import type { ChangeHub } from '../inspection/change-hub.js';
 import type { RefusalCode } from '../schemas/refusals.js';
 import type { Microusd } from '../schemas/shapes.js';
+import type { WriterRoutes } from '../schemas/writer-routes.js';
 
 export type Mode = 'live' | 'scripted';
 export type StepKind = 'opening' | 'continuation';
@@ -24,6 +25,8 @@ export interface StoryPlayConfig {
   readonly db: Db;
   readonly release: StarterRelease;
   readonly policy: ExecutionPolicy;
+  /** The writer routes; admission declares the Usage route derived from the mode's route (SP-202). */
+  readonly routes: WriterRoutes;
   readonly modes: readonly Mode[];
   readonly deployment: 'development' | 'release';
   startAttempt(attemptId: string): Promise<void>;
