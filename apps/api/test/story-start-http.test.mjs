@@ -58,7 +58,7 @@ test('API-32 a start answers the start state under its client key', async () => 
   });
 });
 
-test('API-75 API-76 an illustration is requested with its maximum and read as bytes', async () => {
+test('API-78 API-79 an illustration is requested with its maximum and read as bytes', async () => {
   const seen = [];
   const illustrating = {
     requestIllustration: async (_actor, input) => {

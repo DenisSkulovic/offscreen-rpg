@@ -1,6 +1,6 @@
 # Images requirements
 
-Component requirements of `@offscreen/images`, ID prefix `PIX`. **Owns:** one asynchronous text-to-image job with one provider: the validated request and its exact wire, its conservative quote, the single-send submission, the one-request status and result reads, the supplier's charge evidence, and the trusted acquisition and validation of the generated image; a live fal generator and a scripted generator with the same lifecycle. **Does not own:** admitting, authorizing and settling the job's spending ([Usage](../../commerce/usage/REQUIREMENTS.md), composed by its caller under [financial integrity](../../../docs/system/financial-integrity.md)); the job's durable record, polling schedule, storage key and publication (the caller, [ILL-D01](../../../work/open/image-generation/PROPOSAL.md)); storing the bytes ([Object Storage](../../foundation/object-storage/REQUIREMENTS.md)). The source map and development notes are in the [README](README.md).
+Component requirements of `@offscreen/images`, ID prefix `PIX`. **Owns:** one asynchronous text-to-image job with one provider: the validated request and its exact wire, its conservative quote, the single-send submission, the one-request status and result reads, the supplier's charge evidence, and the trusted acquisition and validation of the generated image; a live fal generator and a scripted generator with the same lifecycle. **Does not own:** admitting, authorizing and settling the job's spending ([Usage](../../commerce/usage/REQUIREMENTS.md), composed by its caller under [financial integrity](../../../docs/system/financial-integrity.md)); the job's durable record, polling schedule, storage key and publication (the caller, [Story Play](../../domain/story-play/REQUIREMENTS.md)); storing the bytes ([Object Storage](../../foundation/object-storage/REQUIREMENTS.md)). The source map and development notes are in the [README](README.md).
 
 ## Purpose
 
@@ -26,7 +26,7 @@ Turn one admitted illustration into a validated image, or into a truthful accoun
 - **PIX-23** A live submission goes to the configured model's queue endpoint on `queue.fal.run` with the credential only in the `Authorization` header and asks the provider not to retry it (`X-Fal-No-Retry: 1`), not to fall back to another endpoint (`x-app-fal-disable-fallback: true`), not to keep the request payload (`X-Fal-Store-IO: 0`) and to expire its output files after one hour and keep them private to the account (`X-Fal-Object-Lifecycle-Preference` with `initial_acl` default `forbid`).
 - **PIX-8** A successful response carrying a request id gives `accepted` with that id. Any other end after the request may have been sent (a transport failure, the call deadline, an abort during the request, an error status or a malformed body) gives `unknown`, with the request id when the response carried one, and is never `not_sent`.
 
-**Status and result.** Constrained by [a provider job reporting completion is not by itself success](../../../work/open/image-generation/PROPOSAL.md#provider-facts-read-2026-12-20). Interfaces: `StatusOutcome` and `ResultOutcome` in [`src/types.ts`](src/types.ts).
+**Status and result.** Constrained by: a provider job reporting completion is not by itself success. Interfaces: `StatusOutcome` and `ResultOutcome` in [`src/types.ts`](src/types.ts).
 
 - **PIX-9** `status(requestId)` makes one read: `queued`, `running`, `completed`, or `failed` with the provider's error type when the provider reports the job completed with an error. The provider's answer that the request does not exist gives `not_found`; any other failure gives `unavailable`. It never sends a job.
 - **PIX-10** `result(requestId)` makes one read. A response with exactly one image, an `https:` URL and no other image gives `succeeded` with the image's URL, its declared type and dimensions, and whether the safety checker flagged it. A response that is not that shape gives `invalid`; the provider's answer that the result does not exist (expired or unknown) gives `expired`; any other failure gives `unavailable`.
@@ -64,7 +64,7 @@ Turn one admitted illustration into a validated image, or into a truthful accoun
 
 ## Not required
 
-- Waiting for a job, the polling schedule and the job deadline: the durable caller ([ILL-D01](../../../work/open/image-generation/PROPOSAL.md#the-job-lifecycle)).
+- Waiting for a job, the polling schedule and the job deadline: the durable caller ([Story Play SP-212 to SP-218](../../domain/story-play/REQUIREMENTS.md)).
 - Webhooks, streaming status and cancellation: production-hardening gaps of ILL-D01.
 - Other providers, models, image editing, several images per job and a model choice by the participant.
 - Settling the job's charge: the caller reports this evidence to Usage.

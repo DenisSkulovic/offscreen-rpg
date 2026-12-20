@@ -1,8 +1,7 @@
 # ILL-01 | One asynchronous fal image job, sent at most once, with a scripted twin
 
 **Type:** Feature
-**State:** In verification
-**Blocked:** no
+**State:** Done
 **Parent:** [ILL-E1](../EPIC.md)
 **Target branch:** `implementation/image-generation`
 **Branch:** `change/ill-01-image-provider`

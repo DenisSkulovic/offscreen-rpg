@@ -1,7 +1,7 @@
 # ILL-04 | A participant sees, asks for and waits for the illustration of a passage in the browser
 
 **Type:** Feature
-**State:** In verification
+**State:** Done
 **Parent:** [ILL-E1](../EPIC.md)
 **Target branch:** `implementation/image-generation`
 **Branch:** `change/ill-04-browser-illustrations`

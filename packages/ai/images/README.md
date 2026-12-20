@@ -1,6 +1,6 @@
 # `@offscreen/images`: one asynchronous image job
 
-Requirements: [REQUIREMENTS.md](REQUIREMENTS.md). Design: [ILL-D01](../../../work/open/image-generation/PROPOSAL.md).
+Requirements: [REQUIREMENTS.md](REQUIREMENTS.md). Live activation: [live illustrations](../../../work/backlog/live-illustrations/PROPOSAL.md).
 
 One text-to-image job through fal's documented queue HTTP API, or through a scripted generator with the same lifecycle. Each call is one bounded step (prepare, submit, status, result, acquire); the caller's durable workflow waits between them on timers and records every outcome. Admission, dispatch authorization and settlement belong to the caller and Usage.
 
@@ -29,7 +29,7 @@ fal's official client was tried first and replaced: its `queue.submit` hard-code
 
 Output files are private: every submission sets `initial_acl` default `forbid` with a one-hour expiry. A private file cannot be read with the key itself, so acquisition exchanges the key for a storage read token of five minutes (`POST https://rest.fal.ai/storage/auth/token?storage_type=fal-cdn-v3`) and sends only that token to the media host.
 
-A live job's charge evidence is always `unresolved`. fal publishes no per-request billed amount (its usage API aggregates by endpoint and time; requests-by-endpoint has no cost), so the caller settles a live job `unknown` with the request id and keeps its reservation held ([ILL-D01 OD-3](../../../work/open/image-generation/PROPOSAL.md#owner-decisions)). A scripted job reports its scripted cost exactly.
+A live job's charge evidence is always `unresolved`. fal publishes no per-request billed amount (its usage API aggregates by endpoint and time; requests-by-endpoint has no cost), so the caller settles a live job `unknown` with the request id and keeps its reservation held ([live illustrations](../../../work/backlog/live-illustrations/PROPOSAL.md)). A scripted job reports its scripted cost exactly.
 
 The scripted generator encodes the submission time and the size in its request id (`scripted-<ms>-<w>x<h>-<uuid>`), so a status read in another Worker process, after a restart, answers the same way. Its image is a grey PNG generated in memory and passed through the same validation as a downloaded one.
 

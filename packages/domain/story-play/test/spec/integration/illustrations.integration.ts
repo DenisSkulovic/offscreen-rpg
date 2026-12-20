@@ -281,3 +281,56 @@ describe('SP-216 erasure of illustrations', () => {
     );
   });
 });
+
+describe('SP-217 the illustration record', () => {
+  it('SP-217 holds only the record facts, no prompt or passage text', async () => {
+    const columns = await h.rows<{ column_name: string }>(
+      `select column_name from information_schema.columns
+        where table_name = 'story_illustration' order by column_name`,
+    );
+    assert.deepEqual(
+      columns.map((c) => c.column_name),
+      [
+        'actor_id',
+        'byte_size',
+        'content_type',
+        'created_at',
+        'failure',
+        'height',
+        'id',
+        'image_sha256',
+        'object_key',
+        'operation_id',
+        'passage_number',
+        'request_id',
+        'state',
+        'story_id',
+        'submission',
+        'updated_at',
+        'width',
+      ],
+    );
+  });
+
+  it("SP-217 the database keeps one live record per passage and refuses another story's passage", async () => {
+    const { owner, storyId } = await story();
+    const first = granted(await ask(owner, storyId));
+    await h.exec(
+      `update story_illustration set state = 'failed', failure = 'test' where id = $1`,
+      [first.illustrationId],
+    );
+    granted(await ask(owner, storyId));
+    await assert.rejects(
+      h.exec(
+        `update story_illustration set state = 'pending', failure = null where id = $1`,
+        [first.illustrationId],
+      ),
+    );
+    await assert.rejects(
+      h.exec(
+        'update story_illustration set passage_number = 99 where id = $1',
+        [first.illustrationId],
+      ),
+    );
+  });
+});

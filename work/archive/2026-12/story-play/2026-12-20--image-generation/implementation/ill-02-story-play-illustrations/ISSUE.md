@@ -1,8 +1,7 @@
 # ILL-02 | A participant's illustration request becomes a stored image on its passage, funded through Usage
 
 **Type:** Feature
-**State:** In verification
-**Blocked:** main waits for USG-D02-E1 to land (migration regenerated after it)
+**State:** Done
 **Parent:** [ILL-E1](../EPIC.md)
 **Target branch:** `implementation/image-generation`
 **Branch:** `change/ill-02-story-play-illustrations` (from `change/ill-01-image-provider`, which it consumes)

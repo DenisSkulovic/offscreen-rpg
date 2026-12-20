@@ -1,7 +1,7 @@
 # ILL-03 | The API serves illustration requests and images, and the Worker runs the illustration Workflow
 
 **Type:** Feature
-**State:** In verification
+**State:** Done
 **Parent:** [ILL-E1](../EPIC.md)
 **Target branch:** `implementation/image-generation`
 **Branch:** `change/ill-03-api-worker-illustrations` (from `change/ill-02-story-play-illustrations`, which it consumes)
@@ -14,7 +14,7 @@ In development, a signed-in participant can ask for an illustration of a publish
 ## Requirements
 
 - **Kind of change:** requirements change (the API and Worker composition statements), built to the baselined [ILL-D01](../../PROPOSAL.md) design and the Story Play statements SP-206 to SP-219.
-- **Requirements built to:** [API-75, API-76](../../../../../apps/api/REQUIREMENTS.md), [WRK-62](../../../../../apps/worker/REQUIREMENTS.md), [SP-209](../../../../../packages/domain/story-play/REQUIREMENTS.md) (the composer offers the scripted generator in development only).
+- **Requirements built to:** [API-78, API-79](../../../../../apps/api/REQUIREMENTS.md), [WRK-62](../../../../../apps/worker/REQUIREMENTS.md), [SP-209](../../../../../packages/domain/story-play/REQUIREMENTS.md) (the composer offers the scripted generator in development only).
 - **Open questions:** none.
 
 ## Scope
@@ -29,7 +29,7 @@ In development, a signed-in participant can ask for an illustration of a publish
 | ------------- | ----------- | ----------------------------------------------------------------------- |
 | Product       | unchanged   | illustrations were baselined with ILL-02                                |
 | System        | unchanged   |                                                                         |
-| Component     | changed     | API-75, API-76 (API-35 allows `private`), WRK-62, SP-209 (one sentence) |
+| Component     | changed     | API-78, API-79 (API-35 allows `private`), WRK-62, SP-209 (one sentence) |
 
 ## Plan
 

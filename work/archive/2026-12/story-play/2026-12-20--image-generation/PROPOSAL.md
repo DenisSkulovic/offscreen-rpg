@@ -1,6 +1,6 @@
 # ILL-D01 | Participant-requested passage illustrations
 
-**State:** Baselined
+**State:** Done
 
 **Type:** architecturally significant design proposal (rigor level 3: a new external provider, provider spend, durable binary assets). The owner selected the initiative directly on 2026-12-20, with its scope, provider, model and constraints, and asked that gates stay proportionate. **Standing:** baseline approved by the owner on 2026-12-20: OD-1 and OD-2 as proposed, OD-3 for the initial increment only, OD-4 as an explicitly incomplete development capability. The owner also replaced the official SDK with fal's documented queue HTTP API and asked for private output media. ILL-01 is built; ILL-02 onward follows as dependencies permit.
 
@@ -31,7 +31,7 @@ Decided by the owner on 2026-12-20.
 - **OD-2 Who pays. Approved.** The participant's account, through Usage, exactly like a step: the request carries the maximum shown to the participant, the account bears the cost only when the illustration is published, and a failure is borne by the platform ([failures are free](../../../docs/product/policies/charges-and-spending.md#invariants)). An illustration does not count as a daily step.
 - **OD-3 Live settlement. Approved for the initial increment.** A live job settles `unknown`, holds its reservation and never publishes until an operator resolves it with evidence (USG-31). Live generation stays disabled. An estimate or units × tariff is never presented as an exact supplier charge. Distinguishing kinds of billing evidence (supplier-reported cost, verified units × tariff, invoice reconciliation, unresolved) is a separate later discussion; Usage is not redesigned now.
 - **OD-4 Erasure. Approved as an explicitly incomplete development capability.** Erasing a story fails its pending illustrations, removes their asset references and keeps their financial records. Removing references is not completed erasure: deleting the stored bytes (object storage has no delete, OBJ-28) and qualifying fal's side (output privacy and deletion) remain **live-activation blockers**.
-- **Open question: the requester after removal.** Publication does not check the requester again, so a participant removed after authorization still bears the cost of an illustration the others see. Whether such a requester should be released and the image withheld is not decided.
+- **OD-5: the requester after removal (decided 2026-12-20 by convention, owner delegated).** A paid job is billed to whoever ordered it once it is produced; a participant removed after authorization still bears the cost of an illustration the remaining participants see. Publication does not re-check the requester.
 
 ## Design
 
