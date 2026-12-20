@@ -7,11 +7,15 @@ import { PastPassage } from './past-passage';
 
 /** Renders refusal, passage body, retry, or loading for the past-passage screen. */
 export function PassageContent({
+  storyId,
+  ownerTag,
   refused,
   data,
   isError,
   onRetry,
 }: Readonly<{
+  storyId: string;
+  ownerTag: string;
   refused: boolean;
   data: { kind: 'passage'; passage: Passage } | { kind: 'refused' } | undefined;
   isError: boolean;
@@ -21,7 +25,13 @@ export function PassageContent({
     return <p>This passage is not available.</p>;
   }
   if (data?.kind === 'passage') {
-    return <PastPassage passage={data.passage} />;
+    return (
+      <PastPassage
+        storyId={storyId}
+        ownerTag={ownerTag}
+        passage={data.passage}
+      />
+    );
   }
   if (isError) {
     return (

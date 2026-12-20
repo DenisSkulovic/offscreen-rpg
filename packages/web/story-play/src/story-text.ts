@@ -50,8 +50,7 @@ export function blockedText(
 }
 
 const NOTICE_TEXT: Record<NoticeCode, string> = {
-  maximumChanged:
-    'The maximum changed, so nothing was admitted. Choose again to agree to it.',
+  maximumChanged: '',
   allowanceUsedUp:
     'Your sponsored allowance cannot pay for this. Nothing was started.',
   liveWritingUnavailable:
@@ -66,13 +65,16 @@ const NOTICE_TEXT: Record<NoticeCode, string> = {
     'It is not yet known whether your request was received. Do not repeat it; check again.',
 };
 
-/** The notice's wording, with only the maximum the server sent. */
-export function noticeText({ code, maximum }: CommandNotice): string {
-  const base = NOTICE_TEXT[code];
-  if (maximum) {
-    return `The maximum changed, so nothing was admitted. It is now ${formatMicrousd(maximum)}. Choose again to agree to it.`;
+/** The notice's wording, with only the maximum the server sent; `again` names what the participant does to agree. */
+export function noticeText(
+  { code, maximum }: CommandNotice,
+  again = 'Choose again',
+): string {
+  if (code === 'maximumChanged') {
+    const now = maximum ? ` It is now ${formatMicrousd(maximum)}.` : '';
+    return `The maximum changed, so nothing was admitted.${now} ${again} to agree to it.`;
   }
-  return base;
+  return NOTICE_TEXT[code];
 }
 
 /** Received, pending and settled, each in its own words; the text changes only on a transition. */

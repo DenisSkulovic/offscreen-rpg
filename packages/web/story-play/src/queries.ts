@@ -6,6 +6,7 @@ import {
 import { z } from 'zod';
 import { ApiError, requestJson, type JsonParser } from '@offscreen/web-http';
 import {
+  type Passage,
   passagePageSchema,
   passageSchema,
   type StoryView,
@@ -202,6 +203,8 @@ export function passagePagesOptions(ownerTag: string, storyId: string) {
     retry: retryTransient,
   });
 }
+
+export type PassageRead = { kind: 'passage'; passage: Passage } | Refused;
 
 export function passageOptions(
   ownerTag: string,
