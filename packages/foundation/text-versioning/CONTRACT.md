@@ -44,7 +44,7 @@ A codec and a store for versioned UTF-8 text. The codec, the root entry, is stor
 
 **Module format.**
 
-- **TV-16** Every entry of the package is ESM without top-level `await`, so CommonJS consumers ([Document Collections](../../platform/document-collections/REQUIREMENTS.md), [Story Play](../../domain/story-play/REQUIREMENTS.md)) can `require()` it on Node 24.
+- **TV-16** Every entry of the package loads both through `require()` from CommonJS consumers ([Document Collections](../../platform/document-collections/REQUIREMENTS.md), [Story Play](../../domain/story-play/REQUIREMENTS.md)) and through `import` from ES-module consumers on Node 24. The `./db` tables and the store's executors use the same Drizzle declarations as `@offscreen/db`, so a consumer's foreign keys to `stored_text` and its queries type-check without casts.
 
 **Public surface.**
 

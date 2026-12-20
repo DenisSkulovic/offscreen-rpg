@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import type { Tx } from '@offscreen/db';
 import { sql } from 'drizzle-orm';
 import type { PgInsertValue } from 'drizzle-orm/pg-core';
-import { drizzleOf } from './drizzle.js';
 import {
   acceptDelta,
   deltaAllowed,
@@ -41,7 +40,7 @@ async function liveBases(
   if (ids.length === 0) {
     return new Map();
   }
-  const { rows } = await drizzleOf(tx).execute<{
+  const { rows } = await tx.execute<{
     id: string;
     digest: string;
     depth: number;
@@ -149,7 +148,7 @@ export async function putTexts(
   scopeId: string,
   prepared: readonly PreparedText[],
 ): Promise<PutResult> {
-  await drizzleOf(tx).execute(
+  await tx.execute(
     sql`insert into text_scope (id) values (${scopeId}) on conflict do nothing`,
   );
   const erased = await scopeErased(tx, scopeId);
@@ -163,7 +162,7 @@ export async function putTexts(
     }
   }
   if (stored.length > 0) {
-    await drizzleOf(tx).insert(storedText).values(stored);
+    await tx.insert(storedText).values(stored);
   }
   return { erased, ids: stored.map((row) => row.id) };
 }

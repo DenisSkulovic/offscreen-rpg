@@ -1,6 +1,5 @@
 import type { Executor } from '@offscreen/db';
 import { sql } from 'drizzle-orm';
-import { drizzleOf } from './drizzle.js';
 import {
   CorruptContentError,
   decodeChain,
@@ -61,7 +60,7 @@ async function chains(
   scopeId: string,
   ids: readonly string[],
 ): Promise<Map<string, ChainRow[]>> {
-  const { rows } = await drizzleOf(executor).execute<ChainRow>(sql`
+  const { rows } = await executor.execute<ChainRow>(sql`
     with recursive c(target, id, digest, base_id, encoding, payload, erased_at, lvl) as (
       select t.id, t.id, t.digest, t.base_id, t.encoding, t.payload, t.erased_at, 0
       from stored_text t
