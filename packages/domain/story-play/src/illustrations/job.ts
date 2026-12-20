@@ -214,13 +214,21 @@ export async function inJob<T>(
     what,
   );
   if (ended.failed) {
-    try {
-      await deps.notify?.(row.storyId);
-    } catch {
-      // A lost notice is only a refresh hint.
-    }
+    await announce(deps, row.storyId);
   }
   return value;
+}
+
+/** Tells the story's readers its illustration changed; a lost notice is only a refresh hint (SP-214). */
+export async function announce(
+  deps: IllustrationActivityDeps,
+  storyId: string,
+): Promise<void> {
+  try {
+    await deps.notify?.(storyId);
+  } catch {
+    // A lost notice is only a refresh hint.
+  }
 }
 
 /** Ends the job in its own transaction. */

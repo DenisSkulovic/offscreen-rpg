@@ -140,33 +140,38 @@ async function awaitAccepted(h: DurableHarness, illustrationId: string) {
 
 describe('SP-212 to SP-214 the illustration workflow', () => {
   it('SP-212 SP-214 a scripted success is stored, shown, settled as charged and closed delivered', async () => {
-    await withCase({}, async ({ h, generator, illustrationId, storage }) => {
-      await h.startIllustration(illustrationId);
-      const done = await h.awaitIllustration(illustrationId);
-      assert.equal(done.state, 'shown');
-      assert.equal(done.submission, 'accepted');
-      assert.equal(done.objectKey, `illustrations/${illustrationId}`);
-      assert.equal(done.width, 1024);
-      const bytes = await stored(storage, illustrationId);
-      assert.ok(bytes !== undefined && bytes.byteLength > 0);
-      const [row] = await h.rows<{ image_sha256: string; byte_size: string }>(
-        'select image_sha256, byte_size::text from story_illustration where id = $1',
-        [illustrationId],
-      );
-      assert.ok(row !== undefined);
-      assert.equal(
-        row.image_sha256,
-        createHash('sha256').update(bytes).digest('hex'),
-      );
-      assert.equal(Number(row.byte_size), bytes.byteLength);
-      const operation = await operationOf(h, illustrationId);
-      assert.equal(operation.attempt_state, 'settled');
-      assert.equal(operation.outcome, 'delivered');
-      assert.equal(Number(operation.cost), 0.04);
-      assert.equal(operation.effect_id, done.requestId);
-      assert.equal(operation.flags, '0');
-      assert.equal(generator.submits, 1);
-    });
+    await withCase(
+      {},
+      async ({ h, generator, storyId, illustrationId, storage }) => {
+        const noticed = h.notices.length;
+        await h.startIllustration(illustrationId);
+        const done = await h.awaitIllustration(illustrationId);
+        assert.equal(done.state, 'shown');
+        assert.deepEqual(h.notices.slice(noticed), [storyId]);
+        assert.equal(done.submission, 'accepted');
+        assert.equal(done.objectKey, `illustrations/${illustrationId}`);
+        assert.equal(done.width, 1024);
+        const bytes = await stored(storage, illustrationId);
+        assert.ok(bytes !== undefined && bytes.byteLength > 0);
+        const [row] = await h.rows<{ image_sha256: string; byte_size: string }>(
+          'select image_sha256, byte_size::text from story_illustration where id = $1',
+          [illustrationId],
+        );
+        assert.ok(row !== undefined);
+        assert.equal(
+          row.image_sha256,
+          createHash('sha256').update(bytes).digest('hex'),
+        );
+        assert.equal(Number(row.byte_size), bytes.byteLength);
+        const operation = await operationOf(h, illustrationId);
+        assert.equal(operation.attempt_state, 'settled');
+        assert.equal(operation.outcome, 'delivered');
+        assert.equal(Number(operation.cost), 0.04);
+        assert.equal(operation.effect_id, done.requestId);
+        assert.equal(operation.flags, '0');
+        assert.equal(generator.submits, 1);
+      },
+    );
   });
 
   it('SP-213 a duplicate workflow start and a rerun submit exactly one job', async () => {

@@ -98,6 +98,7 @@ export async function provisionDurable(
           db: config.db,
           illustrations,
           clock: config.clock,
+          notify: (storyId) => config.notify(storyId),
         })),
     ...createAttemptActivities({
       config,

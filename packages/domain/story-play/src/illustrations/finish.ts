@@ -16,6 +16,7 @@ import { reportOutcome } from '../model-call/settle.js';
 import { storyIllustration } from '../db/tables/illustrations.js';
 import { ILLUSTRATION_SIZE, executionOf } from './policy.js';
 import {
+  announce,
   attemptOf,
   endJob,
   generatorOf,
@@ -271,8 +272,10 @@ export async function finishJob(
   const failure = (await settle(deps, row, attempt.attemptId, found.outcome))
     ? await storeAndPublish(deps, row, signal, found.acquire)
     : 'not_settled';
-  if (failure !== undefined) {
-    // Anything but a published image closes the operation as failed; a settled cost stays settled.
-    await endJob(deps, row, { failure });
+  if (failure === undefined) {
+    await announce(deps, row.storyId);
+    return;
   }
+  // Anything but a published image closes the operation as failed; a settled cost stays settled.
+  await endJob(deps, row, { failure });
 }
