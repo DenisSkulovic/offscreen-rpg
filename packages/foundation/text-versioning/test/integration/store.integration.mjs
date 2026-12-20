@@ -175,7 +175,28 @@ describe('stored texts', () => {
       (await read(scope, ids)).map((r) => r.state),
       ['erased'],
     );
-    assert.equal((await rows(scope))[0].payload, null);
+    const [row] = await rows(scope);
+    assert.equal(row.payload, null);
+    assert.equal(row.depth, 0);
+    const { prepareText } = await store();
+    assert.equal(
+      row.encoding,
+      (await prepareText('late output')).full.encoding,
+    );
+  });
+
+  test('TV-28 prepareText refuses a text or base that is not well-formed or is over the limit', async () => {
+    const { prepareText } = await store();
+    const { MAX_TEXT_BYTES } = await import('@offscreen/text-versioning');
+    await assert.rejects(prepareText('a\ud800b'), RangeError);
+    await assert.rejects(
+      prepareText('x'.repeat(MAX_TEXT_BYTES + 1)),
+      RangeError,
+    );
+    await assert.rejects(
+      prepareText('ok', { id: randomUUID(), text: 'a\ud800b' }),
+      RangeError,
+    );
   });
 
   test('TV-31 TV-41 an id of another scope, or of no text, reads as missing', async () => {
@@ -436,6 +457,33 @@ describe('owned data, enforced by PostgreSQL', () => {
         'P0001',
       );
     }
+  });
+
+  test('TV-37 an erasure that also changes the encoding, depth, chain bytes or size is refused', async () => {
+    const scope = await scopeRow();
+    const base = await liveRow(scope);
+    const text = await liveRow(scope, { base });
+    const erasing = 'payload = NULL, base_id = NULL, erased_at = now()';
+    for (const url of [fx.runtimeUrl, fx.migratorUrl]) {
+      for (const change of [
+        `encoding = 'raw'`,
+        'depth = 0',
+        'chain_bytes = 5',
+      ]) {
+        await refused(
+          url,
+          `UPDATE stored_text SET ${erasing}, ${change} WHERE id = $1`,
+          [text],
+          'P0001',
+        );
+      }
+    }
+    await refused(
+      fx.migratorUrl,
+      `UPDATE stored_text SET ${erasing}, byte_length = 0 WHERE id = $1`,
+      [text],
+      'P0001',
+    );
   });
 
   test('TV-37 erasing a raw text and a delta of any depth is admitted and keeps encoding and depth', async () => {
