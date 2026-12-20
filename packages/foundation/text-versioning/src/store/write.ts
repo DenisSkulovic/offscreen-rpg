@@ -15,7 +15,7 @@ import { storedText } from './tables.js';
 
 type Row = PgInsertValue<typeof storedText> & { readonly id: string };
 
-export interface PutResult {
+interface PutResult {
   /** The scope is erased: every text was stored already erased and is not a live result. */
   readonly erased: boolean;
   /** The new ids, in input order. */

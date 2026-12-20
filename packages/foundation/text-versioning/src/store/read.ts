@@ -8,7 +8,7 @@ import {
 } from '../index.js';
 
 /** What a stored text id holds; an empty text is `present` with `text` ''. */
-export interface ReadText {
+interface ReadText {
   readonly id: string;
   readonly state: 'present' | 'erased' | 'missing' | 'corrupt';
   readonly text?: string;
