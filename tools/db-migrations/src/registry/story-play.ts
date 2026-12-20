@@ -9,5 +9,4 @@ export {
   storyDocumentClass,
   storyInspectionAudit,
   storyIllustration,
-  storyIllustrationDisposal,
 } from '@offscreen/story-play/db';

@@ -1,23 +1,11 @@
 # Live illustrations | deferred design proposal
 
-**State:** recorded 2026-12-20 at the close of ILL-E1, which built passage illustrations with live generation disabled. **Not selected.** Activation needs an explicit owner selection, provider-spend permission and the qualifications below.
+**State:** recorded 2026-12-20. **Not selected.** Activation needs an explicit owner selection and provider-spend permission.
 
 ## Intended capability
 
-Passage illustrations generated live by fal (`fal-ai/flux/schnell`) instead of the scripted development generator, funded through Usage exactly as the scripted path is ([Story Play SP-208 to SP-221](../../../packages/domain/story-play/REQUIREMENTS.md), [Images PIX](../../../packages/ai/images/REQUIREMENTS.md)).
+Passage illustrations generated live by fal (`fal-ai/flux/schnell`) instead of the scripted development generator, funded through Usage exactly as the scripted path is. The code for both paths is built; live is switched off.
 
-## Blockers to activation
+## Open before activation
 
-- **Settlement evidence.** fal reports no per-request billed amount, so a live job settles `unknown` and is never published; an estimate is never reported as a charge. Needs supplier-reported cost, units times a published tariff accepted as evidence, or invoice reconciliation (an owner decision about Usage evidence kinds).
-- **Provider-side privacy.** Every submission asks for private output (`initial_acl` default `forbid`, one-hour expiry), and erasure asks fal to delete its copies. Qualifying that fal honors private output and deletion needs one paid call. A privacy review of sending passage text to fal.
-- **Spend permission** for live calls.
-
-## Hardening gaps
-
-- An `unknown` submission with no request id cannot be looked up at fal; its hold needs an operator rule.
-- Content moderation beyond fal's safety checker.
-- Concurrency limits for live jobs beyond Usage's live restriction.
-
-## Open option
-
-The funded image job (about 1,000 lines of Story Play's illustration feature) could move into `@offscreen/model-execution` once that package is on main. Reviewed 2026-12-20 and not chosen: every step needs a story check in the same finance transaction, so a split needs five hooks under locks and gives up the database-enforced one-live-illustration-per-passage rule. Revisit when a second funded image consumer is specified.
+Each question is recorded with its owner as a **Needs clarification** note: settlement evidence and lost-submission holds in [Usage](../../../packages/commerce/usage/REQUIREMENTS.md), what fal honors in [Images](../../../packages/ai/images/REQUIREMENTS.md), and sending passage text and moderation in [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md).

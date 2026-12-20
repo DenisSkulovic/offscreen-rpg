@@ -23,6 +23,8 @@ A participant's account details, Story Prompts, guidance, stories and Library ar
 - Derived copies (open inspection, captured diagnostics, pending exports) are disposed of before erasure is reported complete, and a queued or in-flight export cannot restore erased content. While disposal is uncertain, inspection stays closed.
 - Encrypted copies held by durable execution expire within their lifecycle bound; erasure does not promise immediate physical deletion of every infrastructure copy.
 
+> **Needs clarification:** whether a published passage's text may be sent to an external image provider to make its illustration, and on what terms (privacy review); and whether generated images need moderation beyond the provider's safety checker. Live illustrations stay disabled until both are decided.
+
 ## Invariants
 
 - **No private content in ordinary telemetry.** Logs, metrics, traces, worker events, operator reports and verification receipts never contain story or account content, prompts, instructions, messages, model output, tool inputs or results, raw requests, headers, URLs carrying identifying markers, query strings, SQL or its parameters, exception messages, credentials, or user identifiers. They carry bounded identifiers, sizes, digests and outcome labels.

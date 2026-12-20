@@ -2,10 +2,16 @@ import { randomUUID } from 'node:crypto';
 import { and, eq, ne } from 'drizzle-orm';
 import { lockPayer, openOperation } from '@offscreen/usage/composition';
 import type { ImageGenerator } from '@offscreen/images';
+import {
+  IMAGE_JOB_LIFETIME_MS,
+  imageJobAllocation,
+  imageJobQuote,
+  openImageJob,
+} from '@offscreen/model-execution';
+import { ILLUSTRATION_CONSUMER } from './hooks.js';
 import { scopeErased } from '@offscreen/text-versioning/store';
 import { storyIllustration } from '../db/tables/illustrations.js';
 import { storyPassage } from '../db/tables/progression.js';
-import { ILLUSTRATION_DEADLINE_MS, illustrationQuote } from './policy.js';
 import {
   requestIllustrationInputSchema,
   type RequestIllustrationInput,
@@ -69,25 +75,18 @@ async function open(
   input: RequestIllustrationInput,
   accountId: string,
   generator: ImageGenerator,
-): Promise<string> {
+): Promise<{ illustrationId: string; jobId: string }> {
   const { tx, fin, config, actor } = funded;
   const illustrationId = randomUUID();
   const opened = await openOperation(tx, fin, {
     taskKey: `story-play:illustration:${illustrationId}`,
     mode: await storyMode(tx, input.storyId),
     accountId,
-    allocations: [
-      {
-        source: 'image',
-        provider: generator.supplier,
-        item: generator.model,
-        maxMicrousd: illustrationQuote(generator),
-      },
-    ],
+    allocations: [imageJobAllocation(generator)],
     maxAttempts: 1,
-    // As for a step (SP-110): the operation outlives a late start by the job's deadline.
+    // The job's own lifetime (MEX-29).
     deadline: new Date(
-      config.clock().getTime() + 2 * ILLUSTRATION_DEADLINE_MS,
+      config.clock().getTime() + IMAGE_JOB_LIFETIME_MS,
     ).toISOString(),
     actorId: actor.userId,
     purpose: 'story-illustration',
@@ -99,41 +98,52 @@ async function open(
   if (opened.status !== 'opened') {
     throw new Error(`unexpected operation outcome: ${opened.status}`);
   }
+  const jobId = await openImageJob(tx, {
+    operationId: opened.operationId,
+    consumer: ILLUSTRATION_CONSUMER,
+    subject: illustrationId,
+    route: await storyMode(tx, input.storyId),
+    now: config.clock(),
+  });
   await tx.insert(storyIllustration).values({
     id: illustrationId,
     storyId: input.storyId,
     passageNumber: input.passage,
     actorId: actor.userId,
-    operationId: opened.operationId,
+    jobId,
   });
-  return illustrationId;
+  return { illustrationId, jobId };
 }
 
 /** SP-208 to SP-212 inside the finance transaction. */
 async function admit(
   funded: Funded,
   input: RequestIllustrationInput,
-): Promise<IllustrationRequested> {
+): Promise<IllustrationRequested & { readonly jobId: string }> {
   const { tx, config } = funded;
   const accountId = await authorize(funded, input);
   const [existing] = await tx
-    .select({ id: storyIllustration.id })
+    .select({ id: storyIllustration.id, jobId: storyIllustration.jobId })
     .from(storyIllustration)
     .where(liveOf(input.storyId, input.passage));
   if (existing !== undefined) {
-    return { illustrationId: existing.id, replayed: true };
+    return {
+      illustrationId: existing.id,
+      jobId: existing.jobId,
+      replayed: true,
+    };
   }
   const generator =
     config.illustrations?.generators[await storyMode(tx, input.storyId)];
   if (generator === undefined) {
     throw new Refused(refuse('writing_unavailable'));
   }
-  const quote = illustrationQuote(generator);
+  const quote = imageJobQuote(generator);
   if (BigInt(input.maximum) !== quote) {
     throw new Refused({ refused: 'maximum_changed', maximum: String(quote) });
   }
-  const illustrationId = await open(funded, input, accountId, generator);
-  return { illustrationId, replayed: false };
+  const opened = await open(funded, input, accountId, generator);
+  return { ...opened, replayed: false };
 }
 
 const liveOf = (storyId: string, passage: number) =>
@@ -156,12 +166,19 @@ export async function requestIllustration(
   const outcome = await runFunded(config, (tx, fin) =>
     admit({ tx, fin, config, actor }, input),
   );
-  if ('refused' in outcome || outcome.replayed) {
+  if ('refused' in outcome) {
     return outcome;
+  }
+  const { jobId, ...requested } = outcome;
+  if (outcome.replayed) {
+    return requested;
   }
   // A start lost after the commit is not a refusal; the illustration stays pending (SP-212).
   try {
-    await config.illustrations?.startIllustration(outcome.illustrationId);
+    await config.illustrations?.startIllustration({
+      illustrationId: outcome.illustrationId,
+      jobId,
+    });
   } catch (error) {
     console.error(
       `story play: illustration ${outcome.illustrationId} was not started`,
@@ -176,5 +193,5 @@ export async function requestIllustration(
       error,
     );
   }
-  return outcome;
+  return requested;
 }

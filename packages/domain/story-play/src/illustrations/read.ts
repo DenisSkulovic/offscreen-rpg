@@ -1,5 +1,6 @@
-import { createHash } from 'node:crypto';
 import { desc, and, eq } from 'drizzle-orm';
+import { imageJobQuote, readJobImage } from '@offscreen/model-execution';
+import { modelImageJob } from '@offscreen/model-execution/db';
 import { scopeErased } from '@offscreen/text-versioning/store';
 import {
   refuse,
@@ -10,7 +11,6 @@ import {
 } from '../commands/shared.js';
 import { mayPlay, mayRead, storyMode } from '../commands/story.js';
 import { storyIllustration } from '../db/tables/illustrations.js';
-import { illustrationQuote } from './policy.js';
 import type { Illustration } from '../schemas/responses.js';
 import { requestIllustrationInputSchema } from '../schemas/shapes.js';
 
@@ -31,8 +31,13 @@ export async function illustrationOf(
     return undefined;
   }
   const [row] = await tx
-    .select()
+    .select({
+      state: storyIllustration.state,
+      width: modelImageJob.width,
+      height: modelImageJob.height,
+    })
     .from(storyIllustration)
+    .innerJoin(modelImageJob, eq(modelImageJob.id, storyIllustration.jobId))
     .where(
       and(
         eq(storyIllustration.storyId, storyId),
@@ -50,13 +55,14 @@ export async function illustrationOf(
   }
   return {
     state: row === undefined ? 'none' : 'failed',
-    maximum: String(illustrationQuote(generator)),
+    maximum: String(imageJobQuote(generator)),
   };
 }
 
 /** A pending or shown illustration, which every reader sees. */
 function progressOf(
-  row: typeof storyIllustration.$inferSelect | undefined,
+  row:
+    { state: string; width: number | null; height: number | null } | undefined,
 ): Illustration | undefined {
   if (row?.state === 'pending') {
     return { state: 'pending' };
@@ -112,28 +118,9 @@ export async function readIllustration(
       );
     return row;
   });
-  if (
-    shown?.objectKey == null ||
-    shown.contentType === null ||
-    shown.byteSize === null
-  ) {
+  if (shown === undefined) {
     return refuse('not_found');
   }
-  let bytes: Uint8Array;
-  try {
-    bytes = await storage.get(shown.objectKey, shown.byteSize);
-  } catch (error) {
-    console.error(
-      `story play: the stored image of illustration ${shown.id} could not be read`,
-      error,
-    );
-    return refuse('not_found');
-  }
-  if (createHash('sha256').update(bytes).digest('hex') !== shown.imageSha256) {
-    console.error(
-      `story play: the stored image of illustration ${shown.id} does not match its digest`,
-    );
-    return refuse('not_found');
-  }
-  return { bytes, contentType: shown.contentType };
+  const image = await readJobImage(config.db, storage, shown.jobId);
+  return image === 'not_found' ? refuse('not_found') : image;
 }

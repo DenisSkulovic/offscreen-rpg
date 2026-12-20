@@ -495,9 +495,15 @@ importers:
       '@offscreen/db':
         specifier: workspace:*
         version: link:../../foundation/db
+      '@offscreen/images':
+        specifier: workspace:*
+        version: link:../images
       '@offscreen/models':
         specifier: workspace:*
         version: link:../models
+      '@offscreen/object-storage':
+        specifier: workspace:*
+        version: link:../../foundation/object-storage
       '@offscreen/text-versioning':
         specifier: workspace:*
         version: link:../../foundation/text-versioning

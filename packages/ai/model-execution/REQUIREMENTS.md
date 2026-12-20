@@ -4,23 +4,23 @@ These are the component requirements of `@offscreen/model-execution`. Statement 
 
 **Owns:**
 
-- one funded model call, end to end: its durable logical identity and recorded input, the per-call financial transaction sequence around one physical send, settlement from the supplier's evidence, and the committed result;
-- replay and recovery of that call from its records;
-- the adapter from an agent's step request to such a call.
+- one funded provider call, end to end: a synchronous model step or an asynchronous image job. For a model step: its durable logical identity and recorded input, the per-call financial transaction sequence around one physical send, settlement from the supplier's evidence, and the committed result; replay and recovery of that call from its records; the adapter from an agent's step request to such a call. For an image job: its record and route, reservation, authorization under the consumer's lock, the single submission, the polling schedule, the deadline and send margin, cancellation, acquisition, private storage and read-back of the image, settlement and release, the closed set of failure reasons, the disposal queue and its drain, and the list of pending jobs.
 
 **Does not own:**
 
 - admitting the task, opening its operation and choosing its allocations or route: the consumer does, for example [Story Play](../../domain/story-play/REQUIREMENTS.md);
-- membership, cancellation policy and what a result means: the consumer;
+- membership, cancellation policy and what a result means (including what a delivered or failed image means for the consumer's record): the consumer;
+- sequencing an image job on durable timers: the consumer's Workflow adapter calls the job's functions, and this package has no Temporal dependency;
+- the prompt's text: the consumer derives it at submission;
 - money: [Usage](../../commerce/usage/REQUIREMENTS.md);
-- the provider protocol, the wire and the supplier's evidence: [Models](../models/CONTRACT.md);
+- the provider protocol, the wire and the supplier's evidence: [Models](../models/CONTRACT.md) for a model step, [Images](../images/REQUIREMENTS.md) for an image job; bytes: [Object Storage](../../foundation/object-storage/REQUIREMENTS.md);
 - the turn loop: [Agents](../agents/REQUIREMENTS.md);
 - text storage and erasure: [Text Versioning](../../foundation/text-versioning/CONTRACT.md);
 - tool effects and workspaces.
 
 ## Purpose
 
-Let any server-side consumer make a paid model call, or run an agent whose steps are paid model calls, under the guarantees of [financial integrity](../../../docs/system/financial-integrity.md#required-behavior), with or without a story. Consumers: Story Play's attempt (SP-58), and the standalone integration test that proves the mechanism outside a story (MEX-04).
+Let any server-side consumer make a paid model call, or run an agent whose steps are paid model calls, under the guarantees of [financial integrity](../../../docs/system/financial-integrity.md#required-behavior), with or without a story. Let any server-side consumer likewise generate an image through a funded asynchronous provider job, under the same guarantees, so that the lifecycle of a paid job (reserve, authorize, submit once, poll, settle, store, deliver, dispose) has one owner and the next consumer of a generated image does not copy it. Consumers: Story Play's attempt (SP-58) and illustration (SP-208), and the standalone integration test that proves the mechanism outside a story (MEX-04).
 
 ## Required behavior
 
@@ -62,22 +62,74 @@ Let any server-side consumer make a paid model call, or run an agent whose steps
 
 **Public surface.**
 
-- **MEX-22** The package exports `generateStep`, `resolveOpenCalls`, `everyCallAccepted` and the type `ModelCallInput` from its main entry, and the `modelCall` table from `./db` for the migration registry and consumers' read-only joins. A single funded call is a one-step turn through `generateStep`.
+- **MEX-22** The package exports `generateStep`, `resolveOpenCalls`, `everyCallAccepted` and the type `ModelCallInput` from its main entry, and the `modelCall` table from `./db` for the migration registry and consumers' read-only joins. For image jobs it exports `createImageJob` (composes the job's functions from the consumer's hooks, MEX-30), `openImageJob`, `imageJobAllocation`, `imageJobQuote`, `readJobImage`, `disposeImageJobs`, `drainImageDisposals`, `pendingImageJobs`, the policy constants `IMAGE_JOB_DEADLINE_MS` and `DISPOSAL_BUDGET_MS`, and the types of the hooks and steps; and `modelImageJob` and `modelImageJobDisposal` from `./db`. A single funded call is a one-step turn through `generateStep`.
+
+## Image jobs
+
+One funded asynchronous image job: the consumer opens its Usage operation, and this package runs the job under it. Constrained by [financial integrity](../../../docs/system/financial-integrity.md#required-behavior), [every side effect has a stable effect identity](../../../docs/system/data-integrity.md#invariants), [unknown is never zero](../../../docs/system/financial-integrity.md#invariants) and [erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure). The generator is [Images](../images/REQUIREMENTS.md); the bytes are [Object Storage](../../foundation/object-storage/REQUIREMENTS.md).
+
+**The job and its consumer.** Carries SP-212 to SP-214.
+
+- **MEX-28** `openImageJob` records one job in the consumer's own transaction, after the consumer has opened its Usage operation: the operation, the consumer's key, the consumer's opaque subject id, the route (the key of the generator that will run it) and the job's deadline. A job is identified by its id and, uniquely, by its operation. The route is fixed when the job is opened; a later change of the consumer's configuration never changes which generator runs, polls, cancels or disposes of it. The operation's allocation is the one `imageJobAllocation` names: source `image`, the generator's supplier and model, and its quote.
+- **MEX-29** **Limit:** an image is 1,024 by 768 pixels, so its quote is the generator's price for one megapixel; a job runs at most 10 minutes from its record, and is not sent with less than 2 minutes of that left; its Usage operation and its consumer's Workflow last at most twice that (`IMAGE_JOB_LIFETIME_MS`), so a late start still has its whole deadline; a disposal pass takes at most 30 s. **Policy:** `IMAGE_JOB_SIZE`, `IMAGE_JOB_DEADLINE_MS`, `IMAGE_JOB_LIFETIME_MS`, `IMAGE_JOB_SEND_MARGIN_MS` and `DISPOSAL_BUDGET_MS` in [`src/image-job/policy.ts`](src/image-job/policy.ts).
+- **MEX-30** The consumer's hooks are passed in-process when the Activities are composed, and a composition that lacks any of `lock`, `admit`, `prompt`, `finish` or `notify`, or a generator or storage, fails at composition, never in the middle of a job. One consumer serves one composition. The job records only the consumer's key and the subject id the consumer chose.
+
+> **Needs clarification:** two consumers in one Worker need distinct Activity names, because each composition registers the same Activity names; today one consumer serves one Worker, so this is settled when a second consumer is built.
+
+- **MEX-31** Every job transaction takes the finance lock, then the consumer's `lock` for the subject. (inspection)
+- **MEX-32** The consumer's `admit(tx, subject)` only reads and makes no Usage call. It answers `continue`, `stop` (the subject exists and may not continue, such as a requester who lost the capability) or `gone` (the subject no longer exists, such as an erased story). It is called in the authorization, submission, storage and finish transactions. (inspection)
+
+**Submission.** Carries SP-214 and SP-215.
+
+- **MEX-33** The job reserves its quote under its own execution in a Usage attempt keyed by the job. A refusal ends the job as `not_reserved` with nothing held; a transient refusal is retried, never treated as a refusal.
+- **MEX-34** The job is authorized in a finance transaction in which `admit` answers `continue`. `stop` or `gone` releases the attempt unsent and ends the job; nothing is spent.
+- **MEX-35** The job is submitted at most once, ever. The transition to `sending` is committed, with a fresh `admit` and the deadline margin, before anything is sent; a restarted job finds it and sends nothing. The provider's request id is recorded as soon as it is known and reported to Usage as the attempt's `unknown` effect id; a job that ended meanwhile keeps its state and failure, records the request id if it has none and queues the provider's job for disposal (MEX-47), since nothing will read its result.
+- **MEX-36** A job whose submission outcome is unknown, whose transition another run already made, or whose attempt is not provably unsent is never submitted again: its hold stays, with the request id when known, and the job ends as `submission_unknown` (or `no_attempt`). A job proven unsent (the provider reports not sent, a refused `admit`, the margin, no prompt or a different quote) is released unsent and ends.
+- **MEX-37** The prompt is the consumer's `prompt(tx, subject)` at submission and is never stored by this package, so MEX-2's recorded input does not apply to an image job. A job with no prompt, a prompt the generator refuses, or a quote that differs from the reserved amount ends unsent and released as `prompt_unavailable`.
+
+**Waiting.** Carries SP-214.
+
+- **MEX-38** Each step answers what the Workflow does next, so the Workflow holds no rule: `submit`, `poll` with the poll delay, `cancel`, `finish` with how the job ended, or `end`. A status read that does not answer is waiting, bounded by the deadline; a read after the deadline answers `cancel`, and the cancellation answers `finish` as timed out. A job whose request id or generator is missing finishes as lost.
+- **MEX-39** A submitted job still unfinished at its deadline is cancelled at the provider (PIX-25) before the job ends as `deadline`, in one attempt; its hold stays whatever the cancellation answers, and an error of the cancellation does not fail the job.
+
+**Settlement and storage.** Carries SP-214 and SP-216.
+
+- **MEX-40** A job's cost is settled from the supplier's evidence: a succeeded or invalid job as charged (or unknown when unresolved), a failed job as charged unless its exact cost is zero (not charged), an expired, unavailable, lost or timed-out job as unknown with the request id. A report Usage refuses leaves the hold and still ends the job.
+- **MEX-41** An image the provider flagged is charged, never acquired or stored, and the job ends as `image_flagged`. An image that does not validate ends the job as `image_invalid` or the acquisition's own reason, charged and not stored.
+- **MEX-42** The image is acquired only after settlement and only when `admit` (in a short transaction of its own) answers `continue`; it is stored privately under a key derived from the job id, and an object already under the key must be the same bytes (otherwise `stored_image_differs`). The job row records its content type, size, digest and dimensions.
+
+**Finishing.** Carries SP-216 and SP-218.
+
+- **MEX-43** The finish transaction takes the finance lock, the consumer's lock and runs `admit` and Usage's deliverability. When `admit` answers `continue`, delivery is clear and the stored image is recorded, it calls `finish(delivered)` and closes the operation delivered. On `stop`, or a delivery not clear, it closes the operation failed and calls `finish(failed, reason)`. On `gone` it closes the operation failed and calls no consumer write. Every end settles or releases the attempt first, so no funded operation is left open, and `finish` writes and cannot refuse.
+- **MEX-44** After the finish transaction commits the job calls the consumer's `notify(subject)` for a delivered or failed finish. It is best-effort and never fails the job.
+- **MEX-45** A job ends with one reason of the closed set: `no_generator`, `not_reserved`, `not_authorized`, `gone`, `no_attempt`, `submission_unknown`, `not_sent`, `prompt_unavailable`, `stopped`, `deadline`, `job_lost`, `no_job`, `provider_failed`, `result_expired`, `result_unavailable`, `image_flagged`, `image_invalid`, `image_refused`, `image_expired`, `image_unavailable`, `stored_image_differs`, `delivery_blocked` and `not_settled`. No reason, log or error carries a prompt, an image URL or a credential.
+- **MEX-46** `readJobImage(jobId)` returns the stored image's bytes and content type, or `not_found` when the job has no delivered image, the object is absent or its digest differs from the recorded one.
+
+**Disposal and recovery.** Carries SP-116, SP-218 and SP-221.
+
+- **MEX-47** `disposeImageJobs(tx, jobIds)` queues, in the consumer's transaction and with no finance lock, the stored image and provider job of each listed job that reached the provider. A queued disposal holds only the job id (which names the stored image), the provider request id, the route, and its queueing and last attempt times: no subject, story, participant or text.
+- **MEX-48** `drainImageDisposals` works the queue longest-waiting first (since queueing for a disposal never attempted), ties by id, records each attempt just before it starts, and stops when its budget (MEX-29) is spent or the caller's signal aborts, so a disposal that keeps failing never holds back a newer one and the pass never delays the caller's other recovery. A disposal ends only when the stored image is deleted (OBJ-34) and the provider confirmed its copies deleted or reports no such job (PIX-26); until then it is retried on every later pass.
+- **MEX-49** A job that stores its image after its disposal was queued re-arms the queue entry (its last attempt is cleared). A drain removes an entry only while its last attempt is still the one the drain recorded, so a re-arm during a drain in flight keeps the entry and the late bytes are deleted on the next drain.
+- **MEX-50** `pendingImageJobs(consumer, limit)` lists the jobs of that consumer's key not yet ended, oldest first, with their subject ids, so the consumer's recovery starts the job of each one a lost start left alone; a running job is left alone, and a restart never submits a second job (MEX-35).
 
 ## Owned data
 
-The schema is `modelCall` in [`src/db/tables.ts`](src/db/tables.ts). Its privacy is covered by [privacy and erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure).
+The schema is `modelCall`, `modelImageJob` and `modelImageJobDisposal` in [`src/db/tables.ts`](src/db/tables.ts). Its privacy is covered by [privacy and erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure).
 
 - **MEX-23** A `model_call` row is identified by its id and, uniquely, by its operation and ordinal. Its operation is a Usage operation and its physical attempt is a Usage attempt, both by foreign key. Its input and result texts are texts of its own scope, by a composite foreign key. Its reservation key is unique in its operation. Its state is one of `recorded`, `reserved`, `authorized`, `held`, `accepted`, `settled` and `released`.
 - **MEX-24** Only this package writes `model_call`. A consumer may join it read-only through the operation. (inspection)
 - **MEX-25** Erasing a call's scope leaves the row, its evidence and Usage's records in place and makes its texts unreadable. Settlement after erasure still happens (MEX-15).
 
+- **MEX-51** A `model_image_job` row is identified by its id and, uniquely, by its operation, a Usage operation by foreign key. It holds the operation, the consumer's key, the consumer's subject id, the route, the submission state (`unsent`, `sending`, `accepted`, `not_sent`, `unknown`), the state (`pending`, `delivered`, `failed`), the failure reason (a value of MEX-45's set, which the table enforces), the request id, the deadline, the stored image's content type, size, digest and dimensions (all present when delivered) and its times. Only this package writes it; a consumer may join it read-only. Job rows are kept after the consumer erases its subject: they hold no story, passage, participant or text, and the subject id names a record the consumer deletes.
+- **MEX-52** A `model_image_job_disposal` row is identified by its job id and holds what MEX-47 lists. Only this package writes it. Its queue order is served by an index.
+
 ## Invariants
 
 - **MEX-26** A logical call has at most one authorized, unsettled physical attempt at a time. Concurrent runs of one call obtain at most one send permit.
-- **MEX-27** A call whose outcome is unknown keeps Usage's whole reservation held until evidence resolves it.
+- **MEX-27** A call whose outcome is unknown keeps Usage's whole reservation held until evidence resolves it. The same holds for an image job (MEX-36).
 
 ## Not required
 
-- Funded calls that are not one synchronous model step, such as asynchronous provider jobs.
+- Funded calls that are neither one synchronous model step nor one image job.
+- Webhooks and streaming status for image jobs; the provider's own scheduling.
 - Persistence of tool effects.

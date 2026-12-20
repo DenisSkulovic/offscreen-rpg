@@ -1,4 +1,4 @@
-# `@offscreen/model-execution`: one funded model call
+# `@offscreen/model-execution`: one funded provider call
 
 Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
@@ -7,7 +7,8 @@ Makes one paid model call, or runs an agent whose steps are paid model calls, un
 ## Entries
 
 - `@offscreen/model-execution`: `generateStep`, `resolveOpenCalls`, `everyCallAccepted` and the type `ModelCallInput`.
-- `@offscreen/model-execution/db`: the `modelCall` table, for the migration registry and read-only joins. Only this package writes it.
+- Image jobs: `createImageJob` (the job's steps, composed with the consumer's hooks), `openImageJob`, `readJobImage`, `disposeImageJobs`, `drainImageDisposals`, `pendingImageJobs` (by consumer key), `imageJobAllocation`, `imageJobQuote` and the policy constants. The consumer's Workflow adapter calls the steps; this package has no Temporal dependency.
+- `@offscreen/model-execution/db`: the `modelCall`, `modelImageJob` and `modelImageJobDisposal` tables, for the migration registry and read-only joins. Only this package writes them.
 
 ## Source map
 
@@ -20,7 +21,9 @@ src/
   recovery.ts       # resolveOpenCalls, everyCallAccepted
   step.ts           # generateStep: an Agents step request as a funded call
   store.ts          # the call row, its recorded input and the scope binding
-  db/tables.ts      # model_call
+  image-job/        # the funded image job: types (consumer hooks), policy, open/read, authorize,
+                    # send, status, finish (store and deliver), fail, disposal, activities
+  db/tables.ts      # model_call, model_image_job, model_image_job_disposal
 test/integration/   # specification tests in real PostgreSQL with a scripted provider
 ```
 

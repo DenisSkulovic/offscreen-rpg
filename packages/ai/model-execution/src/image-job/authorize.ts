@@ -1,60 +1,43 @@
-// Authorizing an illustration's job: reserve, then authorize under the story's lock (SP-214).
-import { and, eq } from 'drizzle-orm';
-import type { Tx } from '@offscreen/db';
-import type { ImageGenerator } from '@offscreen/images';
-import { scopeErased } from '@offscreen/text-versioning/store';
+// Authorizing a job: reserve, then authorize under the consumer's lock (MEX-33, MEX-34).
 import {
   authorizeAttempt,
   bindExecution,
   reserveAttempt,
 } from '@offscreen/usage/composition';
-import { mayPlay } from '../commands/story.js';
-import { storyPassage } from '../db/tables/progression.js';
-import { executionOf, illustrationQuote } from './policy.js';
+import type { ImageGenerator } from '@offscreen/images';
 import {
   END,
-  IllustrationUnacknowledged,
   SUBMIT,
-  attemptKeyOf,
   attemptOf,
   generatorOf,
   holdAndFail,
   inJob,
-  type IllustrationActivityDeps,
-  type IllustrationRow,
-  type IllustrationStep,
 } from './job.js';
+import { attemptKeyOf, executionOf, imageJobAllocation } from './policy.js';
+import {
+  ImageJobUnacknowledged,
+  type Admission,
+  type ImageJobDeps,
+  type ImageJobFailure,
+  type ImageJobRow,
+  type ImageJobStep,
+} from './types.js';
 
 /** Reasons Usage gives that a rerun can get past. */
 const TRANSIENT = new Set(['busy', 'transaction_failed', 'live_busy']);
 
-/** Why the job may not spend or send now, read under the story's lock; none when it may. */
-export async function refusalOf(
-  tx: Tx,
-  row: IllustrationRow,
-): Promise<string | undefined> {
-  if (await scopeErased(tx, row.storyId)) {
-    return 'story_erased';
-  }
-  if (!(await mayPlay(tx, { userId: row.actorId }, row.storyId))) {
-    return 'not_allowed';
-  }
-  const [passage] = await tx
-    .select({ number: storyPassage.number })
-    .from(storyPassage)
-    .where(
-      and(
-        eq(storyPassage.storyId, row.storyId),
-        eq(storyPassage.number, row.passageNumber),
-      ),
-    );
-  return passage === undefined ? 'passage_missing' : undefined;
-}
+const REFUSALS = { gone: 'gone', stop: 'stopped' } as const;
 
-/** Reserves the quote under the job's own execution; a refusal fails the illustration with nothing held. */
+/** Why a job may not spend or send now: its subject is gone or may not continue (MEX-32). */
+export const refusalOf = (
+  admission: Admission,
+): Extract<ImageJobFailure, 'gone' | 'stopped'> | undefined =>
+  admission === 'continue' ? undefined : REFUSALS[admission];
+
+/** Reserves the quote under the job's own execution; a refusal fails the job with nothing held. */
 async function reserve(
-  deps: IllustrationActivityDeps,
-  row: IllustrationRow,
+  deps: ImageJobDeps,
+  row: ImageJobRow,
   generator: ImageGenerator | undefined,
 ): Promise<boolean> {
   return inJob(deps, row, 'the reservation', async (job) => {
@@ -70,34 +53,33 @@ async function reserve(
       await job.fail({ failure: 'no_generator' });
       return false;
     }
+    const { maxMicrousd, ...allocation } = imageJobAllocation(generator);
     const reserved = await reserveAttempt(job.tx, job.fin, {
       operationId: row.operationId,
       execution,
       attemptKey: attemptKeyOf(row.id),
-      source: 'image',
-      provider: generator.supplier,
-      item: generator.model,
-      amountMicrousd: illustrationQuote(generator),
+      ...allocation,
+      amountMicrousd: maxMicrousd,
     });
     if (reserved.status === 'reserved' || reserved.status === 'existing') {
       return true;
     }
     if (reserved.status === 'denied' && TRANSIENT.has(reserved.reason)) {
-      throw new IllustrationUnacknowledged('the reservation');
+      throw new ImageJobUnacknowledged('the reservation');
     }
     await job.fail({ failure: 'not_reserved' });
     return false;
   });
 }
 
-/** SP-214: play authority, a live story and the passage are checked in the finance transaction that authorizes. */
+/** MEX-34: the consumer's `admit` is checked in the finance transaction that authorizes. */
 async function authorize(
-  deps: IllustrationActivityDeps,
-  row: IllustrationRow,
+  deps: ImageJobDeps,
+  row: ImageJobRow,
   attemptId: string,
 ): Promise<boolean> {
   return inJob(deps, row, 'the authorization', async (job) => {
-    let refusal = await refusalOf(job.tx, row);
+    let refusal: ImageJobFailure | undefined = refusalOf(await job.admit());
     if (refusal === undefined) {
       const granted = await authorizeAttempt(job.tx, job.fin, {
         attemptId,
@@ -107,7 +89,7 @@ async function authorize(
         return true;
       }
       if (granted.status === 'denied' && TRANSIENT.has(granted.reason)) {
-        throw new IllustrationUnacknowledged('the authorization');
+        throw new ImageJobUnacknowledged('the authorization');
       }
       refusal = 'not_authorized';
     }
@@ -119,18 +101,18 @@ async function authorize(
   });
 }
 
-/** Reserves, then authorizes under the story's lock; a refusal spends nothing. */
+/** Reserves, then authorizes under the consumer's lock; a refusal spends nothing. */
 export async function authorizeStep(
-  deps: IllustrationActivityDeps,
-  row: IllustrationRow,
-): Promise<IllustrationStep> {
+  deps: ImageJobDeps,
+  row: ImageJobRow,
+): Promise<ImageJobStep> {
   if (row.state !== 'pending') {
     return END;
   }
   if (row.submission !== 'unsent') {
     return SUBMIT;
   }
-  if (!(await reserve(deps, row, await generatorOf(deps, row)))) {
+  if (!(await reserve(deps, row, generatorOf(deps, row)))) {
     return END;
   }
   const attempt = await attemptOf(deps.db, row);

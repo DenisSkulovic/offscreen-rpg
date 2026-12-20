@@ -23,7 +23,9 @@
   "dependencies": {
     "@offscreen/agents": "workspace:*",
     "@offscreen/db": "workspace:*",
+    "@offscreen/images": "workspace:*",
     "@offscreen/models": "workspace:*",
+    "@offscreen/object-storage": "workspace:*",
     "@offscreen/text-versioning": "workspace:*",
     "@offscreen/usage": "workspace:*",
     "drizzle-orm": "catalog:"

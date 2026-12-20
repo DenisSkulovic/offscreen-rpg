@@ -75,7 +75,8 @@ async function operationOf(h: DurableHarness, illustrationId: string) {
             a.cost_usd::text as cost, a.effect_id,
             (select count(*) from usage_flag f where f.attempt_id = a.id and f.resolved_at is null)::text as flags
        from story_illustration i
-       join usage_operation o on o.id = i.operation_id
+       join model_image_job j on j.id = i.job_id
+       join usage_operation o on o.id = j.operation_id
        join usage_attempt a on a.operation_id = o.id
       where i.id = $1`,
     [illustrationId],
@@ -84,41 +85,57 @@ async function operationOf(h: DurableHarness, illustrationId: string) {
   return row;
 }
 
-async function stored(storage: ObjectStorage, illustrationId: string) {
+async function jobOf(h: DurableHarness, illustrationId: string) {
+  const [job] = await h.rows<{ id: string }>(
+    'select id from model_image_job where subject = $1',
+    [illustrationId],
+  );
+  assert.ok(job !== undefined);
+  return job.id;
+}
+
+async function stored(
+  h: DurableHarness,
+  storage: ObjectStorage,
+  illustrationId: string,
+) {
   try {
-    return await storage.get(`illustrations/${illustrationId}`, 1 << 20);
+    return await storage.get(
+      `image-jobs/${await jobOf(h, illustrationId)}`,
+      1 << 20,
+    );
   } catch {
     return undefined;
   }
 }
 
-/** Waits until the illustration's record is deleted (SP-218). */
+/** Waits until the erased illustration's job has met the erasure and ended (MEX-43). */
 async function awaitDeleted(h: DurableHarness, illustrationId: string) {
   const until = Date.now() + 30_000;
   for (;;) {
-    const [left] = await h.rows<{ n: string }>(
-      'select count(*) n from story_illustration where id = $1',
+    const [job] = await h.rows<{ state: string }>(
+      'select state from model_image_job where subject = $1',
       [illustrationId],
     );
-    if (left?.n === '0') {
+    if (job !== undefined && job.state !== 'pending') {
       return;
     }
-    assert.ok(Date.now() < until, 'the record was not deleted in time');
+    assert.ok(Date.now() < until, 'the job did not end in time');
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
 }
 
-/** Makes the record look as old as it is when only `leftMs` of the job's time remain (SP-220). */
+/** Makes the record look as old as it is when only `leftMs` of the job's time remain (MEX-39). */
 async function leaveOnly(
   h: DurableHarness,
   illustrationId: string,
   leftMs: number,
 ) {
   await h.exec(
-    `update story_illustration
-        set created_at = now() - make_interval(secs => $2::int)
-      where id = $1`,
-    [illustrationId, Math.round((600_000 - leftMs) / 1000)],
+    `update model_image_job
+        set deadline = now() + make_interval(secs => $2::int)
+      where subject = $1`,
+    [illustrationId, Math.round(leftMs / 1000)],
   );
 }
 
@@ -127,7 +144,7 @@ async function awaitAccepted(h: DurableHarness, illustrationId: string) {
   const until = Date.now() + 30_000;
   for (;;) {
     const [row] = await h.rows<{ submission: string }>(
-      'select submission from story_illustration where id = $1',
+      'select submission from model_image_job where subject = $1',
       [illustrationId],
     );
     if (row?.submission === 'accepted') {
@@ -149,12 +166,12 @@ describe('SP-214 to SP-216 the illustration workflow', () => {
         assert.equal(done.state, 'shown');
         assert.deepEqual(h.notices.slice(noticed), [storyId]);
         assert.equal(done.submission, 'accepted');
-        assert.equal(done.objectKey, `illustrations/${illustrationId}`);
+        assert.ok(done.objectKey?.startsWith('image-jobs/'));
         assert.equal(done.width, 1024);
-        const bytes = await stored(storage, illustrationId);
+        const bytes = await stored(h, storage, illustrationId);
         assert.ok(bytes !== undefined && bytes.byteLength > 0);
         const [row] = await h.rows<{ image_sha256: string; byte_size: string }>(
-          'select image_sha256, byte_size::text from story_illustration where id = $1',
+          'select image_sha256, byte_size::text from model_image_job where subject = $1',
           [illustrationId],
         );
         assert.ok(row !== undefined);
@@ -226,7 +243,7 @@ describe('SP-214 to SP-216 the illustration workflow', () => {
         assert.equal(operation.attempt_state, 'settled');
         assert.equal(Number(operation.cost), 0);
         assert.equal(operation.outcome, 'failed');
-        assert.equal(await stored(storage, illustrationId), undefined);
+        assert.equal(await stored(h, storage, illustrationId), undefined);
       },
     );
   });
@@ -242,7 +259,7 @@ describe('SP-214 to SP-216 the illustration workflow', () => {
         const operation = await operationOf(h, illustrationId);
         assert.equal(operation.attempt_state, 'authorized');
         assert.equal(operation.flags, '1');
-        assert.equal(await stored(storage, illustrationId), undefined);
+        assert.equal(await stored(h, storage, illustrationId), undefined);
       },
     );
   });
@@ -259,7 +276,7 @@ describe('SP-214 to SP-216 the illustration workflow', () => {
         assert.equal(operation.attempt_state, 'settled');
         assert.equal(Number(operation.cost), 0.04);
         assert.equal(operation.outcome, 'failed');
-        assert.equal(await stored(storage, illustrationId), undefined);
+        assert.equal(await stored(h, storage, illustrationId), undefined);
       },
     );
   });
@@ -277,7 +294,7 @@ describe('SP-214 to SP-216 the illustration workflow', () => {
         assert.equal(operation.attempt_state, 'settled');
         assert.equal(Number(operation.cost), 0.04);
         assert.equal(operation.outcome, 'failed');
-        assert.equal(await stored(storage, illustrationId), undefined);
+        assert.equal(await stored(h, storage, illustrationId), undefined);
       },
     );
   });
@@ -290,7 +307,7 @@ describe('SP-214 to SP-216 the illustration workflow', () => {
         await new Promise((resolve) => setTimeout(resolve, 500));
         await h.eraseWithoutRequest(storyId);
         await awaitDeleted(h, illustrationId);
-        assert.equal(await stored(storage, illustrationId), undefined);
+        assert.equal(await stored(h, storage, illustrationId), undefined);
         const [operation] = await h.rows<{ outcome: string | null }>(
           `select outcome from usage_operation
             where story_id = $1 and purpose = 'story-illustration'`,
@@ -301,7 +318,7 @@ describe('SP-214 to SP-216 the illustration workflow', () => {
     );
   });
 
-  it('SP-204 SP-218 SP-222 a job meeting the erasure queues its provider job for disposal, and the recovery pass confirms it and ends the disposal', async () => {
+  it('SP-204 SP-218 a job meeting the erasure queues its provider job for disposal, and the recovery pass confirms it and ends the disposal', async () => {
     await withCase(
       { delayMs: 3000 },
       async ({ h, generator, storyId, illustrationId }) => {
@@ -310,7 +327,7 @@ describe('SP-214 to SP-216 the illustration workflow', () => {
         await h.eraseWithoutRequest(storyId);
         await awaitDeleted(h, illustrationId);
         const queued = await h.rows<{ request_id: string; mode: string }>(
-          'select request_id, mode from story_illustration_disposal where id = $1',
+          'select request_id, route as mode from model_image_job_disposal where id = (select id from model_image_job where subject = $1)',
           [illustrationId],
         );
         assert.equal(queued.length, 1);
@@ -319,7 +336,7 @@ describe('SP-214 to SP-216 the illustration workflow', () => {
         assert.deepEqual(generator.disposed, [queued[0].request_id]);
         assert.deepEqual(
           await h.rows(
-            'select 1 from story_illustration_disposal where id = $1',
+            'select 1 from model_image_job_disposal where id = (select id from model_image_job where subject = $1)',
             [illustrationId],
           ),
           [],
@@ -337,24 +354,24 @@ describe('SP-214 to SP-216 the illustration workflow', () => {
           (await h.awaitIllustration(illustrationId)).state,
           'shown',
         );
-        assert.ok((await stored(storage, illustrationId)) !== undefined);
+        assert.ok((await stored(h, storage, illustrationId)) !== undefined);
         await h.eraseWithoutRequest(storyId);
         assert.equal(
           (
             await h.rows(
-              'select 1 from story_illustration_disposal where id = $1',
+              'select 1 from model_image_job_disposal where id = (select id from model_image_job where subject = $1)',
               [illustrationId],
             )
           ).length,
           1,
         );
-        assert.ok((await stored(storage, illustrationId)) !== undefined);
+        assert.ok((await stored(h, storage, illustrationId)) !== undefined);
         await h.runRecovery();
-        assert.equal(await stored(storage, illustrationId), undefined);
+        assert.equal(await stored(h, storage, illustrationId), undefined);
         assert.equal(generator.disposed.length, 1);
         assert.deepEqual(
           await h.rows(
-            'select 1 from story_illustration_disposal where id = $1',
+            'select 1 from model_image_job_disposal where id = (select id from model_image_job where subject = $1)',
             [illustrationId],
           ),
           [],
@@ -375,11 +392,11 @@ describe('SP-214 to SP-216 the illustration workflow', () => {
         await h.eraseWithoutRequest(storyId);
         await h.runRecovery();
         assert.equal(generator.disposed.length, 1);
-        assert.equal(await stored(storage, illustrationId), undefined);
+        assert.equal(await stored(h, storage, illustrationId), undefined);
         assert.equal(
           (
             await h.rows(
-              'select 1 from story_illustration_disposal where id = $1',
+              'select 1 from model_image_job_disposal where id = (select id from model_image_job where subject = $1)',
               [illustrationId],
             )
           ).length,
@@ -407,7 +424,7 @@ describe('SP-214 to SP-216 the illustration workflow', () => {
     );
   });
 
-  it('SP-218 SP-220 a story erased before the job reaches its deadline leaves no record', async () => {
+  it('SP-218 MEX-39 a story erased before the job reaches its deadline leaves no record', async () => {
     await withCase(
       { delayMs: 120_000 },
       async ({ h, storyId, illustrationId }) => {
@@ -446,7 +463,7 @@ describe('SP-214 to SP-216 the illustration workflow', () => {
       await h.startIllustration(illustrationId);
       for (;;) {
         const [row] = await h.rows<{ submission: string }>(
-          'select submission from story_illustration where id = $1',
+          'select submission from model_image_job where subject = $1',
           [illustrationId],
         );
         if (row?.submission === 'sending') {
@@ -471,7 +488,7 @@ describe('SP-214 to SP-216 the illustration workflow', () => {
     }
   });
 
-  it('SP-220 a completion later than the deadline settles unknown with the request id and publishes nothing', async () => {
+  it('MEX-39 a completion later than the deadline settles unknown with the request id and publishes nothing', async () => {
     await withCase(
       { delayMs: 120_000 },
       async ({ h, generator, illustrationId, storage }) => {
@@ -487,14 +504,14 @@ describe('SP-214 to SP-216 the illustration workflow', () => {
         assert.equal(operation.cost, null);
         assert.equal(operation.flags, '1');
         assert.equal(operation.effect_id, done.requestId);
-        assert.equal(await stored(storage, illustrationId), undefined);
-        // SP-220: the job is cancelled once at the provider; the hold stays regardless.
+        assert.equal(await stored(h, storage, illustrationId), undefined);
+        // MEX-39: the job is cancelled once at the provider; the hold stays regardless.
         assert.deepEqual(generator.cancelled, [done.requestId]);
       },
     );
   });
 
-  it('SP-220 a cancellation the provider cannot answer, or that throws, still ends the illustration as deadline with the hold kept', async () => {
+  it('MEX-39 a cancellation the provider cannot answer, or that throws, still ends the illustration as deadline with the hold kept', async () => {
     for (const make of [
       (g: ReturnType<typeof illustrationGenerator>) => g,
       (g: ReturnType<typeof illustrationGenerator>) => ({
@@ -533,7 +550,7 @@ describe('SP-214 to SP-216 the illustration workflow', () => {
     }
   });
 
-  it('SP-220 a job with less than its send margin left is never sent: the attempt is released and nothing is spent', async () => {
+  it('MEX-29 a job with less than its send margin left is never sent: the attempt is released and nothing is spent', async () => {
     await withCase({}, async ({ h, illustrationId, generator }) => {
       await leaveOnly(h, illustrationId, 60_000);
       await h.startIllustration(illustrationId);
@@ -566,7 +583,7 @@ describe('SP-214 to SP-216 the illustration workflow', () => {
       await h.startIllustration(illustrationId);
       const done = await h.awaitIllustration(illustrationId);
       assert.equal(done.state, 'failed');
-      assert.equal(done.failure, 'not_allowed');
+      assert.equal(done.failure, 'stopped');
       assert.equal(generator.submits, 0);
       const operation = await operationOf(h, illustrationId);
       assert.equal(operation.attempt_state, 'released');

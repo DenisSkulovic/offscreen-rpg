@@ -39,9 +39,15 @@ export interface StoryPlayConfig {
   readonly illustrations?: {
     readonly generators: Readonly<Partial<Record<Mode, ImageGenerator>>>;
     readonly storage: ObjectStorage;
-    startIllustration(illustrationId: string): Promise<void>;
+    startIllustration(job: IllustrationJob): Promise<void>;
   };
   readonly clock: () => Date;
+}
+
+/** What starts an illustration's Workflow: the record and the image job that makes it. */
+export interface IllustrationJob {
+  readonly illustrationId: string;
+  readonly jobId: string;
 }
 
 export interface Actor {

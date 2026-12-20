@@ -26,6 +26,19 @@ function hasControl(text: string): boolean {
   return false;
 }
 
+/** PIX-27: the text with control characters replaced, cut to the prompt bound at a character boundary. */
+export function fitPrompt(text: string): string {
+  const plain = Array.from(text, (char) =>
+    hasControl(char) ? ' ' : char,
+  ).join('');
+  const bytes = Buffer.from(plain, 'utf8');
+  let end = Math.min(bytes.length, PROMPT_MAX_BYTES);
+  while (end > 0 && end < bytes.length && ((bytes[end] ?? 0) & 0xc0) === 0x80) {
+    end -= 1;
+  }
+  return bytes.subarray(0, end).toString('utf8');
+}
+
 /** PIX-1: the configuration shared by every kind. */
 export function checkModelAndPrice(
   model: unknown,

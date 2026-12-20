@@ -40,7 +40,7 @@ Store immutable byte objects in a private S3-compatible bucket, written once and
 - **OBJ-19** If the store's answer is inconsistent (an invalid declared length, a body shorter or longer than declared, or a body that is not bytes), the call fails with `unavailable` and returns no bytes.
 - **OBJ-20** If `maxBytes` is not an integer from 1 to the object ceiling, the call throws `RangeError` and sends no request.
 
-**Delete.** Consumer: Story Play's disposal of erased illustrations (SP-218).
+**Delete.** Consumer: Model Execution's disposal of an image job's stored image (MEX-48).
 
 - **OBJ-34** `delete(key)` removes the object under the key. Deleting a key with no object also succeeds, so a repeated delete is safe. Any failure of the store fails with `unavailable`.
 

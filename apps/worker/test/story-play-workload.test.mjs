@@ -34,14 +34,14 @@ test('WRK-60: the attempt and recovery Activities and the Workflows file are reg
 
 test('WRK-62: illustration Activities are registered only where illustrations are offered', () => {
   const without = setup().workload;
-  assert.equal(without.activities.illustrationAuthorize, undefined);
+  assert.equal(without.activities.imageJobAuthorize, undefined);
   const config = {
     db: {},
     clock: () => new Date(),
     notify: () => undefined,
     illustrations: {
       generators: {},
-      storage: {},
+      storage: { get: async () => new Uint8Array() },
       startIllustration: async () => undefined,
     },
   };
@@ -53,8 +53,8 @@ test('WRK-62: illustration Activities are registered only where illustrations ar
       throw new Error('unused');
     },
   });
-  assert.equal(typeof workload.activities.illustrationAuthorize, 'function');
-  assert.equal(typeof workload.activities.illustrationFinish, 'function');
+  assert.equal(typeof workload.activities.imageJobAuthorize, 'function');
+  assert.equal(typeof workload.activities.imageJobFinish, 'function');
 });
 
 test('WRK-60: start ensures the recovery schedule on the task queue', async () => {

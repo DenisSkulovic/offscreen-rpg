@@ -1,6 +1,6 @@
 {
-  "id": "f1352e3b-6ba5-4947-a582-f2dc549e685b",
-  "prevId": "54b7ab37-c357-47d3-846b-89b0c195663d",
+  "id": "adc9f127-970a-485e-a233-85af0c5f8615",
+  "prevId": "f1352e3b-6ba5-4947-a582-f2dc549e685b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4959,8 +4959,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "operation_id": {
-          "name": "operation_id",
+        "job_id": {
+          "name": "job_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
@@ -4974,55 +4974,6 @@
         },
         "failure": {
           "name": "failure",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "submission": {
-          "name": "submission",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'unsent'"
-        },
-        "request_id": {
-          "name": "request_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "object_key": {
-          "name": "object_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "content_type": {
-          "name": "content_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "width": {
-          "name": "width",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "height": {
-          "name": "height",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "byte_size": {
-          "name": "byte_size",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "image_sha256": {
-          "name": "image_sha256",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -5043,11 +4994,11 @@
         }
       },
       "indexes": {
-        "story_illustration_operation_id_idx": {
-          "name": "story_illustration_operation_id_idx",
+        "story_illustration_job_id_idx": {
+          "name": "story_illustration_job_id_idx",
           "columns": [
             {
-              "expression": "operation_id",
+              "expression": "job_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -5091,11 +5042,11 @@
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "story_illustration_operation_id_fkey": {
-          "name": "story_illustration_operation_id_fkey",
+        "story_illustration_job_id_fkey": {
+          "name": "story_illustration_job_id_fkey",
           "tableFrom": "story_illustration",
-          "tableTo": "usage_operation",
-          "columnsFrom": ["operation_id"],
+          "tableTo": "model_image_job",
+          "columnsFrom": ["job_id"],
           "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
@@ -5108,89 +5059,6 @@
         "story_illustration_state_check": {
           "name": "story_illustration_state_check",
           "value": "state in ('pending', 'shown', 'failed')"
-        },
-        "story_illustration_submission_check": {
-          "name": "story_illustration_submission_check",
-          "value": "submission in ('unsent', 'sending', 'accepted', 'not_sent', 'unknown')"
-        },
-        "story_illustration_image_sha256_check": {
-          "name": "story_illustration_image_sha256_check",
-          "value": "image_sha256 is null or image_sha256 ~ '^[0-9a-f]{64}$'"
-        },
-        "story_illustration_shown_check": {
-          "name": "story_illustration_shown_check",
-          "value": "state <> 'shown' or (object_key is not null and content_type is not null and width is not null and height is not null and byte_size is not null and image_sha256 is not null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.story_illustration_disposal": {
-      "name": "story_illustration_disposal",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "request_id": {
-          "name": "request_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "mode": {
-          "name": "mode",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "attempted_at": {
-          "name": "attempted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "story_illustration_disposal_order_idx": {
-          "name": "story_illustration_disposal_order_idx",
-          "columns": [
-            {
-              "expression": "coalesce(\"attempted_at\", \"created_at\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "story_illustration_disposal_mode_check": {
-          "name": "story_illustration_disposal_mode_check",
-          "value": "mode in ('live', 'scripted')"
         }
       },
       "isRLSEnabled": false
@@ -6368,6 +6236,255 @@
           "value": "result_digest is null or result_digest ~ '^[0-9a-f]{64}$'"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.model_image_job": {
+      "name": "model_image_job",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "operation_id": {
+          "name": "operation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "consumer": {
+          "name": "consumer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subject": {
+          "name": "subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "route": {
+          "name": "route",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "submission": {
+          "name": "submission",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'unsent'"
+        },
+        "failure": {
+          "name": "failure",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "request_id": {
+          "name": "request_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "deadline": {
+          "name": "deadline",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content_type": {
+          "name": "content_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "width": {
+          "name": "width",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "height": {
+          "name": "height",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "byte_size": {
+          "name": "byte_size",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "image_sha256": {
+          "name": "image_sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "model_image_job_pending_idx": {
+          "name": "model_image_job_pending_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "state = 'pending'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "model_image_job_operation_id_fkey": {
+          "name": "model_image_job_operation_id_fkey",
+          "tableFrom": "model_image_job",
+          "tableTo": "usage_operation",
+          "columnsFrom": ["operation_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "model_image_job_operation_id_key": {
+          "name": "model_image_job_operation_id_key",
+          "nullsNotDistinct": false,
+          "columns": ["operation_id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "model_image_job_state_check": {
+          "name": "model_image_job_state_check",
+          "value": "state in ('pending','delivered','failed')"
+        },
+        "model_image_job_submission_check": {
+          "name": "model_image_job_submission_check",
+          "value": "submission in ('unsent','sending','accepted','not_sent','unknown')"
+        },
+        "model_image_job_failure_check": {
+          "name": "model_image_job_failure_check",
+          "value": "failure is null or failure in ('no_generator','not_reserved','not_authorized','gone','stopped','no_attempt','submission_unknown','not_sent','prompt_unavailable','deadline','job_lost','no_job','provider_failed','result_expired','result_unavailable','image_flagged','image_invalid','image_refused','image_expired','image_unavailable','stored_image_differs','delivery_blocked','not_settled')"
+        },
+        "model_image_job_image_sha256_check": {
+          "name": "model_image_job_image_sha256_check",
+          "value": "image_sha256 is null or image_sha256 ~ '^[0-9a-f]{64}$'"
+        },
+        "model_image_job_delivered_check": {
+          "name": "model_image_job_delivered_check",
+          "value": "state <> 'delivered' or (content_type is not null and width is not null and height is not null and byte_size is not null and image_sha256 is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.model_image_job_disposal": {
+      "name": "model_image_job_disposal",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "request_id": {
+          "name": "request_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "route": {
+          "name": "route",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "attempted_at": {
+          "name": "attempted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "model_image_job_disposal_order_idx": {
+          "name": "model_image_job_disposal_order_idx",
+          "columns": [
+            {
+              "expression": "coalesce(\"attempted_at\", \"created_at\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "model_image_job_disposal_id_fkey": {
+          "name": "model_image_job_disposal_id_fkey",
+          "tableFrom": "model_image_job_disposal",
+          "tableTo": "model_image_job",
+          "columnsFrom": ["id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },

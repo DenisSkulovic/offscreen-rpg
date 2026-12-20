@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
-import { createImageGenerator } from '../../dist/index.js';
+import { createImageGenerator, fitPrompt } from '../../dist/index.js';
 import { falConfig, request, stubFetch } from './stub-fetch.mjs';
 
 // Specification tests of configuration and the prepared request (PIX-1 to PIX-5, PIX-12).
@@ -112,4 +112,21 @@ test('PIX-12 a malformed request id throws TypeError and sends nothing', async (
     await assert.rejects(() => g.dispose(bad), TypeError);
   }
   assert.equal(noNetwork.calls.length, 0);
+});
+
+test('PIX-27 fitPrompt replaces control characters and cuts at the bound on a character boundary', () => {
+  assert.equal(fitPrompt('a\u0000b\nc\u007fd'), 'a b\nc d');
+  assert.equal(fitPrompt('plain text'), 'plain text');
+  assert.equal(fitPrompt(''), '');
+  const long = fitPrompt('x'.repeat(5000));
+  assert.equal(Buffer.byteLength(long, 'utf8'), 2000);
+  // A three-byte character straddling the bound is dropped whole.
+  const straddle = fitPrompt('x'.repeat(1999) + '\u20ac');
+  assert.equal(straddle, 'x'.repeat(1999));
+  const fitted = fitPrompt('\u20ac'.repeat(900));
+  assert.equal(Buffer.byteLength(fitted, 'utf8'), 1998);
+  // The result is accepted by prepare.
+  assert.doesNotThrow(() =>
+    generator().prepare({ prompt: fitted, width: 1024, height: 768 }),
+  );
 });

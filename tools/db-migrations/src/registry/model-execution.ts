@@ -1,1 +1,5 @@
-export { modelCall } from '@offscreen/model-execution/db';
+export {
+  modelCall,
+  modelImageJob,
+  modelImageJobDisposal,
+} from '@offscreen/model-execution/db';

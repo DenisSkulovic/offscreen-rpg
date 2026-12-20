@@ -1,4 +1,5 @@
 import { createFalGenerator } from './fal.js';
+import { fitPrompt } from './request.js';
 import { createScriptedGenerator } from './scripted.js';
 import type { ImageGenerator, ImageGeneratorConfig } from './types.js';
 
@@ -8,6 +9,8 @@ export type {
   ImageGeneratorConfig,
   PreparedImageJob,
 } from './types.js';
+
+export { fitPrompt };
 
 /** PIX-1: a live fal generator or a scripted one; any other kind throws before any I/O. */
 export function createImageGenerator(

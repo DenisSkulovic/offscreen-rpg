@@ -1,7 +1,9 @@
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   check,
   foreignKey,
+  index,
   integer,
   jsonb,
   pgTable,
@@ -12,6 +14,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { usageAttempt, usageOperation } from '@offscreen/usage/db';
 import { storedText, textScope } from '@offscreen/text-versioning/db';
+import { IMAGE_JOB_FAILURES } from '../image-job/failures.js';
 
 const CALL_STATES = [
   'recorded',
@@ -82,6 +85,107 @@ export const modelCall = pgTable(
     check(
       'model_call_result_digest_check',
       sql`result_digest is null or result_digest ~ '^[0-9a-f]{64}$'`,
+    ),
+  ],
+);
+
+const IMAGE_JOB_STATES = ['pending', 'delivered', 'failed'] as const;
+const IMAGE_SUBMISSIONS = [
+  'unsent',
+  'sending',
+  'accepted',
+  'not_sent',
+  'unknown',
+] as const;
+
+const listOf = (values: readonly string[]) =>
+  sql.raw(values.map((value) => `'${value}'`).join(','));
+
+/**
+ * One funded image job (MEX-51). It holds no story, passage, participant or text: the subject is
+ * the consumer's opaque id. The prompt is never stored. Only this package writes it.
+ */
+export const modelImageJob = pgTable(
+  'model_image_job',
+  {
+    id: uuid('id').primaryKey(),
+    operationId: uuid('operation_id').notNull(),
+    consumer: text('consumer').notNull(),
+    subject: text('subject').notNull(),
+    route: text('route').notNull(),
+    state: text('state', { enum: IMAGE_JOB_STATES })
+      .notNull()
+      .default('pending'),
+    submission: text('submission', { enum: IMAGE_SUBMISSIONS })
+      .notNull()
+      .default('unsent'),
+    failure: text('failure', { enum: IMAGE_JOB_FAILURES }),
+    requestId: text('request_id'),
+    deadline: ts('deadline').notNull(),
+    contentType: text('content_type'),
+    width: integer('width'),
+    height: integer('height'),
+    byteSize: bigint('byte_size', { mode: 'number' }),
+    imageSha256: text('image_sha256'),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'model_image_job_operation_id_fkey',
+      columns: [t.operationId],
+      foreignColumns: [usageOperation.id],
+    }).onDelete('restrict'),
+    unique('model_image_job_operation_id_key').on(t.operationId),
+    index('model_image_job_pending_idx')
+      .on(t.createdAt)
+      .where(sql`state = 'pending'`),
+    check(
+      'model_image_job_state_check',
+      sql`state in (${listOf(IMAGE_JOB_STATES)})`,
+    ),
+    check(
+      'model_image_job_submission_check',
+      sql`submission in (${listOf(IMAGE_SUBMISSIONS)})`,
+    ),
+    check(
+      'model_image_job_failure_check',
+      sql`failure is null or failure in (${listOf(IMAGE_JOB_FAILURES)})`,
+    ),
+    check(
+      'model_image_job_image_sha256_check',
+      sql`image_sha256 is null or image_sha256 ~ '^[0-9a-f]{64}$'`,
+    ),
+    check(
+      'model_image_job_delivered_check',
+      sql`state <> 'delivered' or (content_type is not null and width is not null and height is not null and byte_size is not null and image_sha256 is not null)`,
+    ),
+  ],
+);
+
+/**
+ * A job's stored image (named by the job id) and provider job, waiting to be deleted (MEX-52). It
+ * names no subject, story, participant or text. `attempted_at` is recorded just before each attempt,
+ * so the queue's order is the longest waiting first (MEX-48).
+ */
+export const modelImageJobDisposal = pgTable(
+  'model_image_job_disposal',
+  {
+    id: uuid('id').primaryKey(),
+    requestId: text('request_id').notNull(),
+    route: text('route').notNull(),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    attemptedAt: ts('attempted_at'),
+  },
+  (t) => [
+    foreignKey({
+      name: 'model_image_job_disposal_id_fkey',
+      columns: [t.id],
+      foreignColumns: [modelImageJob.id],
+    }).onDelete('restrict'),
+    index('model_image_job_disposal_order_idx').on(
+      sql`coalesce(${t.attemptedAt}, ${t.createdAt})`,
+      t.id,
     ),
   ],
 );

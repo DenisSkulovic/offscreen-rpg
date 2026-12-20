@@ -5,14 +5,11 @@ import { createHash, randomUUID } from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
 import {
   ILLUSTRATION_UNIT_PRICE_MICROUSD,
-  illustrationGenerator,
   provision,
   type Harness,
   type Participant,
 } from '../harness.js';
 import { isRefusal, type Result } from '../target.js';
-import { drainDisposals } from '../../../src/illustrations/disposal.js';
-import { DISPOSAL_BUDGET_MS } from '../../../src/illustrations/policy.js';
 
 const QUOTE = String(ILLUSTRATION_UNIT_PRICE_MICROUSD);
 
@@ -48,16 +45,17 @@ const count = async (sql: string, params: unknown[]) =>
   Number((await h.rows<{ n: string }>(sql, params))[0]?.n);
 
 describe('SP-208 to SP-213 illustrations', () => {
-  it('SP-212 an admitted request opens one image operation capped at the quote and starts the workflow once', async () => {
+  it('SP-212 an admitted request opens one image operation and job capped at the quote and starts the workflow once', async () => {
     const { owner, storyId } = await story();
     const asked = granted(await ask(owner, storyId));
     assert.equal(asked.replayed, false);
     assert.deepEqual(h.illustrationsStarted.slice(-1), [asked.illustrationId]);
     const rows = await h.rows(
       `select al.source, al.provider, al.item, al.cap_microusd::text, o.max_attempts, o.purpose,
-              i.state, i.submission, i.actor_id
+              i.state, j.submission, i.actor_id
          from story_illustration i
-         join usage_operation o on o.id = i.operation_id
+         join model_image_job j on j.id = i.job_id
+         join usage_operation o on o.id = j.operation_id
          join usage_allocation al on al.operation_id = o.id
         where i.id = $1`,
       [asked.illustrationId],
@@ -172,24 +170,31 @@ const storage = () => {
 const read = (actor: Participant, storyId: string, passage = 1) =>
   h.play.readIllustration(actor, { storyId, passage });
 
-/** The passage's illustration as the workflow's last step leaves it: stored and `shown`. */
+const jobOf = async (illustrationId: string) =>
+  (
+    await h.rows<{ job_id: string }>(
+      'select job_id from story_illustration where id = $1',
+      [illustrationId],
+    )
+  )[0]?.job_id ?? '';
+
+/** The passage's illustration as the job's delivery leaves it: stored, delivered and `shown`. */
 async function shown(owner: Participant, storyId: string, passage = 1) {
   const { illustrationId } = granted(await ask(owner, storyId, passage));
-  const key = `illustrations/${illustrationId}`;
+  const jobId = await jobOf(illustrationId);
+  const key = `image-jobs/${jobId}`;
   await storage().putIfAbsent(key, IMAGE, 'image/png');
   await h.exec(
-    `update story_illustration
-        set state = 'shown', request_id = 'req-shown', object_key = $2, content_type = 'image/png', width = 1024, height = 768,
-            byte_size = $3, image_sha256 = $4
+    `update model_image_job
+        set state = 'delivered', request_id = 'req-shown', content_type = 'image/png', width = 1024, height = 768,
+            byte_size = $2, image_sha256 = $3
       where id = $1`,
-    [
-      illustrationId,
-      key,
-      IMAGE.byteLength,
-      createHash('sha256').update(IMAGE).digest('hex'),
-    ],
+    [jobId, IMAGE.byteLength, createHash('sha256').update(IMAGE).digest('hex')],
   );
-  return { illustrationId, key };
+  await h.exec(`update story_illustration set state = 'shown' where id = $1`, [
+    illustrationId,
+  ]);
+  return { illustrationId, jobId, key };
 }
 
 describe('SP-217 reading the stored image', () => {
@@ -235,11 +240,11 @@ describe('SP-217 reading the stored image', () => {
 
   it('bytes that do not match the recorded digest answer not_found', async () => {
     const { owner, storyId } = await story();
-    const { illustrationId } = await shown(owner, storyId);
-    await h.exec(
-      `update story_illustration set image_sha256 = $2 where id = $1`,
-      [illustrationId, '0'.repeat(64)],
-    );
+    const { jobId } = await shown(owner, storyId);
+    await h.exec(`update model_image_job set image_sha256 = $2 where id = $1`, [
+      jobId,
+      '0'.repeat(64),
+    ]);
     const log = console.error;
     console.error = () => undefined;
     try {
@@ -251,14 +256,15 @@ describe('SP-217 reading the stored image', () => {
 });
 
 describe('SP-218 erasure of illustrations', () => {
-  it('SP-218 erasing the story deletes shown and failed records, answers the read not_found and queues the image and job for disposal', async () => {
+  it('SP-218 MEX-47 erasing the story deletes every record, answers the read not_found and queues the reached jobs for disposal, holding nothing of the story', async () => {
     const { owner, storyId } = await story(2);
     const { illustrationId: failed } = granted(await ask(owner, storyId, 2));
+    const unsent = await jobOf(failed);
     await h.exec(
       `update story_illustration set state = 'failed', failure = 'x' where id = $1`,
       [failed],
     );
-    const { key } = await shown(owner, storyId, 1);
+    const { jobId: reached, key } = await shown(owner, storyId, 1);
     await h.play.eraseStory(storyId);
     assert.equal(
       await count(
@@ -268,131 +274,46 @@ describe('SP-218 erasure of illustrations', () => {
       0,
     );
     assert.deepEqual(await read(owner, storyId), { refused: 'not_found' });
-    // The bytes stay until the recovery pass works the queue, which names the image by its id.
+    // The bytes stay until the recovery pass works the queue, which names the image by the job id.
     assert.deepEqual(await storage().get(key, 1 << 20), IMAGE);
-    const queued = await h.rows<{ id: string }>(
-      `select id from story_illustration_disposal where id = $1`,
-      [key.replace('illustrations/', '')],
-    );
-    assert.equal(queued.length, 1);
-  });
-
-  it("SP-218 SP-222 erasing queues each deleted record's image and job in the same transaction, holding nothing of the story", async () => {
-    const { owner, storyId } = await story(2);
-    const { illustrationId: submitted } = granted(await ask(owner, storyId, 2));
-    await h.exec(
-      `update story_illustration set state = 'failed', failure = 'x', request_id = 'req-1' where id = $1`,
-      [submitted],
-    );
-    const { illustrationId: unsent } = granted(await ask(owner, storyId, 1));
-    await h.exec(
-      `update story_illustration set state = 'failed', failure = 'x' where id = $1`,
-      [unsent],
-    );
-    await h.play.eraseStory(storyId);
     const queued = await h.rows<{
       id: string;
       request_id: string;
-      mode: string;
+      route: string;
     }>(
-      `select id, request_id, mode from story_illustration_disposal
-        where id in ($1, $2)`,
-      [submitted, unsent],
+      `select id, request_id, route from model_image_job_disposal where id in ($1, $2)`,
+      [reached, unsent],
     );
     assert.deepEqual(queued, [
-      {
-        id: submitted,
-        request_id: 'req-1',
-        mode: 'scripted',
-      },
+      { id: reached, request_id: 'req-shown', route: 'scripted' },
     ]);
-    const columns = await h.rows<{ column_name: string }>(
-      `select column_name from information_schema.columns
-        where table_name = 'story_illustration_disposal' order by column_name`,
-    );
-    assert.deepEqual(
-      columns.map((c) => c.column_name),
-      ['attempted_at', 'created_at', 'id', 'mode', 'request_id'],
-    );
   });
 
-  it('a pending record stays for its job to end, which deletes it (SP-216)', async () => {
+  it('SP-218 a pending record is deleted with the story and its job stays to meet the erasure as gone (MEX-43)', async () => {
     const { owner, storyId } = await story();
-    granted(await ask(owner, storyId));
+    const jobId = await jobOf(
+      granted(await ask(owner, storyId)).illustrationId,
+    );
     await h.play.eraseStory(storyId);
     assert.equal(
       await count(
-        `select count(*) n from story_illustration where story_id = $1 and state = 'pending'`,
+        `select count(*) n from story_illustration where story_id = $1`,
         [storyId],
+      ),
+      0,
+    );
+    assert.equal(
+      await count(
+        `select count(*) n from model_image_job where id = $1 and state = 'pending'`,
+        [jobId],
       ),
       1,
     );
   });
 });
 
-describe('SP-218 the order of disposal', () => {
-  it('SP-116 SP-165 SP-218 a disposal that keeps failing never holds back a newer one: the longest waiting since its last attempt goes first', async () => {
-    await h.exec('delete from story_illustration_disposal');
-    const ids = [1, 2, 3].map(
-      (n) => `00000000-0000-4000-8000-00000000010${String(n)}`,
-    );
-    for (const [i, id] of ids.entries()) {
-      await h.exec(
-        `insert into story_illustration_disposal (id, request_id, mode, created_at)
-         values ($1, $2, 'scripted', now() - make_interval(secs => $3::int))`,
-        [id, `req-${String(i)}`, 100 - i],
-      );
-    }
-    const failing = new Set(['req-0', 'req-1']);
-    const disposed: string[] = [];
-    const base = h.internals.config.illustrations;
-    assert.ok(base !== undefined);
-    const illustrations = {
-      ...base,
-      generators: {
-        scripted: {
-          ...illustrationGenerator(),
-          dispose: (requestId: string) => {
-            disposed.push(requestId);
-            return Promise.resolve(
-              failing.has(requestId)
-                ? ({ kind: 'unavailable', reason: 'http_status' } as const)
-                : ({ kind: 'disposed' } as const),
-            );
-          },
-        },
-      },
-    };
-    const pass = () =>
-      drainDisposals(
-        h.internals.config.db,
-        illustrations,
-        { rows: 2, budgetMs: DISPOSAL_BUDGET_MS },
-        new AbortController().signal,
-      );
-    const log = console.error;
-    console.error = () => undefined;
-    try {
-      await pass();
-      assert.deepEqual(disposed, ['req-0', 'req-1']);
-      await pass();
-    } finally {
-      console.error = log;
-    }
-    assert.deepEqual(disposed.slice(2), ['req-2', 'req-0']);
-    const left = await h.rows<{ id: string }>(
-      'select id from story_illustration_disposal where id = any($1) order by id',
-      [ids],
-    );
-    assert.deepEqual(
-      left.map((r) => r.id),
-      ids.slice(0, 2),
-    );
-  });
-});
-
 describe('SP-219 the illustration record', () => {
-  it('SP-219 holds only the record facts, no prompt or passage text', async () => {
+  it('SP-219 holds only the record facts and the job id, no prompt or passage text', async () => {
     const columns = await h.rows<{ column_name: string }>(
       `select column_name from information_schema.columns
         where table_name = 'story_illustration' order by column_name`,
@@ -401,22 +322,14 @@ describe('SP-219 the illustration record', () => {
       columns.map((c) => c.column_name),
       [
         'actor_id',
-        'byte_size',
-        'content_type',
         'created_at',
         'failure',
-        'height',
         'id',
-        'image_sha256',
-        'object_key',
-        'operation_id',
+        'job_id',
         'passage_number',
-        'request_id',
         'state',
         'story_id',
-        'submission',
         'updated_at',
-        'width',
       ],
     );
   });

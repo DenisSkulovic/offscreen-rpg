@@ -18,6 +18,7 @@ Turn one admitted illustration into a validated image, or into a truthful accoun
 - **PIX-3** `prepare({ prompt, width, height })` returns the job's exact request bytes, their SHA-256 and the quote. The request asks for one image of exactly that width and height, four inference steps, JPEG output, the provider's safety checker on and the queued (not synchronous) mode. The same request gives the same bytes.
 - **PIX-4** The quote is the configured unit price times the image's area in megapixels rounded up to a whole megapixel, in micro-USD.
 - **PIX-5** A prompt that is empty, longer than the prompt bound or contains a control character other than a line feed, or a width or height outside the dimension bounds or not a multiple of 16, throws `RangeError` and returns nothing.
+- **PIX-27** `fitPrompt(text)` returns the text made valid for `prepare`: every control character other than a line feed replaced by a space, then cut to the prompt bound (PIX-20) at a character boundary, never inside a UTF-8 sequence. It owns the bound for consumers that build a prompt from text they do not control; text that is already valid is returned unchanged, and a text of no characters returns no characters (which `prepare` refuses, PIX-5).
 
 **Submission.** Constrained by [each physical send is authorized individually and at most once](../../../docs/system/financial-integrity.md#required-behavior). Interface: `SubmitOutcome` in [`src/types.ts`](src/types.ts).
 
@@ -38,6 +39,8 @@ Turn one admitted illustration into a validated image, or into a truthful accoun
 - **PIX-25** `cancel(requestId)` makes one request asking the provider to stop the job (live: `PUT` on the job's `cancel` URL under its model's owner and app on `queue.fal.run`). It gives `cancelled` when the provider removed the queued job, `cancel_requested` when the job was running and may still complete, `finished` when it had already completed, `not_found` when the provider knows no such job, and `unavailable` otherwise. No outcome is evidence of what the job was charged.
 - **PIX-26** `dispose(requestId)` makes one request asking the provider to delete the job's stored request and output data, including its generated images (live: `DELETE https://api.fal.ai/v1/models/requests/<id>/payloads`). It gives `disposed` only when the provider confirms every output file deleted, `not_finished` when the job is still in progress, `not_found` when the provider knows no such job, and `unavailable` otherwise, including a deletion the provider reports as partial. A repeated call is safe.
 
+> **Needs clarification:** whether fal honors what a live job asks for (private output with `initial_acl` `forbid`, the one-hour expiry, and deletion of every output file, including what an empty deletion report means), and whether a cancelled queued job is billed. fal documents none of these fully; one live call qualifies them.
+
 **Acquisition.** Constrained by [untrusted input](../../../docs/system/security-boundaries.md) and [bounded reads](../../../docs/system/performance-and-capacity.md#required-behavior). Interface: `AcquireOutcome` in [`src/types.ts`](src/types.ts).
 
 - **PIX-13** `acquire(image, expected, { signal })` fetches a live image only from an `https:` URL whose host is `fal.media` or one of its subdomains, without following a redirect; any other URL gives `refused` and sends nothing. Because the output is private (PIX-23), it first exchanges the credential for a storage read token of at most five minutes and sends only that token with the download; a refused exchange gives `unavailable` and downloads nothing.
@@ -54,7 +57,7 @@ Turn one admitted illustration into a validated image, or into a truthful accoun
 
 **Public surface.**
 
-- **PIX-17** `@offscreen/images` exports at runtime exactly `createImageGenerator`, and the types `ChargeEvidence`, `ImageGenerator`, `ImageGeneratorConfig` and `PreparedImageJob`; the outcome types are reachable through `ImageGenerator`'s method signatures. Nothing else is exported.
+- **PIX-17** `@offscreen/images` exports at runtime exactly `createImageGenerator` and `fitPrompt`, and the types `ChargeEvidence`, `ImageGenerator`, `ImageGeneratorConfig` and `PreparedImageJob`; the outcome types are reachable through `ImageGenerator`'s method signatures. Nothing else is exported.
 
 ## Invariants
 
@@ -69,7 +72,7 @@ Turn one admitted illustration into a validated image, or into a truthful accoun
 
 ## Not required
 
-- Waiting for a job, the polling schedule and the job deadline: the durable caller ([Story Play SP-214 to SP-220](../../domain/story-play/REQUIREMENTS.md)).
+- Waiting for a job, the polling schedule and the job deadline: the image job in [Model Execution](../model-execution/REQUIREMENTS.md#image-jobs) (MEX-35 to MEX-39), sequenced by its consumer's Workflow.
 - Webhooks, streaming status and cancellation: production-hardening gaps of ILL-D01.
 - Other providers, models, image editing, several images per job and a model choice by the participant.
 - Settling the job's charge: the caller reports this evidence to Usage.

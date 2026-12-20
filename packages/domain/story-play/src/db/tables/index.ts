@@ -24,9 +24,4 @@ export {
   storyToolCall,
   storyWorkspaceRevision,
 } from './records.js';
-export {
-  ILLUSTRATION_STATES,
-  ILLUSTRATION_SUBMISSIONS,
-  storyIllustration,
-  storyIllustrationDisposal,
-} from './illustrations.js';
+export { ILLUSTRATION_STATES, storyIllustration } from './illustrations.js';

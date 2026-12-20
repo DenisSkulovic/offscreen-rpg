@@ -177,7 +177,15 @@ export async function provisionDurable(
       }
       return { state: 'interrupted' };
     },
-    startIllustration: startIllustrationReal,
+    async startIllustration(illustrationId: string) {
+      const { rows } = await h.db.execute<{ job_id: string }>(
+        sql`select job_id from story_illustration where id = ${illustrationId}`,
+      );
+      await startIllustrationReal({
+        illustrationId,
+        jobId: rows[0]?.job_id ?? '',
+      });
+    },
     async awaitIllustration(illustrationId: string) {
       const until = Date.now() + END_TIMEOUT_MS;
       for (;;) {
@@ -189,8 +197,10 @@ export async function provisionDurable(
           object_key: string | null;
           width: number | null;
         }>(
-          sql`select state, failure, submission, request_id, object_key, width
-                from story_illustration where id = ${illustrationId}`,
+          sql`select i.state, i.failure, j.submission, j.request_id,
+                     case when j.state = 'delivered' then 'image-jobs/' || j.id end as object_key, j.width
+                from story_illustration i join model_image_job j on j.id = i.job_id
+               where i.id = ${illustrationId}`,
         );
         const row = rows[0];
         if (row !== undefined && row.state !== 'pending') {

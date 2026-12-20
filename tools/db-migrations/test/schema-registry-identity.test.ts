@@ -137,7 +137,7 @@ const AUTH_RELATION_EXPORTS = [
   'accountRelations',
 ] as const;
 
-const MIGRATION_TERMINAL_TAG = '0032_story_illustration_disposal';
+const MIGRATION_TERMINAL_TAG = '0033_image_job_boundary';
 
 const TEXT_VERSIONING_TABLE_EXPORTS = ['textScope', 'storedText'] as const;
 
@@ -146,9 +146,17 @@ const TEXT_VERSIONING_TERMINAL_TABLES = [
   'public.text_scope',
 ] as const;
 
-const MODEL_EXECUTION_TABLE_EXPORTS = ['modelCall'] as const;
+const MODEL_EXECUTION_TABLE_EXPORTS = [
+  'modelCall',
+  'modelImageJob',
+  'modelImageJobDisposal',
+] as const;
 
-const MODEL_EXECUTION_TERMINAL_TABLES = ['public.model_call'] as const;
+const MODEL_EXECUTION_TERMINAL_TABLES = [
+  'public.model_call',
+  'public.model_image_job',
+  'public.model_image_job_disposal',
+] as const;
 
 const STORIES_TABLE_EXPORTS = [
   'story',
@@ -177,7 +185,6 @@ const STORY_PLAY_TABLE_EXPORTS = [
   'storyDocumentClass',
   'storyInspectionAudit',
   'storyIllustration',
-  'storyIllustrationDisposal',
 ] as const;
 
 const STORY_PLAY_TERMINAL_TABLES = [
@@ -185,7 +192,6 @@ const STORY_PLAY_TERMINAL_TABLES = [
   'public.story_choice',
   'public.story_document_class',
   'public.story_illustration',
-  'public.story_illustration_disposal',
   'public.story_inspection_audit',
   'public.story_passage',
   'public.story_setting',
@@ -195,7 +201,7 @@ const STORY_PLAY_TERMINAL_TABLES = [
 ] as const;
 
 const MIGRATION_JOURNAL_DIGEST =
-  '6c9740397c85edd2c89f53fbeed3c0086964fa5b90b0301dd673c8a9152425b5';
+  '05a2644eb267bce489ab8ee7d4de713f64bcb779b5dfaa9653a549c7793425e4';
 
 const fixturePath = path.resolve('test/fixtures/schema-baseline.json');
 
@@ -634,7 +640,7 @@ test('text-versioning registry partition exposes exactly the two store tables by
   );
 });
 
-test('model-execution registry partition exposes exactly the model_call table by object identity', () => {
+test('model-execution registry partition exposes exactly its tables by object identity', () => {
   const partitionTables = collectTables(modelExecution);
   assert.deepEqual(
     [...partitionTables.keys()].sort(),
@@ -662,7 +668,7 @@ test('migration journal on this branch is unchanged', () => {
   const digest = createHash('sha256').update(journalText).digest('hex');
   assert.equal(digest, MIGRATION_JOURNAL_DIGEST);
   const journal = parseJournal(journalText);
-  assert.equal(journal.length, 33);
+  assert.equal(journal.length, 34);
   assert.equal(journal.at(-1)?.tag, MIGRATION_TERMINAL_TAG);
 });
 

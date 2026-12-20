@@ -1,15 +1,17 @@
 import { Context } from '@temporalio/activity';
 import { ScheduleAlreadyRunning, type Client } from '@temporalio/client';
-import { asc, eq } from 'drizzle-orm';
-import { storyIllustration } from '../db/tables/illustrations.js';
+import {
+  DISPOSAL_BUDGET_MS,
+  drainImageDisposals,
+  pendingImageJobs,
+} from '@offscreen/model-execution';
+import { ILLUSTRATION_CONSUMER } from '../illustrations/hooks.js';
 import {
   DEFAULT_RECOVERY_LIMITS,
   recoverAttempts,
   type RecoveryLimits,
   type RecoveryRun,
 } from '../attempt/index.js';
-import { drainDisposals } from '../illustrations/disposal.js';
-import { DISPOSAL_BUDGET_MS } from '../illustrations/policy.js';
 import type { StoryPlayConfig } from '../commands/shared.js';
 
 const HEARTBEAT_MS = 5_000;
@@ -28,9 +30,9 @@ export interface RecoveryActivities {
 }
 
 /**
- * SP-221: a pending illustration is started again, oldest first up to the row limit. A running
+ * SP-221: the jobs still pending are started again, oldest first up to the row limit. A running
  * Workflow is left alone and a lost start is made good; a restart sends nothing a second time
- * because the record guards the submission (SP-215).
+ * because the job's record guards the submission (SP-215).
  */
 async function recoverIllustrations(
   deps: RecoveryActivityDeps,
@@ -40,19 +42,21 @@ async function recoverIllustrations(
   if (illustrations === undefined) {
     return;
   }
-  const pending = await deps.config.db
-    .select({ id: storyIllustration.id })
-    .from(storyIllustration)
-    .where(eq(storyIllustration.state, 'pending'))
-    .orderBy(asc(storyIllustration.createdAt))
-    .limit(deps.limits?.rows ?? DEFAULT_RECOVERY_LIMITS.rows);
+  const pending = await pendingImageJobs(
+    deps.config.db,
+    ILLUSTRATION_CONSUMER,
+    deps.limits?.rows ?? DEFAULT_RECOVERY_LIMITS.rows,
+  );
   const errors: unknown[] = [];
-  for (const { id } of pending) {
+  for (const { jobId, subject } of pending) {
     if (signal.aborted) {
       break;
     }
     try {
-      await illustrations.startIllustration(id);
+      await illustrations.startIllustration({
+        illustrationId: subject,
+        jobId,
+      });
     } catch (error) {
       errors.push(error);
     }
@@ -62,14 +66,14 @@ async function recoverIllustrations(
   }
 }
 
-/** SP-218: erased illustrations' stored images and provider jobs are deleted, oldest first up to the row limit. */
+/** SP-218: disposed jobs' stored images and provider jobs are deleted, oldest first up to the row limit. */
 async function disposeIllustrations(
   deps: RecoveryActivityDeps,
   signal: AbortSignal,
 ): Promise<void> {
   const { illustrations, db } = deps.config;
   if (illustrations !== undefined) {
-    await drainDisposals(
+    await drainImageDisposals(
       db,
       illustrations,
       {

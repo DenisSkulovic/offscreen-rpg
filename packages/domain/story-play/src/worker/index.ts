@@ -14,7 +14,7 @@ export {
   createIllustrationActivities,
   type IllustrationActivities,
 } from '../illustrations/activities.js';
-export type { IllustrationActivityDeps } from '../illustrations/job.js';
+export type { IllustrationActivityDeps } from '../illustrations/activities.js';
 export {
   startAttemptWith,
   startIllustrationWith,

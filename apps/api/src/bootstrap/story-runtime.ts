@@ -149,8 +149,8 @@ function illustrationsOf(
   return {
     storage,
     // A failed start is left to recovery (SP-221); only this fixed text is logged.
-    startIllustration: (illustrationId: string) =>
-      start(illustrationId).catch(() => {
+    startIllustration: (job: Parameters<typeof start>[0]) =>
+      start(job).catch(() => {
         logger.warn('story play illustration start failed; left to recovery');
       }),
   };

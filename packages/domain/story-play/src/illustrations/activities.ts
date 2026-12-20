@@ -1,65 +1,53 @@
-// The illustration Activities (SP-214 to SP-216). Each is one transaction or one provider call,
-// and the database says where a job is, so none of them repeats a send.
-import { cancelJob, finishJob, statusOf } from './finish.js';
+// The illustration Activities: the image job's steps, composed with the story's hooks, with the
+// Activity's cancellation signal supplied. The job's rules are model execution's (MEX-28 to
+// MEX-50); this file holds none.
+import { Context } from '@temporalio/activity';
 import {
-  END,
-  loadRow,
-  type IllustrationActivityDeps,
-  type IllustrationEnd,
-  type IllustrationStatus,
-  type IllustrationStep,
-} from './job.js';
-import { authorizeStep } from './authorize.js';
-import { submitStep } from './send.js';
+  createImageJob,
+  type ImageJobEnd,
+  type ImageJobStep,
+} from '@offscreen/model-execution';
+import type { Db } from '@offscreen/db';
+import type { StoryPlayConfig } from '../commands/shared.js';
+import { illustrationHooks } from './hooks.js';
+
+export interface IllustrationActivityDeps {
+  readonly db: Db;
+  readonly illustrations: NonNullable<StoryPlayConfig['illustrations']>;
+  readonly clock: () => Date;
+  /** Told when a story's view changed; a lost notice is only a refresh hint. */
+  readonly notify?: (storyId: string) => void | Promise<void>;
+}
+
+interface Job {
+  readonly jobId: string;
+}
 
 export interface IllustrationActivities {
-  /** Reserves, then authorizes under the story's lock; a refusal spends nothing. */
-  illustrationAuthorize(input: {
-    illustrationId: string;
-  }): Promise<IllustrationStep>;
-  /** Submits the job at most once, ever. */
-  illustrationSubmit(input: {
-    illustrationId: string;
-  }): Promise<IllustrationStep>;
-  /** One status read of the job. */
-  illustrationStatus(input: {
-    illustrationId: string;
-  }): Promise<IllustrationStatus>;
-  /** Settles the job, then stores and publishes the image or fails the illustration. */
-  illustrationFinish(input: {
-    illustrationId: string;
-    end: IllustrationEnd;
-  }): Promise<void>;
-  /** Asks the provider to stop a job past its deadline (SP-220); one attempt. */
-  illustrationCancel(input: { illustrationId: string }): Promise<void>;
+  imageJobAuthorize(input: Job): Promise<ImageJobStep>;
+  imageJobSubmit(input: Job): Promise<ImageJobStep>;
+  imageJobStatus(input: Job): Promise<ImageJobStep>;
+  imageJobCancel(input: Job): Promise<ImageJobStep>;
+  imageJobFinish(input: Job & { end: ImageJobEnd }): Promise<void>;
 }
+
+const signal = (): AbortSignal => Context.current().cancellationSignal;
 
 export function createIllustrationActivities(
   deps: IllustrationActivityDeps,
 ): IllustrationActivities {
-  const stepOf =
-    (step: typeof authorizeStep) =>
-    async ({ illustrationId }: { illustrationId: string }) => {
-      const row = await loadRow(deps.db, illustrationId);
-      return row === undefined ? END : step(deps, row);
-    };
+  const job = createImageJob({
+    db: deps.db,
+    clock: deps.clock,
+    generators: deps.illustrations.generators,
+    storage: deps.illustrations.storage,
+    consumer: illustrationHooks(deps),
+  });
   return {
-    illustrationAuthorize: stepOf(authorizeStep),
-    illustrationSubmit: stepOf(submitStep),
-    async illustrationStatus({ illustrationId }) {
-      return statusOf(deps, await loadRow(deps.db, illustrationId));
-    },
-    async illustrationCancel({ illustrationId }) {
-      const row = await loadRow(deps.db, illustrationId);
-      if (row?.state === 'pending') {
-        await cancelJob(deps, row);
-      }
-    },
-    async illustrationFinish({ illustrationId, end }) {
-      const row = await loadRow(deps.db, illustrationId);
-      if (row?.state === 'pending') {
-        await finishJob(deps, row, end);
-      }
-    },
+    imageJobAuthorize: ({ jobId }) => job.authorize(jobId),
+    imageJobSubmit: ({ jobId }) => job.submit(jobId, signal()),
+    imageJobStatus: ({ jobId }) => job.status(jobId, signal()),
+    imageJobCancel: ({ jobId }) => job.cancel(jobId, signal()),
+    imageJobFinish: ({ jobId, end }) => job.finish(jobId, end, signal()),
   };
 }

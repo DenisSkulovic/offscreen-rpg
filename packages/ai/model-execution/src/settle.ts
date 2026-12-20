@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
+import type { ChargeEvidence } from '@offscreen/images';
 import type { StepOutcome } from '@offscreen/models/execution';
 import {
   attemptClearance,
@@ -212,4 +213,45 @@ export async function resolveAccepted(call: Call): Promise<ModelCallResult> {
   return clear
     ? { kind: 'accepted', callId: row.id, digest: resultDigest, resultText }
     : { kind: 'held' };
+}
+
+const ZERO = /^0*(?:\.0*)?$/u;
+
+/** What an image job knows of its cost when it reports to Usage (MEX-36, MEX-40). */
+export type ImageJobEvidence =
+  | { readonly kind: 'unknown'; readonly requestId: string | null }
+  | {
+      readonly kind: 'charge';
+      readonly charge: ChargeEvidence;
+      /** A failed job whose exact cost is zero is not charged. */
+      readonly failed: boolean;
+    };
+
+/** MEX-40: the Usage outcome the evidence supports; it never invents a charge. */
+function imageJobOutcome(evidence: ImageJobEvidence): Outcome {
+  if (evidence.kind === 'unknown') {
+    return evidence.requestId === null
+      ? { kind: 'unknown' }
+      : { kind: 'unknown', effectId: evidence.requestId };
+  }
+  const { charge } = evidence;
+  if (charge.state === 'unresolved') {
+    return { kind: 'unknown', effectId: charge.effectId };
+  }
+  return evidence.failed && ZERO.test(charge.costUsd)
+    ? { kind: 'not_charged', effectId: charge.effectId }
+    : { kind: 'charged', costUsd: charge.costUsd, effectId: charge.effectId };
+}
+
+/** Reports an image job's evidence to Usage as the attempt's outcome (MEX-40). */
+export function settleImageJob(
+  tx: Parameters<typeof settleAttempt>[0],
+  fin: FinanceLock,
+  attemptId: string,
+  evidence: ImageJobEvidence,
+) {
+  return settleAttempt(tx, fin, {
+    attemptId,
+    outcome: imageJobOutcome(evidence),
+  });
 }

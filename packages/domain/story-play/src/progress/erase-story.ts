@@ -1,6 +1,5 @@
-import { and, eq, ne, sql } from 'drizzle-orm';
-import { storyMode } from '../commands/story.js';
-import { queueDisposal } from '../illustrations/disposal.js';
+import { eq, sql } from 'drizzle-orm';
+import { disposeImageJobs } from '@offscreen/model-execution';
 import { lockStoryRoot } from '@offscreen/stories';
 import { eraseScope } from '@offscreen/text-versioning/store';
 import type { StoryPlayConfig } from '../commands/shared.js';
@@ -17,10 +16,10 @@ const nonFinal = sql.raw(
  * and fails every other non-final attempt as `cancelled`. The Usage operations are not touched,
  * so settlement stays possible.
  *
- * SP-218: the story's shown and failed illustration records, which are derived copies, are
- * deleted and each one's stored image and provider job are queued for disposal in the same
- * transaction (the recovery pass works the queue). A pending one stays until its job meets the erasure, ends
- * and deletes itself, because only that job can close its funded operation.
+ * SP-218: the story's illustration records, which are derived copies, are deleted and their jobs'
+ * stored images and provider jobs are queued for disposal in the same transaction (the recovery
+ * pass works the queue). A job still pending meets the erasure as a subject that is gone and
+ * closes its own funded operation.
  */
 export async function eraseStory(
   config: StoryPlayConfig,
@@ -33,22 +32,12 @@ export async function eraseStory(
     await eraseScope(tx, storyId);
     const erased = await tx
       .delete(storyIllustration)
-      .where(
-        and(
-          eq(storyIllustration.storyId, storyId),
-          ne(storyIllustration.state, 'pending'),
-        ),
-      )
-      .returning();
-    const reached = erased.flatMap(({ id, requestId }) =>
-      requestId === null ? [] : [{ id, requestId }],
+      .where(eq(storyIllustration.storyId, storyId))
+      .returning({ jobId: storyIllustration.jobId });
+    await disposeImageJobs(
+      tx,
+      erased.map(({ jobId }) => jobId),
     );
-    if (reached.length > 0) {
-      const mode = await storyMode(tx, storyId);
-      for (const row of reached) {
-        await queueDisposal(tx, row, mode);
-      }
-    }
     const inStory = sql`step_id in (select id from story_step where story_id = ${storyId})`;
     await tx.execute(sql`
       update story_attempt set cancel_requested_at = now(), updated_at = now()

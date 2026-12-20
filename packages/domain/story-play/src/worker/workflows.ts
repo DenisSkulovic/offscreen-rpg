@@ -4,13 +4,11 @@
 import {
   ActivityCancellationType,
   isCancellation,
-  patched,
   proxyActivities,
   sleep,
 } from '@temporalio/workflow';
 import type { AttemptActivities } from './activities.js';
 import type { IllustrationActivities } from '../illustrations/activities.js';
-import type { IllustrationEnd } from '../illustrations/job.js';
 import type { RecoveryActivities } from './recovery.js';
 
 /** The ceiling of one paid activity; the turn stops itself at its own deadline well before. */
@@ -110,42 +108,28 @@ const finishing = proxyActivities<IllustrationActivities>({
   retry: { maximumAttempts: 3, initialInterval: '2 seconds' },
 });
 
-/** SP-214, SP-215: authorize, submit once, poll on durable timers, then settle, store and publish. */
+/**
+ * SP-214: the image job's Activities in the order their answers name: authorize, submit once,
+ * poll on durable timers, cancel past the deadline, then finish. Every answer says what comes
+ * next; the rules are the job's (MEX-33 to MEX-43) and this holds none.
+ */
 export async function storyIllustrationWorkflow({
-  illustrationId,
+  jobId,
 }: {
-  readonly illustrationId: string;
+  readonly jobId: string;
 }): Promise<void> {
-  const authorized = await authorizing.illustrationAuthorize({
-    illustrationId,
-  });
-  const submitted =
-    authorized.next === 'submit'
-      ? await submitting.illustrationSubmit({ illustrationId })
-      : authorized;
-  if (submitted.next !== 'poll') {
-    return;
+  let step = await authorizing.imageJobAuthorize({ jobId });
+  if (step.next === 'submit') {
+    step = await submitting.imageJobSubmit({ jobId });
   }
-  // SP-220: the job's time is up when its record says; each status read checks it, and this
-  // bound only stops a loop whose reads keep failing.
-  let end: IllustrationEnd = { kind: 'timeout' };
-  while (Date.now() < submitted.untilMs) {
-    await sleep(submitted.pollMs);
-    const status = await polling.illustrationStatus({ illustrationId });
-    if (status.kind !== 'waiting') {
-      end = status;
-      break;
-    }
+  while (step.next === 'poll') {
+    await sleep(step.pollMs);
+    step = await polling.imageJobStatus({ jobId });
   }
-  if (end.kind === 'timeout' && patched('illustration-deadline-cancel')) {
-    // SP-220: a queued job is not left to run and bill; the hold stays whatever this answers.
-    await cancelling
-      .illustrationCancel({ illustrationId })
-      .catch((error: unknown) => {
-        if (isCancellation(error)) {
-          throw error;
-        }
-      });
+  if (step.next === 'cancel') {
+    step = await cancelling.imageJobCancel({ jobId });
   }
-  await finishing.illustrationFinish({ illustrationId, end });
+  if (step.next === 'finish') {
+    await finishing.imageJobFinish({ jobId, end: step.end });
+  }
 }

@@ -66,6 +66,8 @@ Usage is the one authority over money spent on external providers. It answers "m
 - **USG-28** Only an authorized attempt settles; any other refuses with `not_authorized`. Settlement is accepted after the operation's deadline, after its closure and while the account is disabled.
 - **USG-29** A settlement may carry measurements: named whole-number quantities in the source's own units, such as input and output tokens or images. Usage stores and reports them and never derives a cost from them.
 
+> **Needs clarification:** settlement for a supplier that reports no billed amount per request, such as fal for images: whether units times a published tariff may be recorded as its own evidence kind (never as an exact charge), and how it is reconciled with the supplier's period totals. Until decided, such an attempt settles `unknown` and its hold stays. Also open: how a hold whose effect has no provider identity (a submission lost before the provider named the job) is resolved by an operator.
+
 **Flags and recovery.** Constrained by [incidents, refusals and recovery](../../../docs/system/financial-integrity.md#required-behavior).
 
 - **USG-30** A flag restricts nothing but its own attempt: the attempt's amount stays counted, and no other attempt, operation, account or mode is refused because of it, except that a held live attempt is still unsettled under [USG-50](#required-behavior).
