@@ -4,7 +4,11 @@ import { isOwnerRefusal } from '@offscreen/web-http';
 import { type QueryState, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { StoryView } from '@offscreen/story-play/schemas';
-import { type StorySnapshot, storyViewOptions } from '../queries';
+import {
+  type PassageRead,
+  type StorySnapshot,
+  storyViewOptions,
+} from '../queries';
 
 const DELAYS_MS = [2_000, 5_000, 10_000] as const;
 /** Successful reads of a held story that has not changed. */
@@ -35,31 +39,41 @@ function heldDelay(query: object, view: string, reads: number): number {
   return HELD_DELAYS_MS[step] ?? HELD_DELAYS_MS[0];
 }
 
-function pollDelay(query: {
-  state: QueryState<StorySnapshot>;
-}): number | false {
+/** The delay before the next read of unsettled work, or false once it has settled or the owner is refused. */
+function pollDelay<T>(
+  query: { state: QueryState<T> },
+  unsettled: (data: T | undefined) => 'writing' | 'held' | false,
+): number | false {
   const { data, error, status, errorUpdateCount } = query.state;
   if (status !== 'error') {
     errorsBeforeSuccess.set(query, errorUpdateCount);
   }
-  if (
-    data?.kind !== 'story' ||
-    !inProgress(data.view) ||
-    isOwnerRefusal(error)
-  ) {
+  const work = unsettled(data);
+  if (!work || isOwnerRefusal(error)) {
     return false;
   }
   const failures =
     errorUpdateCount - (errorsBeforeSuccess.get(query) ?? errorUpdateCount);
-  if (failures === 0 && isHeld(data.view)) {
-    return heldDelay(
-      query,
-      JSON.stringify(data.view),
-      query.state.dataUpdateCount,
-    );
+  if (failures === 0 && work === 'held') {
+    return heldDelay(query, JSON.stringify(data), query.state.dataUpdateCount);
   }
   return DELAYS_MS[Math.min(failures, DELAYS_MS.length - 1)] ?? DELAYS_MS[0];
 }
+
+const storyWork = (data: StorySnapshot | undefined) => {
+  if (data?.kind !== 'story' || !inProgress(data.view)) {
+    return false;
+  }
+  return isHeld(data.view) ? 'held' : 'writing';
+};
+
+/** A past passage's pending illustration is read again on the held backoff (SPW-48). */
+export const passagePollDelay = (query: { state: QueryState<PassageRead> }) =>
+  pollDelay(query, (data) =>
+    data?.kind === 'passage' && data.passage.illustration?.state === 'pending'
+      ? 'held'
+      : false,
+  );
 
 /**
  * Polls the story while `enabled`, which is while no live stream is accepted. TanStack Query
@@ -76,7 +90,7 @@ export function useProgressFallback(
   return useQuery({
     ...options,
     refetchInterval: (query) => {
-      const delay = pollDelay(query);
+      const delay = pollDelay(query, storyWork);
       return enabled && delay !== false ? delay * jitter : false;
     },
     // This observer only polls; the screen's own observer does the other reads.

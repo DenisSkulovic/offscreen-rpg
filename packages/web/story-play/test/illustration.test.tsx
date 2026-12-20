@@ -188,4 +188,33 @@ describe('Illustrations', () => {
     expect(await screen.findByText('Illustration pending')).toBeVisible();
     expect(sent).toEqual([{ maximum: '40000' }]);
   });
+
+  it('SPW-48 reads a past passage again while its illustration is pending, and stops once it is shown', async () => {
+    let reads = 0;
+    server.use(
+      http.get(`${API}/passages/1`, () => {
+        reads += 1;
+        return HttpResponse.json(
+          withIllustration(
+            reads === 1
+              ? { state: 'pending' }
+              : { state: 'shown', width: 64, height: 32 },
+          ),
+        );
+      }),
+    );
+    renderWithQuery(
+      <PublicationScreen storyId={STORY} ownerTag={OWNER} sequence="1" />,
+    );
+    expect(await screen.findByText('Illustration pending')).toBeVisible();
+    expect(
+      await screen.findByRole(
+        'img',
+        { name: 'Illustration of passage 1' },
+        { timeout: 4000 },
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Illustration pending')).toBeNull();
+    expect(reads).toBe(2);
+  });
 });

@@ -54,7 +54,7 @@ Built and verified in the package.
 
 ## Verification record
 
-- `pnpm test:fast` in the package: PASS, 37 passed, 2 todo (9 new, including the request on a past passage's page, so any published passage can be illustrated as the product requires); illustration tests in `test/illustration.test.tsx` cover absent, shown (alt, size, lazy, below text), failed image load, pending, failed, request with maximum, refusal, exhausted allowance.
+- `pnpm test:fast` in the package: PASS, 38 passed, 2 todo (10 new, including the request on a past passage's page, so any published passage can be illustrated as the product requires); illustration tests in `test/illustration.test.tsx` cover absent, shown (alt, size, lazy, below text), failed image load, pending, failed, request with maximum, refusal, exhausted allowance.
 - `pnpm exec eslint src test` and `tsc --noEmit` in the package: PASS. The refusal wording is now the choice's (`noticeText`), differing only in "Ask again".
-- Pending polling (SPW-48): unverified, no interval test; a past passage's page shows pending until its next read.
+- Pending polling (SPW-48): unverified, no interval test; a past passage's page re-reads on the same held backoff (tested: pending, then shown, two reads).
 - Journey in a browser against the real API: NOT RUN (ILL-03 routes are built in parallel).

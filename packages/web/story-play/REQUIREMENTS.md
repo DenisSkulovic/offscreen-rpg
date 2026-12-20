@@ -64,7 +64,7 @@ Let a participant read their story and steer it, with every state of continuing 
 - **SPW-45** An illustration, or its state, appears below the passage text and never replaces, moves or covers the text or the options; where the passage carries none, nothing appears, and an image that cannot be loaded is hidden without a message.
 - **SPW-46** A shown illustration is the stored image at its reported size, loaded lazily, with the alternative text "Illustration of passage N".
 - **SPW-47** Where the view offers an illustration (none or failed), any published passage, the current one or a past one on its page, shows the maximum and a control to ask, which sends that maximum once and then reads the story and that passage again; a refusal is shown in the words of a choice's refusal (SPW-7, SPW-20, SPW-21). Pending reads "Illustration pending" and failed reads "Illustration unavailable" with the control to ask again; neither is announced as a story event.
-- **SPW-48** While an illustration is pending, an unchanged story is read again at the held-step intervals when no stream is accepted (SPW-26). (unverified: no test drives the interval)
+- **SPW-48** While an illustration is pending, an unchanged story is read again at the held-step intervals when no stream is accepted (SPW-26), and a past passage's page reads that passage again at the same intervals; both stop once it is shown or failed. (unverified: the current story's interval is not driven by a test)
 
 **Accessibility.** Constrained by [reading and choosing, accessibility](../../../docs/product/experience/reading-and-choosing.md#accessibility) and [accessibility](../../../docs/product/policies/accessibility.md#required-behavior).
 
