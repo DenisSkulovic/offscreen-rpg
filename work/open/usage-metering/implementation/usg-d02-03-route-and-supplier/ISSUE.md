@@ -1,7 +1,7 @@
 # USG-D02-03 | Story Play spends within its route's allocation and the Worker refuses a supplier its transport does not bill through
 
 **Type:** Feature
-**State:** In review
+**State:** Done
 **Blocked:** no
 **Parent:** [USG-D02-E1](../EPIC.md)
 **Target branch:** `implementation/usage-metering`

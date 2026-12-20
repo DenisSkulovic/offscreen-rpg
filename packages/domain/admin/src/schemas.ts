@@ -290,11 +290,12 @@ export type AllowanceReceipt = z.infer<typeof allowanceReceiptSchema>;
 
 /* ---------- Refusals ---------- */
 
-/** The API's existing problem-details body. */
+/** The API's problem-details body (API-41, API-42): its only other field is the request id. */
 export const adminProblemSchema = z.strictObject({
   type: z.string().max(256),
   title: z.string().max(256),
   status: z.number().int().min(400).max(599),
   code: z.string().max(128),
+  requestId: z.uuid().optional(),
 });
 export type AdminProblem = z.infer<typeof adminProblemSchema>;
