@@ -130,7 +130,6 @@ describe('retrying a step', () => {
     const owner = await h.participant({
       allowance: ALLOWANCE,
       liveWriting: true,
-      dailySteps: 5,
     });
     const { storyId, attemptId } = await chosenStory(h, owner, 'live');
     await h.runAttempt(attemptId, h.storyteller([MODEL_FAILURE]));
@@ -319,12 +318,10 @@ describe('retrying a step', () => {
     assert.equal(view.continuation?.state, 'failed');
   });
 
-  it('SP-45 a known failure closes the operation as failed at no charge and does not count against the daily steps', async () => {
+  it('SP-45 a known failure closes the operation as failed at no charge', async () => {
     const owner = await h.participant({
       allowance: ALLOWANCE,
       liveWriting: true,
-      // The published live opening uses one; the failed step must not use another.
-      dailySteps: 2,
     });
     const { attemptId } = await chosenStory(h, owner, 'live');
     await h.runAttempt(attemptId, h.storyteller([MODEL_FAILURE]));
@@ -332,24 +329,6 @@ describe('retrying a step', () => {
     assert.ok(operation);
     assert.equal(operation.state, 'failed');
     assert.equal(operation.charged, '0');
-  });
-
-  it('SP-45 a failed live step leaves room for the retry within the daily limit', async () => {
-    const owner = await h.participant({
-      allowance: ALLOWANCE,
-      liveWriting: true,
-      dailySteps: 2,
-    });
-    const { storyId, attemptId } = await chosenStory(h, owner, 'live');
-    await h.runAttempt(attemptId, h.storyteller([MODEL_FAILURE]));
-    const offered = await retryOffered(h, owner, storyId);
-    admitted(
-      await h.play.retry(owner, {
-        storyId,
-        attemptId,
-        maximum: offered.retry.maximum,
-      }),
-    );
   });
 
   it('SP-45 a published step closes its operation as delivered', async () => {

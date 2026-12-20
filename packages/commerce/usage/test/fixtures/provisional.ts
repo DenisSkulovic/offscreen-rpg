@@ -116,7 +116,8 @@ export const setScoped = (owner: Db, spec: LimitSpec): Promise<Result> => {
 
 export const retireScoped = (owner: Db, spec: LimitSpec): Promise<Result> => {
   const retireLimit = operation(administration, 'retireLimit');
-  return run(owner, (tx, fin) => retireLimit(tx, fin, limitInput(spec)));
+  const { amountMicrousd: _amount, ...named } = limitInput(spec);
+  return run(owner, (tx, fin) => retireLimit(tx, fin, named));
 };
 
 /** PROVISIONAL input of `openOperation`: allocations replace the single cap. */
@@ -163,7 +164,7 @@ export async function financeAt(
   at: Date,
 ): Promise<Result> {
   const step = await admissionStep(name);
-  return run(db, (tx, fin) => step(tx, fin, input, at));
+  return run(db, (tx, fin) => step(tx, fin, input, at.toISOString()));
 }
 
 /** The records of a provisional list result. */

@@ -1,25 +1,18 @@
-import { and, eq, isNotNull, ne, sql } from 'drizzle-orm';
-import type { Db, Executor } from '@offscreen/db';
+import { and, eq, ne, sql } from 'drizzle-orm';
+import type { Executor } from '@offscreen/db';
 import {
-  usageAccount,
+  usageAllocation,
   usageAttempt,
   usageFlag,
   usageOperation,
   usageSettlement,
-} from './db/tables.js';
-import { mode as modeInput, userInput, type Mode } from './inputs.js';
-import {
-  heldOf,
-  limitUsage,
-  today,
-  PLATFORM_TIME_ZONE,
-  type LimitUsage,
-} from './totals.js';
-import { denied, type Refusal } from './transaction.js';
-import { liveBusy, moneyOf } from './operations.js';
+} from './db/tables/index.js';
+import type { Mode } from './inputs.js';
+import { positionOf } from './meters.js';
+import { liveBusy, stateOf } from './operations.js';
 import { canonicalDecimal, parseDecimal } from './money.js';
 
-/* Read-only views (USG-35, USG-36, USG-51). They take no lock and write nothing. */
+/* Read-only views (USG-35, USG-36, USG-59). They take no lock and write nothing. */
 
 export interface AttemptView {
   readonly attemptId: string;
@@ -27,6 +20,8 @@ export interface AttemptView {
   readonly source: string;
   readonly provider: string;
   readonly item: string;
+  /** The upstream execution host, when it was known before dispatch. */
+  readonly host: string | null;
   readonly state: 'reserved' | 'authorized' | 'settled' | 'released';
   readonly amountMicrousd: bigint;
   readonly effectId: string | null;
@@ -38,6 +33,15 @@ export interface AttemptView {
   readonly settledBy: string | null;
   /** Flags still open. */
   readonly flags: readonly string[];
+}
+
+export interface AllocationView {
+  readonly source: string;
+  readonly provider: string;
+  readonly item: string;
+  readonly capMicrousd: bigint;
+  readonly settledMicrousd: bigint;
+  readonly reservedMicrousd: bigint;
 }
 
 export interface OperationView {
@@ -57,10 +61,13 @@ export interface OperationView {
   readonly outcome: 'delivered' | 'failed' | null;
   /** The exact sum of the settled costs, plain decimal USD. */
   readonly settledUsd: string;
+  /** Sums over the operation's allocations. */
   readonly settledMicrousd: bigint;
   readonly reservedMicrousd: bigint;
   readonly unreservedMicrousd: bigint;
   readonly heldMicrousd: bigint;
+  /** The routes the cap was split into, in route order. */
+  readonly allocations: readonly AllocationView[];
   /** In attempt creation order. */
   readonly attempts: readonly AttemptView[];
 }
@@ -110,6 +117,7 @@ async function attemptsOf(
     source: a.source,
     provider: a.provider,
     item: a.item,
+    host: a.host,
     state: a.state,
     amountMicrousd: a.amountMicrousd,
     effectId: a.effectId,
@@ -119,6 +127,19 @@ async function attemptsOf(
     settledBy: settlements.find((x) => x.attemptId === a.id)?.reporter ?? null,
     flags: flags.filter((f) => f.attemptId === a.id).map((f) => f.kind),
   }));
+}
+
+/** The operation's allocations in route order. */
+async function allocationsOf(db: Executor, operationId: string) {
+  const allocations = await db
+    .select()
+    .from(usageAllocation)
+    .where(eq(usageAllocation.operationId, operationId));
+  return allocations.sort((x, y) =>
+    JSON.stringify([x.source, x.provider, x.item]).localeCompare(
+      JSON.stringify([y.source, y.provider, y.item]),
+    ),
+  );
 }
 
 /** USG-35: one operation by id or task key, with its attempts and totals. */
@@ -145,14 +166,14 @@ export async function readOperation(
     })
     .from(usageAttempt)
     .where(eq(usageAttempt.operationId, op.id));
-  const money = moneyOf(op);
-  const unreserved = money.closed
-    ? 0n
-    : op.capMicrousd - op.settledMicrousd - op.reservedMicrousd;
+  const allocations = await allocationsOf(db, op.id);
+  const state = stateOf(op);
+  const sum = (amount: (a: (typeof allocations)[number]) => bigint) =>
+    allocations.reduce((total, a) => total + amount(a), 0n);
   return {
     operationId: op.id,
     taskKey: op.taskKey,
-    mode: money.mode,
+    mode: op.mode,
     accountId: op.accountId,
     actorId: op.actorId,
     purpose: op.purpose,
@@ -163,122 +184,20 @@ export async function readOperation(
     deadline: op.deadline,
     openedAt: op.openedAt,
     closedAt: op.closedAt,
-    outcome: money.outcome,
+    outcome: op.outcome,
     settledUsd: canonicalDecimal(parseDecimal(usd?.total ?? '0')),
-    settledMicrousd: op.settledMicrousd,
-    reservedMicrousd: op.reservedMicrousd,
-    unreservedMicrousd: unreserved > 0n ? unreserved : 0n,
-    heldMicrousd: heldOf(money),
+    settledMicrousd: sum((a) => a.settledMicrousd),
+    reservedMicrousd: sum((a) => a.reservedMicrousd),
+    unreservedMicrousd: state.closed
+      ? 0n
+      : sum((a) =>
+          a.capMicrousd > a.settledMicrousd + a.reservedMicrousd
+            ? a.capMicrousd - a.settledMicrousd - a.reservedMicrousd
+            : 0n,
+        ),
+    heldMicrousd: sum((a) => positionOf(state, a).held),
+    allocations,
     attempts,
-  };
-}
-
-export type AccountUsage =
-  | { readonly status: 'account_missing' }
-  | {
-      readonly status: 'account';
-      readonly accountId: string;
-      readonly enabled: boolean;
-      readonly mode: Mode;
-      /** The account's limits, then the platform's, in this mode. */
-      readonly limits: readonly LimitUsage[];
-      /** The account's settled cost in this mode by source, excluding failed operations. */
-      readonly settledBySource: Readonly<Record<string, bigint>>;
-    };
-
-/** USG-36: an account's limits and spending in one mode, as of one moment. */
-export function readAccountUsage(
-  db: Db,
-  input: { readonly userId: string; readonly mode: Mode },
-): Promise<AccountUsage> {
-  return db.transaction((tx) => accountUsage(tx, input), {
-    isolationLevel: 'repeatable read',
-    accessMode: 'read only',
-  });
-}
-
-async function accountUsage(
-  db: Executor,
-  input: { readonly userId: string; readonly mode: Mode },
-): Promise<AccountUsage> {
-  const [account] = await db
-    .select()
-    .from(usageAccount)
-    .where(eq(usageAccount.userId, input.userId));
-  if (account === undefined) {
-    return { status: 'account_missing' };
-  }
-  const limits = await limitUsage(db, input.mode, account.id);
-  const bySource = await db
-    .select({
-      source: usageAttempt.source,
-      settled: sql<string>`sum(${usageAttempt.costMicrousd})::text`,
-    })
-    .from(usageAttempt)
-    .innerJoin(usageOperation, eq(usageOperation.id, usageAttempt.operationId))
-    .where(
-      and(
-        eq(usageOperation.accountId, account.id),
-        eq(usageOperation.mode, input.mode),
-        isNotNull(usageAttempt.costMicrousd),
-        sql`${usageOperation.outcome} is distinct from 'failed'`,
-      ),
-    )
-    .groupBy(usageAttempt.source);
-  return {
-    status: 'account',
-    accountId: account.id,
-    enabled: account.enabled,
-    mode: input.mode,
-    limits: [
-      ...limits.filter((l) => l.accountId !== null),
-      ...limits.filter((l) => l.accountId === null),
-    ],
-    settledBySource: Object.fromEntries(
-      bySource.map((row) => [row.source, BigInt(row.settled)]),
-    ),
-  };
-}
-
-export interface OperationCount {
-  readonly status: 'counted';
-  readonly count: number;
-  /** When the current `day` window ends (USG-5). */
-  readonly dayEndsAt: string;
-}
-
-/**
- * USG-51: the user's operations in `mode` opened today, not counting failed ones. Runs on
- * the caller's executor so a caller inside `financeTransaction` counts what it then opens.
- */
-export async function countOperations(
-  db: Executor,
-  input: { readonly userId: string; readonly mode: Mode },
-): Promise<OperationCount | Refusal> {
-  if (
-    !userInput.safeParse(input.userId).success ||
-    !modeInput.safeParse(input.mode).success
-  ) {
-    return denied('invalid_input');
-  }
-  const { rows } = await db.execute<{
-    count: number;
-    day_ends_at: Date | string;
-  }>(sql`
-    select
-      (select count(*)::int from ${usageOperation} o
-        join ${usageAccount} a on a.id = o.account_id
-        where a.user_id = ${input.userId} and o.mode = ${input.mode}
-          and o.opened_day = ${today} and o.outcome is distinct from 'failed') as count,
-      ((${today} + 1)::timestamp at time zone ${PLATFORM_TIME_ZONE}) as day_ends_at`);
-  const [row] = rows;
-  if (row === undefined) {
-    throw new Error('the operation count returned no row');
-  }
-  return {
-    status: 'counted',
-    count: row.count,
-    dayEndsAt: new Date(row.day_ends_at).toISOString(),
   };
 }
 

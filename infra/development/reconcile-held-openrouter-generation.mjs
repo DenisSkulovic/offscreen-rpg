@@ -51,7 +51,7 @@ async function main() {
       {
         generationId,
         modelId: attempt.item,
-        providerId: attempt.provider,
+        providerId: attempt.host,
         deadlineAtMs: Date.now() + 10_000,
       },
     );
@@ -62,7 +62,9 @@ async function main() {
     console.log('Held OpenRouter generation');
     console.log(`Database: ${target.database} (${target.role})`);
     console.log(`Generation id: ${generationId}`);
-    console.log(`Provider and model: ${attempt.provider} ${attempt.item}`);
+    console.log(
+      `Supplier, host and model: ${attempt.provider} ${attempt.host} ${attempt.item}`,
+    );
     console.log(
       `Usage attempt: ${attempt.attemptId} (flags: ${attempt.flags.join(', ') || 'none'})`,
     );

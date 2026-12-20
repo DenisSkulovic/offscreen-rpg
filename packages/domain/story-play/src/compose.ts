@@ -3,7 +3,12 @@ import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { StarterRelease } from '@offscreen/content-packages';
 import type { Db } from '@offscreen/db';
-import type { StepInvoker } from '@offscreen/models/execution';
+import { createImageGenerator } from '@offscreen/images';
+import {
+  openRouterRouting,
+  quoteMicrousd,
+  type StepInvoker,
+} from '@offscreen/models/execution';
 import { readCaptureForAdmission } from '@offscreen/stories';
 import {
   composeOrientation,
@@ -17,7 +22,7 @@ import type {
   StepPolicy,
   StoryPlayConfig,
 } from './commands/shared.js';
-import { readTexts } from './content/read.js';
+import { readTexts } from './text.js';
 import {
   storyChoice,
   storyPassage,
@@ -25,7 +30,11 @@ import {
 } from './db/tables/progression.js';
 import { atHandOf } from './at-hand.js';
 import { stepContext } from './step-context.js';
-import type { WriterRoute, WriterRoutes } from './schemas/writer-routes.js';
+import {
+  usageRouteOf,
+  type WriterRoute,
+  type WriterRoutes,
+} from './schemas/writer-routes.js';
 
 /** The deadline of one step: the Worker's shutdown grace time exceeds it. */
 export const STEP_DEADLINE_MS = 5 * 60_000;
@@ -74,7 +83,34 @@ export interface StoryPlayEnvironment {
   readonly startAttempt: (attemptId: string) => Promise<void>;
   readonly notify: (storyId: string) => void | Promise<void>;
   readonly changes?: ChangeHub;
+  /** Where illustrations are offered: their storage and start. The generators are the composer's (SP-209). */
+  readonly illustrations?: Omit<
+    NonNullable<StoryPlayConfig['illustrations']>,
+    'generators'
+  >;
   readonly clock?: () => Date;
+}
+
+/** SP-209: development offers a scripted generator for the scripted mode; live illustrations are disabled. */
+function illustrationGenerators(
+  deployment: StoryPlayEnvironment['deployment'],
+): NonNullable<StoryPlayConfig['illustrations']>['generators'] {
+  return deployment === 'development'
+    ? {
+        scripted: createImageGenerator({
+          kind: 'scripted',
+          model: 'scripted/image',
+          unitPriceMicrousd: 40_000,
+          script: {
+            submit: 'accept',
+            delayMs: 3000,
+            result: 'success',
+            image: 'valid',
+            costUsd: '0.03',
+          },
+        }),
+      }
+    : {};
 }
 
 /** The one place the apps' settings become Story Play's configuration. */
@@ -87,29 +123,29 @@ export function composeStoryPlayConfig(
     release: environment.release,
     deployment: environment.deployment,
     policy: policyOf(routes),
+    routes,
     modes: modesOf(routes),
     startAttempt: environment.startAttempt,
     notify: environment.notify,
     ...(environment.changes && { changes: environment.changes }),
+    ...(environment.illustrations && {
+      illustrations: {
+        ...environment.illustrations,
+        generators: illustrationGenerators(environment.deployment),
+      },
+    }),
     clock: environment.clock ?? (() => new Date()),
   };
 }
 
-/** Microusd to reserve for one wire: the route's input ceiling and output bound at its unit prices. */
+/** Microusd to reserve for one wire: the route's input ceiling and output bound at its unit prices (MOD-39). */
 function quoteOf(found: WriterRoute): AttemptDeps['quote'] {
-  const input = BigInt(found.unitPrices.inputMicrousdPerMillionTokens);
-  const output = BigInt(found.unitPrices.outputMicrousdPerMillionTokens);
-  const up = (tokens: bigint, price: bigint): bigint =>
-    (tokens * price + 999_999n) / 1_000_000n;
-  return (wire) => {
-    const inputTokens =
-      found.maxInputTokensPerStep === undefined
-        ? BigInt(wire.bytes.byteLength)
-        : BigInt(found.maxInputTokensPerStep);
-    return (
-      up(inputTokens, input) + up(BigInt(found.maxOutputTokensPerStep), output)
-    );
-  };
+  return quoteMicrousd(found.unitPrices, {
+    ...(found.maxInputTokensPerStep !== undefined && {
+      maxInputTokens: found.maxInputTokensPerStep,
+    }),
+    maxOutputTokens: found.maxOutputTokensPerStep,
+  });
 }
 
 /** SP-53: the Storyteller's words for one step, from the story's captured configuration. */
@@ -192,6 +228,12 @@ async function continuationOf(db: Db, storyId: string) {
   };
 }
 
+/** The route a reservation names: the derived Usage route and its execution host (SP-202). */
+export function reservationRoute(found: WriterRoute): AttemptDeps['route'] {
+  const { usageRoute, host } = usageRouteOf(found);
+  return { ...usageRoute, host };
+}
+
 /** What the Worker gives one attempt: the mode's invoker, route and quote, and the Storyteller's words. */
 export function composeAttemptDeps(input: {
   readonly config: StoryPlayConfig;
@@ -212,7 +254,7 @@ export function composeAttemptDeps(input: {
     return {
       config: input.config,
       invoker,
-      route: { source: 'llm', provider: found.providerId, item: found.modelId },
+      route: reservationRoute(found),
       quote: quoteOf(found),
       orientation,
       ...(input.diagnostics && { diagnostics: input.diagnostics }),
@@ -221,26 +263,13 @@ export function composeAttemptDeps(input: {
   };
 }
 
-/** The provider routing a route's requests carry: only its provider, no fallback, no retention. */
+/** The provider routing a route's requests carry: only its provider; a live route caps its prices (MOD-40). */
 export function providerRouting(
   found: WriterRoute,
   mode: Mode,
 ): Readonly<Record<string, unknown>> {
-  const perMillionUsd = (microusd: string): number => Number(microusd) / 1e6;
-  return {
-    only: [found.providerId],
-    allow_fallbacks: false,
-    require_parameters: true,
-    data_collection: 'deny',
-    zdr: true,
-    ...(mode === 'live' && {
-      max_price: {
-        prompt: perMillionUsd(found.unitPrices.inputMicrousdPerMillionTokens),
-        completion: perMillionUsd(
-          found.unitPrices.outputMicrousdPerMillionTokens,
-        ),
-        request: 0,
-      },
-    }),
-  };
+  return openRouterRouting(
+    found.providerId,
+    mode === 'live' ? found.unitPrices : undefined,
+  );
 }

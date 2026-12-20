@@ -1,5 +1,7 @@
 import { Context } from '@temporalio/activity';
 import { ScheduleAlreadyRunning, type Client } from '@temporalio/client';
+import { asc, eq } from 'drizzle-orm';
+import { storyIllustration } from '../db/tables/illustrations.js';
 import {
   DEFAULT_RECOVERY_LIMITS,
   recoverAttempts,
@@ -23,6 +25,41 @@ export interface RecoveryActivities {
   recoveryPass(): Promise<void>;
 }
 
+/**
+ * SP-219: a pending illustration is started again, oldest first up to the row limit. A running
+ * Workflow is left alone and a lost start is made good; a restart sends nothing a second time
+ * because the record guards the submission (SP-213).
+ */
+async function recoverIllustrations(
+  deps: RecoveryActivityDeps,
+  signal: AbortSignal,
+): Promise<void> {
+  const { illustrations } = deps.config;
+  if (illustrations === undefined) {
+    return;
+  }
+  const pending = await deps.config.db
+    .select({ id: storyIllustration.id })
+    .from(storyIllustration)
+    .where(eq(storyIllustration.state, 'pending'))
+    .orderBy(asc(storyIllustration.createdAt))
+    .limit(deps.limits?.rows ?? DEFAULT_RECOVERY_LIMITS.rows);
+  const errors: unknown[] = [];
+  for (const { id } of pending) {
+    if (signal.aborted) {
+      break;
+    }
+    try {
+      await illustrations.startIllustration(id);
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+  if (errors.length > 0) {
+    throw new AggregateError(errors, 'recovery of some illustrations failed');
+  }
+}
+
 export function createRecoveryActivities(
   deps: RecoveryActivityDeps,
 ): RecoveryActivities {
@@ -33,13 +70,23 @@ export function createRecoveryActivities(
         context.heartbeat();
       }, HEARTBEAT_MS);
       try {
-        await recoverAttempts({
-          config: deps.config,
-          lookupExecution: deps.lookupExecution,
-          startAttempt: (attemptId) => deps.config.startAttempt(attemptId),
-          ...(deps.limits === undefined ? {} : { limits: deps.limits }),
-          signal: context.cancellationSignal,
-        });
+        const signal = context.cancellationSignal;
+        const passes = await Promise.allSettled([
+          recoverAttempts({
+            config: deps.config,
+            lookupExecution: deps.lookupExecution,
+            startAttempt: (attemptId) => deps.config.startAttempt(attemptId),
+            ...(deps.limits === undefined ? {} : { limits: deps.limits }),
+            signal,
+          }),
+          recoverIllustrations(deps, signal),
+        ]);
+        const failed = passes.flatMap((pass) =>
+          pass.status === 'rejected' ? [pass.reason as unknown] : [],
+        );
+        if (failed.length > 0) {
+          throw new AggregateError(failed, 'a recovery pass failed in part');
+        }
       } finally {
         clearInterval(beat);
       }

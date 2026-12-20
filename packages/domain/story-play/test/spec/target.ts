@@ -2,6 +2,7 @@
 // written as types so the specification tests compile before the package provides it.
 // Construction replaces this file with re-exports from the package's own entries.
 import type { Db } from '@offscreen/db';
+import type { WriterRoutes } from '../../src/schemas/writer-routes.js';
 
 export type Microusd = string;
 export interface Actor {
@@ -22,7 +23,6 @@ export const STORY_PLAY_REFUSAL_CODES = [
   'not_offered',
   'maximum_changed',
   'live_writing_unavailable',
-  'daily_steps_used_up',
   'allowance_used_up',
   'writing_unavailable',
   'writer_busy',
@@ -33,12 +33,8 @@ export type RefusalCode = (typeof STORY_PLAY_REFUSAL_CODES)[number];
 
 export type Refusal =
   | {
-      readonly refused: Exclude<
-        RefusalCode,
-        'daily_steps_used_up' | 'maximum_changed'
-      >;
+      readonly refused: Exclude<RefusalCode, 'maximum_changed'>;
     }
-  | { readonly refused: 'daily_steps_used_up'; readonly until: string }
   | { readonly refused: 'maximum_changed'; readonly maximum: Microusd };
 
 export type Result<T> = T | Refusal;
@@ -92,6 +88,15 @@ export interface Passage {
   readonly settings: Readonly<Record<string, unknown>>;
   readonly edition: number;
   readonly publishedAt: string;
+  /** SP-211: absent when the story's mode has no generator. */
+  readonly illustration?:
+    | { readonly state: 'none' | 'failed'; readonly maximum: Microusd }
+    | { readonly state: 'pending' }
+    | {
+        readonly state: 'shown';
+        readonly width: number;
+        readonly height: number;
+      };
 }
 
 export interface StoryView {
@@ -102,16 +107,11 @@ export interface StoryView {
   readonly continuation: StepState | null;
   readonly next: {
     readonly maximum: Microusd;
-    readonly blocked?:
-      | 'live_writing_unavailable'
-      | { readonly code: 'daily_steps_used_up'; readonly until: string };
+    readonly blocked?: 'live_writing_unavailable';
   } | null;
 }
 
-export type BlockedReason =
-  | 'live_writing_unavailable'
-  | 'writer_busy'
-  | { readonly code: 'daily_steps_used_up'; readonly until: string };
+export type BlockedReason = 'live_writing_unavailable' | 'writer_busy';
 
 export interface PassageSummary {
   readonly number: number;
@@ -232,6 +232,22 @@ export interface StoryPlay {
   ): Promise<
     Result<{ readonly attemptId: string; readonly replayed: boolean }>
   >;
+  requestIllustration(
+    actor: Actor,
+    input: {
+      readonly storyId: string;
+      readonly passage: number;
+      readonly maximum?: Microusd;
+    },
+  ): Promise<
+    Result<{ readonly illustrationId: string; readonly replayed: boolean }>
+  >;
+  readIllustration(
+    actor: Actor,
+    at: { readonly storyId: string; readonly passage: number },
+  ): Promise<
+    Result<{ readonly bytes: Uint8Array; readonly contentType: string }>
+  >;
   readStory(actor: Actor, storyId: string): Promise<Result<StoryView>>;
   listStories(
     actor: Actor,
@@ -292,6 +308,8 @@ export interface StoryPlayConfig {
   readonly db: Db;
   readonly release: unknown;
   readonly policy: ExecutionPolicy;
+  /** The writer routes; admission derives the operation's allocation from the mode's route (SP-202). */
+  readonly routes: WriterRoutes;
   readonly modes: readonly Mode[];
   readonly deployment: 'development' | 'release';
   startAttempt(attemptId: string): Promise<void>;

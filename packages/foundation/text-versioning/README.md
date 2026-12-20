@@ -25,3 +25,23 @@ for `zstd-delta`.
 
 Development: `pnpm exec turbo run test --filter=@offscreen/text-versioning` runs the unit tests
 after the package build, including a CommonJS `require()` round trip.
+
+## Store
+
+`@offscreen/text-versioning/store` keeps texts in PostgreSQL under a consumer's scope id (a story,
+a collection) with six operations: `prepareText`, `putTexts`, `scopeErased`, `liveTextsByDigest`,
+`readTexts` and `eraseScope`. The caller holds its own lock for the scope; the store takes none.
+`@offscreen/text-versioning/db` exports the two tables, `textScope` and `storedText`. Only these two
+entries import `@offscreen/db` and `drizzle-orm`; the root entry stays the codec alone.
+
+| File                   | Holds                                                               |
+| ---------------------- | ------------------------------------------------------------------- |
+| `src/store/tables.ts`  | the tables (the `./db` entry)                                       |
+| `src/store/prepare.ts` | `prepareText`, no database work                                     |
+| `src/store/write.ts`   | `putTexts`: base admission, erased-scope tombstones                 |
+| `src/store/read.ts`    | `readTexts`: one recursive statement, root-first decode with a memo |
+| `src/store/scope.ts`   | `scopeErased`, `eraseScope`, `liveTextsByDigest`                    |
+| `src/store/index.ts`   | the `./store` entry                                                 |
+
+The specification tests need a disposable PostgreSQL (loopback superuser, never a real instance):
+`DB_TEST_ADMIN_URL=postgres://postgres:PASSWORD@127.0.0.1:PORT/postgres pnpm --filter @offscreen/text-versioning test:integration`.

@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { checkFeature, checkQuota } from '@offscreen/entitlements';
+import { checkFeature } from '@offscreen/entitlements';
 import {
   lockPayer,
   openOperation,
   type FinanceLock,
 } from '@offscreen/usage/composition';
 import { storyAttempt } from '../db/tables/progression.js';
+import { usageRouteOf } from '../schemas/writer-routes.js';
 import {
   Refused,
   refuse,
@@ -25,7 +26,7 @@ export interface Funded {
 }
 
 /** SP-36, SP-37: Usage's refusals that a participant meets; any other reason is a defect. */
-const USAGE_REFUSALS = new Map<
+export const USAGE_REFUSALS = new Map<
   string,
   'allowance_used_up' | 'writing_unavailable' | 'writer_busy'
 >([
@@ -48,7 +49,7 @@ export function requireModeOffered(config: StoryPlayConfig, mode: Mode): void {
 
 /**
  * Steps 4 and 5: the cap is the policy's, read at call time; an echoed maximum below it is
- * refused with the current one; a live step needs the feature and a daily step left (SP-34, SP-35).
+ * refused with the current one; a live step needs the feature (SP-34).
  */
 export async function requireAdmissible(
   tx: Tx,
@@ -66,24 +67,17 @@ export async function requireAdmissible(
     if (held.status !== 'held') {
       throw new Refused(refuse('live_writing_unavailable'));
     }
-    const quota = await checkQuota(tx, {
-      userId: actor.userId,
-      feature: 'daily_steps',
-    });
-    if (quota.status === 'denied' && quota.reason === 'quota_exhausted') {
-      throw new Refused({
-        refused: 'daily_steps_used_up',
-        until: quota.dayEndsAt,
-      });
-    }
-    if (quota.status === 'denied' && quota.reason === 'feature_not_held') {
-      throw new Refused(refuse('live_writing_unavailable'));
-    }
-    if (quota.status !== 'within') {
-      throw new Error(`daily steps could not be checked: ${quota.reason}`);
-    }
   }
   return BigInt(cap);
+}
+
+/** SP-202: the operation's one allocation, the Usage route derived from the mode's writer route, with the step cap. */
+function allocationOf(config: StoryPlayConfig, mode: Mode, cap: bigint) {
+  const route = config.routes[mode];
+  if (route === undefined) {
+    throw new Error(`no ${mode} writer route is configured`);
+  }
+  return { ...usageRouteOf(route).usageRoute, maxMicrousd: cap };
 }
 
 /**
@@ -116,7 +110,7 @@ export async function admitAttempt(
     taskKey: `story-play:attempt:${attemptId}`,
     mode: input.mode,
     accountId: payer.accountId,
-    capMicrousd: input.cap,
+    allocations: [allocationOf(config, input.mode, input.cap)],
     maxAttempts: policy.steps,
     // L5: the operation outlives a late start by the work deadline (SP-110).
     deadline: new Date(deadline.getTime() + policy.deadlineMs).toISOString(),
@@ -136,6 +130,7 @@ export async function admitAttempt(
   }
   await tx.insert(storyAttempt).values({
     id: attemptId,
+    storyId: input.storyId,
     stepId: input.stepId,
     number: input.number,
     state: 'admitted',

@@ -108,6 +108,7 @@ How each hosted transport meets the host statements. A source is written here wi
 - **WRK-55** When tracing is on, each Activity of the role reaches the tracer, and tracing is shut down after the rest of the role's resources are closed.
 - **WRK-60** The role registers the attempt Workflow and Activities and the recovery Workflow and Activity, and at start ensures Story Play's recovery schedule on its task queue ([SP-110](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior)); the Workers of a deployment may all do so. A schedule that cannot be ensured fails startup.
 - **WRK-61** The role reads the starter content release from the directory `STARTER_CONTENT_DIR` names; without it, or with a release that cannot be read, the process refuses to start (WRK-2). The deployment sets it to the same release the API serves.
+- **WRK-62** Where illustrations are offered, the role also registers Story Play's illustration Activities, with the change notice the attempt path uses, so a story's readers hear when an illustration is shown or failed. The illustration Workflow is in the same Workflows file; it never runs against a Worker without its Activities, because the API starts it only where illustrations are offered.
 
 ## Invariants
 

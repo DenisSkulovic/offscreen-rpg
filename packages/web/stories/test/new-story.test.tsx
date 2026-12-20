@@ -217,19 +217,6 @@ describe('Beginning a story', () => {
     expect(begin()).toBeEnabled();
   });
 
-  it('STW-21 names the day when the steps are used up, with when to continue', async () => {
-    server.use(
-      http.post('*/api/stories', () =>
-        refusal(429, 'daily_steps_used_up', { until: '2030-01-02T03:00:00Z' }),
-      ),
-    );
-    const user = await typed();
-    await user.click(begin());
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      /steps are used up. You can continue after/,
-    );
-  });
-
   it('STW-21 a code on another status is not a refusal made before admission', () => {
     expect(isPreAdmissionRefusal(new ApiError(402, 'allowance_used_up'))).toBe(
       true,

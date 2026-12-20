@@ -20,6 +20,8 @@ const SCRIPTED = {
 /** The real money the owner approved for live stories: 1 USD for the platform, in total and per day. */
 const LIVE_PLATFORM = { lifetime: USD, day: USD };
 const WINDOWS = ['lifetime', 'day'];
+/** What the operator's limits count: all usage, the mandatory scope. */
+const ALL_USAGE = { source: null, provider: null, item: null };
 
 const SCRIPTED_ACTOR = {
   operatorId: 'operator-development',
@@ -66,6 +68,7 @@ async function setLimitIfAbsent(usage, tx, fin, limit, actor) {
   const result = await usage.setLimit(tx, fin, {
     changeId: randomUUID(),
     expectedVersion: null,
+    scope: ALL_USAGE,
     ...limit,
     ...actor,
   });
@@ -84,16 +87,18 @@ const scriptedAccountLimit = (accountId) => ({
   amountMicrousd: SCRIPTED.account,
 });
 
-/** The platform's limits in one mode, by window. */
-async function readPlatformLimits(db, mode) {
-  const { rows } = await db.execute(
-    `select mode, "window", amount_microusd::text as amount from usage_limit
-     where account_id is null`,
-  );
+/** The platform's all-usage limits in one mode, by window, through Usage's platform read. */
+async function readPlatformLimits(usage, db, mode) {
+  const { limits } = await usage.readPlatformLimits(db, { mode });
   return Object.fromEntries(
-    rows
-      .filter((r) => r.mode === mode)
-      .map((r) => [r.window, BigInt(r.amount)]),
+    limits
+      .filter(
+        (l) =>
+          l.scope.source === null &&
+          l.scope.provider === null &&
+          l.scope.item === null,
+      )
+      .map((l) => [l.window, l.limitMicrousd]),
   );
 }
 
@@ -167,7 +172,8 @@ export async function provisionLive(usage, db, userId) {
     const limits = [
       { mode: 'live', accountId, window: 'lifetime', amountMicrousd: 0n },
     ];
-    if ((await readPlatformLimits(tx, 'scripted')).lifetime !== undefined) {
+    const scripted = await readPlatformLimits(usage, tx, 'scripted');
+    if (scripted.lifetime !== undefined) {
       limits.push(scriptedAccountLimit(accountId));
     }
     let limitsSet = 0;
@@ -180,8 +186,8 @@ export async function provisionLive(usage, db, userId) {
 }
 
 /** The live platform limits there are, by window. */
-export function readLivePlatformLimits(db) {
-  return readPlatformLimits(db, 'live');
+export function readLivePlatformLimits(usage, db) {
+  return readPlatformLimits(usage, db, 'live');
 }
 
 /** The approved live platform amounts for the windows that have no limit yet. */
@@ -226,7 +232,7 @@ export function activateLive(usage, db) {
   });
 }
 
-/** The one live attempt with this provider effect id, if it is held (authorized, unsettled). */
+/** The one live OpenRouter attempt with this generation id as effect id, if it is held (authorized, unsettled). */
 export async function findHeldAttempt(usage, db, effectId) {
   const { rows } = await db.$client.query(
     `select id::text as "attemptId", operation_id::text as "operationId"
@@ -249,6 +255,16 @@ export async function findHeldAttempt(usage, db, effectId) {
   if (attempt === undefined)
     throw new Error('the usage attempt could not be read');
   if (operation.mode !== 'live') throw new Error('that is not a live attempt');
+  if (attempt.provider !== 'openrouter') {
+    throw new Error(
+      `the attempt was billed by ${attempt.provider}, not openrouter`,
+    );
+  }
+  if (attempt.host === null) {
+    throw new Error(
+      'the attempt has no recorded execution host; the supplier record cannot be verified',
+    );
+  }
   if (attempt.state !== 'authorized') {
     throw new Error(`the attempt is ${attempt.state}, not held`);
   }

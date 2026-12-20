@@ -107,9 +107,8 @@ describe('both modes offered in development', () => {
     );
   });
 
-  it('SP-34 SP-35 SP-121 does not apply the live-only checks to a scripted story', async () => {
+  it('SP-34 SP-121 does not apply the live-only checks to a scripted story', async () => {
     const owner = await h.participant({ liveWriting: false });
-    await owner.useUpDailySteps();
     const { storyId } = granted(await startPrompt(h, owner, 'scripted'));
     const view = granted(await h.play.readStory(owner, storyId));
     assert.equal(view.mode, 'scripted');

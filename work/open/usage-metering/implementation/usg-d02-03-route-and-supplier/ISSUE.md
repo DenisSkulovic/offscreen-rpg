@@ -1,11 +1,11 @@
 # USG-D02-03 | Story Play spends within its route's allocation and the Worker refuses a supplier its transport does not bill through
 
 **Type:** Feature
-**State:** Ready
-**Blocked:** T01 waits for the Entitlements retirement on `main`, T02 for USG-D02-02
+**State:** Done
+**Blocked:** no
 **Parent:** [USG-D02-E1](../EPIC.md)
 **Target branch:** `implementation/usage-metering`
-**Branch:** not created
+**Branch:** `change/usg-d02-03-route-and-supplier`, worktree `../offscreen-rpg-usg-d02-03`, from the epic branch c8d084700
 **Selected by:** owner, 2026-12-20 (epic USG-D02-E1, issues 02 to 05)
 
 ## Outcome
@@ -47,3 +47,21 @@ T01 and 02 both merge into the epic branch with disjoint paths; whichever lands 
 - **Acceptance criteria:** SP-202, SP-203, MOD-38 tests pass with marks removed; a route without `supplier` fails to parse in the API and the Worker; the Worker refuses to start on a mismatch; an existing inspection test still shows each attempt's expense.
 - **Checks:** Models, Story Play (unit, spec, integration on a disposable PostgreSQL), Worker and infra development tests, `pnpm check:structure`.
 - **Not assigned here:** the browser journey (epic acceptance).
+
+## Construction record (2026-12-20)
+
+T01 built as c6b64042d on `change/usg-d02-03-route-and-supplier`; T01 and T02 land inside the combined commit 7f47ccd8e on `change/usg-d02-02-usage-metering-core` (see [02](../usg-d02-02-usage-metering-core/ISSUE.md#construction-record-2026-12-20)). This branch and worktree retire when that commit joins the epic.
+
+- `Transport.supplier` is a constant of the transport kind; `usageRouteOf` and `checkTransportSuppliers` live in Story Play's `schemas/writer-routes.ts`; the Worker refuses to start on a mismatch.
+- A `route_mismatch` reservation ends the step `failed` with the existing reason `model_failure`, unsent, and logs a configuration fault (Story Play's only fault channel today). A distinct persisted reason would be a new Story Play contract value and migration; not built, reported to the owner.
+- `readAttempt` throws on a missing operation instead of defaulting to `live` (a pre-existing fail-open; the foreign key makes the path unreachable).
+- An operator's private live route file without `"supplier": "openrouter"` now fails validation (SP-202).
+
+| Check                                             | Result                                                   |
+| ------------------------------------------------- | -------------------------------------------------------- |
+| Models unit (MOD-38)                              | 172 PASS                                                 |
+| Story Play unit                                   | 44 PASS                                                  |
+| Story Play integration, own disposable PostgreSQL | 215 PASS, 2 todo (other issues), 0 fail                  |
+| Worker                                            | 57 PASS, 1 todo (WRK-59)                                 |
+| API (combined tree)                               | 116 PASS, 0 fail; API-68 an expected failure (not built) |
+| Durable (Temporal) suite, browser journey         | NOT RUN (epic acceptance)                                |

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { Client } from 'pg';
-import { CHAIN_POLICY, CorruptContentError } from '@offscreen/text-versioning';
+import { CorruptContentError } from '@offscreen/text-versioning';
 import type { Db } from '@offscreen/db';
 import {
   applyBatch,
@@ -15,8 +15,6 @@ import {
   readDocument,
   type EditResult,
 } from '../../src/index.js';
-import { writeContents } from '../../src/content/content.js';
-import { lockRoot } from '../../src/operations.js';
 import { editTrace } from '../fixtures/edit-trace.js';
 import { must } from '../fixtures/must.js';
 import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
@@ -158,7 +156,7 @@ const relationSize = async () =>
     must(
       (
         await admin.query<{ n: string }>(
-          `select pg_total_relation_size('collection_content') n`,
+          `select pg_total_relation_size('stored_text') n`,
         )
       ).rows[0],
     ).n,
@@ -169,7 +167,7 @@ const contentCount = async (collectionId: string) =>
     must(
       (
         await admin.query<{ n: string }>(
-          'select count(*) n from collection_content where collection_id = $1',
+          'select count(*) n from stored_text where scope_id = $1',
           [collectionId],
         )
       ).rows[0],
@@ -196,7 +194,7 @@ test('storage: the 1,000-revision trace stores in at most 1/20 of its logical by
       await admin.query<ContentTotals>(
         `select count(*) n, count(*) filter (where encoding = 'zstd-delta') deltas,
               sum(pg_column_size(payload)) payload_bytes, sum(pg_column_size(c.*)) row_bytes
-       from collection_content c where collection_id = $1`,
+       from stored_text c where scope_id = $1`,
         [collectionId],
       )
     ).rows[0],
@@ -212,50 +210,6 @@ test('storage: the 1,000-revision trace stores in at most 1/20 of its logical by
     `${String(proposedSize)} > ${String(logical / 20)}`,
   );
   await assertAllExact(collectionId, versions);
-
-  // Negative: the same trace as full frames only (maxDependents 0), one transaction per revision.
-  const fullId = await newCollection();
-  const before2 = await relationSize();
-  const fullPolicy = { ...CHAIN_POLICY, maxDependents: 0 };
-  let previous: string | undefined;
-  for (const v of versions) {
-    const digest = sha(v.text);
-    const baseDigest = previous;
-    await db.transaction(async (tx) => {
-      assert.ok(await lockRoot(tx, fullId));
-      await writeContents(
-        tx,
-        fullId,
-        [
-          baseDigest
-            ? { digest, text: v.text, baseDigest }
-            : { digest, text: v.text },
-        ],
-        fullPolicy,
-      );
-    });
-    previous = digest;
-  }
-  const fullSize = (await relationSize()) - before2;
-  const fullRows = must(
-    (
-      await admin.query<ContentTotals>(
-        `select count(*) filter (where encoding = 'zstd-delta') deltas, sum(pg_column_size(payload)) payload_bytes
-       from collection_content where collection_id = $1`,
-        [fullId],
-      )
-    ).rows[0],
-  );
-  console.log(
-    `STORAGE full-frame: relation_delta=${String(fullSize)} ratio_vs_logical=${(logical / fullSize).toFixed(2)}x ` +
-      `full_over_proposed=${(fullSize / proposedSize).toFixed(1)}x payload_bytes=${fullRows.payload_bytes} ` +
-      `payload_full_over_proposed=${(Number(fullRows.payload_bytes) / Number(rows.payload_bytes)).toFixed(1)}x`,
-  );
-  assert.equal(Number(fullRows.deltas), 0);
-  assert.ok(
-    fullSize >= 8 * proposedSize,
-    `full ${String(fullSize)} < 8 x ${String(proposedSize)}`,
-  );
 });
 
 // ---------------------------------------------------------------- 8 MiB
@@ -305,7 +259,7 @@ test('8 MiB: a 20-edit history reads back exact and the largest delta row stays 
         `select count(*) filter (where encoding = 'zstd-delta') deltas,
               max(pg_column_size(payload)) filter (where encoding = 'zstd-delta') max_delta,
               max(byte_length) max_len
-       from collection_content where collection_id = $1`,
+       from stored_text where scope_id = $1`,
         [collectionId],
       )
     ).rows[0],
@@ -339,34 +293,36 @@ test('DC-76 a flipped base byte fails that version and its dependents with Corru
   const other = await createAndEdit(collectionId, 'b.md', [prose('beta')]);
   const rows = (
     await admin.query<{
+      id: string;
       digest: string;
       encoding: string;
-      base_digest: string | null;
+      base_id: string | null;
     }>(
-      'select digest, encoding, base_digest from collection_content where collection_id = $1',
+      'select id, digest, encoding, base_id from stored_text where scope_id = $1',
       [collectionId],
     )
   ).rows;
   const root = sha(must(chain[0]).text);
-  assert.equal(
-    rows.find((r) => r.digest === root)?.encoding !== 'zstd-delta',
-    true,
-  );
+  const rootRow = must(rows.find((r) => r.digest === root));
+  assert.notEqual(rootRow.encoding, 'zstd-delta');
   assert.ok(
-    rows.some((r) => r.encoding === 'zstd-delta' && r.base_digest === root),
+    rows.some((r) => r.encoding === 'zstd-delta' && r.base_id === rootRow.id),
     'a dependent delta exists',
   );
 
   // Dependents are read through their chains, not the derived search text.
   await admin.query(
-    'delete from collection_search_text where collection_id = $1 and digest = $2',
+    'delete from collection_search_text where collection_id = $1 and text_id = (select id from stored_text where scope_id = $1 and digest = $2)',
     [collectionId, sha(must(chain[2]).text)],
   );
+  // Only a superuser with the store's guard triggers off can damage a stored frame.
+  await admin.query('set session_replication_role = replica');
   const flipped = await admin.query(
-    `update collection_content set payload = set_byte(payload, 3, get_byte(payload, 3) # 255)
-     where collection_id = $1 and digest = $2`,
+    `update stored_text set payload = set_byte(payload, 3, get_byte(payload, 3) # 255)
+     where scope_id = $1 and digest = $2`,
     [collectionId, root],
   );
+  await admin.query('set session_replication_role = origin');
   assert.equal(flipped.rowCount, 1);
 
   for (const v of chain.slice(0, 2)) {
@@ -378,29 +334,6 @@ test('DC-76 a flipped base byte fails that version and its dependents with Corru
   );
   const otherFirst = must(other[0]);
   assert.equal(await readAt(collectionId, otherFirst), otherFirst.text);
-});
-
-test('a delta row with a missing base is refused by the foreign key', async () => {
-  const collectionId = await newCollection();
-  await createAndEdit(collectionId, 'f.md', [prose('fk')]);
-  const insert = (client: Client, base: string) =>
-    client.query(
-      `insert into collection_content (collection_id, digest, encoding, base_digest, depth, chain_bytes, byte_length, payload)
-       values ($1, $2, 'zstd-delta', $3, 1, 1, 1, '\\x00')`,
-      [collectionId, sha('orphan'), base],
-    );
-  await assert.rejects(
-    insert(admin, sha('no-such-base')),
-    (error: { code?: string }) => error.code === '23503',
-  );
-  assert.equal(
-    (
-      await admin.query('select 1 from collection_content where digest = $1', [
-        sha('orphan'),
-      ])
-    ).rowCount,
-    0,
-  );
 });
 
 test('DC-30 repeating an edit returns the stored outcome and adds no content rows', async () => {
@@ -470,7 +403,7 @@ test('DC-23 DC-75 concurrent edits of two documents sharing one stored body both
     must(
       (
         await admin.query<{ n: string }>(
-          'select count(*) n from collection_content where collection_id = $1 and base_digest = $2',
+          'select count(*) n from stored_text where scope_id = $1 and base_id = (select id from stored_text where scope_id = $1 and digest = $2 and base_id is null)',
           [collectionId, sha(shared)],
         )
       ).rows[0],
@@ -480,4 +413,62 @@ test('DC-23 DC-75 concurrent edits of two documents sharing one stored body both
     `concurrent: dependents of the shared base=${String(dependents)}`,
   );
   assert.equal(await contentCount(collectionId), 3);
+});
+
+test('DC-67 the same body in two collections is stored once per collection; an identical body in a later commit of one collection reuses its live text', async () => {
+  const body = prose('scoped');
+  const [one, two] = [await newCollection(), await newCollection()];
+  for (const id of [one, two]) {
+    committed(
+      await applyBatch(db, alice, {
+        collectionId: id,
+        operationId: op(),
+        baseEdition: await headOf(id),
+        changes: [createDoc('a.md', body)],
+      }),
+    );
+  }
+  const scopes = async () =>
+    (
+      await admin.query<{ scope_id: string }>(
+        'select scope_id from stored_text where digest = $1 and scope_id = any($2)',
+        [sha(body), [one, two]],
+      )
+    ).rows.map((row) => row.scope_id);
+  assert.deepEqual((await scopes()).sort(), [one, two].sort());
+
+  committed(
+    await applyBatch(db, alice, {
+      collectionId: one,
+      operationId: op(),
+      baseEdition: await headOf(one),
+      changes: [createDoc('b.md', body)],
+    }),
+  );
+  assert.equal((await scopes()).length, 2, 'the later commit stored nothing');
+  const versions = await admin.query<{ body_text_id: string }>(
+    'select distinct body_text_id from collection_document_version where collection_id = $1',
+    [one],
+  );
+  assert.equal(versions.rowCount, 1, 'both versions name the one live text');
+});
+
+test('DC-94 a document whose body chain reaches the deepest depth the store admits reads back exact at every edition', async () => {
+  const collectionId = await newCollection();
+  const base = prose('deep');
+  const versions = await createAndEdit(
+    collectionId,
+    'deep.md',
+    Array.from({ length: 40 }, (_, i) => `${base}\nrevision ${String(i)}\n`),
+  );
+  const deepest = must(
+    (
+      await admin.query<{ depth: number }>(
+        'select max(depth)::int depth from stored_text where scope_id = $1',
+        [collectionId],
+      )
+    ).rows[0],
+  ).depth;
+  assert.equal(deepest, 32);
+  await assertAllExact(collectionId, versions);
 });

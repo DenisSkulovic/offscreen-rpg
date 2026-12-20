@@ -6,15 +6,13 @@ import { entitlementChange, entitlementFeature } from './db/tables.js';
 import type { State } from './features.js';
 import { bytes, denied, feature, userId, type Denied } from './inputs.js';
 
-/* Operators' changes to one account's feature (ENT-6 to ENT-9, ENT-12, ENT-16). */
+/* Operators' changes to one account's feature (ENT-6, ENT-7, ENT-9, ENT-12, ENT-16). */
 
 const setInput = z.strictObject({
   changeId: z.uuid(),
   userId,
   feature,
   held: z.boolean(),
-  /** For a daily feature, the account's own limit; null returns it to the default. */
-  limit: z.int().min(0).max(100_000).nullable(),
   /** The feature's current version, or null for a feature never changed. */
   expectedVersion: z.int().min(1).nullable(),
   operator: bytes(256),
@@ -43,7 +41,6 @@ const sameChange = (
   recorded.feature === change.feature &&
   recorded.version === version &&
   recorded.held === change.held &&
-  recorded.dailyLimit === change.limit &&
   recorded.operatorId === change.operator &&
   recorded.reason === change.reason;
 
@@ -63,7 +60,7 @@ async function moveState(
   change: Change,
   version: number,
 ): Promise<{ readonly previous: State | null } | 'mismatch'> {
-  const next = { held: change.held, dailyLimit: change.limit, version };
+  const next = { held: change.held, version };
   if (change.expectedVersion === null) {
     const inserted = await tx
       .insert(entitlementFeature)
@@ -106,10 +103,7 @@ async function recordChange(
       feature: change.feature,
       version,
       previousHeld: previous === null ? fallback.heldByDefault : previous.held,
-      previousLimit:
-        previous === null ? fallback.defaultLimit : previous.dailyLimit,
       held: change.held,
-      dailyLimit: change.limit,
       operatorId: change.operator,
       reason: change.reason,
     })
@@ -167,7 +161,7 @@ async function apply(
   }
 }
 
-/** ENT-6 to ENT-9: records one operator's change to one account's feature. */
+/** ENT-6, ENT-7, ENT-9: records one operator's change to one account's feature. */
 export async function setFeature(
   tx: Tx,
   input: SetFeatureInput,
@@ -177,9 +171,6 @@ export async function setFeature(
     return denied('invalid_input');
   }
   const change = parsed.data;
-  if (FEATURES[change.feature].kind === 'boolean' && change.limit !== null) {
-    return denied('invalid_input');
-  }
   const version = (change.expectedVersion ?? 0) + 1;
 
   // 1. A change identity already recorded answers for itself (ENT-7).

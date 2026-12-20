@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
-import { usageFlag, usageSettlement } from './db/tables.js';
+import { usageFlag, usageSettlement } from './db/tables/index.js';
 import type { Outcome } from './inputs.js';
 import { canonicalDecimal, parseDecimal } from './money.js';
 

@@ -2,8 +2,8 @@ import { and, eq, isNull } from 'drizzle-orm';
 import type { ToolInvocation, ToolOutcome } from '@offscreen/agents/turn';
 import type { Db } from '@offscreen/db';
 import { lockStoryRoot } from '@offscreen/stories';
-import { prepareText, putText } from '../content/write.js';
-import { readTexts } from '../content/read.js';
+import { scopeErased } from '@offscreen/text-versioning/store';
+import { putText, readTexts, prepareText } from '../text.js';
 import { storyToolCall } from '../db/tables/records.js';
 import { recordedToolCall } from './tool-calls.js';
 
@@ -54,7 +54,10 @@ export async function answerOf(
     : { kind: 'recoverable', code: kept.code };
 }
 
-/** Stores the call's row and result; a row a write's own transaction made only gains its result. */
+/**
+ * Stores the call's row and result; a row a write's own transaction made only gains its result.
+ * Returns true when the story is erased: the row is kept without its result text (SP-204).
+ */
 export async function recordCall(
   db: Db,
   scope: { storyId: string; attemptId: string },
@@ -64,20 +67,24 @@ export async function recordCall(
     inputDigest: string;
     outcome: ToolOutcome | undefined;
   },
-): Promise<void> {
+): Promise<boolean> {
   const { storyId, attemptId } = scope;
   const { state, inputDigest, outcome } = result;
   const prepared =
     outcome === undefined
       ? undefined
       : await prepareText(JSON.stringify(outcome));
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     await lockStoryRoot(tx, storyId);
+    const erased = await scopeErased(tx, storyId);
     const resultTextId =
-      prepared === undefined ? null : await putText(tx, storyId, prepared);
+      prepared === undefined || erased
+        ? null
+        : await putText(tx, storyId, prepared);
     await tx
       .insert(storyToolCall)
       .values({
+        storyId,
         attemptId,
         effectKey: call.effectKey,
         tool: call.toolName,
@@ -98,6 +105,7 @@ export async function recordCall(
           ),
         );
     }
+    return erased;
   });
 }
 

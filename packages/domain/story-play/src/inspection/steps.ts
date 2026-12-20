@@ -1,8 +1,13 @@
 import { asc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Executor } from '@offscreen/db';
-import { usageOperation } from '@offscreen/usage/db';
-import { readTexts, type StoredText } from '../content/read.js';
+import { readOperation } from '@offscreen/usage/composition';
+import {
+  contentState,
+  readTexts,
+  type ContentState,
+  type StoredText,
+} from '../text.js';
 import {
   storyAttempt,
   storyPassage,
@@ -19,7 +24,7 @@ import type { Microusd } from '../schemas/shapes.js';
 import { captureSchema } from '../reads/stored.js';
 import { type DiffLine, lineDiff } from './diff.js';
 
-export type ContentState = 'present' | 'erased' | 'corrupt';
+export type { ContentState };
 
 /** Whether a section of an attempt was recorded; an attempt that has not run has nothing yet. */
 export type Coverage = 'recorded' | 'not applicable';
@@ -79,11 +84,6 @@ const proposalPaths = z.object({
 const shown = (text: StoredText | undefined): string =>
   text?.state === 'present' ? text.text : '';
 
-const contentOf = (text: StoredText | undefined): ContentState =>
-  text?.state === 'present' || text?.state === 'erased'
-    ? text.state
-    : 'corrupt';
-
 const toolState = (
   state: string,
 ): InspectionStep['attempts'][number]['toolCalls'][number]['state'] => {
@@ -95,6 +95,24 @@ const toolState = (
   throw new Error(`unknown tool call state ${state}`);
 };
 
+/** SP-140: each attempt's expense is its operation's settled total, read through Usage (USG-35). */
+async function withExpense(
+  db: Executor,
+  attempts: readonly (typeof storyAttempt.$inferSelect)[],
+) {
+  return Promise.all(
+    attempts.map(async (attempt) => {
+      const operation = await readOperation(db, {
+        operationId: attempt.operationId,
+      });
+      if (operation === undefined) {
+        throw new Error(`attempt ${attempt.id} has no Usage operation`);
+      }
+      return { attempt, expense: operation.settledMicrousd };
+    }),
+  );
+}
+
 async function loadRecords(db: Executor, storyId: string) {
   const steps = await db
     .select()
@@ -102,16 +120,13 @@ async function loadRecords(db: Executor, storyId: string) {
     .where(eq(storyStep.storyId, storyId))
     .orderBy(asc(storyStep.base));
   const stepIds = steps.map((s) => s.id);
-  const attempts = await db
-    .select({
-      attempt: storyAttempt,
-      expense: usageOperation.settledMicrousd,
-    })
+  const attemptRows = await db
+    .select()
     .from(storyAttempt)
-    .innerJoin(usageOperation, eq(usageOperation.id, storyAttempt.operationId))
     .where(inArray(storyAttempt.stepId, stepIds))
     .orderBy(asc(storyAttempt.number));
-  const attemptIds = attempts.map((a) => a.attempt.id);
+  const attempts = await withExpense(db, attemptRows);
+  const attemptIds = attemptRows.map((a) => a.id);
   const calls = await db
     .select()
     .from(storyModelCall)
@@ -174,7 +189,7 @@ function workspaceOf(
         path: r.path,
         revision: r.revision,
         text: body,
-        content: r.textId === null ? 'present' : contentOf(text),
+        content: r.textId === null ? 'present' : contentState(text),
         diff: lineDiff(before, body),
       };
     });
@@ -222,13 +237,13 @@ function attemptsOf(
           .filter((c) => c.attemptId === attempt.id)
           .map((c) => ({
             input: shown(texts.get(c.inputTextId)),
-            inputContent: contentOf(texts.get(c.inputTextId)),
+            inputContent: contentState(texts.get(c.inputTextId)),
             output:
               c.resultTextId === null ? null : shown(texts.get(c.resultTextId)),
             outputContent:
               c.resultTextId === null
                 ? null
-                : contentOf(texts.get(c.resultTextId)),
+                : contentState(texts.get(c.resultTextId)),
           })),
         toolCalls: records.tools
           .filter((t) => t.attemptId === attempt.id)

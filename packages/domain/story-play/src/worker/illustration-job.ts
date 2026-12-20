@@ -1,0 +1,206 @@
+// What the illustration Activities share: the record, the one execution a job runs under, and
+// the finance transactions that end it (SP-212 to SP-214).
+import { and, eq } from 'drizzle-orm';
+import type { Db, Tx } from '@offscreen/db';
+import type { ImageGenerator } from '@offscreen/images';
+import { lockStoryRoot } from '@offscreen/stories';
+import {
+  closeOperation,
+  financeTransaction,
+  readOperation,
+  type AttemptView,
+  type FinanceLock,
+  type FinanceResult,
+  type Outcome,
+  type Settled,
+} from '@offscreen/usage/composition';
+import { reportOutcome as report } from '../model-call/settle.js';
+import { storyIllustration } from '../db/tables/illustrations.js';
+import { storyMode } from '../commands/story.js';
+import type { StoryPlayConfig } from '../commands/shared.js';
+
+export interface IllustrationActivityDeps {
+  readonly db: Db;
+  readonly illustrations: NonNullable<StoryPlayConfig['illustrations']>;
+  readonly clock: () => Date;
+  /** Told when a story's view changed; a lost notice is only a refresh hint. */
+  readonly notify?: (storyId: string) => void | Promise<void>;
+}
+
+export type IllustrationRow = typeof storyIllustration.$inferSelect;
+
+/** What the Workflow does next; the provider's image URL never travels through it. */
+export type IllustrationStep =
+  | { readonly next: 'end' }
+  | { readonly next: 'submit' }
+  | {
+      readonly next: 'poll';
+      readonly requestId: string;
+      readonly pollMs: number;
+    };
+
+export const END: IllustrationStep = { next: 'end' };
+
+/** The execution one job runs under: stable across Workflow runs, because a job is never resent. */
+export const executionOf = (illustrationId: string): string =>
+  `illustration/${illustrationId}`;
+export const attemptKeyOf = (illustrationId: string): string =>
+  `illustration:${illustrationId}`;
+
+/** SP-212: how often a job is asked for its status. */
+export const pollMsOf = (generator: ImageGenerator): number =>
+  generator.supplier === 'scripted' ? 2_000 : 5_000;
+
+/** A transaction that did not commit is rerun by the Activity's retry or by recovery. */
+export class IllustrationUnacknowledged extends Error {
+  constructor(what: string) {
+    super(`${what} was not acknowledged`);
+    this.name = 'IllustrationUnacknowledged';
+  }
+}
+
+export function committed<T>(result: FinanceResult<T>, what: string): T {
+  if (result.status === 'committed') {
+    return result.value;
+  }
+  throw new IllustrationUnacknowledged(what);
+}
+
+export async function loadRow(
+  db: Db,
+  illustrationId: string,
+): Promise<IllustrationRow | undefined> {
+  const [row] = await db
+    .select()
+    .from(storyIllustration)
+    .where(eq(storyIllustration.id, illustrationId));
+  return row;
+}
+
+/** The generator of the story's mode (SP-209), or none. */
+export async function generatorOf(
+  deps: IllustrationActivityDeps,
+  row: IllustrationRow,
+): Promise<ImageGenerator | undefined> {
+  const mode = await deps.db.transaction((tx) => storyMode(tx, row.storyId));
+  return deps.illustrations.generators[mode];
+}
+
+/** The job's one Usage attempt, once it is reserved. */
+export async function attemptOf(
+  db: Db,
+  row: IllustrationRow,
+): Promise<AttemptView | undefined> {
+  const operation = await readOperation(db, { operationId: row.operationId });
+  return operation?.attempts.find(
+    (attempt) => attempt.attemptKey === attemptKeyOf(row.id),
+  );
+}
+
+/** One finance transaction's handles, with what the illustration needs of the deployment. */
+export interface Run {
+  readonly tx: Tx;
+  readonly fin: FinanceLock;
+  readonly deps: IllustrationActivityDeps;
+}
+
+/** The illustration fails and its operation closes as failed, in the caller's finance transaction. */
+export async function failIn(
+  { tx, fin, deps }: Run,
+  row: IllustrationRow,
+  failure: string,
+  submission?: IllustrationRow['submission'],
+): Promise<void> {
+  await tx
+    .update(storyIllustration)
+    .set({
+      state: 'failed',
+      failure,
+      ...(submission === undefined ? {} : { submission }),
+      ...(row.requestId === null ? {} : { requestId: row.requestId }),
+      updatedAt: deps.clock().toISOString(),
+    })
+    .where(
+      and(
+        eq(storyIllustration.id, row.id),
+        eq(storyIllustration.state, 'pending'),
+      ),
+    );
+  const closed = await closeOperation(tx, fin, {
+    operationId: row.operationId,
+    execution: executionOf(row.id),
+    outcome: 'failed',
+  });
+  if (closed.status !== 'closed') {
+    throw new Error(
+      `the illustration's operation was not closed: ${closed.status}`,
+    );
+  }
+  // SP-216: erasure leaves a pending record to the job that must close its operation; that job ends it.
+  if (failure === 'story_erased') {
+    await tx.delete(storyIllustration).where(eq(storyIllustration.id, row.id));
+  }
+}
+
+/** Reports one outcome to Usage through the model call's settlement owner; Usage's refusal is a defect here. */
+export async function reportOutcome(
+  tx: Tx,
+  fin: FinanceLock,
+  attemptId: string,
+  outcome: Outcome,
+): Promise<Settled> {
+  const settled = await report(tx, fin, attemptId, outcome);
+  if ('reason' in settled) {
+    throw new Error(`Usage refused the report: ${settled.reason}`);
+  }
+  return settled;
+}
+
+/** What ends a job: the cost known of it (none: nothing was sent) and why the illustration fails. */
+export interface Ending {
+  readonly attemptId?: string | undefined;
+  readonly outcome?: Outcome | undefined;
+  readonly failure: string;
+  readonly submission?: IllustrationRow['submission'];
+}
+
+/**
+ * Reports what is known of the job to Usage (never inventing a charge, SP-172) and fails the
+ * illustration, under the story's lock after Usage's (SP-176). An unknown outcome keeps its hold.
+ */
+export async function settleAndFail(
+  deps: IllustrationActivityDeps,
+  row: IllustrationRow,
+  ending: Ending,
+): Promise<void> {
+  const { attemptId, outcome, failure, submission } = ending;
+  committed(
+    await financeTransaction(deps.db, async (tx, fin) => {
+      await lockStoryRoot(tx, row.storyId);
+      if (attemptId !== undefined && outcome !== undefined) {
+        await reportOutcome(tx, fin, attemptId, outcome);
+      }
+      await failIn({ tx, fin, deps }, row, failure, submission);
+    }),
+    'the failure',
+  );
+  await announce(deps, row.storyId);
+}
+
+/** A job whose submission is unknown stays held; the request id is reported when known (USG-24, SP-213). */
+export function unknownOutcome(requestId: string | null | undefined): Outcome {
+  return requestId === null || requestId === undefined
+    ? { kind: 'unknown' }
+    : { kind: 'unknown', effectId: requestId };
+}
+
+export async function announce(
+  deps: IllustrationActivityDeps,
+  storyId: string,
+): Promise<void> {
+  try {
+    await deps.notify?.(storyId);
+  } catch {
+    // A lost notice is only a refresh hint.
+  }
+}

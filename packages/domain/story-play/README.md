@@ -5,22 +5,23 @@ This README is the source map, realization notes and known gaps.
 
 **Source.** The renewed Story Play ([Story Play renewal](../../../work/open/story-play-renewal/PROPOSAL.md)). Paths are under `src/`.
 
-| Path                        | Holds                                                                                                                                            |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `story-play.ts`, `index.ts` | `createStoryPlay`: the `StoryPlay` surface the hosts call                                                                                        |
-| `compose.ts`                | `composeStoryPlayConfig`                                                                                                                         |
-| `commands/`                 | `start` (prompt and prepared), `choose`, `retry`, `read-start`, admission (`admit.ts`), the finance-transaction runners (`run.ts`), story checks |
-| `attempt/`                  | the attempt executor: bind, turn, model step, submit, close, cancellation and recovery                                                           |
-| `model-call/`               | one model call's record, transitions and settlement                                                                                              |
-| `workspace/`                | the attempt's private workspace, its files and the Library tools                                                                                 |
-| `publication/`              | `publishStep` (fencing, clearance, one publication), `publish-proposal`, `publish-prepared` (authored opening)                                   |
-| `reads/`                    | story view and list, passages, Library reads, the start offer, stored-shape schemas                                                              |
-| `progress/`                 | change-notice subscriptions and story erasure                                                                                                    |
-| `content/`                  | text storage, reads and erasure (`story_text`)                                                                                                   |
-| `inspection/`               | development inspection reads and the change hub                                                                                                  |
-| `worker/`                   | the Worker entry: activities, workflows, lookup, recovery schedule, start                                                                        |
-| `schemas/`                  | input shapes, responses, refusals, `checkProposal`                                                                                               |
-| `db/tables/`                | the package's tables                                                                                                                             |
+| Path                        | Holds                                                                                                                                                                                                                        |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `story-play.ts`, `index.ts` | `createStoryPlay`: the `StoryPlay` surface the hosts call                                                                                                                                                                    |
+| `compose.ts`                | `composeStoryPlayConfig`                                                                                                                                                                                                     |
+| `illustration.ts`           | the illustration's size, deadline and quote (SP-218) |
+| `text.ts`                   | Story text through [Text Versioning's store](../../foundation/text-versioning/CONTRACT.md#stored-texts), with the story as its scope: `putText`, `readTexts`, and `StoryErased` for work that meets an erased story (SP-204) |
+| `commands/`                 | `start` (prompt and prepared), `choose`, `retry`, `read-start`, `request-illustration`, admission (`admit.ts`), the finance-transaction runners (`run.ts`), story checks                                                                             |
+| `attempt/`                  | the attempt executor: bind, turn, model step, submit, close, cancellation and recovery                                                                                                                                       |
+| `model-call/`               | one model call's record, transitions and settlement                                                                                                                                                                          |
+| `workspace/`                | the attempt's private workspace, its files and the Library tools                                                                                                                                                             |
+| `publication/`              | `publishStep` (fencing, clearance, one publication), `publish-proposal`, `sealed-texts` (the sealed files, read before the lock), `publish-prepared` (authored opening)                                                      |
+| `reads/`                    | story view and list, passages, `illustration` (the passage's illustration state and the stored image read), Library reads, the start offer, stored-shape schemas                                                                                                                                          |
+| `progress/`                 | change-notice subscriptions and story erasure (which also deletes illustration records)                                                                                                                                                                             |
+| `inspection/`               | development inspection reads and the change hub                                                                                                                                                                              |
+| `worker/`                   | the Worker entry: activities, workflows (attempt and illustration), `illustration-*` activities (authorize, submit, result, finish), lookup, recovery schedule and pass, start                                                                                                                                                    |
+| `schemas/`                  | input shapes, responses, refusals, `checkProposal`                                                                                                                                                                           |
+| `db/tables/`                | the package's tables, including `illustrations.ts`                                                                                                                                                                                                       |
 
 Playing a story: accept what the participant asked for, run the Storyteller's step, keep its workspace private, publish the result and show it back. The API host and the Worker host call this package; neither holds story logic of its own.
 

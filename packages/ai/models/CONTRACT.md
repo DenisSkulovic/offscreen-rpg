@@ -11,7 +11,7 @@ Turn one admitted generation step into either a validated result or a truthful a
 **Transport.** The interface specification is `TransportConfig` and `Transport` in [`src/execution/transport.ts`](src/execution/transport.ts).
 
 - **MOD-1** `createTransport` refuses a configuration with an unknown kind, a base URL that is not HTTP(S), an endpoint other than `/chat/completions`, or a byte bound that is not a positive safe integer, before any I/O.
-- **MOD-38** A transport reports the billing supplier it sends through, independent of any route configuration: a live transport `openrouter`, a scripted transport `scripted`. Consumer: Story Play's start-up check ([SP-203](../../domain/story-play/REQUIREMENTS.md#required-behavior)). (not built)
+- **MOD-38** A transport reports the billing supplier it sends through, independent of any route configuration: a live transport `openrouter`, a scripted transport `scripted`. Consumer: Story Play's start-up check ([SP-203](../../domain/story-play/REQUIREMENTS.md#required-behavior)).
 - **MOD-2** A request to any URL other than the configured endpoint, with any method other than `POST`, or larger than the request bound is refused with `TransportRefused` before the permit is asked and before anything is sent.
 - **MOD-3** Before any I/O, the transport passes the exact request bytes to the caller's synchronous permit port. If the port does not return `true`, nothing is sent and the call fails with `TransportRefused`. The bytes sent are exactly the bytes the port saw.
 - **MOD-4** A redirect response is never followed; the call fails.
@@ -37,6 +37,11 @@ Turn one admitted generation step into either a validated result or a truthful a
 - **MOD-18** A possibly sent step whose provider token usage is missing or malformed, whose stream cleanup is unconfirmed, or whose native call threw, hung or returned a malformed result is unknown, whatever else happened: never an answer, proposals, a failure or a cancellation.
 - **MOD-19** The outcome reports the provider's input and output token counts only as the provider reported them. A count the provider did not report is absent, never zero, and none is estimated.
 - **MOD-20** The step reports the provider effect id to the caller's effect-id port once, as soon as it is seen: the first configured response header that carries one, or else the first response id in the stream. The outcome's evidence lists the same id, and a second, different id if the stream names one. A failing or slow port never delays or changes the step.
+
+**Quote and routing.** Constrained by [the amount held for a send is derived from the exact final request, the approved immutable price and conservative maxima, rounded up](../../../docs/system/financial-integrity.md#required-behavior). The caller chooses the route, its prices and its bounds; Models only computes from them.
+
+- **MOD-39** `quoteMicrousd(prices, bounds)` returns, for a prepared wire, the micro-USD to reserve: the input bound (the caller's input-token ceiling, or the wire's byte length when there is none, since a token is never shorter than a byte) at the input price plus the output-token bound at the output price, each rounded up to a whole micro-USD. Prices are whole micro-USD per million tokens, written as decimal strings.
+- **MOD-40** `openRouterRouting(providerId, maxPrice?)` returns OpenRouter's provider routing for one provider: only that provider, no fallbacks, required parameters, no data collection, zero data retention, and, when maximum prices are given (in the same form as MOD-39), those prices converted to USD per million tokens, with a per-request price of zero.
 
 **Supplier evidence.** Constrained by [a known charge is recorded once, at the exact supplier amount, matched by the supplier's durable identity](../../../docs/system/financial-integrity.md#required-behavior).
 

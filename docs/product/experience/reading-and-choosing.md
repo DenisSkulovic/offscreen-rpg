@@ -46,7 +46,6 @@ These stay distinct, each with its own wording:
 | Charge uncertain            | Whether the step was charged is not yet known. The participant is never charged twice for finding out.                                                                                                                                  |
 | Allowance used up           | The participant's allowance, shared across all their stories, cannot pay for the next passage. The choice is not shown as accepted; a one-time allowance is never presented as one that renews ([charges and spending](../policies/charges-and-spending.md)). |
 | Live writing not available  | The participant's account does not hold live writing, so the next passage cannot be written. The choice is not shown as accepted ([access and entitlements](../policies/access-and-entitlements.md)). |
-| Daily steps used up         | The account has started all the steps it may start today. The choice is not shown as accepted, and the participant is told when they can continue ([access and entitlements](../policies/access-and-entitlements.md)). |
 | Offline                     | The connection is lost. It is not a new outcome in the story.                                                                                                                                                                           |
 | Ended                       | The story has concluded with its last passage. Nothing can be chosen or read on, and the screen says the story has ended; history and the archive stay open. |
 | Out of date                 | The options shown belong to a passage the story has already moved past. Choosing one does nothing; the participant is shown the current passage.                                                                                        |
@@ -59,6 +58,14 @@ These stay distinct, each with its own wording:
 - Media arriving late or failing never blocks the story. A late image attaches only to the passage it was made for. Media from a private story is never exposed at a public address.
 - Scene styling never changes how system status, focus or options look or what they mean. System status is never disguised as part of the fiction.
 - The participant's own display and accessibility preferences outrank any styling a story suggests ([settings](settings.md)).
+
+### Illustrations
+
+- A participant who can steer the story may ask for an illustration of any published passage. The request shows its maximum cost first, like a choice, and is refused for the same reasons a step is (allowance used up, writing not available); it does not count as one of the day's steps.
+- A passage has at most one illustration. Asking again while one is pending or shown shows that one; asking again is offered only after the earlier request failed.
+- While an illustration is being made, the passage shows a quiet **Illustration pending** state; when it fails, a quiet **Illustration unavailable** state with the option to ask again. Neither replaces, moves or covers the passage text or the options, and neither is announced as a story event.
+- The participant's allowance bears an illustration only when it is shown. A failed illustration costs the participant nothing ([charges and spending](../policies/charges-and-spending.md#invariants)).
+- An illustration is shown only to the story's current participants, is described to assistive technology as an illustration of that passage, and is never shown for another passage, even if it arrives after the story has moved on.
 
 ### Accessibility
 

@@ -1,9 +1,12 @@
 import type { Db, Tx } from '@offscreen/db';
+import type { ImageGenerator } from '@offscreen/images';
+import type { ObjectStorage } from '@offscreen/object-storage';
 import type { StarterRelease } from '@offscreen/content-packages';
 import type { ConfigurationCapture } from '@offscreen/stories';
 import type { ChangeHub } from '../inspection/change-hub.js';
 import type { RefusalCode } from '../schemas/refusals.js';
 import type { Microusd } from '../schemas/shapes.js';
+import type { WriterRoutes } from '../schemas/writer-routes.js';
 
 export type Mode = 'live' | 'scripted';
 export type StepKind = 'opening' | 'continuation';
@@ -24,12 +27,20 @@ export interface StoryPlayConfig {
   readonly db: Db;
   readonly release: StarterRelease;
   readonly policy: ExecutionPolicy;
+  /** The writer routes; admission declares the Usage route derived from the mode's route (SP-202). */
+  readonly routes: WriterRoutes;
   readonly modes: readonly Mode[];
   readonly deployment: 'development' | 'release';
   startAttempt(attemptId: string): Promise<void>;
   notify(storyId: string): void | Promise<void>;
   /** Development only: told of every notice, as the subscribers are (SP-148). */
   readonly changes?: ChangeHub;
+  /** SP-209: absent where illustrations are not offered; a mode without a generator offers none. */
+  readonly illustrations?: {
+    readonly generators: Readonly<Partial<Record<Mode, ImageGenerator>>>;
+    readonly storage: ObjectStorage;
+    startIllustration(illustrationId: string): Promise<void>;
+  };
   readonly clock: () => Date;
 }
 
@@ -39,12 +50,8 @@ export interface Actor {
 
 export type Refusal =
   | {
-      readonly refused: Exclude<
-        RefusalCode,
-        'daily_steps_used_up' | 'maximum_changed'
-      >;
+      readonly refused: Exclude<RefusalCode, 'maximum_changed'>;
     }
-  | { readonly refused: 'daily_steps_used_up'; readonly until: string }
   | { readonly refused: 'maximum_changed'; readonly maximum: Microusd };
 export type Result<T> = T | Refusal;
 
@@ -57,7 +64,7 @@ export class Refused extends Error {
 }
 
 export const refuse = (
-  refused: Exclude<RefusalCode, 'daily_steps_used_up' | 'maximum_changed'>,
+  refused: Exclude<RefusalCode, 'maximum_changed'>,
 ): Refusal => ({ refused });
 
 /** The lock or the database was not available; the command did nothing (SP-38). */

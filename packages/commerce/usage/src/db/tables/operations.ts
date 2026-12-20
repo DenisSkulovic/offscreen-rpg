@@ -1,0 +1,220 @@
+import { sql } from 'drizzle-orm';
+import {
+  check,
+  date,
+  foreignKey,
+  index,
+  integer,
+  jsonb,
+  numeric,
+  pgTable,
+  primaryKey,
+  text,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
+
+import { usageAccount } from './accounts.js';
+import {
+  bytes,
+  FLAGS,
+  ATTEMPT_STATES,
+  micro,
+  MODES,
+  oneOf,
+  SETTLEMENT_KINDS,
+  ts,
+} from './columns.js';
+
+export const usageOperation = pgTable(
+  'usage_operation',
+  {
+    id: uuid('id').primaryKey(),
+    taskKey: text('task_key').notNull().unique('usage_operation_task_unique'),
+    mode: text('mode', { enum: MODES }).notNull(),
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => usageAccount.id),
+    capMicrousd: micro('cap_microusd').notNull(),
+    maxAttempts: integer('max_attempts').notNull(),
+    deadline: ts('deadline').notNull(),
+    actorId: text('actor_id').notNull(),
+    purpose: text('purpose').notNull(),
+    storyId: text('story_id'),
+    execution: text('execution'),
+    /** The admission time, read once after the finance lock is held. */
+    openedAt: ts('opened_at').notNull(),
+    openedDay: date('opened_day', { mode: 'string' }).notNull(),
+    closedAt: ts('closed_at'),
+    outcome: text('outcome', { enum: ['delivered', 'failed'] }),
+    attemptCount: integer('attempt_count').notNull(),
+  },
+  (t) => [
+    index('usage_operation_account_idx').on(t.accountId, t.openedDay),
+    index('usage_operation_open_idx')
+      .on(t.mode)
+      .where(sql`closed_at is null`),
+    check('usage_operation_mode_check', oneOf('mode', MODES)),
+    check('usage_operation_task_check', bytes('task_key')),
+    check('usage_operation_actor_check', bytes('actor_id')),
+    check('usage_operation_purpose_check', bytes('purpose')),
+    check(
+      'usage_operation_story_check',
+      sql`${t.storyId} is null or ${bytes('story_id')}`,
+    ),
+    check(
+      'usage_operation_execution_check',
+      sql`${t.execution} is null or ${bytes('execution')}`,
+    ),
+    check('usage_operation_cap_check', sql`${t.capMicrousd} > 0`),
+    check(
+      'usage_operation_attempts_check',
+      sql`${t.maxAttempts} between 1 and 1000 and ${t.attemptCount} between 0 and ${t.maxAttempts}`,
+    ),
+    check(
+      'usage_operation_close_check',
+      sql`(${t.closedAt} is null) = (${t.outcome} is null) and (${t.outcome} is null or ${oneOf('outcome', ['delivered', 'failed'])})`,
+    ),
+  ],
+);
+
+/** One route of an operation: its share of the cap, held and moved on its own. */
+export const usageAllocation = pgTable(
+  'usage_allocation',
+  {
+    operationId: uuid('operation_id')
+      .notNull()
+      .references(() => usageOperation.id),
+    source: text('source').notNull(),
+    provider: text('provider').notNull(),
+    item: text('item').notNull(),
+    capMicrousd: micro('cap_microusd').notNull(),
+    settledMicrousd: micro('settled_microusd').notNull(),
+    reservedMicrousd: micro('reserved_microusd').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.operationId, t.source, t.provider, t.item] }),
+    check('usage_allocation_source_check', bytes('source')),
+    check('usage_allocation_provider_check', bytes('provider')),
+    check('usage_allocation_item_check', bytes('item')),
+    check('usage_allocation_cap_check', sql`${t.capMicrousd} > 0`),
+    check(
+      'usage_allocation_amounts_check',
+      sql`${t.settledMicrousd} >= 0 and ${t.reservedMicrousd} >= 0`,
+    ),
+  ],
+);
+
+/** One provider call inside an operation. */
+export const usageAttempt = pgTable(
+  'usage_attempt',
+  {
+    id: uuid('id').primaryKey(),
+    operationId: uuid('operation_id')
+      .notNull()
+      .references(() => usageOperation.id),
+    attemptKey: text('attempt_key').notNull(),
+    source: text('source').notNull(),
+    provider: text('provider').notNull(),
+    item: text('item').notNull(),
+    /** The upstream execution host, when known before dispatch: evidence, never a limit dimension. */
+    host: text('host'),
+    amountMicrousd: micro('amount_microusd').notNull(),
+    state: text('state', { enum: ATTEMPT_STATES }).notNull(),
+    effectId: text('effect_id'),
+    costUsd: numeric('cost_usd'),
+    costMicrousd: micro('cost_microusd'),
+    measurements: jsonb('measurements').$type<Record<string, number>>(),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    authorizedAt: ts('authorized_at'),
+    endedAt: ts('ended_at'),
+  },
+  (t) => [
+    unique('usage_attempt_key_unique').on(t.operationId, t.attemptKey),
+    index('usage_attempt_authorized_idx')
+      .on(t.operationId)
+      .where(sql`state = 'authorized'`),
+    unique('usage_attempt_effect_unique').on(t.provider, t.effectId),
+    foreignKey({
+      name: 'usage_attempt_allocation_fk',
+      columns: [t.operationId, t.source, t.provider, t.item],
+      foreignColumns: [
+        usageAllocation.operationId,
+        usageAllocation.source,
+        usageAllocation.provider,
+        usageAllocation.item,
+      ],
+    }),
+    check(
+      'usage_attempt_host_check',
+      sql`${t.host} is null or ${bytes('host')}`,
+    ),
+    check('usage_attempt_key_check', bytes('attempt_key')),
+    check('usage_attempt_source_check', bytes('source')),
+    check('usage_attempt_provider_check', bytes('provider')),
+    check('usage_attempt_item_check', bytes('item')),
+    check(
+      'usage_attempt_effect_check',
+      sql`${t.effectId} is null or ${bytes('effect_id')}`,
+    ),
+    check('usage_attempt_state_check', oneOf('state', ATTEMPT_STATES)),
+    check('usage_attempt_amount_check', sql`${t.amountMicrousd} >= 0`),
+    check(
+      'usage_attempt_settled_check',
+      sql`(${t.state} = 'settled') = (${t.costMicrousd} is not null) and (${t.costUsd} is null) = (${t.costMicrousd} is null)`,
+    ),
+  ],
+);
+
+/** Append-only: every report about an attempt's outcome, accepted or conflicting. */
+export const usageSettlement = pgTable(
+  'usage_settlement',
+  {
+    id: uuid('id').primaryKey(),
+    attemptId: uuid('attempt_id')
+      .notNull()
+      .references(() => usageAttempt.id),
+    kind: text('kind').notNull(),
+    effectId: text('effect_id'),
+    costUsd: numeric('cost_usd'),
+    measurements: jsonb('measurements').$type<Record<string, number>>(),
+    reporter: text('reporter').notNull(),
+    reason: text('reason'),
+    recordedAt: ts('recorded_at').notNull().defaultNow(),
+  },
+  (t) => [
+    index('usage_settlement_attempt_idx').on(t.attemptId),
+    check('usage_settlement_kind_check', oneOf('kind', SETTLEMENT_KINDS)),
+    check('usage_settlement_reporter_check', bytes('reporter')),
+    check(
+      'usage_settlement_reason_check',
+      sql`${t.reason} is null or ${bytes('reason', 1024)}`,
+    ),
+  ],
+);
+
+/** A question about one attempt, open until it is resolved by settlement or an operator. */
+export const usageFlag = pgTable(
+  'usage_flag',
+  {
+    attemptId: uuid('attempt_id').notNull(),
+    kind: text('kind').notNull(),
+    raisedAt: ts('raised_at').notNull().defaultNow(),
+    resolvedAt: ts('resolved_at'),
+    resolvedBy: text('resolved_by'),
+    reason: text('reason'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.attemptId, t.kind] }),
+    foreignKey({
+      name: 'usage_flag_attempt_fk',
+      columns: [t.attemptId],
+      foreignColumns: [usageAttempt.id],
+    }),
+    check('usage_flag_kind_check', oneOf('kind', FLAGS)),
+    check(
+      'usage_flag_resolution_check',
+      sql`(${t.resolvedAt} is null) = (${t.resolvedBy} is null)`,
+    ),
+  ],
+);

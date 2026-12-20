@@ -2,7 +2,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import { digestOf } from '@offscreen/text-versioning';
-import { readTexts } from '../content/content.js';
+import { readBodies } from '../read-bodies.js';
 import {
   QUERY_CANCELED,
   buildOnDemandPageQuery,
@@ -67,16 +67,16 @@ async function decodedPage(
     if (outOfTime(scope)) {
       throw new DecodeDeadlineError();
     }
-    for (const [digest, text] of await readTexts(
+    for (const [textId, text] of await readBodies(
       page,
       scope.collectionId,
       batch,
     )) {
-      texts.set(digest, text);
+      texts.set(textId, text);
     }
   }
-  return rows.map(({ digest, ...row }): CandidateRow => {
-    const text = texts.get(digest);
+  return rows.map(({ textId, ...row }): CandidateRow => {
+    const text = texts.get(textId);
     if (text === undefined) {
       throw new Error('document text is missing');
     }
@@ -87,25 +87,28 @@ async function decodedPage(
 /**
  * Indexed text is derived, never the authority for returned text (DC-67): a text that does
  * not hash to its digest is replaced by its committed body, decoded and verified by
- * `readTexts` (DC-76), and counted at its own size against the scan budget (DC-90).
+ * `readBodies` (DC-76), and counted at its own size against the scan budget (DC-90).
  */
 async function verifiedPage(
   page: Tx,
   scope: PageScope,
-  rows: readonly (CandidateRow & { readonly digest: string })[],
+  rows: readonly (CandidateRow & {
+    readonly textId: string;
+    readonly digest: string;
+  })[],
 ): Promise<CandidateRow[]> {
   const stale = rows
     .filter((row) => digestOf(row.text) !== row.digest)
-    .map((row) => row.digest);
+    .map((row) => row.textId);
   if (stale.length === 0) {
     return [...rows];
   }
   if (outOfTime(scope)) {
     throw new DecodeDeadlineError();
   }
-  const committed = await readTexts(page, scope.collectionId, stale);
-  return rows.map(({ digest, ...row }) => {
-    const text = committed.get(digest);
+  const committed = await readBodies(page, scope.collectionId, stale);
+  return rows.map((row) => {
+    const text = committed.get(row.textId);
     return text === undefined
       ? row
       : { ...row, text, utf8Bytes: Buffer.byteLength(text) };
@@ -127,9 +130,9 @@ export function pgFetcher(tx: Tx, scope: PageScope): PageFetcher {
     });
 }
 
-/** Page digests in path order, grouped into batches of at most `DECODE_BATCH_BYTES` (at least one each). */
+/** Page body ids in path order, grouped into batches of at most `DECODE_BATCH_BYTES` (at least one each). */
 export function decodeBatches(
-  rows: readonly { digest: string; utf8Bytes: number }[],
+  rows: readonly { textId: string; utf8Bytes: number }[],
 ): string[][] {
   const batches: string[][] = [];
   let current: string[] = [];
@@ -140,7 +143,7 @@ export function decodeBatches(
       current = [];
       bytes = 0;
     }
-    current.push(row.digest);
+    current.push(row.textId);
     bytes += row.utf8Bytes;
   }
   if (current.length > 0) {

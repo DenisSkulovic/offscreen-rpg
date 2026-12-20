@@ -19,6 +19,12 @@ import {
 } from '@offscreen/db';
 import { applyBatch, createCollection } from '@offscreen/document-collections';
 import { setFeature } from '@offscreen/entitlements';
+import {
+  createImageGenerator,
+  type ImageGenerator,
+  type ScriptedImageScript,
+} from '@offscreen/images';
+import { MemoryObjectStorage } from '@offscreen/object-storage/testing';
 import { removeMember, saveConfiguration } from '@offscreen/stories';
 import {
   builtinManifestSchema,
@@ -37,6 +43,7 @@ import {
   closeOperation,
   financeTransaction,
   openOperation,
+  readOperation,
   type FinanceLock,
 } from '@offscreen/usage/composition';
 import { provision as provisionDatabase } from '../fixtures/postgres.js';
@@ -45,6 +52,10 @@ import { createDriver } from './attempt-driver.js';
 import { seedLibrary, type SeededDocument } from './seed-library.js';
 import type { AttemptDeps } from '../../src/attempt/index.js';
 import type { StoryPlayConfig } from '../../src/commands/shared.js';
+import {
+  usageRouteOf,
+  type WriterRoute,
+} from '../../src/schemas/writer-routes.js';
 import { deliverEvidence, holdClearance } from './usage-evidence.js';
 import { loadInspection, loadStoryPlay } from './target.js';
 import type {
@@ -66,8 +77,8 @@ export interface Participant extends Actor {
   setLiveWriting(held: boolean): Promise<void>;
   /** Sets the remaining Usage allowance of the user's account. */
   setAllowance(amount: Microusd): Promise<void>;
-  /** Uses up the user's daily steps elsewhere. */
-  useUpDailySteps(): Promise<void>;
+  /** Completes `count` live operations of the user's account elsewhere, as earlier delivered steps. */
+  completeLiveSteps(count: number): Promise<void>;
 }
 
 export interface ProfileRevision {
@@ -80,7 +91,6 @@ export interface ProfileRevision {
 export interface ParticipantOptions {
   readonly allowance?: Microusd;
   readonly liveWriting?: boolean;
-  readonly dailySteps?: number;
 }
 
 /** One scripted model step: the tool calls the model asks for, or a fault. */
@@ -129,7 +139,13 @@ export type Fault =
   /** The tool call's effect is applied but its acknowledgement is lost (SP-57). */
   | { readonly at: 'tool_unknown'; readonly call: number }
   /** Recording the model call's exact input fails (SP-59). */
-  | { readonly at: 'record_input_fails'; readonly call: number };
+  | { readonly at: 'record_input_fails'; readonly call: number }
+  /** `run` happens after call N was answered and before its settlement begins (late-work races, SP-204). */
+  | {
+      readonly at: 'after_answer';
+      readonly call: number;
+      readonly run: () => Promise<void>;
+    };
 
 export type AttemptEnd =
   | { readonly state: 'published'; readonly passage: number }
@@ -141,7 +157,7 @@ export type AttemptEnd =
 /** What the durable harness needs of the in-process one: the product's config and attempt deps. */
 export interface HarnessInternals {
   readonly config: StoryPlayConfig;
-  attemptDeps(): AttemptDeps;
+  attemptDeps(mode: Mode): AttemptDeps;
   bind(storyteller: ScriptedStoryteller): void;
 }
 
@@ -151,8 +167,12 @@ export interface Harness {
   readonly db: Db;
   /** Attempt ids passed to `startAttempt`, in order. */
   readonly started: readonly string[];
+  /** Illustration ids passed to `startIllustration`, in order. */
+  readonly illustrationsStarted: readonly string[];
   /** Story ids passed to `notify`, in order. */
   readonly notices: readonly string[];
+  /** Every live preview text the sink received, in order. */
+  readonly previewed: readonly string[];
   /** Captured log lines of the whole run. */
   readonly logs: readonly string[];
   readonly clock: { now(): Date; advance(ms: number): void };
@@ -205,6 +225,8 @@ export interface Harness {
     sql: string,
     params?: readonly unknown[],
   ): Promise<readonly T[]>;
+  /** SQL that changes stored data, to put a record in a state the workflow would leave it in. */
+  exec(sql: string, params?: readonly unknown[]): Promise<void>;
   /** The maximum the story view shows for the next step, or the mode's continuation maximum while a step is in flight. */
   maximumFor(actor: Actor, storyId: string): Promise<Microusd>;
   /** An exact prepared-experience pin from the harness release; `stale` names a superseded one. */
@@ -272,6 +294,11 @@ export interface Harness {
   ): Promise<void>;
   /** The document id behind a Library path, including a withheld spoiler-sensitive one. */
   documentId(storyId: string, path: string): Promise<string>;
+  /**
+   * Erases the story, then removes the cancellation request erasure recorded on its attempts: the
+   * work that meets the erased story was not told (an attempt not running at erasure, SP-204).
+   */
+  eraseWithoutRequest(storyId: string): Promise<void>;
   /** Overwrites the stored content of a passage so that it fails its integrity check (SP-164). */
   corrupt(storyId: string, passage: number): Promise<void>;
   /** Activity diagnostics reported to the host (SP-182). */
@@ -285,6 +312,45 @@ export interface Harness {
   cleanup(): Promise<void>;
 }
 
+/** A scripted illustration generator that counts its submissions; `script` overrides the successful default. */
+export function illustrationGenerator(
+  script: Partial<ScriptedImageScript> = {},
+): ImageGenerator & { readonly submits: number } {
+  const inner = createImageGenerator({
+    kind: 'scripted',
+    model: 'e2e/image',
+    unitPriceMicrousd: ILLUSTRATION_UNIT_PRICE_MICROUSD,
+    script: {
+      submit: 'accept',
+      delayMs: 1000,
+      result: 'success',
+      image: 'valid',
+      costUsd: '0.04',
+      ...script,
+    },
+  });
+  let submits = 0;
+  return {
+    supplier: inner.supplier,
+    model: inner.model,
+    prepare: (request) => inner.prepare(request),
+    submit(job, options) {
+      submits += 1;
+      return inner.submit(job, options);
+    },
+    status: (id, options) => inner.status(id, options),
+    result: (id, options) => inner.result(id, options),
+    acquire: (image, expected, options) =>
+      inner.acquire(image, expected, options),
+    get submits() {
+      return submits;
+    },
+  };
+}
+
+/** The scripted generator's price per megapixel; an illustration is one megapixel at most (SP-218). */
+export const ILLUSTRATION_UNIT_PRICE_MICROUSD = 40_000;
+
 export interface ProvisionOptions {
   readonly modes?: readonly Mode[];
   readonly deployment?: 'development' | 'release';
@@ -293,6 +359,8 @@ export interface ProvisionOptions {
   readonly startFails?: boolean;
   /** The durable harness's real start: runs after the attempt id is recorded in `started`. */
   readonly startWith?: (attemptId: string) => Promise<void>;
+  /** Configures a scripted illustration generator (unit price {@link ILLUSTRATION_UNIT_PRICE_MICROUSD}) for the scripted mode, or this one; the storage is a real in-memory one. */
+  readonly illustrations?: boolean | { readonly generator: ImageGenerator };
   /** Makes `notify` throw. */
   readonly notifyFails?: boolean;
   /** Removes the built-in `novelist` profile's current revision. */
@@ -306,6 +374,12 @@ export interface ProvisionOptions {
   readonly diagnosticsFail?: boolean;
   /** Makes Entitlements reads fail. */
   readonly entitlementsFail?: boolean;
+  /** Fields of the Worker's routes that differ from the API's admission routes (SP-203). */
+  readonly workerRoute?: {
+    readonly supplier?: string;
+    readonly providerId?: string;
+    readonly modelId?: string;
+  };
 }
 
 /** The real workflows on the Temporal test server (VERIFICATION.md, Durable). */
@@ -322,6 +396,17 @@ export interface DurableHarness extends Harness {
   /** Makes the recovery pass stall past its run timeout (SP-114). */
   stallRecovery(stall: boolean): void;
   readonly recoveryRunTimeoutMs: number;
+  /** Starts the illustration's real workflow; the same call twice is a duplicate start. */
+  startIllustration(illustrationId: string): Promise<void>;
+  /** Waits until the illustration is no longer pending and returns its record. */
+  awaitIllustration(illustrationId: string): Promise<{
+    readonly state: string;
+    readonly failure: string | null;
+    readonly submission: string;
+    readonly requestId: string | null;
+    readonly objectKey: string | null;
+    readonly width: number | null;
+  }>;
 }
 
 const NOT_BUILT =
@@ -354,6 +439,61 @@ function defaultPolicy(over: Partial<ExecutionPolicy> = {}): ExecutionPolicy {
     },
   };
 }
+
+interface HarnessRoutes {
+  readonly live: WriterRoute;
+  readonly scripted: WriterRoute;
+}
+
+/** The harness's writer routes: one per mode, each naming its billing supplier (SP-202). */
+function harnessRoutes(policy: ExecutionPolicy): HarnessRoutes {
+  const route = (
+    mode: Mode,
+    names: Pick<WriterRoute, 'supplier' | 'providerId' | 'modelId'>,
+  ): WriterRoute => ({
+    ...names,
+    endpoint: 'https://harness.invalid/v1',
+    unitPrices: {
+      inputMicrousdPerMillionTokens: '1000000',
+      outputMicrousdPerMillionTokens: '1000000',
+    },
+    maxOutputTokensPerStep: 65_536,
+    capMicrousd: {
+      opening: policy.opening[mode].cap,
+      continuation: policy.continuation[mode].cap,
+    },
+  });
+  return {
+    live: route('live', {
+      supplier: 'openrouter',
+      providerId: 'openai',
+      modelId: 'openai/gpt-4o-mini',
+    }),
+    scripted: route('scripted', {
+      supplier: 'scripted',
+      providerId: 'e2e-provider',
+      modelId: 'e2e/scripted',
+    }),
+  };
+}
+
+/** A route with the fields a drift case changes (SP-203). */
+function workerRouteOf(
+  route: WriterRoute,
+  over: ProvisionOptions['workerRoute'],
+): WriterRoute {
+  return {
+    ...route,
+    supplier: over?.supplier ?? route.supplier,
+    providerId: over?.providerId ?? route.providerId,
+    modelId: over?.modelId ?? route.modelId,
+  };
+}
+
+/** The Usage route of the harness's live writer route, for operations opened outside a story. */
+const HARNESS_LIVE_ROUTE = usageRouteOf(
+  harnessRoutes(defaultPolicy()).live,
+).usageRoute;
 
 interface Money {
   runtime: Db;
@@ -406,25 +546,22 @@ async function setUsageLimit(
   }
 }
 
-/** Sets one Entitlements feature state of a user through Entitlements' operator change. */
-async function setFeatureState(
+/** Sets a user's `live_writing` state through Entitlements' operator change. */
+async function setLiveWritingState(
   money: Money,
   userId: string,
-  feature: 'live_writing' | 'daily_steps',
   held: boolean,
-  limit: number | null,
 ): Promise<void> {
   const [current] = await money.sql<{ version: number }>(
-    'select version from entitlement_feature where user_id = $1 and feature = $2',
-    [userId, feature],
+    `select version from entitlement_feature where user_id = $1 and feature = 'live_writing'`,
+    [userId],
   );
   const result = await money.owner.transaction((tx) =>
     setFeature(tx, {
       changeId: randomUUID(),
       userId,
-      feature,
+      feature: 'live_writing',
       held,
-      limit,
       expectedVersion: current?.version ?? null,
       operator: 'harness',
       reason: 'harness',
@@ -475,40 +612,13 @@ async function newParticipant(
   };
   await setAllowance(options.allowance ?? DEFAULT_ALLOWANCE);
   if (options.liveWriting !== undefined) {
-    await setFeatureState(
-      money,
-      userId,
-      'live_writing',
-      options.liveWriting,
-      null,
-    );
-  }
-  if (options.dailySteps !== undefined) {
-    await setFeatureState(
-      money,
-      userId,
-      'daily_steps',
-      true,
-      options.dailySteps,
-    );
+    await setLiveWritingState(money, userId, options.liveWriting);
   }
   return {
     userId,
     setAllowance,
-    setLiveWriting: (held) =>
-      setFeatureState(money, userId, 'live_writing', held, null),
-    async useUpDailySteps() {
-      const [state] = await money.sql<{
-        held: boolean;
-        daily_limit: number | null;
-      }>(
-        `select held, daily_limit from entitlement_feature where user_id = $1 and feature = 'daily_steps'`,
-        [userId],
-      );
-      const limit = state?.daily_limit ?? 10;
-      if (state === undefined || state.daily_limit === null) {
-        await setFeatureState(money, userId, 'daily_steps', true, limit);
-      }
+    setLiveWriting: (held) => setLiveWritingState(money, userId, held),
+    async completeLiveSteps(count) {
       // A step opens only when no live operation is open (USG-50) and the allowance has room.
       await endOpenLiveOperations(money);
       // Opening a step needs room under the account's allowance; give it room, then restore.
@@ -518,13 +628,13 @@ async function newParticipant(
       );
       const before = BigInt(allowance?.amount_microusd ?? '0');
       await setUsageLimit(money, 'live', 'lifetime', accountId, PLATFORM_LIMIT);
-      for (let i = 0; i < limit; i += 1) {
+      for (let i = 0; i < count; i += 1) {
         const opened = await run(money.runtime, (tx, fin) =>
           openOperation(tx, fin, {
             taskKey: `task/${randomUUID()}`,
             mode: 'live',
             accountId,
-            capMicrousd: 1000n,
+            allocations: [{ ...HARNESS_LIVE_ROUTE, maxMicrousd: 1000n }],
             maxAttempts: 1,
             deadline: new Date(Date.now() + 86_400_000).toISOString(),
             actorId: 'harness',
@@ -533,7 +643,7 @@ async function newParticipant(
           }),
         );
         if (opened.status !== 'opened') {
-          throw new Error(`harness daily step: ${JSON.stringify(opened)}`);
+          throw new Error(`harness live step: ${JSON.stringify(opened)}`);
         }
         const { operationId } = opened;
         await run(money.runtime, async (tx, fin) => {
@@ -700,6 +810,7 @@ export async function provision(
     };
 
     const started: string[] = [];
+    const illustrationsStarted: string[] = [];
     const notices: string[] = [];
     const logs: string[] = [];
     for (const level of ['log', 'info', 'warn', 'error', 'debug'] as const) {
@@ -746,10 +857,12 @@ export async function provision(
       await sql('revoke select on entitlement_feature from game_runtime');
     }
 
+    const routes = harnessRoutes(policy);
     const config: Parameters<typeof createStoryPlay>[0] = {
       db: fixture.runtime,
       release: starter.release,
       policy,
+      routes,
       modes: options.modes ?? MODES,
       deployment: options.deployment ?? 'development',
       startAttempt(attemptId) {
@@ -764,6 +877,22 @@ export async function provision(
           throw new Error('injected notify failure');
         }
       },
+      ...(options.illustrations !== undefined &&
+        options.illustrations !== false && {
+          illustrations: {
+            generators: {
+              scripted:
+                options.illustrations === true
+                  ? illustrationGenerator()
+                  : options.illustrations.generator,
+            },
+            storage: new MemoryObjectStorage(),
+            startIllustration(illustrationId: string) {
+              illustrationsStarted.push(illustrationId);
+              return Promise.resolve();
+            },
+          },
+        }),
       clock: () => clock.now(),
     };
     const play = createStoryPlay(config);
@@ -837,6 +966,7 @@ export async function provision(
     const inspectionEntry = await loadInspection().catch(() => undefined);
     const previews = inspectionEntry?.createPreviewHub();
     const previewCounts = new Map<string, number>();
+    const previewed: string[] = [];
     const diagnostics: {
       activity: string;
       phase: 'start' | 'end';
@@ -845,6 +975,10 @@ export async function provision(
     const driver = createDriver({
       db: fixture.runtime,
       config: { ...config, release: starter.release },
+      workerRoutes: {
+        live: workerRouteOf(routes.live, options.workerRoute),
+        scripted: workerRouteOf(routes.scripted, options.workerRoute),
+      },
       play,
       started,
       clock,
@@ -872,6 +1006,7 @@ export async function provision(
         if (options.previewFails === true) {
           throw new Error('injected preview failure');
         }
+        previewed.push(text);
         const number = (previewCounts.get(attemptId) ?? 0) + 1;
         previewCounts.set(attemptId, number);
         previews?.receive(attemptId, { from: number, to: number, text });
@@ -881,7 +1016,7 @@ export async function provision(
     const harness: Harness = {
       internals: {
         config: { ...config, release: starter.release },
-        attemptDeps: () => driver.attemptDeps(),
+        attemptDeps: (mode) => driver.attemptDeps(mode),
         bind: (storyteller) => {
           driver.bind(storyteller);
         },
@@ -889,8 +1024,10 @@ export async function provision(
       play,
       db: fixture.runtime,
       started,
+      illustrationsStarted,
       notices,
       logs,
+      previewed,
       clock,
       policy,
       participant: (participantOptions) =>
@@ -934,6 +1071,9 @@ export async function provision(
         if (result.kind !== 'removed') {
           throw new Error(`harness removeMember: ${JSON.stringify(result)}`);
         }
+      },
+      async exec(text, params = []) {
+        await sql(text, params);
       },
       async rows<T extends Record<string, unknown> = Record<string, unknown>>(
         text: string,
@@ -1030,18 +1170,16 @@ export async function provision(
         }
       },
       async operationOf(attemptId) {
-        const [row] = await sql<{
-          id: string;
-          closed_at: Date | null;
-          outcome: 'delivered' | 'failed' | null;
-          cap_microusd: string;
-          settled_microusd: string;
-        }>(
-          `select o.id, o.closed_at, o.outcome, o.cap_microusd::text, o.settled_microusd::text
-             from story_attempt a join usage_operation o on o.id = a.operation_id
-            where a.id = $1`,
+        const [link] = await sql<{ operation_id: string }>(
+          'select operation_id from story_attempt where id = $1',
           [attemptId],
         );
+        const row =
+          link === undefined
+            ? undefined
+            : await readOperation(fixture.runtime, {
+                operationId: link.operation_id,
+              });
         if (row === undefined) {
           return null;
         }
@@ -1049,12 +1187,12 @@ export async function provision(
           `select count(*) filter (where state = 'released')::int as releases,
                   count(*) filter (where authorized_at is not null)::int as permits
              from usage_attempt where operation_id = $1`,
-          [row.id],
+          [row.operationId],
         );
         return {
-          state: row.closed_at === null ? 'open' : (row.outcome ?? 'open'),
-          cap: row.cap_microusd,
-          charged: row.outcome === 'failed' ? '0' : row.settled_microusd,
+          state: row.closedAt === null ? 'open' : (row.outcome ?? 'open'),
+          cap: String(row.capMicrousd),
+          charged: row.outcome === 'failed' ? '0' : String(row.settledMicrousd),
           releases: counts?.releases ?? 0,
           sendPermits: counts?.permits ?? 0,
         };
@@ -1137,7 +1275,7 @@ export async function provision(
             taskKey: `task/${randomUUID()}`,
             mode: 'live',
             accountId,
-            capMicrousd: 1000n,
+            allocations: [{ ...HARNESS_LIVE_ROUTE, maxMicrousd: 1000n }],
             maxAttempts: 1,
             deadline: new Date(Date.now() + 86_400_000).toISOString(),
             actorId: holder.userId,
@@ -1176,13 +1314,32 @@ export async function provision(
         }
         return row.document_id;
       },
-      async corrupt(storyId, passage) {
+      async eraseWithoutRequest(storyId) {
+        await play.eraseStory(storyId);
         await sql(
-          `update story_text t set payload = decode(repeat('7a', t.byte_length), 'hex')
-             from story_passage p
-            where p.story_id = $1 and p.number = $2 and t.id = p.text_id`,
-          [storyId, passage],
+          `update story_attempt set cancel_requested_at = null
+            where step_id in (select id from story_step where story_id = $1)`,
+          [storyId],
         );
+      },
+      async corrupt(storyId, passage) {
+        // The store's guard admits only erasure; the damage is done with the guard off.
+        await sql(
+          'alter table stored_text disable trigger stored_text_guard_update',
+        );
+        try {
+          await sql(
+            `update stored_text t set payload = decode(repeat('7a', t.byte_length), 'hex')
+               from story_passage p
+              where p.story_id = $1 and p.number = $2
+                and t.scope_id = p.story_id and t.id = p.text_id`,
+            [storyId, passage],
+          );
+        } finally {
+          await sql(
+            'alter table stored_text enable trigger stored_text_guard_update',
+          );
+        }
       },
       cleanup,
       storyteller: (steps) => driver.storyteller(steps),

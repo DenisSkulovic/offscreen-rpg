@@ -46,13 +46,16 @@ Standing is summarized here; each record owns the detail.
 | Item | Standing |
 | --- | --- |
 | [Story Play renewal](open/story-play-renewal/PROPOSAL.md) | Approved 2026-12-18; [SPR-E1](open/story-play-renewal/implementation/EPIC.md) plan reviewed; SPR-01 and SPR-02 built on the integration branch, not joined |
+| [Text persistence](open/text-persistence/PROPOSAL.md) | Baselined 2026-12-20 (revision 5); [TP-E1](open/text-persistence/implementation/EPIC.md) selected 2026-12-20; TP-01 to TP-05 built and joined on `implementation/text-persistence`; epic acceptance pending |
 | [DC-CONF-01 Document Collections conformance](open/document-collections-conformance/PROPOSAL.md) | Decided 2026-12-10: retirement is built now; public reading, copy and fork wait for their product issue |
 | [ENT-PRD-01 Entitlements](open/entitlements/PROPOSAL.md) | Decided 2026-12-10 and written into the requirement sets; next: Story Play and Admin consume it |
 | [Agent observability](open/agent-observability/EPIC.md) (epic) | Boundary A approved ([design](open/agent-observability/WRITER-QUALITY-EVALUATION.md)); OBS-01 to OBS-03 merged; [OBS-06](open/agent-observability/obs-06-local-acceptance/ISSUE.md) open |
 | [Component requirements](open/component-requirements/EPIC.md) (epic) | Skill, template, worked example and stubs in place; one issue per unit, not selected |
 | [Strict enforcement](open/strict-enforcement/EPIC.md) (epic) | Baseline approved 2026-12-11 (MONO-REQ-02); MONO-05 Done; [MONO-04A](open/strict-enforcement/mono-04a-restricted-disables/ISSUE.md) Done; [fix inventory](open/strict-enforcement/mono-fix-inventory/ISSUE.md) recorded; MONO-06 next remaining tooling |
 | [Repository health](open/repository-health/EPIC.md) (epic) | In progress; selected 2026-12-19 with D1–D5 approved; HEALTH-01, 02, 06 and 07 done; 03 and 04 next |
+| [MEX-D01 funded model execution](open/model-execution/PROPOSAL.md) | Baselined 2026-12-20; [epic MEX-E1](open/model-execution/implementation/EPIC.md) selected; MEX-01 lands alone, MEX-02..04 wait on TP-E1 and USG-D02-02 |
 | [USG-D02 Usage metering](open/usage-metering/PROPOSAL.md) | Baselined 2026-12-19; [epic USG-D02-E1](open/usage-metering/implementation/EPIC.md) selected 2026-12-20; construction waits on the Entitlements retirement |
+| [ILL-D01 passage illustrations](open/image-generation/PROPOSAL.md) | Selected by the owner 2026-12-20; [ILL-01](open/image-generation/implementation/ill-01-image-provider/ISSUE.md) built on the epic branch; Story Play increment waits for OD-1 to OD-4 and USG-D02-02 |
 | [GRAF-D01 operational observability](open/grafana-observability/PROPOSAL.md) | D1 baseline approved; [epic](open/grafana-observability/implementation/EPIC.md): issue 04 open, joint G1–G4 not passed |
 
 ## Elsewhere

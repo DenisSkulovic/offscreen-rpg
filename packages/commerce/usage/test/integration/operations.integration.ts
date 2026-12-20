@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { after, before, test } from 'node:test';
+import { after, afterEach, before, test } from 'node:test';
 import { Client } from 'pg';
 import {
   bindExecution,
@@ -15,11 +15,12 @@ import {
   type OpenInput,
 } from '../../src/composition/index.js';
 import { acknowledgeFlag } from '../../src/account-administration.js';
-import { countOperations } from '../../src/index.js';
 import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
+import { assertReconciled } from '../fixtures/reconcile.js';
 import { must } from '../fixtures/must.js';
 import {
   authorized,
+  defaultAllocations,
   fundedAccount,
   openBound,
   reserved,
@@ -36,6 +37,7 @@ before(async () => {
 after(async () => {
   await t.close();
 });
+afterEach(() => assertReconciled(t.admin));
 
 const opening = (
   accountId: string,
@@ -44,7 +46,7 @@ const opening = (
   taskKey: `task/${randomUUID()}`,
   mode: 'scripted',
   accountId,
-  capMicrousd: 1_000n,
+  allocations: defaultAllocations(1_000n),
   maxAttempts: 2,
   deadline: tomorrow(),
   actorId: 'actor',
@@ -56,7 +58,7 @@ const opening = (
 const held = async (accountId: string) =>
   (
     await t.admin.query<{ held: string }>(
-      'select held_microusd::text as held from usage_total where account_id = $1 and day is null',
+      'select held_microusd::text as held from usage_meter where account_id = $1 and source is null and provider is null and item is null',
       [accountId],
     )
   ).rows[0]?.held;
@@ -66,17 +68,21 @@ test('USG-9 opening holds the whole cap against the account and the platform at 
   const platformBefore =
     (
       await t.admin.query<{ held: string }>(
-        "select held_microusd as held from usage_total where mode = 'scripted' and account_id is null and day is null",
+        "select held_microusd as held from usage_meter where mode = 'scripted' and account_id is null and source is null and provider is null and item is null",
       )
     ).rows[0]?.held ?? '0';
   const opened = await run(t.db, (tx, fin) =>
-    openOperation(tx, fin, opening(accountId, { capMicrousd: 700n })),
+    openOperation(
+      tx,
+      fin,
+      opening(accountId, { allocations: defaultAllocations(700n) }),
+    ),
   );
   assert.equal(opened.status, 'opened');
   assert.equal(await held(accountId), '700');
   const platformAfter = (
     await t.admin.query<{ held: string }>(
-      "select held_microusd as held from usage_total where mode = 'scripted' and account_id is null and day is null",
+      "select held_microusd as held from usage_meter where mode = 'scripted' and account_id is null and source is null and provider is null and item is null",
     )
   ).rows[0]?.held;
   assert.equal(BigInt(must(platformAfter)) - BigInt(platformBefore), 700n);
@@ -100,7 +106,7 @@ test('USG-11 the same task key returns the operation, or conflict when an input 
   );
   assert.deepEqual(again, { ...first, status: 'existing' });
   for (const change of [
-    { capMicrousd: 999n },
+    { allocations: defaultAllocations(999n) },
     { purpose: 'other' },
     { storyId: null },
     { maxAttempts: 3 },
@@ -334,7 +340,11 @@ test('USG-43 concurrent openings never exceed a limit', async () => {
   const results = await Promise.all(
     Array.from({ length: 10 }, () =>
       financeTransaction(t.db, (tx, fin) =>
-        openOperation(tx, fin, opening(accountId, { capMicrousd: 300n })),
+        openOperation(
+          tx,
+          fin,
+          opening(accountId, { allocations: defaultAllocations(300n) }),
+        ),
       ),
     ),
   );
@@ -376,8 +386,8 @@ test('USG-44 USG-48 a caller waiting longer than the lock wait is refused with b
 test('USG-46 inputs outside their bounds are refused with invalid_input and write nothing', async () => {
   const { accountId } = await fundedAccount(t);
   for (const bad of [
-    { capMicrousd: 0n },
-    { capMicrousd: 2n ** 63n },
+    { allocations: defaultAllocations(0n) },
+    { allocations: defaultAllocations(2n ** 63n) },
     { maxAttempts: 0 },
     { maxAttempts: 1001 },
     { taskKey: '' },
@@ -408,54 +418,4 @@ test('USG-46 inputs outside their bounds are refused with invalid_input and writ
     ),
     { status: 'denied', reason: 'invalid_input' },
   );
-});
-
-test("USG-51 countOperations counts the account's operations of the mode opened today, not failed ones", async () => {
-  const { userId, accountId } = await fundedAccount(t);
-  const open = async () => {
-    const opened = await run(t.db, (tx, fin) =>
-      openOperation(tx, fin, opening(accountId)),
-    );
-    return operationIdOf(opened);
-  };
-  const close = (operationId: string, outcome: 'delivered' | 'failed') =>
-    run(t.db, (tx, fin) =>
-      closeOperation(tx, fin, { operationId, execution: null, outcome }),
-    );
-  await open();
-  await close(await open(), 'delivered');
-  await close(await open(), 'failed');
-  const yesterday = await open();
-  await t.admin.query(
-    'update usage_operation set opened_day = opened_day - 1 where id = $1',
-    [yesterday],
-  );
-  await openBound(t.db, (await fundedAccount(t)).accountId);
-
-  const count = (user: string, mode: 'scripted' | 'live') =>
-    t.db.transaction((tx) => countOperations(tx, { userId: user, mode }));
-  const { rows } = await t.admin.query<{ ends: Date }>(
-    `select (((now() at time zone 'Europe/Vilnius')::date + 1)::timestamp
-       at time zone 'Europe/Vilnius') as ends`,
-  );
-  const dayEndsAt = must(rows[0]).ends.toISOString();
-  assert.deepEqual(await count(userId, 'scripted'), {
-    status: 'counted',
-    count: 2,
-    dayEndsAt,
-  });
-  assert.deepEqual(await count(userId, 'live'), {
-    status: 'counted',
-    count: 0,
-    dayEndsAt,
-  });
-  assert.deepEqual(await count('user-without-account', 'scripted'), {
-    status: 'counted',
-    count: 0,
-    dayEndsAt,
-  });
-  assert.deepEqual(await count('', 'scripted'), {
-    status: 'denied',
-    reason: 'invalid_input',
-  });
 });

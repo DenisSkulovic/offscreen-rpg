@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { Client } from 'pg';
-import { digestOf } from '@offscreen/text-versioning';
+import { CorruptContentError, digestOf } from '@offscreen/text-versioning';
 import type { Db } from '@offscreen/db';
 import { listDocuments, searchDocuments } from '../../src/index.js';
 import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
@@ -106,7 +106,7 @@ test('DC-67 DC-76 grep over indexed text that does not match its digest matches 
   await admin.connect();
   try {
     const { rowCount } = await admin.query(
-      'update collection_search_text set text = upper(text) where collection_id = $1 and digest = $2',
+      'update collection_search_text set text = upper(text) where collection_id = $1 and text_id = (select id from stored_text where scope_id = $1 and digest = $2)',
       [id, digestOf(body)],
     );
     assert.equal(rowCount, 1);
@@ -130,5 +130,31 @@ test('DC-67 DC-76 grep over indexed text that does not match its digest matches 
   assert.deepEqual(
     committed.results.map((r) => r.path),
     ['a.md'],
+  );
+});
+
+test('DC-67 DC-76 indexed search over search text that does not match its digest fails with the integrity error and returns no text', async () => {
+  const id = await newCollection(db, 'indexed-search-integrity');
+  const made = await commit(db, id, [create('a.md', 'the dragon sleeps')]);
+  const admin = new Client({ connectionString: must(fx).superUrl });
+  await admin.connect();
+  try {
+    // Same chunk bounds and a still-matching term, different text: only a digest check can tell.
+    const { rowCount } = await admin.query(
+      "update collection_search_text set text = 'the dragon SLEEPS' where collection_id = $1",
+      [id],
+    );
+    assert.equal(rowCount, 1);
+  } finally {
+    await admin.end();
+  }
+  await assert.rejects(
+    searchDocuments(db, refOf(id, made.edition), {
+      query: 'dragon',
+      mode: 'content',
+      limit: 10,
+      authorize: allow,
+    }),
+    CorruptContentError,
   );
 });

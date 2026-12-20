@@ -62,6 +62,15 @@ export const retryInputSchema = z.strictObject({
 });
 export type RetryInput = z.infer<typeof retryInputSchema>;
 
+export const requestIllustrationInputSchema = z.strictObject({
+  storyId: z.uuid(),
+  passage: z.int().min(1),
+  maximum: microusdSchema,
+});
+export type RequestIllustrationInput = z.infer<
+  typeof requestIllustrationInputSchema
+>;
+
 export const optionSchema = z.strictObject({
   label: z.string().min(1).max(120),
   risk: z.string().max(500).optional(),

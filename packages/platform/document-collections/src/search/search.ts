@@ -1,11 +1,12 @@
 import { errorField } from './error-field.js';
 import { createHash } from 'node:crypto';
+import { CorruptContentError } from '@offscreen/text-versioning';
+import { storedText } from '@offscreen/text-versioning/db';
 import { sql, type SQL } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
 import { chunkBounds, chunkTexts } from '../bodies.js';
-import { readTexts } from '../content/content.js';
+import { readBodies } from '../read-bodies.js';
 import {
-  collectionContent,
   collectionDocumentVersion,
   collectionEdition,
   collectionIndexedEdition,
@@ -302,7 +303,7 @@ function where(parts: (SQL | undefined)[]): SQL {
 
 /**
  * Indexed editions only. One native statement: scope members joined to their chunks by
- * (collection, body hash), matched with
+ * (collection, body id), matched with
  * PostgreSQL's own query parser per chunk, masked documents excluded before ranking,
  * best chunk per document (max `ts_rank`), keyset over (score desc, path C, document id),
  * and only for the returned page the best chunk text and the newlines before it.
@@ -323,11 +324,11 @@ export function buildContentStatement(
     h as (
       select distinct on (${cdv.documentId})
         ${cdv.documentId} as document_id, ${cdv.versionId} as version_id,
-        ${cdv.path} as path, ${cdv.bodySha256} as body_sha256,
+        ${cdv.path} as path, ${cdv.bodyTextId} as body_text_id,
         ${collectionSearchChunk.startCp} as start_cp, ${collectionSearchChunk.endCp} as end_cp,
         ts_rank(${collectionSearchChunk.tsv}, q.tsq) as score
       from ${cdv}
-      join ${collectionSearchChunk} on ${collectionSearchChunk.collectionId} = ${cdv.collectionId} and ${collectionSearchChunk.digest} = ${cdv.bodySha256}
+      join ${collectionSearchChunk} on ${collectionSearchChunk.collectionId} = ${cdv.collectionId} and ${collectionSearchChunk.textId} = ${cdv.bodyTextId}
       cross join q
       where ${where([liveAt(ref), maskPredicate(masked)])}
         and ${collectionSearchChunk.tsv} @@ q.tsq
@@ -340,11 +341,16 @@ export function buildContentStatement(
     )
     select page.document_id, page.version_id, page.path, page.score::text as score,
       substr(${collectionSearchText.text}, page.start_cp + 1, page.end_cp - page.start_cp) as chunk_text,
-      length(pre.t) - length(replace(pre.t, E'\n', '')) as lines_before
+      length(pre.t) - length(replace(pre.t, E'\n', '')) as lines_before,
+      encode(sha256(convert_to(${collectionSearchText.text}, 'UTF8')), 'hex') = ${storedText.digest} as verified
     from page
     join ${collectionSearchText}
       on ${collectionSearchText.collectionId} = ${ref.collectionId}::uuid
-      and ${collectionSearchText.digest} = page.body_sha256
+      and ${collectionSearchText.textId} = page.body_text_id
+    join ${storedText}
+      on ${storedText.scopeId} = ${ref.collectionId}::uuid
+      and ${storedText.id} = page.body_text_id
+      and ${storedText.erasedAt} is null
     cross join lateral (select left(${collectionSearchText.text}, page.start_cp) as t) pre
     order by page.score desc, page.path collate "C", page.document_id`;
 }
@@ -384,12 +390,12 @@ export function buildOnDemandSelection(
 ): SQL {
   return sql`
     select ${cdv.documentId} as document_id, ${cdv.versionId} as version_id,
-      ${cdv.path} as path, ${cdv.bodySha256} as digest,
-      ${collectionContent.byteLength} as byte_length
+      ${cdv.path} as path, ${cdv.bodyTextId} as text_id,
+      ${storedText.byteLength} as byte_length
     from ${cdv}
-    join ${collectionContent}
-      on ${collectionContent.collectionId} = ${cdv.collectionId}
-      and ${collectionContent.digest} = ${cdv.bodySha256}
+    join ${storedText}
+      on ${storedText.scopeId} = ${cdv.collectionId}
+      and ${storedText.id} = ${cdv.bodyTextId}
     where ${where([liveAt(ref), maskPredicate(masked)])}
     order by ${cdv.path} collate "C", ${cdv.documentId}
     limit ${fetch}`;
@@ -428,6 +434,7 @@ interface ContentRow extends Record<string, unknown> {
   score: string;
   chunk_text: string | null;
   lines_before: string | number | null;
+  verified: boolean;
 }
 interface MetadataRow extends Record<string, unknown> {
   document_id: string;
@@ -466,8 +473,8 @@ const compareC = (a: string, b: string): number =>
   Buffer.compare(Buffer.from(a, 'utf8'), Buffer.from(b, 'utf8'));
 
 /** A decoded body; its absence is a failure, never an empty text. */
-function decoded(texts: ReadonlyMap<string, string>, digest: string): string {
-  const text = texts.get(digest);
+function decoded(texts: ReadonlyMap<string, string>, textId: string): string {
+  const text = texts.get(textId);
   if (text === undefined) {
     throw new Error('document text is missing');
   }
@@ -511,7 +518,7 @@ async function searchOnDemand(
     document_id: string;
     version_id: string;
     path: string;
-    digest: string;
+    text_id: string;
     byte_length: number | string;
   }>(buildOnDemandSelection(scope, masked, MAX_WORKING_BODIES + 1));
   const { prefix, incomplete } = rankingPrefix(
@@ -523,26 +530,26 @@ async function searchOnDemand(
     if (performance.now() >= deadline) {
       return none;
     }
-    const digests: string[] = [];
+    const textIds: string[] = [];
     let bytes = 0;
     for (const row of prefix.slice(from)) {
       const size = row.byteLength;
       if (
-        digests.length >= DECODE_BATCH_BODIES ||
-        (digests.length > 0 && bytes + size > DECODE_BATCH_BYTES)
+        textIds.length >= DECODE_BATCH_BODIES ||
+        (textIds.length > 0 && bytes + size > DECODE_BATCH_BYTES)
       ) {
         break;
       }
-      digests.push(row.digest);
+      textIds.push(row.text_id);
       bytes += size;
       from += 1;
     }
-    for (const [digest, text] of await readTexts(
+    for (const [textId, text] of await readBodies(
       tx,
       scope.collectionId,
-      digests,
+      textIds,
     )) {
-      texts.set(digest, text);
+      texts.set(textId, text);
     }
   }
   const remaining = deadline - performance.now();
@@ -553,7 +560,7 @@ async function searchOnDemand(
 
   const bodies = prefix.map((row) => ({
     id: row.document_id,
-    text: decoded(texts, row.digest),
+    text: decoded(texts, row.text_id),
   }));
   const ranked = await rankWorkingBodies(tx, bodies, input.query);
   if (ranked.kind !== 'ok') {
@@ -679,6 +686,9 @@ async function rankInSnapshot(
           buildContentStatement(scope, input.query, masked, after, fetch),
         ),
       );
+      if (rows.some((row) => !row.verified)) {
+        throw new CorruptContentError('search text does not match its body');
+      }
       items = rows.map((row) => ({
         documentId: row.document_id,
         versionId: row.version_id,

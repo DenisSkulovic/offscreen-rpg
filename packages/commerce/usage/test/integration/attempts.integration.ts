@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { after, before, test } from 'node:test';
+import { after, afterEach, before, test } from 'node:test';
 import {
   acknowledgeFlag,
   resolveAttempt,
@@ -17,6 +17,7 @@ import {
   type Outcome,
 } from '../../src/composition/index.js';
 import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
+import { assertReconciled } from '../fixtures/reconcile.js';
 import { must } from '../fixtures/must.js';
 import {
   authorized,
@@ -34,6 +35,7 @@ before(async () => {
 after(async () => {
   await t.close();
 });
+afterEach(() => assertReconciled(t.admin));
 
 const effect = () => `gen-${randomUUID()}`;
 /** Moves an operation's deadline into the past, by the database's own clock. */
@@ -73,7 +75,16 @@ const attemptOf = async (operationId: string, attemptId: string) =>
 
 test('USG-16 a reservation records the call and moves its amount from unreserved to reserved', async () => {
   const { accountId } = await fundedAccount(t);
-  const operationId = await openBound(t.db, accountId, { cap: 1_000n });
+  const operationId = await openBound(t.db, accountId, {
+    allocations: [
+      {
+        source: 'image',
+        provider: 'openrouter',
+        item: 'model-a',
+        maxMicrousd: 1_000n,
+      },
+    ],
+  });
   const attemptId = await reserved(t.db, operationId, 250n, 'call-1', 'image');
   const op = await view(operationId);
   assert.equal(op.reservedMicrousd, 250n);
@@ -499,7 +510,22 @@ test('USG-28 only an authorized attempt settles; settlement is accepted after th
 
 test('USG-29 measurements are stored and reported as given, and never change the cost', async () => {
   const { accountId } = await fundedAccount(t);
-  const operationId = await openBound(t.db, accountId, { cap: 1_000n });
+  const operationId = await openBound(t.db, accountId, {
+    allocations: [
+      {
+        source: 'llm',
+        provider: 'openrouter',
+        item: 'model-a',
+        maxMicrousd: 500n,
+      },
+      {
+        source: 'image',
+        provider: 'openrouter',
+        item: 'model-a',
+        maxMicrousd: 500n,
+      },
+    ],
+  });
   const text = await authorized(t.db, operationId, 300n, 'llm');
   const image = await authorized(t.db, operationId, 300n, 'image');
   await settle(text, {

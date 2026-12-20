@@ -6,6 +6,8 @@ export type {
   Refusal,
   StoryPlayConfig,
 } from './commands/shared.js';
+export type { IllustrationRequested } from './commands/request-illustration.js';
+export type { IllustrationImage } from './reads/illustration.js';
 export { STORY_PLAY_REFUSALS } from './schemas/refusals.js';
 export { composeStoryPlayConfig } from './compose.js';
 export type { StoryPlayEnvironment } from './compose.js';

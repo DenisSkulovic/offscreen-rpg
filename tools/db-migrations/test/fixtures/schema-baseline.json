@@ -1,6 +1,6 @@
 {
-  "id": "40aebab2-7c2d-40a1-b926-a18a19bfc7bd",
-  "prevId": "eaa72762-f749-4e4c-bda8-25f314c97687",
+  "id": "c36c6227-0034-43e1-852a-4b8ca118fce2",
+  "prevId": "65718c02-a26f-4360-9e3a-a410b1ae4fa9",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -460,6 +460,97 @@
       },
       "isRLSEnabled": false
     },
+    "public.usage_allocation": {
+      "name": "usage_allocation",
+      "schema": "",
+      "columns": {
+        "operation_id": {
+          "name": "operation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "item": {
+          "name": "item",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cap_microusd": {
+          "name": "cap_microusd",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "settled_microusd": {
+          "name": "settled_microusd",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reserved_microusd": {
+          "name": "reserved_microusd",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "usage_allocation_operation_id_usage_operation_id_fk": {
+          "name": "usage_allocation_operation_id_usage_operation_id_fk",
+          "tableFrom": "usage_allocation",
+          "tableTo": "usage_operation",
+          "columnsFrom": ["operation_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "usage_allocation_operation_id_source_provider_item_pk": {
+          "name": "usage_allocation_operation_id_source_provider_item_pk",
+          "columns": ["operation_id", "source", "provider", "item"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "usage_allocation_source_check": {
+          "name": "usage_allocation_source_check",
+          "value": "octet_length(\"source\") between 1 and 256"
+        },
+        "usage_allocation_provider_check": {
+          "name": "usage_allocation_provider_check",
+          "value": "octet_length(\"provider\") between 1 and 256"
+        },
+        "usage_allocation_item_check": {
+          "name": "usage_allocation_item_check",
+          "value": "octet_length(\"item\") between 1 and 256"
+        },
+        "usage_allocation_cap_check": {
+          "name": "usage_allocation_cap_check",
+          "value": "\"usage_allocation\".\"cap_microusd\" > 0"
+        },
+        "usage_allocation_amounts_check": {
+          "name": "usage_allocation_amounts_check",
+          "value": "\"usage_allocation\".\"settled_microusd\" >= 0 and \"usage_allocation\".\"reserved_microusd\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.usage_attempt": {
       "name": "usage_attempt",
       "schema": "",
@@ -499,6 +590,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "host": {
+          "name": "host",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "amount_microusd": {
           "name": "amount_microusd",
@@ -583,6 +680,15 @@
           "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
+        },
+        "usage_attempt_allocation_fk": {
+          "name": "usage_attempt_allocation_fk",
+          "tableFrom": "usage_attempt",
+          "tableTo": "usage_allocation",
+          "columnsFrom": ["operation_id", "source", "provider", "item"],
+          "columnsTo": ["operation_id", "source", "provider", "item"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -600,6 +706,10 @@
       },
       "policies": {},
       "checkConstraints": {
+        "usage_attempt_host_check": {
+          "name": "usage_attempt_host_check",
+          "value": "\"usage_attempt\".\"host\" is null or octet_length(\"host\") between 1 and 256"
+        },
         "usage_attempt_key_check": {
           "name": "usage_attempt_key_check",
           "value": "octet_length(\"attempt_key\") between 1 and 256"
@@ -731,11 +841,35 @@
           "primaryKey": false,
           "notNull": false
         },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "item": {
+          "name": "item",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "window": {
           "name": "window",
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "duration_minutes": {
+          "name": "duration_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         },
         "amount_microusd": {
           "name": "amount_microusd",
@@ -748,6 +882,12 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "retired_at": {
+          "name": "retired_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "updated_at": {
           "name": "updated_at",
@@ -774,7 +914,15 @@
         "usage_limit_scope_unique": {
           "name": "usage_limit_scope_unique",
           "nullsNotDistinct": true,
-          "columns": ["mode", "account_id", "window"]
+          "columns": [
+            "mode",
+            "account_id",
+            "source",
+            "provider",
+            "item",
+            "window",
+            "duration_minutes"
+          ]
         }
       },
       "policies": {},
@@ -785,7 +933,31 @@
         },
         "usage_limit_window_check": {
           "name": "usage_limit_window_check",
-          "value": "\"window\" in ('lifetime', 'day')"
+          "value": "\"window\" in ('lifetime', 'day', 'week', 'month', 'elapsed')"
+        },
+        "usage_limit_shape_check": {
+          "name": "usage_limit_shape_check",
+          "value": "item is null or (source is not null and provider is not null)"
+        },
+        "usage_limit_source_check": {
+          "name": "usage_limit_source_check",
+          "value": "\"source\" is null or (octet_length(\"source\") between 1 and 256 and position(chr(31) in \"source\") = 0)"
+        },
+        "usage_limit_provider_check": {
+          "name": "usage_limit_provider_check",
+          "value": "\"provider\" is null or (octet_length(\"provider\") between 1 and 256 and position(chr(31) in \"provider\") = 0)"
+        },
+        "usage_limit_item_check": {
+          "name": "usage_limit_item_check",
+          "value": "\"item\" is null or (octet_length(\"item\") between 1 and 256 and position(chr(31) in \"item\") = 0)"
+        },
+        "usage_limit_duration_check": {
+          "name": "usage_limit_duration_check",
+          "value": "(\"usage_limit\".\"window\" = 'elapsed') = (\"usage_limit\".\"duration_minutes\" is not null) and (\"usage_limit\".\"duration_minutes\" is null or \"usage_limit\".\"duration_minutes\" between 60 and 527040)"
+        },
+        "usage_limit_elapsed_payer_check": {
+          "name": "usage_limit_elapsed_payer_check",
+          "value": "\"usage_limit\".\"window\" <> 'elapsed' or \"usage_limit\".\"account_id\" is not null"
         },
         "usage_limit_amount_check": {
           "name": "usage_limit_amount_check",
@@ -820,6 +992,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
         "previous_microusd": {
           "name": "previous_microusd",
           "type": "bigint",
@@ -830,7 +1008,7 @@
           "name": "amount_microusd",
           "type": "bigint",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "operator_id": {
           "name": "operator_id",
@@ -879,6 +1057,14 @@
       },
       "policies": {},
       "checkConstraints": {
+        "usage_limit_change_kind_check": {
+          "name": "usage_limit_change_kind_check",
+          "value": "\"kind\" in ('set', 'retire')"
+        },
+        "usage_limit_change_amount_check": {
+          "name": "usage_limit_change_amount_check",
+          "value": "(\"usage_limit_change\".\"kind\" = 'set') = (\"usage_limit_change\".\"amount_microusd\" is not null)"
+        },
         "usage_limit_change_operator_check": {
           "name": "usage_limit_change_operator_check",
           "value": "octet_length(\"operator_id\") between 1 and 256"
@@ -886,6 +1072,258 @@
         "usage_limit_change_reason_check": {
           "name": "usage_limit_change_reason_check",
           "value": "octet_length(\"reason\") between 1 and 1024"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.usage_limit_window": {
+      "name": "usage_limit_window",
+      "schema": "",
+      "columns": {
+        "limit_id": {
+          "name": "limit_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "starts_at": {
+          "name": "starts_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ends_at": {
+          "name": "ends_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "settled_microusd": {
+          "name": "settled_microusd",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "usage_limit_window_limit_id_usage_limit_id_fk": {
+          "name": "usage_limit_window_limit_id_usage_limit_id_fk",
+          "tableFrom": "usage_limit_window",
+          "tableTo": "usage_limit",
+          "columnsFrom": ["limit_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "usage_limit_window_limit_id_starts_at_pk": {
+          "name": "usage_limit_window_limit_id_starts_at_pk",
+          "columns": ["limit_id", "starts_at"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "usage_limit_window_span_check": {
+          "name": "usage_limit_window_span_check",
+          "value": "\"usage_limit_window\".\"ends_at\" > \"usage_limit_window\".\"starts_at\""
+        },
+        "usage_limit_window_amount_check": {
+          "name": "usage_limit_window_amount_check",
+          "value": "\"usage_limit_window\".\"settled_microusd\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.usage_meter": {
+      "name": "usage_meter",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "mode": {
+          "name": "mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "item": {
+          "name": "item",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "scope_key": {
+          "name": "scope_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "generated": {
+            "as": "coalesce(source, '') || chr(31) || coalesce(provider, '') || chr(31) || coalesce(item, '')",
+            "type": "stored"
+          }
+        },
+        "settled_microusd": {
+          "name": "settled_microusd",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "held_microusd": {
+          "name": "held_microusd",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "usage_meter_scope_key_idx": {
+          "name": "usage_meter_scope_key_idx",
+          "columns": [
+            {
+              "expression": "mode",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "scope_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "usage_meter_account_id_usage_account_id_fk": {
+          "name": "usage_meter_account_id_usage_account_id_fk",
+          "tableFrom": "usage_meter",
+          "tableTo": "usage_account",
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "usage_meter_scope_unique": {
+          "name": "usage_meter_scope_unique",
+          "nullsNotDistinct": true,
+          "columns": ["mode", "account_id", "source", "provider", "item"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "usage_meter_mode_check": {
+          "name": "usage_meter_mode_check",
+          "value": "\"mode\" in ('scripted', 'live')"
+        },
+        "usage_meter_shape_check": {
+          "name": "usage_meter_shape_check",
+          "value": "item is null or (source is not null and provider is not null)"
+        },
+        "usage_meter_source_check": {
+          "name": "usage_meter_source_check",
+          "value": "\"source\" is null or (octet_length(\"source\") between 1 and 256 and position(chr(31) in \"source\") = 0)"
+        },
+        "usage_meter_provider_check": {
+          "name": "usage_meter_provider_check",
+          "value": "\"provider\" is null or (octet_length(\"provider\") between 1 and 256 and position(chr(31) in \"provider\") = 0)"
+        },
+        "usage_meter_item_check": {
+          "name": "usage_meter_item_check",
+          "value": "\"item\" is null or (octet_length(\"item\") between 1 and 256 and position(chr(31) in \"item\") = 0)"
+        },
+        "usage_meter_amounts_check": {
+          "name": "usage_meter_amounts_check",
+          "value": "\"usage_meter\".\"settled_microusd\" >= 0 and \"usage_meter\".\"held_microusd\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.usage_meter_day": {
+      "name": "usage_meter_day",
+      "schema": "",
+      "columns": {
+        "meter_id": {
+          "name": "meter_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "day": {
+          "name": "day",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "settled_microusd": {
+          "name": "settled_microusd",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "usage_meter_day_meter_id_usage_meter_id_fk": {
+          "name": "usage_meter_day_meter_id_usage_meter_id_fk",
+          "tableFrom": "usage_meter_day",
+          "tableTo": "usage_meter",
+          "columnsFrom": ["meter_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "usage_meter_day_meter_id_day_pk": {
+          "name": "usage_meter_day_meter_id_day_pk",
+          "columns": ["meter_id", "day"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "usage_meter_day_amount_check": {
+          "name": "usage_meter_day_amount_check",
+          "value": "\"usage_meter_day\".\"settled_microusd\" >= 0"
         }
       },
       "isRLSEnabled": false
@@ -964,8 +1402,7 @@
           "name": "opened_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
+          "notNull": true
         },
         "opened_day": {
           "name": "opened_day",
@@ -984,18 +1421,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "settled_microusd": {
-          "name": "settled_microusd",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reserved_microusd": {
-          "name": "reserved_microusd",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
         },
         "attempt_count": {
           "name": "attempt_count",
@@ -1099,12 +1524,63 @@
         "usage_operation_close_check": {
           "name": "usage_operation_close_check",
           "value": "(\"usage_operation\".\"closed_at\" is null) = (\"usage_operation\".\"outcome\" is null) and (\"usage_operation\".\"outcome\" is null or \"outcome\" in ('delivered', 'failed'))"
-        },
-        "usage_operation_amounts_check": {
-          "name": "usage_operation_amounts_check",
-          "value": "\"usage_operation\".\"settled_microusd\" >= 0 and \"usage_operation\".\"reserved_microusd\" >= 0"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.usage_operation_window": {
+      "name": "usage_operation_window",
+      "schema": "",
+      "columns": {
+        "operation_id": {
+          "name": "operation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "limit_id": {
+          "name": "limit_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "starts_at": {
+          "name": "starts_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "usage_operation_window_operation_id_usage_operation_id_fk": {
+          "name": "usage_operation_window_operation_id_usage_operation_id_fk",
+          "tableFrom": "usage_operation_window",
+          "tableTo": "usage_operation",
+          "columnsFrom": ["operation_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "usage_operation_window_window_fk": {
+          "name": "usage_operation_window_window_fk",
+          "tableFrom": "usage_operation_window",
+          "tableTo": "usage_limit_window",
+          "columnsFrom": ["limit_id", "starts_at"],
+          "columnsTo": ["limit_id", "starts_at"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "usage_operation_window_operation_id_limit_id_pk": {
+          "name": "usage_operation_window_operation_id_limit_id_pk",
+          "columns": ["operation_id", "limit_id"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.usage_settlement": {
@@ -1214,74 +1690,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.usage_total": {
-      "name": "usage_total",
-      "schema": "",
-      "columns": {
-        "mode": {
-          "name": "mode",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "account_id": {
-          "name": "account_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "day": {
-          "name": "day",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "settled_microusd": {
-          "name": "settled_microusd",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "held_microusd": {
-          "name": "held_microusd",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "usage_total_account_id_usage_account_id_fk": {
-          "name": "usage_total_account_id_usage_account_id_fk",
-          "tableFrom": "usage_total",
-          "tableTo": "usage_account",
-          "columnsFrom": ["account_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "usage_total_scope_unique": {
-          "name": "usage_total_scope_unique",
-          "nullsNotDistinct": true,
-          "columns": ["mode", "account_id", "day"]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "usage_total_mode_check": {
-          "name": "usage_total_mode_check",
-          "value": "\"mode\" in ('scripted', 'live')"
-        },
-        "usage_total_amounts_check": {
-          "name": "usage_total_amounts_check",
-          "value": "\"usage_total\".\"settled_microusd\" >= 0 and \"usage_total\".\"held_microusd\" >= 0 and (\"usage_total\".\"day\" is null or \"usage_total\".\"held_microusd\" = 0)"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.entitlement_change": {
       "name": "entitlement_change",
       "schema": "",
@@ -1316,23 +1724,11 @@
           "primaryKey": false,
           "notNull": false
         },
-        "previous_limit": {
-          "name": "previous_limit",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "held": {
           "name": "held",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true
-        },
-        "daily_limit": {
-          "name": "daily_limit",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
         },
         "operator_id": {
           "name": "operator_id",
@@ -1400,12 +1796,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "daily_limit": {
-          "name": "daily_limit",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "version": {
           "name": "version",
           "type": "integer",
@@ -1433,11 +1823,7 @@
       "checkConstraints": {
         "entitlement_feature_feature_check": {
           "name": "entitlement_feature_feature_check",
-          "value": "feature in ('live_writing', 'daily_steps')"
-        },
-        "entitlement_feature_daily_limit_check": {
-          "name": "entitlement_feature_daily_limit_check",
-          "value": "\"entitlement_feature\".\"daily_limit\" between 0 and 100000"
+          "value": "feature in ('live_writing')"
         },
         "entitlement_feature_version_check": {
           "name": "entitlement_feature_version_check",
@@ -2205,147 +2591,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.collection_content": {
-      "name": "collection_content",
-      "schema": "",
-      "columns": {
-        "collection_id": {
-          "name": "collection_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "digest": {
-          "name": "digest",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "encoding": {
-          "name": "encoding",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "base_digest": {
-          "name": "base_digest",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "depth": {
-          "name": "depth",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "chain_bytes": {
-          "name": "chain_bytes",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "byte_length": {
-          "name": "byte_length",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "payload": {
-          "name": "payload",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "collection_content_base_idx": {
-          "name": "collection_content_base_idx",
-          "columns": [
-            {
-              "expression": "collection_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "base_digest",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "base_digest is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "collection_content_collection_id_fkey": {
-          "name": "collection_content_collection_id_fkey",
-          "tableFrom": "collection_content",
-          "tableTo": "document_collection",
-          "columnsFrom": ["collection_id"],
-          "columnsTo": ["id"],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "collection_content_base_fkey": {
-          "name": "collection_content_base_fkey",
-          "tableFrom": "collection_content",
-          "tableTo": "collection_content",
-          "columnsFrom": ["collection_id", "base_digest"],
-          "columnsTo": ["collection_id", "digest"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "collection_content_pkey": {
-          "name": "collection_content_pkey",
-          "columns": ["collection_id", "digest"]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "collection_content_digest_check": {
-          "name": "collection_content_digest_check",
-          "value": "digest ~ '^[0-9a-f]{64}$'"
-        },
-        "collection_content_encoding_check": {
-          "name": "collection_content_encoding_check",
-          "value": "encoding in ('raw', 'zstd', 'zstd-delta')"
-        },
-        "collection_content_base_digest_check": {
-          "name": "collection_content_base_digest_check",
-          "value": "base_digest is null or base_digest ~ '^[0-9a-f]{64}$'"
-        },
-        "collection_content_delta_base_check": {
-          "name": "collection_content_delta_base_check",
-          "value": "(encoding = 'zstd-delta') = (base_digest is not null)"
-        },
-        "collection_content_root_depth_check": {
-          "name": "collection_content_root_depth_check",
-          "value": "base_digest is not null or depth = 0"
-        },
-        "collection_content_depth_check": {
-          "name": "collection_content_depth_check",
-          "value": "depth between 0 and 32"
-        },
-        "collection_content_chain_bytes_check": {
-          "name": "collection_content_chain_bytes_check",
-          "value": "chain_bytes >= 0"
-        },
-        "collection_content_byte_length_check": {
-          "name": "collection_content_byte_length_check",
-          "value": "byte_length between 0 and 8388608"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.collection_document": {
       "name": "collection_document",
       "schema": "",
@@ -2453,9 +2698,9 @@
           "notNull": true,
           "default": "'{}'::text[]"
         },
-        "body_sha256": {
-          "name": "body_sha256",
-          "type": "text",
+        "body_text_id": {
+          "name": "body_text_id",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": true
         }
@@ -2532,8 +2777,8 @@
           "method": "btree",
           "with": {}
         },
-        "collection_document_version_body_sha256_idx": {
-          "name": "collection_document_version_body_sha256_idx",
+        "collection_document_version_body_text_idx": {
+          "name": "collection_document_version_body_text_idx",
           "columns": [
             {
               "expression": "collection_id",
@@ -2542,7 +2787,7 @@
               "nulls": "last"
             },
             {
-              "expression": "body_sha256",
+              "expression": "body_text_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -2582,12 +2827,12 @@
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "collection_document_version_body_sha256_fkey": {
-          "name": "collection_document_version_body_sha256_fkey",
+        "collection_document_version_collection_id_body_text_id_fkey": {
+          "name": "collection_document_version_collection_id_body_text_id_fkey",
           "tableFrom": "collection_document_version",
-          "tableTo": "collection_content",
-          "columnsFrom": ["collection_id", "body_sha256"],
-          "columnsTo": ["collection_id", "digest"],
+          "tableTo": "stored_text",
+          "columnsFrom": ["collection_id", "body_text_id"],
+          "columnsTo": ["scope_id", "id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -2952,9 +3197,9 @@
           "primaryKey": false,
           "notNull": true
         },
-        "digest": {
-          "name": "digest",
-          "type": "text",
+        "text_id": {
+          "name": "text_id",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
@@ -3001,12 +3246,12 @@
         }
       },
       "foreignKeys": {
-        "collection_search_chunk_text_fkey": {
-          "name": "collection_search_chunk_text_fkey",
+        "collection_search_chunk_collection_id_text_id_fkey": {
+          "name": "collection_search_chunk_collection_id_text_id_fkey",
           "tableFrom": "collection_search_chunk",
           "tableTo": "collection_search_text",
-          "columnsFrom": ["collection_id", "digest"],
-          "columnsTo": ["collection_id", "digest"],
+          "columnsFrom": ["collection_id", "text_id"],
+          "columnsTo": ["collection_id", "text_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3014,7 +3259,7 @@
       "compositePrimaryKeys": {
         "collection_search_chunk_pkey": {
           "name": "collection_search_chunk_pkey",
-          "columns": ["collection_id", "digest", "chunk_ordinal"]
+          "columns": ["collection_id", "text_id", "chunk_ordinal"]
         }
       },
       "uniqueConstraints": {},
@@ -3037,9 +3282,9 @@
           "primaryKey": false,
           "notNull": true
         },
-        "digest": {
-          "name": "digest",
-          "type": "text",
+        "text_id": {
+          "name": "text_id",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
@@ -3075,12 +3320,12 @@
         }
       },
       "foreignKeys": {
-        "collection_search_text_content_fkey": {
-          "name": "collection_search_text_content_fkey",
+        "collection_search_text_collection_id_text_id_fkey": {
+          "name": "collection_search_text_collection_id_text_id_fkey",
           "tableFrom": "collection_search_text",
-          "tableTo": "collection_content",
-          "columnsFrom": ["collection_id", "digest"],
-          "columnsTo": ["collection_id", "digest"],
+          "tableTo": "stored_text",
+          "columnsFrom": ["collection_id", "text_id"],
+          "columnsTo": ["scope_id", "id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -3088,7 +3333,7 @@
       "compositePrimaryKeys": {
         "collection_search_text_pkey": {
           "name": "collection_search_text_pkey",
-          "columns": ["collection_id", "digest"]
+          "columns": ["collection_id", "text_id"]
         }
       },
       "uniqueConstraints": {},
@@ -3811,6 +4056,12 @@
           "primaryKey": true,
           "notNull": true
         },
+        "story_id": {
+          "name": "story_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
         "step_id": {
           "name": "step_id",
           "type": "uuid",
@@ -3954,12 +4205,12 @@
         }
       },
       "foreignKeys": {
-        "story_attempt_step_id_fkey": {
-          "name": "story_attempt_step_id_fkey",
+        "story_attempt_story_id_step_id_fkey": {
+          "name": "story_attempt_story_id_step_id_fkey",
           "tableFrom": "story_attempt",
           "tableTo": "story_step",
-          "columnsFrom": ["step_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": ["story_id", "step_id"],
+          "columnsTo": ["story_id", "id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -3975,6 +4226,11 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
+        "story_attempt_story_id_id_key": {
+          "name": "story_attempt_story_id_id_key",
+          "nullsNotDistinct": false,
+          "columns": ["story_id", "id"]
+        },
         "story_attempt_step_id_number_key": {
           "name": "story_attempt_step_id_number_key",
           "nullsNotDistinct": false,
@@ -4136,6 +4392,209 @@
       },
       "isRLSEnabled": false
     },
+    "public.story_illustration": {
+      "name": "story_illustration",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "story_id": {
+          "name": "story_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "passage_number": {
+          "name": "passage_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor_id": {
+          "name": "actor_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "operation_id": {
+          "name": "operation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "failure": {
+          "name": "failure",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "submission": {
+          "name": "submission",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'unsent'"
+        },
+        "request_id": {
+          "name": "request_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "prompt_sha256": {
+          "name": "prompt_sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "object_key": {
+          "name": "object_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "content_type": {
+          "name": "content_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "width": {
+          "name": "width",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "height": {
+          "name": "height",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "byte_size": {
+          "name": "byte_size",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "image_sha256": {
+          "name": "image_sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "story_illustration_operation_id_idx": {
+          "name": "story_illustration_operation_id_idx",
+          "columns": [
+            {
+              "expression": "operation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "story_illustration_live_passage_idx": {
+          "name": "story_illustration_live_passage_idx",
+          "columns": [
+            {
+              "expression": "story_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "passage_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "state <> 'failed'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "story_illustration_story_id_passage_number_fkey": {
+          "name": "story_illustration_story_id_passage_number_fkey",
+          "tableFrom": "story_illustration",
+          "tableTo": "story_passage",
+          "columnsFrom": ["story_id", "passage_number"],
+          "columnsTo": ["story_id", "number"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "story_illustration_operation_id_fkey": {
+          "name": "story_illustration_operation_id_fkey",
+          "tableFrom": "story_illustration",
+          "tableTo": "usage_operation",
+          "columnsFrom": ["operation_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "story_illustration_state_check": {
+          "name": "story_illustration_state_check",
+          "value": "state in ('pending', 'shown', 'failed')"
+        },
+        "story_illustration_submission_check": {
+          "name": "story_illustration_submission_check",
+          "value": "submission in ('unsent', 'sending', 'accepted', 'not_sent', 'unknown')"
+        },
+        "story_illustration_prompt_sha256_check": {
+          "name": "story_illustration_prompt_sha256_check",
+          "value": "prompt_sha256 is null or prompt_sha256 ~ '^[0-9a-f]{64}$'"
+        },
+        "story_illustration_image_sha256_check": {
+          "name": "story_illustration_image_sha256_check",
+          "value": "image_sha256 is null or image_sha256 ~ '^[0-9a-f]{64}$'"
+        },
+        "story_illustration_shown_check": {
+          "name": "story_illustration_shown_check",
+          "value": "state <> 'shown' or (object_key is not null and content_type is not null and width is not null and height is not null and byte_size is not null and image_sha256 is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.story_inspection_audit": {
       "name": "story_inspection_audit",
       "schema": "",
@@ -4233,6 +4692,12 @@
           "primaryKey": true,
           "notNull": true
         },
+        "story_id": {
+          "name": "story_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
         "attempt_id": {
           "name": "attempt_id",
           "type": "uuid",
@@ -4325,30 +4790,30 @@
         }
       },
       "foreignKeys": {
-        "story_model_call_attempt_id_fkey": {
-          "name": "story_model_call_attempt_id_fkey",
+        "story_model_call_story_id_attempt_id_fkey": {
+          "name": "story_model_call_story_id_attempt_id_fkey",
           "tableFrom": "story_model_call",
           "tableTo": "story_attempt",
-          "columnsFrom": ["attempt_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": ["story_id", "attempt_id"],
+          "columnsTo": ["story_id", "id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "story_model_call_input_text_id_fkey": {
-          "name": "story_model_call_input_text_id_fkey",
+        "story_model_call_story_id_input_text_id_fkey": {
+          "name": "story_model_call_story_id_input_text_id_fkey",
           "tableFrom": "story_model_call",
-          "tableTo": "story_text",
-          "columnsFrom": ["input_text_id"],
-          "columnsTo": ["id"],
+          "tableTo": "stored_text",
+          "columnsFrom": ["story_id", "input_text_id"],
+          "columnsTo": ["scope_id", "id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "story_model_call_result_text_id_fkey": {
-          "name": "story_model_call_result_text_id_fkey",
+        "story_model_call_story_id_result_text_id_fkey": {
+          "name": "story_model_call_story_id_result_text_id_fkey",
           "tableFrom": "story_model_call",
-          "tableTo": "story_text",
-          "columnsFrom": ["result_text_id"],
-          "columnsTo": ["id"],
+          "tableTo": "stored_text",
+          "columnsFrom": ["story_id", "result_text_id"],
+          "columnsTo": ["scope_id", "id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -4489,12 +4954,12 @@
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "story_passage_text_id_fkey": {
-          "name": "story_passage_text_id_fkey",
+        "story_passage_story_id_text_id_fkey": {
+          "name": "story_passage_story_id_text_id_fkey",
           "tableFrom": "story_passage",
-          "tableTo": "story_text",
-          "columnsFrom": ["text_id"],
-          "columnsTo": ["id"],
+          "tableTo": "stored_text",
+          "columnsFrom": ["story_id", "text_id"],
+          "columnsTo": ["scope_id", "id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -4680,6 +5145,11 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
+        "story_step_story_id_id_key": {
+          "name": "story_step_story_id_id_key",
+          "nullsNotDistinct": false,
+          "columns": ["story_id", "id"]
+        },
         "story_step_story_id_base_key": {
           "name": "story_step_story_id_base_key",
           "nullsNotDistinct": false,
@@ -4708,169 +5178,16 @@
       },
       "isRLSEnabled": false
     },
-    "public.story_text": {
-      "name": "story_text",
+    "public.story_tool_call": {
+      "name": "story_tool_call",
       "schema": "",
       "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
         "story_id": {
           "name": "story_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "digest": {
-          "name": "digest",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "byte_length": {
-          "name": "byte_length",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "encoding": {
-          "name": "encoding",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "base_id": {
-          "name": "base_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "depth": {
-          "name": "depth",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "chain_bytes": {
-          "name": "chain_bytes",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "payload": {
-          "name": "payload",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "erased_at": {
-          "name": "erased_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "story_text_story_id_idx": {
-          "name": "story_text_story_id_idx",
-          "columns": [
-            {
-              "expression": "story_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "story_text_base_id_idx": {
-          "name": "story_text_base_id_idx",
-          "columns": [
-            {
-              "expression": "base_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "story_text_story_id_fkey": {
-          "name": "story_text_story_id_fkey",
-          "tableFrom": "story_text",
-          "tableTo": "story",
-          "columnsFrom": ["story_id"],
-          "columnsTo": ["id"],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "story_text_base_id_fkey": {
-          "name": "story_text_base_id_fkey",
-          "tableFrom": "story_text",
-          "tableTo": "story_text",
-          "columnsFrom": ["base_id"],
-          "columnsTo": ["id"],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "story_text_digest_check": {
-          "name": "story_text_digest_check",
-          "value": "digest ~ '^[0-9a-f]{64}$'"
-        },
-        "story_text_encoding_check": {
-          "name": "story_text_encoding_check",
-          "value": "encoding in ('raw', 'zstd', 'zstd-delta')"
-        },
-        "story_text_payload_erased_check": {
-          "name": "story_text_payload_erased_check",
-          "value": "(payload is null) = (erased_at is not null)"
-        },
-        "story_text_delta_base_check": {
-          "name": "story_text_delta_base_check",
-          "value": "erased_at is not null or (encoding = 'zstd-delta') = (base_id is not null)"
-        },
-        "story_text_depth_check": {
-          "name": "story_text_depth_check",
-          "value": "depth between 0 and 32"
-        },
-        "story_text_chain_bytes_check": {
-          "name": "story_text_chain_bytes_check",
-          "value": "chain_bytes >= 0"
-        },
-        "story_text_byte_length_check": {
-          "name": "story_text_byte_length_check",
-          "value": "byte_length >= 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.story_tool_call": {
-      "name": "story_tool_call",
-      "schema": "",
-      "columns": {
         "attempt_id": {
           "name": "attempt_id",
           "type": "uuid",
@@ -4917,21 +5234,21 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "story_tool_call_attempt_id_fkey": {
-          "name": "story_tool_call_attempt_id_fkey",
+        "story_tool_call_story_id_attempt_id_fkey": {
+          "name": "story_tool_call_story_id_attempt_id_fkey",
           "tableFrom": "story_tool_call",
           "tableTo": "story_attempt",
-          "columnsFrom": ["attempt_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": ["story_id", "attempt_id"],
+          "columnsTo": ["story_id", "id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "story_tool_call_result_text_id_fkey": {
-          "name": "story_tool_call_result_text_id_fkey",
+        "story_tool_call_story_id_result_text_id_fkey": {
+          "name": "story_tool_call_story_id_result_text_id_fkey",
           "tableFrom": "story_tool_call",
-          "tableTo": "story_text",
-          "columnsFrom": ["result_text_id"],
-          "columnsTo": ["id"],
+          "tableTo": "stored_text",
+          "columnsFrom": ["story_id", "result_text_id"],
+          "columnsTo": ["scope_id", "id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -4964,6 +5281,12 @@
       "name": "story_workspace_revision",
       "schema": "",
       "columns": {
+        "story_id": {
+          "name": "story_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
         "step_id": {
           "name": "step_id",
           "type": "uuid",
@@ -5039,21 +5362,30 @@
         }
       },
       "foreignKeys": {
-        "story_workspace_revision_step_id_fkey": {
-          "name": "story_workspace_revision_step_id_fkey",
+        "story_workspace_revision_story_id_step_id_fkey": {
+          "name": "story_workspace_revision_story_id_step_id_fkey",
           "tableFrom": "story_workspace_revision",
           "tableTo": "story_step",
-          "columnsFrom": ["step_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": ["story_id", "step_id"],
+          "columnsTo": ["story_id", "id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "story_workspace_revision_text_id_fkey": {
-          "name": "story_workspace_revision_text_id_fkey",
+        "story_workspace_revision_story_id_attempt_id_fkey": {
+          "name": "story_workspace_revision_story_id_attempt_id_fkey",
           "tableFrom": "story_workspace_revision",
-          "tableTo": "story_text",
-          "columnsFrom": ["text_id"],
-          "columnsTo": ["id"],
+          "tableTo": "story_attempt",
+          "columnsFrom": ["story_id", "attempt_id"],
+          "columnsTo": ["story_id", "id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "story_workspace_revision_story_id_text_id_fkey": {
+          "name": "story_workspace_revision_story_id_text_id_fkey",
+          "tableFrom": "story_workspace_revision",
+          "tableTo": "stored_text",
+          "columnsFrom": ["story_id", "text_id"],
+          "columnsTo": ["scope_id", "id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -5227,6 +5559,214 @@
           "value": "(\"admin\".\"access_audit\".\"outcome\" = 'disclosure-authorized' and \"admin\".\"access_audit\".\"coverage\" = 'subject'\n          and \"admin\".\"access_audit\".\"subject_user_id\" is not null\n          and \"admin\".\"access_audit\".\"action\" in ('account.summary.read', 'account.usage.read'))\n        or (\"admin\".\"access_audit\".\"outcome\" = 'disclosure-authorized' and \"admin\".\"access_audit\".\"coverage\" = 'empty-list'\n          and \"admin\".\"access_audit\".\"subject_user_id\" is null and \"admin\".\"access_audit\".\"action\" = 'account.summary.read')\n        or (\"admin\".\"access_audit\".\"outcome\" = 'mutation-authorized' and \"admin\".\"access_audit\".\"coverage\" = 'subject'\n          and \"admin\".\"access_audit\".\"subject_user_id\" is not null and \"admin\".\"access_audit\".\"action\" = 'account.allowance.set')\n        or (\"admin\".\"access_audit\".\"outcome\" = 'denied' and \"admin\".\"access_audit\".\"coverage\" = 'denial'\n          and \"admin\".\"access_audit\".\"subject_user_id\" is null)"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.stored_text": {
+      "name": "stored_text",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "scope_id": {
+          "name": "scope_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "digest": {
+          "name": "digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "byte_length": {
+          "name": "byte_length",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "encoding": {
+          "name": "encoding",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "base_id": {
+          "name": "base_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "depth": {
+          "name": "depth",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "chain_bytes": {
+          "name": "chain_bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payload": {
+          "name": "payload",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "erased_at": {
+          "name": "erased_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "stored_text_base_idx": {
+          "name": "stored_text_base_idx",
+          "columns": [
+            {
+              "expression": "scope_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "base_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "base_id is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "stored_text_digest_idx": {
+          "name": "stored_text_digest_idx",
+          "columns": [
+            {
+              "expression": "scope_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "digest",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "erased_at is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "stored_text_scope_id_fkey": {
+          "name": "stored_text_scope_id_fkey",
+          "tableFrom": "stored_text",
+          "tableTo": "text_scope",
+          "columnsFrom": ["scope_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "stored_text_base_fkey": {
+          "name": "stored_text_base_fkey",
+          "tableFrom": "stored_text",
+          "tableTo": "stored_text",
+          "columnsFrom": ["scope_id", "base_id"],
+          "columnsTo": ["scope_id", "id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "stored_text_scope_id_id_key": {
+          "name": "stored_text_scope_id_id_key",
+          "nullsNotDistinct": false,
+          "columns": ["scope_id", "id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "stored_text_digest_check": {
+          "name": "stored_text_digest_check",
+          "value": "digest ~ '^[0-9a-f]{64}$'"
+        },
+        "stored_text_byte_length_check": {
+          "name": "stored_text_byte_length_check",
+          "value": "byte_length between 0 and 8388608"
+        },
+        "stored_text_encoding_check": {
+          "name": "stored_text_encoding_check",
+          "value": "encoding in ('raw', 'zstd', 'zstd-delta')"
+        },
+        "stored_text_depth_check": {
+          "name": "stored_text_depth_check",
+          "value": "depth between 0 and 32"
+        },
+        "stored_text_chain_bytes_check": {
+          "name": "stored_text_chain_bytes_check",
+          "value": "chain_bytes >= 0"
+        },
+        "stored_text_erased_payload_check": {
+          "name": "stored_text_erased_payload_check",
+          "value": "(payload is null) = (erased_at is not null)"
+        },
+        "stored_text_delta_base_check": {
+          "name": "stored_text_delta_base_check",
+          "value": "erased_at is not null or (encoding = 'zstd-delta') = (base_id is not null)"
+        },
+        "stored_text_root_depth_check": {
+          "name": "stored_text_root_depth_check",
+          "value": "erased_at is not null or base_id is not null or depth = 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.text_scope": {
+      "name": "text_scope",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "erased_at": {
+          "name": "erased_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },

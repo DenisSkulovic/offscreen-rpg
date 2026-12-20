@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
-import { usageAccount } from './db/tables.js';
+import { usageAccount } from './db/tables/index.js';
 import { accountIdInput, userInput } from './inputs.js';
 import {
   assertActive,

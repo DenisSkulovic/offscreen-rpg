@@ -10,6 +10,7 @@ import { listenHealth } from '../dist/health.js';
 const main = new URL('../dist/main.js', import.meta.url).pathname;
 
 const liveWriterRoute = {
+  supplier: 'openrouter',
   providerId: 'openai',
   modelId: 'openai/gpt-4o-mini',
   endpoint: 'https://openrouter.ai/api/v1/chat/completions',
@@ -22,6 +23,7 @@ const liveWriterRoute = {
   capMicrousd: { opening: '1', continuation: '1' },
 };
 const scriptedWriterRoute = {
+  supplier: 'scripted',
   providerId: 'p',
   modelId: 'm',
   endpoint: 'https://provider.invalid/v1/chat/completions',
@@ -210,6 +212,25 @@ test('WRK-25: a complete configuration composes the role and fails when Temporal
   assert.equal(
     refusal({ ...valid, ...database, MODELS_SCRIPT_MODULE: script }),
     '',
+  );
+});
+
+test('SP-203: a route naming a supplier other than its transport bills through refuses to start', () => {
+  const script = join(mkdtempSync(join(tmpdir(), 'worker-')), 'script.mjs');
+  writeFileSync(
+    script,
+    'export const script = () => new Response();\nexport const generation = () => new Response();\n',
+  );
+  assert.equal(
+    refusal({
+      ...valid,
+      ...database,
+      MODELS_SCRIPT_MODULE: script,
+      WRITER_ROUTES: JSON.stringify({
+        scripted: { ...scriptedWriterRoute, supplier: 'openrouter' },
+      }),
+    }),
+    'Invalid Worker configuration: WRITER_ROUTES (the scripted route names supplier openrouter, which its transport does not bill through)\n',
   );
 });
 

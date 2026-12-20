@@ -3,10 +3,12 @@
 import {
   attemptWorkflowsPath,
   createAttemptActivities,
+  createIllustrationActivities,
   createRecoveryActivities,
   ensureRecoverySchedule,
   lookupExecutionWith,
   type AttemptActivities,
+  type IllustrationActivities,
   type AttemptActivityDeps,
   type RecoveryActivities,
 } from '@offscreen/story-play/worker';
@@ -14,7 +16,9 @@ import type { Client } from '@temporalio/client';
 
 export interface StoryPlayWorkload {
   readonly workflowsPath: string;
-  readonly activities: AttemptActivities & RecoveryActivities;
+  readonly activities: AttemptActivities &
+    RecoveryActivities &
+    Partial<IllustrationActivities>;
   readonly start: () => Promise<void>;
 }
 
@@ -31,6 +35,7 @@ export function storyPlayWorkload(
         config: deps.config,
         depsFor: deps.depsFor,
       }),
+      ...illustrationActivities(deps.config),
       ...createRecoveryActivities({
         config: deps.config,
         lookupExecution: lookupExecutionWith(deps.client),
@@ -38,4 +43,17 @@ export function storyPlayWorkload(
     },
     start: () => ensureRecoverySchedule(deps.client, deps.taskQueue),
   };
+}
+
+/** Registered where illustrations are offered, with the notice the attempt path uses. */
+function illustrationActivities(config: AttemptActivityDeps['config']) {
+  const { illustrations } = config;
+  return illustrations
+    ? createIllustrationActivities({
+        db: config.db,
+        illustrations,
+        clock: config.clock,
+        notify: (storyId) => config.notify(storyId),
+      })
+    : {};
 }

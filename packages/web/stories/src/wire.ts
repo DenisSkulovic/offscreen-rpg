@@ -1,11 +1,10 @@
 import { microusdSchema } from '@offscreen/story-play/schemas';
 import { z } from 'zod';
 
-/** The refusal's problem document: the code, and `until` or `maximum` where it has one. */
+/** The refusal's problem document: the code, and `maximum` where it has one. */
 export const problemSchema = z.looseObject({
   status: z.int().min(400).max(599),
   code: z.string().min(1).max(64),
-  until: z.string().optional(),
   maximum: microusdSchema.optional(),
 });
 
