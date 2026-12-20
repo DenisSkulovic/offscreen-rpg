@@ -9,7 +9,9 @@ import { z } from 'zod';
 import type { Tx } from '@offscreen/db';
 import { lockStoryRoot } from '@offscreen/stories';
 import { eraseScope } from '@offscreen/text-versioning/store';
+import { publishStep } from '../../../src/publication/publish-step.js';
 import { commitChanges } from '../../../src/workspace/file-commit.js';
+import { stepToolBindings } from '../../../src/workspace/step-tools.js';
 import { createToolRuntime } from '../../../src/workspace/tool-runtime.js';
 import { prepareText, putText, StoryErased } from '../../../src/text.js';
 import {
@@ -189,13 +191,77 @@ describe('late work after erasure', () => {
     await lockWaiting();
     await held.finish((tx) => eraseInline(tx, storyId, false));
     const end = await run;
-    assert.notEqual(end.state, 'published');
+    assert.deepEqual(end, { state: 'interrupted' });
     assert.equal(await liveTexts(storyId), 0);
     const passages = await h.rows<{ n: string }>(
       'select count(*)::text as n from story_passage where story_id = $1 and number = 2',
       [storyId],
     );
     assert.equal(passages[0]?.n, '0');
+  });
+
+  it('R2b a sealed attempt whose texts were erased before publication reads them is cancelled, not an error', async () => {
+    const { storyId, attemptId } = await admitted();
+    const sealed = h.storyteller(submitting({ text: 'sealed text' }));
+    assert.equal(
+      (await h.runAttempt(attemptId, sealed, { at: 'after_seal' })).state,
+      'interrupted',
+    );
+    await h.db.transaction(async (tx) => {
+      await lockStoryRoot(tx, storyId);
+      await eraseInline(tx, storyId, false);
+    });
+    assert.deepEqual(
+      await publishStep(
+        h.internals.config,
+        attemptId,
+        `execution-${attemptId}`,
+      ),
+      { state: 'cancelled' },
+    );
+  });
+
+  it('R3c a write_file tool call into an erased story: the agent receives cancelled and no revision is committed', async () => {
+    const { storyId, attemptId } = await admitted();
+    const [row] = await h.rows<{ step_id: string }>(
+      'select step_id from story_attempt where id = $1',
+      [attemptId],
+    );
+    assert.ok(row !== undefined);
+    const runtime = createToolRuntime({
+      db: h.db,
+      storyId,
+      attemptId,
+      signal: new AbortController().signal,
+      bindings: await stepToolBindings({
+        db: h.db,
+        storyId,
+        stepId: row.step_id,
+        attemptId,
+      }),
+    });
+    const [before] = await h.rows<{ n: string }>(
+      'select count(*)::text as n from story_workspace_revision where story_id = $1',
+      [storyId],
+    );
+    await h.db.transaction(async (tx) => {
+      await lockStoryRoot(tx, storyId);
+      await eraseInline(tx, storyId, false);
+    });
+    const outcome = await runtime.invokeTool({
+      ordinal: 1,
+      toolName: 'write_file',
+      toolCallId: 'c1',
+      effectKey: `${attemptId}:e1`,
+      input: { path: 'late.md', content: 'late words' },
+    });
+    assert.deepEqual(outcome, { kind: 'cancelled', effect: 'none' });
+    const [revisions] = await h.rows<{ n: string }>(
+      'select count(*)::text as n from story_workspace_revision where story_id = $1',
+      [storyId],
+    );
+    assert.equal(revisions?.n, before?.n);
+    assert.equal(await liveTexts(storyId), 0);
   });
 
   it('R3 a workspace revision races an erasure: no live text, the revision is not committed', async () => {

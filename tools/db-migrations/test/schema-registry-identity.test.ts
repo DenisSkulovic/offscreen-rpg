@@ -530,7 +530,7 @@ test('stories registry partition exposes exactly the five story tables by object
   assert.deepEqual([...qualified].sort(), [...STORIES_TERMINAL_TABLES].sort());
 });
 
-test('story-play registry partition exposes exactly the fifteen story-play tables by object identity', () => {
+test('story-play registry partition exposes exactly the ten story-play tables by object identity', () => {
   const partitionTables = collectTables(storyPlay);
   assert.deepEqual(
     [...partitionTables.keys()].sort(),

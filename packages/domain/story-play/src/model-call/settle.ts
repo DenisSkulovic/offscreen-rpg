@@ -9,7 +9,8 @@ import {
   type FinanceLock,
   type Outcome,
 } from '@offscreen/usage/composition';
-import { putText, readTexts, prepareText, storyErased } from '../text.js';
+import { scopeErased } from '@offscreen/text-versioning/store';
+import { putText, readTexts, prepareText } from '../text.js';
 import { recordNotInvoked } from '../workspace/tool-calls.js';
 import { digestOf } from '../workspace/tool-runtime.js';
 import { committed, setState } from './store.js';
@@ -104,7 +105,7 @@ export async function settle(
       await lockStoryRoot(tx, input.storyId);
       // Read under the lock: erasure and its cancellation request commit under it too (SP-204).
       const stopped =
-        (await storyErased(tx, input.storyId)) ||
+        (await scopeErased(tx, input.storyId)) ||
         (await cancelRequestedUnderLock(tx, input.attemptId));
       if (!(await report(tx, fin, usageAttemptId, outcome))) {
         return 'unresolved' as const;
