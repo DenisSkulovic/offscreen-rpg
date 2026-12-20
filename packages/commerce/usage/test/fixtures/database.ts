@@ -28,8 +28,8 @@ export interface TestDatabase {
   readonly owner: Db;
   /** A superuser session on the test database, for setup and inspection. */
   readonly admin: Client;
-  /** Applies the rest of the real history. */
-  migrate(): Promise<void>;
+  /** Applies the rest of the real history, or only up to `lastTag`. */
+  migrate(lastTag?: string): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -94,6 +94,10 @@ export async function createTestDatabase(
     await server.query(`alter role ${role} login password '${password}'`);
   }
   await server.query(`create database ${name}`);
+  // As the other units' fixtures and a least-privilege bootstrap: no one creates temporary tables.
+  await server.query(
+    `revoke connect, temporary on database ${name} from public`,
+  );
   await server.query(
     `grant connect, create on database ${name} to game_migrate`,
   );
@@ -135,7 +139,11 @@ export async function createTestDatabase(
     db: database.db,
     owner: owner.db,
     admin,
-    migrate: () => applyMigrations(target, HISTORY),
+    migrate: (until) =>
+      applyMigrations(
+        target,
+        until === undefined ? HISTORY : historyUpTo(until),
+      ),
     async close() {
       await database.close();
       await owner.close();

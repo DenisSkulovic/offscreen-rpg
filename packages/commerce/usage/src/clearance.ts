@@ -1,6 +1,6 @@
 import { and, eq, isNull } from 'drizzle-orm';
 import type { Executor, Tx } from '@offscreen/db';
-import { usageAttempt, usageFlag, usageOperation } from './db/tables.js';
+import { usageAttempt, usageFlag, usageOperation } from './db/tables/index.js';
 import {
   attemptClearanceInput,
   deliverabilityInput,

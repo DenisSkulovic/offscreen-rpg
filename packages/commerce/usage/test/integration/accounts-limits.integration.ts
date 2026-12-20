@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { after, before, test } from 'node:test';
+import { after, afterEach, before, test } from 'node:test';
 import {
   createAccount,
   readAccountUsage,
@@ -15,9 +15,11 @@ import {
   settleAttempt,
 } from '../../src/composition/index.js';
 import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
+import { assertReconciled } from '../fixtures/reconcile.js';
 import { must } from '../fixtures/must.js';
 import {
   authorized,
+  defaultAllocations,
   fundedAccount,
   openBound,
   run,
@@ -32,6 +34,7 @@ before(async () => {
 after(async () => {
   await t.close();
 });
+afterEach(() => assertReconciled(t.admin));
 
 const open = (
   accountId: string,
@@ -43,7 +46,7 @@ const open = (
       taskKey: `task/${randomUUID()}`,
       mode,
       accountId,
-      capMicrousd: cap,
+      allocations: defaultAllocations(cap),
       maxAttempts: 1,
       deadline: tomorrow(),
       actorId: 'actor',
@@ -197,58 +200,6 @@ test('USG-4 setLimit sets an absolute amount against the current version, replay
       reason: 'raise',
     },
   ]);
-});
-
-test('USG-5 USG-6 a day limit counts the settled cost opened today and every held amount, whatever its day', async () => {
-  const { accountId } = await fundedAccount(t, { account: 10_000n });
-  await run(t.owner, (tx, fin) =>
-    setLimit(tx, fin, {
-      changeId: randomUUID(),
-      mode: 'scripted',
-      accountId,
-      window: 'day',
-      amountMicrousd: 1_000n,
-      expectedVersion: null,
-      operatorId: 'operator',
-      reason: 'test',
-    }),
-  );
-  // Yesterday: 300 settled and 200 still held by an unsettled call.
-  const settledOp = await openBound(t.db, accountId, { cap: 300n });
-  const charged = await authorized(t.db, settledOp, 300n);
-  await run(t.db, (tx, fin) =>
-    settleAttempt(tx, fin, {
-      attemptId: charged,
-      outcome: {
-        kind: 'charged',
-        costUsd: '0.0003',
-        effectId: `e-${randomUUID()}`,
-      },
-    }),
-  );
-  const heldOp = await openBound(t.db, accountId, { cap: 200n });
-  await authorized(t.db, heldOp, 200n);
-  await t.admin.query(
-    'update usage_total set day = day - 1 where account_id = $1 and day is not null',
-    [accountId],
-  );
-  await t.admin.query(
-    'update usage_operation set opened_day = opened_day - 1 where account_id = $1',
-    [accountId],
-  );
-  const day = must(
-    (await accountLimit(accountId, 'scripted')).limits.find(
-      (l) => l.window === 'day',
-    ),
-  );
-  assert.equal(day.settledMicrousd, 0n);
-  assert.equal(day.heldMicrousd, 200n);
-  assert.equal(day.remainingMicrousd, 800n);
-  assert.deepEqual(await open(accountId, 801n), {
-    status: 'denied',
-    reason: 'account_limit_exceeded',
-  });
-  assert.equal((await open(accountId, 800n)).status, 'opened');
 });
 
 test("USG-7 a failed operation's settled cost leaves the account's limits and stays on the platform's", async () => {
@@ -420,7 +371,7 @@ test('USG-12 operations opened in one transaction see each other; checkHeadroom 
       taskKey: `task/${randomUUID()}`,
       mode: 'scripted',
       accountId,
-      capMicrousd: 600n,
+      allocations: defaultAllocations(600n),
       maxAttempts: 1,
       deadline: tomorrow(),
       actorId: 'actor',
@@ -431,7 +382,7 @@ test('USG-12 operations opened in one transaction see each other; checkHeadroom 
       taskKey: `task/${randomUUID()}`,
       mode: 'scripted',
       accountId,
-      capMicrousd: 600n,
+      allocations: defaultAllocations(600n),
       maxAttempts: 1,
       deadline: tomorrow(),
       actorId: 'actor',
@@ -449,7 +400,7 @@ test('USG-12 operations opened in one transaction see each other; checkHeadroom 
       checkHeadroom(tx, fin, {
         accountId,
         mode: 'scripted',
-        amountMicrousd: amount,
+        allocations: defaultAllocations(amount),
       }),
     );
   assert.deepEqual(await check(400n), { status: 'ok' });

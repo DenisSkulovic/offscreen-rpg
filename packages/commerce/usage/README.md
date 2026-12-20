@@ -1,6 +1,6 @@
 # @offscreen/usage
 
-**Requirements: [REQUIREMENTS.md](REQUIREMENTS.md)** (USG-1..USG-58). Cross-package spending obligations: [financial integrity](../../../docs/system/financial-integrity.md). This README is the source map, consumer list, known gaps and verification notes.
+**Requirements: [REQUIREMENTS.md](REQUIREMENTS.md)** (USG-1..USG-67). Cross-package spending obligations: [financial integrity](../../../docs/system/financial-integrity.md). This README is the source map, consumer list, known gaps and verification notes.
 
 The provider-expense ledger: paying accounts, limits per mode, scope and window, operations that hold a task's cap, attempts reserved, authorized once and settled at exact cost, flags, and the reads over them. Source-agnostic: a call is described by its source, provider and item. Native PostgreSQL/Drizzle under one advisory lock. Private workspace (`private: true`).
 
@@ -8,10 +8,11 @@ The provider-expense ledger: paying accounts, limits per mode, scope and window,
 
 | Subpath | Content | Consumers |
 | --- | --- | --- |
-| `@offscreen/usage` | `clearance`, `readOperation` and the shared types (`Mode`, `Outcome`, `DenyReason`, the result shapes) | Story Play (refusal-code types, reads) |
+| `@offscreen/usage` | `clearance`, `liveHeld`, `readOperation` and the shared types (`Mode`, `Outcome`, `DenyReason`, the result shapes) | Story Play (refusal-code types, reads) |
 | `@offscreen/usage/composition` | `financeTransaction`, `lockPayer`, `openOperation`, `checkHeadroom`, `bindExecution`, `reserveAttempt`, `authorizeAttempt`, `releaseAttempt`, `settleAttempt`, `closeOperation`, `clearance`, `deliverability`, `attemptClearance`, `readOperation` | Story Play only; dependency-cruiser (`usage-composition-importers`) restricts importers |
-| `@offscreen/usage/administration` | `financeTransaction`, `createAccount`, `setAccountEnabled`, `setLimit`, `resolveAttempt`, `acknowledgeFlag`, `readAccountUsage`, `readOperation` | `@offscreen/admin` (account reads and lifetime limits); the local scripts in `infra/development/` load the built file |
-| `@offscreen/usage/db` | The eight Drizzle tables | `tools/db-migrations` schema registry and its identity test |
+| `@offscreen/usage/administration` | `financeTransaction`, `createAccount`, `setAccountEnabled`, `setLimit`, `retireLimit`, `resolveAttempt`, `acknowledgeFlag`, `readAccountUsage`, `readAccountSpending`, `readPlatformLimits`, `readOperation` | `@offscreen/admin` (account reads and lifetime limits); the local scripts in `infra/development/` load the built file |
+| `@offscreen/usage/db` | The twelve Drizzle tables and the constants `ATTEMPT_STATES`, `FLAGS`, `MODES`, `SETTLEMENT_KINDS`, `WINDOWS` | `tools/db-migrations` schema registry and its identity test |
+| `@offscreen/usage/testing` | `createAccount`, `setAccountEnabled`, `setLimit`, `retireLimit`, `resolveAttempt` | Consumers' test files only (`testing-subpath-test-only`) |
 
 Other consumers:
 
@@ -27,26 +28,32 @@ Other consumers:
 | `src/transaction.ts` | `financeTransaction`: the lock, `busy`, `transaction_failed` and `commitUnknown`; the closed `DenyReason` list |
 | `src/inputs.ts` | Every input's bounds (USG-46, USG-47) |
 | `src/accounts.ts` | Accounts and `lockPayer` |
-| `src/totals.ts` | Running totals, what each limit counts, and the headroom check |
-| `src/limits.ts` | `setLimit`: versioned, recorded limit changes |
+| `src/counting.ts` | What each limit counts at one admission time: its meter, calendar sums and current elapsed window |
+| `src/admission.ts` | Opening and the headroom check (USG-9 to USG-13) |
+| `src/windows.ts` | Records the elapsed windows an admission counts in (USG-64) |
+| `src/meters.ts` | Meter movement: the one place meters, meter days and elapsed windows change (USG-38) |
+| `src/calendar.ts` | The platform's calendar periods (USG-5) and what a meter settled in them |
+| `src/limits.ts` | `setLimit` and `retireLimit`: versioned, recorded limit changes, retirement and reactivation, the active-limit bound |
 | `src/operations.ts` | Open, bind, close and clearance; the live restriction (USG-50) |
+| `src/limit-replay.ts`, `src/reservation-replay.ts` | Verification of a repeated limit change or reservation against the recorded one |
 | `src/attempts.ts` | Reserve (including `expect: 'existing'`, the replay-only verification of USG-57), authorize and release |
 | `src/clearance.ts` | `clearance` (USG-34), `deliverability` (USG-58) and `attemptClearance`, the one-attempt read of USG-56 |
-| `src/settlement.ts` | Settle, operator resolution, flags and their acknowledgement |
-| `src/reads.ts` | `readOperation` and `readAccountUsage` |
+| `src/settlement.ts` | Settle, operator resolution and flag acknowledgement |
+| `src/settlement-record.ts` | Flags and the settlement record of an attempt's reported outcomes |
+| `src/testing.ts` | The `testing` entry (USG-60) |
+| `src/reads.ts` | `readOperation` |
+| `src/account-usage.ts` | `readAccountUsage` (USG-36) and the paged `readAccountSpending` (USG-65) |
 | `src/money.ts` | Exact decimal and micro-USD arithmetic |
-| `src/db/tables.ts` | Schema |
+| `src/db/tables/index.ts` | Schema |
 
 Starting symbols: `financeTransaction`, `openOperation`, `authorizeAttempt`, `settleAttempt`.
 
 ## Known gaps
 
-- **Metering not built.** [USG-D02](../../../work/open/usage-metering/PROPOSAL.md) is the accepted baseline (2026-12-19): scoped limits, lifetime, calendar and elapsed windows, route allocations and paged spending reads. The statements marked `(not built)` in the requirement set await its construction. Deferred with it: sliding windows, participant-facing period ends (the read exposes them), finer-grained locking with concurrent live execution, and a budget-management screen.
-
+- **Deferred.** Sliding windows, participant-facing period ends (the read exposes them), finer-grained locking with concurrent live execution, and a budget-management screen.
 - **Live serialization.** USG-50 is binding: one open live operation and one authorized, unsettled live attempt for all accounts, so one unknown live outcome stops all live spending until it is settled or resolved.
 - **Unknown outcome without an effect identity.** An attempt reported `unknown` with no provider effect identity cannot be looked up; an operator resolves it with evidence gathered by hand through `resolveAttempt`.
 - **One global lock.** All of Usage's changes serialize on advisory lock `714092631`.
-- **Objective not measured.** USG-49 (p95 ≤ 100 ms at 1,000,000 past operations) is designed for (keyed rows and running totals) but not measured. `readAccountUsage`'s cost by source sums the account's own attempts, so it grows with that account's history.
 - **Production roles.** Database roles and grants for production are not selected; the runtime login's limits revoke is the only Usage-specific grant in the shipped migrations.
 
 ## Scripts

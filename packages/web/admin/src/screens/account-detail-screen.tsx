@@ -125,7 +125,11 @@ function UsageFigures({
           </p>
         </>
       )}
-      <UsageView usage={usage.data} />
+      <UsageView
+        usage={usage.data}
+        ownerTag={ownerTag}
+        targetUserId={targetUserId}
+      />
       {canSetAllowance && usage.data.status === 'account' && (
         // One account's change state: another account, or none, starts empty.
         <AllowanceForm

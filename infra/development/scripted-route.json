@@ -2,6 +2,7 @@
   "transport": "scripted",
   "routeId": "e2e-route",
   "routeVersion": "1",
+  "supplier": "scripted",
   "providerId": "e2e-provider",
   "modelId": "e2e/scripted",
   "issuer": "e2e-issuer",

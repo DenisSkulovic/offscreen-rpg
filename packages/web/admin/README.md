@@ -11,7 +11,7 @@ Screens of Offscreen Control, the local development administration area at `/con
 | `src/server/index.ts` | `loadAdminEntry`: the server-side admission check every Control page makes, one attempt |
 | `src/queries.ts` | Read options (on request only: no retry, no refetch, nothing kept), the allowance request, and Admin's definite "not saved" refusals |
 | `src/money.ts` | Exact USD ↔ microdollar text |
-| `src/components/usage-view.tsx` | The account, and per mode its account and platform limits and settled cost by source |
+| `src/components/usage-view.tsx` | The account, and per mode its limits (any number, with scope, window, period end and amounts) and its spending by scope a page at a time |
 | `src/components/allowance-form.tsx` | One account's change in flight: the mode choice, the frozen command and its retry, the draft reset on a new limit version, and the leave warning |
 | `src/components/allowance-draft.tsx` | The draft: amount, reason, headroom preview and the confirmation below what is counted |
 | `src/components/allowance-outcome.tsx` | Saved, not saved or not confirmed, in persistent live regions, with focus moved to the outcome |
