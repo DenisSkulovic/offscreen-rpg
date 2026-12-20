@@ -20,6 +20,10 @@ interface ScriptedImageScript {
   readonly image: 'valid' | 'invalid';
   /** The exact cost a scripted success reports, as USD decimal text. */
   readonly costUsd: string;
+  /** What `cancel` answers; `cancelled` when absent. */
+  readonly cancel?: CancelOutcome['kind'];
+  /** What `dispose` answers; `disposed` when absent. */
+  readonly dispose?: DisposeOutcome['kind'];
 }
 
 export interface ScriptedGeneratorConfig {
@@ -83,6 +87,19 @@ export type StatusOutcome =
     }
   | { readonly kind: 'unavailable'; readonly reason: CallFailure };
 
+/** What the provider did with a request to stop a job (PIX-25). */
+export type CancelOutcome =
+  | {
+      readonly kind:
+        'cancelled' | 'cancel_requested' | 'finished' | 'not_found';
+    }
+  | { readonly kind: 'unavailable'; readonly reason: CallFailure };
+
+/** What the provider did with a request to delete a job's data (PIX-26). */
+export type DisposeOutcome =
+  | { readonly kind: 'disposed' | 'not_finished' | 'not_found' }
+  | { readonly kind: 'unavailable'; readonly reason: CallFailure };
+
 /** A generated image as the provider described it; its URL is not an asset. */
 export interface ProviderImage {
   readonly url: string;
@@ -139,6 +156,8 @@ export interface ImageGenerator {
   submit(job: PreparedImageJob, options: SubmitOptions): Promise<SubmitOutcome>;
   status(requestId: string, options?: CallOptions): Promise<StatusOutcome>;
   result(requestId: string, options?: CallOptions): Promise<ResultOutcome>;
+  cancel(requestId: string, options?: CallOptions): Promise<CancelOutcome>;
+  dispose(requestId: string, options?: CallOptions): Promise<DisposeOutcome>;
   acquire(
     image: ProviderImage,
     expected: { readonly width: number; readonly height: number },

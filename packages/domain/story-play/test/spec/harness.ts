@@ -338,7 +338,11 @@ export interface Harness {
 /** A scripted illustration generator that counts its submissions; `script` overrides the successful default. */
 export function illustrationGenerator(
   script: Partial<ScriptedImageScript> = {},
-): ImageGenerator & { readonly submits: number } {
+): ImageGenerator & {
+  readonly submits: number;
+  readonly cancelled: readonly string[];
+  readonly disposed: readonly string[];
+} {
   const inner = createImageGenerator({
     kind: 'scripted',
     model: 'e2e/image',
@@ -353,6 +357,8 @@ export function illustrationGenerator(
     },
   });
   let submits = 0;
+  const cancelled: string[] = [];
+  const disposed: string[] = [];
   return {
     supplier: inner.supplier,
     model: inner.model,
@@ -363,8 +369,18 @@ export function illustrationGenerator(
     },
     status: (id, options) => inner.status(id, options),
     result: (id, options) => inner.result(id, options),
+    cancel(id, options) {
+      cancelled.push(id);
+      return inner.cancel(id, options);
+    },
+    dispose(id, options) {
+      disposed.push(id);
+      return inner.dispose(id, options);
+    },
     acquire: (image, expected, options) =>
       inner.acquire(image, expected, options),
+    cancelled,
+    disposed,
     get submits() {
       return submits;
     },

@@ -28,4 +28,5 @@ export {
   ILLUSTRATION_STATES,
   ILLUSTRATION_SUBMISSIONS,
   storyIllustration,
+  storyIllustrationDisposal,
 } from './illustrations.js';

@@ -171,3 +171,19 @@ test('OBJ-32 destroy closes the connections of the built storage', async (t) => 
   }
   assert.equal(sockets.size, 0);
 });
+
+test('OBJ-34 the built storage sends one DELETE for the key under its prefix', async (t) => {
+  withCredentials(t);
+  const { requests, endpoint } = await loopback(t);
+  const storage = root.createObjectStorage({
+    bucket: 'offscreen-dev',
+    region: 'us-east-1',
+    endpoint,
+    prefix: 'run-1',
+    forcePathStyle: true,
+  });
+  await storage.delete('a/b').catch(() => undefined);
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].method, 'DELETE');
+  assert.equal(requests[0].url.split('?')[0], '/offscreen-dev/run-1/a/b');
+});

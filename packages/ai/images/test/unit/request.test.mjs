@@ -108,6 +108,8 @@ test('PIX-12 a malformed request id throws TypeError and sends nothing', async (
   for (const bad of ['', 'a/b', 'a?b', 'x'.repeat(129), '../status']) {
     await assert.rejects(() => g.status(bad), TypeError);
     await assert.rejects(() => g.result(bad), TypeError);
+    await assert.rejects(() => g.cancel(bad), TypeError);
+    await assert.rejects(() => g.dispose(bad), TypeError);
   }
   assert.equal(noNetwork.calls.length, 0);
 });

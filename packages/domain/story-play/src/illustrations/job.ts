@@ -18,6 +18,7 @@ import {
 } from '@offscreen/usage/composition';
 import { storyIllustration } from '../db/tables/illustrations.js';
 import { storyMode } from '../commands/story.js';
+import { queueDisposal } from './disposal.js';
 import { ILLUSTRATION_DEADLINE_MS, executionOf } from './policy.js';
 import type { StoryPlayConfig } from '../commands/shared.js';
 
@@ -132,6 +133,24 @@ export interface Job {
   fail(ending: Ending): Promise<void>;
 }
 
+/** SP-218: a story erased meanwhile leaves no record; the job may have stored its image, so its disposal is queued. */
+async function deleteIfErased(
+  tx: Tx,
+  row: IllustrationRow,
+  requestId: string | null,
+): Promise<void> {
+  if (await scopeErased(tx, row.storyId)) {
+    if (requestId !== null) {
+      await queueDisposal(
+        tx,
+        { id: row.id, requestId },
+        await storyMode(tx, row.storyId),
+      );
+    }
+    await tx.delete(storyIllustration).where(eq(storyIllustration.id, row.id));
+  }
+}
+
 async function failIn(
   { tx, fin }: Pick<Job, 'tx' | 'fin'>,
   deps: IllustrationActivityDeps,
@@ -184,9 +203,7 @@ async function failIn(
       `the illustration's operation was not closed: ${closed.status}`,
     );
   }
-  if (await scopeErased(tx, row.storyId)) {
-    await tx.delete(storyIllustration).where(eq(storyIllustration.id, row.id));
-  }
+  await deleteIfErased(tx, row, requestId ?? row.requestId);
 }
 
 /**

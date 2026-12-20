@@ -30,8 +30,9 @@ Credentials come from the SDK's default provider chain (`AWS_ACCESS_KEY_ID` and 
 - `written` or `already-exists`: the key now holds an object. `already-exists` is not proof that the stored bytes are yours; a content-addressed key, as Temporal Payloads uses, makes that question moot.
 - `unavailable` from a write: the outcome is unknown. Retry under the same key or read the key; never assume either outcome.
 - `missing` from a read: the store answered that the key is absent. Every other read failure is `unavailable` and may pass.
+- `delete(key)` resolves once the object is gone, also when there was none; `unavailable` means it may remain, so retry.
 
-Tests use `new MemoryObjectStorage()` from `@offscreen/object-storage/testing`; its `delete(key)` stands in for an expiry rule.
+Tests use `new MemoryObjectStorage()` from `@offscreen/object-storage/testing`; its `delete(key)` also stands in for an expiry rule.
 
 ## Development
 

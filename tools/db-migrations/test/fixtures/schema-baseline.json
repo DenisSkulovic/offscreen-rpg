@@ -1,6 +1,6 @@
 {
-  "id": "54b7ab37-c357-47d3-846b-89b0c195663d",
-  "prevId": "fffb1678-68b3-4052-92f7-9e943584a2be",
+  "id": "f1352e3b-6ba5-4947-a582-f2dc549e685b",
+  "prevId": "54b7ab37-c357-47d3-846b-89b0c195663d",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -5120,6 +5120,77 @@
         "story_illustration_shown_check": {
           "name": "story_illustration_shown_check",
           "value": "state <> 'shown' or (object_key is not null and content_type is not null and width is not null and height is not null and byte_size is not null and image_sha256 is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.story_illustration_disposal": {
+      "name": "story_illustration_disposal",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "request_id": {
+          "name": "request_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mode": {
+          "name": "mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "attempted_at": {
+          "name": "attempted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "story_illustration_disposal_order_idx": {
+          "name": "story_illustration_disposal_order_idx",
+          "columns": [
+            {
+              "expression": "coalesce(\"attempted_at\", \"created_at\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "story_illustration_disposal_mode_check": {
+          "name": "story_illustration_disposal_mode_check",
+          "value": "mode in ('live', 'scripted')"
         }
       },
       "isRLSEnabled": false

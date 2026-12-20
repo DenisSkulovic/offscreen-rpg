@@ -85,15 +85,23 @@ test('OBJ-26 the test double refuses what the adapter refuses', async () => {
   await assert.rejects(() => s.get('k', 8, aborted), code('unavailable'));
 });
 
-test('OBJ-27 a deleted object is missing and can be written again', async () => {
+test('OBJ-27 OBJ-34 a deleted object is missing and can be written again', async () => {
   const s = storage();
   await s.putIfAbsent('t/1', Buffer.from('one'), 'text/plain');
   await s.putIfAbsent('t/2', Buffer.from('two'), 'text/plain');
-  s.delete('t/1');
+  await s.delete('t/1');
   await assert.rejects(() => s.get('t/1', 8), code('missing'));
   assert.equal(Buffer.from(await s.get('t/2', 8)).toString(), 'two');
   assert.equal(
     await s.putIfAbsent('t/1', Buffer.from('again'), 'text/plain'),
     'written',
   );
+});
+
+test('OBJ-26 OBJ-34 deleting an absent key succeeds; an invalid key or an aborted call refuses', async () => {
+  const s = storage();
+  await s.delete('never/written');
+  await assert.rejects(() => s.delete('../x'), code('invalid-key'));
+  const aborted = AbortSignal.abort();
+  await assert.rejects(() => s.delete('k', aborted), code('unavailable'));
 });

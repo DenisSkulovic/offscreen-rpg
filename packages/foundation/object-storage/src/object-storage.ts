@@ -32,6 +32,8 @@ export interface ObjectStorage {
   ): Promise<PutIfAbsentResult>;
   /** Reads the whole object; `maxBytes` is at most {@link maximumObjectBytes}. */
   get(key: string, maxBytes: number, signal?: AbortSignal): Promise<Uint8Array>;
+  /** Removes the object; a key with no object also succeeds. */
+  delete(key: string, signal?: AbortSignal): Promise<void>;
 }
 
 /** Amazon S3's safe characters for object key names. */

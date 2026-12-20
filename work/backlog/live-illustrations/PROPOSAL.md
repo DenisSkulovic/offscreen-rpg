@@ -9,13 +9,11 @@ Passage illustrations generated live by fal (`fal-ai/flux/schnell`) instead of t
 ## Blockers to activation
 
 - **Settlement evidence.** fal reports no per-request billed amount, so a live job settles `unknown` and is never published; an estimate is never reported as a charge. Needs supplier-reported cost, units times a published tariff accepted as evidence, or invoice reconciliation (an owner decision about Usage evidence kinds).
-- **Stored-byte deletion.** Erasure removes illustration records but object storage has no delete, so stored images remain ([privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md)).
-- **Provider-side privacy.** Every submission asks for private output (`initial_acl` default `forbid`, one-hour expiry); whether the shared endpoint honors it needs one authorized live call. A privacy review of sending passage text to fal.
+- **Provider-side privacy.** Every submission asks for private output (`initial_acl` default `forbid`, one-hour expiry), and erasure asks fal to delete its copies. Qualifying that fal honors private output and deletion needs one paid call. A privacy review of sending passage text to fal.
 - **Spend permission** for live calls.
 
 ## Hardening gaps
 
-- Cancelling a job at its deadline so a queued job is not billed.
 - An `unknown` submission with no request id cannot be looked up at fal; its hold needs an operator rule.
 - Content moderation beyond fal's safety checker.
 - Concurrency limits for live jobs beyond Usage's live restriction.

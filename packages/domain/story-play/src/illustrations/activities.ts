@@ -1,6 +1,6 @@
 // The illustration Activities (SP-214 to SP-216). Each is one transaction or one provider call,
 // and the database says where a job is, so none of them repeats a send.
-import { finishJob, statusOf } from './finish.js';
+import { cancelJob, finishJob, statusOf } from './finish.js';
 import {
   END,
   loadRow,
@@ -30,6 +30,8 @@ export interface IllustrationActivities {
     illustrationId: string;
     end: IllustrationEnd;
   }): Promise<void>;
+  /** Asks the provider to stop a job past its deadline (SP-220); one attempt. */
+  illustrationCancel(input: { illustrationId: string }): Promise<void>;
 }
 
 export function createIllustrationActivities(
@@ -46,6 +48,12 @@ export function createIllustrationActivities(
     illustrationSubmit: stepOf(submitStep),
     async illustrationStatus({ illustrationId }) {
       return statusOf(deps, await loadRow(deps.db, illustrationId));
+    },
+    async illustrationCancel({ illustrationId }) {
+      const row = await loadRow(deps.db, illustrationId);
+      if (row?.state === 'pending') {
+        await cancelJob(deps, row);
+      }
     },
     async illustrationFinish({ illustrationId, end }) {
       const row = await loadRow(deps.db, illustrationId);

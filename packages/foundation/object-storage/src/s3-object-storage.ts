@@ -1,4 +1,5 @@
 import {
+  DeleteObjectCommand,
   GetObjectCommand,
   PutObjectCommand,
   type S3Client,
@@ -30,7 +31,7 @@ const maximumStoredKeyBytes = 1024;
 const bucketName = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/;
 
 /**
- * Immutable bytes in one S3-compatible bucket. Two operations only: conditional create and bounded read.
+ * Immutable bytes in one S3-compatible bucket. Three operations only: conditional create, bounded read and delete.
  * A successful conditional PUT is the only claim made about the remote object; a lost or aborted
  * response is `unavailable`, never proof of non-commit. Callers reconcile by reading the stable key.
  */
@@ -110,6 +111,26 @@ export class S3ObjectStorage implements ObjectStorage {
         throw new ObjectStorageError('unavailable', { cause: error });
       }
       return await readBody(response, maxBytes, deadline.signal);
+    } catch (error) {
+      if (error instanceof ObjectStorageError) {
+        throw error;
+      }
+      throw new ObjectStorageError('unavailable', { cause: error });
+    } finally {
+      deadline.clear();
+    }
+  }
+
+  async delete(key: string, signal?: AbortSignal): Promise<void> {
+    const storedKey = this.storageKey(key);
+    assertNotAborted(signal);
+    const deadline = startDeadline(signal);
+    try {
+      await this.client.send(
+        new DeleteObjectCommand({ Bucket: this.bucket, Key: storedKey }),
+        { abortSignal: deadline.signal },
+      );
+      assertNotAborted(deadline.signal);
     } catch (error) {
       if (error instanceof ObjectStorageError) {
         throw error;

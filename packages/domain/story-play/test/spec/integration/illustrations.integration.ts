@@ -5,11 +5,14 @@ import { createHash, randomUUID } from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
 import {
   ILLUSTRATION_UNIT_PRICE_MICROUSD,
+  illustrationGenerator,
   provision,
   type Harness,
   type Participant,
 } from '../harness.js';
 import { isRefusal, type Result } from '../target.js';
+import { drainDisposals } from '../../../src/illustrations/disposal.js';
+import { DISPOSAL_BUDGET_MS } from '../../../src/illustrations/policy.js';
 
 const QUOTE = String(ILLUSTRATION_UNIT_PRICE_MICROUSD);
 
@@ -176,7 +179,7 @@ async function shown(owner: Participant, storyId: string, passage = 1) {
   await storage().putIfAbsent(key, IMAGE, 'image/png');
   await h.exec(
     `update story_illustration
-        set state = 'shown', object_key = $2, content_type = 'image/png', width = 1024, height = 768,
+        set state = 'shown', request_id = 'req-shown', object_key = $2, content_type = 'image/png', width = 1024, height = 768,
             byte_size = $3, image_sha256 = $4
       where id = $1`,
     [
@@ -248,7 +251,7 @@ describe('SP-217 reading the stored image', () => {
 });
 
 describe('SP-218 erasure of illustrations', () => {
-  it('erasing the story deletes shown and failed records, answers the read not_found and keeps the bytes', async () => {
+  it('SP-218 erasing the story deletes shown and failed records, answers the read not_found and queues the image and job for disposal', async () => {
     const { owner, storyId } = await story(2);
     const { illustrationId: failed } = granted(await ask(owner, storyId, 2));
     await h.exec(
@@ -265,7 +268,52 @@ describe('SP-218 erasure of illustrations', () => {
       0,
     );
     assert.deepEqual(await read(owner, storyId), { refused: 'not_found' });
+    // The bytes stay until the recovery pass works the queue, which names the image by its id.
     assert.deepEqual(await storage().get(key, 1 << 20), IMAGE);
+    const queued = await h.rows<{ id: string }>(
+      `select id from story_illustration_disposal where id = $1`,
+      [key.replace('illustrations/', '')],
+    );
+    assert.equal(queued.length, 1);
+  });
+
+  it("SP-218 SP-222 erasing queues each deleted record's image and job in the same transaction, holding nothing of the story", async () => {
+    const { owner, storyId } = await story(2);
+    const { illustrationId: submitted } = granted(await ask(owner, storyId, 2));
+    await h.exec(
+      `update story_illustration set state = 'failed', failure = 'x', request_id = 'req-1' where id = $1`,
+      [submitted],
+    );
+    const { illustrationId: unsent } = granted(await ask(owner, storyId, 1));
+    await h.exec(
+      `update story_illustration set state = 'failed', failure = 'x' where id = $1`,
+      [unsent],
+    );
+    await h.play.eraseStory(storyId);
+    const queued = await h.rows<{
+      id: string;
+      request_id: string;
+      mode: string;
+    }>(
+      `select id, request_id, mode from story_illustration_disposal
+        where id in ($1, $2)`,
+      [submitted, unsent],
+    );
+    assert.deepEqual(queued, [
+      {
+        id: submitted,
+        request_id: 'req-1',
+        mode: 'scripted',
+      },
+    ]);
+    const columns = await h.rows<{ column_name: string }>(
+      `select column_name from information_schema.columns
+        where table_name = 'story_illustration_disposal' order by column_name`,
+    );
+    assert.deepEqual(
+      columns.map((c) => c.column_name),
+      ['attempted_at', 'created_at', 'id', 'mode', 'request_id'],
+    );
   });
 
   it('a pending record stays for its job to end, which deletes it (SP-216)', async () => {
@@ -278,6 +326,67 @@ describe('SP-218 erasure of illustrations', () => {
         [storyId],
       ),
       1,
+    );
+  });
+});
+
+describe('SP-218 the order of disposal', () => {
+  it('SP-116 SP-165 SP-218 a disposal that keeps failing never holds back a newer one: the longest waiting since its last attempt goes first', async () => {
+    await h.exec('delete from story_illustration_disposal');
+    const ids = [1, 2, 3].map(
+      (n) => `00000000-0000-4000-8000-00000000010${String(n)}`,
+    );
+    for (const [i, id] of ids.entries()) {
+      await h.exec(
+        `insert into story_illustration_disposal (id, request_id, mode, created_at)
+         values ($1, $2, 'scripted', now() - make_interval(secs => $3::int))`,
+        [id, `req-${String(i)}`, 100 - i],
+      );
+    }
+    const failing = new Set(['req-0', 'req-1']);
+    const disposed: string[] = [];
+    const base = h.internals.config.illustrations;
+    assert.ok(base !== undefined);
+    const illustrations = {
+      ...base,
+      generators: {
+        scripted: {
+          ...illustrationGenerator(),
+          dispose: (requestId: string) => {
+            disposed.push(requestId);
+            return Promise.resolve(
+              failing.has(requestId)
+                ? ({ kind: 'unavailable', reason: 'http_status' } as const)
+                : ({ kind: 'disposed' } as const),
+            );
+          },
+        },
+      },
+    };
+    const pass = () =>
+      drainDisposals(
+        h.internals.config.db,
+        illustrations,
+        { rows: 2, budgetMs: DISPOSAL_BUDGET_MS },
+        new AbortController().signal,
+      );
+    const log = console.error;
+    console.error = () => undefined;
+    try {
+      await pass();
+      assert.deepEqual(disposed, ['req-0', 'req-1']);
+      await pass();
+    } finally {
+      console.error = log;
+    }
+    assert.deepEqual(disposed.slice(2), ['req-2', 'req-0']);
+    const left = await h.rows<{ id: string }>(
+      'select id from story_illustration_disposal where id = any($1) order by id',
+      [ids],
+    );
+    assert.deepEqual(
+      left.map((r) => r.id),
+      ids.slice(0, 2),
     );
   });
 });

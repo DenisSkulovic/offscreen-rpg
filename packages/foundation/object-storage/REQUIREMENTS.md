@@ -40,6 +40,10 @@ Store immutable byte objects in a private S3-compatible bucket, written once and
 - **OBJ-19** If the store's answer is inconsistent (an invalid declared length, a body shorter or longer than declared, or a body that is not bytes), the call fails with `unavailable` and returns no bytes.
 - **OBJ-20** If `maxBytes` is not an integer from 1 to the object ceiling, the call throws `RangeError` and sends no request.
 
+**Delete.** Consumer: Story Play's disposal of erased illustrations (SP-218).
+
+- **OBJ-34** `delete(key)` removes the object under the key. Deleting a key with no object also succeeds, so a repeated delete is safe. Any failure of the store fails with `unavailable`.
+
 **Cancellation and deadline.** Constrained by [bounded work](../../../docs/system/performance-and-capacity.md#required-behavior).
 
 - **OBJ-21** Each call takes an optional `AbortSignal`. If the signal is already aborted, the call fails with `unavailable` and sends nothing.
@@ -53,8 +57,8 @@ Store immutable byte objects in a private S3-compatible bucket, written once and
 
 **Test double.** Consumer: Temporal Payloads' tests, including the expiry of a referenced object (TP-17). Exported from `./testing`.
 
-- **OBJ-26** `new MemoryObjectStorage()` keeps objects in memory and meets OBJ-7, OBJ-9 to OBJ-11, OBJ-14 to OBJ-17, OBJ-20 and OBJ-21.
-- **OBJ-27** `delete(key)` removes the object under the key, so a test can expire it; a later `get` of the key fails with `missing`.
+- **OBJ-26** `new MemoryObjectStorage()` keeps objects in memory and meets OBJ-7, OBJ-9 to OBJ-11, OBJ-14 to OBJ-17, OBJ-20, OBJ-21 and OBJ-34.
+- **OBJ-27** After `delete(key)`, a `get` of the key fails with `missing`, so a test can expire an object.
 
 **Public surface.** The entries of the package's export map are the contract consumers import.
 
@@ -62,7 +66,7 @@ Store immutable byte objects in a private S3-compatible bucket, written once and
 
 ## Invariants
 
-- **OBJ-28** The storage that `createObjectStorage` returns sends only object creation and object read requests. It never overwrites, deletes or lists objects.
+- **OBJ-28** The storage that `createObjectStorage` returns sends only object creation, read and delete requests. It never overwrites or lists objects.
 - **OBJ-29** The package holds no module-level state: each storage belongs to the code that created it, and concurrent calls share nothing but their storage's settings. (inspection)
 
 ## Bounds

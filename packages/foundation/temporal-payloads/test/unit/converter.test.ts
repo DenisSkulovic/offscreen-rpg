@@ -72,6 +72,7 @@ function memoryStorage() {
         // Another writer got there first with the same bytes.
         return fault.alreadyExists ? 'already-exists' : 'written';
       }),
+    delete: () => Promise.resolve(),
     get: (key, maxBytes) =>
       Promise.resolve().then(() => {
         calls.readLimits.push(maxBytes);

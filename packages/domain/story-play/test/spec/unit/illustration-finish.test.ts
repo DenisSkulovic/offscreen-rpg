@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { createHash } from 'node:crypto';
 import { finishJob, statusOf } from '../../../src/illustrations/finish.js';
+import { drainDisposals } from '../../../src/illustrations/disposal.js';
+import { DISPOSAL_BUDGET_MS } from '../../../src/illustrations/policy.js';
+import { storyIllustrationDisposal } from '../../../src/db/tables/illustrations.js';
 import {
   ILLUSTRATION,
   NOW,
@@ -13,6 +16,7 @@ import {
   illustrationOf,
   inActivity,
   requestIdOf,
+  rowOf,
   serverOf,
   usageTables,
   writes,
@@ -289,3 +293,80 @@ it('SP-216: a failed provider job carries its charge evidence to the last Activi
 });
 
 const ATTEMPT_ID = '00000000-0000-4000-8000-000000000004';
+
+it('SP-218, SP-222: a job that fails after the story was erased queues its request id and mode, with no story data, as it deletes its record', async () => {
+  const { statements, requestId } = await finish(
+    { kind: 'failed', charge: { state: 'unresolved', effectId: 'x' } },
+    { erased: true },
+  );
+  const [queued] = writes(
+    statements,
+    'insert into',
+    'story_illustration_disposal',
+  );
+  assert.ok(queued);
+  assert.deepEqual(queued.values.slice(0, 3), [
+    ILLUSTRATION,
+    requestId,
+    'scripted',
+  ]);
+  assert.ok(!queued.text.includes('story_id'));
+  assert.equal(
+    writes(statements, 'delete from', 'story_illustration').length,
+    1,
+  );
+});
+
+it('SP-216, SP-218: a job that stored its image and then meets the erasure queues its derived key, and the drain deletes the object', async () => {
+  const generator = generatorWith();
+  const requestId = await requestIdOf(generator);
+  let checks = 0;
+  const { db, statements } = serverOf(
+    usageTables('authorized', generator),
+    (s) =>
+      s.text.includes('from text_scope')
+        ? [{ erased: (checks += 1) > 1 }]
+        : undefined,
+  );
+  const deps = depsOf(db, generator);
+  await inActivity(() =>
+    finishJob(deps, illustrationOf({ requestId, submission: 'accepted' }), {
+      kind: 'completed',
+    }),
+  );
+  // The bytes were stored before the erasure was met ...
+  assert.ok(
+    (await deps.storage.get(`illustrations/${ILLUSTRATION}`, 1_000_000))
+      .byteLength > 0,
+  );
+  const [queued] = writes(
+    statements,
+    'insert into',
+    'story_illustration_disposal',
+  );
+  assert.ok(queued);
+  assert.deepEqual(queued.values.slice(0, 3), [
+    ILLUSTRATION,
+    requestId,
+    'scripted',
+  ]);
+  // ... so the queued disposal reaches them.
+  const drained = serverOf({
+    story_illustration_disposal: [
+      rowOf(storyIllustrationDisposal, {
+        id: ILLUSTRATION,
+        request_id: requestId,
+        mode: 'scripted',
+      }),
+    ],
+  });
+  await drainDisposals(
+    drained.db,
+    deps.illustrations,
+    { rows: 5, budgetMs: DISPOSAL_BUDGET_MS },
+    new AbortController().signal,
+  );
+  await assert.rejects(
+    deps.storage.get(`illustrations/${ILLUSTRATION}`, 1_000_000),
+  );
+});

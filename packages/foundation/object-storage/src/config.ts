@@ -59,6 +59,7 @@ export function createObjectStorage(
   return {
     putIfAbsent: (...args) => storage.putIfAbsent(...args),
     get: (...args) => storage.get(...args),
+    delete: (...args) => storage.delete(...args),
     destroy: () => {
       client.destroy();
     },

@@ -2,7 +2,7 @@
 
 Requirements: [REQUIREMENTS.md](REQUIREMENTS.md). Live activation: [live illustrations](../../../work/backlog/live-illustrations/PROPOSAL.md).
 
-One text-to-image job through fal's documented queue HTTP API, or through a scripted generator with the same lifecycle. Each call is one bounded step (prepare, submit, status, result, acquire); the caller's durable workflow waits between them on timers and records every outcome. Admission, dispatch authorization and settlement belong to the caller and Usage.
+One text-to-image job through fal's documented queue HTTP API, or through a scripted generator with the same lifecycle. Each call is one bounded step (prepare, submit, status, result, acquire, cancel, dispose); the caller's durable workflow waits between them on timers and records every outcome. Admission, dispatch authorization and settlement belong to the caller and Usage.
 
 ## Source map
 
@@ -13,6 +13,7 @@ packages/ai/images/
     types.ts          # configuration, outcomes and the ImageGenerator interface
     request.ts        # prepare: bounds, the exact request bytes, the quote; id and model checks
     fal.ts            # the live generator: submit, status and result over fal's queue HTTP API
+    fal-cleanup.ts    # the live cancel and dispose requests
     http.ts           # sendOnce: one request, no redirect, deadline and bounded body
     acquire.ts        # storage-token download from fal's media host, bounded
     image-format.ts   # JPEG and PNG signature and dimension checks, digest
@@ -24,6 +25,8 @@ packages/ai/images/
 ## How it works
 
 Every call is one `fetch` through `sendOnce`: no retry, no redirect followed, a 30 s deadline and a bounded body. The submission asks the caller's permit with the exact prepared bytes first, and any end after the request may have left (a transport failure, an error status, a malformed body) is `unknown`, never retried: fal has no idempotency key. Status and result are read under the app path (`owner/alias`), as fal documents; the error response's `x-fal-request-id` and the result's `x-fal-billable-units` are kept as evidence.
+
+`cancel` is a `PUT` on the job's `cancel` URL under the app path (the full endpoint path answers 405); `dispose` is a `DELETE` on the Platform API's `requests/<id>/payloads`, and counts as `disposed` only when every `cdn_delete_results` entry has no exception. The caller retries `dispose` until it is `disposed` or `not_found`; a job still in progress is `not_finished`.
 
 fal's official client was tried first and replaced: its `queue.submit` hard-codes three retries on 429, 502, 503, 504 and transport errors that `config.retry` cannot override, and it resends to a backup host on a connection failure. Preventing that took a guard around its `fetch`; three plain requests are simpler.
 
@@ -37,7 +40,7 @@ The scripted generator encodes the submission time and the size in its request i
 
 Live generation is **disabled** until the owner grants provider-spend permission, a privacy review of sending passage text to fal is done, and the live settlement evidence of OD-3 is decided. Nothing in this package reads the environment; the Worker composition root reads it and passes a configuration.
 
-1. Create a fal API key for model calls. It is a secret: keep it in the Worker's secret store, never in a committed file, a log or the browser. An operator who resolves a held job looks it up with fal's [requests by endpoint](https://fal.ai/docs/platform-apis/v1/models/requests/by-endpoint.md) API (`models:requests:read`), and its spend in the [usage](https://fal.ai/docs/platform-apis/v1/models/usage.md) API (`billing:usage:read`); give those scopes to a separate operator key, not to the Worker's.
+1. Create a fal API key for model calls. It is a secret: keep it in the Worker's secret store, never in a committed file, a log or the browser. An operator who resolves a held job looks it up with fal's [requests by endpoint](https://fal.ai/docs/platform-apis/v1/models/requests/by-endpoint.md) API (`models:requests:read`), and its spend in the [usage](https://fal.ai/docs/platform-apis/v1/models/usage.md) API (`billing:usage:read`); give those scopes to a separate operator key, not to the Worker's. The Worker's key also needs `models:requests:write` (`dispose`) and `assets:write`, which fal requires to delete a request's payloads and CDN files.
 2. The generator asks fal for private output that expires after one hour on every request (`X-Fal-Object-Lifecycle-Preference` with `initial_acl` default `forbid`), because fal's default keeps generated files forever and publicly readable. Whether fal honors the ACL on shared model endpoints is implied by its documentation, not stated; confirm it on the first authorized live run (a second, unauthenticated read of the image URL must be refused) before enabling live generation.
 3. Configure the generator:
 

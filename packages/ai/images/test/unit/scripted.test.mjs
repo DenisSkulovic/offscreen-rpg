@@ -151,3 +151,30 @@ test('PIX-15 an unknown request id is not_found', async () => {
     kind: 'not_found',
   });
 });
+
+test('PIX-15 PIX-25 PIX-26 a scripted cancel and dispose answer cancelled and disposed by default, or as scripted', async () => {
+  const id = '764cabcf-b745-4b3e-ae38-1200304cf45b';
+  const { g } = scripted();
+  assert.deepEqual(await g.cancel(id), { kind: 'cancelled' });
+  assert.deepEqual(await g.dispose(id), { kind: 'disposed' });
+  for (const kind of ['cancel_requested', 'finished', 'not_found']) {
+    const { g: other } = scripted({ cancel: kind });
+    assert.deepEqual(await other.cancel(id), { kind });
+  }
+  for (const kind of ['not_finished', 'not_found']) {
+    const { g: other } = scripted({ dispose: kind });
+    assert.deepEqual(await other.dispose(id), { kind });
+  }
+  const { g: down } = scripted({
+    cancel: 'unavailable',
+    dispose: 'unavailable',
+  });
+  assert.deepEqual(await down.cancel(id), {
+    kind: 'unavailable',
+    reason: 'http_status',
+  });
+  assert.deepEqual(await down.dispose(id), {
+    kind: 'unavailable',
+    reason: 'http_status',
+  });
+});

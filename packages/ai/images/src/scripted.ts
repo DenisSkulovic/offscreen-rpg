@@ -4,6 +4,8 @@ import { validateImage } from './image-format.js';
 import { checkModelAndPrice, checkRequestId, prepareJob } from './request.js';
 import type {
   AcquireOutcome,
+  CancelOutcome,
+  DisposeOutcome,
   ChargeEvidence,
   ImageGenerator,
   PreparedImageJob,
@@ -169,6 +171,17 @@ function scriptedAcquire(
   return validateImage(bytes, 'image/png', expected);
 }
 
+/** The scripted answer of a cancel or dispose; a refusal carries a fixed label (PIX-16). */
+function scriptedCancel(script: Script): CancelOutcome {
+  const kind = script.cancel ?? 'cancelled';
+  return kind === 'unavailable' ? { kind, reason: 'http_status' } : { kind };
+}
+
+function scriptedDispose(script: Script): DisposeOutcome {
+  const kind = script.dispose ?? 'disposed';
+  return kind === 'unavailable' ? { kind, reason: 'http_status' } : { kind };
+}
+
 /** The scripted generator: the live lifecycle without a network (PIX-15). */
 export function createScriptedGenerator(
   config: ScriptedGeneratorConfig,
@@ -190,6 +203,14 @@ export function createScriptedGenerator(
       Promise.resolve(
         scriptedResult(script, parseId(requestId, now), requestId),
       ),
+    cancel: (requestId) => {
+      checkRequestId(requestId);
+      return Promise.resolve(scriptedCancel(script));
+    },
+    dispose: (requestId) => {
+      checkRequestId(requestId);
+      return Promise.resolve(scriptedDispose(script));
+    },
     acquire: (image, expected) =>
       Promise.resolve(scriptedAcquire(script, now, image, expected)),
   };

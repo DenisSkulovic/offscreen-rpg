@@ -4,6 +4,7 @@
 import {
   ActivityCancellationType,
   isCancellation,
+  patched,
   proxyActivities,
   sleep,
 } from '@temporalio/workflow';
@@ -100,6 +101,10 @@ const polling = proxyActivities<IllustrationActivities>({
   startToCloseTimeout: '1 minute',
   retry: { maximumAttempts: 3, initialInterval: '1 second' },
 });
+const cancelling = proxyActivities<IllustrationActivities>({
+  startToCloseTimeout: '1 minute',
+  retry: { maximumAttempts: 1 },
+});
 const finishing = proxyActivities<IllustrationActivities>({
   startToCloseTimeout: '5 minutes',
   retry: { maximumAttempts: 3, initialInterval: '2 seconds' },
@@ -131,6 +136,16 @@ export async function storyIllustrationWorkflow({
       end = status;
       break;
     }
+  }
+  if (end.kind === 'timeout' && patched('illustration-deadline-cancel')) {
+    // SP-220: a queued job is not left to run and bill; the hold stays whatever this answers.
+    await cancelling
+      .illustrationCancel({ illustrationId })
+      .catch((error: unknown) => {
+        if (isCancellation(error)) {
+          throw error;
+        }
+      });
   }
   await finishing.illustrationFinish({ illustrationId, end });
 }

@@ -8,6 +8,8 @@ import {
   type RecoveryLimits,
   type RecoveryRun,
 } from '../attempt/index.js';
+import { drainDisposals } from '../illustrations/disposal.js';
+import { DISPOSAL_BUDGET_MS } from '../illustrations/policy.js';
 import type { StoryPlayConfig } from '../commands/shared.js';
 
 const HEARTBEAT_MS = 5_000;
@@ -60,6 +62,25 @@ async function recoverIllustrations(
   }
 }
 
+/** SP-218: erased illustrations' stored images and provider jobs are deleted, oldest first up to the row limit. */
+async function disposeIllustrations(
+  deps: RecoveryActivityDeps,
+  signal: AbortSignal,
+): Promise<void> {
+  const { illustrations, db } = deps.config;
+  if (illustrations !== undefined) {
+    await drainDisposals(
+      db,
+      illustrations,
+      {
+        rows: deps.limits?.rows ?? DEFAULT_RECOVERY_LIMITS.rows,
+        budgetMs: DISPOSAL_BUDGET_MS,
+      },
+      signal,
+    );
+  }
+}
+
 export function createRecoveryActivities(
   deps: RecoveryActivityDeps,
 ): RecoveryActivities {
@@ -80,6 +101,7 @@ export function createRecoveryActivities(
             signal,
           }),
           recoverIllustrations(deps, signal),
+          disposeIllustrations(deps, signal),
         ]);
         const failed = passes.flatMap((pass) =>
           pass.status === 'rejected' ? [pass.reason as unknown] : [],

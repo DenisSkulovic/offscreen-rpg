@@ -1,4 +1,6 @@
 import { and, eq, ne, sql } from 'drizzle-orm';
+import { storyMode } from '../commands/story.js';
+import { queueDisposal } from '../illustrations/disposal.js';
 import { lockStoryRoot } from '@offscreen/stories';
 import { eraseScope } from '@offscreen/text-versioning/store';
 import type { StoryPlayConfig } from '../commands/shared.js';
@@ -16,7 +18,8 @@ const nonFinal = sql.raw(
  * so settlement stays possible.
  *
  * SP-218: the story's shown and failed illustration records, which are derived copies, are
- * deleted; the stored bytes are not. A pending one stays until its job meets the erasure, ends
+ * deleted and each one's stored image and provider job are queued for disposal in the same
+ * transaction (the recovery pass works the queue). A pending one stays until its job meets the erasure, ends
  * and deletes itself, because only that job can close its funded operation.
  */
 export async function eraseStory(
@@ -28,14 +31,24 @@ export async function eraseStory(
       return;
     }
     await eraseScope(tx, storyId);
-    await tx
+    const erased = await tx
       .delete(storyIllustration)
       .where(
         and(
           eq(storyIllustration.storyId, storyId),
           ne(storyIllustration.state, 'pending'),
         ),
-      );
+      )
+      .returning();
+    const reached = erased.flatMap(({ id, requestId }) =>
+      requestId === null ? [] : [{ id, requestId }],
+    );
+    if (reached.length > 0) {
+      const mode = await storyMode(tx, storyId);
+      for (const row of reached) {
+        await queueDisposal(tx, row, mode);
+      }
+    }
     const inStory = sql`step_id in (select id from story_step where story_id = ${storyId})`;
     await tx.execute(sql`
       update story_attempt set cancel_requested_at = now(), updated_at = now()

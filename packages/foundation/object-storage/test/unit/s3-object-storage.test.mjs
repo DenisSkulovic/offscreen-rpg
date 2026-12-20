@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
 import test from 'node:test';
-import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  PutObjectCommand,
+} from '@aws-sdk/client-s3';
 import * as root from '../../dist/index.js';
 import { S3ObjectStorage } from '../../dist/s3-object-storage.js';
 
@@ -51,6 +55,10 @@ function memory() {
             Body: Readable.from([body.subarray(0, 2), body.subarray(2)]),
             ContentLength: body.length,
           };
+        }
+        if (command instanceof DeleteObjectCommand) {
+          objects.delete(key);
+          return {};
         }
         throw new Error(`unexpected ${command.constructor.name}`);
       },
@@ -332,13 +340,14 @@ test('OBJ-25 a failure carries its code as message and the underlying error as c
   assert.equal(oversize.cause, undefined);
 });
 
-test('OBJ-28 only object creation and object read requests are sent', async () => {
+test('OBJ-28 only object creation, read and delete requests are sent', async () => {
   const m = memory();
   const s = new S3ObjectStorage({ client: m.client, bucket: 'bucket' });
   await s.putIfAbsent('a', Buffer.from('1'), 'text/plain');
   await s.putIfAbsent('a', Buffer.from('2'), 'text/plain');
   await s.get('a', 4);
   await s.get('b', 4).catch(() => undefined);
+  await s.delete('a');
   assert.deepEqual(
     m.commands.map((c) => [c.constructor.name, c.input.IfNoneMatch]),
     [
@@ -346,7 +355,59 @@ test('OBJ-28 only object creation and object read requests are sent', async () =
       ['PutObjectCommand', '*'],
       ['GetObjectCommand', undefined],
       ['GetObjectCommand', undefined],
+      ['DeleteObjectCommand', undefined],
     ],
+  );
+});
+
+test('OBJ-34 delete removes the object once, and a key with no object also succeeds', async () => {
+  const m = memory();
+  const s = new S3ObjectStorage({
+    client: m.client,
+    bucket: 'bucket',
+    prefix: 'p',
+  });
+  await s.putIfAbsent('a', Buffer.from('1'), 'text/plain');
+  await s.delete('a');
+  await s.delete('a');
+  await assert.rejects(() => s.get('a', 4), code('missing'));
+  const sent = m.commands.filter((c) => c instanceof DeleteObjectCommand);
+  assert.equal(sent.length, 2);
+  assert.deepEqual(sent[0].input, { Bucket: 'bucket', Key: 'p/a' });
+});
+
+test('OBJ-34 a failed or aborted delete is unavailable after one attempt; an invalid key sends nothing', async () => {
+  const sends = [];
+  const s = new S3ObjectStorage({
+    bucket: 'bucket',
+    client: {
+      send: async (command) => {
+        sends.push(command);
+        throw failure('InternalError', 500);
+      },
+    },
+  });
+  await assert.rejects(() => s.delete('a'), code('unavailable'));
+  assert.equal(sends.length, 1);
+  await assert.rejects(() => s.delete('../a'), code('invalid-key'));
+  await assert.rejects(
+    () => s.delete('a', AbortSignal.abort()),
+    code('unavailable'),
+  );
+  assert.equal(sends.length, 1);
+  const controller = new AbortController();
+  const late = new S3ObjectStorage({
+    bucket: 'bucket',
+    client: {
+      send: async () => {
+        controller.abort();
+        return {};
+      },
+    },
+  });
+  await assert.rejects(
+    () => late.delete('a', controller.signal),
+    code('unavailable'),
   );
 });
 

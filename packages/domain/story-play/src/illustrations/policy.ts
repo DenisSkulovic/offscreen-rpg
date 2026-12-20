@@ -18,3 +18,10 @@ export function illustrationQuote(generator: ImageGenerator): bigint {
 /** The execution and the Workflow id one job runs under: stable across Workflow runs, because a job is never resent. */
 export const executionOf = (illustrationId: string): string =>
   `illustration/${illustrationId}`;
+
+/** Where a job's image is stored: one key per illustration, so a repeat finds its own bytes (SP-216). */
+export const objectKeyOf = (illustrationId: string): string =>
+  `illustrations/${illustrationId}`;
+
+/** SP-218: the most of one recovery pass that disposal of erased illustrations may take. */
+export const DISPOSAL_BUDGET_MS = 30_000;

@@ -8,7 +8,7 @@ import {
   type PutIfAbsentResult,
 } from './object-storage.js';
 
-/** Test double: the object storage contract in memory, plus `delete` so a test can expire an object. */
+/** Test double: the object storage contract in memory, so a test can also expire an object with `delete`. */
 export class MemoryObjectStorage implements ObjectStorage {
   private readonly objects = new Map<string, Uint8Array>();
 
@@ -51,8 +51,11 @@ export class MemoryObjectStorage implements ObjectStorage {
     });
   }
 
-  delete(key: string) {
-    assertObjectKey(key);
-    this.objects.delete(key);
+  delete(key: string, signal?: AbortSignal): Promise<void> {
+    return Promise.resolve().then(() => {
+      assertObjectKey(key);
+      assertNotAborted(signal);
+      this.objects.delete(key);
+    });
   }
 }

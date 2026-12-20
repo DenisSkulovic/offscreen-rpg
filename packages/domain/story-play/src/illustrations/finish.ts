@@ -14,7 +14,7 @@ import {
 } from '@offscreen/usage/composition';
 import { createHash } from 'node:crypto';
 import { storyIllustration } from '../db/tables/illustrations.js';
-import { ILLUSTRATION_SIZE, executionOf } from './policy.js';
+import { ILLUSTRATION_SIZE, executionOf, objectKeyOf } from './policy.js';
 import {
   announce,
   attemptOf,
@@ -155,7 +155,7 @@ async function store(
     return `image_${acquired.kind}`;
   }
   const { storage } = deps.illustrations;
-  const objectKey = `illustrations/${row.id}`;
+  const objectKey = objectKeyOf(row.id);
   const put = await storage.putIfAbsent(
     objectKey,
     acquired.bytes,
@@ -254,6 +254,20 @@ async function storeAndPublish(
   }
   const stored = await store(deps, row, signal, acquire);
   return typeof stored === 'string' ? stored : publish(deps, row, stored);
+}
+
+/** SP-220: a submitted job unfinished at its deadline is asked to stop; one attempt, whatever it answers. */
+export async function cancelJob(
+  deps: IllustrationActivityDeps,
+  row: IllustrationRow,
+): Promise<void> {
+  if (row.requestId !== null) {
+    await (
+      await generatorOf(deps, row)
+    )?.cancel(row.requestId, {
+      signal: Context.current().cancellationSignal,
+    });
+  }
 }
 
 /** Settles the job, then stores and publishes the image or fails the illustration. */

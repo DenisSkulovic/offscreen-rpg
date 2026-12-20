@@ -114,3 +114,11 @@ test('OBJ-8 storages with different prefixes on one bucket do not read each othe
   );
   assert.equal(text(await a.get('k', 8)), 'a');
 });
+
+test('OBJ-34 a deleted object is missing, and deleting an absent key succeeds', async () => {
+  const s = storage();
+  await s.putIfAbsent('gone/a', Buffer.from('alpha'), 'text/plain');
+  await s.delete('gone/a');
+  await s.delete('gone/a');
+  await assert.rejects(() => s.get('gone/a', 5), { code: 'missing' });
+});

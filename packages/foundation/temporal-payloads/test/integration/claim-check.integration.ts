@@ -35,6 +35,7 @@ test('TP-10 TP-13 TP-17 a 600 KiB payload round-trips with only a reference in h
       unreadable
         ? Promise.reject(new ObjectStorageError('unavailable'))
         : memory.get(...args),
+    delete: (...args) => memory.delete(...args),
   };
   const dataConverter = createDataConverter({
     keyRing: new KeyRing({ current: { id: 'a', key: randomBytes(32) } }),
@@ -118,7 +119,7 @@ test('TP-10 TP-13 TP-17 a 600 KiB payload round-trips with only a reference in h
     // Objects aged out by a lifecycle rule make the closed history undecodable.
     assert.ok(stored.size > 0);
     for (const key of stored) {
-      memory.delete(key);
+      await memory.delete(key);
     }
     await assert.rejects(replay(history));
   } finally {

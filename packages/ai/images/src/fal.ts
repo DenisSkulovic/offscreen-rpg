@@ -1,5 +1,6 @@
 import { acquireLive } from './acquire.js';
-import { parseJson, sendOnce, type Sent } from './http.js';
+import { isRecord, parseJson, sendOnce, type Sent } from './http.js';
+import { requestCancel, requestDispose } from './fal-cleanup.js';
 import {
   checkModelAndPrice,
   checkRequestId,
@@ -37,10 +38,6 @@ const SUBMIT_HEADERS = {
     initial_acl: { default: 'forbid' },
   }),
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function positiveInteger(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0
@@ -97,11 +94,12 @@ function parseImage(
   return { image, flagged: Array.isArray(flags) && flags[0] === true };
 }
 
-interface Wire {
+export interface Wire {
   readonly base: typeof fetch;
   readonly authorization: { readonly authorization: string };
   readonly model: string;
   readonly requests: string;
+  readonly maxBytes: number;
 }
 
 function read(wire: Wire, url: string, signal: AbortSignal | undefined) {
@@ -239,6 +237,7 @@ export function createFalGenerator(config: FalGeneratorConfig): ImageGenerator {
     base,
     authorization: { authorization: `Key ${credentials}` },
     model,
+    maxBytes: RESPONSE_MAX_BYTES,
     requests: `${QUEUE}/${model.split('/').slice(0, 2).join('/')}/requests`,
   };
 
@@ -251,6 +250,10 @@ export function createFalGenerator(config: FalGeneratorConfig): ImageGenerator {
       requestStatus(wire, requestId, options),
     result: (requestId, options = {}) =>
       requestResult(wire, requestId, options),
+    cancel: (requestId, options = {}) =>
+      requestCancel(wire, requestId, options),
+    dispose: (requestId, options = {}) =>
+      requestDispose(wire, requestId, options),
     acquire: (image, expected, options) =>
       acquireLive({ base, credentials }, image, expected, options),
   };
