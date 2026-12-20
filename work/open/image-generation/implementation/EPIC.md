@@ -1,6 +1,6 @@
 # ILL-E1 | Participant-requested passage illustrations
 
-**State:** In progress
+**State:** In verification
 
 Builds [ILL-D01](../PROPOSAL.md): an asynchronous, funded fal image job that illustrates one published passage, provider-free in development and tests, with live generation disabled.
 
@@ -26,4 +26,10 @@ Builds [ILL-D01](../PROPOSAL.md): an asynchronous, funded fal image job that ill
 
 ## Acceptance and remaining obligations
 
-Recorded here as each issue joins. Nothing is accepted yet.
+All four issues are joined on `implementation/image-generation` (pushed 2026-12-20, pre-push 137/137 tasks, 3 min 48 s). Not accepted by the owner.
+
+- **Evidence.** Scripted browser journey `apps/web/e2e/first-story/illustration.spec.ts` PASS on a disposable stack (offer with maximum, pending, image shown while reading and choosing continue; owner 200, anonymous 401, other user 404). Story Play illustration durable 16/16, illustration, erasure and late-work integration 29/29, unit 52/52; images 58/58; API and Worker focused tests PASS; web story-play 38 pass. Built-result review: changes requested (2 High), fixed, focused confirmation approved with no Critical or High open.
+- **Before main.** USG-D02-E1 must land first: this branch carries Usage's migration locally as `0028_usage_metering` (its SQL unchanged) and the illustration migration as `0029`; when Usage lands, main is merged here and `0029` is regenerated on top of whatever number Usage takes. Owner acceptance of the scripted journey.
+- **Open owner question.** Whether a requester removed from the story before publication still bears the illustration's cost (as built: yes; [proposal](../PROPOSAL.md)).
+- **Live-activation blockers (OD-3, OD-4).** Supplier-reported settlement evidence; deletion of stored bytes; fal-side privacy qualification, including whether `initial_acl` is honored on the shared endpoint (one authorized live call); explicit spend permission.
+- **Residual Medium and Low findings (not blocking).** No test removes a member between authorization and send; a timed-out job can overrun its deadline by one polling interval; `failIn` re-takes a lock its callers hold; `generatorOf` opens a transaction per call; development databases that ran the Usage branch's local `0025` need a reset.
