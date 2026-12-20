@@ -43,6 +43,8 @@ export async function provisionDurable(
 ): Promise<DurableHarness> {
   // A command's start does nothing here (the case starts its attempt with `execute`, or leaves
   // it to recovery); a start made during a recovery pass is the real one.
+  // Checked before anything is provisioned: a failed setup must leave no database or pool open.
+  const cli = cliPath();
   let recovering = false;
   let realStart: (attemptId: string) => Promise<void> = () => Promise.resolve();
   const h = await provision({
@@ -59,10 +61,13 @@ export async function provisionDurable(
   });
   const env = await TestWorkflowEnvironment.createLocal({
     server: {
-      executable: { type: 'existing-path', path: cliPath() },
+      executable: { type: 'existing-path', path: cli },
       ip: '127.0.0.1',
       ui: false,
     },
+  }).catch(async (error: unknown) => {
+    await h.cleanup();
+    throw error;
   });
   const namespace: string = env.namespace ?? 'default';
   const { config } = h.internals;
