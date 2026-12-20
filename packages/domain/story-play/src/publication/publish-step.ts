@@ -5,6 +5,7 @@ import {
   deliverability,
   financeTransaction,
 } from '@offscreen/usage/composition';
+import { StoryErased, storyErased } from '../text.js';
 import { mayPlay } from '../commands/story.js';
 import type { StoryPlayConfig, Tx } from '../commands/shared.js';
 import { storyAttempt, storyStep } from '../db/tables/progression.js';
@@ -96,6 +97,10 @@ async function fence(run: Run, row: StepRow): Promise<void> {
 async function deliver(run: Run, row: StepRow): Promise<PublishOutcome> {
   const { tx, fin, config, execution, texts } = run;
   const { attempt } = row;
+  if (await storyErased(tx, row.step.storyId)) {
+    // Checked under the story lock: nothing is written for an erased story (SP-204).
+    throw new Cancelled();
+  }
   const ready = await deliverability(tx, fin, {
     operationId: attempt.operationId,
   });
@@ -196,7 +201,7 @@ export async function publishStep(
       throw new Error(`publication not committed: ${result.status}`);
     }
   } catch (error) {
-    if (error instanceof Cancelled) {
+    if (error instanceof Cancelled || error instanceof StoryErased) {
       return { state: 'cancelled' };
     }
     throw error;

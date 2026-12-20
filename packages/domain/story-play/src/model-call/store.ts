@@ -2,7 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
 import { lockStoryRoot } from '@offscreen/stories';
 import type { FinanceResult } from '@offscreen/usage/composition';
-import { putText, prepareText } from '../text.js';
+import { assertStoryLive, putText, prepareText } from '../text.js';
 import { storyModelCall } from '../db/tables/records.js';
 import {
   keyOf,
@@ -41,6 +41,7 @@ export async function record(deps: ModelCallDeps, input: ModelCallInput) {
   const prepared = await prepareText(input.inputText);
   await deps.db.transaction(async (tx) => {
     await lockStoryRoot(tx, input.storyId);
+    await assertStoryLive(tx, input.storyId);
     const inputTextId = await putText(tx, input.storyId, prepared);
     await tx
       .insert(storyModelCall)

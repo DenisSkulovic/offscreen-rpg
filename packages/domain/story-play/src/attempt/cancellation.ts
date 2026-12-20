@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import type { Db } from '@offscreen/db';
+import type { Db, Tx } from '@offscreen/db';
 import { mayPlay } from '../commands/story.js';
 import { storyAttempt } from '../db/tables/progression.js';
 import type { AttemptContext } from './context.js';
@@ -26,4 +26,16 @@ export async function cancelRequested(
     mayPlay(tx, { userId: context.actorId }, context.storyId),
   );
   return !playing;
+}
+
+/** Whether erasure recorded a cancellation request on the attempt; read in the caller's transaction. */
+export async function cancelRequestedUnderLock(
+  tx: Tx,
+  attemptId: string,
+): Promise<boolean> {
+  const [row] = await tx
+    .select({ requested: storyAttempt.cancelRequestedAt })
+    .from(storyAttempt)
+    .where(eq(storyAttempt.id, attemptId));
+  return (row?.requested ?? null) !== null;
 }
