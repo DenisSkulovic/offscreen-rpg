@@ -60,21 +60,23 @@ function jpegSize(
   return undefined;
 }
 
+function mediaType(declared: string | null): string {
+  return declared?.split(';')[0]?.trim().toLowerCase() ?? '';
+}
+
 /** PIX-14: type, signature and dimensions must all agree before an image counts as acquired. */
 export function validateImage(
   bytes: Uint8Array,
   declaredType: string | null,
   expected: { readonly width: number; readonly height: number },
 ): AcquireOutcome {
-  const type = declaredType?.split(';')[0]?.trim().toLowerCase() ?? '';
+  const type = mediaType(declaredType);
   if (!TYPES.has(type)) {
     return { kind: 'invalid', reason: 'type' };
   }
   const png = type === 'image/png';
-  const signed = png
-    ? startsWith(bytes, PNG_SIGNATURE)
-    : startsWith(bytes, [0xff, 0xd8, 0xff]);
-  if (!signed) {
+  const signature = png ? PNG_SIGNATURE : [0xff, 0xd8, 0xff];
+  if (!startsWith(bytes, signature)) {
     return { kind: 'invalid', reason: 'signature' };
   }
   const size = png ? pngSize(bytes) : jpegSize(bytes);

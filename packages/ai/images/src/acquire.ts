@@ -64,8 +64,7 @@ async function readToken(
  * bounded and validated.
  */
 export async function acquireLive(
-  base: typeof fetch,
-  credentials: string,
+  live: { readonly base: typeof fetch; readonly credentials: string },
   image: ProviderImage,
   expected: { readonly width: number; readonly height: number },
   options: CallOptions = {},
@@ -74,7 +73,8 @@ export async function acquireLive(
   if (url === undefined) {
     return { kind: 'refused' };
   }
-  const token = await readToken(base, credentials, options.signal);
+  const { base } = live;
+  const token = await readToken(base, live.credentials, options.signal);
   if (token === undefined) {
     return { kind: 'unavailable', reason: 'http_status' };
   }

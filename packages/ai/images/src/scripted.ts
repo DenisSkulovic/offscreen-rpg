@@ -3,11 +3,15 @@ import { crc32, deflateSync } from 'node:zlib';
 import { validateImage } from './image-format.js';
 import { checkModelAndPrice, checkRequestId, prepareJob } from './request.js';
 import type {
+  AcquireOutcome,
   ChargeEvidence,
   ImageGenerator,
+  PreparedImageJob,
+  ProviderImage,
   ResultOutcome,
   ScriptedGeneratorConfig,
   StatusOutcome,
+  SubmitOutcome,
 } from './types.js';
 
 const SCRIPTED_URL = 'scripted://image/';
@@ -68,6 +72,136 @@ function checkScript(config: ScriptedGeneratorConfig): void {
   }
 }
 
+interface ScriptedJob {
+  readonly elapsed: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+type Script = ScriptedGeneratorConfig['script'];
+
+function parseId(
+  requestId: string,
+  now: () => number,
+): ScriptedJob | undefined {
+  checkRequestId(requestId);
+  const match = SCRIPTED_ID.exec(requestId);
+  if (match === null) {
+    return undefined;
+  }
+  const [, at, width, height] = match;
+  return {
+    elapsed: now() - Number(at),
+    width: Number(width),
+    height: Number(height),
+  };
+}
+
+function exact(requestId: string, costUsd: string): ChargeEvidence {
+  return { state: 'exact', costUsd, effectId: requestId };
+}
+
+function scriptedSubmit(
+  script: Script,
+  now: () => number,
+  job: PreparedImageJob,
+  { permit, signal }: Parameters<ImageGenerator['submit']>[1],
+): Promise<SubmitOutcome> {
+  if (signal?.aborted === true) {
+    return Promise.resolve({ kind: 'not_sent', reason: 'aborted' });
+  }
+  const allowed: unknown = permit(job.body);
+  if (allowed !== true) {
+    return Promise.resolve({ kind: 'not_sent', reason: 'permit_refused' });
+  }
+  const requestId = `scripted-${String(now())}-${String(job.width)}x${String(job.height)}-${randomUUID()}`;
+  if (script.submit === 'lost') {
+    return Promise.resolve({ kind: 'unknown', reason: 'transport' });
+  }
+  if (script.submit === 'lost_with_id') {
+    return Promise.resolve({
+      kind: 'unknown',
+      reason: 'http_status',
+      requestId,
+    });
+  }
+  return Promise.resolve({ kind: 'accepted', requestId });
+}
+
+function scriptedStatus(
+  script: Script,
+  job: ScriptedJob | undefined,
+  requestId: string,
+): StatusOutcome {
+  if (job === undefined) {
+    return { kind: 'not_found' };
+  }
+  if (job.elapsed < script.delayMs / 2) {
+    return { kind: 'queued' };
+  }
+  if (job.elapsed < script.delayMs) {
+    return { kind: 'running' };
+  }
+  return script.result === 'failure'
+    ? {
+        kind: 'failed',
+        errorType: 'scripted_failure',
+        charge: exact(requestId, '0'),
+      }
+    : { kind: 'completed' };
+}
+
+function scriptedResult(
+  script: Script,
+  job: ScriptedJob | undefined,
+  requestId: string,
+): ResultOutcome {
+  if (job === undefined || script.result === 'expired') {
+    return { kind: 'expired' };
+  }
+  if (job.elapsed < script.delayMs || script.result === 'failure') {
+    return { kind: 'unavailable', reason: 'http_status' };
+  }
+  const charge = exact(requestId, script.costUsd);
+  if (script.result === 'invalid') {
+    return { kind: 'invalid', charge };
+  }
+  return {
+    kind: 'succeeded',
+    image: {
+      url: `${SCRIPTED_URL}${requestId}`,
+      contentType: 'image/png',
+      width: job.width,
+      height: job.height,
+    },
+    flagged: script.result === 'flagged',
+    charge,
+  };
+}
+
+function scriptedAcquire(
+  script: Script,
+  now: () => number,
+  image: ProviderImage,
+  expected: { readonly width: number; readonly height: number },
+): AcquireOutcome {
+  const requestId = image.url.startsWith(SCRIPTED_URL)
+    ? image.url.slice(SCRIPTED_URL.length)
+    : '';
+  const job = SCRIPTED_ID.test(requestId) ? parseId(requestId, now) : undefined;
+  if (job === undefined) {
+    return { kind: 'refused' };
+  }
+  if (script.image === 'expired') {
+    return { kind: 'expired' };
+  }
+  const bytes =
+    script.image === 'valid'
+      ? greyPng(job.width, job.height)
+      : new Uint8Array([1, 2, 3]);
+  return validateImage(bytes, 'image/png', expected);
+}
+
 /** The scripted generator: the live lifecycle without a network (PIX-15). */
 export function createScriptedGenerator(
   config: ScriptedGeneratorConfig,
@@ -77,124 +211,20 @@ export function createScriptedGenerator(
   const { script, model, unitPriceMicrousd } = config;
   const now = config.clock ?? Date.now;
 
-  const parse = (requestId: string) => {
-    checkRequestId(requestId);
-    const match = SCRIPTED_ID.exec(requestId);
-    if (match === null) {
-      return undefined;
-    }
-    const [, at, width, height] = match;
-    return {
-      elapsed: now() - Number(at),
-      width: Number(width),
-      height: Number(height),
-    };
-  };
-  const exact = (requestId: string, costUsd: string): ChargeEvidence => ({
-    state: 'exact',
-    costUsd,
-    effectId: requestId,
-  });
-
   return {
     supplier: 'scripted',
     model,
     prepare: (request) => prepareJob(request, unitPriceMicrousd),
-
-    submit(job, { permit, signal }) {
-      if (signal?.aborted === true) {
-        return Promise.resolve({
-          kind: 'not_sent',
-          reason: 'aborted',
-        } as const);
-      }
-      const allowed: unknown = permit(job.body);
-      if (allowed !== true) {
-        return Promise.resolve({
-          kind: 'not_sent',
-          reason: 'permit_refused',
-        } as const);
-      }
-      const requestId = `scripted-${String(now())}-${String(job.width)}x${String(job.height)}-${randomUUID()}`;
-      if (script.submit === 'lost') {
-        return Promise.resolve({
-          kind: 'unknown',
-          reason: 'transport',
-        } as const);
-      }
-      if (script.submit === 'lost_with_id') {
-        return Promise.resolve({
-          kind: 'unknown',
-          reason: 'http_status',
-          requestId,
-        } as const);
-      }
-      return Promise.resolve({ kind: 'accepted', requestId } as const);
-    },
-
-    status(requestId): Promise<StatusOutcome> {
-      const job = parse(requestId);
-      if (job === undefined) {
-        return Promise.resolve({ kind: 'not_found' });
-      }
-      if (job.elapsed < script.delayMs / 2) {
-        return Promise.resolve({ kind: 'queued' });
-      }
-      if (job.elapsed < script.delayMs) {
-        return Promise.resolve({ kind: 'running' });
-      }
-      return Promise.resolve(
-        script.result === 'failure'
-          ? {
-              kind: 'failed',
-              errorType: 'scripted_failure',
-              charge: exact(requestId, '0'),
-            }
-          : { kind: 'completed' },
-      );
-    },
-
-    result(requestId): Promise<ResultOutcome> {
-      const job = parse(requestId);
-      if (job === undefined || script.result === 'expired') {
-        return Promise.resolve({ kind: 'expired' });
-      }
-      if (job.elapsed < script.delayMs || script.result === 'failure') {
-        return Promise.resolve({ kind: 'unavailable', reason: 'http_status' });
-      }
-      const charge = exact(requestId, script.costUsd);
-      if (script.result === 'invalid') {
-        return Promise.resolve({ kind: 'invalid', charge });
-      }
-      return Promise.resolve({
-        kind: 'succeeded',
-        image: {
-          url: `${SCRIPTED_URL}${requestId}`,
-          contentType: 'image/png',
-          width: job.width,
-          height: job.height,
-        },
-        flagged: script.result === 'flagged',
-        charge,
-      });
-    },
-
-    acquire(image, expected) {
-      const requestId = image.url.startsWith(SCRIPTED_URL)
-        ? image.url.slice(SCRIPTED_URL.length)
-        : '';
-      const job = SCRIPTED_ID.test(requestId) ? parse(requestId) : undefined;
-      if (job === undefined) {
-        return Promise.resolve({ kind: 'refused' } as const);
-      }
-      if (script.image === 'expired') {
-        return Promise.resolve({ kind: 'expired' } as const);
-      }
-      const bytes =
-        script.image === 'valid'
-          ? greyPng(job.width, job.height)
-          : new Uint8Array([1, 2, 3]);
-      return Promise.resolve(validateImage(bytes, 'image/png', expected));
-    },
+    submit: (job, options) => scriptedSubmit(script, now, job, options),
+    status: (requestId) =>
+      Promise.resolve(
+        scriptedStatus(script, parseId(requestId, now), requestId),
+      ),
+    result: (requestId) =>
+      Promise.resolve(
+        scriptedResult(script, parseId(requestId, now), requestId),
+      ),
+    acquire: (image, expected) =>
+      Promise.resolve(scriptedAcquire(script, now, image, expected)),
   };
 }
