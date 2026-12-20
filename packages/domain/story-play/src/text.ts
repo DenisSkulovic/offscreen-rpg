@@ -7,7 +7,7 @@ import {
   type PreparedText,
 } from '@offscreen/text-versioning/store';
 
-export { prepareText, scopeErased as storyErased, type PreparedText };
+export { prepareText, type PreparedText };
 
 /** The story was erased: work that meets it stores nothing and is cancelled (SP-204). */
 export class StoryErased extends Error {

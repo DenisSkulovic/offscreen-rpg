@@ -8,7 +8,13 @@ import {
 import { readCaptureForAdmission } from '@offscreen/stories';
 import type { Db, Executor } from '@offscreen/db';
 import type { StoryPlayConfig, Tx } from '../commands/shared.js';
-import { putText, readTexts, prepareText, type PreparedText } from '../text.js';
+import {
+  putText,
+  readTexts,
+  prepareText,
+  StoryErased,
+  type PreparedText,
+} from '../text.js';
 import {
   storyAttempt,
   storyPassage,
@@ -47,6 +53,9 @@ async function workspaceText(
     rev?.textId == null
       ? undefined
       : (await readTexts(tx, storyId, [rev.textId])).get(rev.textId);
+  if (text?.state === 'erased') {
+    throw new StoryErased(storyId);
+  }
   if (text?.state !== 'present') {
     throw new Error(`sealed proposal file ${path} is not readable`);
   }
