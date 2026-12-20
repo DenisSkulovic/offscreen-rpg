@@ -65,14 +65,14 @@ Establish who is making a request: a stable local user behind a verified, databa
 
 **Identity reads for administration.** For `@offscreen/admin`, which authorizes its caller first, and the offline local administration setup (`infra/development/admin-setup.mjs`).
 
-- **AN-31** `readAdminAccounts(db, userIds)` returns the user id, display name and creation time of exactly the existing users among `userIds`. Unknown ids are omitted, and an empty list returns an empty result without reading the store.
-- **AN-32** `readAdminAccount(db, userId)` returns that user's record, or `undefined` when no user has that id.
-- **AN-33** `findLocalAdminUserIdByEmail(db, email)` returns the id of the user whose email is exactly `email`, or `undefined` when none matches.
+- **AN-31** `readUserSummariesForAdmin(db, userIds)` returns the user id, display name and creation time of exactly the existing users among `userIds`. Unknown ids are omitted, and an empty list returns an empty result without reading the store.
+- **AN-32** `readUserSummaryForAdmin(db, userId)` returns that user's record, or `undefined` when no user has that id.
+- **AN-33** `findUserIdByEmailForAdminSetup(db, email)` returns the id of the user whose email is exactly `email`, or `undefined` when none matches.
 - **AN-34** If the store fails, each of these reads rejects with the store's error.
 
 **Public surface.** The declared exports of `package.json`; a runtime name not listed here is not exported.
 
-- **AN-58** `@offscreen/authn` exports at runtime exactly `APIError`, `OWNER_TAG_HEADER`, `authOptions`, `checkOwnerTag`, `createAuth`, `deriveOwnerTag`, `deriveOwnerTagKey`, `findLocalAdminUserIdByEmail`, `parseCookies`, `readAdminAccount`, `readAdminAccounts`, `readAuthConfig`, `resolveSession` and `toNodeHandler`.
+- **AN-58** `@offscreen/authn` exports at runtime exactly `APIError`, `OWNER_TAG_HEADER`, `authOptions`, `checkOwnerTag`, `createAuth`, `deriveOwnerTag`, `deriveOwnerTagKey`, `findUserIdByEmailForAdminSetup`, `parseCookies`, `readAuthConfig`, `readUserSummariesForAdmin`, `readUserSummaryForAdmin`, `resolveSession` and `toNodeHandler`.
 - **AN-59** `@offscreen/authn/schemas` exports at runtime exactly `OWNER_TAG_PATTERN` and `currentUserSchema`.
 - **AN-60** `@offscreen/authn/db` exports at runtime exactly the tables `account`, `rateLimit`, `session`, `user` and `verification` and the relations `accountRelations`, `sessionRelations` and `userRelations`.
 

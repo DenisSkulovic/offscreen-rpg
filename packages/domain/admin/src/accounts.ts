@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { readAdminAccount, readAdminAccounts } from '@offscreen/authn';
+import {
+  readUserSummaryForAdmin,
+  readUserSummariesForAdmin,
+} from '@offscreen/authn';
 import {
   checkTarget,
   ENTER_CONTROL,
@@ -58,7 +61,7 @@ export async function listAccounts(
   );
   const accounts = await inStep(
     'account-lookup',
-    readAdminAccounts(
+    readUserSummariesForAdmin(
       db,
       [...summaryGrants.keys()].filter((userId) => userId !== null),
     ),
@@ -114,7 +117,7 @@ export async function readAccount(
   }
   const account = await inStep(
     'account-lookup',
-    readAdminAccount(db, targetUserId),
+    readUserSummaryForAdmin(db, targetUserId),
   );
   if (!account) {
     return refuseTarget(dependencies, caller, action, allowed.shell);

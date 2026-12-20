@@ -21,7 +21,7 @@ const drizzleOf = (db: AuthDatabase) => {
   return db;
 };
 
-export type AdminAccountRecord = Readonly<{
+export type UserSummaryForAdmin = Readonly<{
   userId: string;
   name: string;
   createdAt: string;
@@ -37,17 +37,17 @@ const toRecord = (row: {
   id: string;
   name: string;
   createdAt: Date;
-}): AdminAccountRecord => ({
+}): UserSummaryForAdmin => ({
   userId: row.id,
   name: row.name,
   createdAt: row.createdAt.toISOString(),
 });
 
 /** Only the listed users. Unknown IDs are left out; no IDs means no query. */
-export async function readAdminAccounts(
+export async function readUserSummariesForAdmin(
   db: AuthDatabase,
   userIds: readonly string[],
-): Promise<AdminAccountRecord[]> {
+): Promise<UserSummaryForAdmin[]> {
   if (userIds.length === 0) {
     return [];
   }
@@ -58,10 +58,10 @@ export async function readAdminAccounts(
   return rows.map(toRecord);
 }
 
-export async function readAdminAccount(
+export async function readUserSummaryForAdmin(
   db: AuthDatabase,
   userId: string,
-): Promise<AdminAccountRecord | undefined> {
+): Promise<UserSummaryForAdmin | undefined> {
   const [row] = await drizzleOf(db)
     .select(accountColumns)
     .from(user)
@@ -73,7 +73,7 @@ export async function readAdminAccount(
  * For the offline local setup command only: the ID of the one user signed up with
  * exactly this email.
  */
-export async function findLocalAdminUserIdByEmail(
+export async function findUserIdByEmailForAdminSetup(
   db: AuthDatabase,
   email: string,
 ): Promise<string | undefined> {

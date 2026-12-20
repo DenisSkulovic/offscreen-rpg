@@ -22,8 +22,8 @@ Server-side authentication: one native Better Auth instance (GitHub sign-in, dat
 | -------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | `@offscreen/authn`         | `createAuth`, `readAuthConfig`, `resolveSession`                 | API bootstrap and `AuthGuard`                                                                     |
 |                            | `OWNER_TAG_HEADER`, `checkOwnerTag`                              | API `OwnerTagGuard`                                                                               |
-|                            | `readAdminAccounts`, `readAdminAccount`                          | `@offscreen/admin`                                                                                |
-|                            | `findLocalAdminUserIdByEmail`                                    | `infra/development/admin-setup.mjs`                                                               |
+|                            | `readUserSummariesForAdmin`, `readUserSummaryForAdmin`                          | `@offscreen/admin`                                                                                |
+|                            | `findUserIdByEmailForAdminSetup`                                    | `infra/development/admin-setup.mjs`                                                               |
 |                            | `toNodeHandler`, `parseCookies` from Better Auth                 | API HTTP host, which imports Better Auth only through this package (one SDK copy)                 |
 |                            | `authOptions`, `deriveOwnerTag`, `deriveOwnerTagKey`, `APIError` | Tests and test fixtures only (API tests, `apps/web/e2e`, `infra/development/local-admin.e2e.mjs`) |
 | `@offscreen/authn/schemas` | `currentUserSchema`, `CurrentUser`                               | API, the `apps/web` server session read, `@offscreen/authn-web`                                   |

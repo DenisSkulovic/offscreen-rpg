@@ -7,7 +7,7 @@ import { drizzle } from 'drizzle-orm/pg-proxy';
 import {
   deriveOwnerTag,
   deriveOwnerTagKey,
-  readAdminAccounts,
+  readUserSummariesForAdmin,
   resolveSession,
 } from '../src/index.js';
 import { currentUserSchema } from '../src/schemas.js';
@@ -68,7 +68,7 @@ test('AN-22 the projection is exactly id, name, email and tag', async () => {
 
 test('AN-31 an empty id list returns nothing without reading the store', async () => {
   const store = drizzle(() => Promise.reject(new Error('the store was read')));
-  assert.deepEqual(await readAdminAccounts(store, []), []);
+  assert.deepEqual(await readUserSummariesForAdmin(store, []), []);
 });
 
 // (not built) Display settings: the projection carries them, and Authn stores and updates them.

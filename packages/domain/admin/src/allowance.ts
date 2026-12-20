@@ -1,4 +1,4 @@
-import { readAdminAccount } from '@offscreen/authn';
+import { readUserSummaryForAdmin } from '@offscreen/authn';
 import {
   financeTransaction,
   readAccountUsage,
@@ -77,7 +77,9 @@ async function admitChange(
     return refused('invalid_request');
   }
   // Existence only: a write grant does not disclose the account's summary.
-  if (!(await inStep('account-lookup', readAdminAccount(db, targetUserId)))) {
+  if (
+    !(await inStep('account-lookup', readUserSummaryForAdmin(db, targetUserId)))
+  ) {
     return refuseTarget(dependencies, caller, ACTION, allowed.shell);
   }
   await writeAccessAudit(db, environment, [

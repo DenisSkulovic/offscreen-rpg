@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { readAdminAccount } from '@offscreen/authn';
+import { readUserSummaryForAdmin } from '@offscreen/authn';
 import {
   readAccountSpending,
   readAccountUsage,
@@ -157,7 +157,9 @@ async function readFromUsage<T>(
   if (!allowed.ok) {
     return allowed;
   }
-  if (!(await inStep('account-lookup', readAdminAccount(db, targetUserId)))) {
+  if (
+    !(await inStep('account-lookup', readUserSummaryForAdmin(db, targetUserId)))
+  ) {
     return refuseTarget(dependencies, caller, action, allowed.shell);
   }
   // The grants by the database clock, before reading and again before releasing.

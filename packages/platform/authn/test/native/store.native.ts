@@ -5,9 +5,9 @@ import { test } from 'node:test';
 import { z } from 'zod';
 import {
   createAuth,
-  findLocalAdminUserIdByEmail,
-  readAdminAccount,
-  readAdminAccounts,
+  findUserIdByEmailForAdminSetup,
+  readUserSummaryForAdmin,
+  readUserSummariesForAdmin,
 } from '../../src/index.js';
 import {
   CONFIG,
@@ -100,7 +100,7 @@ test('AN-31 AN-32 AN-33 the administration reads return exactly the requested, e
   await github.signIn({ id: 405, email: 'a405@example.test' });
   const [a, b] = [await userIdFor(404), await userIdFor(405)];
   const store = runtimeStore().db;
-  const listed = await readAdminAccounts(store, [a, 'no-such-user']);
+  const listed = await readUserSummariesForAdmin(store, [a, 'no-such-user']);
   assert.equal(listed.length, 1);
   const [record] = listed;
   assert.deepEqual(Object.keys(record ?? {}).sort(), [
@@ -112,32 +112,34 @@ test('AN-31 AN-32 AN-33 the administration reads return exactly the requested, e
   assert.equal(record.name, 'User 404');
   assert.ok(!Number.isNaN(Date.parse(record.createdAt)));
   assert.deepEqual(
-    (await readAdminAccounts(store, [a, b])).map((row) => row.userId).sort(),
+    (await readUserSummariesForAdmin(store, [a, b]))
+      .map((row) => row.userId)
+      .sort(),
     [a, b].sort(),
   );
-  assert.deepEqual(await readAdminAccount(store, b), {
-    ...(await readAdminAccounts(store, [b]))[0],
+  assert.deepEqual(await readUserSummaryForAdmin(store, b), {
+    ...(await readUserSummariesForAdmin(store, [b]))[0],
   });
-  assert.equal(await readAdminAccount(store, 'no-such-user'), undefined);
+  assert.equal(await readUserSummaryForAdmin(store, 'no-such-user'), undefined);
   assert.equal(
-    await findLocalAdminUserIdByEmail(store, 'a404@example.test'),
+    await findUserIdByEmailForAdminSetup(store, 'a404@example.test'),
     a,
   );
   assert.equal(
-    await findLocalAdminUserIdByEmail(store, 'A404@example.test'),
+    await findUserIdByEmailForAdminSetup(store, 'A404@example.test'),
     undefined,
   );
   assert.equal(
-    await findLocalAdminUserIdByEmail(store, 'nobody@example.test'),
+    await findUserIdByEmailForAdminSetup(store, 'nobody@example.test'),
     undefined,
   );
 });
 
 test('AN-34 a store failure rejects each administration read', async () => {
   const down = unreachableStore().db;
-  await assert.rejects(readAdminAccounts(down, ['u1']));
-  await assert.rejects(readAdminAccount(down, 'u1'));
-  await assert.rejects(findLocalAdminUserIdByEmail(down, 'a@example.test'));
+  await assert.rejects(readUserSummariesForAdmin(down, ['u1']));
+  await assert.rejects(readUserSummaryForAdmin(down, 'u1'));
+  await assert.rejects(findUserIdByEmailForAdminSetup(down, 'a@example.test'));
 });
 
 // ---- Rate limits -----------------------------------------------------------------------------
