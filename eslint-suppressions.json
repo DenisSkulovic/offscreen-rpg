@@ -220,14 +220,6 @@
       "count": 1
     }
   },
-  "packages/platform/document-collections/src/content/content.ts": {
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "packages/platform/document-collections/src/db/tables.ts": {
     "max-lines": {
       "count": 1
