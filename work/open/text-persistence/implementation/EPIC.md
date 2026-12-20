@@ -66,9 +66,11 @@ Passed on 2026-12-20 on `change/tp-05-cutover-migration` at `210abb07a`, one sui
 
 TP-02 to TP-05 joined the integration branch in one merge.
 
+**Journey:** demonstrated on 2026-12-20 at `c1f4fc60e`. `apps/web` `test:e2e` ran the `first-story` folder through the whole stack. It is a provider-free Playwright run with minted sessions and disposable loopback PostgreSQL, Redis, Temporal and SeaweedFS: 13 pass, 2 skipped (pre-existing fixme), 0 fail. It covers a one-word story through status, passage, choice, next passage and Journal, the prepared opening, and an earlier passage read back exactly as published.
+
 **Open epic obligations:**
 
-- TP-06 reconciliation and epic acceptance, including `docs:check` and the scripted play journey on a fresh disposable stack;
+- owner acceptance of the epic and its integration to `main`;
 - the owner's authorization before migration `0026` touches any existing database (the read-only preflight `preflight:text-store before` is the first step);
 - DC-66 and erasure authority;
 - the migration numbering against Usage's `0025` at integration to `main`.
