@@ -92,16 +92,25 @@ describe('Start status', () => {
     expect(screen.getByRole('button', { name: 'Check status' })).toBeVisible();
   });
 
-  it('STW-25 never started is shown only when the read finds nothing', async () => {
+  it('STW-25 a read that finds nothing shows the start as not found yet, keeps the record and can be checked again', async () => {
+    window.sessionStorage.setItem(KEY, JSON.stringify(startRecord(id(9))));
     answer({ state: 'not_found' });
     show();
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'nothing was started',
+      'no record of this start yet',
     );
-    expect(screen.getByRole('link', { name: 'Start again' })).toHaveAttribute(
+    expect(screen.queryByText(/never started|nothing was started/)).toBeNull();
+    expect(window.sessionStorage.getItem(KEY)).not.toBeNull();
+    expect(screen.getByRole('link', { name: /same start/ })).toHaveAttribute(
       'href',
       '/stories/new',
     );
+    answer({ state: 'being_started', storyId: id(3) });
+    await userEvent.click(screen.getByRole('button', { name: 'Check status' }));
+    expect(await screen.findByText(/being written/)).toBeVisible();
+    await waitFor(() => {
+      expect(window.sessionStorage.getItem(KEY)).toBeNull();
+    });
   });
 
   it('STW-25 a failed read is uncertain, keeps the record and can be checked again', async () => {
