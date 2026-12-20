@@ -39,6 +39,11 @@ Playing a story: accept what the participant asked for, run the Storyteller's st
 - **A failed or cancelled step.** The last published passage stays current; a retry names the failed attempt and continues in the same workspace.
 - **Drain before changing an Activity wire shape.** A workflow history started on another shape cannot continue on new code, so drain open attempt workflows before activating a build that changes one.
 
+## Known gaps
+
+- A reservation refused `route_mismatch` ends the step `failed` with the general reason `model_failure`; the configuration fault SP-203 names is only a log line. A distinct persisted reason would be a new contract value.
+- A writer route file without `supplier` fails validation with a message that does not name the field.
+
 ## Development inspection
 
 `inspection/` is server only and for designated developers. `steps.ts` reports steps and attempts, `changes.ts` and `change-hub.ts` the published Library changes, `preview-hub.ts` and `preview-channel.ts` live previews, and `disclose.ts` and `sinks.ts` the audited disclosure. Each access is audited before anything is disclosed, authorization is fresh, and failure closes. The audit's cost has not been measured; measure reads and audit rows before optimizing, and do not weaken audit granularity.

@@ -6,7 +6,7 @@
 
 ## Problem
 
-Usage limits are hardcoded to two windows (`lifetime`, `day`) and two payer scopes (platform, one account), all spending of every kind counted together ([USG-4, USG-5](../../../packages/commerce/usage/REQUIREMENTS.md)). Its requirement set excludes per-source limits explicitly ([Not required](../../../packages/commerce/usage/REQUIREMENTS.md#not-required)). The owner wants Usage to be a configurable spending-control system: an operator combines who pays, what kind of usage, and which period, without source changes or migrations, while every existing financial guarantee holds.
+Usage limits are hardcoded to two windows (`lifetime`, `day`) and two payer scopes (platform, one account), all spending of every kind counted together ([USG-4, USG-5](../../../../../packages/commerce/usage/REQUIREMENTS.md)). Its requirement set excludes per-source limits explicitly ([Not required](../../../../../packages/commerce/usage/REQUIREMENTS.md#not-required)). The owner wants Usage to be a configurable spending-control system: an operator combines who pays, what kind of usage, and which period, without source changes or migrations, while every existing financial guarantee holds.
 
 ## Owner decisions (2026-12-19)
 
@@ -34,7 +34,7 @@ Second round, on candidate `ad02a3d2e`:
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | [Claude plan usage](https://support.claude.com/en/articles/8324991-about-claude-s-pro-plan-usage), [Max plan](https://support.anthropic.com/en/articles/11014257-about-claude-max-plan-usage) (read 2026-12-19) | A five-hour session starts with the first message and resets five hours later; a separate weekly limit applies; the next reset time is shown                                | First-use elapsed windows combined with a longer limit are the mainstream shape for individual allowances; expose the window end        |
 | [OpenRouter limits](https://openrouter.ai/docs/api-reference/limits) (read 2026-12-19)                                                                                                                          | Key and guardrail budgets reset daily, weekly (Monday) or monthly at UTC calendar boundaries, or never; the key endpoint reports `remaining_usd` and `resets_at` per budget | Calendar and lifetime windows are the mainstream shape for supplier and organization budgets; report remaining and period end per limit |
-| PostgreSQL counters (E2 discriminator 03, [receipt](../../backlog/usage/prototypes/e2/receipts/2026-12-07-pg18-aggregate-1m.json))                                                                              | Transactional aggregate rows read at 0.25 ms (1 client) against 800 ms for raw fact sums at 1 M operations; raw sums timed out under concurrency                            | Keep counted money in transactional projection rows; never sum history at admission                                                     |
+| PostgreSQL counters (E2 discriminator 03, [receipt](../../../../backlog/usage/prototypes/e2/receipts/2026-12-07-pg18-aggregate-1m.json))                                                                        | Transactional aggregate rows read at 0.25 ms (1 client) against 800 ms for raw fact sums at 1 M operations; raw sums timed out under concurrency                            | Keep counted money in transactional projection rows; never sum history at admission                                                     |
 
 ## Increment boundary
 
@@ -42,13 +42,13 @@ Second round, on candidate `ad02a3d2e`:
 
 **This increment delivers:** scope-aware meters, configurable limits in four window kinds, first-use windows, route allocations, granular reads, the Story Play and Admin adaptations, the provisioning script and a lossless migration. It keeps the finance lock, USG-50, the expense ledger and every settlement, flag and recovery rule.
 
-**Out of scope, safely enforced:** sliding windows (not a window kind; `invalid_input`); limits per story ([financial integrity](../../../docs/system/financial-integrity.md) out of scope, unchanged); first-use windows on platform limits (refused by input validation and a CHECK); Admin setting anything but an account's all-usage lifetime limit (the action stays hard-wired); participant-facing renewal times (the read exposes window ends; no screen shows them yet).
+**Out of scope, safely enforced:** sliding windows (not a window kind; `invalid_input`); limits per story ([financial integrity](../../../../../docs/system/financial-integrity.md) out of scope, unchanged); first-use windows on platform limits (refused by input validation and a CHECK); Admin setting anything but an account's all-usage lifetime limit (the action stays hard-wired); participant-facing renewal times (the read exposes window ends; no screen shows them yet).
 
 ## Target requirement set
 
 Strength: **must** unless stated. IDs are assigned when the set is baselined.
 
-### Product ([charges and spending](../../../docs/product/policies/charges-and-spending.md), [operator accounts and spending](../../../docs/product/experience/operator-accounts-and-spending.md))
+### Product ([charges and spending](../../../../../docs/product/policies/charges-and-spending.md), [operator accounts and spending](../../../../../docs/product/experience/operator-accounts-and-spending.md))
 
 - An account's allowance may consist of several limits: on all its spending, on one kind of usage, one supplier or one model, each over its whole life, a calendar day, week or month, or a recurring period that starts with the first step taken after the previous period ended. A step is taken only when every one of them can cover it ("Never beyond the limit" is unchanged in meaning, generalized in reach).
 - The platform's safety ceilings may likewise be set per kind of usage, supplier or model, over lifetime or calendar periods.
@@ -58,7 +58,7 @@ Strength: **must** unless stated. IDs are assigned when the set is baselined.
 - A recurring period starts when a step is admitted, even if that step then fails and costs the participant nothing (R01-M03; follows owner decision 3).
 - Unchanged: failures are free to the participant; liabilities survive; scripted never spends real money; a story is never a budget.
 
-### System ([financial integrity](../../../docs/system/financial-integrity.md))
+### System ([financial integrity](../../../../../docs/system/financial-integrity.md))
 
 - Admission holds the whole cap, **split by route**, against every applicable account and platform limit of every matching scope at once; a refusal holds nothing.
 - A provider call is authorized only within the allocation admitted for its exact route; no borrowing between allocations, no substitution of routes. A route that changed between admission and execution is refused before dispatch.
@@ -230,7 +230,7 @@ All of the above runs under the existing advisory lock. The schema keeps content
 1. Preconditions, checked by the migration, which stops with a named error otherwise: no open operation; no operation with attempts on more than one route.
 2. One allocation per operation that has attempts, on that route, with cap = the operation's cap and settled/reserved = the operation's. An operation with no attempts is closed with nothing held or settled: it gets no allocation (the requirement states this for operations closed before metering).
 3. `provider` and `host` (decision D1, with the owner's provenance condition). The former value always moves to `host` unchanged. `provider` is remapped only where the row's own facts support it:
-   - the migration carries its own frozen mapping, written into its SQL and independent of later Models code: live `openai` → `openrouter`, scripted `e2e-provider` → `scripted`. These are the only providers local developer data was written with (live: the development route `config.mjs` emits for OpenRouter's `openai` allowlist entry; scripted: `scripted-route.json`), and the Worker's only live transport is Models' OpenRouter transport ([Models contract](../../../packages/ai/models/CONTRACT.md), first paragraph). Construction confirms the set with a read-only query of the developer database before the mapping is frozen (R03-M01, R02-L03);
+   - the migration carries its own frozen mapping, written into its SQL and independent of later Models code: live `openai` → `openrouter`, scripted `e2e-provider` → `scripted`. These are the only providers local developer data was written with (live: the development route `config.mjs` emits for OpenRouter's `openai` allowlist entry; scripted: `scripted-route.json`), and the Worker's only live transport is Models' OpenRouter transport ([Models contract](../../../../../packages/ai/models/CONTRACT.md), first paragraph). Construction confirms the set with a read-only query of the developer database before the mapping is frozen (R03-M01, R02-L03);
    - **any other row** stops the migration with an error that lists the attempt ids; nothing is guessed. The operator resolves such rows with an explicit, reviewed mapping added to the migration before it is applied.
 
    Costs, effect ids, settlements and flags are untouched.
@@ -312,4 +312,4 @@ Acceptance: the verification matrix passes at its points; a local `pnpm dev:play
 
 ## Later candidates
 
-Recorded in the Usage README at baseline: sliding windows; participant-facing renewal times (the read already exposes period ends); finer-grained locking and concurrent live execution (see deferred [USG-D01 E2](../../backlog/usage/PROPOSAL.md), whose policy and window parts this proposal supersedes, while its concurrency scope stays deferred); a budget-management UI.
+Recorded in the Usage README at baseline: sliding windows; participant-facing renewal times (the read already exposes period ends); finer-grained locking and concurrent live execution (see deferred [USG-D01 E2](../../../../backlog/usage/PROPOSAL.md), whose policy and window parts this proposal supersedes, while its concurrency scope stays deferred); a budget-management UI.

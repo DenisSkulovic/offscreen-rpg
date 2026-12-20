@@ -14,12 +14,16 @@ const OBSERVED = '2026-01-02T00:00:00.000Z';
 type Mode = 'scripted' | 'live';
 
 const limit = (
-  scope: 'account' | 'platform',
+  payer: 'account' | 'platform',
   window: 'lifetime' | 'day',
   version: string,
 ) => ({
-  scope,
+  payer,
+  scope: { source: null, provider: null, item: null },
   window,
+  durationMinutes: null,
+  periodStart: null,
+  periodEnd: null,
   limitMicrousd: '10000000',
   version,
   countedMicrousd: '2500000',
@@ -37,7 +41,16 @@ const modeUsage = (accountVersion: string | null) => ({
     limit('platform', 'lifetime', '1'),
     limit('platform', 'day', '1'),
   ],
-  settledBySource: { 'language-model': '2000000' } as Record<string, string>,
+  spending: {
+    scopes: [
+      {
+        scope: { source: 'language-model', provider: null, item: null },
+        settledMicrousd: '2000000',
+        heldMicrousd: '0',
+      },
+    ],
+    next: null,
+  },
 });
 
 interface UsageShape {
@@ -66,9 +79,16 @@ const missingAccount = () => ({
   observedAt: OBSERVED,
 });
 
+// The API's problem body (API-41, API-42) always carries its request id.
 const problem = (status: number, code: string) =>
   HttpResponse.json(
-    { type: 'about:blank', title: 'Refused', status, code },
+    {
+      type: 'about:blank',
+      title: 'Refused',
+      status,
+      code,
+      requestId: '99a494e0-69d8-4186-b1a4-a0fc013b8236',
+    },
     { status },
   );
 
@@ -199,7 +219,11 @@ describe('reading an account', () => {
     expect(
       within(scripted).getByRole('row', { name: /^Platform day/ }),
     ).toBeInTheDocument();
-    expect(within(live).getByText('language-model: $2.00')).toBeInTheDocument();
+    expect(
+      within(live).getByText(
+        'kind of usage language-model: settled $2.00, held $0.00',
+      ),
+    ).toBeInTheDocument();
     expect(
       within(scripted).getByText(/Not a supplier invoice/),
     ).toBeInTheDocument();
@@ -238,7 +262,7 @@ describe('reading an account', () => {
   it('ADW-8 shows a mode without limits as such', async () => {
     nextUsage = () => {
       const read = usage();
-      read.modes.live = { limits: [], settledBySource: {} };
+      read.modes.live = { limits: [], spending: { scopes: [], next: null } };
       return read;
     };
     show();
@@ -248,7 +272,7 @@ describe('reading an account', () => {
     ).toBeInTheDocument();
     expect(within(live).queryByRole('table')).not.toBeInTheDocument();
     expect(
-      within(live).getByText('No settled cost is recorded.'),
+      within(live).getByText('No spending is recorded.'),
     ).toBeInTheDocument();
   });
 

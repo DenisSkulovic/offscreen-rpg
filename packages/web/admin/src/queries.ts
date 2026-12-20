@@ -5,7 +5,10 @@ import {
   adminAccountsSchema,
   adminProblemSchema,
   allowanceReceiptSchema,
+  spendingPageSchema,
+  type Mode,
   type SetAllowance,
+  type UsageScope,
 } from '@offscreen/admin/schemas';
 import { ApiError, requestJson, type JsonParser } from '@offscreen/web-http';
 
@@ -63,6 +66,22 @@ export function accountUsageOptions(ownerTag: string, userId: string) {
     queryFn: ({ signal }) =>
       get(`${accountPath(userId)}/usage`, accountUsageSchema, ownerTag, signal),
     ...ON_REQUEST_ONLY,
+  });
+}
+
+/** The page of one mode's spending after the scope the previous page named as `next`. */
+export function readSpendingPage(
+  ownerTag: string,
+  userId: string,
+  mode: Mode,
+  after: UsageScope,
+) {
+  const query = new URLSearchParams({ mode, after: JSON.stringify(after) });
+  return requestJson({
+    path: `${accountPath(userId)}/usage/spending?${query.toString()}`,
+    ownerTag,
+    schema: spendingPageSchema,
+    problemSchema: adminProblemSchema,
   });
 }
 

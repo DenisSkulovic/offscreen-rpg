@@ -6,6 +6,7 @@ import {
   type FinanceLock,
 } from '@offscreen/usage/composition';
 import { storyAttempt } from '../db/tables/progression.js';
+import { usageRouteOf } from '../schemas/writer-routes.js';
 import {
   Refused,
   refuse,
@@ -70,6 +71,15 @@ export async function requireAdmissible(
   return BigInt(cap);
 }
 
+/** SP-202: the operation's one allocation, the Usage route derived from the mode's writer route, with the step cap. */
+function allocationOf(config: StoryPlayConfig, mode: Mode, cap: bigint) {
+  const route = config.routes[mode];
+  if (route === undefined) {
+    throw new Error(`no ${mode} writer route is configured`);
+  }
+  return { ...usageRouteOf(route).usageRoute, maxMicrousd: cap };
+}
+
 /**
  * Step 6 (after the step row): the attempt and its Usage operation. The operation is opened
  * first because the attempt references it; both are in the one finance transaction.
@@ -100,7 +110,7 @@ export async function admitAttempt(
     taskKey: `story-play:attempt:${attemptId}`,
     mode: input.mode,
     accountId: payer.accountId,
-    capMicrousd: input.cap,
+    allocations: [allocationOf(config, input.mode, input.cap)],
     maxAttempts: policy.steps,
     // L5: the operation outlives a late start by the work deadline (SP-110).
     deadline: new Date(deadline.getTime() + policy.deadlineMs).toISOString(),

@@ -8,6 +8,8 @@ import {
   adminMeSchema,
   allowanceReceiptSchema,
   setAllowanceSchema,
+  spendingPageSchema,
+  spendingQuerySchema,
 } from '../src/schemas.js';
 
 const ID = '3f0c6a52-8d1e-4b7a-9c53-1a2b3c4d5e6f';
@@ -167,19 +169,29 @@ test('a change names exactly one mode and the expected limit version', () => {
   }
 });
 
+const everything = { source: null, provider: null, item: null };
 const limit = {
-  scope: 'account',
+  payer: 'account',
+  scope: everything,
   window: 'lifetime',
+  durationMinutes: null,
   limitMicrousd: '0',
   version: '2',
+  periodStart: null,
+  periodEnd: null,
   countedMicrousd: '99999999999999999999999',
   settledMicrousd: '99999999999999999999999',
   heldMicrousd: '0',
   remainingMicrousd: '-99999999999999999999999',
 };
+const spent = {
+  scope: { source: 'language-model', provider: 'openrouter', item: null },
+  settledMicrousd: '99999999999999999999999',
+  heldMicrousd: '0',
+};
 const modeUsage = (limits: readonly object[]) => ({
   limits,
-  settledBySource: { llm: '99999999999999999999999' },
+  spending: { scopes: [spent], next: null },
 });
 const usage = {
   status: 'account',
@@ -188,7 +200,18 @@ const usage = {
   observedAt: AT,
   modes: {
     scripted: modeUsage([]),
-    live: modeUsage([limit, { ...limit, scope: 'platform', window: 'day' }]),
+    live: modeUsage([
+      limit,
+      { ...limit, payer: 'platform', window: 'day' },
+      {
+        ...limit,
+        scope: { source: 'language-model', provider: null, item: null },
+        window: 'elapsed',
+        durationMinutes: 60,
+        periodStart: AT,
+        periodEnd: AT,
+      },
+    ]),
   },
 };
 const withLiveLimit = (changed: object) => ({
@@ -214,8 +237,12 @@ test('usage totals may exceed bigint and remaining may be negative', () => {
 
 test('every figure belongs to one mode, scope and window', () => {
   for (const changed of [
+    { payer: 'story' },
     { scope: 'story' },
+    { scope: { source: null, provider: null, item: 'model' } },
+    { scope: { source: 'a', provider: 'b', item: 'c', extra: 'd' } },
     { window: 'rolling' },
+    { durationMinutes: 0 },
     { version: '0' },
     { selector: {} },
   ]) {
@@ -232,6 +259,53 @@ test('every figure belongs to one mode, scope and window', () => {
       modes: { ...usage.modes, both: modeUsage([]) },
     }),
   );
+});
+
+test('there is no fixed number of limits and no cap on sources', () => {
+  const limits = Array.from({ length: 64 }, () => limit);
+  assert.ok(accepts(accountUsageSchema, withLiveLimit({})));
+  assert.ok(
+    accepts(accountUsageSchema, {
+      ...usage,
+      modes: { ...usage.modes, live: modeUsage(limits) },
+    }),
+  );
+  assert.ok(
+    !accepts(accountUsageSchema, {
+      ...usage,
+      modes: { ...usage.modes, live: modeUsage([...limits, limit]) },
+    }),
+  );
+});
+
+test('spending comes a page at a time and resumes from the last scope', () => {
+  const page = {
+    status: 'page',
+    observedAt: AT,
+    scopes: [spent],
+    next: spent.scope,
+  };
+  assert.ok(accepts(spendingPageSchema, page));
+  assert.ok(accepts(spendingPageSchema, { ...page, next: null }));
+  assert.ok(!accepts(spendingPageSchema, { ...page, extra: 1 }));
+  assert.ok(!accepts(spendingPageSchema, { ...page, next: { source: 's' } }));
+  assert.ok(
+    accepts(spendingPageSchema, { status: 'missingAccount', observedAt: AT }),
+  );
+  const query = (after: string) => ({ mode: 'live', after });
+  assert.deepEqual(
+    spendingQuerySchema.parse(query(JSON.stringify(spent.scope))),
+    { mode: 'live', after: spent.scope },
+  );
+  for (const after of [
+    'not json',
+    '{}',
+    JSON.stringify({ ...spent.scope, item: 'x', source: null }),
+    JSON.stringify({ ...spent.scope, source: 'a\u001fb' }),
+  ]) {
+    assert.ok(!accepts(spendingQuerySchema, query(after)), after);
+  }
+  assert.ok(!accepts(spendingQuerySchema, { mode: 'other', after: '{}' }));
 });
 
 test('a missing account is not an account with no limits', () => {

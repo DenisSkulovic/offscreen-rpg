@@ -9,6 +9,7 @@ import {
   setLimit,
 } from '@offscreen/usage/administration';
 import type { AdminCaller, SessionCheck } from '../../src/authorization.js';
+import { checkRuntimeDatabaseRole } from '../../src/db/permissions.js';
 import { createAdminOperations } from '../../src/operations.js';
 import type { AdminAction, AdminGrant } from '../../src/schemas.js';
 import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
@@ -160,11 +161,11 @@ test('a change sets one mode lifetime limit, replays, and refuses stale or forei
   assert.equal(read.value.enabled, false);
   assert.deepEqual(read.value.modes.scripted, {
     limits: [],
-    settledBySource: {},
+    spending: { scopes: [], next: null },
   });
   assert.deepEqual(
     read.value.modes.live.limits.map((l) => [
-      l.scope,
+      l.payer,
       l.window,
       l.limitMicrousd,
       l.version,
@@ -175,15 +176,60 @@ test('a change sets one mode lifetime limit, replays, and refuses stale or forei
     ],
   );
   assert.deepEqual(read.value.modes.live.limits[0], {
-    scope: 'account',
+    payer: 'account',
+    scope: { source: null, provider: null, item: null },
     window: 'lifetime',
+    durationMinutes: null,
     limitMicrousd: '5000000',
     version: '1',
+    periodStart: null,
+    periodEnd: null,
     countedMicrousd: '0',
     settledMicrousd: '0',
     heldMicrousd: '0',
     remainingMicrousd: '5000000',
   });
+});
+
+test('spending comes one page at a time, resumed from the last scope', async () => {
+  await testDb.admin.query(
+    `insert into usage_meter (id, mode, account_id, source, provider, item, settled_microusd, held_microusd)
+     select gen_random_uuid(), 'scripted', $1, 'source-' || lpad(n::text, 2, '0'), null, null, n, 0
+       from generate_series(1, 55) n`,
+    [accountId],
+  );
+  const ops = operations();
+  const first = await ops.readUsage(callerWith(), 'player');
+  assert.ok(first.ok && first.value.status === 'account');
+  const page = first.value.modes.scripted.spending;
+  assert.equal(page.scopes.length, 50);
+  assert.deepEqual(page.scopes[0], {
+    scope: { source: 'source-01', provider: null, item: null },
+    settledMicrousd: '1',
+    heldMicrousd: '0',
+  });
+  assert.deepEqual(page.next, {
+    source: 'source-50',
+    provider: null,
+    item: null,
+  });
+  assert.equal(first.value.modes.live.spending.next, null);
+
+  const second = await ops.readSpending(callerWith(), 'player', {
+    mode: 'scripted',
+    after: page.next,
+  });
+  assert.ok(second.ok && second.value.status === 'page');
+  assert.deepEqual(
+    second.value.scopes.map((s) => s.scope.source),
+    ['source-51', 'source-52', 'source-53', 'source-54', 'source-55'],
+  );
+  assert.equal(second.value.next, null);
+  const none = await ops.readSpending(callerWith(), 'other', {
+    mode: 'live',
+    after: page.next,
+  });
+  assert.ok(none.ok && none.value.status === 'missingAccount');
 });
 
 test('a disclosure and a change attempt are each audited with their subject', async () => {
@@ -238,7 +284,7 @@ test('after Usage wrote, a failed final check never says "not saved"', async () 
     const read = await operations().readUsage(callerWith(), 'player');
     assert.ok(read.ok && read.value.status === 'account');
     const live = read.value.modes.live.limits.find(
-      (l) => l.scope === 'account',
+      (l) => l.payer === 'account',
     );
     assert.ok(live);
     const result = await operations().setAllowance(
@@ -251,7 +297,7 @@ test('after Usage wrote, a failed final check never says "not saved"', async () 
   }
 });
 
-test('the ordinary runtime login cannot write limits or their change records', async () => {
+test('the ordinary runtime login cannot write limits or delete Usage ledger rows', async () => {
   await testDb.admin.query('set role game_runtime');
   try {
     await assert.rejects(
@@ -265,6 +311,25 @@ test('the ordinary runtime login cannot write limits or their change records', a
       testDb.admin.query('update usage_limit set amount_microusd = 0'),
       /permission denied/,
     );
+    for (const table of [
+      'usage_allocation',
+      'usage_limit_window',
+      'usage_meter',
+      'usage_meter_day',
+      'usage_operation_window',
+    ]) {
+      await assert.rejects(
+        testDb.admin.query(`delete from ${table}`),
+        /permission denied/,
+        table,
+      );
+    }
+    await assert.rejects(
+      testDb.admin.query(
+        `update usage_operation_window set starts_at = starts_at`,
+      ),
+      /permission denied/,
+    );
     await assert.rejects(
       testDb.admin.query(
         `insert into usage_limit_change (change_id, limit_id, version, amount_microusd, operator_id, reason)
@@ -274,5 +339,24 @@ test('the ordinary runtime login cannot write limits or their change records', a
     );
   } finally {
     await testDb.admin.query('reset role');
+  }
+});
+
+test('the startup check finds nothing wrong with the runtime login but the database name', async () => {
+  assert.deepEqual(await checkRuntimeDatabaseRole(testDb.db), [
+    'not connected as game_runtime to game',
+  ]);
+});
+
+test('the startup check reports a runtime login that may delete from a new Usage table', async () => {
+  await testDb.admin.query('grant delete on usage_meter to game_runtime');
+  try {
+    assert.ok(
+      (await checkRuntimeDatabaseRole(testDb.db)).includes(
+        'public.usage_meter can be deleted from, emptied or given triggers',
+      ),
+    );
+  } finally {
+    await testDb.admin.query('revoke delete on usage_meter from game_runtime');
   }
 });

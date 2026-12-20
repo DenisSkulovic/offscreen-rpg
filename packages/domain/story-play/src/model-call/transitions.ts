@@ -51,6 +51,13 @@ export async function reserve(call: Call, wire: PreparedWire) {
     if (TRANSIENT.has(result.reason)) {
       throw new ModelCallUnacknowledged('the reservation');
     }
+    if (result.reason === 'route_mismatch') {
+      // SP-203: the API admitted under a different route than this Worker's; nothing is sent.
+      console.error(
+        `story play: attempt ${input.attemptId} configuration fault: the reservation route ${input.route.source}/${input.route.provider}/${input.route.item} is not an allocation of its operation`,
+      );
+      return { kind: 'failed', reason: 'model_failure' } as const;
+    }
     return result.reason === 'reservation_mismatch'
       ? ({ kind: 'held' } as const)
       : workLimit(result.reason);

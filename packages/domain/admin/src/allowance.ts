@@ -45,6 +45,13 @@ const REFUSAL_FOR_REASON = new Map<string, AdminRefusalCode>([
   ['transaction_failed', 'unavailable'],
 ]);
 
+/* Setting a limit never retires one; a retirement has no receipt, so it is not believed. */
+const RECEIPT_STATUS = {
+  set: 'applied',
+  existing: 'sameCommand',
+  retired: undefined,
+} as const;
+
 /* Refusals a person can act on are not failures; these are. */
 const FAILURE_REASONS = new Set(['busy', 'transaction_failed']);
 
@@ -163,9 +170,10 @@ function answerOf(
     case 'committed':
       return answerOf(answer.value);
     case 'set':
-    case 'existing': {
+    case 'existing':
+    case 'retired': {
       const receipt = allowanceReceiptSchema.safeParse({
-        status: answer.status === 'set' ? 'applied' : 'sameCommand',
+        status: RECEIPT_STATUS[answer.status],
         version: String(answer.version),
       });
       return receipt.success

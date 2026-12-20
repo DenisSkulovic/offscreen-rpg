@@ -29,7 +29,11 @@ import {
 } from './db/tables/progression.js';
 import { atHandOf } from './at-hand.js';
 import { stepContext } from './step-context.js';
-import type { WriterRoute, WriterRoutes } from './schemas/writer-routes.js';
+import {
+  usageRouteOf,
+  type WriterRoute,
+  type WriterRoutes,
+} from './schemas/writer-routes.js';
 
 /** The deadline of one step: the Worker's shutdown grace time exceeds it. */
 export const STEP_DEADLINE_MS = 5 * 60_000;
@@ -91,6 +95,7 @@ export function composeStoryPlayConfig(
     release: environment.release,
     deployment: environment.deployment,
     policy: policyOf(routes),
+    routes,
     modes: modesOf(routes),
     startAttempt: environment.startAttempt,
     notify: environment.notify,
@@ -189,6 +194,12 @@ async function continuationOf(db: Db, storyId: string) {
   };
 }
 
+/** The route a reservation names: the derived Usage route and its execution host (SP-202). */
+export function reservationRoute(found: WriterRoute): AttemptDeps['route'] {
+  const { usageRoute, host } = usageRouteOf(found);
+  return { ...usageRoute, host };
+}
+
 /** What the Worker gives one attempt: the mode's invoker, route and quote, and the Storyteller's words. */
 export function composeAttemptDeps(input: {
   readonly config: StoryPlayConfig;
@@ -209,7 +220,7 @@ export function composeAttemptDeps(input: {
     return {
       config: input.config,
       invoker,
-      route: { source: 'llm', provider: found.providerId, item: found.modelId },
+      route: reservationRoute(found),
       quote: quoteOf(found),
       orientation,
       ...(input.diagnostics && { diagnostics: input.diagnostics }),

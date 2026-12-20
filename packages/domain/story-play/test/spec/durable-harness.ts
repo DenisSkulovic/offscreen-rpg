@@ -80,7 +80,7 @@ export async function provisionDurable(
   const activities = {
     ...createAttemptActivities({
       config,
-      depsFor: () => h.internals.attemptDeps(),
+      depsFor: (mode) => h.internals.attemptDeps(mode),
     }),
     async recoveryPass() {
       if (stalls) {

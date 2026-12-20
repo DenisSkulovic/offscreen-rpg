@@ -19,6 +19,8 @@ export interface ModelCallInput {
     readonly source: string;
     readonly provider: string;
     readonly item: string;
+    /** The upstream execution host, recorded as evidence (SP-202). */
+    readonly host: string;
   };
   /** The exact input to record before it is sent. */
   readonly inputText: string;

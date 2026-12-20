@@ -10,12 +10,8 @@ export {
   type Refusal,
 } from '../transaction.js';
 export { lockPayer } from '../accounts.js';
-export {
-  bindExecution,
-  checkHeadroom,
-  closeOperation,
-  openOperation,
-} from '../operations.js';
+export { checkHeadroom, openOperation } from '../admission.js';
+export { bindExecution, closeOperation } from '../operations.js';
 export {
   attemptClearance,
   clearance,

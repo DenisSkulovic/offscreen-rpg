@@ -1,24 +1,23 @@
-import { randomUUID } from 'node:crypto';
 import { and, eq, getTableColumns, sql } from 'drizzle-orm';
 import type { Executor, Tx } from '@offscreen/db';
-import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
-import { usageAccount, usageAttempt, usageOperation } from './db/tables.js';
+import {
+  usageAccount,
+  usageAllocation,
+  usageAttempt,
+  usageOperation,
+} from './db/tables/index.js';
 import {
   bindInput,
   closeInput,
-  headroomInput,
-  openInput,
   type BindInput,
   type CloseInput,
-  type HeadroomInput,
-  type OpenInput,
 } from './inputs.js';
 import {
-  headroomRefusal,
-  moveTotals,
-  today,
-  type OperationMoney,
-} from './totals.js';
+  moveMeters,
+  positionOf,
+  type OperationState,
+  type Route,
+} from './meters.js';
 import {
   assertActive,
   conflict,
@@ -29,24 +28,87 @@ import {
   type Refusal,
 } from './transaction.js';
 
-/* Operations: one task's pre-authorization, from opening to clearance (USG-9 to USG-15, USG-33, USG-34). */
+/* Operations: one task's pre-authorization, from binding to clearance (USG-14, USG-15, USG-33, USG-34). Opening is in admission.ts. */
 
 export type OperationRow = typeof usageOperation.$inferSelect & {
   readonly expired: boolean;
 };
 
-export const moneyOf = (
-  op: typeof usageOperation.$inferSelect,
-): OperationMoney => ({
-  mode: op.mode,
-  accountId: op.accountId,
-  openedDay: op.openedDay,
-  capMicrousd: op.capMicrousd,
-  settledMicrousd: op.settledMicrousd,
-  reservedMicrousd: op.reservedMicrousd,
-  closed: op.closedAt !== null,
-  outcome: op.outcome,
-});
+export type AllocationRow = typeof usageAllocation.$inferSelect;
+export type AttemptRow = typeof usageAttempt.$inferSelect;
+
+/** The attempt, locked, or undefined when there is none. */
+export async function lockAttempt(
+  tx: Tx,
+  attemptId: string,
+): Promise<AttemptRow | undefined> {
+  const [attempt] = await tx
+    .select()
+    .from(usageAttempt)
+    .where(eq(usageAttempt.id, attemptId))
+    .for('update');
+  return attempt;
+}
+
+export const stateOf = (op: {
+  readonly closedAt: string | null;
+  readonly outcome: 'delivered' | 'failed' | null;
+}): OperationState => ({ closed: op.closedAt !== null, outcome: op.outcome });
+
+/** The operation's allocation of this route, locked, or undefined when the route was not admitted. */
+export async function lockAllocation(
+  tx: Tx,
+  operationId: string,
+  route: Route,
+): Promise<AllocationRow | undefined> {
+  const [allocation] = await tx
+    .select()
+    .from(usageAllocation)
+    .where(
+      and(
+        eq(usageAllocation.operationId, operationId),
+        eq(usageAllocation.source, route.source),
+        eq(usageAllocation.provider, route.provider),
+        eq(usageAllocation.item, route.item),
+      ),
+    )
+    .for('update');
+  return allocation;
+}
+
+/**
+ * Changes one allocation's money and moves the meters with it, in the same transaction
+ * (USG-38). The operation must already be locked.
+ */
+export async function updateAllocation(
+  tx: Tx,
+  op: OperationRow,
+  before: AllocationRow,
+  set: { settledMicrousd?: bigint; reservedMicrousd?: bigint },
+): Promise<AllocationRow> {
+  const [after] = await tx
+    .update(usageAllocation)
+    .set(set)
+    .where(
+      and(
+        eq(usageAllocation.operationId, before.operationId),
+        eq(usageAllocation.source, before.source),
+        eq(usageAllocation.provider, before.provider),
+        eq(usageAllocation.item, before.item),
+      ),
+    )
+    .returning();
+  if (after === undefined) {
+    throw new Error('the locked allocation was not updated');
+  }
+  await moveMeters(tx, {
+    op,
+    route: after,
+    before: positionOf(stateOf(op), before),
+    after: positionOf(stateOf(op), after),
+  });
+  return after;
+}
 
 /** The operation, locked, with whether its deadline has passed. */
 export async function lockOperation(
@@ -79,44 +141,6 @@ export async function payerRefusal(
   return account.enabled ? undefined : 'payer_disabled';
 }
 
-/** USG-12: whether an operation with this cap would be admitted now. Writes nothing. */
-export async function checkHeadroom(
-  tx: Tx,
-  fin: FinanceLock,
-  input: HeadroomInput,
-): Promise<{ readonly status: 'ok' } | Refusal> {
-  assertActive(fin, tx);
-  const parsed = headroomInput.safeParse(input);
-  if (!parsed.success) {
-    return denied('invalid_input');
-  }
-  const { accountId, mode, amountMicrousd } = parsed.data;
-  const refusal =
-    (await payerRefusal(tx, accountId)) ??
-    (await headroomRefusal(tx, mode, accountId, amountMicrousd));
-  return refusal === undefined ? { status: 'ok' } : denied(refusal);
-}
-
-/**
- * Changes the operation's money columns and moves the running totals with them, in the
- * same transaction (USG-38). The operation must already be locked.
- */
-export async function updateOperationMoney(
-  tx: Tx,
-  op: OperationRow,
-  set: PgUpdateSetSource<typeof usageOperation>,
-): Promise<void> {
-  const [after] = await tx
-    .update(usageOperation)
-    .set(set)
-    .where(eq(usageOperation.id, op.id))
-    .returning();
-  if (after === undefined) {
-    throw new Error('the locked operation was not updated');
-  }
-  await moveTotals(tx, moneyOf(op), moneyOf(after));
-}
-
 /**
  * USG-50: live spending runs one task and at most one possibly sent call at a time, until
  * concurrent live spending is qualified and authorized.
@@ -132,93 +156,6 @@ export async function liveBusy(
             where a.state = 'authorized' and o.mode = 'live' limit 1`,
   );
   return rows.length > 0;
-}
-
-type OpenFields = ReturnType<typeof openInput.parse>;
-
-/** USG-11: whether a stored opening is the same request. */
-const sameOpening = (
-  existing: typeof usageOperation.$inferSelect & {
-    readonly sameDeadline: boolean;
-  },
-  open: OpenFields,
-): boolean =>
-  existing.mode === open.mode &&
-  existing.accountId === open.accountId &&
-  existing.capMicrousd === open.capMicrousd &&
-  existing.maxAttempts === open.maxAttempts &&
-  existing.sameDeadline &&
-  existing.actorId === open.actorId &&
-  existing.purpose === open.purpose &&
-  existing.storyId === open.storyId;
-
-async function insertOperation(tx: Tx, open: OpenFields, deadline: string) {
-  const [op] = await tx
-    .insert(usageOperation)
-    .values({
-      id: randomUUID(),
-      taskKey: open.taskKey,
-      mode: open.mode,
-      accountId: open.accountId,
-      capMicrousd: open.capMicrousd,
-      maxAttempts: open.maxAttempts,
-      deadline,
-      actorId: open.actorId,
-      purpose: open.purpose,
-      storyId: open.storyId,
-      openedDay: sql`${today}`,
-      settledMicrousd: 0n,
-      reservedMicrousd: 0n,
-      attemptCount: 0,
-    })
-    .returning();
-  if (op === undefined) {
-    throw new Error('the operation insert returned no row');
-  }
-  await moveTotals(tx, undefined, moneyOf(op));
-  return op;
-}
-
-/** USG-9 to USG-13: holds the whole cap against every applicable limit, or refuses. */
-export async function openOperation(
-  tx: Tx,
-  fin: FinanceLock,
-  input: OpenInput,
-): Promise<
-  | { readonly status: 'opened' | 'existing'; readonly operationId: string }
-  | Refusal
-  | Conflict
-> {
-  assertActive(fin, tx);
-  const parsed = openInput.safeParse(input);
-  if (!parsed.success) {
-    return denied('invalid_input');
-  }
-  const open = parsed.data;
-  const deadline = new Date(open.deadline).toISOString();
-  const [existing] = await tx
-    .select({
-      ...getTableColumns(usageOperation),
-      sameDeadline: sql<boolean>`${usageOperation.deadline} = ${deadline}::timestamptz`,
-    })
-    .from(usageOperation)
-    .where(eq(usageOperation.taskKey, open.taskKey));
-  if (existing !== undefined) {
-    return sameOpening(existing, open)
-      ? { status: 'existing', operationId: existing.id }
-      : conflict;
-  }
-  const refusal =
-    (await payerRefusal(tx, open.accountId)) ??
-    (await headroomRefusal(tx, open.mode, open.accountId, open.capMicrousd));
-  if (refusal !== undefined) {
-    return denied(refusal);
-  }
-  if (open.mode === 'live' && (await liveBusy(tx, 'operation'))) {
-    return denied('live_busy');
-  }
-  const op = await insertOperation(tx, open, deadline);
-  return { status: 'opened', operationId: op.id };
 }
 
 /** USG-14: binds an open operation to one execution, once. */
@@ -250,6 +187,60 @@ export async function bindExecution(
   return { status: 'bound' };
 }
 
+/** Releases every reserved attempt of the operation and returns what each one held. */
+function releaseReserved(tx: Tx, operationId: string) {
+  return tx
+    .update(usageAttempt)
+    .set({ state: 'released', endedAt: sql`now()` })
+    .where(
+      and(
+        eq(usageAttempt.operationId, operationId),
+        eq(usageAttempt.state, 'reserved'),
+      ),
+    )
+    .returning({
+      source: usageAttempt.source,
+      provider: usageAttempt.provider,
+      item: usageAttempt.item,
+      amount: usageAttempt.amountMicrousd,
+    });
+}
+
+/** Takes the released attempts of this allocation's route out of its reserved amount. */
+async function returnToAllocation(
+  tx: Tx,
+  allocation: AllocationRow,
+  released: readonly (Route & { amount: bigint })[],
+): Promise<AllocationRow> {
+  const amount = released
+    .filter(
+      (r) =>
+        r.source === allocation.source &&
+        r.provider === allocation.provider &&
+        r.item === allocation.item,
+    )
+    .reduce((sum, r) => sum + r.amount, 0n);
+  if (amount === 0n) {
+    return allocation;
+  }
+  const [after] = await tx
+    .update(usageAllocation)
+    .set({ reservedMicrousd: allocation.reservedMicrousd - amount })
+    .where(
+      and(
+        eq(usageAllocation.operationId, allocation.operationId),
+        eq(usageAllocation.source, allocation.source),
+        eq(usageAllocation.provider, allocation.provider),
+        eq(usageAllocation.item, allocation.item),
+      ),
+    )
+    .returning();
+  if (after === undefined) {
+    throw new Error('the locked allocation was not updated');
+  }
+  return after;
+}
+
 /** USG-33: closes an open operation, releasing what was never sent. */
 export async function closeOperation(
   tx: Tx,
@@ -272,21 +263,28 @@ export async function closeOperation(
   if (op.closedAt !== null) {
     return op.outcome === outcome ? { status: 'closed' } : conflict;
   }
-  const released = await tx
-    .update(usageAttempt)
-    .set({ state: 'released', endedAt: sql`now()` })
-    .where(
-      and(
-        eq(usageAttempt.operationId, operationId),
-        eq(usageAttempt.state, 'reserved'),
-      ),
-    )
-    .returning({ amount: usageAttempt.amountMicrousd });
-  const releasedMicrousd = released.reduce((sum, row) => sum + row.amount, 0n);
-  await updateOperationMoney(tx, op, {
-    closedAt: sql`now()`,
-    outcome,
-    reservedMicrousd: op.reservedMicrousd - releasedMicrousd,
-  });
+  const released = await releaseReserved(tx, operationId);
+  const allocations = await tx
+    .select()
+    .from(usageAllocation)
+    .where(eq(usageAllocation.operationId, operationId))
+    .for('update');
+  const [closed] = await tx
+    .update(usageOperation)
+    .set({ closedAt: sql`now()`, outcome })
+    .where(eq(usageOperation.id, operationId))
+    .returning();
+  if (closed === undefined) {
+    throw new Error('the locked operation was not updated');
+  }
+  for (const before of allocations) {
+    const after = await returnToAllocation(tx, before, released);
+    await moveMeters(tx, {
+      op: closed,
+      route: before,
+      before: positionOf(stateOf(op), before),
+      after: positionOf(stateOf(closed), after),
+    });
+  }
   return { status: 'closed' };
 }

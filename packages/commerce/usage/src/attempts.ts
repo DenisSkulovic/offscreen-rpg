@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
-import { usageAttempt, usageOperation, usageSettlement } from './db/tables.js';
+import {
+  usageAttempt,
+  usageOperation,
+  usageSettlement,
+} from './db/tables/index.js';
 import {
   attemptInput,
   releaseInput,
@@ -12,14 +16,21 @@ import {
 } from './inputs.js';
 import {
   liveBusy,
+  lockAllocation,
+  lockAttempt,
   lockOperation,
   payerRefusal,
-  updateOperationMoney,
+  updateAllocation,
+  type AllocationRow,
+  type AttemptRow,
   type OperationRow,
 } from './operations.js';
 import {
+  existingReservation,
+  verifyExistingReservation,
+} from './reservation-replay.js';
+import {
   assertActive,
-  conflict,
   denied,
   type DenyReason,
   type Conflict,
@@ -28,23 +39,9 @@ import {
 } from './transaction.js';
 
 /*
- * One provider call: reserved inside its operation, authorized once, or released
- * (USG-16 to USG-21). Settlement is in `settlement.ts`.
+ * One provider call: reserved inside the allocation of its route, authorized once, or
+ * released (USG-16 to USG-21). Settlement is in `settlement.ts`.
  */
-
-export type AttemptRow = typeof usageAttempt.$inferSelect;
-
-export async function lockAttempt(
-  tx: Tx,
-  attemptId: string,
-): Promise<AttemptRow | undefined> {
-  const [attempt] = await tx
-    .select()
-    .from(usageAttempt)
-    .where(eq(usageAttempt.id, attemptId))
-    .for('update');
-  return attempt;
-}
 
 /** The operation, when `execution` is its bound execution (USG-15). */
 async function boundOperation(
@@ -73,42 +70,11 @@ async function spendingRefusal(
   return payerRefusal(tx, op.accountId);
 }
 
-type Reservation = ReturnType<typeof reserveInput.parse>;
-
-/** USG-18: the earlier reservation under this attempt key, if there is one. */
-async function existingReservation(
-  tx: Tx,
-  op: OperationRow,
-  call: Reservation,
-): Promise<
-  | { readonly status: 'existing'; readonly attemptId: string }
-  | Conflict
-  | undefined
-> {
-  const [existing] = await tx
-    .select()
-    .from(usageAttempt)
-    .where(
-      and(
-        eq(usageAttempt.operationId, op.id),
-        eq(usageAttempt.attemptKey, call.attemptKey),
-      ),
-    );
-  if (existing === undefined) {
-    return undefined;
-  }
-  const same =
-    existing.source === call.source &&
-    existing.provider === call.provider &&
-    existing.item === call.item &&
-    existing.amountMicrousd === call.amountMicrousd;
-  return same ? { status: 'existing', attemptId: existing.id } : conflict;
-}
-
-/** USG-17: why the operation cannot reserve `amount` for one more call, if it cannot. */
+/** USG-17: why the operation cannot reserve `amount` for one more call on its allocation, if it cannot. */
 async function reservationRefusal(
   tx: Tx,
   op: OperationRow,
+  allocation: AllocationRow,
   amount: bigint,
 ): Promise<DenyReason | undefined> {
   const refusal = await spendingRefusal(tx, op);
@@ -118,42 +84,11 @@ async function reservationRefusal(
   if (op.attemptCount >= op.maxAttempts) {
     return 'attempts_exhausted';
   }
-  const unreserved = op.capMicrousd - op.settledMicrousd - op.reservedMicrousd;
+  const unreserved =
+    allocation.capMicrousd -
+    allocation.settledMicrousd -
+    allocation.reservedMicrousd;
   return amount > unreserved ? 'envelope_exceeded' : undefined;
-}
-
-/** Whether the attempt is still reserved with the call's original facts. */
-const sameReservation = (attempt: AttemptRow, call: Reservation): boolean =>
-  attempt.state === 'reserved' &&
-  attempt.source === call.source &&
-  attempt.provider === call.provider &&
-  attempt.item === call.item &&
-  attempt.amountMicrousd === call.amountMicrousd;
-
-/** USG-57: the stored reservation when it is still reserved and matches the call, else a refusal. Allocates nothing. */
-async function verifyExistingReservation(
-  tx: Tx,
-  call: Reservation,
-): Promise<
-  { readonly status: 'existing'; readonly attemptId: string } | Refusal
-> {
-  const mismatch = denied('reservation_mismatch');
-  const [found] = await tx
-    .select({ id: usageAttempt.id })
-    .from(usageAttempt)
-    .where(
-      and(
-        eq(usageAttempt.operationId, call.operationId),
-        eq(usageAttempt.attemptKey, call.attemptKey),
-      ),
-    );
-  const attempt = found && (await lockAttempt(tx, found.id));
-  const op = attempt && (await lockOperation(tx, attempt.operationId));
-  return attempt !== undefined &&
-    op?.execution === call.execution &&
-    sameReservation(attempt, call)
-    ? { status: 'existing', attemptId: attempt.id }
-    : mismatch;
 }
 
 /** USG-16 to USG-18, USG-57: reserves the quoted amount for one provider call. */
@@ -183,7 +118,16 @@ export async function reserveAttempt(
   if (existing !== undefined) {
     return existing;
   }
-  const refusal = await reservationRefusal(tx, op, call.amountMicrousd);
+  const allocation = await lockAllocation(tx, op.id, call);
+  if (allocation === undefined) {
+    return denied('route_mismatch');
+  }
+  const refusal = await reservationRefusal(
+    tx,
+    op,
+    allocation,
+    call.amountMicrousd,
+  );
   if (refusal !== undefined) {
     return denied(refusal);
   }
@@ -195,15 +139,16 @@ export async function reserveAttempt(
     source: call.source,
     provider: call.provider,
     item: call.item,
+    host: call.host ?? null,
     amountMicrousd: call.amountMicrousd,
     state: 'reserved',
   });
+  await updateAllocation(tx, op, allocation, {
+    reservedMicrousd: allocation.reservedMicrousd + call.amountMicrousd,
+  });
   await tx
     .update(usageOperation)
-    .set({
-      reservedMicrousd: op.reservedMicrousd + call.amountMicrousd,
-      attemptCount: op.attemptCount + 1,
-    })
+    .set({ attemptCount: op.attemptCount + 1 })
     .where(eq(usageOperation.id, op.id));
   return { status: 'reserved', attemptId };
 }
@@ -293,8 +238,12 @@ export async function releaseAttempt(
     .update(usageAttempt)
     .set({ state: 'released', endedAt: sql`now()` })
     .where(eq(usageAttempt.id, attempt.id));
-  await updateOperationMoney(tx, op, {
-    reservedMicrousd: op.reservedMicrousd - attempt.amountMicrousd,
+  const allocation = await lockAllocation(tx, op.id, attempt);
+  if (allocation === undefined) {
+    throw new Error('an attempt without its allocation');
+  }
+  await updateAllocation(tx, op, allocation, {
+    reservedMicrousd: allocation.reservedMicrousd - attempt.amountMicrousd,
   });
   return { status: 'released' };
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { after, before, test } from 'node:test';
+import { after, afterEach, before, test } from 'node:test';
 import { readAccountUsage } from '../../src/account-administration.js';
 import {
   closeOperation,
@@ -8,6 +8,7 @@ import {
   settleAttempt,
 } from '../../src/composition/index.js';
 import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
+import { assertReconciled } from '../fixtures/reconcile.js';
 import { must } from '../fixtures/must.js';
 import {
   authorized,
@@ -24,6 +25,7 @@ before(async () => {
 after(async () => {
   await t.close();
 });
+afterEach(() => assertReconciled(t.admin));
 
 const effect = () => `gen-${randomUUID()}`;
 
@@ -62,7 +64,7 @@ test('USG-35 readOperation finds one operation by id or task key, with its attem
   );
 });
 
-test('USG-36 readAccountUsage reports each limit of the account and the platform, and the settled cost by source', async () => {
+test('USG-36 readAccountUsage reports each limit of the account and the platform; the meters hold the settled cost by source', async () => {
   assert.deepEqual(
     await readAccountUsage(t.db, { userId: 'nobody', mode: 'scripted' }),
     {
@@ -70,7 +72,22 @@ test('USG-36 readAccountUsage reports each limit of the account and the platform
     },
   );
   const { userId, accountId } = await fundedAccount(t, { account: 2_000n });
-  const operationId = await openBound(t.db, accountId, { cap: 1_000n });
+  const operationId = await openBound(t.db, accountId, {
+    allocations: [
+      {
+        source: 'llm',
+        provider: 'openrouter',
+        item: 'model-a',
+        maxMicrousd: 600n,
+      },
+      {
+        source: 'image',
+        provider: 'openrouter',
+        item: 'model-a',
+        maxMicrousd: 400n,
+      },
+    ],
+  });
   const text = await authorized(t.db, operationId, 300n, 'llm');
   const image = await authorized(t.db, operationId, 300n, 'image');
   await authorized(t.db, operationId, 100n, 'llm');
@@ -89,7 +106,17 @@ test('USG-36 readAccountUsage reports each limit of the account and the platform
   assert.equal(usage.status, 'account');
   assert.equal(usage.accountId, accountId);
   assert.equal(usage.enabled, true);
-  assert.deepEqual(usage.settledBySource, { llm: 100n, image: 250n });
+  const { rows: bySource } = await t.admin.query<{
+    source: string;
+    settled: string;
+  }>(
+    'select source, settled_microusd::text as settled from usage_meter where account_id = $1 and source is not null and provider is null',
+    [accountId],
+  );
+  assert.deepEqual(
+    Object.fromEntries(bySource.map((r) => [r.source, r.settled])),
+    { llm: '100', image: '250' },
+  );
   const account = must(usage.limits[0]);
   assert.deepEqual(
     [
@@ -166,7 +193,7 @@ const STORED = `
   from usage_total where settled_microusd <> 0 or held_microusd <> 0
   order by 1, 2 nulls first, 3 nulls first`;
 
-test('USG-38 running totals always equal the totals computed from operations and attempts', async () => {
+test('USG-38 the meters and meter days always equal the totals computed from operations, allocations and attempts', async () => {
   const { accountId } = await fundedAccount(t);
   const delivered = await openBound(t.db, accountId, {
     cap: 1_000n,
@@ -213,10 +240,7 @@ test('USG-38 running totals always equal the totals computed from operations and
     }),
   );
   await openBound(t.db, accountId, { cap: 50n });
-  assert.deepEqual(
-    (await t.admin.query(STORED)).rows,
-    (await t.admin.query(RECOMPUTED)).rows,
-  );
+  await assertReconciled(t.admin);
 });
 
 test('USG-39 the runtime role cannot delete Usage records or rewrite its change records', async () => {
@@ -235,7 +259,11 @@ test('USG-39 the runtime role cannot delete Usage records or rewrite its change 
       'usage_account',
       'usage_limit',
       'usage_limit_change',
-      'usage_total',
+      'usage_meter',
+      'usage_meter_day',
+      'usage_allocation',
+      'usage_limit_window',
+      'usage_operation_window',
       'usage_operation',
       'usage_attempt',
       'usage_settlement',
@@ -409,7 +437,7 @@ test('USG-39 migration 0019 archives every old record and carries accounts, limi
       [ids.observation, ids.settled],
     );
 
-    await old.migrate();
+    await old.migrate('0024_entitlements_retire_daily_steps');
 
     const archived = await db.query<{ table_name: string }>(
       "select table_name from information_schema.tables where table_schema = 'usage_archive' order by 1",
@@ -469,34 +497,57 @@ test('USG-39 migration 0019 archives every old record and carries accounts, limi
       ),
     );
 
-    const open = must(await readOperation(old.db, { operationId: ids.open }));
+    const operationOf = async (operationId: string) =>
+      must(
+        (
+          await db.query<{
+            mode: string;
+            task_key: string;
+            execution: string | null;
+            outcome: string | null;
+            settled: string;
+            reserved: string;
+          }>(
+            `select mode, task_key, execution, outcome, settled_microusd::text as settled, reserved_microusd::text as reserved
+             from usage_operation where id = $1`,
+            [operationId],
+          )
+        ).rows[0],
+      );
+    const open = await operationOf(ids.open);
     assert.equal(open.mode, 'live');
-    assert.equal(open.taskKey, `story-play/${ids.open}`);
+    assert.equal(open.task_key, `story-play/${ids.open}`);
     assert.equal(open.execution, JSON.stringify(['default', 'wf', 'run']));
-    assert.deepEqual(
-      open.attempts.map((a) => [
-        a.attemptId,
-        a.state,
-        a.costMicrousd,
-        a.measurements,
-        a.flags,
-      ]),
-      [
-        [ids.settled, 'settled', 124n, { input_tokens: 1200 }, []],
-        [ids.uncertain, 'authorized', null, null, ['unknown_outcome']],
-        [ids.reserved, 'reserved', null, null, []],
-      ],
+    const attempts = await db.query<{
+      id: string;
+      state: string;
+      cost: string | null;
+      measurements: unknown;
+      flags: string[];
+    }>(
+      `select id, state, cost_microusd::text as cost, measurements,
+              (select coalesce(array_agg(kind), '{}') from usage_flag f where f.attempt_id = a.id) as flags
+       from usage_attempt a where operation_id = $1 order by created_at, id`,
+      [ids.open],
     );
+    type Row = [string, string, string | null, unknown, string[]];
+    const byId = (x: Row, y: Row) => x[0].localeCompare(y[0]);
+    const expected: Row[] = [
+      [ids.reserved, 'reserved', null, null, []],
+      [ids.settled, 'settled', '124', { input_tokens: 1200 }, []],
+      [ids.uncertain, 'authorized', null, null, ['unknown_outcome']],
+    ];
     assert.deepEqual(
-      [open.settledMicrousd, open.reservedMicrousd, open.heldMicrousd],
-      [124n, 600n, 876n],
+      attempts.rows
+        .map((a): Row => [a.id, a.state, a.cost, a.measurements, a.flags])
+        .sort(byId),
+      expected.sort(byId),
     );
-    const closed = must(
-      await readOperation(old.db, { operationId: ids.closed }),
-    );
+    assert.deepEqual([open.settled, open.reserved], ['124', '600']);
+    const closed = await operationOf(ids.closed);
     assert.deepEqual(
-      [closed.outcome, closed.settledMicrousd, closed.heldMicrousd],
-      ['delivered', 500n, 0n],
+      [closed.outcome, closed.settled, closed.reserved],
+      ['delivered', '500', '0'],
     );
     assert.deepEqual(
       (await db.query(STORED)).rows,

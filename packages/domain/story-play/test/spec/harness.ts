@@ -37,6 +37,7 @@ import {
   closeOperation,
   financeTransaction,
   openOperation,
+  readOperation,
   type FinanceLock,
 } from '@offscreen/usage/composition';
 import { provision as provisionDatabase } from '../fixtures/postgres.js';
@@ -45,6 +46,10 @@ import { createDriver } from './attempt-driver.js';
 import { seedLibrary, type SeededDocument } from './seed-library.js';
 import type { AttemptDeps } from '../../src/attempt/index.js';
 import type { StoryPlayConfig } from '../../src/commands/shared.js';
+import {
+  usageRouteOf,
+  type WriterRoute,
+} from '../../src/schemas/writer-routes.js';
 import { deliverEvidence, holdClearance } from './usage-evidence.js';
 import { loadInspection, loadStoryPlay } from './target.js';
 import type {
@@ -146,7 +151,7 @@ export type AttemptEnd =
 /** What the durable harness needs of the in-process one: the product's config and attempt deps. */
 export interface HarnessInternals {
   readonly config: StoryPlayConfig;
-  attemptDeps(): AttemptDeps;
+  attemptDeps(mode: Mode): AttemptDeps;
   bind(storyteller: ScriptedStoryteller): void;
 }
 
@@ -318,6 +323,12 @@ export interface ProvisionOptions {
   readonly diagnosticsFail?: boolean;
   /** Makes Entitlements reads fail. */
   readonly entitlementsFail?: boolean;
+  /** Fields of the Worker's routes that differ from the API's admission routes (SP-203). */
+  readonly workerRoute?: {
+    readonly supplier?: string;
+    readonly providerId?: string;
+    readonly modelId?: string;
+  };
 }
 
 /** The real workflows on the Temporal test server (VERIFICATION.md, Durable). */
@@ -366,6 +377,61 @@ function defaultPolicy(over: Partial<ExecutionPolicy> = {}): ExecutionPolicy {
     },
   };
 }
+
+interface HarnessRoutes {
+  readonly live: WriterRoute;
+  readonly scripted: WriterRoute;
+}
+
+/** The harness's writer routes: one per mode, each naming its billing supplier (SP-202). */
+function harnessRoutes(policy: ExecutionPolicy): HarnessRoutes {
+  const route = (
+    mode: Mode,
+    names: Pick<WriterRoute, 'supplier' | 'providerId' | 'modelId'>,
+  ): WriterRoute => ({
+    ...names,
+    endpoint: 'https://harness.invalid/v1',
+    unitPrices: {
+      inputMicrousdPerMillionTokens: '1000000',
+      outputMicrousdPerMillionTokens: '1000000',
+    },
+    maxOutputTokensPerStep: 65_536,
+    capMicrousd: {
+      opening: policy.opening[mode].cap,
+      continuation: policy.continuation[mode].cap,
+    },
+  });
+  return {
+    live: route('live', {
+      supplier: 'openrouter',
+      providerId: 'openai',
+      modelId: 'openai/gpt-4o-mini',
+    }),
+    scripted: route('scripted', {
+      supplier: 'scripted',
+      providerId: 'e2e-provider',
+      modelId: 'e2e/scripted',
+    }),
+  };
+}
+
+/** A route with the fields a drift case changes (SP-203). */
+function workerRouteOf(
+  route: WriterRoute,
+  over: ProvisionOptions['workerRoute'],
+): WriterRoute {
+  return {
+    ...route,
+    supplier: over?.supplier ?? route.supplier,
+    providerId: over?.providerId ?? route.providerId,
+    modelId: over?.modelId ?? route.modelId,
+  };
+}
+
+/** The Usage route of the harness's live writer route, for operations opened outside a story. */
+const HARNESS_LIVE_ROUTE = usageRouteOf(
+  harnessRoutes(defaultPolicy()).live,
+).usageRoute;
 
 interface Money {
   runtime: Db;
@@ -506,7 +572,7 @@ async function newParticipant(
             taskKey: `task/${randomUUID()}`,
             mode: 'live',
             accountId,
-            capMicrousd: 1000n,
+            allocations: [{ ...HARNESS_LIVE_ROUTE, maxMicrousd: 1000n }],
             maxAttempts: 1,
             deadline: new Date(Date.now() + 86_400_000).toISOString(),
             actorId: 'harness',
@@ -728,10 +794,12 @@ export async function provision(
       await sql('revoke select on entitlement_feature from game_runtime');
     }
 
+    const routes = harnessRoutes(policy);
     const config: Parameters<typeof createStoryPlay>[0] = {
       db: fixture.runtime,
       release: starter.release,
       policy,
+      routes,
       modes: options.modes ?? MODES,
       deployment: options.deployment ?? 'development',
       startAttempt(attemptId) {
@@ -828,6 +896,10 @@ export async function provision(
     const driver = createDriver({
       db: fixture.runtime,
       config: { ...config, release: starter.release },
+      workerRoutes: {
+        live: workerRouteOf(routes.live, options.workerRoute),
+        scripted: workerRouteOf(routes.scripted, options.workerRoute),
+      },
       play,
       started,
       clock,
@@ -865,7 +937,7 @@ export async function provision(
     const harness: Harness = {
       internals: {
         config: { ...config, release: starter.release },
-        attemptDeps: () => driver.attemptDeps(),
+        attemptDeps: (mode) => driver.attemptDeps(mode),
         bind: (storyteller) => {
           driver.bind(storyteller);
         },
@@ -1015,18 +1087,16 @@ export async function provision(
         }
       },
       async operationOf(attemptId) {
-        const [row] = await sql<{
-          id: string;
-          closed_at: Date | null;
-          outcome: 'delivered' | 'failed' | null;
-          cap_microusd: string;
-          settled_microusd: string;
-        }>(
-          `select o.id, o.closed_at, o.outcome, o.cap_microusd::text, o.settled_microusd::text
-             from story_attempt a join usage_operation o on o.id = a.operation_id
-            where a.id = $1`,
+        const [link] = await sql<{ operation_id: string }>(
+          'select operation_id from story_attempt where id = $1',
           [attemptId],
         );
+        const row =
+          link === undefined
+            ? undefined
+            : await readOperation(fixture.runtime, {
+                operationId: link.operation_id,
+              });
         if (row === undefined) {
           return null;
         }
@@ -1034,12 +1104,12 @@ export async function provision(
           `select count(*) filter (where state = 'released')::int as releases,
                   count(*) filter (where authorized_at is not null)::int as permits
              from usage_attempt where operation_id = $1`,
-          [row.id],
+          [row.operationId],
         );
         return {
-          state: row.closed_at === null ? 'open' : (row.outcome ?? 'open'),
-          cap: row.cap_microusd,
-          charged: row.outcome === 'failed' ? '0' : row.settled_microusd,
+          state: row.closedAt === null ? 'open' : (row.outcome ?? 'open'),
+          cap: String(row.capMicrousd),
+          charged: row.outcome === 'failed' ? '0' : String(row.settledMicrousd),
           releases: counts?.releases ?? 0,
           sendPermits: counts?.permits ?? 0,
         };
@@ -1122,7 +1192,7 @@ export async function provision(
             taskKey: `task/${randomUUID()}`,
             mode: 'live',
             accountId,
-            capMicrousd: 1000n,
+            allocations: [{ ...HARNESS_LIVE_ROUTE, maxMicrousd: 1000n }],
             maxAttempts: 1,
             deadline: new Date(Date.now() + 86_400_000).toISOString(),
             actorId: holder.userId,

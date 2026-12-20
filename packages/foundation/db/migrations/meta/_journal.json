@@ -197,6 +197,13 @@
       "when": 1797763144437,
       "tag": "0027_text_store_cutover",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1797771981762,
+      "tag": "0028_usage_metering",
+      "breakpoints": true
     }
   ]
 }

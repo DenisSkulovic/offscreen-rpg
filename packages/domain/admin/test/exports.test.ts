@@ -37,6 +37,8 @@ test('AD-2 @offscreen/admin/schemas exports exactly its declared runtime names',
     'lowercaseUuidSchema',
     'modeSchema',
     'setAllowanceSchema',
+    'spendingPageSchema',
+    'spendingQuerySchema',
     'userIdSchema',
   ]);
 });

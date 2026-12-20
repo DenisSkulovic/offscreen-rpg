@@ -58,7 +58,7 @@ Story writing adds three services to the checkout (Redis, a Temporal dev server 
 ### Live story writing (optional)
 
 1. Create two private files in the checkout root, mode `0600`, and never commit or paste them:
-   - `.env.play.route.json`: the live writer route, in the same shape as [`infra/development/scripted-route.json`](../../infra/development/scripted-route.json) but declaring the live OpenRouter transport.
+   - `.env.play.route.json`: the live writer route, in the same shape as [`infra/development/scripted-route.json`](../../infra/development/scripted-route.json) but declaring the live OpenRouter transport and `"supplier": "openrouter"`.
    - `.env.play.provider`: one line, `MODELS_API_KEY=<openrouter-key>`. Only the Worker receives it.
 
 2. Give your signed-up account a Usage account, with `<email>` its address:
