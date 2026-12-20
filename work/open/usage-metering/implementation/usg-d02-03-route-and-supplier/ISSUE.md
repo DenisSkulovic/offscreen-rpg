@@ -1,11 +1,11 @@
 # USG-D02-03 | Story Play spends within its route's allocation and the Worker refuses a supplier its transport does not bill through
 
 **Type:** Feature
-**State:** Ready
-**Blocked:** T01 waits for the Entitlements retirement on `main`, T02 for USG-D02-02
+**State:** In progress
+**Blocked:** no (T02 waits for USG-D02-02)
 **Parent:** [USG-D02-E1](../EPIC.md)
 **Target branch:** `implementation/usage-metering`
-**Branch:** not created
+**Branch:** `change/usg-d02-03-route-and-supplier`, worktree `../offscreen-rpg-usg-d02-03`, from the epic branch c8d084700
 **Selected by:** owner, 2026-12-20 (epic USG-D02-E1, issues 02 to 05)
 
 ## Outcome

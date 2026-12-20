@@ -1,11 +1,11 @@
 # USG-D02-02 | Usage meters spending by scope and enforces scoped, windowed limits on route allocations
 
 **Type:** Feature
-**State:** Ready
-**Blocked:** the Entitlements retirement (`change/ent-retire-daily-steps`) must be on `main`
+**State:** In progress
+**Blocked:** no
 **Parent:** [USG-D02-E1](../EPIC.md)
 **Target branch:** `implementation/usage-metering`
-**Branch:** not created
+**Branch:** `change/usg-d02-02-usage-metering-core`, worktree `../offscreen-rpg-usg-d02-02`, from the epic branch c8d084700
 **Selected by:** owner, 2026-12-20 (epic USG-D02-E1, issues 02 to 05)
 
 ## Outcome
