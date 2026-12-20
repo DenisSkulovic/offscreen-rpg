@@ -299,17 +299,6 @@ describe('what the next step needs', () => {
       'writer_busy',
     );
   });
-
-  it('SP-91 reports daily steps used up with the time the day ends', async () => {
-    const owner = await h.participant({ liveWriting: true });
-    const { storyId } = await h.startedStory(owner, 1, 'live');
-    await owner.useUpDailySteps();
-    const view = await viewOf(owner, storyId);
-    const blocked = view.next?.blocked;
-    assert.ok(typeof blocked === 'object');
-    assert.equal(blocked.code, 'daily_steps_used_up');
-    assert.ok(Date.parse(blocked.until) > h.clock.now().getTime());
-  });
 });
 
 describe('a failed dependency read in the story view', () => {

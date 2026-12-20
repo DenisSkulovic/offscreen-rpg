@@ -41,3 +41,4 @@ Give one workstation a disposable Kubernetes cluster that meets every [cluster r
 - More than one node, high availability, or data that survives deleting the cluster. Backups in this environment protect against database failure, not against deleting the cluster.
 - Access from another machine.
 - A guard script around Kind: Kind refuses to create a cluster that exists, and deletion names the cluster.
+- Keeping the kubeconfig's current context when the cluster is created. Kind makes the new cluster current, as it documents; development needs no cluster, and every release command names its context instead of reading the current one (KUB-12, KUB-18).

@@ -169,6 +169,13 @@
       "when": 1797667818771,
       "tag": "0023_story_play_legacy_drop",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797708693903,
+      "tag": "0024_entitlements_retire_daily_steps",
+      "breakpoints": true
     }
   ]
 }

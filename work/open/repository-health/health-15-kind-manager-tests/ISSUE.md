@@ -14,14 +14,15 @@
 ## Requirements
 
 - **Kind of change:** maintenance against the baseline.
-- **Requirements built to:** [KND-8](../../../../infra/kind/REQUIREMENTS.md): creating or deleting the cluster leaves other kubeconfig contexts unchanged; [KUB-18](../../../../infra/kubernetes/REQUIREMENTS.md): no command changes the current context. Neither requires a release create to refuse because a foreign context is current; the create restores the previous context. The [clusters README](../../../../infra/clusters/README.md) describes `up.sh` the same way. Refusing a foreign context applies once the owned cluster exists (commit 578855a3f, owner-reported, made absent-release creation beside a development context legitimate).
+- **Requirements built to:** [KND-8](../../../../infra/kind/REQUIREMENTS.md): deleting the cluster leaves other kubeconfig contexts unchanged; [KUB-18](../../../../infra/kubernetes/REQUIREMENTS.md): no release command reads or changes the current context. Neither requires a release create to refuse because a foreign context is current; the superseded manager restores the previous context, which `infra/kind` does not require (its Not required list). There is no development cluster any more; the allowance goes with the manager when INFRA-REQ-01 retires it. The [clusters README](../../../../infra/clusters/README.md) describes `up.sh` the same way. Refusing a foreign context applies once the owned cluster exists (commit 578855a3f, owner-reported, made absent-release creation beside a development context legitimate).
 - **Verdict:** the test was stale; the code is right. No code changed.
 - **Open questions:** none.
 
 ## Scope
 
 - **In scope:** `lifecycle.test.mjs` (foreign-context case); the `release:check` script.
-- **Out of scope:** `stack-preflight.mjs`, `cli.mjs`; `infra/clusters/kind/release/up.test.mjs`, which still runs nowhere.
+- **In scope, added 2026-12-19 ("ok so procceed"):** `infra/clusters/kind/release/up.test.mjs`, which ran nowhere, now runs in `release:check` too.
+- **Out of scope:** `stack-preflight.mjs`, `cli.mjs`.
 
 ## Specification impact
 
@@ -35,11 +36,11 @@
 ## Plan
 
 1. Split the test: a foreign current context with the release absent creates and restores that context; with the release present it refuses `foreign-context`.
-2. Add the manager tests to `release:check`.
+2. Add the manager tests and `up.test.mjs` to `release:check`.
 
 ## Verification plan
 
-- **Acceptance criteria:** `node --test infra/clusters/kind/manager/*.test.mjs` passes, 11 tests.
+- **Acceptance criteria:** `node --test infra/clusters/kind/manager/*.test.mjs infra/clusters/kind/release/*.test.mjs` passes, 12 tests.
 - **Not assigned here:** the full `release:check`.
 
 ## Footprint
@@ -52,4 +53,4 @@
 
 ## Progress
 
-Done. The manager suite passed 11 of 11 on this branch.
+Done. The manager suite passed 11 of 11; `up.test.mjs` passes 1 of 1.

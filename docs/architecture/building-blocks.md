@@ -100,7 +100,7 @@ Arrows point from a package to the packages it depends on. Dependencies on `foun
 | [agents](../../packages/ai/agents/README.md) | AI package | Mastra | Generic bounded agent execution: turns, tools, budgets. Knows nothing of stories. |
 | [models](../../packages/ai/models/README.md) | AI package | AI SDK, OpenRouter provider | Guarded model inference through OpenRouter. |
 | [usage](../../packages/commerce/usage/README.md) | Commerce package | TypeScript, Drizzle | The sole authority over provider expense: envelopes, reservations, one-use send permits, settlement, holds and recovery. Depends on db. |
-| [entitlements](../../packages/commerce/entitlements/README.md) | Commerce package | TypeScript | Which features an account holds and within what daily limit. No runtime consumer yet. |
+| [entitlements](../../packages/commerce/entitlements/README.md) | Commerce package | TypeScript | Which product features an account holds. Story Play checks `live_writing` before each live step; Admin does not use it yet. |
 | [db](../../packages/foundation/db/README.md) | Foundation package | node-postgres, Drizzle | The connection pool, the Drizzle client and the migration runner. Declares no domain tables. |
 | [text-versioning](../../packages/foundation/text-versioning/README.md) | Foundation package | TypeScript, zstd | Versioned text: a storage-free codec with full and delta encoding, and the PostgreSQL store of scoped, immutable, erasable texts that Document Collections and Story Play share. |
 | [object-storage](../../packages/foundation/object-storage/README.md) | Foundation package | AWS SDK S3 client | Byte transport to a private bucket: bounded reads, write-once puts. |

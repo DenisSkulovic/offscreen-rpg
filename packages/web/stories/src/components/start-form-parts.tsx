@@ -25,20 +25,11 @@ const REFUSALS = new Map<string, string>([
   ['invalid_input', 'Your Story Prompt or choices could not be accepted.'],
 ]);
 
-function refusalText(
-  refused: string,
-  until: string | undefined,
-  maximum: string | undefined,
-): string {
+function refusalText(refused: string, maximum: string | undefined): string {
   if (refused === 'maximum_changed') {
     return maximum
       ? `The most this may draw changed to ${formatMicrousd(maximum)}. Nothing was started; start again to agree.`
       : 'The most this may draw changed. Nothing was started.';
-  }
-  if (refused === 'daily_steps_used_up') {
-    return until
-      ? `Today's steps are used up. You can continue after ${new Date(until).toLocaleString()}.`
-      : "Today's steps are used up.";
   }
   return (
     REFUSALS.get(refused) ?? 'This could not be started. Nothing was started.'
@@ -54,7 +45,7 @@ function problemText(outcome: StartOutcome | null): string | null {
     return 'The server has no record of that start, so it was not started. You can begin again.';
   }
   if (typeof outcome === 'object' && outcome !== null) {
-    return refusalText(outcome.refused, outcome.until, outcome.maximum);
+    return refusalText(outcome.refused, outcome.maximum);
   }
   return null;
 }
@@ -189,9 +180,6 @@ export function StorytellerField({
 
 /** Why the start would be refused now, as the offer reports it. */
 export function blockedText(blocked: NonNullable<StartOffer['blocked']>) {
-  if (typeof blocked === 'object') {
-    return `Today's steps are used up. You can continue after ${new Date(blocked.until).toLocaleString()}.`;
-  }
   return blocked === 'writer_busy'
     ? 'The Storyteller is busy. Try again in a moment.'
     : 'Live writing is not available to you right now.';

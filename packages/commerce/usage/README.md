@@ -41,6 +41,8 @@ Starting symbols: `financeTransaction`, `openOperation`, `authorizeAttempt`, `se
 
 ## Known gaps
 
+- **Metering not built.** [USG-D02](../../../work/open/usage-metering/PROPOSAL.md) is the accepted baseline (2026-12-19): scoped limits, lifetime, calendar and elapsed windows, route allocations and paged spending reads. The statements marked `(not built)` in the requirement set await its construction. Deferred with it: sliding windows, participant-facing period ends (the read exposes them), finer-grained locking with concurrent live execution, and a budget-management screen.
+
 - **Live serialization.** USG-50 is binding: one open live operation and one authorized, unsettled live attempt for all accounts, so one unknown live outcome stops all live spending until it is settled or resolved.
 - **Unknown outcome without an effect identity.** An attempt reported `unknown` with no provider effect identity cannot be looked up; an operator resolves it with evidence gathered by hand through `resolveAttempt`.
 - **One global lock.** All of Usage's changes serialize on advisory lock `714092631`.

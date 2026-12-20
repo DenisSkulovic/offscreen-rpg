@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { checkFeature, checkQuota } from '@offscreen/entitlements';
+import { checkFeature } from '@offscreen/entitlements';
 import {
   lockPayer,
   openOperation,
@@ -48,7 +48,7 @@ export function requireModeOffered(config: StoryPlayConfig, mode: Mode): void {
 
 /**
  * Steps 4 and 5: the cap is the policy's, read at call time; an echoed maximum below it is
- * refused with the current one; a live step needs the feature and a daily step left (SP-34, SP-35).
+ * refused with the current one; a live step needs the feature (SP-34).
  */
 export async function requireAdmissible(
   tx: Tx,
@@ -65,22 +65,6 @@ export async function requireAdmissible(
     const held = await checkFeature(tx, lookup);
     if (held.status !== 'held') {
       throw new Refused(refuse('live_writing_unavailable'));
-    }
-    const quota = await checkQuota(tx, {
-      userId: actor.userId,
-      feature: 'daily_steps',
-    });
-    if (quota.status === 'denied' && quota.reason === 'quota_exhausted') {
-      throw new Refused({
-        refused: 'daily_steps_used_up',
-        until: quota.dayEndsAt,
-      });
-    }
-    if (quota.status === 'denied' && quota.reason === 'feature_not_held') {
-      throw new Refused(refuse('live_writing_unavailable'));
-    }
-    if (quota.status !== 'within') {
-      throw new Error(`daily steps could not be checked: ${quota.reason}`);
     }
   }
   return BigInt(cap);

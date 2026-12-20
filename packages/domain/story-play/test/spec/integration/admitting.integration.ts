@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import {
-  MODEL_FAILURE,
   provision,
   submitting,
   type Harness,
@@ -62,8 +61,8 @@ function promptStart(h: Harness, mode: Mode, maximum?: Microusd): StartInput {
   };
 }
 
-function livePlayer(h: Harness, dailySteps = 10): Promise<Participant> {
-  return h.participant({ allowance: ALLOWANCE, liveWriting: true, dailySteps });
+function livePlayer(h: Harness): Promise<Participant> {
+  return h.participant({ allowance: ALLOWANCE, liveWriting: true });
 }
 
 describe('admitting a step', () => {
@@ -227,7 +226,6 @@ describe('admitting a step', () => {
     const owner = await h.participant({
       allowance: ALLOWANCE,
       liveWriting: false,
-      dailySteps: 5,
     });
     assert.deepEqual(
       await keepsNothing(h, () => h.play.start(owner, promptStart(h, 'live'))),
@@ -252,30 +250,16 @@ describe('admitting a step', () => {
     assert.equal(h.started.length, attempts);
   });
 
-  it('SP-35 live steps beyond the daily limit are daily_steps_used_up carrying when the day ends', async () => {
-    const owner = await livePlayer(h, 1);
+  it('SP-34 SP-36 an eligible, funded user is admitted beyond the former 200-step threshold', async () => {
+    const owner = await livePlayer(h);
+    await owner.completeLiveSteps(200);
     admitted(await h.play.start(owner, promptStart(h, 'live')));
     await h.runAttempt(lastAttempt(h), h.storyteller(submitting({})));
-    const refusal = await h.play.start(owner, promptStart(h, 'live'));
-    assert.ok(isRefusal(refusal));
-    if (refusal.refused !== 'daily_steps_used_up') {
-      assert.fail(`refused with ${refusal.refused}`);
-    }
-    assert.ok(Date.parse(refusal.until) > h.clock.now().getTime());
-    assert.equal(await storyCount(h, owner), 1);
-  });
-
-  it('SP-35 a failed step does not count against the daily steps', async () => {
-    const owner = await livePlayer(h, 1);
-    admitted(await h.play.start(owner, promptStart(h, 'live')));
-    const first = lastAttempt(h);
-    await h.runAttempt(first, h.storyteller([MODEL_FAILURE]));
-    assert.equal((await h.operationOf(first))?.state, 'failed');
     admitted(await h.play.start(owner, promptStart(h, 'live')));
   });
 
-  it('SP-35 scripted mode skips the feature and the daily steps checks', async () => {
-    const owner = await h.participant({ liveWriting: false, dailySteps: 0 });
+  it('SP-34 scripted mode skips the live_writing check', async () => {
+    const owner = await h.participant({ liveWriting: false });
     admitted(await h.play.start(owner, promptStart(h, 'scripted')));
     await h.runAttempt(lastAttempt(h), h.storyteller(submitting({})));
     const refusal = await h.play.start(owner, promptStart(h, 'scripted'));
@@ -295,7 +279,6 @@ describe('admitting a step', () => {
     const owner = await h.participant({
       allowance: '0',
       liveWriting: true,
-      dailySteps: 5,
     });
     assert.deepEqual(
       await keepsNothing(h, () => h.play.start(owner, promptStart(h, 'live'))),
@@ -406,7 +389,6 @@ describe('admitting a step when Entitlements cannot answer', () => {
     const owner = await h.participant({
       allowance: ALLOWANCE,
       liveWriting: true,
-      dailySteps: 5,
     });
     const before = await snapshot(h);
     await assert.rejects(h.play.start(owner, promptStart(h, 'live')));

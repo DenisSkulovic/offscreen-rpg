@@ -47,4 +47,4 @@ Done in `scripts/repo-tools` part 2: stack-lifecycle, stack-preflight, stack-hea
 
 **Found by review, left open:** `tools/db-migrations` `test` never runs `scripts/review-change.test.mjs`. That suite reads Git history and reports itself unavailable when the branch is behind `main`, so adding it to the unit run needs a hermetic fixture repository first.
 
-**Open:** `scripts/repo-tools/stack-browser-proof.mjs` (`assessBrowserProof`) has no production caller, and no requirement statement names it; it was also unused before this change. Left in place; the owner decides whether to keep or retire it.
+**Resolved:** `scripts/repo-tools/stack-browser-proof.mjs` (`assessBrowserProof`) had no caller and no requirement. It came from DXK07 (b8fae1006): a fresh environment is accepted on a player journey, not on green Pods. That intent is now KUB-29, not built, and the function is kept as its judge ([release definition gaps](../../../../infra/kubernetes/README.md#known-gaps)).

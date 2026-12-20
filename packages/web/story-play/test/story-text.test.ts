@@ -12,10 +12,7 @@ describe('story text', () => {
     expect(stepText({ state: 'held' })).toMatch(/not yet known.*charged/);
   });
 
-  it('SPW-21 names the daily limit with when to continue, and says nothing otherwise', () => {
-    expect(
-      blockedText({ code: 'daily_steps_used_up', until: 'tomorrow' }),
-    ).toContain('tomorrow');
+  it('SPW-21 names live writing as unavailable, and says nothing otherwise', () => {
     expect(blockedText('live_writing_unavailable')).toMatch(/Live writing/);
     expect(blockedText(undefined)).toBe('');
   });

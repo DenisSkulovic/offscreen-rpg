@@ -7,19 +7,12 @@ import {
   usageOperation,
   usageSettlement,
 } from './db/tables.js';
-import { mode as modeInput, userInput, type Mode } from './inputs.js';
-import {
-  heldOf,
-  limitUsage,
-  today,
-  PLATFORM_TIME_ZONE,
-  type LimitUsage,
-} from './totals.js';
-import { denied, type Refusal } from './transaction.js';
+import type { Mode } from './inputs.js';
+import { heldOf, limitUsage, type LimitUsage } from './totals.js';
 import { liveBusy, moneyOf } from './operations.js';
 import { canonicalDecimal, parseDecimal } from './money.js';
 
-/* Read-only views (USG-35, USG-36, USG-51). They take no lock and write nothing. */
+/* Read-only views (USG-35, USG-36, USG-59). They take no lock and write nothing. */
 
 export interface AttemptView {
   readonly attemptId: string;
@@ -237,48 +230,6 @@ async function accountUsage(
     settledBySource: Object.fromEntries(
       bySource.map((row) => [row.source, BigInt(row.settled)]),
     ),
-  };
-}
-
-export interface OperationCount {
-  readonly status: 'counted';
-  readonly count: number;
-  /** When the current `day` window ends (USG-5). */
-  readonly dayEndsAt: string;
-}
-
-/**
- * USG-51: the user's operations in `mode` opened today, not counting failed ones. Runs on
- * the caller's executor so a caller inside `financeTransaction` counts what it then opens.
- */
-export async function countOperations(
-  db: Executor,
-  input: { readonly userId: string; readonly mode: Mode },
-): Promise<OperationCount | Refusal> {
-  if (
-    !userInput.safeParse(input.userId).success ||
-    !modeInput.safeParse(input.mode).success
-  ) {
-    return denied('invalid_input');
-  }
-  const { rows } = await db.execute<{
-    count: number;
-    day_ends_at: Date | string;
-  }>(sql`
-    select
-      (select count(*)::int from ${usageOperation} o
-        join ${usageAccount} a on a.id = o.account_id
-        where a.user_id = ${input.userId} and o.mode = ${input.mode}
-          and o.opened_day = ${today} and o.outcome is distinct from 'failed') as count,
-      ((${today} + 1)::timestamp at time zone ${PLATFORM_TIME_ZONE}) as day_ends_at`);
-  const [row] = rows;
-  if (row === undefined) {
-    throw new Error('the operation count returned no row');
-  }
-  return {
-    status: 'counted',
-    count: row.count,
-    dayEndsAt: new Date(row.day_ends_at).toISOString(),
   };
 }
 

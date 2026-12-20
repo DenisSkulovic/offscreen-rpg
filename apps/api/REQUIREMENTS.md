@@ -83,7 +83,7 @@ The HTTP host the browser talks to: it admits and authenticates each request, bo
 **Errors.** Constrained by [trust boundaries](../../docs/system/security-boundaries.md#trust-boundaries).
 
 - **API-41** Every error response under `/api` is RFC 9457 Problem Details (`application/problem+json`) with `type`, `title`, `status` and a stable `code` from the one closed refusal table in the source. This includes refusals made before routing and by the authentication mount.
-- **API-42** An error body carries nothing from the exception, the input, a library, the database or a provider. Its only other field is `requestId`, and, where a refusal carries one, the time it ends (`daily_steps_used_up`, [SP-35](../../packages/domain/story-play/REQUIREMENTS.md#admitting-a-step)). (not built: `launch_unknown` with `certainAfter` is still returned)
+- **API-42** An error body carries nothing from the exception, the input, a library, the database or a provider. Its only other field is `requestId`, and, where a refusal carries one, the maximum (`maximum_changed`). (not built: `launch_unknown` with `certainAfter` is still returned)
 - **API-43** A thrown value the API does not classify answers `500` `internal_error`. Each `5xx` writes one log record holding only its code, status and request id.
 - **API-44** If a failure happens after the response started, the response ends with no diagnostic payload.
 - **API-45** A `429`, and a `503` `content_busy`, carry `Retry-After`.

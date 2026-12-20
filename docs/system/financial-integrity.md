@@ -13,13 +13,13 @@ The Storyteller's work costs real money. Every provider charge must stay within 
 - Spending belongs to an account. An account's allowance and limit are shared across all its stories and other eligible activities. A story attributes expense and names the authorized resource; it is never a budget.
 - The server resolves the payer as the actor's single enabled payer account. None, several or a disabled one refuses.
 - Nothing the Storyteller writes, no prompt, model output, tool result, profile, Story Prompt, setting or client field selects the payer, the amount or the limit, or widens what may be spent ([only accounts decide spending](../product/policies/charges-and-spending.md#invariants)).
-- Platform safety ceilings apply independently of any account's allowance; both apply to every admission.
+- Platform safety ceilings apply independently of any account's allowance; both apply to every admission. Either may be limited as a whole and per kind of usage, supplier or model.
 - Scripted and live spending have separate limits. Neither reads, consumes or stands in for the other, and scripted spending never spends real money ([reading spending](../product/experience/operator-accounts-and-spending.md#reading-spending)).
 
 **Admission.**
 
 - One stable application task is one financial operation, whatever retries, replays, steps or physical sends happen inside it. A fresh attempt the participant explicitly consents to after a conclusively resolved failure is a new task with its own agreed maximum (the one shown to the participant) and its own limit check ([never charged twice](../product/policies/charges-and-spending.md#invariants)).
-- Before any provider send, the task's whole cap is held against every applicable account and platform limit at once. If any limit lacks room, or any required fact is missing, stale or ambiguous, nothing is admitted and nothing is sent.
+- Before any provider send, the task's whole cap, split into one allocation per route it may use, is held against every applicable account and platform limit of every matching scope at once. If any limit lacks room, or any required fact is missing, stale or ambiguous, nothing is admitted and nothing is sent.
 - Paid admission checks the authenticated actor, the resource authorization, the payer, the approved route, the applicable allowance and limits, and any restrictions. Permission to use a capability is not funding, and an available allowance is not permission.
 - The amount held for a send is derived from the exact final request, the approved immutable price and conservative maxima, rounded up.
 
@@ -29,6 +29,8 @@ The Storyteller's work costs real money. Every provider charge must stay within 
 - Authorization is bound to the exact execution that was admitted. A replacement or duplicate execution inherits no permission and never closes or releases another execution's operation.
 - The committed dispatch authorization is the revocation cutoff: a revocation committed first refuses the send; an authorization committed first allows only its one send.
 - Every provider call goes through the guarded, admitted path, including a nominally free route. No client or model can invoke a provider directly.
+- A send is authorized only within the allocation admitted for its exact route: no allocation lends to another and no route stands in for another. A route that differs between admission and execution is refused before the send.
+- The supplier a send is attributed to is the supplier that bills it. A configuration that names another supplier stops execution before any send.
 
 **Settlement and delivery.**
 
@@ -48,7 +50,7 @@ The Storyteller's work costs real money. Every provider charge must stay within 
 - **Never beyond the limit.** Concurrent admissions, however they interleave, never together allocate more than any account or platform limit allows ([never beyond the limit](../product/policies/charges-and-spending.md#invariants)).
 - **Unknown is never zero.** An unknown amount, effect identity or finality holds the original conservative exposure until resolved by evidence. Absent, not found, expired or missing metering is not zero. Nothing is charged or refunded blindly, and an uncertain expense never becomes a safe retry without reconciliation ([uncertain stays uncertain](../product/policies/charges-and-spending.md#invariants), [unknown outcomes](durability-and-recovery.md#required-behavior)).
 - **Exact amounts.** Money is exact decimal, never floating point and never clipped; each charge is rounded up individually to the accounting unit.
-- **Counted once.** Each supplier charge, and each conservative amount held for an outstanding attempt, is counted exactly once against every applicable limit. A charge above its held amount is booked in full and held for review. The scope and window a charge was counted under stay attributed to it across later limit changes.
+- **Counted once.** Each supplier charge, and each conservative amount held for an outstanding attempt, is counted exactly once against every applicable limit. A charge above its held amount is booked in full and held for review. The scope and window a charge was counted under, including the recurring period it was admitted in, stay attributed to it across later limit changes, retirement and reactivation. A period ending never releases a held amount, and retiring and reactivating a limit never resets a period that has not ended.
 - **Expense is independent of the result.** A known charge stays a charge when the result is invalid, cancelled or abandoned, or the participant logs out or loses access. Evidence that conflicts with recorded facts never refunds; it keeps the original charge and raises a hold.
 - **Liabilities survive.** Charges, holds and liabilities survive cancellation, failure, revocation, loss of access, story erasure, limit changes and retirement of the code that incurred them. Settling after access is lost grants no reads, retry, task ownership or publication. Records of an earlier implementation are never imported by guess, replayed, reset or deleted, and funded execution is not enabled while any of its liabilities is unaccounted for.
 - **Distinct quantities.** Supplier expense, the participant's allowance and any customer valuation are separate quantities. A cost estimate from telemetry is diagnostic, never a charge ([derived data is never authority](data-integrity.md#invariants)). A story's fictional resources never represent or draw on real spending.
