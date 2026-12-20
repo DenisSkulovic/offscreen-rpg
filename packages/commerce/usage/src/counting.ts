@@ -100,15 +100,18 @@ async function newestWindows(
     settled: string;
     current: boolean;
   }>(sql`
-    select distinct on (limit_id) limit_id::text, ${iso(sql`starts_at`)} as starts_at,
-      ${iso(sql`ends_at`)} as ends_at, settled_microusd::text as settled,
-      ends_at > ${at}::timestamptz as current
-    from usage_limit_window
-    where limit_id in (${sql.join(
-      limitIds.map((id) => sql`${id}::uuid`),
+    select l.id::text as limit_id, ${iso(sql`w.starts_at`)} as starts_at,
+      ${iso(sql`w.ends_at`)} as ends_at, w.settled_microusd::text as settled,
+      w.ends_at > ${at}::timestamptz as current
+    from (values ${sql.join(
+      limitIds.map((id) => sql`(${id}::uuid)`),
       sql`, `,
-    )})
-    order by limit_id, starts_at desc`);
+    )}) as l(id)
+    -- One primary-key lookup per limit (USG-49): its newest window, however many it has had.
+    cross join lateral (
+      select starts_at, ends_at, settled_microusd from usage_limit_window
+      where limit_id = l.id order by starts_at desc limit 1
+    ) w`);
   return new Map(
     rows.map((row) => [
       row.limit_id,

@@ -38,6 +38,9 @@ export async function readAttempt(db: Db, attemptId: string) {
   const operation = await readOperation(db, {
     operationId: row.attempt.operationId,
   });
-  const mode = operation?.mode === 'scripted' ? 'scripted' : 'live';
-  return { ...row, mode } as const;
+  // The attempt's foreign key guarantees its operation; a missing one is a defect, never `live`.
+  if (operation === undefined) {
+    throw new Error(`attempt ${attemptId} has no Usage operation`);
+  }
+  return { ...row, mode: operation.mode } as const;
 }
