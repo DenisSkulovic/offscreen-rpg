@@ -949,14 +949,16 @@ test('the browser tells disabled, held, over-spent and missing apart', async () 
     await page.goto(accountPage);
     const shows = (text) => page.getByText(text).first().waitFor();
     await shows('The account is disabled. Setting a limit does not enable it.');
-    await shows(/settled \$0\.15, held \$0\.25/);
+    // Neither operation is closed, so each still holds its whole cap (USG-10, USG-33):
+    // $0.20 settled at $0.15 holds its $0.05 remainder, the unresolved one its $0.25.
+    await shows(/all spending: settled \$0\.15, held \$0\.30/);
 
     // Below what the limit already counts: it needs a second yes, and changes only the limit.
     const form = page.getByRole('form', { name: 'Set limit' });
     const save = form.getByRole('button', { name: 'Set limit' });
     await form.getByLabel('New lifetime limit (USD)').fill('0.1');
     await form.getByLabel('Reason', { exact: true }).fill('e2e');
-    await shows(/Remaining after this change: -\$0\.3/);
+    await shows(/Remaining after this change: -\$0\.35/);
     assert.ok(await save.isDisabled());
     await form.getByRole('checkbox').click();
     await save.click();
@@ -964,22 +966,28 @@ test('the browser tells disabled, held, over-spent and missing apart', async () 
     const after = await usage();
     assert.equal(after.enabled, false);
     assert.equal(accountLimit(after).limitMicrousd, '100000');
-    assert.equal(accountLimit(after).countedMicrousd, '400000');
-    assert.equal(accountLimit(after).heldMicrousd, '250000');
-    assert.equal(accountLimit(after).remainingMicrousd, '-300000');
+    assert.equal(accountLimit(after).countedMicrousd, '450000');
+    assert.equal(accountLimit(after).heldMicrousd, '300000');
+    assert.equal(accountLimit(after).remainingMicrousd, '-350000');
 
-    // Spending by scope is paged: the single scope fills the first page and no page follows.
-    const [{ scope, settledMicrousd, heldMicrousd }] =
-      after.modes.scripted.spending.scopes;
+    // Spending by scope is paged (USG-65): one route meters five scopes, which fill the first page.
+    const { scopes, next } = after.modes.scripted.spending;
     assert.deepEqual(
-      [scope, settledMicrousd, heldMicrousd],
+      scopes
+        .map((s) => [s.scope, s.settledMicrousd, s.heldMicrousd])
+        .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))),
       [
+        { source: null, provider: null, item: null },
+        { source: null, provider: 'scripted', item: null },
+        { source: 'e2e', provider: null, item: null },
+        { source: 'e2e', provider: 'scripted', item: null },
         { source: 'e2e', provider: 'scripted', item: 'e2e/scripted' },
-        '150000',
-        '250000',
-      ],
+      ]
+        .map((scope) => [scope, '150000', '300000'])
+        .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))),
     );
-    assert.equal(after.modes.scripted.spending.next, null);
+    assert.equal(next, null);
+    const scope = scopes.at(-1).scope;
     const later = await call(
       `/accounts/${userId}/usage/spending?mode=scripted&after=${encodeURIComponent(JSON.stringify(scope))}`,
     );
@@ -1069,30 +1077,6 @@ test('a profile or role lost on its own is refused, then recovered by hand', asy
 
 // ---------- With live story play configured ----------
 
-/** Runs a launcher action on a terminal and answers its digest prompt with the digest it printed. */
-async function approveShownDigest(...args) {
-  const command = ['bash', at('scripts/dev.sh'), ...args].join(' ');
-  const child = spawn('script', ['-qefc', command, '/dev/null'], {
-    cwd: root,
-    stdio: ['pipe', 'pipe', 'pipe'],
-  });
-  let log = '';
-  let answered = false;
-  const read = (chunk) => {
-    log += chunk;
-    const shown = /configuration digest:\r?\n([0-9a-f]{64})/.exec(log)?.[1];
-    if (shown && !answered && log.includes('Type the configuration digest')) {
-      answered = true;
-      child.stdin.write(`${shown}\n`);
-    }
-  };
-  child.stdout.on('data', read);
-  child.stderr.on('data', read);
-  const code = await new Promise((done) => child.once('exit', done));
-  assert.ok(answered, log);
-  assert.equal(code, 0, log);
-}
-
 test('with live story play configured Admin administers the live limits, keeps the scripted ones and the API holds no model key', async () => {
   for (const [service, ...ports] of [
     ['redis', await freePort()],
@@ -1142,8 +1126,7 @@ test('with live story play configured Admin administers the live limits, keeps t
   assert.equal(accountLimit(await usage(), 'live'), undefined);
   await stop(api);
 
-  // The protected path asks for the digest it shows, on a terminal; the operator types exactly it.
-  await approveShownDigest('play', 'provision-live', EMAIL);
+  dev('play', 'provision-live', EMAIL);
 
   await startApi();
   const figures = await usage();

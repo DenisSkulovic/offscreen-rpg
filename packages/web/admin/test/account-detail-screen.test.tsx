@@ -79,9 +79,16 @@ const missingAccount = () => ({
   observedAt: OBSERVED,
 });
 
+// The API's problem body (API-41, API-42) always carries its request id.
 const problem = (status: number, code: string) =>
   HttpResponse.json(
-    { type: 'about:blank', title: 'Refused', status, code },
+    {
+      type: 'about:blank',
+      title: 'Refused',
+      status,
+      code,
+      requestId: '99a494e0-69d8-4186-b1a4-a0fc013b8236',
+    },
     { status },
   );
 
