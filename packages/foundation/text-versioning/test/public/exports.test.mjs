@@ -21,22 +21,17 @@ test('TV-25 the root exposes exactly the eleven runtime names', async () => {
   ]);
 });
 
-test(
-  'TV-43 the store entry exposes exactly its six operations',
-  { todo: 'TP-02 builds the store' },
-  async () => {
-    const entry = '@offscreen/text-versioning/store'; // not in the export map until TP-02
-    const api = await import(entry);
-    assert.deepEqual(Object.keys(api).sort(), [
-      'eraseScope',
-      'liveTextsByDigest',
-      'prepareText',
-      'putTexts',
-      'readTexts',
-      'scopeErased',
-    ]);
-  },
-);
+test('TV-43 the store entry exposes exactly its six operations', async () => {
+  const api = await import('@offscreen/text-versioning/store');
+  assert.deepEqual(Object.keys(api).sort(), [
+    'eraseScope',
+    'liveTextsByDigest',
+    'prepareText',
+    'putTexts',
+    'readTexts',
+    'scopeErased',
+  ]);
+});
 
 test('TV-44 the db entry exposes exactly the two tables', async () => {
   const api = await import('@offscreen/text-versioning/db');

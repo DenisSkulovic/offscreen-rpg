@@ -1,16 +1,16 @@
 // Specification tests of the store (TV-26 to TV-42), in real PostgreSQL with the real migration
-// history. The operation tests are node:test `todo` until TP-02 T02 builds the operations; the
-// tests of what PostgreSQL itself enforces (TV-36 to TV-38) run.
+// history: the operation tests (TV-26 to TV-35, TV-40 to TV-42) through the store, and what
+// PostgreSQL itself enforces (TV-36 to TV-38) with raw SQL.
 // The operation shapes used here (`putTexts` returning `{ erased, ids }`, `readTexts` returning
 // one `{ id, state, text? }` per id in input order) are the design's; TP-02 may adjust a shape
 // and keeps the asserted outcome. Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only).
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
+import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { asRole, damage, provision, sqlState } from './postgres.mjs';
 
-const TODO = { todo: 'TP-02 builds the store' };
 let fx;
 before(async () => {
   fx = await provision();
@@ -19,9 +19,7 @@ after(async () => {
   await fx?.cleanup();
 });
 
-// Named indirectly until TP-02 adds the entry to the export map.
-const STORE = '@offscreen/text-versioning/store';
-const store = () => import(STORE);
+const store = () => import('@offscreen/text-versioning/store');
 
 /** Stores the texts in one transaction of a fresh or given scope, each a delta of the one before when `chained`. */
 async function put(texts, { scope = randomUUID(), chained = false } = {}) {
@@ -75,223 +73,249 @@ const versions = (n) =>
   );
 
 describe('stored texts', () => {
-  test(
-    'TV-26 TV-29 TV-31 a stored text reads back exactly under its minted id, including empty text',
-    TODO,
-    async () => {
-      const { scope, ids } = await put(['', 'plain', ...versions(3)], {
-        chained: true,
+  test('TV-26 TV-29 TV-31 a stored text reads back exactly under its minted id, including empty text', async () => {
+    const { scope, ids } = await put(['', 'plain', ...versions(3)], {
+      chained: true,
+    });
+    assert.equal(new Set(ids).size, ids.length);
+    const got = await read(scope, ids);
+    assert.deepEqual(
+      got.map((r) => [r.state, r.text]),
+      [
+        ['present', ''],
+        ['present', 'plain'],
+        ...versions(3).map((v) => ['present', v]),
+      ],
+    );
+    assert.ok(
+      (await rows(scope)).some((r) => r.encoding === 'zstd-delta'),
+      'a delta was kept',
+    );
+  });
+
+  test('TV-29 a delta against a base of another scope, or an erased base, is stored as a full frame', async () => {
+    const { prepareText, putTexts } = await store();
+    const [first] = versions(1);
+    const other = await put([first]);
+    const prepared = await prepareText(`${first} and more`, {
+      text: first,
+      id: other.ids[0],
+    });
+    const scope = randomUUID();
+    const { ids } = await fx.runtime.transaction((tx) =>
+      putTexts(tx, scope, [prepared]),
+    );
+    const [row] = await rows(scope);
+    assert.equal(row.base_id, null);
+    assert.deepEqual(
+      (await read(scope, ids)).map((r) => r.text),
+      [`${first} and more`],
+    );
+  });
+
+  test('TV-29 dependents added earlier in one batch count against the same base', async () => {
+    const { prepareText, putTexts } = await store();
+    const [text] = versions(1);
+    const base = await put([text]);
+    const edits = await Promise.all(
+      Array.from({ length: 20 }, (_, i) =>
+        prepareText(`${text} edit ${String(i)}`, { text, id: base.ids[0] }),
+      ),
+    );
+    const { ids } = await fx.runtime.transaction((tx) =>
+      putTexts(tx, base.scope, edits),
+    );
+    assert.equal(ids.length, 20);
+    const kept = (await rows(base.scope)).filter(
+      (r) => r.base_id === base.ids[0],
+    );
+    assert.equal(kept.length, 16, 'the sixteenth dependent is the last');
+    assert.deepEqual(
+      (await read(base.scope, ids)).map((r) => r.text),
+      edits.map((e) => e.text),
+    );
+  });
+
+  test('TV-30 TV-34 a write into an erased scope stores the texts already erased and reports the scope erased', async () => {
+    const { scopeErased } = await store();
+    const scope = randomUUID();
+    assert.equal(await scopeErased(fx.runtime, scope), false);
+    await erase(scope);
+    assert.equal(await scopeErased(fx.runtime, scope), true);
+    const { ids, erased } = await put(['late output'], { scope });
+    assert.equal(erased, true);
+    assert.deepEqual(
+      (await read(scope, ids)).map((r) => r.state),
+      ['erased'],
+    );
+    assert.equal((await rows(scope))[0].payload, null);
+  });
+
+  test('TV-31 TV-41 an id of another scope, or of no text, reads as missing', async () => {
+    const a = await put(['in a']);
+    const b = await put(['in b']);
+    const got = await read(a.scope, [b.ids[0], randomUUID(), a.ids[0]]);
+    assert.deepEqual(
+      got.map((r) => r.state),
+      ['missing', 'missing', 'present'],
+    );
+  });
+
+  test('TV-31 a text whose frame does not decode to its digest reads as corrupt and returns no text', async () => {
+    const { scope, ids } = await put(versions(2), { chained: true });
+    await damage(
+      fx.superUrl,
+      `UPDATE stored_text SET payload = $2 WHERE id = $1`,
+      [ids[0], Buffer.from('not a frame')],
+    );
+    const got = await read(scope, ids);
+    assert.deepEqual(
+      got.map((r) => [r.state, r.text]),
+      [
+        ['corrupt', undefined],
+        ['corrupt', undefined],
+      ],
+    );
+  });
+
+  test('TV-31 TV-42 a chain of more than 33 rows reads as corrupt, and one read of many ids issues one statement', async () => {
+    const { prepareText, readTexts } = await store();
+    // A chain no admitted write can make: a 34th row above the deepest admitted chain, whose
+    // frame is valid, so only the 33-row bound makes the text unreadable.
+    const long = versions(34);
+    const deep = await put(long.slice(0, 33), { chained: true });
+    const top = await prepareText(long[33], {
+      text: long[32],
+      id: deep.ids[32],
+    });
+    const topId = randomUUID();
+    await asRole(
+      fx.runtimeUrl,
+      `INSERT INTO stored_text (id, scope_id, digest, byte_length, encoding, base_id, depth, chain_bytes, payload)
+       VALUES ($1, $2, $3, $4, 'zstd-delta', $5, 32, 0, $6)`,
+      [
+        topId,
+        deep.scope,
+        top.digest,
+        top.byteLength,
+        deep.ids[32],
+        top.base.delta.payload,
+      ],
+    );
+    assert.deepEqual(
+      (await read(deep.scope, [deep.ids[32], topId])).map((r) => r.state),
+      ['present', 'corrupt'],
+    );
+
+    const texts = versions(30);
+    const stored = await put(texts, { chained: true });
+    const ids = [...stored.ids, randomUUID(), ...stored.ids];
+    const statements = [];
+    const pool = new pg.Pool({ connectionString: fx.runtimeUrl });
+    try {
+      const logged = drizzle(pool, {
+        logger: { logQuery: (query) => statements.push(query) },
       });
-      assert.equal(new Set(ids).size, ids.length);
-      const got = await read(scope, ids);
-      assert.deepEqual(
-        got.map((r) => [r.state, r.text]),
-        [
-          ['present', ''],
-          ['present', 'plain'],
-          ...versions(3).map((v) => ['present', v]),
-        ],
-      );
-      assert.ok(
-        (await rows(scope)).some((r) => r.encoding === 'zstd-delta'),
-        'a delta was kept',
-      );
-    },
-  );
+      for (const wanted of [ids.slice(0, 1), ids]) {
+        statements.length = 0;
+        const got = await readTexts(logged, stored.scope, wanted);
+        assert.equal(got.length, wanted.length);
+        assert.equal(statements.length, 1, statements.join('\n---\n'));
+      }
+    } finally {
+      await pool.end();
+    }
+  });
 
-  test(
-    'TV-29 a delta against a base of another scope, or an erased base, is stored as a full frame',
-    TODO,
-    async () => {
-      const { prepareText, putTexts } = await store();
-      const [first] = versions(1);
-      const other = await put([first]);
-      const prepared = await prepareText(`${first} and more`, {
-        text: first,
-        id: other.ids[0],
-      });
-      const scope = randomUUID();
-      const { ids } = await fx.runtime.transaction((tx) =>
-        putTexts(tx, scope, [prepared]),
-      );
-      const [row] = await rows(scope);
-      assert.equal(row.base_id, null);
-      assert.deepEqual(
-        (await read(scope, ids)).map((r) => r.text),
-        [`${first} and more`],
-      );
-    },
-  );
+  test('TV-32 a chain of 32 deltas above its root reads back exactly', async () => {
+    const texts = versions(33);
+    const { scope, ids } = await put(texts, { chained: true });
+    assert.deepEqual(
+      (await read(scope, [ids.at(-1)])).map((r) => r.text),
+      [texts.at(-1)],
+    );
+  });
 
-  test(
-    'TV-30 TV-34 a write into an erased scope stores the texts already erased and reports the scope erased',
-    TODO,
-    async () => {
-      const { scopeErased } = await store();
-      const scope = randomUUID();
-      assert.equal(await scopeErased(fx.runtime, scope), false);
-      await erase(scope);
-      assert.equal(await scopeErased(fx.runtime, scope), true);
-      const { ids, erased } = await put(['late output'], { scope });
-      assert.equal(erased, true);
-      assert.deepEqual(
-        (await read(scope, ids)).map((r) => r.state),
-        ['erased'],
-      );
-      assert.equal((await rows(scope))[0].payload, null);
-    },
-  );
-
-  test(
-    'TV-31 TV-41 an id of another scope, or of no text, reads as missing',
-    TODO,
-    async () => {
-      const a = await put(['in a']);
-      const b = await put(['in b']);
-      const got = await read(a.scope, [b.ids[0], randomUUID(), a.ids[0]]);
-      assert.deepEqual(
-        got.map((r) => r.state),
-        ['missing', 'missing', 'present'],
-      );
-    },
-  );
-
-  test(
-    'TV-31 a text whose frame does not decode to its digest reads as corrupt and returns no text',
-    TODO,
-    async () => {
-      const { scope, ids } = await put(versions(2), { chained: true });
-      await damage(
-        fx.superUrl,
-        `UPDATE stored_text SET payload = $2 WHERE id = $1`,
-        [ids[0], Buffer.from('not a frame')],
-      );
-      const got = await read(scope, ids);
-      assert.deepEqual(
-        got.map((r) => [r.state, r.text]),
-        [
-          ['corrupt', undefined],
-          ['corrupt', undefined],
-        ],
-      );
-    },
-  );
-
-  test(
-    'TV-31 TV-42 a chain of more than 33 rows reads as corrupt, and one read of many ids issues a fixed number of statements',
-    { todo: 'TP-02 builds the store; the statement count needs its query log' },
-  );
-
-  test(
-    'TV-32 a chain of 32 deltas above its root reads back exactly',
-    TODO,
-    async () => {
-      const texts = versions(33);
-      const { scope, ids } = await put(texts, { chained: true });
-      assert.deepEqual(
-        (await read(scope, [ids.at(-1)])).map((r) => r.text),
-        [texts.at(-1)],
-      );
-    },
-  );
-
-  test(
-    'TV-33 the live text of a digest is the one stored first, and an erased text is never returned',
-    TODO,
-    async () => {
-      const { liveTextsByDigest } = await store();
-      const { digestOf } = await import('@offscreen/text-versioning');
-      const { scope, ids } = await put(['same', 'same', 'other']);
-      const found = await liveTextsByDigest(fx.runtime, scope, [
-        digestOf('same'),
-        digestOf('absent'),
-      ]);
-      assert.equal(found.get(digestOf('same')), ids[0]);
-      assert.equal(found.has(digestOf('absent')), false);
-      await erase(scope);
-      assert.equal(
-        (await liveTextsByDigest(fx.runtime, scope, [digestOf('same')])).size,
-        0,
-      );
-    },
-  );
+  test('TV-33 the live text of a digest is the one stored first, and an erased text is never returned', async () => {
+    const { liveTextsByDigest } = await store();
+    const { digestOf } = await import('@offscreen/text-versioning');
+    const { scope, ids } = await put(['same', 'same', 'other']);
+    const found = await liveTextsByDigest(fx.runtime, scope, [
+      digestOf('same'),
+      digestOf('absent'),
+    ]);
+    assert.equal(found.get(digestOf('same')), ids[0]);
+    assert.equal(found.has(digestOf('absent')), false);
+    await erase(scope);
+    assert.equal(
+      (await liveTextsByDigest(fx.runtime, scope, [digestOf('same')])).size,
+      0,
+    );
+  });
 });
 
 describe('erasure', () => {
-  test(
-    'TV-35 erasure of raw, compressed and multi-level delta texts removes every frame and base and keeps identity',
-    TODO,
-    async () => {
-      const scope = randomUUID();
-      await put(['tiny'], { scope });
-      await put([`${'compressible '.repeat(2000)}`], { scope });
-      await put(versions(4), { scope, chained: true });
-      const before = await rows(scope);
-      assert.ok(
-        before.some((r) => r.encoding === 'zstd-delta' && r.depth >= 3),
-        'a delta of depth 3 exists',
-      );
-      assert.ok(
-        before.some((r) => r.encoding !== 'zstd-delta'),
-        'a root exists',
-      );
-      await erase(scope);
-      const afterRows = await rows(scope);
-      assert.deepEqual(
-        afterRows.map((r) => r.id),
-        before.map((r) => r.id),
-      );
-      assert.ok(
-        afterRows.every(
-          (r) =>
-            r.payload === null && r.base_id === null && r.erased_at !== null,
-        ),
-      );
-      assert.deepEqual(
-        afterRows.map((r) => [r.encoding, r.depth]),
-        before.map((r) => [r.encoding, r.depth]),
-      );
-      assert.ok(
-        (
-          await read(
-            scope,
-            before.map((r) => r.id),
-          )
-        ).every((r) => r.state === 'erased'),
-      );
-    },
-  );
+  test('TV-35 erasure of raw, compressed and multi-level delta texts removes every frame and base and keeps identity', async () => {
+    const scope = randomUUID();
+    await put(['tiny'], { scope });
+    await put([`${'compressible '.repeat(2000)}`], { scope });
+    await put(versions(4), { scope, chained: true });
+    const before = await rows(scope);
+    assert.ok(
+      before.some((r) => r.encoding === 'zstd-delta' && r.depth >= 3),
+      'a delta of depth 3 exists',
+    );
+    assert.ok(
+      before.some((r) => r.encoding !== 'zstd-delta'),
+      'a root exists',
+    );
+    await erase(scope);
+    const afterRows = await rows(scope);
+    assert.deepEqual(
+      afterRows.map((r) => r.id),
+      before.map((r) => r.id),
+    );
+    assert.ok(
+      afterRows.every(
+        (r) => r.payload === null && r.base_id === null && r.erased_at !== null,
+      ),
+    );
+    assert.deepEqual(
+      afterRows.map((r) => [r.encoding, r.depth]),
+      before.map((r) => [r.encoding, r.depth]),
+    );
+    assert.ok(
+      (
+        await read(
+          scope,
+          before.map((r) => r.id),
+        )
+      ).every((r) => r.state === 'erased'),
+    );
+  });
 
-  test(
-    'TV-35 TV-40 erasing an erased scope changes nothing, and a later identical write revives nothing',
-    TODO,
-    async () => {
-      const { scope, ids } = await put(['secret']);
-      await erase(scope);
-      const once = await rows(scope);
-      await erase(scope);
-      assert.deepEqual(await rows(scope), once);
-      const again = await put(['secret'], { scope });
-      assert.deepEqual(
-        (await read(scope, [...ids, ...again.ids])).map((r) => r.state),
-        ['erased', 'erased'],
-      );
-    },
-  );
+  test('TV-35 TV-40 erasing an erased scope changes nothing, and a later identical write revives nothing', async () => {
+    const { scope, ids } = await put(['secret']);
+    await erase(scope);
+    const once = await rows(scope);
+    await erase(scope);
+    assert.deepEqual(await rows(scope), once);
+    const again = await put(['secret'], { scope });
+    assert.deepEqual(
+      (await read(scope, [...ids, ...again.ids])).map((r) => r.state),
+      ['erased', 'erased'],
+    );
+  });
 
-  test(
-    'TV-35 erasing one scope leaves every other scope readable',
-    TODO,
-    async () => {
-      const a = await put(['a text']);
-      const b = await put(['b text']);
-      await erase(a.scope);
-      assert.deepEqual(
-        (await read(b.scope, b.ids)).map((r) => r.text),
-        ['b text'],
-      );
-    },
-  );
+  test('TV-35 erasing one scope leaves every other scope readable', async () => {
+    const a = await put(['a text']);
+    const b = await put(['b text']);
+    await erase(a.scope);
+    assert.deepEqual(
+      (await read(b.scope, b.ids)).map((r) => r.text),
+      ['b text'],
+    );
+  });
 });
 
 // These seed rows with raw SQL, not through the store, so they show what PostgreSQL itself enforces.
