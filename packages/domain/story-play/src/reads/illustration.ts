@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { desc, and, eq } from 'drizzle-orm';
+import { scopeErased } from '@offscreen/text-versioning/store';
 import {
   refuse,
   type Actor,
@@ -12,7 +13,6 @@ import { storyIllustration } from '../db/tables/illustrations.js';
 import { illustrationQuote } from '../illustration.js';
 import type { Illustration } from '../schemas/responses.js';
 import { requestIllustrationInputSchema } from '../schemas/shapes.js';
-import { StoryErased, assertStoryLive } from '../text.js';
 
 /**
  * SP-211: what a passage's illustration offers or shows to this actor; absent when the story's
@@ -94,16 +94,11 @@ export async function readIllustration(
   }
   const { storyId, passage } = address.data;
   const shown = await config.db.transaction(async (tx) => {
-    if (!(await mayRead(tx, actor, storyId))) {
+    if (
+      !(await mayRead(tx, actor, storyId)) ||
+      (await scopeErased(tx, storyId))
+    ) {
       return undefined;
-    }
-    try {
-      await assertStoryLive(tx, storyId);
-    } catch (error) {
-      if (error instanceof StoryErased) {
-        return undefined;
-      }
-      throw error;
     }
     const [row] = await tx
       .select()

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { and, eq, ne } from 'drizzle-orm';
 import { lockPayer, openOperation } from '@offscreen/usage/composition';
 import type { ImageGenerator } from '@offscreen/images';
+import { scopeErased } from '@offscreen/text-versioning/store';
 import { storyIllustration } from '../db/tables/illustrations.js';
 import { storyPassage } from '../db/tables/progression.js';
 import {
@@ -12,7 +13,6 @@ import {
   requestIllustrationInputSchema,
   type RequestIllustrationInput,
 } from '../schemas/shapes.js';
-import { StoryErased, assertStoryLive } from '../text.js';
 import { USAGE_REFUSALS, type Funded } from './admit.js';
 import { runFunded } from './run.js';
 import { lockAndAuthorize, storyMode } from './story.js';
@@ -42,12 +42,8 @@ async function authorize(
     throw new Refused(refuse(refusalOf(payer.reason)));
   }
   await lockAndAuthorize(tx, actor, storyId);
-  try {
-    await assertStoryLive(tx, storyId);
-  } catch (error) {
-    throw error instanceof StoryErased
-      ? new Refused(refuse('not_found'))
-      : error;
+  if (await scopeErased(tx, storyId)) {
+    throw new Refused(refuse('not_found'));
   }
   const [published] = await tx
     .select({ number: storyPassage.number })

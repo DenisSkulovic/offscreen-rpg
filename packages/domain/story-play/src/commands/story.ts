@@ -1,4 +1,5 @@
 import { and, desc, eq } from 'drizzle-orm';
+import type { Executor } from '@offscreen/db';
 import {
   AuthorityDenied,
   lockStoryRoot,
@@ -100,7 +101,7 @@ export type StoryAttemptRow = typeof storyAttempt.$inferSelect;
 
 /** The story's mode (SP-120) and inspection opt-in (SP-140), written once by its start. */
 export async function storySetting(
-  tx: Tx,
+  tx: Executor,
   storyId: string,
 ): Promise<{ mode: Mode; inspect: boolean } | undefined> {
   const [row] = await tx
@@ -118,7 +119,7 @@ export async function storySetting(
   );
 }
 
-export async function storyMode(tx: Tx, storyId: string): Promise<Mode> {
+export async function storyMode(tx: Executor, storyId: string): Promise<Mode> {
   const setting = await storySetting(tx, storyId);
   if (setting === undefined) {
     throw new Error(`story ${storyId} has no setting`);
