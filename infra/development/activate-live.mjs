@@ -22,7 +22,7 @@ async function main() {
   const { route } = await validateLivePlayRoute(root);
   const { usage, db, close } = await openUsage(root);
   try {
-    const existing = await readLivePlatformLimits(db);
+    const existing = await readLivePlatformLimits(usage, db);
     for (const [window, amount] of Object.entries(existing)) {
       console.log(
         `Live platform ${window} limit is already ${usd(amount)}; kept.`,

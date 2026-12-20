@@ -16,8 +16,8 @@
       "default": "./dist/src/composition/index.js"
     },
     "./db": {
-      "types": "./dist/src/db/tables.d.ts",
-      "default": "./dist/src/db/tables.js"
+      "types": "./dist/src/db/tables/index.d.ts",
+      "default": "./dist/src/db/tables/index.js"
     },
     "./testing": {
       "types": "./dist/src/testing.d.ts",

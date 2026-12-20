@@ -1,4 +1,5 @@
-import { eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
+import { readOperation } from '@offscreen/usage/composition';
 import type { Db } from '@offscreen/db';
 import {
   storyAttempt,
@@ -34,9 +35,12 @@ export async function readAttempt(db: Db, attemptId: string) {
   if (row === undefined) {
     return undefined;
   }
-  const { rows } = await db.execute<{ mode: string }>(
-    sql`select mode from usage_operation where id = ${row.attempt.operationId}`,
-  );
-  const mode = rows[0]?.mode === 'scripted' ? 'scripted' : 'live';
-  return { ...row, mode } as const;
+  const operation = await readOperation(db, {
+    operationId: row.attempt.operationId,
+  });
+  // The attempt's foreign key guarantees its operation; a missing one is a defect, never `live`.
+  if (operation === undefined) {
+    throw new Error(`attempt ${attemptId} has no Usage operation`);
+  }
+  return { ...row, mode: operation.mode } as const;
 }

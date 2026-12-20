@@ -126,9 +126,22 @@ export async function fundedAccount(
   return { userId, accountId };
 }
 
+/** One allocation on the default route (`llm`, `openrouter`, `model-a`) for `cap`. */
+export const defaultAllocations = (cap: bigint) => [
+  { source: 'llm', provider: 'openrouter', item: 'model-a', maxMicrousd: cap },
+];
+
 export interface OpenOptions {
   readonly mode?: Mode;
+  /** The cap of the one default allocation (`llm`, `openrouter`, `model-a`). */
   readonly cap?: bigint;
+  /** Allocations instead of the one default; each source named here may be reserved. */
+  readonly allocations?: {
+    readonly source: string;
+    readonly provider: string;
+    readonly item: string;
+    readonly maxMicrousd: bigint;
+  }[];
   readonly maxAttempts?: number;
   readonly deadline?: string;
   readonly execution?: string;
@@ -145,7 +158,8 @@ export async function openBound(
       taskKey: `task/${randomUUID()}`,
       mode: options.mode ?? 'scripted',
       accountId,
-      capMicrousd: options.cap ?? 1_000n,
+      allocations:
+        options.allocations ?? defaultAllocations(options.cap ?? 1_000n),
       maxAttempts: options.maxAttempts ?? 3,
       deadline: options.deadline ?? tomorrow(),
       actorId: 'actor',

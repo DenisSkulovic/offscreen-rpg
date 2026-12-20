@@ -11,7 +11,7 @@ Turn one admitted generation step into either a validated result or a truthful a
 **Transport.** The interface specification is `TransportConfig` and `Transport` in [`src/execution/transport.ts`](src/execution/transport.ts).
 
 - **MOD-1** `createTransport` refuses a configuration with an unknown kind, a base URL that is not HTTP(S), an endpoint other than `/chat/completions`, or a byte bound that is not a positive safe integer, before any I/O.
-- **MOD-38** A transport reports the billing supplier it sends through, independent of any route configuration: a live transport `openrouter`, a scripted transport `scripted`. Consumer: Story Play's start-up check ([SP-203](../../domain/story-play/REQUIREMENTS.md#required-behavior)). (not built)
+- **MOD-38** A transport reports the billing supplier it sends through, independent of any route configuration: a live transport `openrouter`, a scripted transport `scripted`. Consumer: Story Play's start-up check ([SP-203](../../domain/story-play/REQUIREMENTS.md#required-behavior)).
 - **MOD-2** A request to any URL other than the configured endpoint, with any method other than `POST`, or larger than the request bound is refused with `TransportRefused` before the permit is asked and before anything is sent.
 - **MOD-3** Before any I/O, the transport passes the exact request bytes to the caller's synchronous permit port. If the port does not return `true`, nothing is sent and the call fails with `TransportRefused`. The bytes sent are exactly the bytes the port saw.
 - **MOD-4** A redirect response is never followed; the call fails.

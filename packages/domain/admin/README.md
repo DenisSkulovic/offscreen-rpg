@@ -17,7 +17,8 @@ Local-development administration: which staff member may see or change which acc
 | File | What it does |
 | --- | --- |
 | `src/authorization.ts` | Exact grants, the fresh session and grant check, the target check and its concealed denial |
-| `src/accounts.ts` | Account list, account summary, and the Usage read of both modes with the database-clock grant check before and after it |
+| `src/accounts.ts` | Account list and account summary |
+| `src/usage-reads.ts` | The Usage read of both modes and later pages of spending, with the database-clock grant check before and after |
 | `src/allowance.ts` | The allowance change: admission and the account check before Usage, Usage's `setLimit` inside its transaction between two database-clock grant checks, and the receipt or refusal; after Usage is called nothing unexpected is answered as "not saved" |
 | `src/operations.ts` | The public operations, the four-request limit and shutdown |
 | `src/failures.ts` | Names the step and error code of an unexpected failure; a failing reporter changes no answer |
@@ -39,7 +40,7 @@ pnpm --filter @offscreen/admin test
 DB_TEST_ADMIN_URL=postgres://postgres:<pw>@127.0.0.1:<port>/postgres pnpm --filter @offscreen/admin test:integration
 ```
 
-The unit tests cover everything before Usage is called. The integration tests (`test/integration/usage.integration.ts`) run the Usage read and the change against a fresh migrated database as the real `game_admin_allowance` login with the grant file applied: figures per mode, replay, conflict, stale version, foreign account, database-clock expiry, answers after Usage wrote, and that the runtime login cannot write limits. The API's `admin-startup` and `admin-routes` tests, the setup tests in `infra/development/config.test.mjs` and the local Admin journey (`infra/development/local-admin.e2e.mjs`) cover the rest.
+The unit tests cover everything before Usage is called. The integration tests (`test/integration/usage.integration.ts`) run the Usage read and the change against a fresh migrated database as the real `game_admin_allowance` login with the grant file applied: figures per mode, spending pages, replay, conflict, stale version, foreign account, database-clock expiry, answers after Usage wrote, and that the runtime login cannot write limits or delete Usage ledger rows. The API's `admin-startup` and `admin-routes` tests, the setup tests in `infra/development/config.test.mjs` and the local Admin journey (`infra/development/local-admin.e2e.mjs`) cover the rest.
 
 ## Known gaps
 

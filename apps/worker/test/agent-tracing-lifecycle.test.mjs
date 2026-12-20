@@ -76,6 +76,7 @@ describe(
             transport: 'scripted',
             routeId: 'r',
             routeVersion: '1',
+            supplier: 'scripted',
             providerId: 'p',
             modelId: 'model-a',
             issuer: 'i',

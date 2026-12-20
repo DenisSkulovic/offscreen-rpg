@@ -1,6 +1,6 @@
 {
-  "id": "f870cfdf-ed38-4c4a-970c-df8a93c8a315",
-  "prevId": "e4b56fdc-6979-4e1a-a642-44cc5d413d6d",
+  "id": "65718c02-a26f-4360-9e3a-a410b1ae4fa9",
+  "prevId": "f870cfdf-ed38-4c4a-970c-df8a93c8a315",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -500,6 +500,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "host": {
+          "name": "host",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "amount_microusd": {
           "name": "amount_microusd",
           "type": "bigint",
@@ -583,6 +589,15 @@
           "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
+        },
+        "usage_attempt_allocation_fk": {
+          "name": "usage_attempt_allocation_fk",
+          "tableFrom": "usage_attempt",
+          "tableTo": "usage_allocation",
+          "columnsFrom": ["operation_id", "source", "provider", "item"],
+          "columnsTo": ["operation_id", "source", "provider", "item"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -600,6 +615,10 @@
       },
       "policies": {},
       "checkConstraints": {
+        "usage_attempt_host_check": {
+          "name": "usage_attempt_host_check",
+          "value": "\"usage_attempt\".\"host\" is null or octet_length(\"host\") between 1 and 256"
+        },
         "usage_attempt_key_check": {
           "name": "usage_attempt_key_check",
           "value": "octet_length(\"attempt_key\") between 1 and 256"
@@ -731,11 +750,35 @@
           "primaryKey": false,
           "notNull": false
         },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "item": {
+          "name": "item",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "window": {
           "name": "window",
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "duration_minutes": {
+          "name": "duration_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         },
         "amount_microusd": {
           "name": "amount_microusd",
@@ -748,6 +791,12 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "retired_at": {
+          "name": "retired_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "updated_at": {
           "name": "updated_at",
@@ -774,7 +823,15 @@
         "usage_limit_scope_unique": {
           "name": "usage_limit_scope_unique",
           "nullsNotDistinct": true,
-          "columns": ["mode", "account_id", "window"]
+          "columns": [
+            "mode",
+            "account_id",
+            "source",
+            "provider",
+            "item",
+            "window",
+            "duration_minutes"
+          ]
         }
       },
       "policies": {},
@@ -785,7 +842,31 @@
         },
         "usage_limit_window_check": {
           "name": "usage_limit_window_check",
-          "value": "\"window\" in ('lifetime', 'day')"
+          "value": "\"window\" in ('lifetime', 'day', 'week', 'month', 'elapsed')"
+        },
+        "usage_limit_shape_check": {
+          "name": "usage_limit_shape_check",
+          "value": "item is null or (source is not null and provider is not null)"
+        },
+        "usage_limit_source_check": {
+          "name": "usage_limit_source_check",
+          "value": "\"source\" is null or (octet_length(\"source\") between 1 and 256 and position(chr(31) in \"source\") = 0)"
+        },
+        "usage_limit_provider_check": {
+          "name": "usage_limit_provider_check",
+          "value": "\"provider\" is null or (octet_length(\"provider\") between 1 and 256 and position(chr(31) in \"provider\") = 0)"
+        },
+        "usage_limit_item_check": {
+          "name": "usage_limit_item_check",
+          "value": "\"item\" is null or (octet_length(\"item\") between 1 and 256 and position(chr(31) in \"item\") = 0)"
+        },
+        "usage_limit_duration_check": {
+          "name": "usage_limit_duration_check",
+          "value": "(\"usage_limit\".\"window\" = 'elapsed') = (\"usage_limit\".\"duration_minutes\" is not null) and (\"usage_limit\".\"duration_minutes\" is null or \"usage_limit\".\"duration_minutes\" between 60 and 527040)"
+        },
+        "usage_limit_elapsed_payer_check": {
+          "name": "usage_limit_elapsed_payer_check",
+          "value": "\"usage_limit\".\"window\" <> 'elapsed' or \"usage_limit\".\"account_id\" is not null"
         },
         "usage_limit_amount_check": {
           "name": "usage_limit_amount_check",
@@ -820,6 +901,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
         "previous_microusd": {
           "name": "previous_microusd",
           "type": "bigint",
@@ -830,7 +917,7 @@
           "name": "amount_microusd",
           "type": "bigint",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "operator_id": {
           "name": "operator_id",
@@ -879,6 +966,14 @@
       },
       "policies": {},
       "checkConstraints": {
+        "usage_limit_change_kind_check": {
+          "name": "usage_limit_change_kind_check",
+          "value": "\"kind\" in ('set', 'retire')"
+        },
+        "usage_limit_change_amount_check": {
+          "name": "usage_limit_change_amount_check",
+          "value": "(\"usage_limit_change\".\"kind\" = 'set') = (\"usage_limit_change\".\"amount_microusd\" is not null)"
+        },
         "usage_limit_change_operator_check": {
           "name": "usage_limit_change_operator_check",
           "value": "octet_length(\"operator_id\") between 1 and 256"
@@ -964,8 +1059,7 @@
           "name": "opened_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
+          "notNull": true
         },
         "opened_day": {
           "name": "opened_day",
@@ -984,18 +1078,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "settled_microusd": {
-          "name": "settled_microusd",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reserved_microusd": {
-          "name": "reserved_microusd",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
         },
         "attempt_count": {
           "name": "attempt_count",
@@ -1099,10 +1181,6 @@
         "usage_operation_close_check": {
           "name": "usage_operation_close_check",
           "value": "(\"usage_operation\".\"closed_at\" is null) = (\"usage_operation\".\"outcome\" is null) and (\"usage_operation\".\"outcome\" is null or \"outcome\" in ('delivered', 'failed'))"
-        },
-        "usage_operation_amounts_check": {
-          "name": "usage_operation_amounts_check",
-          "value": "\"usage_operation\".\"settled_microusd\" >= 0 and \"usage_operation\".\"reserved_microusd\" >= 0"
         }
       },
       "isRLSEnabled": false
@@ -1210,74 +1288,6 @@
         "usage_settlement_reason_check": {
           "name": "usage_settlement_reason_check",
           "value": "\"usage_settlement\".\"reason\" is null or octet_length(\"reason\") between 1 and 1024"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.usage_total": {
-      "name": "usage_total",
-      "schema": "",
-      "columns": {
-        "mode": {
-          "name": "mode",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "account_id": {
-          "name": "account_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "day": {
-          "name": "day",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "settled_microusd": {
-          "name": "settled_microusd",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "held_microusd": {
-          "name": "held_microusd",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "usage_total_account_id_usage_account_id_fk": {
-          "name": "usage_total_account_id_usage_account_id_fk",
-          "tableFrom": "usage_total",
-          "tableTo": "usage_account",
-          "columnsFrom": ["account_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "usage_total_scope_unique": {
-          "name": "usage_total_scope_unique",
-          "nullsNotDistinct": true,
-          "columns": ["mode", "account_id", "day"]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "usage_total_mode_check": {
-          "name": "usage_total_mode_check",
-          "value": "\"mode\" in ('scripted', 'live')"
-        },
-        "usage_total_amounts_check": {
-          "name": "usage_total_amounts_check",
-          "value": "\"usage_total\".\"settled_microusd\" >= 0 and \"usage_total\".\"held_microusd\" >= 0 and (\"usage_total\".\"day\" is null or \"usage_total\".\"held_microusd\" = 0)"
         }
       },
       "isRLSEnabled": false
@@ -5153,6 +5163,404 @@
       "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.usage_allocation": {
+      "name": "usage_allocation",
+      "schema": "",
+      "columns": {
+        "operation_id": {
+          "name": "operation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "item": {
+          "name": "item",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cap_microusd": {
+          "name": "cap_microusd",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "settled_microusd": {
+          "name": "settled_microusd",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reserved_microusd": {
+          "name": "reserved_microusd",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "usage_allocation_operation_id_usage_operation_id_fk": {
+          "name": "usage_allocation_operation_id_usage_operation_id_fk",
+          "tableFrom": "usage_allocation",
+          "tableTo": "usage_operation",
+          "columnsFrom": ["operation_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "usage_allocation_operation_id_source_provider_item_pk": {
+          "name": "usage_allocation_operation_id_source_provider_item_pk",
+          "columns": ["operation_id", "source", "provider", "item"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "usage_allocation_source_check": {
+          "name": "usage_allocation_source_check",
+          "value": "octet_length(\"source\") between 1 and 256"
+        },
+        "usage_allocation_provider_check": {
+          "name": "usage_allocation_provider_check",
+          "value": "octet_length(\"provider\") between 1 and 256"
+        },
+        "usage_allocation_item_check": {
+          "name": "usage_allocation_item_check",
+          "value": "octet_length(\"item\") between 1 and 256"
+        },
+        "usage_allocation_cap_check": {
+          "name": "usage_allocation_cap_check",
+          "value": "\"usage_allocation\".\"cap_microusd\" > 0"
+        },
+        "usage_allocation_amounts_check": {
+          "name": "usage_allocation_amounts_check",
+          "value": "\"usage_allocation\".\"settled_microusd\" >= 0 and \"usage_allocation\".\"reserved_microusd\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.usage_limit_window": {
+      "name": "usage_limit_window",
+      "schema": "",
+      "columns": {
+        "limit_id": {
+          "name": "limit_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "starts_at": {
+          "name": "starts_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ends_at": {
+          "name": "ends_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "settled_microusd": {
+          "name": "settled_microusd",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "usage_limit_window_limit_id_usage_limit_id_fk": {
+          "name": "usage_limit_window_limit_id_usage_limit_id_fk",
+          "tableFrom": "usage_limit_window",
+          "tableTo": "usage_limit",
+          "columnsFrom": ["limit_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "usage_limit_window_limit_id_starts_at_pk": {
+          "name": "usage_limit_window_limit_id_starts_at_pk",
+          "columns": ["limit_id", "starts_at"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "usage_limit_window_span_check": {
+          "name": "usage_limit_window_span_check",
+          "value": "\"usage_limit_window\".\"ends_at\" > \"usage_limit_window\".\"starts_at\""
+        },
+        "usage_limit_window_amount_check": {
+          "name": "usage_limit_window_amount_check",
+          "value": "\"usage_limit_window\".\"settled_microusd\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.usage_meter": {
+      "name": "usage_meter",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "mode": {
+          "name": "mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "item": {
+          "name": "item",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "scope_key": {
+          "name": "scope_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "generated": {
+            "as": "coalesce(source, '') || chr(31) || coalesce(provider, '') || chr(31) || coalesce(item, '')",
+            "type": "stored"
+          }
+        },
+        "settled_microusd": {
+          "name": "settled_microusd",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "held_microusd": {
+          "name": "held_microusd",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "usage_meter_scope_key_idx": {
+          "name": "usage_meter_scope_key_idx",
+          "columns": [
+            {
+              "expression": "mode",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "scope_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "usage_meter_account_id_usage_account_id_fk": {
+          "name": "usage_meter_account_id_usage_account_id_fk",
+          "tableFrom": "usage_meter",
+          "tableTo": "usage_account",
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "usage_meter_scope_unique": {
+          "name": "usage_meter_scope_unique",
+          "nullsNotDistinct": true,
+          "columns": ["mode", "account_id", "source", "provider", "item"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "usage_meter_mode_check": {
+          "name": "usage_meter_mode_check",
+          "value": "\"mode\" in ('scripted', 'live')"
+        },
+        "usage_meter_shape_check": {
+          "name": "usage_meter_shape_check",
+          "value": "item is null or (source is not null and provider is not null)"
+        },
+        "usage_meter_source_check": {
+          "name": "usage_meter_source_check",
+          "value": "\"source\" is null or (octet_length(\"source\") between 1 and 256 and position(chr(31) in \"source\") = 0)"
+        },
+        "usage_meter_provider_check": {
+          "name": "usage_meter_provider_check",
+          "value": "\"provider\" is null or (octet_length(\"provider\") between 1 and 256 and position(chr(31) in \"provider\") = 0)"
+        },
+        "usage_meter_item_check": {
+          "name": "usage_meter_item_check",
+          "value": "\"item\" is null or (octet_length(\"item\") between 1 and 256 and position(chr(31) in \"item\") = 0)"
+        },
+        "usage_meter_amounts_check": {
+          "name": "usage_meter_amounts_check",
+          "value": "\"usage_meter\".\"settled_microusd\" >= 0 and \"usage_meter\".\"held_microusd\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.usage_meter_day": {
+      "name": "usage_meter_day",
+      "schema": "",
+      "columns": {
+        "meter_id": {
+          "name": "meter_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "day": {
+          "name": "day",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "settled_microusd": {
+          "name": "settled_microusd",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "usage_meter_day_meter_id_usage_meter_id_fk": {
+          "name": "usage_meter_day_meter_id_usage_meter_id_fk",
+          "tableFrom": "usage_meter_day",
+          "tableTo": "usage_meter",
+          "columnsFrom": ["meter_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "usage_meter_day_meter_id_day_pk": {
+          "name": "usage_meter_day_meter_id_day_pk",
+          "columns": ["meter_id", "day"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "usage_meter_day_amount_check": {
+          "name": "usage_meter_day_amount_check",
+          "value": "\"usage_meter_day\".\"settled_microusd\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.usage_operation_window": {
+      "name": "usage_operation_window",
+      "schema": "",
+      "columns": {
+        "operation_id": {
+          "name": "operation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "limit_id": {
+          "name": "limit_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "starts_at": {
+          "name": "starts_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "usage_operation_window_operation_id_usage_operation_id_fk": {
+          "name": "usage_operation_window_operation_id_usage_operation_id_fk",
+          "tableFrom": "usage_operation_window",
+          "tableTo": "usage_operation",
+          "columnsFrom": ["operation_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "usage_operation_window_window_fk": {
+          "name": "usage_operation_window_window_fk",
+          "tableFrom": "usage_operation_window",
+          "tableTo": "usage_limit_window",
+          "columnsFrom": ["limit_id", "starts_at"],
+          "columnsTo": ["limit_id", "starts_at"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "usage_operation_window_operation_id_limit_id_pk": {
+          "name": "usage_operation_window_operation_id_limit_id_pk",
+          "columns": ["operation_id", "limit_id"]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},

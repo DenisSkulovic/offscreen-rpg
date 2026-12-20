@@ -1,5 +1,5 @@
 import type { Db } from '@offscreen/db';
-import { listAccounts, readAccount, readUsage } from './accounts.js';
+import { listAccounts, readAccount } from './accounts.js';
 import { setAllowance, type SetAllowanceCommand } from './allowance.js';
 import {
   createAccessRules,
@@ -10,8 +10,9 @@ import {
   type AdminDependencies,
   type AdminResult,
 } from './authorization.js';
+import { readSpending, readUsage } from './usage-reads.js';
 import { nonThrowing, reportThrown, type ReportFailure } from './failures.js';
-import type { AdminGrant, AdminMe } from './schemas.js';
+import type { AdminGrant, AdminMe, SpendingQuery } from './schemas.js';
 
 /** Further requests are refused at once; nothing waits in a queue. */
 const MAX_ACTIVE_REQUESTS = 4;
@@ -112,6 +113,14 @@ export function createAdminOperations({
       ),
     readUsage: (caller: AdminCaller, targetUserId: string) =>
       admit('read-usage', () => readUsage(dependencies, caller, targetUserId)),
+    readSpending: (
+      caller: AdminCaller,
+      targetUserId: string,
+      query: SpendingQuery,
+    ) =>
+      admit('read-spending', () =>
+        readSpending(dependencies, caller, targetUserId, query),
+      ),
     setAllowance: (caller: AdminCaller, command: SetAllowanceCommand) =>
       admit('set-allowance', () =>
         setAllowance(dependencies, caller, command, reportFailure),

@@ -80,5 +80,9 @@ export {
   inspectionConfigSchema,
   offscreenDeploymentSchema,
 } from './environment.js';
-export { writerRoutesSchema } from './writer-routes.js';
+export {
+  checkTransportSuppliers,
+  usageRouteOf,
+  writerRoutesSchema,
+} from './writer-routes.js';
 export type { WriterRoute, WriterRoutes } from './writer-routes.js';

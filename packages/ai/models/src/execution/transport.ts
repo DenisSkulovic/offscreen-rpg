@@ -61,6 +61,8 @@ export interface SendContext {
   readonly capture?: WireCapture;
 }
 export interface Transport {
+  /** The billing supplier this transport sends through: a constant of its kind, whatever the configuration (MOD-38). */
+  readonly supplier: 'openrouter' | 'scripted';
   fetchFor(ctx: SendContext): typeof fetch;
   /** The provider settings the SDK needs; the key is for the provider's own `Authorization` header only. */
   providerSettings(): { readonly baseURL: string; readonly apiKey: string };
@@ -160,6 +162,7 @@ function buildTransport(config: TransportConfig): Transport {
   }
 
   return {
+    supplier: config.kind === 'live' ? 'openrouter' : 'scripted',
     providerSettings: () => ({ baseURL: config.baseURL, apiKey }),
     readGeneration,
     fetchFor(ctx) {

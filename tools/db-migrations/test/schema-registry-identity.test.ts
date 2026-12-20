@@ -53,10 +53,14 @@ const AUTH_TERMINAL_TABLES = [
 
 const USAGE_TABLE_EXPORTS = [
   'usageAccount',
+  'usageAllocation',
   'usageLimit',
   'usageLimitChange',
-  'usageTotal',
+  'usageLimitWindow',
+  'usageMeter',
+  'usageMeterDay',
   'usageOperation',
+  'usageOperationWindow',
   'usageAttempt',
   'usageSettlement',
   'usageFlag',
@@ -64,13 +68,17 @@ const USAGE_TABLE_EXPORTS = [
 
 const USAGE_TERMINAL_TABLES = [
   'public.usage_account',
+  'public.usage_allocation',
   'public.usage_attempt',
   'public.usage_flag',
   'public.usage_limit',
   'public.usage_limit_change',
+  'public.usage_limit_window',
+  'public.usage_meter',
+  'public.usage_meter_day',
   'public.usage_operation',
+  'public.usage_operation_window',
   'public.usage_settlement',
-  'public.usage_total',
 ] as const;
 
 const STORYTELLER_TABLE_EXPORTS = [
@@ -125,7 +133,7 @@ const AUTH_RELATION_EXPORTS = [
   'accountRelations',
 ] as const;
 
-const MIGRATION_TERMINAL_TAG = '0026_text_store_cutover';
+const MIGRATION_TERMINAL_TAG = '0027_usage_metering';
 
 const TEXT_VERSIONING_TABLE_EXPORTS = ['textScope', 'storedText'] as const;
 
@@ -177,7 +185,7 @@ const STORY_PLAY_TERMINAL_TABLES = [
 ] as const;
 
 const MIGRATION_JOURNAL_DIGEST =
-  '6df91ee2295b7ff2a125edadfebd27956835b2333367a16b3b1ba0801f1f19d6';
+  '5f3d8486bb308a6dd6667df443e7e6c47cbe1c6d6885402f8f4f77538795ea9b';
 
 const fixturePath = path.resolve('test/fixtures/schema-baseline.json');
 
@@ -594,7 +602,7 @@ test('migration journal on this branch is unchanged', () => {
   const digest = createHash('sha256').update(journalText).digest('hex');
   assert.equal(digest, MIGRATION_JOURNAL_DIGEST);
   const journal = parseJournal(journalText);
-  assert.equal(journal.length, 27);
+  assert.equal(journal.length, 28);
   assert.equal(journal.at(-1)?.tag, MIGRATION_TERMINAL_TAG);
 });
 

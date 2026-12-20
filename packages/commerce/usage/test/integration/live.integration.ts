@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { after, before, test } from 'node:test';
+import { after, afterEach, before, test } from 'node:test';
 import {
   authorizeAttempt,
   closeOperation,
@@ -8,8 +8,10 @@ import {
   openOperation,
   settleAttempt,
 } from '../../src/composition/index.js';
+import { assertReconciled } from '../fixtures/reconcile.js';
 import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
 import {
+  defaultAllocations,
   fundedAccount,
   openBound,
   reserved,
@@ -25,6 +27,7 @@ before(async () => {
 after(async () => {
   await t.close();
 });
+afterEach(() => assertReconciled(t.admin));
 
 const openLive = (accountId: string) =>
   financeTransaction(t.db, (tx, fin) =>
@@ -32,7 +35,7 @@ const openLive = (accountId: string) =>
       taskKey: `task/${randomUUID()}`,
       mode: 'live',
       accountId,
-      capMicrousd: 100n,
+      allocations: defaultAllocations(100n),
       maxAttempts: 3,
       deadline: tomorrow(),
       actorId: 'actor',

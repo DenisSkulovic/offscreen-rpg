@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Executor } from '@offscreen/db';
 import { is, sql } from 'drizzle-orm';
-import { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { NodePgDatabase, NodePgTransaction } from 'drizzle-orm/node-postgres';
 import { inStep } from '../failures.js';
 import { accessAudit } from './tables.js';
 
@@ -12,7 +12,8 @@ import { accessAudit } from './tables.js';
  * AuthN's `db/queries.ts` does the same. It goes when `@offscreen/db` is an ES module.
  */
 export const drizzleOf = (db: Executor) => {
-  if (!is(db, NodePgDatabase)) {
+  // A transaction is not a NodePgDatabase.
+  if (!is(db, NodePgDatabase) && !is(db, NodePgTransaction)) {
     throw new TypeError('Admin needs a PostgreSQL Drizzle database.');
   }
   return db;

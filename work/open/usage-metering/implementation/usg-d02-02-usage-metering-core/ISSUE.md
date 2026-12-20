@@ -1,11 +1,11 @@
 # USG-D02-02 | Usage meters spending by scope and enforces scoped, windowed limits on route allocations
 
 **Type:** Feature
-**State:** Ready
-**Blocked:** the Entitlements retirement (`change/ent-retire-daily-steps`) must be on `main`
+**State:** Done
+**Blocked:** no
 **Parent:** [USG-D02-E1](../EPIC.md)
 **Target branch:** `implementation/usage-metering`
-**Branch:** not created
+**Branch:** `change/usg-d02-02-usage-metering-core`, worktree `../offscreen-rpg-usg-d02-02`, from the epic branch c8d084700
 **Selected by:** owner, 2026-12-20 (epic USG-D02-E1, issues 02 to 05)
 
 ## Outcome
@@ -46,3 +46,30 @@ Serial, one worktree. Each ends with the unit's typecheck, its offline tests, th
 ## Footprint
 
 Estimated: Usage source about +1,400 −900, tests about +1,200 −500, one migration and snapshot (generated), grants SQL about +20.
+
+## Construction record (2026-12-20)
+
+Built on `change/usg-d02-02-usage-metering-core` from the epic branch 8f3b3853a: 7f47ccd8e (02 with 03, 04 and 05), d047bcd5b (T05, bounded newest-window read, fail-closed `readAttempt`).
+
+- **One commit for the interface change and its consumers.** The plan let consumers catch up on the epic branch, but the commit hook builds every unit `tools/db-migrations` imports (Admin, Story Play), so no commit could hold Usage alone. 02, 03 (T01, T02), 04 and 05 were built in parallel worktrees on a patch of 02 and land together; their records stay separate.
+- **Migration 0025 hand-written parts:** preconditions, carry, assertion, ordering, the temporary `kind` default and grants. The carry first used a temporary table, which fails where TEMPORARY is revoked from PUBLIC (every other unit's fixture and a least-privilege migrator); it is one data-modifying CTE statement, and Usage's fixture now revokes TEMPORARY so the migration tests catch it.
+- **Provider query:** NOT RUN. The owner authorized no inspection of an existing database; the frozen mapping stands and the migration stops on any other value.
+- **Schema file:** split by concern into `src/db/tables/` (Story Play's layout); USG-55 names `src/db/tables/index.ts`.
+- **`readPlatformLimits`** (USG-36, USG-53) added at construction: the provisioning script needs the platform's limits before any account exists; without it the script read them through an arbitrary account. Usage provides the need; the consumer does not work around it.
+- **Specification test corrected, requirement unchanged:** the USG-36 test asserted no current elapsed window after an admission that USG-64 says opens one.
+- **Wall-clock steps:** the lock-order test and the reconciler compared wall-clock readings, which a backward clock step on WSL2 reordered (1 run in 5). Both assert stored facts now; the stored attribution row is the authority (PROPOSAL, "Why this is deterministic").
+- **Changed public signatures** (for 03 to 05): `openOperation` and `checkHeadroom` take `allocations: [{ source, provider, item, maxMicrousd }]` instead of a cap; `reserveAttempt` takes optional `host` and refuses `route_mismatch`; `setLimit` takes `scope`, `window` (five kinds) and `durationMinutes`; new `retireLimit`, `readAccountSpending`, `readPlatformLimits`; `readAccountUsage` limits carry scope, window, duration, period and counted, and `settledBySource` is gone; `readOperation` returns `allocations`; new refusals `route_mismatch`, `limit_mandatory`, `limit_bound`. `settleAttempt`, `resolveAttempt`, `acknowledgeFlag`, `authorizeAttempt` and `attemptClearance` are unchanged.
+- **Removed:** `usage_total`, `src/totals.ts`, the operation's settled and reserved columns, the one-cap opening, the `now()` default of `opened_at`, `settledBySource`.
+
+## Verification record
+
+| Check                                                                                      | Result                                                                                                                                                                                                                                                                   |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Usage typecheck, lint, unit and public                                                     | PASS (0 todo)                                                                                                                                                                                                                                                            |
+| Usage integration, disposable PostgreSQL 18.7                                              | 91/91 PASS                                                                                                                                                                                                                                                               |
+| db-migrations tests, `check:history`                                                       | 14 + 27 PASS; PASS                                                                                                                                                                                                                                                       |
+| Migration: open operation, multi-route, unmapped provider refused; carry equals old totals | PASS (`migration.integration.ts`)                                                                                                                                                                                                                                        |
+| Lock order and Vilnius midnight, week, month and DST boundaries                            | PASS                                                                                                                                                                                                                                                                     |
+| `scope_key` collision refusal                                                              | PASS                                                                                                                                                                                                                                                                     |
+| [USG-49](prototypes/README.md) at 1,000,000 operations                                     | p95 ≤ 41 ms per change at 20 changes per second (7f47ccd8e); the newest-window read then grew with history and is now one key lookup per limit (plan 99.9 ms → 0.115 ms at 160,000 windows). Rerun on 6f9be10d9: met, largest phase p95 42.9 ms at 20 changes per second |
+| `pnpm check:structure`                                                                     | PASS                                                                                                                                                                                                                                                                     |
