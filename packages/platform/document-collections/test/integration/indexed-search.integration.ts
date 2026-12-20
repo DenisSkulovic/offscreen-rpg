@@ -104,249 +104,245 @@ const update = (versionId: string, documentId: string, body: string) => ({
 
 // ---------------------------------------------------------------- Migration
 
-test(
-  'migration 0005 migrates bodies, pins, shared bodies and chunks of a populated 0004 database',
-  { todo: 'TP-05 copies collection_content into the text store' },
-  async () => {
-    const old = await provision({ stopAfter: '0004_stories' });
-    const seed = new Client({ connectionString: old.superUrl });
-    try {
-      const alphaCollectionId = randomUUID();
-      const charlieCollectionId = randomUUID();
-      const docs = {
-        a1: randomUUID(),
-        a2: randomUUID(),
-        a3: randomUUID(),
-        a4: randomUUID(),
-        c1: randomUUID(),
-      };
-      const bodies = {
-        b1: 'legacyterm alpha one',
-        b2: 'currentterm alpha two',
-        bs: 'sharedterm common text',
-        b3: 'currentterm gamma three',
-        b4: 'unreferenced orphanterm',
-      };
-      const versions = {
-        a1v1: randomUUID(),
-        a1v2: randomUUID(),
-        a2v1: randomUUID(),
-        a3v1: randomUUID(),
-        a4v1: randomUUID(),
-        c1v1: randomUUID(),
-      };
-      await seed.connect();
-      await seed.query("set session_replication_role = 'replica'");
-      for (const [id, name] of [
-        [alphaCollectionId, 'A'],
-        [charlieCollectionId, 'C'],
-      ] as const) {
-        await seed.query(
-          `insert into document_collection (id, creator_user_id, creation_operation_id, creation_digest, mode)
+test('migration 0005 migrates bodies, pins, shared bodies and chunks of a populated 0004 database', async () => {
+  const old = await provision({ stopAfter: '0004_stories' });
+  const seed = new Client({ connectionString: old.superUrl });
+  try {
+    const alphaCollectionId = randomUUID();
+    const charlieCollectionId = randomUUID();
+    const docs = {
+      a1: randomUUID(),
+      a2: randomUUID(),
+      a3: randomUUID(),
+      a4: randomUUID(),
+      c1: randomUUID(),
+    };
+    const bodies = {
+      b1: 'legacyterm alpha one',
+      b2: 'currentterm alpha two',
+      bs: 'sharedterm common text',
+      b3: 'currentterm gamma three',
+      b4: 'unreferenced orphanterm',
+    };
+    const versions = {
+      a1v1: randomUUID(),
+      a1v2: randomUUID(),
+      a2v1: randomUUID(),
+      a3v1: randomUUID(),
+      a4v1: randomUUID(),
+      c1v1: randomUUID(),
+    };
+    await seed.connect();
+    await seed.query("set session_replication_role = 'replica'");
+    for (const [id, name] of [
+      [alphaCollectionId, 'A'],
+      [charlieCollectionId, 'C'],
+    ] as const) {
+      await seed.query(
+        `insert into document_collection (id, creator_user_id, creation_operation_id, creation_digest, mode)
          values ($1, 'alice', $2, repeat('0', 64), 'ordinary')`,
-          [id, randomUUID()],
-        );
+        [id, randomUUID()],
+      );
+      await seed.query(
+        `insert into collection_grant (collection_id, user_id, role) values ($1, 'alice', 'owner')`,
+        [id],
+      );
+      const last = id === alphaCollectionId ? 3 : 1;
+      for (let edition = 0; edition <= last; edition += 1) {
         await seed.query(
-          `insert into collection_grant (collection_id, user_id, role) values ($1, 'alice', 'owner')`,
-          [id],
-        );
-        const last = id === alphaCollectionId ? 3 : 1;
-        for (let edition = 0; edition <= last; edition += 1) {
-          await seed.query(
-            `insert into collection_edition (collection_id, edition, title, operation_id) values ($1, $2, $3, $4)`,
-            [id, edition, name, edition === 0 ? null : randomUUID()],
-          );
-        }
-      }
-      for (const [id, collectionId] of [
-        [docs.a1, alphaCollectionId],
-        [docs.a2, alphaCollectionId],
-        [docs.a3, alphaCollectionId],
-        [docs.a4, alphaCollectionId],
-        [docs.c1, charlieCollectionId],
-      ] as const) {
-        await seed.query(
-          `insert into collection_document (id, collection_id) values ($1, $2)`,
-          [id, collectionId],
+          `insert into collection_edition (collection_id, edition, title, operation_id) values ($1, $2, $3, $4)`,
+          [id, edition, name, edition === 0 ? null : randomUUID()],
         );
       }
-      for (const text of Object.values(bodies)) {
-        await seed.query(
-          `insert into document_body (sha256, text, utf8_bytes) values ($1, $2, $3)`,
-          [sha(text), text, Buffer.byteLength(text)],
-        );
-        await seed.query(
-          `insert into document_search_chunk (body_sha256, chunk_ordinal, start_cp, end_cp, tsv)
+    }
+    for (const [id, collectionId] of [
+      [docs.a1, alphaCollectionId],
+      [docs.a2, alphaCollectionId],
+      [docs.a3, alphaCollectionId],
+      [docs.a4, alphaCollectionId],
+      [docs.c1, charlieCollectionId],
+    ] as const) {
+      await seed.query(
+        `insert into collection_document (id, collection_id) values ($1, $2)`,
+        [id, collectionId],
+      );
+    }
+    for (const text of Object.values(bodies)) {
+      await seed.query(
+        `insert into document_body (sha256, text, utf8_bytes) values ($1, $2, $3)`,
+        [sha(text), text, Buffer.byteLength(text)],
+      );
+      await seed.query(
+        `insert into document_search_chunk (body_sha256, chunk_ordinal, start_cp, end_cp, tsv)
          values ($1, 0, 0, $2, to_tsvector('simple', $3))`,
-          [sha(text), text.length, text],
-        );
-      }
-      const version = (
-        collectionId: string,
-        documentId: string,
-        from: number,
-        to: number | null,
-        versionId: string,
-        path: string,
-        body: string,
-      ) =>
-        seed.query(
-          `insert into collection_document_version
+        [sha(text), text.length, text],
+      );
+    }
+    const version = (
+      collectionId: string,
+      documentId: string,
+      from: number,
+      to: number | null,
+      versionId: string,
+      path: string,
+      body: string,
+    ) =>
+      seed.query(
+        `insert into collection_document_version
            (collection_id, document_id, from_edition, to_edition, version_id, path, title, media_type, body_sha256)
          values ($1, $2, $3, $4, $5, $6, $6, 'text/markdown', $7)`,
-          [collectionId, documentId, from, to, versionId, path, sha(body)],
-        );
-      await version(
-        alphaCollectionId,
-        docs.a1,
-        1,
-        2,
-        versions.a1v1,
-        'one.md',
-        bodies.b1,
+        [collectionId, documentId, from, to, versionId, path, sha(body)],
       );
-      await version(
-        alphaCollectionId,
-        docs.a1,
-        2,
-        null,
-        versions.a1v2,
-        'one.md',
-        bodies.b2,
-      );
-      await version(
-        alphaCollectionId,
-        docs.a2,
-        1,
-        null,
-        versions.a2v1,
-        'shared.md',
-        bodies.bs,
-      );
-      await version(
-        alphaCollectionId,
-        docs.a3,
-        3,
-        null,
-        versions.a3v1,
-        'three.md',
-        bodies.b3,
-      );
-      await version(
-        alphaCollectionId,
-        docs.a4,
-        2,
-        3,
-        versions.a4v1,
-        'gone.md',
-        bodies.b4,
-      );
-      await version(
-        charlieCollectionId,
-        docs.c1,
-        1,
-        null,
-        versions.c1v1,
-        'shared.md',
-        bodies.bs,
-      );
-      // A Story configuration reference to the historical edition 1 of A (OD-W10-1 carries it as eager).
-      await seed.query(
-        `insert into story_configuration_reference (story_id, configuration_revision, collection_id, edition, alias)
+    await version(
+      alphaCollectionId,
+      docs.a1,
+      1,
+      2,
+      versions.a1v1,
+      'one.md',
+      bodies.b1,
+    );
+    await version(
+      alphaCollectionId,
+      docs.a1,
+      2,
+      null,
+      versions.a1v2,
+      'one.md',
+      bodies.b2,
+    );
+    await version(
+      alphaCollectionId,
+      docs.a2,
+      1,
+      null,
+      versions.a2v1,
+      'shared.md',
+      bodies.bs,
+    );
+    await version(
+      alphaCollectionId,
+      docs.a3,
+      3,
+      null,
+      versions.a3v1,
+      'three.md',
+      bodies.b3,
+    );
+    await version(
+      alphaCollectionId,
+      docs.a4,
+      2,
+      3,
+      versions.a4v1,
+      'gone.md',
+      bodies.b4,
+    );
+    await version(
+      charlieCollectionId,
+      docs.c1,
+      1,
+      null,
+      versions.c1v1,
+      'shared.md',
+      bodies.bs,
+    );
+    // A Story configuration reference to the historical edition 1 of A (OD-W10-1 carries it as eager).
+    await seed.query(
+      `insert into story_configuration_reference (story_id, configuration_revision, collection_id, edition, alias)
        values ($1, 1, $2, 1, 'base')`,
-        [randomUUID(), alphaCollectionId],
-      );
-      await seed.end();
+      [randomUUID(), alphaCollectionId],
+    );
+    await seed.end();
 
-      await old.applyRemaining();
-      db = old.runtime;
+    await old.applyRemaining();
+    db = old.runtime;
 
-      assert.deepEqual(
-        await rowsOf(
-          sql`select collection_id, edition, mode from collection_indexed_edition order by 1, 2`,
-        ),
-        [{ collection_id: alphaCollectionId, edition: 1, mode: 'eager' }],
-      );
-      assert.deepEqual(
-        [...(await indexedDigests(alphaCollectionId))].sort(),
-        [bodies.b1, bodies.b2, bodies.bs, bodies.b3].map(sha).sort(),
-        'edition 1 (pinned) and the open versions are indexed; the orphan body is not',
-      );
-      assert.deepEqual(
-        [...(await indexedDigests(charlieCollectionId))],
-        [sha(bodies.bs)],
-      );
+    assert.deepEqual(
+      await rowsOf(
+        sql`select collection_id, edition, mode from collection_indexed_edition order by 1, 2`,
+      ),
+      [{ collection_id: alphaCollectionId, edition: 1, mode: 'eager' }],
+    );
+    assert.deepEqual(
+      [...(await indexedDigests(alphaCollectionId))].sort(),
+      [bodies.b1, bodies.b2, bodies.bs, bodies.b3].map(sha).sort(),
+      'edition 1 (pinned) and the open versions are indexed; the orphan body is not',
+    );
+    assert.deepEqual(
+      [...(await indexedDigests(charlieCollectionId))],
+      [sha(bodies.bs)],
+    );
+    assert.equal(
+      await count(
+        sql`select count(*) n from collection_search_chunk where collection_id = ${alphaCollectionId}`,
+      ),
+      4,
+      'chunks follow the indexed texts',
+    );
+    assert.equal(
+      await count(
+        sql`select count(*) n from stored_text where digest = ${sha(bodies.bs)}`,
+      ),
+      2,
+    );
+    for (const id of [alphaCollectionId, charlieCollectionId]) {
       assert.equal(
         await count(
-          sql`select count(*) n from collection_search_chunk where collection_id = ${alphaCollectionId}`,
+          sql`select count(*) n from stored_text where scope_id = ${id} and digest = ${sha(bodies.bs)}`,
         ),
-        4,
-        'chunks follow the indexed texts',
+        1,
+        'the shared body exists once per collection',
       );
-      assert.equal(
-        await count(
-          sql`select count(*) n from stored_text where digest = ${sha(bodies.bs)}`,
-        ),
-        2,
-      );
-      for (const id of [alphaCollectionId, charlieCollectionId]) {
-        assert.equal(
-          await count(
-            sql`select count(*) n from stored_text where scope_id = ${id} and digest = ${sha(bodies.bs)}`,
-          ),
-          1,
-          'the shared body exists once per collection',
-        );
-      }
-      assert.deepEqual(
-        await rowsOf(
-          sql`select to_regclass('document_body') as a, to_regclass('document_search_chunk') as b`,
-        ),
-        [{ a: null, b: null }],
-      );
-
-      // Every version of every document reads byte-exact.
-      const expected: [string, number, string, string][] = [
-        [alphaCollectionId, 1, docs.a1, bodies.b1],
-        [alphaCollectionId, 2, docs.a1, bodies.b2],
-        [alphaCollectionId, 3, docs.a1, bodies.b2],
-        [alphaCollectionId, 1, docs.a2, bodies.bs],
-        [alphaCollectionId, 3, docs.a2, bodies.bs],
-        [alphaCollectionId, 3, docs.a3, bodies.b3],
-        [alphaCollectionId, 2, docs.a4, bodies.b4],
-        [charlieCollectionId, 1, docs.c1, bodies.bs],
-      ];
-      for (const [collectionId, edition, documentId, text] of expected) {
-        const read = await readDocument(db, alice, {
-          ref: refOf(collectionId, edition),
-          documentId,
-        });
-        assert.ok(read.kind === 'ok', JSON.stringify(read));
-        assert.equal(read.text, text);
-      }
-      // Search over the current edition returns the same items as before; historical editions too.
-      const head = await search(alphaCollectionId, 3, 'currentterm');
-      assert.ok(head.kind === 'ok' && head.incomplete === undefined);
-      assert.deepEqual(paths(head.items), ['one.md', 'three.md']);
-      const pinned = await search(alphaCollectionId, 1, 'legacyterm');
-      assert.ok(pinned.kind === 'ok');
-      assert.deepEqual(paths(pinned.items), ['one.md']);
-      const orphan = await search(alphaCollectionId, 2, 'orphanterm');
-      assert.ok(orphan.kind === 'ok');
-      assert.deepEqual(
-        paths(orphan.items),
-        ['gone.md'],
-        'an unindexed historical edition searches on demand',
-      );
-      const shared = await search(charlieCollectionId, 1, 'sharedterm');
-      assert.ok(shared.kind === 'ok');
-      assert.deepEqual(paths(shared.items), ['shared.md']);
-    } finally {
-      await seed.end().catch(() => undefined);
-      await old.cleanup();
     }
-  },
-);
+    assert.deepEqual(
+      await rowsOf(
+        sql`select to_regclass('document_body') as a, to_regclass('document_search_chunk') as b`,
+      ),
+      [{ a: null, b: null }],
+    );
+
+    // Every version of every document reads byte-exact.
+    const expected: [string, number, string, string][] = [
+      [alphaCollectionId, 1, docs.a1, bodies.b1],
+      [alphaCollectionId, 2, docs.a1, bodies.b2],
+      [alphaCollectionId, 3, docs.a1, bodies.b2],
+      [alphaCollectionId, 1, docs.a2, bodies.bs],
+      [alphaCollectionId, 3, docs.a2, bodies.bs],
+      [alphaCollectionId, 3, docs.a3, bodies.b3],
+      [alphaCollectionId, 2, docs.a4, bodies.b4],
+      [charlieCollectionId, 1, docs.c1, bodies.bs],
+    ];
+    for (const [collectionId, edition, documentId, text] of expected) {
+      const read = await readDocument(db, alice, {
+        ref: refOf(collectionId, edition),
+        documentId,
+      });
+      assert.ok(read.kind === 'ok', JSON.stringify(read));
+      assert.equal(read.text, text);
+    }
+    // Search over the current edition returns the same items as before; historical editions too.
+    const head = await search(alphaCollectionId, 3, 'currentterm');
+    assert.ok(head.kind === 'ok' && head.incomplete === undefined);
+    assert.deepEqual(paths(head.items), ['one.md', 'three.md']);
+    const pinned = await search(alphaCollectionId, 1, 'legacyterm');
+    assert.ok(pinned.kind === 'ok');
+    assert.deepEqual(paths(pinned.items), ['one.md']);
+    const orphan = await search(alphaCollectionId, 2, 'orphanterm');
+    assert.ok(orphan.kind === 'ok');
+    assert.deepEqual(
+      paths(orphan.items),
+      ['gone.md'],
+      'an unindexed historical edition searches on demand',
+    );
+    const shared = await search(charlieCollectionId, 1, 'sharedterm');
+    assert.ok(shared.kind === 'ok');
+    assert.deepEqual(paths(shared.items), ['shared.md']);
+  } finally {
+    await seed.end().catch(() => undefined);
+    await old.cleanup();
+  }
+});
 
 // ---------------------------------------------------------------- Indexed text
 
