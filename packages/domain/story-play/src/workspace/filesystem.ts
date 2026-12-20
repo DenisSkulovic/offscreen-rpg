@@ -2,13 +2,13 @@ import {
   FileExistsError,
   FileNotFoundError,
 } from '@offscreen/agents/composition';
+import { prepareText } from '../text.js';
 import type {
   ObserveEffect,
   FilesystemInfo,
   WorkspaceFilesystem,
 } from '@offscreen/agents/composition';
 import type { Db } from '@offscreen/db';
-import { prepareText } from '../content/write.js';
 import {
   commitChanges,
   type Change,

@@ -6,7 +6,7 @@ import {
   type WorkspaceFilesystem,
 } from '@offscreen/agents/composition';
 import type { Db } from '@offscreen/db';
-import { readTexts } from '../content/read.js';
+import { readTexts } from '../text.js';
 import { liveFiles, normalize, type CurrentFile } from './files.js';
 
 export interface FileReads {

@@ -39,12 +39,8 @@ export interface Actor {
 
 export type Refusal =
   | {
-      readonly refused: Exclude<
-        RefusalCode,
-        'daily_steps_used_up' | 'maximum_changed'
-      >;
+      readonly refused: Exclude<RefusalCode, 'maximum_changed'>;
     }
-  | { readonly refused: 'daily_steps_used_up'; readonly until: string }
   | { readonly refused: 'maximum_changed'; readonly maximum: Microusd };
 export type Result<T> = T | Refusal;
 
@@ -57,7 +53,7 @@ export class Refused extends Error {
 }
 
 export const refuse = (
-  refused: Exclude<RefusalCode, 'daily_steps_used_up' | 'maximum_changed'>,
+  refused: Exclude<RefusalCode, 'maximum_changed'>,
 ): Refusal => ({ refused });
 
 /** The lock or the database was not available; the command did nothing (SP-38). */

@@ -16,9 +16,9 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { story, storyConfiguration } from '@offscreen/stories/db';
+import { storedText } from '@offscreen/text-versioning/db';
 import { usageOperation } from '@offscreen/usage/db';
 import { inList, ts } from './columns.js';
-import { storyText } from './text.js';
 
 export const STEP_KINDS = ['opening', 'continuation'] as const;
 export const STEP_MODES = ['live', 'scripted'] as const;
@@ -76,9 +76,9 @@ export const storyPassage = pgTable(
       foreignColumns: [story.id],
     }).onDelete('restrict'),
     foreignKey({
-      name: 'story_passage_text_id_fkey',
-      columns: [t.textId],
-      foreignColumns: [storyText.id],
+      name: 'story_passage_story_id_text_id_fkey',
+      columns: [t.storyId, t.textId],
+      foreignColumns: [storedText.scopeId, storedText.id],
     }).onDelete('restrict'),
     foreignKey({
       name: 'story_passage_step_id_fkey',
@@ -183,6 +183,7 @@ export const storyStep = pgTable(
       columns: [t.storyId, t.publishedPassage],
       foreignColumns: [storyPassage.storyId, storyPassage.number],
     }).onDelete('restrict'),
+    unique('story_step_story_id_id_key').on(t.storyId, t.id),
     unique('story_step_story_id_base_key').on(t.storyId, t.base),
     unique('story_step_story_id_published_passage_key').on(
       t.storyId,
@@ -201,6 +202,7 @@ export const storyAttempt = pgTable(
   'story_attempt',
   {
     id: uuid('id').primaryKey(),
+    storyId: uuid('story_id').notNull(),
     stepId: uuid('step_id').notNull(),
     number: integer('number').notNull(),
     state: text('state').notNull(),
@@ -220,15 +222,16 @@ export const storyAttempt = pgTable(
   },
   (t) => [
     foreignKey({
-      name: 'story_attempt_step_id_fkey',
-      columns: [t.stepId],
-      foreignColumns: [storyStep.id],
+      name: 'story_attempt_story_id_step_id_fkey',
+      columns: [t.storyId, t.stepId],
+      foreignColumns: [storyStep.storyId, storyStep.id],
     }).onDelete('restrict'),
     foreignKey({
       name: 'story_attempt_operation_id_fkey',
       columns: [t.operationId],
       foreignColumns: [usageOperation.id],
     }).onDelete('restrict'),
+    unique('story_attempt_story_id_id_key').on(t.storyId, t.id),
     unique('story_attempt_step_id_number_key').on(t.stepId, t.number),
     uniqueIndex('story_attempt_operation_id_idx').on(t.operationId),
     uniqueIndex('story_attempt_one_non_final_idx').on(t.stepId).where(nonFinal),

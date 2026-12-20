@@ -15,9 +15,9 @@ import type { Db, Tx } from '@offscreen/db';
 import {
   collectionDocumentVersion,
   collectionEdition,
-  collectionContent,
 } from '../../db/tables.js';
-import { readTexts } from '../../content/content.js';
+import { storedText } from '@offscreen/text-versioning/db';
+import { readBodies } from '../../read-bodies.js';
 import { pathViolation } from '../../documents/path.js';
 import { editionExists, liveAt, type EditionRef } from '../../editions/read.js';
 import { retryOnSerializationFailure } from '../../operations.js';
@@ -89,18 +89,15 @@ export function editionFilesystem(
     return tx
       .select({
         path: collectionDocumentVersion.path,
-        utf8Bytes: collectionContent.byteLength,
+        utf8Bytes: storedText.byteLength,
         modifiedAt: collectionEdition.createdAt,
       })
       .from(collectionDocumentVersion)
       .innerJoin(
-        collectionContent,
+        storedText,
         and(
-          eq(
-            collectionContent.collectionId,
-            collectionDocumentVersion.collectionId,
-          ),
-          eq(collectionContent.digest, collectionDocumentVersion.bodySha256),
+          eq(storedText.scopeId, collectionDocumentVersion.collectionId),
+          eq(storedText.id, collectionDocumentVersion.bodyTextId),
         ),
       )
       .innerJoin(
@@ -146,19 +143,16 @@ export function editionFilesystem(
     const [row] = await tx
       .select({
         documentId: collectionDocumentVersion.documentId,
-        digest: collectionDocumentVersion.bodySha256,
-        utf8Bytes: collectionContent.byteLength,
+        textId: collectionDocumentVersion.bodyTextId,
+        utf8Bytes: storedText.byteLength,
         modifiedAt: collectionEdition.createdAt,
       })
       .from(collectionDocumentVersion)
       .innerJoin(
-        collectionContent,
+        storedText,
         and(
-          eq(
-            collectionContent.collectionId,
-            collectionDocumentVersion.collectionId,
-          ),
-          eq(collectionContent.digest, collectionDocumentVersion.bodySha256),
+          eq(storedText.scopeId, collectionDocumentVersion.collectionId),
+          eq(storedText.id, collectionDocumentVersion.bodyTextId),
         ),
       )
       .innerJoin(
@@ -202,8 +196,8 @@ export function editionFilesystem(
         const file = logical === '' ? undefined : await findFile(tx, logical);
         if (file !== undefined) {
           const text = (
-            await readTexts(tx, ref.collectionId, [file.digest])
-          ).get(file.digest);
+            await readBodies(tx, ref.collectionId, [file.textId])
+          ).get(file.textId);
           if (text === undefined) {
             throw new Error('document text is missing');
           }

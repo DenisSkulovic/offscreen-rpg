@@ -346,7 +346,7 @@ describe('lexical specimen cases', () => {
   }
   test('one stored body shared by two exact versions', async () => {
     const { rows } = await db.execute<{ n: string }>(
-      sql`select count(*) as n from collection_document_version v where v.body_sha256 = ${createHash('sha256').update(SPEC.chart1.body).digest('hex')}`,
+      sql`select count(*) as n from collection_document_version v join stored_text t on t.scope_id = v.collection_id and t.id = v.body_text_id where t.digest = ${createHash('sha256').update(SPEC.chart1.body).digest('hex')}`,
     );
     assert.equal(Number(rows[0]?.n), 1);
     // a rename-only edit points at the same stored body: no new body row.
@@ -362,11 +362,11 @@ describe('lexical specimen cases', () => {
       },
     ]);
     const shared = await db.execute<{ n: string }>(
-      sql`select count(*) as n from collection_document_version where collection_id = ${id}::uuid and body_sha256 = ${createHash('sha256').update('shared body text').digest('hex')}`,
+      sql`select count(*) as n from collection_document_version v join stored_text t on t.scope_id = v.collection_id and t.id = v.body_text_id where v.collection_id = ${id}::uuid and t.digest = ${createHash('sha256').update('shared body text').digest('hex')}`,
     );
     assert.equal(Number(shared.rows[0]?.n), 2);
     const bodies = await db.execute<{ n: string }>(
-      sql`select count(*) as n from collection_content where collection_id = ${id}::uuid and digest = ${createHash('sha256').update('shared body text').digest('hex')}`,
+      sql`select count(*) as n from stored_text where scope_id = ${id}::uuid and digest = ${createHash('sha256').update('shared body text').digest('hex')}`,
     );
     assert.equal(Number(bodies.rows[0]?.n), 1);
   });
@@ -428,8 +428,8 @@ describe('lexical specimen cases', () => {
   const coverage = async (collectionId: string) => {
     const { rows } = await db.execute<{ n: string }>(sql`
       select count(*) as n from collection_document_version v
-      left join collection_search_chunk c on c.collection_id = v.collection_id and c.digest = v.body_sha256
-      where v.collection_id = ${collectionId}::uuid and v.to_edition is null and c.digest is null`);
+      left join collection_search_chunk c on c.collection_id = v.collection_id and c.text_id = v.body_text_id
+      where v.collection_id = ${collectionId}::uuid and v.to_edition is null and c.text_id is null`);
     return Number(rows[0]?.n);
   };
   test('every open version of the fixture has derived search chunks', async () => {
@@ -446,7 +446,7 @@ describe('lexical specimen cases', () => {
       Number(
         (
           await db.execute<{ n: string }>(
-            sql`select (select count(*) from collection_content) + (select count(*) from collection_search_chunk) as n`,
+            sql`select (select count(*) from stored_text) + (select count(*) from collection_search_chunk) as n`,
           )
         ).rows[0]?.n,
       );
@@ -785,7 +785,7 @@ describe('websearch semantics on a small body and an 8 MiB multi-chunk body', ()
         with q as (select websearch_to_tsquery('simple', ${query}) as tsq)
         select max(ts_rank(c.tsv, q.tsq))::text as score
         from collection_search_chunk c cross join q
-        where c.collection_id = ${big.ref.collectionId}::uuid and c.digest = ${sha} and c.tsv @@ q.tsq
+        where c.collection_id = ${big.ref.collectionId}::uuid and c.text_id = (select id from stored_text where scope_id = ${big.ref.collectionId}::uuid and digest = ${sha}) and c.tsv @@ q.tsq
         having count(*) > 0`);
       const indexed = await items(big.ref, query);
       const working = await db.transaction((tx) =>
@@ -821,7 +821,7 @@ describe('websearch semantics on a small body and an 8 MiB multi-chunk body', ()
       assert.ok(working.kind === 'ok');
       const stored = await db.execute<{ id: string; score: string }>(sql`
         select v.path as id, max(ts_rank(c.tsv, websearch_to_tsquery('simple', ${query})))::text as score
-        from collection_document_version v join collection_search_chunk c on c.collection_id = v.collection_id and c.digest = v.body_sha256
+        from collection_document_version v join collection_search_chunk c on c.collection_id = v.collection_id and c.text_id = v.body_text_id
         where v.collection_id = ${websearchCollectionId}::uuid and v.path like 's/_.md' and v.to_edition is null
           and c.tsv @@ websearch_to_tsquery('simple', ${query}) group by v.path`);
       const byText = new Map(stored.rows.map((r) => [r.id, Number(r.score)]));
@@ -886,7 +886,7 @@ describe('ranking order and keyset cursor', () => {
       score: string;
     }>(sql`
       select v.document_id::text, v.path, max(ts_rank(c.tsv, websearch_to_tsquery('simple', ${query})))::text as score
-      from collection_document_version v join collection_search_chunk c on c.collection_id = v.collection_id and c.digest = v.body_sha256
+      from collection_document_version v join collection_search_chunk c on c.collection_id = v.collection_id and c.text_id = v.body_text_id
       where v.collection_id = ${rankingCollectionId}::uuid and v.to_edition is null
         and c.tsv @@ websearch_to_tsquery('simple', ${query}) group by v.document_id, v.path`);
     return rows

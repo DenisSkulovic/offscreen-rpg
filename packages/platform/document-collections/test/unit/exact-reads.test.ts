@@ -25,8 +25,8 @@ const ref = {
 };
 const allow = (): Promise<void> => Promise.resolve(undefined);
 
-/** The version row of one live document whose body digest is `digest`. */
-const versionRow = (digest: string) => ({
+/** The version row of one live document whose body is the stored text `text-1`. */
+const versionRow = () => ({
   documentId: 'doc-1',
   versionId: 'ver-1',
   path: 'notes/a.md',
@@ -34,14 +34,14 @@ const versionRow = (digest: string) => ({
   mediaType: 'text/markdown',
   labels: [],
   utf8Bytes: 1,
-  digest,
+  textId: 'text-1',
 });
 
 /** Canned answers for one readDocumentAt: the edition exists, the version is live, its body is indexed. */
 const readOf = (text: string): ScriptedAnswer[] => [
   [{ edition: 2 }],
-  [versionRow(digestOf(text))],
-  { rows: [{ digest: digestOf(text), text }] },
+  [versionRow()],
+  { rows: [{ text_id: 'text-1', digest: digestOf(text), text }] },
 ];
 
 test('DC-47 a throwing authorize refuses both exact reads before any query', async () => {
@@ -199,9 +199,9 @@ test('DC-44 metadata returns only the exact (document, version) pairs live at th
 test('DC-76 a missing body fails the read with an integrity error, not not-available', async () => {
   const fake = fakeTx([
     [{ edition: 2 }],
-    [versionRow(digestOf('lost'))],
+    [versionRow()],
     { rows: [] }, // not indexed
-    { rows: [] }, // no content row
+    { rows: [] }, // no stored text
   ]);
   await assert.rejects(
     fake.within((tx) =>
@@ -214,8 +214,12 @@ test('DC-76 a missing body fails the read with an integrity error, not not-avail
 test('DC-67 DC-76 indexed text that does not match its digest is never returned; with no committed body the read fails', async () => {
   const tampered = readOf('tampered');
   // The search text row claims the digest of another body.
-  tampered[1] = [versionRow(digestOf('original'))];
-  tampered[2] = { rows: [{ digest: digestOf('original'), text: 'tampered' }] };
+  tampered[1] = [versionRow()];
+  tampered[2] = {
+    rows: [
+      { text_id: 'text-1', digest: digestOf('original'), text: 'tampered' },
+    ],
+  };
   tampered.push({ rows: [] }); // no committed content row
   await assert.rejects(
     fakeTx(tampered).within((tx) =>

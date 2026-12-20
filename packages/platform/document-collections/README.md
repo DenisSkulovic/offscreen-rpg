@@ -6,27 +6,27 @@ Versioned document collections on ordinary PostgreSQL: every story's Library and
 
 ## Layout
 
-| Path | Content |
-| --- | --- |
-| `src/db/tables.ts` | Drizzle tables (`./db` export, for `tools/db-migrations`) |
-| `src/operations.ts` | `Actor`, canonical digest, operation receipts, root lock, serialization retry, shared results |
-| `src/collections/` | `createCollection`, `setGrantRole`, `revokeGrant`, `retireCollection`, `restoreCollection`; the shared receipted Owner write (`owner-write.ts`) |
-| `src/documents/` | Path envelope, batch and single edits (`commitEdit`) |
-| `src/content/content.ts` | Content store: `writeContents` (delta or full frame by chain policy), `readTexts` (one recursive chain read, decode and verify) |
-| `src/search/` | Indexed-text maintenance, ranked search (indexed, on demand and working text), history, masks |
+| Path                                                    | Content                                                                                                                                                                                                                     |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/db/tables.ts`                                      | Drizzle tables (`./db` export, for `tools/db-migrations`)                                                                                                                                                                   |
+| `src/operations.ts`                                     | `Actor`, canonical digest, operation receipts, root lock, serialization retry, shared results                                                                                                                               |
+| `src/collections/`                                      | `createCollection`, `setGrantRole`, `revokeGrant`, `retireCollection`, `restoreCollection`; the shared receipted Owner write (`owner-write.ts`)                                                                             |
+| `src/documents/`                                        | Path envelope, batch and single edits (`commitEdit`)                                                                                                                                                                        |
+| `src/documents/store-bodies.ts`, `src/read-bodies.ts`   | Writing a version's body to the text store (reuse, delta or full frame) and reading it back verified                                                                                                                        |
+| `src/search/`                                           | Indexed-text maintenance, ranked search (indexed, on demand and working text), history, masks                                                                                                                               |
 | `src/search/grep*.ts`, `dialect.ts`, `bounded-match.ts` | Grep: entry and contract (`grep.ts`), PostgreSQL page queries (`grep-pages.ts`), page fetcher with time budget and verified text (`grep-fetch.ts`), page loop (`grep-scan.ts`), regex dialect and narrowing, worker matcher |
-| `src/editions/` | Reads at an exact `EditionRef`, including the edition delta (`readEditionChanges`) and pinned version metadata (`readVersionMetadata`) for a consumer's authorized transaction |
-| `src/managed/`, `src/adoption/` | Managed prepare and commit; adoption admission and pinning |
-| `src/adapters/mastra-filesystem/` | Read-only edition filesystem (`read`, `list`, `stat`); it has no `grep` |
-| `src/bodies.ts` | Body validation, hashing and chunking (outside the transaction) |
+| `src/editions/`                                         | Reads at an exact `EditionRef`, including the edition delta (`readEditionChanges`) and pinned version metadata (`readVersionMetadata`) for a consumer's authorized transaction                                              |
+| `src/managed/`, `src/adoption/`                         | Managed prepare and commit; adoption admission and pinning                                                                                                                                                                  |
+| `src/adapters/mastra-filesystem/`                       | Read-only edition filesystem (`read`, `list`, `stat`); it has no `grep`                                                                                                                                                     |
+| `src/bodies.ts`                                         | Body validation, hashing and chunking (outside the transaction)                                                                                                                                                             |
 
 ## Storage and search
 
 **Edits.** Locking the collection root `FOR UPDATE` serializes writers; this is the selected mechanism for the as-if-serial invariant. The authority check (the actor's grant for an ordinary write, the manager scope for a managed one), the receipt lookup and the receipt happen inside that transaction. Managed preparation (`prepareManagedEdition`) validates and encodes outside it, with no database access.
 
-**Bodies.** Bodies live in `collection_content`. Each row is write-once, collection-scoped and keyed by the SHA-256 of the text. A row holds a `raw`, `zstd` or `zstd-delta` frame produced by `@offscreen/text-versioning`. An edited body is stored as a delta against the version it replaced whenever the chain policy accepts it; otherwise it is a full frame. Reads decode the chain and verify every digest. A read may serve text from the search projection only when that text hashes to the body's digest; otherwise it decodes the committed body (DC-67, DC-76).
+**Bodies.** A version names its body by `body_text_id`, a stored text of the collection in [Text Versioning's store](../../foundation/text-versioning/CONTRACT.md#stored-texts), with the collection id as its scope. The store keeps the frame (`raw`, `zstd` or `zstd-delta`), the digest and the chain; its guard triggers and the runtime role's grants allow only the erase transition, so a committed body never changes. `commitEdit` reuses an identical live body of the collection (`liveTextsByDigest`) and otherwise stores the text with `putTexts` under the root lock; an edited body is a delta against the version it replaced whenever the chain policy accepts it. Reads go through `readBodies` (`src/read-bodies.ts`), which decodes through the store and verifies every digest. It serves text from the search projection only when that text hashes to the body's digest and the stored text is live; otherwise it reads the committed body. A body the store reports erased, missing or corrupt fails with `CorruptContentError` (DC-67, DC-76).
 
-**Search index.** Search text and chunks (`collection_search_text` and `collection_search_chunk`) exist only for digests of open versions and of editions adopted `eager`. Edits index new digests and prune superseded ones. Adoption pins an edition `eager` when its unindexed text is at most 64 MiB and 500 bodies, and `on-demand` otherwise. Ranking is chunk-local, and a consumer's working text is ranked by the same chunk scoring (`rankWorkingBodies`), which returns each body's score and localized line, so overlay results stay comparable. Both on-demand search and a consumer's working ranking choose their bounded prefix (path order, ≤ 500 bodies, ≤ 64 MiB) from stored byte lengths with `rankingPrefix` before decoding; bodies outside the prefix are never decoded, and a missing or corrupt body fails the search instead of becoming a miss.
+**Search index.** Search text and chunks (`collection_search_text` and `collection_search_chunk`) are keyed `(collection_id, text_id)` and exist only for the bodies of open versions and of editions adopted `eager`. Indexed lexical search and grep return projection text only after checking it against the body's digest. Edits index new bodies and prune superseded ones. Adoption pins an edition `eager` when its unindexed text is at most 64 MiB and 500 bodies, and `on-demand` otherwise. Ranking is chunk-local, and a consumer's working text is ranked by the same chunk scoring (`rankWorkingBodies`), which returns each body's score and localized line, so overlay results stay comparable. Both on-demand search and a consumer's working ranking choose their bounded prefix (path order, ≤ 500 bodies, ≤ 64 MiB) from stored byte lengths with `rankingPrefix` before decoding; bodies outside the prefix are never decoded, and a missing or corrupt body fails the search instead of becoming a miss.
 
 **Unindexed editions.** Editions that are not indexed are searched on demand by decoding, within the bounds above.
 
@@ -36,7 +36,7 @@ Versioned document collections on ordinary PostgreSQL: every story's Library and
 
 **Read transactions.** Search, grep and filesystem reads run in one REPEATABLE READ transaction, retried once on a serialization failure. `authorize` may take only `FOR SHARE` or `FOR KEY SHARE` row locks; a named-membership check holds the membership row this way, so a revocation waits for reads already admitted. `editionFilesystem`'s `onRead` reports the document id of each body `readFile` returns, taken from that same read.
 
-**Privileges.** The runtime role cannot UPDATE or DELETE `collection_content`. Collections therefore takes no row lock on content rows: the root lock serializes writers.
+**Privileges.** The runtime role cannot delete stored texts or change them except by the store's erase transition. Collections therefore takes no row lock on stored texts: the root lock serializes writers.
 
 ## Known limitations and deferred proof
 
@@ -46,7 +46,7 @@ Versioned document collections on ordinary PostgreSQL: every story's Library and
 - **Eager adoption stall.** Eager adoption indexes up to 64 MiB / 500 bodies while holding the source root `FOR UPDATE`. Decoding cost scales with chain depth, not only with bytes. The lock hold time is not measured; the eager threshold may need a decode-cost estimate.
 - **Adoption isolation.** `requireAdoptableEdition` refuses any isolation other than READ COMMITTED. Its "not yet indexed" read must see prunes committed before the root lock.
 - **On-demand memory.** One on-demand ranked search may hold up to 64 MiB of decoded text, plus its chunk copies, with no cross-request cap. This is the same envelope as `rankWorkingBodies`. Capacity is not measured.
-- **Trusted `byte_length`.** The selection and scan budgets trust `byte_length`, which only `writeContents` sets (from the text whose digest is verified), and the runtime role cannot update it. It is not re-checked at decode.
+- **Trusted `byte_length`.** The selection and scan budgets trust `byte_length`, which only the store sets (from the text whose digest is verified), and the runtime role cannot update it. It is not re-checked at decode.
 - **Thread pool.** zstd work runs on libuv's pool (default 4 threads), shared with fs and DNS. Decodes that decompress and large encodes take one of 4 permits; small encodes are not counted. `UV_THREADPOOL_SIZE` is not yet sized for production.
 - **Migration 0005.** It requires PostgreSQL built with lz4 (`SET COMPRESSION lz4` fails fast otherwise).
 - **Cursor across modes.** An on-demand ranked-search cursor carries the same `float4` score text as the indexed path. A cursor is bound to its edition, and the switch of an edition from indexed to on-demand mid-pagination is untested.

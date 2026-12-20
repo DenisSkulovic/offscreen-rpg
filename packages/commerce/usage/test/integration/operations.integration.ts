@@ -15,7 +15,6 @@ import {
   type OpenInput,
 } from '../../src/composition/index.js';
 import { acknowledgeFlag } from '../../src/account-administration.js';
-import { countOperations } from '../../src/index.js';
 import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
 import { must } from '../fixtures/must.js';
 import {
@@ -408,54 +407,4 @@ test('USG-46 inputs outside their bounds are refused with invalid_input and writ
     ),
     { status: 'denied', reason: 'invalid_input' },
   );
-});
-
-test("USG-51 countOperations counts the account's operations of the mode opened today, not failed ones", async () => {
-  const { userId, accountId } = await fundedAccount(t);
-  const open = async () => {
-    const opened = await run(t.db, (tx, fin) =>
-      openOperation(tx, fin, opening(accountId)),
-    );
-    return operationIdOf(opened);
-  };
-  const close = (operationId: string, outcome: 'delivered' | 'failed') =>
-    run(t.db, (tx, fin) =>
-      closeOperation(tx, fin, { operationId, execution: null, outcome }),
-    );
-  await open();
-  await close(await open(), 'delivered');
-  await close(await open(), 'failed');
-  const yesterday = await open();
-  await t.admin.query(
-    'update usage_operation set opened_day = opened_day - 1 where id = $1',
-    [yesterday],
-  );
-  await openBound(t.db, (await fundedAccount(t)).accountId);
-
-  const count = (user: string, mode: 'scripted' | 'live') =>
-    t.db.transaction((tx) => countOperations(tx, { userId: user, mode }));
-  const { rows } = await t.admin.query<{ ends: Date }>(
-    `select (((now() at time zone 'Europe/Vilnius')::date + 1)::timestamp
-       at time zone 'Europe/Vilnius') as ends`,
-  );
-  const dayEndsAt = must(rows[0]).ends.toISOString();
-  assert.deepEqual(await count(userId, 'scripted'), {
-    status: 'counted',
-    count: 2,
-    dayEndsAt,
-  });
-  assert.deepEqual(await count(userId, 'live'), {
-    status: 'counted',
-    count: 0,
-    dayEndsAt,
-  });
-  assert.deepEqual(await count('user-without-account', 'scripted'), {
-    status: 'counted',
-    count: 0,
-    dayEndsAt,
-  });
-  assert.deepEqual(await count('', 'scripted'), {
-    status: 'denied',
-    reason: 'invalid_input',
-  });
 });

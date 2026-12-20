@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { lockStoryRoot } from '@offscreen/stories';
-import { eraseStoryTexts } from '../content/erase.js';
+import { eraseScope } from '@offscreen/text-versioning/store';
 import type { StoryPlayConfig } from '../commands/shared.js';
 import { NON_FINAL_ATTEMPT_STATES } from '../db/tables/progression.js';
 
@@ -22,7 +22,7 @@ export async function eraseStory(
     if ((await lockStoryRoot(tx, storyId)) === undefined) {
       return;
     }
-    await eraseStoryTexts(tx, storyId);
+    await eraseScope(tx, storyId);
     const inStory = sql`step_id in (select id from story_step where story_id = ${storyId})`;
     await tx.execute(sql`
       update story_attempt set cancel_requested_at = now(), updated_at = now()

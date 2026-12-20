@@ -2,7 +2,12 @@ import { and, desc, eq } from 'drizzle-orm';
 import type { ObserveEffect } from '@offscreen/agents/composition';
 import type { Db, Tx } from '@offscreen/db';
 import { lockStoryRoot } from '@offscreen/stories';
-import { putText, type PreparedText } from '../content/write.js';
+import {
+  assertStoryLive,
+  putText,
+  StoryErased,
+  type PreparedText,
+} from '../text.js';
 import { storyStep } from '../db/tables/progression.js';
 import { storyToolCall, storyWorkspaceRevision } from '../db/tables/records.js';
 import { liveFiles, MAX_WORKSPACE_FILES, WorkspaceRefusal } from './files.js';
@@ -45,6 +50,7 @@ async function insertRevision(
   const textId =
     change.text === undefined ? null : await putText(tx, storyId, change.text);
   await tx.insert(storyWorkspaceRevision).values({
+    storyId,
     stepId,
     path: change.path,
     revision: (last?.revision ?? 0) + 1,
@@ -63,6 +69,7 @@ async function writeChanges(
   const { db, storyId, stepId, attemptId, call } = ctx;
   await db.transaction(async (tx) => {
     await lockStoryRoot(tx, storyId);
+    await assertStoryLive(tx, storyId);
     const [step] = await tx
       .select({ published: storyStep.publishedPassage })
       .from(storyStep)
@@ -83,6 +90,7 @@ async function writeChanges(
       throw new WorkspaceRefusal('too-many-files');
     }
     await tx.insert(storyToolCall).values({
+      storyId,
       attemptId,
       effectKey: call.effectKey,
       tool: call.tool,
@@ -104,7 +112,7 @@ export async function commitChanges(
   try {
     await writeChanges(ctx, changes);
   } catch (error) {
-    if (error instanceof WorkspaceRefusal) {
+    if (error instanceof WorkspaceRefusal || error instanceof StoryErased) {
       observe({ kind: 'known-no-effect' });
     }
     throw error;

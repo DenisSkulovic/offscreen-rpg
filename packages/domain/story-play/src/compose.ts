@@ -3,7 +3,11 @@ import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { StarterRelease } from '@offscreen/content-packages';
 import type { Db } from '@offscreen/db';
-import type { StepInvoker } from '@offscreen/models/execution';
+import {
+  openRouterRouting,
+  quoteMicrousd,
+  type StepInvoker,
+} from '@offscreen/models/execution';
 import { readCaptureForAdmission } from '@offscreen/stories';
 import {
   composeOrientation,
@@ -17,7 +21,7 @@ import type {
   StepPolicy,
   StoryPlayConfig,
 } from './commands/shared.js';
-import { readTexts } from './content/read.js';
+import { readTexts } from './text.js';
 import {
   storyChoice,
   storyPassage,
@@ -95,21 +99,14 @@ export function composeStoryPlayConfig(
   };
 }
 
-/** Microusd to reserve for one wire: the route's input ceiling and output bound at its unit prices. */
+/** Microusd to reserve for one wire: the route's input ceiling and output bound at its unit prices (MOD-39). */
 function quoteOf(found: WriterRoute): AttemptDeps['quote'] {
-  const input = BigInt(found.unitPrices.inputMicrousdPerMillionTokens);
-  const output = BigInt(found.unitPrices.outputMicrousdPerMillionTokens);
-  const up = (tokens: bigint, price: bigint): bigint =>
-    (tokens * price + 999_999n) / 1_000_000n;
-  return (wire) => {
-    const inputTokens =
-      found.maxInputTokensPerStep === undefined
-        ? BigInt(wire.bytes.byteLength)
-        : BigInt(found.maxInputTokensPerStep);
-    return (
-      up(inputTokens, input) + up(BigInt(found.maxOutputTokensPerStep), output)
-    );
-  };
+  return quoteMicrousd(found.unitPrices, {
+    ...(found.maxInputTokensPerStep !== undefined && {
+      maxInputTokens: found.maxInputTokensPerStep,
+    }),
+    maxOutputTokens: found.maxOutputTokensPerStep,
+  });
 }
 
 /** SP-53: the Storyteller's words for one step, from the story's captured configuration. */
@@ -221,26 +218,13 @@ export function composeAttemptDeps(input: {
   };
 }
 
-/** The provider routing a route's requests carry: only its provider, no fallback, no retention. */
+/** The provider routing a route's requests carry: only its provider; a live route caps its prices (MOD-40). */
 export function providerRouting(
   found: WriterRoute,
   mode: Mode,
 ): Readonly<Record<string, unknown>> {
-  const perMillionUsd = (microusd: string): number => Number(microusd) / 1e6;
-  return {
-    only: [found.providerId],
-    allow_fallbacks: false,
-    require_parameters: true,
-    data_collection: 'deny',
-    zdr: true,
-    ...(mode === 'live' && {
-      max_price: {
-        prompt: perMillionUsd(found.unitPrices.inputMicrousdPerMillionTokens),
-        completion: perMillionUsd(
-          found.unitPrices.outputMicrousdPerMillionTokens,
-        ),
-        request: 0,
-      },
-    }),
-  };
+  return openRouterRouting(
+    found.providerId,
+    mode === 'live' ? found.unitPrices : undefined,
+  );
 }

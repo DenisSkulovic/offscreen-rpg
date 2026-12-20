@@ -24,9 +24,6 @@ export function served<T>(result: T | Refusal): T {
   if (result.refused === 'maximum_changed') {
     throw new RefusalError(result.refused, { maximum: result.maximum });
   }
-  if (result.refused === 'daily_steps_used_up') {
-    throw new RefusalError(result.refused, { until: result.until });
-  }
   throw new RefusalError(result.refused);
 }
 

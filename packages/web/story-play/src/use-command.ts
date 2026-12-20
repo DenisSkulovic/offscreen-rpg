@@ -120,7 +120,6 @@ const PRE_ADMISSION_STATUS: ReadonlyMap<string, number> = new Map([
   ['maximum_changed', 409],
   ['not_retryable', 409],
   ['not_offered', 422],
-  ['daily_steps_used_up', 429],
   ['writing_unavailable', 503],
   ['writer_busy', 503],
 ]);
@@ -133,25 +132,22 @@ export type NoticeCode =
   | 'maximumChanged'
   | 'allowanceUsedUp'
   | 'liveWritingUnavailable'
-  | 'dailyStepsUsedUp'
   | 'writerUnavailable'
   | 'movedOn'
   | 'refused'
   | 'storageUnavailable'
   | 'stillUnknown';
 
-/** What the screen says after a command; `maximum` and `until` are only what the server sent. */
+/** What the screen says after a command; `maximum` is only what the server sent. */
 export interface CommandNotice {
   code: NoticeCode;
   maximum?: string;
-  until?: string;
 }
 
 const NOTICE_OF_CODE: Record<string, NoticeCode> = {
   maximum_changed: 'maximumChanged',
   allowance_used_up: 'allowanceUsedUp',
   live_writing_unavailable: 'liveWritingUnavailable',
-  daily_steps_used_up: 'dailyStepsUsedUp',
   writing_unavailable: 'writerUnavailable',
   writer_busy: 'writerUnavailable',
   already_chosen: 'movedOn',
@@ -160,15 +156,13 @@ const NOTICE_OF_CODE: Record<string, NoticeCode> = {
   not_found: 'movedOn',
 };
 
-/** The refusal's notice, carrying only the maximum or time the server sent. */
+/** The refusal's notice, carrying only the maximum the server sent. */
 function refusalNotice({ code, problem }: ApiError): CommandNotice {
-  const { maximum, until } = problem ?? {};
+  const { maximum } = problem ?? {};
   return {
     code: NOTICE_OF_CODE[code] ?? 'refused',
     ...(code === 'maximum_changed' &&
       typeof maximum === 'string' && { maximum }),
-    ...(code === 'daily_steps_used_up' &&
-      typeof until === 'string' && { until }),
   };
 }
 

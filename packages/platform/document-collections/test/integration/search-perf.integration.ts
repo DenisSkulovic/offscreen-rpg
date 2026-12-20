@@ -93,7 +93,7 @@ test(
     await analyze.connect();
     try {
       await analyze.query(
-        'VACUUM ANALYZE collection_content, collection_search_text, collection_search_chunk, collection_document_version',
+        'VACUUM ANALYZE stored_text, collection_search_text, collection_search_chunk, collection_document_version',
       );
     } finally {
       await analyze.end();

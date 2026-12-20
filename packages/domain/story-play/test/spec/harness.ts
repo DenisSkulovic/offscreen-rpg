@@ -66,8 +66,8 @@ export interface Participant extends Actor {
   setLiveWriting(held: boolean): Promise<void>;
   /** Sets the remaining Usage allowance of the user's account. */
   setAllowance(amount: Microusd): Promise<void>;
-  /** Uses up the user's daily steps elsewhere. */
-  useUpDailySteps(): Promise<void>;
+  /** Completes `count` live operations of the user's account elsewhere, as earlier delivered steps. */
+  completeLiveSteps(count: number): Promise<void>;
 }
 
 export interface ProfileRevision {
@@ -80,7 +80,6 @@ export interface ProfileRevision {
 export interface ParticipantOptions {
   readonly allowance?: Microusd;
   readonly liveWriting?: boolean;
-  readonly dailySteps?: number;
 }
 
 /** One scripted model step: the tool calls the model asks for, or a fault. */
@@ -129,7 +128,13 @@ export type Fault =
   /** The tool call's effect is applied but its acknowledgement is lost (SP-57). */
   | { readonly at: 'tool_unknown'; readonly call: number }
   /** Recording the model call's exact input fails (SP-59). */
-  | { readonly at: 'record_input_fails'; readonly call: number };
+  | { readonly at: 'record_input_fails'; readonly call: number }
+  /** `run` happens after call N was answered and before its settlement begins (late-work races, SP-204). */
+  | {
+      readonly at: 'after_answer';
+      readonly call: number;
+      readonly run: () => Promise<void>;
+    };
 
 export type AttemptEnd =
   | { readonly state: 'published'; readonly passage: number }
@@ -153,6 +158,8 @@ export interface Harness {
   readonly started: readonly string[];
   /** Story ids passed to `notify`, in order. */
   readonly notices: readonly string[];
+  /** Every live preview text the sink received, in order. */
+  readonly previewed: readonly string[];
   /** Captured log lines of the whole run. */
   readonly logs: readonly string[];
   readonly clock: { now(): Date; advance(ms: number): void };
@@ -272,6 +279,11 @@ export interface Harness {
   ): Promise<void>;
   /** The document id behind a Library path, including a withheld spoiler-sensitive one. */
   documentId(storyId: string, path: string): Promise<string>;
+  /**
+   * Erases the story, then removes the cancellation request erasure recorded on its attempts: the
+   * work that meets the erased story was not told (an attempt not running at erasure, SP-204).
+   */
+  eraseWithoutRequest(storyId: string): Promise<void>;
   /** Overwrites the stored content of a passage so that it fails its integrity check (SP-164). */
   corrupt(storyId: string, passage: number): Promise<void>;
   /** Activity diagnostics reported to the host (SP-182). */
@@ -406,25 +418,22 @@ async function setUsageLimit(
   }
 }
 
-/** Sets one Entitlements feature state of a user through Entitlements' operator change. */
-async function setFeatureState(
+/** Sets a user's `live_writing` state through Entitlements' operator change. */
+async function setLiveWritingState(
   money: Money,
   userId: string,
-  feature: 'live_writing' | 'daily_steps',
   held: boolean,
-  limit: number | null,
 ): Promise<void> {
   const [current] = await money.sql<{ version: number }>(
-    'select version from entitlement_feature where user_id = $1 and feature = $2',
-    [userId, feature],
+    `select version from entitlement_feature where user_id = $1 and feature = 'live_writing'`,
+    [userId],
   );
   const result = await money.owner.transaction((tx) =>
     setFeature(tx, {
       changeId: randomUUID(),
       userId,
-      feature,
+      feature: 'live_writing',
       held,
-      limit,
       expectedVersion: current?.version ?? null,
       operator: 'harness',
       reason: 'harness',
@@ -475,40 +484,13 @@ async function newParticipant(
   };
   await setAllowance(options.allowance ?? DEFAULT_ALLOWANCE);
   if (options.liveWriting !== undefined) {
-    await setFeatureState(
-      money,
-      userId,
-      'live_writing',
-      options.liveWriting,
-      null,
-    );
-  }
-  if (options.dailySteps !== undefined) {
-    await setFeatureState(
-      money,
-      userId,
-      'daily_steps',
-      true,
-      options.dailySteps,
-    );
+    await setLiveWritingState(money, userId, options.liveWriting);
   }
   return {
     userId,
     setAllowance,
-    setLiveWriting: (held) =>
-      setFeatureState(money, userId, 'live_writing', held, null),
-    async useUpDailySteps() {
-      const [state] = await money.sql<{
-        held: boolean;
-        daily_limit: number | null;
-      }>(
-        `select held, daily_limit from entitlement_feature where user_id = $1 and feature = 'daily_steps'`,
-        [userId],
-      );
-      const limit = state?.daily_limit ?? 10;
-      if (state === undefined || state.daily_limit === null) {
-        await setFeatureState(money, userId, 'daily_steps', true, limit);
-      }
+    setLiveWriting: (held) => setLiveWritingState(money, userId, held),
+    async completeLiveSteps(count) {
       // A step opens only when no live operation is open (USG-50) and the allowance has room.
       await endOpenLiveOperations(money);
       // Opening a step needs room under the account's allowance; give it room, then restore.
@@ -518,7 +500,7 @@ async function newParticipant(
       );
       const before = BigInt(allowance?.amount_microusd ?? '0');
       await setUsageLimit(money, 'live', 'lifetime', accountId, PLATFORM_LIMIT);
-      for (let i = 0; i < limit; i += 1) {
+      for (let i = 0; i < count; i += 1) {
         const opened = await run(money.runtime, (tx, fin) =>
           openOperation(tx, fin, {
             taskKey: `task/${randomUUID()}`,
@@ -533,7 +515,7 @@ async function newParticipant(
           }),
         );
         if (opened.status !== 'opened') {
-          throw new Error(`harness daily step: ${JSON.stringify(opened)}`);
+          throw new Error(`harness live step: ${JSON.stringify(opened)}`);
         }
         const { operationId } = opened;
         await run(money.runtime, async (tx, fin) => {
@@ -837,6 +819,7 @@ export async function provision(
     const inspectionEntry = await loadInspection().catch(() => undefined);
     const previews = inspectionEntry?.createPreviewHub();
     const previewCounts = new Map<string, number>();
+    const previewed: string[] = [];
     const diagnostics: {
       activity: string;
       phase: 'start' | 'end';
@@ -872,6 +855,7 @@ export async function provision(
         if (options.previewFails === true) {
           throw new Error('injected preview failure');
         }
+        previewed.push(text);
         const number = (previewCounts.get(attemptId) ?? 0) + 1;
         previewCounts.set(attemptId, number);
         previews?.receive(attemptId, { from: number, to: number, text });
@@ -891,6 +875,7 @@ export async function provision(
       started,
       notices,
       logs,
+      previewed,
       clock,
       policy,
       participant: (participantOptions) =>
@@ -1176,13 +1161,32 @@ export async function provision(
         }
         return row.document_id;
       },
-      async corrupt(storyId, passage) {
+      async eraseWithoutRequest(storyId) {
+        await play.eraseStory(storyId);
         await sql(
-          `update story_text t set payload = decode(repeat('7a', t.byte_length), 'hex')
-             from story_passage p
-            where p.story_id = $1 and p.number = $2 and t.id = p.text_id`,
-          [storyId, passage],
+          `update story_attempt set cancel_requested_at = null
+            where step_id in (select id from story_step where story_id = $1)`,
+          [storyId],
         );
+      },
+      async corrupt(storyId, passage) {
+        // The store's guard admits only erasure; the damage is done with the guard off.
+        await sql(
+          'alter table stored_text disable trigger stored_text_guard_update',
+        );
+        try {
+          await sql(
+            `update stored_text t set payload = decode(repeat('7a', t.byte_length), 'hex')
+               from story_passage p
+              where p.story_id = $1 and p.number = $2
+                and t.scope_id = p.story_id and t.id = p.text_id`,
+            [storyId, passage],
+          );
+        } finally {
+          await sql(
+            'alter table stored_text enable trigger stored_text_guard_update',
+          );
+        }
       },
       cleanup,
       storyteller: (steps) => driver.storyteller(steps),

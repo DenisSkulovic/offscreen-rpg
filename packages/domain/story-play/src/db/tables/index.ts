@@ -25,4 +25,3 @@ export {
   storyToolCall,
   storyWorkspaceRevision,
 } from './records.js';
-export { MAX_TEXT_DEPTH, TEXT_ENCODINGS, storyText } from './text.js';

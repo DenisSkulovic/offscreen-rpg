@@ -234,6 +234,9 @@ export function createDriver(env: DriverEnvironment) {
         if (fault?.at === 'cancel' && fault.afterCall === index + 1) {
           cancel();
         }
+        if (fault?.at === 'after_answer' && fault.call === index + 1) {
+          await fault.run();
+        }
         return outcome;
       },
     };

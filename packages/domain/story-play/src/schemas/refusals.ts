@@ -13,7 +13,6 @@ export const STORY_PLAY_REFUSALS = [
   'not_offered',
   'maximum_changed',
   'live_writing_unavailable',
-  'daily_steps_used_up',
   'allowance_used_up',
   'writing_unavailable',
   'writer_busy',

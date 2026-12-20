@@ -121,19 +121,12 @@ describe('Now', () => {
     expect(window.sessionStorage.getItem(POINTER)).toBeNull();
   });
 
-  it('SPW-20 SPW-21 names an exhausted allowance, and the daily limit with when to continue', async () => {
+  it('SPW-20 names an exhausted allowance', async () => {
     setup();
     choiceHandler(() => problem(402, 'allowance_used_up'));
     renderNow();
     await choose();
     expect(await screen.findByText(/allowance cannot pay/)).toBeInTheDocument();
-    server.use(
-      http.post(`${API}/passages/:number/choice`, () =>
-        problem(429, 'daily_steps_used_up', { until: 'tomorrow 09:00' }),
-      ),
-    );
-    await choose();
-    expect(await screen.findByText(/tomorrow 09:00/)).toBeInTheDocument();
   });
 
   it('SPW-13 SPW-12 keeps the record after a lost response and reads the story once', async () => {
@@ -222,12 +215,14 @@ describe('Now', () => {
       view(first, {
         next: {
           maximum: '12000',
-          blocked: { code: 'daily_steps_used_up', until: 'tomorrow' },
+          blocked: 'live_writing_unavailable',
         },
       }),
     );
     renderNow();
-    expect(await screen.findByText(/used up.*tomorrow/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Live writing is not available/),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Open the door' }),
     ).toBeDisabled();

@@ -33,10 +33,7 @@ export interface StoryView {
   readonly continuation: StepState | null;
   readonly next: {
     readonly maximum: string;
-    readonly blocked?:
-      | 'live_writing_unavailable'
-      | 'writer_busy'
-      | { readonly code: 'daily_steps_used_up'; readonly until: string };
+    readonly blocked?: 'live_writing_unavailable' | 'writer_busy';
   } | null;
 }
 
@@ -60,12 +57,8 @@ export async function blockedReasonOf(
     if (!(error instanceof Refused)) {
       throw error;
     }
-    const { refusal } = error;
-    if (refusal.refused === 'live_writing_unavailable') {
-      return 'live_writing_unavailable';
-    }
-    return refusal.refused === 'daily_steps_used_up'
-      ? { code: 'daily_steps_used_up', until: refusal.until }
+    return error.refusal.refused === 'live_writing_unavailable'
+      ? 'live_writing_unavailable'
       : undefined;
   }
 }
