@@ -11,11 +11,13 @@
     "check:history": "node scripts/check-history.mjs",
     "review:change": "node scripts/review-change.mjs",
     "generate": "node scripts/check-history.mjs && drizzle-kit generate",
-    "lint": "eslint . --max-warnings 0"
+    "lint": "eslint . --max-warnings 0",
+    "test:integration": "rm -rf build && tsc -p tsconfig.test.json && node --test --test-concurrency=1 build/test/*.integration.js"
   },
   "dependencies": {
     "@offscreen/admin": "workspace:*",
     "@offscreen/authn": "workspace:*",
+    "@offscreen/db": "workspace:*",
     "@offscreen/document-collections": "workspace:*",
     "@offscreen/entitlements": "workspace:*",
     "@offscreen/stories": "workspace:*",
@@ -23,11 +25,13 @@
     "@offscreen/storyteller": "workspace:*",
     "@offscreen/text-versioning": "workspace:*",
     "@offscreen/usage": "workspace:*",
-    "drizzle-orm": "catalog:"
+    "drizzle-orm": "catalog:",
+    "pg": "8.23.0"
   },
   "devDependencies": {
     "@offscreen/config": "workspace:*",
     "@types/node": "catalog:",
+    "@types/pg": "8.23.1",
     "drizzle-kit": "0.31.10",
     "typescript": "catalog:"
   }
