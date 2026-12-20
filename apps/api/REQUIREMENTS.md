@@ -61,13 +61,15 @@ The HTTP host the browser talks to: it admits and authenticates each request, bo
 - **API-31** A story command carries the identity Story Play defines for it ([SP-16, SP-22, SP-41](../../packages/domain/story-play/REQUIREMENTS.md#continuing-a-story)): a start carries the actor's client key; a choice names its story, passage and option; a retry names the failed attempt. Each command also carries the maximum the participant was shown ([SP-32](../../packages/domain/story-play/REQUIREMENTS.md#admitting-a-step)). The API mints no command identity and signs no quote. `(not built)`
 - **API-32** `202` means the command was durably admitted and its consequence may still be unsettled; an identical repeat returns the same step, also as `202`. `200` on a command means the owner has committed its result. Each command route declares which of the two it returns.
 - **API-33** If starting the admitted work fails after the command was acknowledged, the command still answers `202` with its step, and one fixed warning without error text is logged; the owning package's reconciliation starts the work.
+- **API-75** `POST /api/stories/:storyId/passages/:number/illustration` with the maximum the participant was shown asks for an illustration of that passage ([SP-206 to SP-210](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior)): it is a story command (API-31 to API-33), answers `202` with the illustration's identity, and an identical repeat returns the same illustration.
 
 **Responses.** Constrained by [what a response carries](../../docs/system/privacy-and-data-lifecycle.md#what-a-response-carries).
 
 - **API-34** A success body carries only the fields of the route's public response schema; members of an operation's result that the schema does not name, such as its status discriminant, are not sent.
-- **API-35** Every response under `/api` carries `Cache-Control: no-store`.
+- **API-35** Every response under `/api` carries `Cache-Control` with `no-store` (a route may add `private`).
 - **API-36** Every response carries `X-Content-Type-Options: nosniff`, a `Content-Security-Policy` that forbids framing by other origins, and no `X-Powered-By`.
 - **API-37** No response carries CORS headers: the API serves only its own Web origin.
+- **API-76** `GET /api/stories/:storyId/passages/:number/illustration` answers a shown illustration's stored image bytes with the content type Story Play read ([SP-215](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior)), `Cache-Control: private, no-store` and `X-Content-Type-Options: nosniff`. Every case Story Play answers `not_found` is the same `404` problem as a missing story. Illustrations are generated only through the scripted generator in `development-poc`; live illustrations are disabled.
 
 **Event streams.** Constrained by [authorization](../../docs/system/identity-and-access.md#authorization) and [what a response carries](../../docs/system/privacy-and-data-lifecycle.md#what-a-response-carries).
 

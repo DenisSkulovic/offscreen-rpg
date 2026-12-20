@@ -2,12 +2,14 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   HttpCode,
   Inject,
   Param,
   Post,
   Query,
   Req,
+  StreamableFile,
   UseGuards,
 } from '@nestjs/common';
 import type { StoryPlay } from '@offscreen/story-play';
@@ -125,6 +127,43 @@ export class StoryPlayController {
         ),
       ),
     );
+  }
+
+  @Post(':storyId/passages/:number/illustration')
+  @StoryWork()
+  @HttpCode(202)
+  async requestIllustration(
+    @Req() request: AuthenticatedRequest,
+    @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
+    @Param('number', { schema: numberParam, pipes: [VALIDATE] })
+    passage: number,
+    @Body() body: unknown,
+  ): Promise<unknown> {
+    const input = typeof body === 'object' && body !== null ? body : {};
+    return served(
+      await this.play().requestIllustration(
+        { userId: request.user.id },
+        { ...input, storyId, passage },
+      ),
+    );
+  }
+
+  /** The stored image of a shown illustration (SP-215); never cached, never sniffed (API-76). */
+  @Get(':storyId/passages/:number/illustration')
+  @Header('Cache-Control', 'private, no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async illustration(
+    @Req() request: AuthenticatedRequest,
+    @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
+    @Param('number', { schema: numberParam, pipes: [VALIDATE] }) number: number,
+  ): Promise<StreamableFile> {
+    const image = served(
+      await this.play().readIllustration(
+        { userId: request.user.id },
+        { storyId, passage: number },
+      ),
+    );
+    return new StreamableFile(image.bytes, { type: image.contentType });
   }
 
   @Get()

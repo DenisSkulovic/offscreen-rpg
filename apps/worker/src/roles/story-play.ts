@@ -19,6 +19,7 @@ import {
   composeAttemptDeps,
   providerRouting,
   startAttemptWith,
+  startIllustrationWith,
 } from '@offscreen/story-play/worker';
 import { readStarterRelease } from '@offscreen/content-packages';
 import { createDataConverter } from '@offscreen/temporal-payloads';
@@ -176,6 +177,33 @@ function databaseSettings() {
   }
 }
 
+/** The cache client and the development previews' own client, each connecting in the background (WRK-52). */
+function openRedis(
+  config: WorkerConfig,
+  log: (message: string, error?: unknown) => void,
+) {
+  const cache =
+    config.REDIS_URL === undefined
+      ? undefined
+      : createRedisClient(config.REDIS_URL, () => {
+          log('redis error');
+        });
+  cache?.connect().catch(() => {
+    log('redis connection error');
+  });
+  // Development previews travel on their own Redis user, never on the cache's (WRK-52).
+  const previews =
+    config.PREVIEW_REDIS_URL === undefined
+      ? undefined
+      : createRedisClient(config.PREVIEW_REDIS_URL, () => {
+          log('redis error');
+        });
+  previews?.connect().catch(() => {
+    log('redis connection error');
+  });
+  return { cache, previews };
+}
+
 export async function createStoryPlayRole(
   config: WorkerConfig,
   log: (message: string, error?: unknown) => void,
@@ -209,25 +237,7 @@ export async function createStoryPlayRole(
     }),
     'runtime',
   );
-  const cache =
-    config.REDIS_URL === undefined
-      ? undefined
-      : createRedisClient(config.REDIS_URL, () => {
-          log('redis error');
-        });
-  cache?.connect().catch(() => {
-    log('redis connection error');
-  });
-  // Development previews travel on their own Redis user, never on the cache's (WRK-52).
-  const previews =
-    config.PREVIEW_REDIS_URL === undefined
-      ? undefined
-      : createRedisClient(config.PREVIEW_REDIS_URL, () => {
-          log('redis error');
-        });
-  previews?.connect().catch(() => {
-    log('redis connection error');
-  });
+  const { cache, previews } = openRedis(config, log);
   const start = startAttemptWith(client, config.TEMPORAL_TASK_QUEUE);
   const storyPlay = composeStoryPlayConfig({
     db: database.db,
@@ -238,6 +248,13 @@ export async function createStoryPlayRole(
         : 'release',
     routes: config.writerRoutes,
     startAttempt: start,
+    illustrations: {
+      storage: objects,
+      startIllustration: startIllustrationWith(
+        client,
+        config.TEMPORAL_TASK_QUEUE,
+      ),
+    },
     // Content-free and best effort (SP-180).
     notify: (storyId) =>
       cache?.publish(`story:${storyId}:hint`, '1').then(
