@@ -23,8 +23,65 @@ export interface Report {
 const BATCH = 500;
 const NIL = '00000000-0000-0000-0000-000000000000';
 
+const HAS_BASE = `EXISTS (SELECT 1 FROM collection_content b WHERE b.collection_id = c.collection_id AND b.digest = c.base_digest)`;
+
+/**
+ * Steps 3 and 5 copy every legacy text into stored_text, whose CHECK constraints (migration 0025) are
+ * stricter than the legacy tables'. One count per constraint over both tables; a copied erased story text keeps
+ * only its digest, length, encoding, depth and chain bytes, and a collection text is always live.
+ * A collection text's base is the row of its base_digest in the same collection.
+ */
+const COPY_CHECKS: readonly (readonly [string, string, string])[] = [
+  [
+    'stored_text_digest_check',
+    `digest !~ '^[0-9a-f]{64}$'`,
+    `c.digest !~ '^[0-9a-f]{64}$'`,
+  ],
+  [
+    'stored_text_byte_length_check',
+    'NOT (byte_length BETWEEN 0 AND 8388608)',
+    'NOT (c.byte_length BETWEEN 0 AND 8388608)',
+  ],
+  [
+    'stored_text_encoding_check',
+    `encoding NOT IN ('raw', 'zstd', 'zstd-delta')`,
+    `c.encoding NOT IN ('raw', 'zstd', 'zstd-delta')`,
+  ],
+  [
+    'stored_text_depth_check',
+    'NOT (depth BETWEEN 0 AND 32)',
+    'NOT (c.depth BETWEEN 0 AND 32)',
+  ],
+  ['stored_text_chain_bytes_check', 'chain_bytes < 0', 'c.chain_bytes < 0'],
+  [
+    'stored_text_erased_payload_check',
+    'erased_at IS NULL AND payload IS NULL',
+    'c.payload IS NULL',
+  ],
+  [
+    'stored_text_delta_base_check',
+    `erased_at IS NULL AND (encoding = 'zstd-delta') <> (base_id IS NOT NULL)`,
+    `(c.encoding = 'zstd-delta') <> ${HAS_BASE}`,
+  ],
+  [
+    'stored_text_root_depth_check',
+    'erased_at IS NULL AND base_id IS NULL AND depth <> 0',
+    `NOT ${HAS_BASE} AND c.depth <> 0`,
+  ],
+];
+
+const copyChecks = COPY_CHECKS.map(
+  ([name, story, collection]) =>
+    [
+      `step 3/5: would violate stored_text check ${name}`,
+      `SELECT (SELECT count(*) FROM story_text WHERE ${story})
+         + (SELECT count(*) FROM collection_content c WHERE ${collection}) AS n`,
+    ] as const,
+);
+
 /** The same queries as the stop checks (steps 4 and 6) and assertion families (7a to 7f) of 0026. */
 const BEFORE_CHECKS: readonly (readonly [string, string])[] = [
+  ...copyChecks,
   // Step 4 stops.
   [
     'step4 stories with both erased and live texts',

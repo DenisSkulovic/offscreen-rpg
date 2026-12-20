@@ -908,5 +908,33 @@ export function dataCases(seedOf: () => Seed) {
         });
       },
     },
+    {
+      name: 'over-limit',
+      check:
+        'step 3/5: would violate stored_text check stored_text_byte_length_check',
+      expected: /violates check constraint "stored_text_byte_length_check"/,
+      violate: async (client: pg.Client) => {
+        const story = randomUUID();
+        await insertStory(client, story);
+        const frame = { ...(await rootFrame('big')), byteLength: 8388609 };
+        await insertText(client, story, frame, new Map(), {
+          createdAt: when(1),
+        });
+      },
+    },
+    {
+      name: 'root-depth',
+      check:
+        'step 3/5: would violate stored_text check stored_text_root_depth_check',
+      expected: /violates check constraint "stored_text_root_depth_check"/,
+      violate: async (client: pg.Client) => {
+        const story = randomUUID();
+        await insertStory(client, story);
+        const frame = { ...(await rootFrame('deep')), depth: 1 };
+        await insertText(client, story, frame, new Map(), {
+          createdAt: when(1),
+        });
+      },
+    },
   ];
 }

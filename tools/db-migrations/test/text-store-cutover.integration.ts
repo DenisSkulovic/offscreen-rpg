@@ -342,6 +342,7 @@ test('erasing a migrated multilevel chain tombstones every level and keeps its d
 interface Snapshot {
   readonly counts: Row;
   readonly columns: string;
+  readonly checksums: string;
 }
 
 async function snapshot(target: Clone): Promise<Snapshot> {
@@ -369,7 +370,15 @@ async function snapshot(target: Clone): Promise<Snapshot> {
       `SELECT string_agg(table_name || '.' || column_name || ':' || is_nullable, ',' ORDER BY table_name, column_name) AS v
          FROM information_schema.columns WHERE table_schema = 'public'`,
     );
-    return { counts: counts.rows[0] ?? {}, columns: columns.rows[0]?.v ?? '' };
+    const checksums = await client.query<{ v: string }>(
+      `SELECT (SELECT md5(coalesce(string_agg(t::text, ',' ORDER BY t.id), '')) FROM story_text t)
+         || (SELECT md5(coalesce(string_agg(c::text, ',' ORDER BY c.collection_id, c.digest), '')) FROM collection_content c) AS v`,
+    );
+    return {
+      counts: counts.rows[0] ?? {},
+      columns: columns.rows[0]?.v ?? '',
+      checksums: checksums.rows[0]?.v ?? '',
+    };
   });
 }
 
