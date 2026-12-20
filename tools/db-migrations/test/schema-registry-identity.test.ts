@@ -175,7 +175,6 @@ const STORY_PLAY_TERMINAL_TABLES = [
   'public.story_passage',
   'public.story_setting',
   'public.story_step',
-  'public.story_text',
   'public.story_tool_call',
   'public.story_workspace_revision',
 ] as const;

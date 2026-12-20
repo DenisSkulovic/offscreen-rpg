@@ -1146,12 +1146,22 @@ export async function provision(
         return row.document_id;
       },
       async corrupt(storyId, passage) {
-        await sql(
-          `update story_text t set payload = decode(repeat('7a', t.byte_length), 'hex')
-             from story_passage p
-            where p.story_id = $1 and p.number = $2 and t.id = p.text_id`,
-          [storyId, passage],
-        );
+        // The store's guard admits only erasure; replication role mode skips it for this damage.
+        await sql('begin');
+        try {
+          await sql('set local session_replication_role = replica');
+          await sql(
+            `update stored_text t set payload = decode(repeat('7a', t.byte_length), 'hex')
+               from story_passage p
+              where p.story_id = $1 and p.number = $2
+                and t.scope_id = p.story_id and t.id = p.text_id`,
+            [storyId, passage],
+          );
+          await sql('commit');
+        } catch (error) {
+          await sql('rollback');
+          throw error;
+        }
       },
       cleanup,
       storyteller: (steps) => driver.storyteller(steps),

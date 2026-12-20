@@ -2,8 +2,8 @@ import { and, eq, isNull } from 'drizzle-orm';
 import type { ToolInvocation, ToolOutcome } from '@offscreen/agents/turn';
 import type { Db } from '@offscreen/db';
 import { lockStoryRoot } from '@offscreen/stories';
-import { prepareText, putText } from '../content/write.js';
-import { readTexts } from '../content/read.js';
+import { prepareText } from '@offscreen/text-versioning/store';
+import { putText, readStoryTexts } from '../stored-text.js';
 import { storyToolCall } from '../db/tables/records.js';
 import { recordedToolCall } from './tool-calls.js';
 
@@ -39,7 +39,7 @@ export async function answerOf(
   if (row.resultTextId === null) {
     return SYNTHESIZED;
   }
-  const stored = (await readTexts(db, storyId, [row.resultTextId])).get(
+  const stored = (await readStoryTexts(db, storyId, [row.resultTextId])).get(
     row.resultTextId,
   );
   if (stored?.state !== 'present') {

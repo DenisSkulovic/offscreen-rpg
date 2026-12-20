@@ -1,4 +1,4 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import type { StepOutcome } from '@offscreen/models/execution';
 import { lockStoryRoot } from '@offscreen/stories';
@@ -9,10 +9,8 @@ import {
   type FinanceLock,
   type Outcome,
 } from '@offscreen/usage/composition';
-import { readTexts } from '../content/read.js';
-import { prepareText, putText } from '../content/write.js';
-import { storyModelCall } from '../db/tables/records.js';
-import { storyText } from '../db/tables/text.js';
+import { prepareText } from '@offscreen/text-versioning/store';
+import { putText, readStoryTexts } from '../stored-text.js';
 import { recordNotInvoked } from '../workspace/tool-calls.js';
 import { digestOf } from '../workspace/tool-runtime.js';
 import { committed, setState } from './store.js';
@@ -150,9 +148,9 @@ export async function resolveAccepted(call: Call): Promise<ModelCallResult> {
   if (resultTextId === null || resultDigest === null) {
     return { kind: 'held' };
   }
-  const found = (await readTexts(deps.db, input.storyId, [resultTextId])).get(
-    resultTextId,
-  );
+  const found = (
+    await readStoryTexts(deps.db, input.storyId, [resultTextId])
+  ).get(resultTextId);
   if (found?.state !== 'present') {
     return { kind: 'held' };
   }
@@ -163,19 +161,12 @@ export async function resolveAccepted(call: Call): Promise<ModelCallResult> {
         attemptKey: row.reservationKey,
         binding: input.executorRef,
       });
-      const [still] = await tx
-        .select({ id: storyModelCall.id })
-        .from(storyModelCall)
-        .innerJoin(storyText, eq(storyText.id, storyModelCall.resultTextId))
-        .where(
-          and(
-            eq(storyModelCall.id, row.id),
-            eq(storyModelCall.state, 'accepted'),
-            eq(storyModelCall.resultTextId, resultTextId),
-            isNull(storyText.erasedAt),
-          ),
-        );
-      return clearance.status === 'clear' && still !== undefined;
+      const { rows: still } = await tx.execute(sql`
+        select 1 from story_model_call c
+        join stored_text t on t.scope_id = c.story_id and t.id = c.result_text_id
+        where c.id = ${row.id} and c.state = 'accepted'
+          and c.result_text_id = ${resultTextId} and t.erased_at is null`);
+      return clearance.status === 'clear' && still.length > 0;
     }),
     'the delivery check',
   );

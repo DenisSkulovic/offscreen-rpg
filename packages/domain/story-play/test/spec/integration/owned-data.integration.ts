@@ -482,41 +482,64 @@ describe('scope integrity of the stored records', () => {
     }
   });
 
-  it(
-    'SP-205 a passage, model call, tool call or workspace revision naming a text of another story is refused by the database, and a null text reference is admitted',
-    { todo: 'TP-03 T02 adds the scope-keyed text references' },
-    async () => {
-      const owner = await h.participant();
-      const a = await h.startedStory(owner, 2);
-      const b = await h.startedStory(owner, 2);
-      const theirs = await recordsOf(b.storyId);
-      const mine = await recordsOf(a.storyId);
-      const fresh = () => randomUUID();
-      await refusedAcrossStories('story_passage', `story_id = '${a.storyId}'`, {
-        number: 99,
-        text_id: theirs.text_id,
-      });
-      const call = `attempt_id = '${mine.attempt_id}'`;
-      for (const patch of [
-        { id: fresh(), input_text_id: theirs.text_id },
-        { id: fresh(), result_text_id: theirs.text_id },
-      ]) {
-        await refusedAcrossStories('story_model_call', call, patch);
-      }
-      await refusedAcrossStories('story_tool_call', call, {
-        effect_key: fresh(),
-        result_text_id: theirs.text_id,
-      });
-      await refusedAcrossStories(
-        'story_workspace_revision',
-        `step_id = '${mine.step_id}'`,
-        { path: fresh(), text_id: theirs.text_id },
-      );
-      await h.db.execute(
-        sql.raw(
-          `INSERT INTO story_model_call SELECT (jsonb_populate_record(NULL::story_model_call, to_jsonb(t) || '{"id": "${randomUUID()}", "result_text_id": null, "ordinal": 999}'::jsonb)).* FROM story_model_call t WHERE attempt_id = '${mine.attempt_id}' LIMIT 1`,
-        ),
-      );
-    },
-  );
+  it('SP-205 a passage, model call, tool call or workspace revision naming a text of another story is refused by the database, and a null text reference is admitted', async () => {
+    const owner = await h.participant();
+    const a = await h.startedStory(owner, 2);
+    const b = await h.startedStory(owner, 2);
+    const theirs = await recordsOf(b.storyId);
+    const mine = await recordsOf(a.storyId);
+    const fresh = () => randomUUID();
+    await refusedAcrossStories('story_passage', `story_id = '${a.storyId}'`, {
+      number: 99,
+      text_id: theirs.text_id,
+    });
+    const call = `attempt_id = '${mine.attempt_id}'`;
+    for (const patch of [
+      { id: fresh(), input_text_id: theirs.text_id },
+      { id: fresh(), result_text_id: theirs.text_id },
+    ]) {
+      await refusedAcrossStories('story_model_call', call, patch);
+    }
+    await refusedAcrossStories('story_tool_call', call, {
+      effect_key: fresh(),
+      result_text_id: theirs.text_id,
+    });
+    await refusedAcrossStories(
+      'story_workspace_revision',
+      `step_id = '${mine.step_id}'`,
+      { path: fresh(), text_id: theirs.text_id },
+    );
+    await h.db.execute(
+      sql.raw(
+        `INSERT INTO story_model_call SELECT (jsonb_populate_record(NULL::story_model_call, to_jsonb(t) || '{"id": "${randomUUID()}", "result_text_id": null, "ordinal": 999}'::jsonb)).* FROM story_model_call t WHERE attempt_id = '${mine.attempt_id}' LIMIT 1`,
+      ),
+    );
+  });
+});
+
+describe('access paths', () => {
+  it('SP-165 every access path of the new tables has its index', async () => {
+    const rows = await h.rows<{ indexname: string }>(
+      `select indexname from pg_indexes where schemaname = 'public'
+         and tablename like 'story\\_%'`,
+    );
+    const names = new Set(rows.map((r) => r.indexname));
+    for (const name of [
+      'story_passage_pkey',
+      'story_passage_story_id_number_desc_idx',
+      'story_choice_pkey',
+      'story_step_story_id_base_key',
+      'story_attempt_step_id_number_key',
+      'story_attempt_operation_id_idx',
+      'story_attempt_one_non_final_idx',
+      'story_attempt_recovery_idx',
+      'story_model_call_attempt_id_state_idx',
+      'story_tool_call_pkey',
+      'story_workspace_revision_pkey',
+      'story_workspace_revision_step_id_revision_idx',
+      'story_document_class_pkey',
+    ]) {
+      assert.ok(names.has(name), `missing index ${name}`);
+    }
+  });
 });

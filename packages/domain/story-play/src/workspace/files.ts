@@ -59,7 +59,7 @@ export async function liveFiles(
   }>(sql`
     select r.path, r.revision, r.text_id, t.byte_length, r.created_at
     from story_workspace_revision r
-    join story_text t on t.id = r.text_id
+    join stored_text t on t.scope_id = r.story_id and t.id = r.text_id
     where r.step_id = ${stepId} and not r.deleted
       and r.revision = (select max(m.revision) from story_workspace_revision m
                         where m.step_id = r.step_id and m.path = r.path)

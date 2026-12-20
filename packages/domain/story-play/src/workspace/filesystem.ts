@@ -8,7 +8,7 @@ import type {
   WorkspaceFilesystem,
 } from '@offscreen/agents/composition';
 import type { Db } from '@offscreen/db';
-import { prepareText } from '../content/write.js';
+import { prepareText } from '@offscreen/text-versioning/store';
 import {
   commitChanges,
   type Change,

@@ -5,7 +5,8 @@ import {
 import type { PreparedNarrativeStart } from '@offscreen/content-packages';
 import type { Tx } from '@offscreen/db';
 import type { ConfigurationCapture } from '@offscreen/stories';
-import { putText, prepareText } from '../content/write.js';
+import { prepareText } from '@offscreen/text-versioning/store';
+import { putText } from '../stored-text.js';
 import {
   MAX_DOCUMENTS_AT_HAND,
   storyPassage,

@@ -1,5 +1,10 @@
 import { and, desc, eq, lt } from 'drizzle-orm';
-import { readTexts } from '../content/read.js';
+import {
+  contentState,
+  readStoryTexts,
+  type ContentState,
+  type StoredText,
+} from '../stored-text.js';
 import {
   storyChoice,
   storyPassage,
@@ -11,7 +16,7 @@ import { refuse } from '../commands/shared.js';
 import type { Option } from '../schemas/shapes.js';
 import { captureSchema, optionsSchema, settingsSchema } from './stored.js';
 
-export type ContentState = 'present' | 'erased' | 'corrupt';
+export type { ContentState };
 
 export interface Passage {
   readonly number: number;
@@ -76,13 +81,15 @@ async function profileOf(tx: Tx, row: PassageRow) {
 
 /** One stored passage as published, with the option chosen from it (SP-95). */
 export async function passageOf(tx: Tx, row: PassageRow): Promise<Passage> {
-  const text = (await readTexts(tx, row.storyId, [row.textId])).get(row.textId);
+  const text = (await readStoryTexts(tx, row.storyId, [row.textId])).get(
+    row.textId,
+  );
   const chosen = await chosenOption(tx, row);
   return {
     number: row.number,
     ...(row.title === '' ? {} : { title: row.title }),
     text: text?.state === 'present' ? text.text : '',
-    content: text?.state ?? 'corrupt',
+    content: contentState(text),
     options: optionsSchema.parse(row.options),
     ...(chosen === undefined ? {} : { chosen }),
     provenance: row.provenance === 'authored' ? 'authored' : 'storyteller',
@@ -118,9 +125,7 @@ export async function readPassage(
 
 function summaryOf(
   row: PassageRow,
-  text: Awaited<ReturnType<typeof readTexts>> extends Map<string, infer T>
-    ? T | undefined
-    : never,
+  text: StoredText | undefined,
 ): PassageSummary {
   const preview =
     text?.state === 'present'
@@ -160,7 +165,7 @@ export async function listPassages(
     .orderBy(desc(storyPassage.number))
     .limit(PAGE + 1);
   const page = rows.slice(0, PAGE);
-  const texts = await readTexts(
+  const texts = await readStoryTexts(
     tx,
     storyId,
     page.map((r) => r.textId),
