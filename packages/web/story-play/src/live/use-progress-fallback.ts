@@ -10,9 +10,12 @@ const DELAYS_MS = [2_000, 5_000, 10_000] as const;
 /** Successful reads of a held story that has not changed. */
 const HELD_DELAYS_MS = [2_000, 5_000, 10_000, 30_000] as const;
 
-const isHeld = (view: StoryView) => view.continuation?.state === 'held';
+/** A held step, or a pending illustration (SPW-48): waiting on work that settles on its own. */
+const isHeld = (view: StoryView) =>
+  view.continuation?.state === 'held' ||
+  view.passage?.illustration?.state === 'pending';
 
-/** A step in progress or held: work that has not settled. Failed is settled; it waits for a click. */
+/** A step in progress or held, or an illustration pending: work that has not settled. Failed is settled; it waits for a click. */
 const inProgress = (view: StoryView) =>
   view.continuation?.state === 'writing' || isHeld(view);
 

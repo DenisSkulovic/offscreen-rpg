@@ -7,6 +7,7 @@ import { Button, Skeleton } from '@offscreen/design-system';
 import { ArchiveLink } from '../components/archive-link';
 import { ChoiceList } from '../components/choice-list';
 import { ContinuationPanel } from '../components/continuation-panel';
+import { Illustration } from '../components/illustration';
 import { Passage } from '../components/passage';
 import { StoryAlerts } from '../components/story-alerts';
 import { StoryProgress } from '../components/story-progress';
@@ -77,7 +78,7 @@ export function NowScreen({ storyId, ownerTag, initial }: NowScreenProps) {
               Journal
             </Link>
             <ArchiveLink
-              storyId={storyId}
+              storyId={view.storyId}
               ownerTag={ownerTag}
               passage={view.passage?.number ?? null}
             />
@@ -105,15 +106,12 @@ export function NowScreen({ storyId, ownerTag, initial }: NowScreenProps) {
       )}
       {view && (
         <Story
+          ownerTag={ownerTag}
           view={view}
           command={command}
           headingRef={headingRef}
           connection={online ? connection : 'offline'}
-          offered={passage.offered}
-          onReadNew={() => {
-            passage.dismiss();
-            headingRef.current?.focus();
-          }}
+          reading={passage}
         />
       )}
       {story.isPending && <Skeleton aria-hidden className="h-40 w-full" />}
@@ -122,35 +120,56 @@ export function NowScreen({ storyId, ownerTag, initial }: NowScreenProps) {
 }
 
 interface StoryProps {
+  ownerTag: string;
   view: StoryView;
   command: Command;
   headingRef: RefObject<HTMLHeadingElement | null>;
   connection: StreamConnection | 'offline';
-  offered: boolean;
-  onReadNew: () => void;
+  reading: ReturnType<typeof useNewPassage>;
 }
 
 function Story({
+  ownerTag,
   view,
   command,
   headingRef,
   connection,
-  offered,
-  onReadNew,
+  reading,
 }: StoryProps) {
   const { passage, continuation, next } = view;
   return (
     <>
-      {passage && <Passage passage={passage} headingRef={headingRef} />}
+      {passage && (
+        <Passage
+          passage={passage}
+          headingRef={headingRef}
+          illustration={
+            <Illustration
+              storyId={view.storyId}
+              ownerTag={ownerTag}
+              passage={passage.number}
+              illustration={passage.illustration}
+              disabled={command.blocked}
+            />
+          }
+        />
+      )}
       <StoryProgress command={command} connection={connection} />
       {continuation && (
         <ContinuationPanel step={continuation} command={command} />
       )}
       {next?.blocked && <p>{blockedText(next.blocked)}</p>}
       <ChoiceList view={view} command={command} />
-      {offered && (
+      {reading.offered && (
         <div className="sticky bottom-4">
-          <Button onClick={onReadNew}>Read new passage</Button>
+          <Button
+            onClick={() => {
+              reading.dismiss();
+              headingRef.current?.focus();
+            }}
+          >
+            Read new passage
+          </Button>
         </div>
       )}
     </>
