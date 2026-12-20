@@ -5,7 +5,7 @@
 **Blocked:** no. Entitlements' `0024` is on `main` at `e69993282` (verified 2026-12-20), and `0025` is unclaimed. T01 merges `main` into the integration branch before generating migration N, which takes the next free number at that moment under the epic's numbering rule.
 **Parent:** [TP-E1](../EPIC.md)
 **Target branch:** `implementation/text-persistence`
-**Selected by:** not selected
+**Selected by:** owner, 2026-12-20 (TP-E1 selected whole, TP-01 through TP-06)
 
 ## Outcome
 

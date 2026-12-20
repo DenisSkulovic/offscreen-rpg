@@ -5,7 +5,7 @@
 **Blocked:** no (after TP-03 and TP-04 are built)
 **Parent:** [TP-E1](../EPIC.md)
 **Target branch:** `implementation/text-persistence`. TP-03, TP-04 and TP-05 join in one merge.
-**Selected by:** not selected
+**Selected by:** owner, 2026-12-20 (TP-E1 selected whole, TP-01 through TP-06)
 
 ## Outcome
 

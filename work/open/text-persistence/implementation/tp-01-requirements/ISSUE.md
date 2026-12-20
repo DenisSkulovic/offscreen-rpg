@@ -1,7 +1,7 @@
 # TP-01 | The text store and its consumers are baselined, with failing specification tests
 
 **Type:** Documentation
-**State:** In verification
+**State:** Done
 **Blocked:** no
 **Parent:** [TP-E1](../EPIC.md)
 **Target branch:** `implementation/text-persistence` (once selected)
@@ -58,7 +58,7 @@ Write the sets from providers to consumers (TV, DC, SP), then the system and arc
 
 ## Progress
 
-Built at `dd88e7c95`; next is the independent review, together with plan review 01.
+Built at `dd88e7c95`, test corrections at `499bbba27`. Plan review 01 reviewed the built diff; its confirmation (`7a38d6464`) found it ready for acceptance. Accepted by the owner's selection of TP-E1, 2026-12-20, and joined into `implementation/text-persistence`.
 
 ## Verification record
 
@@ -81,4 +81,6 @@ NOT RUN: the full DC and SP suites, because their statements and code are unchan
 
 ## Closure
 
-- **Remaining:** independent review of the diff; join with the integration branch once selected.
+- **Accepted:** 2026-12-20, at `8e659c6c7`, an ancestor of the integration branch's base `fc56f0bdc`.
+- **Transferred:** the TV-42 statement count to TP-02 T02; the second SP-204 case and its harness hook to TP-03 T03.
+- **Retired:** worktree `../offscreen-rpg-tp-01` and branch `change/tp-01-text-persistence-requirements` (last SHA `8e659c6c7`).

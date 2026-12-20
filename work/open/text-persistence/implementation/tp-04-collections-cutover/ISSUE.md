@@ -5,7 +5,7 @@
 **Blocked:** no (after TP-02)
 **Parent:** [TP-E1](../EPIC.md)
 **Target branch:** `implementation/text-persistence`, in one merge with TP-03 and TP-05
-**Selected by:** not selected
+**Selected by:** owner, 2026-12-20 (TP-E1 selected whole, TP-01 through TP-06)
 
 ## Outcome
 
