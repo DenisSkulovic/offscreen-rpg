@@ -137,7 +137,7 @@ const footprint = async (collectionId: string) => ({
     sql`select count(*) n from collection_document_version where collection_id = ${collectionId}`,
   ),
   contents: await count(
-    sql`select count(*) n from collection_content where collection_id = ${collectionId}`,
+    sql`select count(*) n from stored_text where scope_id = ${collectionId}`,
   ),
   members: await count(
     sql`select count(*) n from collection_grant where collection_id = ${collectionId}`,
@@ -933,6 +933,7 @@ async function refusedAcrossCollections(
   table: string,
   where: string,
   patch: Record<string, unknown>,
+  constraint: RegExp,
 ): Promise<void> {
   const client = new Client({ connectionString: must(fx).superUrl });
   await client.connect();
@@ -952,7 +953,7 @@ async function refusedAcrossCollections(
         );
         assert.match(
           String(Reflect.get(Object(error), 'constraint')),
-          /collection_id/,
+          constraint,
         );
         return true;
       },
@@ -962,38 +963,44 @@ async function refusedAcrossCollections(
   }
 }
 
-test(
-  'DC-67 DC-69 a document version, search text or search chunk naming a body of another collection is refused by the database',
-  { todo: 'TP-04 keys bodies by stored-text id' },
-  async () => {
-    const owner = user('scope');
-    const a = await newCollection(owner, 'A');
-    const b = await newCollection(owner, 'B');
-    committed(await commitAs(owner, a, [create('a.md', 'alpha body')]));
-    committed(await commitAs(owner, b, [create('b.md', 'beta body')]));
-    const [theirs] = (
-      await db.execute<{ body_text_id: string }>(
-        sql`SELECT body_text_id FROM collection_document_version WHERE collection_id = ${b}`,
-      )
-    ).rows;
-    const text = must(theirs).body_text_id;
-    await refusedAcrossCollections(
-      'collection_document_version',
-      `collection_id = '${a}'`,
-      {
-        id: randomUUID(),
-        body_text_id: text,
-      },
-    );
-    await refusedAcrossCollections(
-      'collection_search_text',
-      `collection_id = '${a}'`,
-      { text_id: text },
-    );
-    await refusedAcrossCollections(
-      'collection_search_chunk',
-      `collection_id = '${a}'`,
-      { text_id: text },
-    );
-  },
-);
+test('DC-67 DC-69 a document version, search text or search chunk naming a body of another collection is refused by the database', async () => {
+  const owner = user('scope');
+  const a = await newCollection(owner, 'A');
+  const b = await newCollection(owner, 'B');
+  committed(await commitAs(owner, a, [create('a.md', 'alpha body')]));
+  const second = committed(
+    await commitAs(owner, a, [create('a2.md', 'second body')]),
+  );
+  committed(await commitAs(owner, b, [create('b.md', 'beta body')]));
+  const [theirs] = (
+    await db.execute<{ body_text_id: string }>(
+      sql`SELECT body_text_id FROM collection_document_version WHERE collection_id = ${b}`,
+    )
+  ).rows;
+  const text = must(theirs).body_text_id;
+  await refusedAcrossCollections(
+    'collection_document_version',
+    `collection_id = '${a}'`,
+    {
+      document_id: must(second.changed[0]).documentId,
+      from_edition: 1,
+      to_edition: 2,
+      version_id: randomUUID(),
+      path: 'copy.md',
+      body_text_id: text,
+    },
+    /body_text_id/,
+  );
+  await refusedAcrossCollections(
+    'collection_search_text',
+    `collection_id = '${a}'`,
+    { text_id: text },
+    /text_id/,
+  );
+  await refusedAcrossCollections(
+    'collection_search_chunk',
+    `collection_id = '${a}'`,
+    { text_id: text },
+    /text_id/,
+  );
+});

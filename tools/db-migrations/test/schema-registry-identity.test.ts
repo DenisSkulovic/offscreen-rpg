@@ -100,7 +100,6 @@ const COLLECTIONS_TABLE_EXPORTS = [
   'collectionOperation',
   'collectionEdition',
   'collectionDocument',
-  'collectionContent',
   'collectionSearchText',
   'collectionSearchChunk',
   'collectionIndexedEdition',
@@ -109,7 +108,6 @@ const COLLECTIONS_TABLE_EXPORTS = [
 ] as const;
 
 const COLLECTIONS_TERMINAL_TABLES = [
-  'public.collection_content',
   'public.collection_document',
   'public.collection_document_version',
   'public.collection_edition',

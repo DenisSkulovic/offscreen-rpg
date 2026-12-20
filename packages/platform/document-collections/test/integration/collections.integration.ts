@@ -626,14 +626,12 @@ test('DC-21 DC-24 DC-28 A to B to A makes a third version, the first expectation
   // Three versions, each with its body; untraced: equal bodies share one content row (A and B only).
   assert.equal(
     await count(
-      sql`select count(*) n from collection_document_version v join collection_content c on c.collection_id = v.collection_id and c.digest = v.body_sha256 where v.collection_id = ${id}`,
+      sql`select count(*) n from collection_document_version v join stored_text c on c.scope_id = v.collection_id and c.id = v.body_text_id where v.collection_id = ${id}`,
     ),
     3,
   );
   assert.equal(
-    await count(
-      sql`select count(*) n from collection_content where collection_id = ${id}`,
-    ),
+    await count(sql`select count(*) n from stored_text where scope_id = ${id}`),
     2,
   );
 });
@@ -718,7 +716,7 @@ test('DC-22 DC-23 DC-30 a batch needs its exact base unless it edits one existin
       sql`select count(*) n from collection_document_version where collection_id = ${id}`,
     ),
     contents: await count(
-      sql`select count(*) n from collection_content where collection_id = ${id}`,
+      sql`select count(*) n from stored_text where scope_id = ${id}`,
     ),
   });
   const before = await effects();
@@ -919,7 +917,7 @@ test('DC-30 DC-32 DC-34 DC-35 managed creation and publication: scope, exact bas
   );
   assert.equal(
     await count(
-      sql`select count(*) n from collection_search_chunk c join collection_search_text t on t.collection_id = c.collection_id and t.digest = c.digest where t.text like ${'rollback-marker-%'}`,
+      sql`select count(*) n from collection_search_chunk c join collection_search_text t on t.collection_id = c.collection_id and t.text_id = c.text_id where t.text like ${'rollback-marker-%'}`,
     ),
     0,
   );
@@ -1032,8 +1030,8 @@ test('DC-68 the application runtime cannot rewrite or delete committed rows; onl
     committed(await batch(id, [create('i.md', 'immutable')])).changed[0],
   );
   const denied = [
-    sql`update collection_content set depth = 1`,
-    sql`delete from collection_content`,
+    sql`update stored_text set digest = 'x'`,
+    sql`delete from stored_text`,
     sql`update collection_indexed_edition set mode = 'on-demand'`,
     sql`delete from collection_indexed_edition`,
     sql`update collection_search_text set text = 'x'`,
@@ -1043,7 +1041,7 @@ test('DC-68 the application runtime cannot rewrite or delete committed rows; onl
     sql`update collection_operation set digest = 'x'`,
     sql`delete from collection_operation`,
     sql`update collection_document_version set path = 'z' where version_id = ${made.versionId}`,
-    sql`update collection_document_version set body_sha256 = body_sha256`,
+    sql`update collection_document_version set body_text_id = body_text_id`,
     sql`delete from collection_document_version`,
     sql`delete from document_collection`,
   ];
@@ -1333,13 +1331,13 @@ async function chunkCase(label: string, text: string) {
   const started = Date.now();
   const made = committed(await batch(id, [create('c.md', text)]));
   const bounds = chunkBounds(text);
-  const sha = must(
+  const textId = must(
     (
-      await db.execute<{ body_sha256: string }>(
-        sql`select body_sha256 from collection_document_version where document_id = ${must(made.changed[0]).documentId}`,
+      await db.execute<{ body_text_id: string }>(
+        sql`select body_text_id from collection_document_version where document_id = ${must(made.changed[0]).documentId}`,
       )
     ).rows[0],
-  ).body_sha256;
+  ).body_text_id;
   const stored = (
     await db.execute<{
       chunk_ordinal: number;
@@ -1347,7 +1345,7 @@ async function chunkCase(label: string, text: string) {
       end_cp: number;
       has_tsv: boolean;
     }>(
-      sql`select chunk_ordinal, start_cp, end_cp, tsv is not null as has_tsv from collection_search_chunk where collection_id = ${id} and digest = ${sha} order by chunk_ordinal`,
+      sql`select chunk_ordinal, start_cp, end_cp, tsv is not null as has_tsv from collection_search_chunk where collection_id = ${id} and text_id = ${textId} order by chunk_ordinal`,
     )
   ).rows;
   assert.equal(stored.length, bounds.length, label);
@@ -1367,7 +1365,7 @@ async function chunkCase(label: string, text: string) {
   console.log(
     `chunk case ${label}: ${String(Buffer.byteLength(text))} bytes, ${String(stored.length)} chunks, ${String(Date.now() - started)} ms`,
   );
-  return { id, sha };
+  return { id, textId };
 }
 
 test('chunk storage: an 8 MiB body of unique tokens is stored, every chunk present, every token findable, phrases match inside a chunk', async () => {
@@ -1379,9 +1377,9 @@ test('chunk storage: an 8 MiB body of unique tokens is stored, every chunk prese
     bytes += 9;
   }
   const text = tokens.join(' ') + ' ';
-  const { id, sha } = await chunkCase('unique tokens', text);
+  const { id, textId } = await chunkCase('unique tokens', text);
   const distinct = await count(
-    sql`select count(*) n from (select unnest(tsvector_to_array(tsv)) from collection_search_chunk where collection_id = ${id} and digest = ${sha}) x`,
+    sql`select count(*) n from (select unnest(tsvector_to_array(tsv)) from collection_search_chunk where collection_id = ${id} and text_id = ${textId}) x`,
   );
   assert.equal(distinct, tokens.length);
   // Boundary spot checks plus a phrase inside one chunk.
@@ -1392,7 +1390,7 @@ test('chunk storage: an 8 MiB body of unique tokens is stored, every chunk prese
   ]) {
     assert.equal(
       await count(
-        sql`select count(*) n from collection_search_chunk where collection_id = ${id} and digest = ${sha} and tsv @@ to_tsquery('simple', ${probe})`,
+        sql`select count(*) n from collection_search_chunk where collection_id = ${id} and text_id = ${textId} and tsv @@ to_tsquery('simple', ${probe})`,
       ),
       1,
       probe,
@@ -1400,14 +1398,14 @@ test('chunk storage: an 8 MiB body of unique tokens is stored, every chunk prese
   }
   assert.equal(
     await count(
-      sql`select count(*) n from collection_search_chunk where collection_id = ${id} and digest = ${sha} and tsv @@ phraseto_tsquery('simple', ${`${must(tokens[10])} ${must(tokens[11])}`})`,
+      sql`select count(*) n from collection_search_chunk where collection_id = ${id} and text_id = ${textId} and tsv @@ phraseto_tsquery('simple', ${`${must(tokens[10])} ${must(tokens[11])}`})`,
     ),
     1,
   );
   // The trigram index serves substring search on the body text.
   assert.equal(
     await count(
-      sql`select count(*) n from collection_search_text where collection_id = ${id} and digest = ${sha} and text like ${`%${must(tokens[500_000])}%`}`,
+      sql`select count(*) n from collection_search_text where collection_id = ${id} and text_id = ${textId} and text like ${`%${must(tokens[500_000])}%`}`,
     ),
     1,
   );
@@ -1420,12 +1418,12 @@ test('chunk storage: one repeated token and one very long line are stored with n
     max_per_lexeme: number;
   }>(sql`
     select max(p) as max_pos, max(array_length(u.positions, 1)) as max_per_lexeme
-    from collection_search_chunk c, unnest(c.tsv) u, unnest(u.positions) p where c.collection_id = ${repeated.id} and c.digest = ${repeated.sha}`);
+    from collection_search_chunk c, unnest(c.tsv) u, unnest(u.positions) p where c.collection_id = ${repeated.id} and c.text_id = ${repeated.textId}`);
   assert.ok(must(overflow.rows[0]).max_pos <= 16_383);
   assert.ok(must(overflow.rows[0]).max_per_lexeme <= 256);
   assert.equal(
     (await count(
-      sql`select count(*) n from collection_search_chunk where collection_id = ${repeated.id} and digest = ${repeated.sha} and tsv @@ phraseto_tsquery('simple', 'foo foo')`,
+      sql`select count(*) n from collection_search_chunk where collection_id = ${repeated.id} and text_id = ${repeated.textId} and tsv @@ phraseto_tsquery('simple', 'foo foo')`,
     )) > 0,
     true,
   );
@@ -1680,7 +1678,7 @@ test('DC-28 DC-30 a title change alone commits an edition; the same title again 
       sql`select count(*) n from collection_document_version where collection_id = ${id}`,
     ),
     contents: await count(
-      sql`select count(*) n from collection_content where collection_id = ${id}`,
+      sql`select count(*) n from stored_text where scope_id = ${id}`,
     ),
   });
   const sameBody = {

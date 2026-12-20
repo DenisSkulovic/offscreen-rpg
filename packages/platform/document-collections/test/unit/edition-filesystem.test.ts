@@ -55,12 +55,12 @@ const fileRead = (text: string, indexed = text): ScriptedAnswer[] => [
   [
     {
       documentId: 'doc-1',
-      digest: digestOf(text),
+      textId: 'text-1',
       utf8Bytes: Buffer.byteLength(text),
       modifiedAt: '2026-01-01T00:00:00Z',
     },
   ],
-  { rows: [{ digest: digestOf(text), text: indexed }] },
+  { rows: [{ text_id: 'text-1', digest: digestOf(text), text: indexed }] },
 ];
 
 test('DC-47 DC-60 DC-77 authorize runs first in the one repeatable-read transaction that reads the whole file', async () => {
@@ -99,7 +99,7 @@ test('DC-62 the view reports the document id of the body a read returned', async
 
 test('DC-67 DC-76 indexed text that does not match its digest is never returned; with no committed body the file read fails', async () => {
   const fs = editionFilesystem({
-    // No committed content row answers the fallback decode.
+    // No stored text answers the fallback decode.
     db: fakeDb([...fileRead('original', 'tampered'), { rows: [] }]).db,
     edition: ref,
     authorize: () => Promise.resolve(),
@@ -183,7 +183,7 @@ test('DC-60 exists and stat answer for a file and for a directory derived from p
   const stamp = '2026-01-01T00:00:00Z';
   const file = {
     documentId: 'doc-1',
-    digest: 'd',
+    textId: 'text-1',
     utf8Bytes: 5,
     modifiedAt: stamp,
   };

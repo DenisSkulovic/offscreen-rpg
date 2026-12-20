@@ -3,7 +3,6 @@ export {
   collectionOperation,
   collectionEdition,
   collectionDocument,
-  collectionContent,
   collectionSearchText,
   collectionSearchChunk,
   collectionIndexedEdition,
