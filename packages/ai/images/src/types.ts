@@ -1,0 +1,144 @@
+/** The live generator: fal's queue through its official client (PIX-1). */
+export interface FalGeneratorConfig {
+  readonly kind: 'fal';
+  /** The fal key, sent only in the Authorization header. */
+  readonly credentials: string;
+  /** The fal endpoint id, such as `fal-ai/flux/schnell`. */
+  readonly model: string;
+  /** The model's price in micro-USD per megapixel (PIX-4). */
+  readonly unitPriceMicrousd: number;
+  /** The transport; the global fetch when absent. */
+  readonly fetch?: typeof fetch;
+}
+
+/** What a scripted job does at each step of its lifecycle (PIX-15). */
+export interface ScriptedImageScript {
+  readonly submit: 'accept' | 'lost' | 'lost_with_id';
+  /** Time from submission to completion; the first half is queued, the second running. */
+  readonly delayMs: number;
+  readonly result: 'success' | 'failure' | 'invalid' | 'flagged' | 'expired';
+  readonly image: 'valid' | 'invalid' | 'expired';
+  /** The exact cost a scripted success or invalid result reports, as USD decimal text. */
+  readonly costUsd: string;
+}
+
+export interface ScriptedGeneratorConfig {
+  readonly kind: 'scripted';
+  readonly model: string;
+  readonly unitPriceMicrousd: number;
+  readonly script: ScriptedImageScript;
+  /** Milliseconds since the epoch; `Date.now` when absent. */
+  readonly clock?: () => number;
+}
+
+export type ImageGeneratorConfig = FalGeneratorConfig | ScriptedGeneratorConfig;
+
+export interface ImageRequest {
+  readonly prompt: string;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** The exact request of one job and its quote (PIX-3, PIX-4). */
+export interface PreparedImageJob {
+  readonly body: string;
+  readonly sha256: string;
+  readonly quoteMicrousd: bigint;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** The supplier's evidence of what a job cost (PIX-11). */
+export type ChargeEvidence =
+  | {
+      readonly state: 'exact';
+      readonly costUsd: string;
+      readonly effectId: string;
+    }
+  | {
+      readonly state: 'unresolved';
+      readonly effectId: string;
+      readonly billableUnits?: string;
+    };
+
+export type SubmitOutcome =
+  | { readonly kind: 'accepted'; readonly requestId: string }
+  | { readonly kind: 'not_sent'; readonly reason: 'permit_refused' | 'aborted' }
+  | {
+      readonly kind: 'unknown';
+      readonly reason:
+        'transport' | 'deadline' | 'aborted' | 'http_status' | 'malformed';
+      readonly requestId?: string;
+    };
+
+export type StatusOutcome =
+  | { readonly kind: 'queued' | 'running' | 'completed' | 'not_found' }
+  | {
+      readonly kind: 'failed';
+      readonly errorType: string;
+      readonly charge: ChargeEvidence;
+    }
+  | { readonly kind: 'unavailable'; readonly reason: CallFailure };
+
+/** A generated image as the provider described it; its URL is not an asset. */
+export interface ProviderImage {
+  readonly url: string;
+  readonly contentType?: string;
+  readonly width?: number;
+  readonly height?: number;
+}
+
+export type ResultOutcome =
+  | {
+      readonly kind: 'succeeded';
+      readonly image: ProviderImage;
+      readonly flagged: boolean;
+      readonly charge: ChargeEvidence;
+    }
+  | { readonly kind: 'invalid'; readonly charge: ChargeEvidence }
+  | { readonly kind: 'expired' }
+  | { readonly kind: 'unavailable'; readonly reason: CallFailure };
+
+export type AcquireOutcome =
+  | {
+      readonly kind: 'acquired';
+      readonly bytes: Uint8Array;
+      readonly sha256: string;
+      readonly contentType: 'image/jpeg' | 'image/png';
+      readonly width: number;
+      readonly height: number;
+    }
+  | { readonly kind: 'refused' | 'expired' }
+  | {
+      readonly kind: 'invalid';
+      readonly reason: 'type' | 'signature' | 'dimensions' | 'too_large';
+    }
+  | { readonly kind: 'unavailable'; readonly reason: CallFailure };
+
+/** Why a read did not answer. */
+export type CallFailure =
+  'transport' | 'deadline' | 'aborted' | 'http_status' | 'malformed';
+
+export interface CallOptions {
+  readonly signal?: AbortSignal;
+}
+
+interface SubmitOptions extends CallOptions {
+  /** Called once with the exact bytes before any I/O; only `true` lets them be sent. */
+  readonly permit: (body: string) => boolean;
+}
+
+/** One asynchronous image job, one bounded step per call (PIX-6 to PIX-15). */
+export interface ImageGenerator {
+  readonly supplier: 'fal' | 'scripted';
+  readonly model: string;
+  prepare(request: ImageRequest): PreparedImageJob;
+  submit(job: PreparedImageJob, options: SubmitOptions): Promise<SubmitOutcome>;
+  status(requestId: string, options?: CallOptions): Promise<StatusOutcome>;
+  result(requestId: string, options?: CallOptions): Promise<ResultOutcome>;
+  acquire(
+    image: ProviderImage,
+    expected: { readonly width: number; readonly height: number },
+    options?: CallOptions,
+  ): Promise<AcquireOutcome>;
+}

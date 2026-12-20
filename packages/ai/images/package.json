@@ -1,0 +1,27 @@
+{
+  "name": "@offscreen/images",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "node node_modules/@offscreen/config/bin/tsc-build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "c8 --reporter=json-summary --reporter=json --reporter=text-summary --report-dir coverage pnpm -s test:run",
+    "test:run": "node --test test/unit/*.test.mjs test/public/exports.test.mjs",
+    "lint": "eslint . --max-warnings 0"
+  },
+  "dependencies": {
+    "@fal-ai/client": "1.11.0"
+  },
+  "devDependencies": {
+    "@offscreen/config": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}

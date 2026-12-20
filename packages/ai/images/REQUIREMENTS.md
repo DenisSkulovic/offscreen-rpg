@@ -1,0 +1,68 @@
+# Images requirements
+
+Component requirements of `@offscreen/images`, ID prefix `PIX`. **Owns:** one asynchronous text-to-image job with one provider: the validated request and its exact wire, its conservative quote, the guarded single-send submission, the one-request status and result reads, the supplier's charge evidence, and the trusted acquisition and validation of the generated image; a live fal generator and a scripted generator with the same lifecycle. **Does not own:** admitting, authorizing and settling the job's spending ([Usage](../../commerce/usage/REQUIREMENTS.md), composed by its caller under [financial integrity](../../../docs/system/financial-integrity.md)); the job's durable record, polling schedule, storage key and publication (the caller, [ILL-D01](../../../work/open/image-generation/PROPOSAL.md)); storing the bytes ([Object Storage](../../foundation/object-storage/REQUIREMENTS.md)). The source map and development notes are in the [README](README.md).
+
+## Purpose
+
+Turn one admitted illustration into a validated image, or into a truthful account of what is not known, sending the paid request at most once and only with the caller's permission ([dispatch](../../../docs/system/financial-integrity.md#required-behavior), [unknown outcomes are read, never repeated](../../../docs/system/durability-and-recovery.md#required-behavior)). Each call is one bounded step that a durable caller can schedule between timers: nothing here waits for a job to finish. Consumers: Story Play's illustration Activities (ILL-D01 ILL-02) and the Worker that composes the generator.
+
+## Required behavior
+
+**Configuration.** The interface specification is `ImageGeneratorConfig` in [`src/types.ts`](src/types.ts).
+
+- **PIX-1** `createImageGenerator(config)` returns a generator of kind `fal` or `scripted`. A configuration with another kind, an empty credential, a model that is not a fal endpoint id (`owner/alias`, optionally followed by `/path` segments of letters, digits, `.`, `_` and `-`), or a unit price that is not a positive safe integer of micro-USD per megapixel throws `TypeError` and sends nothing.
+- **PIX-2** A generator reports its billing supplier, `fal` or `scripted`, and its configured model. Consumer: the caller's Usage route (source `image`, the supplier, the model).
+
+**Request.** Constrained by [the amount held derives from the exact final request](../../../docs/system/financial-integrity.md#required-behavior).
+
+- **PIX-3** `prepare({ prompt, width, height })` returns the job's exact request bytes, their SHA-256 and the quote. The request asks for one image of exactly that width and height, four inference steps, JPEG output, the provider's safety checker on and the queued (not synchronous) mode. The same request gives the same bytes.
+- **PIX-4** The quote is the configured unit price times the image's area in megapixels rounded up to a whole megapixel, in micro-USD.
+- **PIX-5** A prompt that is empty, longer than the prompt bound or contains a control character other than a line feed, or a width or height outside the dimension bounds or not a multiple of 16, throws `RangeError` and returns nothing.
+
+**Submission.** Constrained by [each physical send is authorized individually and at most once](../../../docs/system/financial-integrity.md#required-behavior). Interface: `SubmitOutcome` in [`src/types.ts`](src/types.ts).
+
+- **PIX-6** `submit(prepared, { permit, signal })` passes the exact request bytes to the caller's synchronous permit before any I/O. If the permit does not return `true`, or the signal is already aborted, nothing is sent and the outcome is `not_sent`. The bytes sent are exactly the bytes the permit saw.
+- **PIX-7** A submission makes at most one physical request, whatever its response: no client retry, no backup host and no second send. A live submission goes to the configured model's queue endpoint on `queue.fal.run` with the credential only in the `Authorization` header and asks the provider not to retry it (`X-Fal-No-Retry: 1`), not to fall back to another endpoint (`x-app-fal-disable-fallback: true`), not to keep the request payload (`X-Fal-Store-IO: 0`) and to expire its output files after one hour (`X-Fal-Object-Lifecycle-Preference`).
+- **PIX-8** A successful response carrying a request id gives `accepted` with that id. Any other end after the request may have been sent (a transport failure, the call deadline, an abort during the request, an error status or a malformed body) gives `unknown`, with the request id when the response carried one, and is never `not_sent`.
+
+**Status and result.** Constrained by [a provider job reporting completion is not by itself success](../../../work/open/image-generation/PROPOSAL.md#provider-facts-read-2026-12-20). Interfaces: `StatusOutcome` and `ResultOutcome` in [`src/types.ts`](src/types.ts).
+
+- **PIX-9** `status(requestId)` makes one read: `queued`, `running`, `completed`, or `failed` with the provider's error type when the provider reports the job completed with an error. The provider's answer that the request does not exist gives `not_found`; any other failure gives `unavailable`. It never sends a job.
+- **PIX-10** `result(requestId)` makes one read. A response with exactly one image, an `https:` URL and no other image gives `succeeded` with the image's URL, its declared type and dimensions, and whether the safety checker flagged it. A response that is not that shape gives `invalid`; the provider's answer that the result does not exist (expired or unknown) gives `expired`; any other failure gives `unavailable`.
+- **PIX-11** Every `succeeded`, `invalid` and `failed` outcome carries the charge evidence of its job: a live job's evidence is `unresolved` with the request id as the effect identity and the provider's billable units when it reported them, because fal reports no per-request billed amount; a scripted job's is `exact` with its scripted cost and the request id.
+- **PIX-12** A request id that is not 1 to 128 letters, digits and `-` throws `TypeError` and sends nothing.
+
+**Acquisition.** Constrained by [untrusted input](../../../docs/system/security-boundaries.md) and [bounded reads](../../../docs/system/performance-and-capacity.md#required-behavior). Interface: `AcquireOutcome` in [`src/types.ts`](src/types.ts).
+
+- **PIX-13** `acquire(image, expected, { signal })` fetches a live image only from an `https:` URL whose host is `fal.media` or one of its subdomains, without credentials and without following a redirect; any other URL gives `refused` and sends nothing.
+- **PIX-14** The image is `acquired` with its bytes, SHA-256, content type and dimensions only when the response is successful, its declared type is `image/jpeg` or `image/png`, its bytes begin with that format's signature, its encoded dimensions equal the expected width and height, and it is at most the image bound. A larger body is abandoned when the bound is passed. Any other body gives `invalid`; the provider's answer that the file does not exist gives `expired`; any other failure gives `unavailable`.
+
+**Scripted generator.** Consumer: Story Play's durable specification tests and provider-free development.
+
+- **PIX-15** A scripted generator reaches no network and runs the same lifecycle from its script: the submission is accepted or its response is lost (with or without a request id); the job reports `queued`, then `running`, then completes after the scripted delay from its submission, measured from the submission time carried in its request id, so any process answers it the same; the result succeeds, fails, is invalid, is flagged or has expired; and the image is valid, invalid or expired. Its image is a PNG of the requested dimensions, acquired through the same validation as a live one.
+
+**Failures.** Constrained by [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants).
+
+- **PIX-16** An outcome's reason is a fixed label. No outcome, error or thrown message carries the prompt, the credential, a provider response body or an image URL's query.
+
+**Public surface.**
+
+- **PIX-17** `@offscreen/images` exports at runtime exactly `createImageGenerator`, and the types `AcquireOutcome`, `ChargeEvidence`, `ImageGenerator`, `ImageGeneratorConfig`, `PreparedImageJob`, `ResultOutcome`, `ScriptedImageScript`, `StatusOutcome` and `SubmitOutcome`. Nothing else is exported.
+
+## Invariants
+
+- **PIX-18** A generator never sends a job except from `submit`, with its caller's permit. (inspection)
+- **PIX-19** The package holds no module-level state and makes no call to Usage, a database or Temporal; each generator belongs to the code that created it. (inspection)
+
+## Bounds
+
+- **PIX-20** **Limit:** a prompt is 1 to 2,000 UTF-8 bytes; width and height are 256 to 1,024 pixels; one image per job. Policy: `PROMPT_MAX_BYTES`, `DIMENSION_MIN` and `DIMENSION_MAX` in [`src/request.ts`](src/request.ts).
+- **PIX-21** **Limit:** an acquired image is at most 8 MiB; a provider response body is at most 256 KiB. Policy: `IMAGE_MAX_BYTES` in [`src/acquire.ts`](src/acquire.ts), `RESPONSE_MAX_BYTES` in [`src/guarded-fetch.ts`](src/guarded-fetch.ts).
+- **PIX-22** **Limit:** every request ends within the call deadline of 30 s. Policy: `CALL_DEADLINE_MS` in [`src/guarded-fetch.ts`](src/guarded-fetch.ts). (inspection)
+
+## Not required
+
+- Waiting for a job, the polling schedule and the job deadline: the durable caller ([ILL-D01](../../../work/open/image-generation/PROPOSAL.md#the-job-lifecycle)).
+- Webhooks, streaming status and cancellation: production-hardening gaps of ILL-D01.
+- Other providers, models, image editing, several images per job and a model choice by the participant.
+- Settling the job's charge: the caller reports this evidence to Usage.
