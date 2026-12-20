@@ -17,6 +17,7 @@
     "@offscreen/admin-web": "workspace:*",
     "@offscreen/authn": "workspace:*",
     "@offscreen/authn-web": "workspace:*",
+    "@offscreen/billing-web": "workspace:*",
     "@offscreen/design-system": "workspace:*",
     "@offscreen/library-web": "workspace:*",
     "@offscreen/observability": "workspace:*",

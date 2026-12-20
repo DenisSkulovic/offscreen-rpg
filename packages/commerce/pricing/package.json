@@ -1,0 +1,23 @@
+{
+  "name": "@offscreen/pricing",
+  "version": "0.0.0",
+  "private": true,
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    }
+  },
+  "scripts": {
+    "build": "node node_modules/@offscreen/config/bin/tsc-build.mjs -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "c8 --reporter=json-summary --reporter=json --reporter=text-summary --report-dir coverage pnpm -s test:run",
+    "test:run": "node --test test/unit/*.test.mjs test/public/*.test.mjs",
+    "lint": "eslint . --max-warnings 0"
+  },
+  "devDependencies": {
+    "@offscreen/config": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}

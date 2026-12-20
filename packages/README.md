@@ -27,10 +27,13 @@ Each row is one pnpm workspace with a unique `@offscreen/<name>` identity. READM
 | | models | [ai/models](ai/models/) |
 | **commerce** | usage | [commerce/usage](commerce/usage/) |
 | | entitlements | [commerce/entitlements](commerce/entitlements/) |
+| | pricing | [commerce/pricing](commerce/pricing/) |
+| | billing | [commerce/billing](commerce/billing/) |
 | **platform** | authn | [platform/authn](platform/authn/) |
 | | document-collections | [platform/document-collections](platform/document-collections/) |
 | **web** | admin-web | [web/admin](web/admin/) |
 | | authn-web | [web/authn](web/authn/) |
+| | billing-web | [web/billing](web/billing/) |
 | | design-system | [web/design-system](web/design-system/) |
 | | document-viewer | [web/document-viewer](web/document-viewer/) |
 | | library-web | [web/library](web/library/) |
@@ -46,7 +49,7 @@ Each row is one pnpm workspace with a unique `@offscreen/<name>` identity. READM
 | | object-storage | [foundation/object-storage](foundation/object-storage/) |
 | | observability | [foundation/observability](foundation/observability/) |
 
-**README-only candidates (no workspace manifest):** [commerce/pricing](commerce/pricing/README.md), [commerce/billing](commerce/billing/README.md). The four intended **commerce** owners are pricing, billing, entitlements and usage. The **ai** family has two workspaces; see [ai/README.md](ai/README.md). `@offscreen/agents` has no API or Web consumer.
+The four **commerce** owners are pricing, billing, entitlements and usage. The **ai** family has two workspaces; see [ai/README.md](ai/README.md). `@offscreen/agents` has no API or Web consumer.
 
 ## Responsibility candidates
 

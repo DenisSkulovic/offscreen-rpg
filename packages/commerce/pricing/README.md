@@ -1,32 +1,19 @@
-# Pricing (candidate)
+# Pricing
 
-**Status:** README-only architectural reservation. No package manifest, export, dependency, or source. **Service credits catalog binding is not implemented.**
+**Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).** Product policy: [membership and payments](../../../docs/product/policies/membership-and-payments.md#the-offer).
 
-Future home for **commercial catalogue and tariff semantics**—what customers may buy and how metered units map to service credits—not for payment execution, entitlement grants, or inference Usage enforcement.
+`@offscreen/pricing` holds what can be bought: today one offer, the monthly membership, bound to the environment's Stripe Price ID. The amount and currency live on the Stripe Price. Versioned plans, credit offers and tariffs that turn metered usage into service credits are later increments; payment is [Billing](../billing/README.md)'s, features [Entitlements](../entitlements/README.md)'s, spending [Usage](../usage/README.md)'s.
 
-## Owns
+## Source map
 
-- Product catalogue, versioned plans and commercial offers.
-- Subscription prices and one-time or prepaid **credit purchase** offers.
-- Versioned **tariffs** that convert normalized metered usage (tokens, images, and other attributed units) into customer-facing service credits.
-- Binding each published offer revision to authoritative **Stripe Price IDs** so checkout and billing always reference an immutable commercial definition.
+| Entrypoint | Module | Contents |
+| --- | --- | --- |
+| `@offscreen/pricing` | `src/offers.ts` | `MEMBERSHIP_OFFER_ID`, `readMembershipOffer(env)` |
 
-## Excludes
+Consumer: Billing.
 
-- Payment execution, card capture, refunds, disputes, or Stripe webhook handling ([billing](../billing/README.md)).
-- Capability eligibility and restriction interpretation ([@offscreen/entitlements](../entitlements/README.md)).
-- Consumption accounting, reserves, settlement, or provider spending counters ([@offscreen/usage](../usage/README.md)).
+## Development
 
-## Commerce model (intended)
-
-Customer **payment** (money collected via Stripe), **service credits** (in-account allowance for metered product use), and **provider expense** (actual upstream inference cost) are **independent quantities**. Pricing publishes offers and tariffs that relate purchased credits to commercial definitions; Usage enforces spends against budgets and records provider liability separately.
-
-The initial intended commercial shape is **subscriptions with included credits** plus optional **prepaid credit purchases**. There is no design for unrestricted postpaid spending against an open provider balance.
-
-## Related owners
-
-| Owner | Role |
-| --- | --- |
-| [billing](../billing/README.md) | Stripe customer mapping, Checkout, Portal, invoices, webhooks |
-| [entitlements](../entitlements/README.md) | Capability permissions and route eligibility |
-| [usage](../usage/README.md) | Provider expense custody, dispatch, settlement, recovery |
+```bash
+pnpm --filter @offscreen/pricing build && pnpm --filter @offscreen/pricing test
+```

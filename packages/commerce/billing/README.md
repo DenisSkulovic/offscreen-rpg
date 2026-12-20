@@ -1,35 +1,90 @@
-# Billing (candidate)
+# Billing
 
-**Status:** README-only architectural reservation. No package manifest, export, dependency, or source. **Subscriptions and payments are not implemented.**
+**Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).** Product policy: [membership and payments](../../../docs/product/policies/membership-and-payments.md). This README is the source map, the sandbox guide and the known gaps.
 
-Future home for **payment and subscription lifecycle** against Stripe—collecting money, reconciling provider events, and emitting verified purchase outcomes—without mutating inference usage balances or provider spending counters directly.
+`@offscreen/billing` lets an account subscribe to the monthly membership through Stripe-hosted Checkout, manage it in the Stripe Customer Portal, and see it as Stripe says it is. It runs in Stripe **test mode only** and grants nothing else: it never touches [Usage](../usage/README.md) or [Entitlements](../entitlements/README.md). Later increments (credits per paid invoice, subscription-derived features, plan changes) consume its projections through explicit handoffs.
 
-## Owns
+## How it works
 
-- Internal **account → Stripe Customer** mapping and durable linkage metadata.
-- **Stripe Hosted Checkout** and **Customer Portal** integration for subscribe, change plan, and buy credits.
-- Subscription, invoice, payment, refund, and dispute lifecycle as reflected in Stripe and mirrored for internal reconciliation.
-- **Verified, durable, idempotent** webhook processing and periodic reconciliation so every monetary event has exactly one authoritative outcome.
-- Official **Stripe SDK** usage only; no custom card processing or PCI scope expansion.
+```text
+startCheckout ─► billing_operation (key + exact request, committed) ─► Stripe create ─► operation open, URL
+Stripe webhook ─► receiveEvent: verify signature on raw bytes ─► billing_event (committed) ─► 200
+               └► processEvent: claim ─► re-read object from Stripe ─► billing_subscription / billing_invoice
+refreshAccount / reconcileBilling ─► list the Customer's subscriptions from Stripe ─► same projection
+readBilling ─► projection only
+```
 
-Verified purchase and subscription outcomes are published for downstream consumers: [@offscreen/entitlements](../entitlements/README.md) for grant and restriction changes, [@offscreen/usage](../usage/README.md) for future credit ledger effects—each through explicit, auditable handoff contracts, not ad hoc SQL.
+- **Idempotency.** Every create that can lose its response (Customer, Checkout Session) is a `billing_operation` row whose key, `storyhand-billing-<operation id>`, and exact request are committed before the first send. A retry replays both. A Customer operation is replayed for 23 hours (Stripe keeps keys at least 24); after that Billing searches Stripe for the Customer by `storyhand_user_id`. A checkout operation is replayed for 25 minutes, then abandoned. Stripe saves a server error (`api_error`) under the key like any result, so replaying it is pointless: a checkout is abandoned at once and a Customer is searched for, with "not found" trusted only 5 minutes later because search lags. Only `startCheckout` creates a Customer; refresh and the sweep never do.
+- **One in flight.** A partial unique index allows one pending or open operation per account and kind, and an advisory lock per account serializes their creation, so concurrent submits share one key and one session.
+- **Ordering.** A projection write carries a ticket from `billing_sync_ticket`, taken before its Stripe read, and never replaces a row with a higher ticket.
+- **No Stripe call inside a transaction.** Each step commits the intent, calls Stripe, then commits the outcome.
 
-## Excludes
+## Source map
 
-- Catalogue, plan versioning, tariff math, or Stripe Price ID publication ([pricing](../pricing/README.md)).
-- Direct mutation of usage envelopes, reserves, settled microusd, or generation-claim rows ([@offscreen/usage](../usage/README.md)).
-- Provider protocol adapters, dispatch, or settlement of inference attempts (inference and Usage).
+| Entrypoint | Module | Contents |
+| --- | --- | --- |
+| `@offscreen/billing` | `src/config.ts` | `readBillingConfig`: the three settings, test-mode keys only |
+| | `src/stripe-client.ts` | `STRIPE_API_VERSION`, `createStripeClient` |
+| | `src/checkout.ts` | `startCheckout`; session resolution shared with events |
+| | `src/customers.ts` | The Customer mapping and its operation |
+| | `src/portal.ts` | `openPortal` |
+| | `src/events.ts` | `receiveEvent`, `processEvent` |
+| | `src/projection.ts` | Subscription and invoice sync from Stripe objects |
+| | `src/reads.ts` | `readBilling` |
+| | `src/reconcile.ts` | `refreshAccount`, `reconcileBilling` |
+| | `src/operations.ts` | Operation rows, replay windows, Stripe error classification |
+| `@offscreen/billing/db` | `src/db/tables.ts` | Five tables and the ticket sequence; the migration registry imports them |
+| `@offscreen/billing/schemas` | `src/schemas.ts` | `billingViewSchema`, browser-safe |
+| `pnpm --filter @offscreen/billing reconcile` | `src/reconcile-command.ts` | One bounded sweep |
 
-## Commerce model (intended)
+Migration: `0025_billing` in [`@offscreen/db`](../../foundation/db/README.md). Consumers: the API's `BillingModule` ([API-75 to API-77](../../../apps/api/REQUIREMENTS.md)) and [`@offscreen/billing-web`](../../web/billing/README.md).
 
-Customer **payment**, **service credits**, and **provider expense** remain **independent quantities**. Billing records money movement and subscription state; pricing defines what was sold; usage applies credits to metered work and records provider liability; entitlements gate eligibility.
+## Development
 
-Initial model: subscriptions with included credits and optional prepaid purchases—**no** unrestricted postpaid spending.
+```bash
+pnpm --filter @offscreen/billing build
+pnpm --filter @offscreen/billing test     # unit, public surface and integration, with coverage
+```
 
-## Related owners
+The integration suite runs against a throwaway PostgreSQL 18.7 that [Testcontainers](https://node.testcontainers.org/modules/postgresql/) starts and removes, so `test` needs Docker (CI's runner has it). To use a server you already run instead, set `BILLING_TEST_ADMIN_URL` to a disposable superuser URL; the suite creates and drops its own database there. Stripe is replaced by `test/fixtures/fake-stripe.ts`, an in-process HTTP server that the real SDK talks to (with Stripe's idempotency replay, saved server errors and injectable lost responses), so no test contacts Stripe.
 
-| Owner | Role |
-| --- | --- |
-| [pricing](../pricing/README.md) | Plans, offers, tariffs, Stripe Price binding |
-| [entitlements](../entitlements/README.md) | Capability permissions and restrictions after purchase |
-| [usage](../usage/README.md) | Provider expense, reservation, and settlement |
+## Sandbox guide (Stripe CLI)
+
+Needs a Stripe account in test mode and the [Stripe CLI](https://docs.stripe.com/stripe-cli). Nothing here moves real money; use only test keys and [test cards](https://docs.stripe.com/testing).
+
+1. **Product and Price.** In the Dashboard (test mode), create a product "Storyhand membership" with a recurring monthly Price. Copy its `price_…` ID.
+2. **Dashboard settings.**
+   - Checkout and Payment Links: enable **limit customers to one subscription** (defence in depth behind BIL-6 and BIL-7).
+   - Customer Portal: allow **cancel subscriptions** and **update payment methods**; turn **off** switching plans and quantities (not in scope; another Price would project as no offer).
+3. **Forward webhooks.** `stripe listen --forward-to localhost:<api-port>/api/billing/webhook` prints a `whsec_…` secret for this session.
+4. **Settings** for the API, in the checkout's local env file, never committed:
+
+   ```text
+   STRIPE_SECRET_KEY=sk_test_…          # or a restricted rk_test_… key
+   STRIPE_WEBHOOK_SECRET=whsec_…        # from stripe listen
+   STRIPE_MEMBERSHIP_PRICE_ID=price_…
+   ```
+
+   Start the stack as usual. The billing routes exist only with all three set, and a live key refuses startup.
+5. **Subscribe.** Open `/account/billing`, choose **Subscribe**, pay with `4242 4242 4242 4242`. Back on the page it shows "Confirming…", then active. `stripe listen` shows `checkout.session.completed`, `customer.subscription.created` and `invoice.paid` answered `200`.
+6. **Failure cases.**
+   - A card that attaches and then declines, `4000 0000 0000 0341`: the subscription is `incomplete` and the page says it needs attention.
+   - Manage membership, then cancel in the Portal: the page shows when it ends; after "cancel immediately" it shows ended and offers Subscribe again.
+   - Renewal failure: attach a [test clock](https://docs.stripe.com/billing/testing/test-clocks) to the customer and advance it past the period with a declining card: `past_due`.
+7. **Replays and missed events.** `stripe events resend <evt_…>` must change nothing visible. Stop `stripe listen`, cancel in the Portal, start it again: the page stays stale until `pnpm --filter @offscreen/billing reconcile` runs (with `DATABASE_URL` and the three settings) or the page is opened with `?checkout=returned`.
+8. **Signature.** `curl -X POST localhost:<api-port>/api/billing/webhook -H 'content-type: application/json' -d '{}'` answers `400 invalid_signature`.
+
+## Known gaps
+
+Production hardening, in rough priority order:
+
+- **No schedule for `reconcile`.** It runs only by hand. Production needs a Kubernetes CronJob or a Worker schedule every few minutes.
+- **No operator view or alert** for events ending `failed`, `owner_mismatch` or `unmapped_customer`, operations stuck pending, or a second live subscription on one Customer.
+- **Events are processed in the API process after the response.** A crash in between leaves them to the sweep; a Worker consumer would take this load off the API.
+- **Stripe rate limits** (lower in test mode) are not budgeted; `refreshAccount` is bounded only by the route rate limit and a 10-second quiet period.
+- **A reused checkout URL is not re-checked** while more than a minute of its hour remains; if that session completed but its events were lost and the subscription was then cancelled, the participant reaches a finished session until it expires.
+- **Webhook endpoint configuration** (the event types sent, secret rotation with two secrets) is manual.
+- **Account deletion** removes neither the Stripe Customer nor Billing's rows; retention is unspecified, as for Entitlements.
+- **Live mode** is refused everywhere. Enabling it needs the owner's authorization, a migration relaxing the `livemode = false` checks, tax and invoicing decisions, and a security review.
+- **Membership grants nothing yet.** Credits per paid invoice (keyed by `billing_invoice.stripe_invoice_id`) and subscription-derived Entitlements are later increments.
+- **No link from the account page** to `/account/billing` yet.

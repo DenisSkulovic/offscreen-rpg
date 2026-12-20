@@ -26,6 +26,7 @@ GET /api/admin/me
 GET /api/admin/accounts
 GET /api/admin/accounts/:userId
 GET /api/admin/accounts/:userId/usage
+GET /api/billing
 GET /api/collections
 GET /api/collections/:collectionId/editions/:edition/documents
 GET /api/collections/:collectionId/editions/:edition/documents/:documentId
@@ -49,6 +50,10 @@ GET /api/stories/:storyId/passages/:number/library/:documentId/history
 GET /api/stories/:storyId/events
 POST /api/auth/sign-in/social
 POST /api/auth/sign-out
+POST /api/billing/checkout
+POST /api/billing/portal
+POST /api/billing/refresh
+POST /api/billing/webhook
 POST /api/stories
 POST /api/stories/:storyId/passages/:number/choice
 POST /api/stories/:storyId/attempts/:attemptId/retry
@@ -107,6 +112,16 @@ async function observed(run, { signedIn = false, events } = {}) {
       },
     },
     storyArchive: {},
+    billing: {
+      secretKey: 'sk_test_route',
+      webhookSecret: 'whsec_route',
+      offer: {
+        offerId: 'membership-monthly',
+        interval: 'month',
+        quantity: 1,
+        stripePriceId: 'price_route',
+      },
+    },
     localInspection: createLocalInspection(),
     story: {
       dev: {

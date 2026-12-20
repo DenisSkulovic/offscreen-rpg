@@ -19,6 +19,8 @@ import { HealthModule } from './health/health.module.js';
 import { AdminModule, type LocalAdmin } from './modules/admin/admin.module.js';
 import { CollectionsModule } from './modules/collections/collections.module.js';
 import type { CollectionOperations } from './modules/collections/collections.providers.js';
+import { BillingModule } from './modules/billing/billing.module.js';
+import type { BillingRuntime } from './modules/billing/billing.providers.js';
 import { StoriesModule } from './modules/stories/stories.module.js';
 import { StoryPlayModule } from './modules/story-play/story-play.module.js';
 import type { StoryRuntimeDependencies } from './modules/story-play/story-play.providers.js';
@@ -51,6 +53,8 @@ export type BuildAppModuleInput = Readonly<{
   redis?: RedisClient | undefined;
   /** Replaced only by tests. */
   collectionOperations?: Partial<CollectionOperations> | undefined;
+  /** Present only when the billing settings are configured (API-75). */
+  billing?: BillingRuntime | undefined;
 }>;
 
 export function buildAppModule(input: BuildAppModuleInput): DynamicModule {
@@ -87,6 +91,9 @@ export function buildAppModule(input: BuildAppModuleInput): DynamicModule {
               ...storyRegistration,
             }),
           ]
+        : []),
+      ...(input.billing
+        ? [BillingModule.register({ auth, billing: input.billing })]
         : []),
       ...(inspectionModule ? [inspectionModule] : []),
     ],

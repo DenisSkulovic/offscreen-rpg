@@ -27,7 +27,7 @@ The HTTP host the browser talks to: it admits and authenticates each request, bo
 **Admission.** Constrained by [authentication](../../docs/system/identity-and-access.md#authentication), [trust boundaries](../../docs/system/security-boundaries.md#trust-boundaries) and [performance and capacity](../../docs/system/performance-and-capacity.md#required-behavior). Every refusal in this group is made before any operation is called and changes nothing.
 
 - **API-10** A request matches a route only by its exact method and path: there is no trailing-slash, letter-case or `HEAD` alias of a route. Any other request under `/api`, including a retired route, answers `404` `not_available`.
-- **API-11** If a state-changing request (`POST`, `PUT`, `PATCH`, `DELETE`) under `/api` carries an `Origin` other than the configured Web origin, it answers `403` `invalid_origin` as Problem Details. The authentication routes are excluded; Authn checks their origin ([AN-30](../../packages/platform/authn/REQUIREMENTS.md)).
+- **API-11** If a state-changing request (`POST`, `PUT`, `PATCH`, `DELETE`) under `/api` carries an `Origin` other than the configured Web origin, it answers `403` `invalid_origin` as Problem Details. The authentication routes are excluded; Authn checks their origin ([AN-30](../../packages/platform/authn/REQUIREMENTS.md)), and the billing webhook is excluded because Stripe sends no `Origin` and its signature authenticates it (API-77).
 - **API-12** A body larger than its route's limit answers `413` and is not read past the limit. A body that is not `application/json`, or is content-encoded, on a route that takes JSON answers `415`. Malformed JSON answers `400`.
 - **API-13** On a route with the larger body limit, a request without a session cookie answers `401` before its body is read.
 - **API-14** Every path parameter, query field and body is validated against the owning package's schema before the handler runs. A failure answers `400`, or `422` on a route that declares semantic validation. Identifiers are canonical lowercase UUIDs.
@@ -77,8 +77,8 @@ The HTTP host the browser talks to: it admits and authenticates each request, bo
 
 **Provider events.** Constrained by [effect identity](../../docs/system/data-integrity.md#required-behavior) and [admitted work survives](../../docs/system/durability-and-recovery.md#required-behavior). The Worker claims recorded events ([WRK-9](../worker/REQUIREMENTS.md#required-behavior)).
 
-- **API-70** When a provider delivers an event by webhook, the API checks the delivery's signature with that provider's secret before anything else; a delivery with a missing or invalid signature is refused and nothing is recorded. (not built)
-- **API-71** A verified event is recorded durably, once per provider event identity, for a Worker source to claim. The API answers success only after the record commits, and a repeated delivery of a recorded event answers success without a second record. (not built)
+- **API-70** When a provider delivers an event by webhook, the API checks the delivery's signature with that provider's secret before anything else; a delivery with a missing or invalid signature is refused and nothing is recorded. Stripe is the one provider today (API-77, [BIL-11](../../packages/commerce/billing/REQUIREMENTS.md)).
+- **API-71** A verified event is recorded durably, once per provider event identity, by the package that owns the provider ([BIL-13](../../packages/commerce/billing/REQUIREMENTS.md) for Stripe), for that package to process. The API answers success only after the record commits, and a repeated delivery of a recorded event answers success without a second record.
 
 **Errors.** Constrained by [trust boundaries](../../docs/system/security-boundaries.md#trust-boundaries).
 
@@ -132,6 +132,12 @@ The HTTP host the browser talks to: it admits and authenticates each request, bo
 - **API-72** `@offscreen/api/app` exports at runtime exactly `SERVER_TIMEOUTS` and `createApp`, and nothing else.
 - **API-73** `@offscreen/api/config` exports at runtime exactly `readConfig`, `readInspectionConfig`, `readPreviewSubscriberUrl`, `readStoryArchiveEnabled` and `readStoryConfig`, and nothing else.
 
+**Billing.** Constrained by [customer payments](../../docs/system/financial-integrity.md#required-behavior). [Billing](../../packages/commerce/billing/REQUIREMENTS.md) owns the operations.
+
+- **API-75** The billing routes exist only when the billing settings are configured ([BIL-1](../../packages/commerce/billing/REQUIREMENTS.md)); otherwise they answer `404` `not_available`. The three settings are one capability (API-7), and a key that is not a test-mode key refuses startup.
+- **API-76** `GET /api/billing`, `POST /api/billing/checkout`, `POST /api/billing/portal` and `POST /api/billing/refresh` require a session and the owner tag (API-23) and act only for the session's user; they take no body, and no field names an account, a price or a customer. `GET` and `refresh` answer `200` with the view; `checkout` and `portal` answer `200` with the Stripe URL. `already_subscribed` and `no_customer` answer `409`, `retry_later` `503` with `Retry-After`, and `failed` `502` `billing_failed`.
+- **API-77** `POST /api/billing/webhook` needs no session, owner tag or `Origin`. It reads its `application/json` body as raw bytes, at most 256 KiB, and passes them unparsed with the `Stripe-Signature` header to `receiveEvent` (API-70, API-71). `invalid_signature` and `livemode_refused` answer `400` with that code. An accepted event, new or repeated, answers `200` and is then processed (`processEvent`) after the response, so processing never delays or changes the acknowledgement; a failure to store the event answers `500`, so Stripe delivers it again.
+
 ## Invariants
 
 - **API-62** Request logs, metrics and spans, and the framework's own log records, never carry the URL, query, headers, body, cookies, user identifiers, exception messages or stacks ([no private content in telemetry](../../docs/system/privacy-and-data-lifecycle.md#invariants)).
@@ -142,7 +148,7 @@ The HTTP host the browser talks to: it admits and authenticates each request, bo
 - **API-64** **Limit:** a connection that has not delivered its request headers within the headers timeout, or its whole request within the request timeout, is closed and no operation is called. Event streams are exempt from the request timeout.
 - **API-65** **Limit:** shutdown completes within the drain deadline. Open event streams end without a payload when the drain begins; work still running at the deadline is abandoned, its outcome left to the owning package's recovery, and the process exits nonzero.
 - **API-66** **Limit:** when [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) refuses a player stream at its per-process or per-user limit, the API answers `429` `rate_limited` with `Retry-After` before any stream byte.
-- **Policy:** JSON body limit 64 KiB on every route: [`configure-http.ts`](src/bootstrap/configure-http.ts) and [`auth-http.ts`](src/modules/auth/auth-http.ts).
+- **Policy:** JSON body limit 64 KiB on every route but the billing webhook (256 KiB raw): [`configure-http.ts`](src/bootstrap/configure-http.ts) and [`auth-http.ts`](src/modules/auth/auth-http.ts).
 - **Policy:** request limits per minute (per route 300; story work 20 per account and 60 per address; each authentication operation 30 per address): `RATE_LIMITS` in [`rate-limit.ts`](src/http/rate-limit.ts). Server timeouts (headers 10 s, request 30 s, keep-alive 65 s): `SERVER_TIMEOUTS` in [`app.ts`](src/app.ts). Drain deadline 20 s within a 30 s termination grace period: `DRAIN_DEADLINE_MS` in [`process-lifecycle.ts`](src/bootstrap/process-lifecycle.ts). Trusted proxy hops: `API_TRUSTED_PROXY_HOPS`, 1 in release (the Gateway), 0 by default.
 
 ## Not required

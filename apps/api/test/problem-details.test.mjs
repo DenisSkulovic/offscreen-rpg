@@ -79,8 +79,12 @@ test('API-41 every table code maps to its status', async () => {
       assertProblem(response, status, code);
       assert.equal(
         response.retryAfter,
-        { content_busy: '1', rate_limited: '5', writer_busy: '5' }[code] ??
-          null,
+        {
+          content_busy: '1',
+          rate_limited: '5',
+          writer_busy: '5',
+          retry_later: '5',
+        }[code] ?? null,
       );
       // A package refusal is the same value without the class.
       assertProblem(await get({ code }), status, code);

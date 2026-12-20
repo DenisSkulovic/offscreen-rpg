@@ -1,5 +1,10 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import type { Application, Request, Response, NextFunction } from 'express';
+import express, {
+  type Application,
+  type Request,
+  type Response,
+  type NextFunction,
+} from 'express';
 import helmet from 'helmet';
 import type { Auth } from '@offscreen/authn';
 import type { Logger } from '@offscreen/observability';
@@ -19,13 +24,15 @@ export type ConfigureHttpInput = Readonly<{
   logger?: Logger | undefined;
 }>;
 
+const BILLING_WEBHOOK_PATH = '/billing/webhook';
+
 export function configureHttp(
   app: NestExpressApplication,
   input: ConfigureHttpInput,
 ): void {
-  const express: Application = app.getHttpAdapter().getInstance();
-  express.use(helmet());
-  express.use(
+  const server: Application = app.getHttpAdapter().getInstance();
+  server.use(helmet());
+  server.use(
     '/api',
     (request: Request, response: Response, next: NextFunction) => {
       // Express answers HEAD from GET routes; no operation is admitted for it.
@@ -39,6 +46,8 @@ export function configureHttp(
       if (
         ['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method) &&
         !request.path.startsWith('/auth/') &&
+        // Stripe sends no Origin; its signature authenticates the webhook (API-77).
+        request.path !== BILLING_WEBHOOK_PATH &&
         request.headers.origin !== input.origin
       ) {
         sendProblem(
@@ -52,7 +61,12 @@ export function configureHttp(
       next();
     },
   );
-  mountAuthRoutes(express, {
+  // Stripe signs the exact bytes, so the webhook body is read raw, before any JSON parser.
+  server.use(
+    `/api${BILLING_WEBHOOK_PATH}`,
+    express.raw({ type: 'application/json', limit: '256kb' }),
+  );
+  mountAuthRoutes(server, {
     auth: input.auth,
     operations: app.get(AuthOperations),
     limit: limitAuthRoute(app.get(ThrottlerStorage), input.logger),

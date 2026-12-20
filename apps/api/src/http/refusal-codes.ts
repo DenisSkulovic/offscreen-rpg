@@ -10,6 +10,13 @@ export const REFUSAL_STATUS = {
   inspection_not_permitted: 403,
   hold_not_permitted: 403,
   invalid_origin: 403,
+  // Billing's refusals (API-76, API-77).
+  invalid_signature: 400,
+  livemode_refused: 400,
+  already_subscribed: 409,
+  no_customer: 409,
+  billing_failed: 502,
+  retry_later: 503,
   not_available: 404,
   allowance_revision_mismatch: 409,
   allowance_command_conflict: 409,
@@ -51,6 +58,7 @@ export type RefusalCode = keyof typeof REFUSAL_STATUS;
 export const RETRY_AFTER_SECONDS: Partial<Record<RefusalCode, number>> = {
   content_busy: 1,
   writer_busy: 5,
+  retry_later: 5,
   // A stream refused at Story Play's stream limit; a limiter sets its own exact wait.
   rate_limited: 5,
 };

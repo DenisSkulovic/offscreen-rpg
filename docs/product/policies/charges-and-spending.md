@@ -22,7 +22,7 @@ The Storyteller's work costs real money. Participants and the makers must be abl
 - The platform's own safety ceilings may likewise be set per kind of usage, supplier or model, over its whole life or calendar periods.
 - When an allowance or limit cannot pay for the next step, the step is not taken and the participant is told so ([reading and choosing](../experience/reading-and-choosing.md#states)). A one-time allowance is never presented as one that renews, and a renewing one never as one-time.
 
-> **Needs clarification:** whether participants will be able to buy allowance, subscribe or pay in any other way. Payments are not a priority.
+- Paying for Storyhand is [membership and payments](membership-and-payments.md). In its first increment a membership adds nothing to an allowance or a limit; a payment never raises a limit by itself.
 
 - No paid step asks for a separate cost confirmation. Choosing an option, reading on, starting a story or retrying is itself the participant's agreement, within their allowance and limit, and what is known of the step's maximum cost is shown with the control that takes it.
 
@@ -36,6 +36,6 @@ The Storyteller's work costs real money. Participants and the makers must be abl
 
 ## Not required
 
-- Tiers, offers, automatic top-ups or a payment product.
+- Tiers, automatic top-ups, or buying allowance ([membership and payments](membership-and-payments.md#not-required)).
 - A separate allowance per story.
 - Automatically continuing once an allowance is replenished: a backlog design (`work/backlog/usage-exhaustion-continuation/`).
