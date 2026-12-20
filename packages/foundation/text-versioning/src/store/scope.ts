@@ -1,6 +1,5 @@
 import type { Executor, Tx } from '@offscreen/db';
 import { sql } from 'drizzle-orm';
-import { drizzleOf } from './drizzle.js';
 
 const textArray = (values: readonly string[]) =>
   sql`${sql.param([...values])}::text[]`;
@@ -10,7 +9,7 @@ export async function scopeErased(
   executor: Executor,
   scopeId: string,
 ): Promise<boolean> {
-  const { rows } = await drizzleOf(executor).execute<{ erased: boolean }>(
+  const { rows } = await executor.execute<{ erased: boolean }>(
     sql`select erased_at is not null as erased from text_scope where id = ${scopeId}`,
   );
   return rows[0]?.erased ?? false;
@@ -22,11 +21,11 @@ export async function scopeErased(
  * the scope. The whole scope goes at once, so no live text keeps an erased base.
  */
 export async function eraseScope(tx: Tx, scopeId: string): Promise<void> {
-  await drizzleOf(tx).execute(sql`
+  await tx.execute(sql`
     insert into text_scope (id, erased_at) values (${scopeId}, now())
     on conflict (id) do update set erased_at = excluded.erased_at
     where text_scope.erased_at is null`);
-  await drizzleOf(tx).execute(sql`
+  await tx.execute(sql`
     update stored_text set payload = null, base_id = null, erased_at = now()
     where scope_id = ${scopeId} and erased_at is null`);
 }
@@ -43,7 +42,7 @@ export async function liveTextsByDigest(
   if (digests.length === 0) {
     return new Map();
   }
-  const { rows } = await drizzleOf(executor).execute<{
+  const { rows } = await executor.execute<{
     digest: string;
     id: string;
   }>(sql`

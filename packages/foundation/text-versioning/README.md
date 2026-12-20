@@ -41,7 +41,6 @@ entries import `@offscreen/db` and `drizzle-orm`; the root entry stays the codec
 | `src/store/write.ts`   | `putTexts`: base admission, erased-scope tombstones                 |
 | `src/store/read.ts`    | `readTexts`: one recursive statement, root-first decode with a memo |
 | `src/store/scope.ts`   | `scopeErased`, `eraseScope`, `liveTextsByDigest`                    |
-| `src/store/drizzle.ts` | narrows the `@offscreen/db` client to this package's Drizzle types  |
 | `src/store/index.ts`   | the `./store` entry                                                 |
 
 The specification tests need a disposable PostgreSQL (loopback superuser, never a real instance):
