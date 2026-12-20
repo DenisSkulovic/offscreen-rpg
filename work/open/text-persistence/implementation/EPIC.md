@@ -47,8 +47,8 @@ This is the one refinement of the design the plan makes; plan review 01 judges i
 
 ## Joint merge of TP-03, TP-04 and TP-05
 
-1. **Code review.** TP-03 and TP-04 are built on their own branches from the integration branch and get their own code reviews. Their locally generated migrations are never committed.
-2. **Joint branch.** The TP-05 branch is cut from the integration branch, then merges `change/tp-03-…` and `change/tp-04-…` with `--no-ff` once both are reviewed.
+1. **Code review.** TP-02 is reviewed on `change/tp-02-store` but does not join alone: its store exports have no consumer until TP-03 and TP-04, so the structure gate (Knip) rightly refuses it. TP-03 and TP-04 build on top of `change/tp-02-store`, and get their own code reviews. Their locally generated migrations are never committed.
+2. **Joint branch.** The TP-05 branch is cut from the integration branch, then merges `change/tp-02-store`, `change/tp-03-…` and `change/tp-04-…` with `--no-ff` once each is reviewed. Migration `0025` (N) therefore reaches the integration branch together with `0026` (N+1).
 3. **Fixing defects.**
    - A defect the joint gate finds in Story Play or Document Collections is fixed on its own branch and merged again into TP-05.
    - A migration defect is fixed on TP-05.
