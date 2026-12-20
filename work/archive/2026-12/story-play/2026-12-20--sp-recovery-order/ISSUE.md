@@ -1,8 +1,8 @@
 # SP-FIX-01 | Story Play recovery examines every attempt in turn
 
-**State:** In verification
+**State:** Done
 
-**Standing:** Built on `fix/sp-recovery-fairness`; [review 01](reviews/review-01.md) APPROVED WITH CONDITIONS, all closed. The owner assigned it on 2026-12-20, prescribing the design: a dedicated recovery time on `story_attempt` and a replaced partial index. It lands after TP-E1 and USG-D02-E1, with migration `0029_story_attempt_recovery_order`.
+**Standing:** Closed 2026-12-20: landed on `main` at `878ac9bf9` with migration `0029_story_attempt_recovery_order`, CI green. [Review 01](reviews/review-01.md) APPROVED WITH CONDITIONS, all closed. The durable (Temporal) suite was NOT RUN. Applying the migration to an existing database is a separate owner decision.
 
 ## Outcome
 
