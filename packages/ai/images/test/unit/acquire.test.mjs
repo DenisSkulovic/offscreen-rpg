@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { createImageGenerator } from '../../dist/index.js';
-import { falConfig, stubFetch, transportFailure } from './stub-fetch.mjs';
+import {
+  CREDENTIAL,
+  falConfig,
+  json,
+  stubFetch,
+  transportFailure,
+} from './stub-fetch.mjs';
 
 // Specification tests of live acquisition and image validation (PIX-13, PIX-14, PIX-21).
 
@@ -73,8 +79,14 @@ function serve(
     });
 }
 
-async function acquire(url, respond, image = {}) {
-  const stub = stubFetch([{ method: 'GET', url, respond }]);
+const TOKEN_URL = 'https://rest.fal.ai/storage/auth/token';
+const token = () => json(200, { token: 'storage-token', expires_at: 'x' });
+
+async function acquire(url, respond, image = {}, tokenRespond = token) {
+  const stub = stubFetch([
+    { method: 'POST', url: TOKEN_URL, respond: tokenRespond },
+    { method: 'GET', url, respond },
+  ]);
   const g = createImageGenerator(falConfig(stub.fetch));
   const outcome = await g.acquire(
     { url, contentType: 'image/jpeg', ...image },
@@ -95,7 +107,7 @@ test('PIX-14 a valid JPEG is acquired with its bytes, digest, type and dimension
   assert.equal(outcome.contentType, 'image/jpeg');
   assert.equal(outcome.width, 640);
   assert.equal(outcome.height, 480);
-  assert.equal(stub.calls.length, 1);
+  assert.equal(stub.calls.length, 2);
 });
 
 test('PIX-14 a valid PNG is acquired', async () => {
@@ -107,7 +119,7 @@ test('PIX-14 a valid PNG is acquired', async () => {
   assert.equal(outcome.contentType, 'image/png');
 });
 
-test('PIX-13 the download carries no credential and follows no redirect', async () => {
+test('PIX-13 the download carries a short-lived storage token, never the key, and follows no redirect', async () => {
   const { outcome, stub } = await acquire(
     URL_OK,
     serve(new Uint8Array(), {
@@ -116,8 +128,28 @@ test('PIX-13 the download carries no credential and follows no redirect', async 
     }),
   );
   assert.equal(outcome.kind, 'unavailable');
-  assert.equal(stub.calls.length, 1);
-  assert.equal(stub.calls[0].headers.get('authorization'), null);
+  assert.equal(stub.calls.length, 2);
+  const [exchange, download] = stub.calls;
+  assert.equal(exchange.headers.get('authorization'), `Key ${CREDENTIAL}`);
+  assert.equal(download.url, URL_OK);
+  assert.equal(download.headers.get('authorization'), 'Bearer storage-token');
+});
+
+test('PIX-13 a refused token exchange is unavailable and nothing is downloaded', async () => {
+  for (const tokenRespond of [
+    () => json(401, { detail: 'no' }),
+    () => json(200, { token: '' }),
+    transportFailure,
+  ]) {
+    const { outcome, stub } = await acquire(
+      URL_OK,
+      serve(new Uint8Array()),
+      {},
+      tokenRespond,
+    );
+    assert.equal(outcome.kind, 'unavailable');
+    assert.equal(stub.calls.length, 1);
+  }
 });
 
 test('PIX-13 an untrusted URL is refused and nothing is fetched', async () => {

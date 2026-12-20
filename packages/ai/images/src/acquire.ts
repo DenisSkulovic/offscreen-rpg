@@ -1,10 +1,15 @@
-import { callSignal, readBounded } from './bounded-body.js';
-import { CALL_DEADLINE_MS } from './guarded-fetch.js';
+import { parseJson, sendOnce } from './http.js';
 import { validateImage } from './image-format.js';
 import type { AcquireOutcome, CallOptions, ProviderImage } from './types.js';
 
 /** PIX-21 policy. */
 const IMAGE_MAX_BYTES = 8 * 1024 * 1024;
+const TOKEN_MAX_BYTES = 16 * 1024;
+const TOKEN_SECONDS = 300;
+// Private output (initial_acl forbid) is read with a short-lived storage token, never the key.
+const TOKEN_URL =
+  'https://rest.fal.ai/storage/auth/token?storage_type=fal-cdn-v3';
+const TOKEN = /^[\w.~+/=-]{1,4096}$/u;
 
 /** PIX-13: only fal's media host and its subdomains, over https, on the default port. */
 function trusted(raw: string): URL | undefined {
@@ -20,9 +25,47 @@ function trusted(raw: string): URL | undefined {
   return url.protocol === 'https:' && falMedia && plain ? url : undefined;
 }
 
-/** PIX-13, PIX-14: one credential-free GET of a trusted URL, bounded and validated. */
+function signalOption(signal: AbortSignal | undefined): {
+  signal?: AbortSignal;
+} {
+  return signal === undefined ? {} : { signal };
+}
+
+/** A storage read token for private output, exchanged from the key; undefined if refused. */
+async function readToken(
+  base: typeof fetch,
+  credentials: string,
+  signal: AbortSignal | undefined,
+): Promise<string | undefined> {
+  const sent = await sendOnce(base, {
+    method: 'POST',
+    url: TOKEN_URL,
+    headers: {
+      authorization: `Key ${credentials}`,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ expiration_seconds: TOKEN_SECONDS }),
+    maxBytes: TOKEN_MAX_BYTES,
+    ...signalOption(signal),
+  });
+  if (sent.kind !== 'response' || sent.status !== 200) {
+    return undefined;
+  }
+  const body = parseJson(sent.bytes);
+  const token =
+    typeof body === 'object' && body !== null && 'token' in body
+      ? body.token
+      : undefined;
+  return typeof token === 'string' && TOKEN.test(token) ? token : undefined;
+}
+
+/**
+ * PIX-13, PIX-14: a GET of a trusted URL with a short-lived storage token (never the key),
+ * bounded and validated.
+ */
 export async function acquireLive(
   base: typeof fetch,
+  credentials: string,
   image: ProviderImage,
   expected: { readonly width: number; readonly height: number },
   options: CallOptions = {},
@@ -31,30 +74,28 @@ export async function acquireLive(
   if (url === undefined) {
     return { kind: 'refused' };
   }
-  const call = callSignal(options.signal, CALL_DEADLINE_MS);
-  try {
-    const response = await base(url.href, {
-      method: 'GET',
-      redirect: 'manual',
-      signal: call.signal,
-    });
-    if (response.status === 404 || response.status === 410) {
-      await response.body?.cancel();
-      return { kind: 'expired' };
-    }
-    if (!response.ok) {
-      await response.body?.cancel();
-      return { kind: 'unavailable', reason: 'http_status' };
-    }
-    const bytes = await readBounded(response, IMAGE_MAX_BYTES);
-    if (bytes === 'too_large') {
-      return { kind: 'invalid', reason: 'too_large' };
-    }
-    return validateImage(bytes, response.headers.get('content-type'), expected);
-  } catch {
-    return {
-      kind: 'unavailable',
-      reason: call.signal.aborted ? call.why() : 'transport',
-    };
+  const token = await readToken(base, credentials, options.signal);
+  if (token === undefined) {
+    return { kind: 'unavailable', reason: 'http_status' };
   }
+  const sent = await sendOnce(base, {
+    method: 'GET',
+    url: url.href,
+    headers: { authorization: `Bearer ${token}` },
+    maxBytes: IMAGE_MAX_BYTES,
+    ...signalOption(options.signal),
+  });
+  if (sent.kind === 'failed') {
+    // The one bounded read that overflows is reported as malformed by sendOnce.
+    return sent.reason === 'malformed'
+      ? { kind: 'invalid', reason: 'too_large' }
+      : { kind: 'unavailable', reason: sent.reason };
+  }
+  if (sent.status === 404 || sent.status === 410) {
+    return { kind: 'expired' };
+  }
+  if (sent.status < 200 || sent.status >= 300) {
+    return { kind: 'unavailable', reason: 'http_status' };
+  }
+  return validateImage(sent.bytes, sent.headers.get('content-type'), expected);
 }

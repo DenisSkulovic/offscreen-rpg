@@ -1,6 +1,6 @@
 # Images requirements
 
-Component requirements of `@offscreen/images`, ID prefix `PIX`. **Owns:** one asynchronous text-to-image job with one provider: the validated request and its exact wire, its conservative quote, the guarded single-send submission, the one-request status and result reads, the supplier's charge evidence, and the trusted acquisition and validation of the generated image; a live fal generator and a scripted generator with the same lifecycle. **Does not own:** admitting, authorizing and settling the job's spending ([Usage](../../commerce/usage/REQUIREMENTS.md), composed by its caller under [financial integrity](../../../docs/system/financial-integrity.md)); the job's durable record, polling schedule, storage key and publication (the caller, [ILL-D01](../../../work/open/image-generation/PROPOSAL.md)); storing the bytes ([Object Storage](../../foundation/object-storage/REQUIREMENTS.md)). The source map and development notes are in the [README](README.md).
+Component requirements of `@offscreen/images`, ID prefix `PIX`. **Owns:** one asynchronous text-to-image job with one provider: the validated request and its exact wire, its conservative quote, the single-send submission, the one-request status and result reads, the supplier's charge evidence, and the trusted acquisition and validation of the generated image; a live fal generator and a scripted generator with the same lifecycle. **Does not own:** admitting, authorizing and settling the job's spending ([Usage](../../commerce/usage/REQUIREMENTS.md), composed by its caller under [financial integrity](../../../docs/system/financial-integrity.md)); the job's durable record, polling schedule, storage key and publication (the caller, [ILL-D01](../../../work/open/image-generation/PROPOSAL.md)); storing the bytes ([Object Storage](../../foundation/object-storage/REQUIREMENTS.md)). The source map and development notes are in the [README](README.md).
 
 ## Purpose
 
@@ -21,9 +21,9 @@ Turn one admitted illustration into a validated image, or into a truthful accoun
 
 **Submission.** Constrained by [each physical send is authorized individually and at most once](../../../docs/system/financial-integrity.md#required-behavior). Interface: `SubmitOutcome` in [`src/types.ts`](src/types.ts).
 
-- **PIX-6** `submit(prepared, { permit, signal })` passes the exact request bytes to the caller's synchronous permit before any I/O. If the permit does not return `true`, the signal is already aborted or the client would send anything other than the prepared bytes to the submit endpoint, nothing is sent and the outcome is `not_sent`. The bytes sent are exactly the bytes the permit saw.
-- **PIX-7** A submission makes at most one physical request, whatever its response: no client retry, no backup host and no second send.
-- **PIX-23** A live submission goes to the configured model's queue endpoint on `queue.fal.run` with the credential only in the `Authorization` header and asks the provider not to retry it (`X-Fal-No-Retry: 1`), not to fall back to another endpoint (`x-app-fal-disable-fallback: true`), not to keep the request payload (`X-Fal-Store-IO: 0`) and to expire its output files after one hour (`X-Fal-Object-Lifecycle-Preference`).
+- **PIX-6** `submit(prepared, { permit, signal })` passes the exact request bytes to the caller's synchronous permit before any I/O. If the permit does not return `true` or the signal is already aborted, nothing is sent and the outcome is `not_sent`. The bytes sent are exactly the bytes the permit saw.
+- **PIX-7** A submission makes at most one physical request, whatever its response: no retry, no other host and no redirect followed. Status, result and acquisition reads make one request each in the same way.
+- **PIX-23** A live submission goes to the configured model's queue endpoint on `queue.fal.run` with the credential only in the `Authorization` header and asks the provider not to retry it (`X-Fal-No-Retry: 1`), not to fall back to another endpoint (`x-app-fal-disable-fallback: true`), not to keep the request payload (`X-Fal-Store-IO: 0`) and to expire its output files after one hour and keep them private to the account (`X-Fal-Object-Lifecycle-Preference` with `initial_acl` default `forbid`).
 - **PIX-8** A successful response carrying a request id gives `accepted` with that id. Any other end after the request may have been sent (a transport failure, the call deadline, an abort during the request, an error status or a malformed body) gives `unknown`, with the request id when the response carried one, and is never `not_sent`.
 
 **Status and result.** Constrained by [a provider job reporting completion is not by itself success](../../../work/open/image-generation/PROPOSAL.md#provider-facts-read-2026-12-20). Interfaces: `StatusOutcome` and `ResultOutcome` in [`src/types.ts`](src/types.ts).
@@ -35,7 +35,7 @@ Turn one admitted illustration into a validated image, or into a truthful accoun
 
 **Acquisition.** Constrained by [untrusted input](../../../docs/system/security-boundaries.md) and [bounded reads](../../../docs/system/performance-and-capacity.md#required-behavior). Interface: `AcquireOutcome` in [`src/types.ts`](src/types.ts).
 
-- **PIX-13** `acquire(image, expected, { signal })` fetches a live image only from an `https:` URL whose host is `fal.media` or one of its subdomains, without credentials and without following a redirect; any other URL gives `refused` and sends nothing.
+- **PIX-13** `acquire(image, expected, { signal })` fetches a live image only from an `https:` URL whose host is `fal.media` or one of its subdomains, without following a redirect; any other URL gives `refused` and sends nothing. Because the output is private (PIX-23), it first exchanges the credential for a storage read token of at most five minutes and sends only that token with the download; a refused exchange gives `unavailable` and downloads nothing.
 - **PIX-14** The image is `acquired` with its bytes, SHA-256, content type and dimensions only when the response is successful, its declared type is `image/jpeg` or `image/png`, its bytes begin with that format's signature, its encoded dimensions equal the expected width and height, and it is at most the image bound. A larger body is abandoned when the bound is passed. Any other body gives `invalid`; the provider's answer that the file does not exist gives `expired`; any other failure gives `unavailable`.
 
 **Scripted generator.** Consumer: Story Play's durable specification tests and provider-free development.
@@ -44,7 +44,7 @@ Turn one admitted illustration into a validated image, or into a truthful accoun
 
 **Failures.** Constrained by [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants).
 
-- **PIX-16** An outcome's reason is a fixed label, including `refused` for a request the guard would not send. No outcome reason, error or thrown message carries the prompt, the credential or a provider response body.
+- **PIX-16** An outcome's reason is a fixed label. No outcome reason, error or thrown message carries the prompt, the credential or a provider response body.
 - **PIX-24** A `succeeded` outcome carries the provider's image URL unchanged, because acquisition needs it whole. It is a short-lived link to private generated content: the caller passes it to `acquire` and does not log it, record it in durable execution history or keep it after the job.
 
 **Public surface.**
@@ -59,8 +59,8 @@ Turn one admitted illustration into a validated image, or into a truthful accoun
 ## Bounds
 
 - **PIX-20** **Limit:** a prompt is 1 to 2,000 UTF-8 bytes; width and height are 256 to 1,024 pixels; one image per job. Policy: `PROMPT_MAX_BYTES`, `DIMENSION_MIN` and `DIMENSION_MAX` in [`src/request.ts`](src/request.ts).
-- **PIX-21** **Limit:** an acquired image is at most 8 MiB; a provider response body is at most 256 KiB. Policy: `IMAGE_MAX_BYTES` in [`src/acquire.ts`](src/acquire.ts), `RESPONSE_MAX_BYTES` in [`src/guarded-fetch.ts`](src/guarded-fetch.ts).
-- **PIX-22** **Limit:** every request ends within the call deadline of 30 s. Policy: `CALL_DEADLINE_MS` in [`src/guarded-fetch.ts`](src/guarded-fetch.ts). (inspection)
+- **PIX-21** **Limit:** an acquired image is at most 8 MiB; a provider response body is at most 256 KiB. Policy: `IMAGE_MAX_BYTES` in [`src/acquire.ts`](src/acquire.ts), `RESPONSE_MAX_BYTES` in [`src/fal.ts`](src/fal.ts).
+- **PIX-22** **Limit:** every request ends within the call deadline of 30 s. Policy: `CALL_DEADLINE_MS` in [`src/http.ts`](src/http.ts). (inspection)
 
 ## Not required
 

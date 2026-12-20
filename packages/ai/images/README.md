@@ -2,7 +2,7 @@
 
 Requirements: [REQUIREMENTS.md](REQUIREMENTS.md). Design: [ILL-D01](../../../work/open/image-generation/PROPOSAL.md).
 
-One text-to-image job through fal's queue, by way of the official client (`@fal-ai/client` 1.11.0), or through a scripted generator with the same lifecycle. Each call is one bounded step (prepare, submit, status, result, acquire); the caller's durable workflow waits between them on timers and records every outcome. Admission, dispatch authorization and settlement belong to the caller and Usage.
+One text-to-image job through fal's documented queue HTTP API, or through a scripted generator with the same lifecycle. Each call is one bounded step (prepare, submit, status, result, acquire); the caller's durable workflow waits between them on timers and records every outcome. Admission, dispatch authorization and settlement belong to the caller and Usage.
 
 ## Source map
 
@@ -12,11 +12,10 @@ packages/ai/images/
     index.ts          # createImageGenerator: the one public entry
     types.ts          # configuration, outcomes and the ImageGenerator interface
     request.ts        # prepare: bounds, the exact request bytes, the quote; id and model checks
-    fal.ts            # the live generator over the fal client, each call through one guard
-    guarded-fetch.ts  # one request per call, permit first, deadline and response bound, no client retry
-    acquire.ts        # credential-free download from fal's media host, bounded
+    fal.ts            # the live generator: submit, status and result over fal's queue HTTP API
+    http.ts           # sendOnce: one request, no redirect, deadline and bounded body
+    acquire.ts        # storage-token download from fal's media host, bounded
     image-format.ts   # JPEG and PNG signature and dimension checks, digest
-    bounded-body.ts   # bounded body read and the call signal
     scripted.ts       # the scripted lifecycle and its generated PNG
   test/unit/          # offline specification tests; stub-fetch.mjs stands in for fal
   test/public/        # the export map, after build
@@ -24,7 +23,11 @@ packages/ai/images/
 
 ## How it works
 
-The fal client is given a guarded `fetch` for each call. The guard allows one request to one URL with one method. For a submission it checks that the client sends exactly the prepared bytes, then asks the caller's permit, then sends. Any response that the client would retry (429, 5xx, a redirect) and any transport failure ends the call with an error named `AbortError`, which the client neither retries nor resends to its backup host `queue.falrun.com`. This matters because `queue.submit` hard-codes its own retry policy (three retries) that `config.retry` cannot override, and fal has no idempotency key. The guard's record says whether the request was sent, what status came back and the `x-fal-request-id` and `x-fal-billable-units` headers.
+Every call is one `fetch` through `sendOnce`: no retry, no redirect followed, a 30 s deadline and a bounded body. The submission asks the caller's permit with the exact prepared bytes first, and any end after the request may have left (a transport failure, an error status, a malformed body) is `unknown`, never retried: fal has no idempotency key. Status and result are read under the app path (`owner/alias`), as fal documents; the error response's `x-fal-request-id` and the result's `x-fal-billable-units` are kept as evidence.
+
+fal's official client was tried first and replaced: its `queue.submit` hard-codes three retries on 429, 502, 503, 504 and transport errors that `config.retry` cannot override, and it resends to a backup host on a connection failure. Preventing that took a guard around its `fetch`; three plain requests are simpler.
+
+Output files are private: every submission sets `initial_acl` default `forbid` with a one-hour expiry. A private file cannot be read with the key itself, so acquisition exchanges the key for a storage read token of five minutes (`POST https://rest.fal.ai/storage/auth/token?storage_type=fal-cdn-v3`) and sends only that token to the media host.
 
 A live job's charge evidence is always `unresolved`. fal publishes no per-request billed amount (its usage API aggregates by endpoint and time; requests-by-endpoint has no cost), so the caller settles a live job `unknown` with the request id and keeps its reservation held ([ILL-D01 OD-3](../../../work/open/image-generation/PROPOSAL.md#owner-decisions)). A scripted job reports its scripted cost exactly.
 
@@ -35,7 +38,7 @@ The scripted generator encodes the submission time and the size in its request i
 Live generation is **disabled** until the owner grants provider-spend permission, a privacy review of sending passage text to fal is done, and the live settlement evidence of OD-3 is decided. Nothing in this package reads the environment; the Worker composition root reads it and passes a configuration.
 
 1. Create a fal API key for model calls. It is a secret: keep it in the Worker's secret store, never in a committed file, a log or the browser. An operator who resolves a held job looks it up with fal's [requests by endpoint](https://fal.ai/docs/platform-apis/v1/models/requests/by-endpoint.md) API (`models:requests:read`), and its spend in the [usage](https://fal.ai/docs/platform-apis/v1/models/usage.md) API (`billing:usage:read`); give those scopes to a separate operator key, not to the Worker's.
-2. In fal's account settings, set the default media expiry; the generator also asks for one hour per request (`X-Fal-Object-Lifecycle-Preference`), because fal's default keeps generated files forever and publicly readable.
+2. The generator asks fal for private output that expires after one hour on every request (`X-Fal-Object-Lifecycle-Preference` with `initial_acl` default `forbid`), because fal's default keeps generated files forever and publicly readable. Whether fal honors the ACL on shared model endpoints is implied by its documentation, not stated; confirm it on the first authorized live run (a second, unauthenticated read of the image URL must be refused) before enabling live generation.
 3. Configure the generator:
 
    ```ts

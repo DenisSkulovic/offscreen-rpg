@@ -4,7 +4,7 @@
 
 Builds [ILL-D01](../PROPOSAL.md): an asynchronous, funded fal image job that illustrates one published passage, provider-free in development and tests, with live generation disabled.
 
-**Standing:** selected directly by the owner on 2026-12-20 (the whole initiative, with live generation, provider spend, deployment and database migration excluded). ILL-01 is under way as independent source work. ILL-02 to ILL-04 wait for the baseline decisions OD-1 to OD-4 of the proposal.
+**Standing:** selected directly by the owner on 2026-12-20 (the whole initiative, with live generation, provider spend, deployment and database migration excluded). ILL-01 is under way as independent source work. Baseline decisions OD-1 to OD-4 approved by the owner on 2026-12-20.
 
 **Branch:** `implementation/image-generation`, cut from `main` 95c26786b. Issues merge into it; it joins `main` only with ILL-02, because `@offscreen/images` has no consumer before Story Play's illustration Activities and the structure gate's unused-code check refuses it alone.
 
@@ -22,7 +22,7 @@ Builds [ILL-D01](../PROPOSAL.md): an asynchronous, funded fal image job that ill
 - **Usage metering (USG-D02-E1).** ILL-02 opens its operation with one allocation on route `image` / supplier / model (USG-9, USG-16, USG-62), which exists only once USG-D02-02 is on the branch ILL-02 starts from. No interim ledger, no capless operation.
 - **Text persistence (TP-E1).** TP-03 cuts Story Play's passage text over; ILL-02 reads the published passage through whatever read is current on its base.
 - **Billing.** No dependency: illustrations are settled through Usage only.
-- **Shared files.** ILL-01 changes `pnpm-lock.yaml` by one package (`@fal-ai/client` 1.11.0 and its three dependencies); a later merge regenerates it from the merged manifests rather than hand-resolving it.
+- **Shared files.** ILL-01 adds only the new package's importer entry to `pnpm-lock.yaml` (no third-party dependency); a later merge regenerates it from the merged manifests rather than hand-resolving it.
 
 ## Acceptance and remaining obligations
 

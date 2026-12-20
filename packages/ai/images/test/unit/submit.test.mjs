@@ -81,6 +81,7 @@ test('PIX-23 the submission carries the credential only in Authorization and the
     JSON.parse(headers.get('x-fal-object-lifecycle-preference')),
     {
       expiration_duration_seconds: 3600,
+      initial_acl: { default: 'forbid' },
     },
   );
   for (const [name, value] of headers) {

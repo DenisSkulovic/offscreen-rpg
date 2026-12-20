@@ -65,7 +65,7 @@ export type SubmitOutcome =
   | { readonly kind: 'accepted'; readonly requestId: string }
   | {
       readonly kind: 'not_sent';
-      readonly reason: 'permit_refused' | 'aborted' | 'refused';
+      readonly reason: 'permit_refused' | 'aborted';
     }
   | {
       readonly kind: 'unknown';
@@ -120,12 +120,7 @@ export type AcquireOutcome =
 
 /** Why a read did not answer. */
 export type CallFailure =
-  | 'transport'
-  | 'deadline'
-  | 'aborted'
-  | 'http_status'
-  | 'malformed'
-  | 'refused';
+  'transport' | 'deadline' | 'aborted' | 'http_status' | 'malformed';
 
 export interface CallOptions {
   readonly signal?: AbortSignal;
