@@ -113,6 +113,33 @@ describe('stored texts', () => {
     );
   });
 
+  test('TV-29 a delta against an erased base of the same scope, or a base with another digest, is stored as a full frame', async () => {
+    const { prepareText, putTexts } = await store();
+    const [first] = versions(1);
+    const { scope, ids } = await put([first, 'unrelated']);
+    await eraseRow(ids[0]);
+    const onErased = await prepareText(`${first} and more`, {
+      text: first,
+      id: ids[0],
+    });
+    const wrongDigest = await prepareText(`${first} again`, {
+      text: first,
+      id: ids[1],
+    });
+    const written = await fx.runtime.transaction((tx) =>
+      putTexts(tx, scope, [onErased, wrongDigest]),
+    );
+    const byId = new Map((await rows(scope)).map((r) => [r.id, r]));
+    for (const id of written.ids) {
+      assert.equal(byId.get(id).base_id, null);
+      assert.notEqual(byId.get(id).encoding, 'zstd-delta');
+    }
+    assert.deepEqual(
+      (await read(scope, written.ids)).map((r) => r.text),
+      [`${first} and more`, `${first} again`],
+    );
+  });
+
   test('TV-29 dependents added earlier in one batch count against the same base', async () => {
     const { prepareText, putTexts } = await store();
     const [text] = versions(1);

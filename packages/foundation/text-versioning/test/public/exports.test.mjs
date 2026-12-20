@@ -38,8 +38,11 @@ test('TV-44 the db entry exposes exactly the two tables', async () => {
   assert.deepEqual(Object.keys(api).sort(), ['storedText', 'textScope']);
 });
 
-test('TV-16 a CommonJS consumer can require the db entry', () => {
+test('TV-16 a CommonJS consumer can require the db and store entries', () => {
   const require = createRequire(import.meta.url);
-  const api = require('@offscreen/text-versioning/db');
-  assert.deepEqual(Object.keys(api).sort(), ['storedText', 'textScope']);
+  const db = require('@offscreen/text-versioning/db');
+  assert.deepEqual(Object.keys(db).sort(), ['storedText', 'textScope']);
+  const store = require('@offscreen/text-versioning/store');
+  assert.equal(typeof store.putTexts, 'function');
+  assert.equal(typeof store.readTexts, 'function');
 });
