@@ -27,7 +27,6 @@ import {
   unknownOutcome,
   type IllustrationActivityDeps,
   type IllustrationRow,
-  type IllustrationStatus,
   type IllustrationStep,
 } from './illustration-job.js';
 
@@ -240,6 +239,32 @@ async function gateSending(
   return gate;
 }
 
+/** Sends the job once; what the provider answered decides the release, the hold or the polling. */
+async function send(
+  deps: IllustrationActivityDeps,
+  row: IllustrationRow,
+  prepared: { generator: ImageGenerator; job: PreparedImageJob },
+  attemptId: string,
+): Promise<IllustrationStep> {
+  const { generator, job } = prepared;
+  const outcome = await generator.submit(job, {
+    permit: () => true,
+    signal: Context.current().cancellationSignal,
+  });
+  if (outcome.kind === 'not_sent') {
+    return releaseUnsent(deps, row, attemptId, 'not_sent');
+  }
+  if (outcome.kind === 'unknown') {
+    return holdAndFail(deps, { ...row, requestId: outcome.requestId ?? null });
+  }
+  await recordAccepted(deps, row, attemptId, outcome.requestId);
+  return pollStep(deps, {
+    ...row,
+    submission: 'accepted',
+    requestId: outcome.requestId,
+  });
+}
+
 /** SP-213: the one submission of a job; anything not provably unsent keeps its hold. */
 export async function submit(
   deps: IllustrationActivityDeps,
@@ -261,46 +286,5 @@ export async function submit(
   if (gate !== 'sending') {
     return gate === 'taken' ? holdAndFail(deps, row) : END;
   }
-  const outcome = await generator.submit(job, {
-    permit: () => true,
-    signal: Context.current().cancellationSignal,
-  });
-  if (outcome.kind === 'not_sent') {
-    return releaseUnsent(deps, row, attempt.attemptId, 'not_sent');
-  }
-  if (outcome.kind === 'unknown') {
-    return holdAndFail(deps, { ...row, requestId: outcome.requestId ?? null });
-  }
-  await recordAccepted(deps, row, attempt.attemptId, outcome.requestId);
-  return pollStep(deps, {
-    ...row,
-    submission: 'accepted',
-    requestId: outcome.requestId,
-  });
-}
-
-/** One status read of the job; a read that did not answer is waiting, bounded by the deadline. A failure brings its charge evidence, which the last Activity reports. */
-export async function statusOf(
-  deps: IllustrationActivityDeps,
-  row: IllustrationRow | undefined,
-): Promise<IllustrationStatus> {
-  const generator = row ? await generatorOf(deps, row) : undefined;
-  if (row?.state !== 'pending' || row.requestId === null || !generator) {
-    return { kind: 'lost' };
-  }
-  const status = await generator.status(row.requestId, {
-    signal: Context.current().cancellationSignal,
-  });
-  switch (status.kind) {
-    case 'completed':
-      return { kind: 'completed' };
-    case 'failed':
-      return { kind: 'failed', charge: status.charge };
-    case 'not_found':
-      return { kind: 'lost' };
-    case 'queued':
-    case 'running':
-    case 'unavailable':
-      return { kind: 'waiting' };
-  }
+  return send(deps, row, { generator, job }, attempt.attemptId);
 }

@@ -1,4 +1,5 @@
 // What a finished job tells: the cost to report, and the image when there is one to store.
+import { Context } from '@temporalio/activity';
 import type { ChargeEvidence, ImageGenerator } from '@offscreen/images';
 import type { Outcome } from '@offscreen/usage/composition';
 import {
@@ -6,6 +7,7 @@ import {
   unknownOutcome,
   type IllustrationActivityDeps,
   type IllustrationEnd,
+  type IllustrationStatus,
   type IllustrationRow,
 } from './illustration-job.js';
 
@@ -102,3 +104,29 @@ export async function find(
       return resultOf(deps, row, requestId, signal);
   }
 }
+
+/** One status read of the job; a read that did not answer is waiting, bounded by the deadline. A failure brings its charge evidence, which the last Activity reports. */
+export async function statusOf(
+  deps: IllustrationActivityDeps,
+  row: IllustrationRow | undefined,
+): Promise<IllustrationStatus> {
+  const generator = row ? await generatorOf(deps, row) : undefined;
+  if (row?.state !== 'pending' || row.requestId === null || !generator) {
+    return { kind: 'lost' };
+  }
+  const status = await generator.status(row.requestId, {
+    signal: Context.current().cancellationSignal,
+  });
+  if (status.kind === 'failed') {
+    return { kind: 'failed', charge: status.charge };
+  }
+  return { kind: STATUS_KIND[status.kind] };
+}
+
+const STATUS_KIND = {
+  completed: 'completed',
+  not_found: 'lost',
+  queued: 'waiting',
+  running: 'waiting',
+  unavailable: 'waiting',
+} as const;

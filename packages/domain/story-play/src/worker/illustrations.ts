@@ -13,12 +13,8 @@ import {
   type IllustrationStatus,
   type IllustrationStep,
 } from './illustration-job.js';
-import {
-  holdAndFail,
-  pollStep,
-  statusOf,
-  submit,
-} from './illustration-submit.js';
+import { holdAndFail, pollStep, submit } from './illustration-submit.js';
+import { statusOf } from './illustration-result.js';
 
 export interface IllustrationActivities {
   /** Reserves, then authorizes under the story's lock; a refusal spends nothing. */
