@@ -11,9 +11,16 @@ import {
   storyStep,
 } from '../db/tables/progression.js';
 import { mayRead } from '../commands/story.js';
-import type { Actor, Refusal, Tx } from '../commands/shared.js';
+import type {
+  Actor,
+  Refusal,
+  StoryPlayConfig,
+  Tx,
+} from '../commands/shared.js';
 import { refuse } from '../commands/shared.js';
+import type { Illustration } from '../schemas/responses.js';
 import type { Option } from '../schemas/shapes.js';
+import { illustrationOf } from './illustration.js';
 import { captureSchema, optionsSchema, settingsSchema } from './stored.js';
 
 export type { ContentState };
@@ -30,6 +37,7 @@ export interface Passage {
   readonly settings: Readonly<Record<string, unknown>>;
   readonly edition: number;
   readonly publishedAt: string;
+  readonly illustration?: Illustration;
 }
 
 export interface PassageSummary {
@@ -80,7 +88,13 @@ async function profileOf(tx: Tx, row: PassageRow) {
 }
 
 /** One stored passage as published, with the option chosen from it (SP-95). */
-export async function passageOf(tx: Tx, row: PassageRow): Promise<Passage> {
+export async function passageOf(
+  tx: Tx,
+  config: StoryPlayConfig,
+  actor: Actor,
+  row: PassageRow,
+): Promise<Passage> {
+  const illustration = await illustrationOf(tx, config, actor, row);
   const text = (await readTexts(tx, row.storyId, [row.textId])).get(row.textId);
   const chosen = await chosenOption(tx, row);
   return {
@@ -95,6 +109,7 @@ export async function passageOf(tx: Tx, row: PassageRow): Promise<Passage> {
     settings: settingsSchema.parse(row.settings),
     edition: row.libraryEdition ?? 0,
     publishedAt: new Date(row.publishedAt).toISOString(),
+    ...(illustration && { illustration }),
   };
 }
 
@@ -110,15 +125,18 @@ export async function findPassage(tx: Tx, storyId: string, number: number) {
 
 export async function readPassage(
   tx: Tx,
+  config: StoryPlayConfig,
   actor: Actor,
-  storyId: string,
-  number: number,
+  at: { readonly storyId: string; readonly number: number },
 ): Promise<Passage | Refusal> {
+  const { storyId, number } = at;
   if (!(await mayRead(tx, actor, storyId))) {
     return notFound();
   }
   const row = await findPassage(tx, storyId, number);
-  return row === undefined ? notFound() : await passageOf(tx, row);
+  return row === undefined
+    ? notFound()
+    : await passageOf(tx, config, actor, row);
 }
 
 function summaryOf(

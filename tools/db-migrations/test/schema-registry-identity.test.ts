@@ -133,7 +133,7 @@ const AUTH_RELATION_EXPORTS = [
   'accountRelations',
 ] as const;
 
-const MIGRATION_TERMINAL_TAG = '0027_usage_metering';
+const MIGRATION_TERMINAL_TAG = '0028_story_illustration';
 
 const TEXT_VERSIONING_TABLE_EXPORTS = ['textScope', 'storedText'] as const;
 
@@ -169,12 +169,14 @@ const STORY_PLAY_TABLE_EXPORTS = [
   'storyWorkspaceRevision',
   'storyDocumentClass',
   'storyInspectionAudit',
+  'storyIllustration',
 ] as const;
 
 const STORY_PLAY_TERMINAL_TABLES = [
   'public.story_attempt',
   'public.story_choice',
   'public.story_document_class',
+  'public.story_illustration',
   'public.story_inspection_audit',
   'public.story_model_call',
   'public.story_passage',
@@ -185,7 +187,7 @@ const STORY_PLAY_TERMINAL_TABLES = [
 ] as const;
 
 const MIGRATION_JOURNAL_DIGEST =
-  '5f3d8486bb308a6dd6667df443e7e6c47cbe1c6d6885402f8f4f77538795ea9b';
+  '36d635c2d86707af629e14269678d3a1d5d2be97ab3c706e3427aa6ab79c4785';
 
 const fixturePath = path.resolve('test/fixtures/schema-baseline.json');
 
@@ -602,7 +604,7 @@ test('migration journal on this branch is unchanged', () => {
   const digest = createHash('sha256').update(journalText).digest('hex');
   assert.equal(digest, MIGRATION_JOURNAL_DIGEST);
   const journal = parseJournal(journalText);
-  assert.equal(journal.length, 28);
+  assert.equal(journal.length, 29);
   assert.equal(journal.at(-1)?.tag, MIGRATION_TERMINAL_TAG);
 });
 

@@ -1,4 +1,6 @@
 import type { Db, Tx } from '@offscreen/db';
+import type { ImageGenerator } from '@offscreen/images';
+import type { ObjectStorage } from '@offscreen/object-storage';
 import type { StarterRelease } from '@offscreen/content-packages';
 import type { ConfigurationCapture } from '@offscreen/stories';
 import type { ChangeHub } from '../inspection/change-hub.js';
@@ -33,6 +35,12 @@ export interface StoryPlayConfig {
   notify(storyId: string): void | Promise<void>;
   /** Development only: told of every notice, as the subscribers are (SP-148). */
   readonly changes?: ChangeHub;
+  /** SP-209: absent where illustrations are not offered; a mode without a generator offers none. */
+  readonly illustrations?: {
+    readonly generators: Readonly<Partial<Record<Mode, ImageGenerator>>>;
+    readonly storage: ObjectStorage;
+    startIllustration(illustrationId: string): Promise<void>;
+  };
   readonly clock: () => Date;
 }
 

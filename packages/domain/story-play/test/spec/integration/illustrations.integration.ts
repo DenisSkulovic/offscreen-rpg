@@ -1,0 +1,161 @@
+// Specification: asking for an illustration of a passage, SP-206 to SP-211 (VERIFICATION.md, Integration).
+// The workflow, the image read and erasure of illustrations (SP-212 to SP-216) are built with their own tests.
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { after, before, describe, it } from 'node:test';
+import {
+  ILLUSTRATION_UNIT_PRICE_MICROUSD,
+  provision,
+  type Harness,
+  type Participant,
+} from '../harness.js';
+import { isRefusal, type Result } from '../target.js';
+
+const QUOTE = String(ILLUSTRATION_UNIT_PRICE_MICROUSD);
+
+let h: Harness;
+before(async () => {
+  h = await provision({ illustrations: true });
+});
+after(async () => {
+  await h.cleanup();
+});
+
+function granted<T>(result: Result<T>): T {
+  if (isRefusal(result)) {
+    assert.fail(`refused: ${result.refused}`);
+  }
+  return result;
+}
+
+const ask = (
+  actor: Participant,
+  storyId: string,
+  passage = 1,
+  maximum = QUOTE,
+) => h.play.requestIllustration(actor, { storyId, passage, maximum });
+
+async function story(passages = 1) {
+  const owner = await h.participant();
+  const { storyId } = await h.startedStory(owner, passages);
+  return { owner, storyId };
+}
+
+const count = async (sql: string, params: unknown[]) =>
+  Number((await h.rows<{ n: string }>(sql, params))[0]?.n);
+
+describe('SP-206 to SP-211 illustrations', () => {
+  it('SP-210 an admitted request opens one image operation capped at the quote and starts the workflow once', async () => {
+    const { owner, storyId } = await story();
+    const asked = granted(await ask(owner, storyId));
+    assert.equal(asked.replayed, false);
+    assert.deepEqual(h.illustrationsStarted.slice(-1), [asked.illustrationId]);
+    const rows = await h.rows(
+      `select al.source, al.provider, al.item, al.cap_microusd::text, o.max_attempts, o.purpose,
+              i.state, i.submission, i.actor_id
+         from story_illustration i
+         join usage_operation o on o.id = i.operation_id
+         join usage_allocation al on al.operation_id = o.id
+        where i.id = $1`,
+      [asked.illustrationId],
+    );
+    assert.deepEqual(rows, [
+      {
+        source: 'image',
+        provider: 'scripted',
+        item: 'e2e/image',
+        cap_microusd: QUOTE,
+        max_attempts: 1,
+        purpose: 'story-illustration',
+        state: 'pending',
+        submission: 'unsent',
+        actor_id: owner.userId,
+      },
+    ]);
+  });
+
+  it('SP-207 a second request returns the live illustration and opens nothing', async () => {
+    const { owner, storyId } = await story();
+    const first = granted(await ask(owner, storyId));
+    const started = h.illustrationsStarted.length;
+    const second = granted(await ask(owner, storyId));
+    assert.deepEqual(second, {
+      illustrationId: first.illustrationId,
+      replayed: true,
+    });
+    assert.equal(h.illustrationsStarted.length, started);
+    assert.equal(
+      await count(
+        `select count(*) n from usage_operation where story_id = $1 and purpose = 'story-illustration'`,
+        [storyId],
+      ),
+      1,
+    );
+  });
+
+  it('SP-206 a non-participant and a reader without play capability are answered not_found', async () => {
+    const { owner, storyId } = await story();
+    const stranger = await h.participant();
+    const reader = await h.addMember(storyId, owner, ['read']);
+    assert.deepEqual(await ask(stranger, storyId), { refused: 'not_found' });
+    assert.deepEqual(await ask(reader, storyId), { refused: 'not_found' });
+    assert.deepEqual(await ask(owner, randomUUID()), { refused: 'not_found' });
+    assert.equal(
+      await count(
+        `select count(*) n from story_illustration where story_id = $1`,
+        [storyId],
+      ),
+      0,
+    );
+  });
+
+  it('SP-206 a passage that is not published is answered not_found, and a malformed request invalid_input', async () => {
+    const { owner, storyId } = await story();
+    assert.deepEqual(await ask(owner, storyId, 2), { refused: 'not_found' });
+    assert.deepEqual(
+      await h.play.requestIllustration(owner, { storyId, passage: 0 }),
+      { refused: 'invalid_input' },
+    );
+  });
+
+  it('SP-208 a maximum other than the quote is refused with the current one', async () => {
+    const { owner, storyId } = await story();
+    assert.deepEqual(await ask(owner, storyId, 1, '1'), {
+      refused: 'maximum_changed',
+      maximum: QUOTE,
+    });
+    assert.equal(
+      await count(
+        `select count(*) n from story_illustration where story_id = $1`,
+        [storyId],
+      ),
+      0,
+    );
+  });
+
+  it('SP-206 an erased story is answered not_found', async () => {
+    const { owner, storyId } = await story();
+    await h.play.eraseStory(storyId);
+    assert.deepEqual(await ask(owner, storyId), { refused: 'not_found' });
+  });
+
+  it('SP-211 the passage shows the offer, then pending; a reader sees no offer', async () => {
+    const { owner, storyId } = await story();
+    const reader = await h.addMember(storyId, owner, ['read']);
+    const offered = granted(await h.play.readPassage(owner, storyId, 1));
+    assert.deepEqual(offered.illustration, { state: 'none', maximum: QUOTE });
+    assert.equal(
+      granted(await h.play.readPassage(reader, storyId, 1)).illustration,
+      undefined,
+    );
+    granted(await ask(owner, storyId));
+    for (const actor of [owner, reader]) {
+      assert.deepEqual(
+        granted(await h.play.readPassage(actor, storyId, 1)).illustration,
+        { state: 'pending' },
+      );
+    }
+    const view = granted(await h.play.readStory(owner, storyId));
+    assert.deepEqual(view.passage?.illustration, { state: 'pending' });
+  });
+});

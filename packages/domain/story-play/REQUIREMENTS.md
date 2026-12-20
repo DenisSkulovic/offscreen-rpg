@@ -127,6 +127,22 @@ Constrained by [reading and choosing](../../../docs/product/experience/reading-a
 - **SP-98** No read admits, starts, retries, spends or changes anything ([reading is not steering](../../../docs/product/story/options-and-choices.md#invariants)).
 - **SP-99** Every read authorizes the actor against current story membership before reading protected data; a missing or foreign story is answered as not found.
 
+### Illustrations
+
+Constrained by [illustrations](../../../docs/product/experience/reading-and-choosing.md#illustrations), [settlement and delivery](../../../docs/system/financial-integrity.md#required-behavior) and [erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure). The generator is [Images](../../ai/images/REQUIREMENTS.md); money is Usage's.
+
+- **SP-206** A participant with read and play capability can ask for an illustration of a published passage of their story, with the maximum it would draw. A missing, erased or foreign story, an actor without both capabilities, and a passage that is not published are answered `not_found`. A request that is not a story id, a passage number and a maximum is refused `invalid_input`.
+- **SP-207** A passage has at most one live illustration: pending or shown. Asking for a passage that has one returns it and opens nothing. A failed illustration is not live, and asking again makes a new one.
+- **SP-208** The maximum is the quote of the story's generator for an illustration (SP-218). A request echoing another amount is refused `maximum_changed` with the current maximum, and opens nothing.
+- **SP-209** The story's mode (SP-120) chooses the generator. A mode without a generator (no illustrations configured, or live while live illustrations are disabled) is refused `writing_unavailable`, never substituted.
+- **SP-210** An admitted request opens one funded Usage operation in the same finance transaction as the illustration record: one allocation with source `image`, the generator's supplier as provider, its model as item and the quote as cap; one attempt; a deadline. Usage's refusals are the participant's as for a step (SP-36, SP-37). The illustration workflow starts only after the commit; a start that fails is not a refusal.
+- **SP-211** The story's passage reads (SP-90, SP-95) carry `illustration` when the story's mode has a generator, and omit it otherwise: `none` or `failed` with the maximum the request would echo (only for an actor who may play), `pending`, or `shown` with the image's width and height. Reading admits and changes nothing (SP-98).
+- **SP-212** (not built: the illustration workflow) A pending illustration's job is authorized under the story's lock, so a participant who lost play capability or an erased story spends nothing; it is submitted at most once, with its request id recorded as soon as it is known; its status is polled on durable timers until it completes or its deadline passes; its cost is settled with the supplier's evidence (SP-172).
+- **SP-213** (not built: the illustration workflow) A job whose submission outcome is unknown is never submitted again: its hold stays, with the request id when known, and the illustration fails. A job proven unsent is released and the illustration fails. A restarted workflow never submits a second job.
+- **SP-214** (not built: the illustration workflow) A finished image is stored privately and the illustration becomes `shown` under the story's lock, only when the story is live, delivery is clear in Usage and the stored image's digest matches. Anything else closes the operation as failed and the illustration `failed`. A job finishing after erasure stores and returns nothing (SP-204). The prompt is derived from the published passage's text at submission and is never stored or derived from erased, missing or corrupt text.
+- **SP-215** (not built: the illustration read) A participant with read capability can read the stored image of a shown illustration with its content type; every other case, including an erased story, is answered `not_found` (SP-99).
+- **SP-216** (not built: erasure of illustrations) Erasing a story deletes its illustration records, which are derived copies (SP-130). Stored image bytes are not deleted by Story Play.
+
 ### Progress
 
 - **SP-100** An open browser can subscribe to a story's changes. A change notice names the story and nothing else ([progress hints](../../../docs/system/privacy-and-data-lifecycle.md#what-a-response-carries)); the browser then reads the story.
@@ -178,7 +194,7 @@ Constrained by [operator and developer access](../../../docs/system/identity-and
 
 ### Public surface
 
-- **SP-150** The package exports, through its export map: commands (start, choose, retry) with their refusal set; story reads (story view, story list, passages, one passage, the Library as of a passage); the progress subscription; Worker composition (activities, workflows, recovery schedule); browser-safe request and response schemas; development inspection; and its tables for the migration registry. Nothing else is exported.
+- **SP-150** The package exports, through its export map: commands (start, choose, retry, request an illustration) with their refusal set; story reads (story view, story list, passages, one passage, the Library as of a passage); the progress subscription; Worker composition (activities, workflows, recovery schedule); browser-safe request and response schemas; development inspection; and its tables for the migration registry. Nothing else is exported.
 
 ## Owned data
 
@@ -190,6 +206,7 @@ The interface specification is the schema in `src/db/` and its migrations ([stac
 - **SP-163** The records of each step (attempts, model inputs and outputs, tool calls and results, workspace revisions, failures and refusals) are kept for the story's lifetime, whether or not anyone inspects them ([operator investigation](../../../docs/product/experience/operator-investigation.md#required-behavior)).
 - **SP-164** Missing, erased, corrupt and empty content are distinct and reported as such, as the store reports them (TV-31); nothing is reconstructed to look complete.
 - **SP-205** Every record that names a stored text, a step or an attempt names one of the same story, which the database enforces: a passage, model call, tool call or workspace revision cannot reference a text, an attempt or a step of another story.
+- **SP-217** An illustration is a record of one passage of the same story (SP-205), its funded operation, its state (pending, shown, failed), the job's submission state and request id, and, once shown, the stored image's key, type, size, digest and dimensions. It holds no prompt and no passage text. Its access path is by story and passage, with at most one live record per passage, enforced by the database.
 - **SP-165** The access paths are: the current passage and its continuation state by story; passages by story and number, newest first; a step by story and base; attempts awaiting start, held or with ended executions, for recovery. Each is served by an index, not a scan of history ([work is bounded by construction](../../../docs/system/performance-and-capacity.md#required-behavior)).
 
 ## Invariants
@@ -214,6 +231,7 @@ Values marked **Policy** are proposed by the tech lead to satisfy the requiremen
 - **SP-196** **Limit:** a workspace holds at most 512 files and 8 MiB per file. **Policy.**
 - **SP-197** **Limit:** the Storyteller's work per attempt (steps, tool calls, tokens, deadline) and the cap per step come from the execution policy carried with the admission. **Policy:** the cap per step is the route's (writer configuration); the work limits are the MVP limits, the same for every mode and step kind: 40 steps, 80 tool calls, 200,000 tokens and 5 minutes. The deadline runs from the moment the attempt begins running, recorded once; the start deadline (SP-113) separately bounds how late it may begin ([`compose.ts`](src/compose.ts)).
 - **SP-198** **Limit:** progress subscriptions per user and story, and per process; queued notices per subscription; heartbeat interval. **Policy.**
+- **SP-218** **Limit:** an illustration is 1,024 by 768 pixels, so its quote is the generator's price for one megapixel; one job runs at most 10 minutes. **Policy:** `ILLUSTRATION_SIZE` and `ILLUSTRATION_DEADLINE_MS` in [`src/illustration.ts`](src/illustration.ts).
 - **SP-199** **Limit:** the recovery pass's interval, rows per pass and run timeout. **Policy.**
 
 > **Needs clarification:** how long the first passage and an ordinary next passage may take, and when a wait is shown as taking longer than expected ([responsiveness](../../../docs/product/policies/responsiveness.md#required-behavior)). No latency or capacity objective is selected.

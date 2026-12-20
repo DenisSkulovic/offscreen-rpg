@@ -82,6 +82,7 @@ export interface StoryPlayEnvironment {
   readonly startAttempt: (attemptId: string) => Promise<void>;
   readonly notify: (storyId: string) => void | Promise<void>;
   readonly changes?: ChangeHub;
+  readonly illustrations?: StoryPlayConfig['illustrations'];
   readonly clock?: () => Date;
 }
 
@@ -100,6 +101,9 @@ export function composeStoryPlayConfig(
     startAttempt: environment.startAttempt,
     notify: environment.notify,
     ...(environment.changes && { changes: environment.changes }),
+    ...(environment.illustrations && {
+      illustrations: environment.illustrations,
+    }),
     clock: environment.clock ?? (() => new Date()),
   };
 }

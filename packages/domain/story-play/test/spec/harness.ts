@@ -19,6 +19,7 @@ import {
 } from '@offscreen/db';
 import { applyBatch, createCollection } from '@offscreen/document-collections';
 import { setFeature } from '@offscreen/entitlements';
+import { createImageGenerator } from '@offscreen/images';
 import { removeMember, saveConfiguration } from '@offscreen/stories';
 import {
   builtinManifestSchema,
@@ -161,6 +162,8 @@ export interface Harness {
   readonly db: Db;
   /** Attempt ids passed to `startAttempt`, in order. */
   readonly started: readonly string[];
+  /** Illustration ids passed to `startIllustration`, in order. */
+  readonly illustrationsStarted: readonly string[];
   /** Story ids passed to `notify`, in order. */
   readonly notices: readonly string[];
   /** Every live preview text the sink received, in order. */
@@ -302,6 +305,9 @@ export interface Harness {
   cleanup(): Promise<void>;
 }
 
+/** The scripted generator's price per megapixel; an illustration is one megapixel at most (SP-218). */
+export const ILLUSTRATION_UNIT_PRICE_MICROUSD = 40_000;
+
 export interface ProvisionOptions {
   readonly modes?: readonly Mode[];
   readonly deployment?: 'development' | 'release';
@@ -310,6 +316,8 @@ export interface ProvisionOptions {
   readonly startFails?: boolean;
   /** The durable harness's real start: runs after the attempt id is recorded in `started`. */
   readonly startWith?: (attemptId: string) => Promise<void>;
+  /** Configures a scripted illustration generator (unit price {@link ILLUSTRATION_UNIT_PRICE_MICROUSD}) for the scripted mode. */
+  readonly illustrations?: boolean;
   /** Makes `notify` throw. */
   readonly notifyFails?: boolean;
   /** Removes the built-in `novelist` profile's current revision. */
@@ -748,6 +756,7 @@ export async function provision(
     };
 
     const started: string[] = [];
+    const illustrationsStarted: string[] = [];
     const notices: string[] = [];
     const logs: string[] = [];
     for (const level of ['log', 'info', 'warn', 'error', 'debug'] as const) {
@@ -814,6 +823,32 @@ export async function provision(
           throw new Error('injected notify failure');
         }
       },
+      ...(options.illustrations === true && {
+        illustrations: {
+          generators: {
+            scripted: createImageGenerator({
+              kind: 'scripted',
+              model: 'e2e/image',
+              unitPriceMicrousd: ILLUSTRATION_UNIT_PRICE_MICROUSD,
+              script: {
+                submit: 'accept',
+                delayMs: 1000,
+                result: 'success',
+                image: 'valid',
+                costUsd: '0.04',
+              },
+            }),
+          },
+          storage: {
+            putIfAbsent: () => Promise.resolve('written' as const),
+            get: () => Promise.reject(new Error('no stored image')),
+          },
+          startIllustration(illustrationId: string) {
+            illustrationsStarted.push(illustrationId);
+            return Promise.resolve();
+          },
+        },
+      }),
       clock: () => clock.now(),
     };
     const play = createStoryPlay(config);
@@ -945,6 +980,7 @@ export async function provision(
       play,
       db: fixture.runtime,
       started,
+      illustrationsStarted,
       notices,
       logs,
       previewed,

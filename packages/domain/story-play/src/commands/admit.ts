@@ -26,7 +26,7 @@ export interface Funded {
 }
 
 /** SP-36, SP-37: Usage's refusals that a participant meets; any other reason is a defect. */
-const USAGE_REFUSALS = new Map<
+export const USAGE_REFUSALS = new Map<
   string,
   'allowance_used_up' | 'writing_unavailable' | 'writer_busy'
 >([

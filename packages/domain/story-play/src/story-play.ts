@@ -1,5 +1,9 @@
 import { choose, type Chosen } from './commands/choose.js';
 import { readStart, type StartState } from './commands/read-start.js';
+import {
+  requestIllustration,
+  type IllustrationRequested,
+} from './commands/request-illustration.js';
 import { retry, type Retried } from './commands/retry.js';
 import type { Actor, Result, StoryPlayConfig } from './commands/shared.js';
 import { listPassages, readPassage } from './reads/passages.js';
@@ -36,6 +40,11 @@ export interface StoryPlay {
   readStartOffer(actor: Actor, mode: unknown): Promise<Result<StartOffer>>;
   choose(actor: Actor, input: unknown): Promise<Result<Chosen>>;
   retry(actor: Actor, input: unknown): Promise<Result<Retried>>;
+  /** SP-206 to SP-210: asks for an illustration of a published passage. */
+  requestIllustration(
+    actor: Actor,
+    input: unknown,
+  ): Promise<Result<IllustrationRequested>>;
   readStory(actor: Actor, storyId: string): Promise<Result<StoryView>>;
   listStories(
     actor: Actor,
@@ -116,6 +125,8 @@ export function createStoryPlay(given: StoryPlayConfig): StoryPlay {
       ),
     choose: (actor, input) => choose(config, who(actor), input),
     retry: (actor, input) => retry(config, who(actor), input),
+    requestIllustration: (actor, input) =>
+      requestIllustration(config, who(actor), input),
     readStory: (actor, id) =>
       config.db.transaction((tx) => readStory(tx, config, who(actor), id)),
     listStories: (actor, cursor) =>
@@ -125,7 +136,9 @@ export function createStoryPlay(given: StoryPlayConfig): StoryPlay {
     listPassages: (actor, id, before) =>
       config.db.transaction((tx) => listPassages(tx, who(actor), id, before)),
     readPassage: (actor, id, n) =>
-      config.db.transaction((tx) => readPassage(tx, who(actor), id, n)),
+      config.db.transaction((tx) =>
+        readPassage(tx, config, who(actor), { storyId: id, number: n }),
+      ),
     readLibrary: (actor, at) =>
       config.db.transaction((tx) => readLibrary(tx, who(actor), at)),
     readLibraryDocument: (actor, at) =>
