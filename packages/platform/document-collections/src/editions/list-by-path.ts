@@ -1,6 +1,7 @@
 import { and, asc, eq, gt, sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
-import { collectionContent, collectionDocumentVersion } from '../db/tables.js';
+import { storedText } from '@offscreen/text-versioning/db';
+import { collectionDocumentVersion } from '../db/tables.js';
 import { NOT_AVAILABLE, type NotAvailable } from '../operations.js';
 import {
   editionExists,
@@ -50,17 +51,14 @@ export async function listDocumentsByPathAt(
       title: collectionDocumentVersion.title,
       mediaType: collectionDocumentVersion.mediaType,
       labels: collectionDocumentVersion.labels,
-      utf8Bytes: collectionContent.byteLength,
+      utf8Bytes: storedText.byteLength,
     })
     .from(collectionDocumentVersion)
     .innerJoin(
-      collectionContent,
+      storedText,
       and(
-        eq(
-          collectionContent.collectionId,
-          collectionDocumentVersion.collectionId,
-        ),
-        eq(collectionContent.digest, collectionDocumentVersion.bodySha256),
+        eq(storedText.scopeId, collectionDocumentVersion.collectionId),
+        eq(storedText.id, collectionDocumentVersion.bodyTextId),
       ),
     )
     .where(

@@ -21,7 +21,7 @@ import type {
   StepPolicy,
   StoryPlayConfig,
 } from './commands/shared.js';
-import { readTexts } from './content/read.js';
+import { readTexts } from './text.js';
 import {
   storyChoice,
   storyPassage,

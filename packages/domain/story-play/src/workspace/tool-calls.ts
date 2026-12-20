@@ -23,9 +23,10 @@ export async function recordedToolCall(
 /** Records the calls a turn reports as never run; a call already recorded stays as it is. */
 export async function recordNotInvoked(
   db: Executor,
-  attemptId: string,
+  scope: { storyId: string; attemptId: string },
   calls: readonly { effectKey: string; tool: string; inputDigest: string }[],
 ): Promise<void> {
+  const { storyId, attemptId } = scope;
   if (calls.length === 0) {
     return;
   }
@@ -46,6 +47,7 @@ export async function recordNotInvoked(
   if (fresh.length > 0) {
     await db.insert(storyToolCall).values(
       fresh.map((c) => ({
+        storyId,
         attemptId,
         effectKey: c.effectKey,
         tool: c.tool,

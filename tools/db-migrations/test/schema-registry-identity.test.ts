@@ -27,6 +27,8 @@ import * as stories from '../src/registry/stories.js';
 import * as storyPlay from '../src/registry/story-play.js';
 import * as storyPlaySource from '@offscreen/story-play/db';
 import * as storiesSource from '@offscreen/stories/db';
+import * as textVersioning from '../src/registry/text-versioning.js';
+import * as textVersioningSource from '@offscreen/text-versioning/db';
 import * as registry from '../src/registry/index.js';
 import {
   accountRelations as sourceAccountRelations,
@@ -100,7 +102,6 @@ const COLLECTIONS_TABLE_EXPORTS = [
   'collectionOperation',
   'collectionEdition',
   'collectionDocument',
-  'collectionContent',
   'collectionSearchText',
   'collectionSearchChunk',
   'collectionIndexedEdition',
@@ -109,7 +110,6 @@ const COLLECTIONS_TABLE_EXPORTS = [
 ] as const;
 
 const COLLECTIONS_TERMINAL_TABLES = [
-  'public.collection_content',
   'public.collection_document',
   'public.collection_document_version',
   'public.collection_edition',
@@ -127,7 +127,14 @@ const AUTH_RELATION_EXPORTS = [
   'accountRelations',
 ] as const;
 
-const MIGRATION_TERMINAL_TAG = '0025_billing';
+const MIGRATION_TERMINAL_TAG = '0027_text_store_cutover';
+
+const TEXT_VERSIONING_TABLE_EXPORTS = ['textScope', 'storedText'] as const;
+
+const TEXT_VERSIONING_TERMINAL_TABLES = [
+  'public.stored_text',
+  'public.text_scope',
+] as const;
 
 const STORIES_TABLE_EXPORTS = [
   'story',
@@ -156,7 +163,6 @@ const STORY_PLAY_TABLE_EXPORTS = [
   'storyWorkspaceRevision',
   'storyDocumentClass',
   'storyInspectionAudit',
-  'storyText',
 ] as const;
 
 const STORY_PLAY_TERMINAL_TABLES = [
@@ -168,13 +174,12 @@ const STORY_PLAY_TERMINAL_TABLES = [
   'public.story_passage',
   'public.story_setting',
   'public.story_step',
-  'public.story_text',
   'public.story_tool_call',
   'public.story_workspace_revision',
 ] as const;
 
 const MIGRATION_JOURNAL_DIGEST =
-  '00ed14a5281ad5f11c6f8e38bfa5ef85808211cc01ff29829d9edf2eceadc12b';
+  'c22ff8228a4921701fda94a5b8c833d608e11e837d12759f37a25166fe132e8b';
 
 const fixturePath = path.resolve('test/fixtures/schema-baseline.json');
 
@@ -303,6 +308,7 @@ const partitions = [
   collections,
   stories,
   storyPlay,
+  textVersioning,
 ];
 
 test('actual explicit registry and root exports match rolling terminal identity', () => {
@@ -334,6 +340,7 @@ test('duplicate, omitted, unexpected and shadowed table exports are refused', ()
         collections,
         stories,
         storyPlay,
+        textVersioning,
       ],
       registry,
       expected,
@@ -351,6 +358,7 @@ test('duplicate, omitted, unexpected and shadowed table exports are refused', ()
         collections,
         stories,
         storyPlay,
+        textVersioning,
       ],
       withoutRootUser,
       expected,
@@ -551,7 +559,7 @@ test('stories registry partition exposes exactly the five story tables by object
   assert.deepEqual([...qualified].sort(), [...STORIES_TERMINAL_TABLES].sort());
 });
 
-test('story-play registry partition exposes exactly the fifteen story-play tables by object identity', () => {
+test('story-play registry partition exposes exactly the ten story-play tables by object identity', () => {
   const partitionTables = collectTables(storyPlay);
   assert.deepEqual(
     [...partitionTables.keys()].sort(),
@@ -579,6 +587,34 @@ test('story-play registry partition exposes exactly the fifteen story-play table
   );
 });
 
+test('text-versioning registry partition exposes exactly the two store tables by object identity', () => {
+  const partitionTables = collectTables(textVersioning);
+  assert.deepEqual(
+    [...partitionTables.keys()].sort(),
+    [...TEXT_VERSIONING_TABLE_EXPORTS].sort(),
+  );
+  for (const name of TEXT_VERSIONING_TABLE_EXPORTS) {
+    assert.equal(
+      textVersioning[name],
+      textVersioningSource[name],
+      `${name} is not the @offscreen/text-versioning/db object`,
+    );
+    assert.equal(
+      registry[name],
+      textVersioningSource[name],
+      `root ${name} is not the @offscreen/text-versioning/db object`,
+    );
+  }
+  const qualified = [...partitionTables.values()].map((table) => {
+    const cfg = getTableConfig(table);
+    return `${cfg.schema ?? 'public'}.${cfg.name}`;
+  });
+  assert.deepEqual(
+    [...qualified].sort(),
+    [...TEXT_VERSIONING_TERMINAL_TABLES].sort(),
+  );
+});
+
 test('migration journal on this branch is unchanged', () => {
   const journalPath = path.resolve(
     '../../packages/foundation/db/migrations/meta/_journal.json',
@@ -587,7 +623,7 @@ test('migration journal on this branch is unchanged', () => {
   const digest = createHash('sha256').update(journalText).digest('hex');
   assert.equal(digest, MIGRATION_JOURNAL_DIGEST);
   const journal = parseJournal(journalText);
-  assert.equal(journal.length, 26);
+  assert.equal(journal.length, 28);
   assert.equal(journal.at(-1)?.tag, MIGRATION_TERMINAL_TAG);
 });
 

@@ -22,7 +22,7 @@ function fakeTx(selects: Record<string, unknown>[][]) {
     if (text.includes('transaction_isolation')) {
       return [{ level: 'read committed' }];
     }
-    if (text.includes('select distinct c.digest')) {
+    if (text.includes('select distinct c.id as text_id')) {
       return [];
     }
     if (/^insert\b/i.test(text)) {

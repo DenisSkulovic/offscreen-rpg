@@ -66,7 +66,7 @@ const indexedDigests = async (collectionId: string) =>
   new Set(
     (
       await rowsOf<{ digest: string }>(
-        sql`select digest from collection_search_text where collection_id = ${collectionId}`,
+        sql`select t.digest from collection_search_text s join stored_text t on t.scope_id = s.collection_id and t.id = s.text_id where s.collection_id = ${collectionId}`,
       )
     ).map((row) => row.digest),
   );
@@ -282,14 +282,14 @@ test('migration 0005 migrates bodies, pins, shared bodies and chunks of a popula
     );
     assert.equal(
       await count(
-        sql`select count(*) n from collection_content where digest = ${sha(bodies.bs)}`,
+        sql`select count(*) n from stored_text where digest = ${sha(bodies.bs)}`,
       ),
       2,
     );
     for (const id of [alphaCollectionId, charlieCollectionId]) {
       assert.equal(
         await count(
-          sql`select count(*) n from collection_content where collection_id = ${id} and digest = ${sha(bodies.bs)}`,
+          sql`select count(*) n from stored_text where scope_id = ${id} and digest = ${sha(bodies.bs)}`,
         ),
         1,
         'the shared body exists once per collection',
@@ -362,10 +362,10 @@ test('an edit indexes the new digest and prunes the old one', async () => {
   );
   assert.equal(
     await count(
-      sql`select count(*) n from collection_content where collection_id = ${id} and digest = ${digestOf('edit one text')}`,
+      sql`select count(*) n from stored_text where scope_id = ${id} and digest = ${digestOf('edit one text')}`,
     ),
     1,
-    'the pruned text keeps its content row',
+    'the pruned text keeps its stored text',
   );
 });
 
@@ -516,7 +516,7 @@ test('DC-81 a CodecBusyError while indexing an adopted edition rolls back the ca
   const frame = must(
     (
       await rowsOf<{ encoding: string; payload_bytes: number }>(
-        sql`select encoding, octet_length(payload) payload_bytes from collection_content where collection_id = ${id} and digest = ${digestOf(big)}`,
+        sql`select encoding, octet_length(payload) payload_bytes from stored_text where scope_id = ${id} and digest = ${digestOf(big)}`,
       )
     )[0],
   );
@@ -899,9 +899,11 @@ test('DC-52 DC-59 DC-76 indexed, on-demand and working ranking give the same sco
   const admin = new Client({ connectionString: must(fx).superUrl });
   await admin.connect();
   try {
+    // Only a superuser with the store's guard triggers off can damage a stored frame.
+    await admin.query('set session_replication_role = replica');
     await admin.query(
-      `update collection_content set payload = set_byte(payload, 3, get_byte(payload, 3) # 255)
-       where collection_id = $1 and digest = $2`,
+      `update stored_text set payload = set_byte(payload, 3, get_byte(payload, 3) # 255)
+       where scope_id = $1 and digest = $2`,
       [id, sha(body)],
     );
   } finally {

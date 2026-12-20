@@ -2,7 +2,12 @@ import { asc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Executor } from '@offscreen/db';
 import { usageOperation } from '@offscreen/usage/db';
-import { readTexts, type StoredText } from '../content/read.js';
+import {
+  contentState,
+  readTexts,
+  type ContentState,
+  type StoredText,
+} from '../text.js';
 import {
   storyAttempt,
   storyPassage,
@@ -19,7 +24,7 @@ import type { Microusd } from '../schemas/shapes.js';
 import { captureSchema } from '../reads/stored.js';
 import { type DiffLine, lineDiff } from './diff.js';
 
-export type ContentState = 'present' | 'erased' | 'corrupt';
+export type { ContentState };
 
 /** Whether a section of an attempt was recorded; an attempt that has not run has nothing yet. */
 export type Coverage = 'recorded' | 'not applicable';
@@ -78,11 +83,6 @@ const proposalPaths = z.object({
 
 const shown = (text: StoredText | undefined): string =>
   text?.state === 'present' ? text.text : '';
-
-const contentOf = (text: StoredText | undefined): ContentState =>
-  text?.state === 'present' || text?.state === 'erased'
-    ? text.state
-    : 'corrupt';
 
 const toolState = (
   state: string,
@@ -174,7 +174,7 @@ function workspaceOf(
         path: r.path,
         revision: r.revision,
         text: body,
-        content: r.textId === null ? 'present' : contentOf(text),
+        content: r.textId === null ? 'present' : contentState(text),
         diff: lineDiff(before, body),
       };
     });
@@ -222,13 +222,13 @@ function attemptsOf(
           .filter((c) => c.attemptId === attempt.id)
           .map((c) => ({
             input: shown(texts.get(c.inputTextId)),
-            inputContent: contentOf(texts.get(c.inputTextId)),
+            inputContent: contentState(texts.get(c.inputTextId)),
             output:
               c.resultTextId === null ? null : shown(texts.get(c.resultTextId)),
             outputContent:
               c.resultTextId === null
                 ? null
-                : contentOf(texts.get(c.resultTextId)),
+                : contentState(texts.get(c.resultTextId)),
           })),
         toolCalls: records.tools
           .filter((t) => t.attemptId === attempt.id)

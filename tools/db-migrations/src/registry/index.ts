@@ -7,3 +7,4 @@ export * from './collections.js';
 export * from './stories.js';
 export * from './story-play.js';
 export * from './admin.js';
+export * from './text-versioning.js';

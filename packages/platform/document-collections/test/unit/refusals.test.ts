@@ -2,24 +2,10 @@
 // without the store. The transactional flows are in test/integration.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CorruptContentError } from '@offscreen/text-versioning';
-import { requiredPart } from '../../src/content/required.js';
 import {
   decodePathCursor,
   encodePathCursor,
 } from '../../src/editions/path-cursor.js';
-
-test('DC-76 a part a stored chain must hold but does not is an integrity error, never undefined', () => {
-  assert.equal(requiredPart('text', 'row'), 'text');
-  assert.throws(
-    () => {
-      requiredPart(undefined, 'content row is missing');
-    },
-    {
-      name: CorruptContentError.name,
-    },
-  );
-});
 
 test('DC-53 a continuation that is not an object, is foreign or carries a NUL path is refused', () => {
   const view = ['c', 2];

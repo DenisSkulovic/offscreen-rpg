@@ -1,5 +1,10 @@
 import { and, desc, eq, lt } from 'drizzle-orm';
-import { readTexts } from '../content/read.js';
+import {
+  contentState,
+  readTexts,
+  type ContentState,
+  type StoredText,
+} from '../text.js';
 import {
   storyChoice,
   storyPassage,
@@ -11,7 +16,7 @@ import { refuse } from '../commands/shared.js';
 import type { Option } from '../schemas/shapes.js';
 import { captureSchema, optionsSchema, settingsSchema } from './stored.js';
 
-export type ContentState = 'present' | 'erased' | 'corrupt';
+export type { ContentState };
 
 export interface Passage {
   readonly number: number;
@@ -82,7 +87,7 @@ export async function passageOf(tx: Tx, row: PassageRow): Promise<Passage> {
     number: row.number,
     ...(row.title === '' ? {} : { title: row.title }),
     text: text?.state === 'present' ? text.text : '',
-    content: text?.state ?? 'corrupt',
+    content: contentState(text),
     options: optionsSchema.parse(row.options),
     ...(chosen === undefined ? {} : { chosen }),
     provenance: row.provenance === 'authored' ? 'authored' : 'storyteller',
@@ -118,9 +123,7 @@ export async function readPassage(
 
 function summaryOf(
   row: PassageRow,
-  text: Awaited<ReturnType<typeof readTexts>> extends Map<string, infer T>
-    ? T | undefined
-    : never,
+  text: StoredText | undefined,
 ): PassageSummary {
   const preview =
     text?.state === 'present'
