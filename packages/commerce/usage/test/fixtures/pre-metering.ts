@@ -1,4 +1,4 @@
-// Seeds a database migrated to 0024 (before metering) with raw SQL, as the old schema held it, so
+// Seeds a database migrated to 0027 (before metering) with raw SQL, as the old schema held it, so
 // the metering migration can be proved on data. Nothing here calls Usage's functions.
 import { randomUUID } from 'node:crypto';
 import type { Client } from 'pg';

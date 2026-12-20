@@ -1,6 +1,6 @@
 {
-  "id": "ad790518-94d7-48e2-8163-c8231833b822",
-  "prevId": "7f0d1902-cee1-4173-8f9f-6b1cbf50204c",
+  "id": "b687c88f-4278-4546-bbb7-d00f8242c263",
+  "prevId": "49c40e22-0914-4c35-ae02-cea5e923eba7",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4679,6 +4679,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "recovery_examined_at": {
+          "name": "recovery_examined_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {
@@ -4717,13 +4724,13 @@
           "name": "story_attempt_recovery_idx",
           "columns": [
             {
-              "expression": "state",
+              "expression": "recovery_examined_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
-              "expression": "start_deadline",
+              "expression": "id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

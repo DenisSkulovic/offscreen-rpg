@@ -1,4 +1,4 @@
-// The metering migration (0025) on a seeded pre-metering database (USG-66, USG-38, USG-39):
+// The metering migration (0028) on a seeded pre-metering database (USG-66, USG-38, USG-39):
 // each precondition refuses and leaves the database as it was, and a clean database carries
 // costs, flags, settlements and limit history, maps provider and host, and gets meters equal to
 // the old running totals. Needs USAGE_TEST_ADMIN_URL (a disposable PostgreSQL only).
@@ -16,7 +16,7 @@ import { assertReconciled } from '../fixtures/reconcile.js';
 import { rows } from '../fixtures/provisional.js';
 import { show } from '../fixtures/usage.js';
 
-const BEFORE = '0024_entitlements_retire_daily_steps';
+const BEFORE = '0027_text_store_cutover';
 
 /** The PostgreSQL message of a failed migration: the deepest error in its cause chain. */
 function databaseMessage(error: unknown): string {

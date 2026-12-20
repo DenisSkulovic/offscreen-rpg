@@ -53,6 +53,8 @@ Starting symbols: `financeTransaction`, `openOperation`, `authorizeAttempt`, `se
 - **Deferred.** Sliding windows, participant-facing period ends (the read exposes them), finer-grained locking with concurrent live execution, and a budget-management screen.
 - **Live serialization.** USG-50 is binding: one open live operation and one authorized, unsettled live attempt for all accounts, so one unknown live outcome stops all live spending until it is settled or resolved.
 - **Unknown outcome without an effect identity.** An attempt reported `unknown` with no provider effect identity cannot be looked up; an operator resolves it with evidence gathered by hand through `resolveAttempt`.
+- **Tidying owed (built-result review 01, M04, L03, L05).** One helper for the route key (three copies today in `inputs.ts`, `admission.ts`, `reads.ts`); `clockTime` beside admission; file-local types not exported; `scope_key` with `COLLATE "C"` and one owner of its encoding (`meters.ts` `scopeKeyOf` repeats the generated column: a divergence would count a limit as zero); `limits.ts` reads "no current limit" from `undefined !== null`.
+- **Story Play reads a whole operation for one figure.** Development inspection calls `readOperation` (about six queries) per attempt for its settled cost, and `readAttempt` for its mode; a light read would serve both (review M03).
 - **One global lock.** All of Usage's changes serialize on advisory lock `714092631`.
 - **Production roles.** Database roles and grants for production are not selected; the runtime login's limits revoke is the only Usage-specific grant in the shipped migrations.
 

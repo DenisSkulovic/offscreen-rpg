@@ -13,7 +13,7 @@ The Admin usage read and ADW-6 pass with their marks removed; Admin's start-up c
 
 ## Requirements
 
-[Admin](../../../../../packages/domain/admin/REQUIREMENTS.md) "Usage read" and "Credential isolation"; [web admin](../../../../../packages/web/admin/REQUIREMENTS.md) ADW-6.
+[Admin](../../../../../../../packages/domain/admin/REQUIREMENTS.md) "Usage read" and "Credential isolation"; [web admin](../../../../../../../packages/web/admin/REQUIREMENTS.md) ADW-6.
 
 ## Construction record (2026-12-20)
 

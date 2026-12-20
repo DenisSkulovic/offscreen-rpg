@@ -34,7 +34,13 @@ export async function calendarOf(db: Executor, at: string): Promise<Calendar> {
   if (row === undefined) {
     throw new Error('the calendar was not read');
   }
-  const text = (name: string) => row[name] ?? '';
+  const text = (name: string): string => {
+    const value = row[name];
+    if (value === undefined) {
+      throw new Error(`the calendar read has no ${name}`);
+    }
+    return value;
+  };
   return {
     day: text('day'),
     weekStart: text('week_start'),

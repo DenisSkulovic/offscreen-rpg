@@ -219,6 +219,8 @@ export const storyAttempt = pgTable(
     proposal: jsonb('proposal'),
     createdAt: ts('created_at').notNull().defaultNow(),
     updatedAt: ts('updated_at').notNull().defaultNow(),
+    /** When recovery last examined the attempt, or its admission: the pass's order (SP-116), never a deadline. */
+    recoveryExaminedAt: ts('recovery_examined_at').notNull().defaultNow(),
   },
   (t) => [
     foreignKey({
@@ -236,7 +238,7 @@ export const storyAttempt = pgTable(
     uniqueIndex('story_attempt_operation_id_idx').on(t.operationId),
     uniqueIndex('story_attempt_one_non_final_idx').on(t.stepId).where(nonFinal),
     index('story_attempt_recovery_idx')
-      .on(t.state, t.startDeadline)
+      .on(t.recoveryExaminedAt, t.id)
       .where(nonFinal),
     check('story_attempt_state_check', inList('state', ATTEMPT_STATES)),
     check('story_attempt_number_check', sql`number >= 1`),

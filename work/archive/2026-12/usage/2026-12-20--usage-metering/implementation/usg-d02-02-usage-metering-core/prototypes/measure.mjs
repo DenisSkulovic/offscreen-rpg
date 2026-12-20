@@ -17,7 +17,10 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const usageDir = resolve(here, '../../../../../../packages/commerce/usage');
+const usageDir = resolve(
+  here,
+  '../../../../../../../../packages/commerce/usage',
+);
 const require = createRequire(join(usageDir, 'package.json'));
 const { createTestDatabase } = require(
   join(usageDir, 'build/test/fixtures/database.js'),

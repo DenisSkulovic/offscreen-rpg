@@ -32,6 +32,7 @@ import type {
   AttemptEnd,
   Fault,
   Participant,
+  RecoverOptions,
   ScriptedStep,
   ScriptedStoryteller,
 } from './harness.js';
@@ -359,9 +360,7 @@ export function createDriver(env: DriverEnvironment) {
       }
     },
 
-    async recover(engine?: {
-      readonly executionEnded?: boolean | 'unknown';
-    }): Promise<void> {
+    async recover(engine?: RecoverOptions): Promise<void> {
       const entry = await loadRecovery();
       const ended = engine?.executionEnded;
       let answer: 'ended' | 'running' | 'unknown' = 'unknown';
@@ -370,10 +369,21 @@ export function createDriver(env: DriverEnvironment) {
       } else if (ended === false) {
         answer = 'running';
       }
+      const examined = engine?.examined ?? [];
       await entry.recoverAttempts({
         config: env.config,
-        lookupExecution: () => Promise.resolve(answer),
-        startAttempt: env.startAttempt,
+        lookupExecution: ({ attemptId }) => {
+          examined.push(attemptId);
+          return engine?.lookup?.(attemptId) ?? Promise.resolve(answer);
+        },
+        startAttempt: (attemptId) => {
+          examined.push(attemptId);
+          return env.startAttempt(attemptId);
+        },
+        ...(engine?.rows === undefined
+          ? {}
+          : { limits: { rows: engine.rows } }),
+        ...(engine?.signal === undefined ? {} : { signal: engine.signal }),
       });
     },
 

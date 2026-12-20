@@ -15,7 +15,7 @@ SP-202, SP-203 and MOD-38 pass their specification tests from USG-D02-01 with th
 ## Requirements
 
 - **Kind of change:** requirements change, baselined 2026-12-19.
-- **Requirements built to:** [Story Play](../../../../../packages/domain/story-play/REQUIREMENTS.md) SP-202, SP-203 and SP-140 (inspection, unchanged); [Models](../../../../../packages/ai/models/CONTRACT.md) MOD-38; [Usage](../../../../../packages/commerce/usage/REQUIREMENTS.md) USG-9, USG-16 and USG-35 as consumed; the [design](../../PROPOSAL.md).
+- **Requirements built to:** [Story Play](../../../../../../../packages/domain/story-play/REQUIREMENTS.md) SP-202, SP-203 and SP-140 (inspection, unchanged); [Models](../../../../../../../packages/ai/models/CONTRACT.md) MOD-38; [Usage](../../../../../../../packages/commerce/usage/REQUIREMENTS.md) USG-9, USG-16 and USG-35 as consumed; the [design](../../PROPOSAL.md).
 - **Open questions:** none.
 
 ## Scope

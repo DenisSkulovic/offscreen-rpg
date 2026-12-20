@@ -1,6 +1,6 @@
 # USG-49 measurement
 
-Measures [USG-49](../../../../../packages/commerce/usage/REQUIREMENTS.md): opening, reserving, authorizing, settling and closing read and write a bounded number of rows found by key whatever the history; target p95 <= 100 ms at 1,000,000 past operations and 20 changes per second.
+Measures [USG-49](../../../../../../../../packages/commerce/usage/REQUIREMENTS.md): opening, reserving, authorizing, settling and closing read and write a bounded number of rows found by key whatever the history; target p95 <= 100 ms at 1,000,000 past operations and 20 changes per second.
 
 Files: `measure.mjs` (loader driver, reconciliation, timed runs, plans), `load.sql` (set-based synthetic history), `receipts/usg49-1m.json` (the first run, 7f47ccd8e), `receipts/usg49-1m-final.json` (the run of the final code, 6f9be10d9).
 
@@ -9,7 +9,7 @@ Files: `measure.mjs` (loader driver, reconciliation, timed runs, plans), `load.s
 ```text
 cd packages/commerce/usage && pnpm build && rm -rf build && pnpm exec tsc -p tsconfig.test.json
 USAGE_TEST_ADMIN_URL=postgres://postgres:<pw>@127.0.0.1:<port>/postgres \
-  node work/open/usage-metering/implementation/usg-d02-02-usage-metering-core/prototypes/measure.mjs \
+  node work/archive/2026-12/usage/2026-12-20--usage-metering/implementation/usg-d02-02-usage-metering-core/prototypes/measure.mjs \
   --operations 1000000 --receipt <receipt.json>
 ```
 

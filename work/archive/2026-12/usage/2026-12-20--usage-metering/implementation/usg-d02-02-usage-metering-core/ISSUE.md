@@ -15,7 +15,7 @@ Usage's `(not built)` statements (USG-4, 5, 6, 9, 11, 12, 16, 17, 22, 25, 36, 38
 ## Requirements
 
 - **Kind of change:** requirements change, baselined 2026-12-19.
-- **Requirements built to:** [Usage requirements](../../../../../packages/commerce/usage/REQUIREMENTS.md) as baselined at d22bd1c63; [financial integrity](../../../../../docs/system/financial-integrity.md); the [design](../../PROPOSAL.md).
+- **Requirements built to:** [Usage requirements](../../../../../../../packages/commerce/usage/REQUIREMENTS.md) as baselined at d22bd1c63; [financial integrity](../../../../../../../docs/system/financial-integrity.md); the [design](../../PROPOSAL.md).
 - **Open questions:** none; the construction decisions are in the [epic](../EPIC.md#construction-decisions-tech-lead).
 
 ## Scope

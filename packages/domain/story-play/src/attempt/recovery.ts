@@ -1,6 +1,9 @@
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { StoryPlayConfig } from '../commands/shared.js';
-import { storyAttempt } from '../db/tables/progression.js';
+import {
+  NON_FINAL_ATTEMPT_STATES,
+  storyAttempt,
+} from '../db/tables/progression.js';
 import { publishStep } from '../publication/publish-step.js';
 import { failAttempt, holdAttempt } from './close.js';
 import { readAttempt } from './context.js';
@@ -158,20 +161,27 @@ function recoverOne(run: RecoveryRun, row: AttemptRow): Promise<void> {
   return row.proposal === null ? recoverUnsealed(run, row) : Promise.resolve();
 }
 
+/** SP-116: the attempt's turn is taken before it is examined, so an examination that throws still yields. */
+async function markExamined(run: RecoveryRun, row: AttemptRow) {
+  await run.config.db
+    .update(storyAttempt)
+    .set({ recoveryExaminedAt: sql`now()` })
+    .where(eq(storyAttempt.id, row.id));
+}
+
 /**
- * One bounded recovery pass (SP-110): the oldest non-final attempts first, up to the row limit.
- * Each row is its own unit: one that throws does not stop the others, and its error is raised
- * after the pass. Recovery never sends, regenerates or retries a model call.
+ * One bounded recovery pass (SP-110): the non-final attempts recovery examined least recently
+ * first, up to the row limit (SP-116). Each row is its own unit: one that throws does not stop
+ * the others, and its error is raised after the pass. Recovery never sends, regenerates or
+ * retries a model call.
  */
 export async function recoverAttempts(run: RecoveryRun): Promise<void> {
   const rows = run.limits?.rows ?? DEFAULT_RECOVERY_LIMITS.rows;
   const batch = await run.config.db
     .select()
     .from(storyAttempt)
-    .where(
-      inArray(storyAttempt.state, ['admitted', 'running', 'sealed', 'held']),
-    )
-    .orderBy(asc(storyAttempt.createdAt))
+    .where(inArray(storyAttempt.state, NON_FINAL_ATTEMPT_STATES))
+    .orderBy(asc(storyAttempt.recoveryExaminedAt), asc(storyAttempt.id))
     .limit(rows);
   const errors: unknown[] = [];
   for (const row of batch) {
@@ -179,6 +189,7 @@ export async function recoverAttempts(run: RecoveryRun): Promise<void> {
       break;
     }
     try {
+      await markExamined(run, row);
       await recoverOne(run, row);
     } catch (error) {
       errors.push(error);
