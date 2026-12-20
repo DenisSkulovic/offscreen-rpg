@@ -152,8 +152,7 @@ export type AdminAccounts = z.infer<typeof adminAccountsSchema>;
 
 /* ---------- GET /api/admin/accounts/:userId/usage ---------- */
 
-const MODES = ['scripted', 'live'] as const;
-export const modeSchema = z.enum(MODES);
+export const modeSchema = z.enum(['scripted', 'live']);
 export type Mode = z.infer<typeof modeSchema>;
 
 /* A part of a Usage scope: a source, a supplier or a model name; an absent part covers all. */
