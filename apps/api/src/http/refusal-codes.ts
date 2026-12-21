@@ -33,8 +33,6 @@ export const REFUSAL_STATUS = {
   not_retryable: 409,
   outcome_uncertain: 409,
   profile_unavailable: 422,
-  experience_unavailable: 422,
-  customization_not_offered: 422,
   mode_unavailable: 422,
   inspection_unavailable: 422,
   not_offered: 422,

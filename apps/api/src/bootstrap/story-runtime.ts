@@ -87,7 +87,6 @@ export async function createStoryRuntime(
   const storyPlay = createStoryPlay(
     composeStoryPlayConfig({
       db,
-      release,
       deployment: deployment === 'development-poc' ? 'development' : 'release',
       routes: config.writerRoutes,
       changes,

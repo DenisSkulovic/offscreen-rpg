@@ -2,17 +2,9 @@ import { Controller, Get, Inject, Query, Req, UseGuards } from '@nestjs/common';
 import type { StarterRelease } from '@offscreen/content-packages';
 import type { Database } from '@offscreen/db';
 import {
-  catalogueExperiencesSchema,
   catalogueProfilesSchema,
   catalogueTemplatesSchema,
-  creativeOptionsSchema,
 } from '@offscreen/story-play/schemas';
-import {
-  CREATIVE_SETTINGS_LIMITS,
-  INVENTION_DOMAINS,
-  INVENTION_LEVELS,
-  INVENTION_PRESETS,
-} from '@offscreen/stories/schemas';
 import { defaultProfile, listSelectableProfiles } from '@offscreen/storyteller';
 import { z } from 'zod';
 import { DATABASE } from '../../database-token.js';
@@ -59,16 +51,6 @@ export class CatalogueController {
     });
   }
 
-  @Get('creative-settings/options')
-  options() {
-    return creativeOptionsSchema.parse({
-      presets: INVENTION_PRESETS,
-      domains: INVENTION_DOMAINS,
-      levels: INVENTION_LEVELS,
-      limits: CREATIVE_SETTINGS_LIMITS,
-    });
-  }
-
   @Get('starter/templates')
   templates() {
     return catalogueTemplatesSchema.parse({
@@ -82,13 +64,6 @@ export class CatalogueController {
           summary,
           text: this.starter().getTemplate(key)?.text,
         })),
-    });
-  }
-
-  @Get('starter/experiences')
-  experiences() {
-    return catalogueExperiencesSchema.parse({
-      items: this.starter().listExperiences(),
     });
   }
 
