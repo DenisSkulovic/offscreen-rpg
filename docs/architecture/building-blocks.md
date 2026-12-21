@@ -48,7 +48,7 @@ Every package lives at `packages/<family>/<leaf>/` with a unique `@offscreen/<na
 
 | Family | Holds |
 | --- | --- |
-| `domain` | Product capabilities: stories, story play, the Storyteller's profiles, prepared content, administration |
+| `domain` | Product capabilities: stories, story play, the Storyteller's profiles, starter content, administration |
 | `platform` | Product-agnostic capabilities with their own state: authentication, document collections |
 | `ai` | Agent execution and guarded model inference |
 | `commerce` | Spending custody and account features |
@@ -93,7 +93,7 @@ Arrows point from a package to the packages it depends on. Dependencies on `foun
 | [story-play](../../packages/domain/story-play/README.md) | Domain package | TypeScript, Drizzle, Temporal workflows, Mastra | Starting and continuing a story: commands and consent, the Storyteller's writing execution, private working changes, publication of passages and story history. Depends on db, text-versioning. |
 | [stories](../../packages/domain/stories/README.md) | Domain package | TypeScript, Drizzle | A story's identity, ownership and configuration, and its Library collection. Depends on db. |
 | [storyteller](../../packages/domain/storyteller/README.md) | Domain package | TypeScript, Drizzle, Mastra | Storyteller profiles and the writing skills they pin: revisions, sharing, built-in publication. Depends on db. |
-| [content-packages](../../packages/domain/content-packages/README.md) | Domain package | TypeScript | Turns the reviewed starter release (prompt templates, prepared experiences) into validated values. Stores nothing. |
+| [content-packages](../../packages/domain/content-packages/README.md) | Domain package | TypeScript | Turns the reviewed starter release (prompt templates) into validated values. Stores nothing. |
 | [admin](../../packages/domain/admin/README.md) | Domain package | TypeScript, Drizzle | Operator administration: which operator may see or change which account, with its audit. Depends on db. |
 | [document-collections](../../packages/platform/document-collections/README.md) | Platform package | TypeScript, Drizzle | Versioned document collections: stable identities, immutable versions and editions, collaboration, search and exact reads. Knows nothing of stories. Depends on db, text-versioning. |
 | [authn](../../packages/platform/authn/README.md) | Platform package | Better Auth, Drizzle | Sign-in through GitHub and database-backed cookie sessions. |
