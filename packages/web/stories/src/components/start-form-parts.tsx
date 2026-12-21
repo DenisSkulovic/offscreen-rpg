@@ -20,7 +20,6 @@ const REFUSALS = new Map<string, string>([
     'profile_unavailable',
     'That Storyteller is unavailable; choose another or none.',
   ],
-  ['experience_unavailable', 'That prepared story is no longer offered.'],
   ['invalid_input', 'Your Story Prompt or choices could not be accepted.'],
 ]);
 

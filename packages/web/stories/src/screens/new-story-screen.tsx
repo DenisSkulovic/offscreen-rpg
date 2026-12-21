@@ -3,16 +3,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { StartInput } from '@offscreen/story-play/schemas';
-import { CustomizePanel, type Preset } from '../components/customize-panel';
-import { ExperienceAdjustments } from '../components/experience-adjustments';
-import { PreparedList } from '../components/prepared-list';
-import { PremiseField } from '../components/premise-field';
+import { PremiseField, PREMISE_LIMIT } from '../components/premise-field';
 import {
   ReferencePicker,
   type ChosenReference,
 } from '../components/reference-picker';
-import { startSource } from '../components/start-source';
-import { useExperienceChoice } from '../components/use-experience-choice';
 import {
   DeveloperOption,
   StartControl,
@@ -24,7 +19,6 @@ import {
 import { TemplateSelect } from '../components/template-select';
 import {
   devCapabilitiesOptions,
-  experiencesOptions,
   profilesOptions,
   startOfferOptions,
   templatesOptions,
@@ -41,35 +35,21 @@ export function NewStoryScreen({
   const profiles = useQuery(profilesOptions(ownerTag));
   const offer = useQuery(startOfferOptions(ownerTag, requestedExecutionMode));
   const templates = useQuery(templatesOptions(ownerTag));
-  const experiences = useQuery(experiencesOptions(ownerTag));
   const capabilities = useQuery(devCapabilitiesOptions(ownerTag));
   const start = useStart({ ownerTag });
 
   const [premise, setPremise] = useState('');
   const [templateKey, setTemplateKey] = useState('');
   const [profileId, setProfileId] = useState('');
-  const [preset, setPreset] = useState<Preset>('open-world');
-  const choice = useExperienceChoice(experiences.data?.items);
-  const { experience, adjusted, writing } = choice;
   const [references, setReferences] = useState<ChosenReference[]>([]);
   const [inspect, setInspect] = useState(false);
   const canInspect = capabilities.data?.inspect === true;
 
   const chosen = profiles.data?.items.find((p) => p.profileId === profileId);
-  const shownProfile =
-    chosen ??
-    profiles.data?.items.find(
-      (p) => p.profileId === profiles.data.default?.profileId,
-    );
-  const source = startSource({
-    experience,
-    premise,
-    references,
-    profile: chosen && { id: chosen.profileId, revision: chosen.headRevision },
-    preset,
-    adjusted,
-    writing,
-  });
+  const prompt =
+    premise.trim().length > 0 && premise.length <= PREMISE_LIMIT
+      ? premise
+      : null;
   // A refusal's maximum is the newest the server reported; else the offer read before the click.
   const refusedMaximum =
     typeof start.outcome === 'object' && start.outcome !== null
@@ -86,11 +66,22 @@ export function NewStoryScreen({
         className="space-y-6"
         onSubmit={(event) => {
           event.preventDefault();
-          if (source && maximum !== null) {
+          if (prompt !== null && maximum !== null) {
             start.start({
               mode: requestedExecutionMode,
               maximum,
-              source,
+              prompt,
+              ...(chosen
+                ? {
+                    profile: {
+                      id: chosen.profileId,
+                      revision: chosen.headRevision,
+                    },
+                  }
+                : {}),
+              ...(references.length > 0
+                ? { references: references.map((r) => r.collectionId) }
+                : {}),
               ...(canInspect && inspect ? { inspect: true as const } : {}),
             });
           }
@@ -99,51 +90,28 @@ export function NewStoryScreen({
         <h2 id="new-story-title" className="sr-only">
           Begin a story
         </h2>
-        <PreparedList
-          experiences={experiences.data?.items ?? []}
-          value={choice.key}
-          onChange={choice.pick}
+        <PremiseField value={premise} onChange={setPremise} />
+        <TemplateSelect
+          templates={templates.data?.items ?? []}
+          value={templateKey}
+          onSelect={(next) => {
+            setTemplateKey(next?.key ?? '');
+            if (next?.text !== undefined) {
+              setPremise(next.text);
+            }
+          }}
         />
-        {experience ? (
-          <ExperienceAdjustments
-            experience={experience}
-            chosen={adjusted}
-            onChange={choice.setAdjusted}
-            writing={writing}
-            onWriting={choice.setWriting}
-          />
-        ) : null}
-        {experience ? null : (
-          <>
-            <PremiseField value={premise} onChange={setPremise} />
-            <TemplateSelect
-              templates={templates.data?.items ?? []}
-              value={templateKey}
-              onSelect={(next) => {
-                setTemplateKey(next?.key ?? '');
-                if (next?.text !== undefined) {
-                  setPremise(next.text);
-                }
-              }}
-            />
-            <StorytellerField
-              profiles={profiles.data}
-              failed={profiles.isError}
-              value={profileId}
-              onChange={setProfileId}
-            />
-            <CustomizePanel
-              preset={preset}
-              onPreset={setPreset}
-              defaults={shownProfile?.creativeDefaults}
-            />
-            <ReferencePicker
-              ownerTag={ownerTag}
-              value={references}
-              onChange={setReferences}
-            />
-          </>
-        )}
+        <StorytellerField
+          profiles={profiles.data}
+          failed={profiles.isError}
+          value={profileId}
+          onChange={setProfileId}
+        />
+        <ReferencePicker
+          ownerTag={ownerTag}
+          value={references}
+          onChange={setReferences}
+        />
         {canInspect ? (
           <DeveloperOption
             id="inspect"
@@ -161,10 +129,10 @@ export function NewStoryScreen({
         {offer.data?.blocked ? <p>{blockedText(offer.data.blocked)}</p> : null}
         <StartProblems outcome={start.outcome} unreadable={start.unreadable} />
         <StartControl
-          label={experience ? 'Play' : 'Begin'}
+          label="Begin"
           sending={start.sending}
           blocked={start.blocked}
-          disabled={source === null || maximum === null}
+          disabled={prompt === null || maximum === null}
         />
       </form>
     </main>

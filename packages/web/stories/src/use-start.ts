@@ -98,8 +98,6 @@ const PRE_ADMISSION_STATUS: ReadonlyMap<string, number> = new Map([
   ['not_found', 404],
   ['maximum_changed', 409],
   ['profile_unavailable', 422],
-  ['experience_unavailable', 422],
-  ['customization_not_offered', 422],
   ['mode_unavailable', 422],
   ['inspection_unavailable', 422],
   ['not_offered', 422],

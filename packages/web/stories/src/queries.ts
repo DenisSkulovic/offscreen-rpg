@@ -1,7 +1,6 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import { collectionPageSchema } from '@offscreen/document-collections/schemas';
 import {
-  catalogueExperiencesSchema,
   catalogueProfilesSchema,
   catalogueTemplatesSchema,
 } from '@offscreen/story-play/schemas';
@@ -142,12 +141,6 @@ export const templatesOptions = (ownerTag: string) =>
     ownerTag,
     '/api/starter/templates',
     catalogueTemplatesSchema,
-  );
-export const experiencesOptions = (ownerTag: string) =>
-  catalogueOptions(
-    ownerTag,
-    '/api/starter/experiences',
-    catalogueExperiencesSchema,
   );
 
 export type ReferenceScope = 'mine' | 'shared';
