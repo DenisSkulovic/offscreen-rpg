@@ -21,7 +21,6 @@ import {
   startAttemptWith,
   startIllustrationWith,
 } from '@offscreen/story-play/worker';
-import { readStarterRelease } from '@offscreen/content-packages';
 import { createDataConverter } from '@offscreen/temporal-payloads';
 import { Client, Connection } from '@temporalio/client';
 import { ConfigurationError, type WorkerConfig } from '../config/env.schema.js';
@@ -212,9 +211,6 @@ export async function createStoryPlayRole(
 ) {
   const databaseConfig = databaseSettings();
   const invokers = invokersFor(await transportsFor(config), config);
-  const release = await readStarterRelease(
-    required(config.STARTER_CONTENT_DIR, 'STARTER_CONTENT_DIR'),
-  );
   const objects = createObjectStorage(config.objectStorage);
   const dataConverter = createDataConverter({
     keyRing: config.PAYLOAD_CODEC_KEYS,
@@ -241,7 +237,6 @@ export async function createStoryPlayRole(
   const start = startAttemptWith(client, config.TEMPORAL_TASK_QUEUE);
   const storyPlay = composeStoryPlayConfig({
     db: database.db,
-    release,
     deployment:
       config.OFFSCREEN_DEPLOYMENT === 'development-poc'
         ? 'development'

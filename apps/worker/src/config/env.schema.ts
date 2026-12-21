@@ -87,7 +87,6 @@ const schema = z
         }
       }),
     ),
-    STARTER_CONTENT_DIR: text,
     MODELS_API_KEY: text.optional(),
     MODELS_SCRIPT_MODULE: text.optional(),
     WORKER_ACTIVITY_SLOTS: integer(20, 1, 500),

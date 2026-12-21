@@ -679,7 +679,6 @@ function playWorker(root) {
     WORKER_BUILD_ID: BUILD_ID,
     HEALTH_HOST: '127.0.0.1',
     HEALTH_PORT: play.WORKER_HEALTH_PORT,
-    STARTER_CONTENT_DIR: join(realpathSync(root), 'content/starter'),
   };
   if (writerRoutes.scripted) {
     worker.MODELS_SCRIPT_MODULE = join(
