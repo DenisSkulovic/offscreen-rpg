@@ -10,7 +10,7 @@ The harness gives every coding agent, in every supported client, the repository'
 
 **Entry.** Constrained by the [AGENTS.md open format](https://agents.md/).
 
-- **AH-1** Root `AGENTS.md` is the only instruction file every session loads. It states the requirements law, the goal, the construction rules, decision rights, the safety limits and a routing table from task to file.
+- **AH-1** Root `AGENTS.md` is the only instruction file every session loads. It states the requirements law, test-driven development as the only way any change is built (under a heading of that name, linking the [test-driven development rule](rules/test-driven-development.md)), the goal, the construction rules, decision rights, the safety limits and a routing table from task to file.
 - **AH-2** Every supported client receives `AGENTS.md` at session start: `CLAUDE.md` imports it with `@AGENTS.md`, `.github/copilot-instructions.md` links it, Cursor and Codex read it natively, and `CHATGPT.md` instructs loading it.
 - **AH-3** Every file under `.agents/` can be reached by following relative links from `AGENTS.md`.
 - **AH-4** Every relative link in a harness file resolves to an existing file, and every heading anchor in such a link resolves to a heading of that file.
