@@ -64,7 +64,7 @@ describe('Now', () => {
     vi.unstubAllGlobals();
   });
 
-  it('SPW-1 SPW-2 SPW-5 shows the passage as text and each option once with the reported maximum', async () => {
+  it('SPW-1 SPW-2 SPW-5 shows the passage as text and each option once, with no amount', async () => {
     setup();
     renderNow();
     expect(
@@ -73,10 +73,10 @@ describe('Now', () => {
     expect(
       screen.getAllByRole('button', { name: 'Open the door' }),
     ).toHaveLength(1);
-    expect(screen.getAllByText(/Draws at most US\$0\.012 /)).toHaveLength(2);
+    expect(document.body.textContent).not.toMatch(/\$/);
   });
 
-  it('SPW-5 SPW-8 SPW-9 records the choice, then sends it once with the shown maximum', async () => {
+  it('SPW-5 SPW-8 SPW-9 records the choice, then sends it once with the reported maximum', async () => {
     setup();
     const sent = choiceHandler(accepted);
     renderNow();
@@ -110,14 +110,15 @@ describe('Now', () => {
     spy.mockRestore();
   });
 
-  it('SPW-7 SPW-13 shows the new maximum on maximum_changed, clears the record and starts nothing', async () => {
+  it('SPW-5 SPW-7 SPW-13 says something changed on maximum_changed, with no amount, clears the record and starts nothing', async () => {
     setup();
     choiceHandler(() => problem(409, 'maximum_changed', { maximum: '20000' }));
     renderNow();
     await choose();
     expect(
-      await screen.findByText(/nothing was admitted. It is now US\$0\.02/),
+      await screen.findByText(/Something changed, so nothing was started/),
     ).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/\$/);
     expect(window.sessionStorage.getItem(POINTER)).toBeNull();
   });
 

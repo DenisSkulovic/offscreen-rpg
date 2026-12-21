@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blockedText, formatMicrousd, stepText } from '../src/story-text';
+import { blockedText, noticeText, stepText } from '../src/story-text';
 
 describe('story text', () => {
   it('SPW-25 says only the activity the server reports', () => {
@@ -17,8 +17,13 @@ describe('story text', () => {
     expect(blockedText(undefined)).toBe('');
   });
 
-  it('SPW-5 shows a maximum exactly, never rounded down', () => {
-    expect(formatMicrousd('12345')).toBe('US$0.012345');
-    expect(formatMicrousd('1500000')).toBe('US$1.50');
+  it('SPW-5 a changed maximum is explained without an amount', () => {
+    const text = noticeText({ code: 'maximumChanged', maximum: '20000' });
+    expect(text).toBe(
+      'Something changed, so nothing was started. Choose again.',
+    );
+    expect(noticeText({ code: 'maximumChanged' }, 'Ask again')).toBe(
+      'Something changed, so nothing was started. Ask again.',
+    );
   });
 });

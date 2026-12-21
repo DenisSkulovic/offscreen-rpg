@@ -61,7 +61,7 @@ These stay distinct, each with its own wording:
 
 ### Illustrations
 
-- A participant who can steer the story may ask for an illustration of any published passage. The request shows its maximum cost first, like a choice, and is refused for the same reasons a step is (allowance used up, writing not available); it does not count as one of the day's steps.
+- A participant who can steer the story may ask for an illustration of any published passage. The request is refused for the same reasons a step is (allowance used up, writing not available); it does not count as one of the day's steps.
 - A passage has at most one illustration. Asking again while one is pending or shown shows that one; asking again is offered only after the earlier request failed.
 - While an illustration is being made, the passage shows a quiet **Illustration pending** state; when it fails, a quiet **Illustration unavailable** state with the option to ask again. Neither replaces, moves or covers the passage text or the options, and neither is announced as a story event.
 - The participant's allowance bears an illustration only when it is shown. A failed illustration costs the participant nothing ([charges and spending](../policies/charges-and-spending.md#invariants)).

@@ -10,7 +10,7 @@ import {
   postIllustration,
 } from '../illustration-request';
 import { storyKeys } from '../queries';
-import { formatMicrousd, noticeText } from '../story-text';
+import { noticeText } from '../story-text';
 import { refusalNotice } from '../use-command';
 
 interface Where {
@@ -27,9 +27,6 @@ export interface IllustrationProps {
   illustration: Passage['illustration'];
   disabled: boolean;
 }
-
-const asking = (maximum: string) =>
-  `Draws at most ${formatMicrousd(maximum)} from your sponsored allowance.`;
 
 /** Why the request was refused, in the wording of a refused choice (SPW-47). */
 function refusalText(error: unknown): string {
@@ -80,7 +77,7 @@ export function Illustration({
   ) : null;
 }
 
-/** Asking, with the maximum shown first like a choice; asking again is offered after a failure. */
+/** Asking sends the reported maximum, never shown (SPW-47); asking again is offered after a failure. */
 function Offer({
   storyId,
   ownerTag,
@@ -127,7 +124,6 @@ function Offer({
             ? 'Ask for the illustration again'
             : 'Illustrate this passage'}
         </Button>
-        <span className="text-muted-foreground text-xs">{asking(maximum)}</span>
       </div>
       {request.isError && (
         <Alert>

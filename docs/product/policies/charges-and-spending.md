@@ -4,7 +4,7 @@
 
 ## Purpose
 
-The Storyteller's work costs real money. Participants and the makers must be able to trust that spending stays within what was agreed, is never doubled, and is never hidden.
+The Storyteller's work costs real money. Participants and the makers must be able to trust that spending stays within each account's allowance and limits and is never doubled.
 
 ## Required behavior
 
@@ -24,7 +24,8 @@ The Storyteller's work costs real money. Participants and the makers must be abl
 
 - Paying for Storyhand is [membership and payments](membership-and-payments.md). In its first increment a membership adds nothing to an allowance or a limit; a payment never raises a limit by itself.
 
-- No paid step asks for a separate cost confirmation. Choosing an option, reading on, starting a story or retrying is itself the participant's agreement, within their allowance and limit, and what is known of the step's maximum cost is shown with the control that takes it.
+- No paid step asks for a separate cost confirmation. Choosing an option, reading on, starting a story or retrying is itself the participant's agreement, within their allowance and limit.
+- Participant screens never show money amounts: no price, maximum or remaining allowance beside a story, a choice, a start or an illustration. Amounts are for operators ([operator accounts and spending](../experience/operator-accounts-and-spending.md)) and developer inspection.
 
 ## Invariants
 

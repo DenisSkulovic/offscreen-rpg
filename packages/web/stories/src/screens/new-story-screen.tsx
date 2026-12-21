@@ -162,8 +162,6 @@ export function NewStoryScreen({
         <StartProblems outcome={start.outcome} unreadable={start.unreadable} />
         <StartControl
           label={experience ? 'Play' : 'Begin'}
-          maximum={maximum}
-          scripted={requestedExecutionMode === 'scripted'}
           sending={start.sending}
           blocked={start.blocked}
           disabled={source === null || maximum === null}

@@ -4,7 +4,6 @@ import type {
   CatalogueProfiles,
   StartOffer,
 } from '@offscreen/story-play/schemas';
-import { formatMicrousd, maximumText } from './money';
 import { ProfileSelect } from './profile-select';
 import { TEXT_LINK } from './link-styles';
 import type { StartOutcome, useStart } from '../use-start';
@@ -25,11 +24,9 @@ const REFUSALS = new Map<string, string>([
   ['invalid_input', 'Your Story Prompt or choices could not be accepted.'],
 ]);
 
-function refusalText(refused: string, maximum: string | undefined): string {
+function refusalText(refused: string): string {
   if (refused === 'maximum_changed') {
-    return maximum
-      ? `The most this may draw changed to ${formatMicrousd(maximum)}. Nothing was started; start again to agree.`
-      : 'The most this may draw changed. Nothing was started.';
+    return 'Something changed, so nothing was started. Begin again.';
   }
   return (
     REFUSALS.get(refused) ?? 'This could not be started. Nothing was started.'
@@ -45,7 +42,7 @@ function problemText(outcome: StartOutcome | null): string | null {
     return 'The server has no record of that start yet. It may still arrive, or it may never have arrived.';
   }
   if (typeof outcome === 'object' && outcome !== null) {
-    return refusalText(outcome.refused, outcome.maximum);
+    return refusalText(outcome.refused);
   }
   return null;
 }
@@ -97,39 +94,29 @@ export function UnresolvedStart({
   );
 }
 
-/** The start control with the maximum the server last reported beside it, in a polite region. */
+/** The start control; its polite region says when the start is being sent. No amount is shown (STW-34). */
 export function StartControl({
   label,
-  maximum,
-  scripted,
   sending,
   blocked,
   disabled,
 }: Readonly<{
   label: string;
-  /** Only what the server reported; absent until it has. */
-  maximum: string | null;
-  scripted: boolean;
   sending: boolean;
   blocked: boolean;
   disabled: boolean;
 }>) {
-  let text = '';
-  if (sending) {
-    text = 'Starting your story.';
-  } else if (maximum !== null) {
-    text = maximumText(maximum, scripted);
-  }
+  const text = sending ? 'Starting your story.' : '';
   return (
     <div className="flex flex-wrap items-center gap-3">
       <Button
         type="submit"
-        aria-describedby="start-cost"
+        aria-describedby="start-status"
         disabled={disabled || sending || blocked}
       >
         {label}
       </Button>
-      <p id="start-cost" role="status" className="text-sm">
+      <p id="start-status" role="status" className="text-sm">
         {text}
       </p>
     </div>

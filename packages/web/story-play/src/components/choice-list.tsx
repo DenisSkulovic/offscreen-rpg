@@ -28,7 +28,6 @@ export function ChoiceList({ view, command }: ChoiceListProps) {
           {open ? (
             <PaidButton
               label={option.label}
-              maximum={next.maximum}
               disabled={command.blocked}
               onSend={() => {
                 command.send({

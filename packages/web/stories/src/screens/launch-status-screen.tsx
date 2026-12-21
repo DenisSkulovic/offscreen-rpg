@@ -106,7 +106,7 @@ function RetryOpening({
       {refused ? (
         <p role="alert">
           {refused.code === 'maximum_changed'
-            ? 'The most this may draw changed. Check the status and retry again.'
+            ? 'Something changed, so nothing was started. Retry the opening again.'
             : 'The retry was refused. Nothing was started.'}
         </p>
       ) : null}

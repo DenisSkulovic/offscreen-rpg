@@ -90,17 +90,17 @@ describe('Illustrations', () => {
     expect(screen.queryByRole('button', { name: /llustrat/ })).toBeNull();
   });
 
-  it('SPW-47 shows a failed illustration with its maximum and a way to ask again', async () => {
+  it('SPW-47 shows a failed illustration with a way to ask again and no amount', async () => {
     serve(withIllustration({ state: 'failed', maximum: '40000' }));
     renderNow();
     expect(await screen.findByText('Illustration unavailable')).toBeVisible();
     expect(
       screen.getByRole('button', { name: 'Ask for the illustration again' }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Draws at most US\$0\.04 /)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/\$/);
   });
 
-  it('SPW-45 SPW-47 offers an illustration with its maximum and sends that maximum once, then reads the story again', async () => {
+  it('SPW-45 SPW-47 offers an illustration without an amount and sends the reported maximum once, then reads the story again', async () => {
     let current = withIllustration({ state: 'none', maximum: '40000' });
     server.use(http.get(API, () => HttpResponse.json(view(current))));
     const sent: unknown[] = [];
@@ -118,7 +118,7 @@ describe('Illustrations', () => {
     const button = await screen.findByRole('button', {
       name: 'Illustrate this passage',
     });
-    expect(screen.getByText(/Draws at most US\$0\.04 /)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/\$/);
     await waitFor(() => expect(button).toBeEnabled());
     await userEvent.click(button);
     expect(await screen.findByText('Illustration pending')).toBeVisible();
@@ -139,7 +139,7 @@ describe('Illustrations', () => {
     await waitFor(() => expect(button).toBeEnabled());
     await userEvent.click(button);
     expect(
-      await screen.findByText(/nothing was admitted. It is now US\$0\.05/),
+      await screen.findByText(/Something changed, so nothing was started/),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Illustrate this passage' }),
@@ -182,7 +182,7 @@ describe('Illustrations', () => {
     const button = await screen.findByRole('button', {
       name: 'Illustrate this passage',
     });
-    expect(screen.getByText(/Draws at most US\$0\.04 /)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/\$/);
     await waitFor(() => expect(button).toBeEnabled());
     await userEvent.click(button);
     expect(await screen.findByText('Illustration pending')).toBeVisible();

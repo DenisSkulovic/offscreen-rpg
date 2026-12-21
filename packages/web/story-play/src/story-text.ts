@@ -1,13 +1,6 @@
 import type { Command, CommandNotice, NoticeCode } from './use-command';
 import type { StepState, StoryView } from '@offscreen/story-play/schemas';
 
-/** An exact decimal rendering of micro-USD: a maximum is never rounded down. */
-export function formatMicrousd(microusd: string): string {
-  const digits = microusd.padStart(7, '0');
-  const fraction = digits.slice(-6).replace(/0+$/, '').padEnd(2, '0');
-  return `US$${digits.slice(0, -6)}.${fraction}`;
-}
-
 const ACTIVITY_TEXT = {
   orienting: 'The Storyteller is getting oriented.',
   researching: 'The Storyteller is researching.',
@@ -65,14 +58,13 @@ const NOTICE_TEXT: Record<NoticeCode, string> = {
     'It is not yet known whether your request was received. Do not repeat it; check again.',
 };
 
-/** The notice's wording, with only the maximum the server sent; `again` names what the participant does to agree. */
+/** The notice's wording, never with an amount (SPW-5); `again` names what the participant does next. */
 export function noticeText(
-  { code, maximum }: CommandNotice,
+  { code }: CommandNotice,
   again = 'Choose again',
 ): string {
   if (code === 'maximumChanged') {
-    const now = maximum ? ` It is now ${formatMicrousd(maximum)}.` : '';
-    return `The maximum changed, so nothing was admitted.${now} ${again} to agree to it.`;
+    return `Something changed, so nothing was started. ${again}.`;
   }
   return NOTICE_TEXT[code];
 }

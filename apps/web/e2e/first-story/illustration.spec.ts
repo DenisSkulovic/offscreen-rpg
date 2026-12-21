@@ -33,7 +33,7 @@ test('a passage is illustrated while the story stays readable and playable', asy
 
   const offer = page.getByRole('button', { name: 'Illustrate this passage' });
   await expect(offer).toBeVisible();
-  await expect(page.getByText(/^Draws at most US\$0\.04 /)).toBeVisible();
+  await expect(page.getByText(/\$/)).toHaveCount(0);
   await offer.click();
 
   await expect(page.getByText('Illustration pending')).toBeVisible();

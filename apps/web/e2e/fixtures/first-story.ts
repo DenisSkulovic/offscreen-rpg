@@ -24,9 +24,12 @@ export const startButton = (page: Page) =>
 export const openLink = (page: Page) =>
   page.getByRole('link', { name: 'Open', exact: true });
 
-/** The maximum a start may draw is shown beside its control once the server has reported it. */
-async function showCost(page: Page): Promise<void> {
-  await expect(page.getByText(/^Up to \$/)).toBeVisible();
+/** The start control is enabled once the server has reported the start offer; no amount is shown (STW-34). */
+async function offerReady(page: Page): Promise<void> {
+  await expect(
+    page.getByRole('button', { name: /^(Begin|Play)$/ }),
+  ).toBeEnabled();
+  await expect(page.getByText(/\$/)).toHaveCount(0);
 }
 
 export async function writePrompt(
@@ -36,7 +39,7 @@ export async function writePrompt(
 ): Promise<void> {
   await page.goto(newStoryPath(scripted));
   await premiseBox(page).fill(prompt);
-  await showCost(page);
+  await offerReady(page);
 }
 
 export async function choosePrepared(
@@ -45,7 +48,7 @@ export async function choosePrepared(
 ): Promise<void> {
   await page.goto(newStoryPath(scripted));
   await page.getByRole('radio', { name: /The Bell Beneath the Tide/ }).check();
-  await showCost(page);
+  await offerReady(page);
 }
 
 /** The prepared experience's opening passage carries its title (SPW-1, SP-61). */

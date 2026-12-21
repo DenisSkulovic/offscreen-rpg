@@ -129,7 +129,7 @@ describe('Beginning a story', () => {
     expect(stored()).toBeNull();
   });
 
-  it('STW-34 shows the offered maximum before the click and sends it as the agreement, with no cost step', async () => {
+  it('STW-34 shows no amount and sends the offered maximum with the start, with no cost step', async () => {
     server.use(
       http.post('*/api/stories', async ({ request }) => {
         posts.push(await request.json());
@@ -137,7 +137,7 @@ describe('Beginning a story', () => {
       }),
     );
     const user = await typed();
-    expect(await screen.findByText(/Up to \$1\.50/)).toBeVisible();
+    expect(document.body.textContent).not.toMatch(/\$/);
     await user.click(begin());
     await waitFor(() => {
       expect(push).toHaveBeenCalled();
@@ -145,7 +145,7 @@ describe('Beginning a story', () => {
     expect(posts[0]).toMatchObject({ maximum: '1500000' });
   });
 
-  it('STW-34 a maximum_changed refusal shows the new maximum and starts nothing; the next click agrees to it', async () => {
+  it('STW-34 a maximum_changed refusal says something changed without an amount and starts nothing; the next Begin sends the new maximum', async () => {
     server.use(
       http.post('*/api/stories', async ({ request }) => {
         const body = startInputSchema.parse(await request.json());
@@ -157,8 +157,10 @@ describe('Beginning a story', () => {
     );
     const user = await typed();
     await user.click(begin());
-    expect(await screen.findByText(/Up to \$2\.00/)).toBeVisible();
-    expect(screen.getByRole('alert')).toHaveTextContent('changed to $2.00');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Something changed, so nothing was started.',
+    );
+    expect(document.body.textContent).not.toMatch(/\$/);
     expect(push).not.toHaveBeenCalled();
     expect(stored()).toBeNull();
     await user.click(begin());
@@ -392,7 +394,7 @@ describe('Beginning a story', () => {
       expect(stored()).toBeNull();
     });
     expect(posts[1]).toEqual(posts[0]);
-    expect(screen.getByRole('alert')).toHaveTextContent(/most/i);
+    expect(screen.getByRole('alert')).toHaveTextContent(/Something changed/);
   });
 
   it('STW-25 a failed read keeps the record: the start stays uncertain', async () => {

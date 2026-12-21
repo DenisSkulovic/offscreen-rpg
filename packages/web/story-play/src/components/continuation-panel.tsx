@@ -18,7 +18,6 @@ export function ContinuationPanel({ step, command }: ContinuationPanelProps) {
       {step.state === 'failed' && (
         <PaidButton
           label="Try this step again"
-          maximum={step.retry.maximum}
           disabled={command.blocked}
           onSend={() => {
             command.send({
