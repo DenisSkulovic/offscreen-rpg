@@ -272,7 +272,7 @@ test('real runtime DML attempts match the matrix (denied is SQLSTATE 42501)', as
       [storyId],
     ),
   );
-  for (const column of ['creative_settings', 'template_key']) {
+  for (const column of ['creative_settings', 'settings_schema_version']) {
     const edited = await attempt(
       `update story_configuration set ${column} = ${column} where story_id = $1`,
       [storyId],

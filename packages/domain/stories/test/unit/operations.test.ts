@@ -22,10 +22,7 @@ import {
   saveConfigurationSchema,
 } from '../../src/stories/schemas.js';
 import { createStoryInTransaction } from '../../src/stories/create-story.js';
-import {
-  capturedOrigin,
-  capturedSettings,
-} from '../../src/configuration/capture.js';
+import { capturedSettings } from '../../src/configuration/capture.js';
 
 function everywhere<L extends string>(level: L) {
   return {
@@ -273,19 +270,9 @@ test('operation key and actor id refuse NUL and lone surrogates', async () => {
   assert.equal(actorSchema.safeParse({ userId: 'u\udc00' }).success, false);
 });
 
-const originPin = { key: 'bell', version: 1, digest: 'a'.repeat(64) };
-const prepared = {
-  kind: 'prepared' as const,
-  pin: originPin,
-  recommendedProfile: {
-    key: 'recommended',
-    sourceSequence: 1,
-    digest: 'b'.repeat(64),
-  },
-  inventionCeiling: everywhere('broad' as const),
-  releaseInvention: everywhere('broad' as const),
-  releasePreset: 'custom' as const,
-  locks: [] as string[],
+const template = {
+  kind: 'template' as const,
+  pin: { key: 'bell', version: 1, digest: 'a'.repeat(64) },
 };
 
 test('intent is version 2', () => {
@@ -299,7 +286,7 @@ test('intent is version 2', () => {
   );
 });
 
-test('save settings strictly exclude the ceiling, locks and origin', () => {
+test('save settings strictly exclude the ceiling and origin', () => {
   const save = {
     storyId: uuid(3),
     expectedRevision: 1,
@@ -318,7 +305,7 @@ test('save settings strictly exclude the ceiling, locks and origin', () => {
       false,
     );
   }
-  for (const extra of [{ origin: prepared }, { template_key: 'bell' }]) {
+  for (const extra of [{ origin: template }, { template_key: 'bell' }]) {
     assert.equal(
       saveConfigurationSchema.safeParse({ ...save, ...extra }).success,
       false,
@@ -340,39 +327,22 @@ test('save settings strictly exclude the ceiling, locks and origin', () => {
 test('create refuses settings before any query', async () => {
   const { db } = scriptedDatabase(() => []);
   const actor = { userId: 'u1' };
-  const codes = async (input: unknown, origin?: typeof prepared) => {
+  const codes = async (input: unknown) => {
     const result = await db.transaction((tx) =>
-      createStoryInTransaction(tx, actor, input, origin),
+      createStoryInTransaction(tx, actor, input),
     );
     assert.equal(result.kind, 'invalid-settings');
     return result.issues.map((issue) => issue.code);
   };
-  assert.deepEqual(await codes(base, prepared), ['ceiling-not-allowed']);
   assert.deepEqual(await codes({ ...base, creativeSettings: savedSettings }), [
     'ceiling-required',
   ]);
-  assert.deepEqual(
-    await codes(
-      { ...base, creativeSettings: savedSettings },
-      { ...prepared, locks: ['pace'] },
-    ),
-    ['unsupported-lock'],
-  );
-  await assert.rejects(() =>
-    db.transaction((tx) =>
-      createStoryInTransaction(tx, actor, base, {
-        ...prepared,
-        pin: { ...originPin, digest: 'x' },
-      }),
-    ),
-  );
 });
 
 test('capture: overrides replace profile fields, no default is invented', () => {
   const stored = {
     ...base.creativeSettings,
     overrides: { tone: { tags: ['wry'] } },
-    locks: ['invention.places'],
   };
   const profileDefaults = {
     tone: { tags: ['grim'], guidance: 'cold' },
@@ -384,42 +354,9 @@ test('capture: overrides replace profile fields, no default is invented', () => 
     tone: { tags: ['wry'] },
     dramaticRhythm: { policy: 'quiet' },
   });
-  assert.deepEqual(captured.effectiveSettings.permissions.locks, [
-    'invention.places',
-  ]);
   assert.deepEqual(
     capturedSettings(stored, null).effectiveSettings.writerFacing,
     stored.overrides,
   );
   assert.throws(() => capturedSettings({ overrides: {} }, null));
-});
-
-test('capture: origin pins come from the revision-1 columns', () => {
-  const none = {
-    templateKey: null,
-    templateVersion: null,
-    templateDigest: null,
-    preparedKey: null,
-    preparedVersion: null,
-    preparedDigest: null,
-  };
-  assert.deepEqual(capturedOrigin(none), {});
-  assert.deepEqual(
-    capturedOrigin({
-      ...none,
-      preparedKey: originPin.key,
-      preparedVersion: originPin.version,
-      preparedDigest: originPin.digest,
-    }),
-    { prepared: originPin },
-  );
-  assert.deepEqual(
-    capturedOrigin({
-      ...none,
-      templateKey: originPin.key,
-      templateVersion: originPin.version,
-      templateDigest: originPin.digest,
-    }),
-    { template: originPin },
-  );
 });

@@ -15,14 +15,11 @@ import {
   createStoryInTransaction,
   readCaptureForAdmission,
   saveConfiguration,
-  type CreationOrigin,
 } from '../../src/index.js';
 import { intentDigest, requestIntent } from '../../src/stories/identity.js';
 import { provision, type StoriesFixture } from '../fixtures/postgres.js';
 import { must } from '../fixtures/must.js';
 import {
-  SETTINGS_COLUMNS,
-  SETTINGS_VALUES,
   creativeSettings,
   everywhere,
   savedSettings,
@@ -74,10 +71,10 @@ const input = (pin: Pin, extra: Record<string, unknown> = {}) => ({
   creativeSettings,
   ...extra,
 });
-const create = (i: unknown, origin?: CreationOrigin) =>
-  db.transaction((tx) => createStoryInTransaction(tx, alice, i, origin));
-async function made(i: unknown, origin?: CreationOrigin) {
-  const r = await create(i, origin);
+const create = (i: unknown) =>
+  db.transaction((tx) => createStoryInTransaction(tx, alice, i));
+async function made(i: unknown) {
+  const r = await create(i);
   assert.ok(r.kind === 'created', JSON.stringify(r));
   return r;
 }
@@ -104,18 +101,6 @@ async function counts() {
   );
   return must(r.rows[0]);
 }
-const revisions = async (storyId: string) =>
-  (
-    await admin.query<Record<string, unknown>>(
-      `select revision, template_key, template_version, template_digest,
-              prepared_key, prepared_version, prepared_digest
-       from story_configuration where story_id = $1 order by revision`,
-      [storyId],
-    )
-  ).rows;
-
-const originPin = { key: 'bell', version: 2, digest: 'b'.repeat(64) };
-const template: CreationOrigin = { kind: 'template', pin: originPin };
 const bellCeiling = {
   characters: 'broad',
   places: 'compatible-additions',
@@ -123,132 +108,31 @@ const bellCeiling = {
   worldElements: 'compatible-additions',
   history: 'broad',
 } as const;
-const bell = (locks: string[] = []): CreationOrigin => ({
-  kind: 'prepared',
-  pin: originPin,
-  recommendedProfile: {
-    key: 'recommended',
-    sourceSequence: 1,
-    digest: 'b'.repeat(64),
-  },
-  inventionCeiling: bellCeiling,
-  releaseInvention: bellCeiling,
-  releasePreset: 'custom',
-  locks,
-});
 const bellSettings = {
   overrides: {},
   invention: bellCeiling,
   inventionPreset: 'custom' as const,
 };
+const bellStated = { ...bellSettings, inventionCeiling: bellCeiling };
 
-test('provenance: the trio is on revision 1 only and capture keeps reporting it', async () => {
-  const pin = await newProfile();
-  for (const origin of [template, bell()]) {
-    const settings =
-      origin.kind === 'prepared' ? bellSettings : creativeSettings;
-    const s = await made(input(pin, { creativeSettings: settings }), origin);
-    const saved = await saveConfiguration(
-      db,
-      alice,
-      saveInput(
-        s.storyId,
-        1,
-        origin.kind === 'prepared' ? bellSettings : savedSettings,
-      ),
-    );
-    assert.equal(saved.kind, 'saved', JSON.stringify(saved));
-    const none = {
-      template_key: null,
-      template_version: null,
-      template_digest: null,
-      prepared_key: null,
-      prepared_version: null,
-      prepared_digest: null,
-    };
-    assert.deepEqual(await revisions(s.storyId), [
-      {
-        revision: 1,
-        ...none,
-        [`${origin.kind}_key`]: originPin.key,
-        [`${origin.kind}_version`]: originPin.version,
-        [`${origin.kind}_digest`]: originPin.digest,
-      },
-      { revision: 2, ...none },
-    ]);
-    const c = await capture(s.storyId);
-    assert.equal(c.configurationRevision, 2);
-    assert.deepEqual(c.origin, { [origin.kind]: originPin });
-    // The ceiling and locks carry forward unchanged.
-    assert.deepEqual(
-      c.creativeSettings.inventionCeiling,
-      origin.kind === 'prepared' ? bellCeiling : everywhere('broad'),
-    );
-  }
-});
-
-test('provenance: named checks refuse partial, double, later-revision and malformed trios', async () => {
+test('a story keeps no origin: the table has no template columns and capture reports none', async () => {
   const pin = await newProfile();
   const s = await made(input(pin));
-  const hex = 'c'.repeat(64);
-  const insert = (revision: number, columns: Record<string, unknown>) => {
-    const names = Object.keys(columns);
-    return admin.query(
-      `insert into story_configuration (story_id, revision, profile_id, profile_revision_id, direction, ${SETTINGS_COLUMNS}, ${names.join(', ')})
-       values ($1, ${String(revision)}, $2, $3, '""', ${SETTINGS_VALUES}, ${names.map((_, i) => `$${String(i + 4)}`).join(', ')})`,
-      [s.storyId, pin.profileId, pin.revisionId, ...Object.values(columns)],
-    );
-  };
-  const trio = (origin: string, digest = hex) => ({
-    [`${origin}_key`]: 'bell',
-    [`${origin}_version`]: 1,
-    [`${origin}_digest`]: digest,
-  });
-  // Revision 1 exists already, so free it for the rows that must reach the revision-1 checks.
-  await admin.query(
-    'delete from story_configuration where story_id = $1 and revision = 1',
-    [s.storyId],
+  const saved = await saveConfiguration(db, alice, saveInput(s.storyId, 1));
+  assert.equal(saved.kind, 'saved', JSON.stringify(saved));
+  const stored = await admin.query(
+    `select column_name from information_schema.columns
+     where table_name = 'story_configuration' and column_name ~ '^(template|prepared)_'`,
   );
-  const refused = async (
-    revision: number,
-    columns: Record<string, unknown>,
-    constraint: string,
-  ) =>
-    assert.rejects(
-      insert(revision, columns),
-      (e: { code?: string; constraint?: string }) =>
-        e.code === '23514' && e.constraint === constraint,
-      constraint,
-    );
-  await refused(
-    1,
-    { template_key: 'bell' },
-    'story_configuration_template_trio_check',
-  );
-  await refused(
-    1,
-    { prepared_version: 1, prepared_digest: hex },
-    'story_configuration_prepared_trio_check',
-  );
-  await refused(
-    1,
-    { ...trio('template'), ...trio('prepared') },
-    'story_configuration_one_origin_check',
-  );
-  await refused(
-    2,
-    trio('template'),
-    'story_configuration_origin_revision_check',
-  );
-  await refused(
-    1,
-    trio('template', 'G'.repeat(64)),
-    'story_configuration_template_digest_check',
-  );
-  await insert(1, trio('prepared'));
+  assert.deepEqual(stored.rows, []);
+  const c = await capture(s.storyId);
+  assert.equal(c.configurationRevision, 2);
+  assert.equal('origin' in c, false);
+  // The ceiling carries forward unchanged.
+  assert.deepEqual(c.creativeSettings.inventionCeiling, everywhere('broad'));
 });
 
-test('settings: refusals write nothing; the Bell ceiling and a lock bind', async () => {
+test('settings: refusals write nothing; the stated ceiling binds', async () => {
   const pin = await newProfile();
   const before = await counts();
   assert.deepEqual(
@@ -258,11 +142,10 @@ test('settings: refusals write nothing; the Bell ceiling and a lock bind', async
   const above = await create(
     input(pin, {
       creativeSettings: {
-        ...bellSettings,
+        ...bellStated,
         invention: { ...bellCeiling, places: 'broad' },
       },
     }),
-    bell(),
   );
   assert.deepEqual(above, {
     kind: 'invalid-settings',
@@ -279,23 +162,8 @@ test('settings: refusals write nothing; the Bell ceiling and a lock bind', async
   assert.equal(nul.kind, 'invalid-input');
   assert.deepEqual(await counts(), before);
 
-  const s = await made(
-    input(pin, { creativeSettings: bellSettings }),
-    bell(['invention.places']),
-  );
+  const s = await made(input(pin, { creativeSettings: bellStated }));
   const mid = await counts();
-  const changed = await saveConfiguration(
-    db,
-    alice,
-    saveInput(s.storyId, 1, {
-      ...bellSettings,
-      invention: { ...bellCeiling, places: 'reference-only' },
-    }),
-  );
-  assert.deepEqual(changed, {
-    kind: 'invalid-settings',
-    issues: [{ code: 'locked-value', domain: 'places' }],
-  });
   const ceiling = await saveConfiguration(
     db,
     alice,
@@ -312,9 +180,6 @@ test('settings: refusals write nothing; the Bell ceiling and a lock bind', async
     }),
   );
   assert.equal(kept.kind, 'saved', JSON.stringify(kept));
-  assert.deepEqual((await capture(s.storyId)).creativeSettings.locks, [
-    'invention.places',
-  ]);
 });
 
 test('settings: every save is held to the stored ceiling, also after narrowing', async () => {
@@ -332,13 +197,10 @@ test('settings: every save is held to the stored ceiling, also after narrowing',
       },
     }),
   );
-  const prepared = await made(
-    input(pin, { creativeSettings: bellSettings }),
-    bell(),
-  );
+  const stated = await made(input(pin, { creativeSettings: bellStated }));
   for (const [storyId, valid] of [
     [custom.storyId, narrow],
-    [prepared.storyId, bellSettings],
+    [stated.storyId, bellSettings],
   ] as const) {
     const wider = {
       ...valid,
@@ -370,35 +232,29 @@ test('settings: every save is held to the stored ceiling, also after narrowing',
   }
 });
 
-test('replay identity: origin and settings are part of the create intent', async () => {
+test('replay identity: settings are part of the create intent and no origin is stored in it', async () => {
   const pin = await newProfile();
   const i = input(pin);
-  const [a, b] = await Promise.all([create(i, template), create(i, template)]);
+  const [a, b] = await Promise.all([create(i), create(i)]);
   assert.ok(a.kind === 'created' && b.kind === 'created');
   assert.equal(a.storyId, b.storyId);
   assert.deepEqual([a.replayed, b.replayed].sort(), [false, true]);
   const before = await counts();
-  for (const [other, origin] of [
-    [i, undefined],
-    [i, { kind: 'template', pin: { ...originPin, version: 3 } }],
-    [
-      {
-        ...i,
-        creativeSettings: {
-          ...creativeSettings,
-          overrides: { surpriseCharacter: { guidance: 'gentle' } },
-        },
+  const receipt = await admin.query<{ intent: string }>(
+    `select intent from story_receipt where actor_user_id = 'alice' and key = $1`,
+    [i.operationId],
+  );
+  assert.doesNotMatch(receipt.rows[0]?.intent ?? '', /origin/);
+  assert.deepEqual(
+    await create({
+      ...i,
+      creativeSettings: {
+        ...creativeSettings,
+        overrides: { surpriseCharacter: { guidance: 'gentle' } },
       },
-      template,
-    ],
-  ] as const) {
-    assert.deepEqual(
-      await create(other, origin as CreationOrigin | undefined),
-      {
-        kind: 'operation-conflict',
-      },
-    );
-  }
+    }),
+    { kind: 'operation-conflict' },
+  );
   assert.deepEqual(await counts(), before);
 });
 
@@ -417,7 +273,7 @@ test('replay identity: a version 1 receipt never replays', async () => {
   await record(
     'create-story',
     operationId,
-    asV1(requestIntent('create-story', alice, { ...rest, origin: null })),
+    asV1(requestIntent('create-story', alice, rest)),
   );
   assert.deepEqual(await createStory(db, alice, i), {
     kind: 'operation-conflict',
@@ -441,10 +297,7 @@ test('replay identity: a version 1 receipt never replays', async () => {
 
 test('replay identity: a save replays its first result after later revisions; changed settings conflict', async () => {
   const pin = await newProfile();
-  const s = await made(
-    input(pin, { creativeSettings: bellSettings }),
-    bell(['invention.places']),
-  );
+  const s = await made(input(pin, { creativeSettings: bellStated }));
   const first = saveInput(s.storyId, 1, bellSettings);
   const one = await saveConfiguration(db, alice, first);
   assert.deepEqual(one, {
@@ -477,18 +330,7 @@ test('replay identity: a save replays its first result after later revisions; ch
     }),
     { kind: 'operation-conflict' },
   );
-  // Even a value the current locks would refuse is a conflict, not a settings refusal.
-  assert.deepEqual(
-    await saveConfiguration(db, alice, {
-      ...first,
-      creativeSettings: {
-        ...bellSettings,
-        invention: { ...bellCeiling, places: 'reference-only' },
-      },
-    }),
-    { kind: 'operation-conflict' },
-  );
-  // Authority precedes settings validation: a non-member learns nothing about the locks.
+  // Authority precedes settings validation: a non-member learns nothing about the ceiling.
   assert.deepEqual(
     await saveConfiguration(
       db,
@@ -525,9 +367,8 @@ test('capture: the pinned profile revision supplies defaults and an override rep
     invention: everywhere('broad'),
     inventionCeiling: everywhere('broad'),
     inventionPreset: 'open-world',
-    locks: [],
   });
-  assert.deepEqual(c.origin, {});
+  assert.equal('origin' in c, false);
   // A newer profile revision with other defaults does not reach the pinned configuration.
   const later = await saveProfile(db, {
     actorId: 'alice',
@@ -560,21 +401,4 @@ test('capture: the pinned profile revision supplies defaults and an override rep
   const p = await capture(plain.storyId);
   assert.equal(p.profile.creativeDefaults, null);
   assert.deepEqual(p.effectiveSettings.writerFacing, overrides);
-});
-
-test('STY-4 an identical prepared start replays after the profile it resolved to changed, and a different customization conflicts', async () => {
-  const first = await newProfile();
-  const republished = await newProfile();
-  const request = input(first, { creativeSettings: bellSettings });
-  const created = await made(request, bell());
-  const again = await create({ ...request, profile: republished }, bell());
-  assert.deepEqual(again, { ...created, replayed: true });
-  const different = await create(
-    {
-      ...request,
-      creativeSettings: { ...bellSettings, inventionPreset: 'open-world' },
-    },
-    bell(),
-  );
-  assert.deepEqual(different, { kind: 'operation-conflict' });
 });

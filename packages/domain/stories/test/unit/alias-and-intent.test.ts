@@ -51,7 +51,7 @@ test('Idempotency: input issues are reported as path and message', () => {
   assert.match(issuesOf(parsed.error).join(), /^a\.b: /);
 });
 
-test('Creative settings: without a prepared release the client states the ceiling, which is stored with no locks', () => {
+test('Creative settings: the client states the ceiling, which is stored', () => {
   const level = {
     characters: 'reference-only',
     places: 'reference-only',
@@ -65,9 +65,9 @@ test('Creative settings: without a prepared release the client states the ceilin
     inventionPreset: 'canon-bound',
     invention: level,
   });
-  const result = initialSettings(given, undefined);
+  const result = initialSettings(given);
   assert.deepEqual(
-    result.kind === 'ok' ? result.settings.locks : result.kind,
-    [],
+    result.kind === 'ok' ? result.settings.inventionCeiling : result.kind,
+    level,
   );
 });

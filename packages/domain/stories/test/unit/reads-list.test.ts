@@ -105,7 +105,6 @@ const settings = {
   },
   inventionPreset: 'custom',
 };
-const pin = { key: 'k', version: 1, digest: 'a'.repeat(64) };
 const storedIntent = JSON.stringify({
   v: 2,
   action: 'create-story',
@@ -116,9 +115,16 @@ const storedIntent = JSON.stringify({
     direction: 'D',
     references: [],
     creativeSettings: settings,
-    origin: { kind: 'prepared', pin },
   },
 });
+
+const promptRequest = {
+  title: 'T',
+  profile: 'default',
+  direction: 'D',
+  references: [],
+  creativeSettings: settings,
+};
 
 function creationDb(member: boolean) {
   return scriptedDatabase((statement) => {
@@ -139,10 +145,7 @@ function creationDb(member: boolean) {
 
 test('STY-4 readCreation replays a request that agrees on the fields it names, and writes nothing', async () => {
   const { db, statements } = creationDb(true);
-  for (const request of [
-    undefined,
-    { kind: 'prepared' as const, pin, creativeSettings: settings },
-  ]) {
+  for (const request of [undefined, promptRequest]) {
     assert.deepEqual(
       await db.transaction((tx) =>
         readCreation(tx, { userId: 'u' }, 'key-1', request),
@@ -155,18 +158,12 @@ test('STY-4 readCreation replays a request that agrees on the fields it names, a
   assert.ok(!sql.some((text) => /^(insert|update|delete)/.test(text)));
 });
 
-test('STY-4 readCreation reports a conflict when a named field differs', async () => {
+test('STY-4 readCreation reports a conflict when a field differs', async () => {
   const { db } = creationDb(true);
   for (const request of [
+    { ...promptRequest, title: 'Other' },
     {
-      kind: 'prepared' as const,
-      pin: { ...pin, version: 2 },
-      creativeSettings: settings,
-    },
-    { kind: 'prepared' as const, pin },
-    {
-      kind: 'prepared' as const,
-      pin,
+      ...promptRequest,
       creativeSettings: { ...settings, inventionPreset: 'open-world' },
     },
   ]) {
@@ -183,10 +180,7 @@ test('STY-4 readCreation is none for a removed member, an unused key and an inva
   const removed = creationDb(false);
   assert.deepEqual(
     await removed.db.transaction((tx) =>
-      readCreation(tx, { userId: 'u' }, 'key-1', {
-        kind: 'prepared',
-        pin,
-      }),
+      readCreation(tx, { userId: 'u' }, 'key-1', promptRequest),
     ),
     { kind: 'none' },
   );

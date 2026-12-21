@@ -14,7 +14,7 @@ import {
   type StoredCreativeSettings,
 } from '../../src/configuration/creative-settings.js';
 
-// Bell Beneath the Tide ceiling (starter-content CATALOGUE).
+// A story ceiling with broad characters and history, the shape a prompt start may name.
 const BELL: Invention = {
   characters: 'broad',
   places: 'compatible-additions',
@@ -37,7 +37,6 @@ const stored = (
   invention: CANON,
   inventionPreset: 'canon-bound',
   inventionCeiling: BELL,
-  locks: [],
   ...part,
 });
 
@@ -66,7 +65,7 @@ test('each named preset validates against its own expansion', () => {
     const invention = expandPreset(preset, BELL);
     assert.ok(invention);
     assert.deepEqual(
-      validateSettings({ invention, inventionPreset: preset }, BELL, []),
+      validateSettings({ invention, inventionPreset: preset }, BELL),
       { kind: 'ok' },
     );
   }
@@ -81,7 +80,6 @@ test('a value above the ceiling is refused', () => {
         inventionPreset: 'custom',
       },
       ceiling,
-      [],
     ),
     {
       kind: 'invalid-settings',
@@ -98,7 +96,6 @@ test('a named preset whose values differ from its expansion is a conflict', () =
         inventionPreset: 'open-world',
       },
       BELL,
-      [],
     ),
     {
       kind: 'invalid-settings',
@@ -107,58 +104,12 @@ test('a named preset whose values differ from its expansion is a conflict', () =
   );
 });
 
-test('a locked domain must equal the release value, and fails closed without one', () => {
-  const locks = ['invention.places'];
-  const next = { invention: CANON, inventionPreset: 'custom' as const };
-  const refused = {
-    kind: 'invalid-settings',
-    issues: [{ code: 'locked-value', domain: 'places' }],
-  };
-  assert.deepEqual(
-    validateSettings(next, BELL, locks, { places: 'reference-only' }),
-    { kind: 'ok' },
-  );
-  assert.deepEqual(
-    validateSettings(next, BELL, locks, { places: 'compatible-additions' }),
-    refused,
-  );
-  assert.deepEqual(validateSettings(next, BELL, locks), refused);
-});
-
-test('a lock outside the vocabulary is unsupported and unstorable', () => {
-  assert.deepEqual(
-    validateSettings({ invention: CANON, inventionPreset: 'custom' }, BELL, [
-      'pace',
-    ]),
-    {
-      kind: 'invalid-settings',
-      issues: [{ code: 'unsupported-lock', lock: 'pace' }],
-    },
-  );
-  assert.equal(
-    storedCreativeSettingsSchema.safeParse(stored({ locks: ['pace'] })).success,
-    false,
-  );
-  assert.equal(
-    storedCreativeSettingsSchema.safeParse(
-      stored({ locks: ['invention.places', 'invention.places'] }),
-    ).success,
-    false,
-  );
-  assert.equal(
-    storedCreativeSettingsSchema.safeParse(
-      stored({ locks: ['invention.places'] }),
-    ).success,
-    true,
-  );
-});
-
-test('the stored schema is strict and requires the ceiling and the locks', () => {
+test('the stored schema is strict and requires the ceiling', () => {
   const valid = stored();
   assert.equal(storedCreativeSettingsSchema.safeParse(valid).success, true);
   for (const value of [
     { ...valid, inventionCeiling: undefined },
-    { ...valid, locks: undefined },
+    { ...valid, locks: [] },
     { ...valid, extra: true },
   ]) {
     assert.equal(storedCreativeSettingsSchema.safeParse(value).success, false);
@@ -221,7 +172,6 @@ test('an override replaces its whole field and keeps the profile’s other field
     invention: CANON,
     inventionPreset: 'canon-bound',
     inventionCeiling: BELL,
-    locks: [],
   });
 });
 

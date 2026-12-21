@@ -827,10 +827,7 @@ test('a createStoryInTransaction composes in a caller-owned transaction and comm
   const pin = await newProfile('alice');
   const before = await counts();
   const [a, b] = await db.transaction(async (tx) => [
-    await createStoryInTransaction(tx, alice, input(pin), {
-      kind: 'template',
-      pin: { key: 'bell', version: 1, digest: 'a'.repeat(64) },
-    }),
+    await createStoryInTransaction(tx, alice, input(pin)),
     await createStoryInTransaction(tx, alice, input(pin, { title: 'Second' })),
   ]);
   assert.ok(a.kind === 'created' && b.kind === 'created');
@@ -850,10 +847,6 @@ test('b a caller rollback after a successful creation leaves no rows', async () 
         tx,
         alice,
         input(pin, { references: [src] }),
-        {
-          kind: 'template',
-          pin: { key: 'bell', version: 1, digest: 'a'.repeat(64) },
-        },
       );
       assert.equal(r.kind, 'created');
       throw new Error('caller rollback');
@@ -945,7 +938,7 @@ test('e premise text round-trips exactly, including NUL; 24000 units pass and 24
   );
 });
 
-test('9 a repeat replays after the chosen profile moved on or a source gained an edition; another customization under the key conflicts', async () => {
+test('9 a repeat replays after the chosen profile moved on or a source gained an edition; other settings under the key conflict', async () => {
   const owner = await newProfile('alice');
   const src = await newSource(alice, 'Lore');
   const i = input(owner, { references: [src] });

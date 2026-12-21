@@ -22,4 +22,4 @@ export const creativeSettings = {
 
 /** Column values for raw inserts that bypass the operations. */
 export const SETTINGS_COLUMNS = 'creative_settings, settings_schema_version';
-export const SETTINGS_VALUES = `'${JSON.stringify({ ...creativeSettings, locks: [] })}', 1`;
+export const SETTINGS_VALUES = `'${JSON.stringify(creativeSettings)}', 1`;
