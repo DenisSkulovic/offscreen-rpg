@@ -53,7 +53,7 @@ async function storyAtPassageOne(
       clientKey: randomUUID(),
       mode: 'scripted',
       maximum: h.policy.opening.scripted.cap,
-      source: { kind: 'prompt', prompt },
+      prompt,
     }),
   );
   const end = await h.runAttempt(lastAttempt(h), h.storyteller(steps));

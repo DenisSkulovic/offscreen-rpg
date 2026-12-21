@@ -56,7 +56,7 @@ async function offeredOver(
   deployment: 'development' | 'release' = 'development',
 ) {
   const { db } = serverOf(tables);
-  const { config } = await configOver(db, { deployment });
+  const { config } = configOver(db, { deployment });
   return db.transaction((tx) =>
     illustrationOf(tx, config, actor, { storyId: STORY, number: 1 }),
   );
@@ -125,7 +125,7 @@ async function readOver(options: {
     ...options.tables,
   };
   const { db, statements } = serverOf(tables, options.extra);
-  const { config, storage } = await configOver(db);
+  const { config, storage } = configOver(db);
   if (options.stored !== false) {
     await storage.putIfAbsent(
       `image-jobs/${JOB}`,
@@ -217,7 +217,7 @@ async function eraseOver(
   };
   const { db, statements } = serverOf(tables);
   const notified: string[] = [];
-  const { config } = await configOver(db, {
+  const { config } = configOver(db, {
     notify: async (id) => {
       notified.push(id);
       await options.notify?.();

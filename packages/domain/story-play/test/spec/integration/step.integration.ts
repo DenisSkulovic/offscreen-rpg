@@ -61,7 +61,7 @@ async function begin(h: Harness, owner: Participant, mode: Mode = 'scripted') {
       clientKey: randomUUID(),
       mode,
       maximum: h.policy.opening[mode].cap,
-      source: { kind: 'prompt', prompt: PROMPT },
+      prompt: PROMPT,
       inspect: true,
     }),
   );
@@ -215,7 +215,7 @@ describe('the Storyteller step', () => {
       clientKey,
       mode: 'scripted' as const,
       maximum: h.policy.opening.scripted.cap,
-      source: { kind: 'prompt' as const, prompt: PROMPT },
+      prompt: PROMPT,
     };
     const count = h.started.length;
     const first = admitted(await h.play.start(owner, input));
@@ -372,11 +372,8 @@ describe('the Storyteller step', () => {
         clientKey: randomUUID(),
         mode: 'scripted',
         maximum: h.policy.opening.scripted.cap,
-        source: {
-          kind: 'prompt',
-          prompt: PROMPT,
-          references: [reference.libraryId],
-        },
+        prompt: PROMPT,
+        references: [reference.libraryId],
       }),
     );
     const attemptId = attemptStartedSince(h, count);

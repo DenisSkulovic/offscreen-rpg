@@ -16,7 +16,6 @@ import {
 import { snapshot } from './stored-data.js';
 import {
   isRefusal,
-  type Customization,
   type Mode,
   type Result,
   type StartInput,
@@ -57,38 +56,12 @@ function promptStart(
     clientKey,
     mode,
     maximum: h.policy.opening[mode].cap,
-    source: { kind: 'prompt', prompt },
-  };
-}
-
-function preparedStart(
-  h: Harness,
-  pin: string,
-  customization?: Customization,
-): StartInput {
-  return {
-    clientKey: randomUUID(),
-    mode: 'scripted',
-    maximum: h.policy.opening.scripted.cap,
-    source: {
-      kind: 'prepared',
-      pin,
-      ...(customization === undefined ? {} : { customization }),
-    },
+    prompt,
   };
 }
 
 async function storyCount(h: Harness, user: Participant): Promise<number> {
   return (await h.storiesOf(user)).items.length;
-}
-
-/** Usage's operations as stored: unchanged when a start opens none. */
-async function usageOperations(h: Harness): Promise<string> {
-  const stored = await snapshot(h);
-  const key = Object.keys(stored).find((name) =>
-    name.endsWith('.usage_operation'),
-  );
-  return key === undefined ? 'absent' : (stored[key] ?? 'absent');
 }
 
 /** Runs a command that must be refused and shows that no stored data changed (SP-19). */
@@ -146,12 +119,9 @@ describe('starting a story', () => {
     const started = admitted(
       await h.play.start(owner, {
         ...promptStart(h, 'A lamp on a cliff.'),
-        source: {
-          kind: 'prompt',
-          prompt: 'A lamp on a cliff.',
-          profile: { id: profile.id, revision: profile.revision },
-          references: [library.libraryId],
-        },
+        prompt: 'A lamp on a cliff.',
+        profile: { id: profile.id, revision: profile.revision },
+        references: [library.libraryId],
       }),
     );
     await h.runAttempt(lastAttempt(h), h.storyteller(submitting({})));
@@ -172,11 +142,8 @@ describe('starting a story', () => {
       await keepsNothing(h, () =>
         h.play.start(owner, {
           ...promptStart(h, 'A lamp on a cliff.'),
-          source: {
-            kind: 'prompt',
-            prompt: 'A lamp on a cliff.',
-            profile: { id: foreign.id, revision: foreign.revision },
-          },
+          prompt: 'A lamp on a cliff.',
+          profile: { id: foreign.id, revision: foreign.revision },
         }),
       ),
       { refused: 'profile_unavailable' },
@@ -252,201 +219,6 @@ describe('starting a story', () => {
     const profile = await h.novelist();
     assert.ok(requestText(first).includes(profile.instructions));
     assert.ok(requestText(first).includes(profile.inventionPermission));
-  });
-
-  it('SP-13 SP-14 a prepared pin publishes passage 1 in the start transaction with no step, operation or startAttempt', async () => {
-    const owner = await h.participant();
-    const before = h.started.length;
-    const usageBefore = await usageOperations(h);
-    const input = preparedStart(h, h.preparedPin());
-    const started = admitted(await h.play.start(owner, input));
-    assert.equal(started.stepId, null);
-    assert.equal(started.replayed, false);
-    assert.equal(h.started.length, before);
-    assert.equal(await usageOperations(h), usageBefore);
-
-    const view = admitted(await h.play.readStory(owner, started.storyId));
-    assert.equal(view.continuation, null);
-    assert.ok(view.next);
-    assert.ok(view.passage);
-    assert.equal(view.passage.number, 1);
-    assert.equal(view.passage.provenance, 'authored');
-    assert.ok(view.passage.options.length >= 2);
-
-    const library = admitted(
-      await h.play.readLibrary(owner, { storyId: started.storyId, passage: 1 }),
-    );
-    assert.ok(library.items.length > 0);
-
-    assert.equal(
-      (await h.play.readStart(owner, input.clientKey)).state,
-      'playable',
-    );
-  });
-
-  it('SP-13 a customization within the invention ceiling and the locks is accepted; one over the ceiling or against a lock is refused with nothing created', async () => {
-    // The Bell experience: ceiling places 'compatible-additions', recommended history 'compatible-additions'.
-    const pin = h.preparedPin({
-      locks: ['invention.history'],
-      adjustments: ['invention.characters', 'invention.places'],
-    });
-    const recommended = {
-      characters: 'compatible-additions',
-      places: 'reference-only',
-      groups: 'reference-only',
-      worldElements: 'reference-only',
-      history: 'compatible-additions',
-    } as const;
-    const custom = (invention: Customization['invention']): Customization => ({
-      overrides: {},
-      invention,
-      inventionPreset: 'custom',
-    });
-    const owner = await h.participant();
-    admitted(
-      await h.play.start(
-        owner,
-        preparedStart(h, pin, custom({ ...recommended, characters: 'broad' })),
-      ),
-    );
-
-    const other = await h.participant();
-    const overCeiling = custom({ ...recommended, places: 'broad' });
-    const againstLock = custom({ ...recommended, history: 'broad' });
-    for (const refused of [overCeiling, againstLock]) {
-      assert.deepEqual(
-        await keepsNothing(h, () =>
-          h.play.start(other, preparedStart(h, pin, refused)),
-        ),
-        { refused: 'customization_not_offered' },
-      );
-    }
-    assert.equal(await storyCount(h, other), 0);
-  });
-
-  it('SP-13 a customization the experience does not expose is refused with customization_not_offered and nothing created', async () => {
-    const pin = h.preparedPin({ adjustments: ['invention.characters'] });
-    const other = await h.participant();
-    const groups = {
-      overrides: {},
-      invention: {
-        characters: 'compatible-additions',
-        places: 'reference-only',
-        groups: 'compatible-additions',
-        worldElements: 'reference-only',
-        history: 'compatible-additions',
-      },
-      inventionPreset: 'custom',
-    } satisfies Customization;
-    const tone = {
-      ...groups,
-      invention: { ...groups.invention, groups: 'reference-only' },
-      overrides: { tone: { tags: ['wry'] } },
-    } satisfies Customization;
-    for (const refused of [groups, tone]) {
-      assert.deepEqual(
-        await keepsNothing(h, () =>
-          h.play.start(other, preparedStart(h, pin, refused)),
-        ),
-        { refused: 'customization_not_offered' },
-      );
-    }
-    assert.equal(await storyCount(h, other), 0);
-  });
-
-  it('SP-13 a stale pin is refused with nothing created', async () => {
-    const owner = await h.participant();
-    assert.deepEqual(
-      await keepsNothing(h, () =>
-        h.play.start(owner, preparedStart(h, h.preparedPin({ stale: true }))),
-      ),
-      { refused: 'experience_unavailable' },
-    );
-    assert.equal(await storyCount(h, owner), 0);
-  });
-
-  it('SP-14 a later change to the experience never reaches the story', async () => {
-    const pin = h.preparedPin();
-    const owner = await h.participant();
-    const started = admitted(await h.play.start(owner, preparedStart(h, pin)));
-    const passage = admitted(
-      await h.play.readPassage(owner, started.storyId, 1),
-    );
-    const library = admitted(
-      await h.play.readLibrary(owner, { storyId: started.storyId, passage: 1 }),
-    );
-    await h.reviseExperience(pin);
-    assert.deepEqual(
-      await h.play.readPassage(owner, started.storyId, 1),
-      passage,
-    );
-    assert.deepEqual(
-      await h.play.readLibrary(owner, { storyId: started.storyId, passage: 1 }),
-      library,
-    );
-  });
-
-  it('SP-16 SP-22 a prepared start retried after the experience was revised is replayed; with another customization it is start_conflict', async () => {
-    const pin = h.preparedPin();
-    const owner = await h.participant();
-    const input = preparedStart(h, pin);
-    const started = admitted(await h.play.start(owner, input));
-    await h.reviseExperience(pin);
-    assert.deepEqual(await keepsNothing(h, () => h.play.start(owner, input)), {
-      ...started,
-      replayed: true,
-    });
-    const other: Customization = {
-      overrides: {},
-      invention: {
-        characters: 'broad',
-        places: 'reference-only',
-        groups: 'reference-only',
-        worldElements: 'reference-only',
-        history: 'compatible-additions',
-      },
-      inventionPreset: 'custom',
-    };
-    assert.deepEqual(
-      await keepsNothing(h, () =>
-        h.play.start(owner, {
-          ...input,
-          source: { kind: 'prepared', pin, customization: other },
-        }),
-      ),
-      { refused: 'start_conflict' },
-    );
-  });
-
-  it('SP-16 a prepared start retried without the customization it was created with is start_conflict', async () => {
-    const pin = h.preparedPin();
-    const owner = await h.participant();
-    const customization: Customization = {
-      overrides: {},
-      invention: {
-        characters: 'broad',
-        places: 'reference-only',
-        groups: 'reference-only',
-        worldElements: 'reference-only',
-        history: 'compatible-additions',
-      },
-      inventionPreset: 'custom',
-    };
-    const input = preparedStart(h, pin, customization);
-    const started = admitted(await h.play.start(owner, input));
-    assert.deepEqual(await keepsNothing(h, () => h.play.start(owner, input)), {
-      ...started,
-      replayed: true,
-    });
-    assert.deepEqual(
-      await keepsNothing(h, () =>
-        h.play.start(owner, {
-          ...input,
-          source: { kind: 'prepared', pin },
-        }),
-      ),
-      { refused: 'start_conflict' },
-    );
   });
 
   it('SP-15 a prompt start creates the story and its opening step with its operation together', async () => {
@@ -532,17 +304,6 @@ describe('starting a story', () => {
     assert.equal(again.stepId, first.stepId);
     assert.equal(again.replayed, true);
     assert.equal(h.started.length, attempts);
-  });
-
-  it('SP-16 repeating a prepared start returns the same story with no step', async () => {
-    const owner = await h.participant();
-    const input = preparedStart(h, h.preparedPin());
-    const first = admitted(await h.play.start(owner, input));
-    const again = admitted(await h.play.start(owner, input));
-    assert.equal(again.storyId, first.storyId);
-    assert.equal(again.stepId, null);
-    assert.equal(again.replayed, true);
-    assert.equal(await storyCount(h, owner), 1);
   });
 
   it('SP-16 SP-22 a live start replays unchanged after the allowance is used up, and the feature revoked', async () => {
@@ -672,15 +433,6 @@ describe('starting a story', () => {
     assert.deepEqual(await h.play.readStart(live, input.clientKey), {
       state: 'not_found',
     });
-
-    const stale = await h.participant();
-    assert.deepEqual(
-      await keepsNothing(h, () =>
-        h.play.start(stale, preparedStart(h, h.preparedPin({ stale: true }))),
-      ),
-      { refused: 'experience_unavailable' },
-    );
-    assert.equal(await storyCount(h, stale), 0);
 
     const tooLong = await h.participant();
     assert.deepEqual(

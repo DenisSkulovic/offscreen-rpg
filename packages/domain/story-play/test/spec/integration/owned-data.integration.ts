@@ -46,7 +46,7 @@ async function beginStory(owner: Participant, inspect = false) {
       clientKey: randomUUID(),
       mode: 'scripted',
       maximum: h.policy.opening.scripted.cap,
-      source: { kind: 'prompt', prompt: 'A river that runs uphill.' },
+      prompt: 'A river that runs uphill.',
       ...(inspect ? { inspect: true as const } : {}),
     }),
   );

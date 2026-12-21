@@ -106,7 +106,7 @@ describe('retrying a step', () => {
       clientKey: randomUUID(),
       mode: 'scripted' as const,
       maximum: h.policy.opening.scripted.cap,
-      source: { kind: 'prompt' as const, prompt: 'A lamp on a cliff.' },
+      prompt: 'A lamp on a cliff.',
     };
     const started = admitted(await h.play.start(owner, input));
     const attemptId = lastAttempt(h);

@@ -13,8 +13,6 @@ export const STORY_PLAY_REFUSAL_CODES = [
   'invalid_input',
   'not_found',
   'profile_unavailable',
-  'experience_unavailable',
-  'customization_not_offered',
   'start_conflict',
   'mode_unavailable',
   'inspection_unavailable',
@@ -82,8 +80,7 @@ export interface Passage {
   readonly content: ContentState;
   readonly options: readonly Option[];
   readonly chosen?: number;
-  readonly provenance: 'authored' | 'storyteller';
-  readonly profile: { readonly id: string; readonly revision: number } | null;
+  readonly profile: { readonly id: string; readonly revision: number };
   /** The effective settings the passage was written under (SP-84). */
   readonly settings: Readonly<Record<string, unknown>>;
   readonly edition: number;
@@ -149,38 +146,13 @@ export interface LibraryDocument {
   readonly content: ContentState;
 }
 
-/** The creative settings a prepared start may change: within the experience's invention ceiling and not its locks. */
-export interface Customization {
-  readonly overrides: Readonly<Record<string, unknown>>;
-  readonly invention: Readonly<
-    Record<
-      'characters' | 'places' | 'groups' | 'worldElements' | 'history',
-      'reference-only' | 'compatible-additions' | 'broad'
-    >
-  >;
-  readonly inventionPreset:
-    'canon-bound' | 'grounded-expansion' | 'open-world' | 'custom';
-}
-
-export type StartSource =
-  | {
-      readonly kind: 'prompt';
-      readonly prompt: string;
-      readonly profile?: { readonly id: string; readonly revision: number };
-      readonly references?: readonly string[];
-      readonly customization?: Customization;
-    }
-  | {
-      readonly kind: 'prepared';
-      readonly pin: string;
-      readonly customization?: Customization;
-    };
-
 export interface StartInput {
   readonly clientKey: string;
   readonly mode: Mode;
   readonly maximum: Microusd;
-  readonly source: StartSource;
+  readonly prompt: string;
+  readonly profile?: { readonly id: string; readonly revision: number };
+  readonly references?: readonly string[];
   readonly inspect?: true;
 }
 
@@ -306,7 +278,6 @@ export interface ExecutionPolicy {
 
 export interface StoryPlayConfig {
   readonly db: Db;
-  readonly release: unknown;
   readonly policy: ExecutionPolicy;
   /** The writer routes; admission derives the operation's allocation from the mode's route (SP-202). */
   readonly routes: WriterRoutes;

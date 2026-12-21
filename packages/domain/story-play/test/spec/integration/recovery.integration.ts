@@ -200,7 +200,7 @@ describe('an attempt that was never started', () => {
         clientKey: randomUUID(),
         mode: 'scripted',
         maximum: h.policy.opening.scripted.cap,
-        source: { kind: 'prompt', prompt: 'A door that is never opened.' },
+        prompt: 'A door that is never opened.',
       }),
     );
     return { storyId: started.storyId, attemptId: lastAttempt(h) };

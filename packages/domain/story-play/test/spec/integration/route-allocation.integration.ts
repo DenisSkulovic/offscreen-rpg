@@ -13,7 +13,7 @@ async function admit(harness: Harness) {
     clientKey: randomUUID(),
     mode: 'scripted',
     maximum: harness.policy.opening.scripted.cap,
-    source: { kind: 'prompt', prompt: 'A lighthouse keeper finds a door.' },
+    prompt: 'A lighthouse keeper finds a door.',
     inspect: true,
   });
   assert.ok(!isRefusal(started), 'the start is admitted');

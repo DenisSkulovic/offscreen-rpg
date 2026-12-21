@@ -70,7 +70,7 @@ async function inspectedStory(
       clientKey: randomUUID(),
       mode: 'scripted',
       maximum: h.policy.opening.scripted.cap,
-      source: { kind: 'prompt', prompt: 'A garden behind a wall.' },
+      prompt: 'A garden behind a wall.',
       inspect: true,
     }),
   );

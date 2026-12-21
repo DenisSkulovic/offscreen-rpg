@@ -57,7 +57,7 @@ async function begin(h: Harness, owner: Participant) {
       clientKey: randomUUID(),
       mode: 'scripted',
       maximum: h.policy.opening.scripted.cap,
-      source: { kind: 'prompt', prompt: PROMPT },
+      prompt: PROMPT,
       inspect: true,
     }),
   );

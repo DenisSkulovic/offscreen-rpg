@@ -7,11 +7,6 @@ import { join } from 'node:path';
 import { Client } from 'pg';
 import { LocalSkillSource } from '@mastra/core/workspace';
 import {
-  readStarterRelease,
-  type StarterPin,
-  type StarterRelease,
-} from '@offscreen/content-packages';
-import {
   createDatabase,
   readDatabaseConfig,
   type Db,
@@ -47,7 +42,7 @@ import {
   type FinanceLock,
 } from '@offscreen/usage/composition';
 import { provision as provisionDatabase } from '../fixtures/postgres.js';
-import { REPO_ROOT } from '../fixtures/starter.js';
+import { REPO_ROOT } from '../fixtures/repo-root.js';
 import { createDriver } from './attempt-driver.js';
 import { seedLibrary, type SeededDocument } from './seed-library.js';
 import type { AttemptDeps } from '../../src/attempt/index.js';
@@ -252,14 +247,6 @@ export interface Harness {
   exec(sql: string, params?: readonly unknown[]): Promise<void>;
   /** The maximum the story view shows for the next step, or the mode's continuation maximum while a step is in flight. */
   maximumFor(actor: Actor, storyId: string): Promise<Microusd>;
-  /** An exact prepared-experience pin from the harness release; `stale` names a superseded one. */
-  preparedPin(options?: {
-    readonly stale?: boolean;
-    /** Invention locks of the experience (`invention.<domain>`); the customization may not change them (SP-13). */
-    readonly locks?: readonly string[];
-    /** The adjustments the experience exposes; the reviewed experience's own when absent (SP-13). */
-    readonly adjustments?: readonly string[];
-  }): string;
   /** Publishes a new revision of the story's profile instructions or route after admission (SP-52). */
   reviseProfile(storyId: string): Promise<void>;
   /** The development inspection surface with `developer` allowlisted, or null outside development. */
@@ -296,8 +283,6 @@ export interface Harness {
     storyId: string,
     documents: readonly SeededDocument[],
   ): Promise<void>;
-  /** Publishes a new release of the experience behind `pin` (SP-14). */
-  reviseExperience(pin: string): Promise<void>;
   /** Changes the policy cap for future admissions (SP-16, SP-22, SP-31). */
   setCap(kind: 'opening' | 'continuation', mode: Mode, cap: Microusd): void;
   /** Sets the platform spending limit for a mode; null restores it (SP-36). */
@@ -699,71 +684,6 @@ async function newParticipant(
   };
 }
 
-/** A starter release whose experience can be revised and whose locks are set by `preparedPin`. */
-function harnessRelease(base: StarterRelease, unpublishedNovelist: boolean) {
-  const state = {
-    revision: 0,
-    locks: [] as readonly string[],
-    adjustments: undefined as readonly string[] | undefined,
-  };
-  const [summary] = base.listExperiences();
-  if (summary === undefined) {
-    throw new Error('the starter release lists no experience');
-  }
-  const current = (): StarterPin =>
-    state.revision === 0
-      ? { key: summary.key, version: summary.version, digest: summary.digest }
-      : {
-          key: summary.key,
-          version: summary.version + state.revision,
-          digest: createHash('sha256')
-            .update(`${summary.digest}:${String(state.revision)}`)
-            .digest('hex'),
-        };
-  const release: StarterRelease = {
-    ...base,
-    resolveExperience(pin) {
-      const now = current();
-      if (
-        pin.key !== now.key ||
-        pin.version !== now.version ||
-        pin.digest !== now.digest
-      ) {
-        return { status: 'stale' };
-      }
-      const found = base.resolveExperience({
-        key: summary.key,
-        version: summary.version,
-        digest: summary.digest,
-      });
-      if (found.status !== 'ok') {
-        return found;
-      }
-      const held = found.value;
-      const value = {
-        ...held,
-        version: now.version,
-        digest: now.digest,
-        opening:
-          state.revision === 0
-            ? held.opening
-            : {
-                ...held.opening,
-                passage: `${held.opening.passage} (revised ${String(state.revision)})`,
-              },
-        locks: state.locks,
-        adjustments: state.adjustments ?? held.adjustments,
-        // `withoutNovelist` names a digest nothing published.
-        recommendedProfile: unpublishedNovelist
-          ? { ...held.recommendedProfile, digest: '0'.repeat(64) }
-          : held.recommendedProfile,
-      };
-      return { status: 'ok', value };
-    },
-  };
-  return { release, state, current };
-}
-
 async function publishNovelist(db: Db, revised = false): Promise<void> {
   const content = join(REPO_ROOT, 'content/storyteller');
   const dir = join(content, 'profiles/novelist');
@@ -875,10 +795,6 @@ export async function provision(
     if (options.withoutNovelist !== true) {
       await publishNovelist(fixture.runtime);
     }
-    const starter = harnessRelease(
-      await readStarterRelease(join(REPO_ROOT, 'content/starter')),
-      options.withoutNovelist === true,
-    );
 
     // Faults are injected in the disposable database.
     if (options.failAt !== undefined) {
@@ -899,7 +815,6 @@ export async function provision(
     const routes = harnessRoutes(policy);
     const config: Parameters<typeof createStoryPlay>[0] = {
       db: fixture.runtime,
-      release: starter.release,
       policy,
       routes,
       modes: options.modes ?? MODES,
@@ -1013,7 +928,7 @@ export async function provision(
     }[] = [];
     const driver = createDriver({
       db: fixture.runtime,
-      config: { ...config, release: starter.release },
+      config,
       workerRoutes: {
         live: workerRouteOf(routes.live, options.workerRoute),
         scripted: workerRouteOf(routes.scripted, options.workerRoute),
@@ -1054,7 +969,7 @@ export async function provision(
     });
     const harness: Harness = {
       internals: {
-        config: { ...config, release: starter.release },
+        config,
         attemptDeps: (mode) => driver.attemptDeps(mode),
         bind: (storyteller) => {
           driver.bind(storyteller);
@@ -1137,18 +1052,6 @@ export async function provision(
         // A story with a step in flight shows no control (SP-91); a repeated or
         // refused command then echoes the step's maximum for its mode (SP-32).
         return view.next?.maximum ?? policy.continuation[view.mode].cap;
-      },
-      preparedPin(pinOptions) {
-        starter.state.locks = pinOptions?.locks ?? [];
-        starter.state.adjustments = pinOptions?.adjustments;
-        const pin = starter.current();
-        return JSON.stringify(
-          pinOptions?.stale === true ? { ...pin, digest: '0'.repeat(64) } : pin,
-        );
-      },
-      reviseExperience(_pin) {
-        starter.state.revision += 1;
-        return Promise.resolve();
       },
       async reviseProfile(storyId) {
         const owner = await adminOf(storyId);

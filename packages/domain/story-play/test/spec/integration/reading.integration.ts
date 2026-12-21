@@ -55,7 +55,7 @@ async function begin(owner: Participant, mode: Mode = 'scripted') {
       clientKey: randomUUID(),
       mode,
       maximum: h.policy.opening[mode].cap,
-      source: { kind: 'prompt', prompt: 'A lighthouse keeper hears a knock.' },
+      prompt: 'A lighthouse keeper hears a knock.',
     }),
   );
   return { storyId: started.storyId, attemptId: lastAttempt() };
@@ -400,7 +400,6 @@ describe('reading passages', () => {
 
     const now = granted(await h.play.readPassage(owner, storyId, 3));
     assert.deepEqual(now, { ...atPublication, chosen: 0 });
-    assert.equal(now.provenance, 'storyteller');
     assert.equal(now.edition, atPublication.edition);
     assert.equal(now.publishedAt, atPublication.publishedAt);
   });
@@ -796,7 +795,7 @@ describe('reads change nothing and authorize first', () => {
         clientKey,
         mode: 'scripted',
         maximum: h.policy.opening.scripted.cap,
-        source: { kind: 'prompt', prompt: 'A key.' },
+        prompt: 'A key.',
       }),
     );
     assert.deepEqual(await h.play.readStart(stranger, clientKey), {

@@ -425,7 +425,7 @@ export function createDriver(env: DriverEnvironment) {
         clientKey: randomUUID(),
         mode,
         maximum: env.maximumCap(mode),
-        source: { kind: 'prompt', prompt: 'A lighthouse keeper finds a door.' },
+        prompt: 'A lighthouse keeper finds a door.',
       });
       if (isRefusal(first)) {
         throw new Error(`startedStory: refused ${first.refused}`);

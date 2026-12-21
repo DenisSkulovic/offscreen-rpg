@@ -22,7 +22,7 @@ function startPrompt(h: Harness, owner: Participant, mode: Mode) {
     clientKey: randomUUID(),
     mode,
     maximum: h.policy.opening[mode].cap,
-    source: { kind: 'prompt', prompt: 'A map with one road.' },
+    prompt: 'A map with one road.',
   });
 }
 

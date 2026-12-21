@@ -2,15 +2,9 @@
 // when the examination throws, and records nothing for the attempts a stopped pass did not reach
 // (SP-116). The database is scripted; the order across passes is proved in recovery-order.integration.
 import assert from 'node:assert/strict';
-import { join } from 'node:path';
-import { before, it } from 'node:test';
-import {
-  readStarterRelease,
-  type StarterRelease,
-} from '@offscreen/content-packages';
+import { it } from 'node:test';
 import { scriptedDatabase, type Statement } from '@offscreen/db/testing';
 import { recoverAttempts } from '../../../src/attempt/index.js';
-import { REPO_ROOT } from '../../fixtures/starter.js';
 import { composeStoryPlayConfig } from '../../../src/compose.js';
 import { writerRoutesSchema } from '../../../src/schemas/writer-routes.js';
 
@@ -55,11 +49,6 @@ const attempt = (id: string) => ({
 const A = '00000000-0000-4000-8000-00000000000a';
 const B = '00000000-0000-4000-8000-00000000000b';
 
-let release: StarterRelease;
-before(async () => {
-  release = await readStarterRelease(join(REPO_ROOT, 'content/starter'));
-});
-
 /** A pass over attempts A and B; `examine` answers the engine's lookup for each. */
 function pass(
   examine: (attemptId: string) => Promise<'running'>,
@@ -75,7 +64,6 @@ function pass(
   });
   const config = composeStoryPlayConfig({
     db,
-    release,
     routes,
     deployment: 'development',
     startAttempt: () => Promise.resolve(),

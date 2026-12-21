@@ -29,7 +29,7 @@ describe('the durable journey', () => {
         clientKey: randomUUID(),
         mode: 'scripted',
         maximum: h.policy.opening.scripted.cap,
-        source: { kind: 'prompt', prompt: 'A lamp that burns without oil.' },
+        prompt: 'A lamp that burns without oil.',
       }),
     );
 

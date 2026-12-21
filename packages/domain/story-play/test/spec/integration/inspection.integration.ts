@@ -40,7 +40,7 @@ async function inspectedOpening(
       clientKey: randomUUID(),
       mode: 'scripted',
       maximum: h.policy.opening.scripted.cap,
-      source: { kind: 'prompt', prompt: PROMPT },
+      prompt: PROMPT,
       ...(inspect ? { inspect: true as const } : {}),
     }),
   );
@@ -434,7 +434,7 @@ describe('the release deployment', () => {
       clientKey: randomUUID(),
       mode: 'live',
       maximum: h.policy.opening.live.cap,
-      source: { kind: 'prompt', prompt: PROMPT },
+      prompt: PROMPT,
       inspect: true,
     });
 

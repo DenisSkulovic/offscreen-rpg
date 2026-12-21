@@ -25,7 +25,7 @@ async function admit(h: DurableHarness, owner: Participant) {
       clientKey: randomUUID(),
       mode: 'scripted',
       maximum: h.policy.opening.scripted.cap,
-      source: { kind: 'prompt', prompt: 'A tide table written in ink.' },
+      prompt: 'A tide table written in ink.',
     }),
   );
   const attemptId = h.started.at(-1);

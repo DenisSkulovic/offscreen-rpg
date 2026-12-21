@@ -41,7 +41,7 @@ async function begin(h: Harness, owner: Participant) {
       clientKey: randomUUID(),
       mode: 'scripted',
       maximum: h.policy.opening.scripted.cap,
-      source: { kind: 'prompt', prompt: PROMPT },
+      prompt: PROMPT,
     }),
   );
   return { storyId: started.storyId, attemptId: attemptStartedSince(h, count) };
@@ -420,7 +420,7 @@ describe('publication', () => {
     );
   });
 
-  it('SP-84 a passage keeps its provenance, the profile revision it was written under and its Library edition', async () => {
+  it('SP-84 a passage keeps the profile revision it was written under and its Library edition', async () => {
     const owner = await h.participant();
     const { storyId } = await openStory(
       h,
@@ -431,9 +431,7 @@ describe('publication', () => {
       ),
     );
     const first = admitted(await h.play.readPassage(owner, storyId, 1));
-    assert.equal(first.provenance, 'storyteller');
-    assert.equal(first.profile?.id, (await h.novelist()).id);
-    assert.ok(first.profile);
+    assert.equal(first.profile.id, (await h.novelist()).id);
     assert.equal(typeof first.profile.revision, 'number');
     assert.equal(typeof first.settings, 'object');
     await h.runAttempt(
@@ -456,25 +454,6 @@ describe('publication', () => {
       ...first,
       chosen: 0,
     });
-  });
-
-  it('SP-84 the authored opening of a prepared story is published as authored, with no profile', async () => {
-    const owner = await h.participant();
-    const count = h.started.length;
-    const started = admitted(
-      await h.play.start(owner, {
-        clientKey: randomUUID(),
-        mode: 'scripted',
-        maximum: h.policy.opening.scripted.cap,
-        source: { kind: 'prepared', pin: h.preparedPin() },
-      }),
-    );
-    assert.equal(h.started.length, count, 'a prepared start runs no attempt');
-    const passage = admitted(
-      await h.play.readPassage(owner, started.storyId, 1),
-    );
-    assert.equal(passage.provenance, 'authored');
-    assert.equal(passage.profile, null);
   });
 
   it('SP-85 SP-171 a participant who lost play capability is fenced out of publication, and restoring it does not revive the attempt', async () => {

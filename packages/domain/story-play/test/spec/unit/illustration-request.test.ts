@@ -51,7 +51,7 @@ async function requestOver(
       : undefined;
   const { db, statements } = serverOf(change(base()), extra);
   const started: string[] = [];
-  const { config } = await configOver(db, {
+  const { config } = configOver(db, {
     ...(options.deployment && { deployment: options.deployment }),
     start: async (job) => {
       started.push(job.illustrationId);
@@ -227,7 +227,7 @@ async function admitted(
   const { db, statements } = serverOf(tables, usageReads);
   const started: IllustrationJob[] = [];
   const notified: string[] = [];
-  const { config } = await configOver(db, {
+  const { config } = configOver(db, {
     start: async (job) => {
       started.push(job);
       await options.start?.();

@@ -11,9 +11,9 @@ import { NOW, serverOf } from './illustration-fixtures.js';
 
 const JOB = '00000000-0000-4000-8000-0000000000a1';
 
-async function activities() {
+function activities() {
   const { db, statements } = serverOf({});
-  const { config } = await configOver(db);
+  const { config } = configOver(db);
   assert.ok(config.illustrations !== undefined);
   return {
     statements,
@@ -36,7 +36,7 @@ const lookups = (statements: readonly Statement[]) =>
 it('SP-212: authorizing or submitting a job that is gone ends it, after one lookup of that job', async () => {
   const env = new MockActivityEnvironment();
   for (const step of ['imageJobAuthorize', 'imageJobSubmit'] as const) {
-    const { activities: a, statements } = await activities();
+    const { activities: a, statements } = activities();
     const result = await env.run((input: { jobId: string }) => a[step](input), {
       jobId: JOB,
     });
@@ -47,7 +47,7 @@ it('SP-212: authorizing or submitting a job that is gone ends it, after one look
 
 it('SP-212: the status, cancel and finish of a job that is gone read it once and change nothing', async () => {
   const env = new MockActivityEnvironment();
-  const { activities: a, statements } = await activities();
+  const { activities: a, statements } = activities();
   await env.run(
     (input: Parameters<typeof a.imageJobStatus>[0]) => a.imageJobStatus(input),
     { jobId: JOB },

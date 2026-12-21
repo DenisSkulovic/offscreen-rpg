@@ -12,40 +12,27 @@ const base = {
   mode: 'live',
   maximum: '1000',
 };
-const preset = {
-  overrides: {},
-  invention: {
-    characters: 'broad',
-    places: 'broad',
-    groups: 'broad',
-    worldElements: 'broad',
-    history: 'broad',
-  },
-  inventionPreset: 'open-world',
-};
-
-it('SP-11 a prompt start names a profile revision and carries creative settings', () => {
+it('SP-11 a prompt start names a profile revision', () => {
   const parsed = startInputSchema.parse({
     ...base,
-    source: {
-      kind: 'prompt',
-      prompt: 'A lamp',
-      profile: { id: '00000000-0000-4000-8000-000000000001', revision: 2 },
-      customization: preset,
-    },
+    prompt: 'A lamp',
+    profile: { id: '00000000-0000-4000-8000-000000000001', revision: 2 },
   });
-  assert.equal(parsed.source.kind, 'prompt');
+  assert.equal(parsed.prompt, 'A lamp');
 });
 
-it('SP-11 a prompt start with a settings ceiling is refused', () => {
+it('SP-11 a start carries no creative settings, and no prepared source', () => {
   assert.throws(() =>
     startInputSchema.parse({
       ...base,
-      source: {
-        kind: 'prompt',
-        prompt: 'A lamp',
-        customization: { ...preset, inventionCeiling: preset.invention },
-      },
+      prompt: 'A lamp',
+      customization: { overrides: {} },
+    }),
+  );
+  assert.throws(() =>
+    startInputSchema.parse({
+      ...base,
+      source: { kind: 'prepared', pin: '{}' },
     }),
   );
 });
