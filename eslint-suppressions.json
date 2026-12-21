@@ -124,11 +124,6 @@
       "count": 1
     }
   },
-  "packages/domain/content-packages/src/starter-release/read.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "packages/domain/stories/src/configuration/capture.ts": {
     "max-lines-per-function": {
       "count": 1
@@ -139,16 +134,6 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/domain/stories/src/configuration/write-configuration.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "packages/domain/stories/src/db/tables.ts": {
-    "max-lines": {
       "count": 1
     }
   },
