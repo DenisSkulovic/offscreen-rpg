@@ -127,7 +127,7 @@ Every operation returns a business refusal as a typed result (`not-available`, `
 - **DC-61** Every write through the view fails with a permission error and changes nothing. The view never produces or resolves a host path; a path that is not a valid document path is not found.
 - **DC-62** The view reports the document id of each body a read returns, taken from the same authorized read.
 
-**Adoption.** Constrained by [adopted sources](../../../docs/system/identity-and-access.md#adopted-sources) and [prepared experiences](../../../docs/product/story/configuration.md#prepared-experiences).
+**Adoption.** Constrained by [adopted sources](../../../docs/system/identity-and-access.md#adopted-sources) and [beginning a story](../../../docs/product/story/configuration.md#beginning-a-story).
 
 - **DC-63** Adoption admission runs inside the consumer's transaction. For an actor with a current role on an active ordinary collection and an existing exact edition, it returns that collection and edition for the consumer to persist in the same transaction.
 - **DC-101** A consumer may adopt a collection's current edition without naming it: admission reads the current edition under the same source root lock as DC-63 and returns that pin, so a publication racing the admission is either the edition adopted or follows the consumer's commit. Admission (DC-63 and this one) also returns the title of the adopted edition. A consumer never reads this package's tables to learn the current edition or a title.

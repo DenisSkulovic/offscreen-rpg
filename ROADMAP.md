@@ -8,7 +8,7 @@ Storyhand is story co-creation with a writer, the Storyteller ([product specific
 
 **In the first increment** (narrative only, one participant per story):
 
-- A story begins from a prepared experience with **Play**, or from one Story Prompt of up to 24,000 characters, kept without truncation.
+- A story begins from one Story Prompt of up to 24,000 characters, kept without truncation; a story preset can fill it with a ready-made prompt.
 - The participant reads the current passage, continues it by choosing one of the offered options, and reopens the same history after a reload or on return.
 - The Storyteller works from the story's Library, and its admitted changes to the Library are kept with the passages they produced. Only the story's owner reaches it.
 - A failed step can be retried explicitly, and a blocked opening restarted without regenerating what was already prepared; a retry never produces a second continuation or a second charge.

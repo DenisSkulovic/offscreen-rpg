@@ -90,7 +90,7 @@ The ID list is the coverage contract: every listed ID has at least the cases nam
 
 ### API journey and browser scenarios
 
-[One-word story](../../../docs/product/scenarios/one-word-story.md), [prepared play](../../../docs/product/scenarios/prepared-play.md) and [long callback](../../../docs/product/scenarios/long-callback.md), run in scripted mode. The long-callback Storyteller is scripted to search for the promise's words and read the original passage; the check is that the recalled words come from that read. These suites belong to the API and web sets, and are rewritten there in the construction epic against the new contract.
+[One-word story](../../../docs/product/scenarios/one-word-story.md), the retired prepared-play scenario and [long callback](../../../docs/product/scenarios/long-callback.md), run in scripted mode. The long-callback Storyteller is scripted to search for the promise's words and read the original passage; the check is that the recalled words come from that read. These suites belong to the API and web sets, and are rewritten there in the construction epic against the new contract.
 
 ## Inspection and analysis
 

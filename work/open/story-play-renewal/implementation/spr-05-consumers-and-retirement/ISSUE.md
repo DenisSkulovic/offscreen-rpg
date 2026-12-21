@@ -9,7 +9,7 @@ Part of [SPR-E1](../EPIC.md). **Kind:** requirements change, baselined.
 
 **Requires:** SPR-03 and SPR-04 joined.
 
-**Requirements:** [API](../../../../../apps/api/REQUIREMENTS.md) API-27, API-31 to API-34, API-42; [Worker](../../../../../apps/worker/REQUIREMENTS.md); [story-play-web](../../../../../packages/web/story-play/REQUIREMENTS.md) SPW-1 to SPW-44; [stories-web](../../../../../packages/web/stories/REQUIREMENTS.md) STW-14 to STW-41; the [story-workbench](../../../../../packages/web/story-workbench/REQUIREMENTS.md) and [library](../../../../../packages/web/library/REQUIREMENTS.md) sets where they consume Story Play; Story Play SP-150; the [HTTP contract](../EPIC.md#http-contract); scenarios [one-word story](../../../../../docs/product/scenarios/one-word-story.md), [prepared play](../../../../../docs/product/scenarios/prepared-play.md), [long callback](../../../../../docs/product/scenarios/long-callback.md).
+**Requirements:** [API](../../../../../apps/api/REQUIREMENTS.md) API-27, API-31 to API-34, API-42; [Worker](../../../../../apps/worker/REQUIREMENTS.md); [story-play-web](../../../../../packages/web/story-play/REQUIREMENTS.md) SPW-1 to SPW-44; [stories-web](../../../../../packages/web/stories/REQUIREMENTS.md) STW-14 to STW-41; the [story-workbench](../../../../../packages/web/story-workbench/REQUIREMENTS.md) and [library](../../../../../packages/web/library/REQUIREMENTS.md) sets where they consume Story Play; Story Play SP-150; the [HTTP contract](../EPIC.md#http-contract); scenarios [one-word story](../../../../../docs/product/scenarios/one-word-story.md), the retired prepared-play scenario, [long callback](../../../../../docs/product/scenarios/long-callback.md).
 
 **Mechanism map:**
 
