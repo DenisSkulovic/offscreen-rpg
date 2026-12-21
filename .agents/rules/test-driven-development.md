@@ -8,16 +8,16 @@ The requirement text is the specification in human language. The specification t
 
 ## The cycle
 
-1. **Requirement.** Read the statements that own the behavior. Decide whether they change. If they do, edit them first, in place, and change nothing else in that step. If they stay valid, name them: they are what the change is judged against.
-2. **Red.** Write or change the specification test of each changed or named statement. Run it against the code as it is now. It must fail, and fail for the reason the statement names: not a typo, an import error or a broken fixture. A test that passes before the code changes proves nothing: rewrite it until it fails for the right reason.
+1. **Requirement.** Read the statements that own the behavior. Decide whether they change. If they do, edit them first, in place, and change nothing else in that step. If they stay valid, name them: they are what the change is judged against. If no statement owns the behavior, the gap goes to the requirement's owner before anything else.
+2. **Red.** Write or change the specification test of each changed or named statement. Run it against the code as it is now. It must fail, and fail for the reason the statement names: not a typo, an import error or a broken fixture. A test that passes before the code changes proves nothing: rewrite it until it fails for the right reason. Where the code already does what the test asserts (a missing test for behavior that is built), red comes from the base before that behavior existed, or from a temporary mutation of the code under test that the test must catch; record which, and revert the mutation. A statement verified by `(inspection)`, `(analysis)` or `(demonstration)` ([verification methods](verification.md#tests-are-specification)) records that verification in place of red and green.
 3. **Green.** Only now touch the code. Make the smallest change that makes those tests pass while every other requirement still holds.
-4. **Refactor.** Simplify with every test green. No specification test changes in this step; if one has to, the requirement is changing, so go back to step 1.
+4. **Refactor.** Simplify with every test green. No specification test changes in this step. If one has to, either the requirement is changing (go back to step 1) or the test was coupled to the implementation: rewrite it against its statement and say so in the handoff.
 
 Repeat the cycle for each statement. "I already know the fix" does not skip step 2: the failing test is what shows the fix is the right one.
 
 ## Evidence
 
-- **Three commits, in order:** the requirement change; the tests, whose Evidence names each test that FAILS against the unchanged code and why; the code, whose Evidence names them passing. Never mix two of these layers in one commit, a work-in-progress commit included.
+- **Three commits per unit, in order:** the requirement change; the tests, whose [`Evidence:` trailer](git-commits.md#format) names each test that FAILS against the unchanged code and why; the code, whose `Evidence:` names them passing. Several statements of one unit (a package, app, tool or the harness) may share these three commits; a change across several units repeats them per unit, providers before consumers. Never mix two of these layers in one commit, a work-in-progress commit included. The issue lands as a fast-forward of these commits, never a squash ([merge](git-lifecycle.md)).
 - **A handoff names, per statement, the failing run and the passing run** (the [subtask verification record](../references/planning.md#subtask-verification-record)).
 - **No failing run, no acceptance.** A coordinator or reviewer who receives a change without it returns the change. Do not accept it "this once", and do not quietly repair it.
 - **When a step was skipped, say so plainly, then do it now.** Run the new and changed tests against the base code (a scratch worktree of the base with the branch's tests copied in) and record what fails. A test that does not fail there gets rewritten.
@@ -26,7 +26,7 @@ Repeat the cycle for each statement. "I already know the fix" does not skip step
 
 - **Size.** A one-line fix, a label, a colour, a copy change.
 - **Source and urgency.** A complaint from the owner in conversation, a demo tonight, a red build.
-- **Removal.** Retiring a capability is a requirements change. Its statements retire first, and the tests that proved them go with them. A new test asserts the absence (the screen no longer offers it, the export map no longer names it) and fails while the capability is still there.
+- **Removal.** Retiring a capability is a requirements change. Its statements retire first, and their tests follow the [retirement table](verification.md#retiring-code-and-its-tests): a guarantee that is still required keeps or transfers its test. A new test asserts the absence (the screen no longer offers it, the export map no longer names it) and fails while the capability is still there.
 - **Kind of artifact.** Documentation, the harness, tooling, configuration, infrastructure and migrations each have requirements and tests, and the same order applies.
 - **Budget.** If the whole cycle does not fit an agent's budget, the subtask is too large. Split it; never shorten the cycle.
 
@@ -42,11 +42,11 @@ These show the thinking and the steps. Their product details are illustrations, 
 - Steps: name the statement. Commit the test that delivers a notice and expects enabled options; it is red, because the options stay disabled. Find the cause and fix it. Commit the fix; the test is green.
 - Wrong: open the subscriber, spot the missing permission, fix it, then add a test that passes on the first run. That test never showed it could catch the defect.
 
-**A quick UI change.** The owner says: "remove the dollar amounts from the start form."
+**A quick UI change.** The owner says: "drop the last-played date from each row of the story list."
 
-- Thinking: is showing the amount required? Read the policy that owns it. It says the screen shows the step's maximum cost, so the requirement itself changes. That makes this a requirements change, not a tweak.
-- Steps: rewrite the policy and every component statement that repeats it, and commit only that. Turn the tests that asserted the amount into tests that assert no amount appears. Run them: red, because the amount is still shown. Commit them. Remove the amount from the code; green. Commit.
-- Wrong: delete the text from the component, watch the old tests fail, and "update" them to match the new screen. The tests then follow the code, and the policy still requires the amount.
+- Thinking: is showing that date required? Read the statement that owns the list. It says each row shows when the participant last took part, so the requirement itself changes. That makes this a requirements change, not a tweak.
+- Steps: rewrite that statement and every one that repeats it, and commit only that. Turn the test that asserted the date into a test that asserts no date appears. Run it: red, because the date is still shown. Commit it. Remove the date from the code; green. Commit.
+- Wrong: delete the date from the component, watch the old test fail, and "update" it to match the new screen. The test then follows the code, and the requirement still asks for the date.
 
 **Retiring a capability.**
 
@@ -64,4 +64,4 @@ These show the thinking and the steps. Their product details are illustrations, 
 
 - Brief every subtask with its statements and this cycle, and require the three commits and the failing run in its record.
 - Size subtasks so the whole cycle fits the agent's budget. An agent that runs out of turns mid-way is a planning defect, not a reason to accept a shortened cycle.
-- Before merge, check the branch's history: requirement commits, then test commits with failing evidence, then code commits, unit by unit.
+- Before merge, check the branch's history: requirement commits, then test commits with failing evidence, then code commits, unit by unit. Land it as a fast-forward so that history reaches the target.

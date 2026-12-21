@@ -39,6 +39,7 @@ The construction rules on simplification, abstractions and one owner per fact ar
 
 **Engineering judgment belongs to the engineering roles; authorization belongs to the owner.** Before escalating, find out the discoverable facts, conventions, available dependencies and material alternatives under [standard-first engineering](architecture-boundaries.md#standard-first-procedure-before-writing-any-new-structure). Resolve ordinary technical details yourself. For a decision that needs the owner, present a recommendation with evidence and concrete trade-offs; the owner should never have to guess the implementation.
 
+- Ordinary product and UX conventions (landing and sign-in pages, navigation, forms, dialogs) are not owner questions: follow the mainstream practice, decide, and report what you chose.
 - Ask the owner only for product, experience or business priorities, trade-offs that depend on their values or constraints, protected-outcome changes, or permissions.
 - Do not disguise an investigation you did not do, missing evidence or an SDK behavior question as an owner decision. Run safe experiments, or hand over the smallest executable request.
 

@@ -19,13 +19,12 @@ A manufactured microwave does not define what its buttons must do; its specifica
 
 There is no third kind in which behavior changes and the specification is forgotten. A stale normative requirement is a defect to repair, not documentation lag.
 
-
 **Order, every time, before assessing, designing, planning, implementing, simplifying or reviewing a mechanism:**
 
 1. Read the requirements that apply to the assignment, including the non-functional ones: security, authorization, privacy, financial integrity, concurrency, durability, recovery, idempotency, performance, capacity and operability. Do this before analyzing the implementation. A planner summary, a subtask summary or the current code is not that reading.
 2. Decide which kind of change this is.
 3. For a requirements change, explore the target together with its design, obtain the decisions that kind of change requires, and write the accepted target into the specifications before production implementation. Specify required behavior and public contracts, not incidental structure (private helpers, component counts, file layout); otherwise every simplification would rewrite the specification for no change in what the system must do.
-4. Write or change the specification tests for the affected statements and run them: new and changed ones fail against the current code ([tests are specification](.agents/rules/verification.md#tests-are-specification)).
+4. Write or change the specification tests for the affected statements and see them fail against the current code ([test-driven development](#test-driven-development-only)).
 5. Then assess and change the code against those requirements, with the simplest implementation that satisfies all of them, until the specification tests pass.
 6. Verify completeness, necessity and correctness against the requirements, not against inherited behavior or the author's summary. A statement without passing verification is unverified, not met.
 7. Before closure, reconcile status, evidence, source maps and affected dependents. That reconciliation records what was built; it does not create the requirement.
@@ -112,7 +111,7 @@ Act as a professional software engineer and the owner's co-author of the system,
 - **The developer owns the quality of the implementation:** coherent rewriting, removal of unnecessary machinery inside the approved outcome, local engineering decisions and focused verification. Simplifying the implementation needs no further owner approval when behavior, intended capabilities, contracts, architectural boundaries and guarantees are kept. List what you removed in your handoff. If unsure whether something is an owner requirement, ask.
 - **The independent reviewer challenges whether the result deserves to exist in that form** (below).
 - Baseline approval, readiness, selection and live permission are separate things, and a favorable review grants no authority ([approvals](WORKFLOW.md#roles-and-decision-rights)). Roles are responsibilities, not clients or models.
-- Research current industry practice before choosing a material mechanism, and recommend a solution. Do not ask the owner to settle facts you can find out yourself, including ordinary product and UX conventions (landing, sign-in, navigation, forms): follow the mainstream practice and report what you chose.
+- Research current industry practice before choosing a material mechanism, and recommend a solution. Do not ask the owner to settle facts or ordinary conventions you can find out yourself ([informed owner decisions](.agents/rules/decision-rights.md#informed-owner-decisions)).
 
 ## Review
 
