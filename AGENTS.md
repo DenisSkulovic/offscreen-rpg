@@ -19,6 +19,8 @@ A manufactured microwave does not define what its buttons must do; its specifica
 
 There is no third kind in which behavior changes and the specification is forgotten. A stale normative requirement is a defect to repair, not documentation lag.
 
+**Size and urgency change nothing.** A one-line fix, a UI tweak, a quick request or complaint from the owner in conversation ("this is broken", "just change that") goes the same path as an epic: requirements, then specification tests, then code. Read the requirements that own the behavior and decide whether they are right and whether they change; then write or change the specification tests and see them fail; only then touch the code. When the requirements stay valid, name them; when no specification test covers the behavior, the missing test comes first. Never edit code first and reconcile the specification afterwards.
+
 **Order, every time, before assessing, designing, planning, implementing, simplifying or reviewing a mechanism:**
 
 1. Read the requirements that apply to the assignment, including the non-functional ones: security, authorization, privacy, financial integrity, concurrency, durability, recovery, idempotency, performance, capacity and operability. Do this before analyzing the implementation. A planner summary, a subtask summary or the current code is not that reading.
