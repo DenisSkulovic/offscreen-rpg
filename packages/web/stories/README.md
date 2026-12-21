@@ -13,7 +13,7 @@ Browser screens for a participant's stories: the stories home, the story list, n
 
 ## Where to start
 
-- `src/screens/new-story-screen.tsx`: story creation from a prompt or a prepared experience, as one form whose Begin or Play sends the start with the maximum the server reported beside it (the first start learns it from a `maximum_changed` refusal).
+- `src/screens/new-story-screen.tsx`: story creation from a prompt, as one form whose Begin sends the start with the maximum the server reported beside it (the first start learns it from a `maximum_changed` refusal).
 - `src/use-start.ts`: the start sent once under a client key, its tab record keyed by the session incarnation, and the read by client key after a lost answer.
 - `src/components/start-form-parts.tsx`: the start control with its maximum, the problems region and the Storyteller field.
 - `src/components/money.ts`: exact micro-USD amounts and the maximum shown with the control.
