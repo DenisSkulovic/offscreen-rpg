@@ -119,7 +119,7 @@ const startBody = (prompt = 'A bell under the tide.') => ({
   clientKey: randomUUID(),
   mode: 'scripted',
   maximum: harness.policy.opening.scripted.cap,
-  source: { kind: 'prompt', prompt },
+  prompt,
 });
 
 /** Reads one chunk, or `null` when nothing arrives in time. */
@@ -198,7 +198,7 @@ describe(
       problem(
         await ada.call('POST', 'stories', {
           ...body,
-          source: { kind: 'prompt', prompt: 'A different premise.' },
+          prompt: 'A different premise.',
         }),
         409,
         'start_conflict',

@@ -105,3 +105,16 @@ test('API-78 API-79 an illustration is requested with its maximum and read as by
     },
   );
 });
+
+test('API-10 the retired prepared-experience and creative-option routes do not exist', async () => {
+  await withApp({ story: { storyPlay } }, async (get) => {
+    for (const path of ['starter/experiences', 'creative-settings/options']) {
+      const response = await get(path);
+      assert.deepEqual(
+        [response.status, response.body.code],
+        [404, 'not_available'],
+        path,
+      );
+    }
+  });
+});

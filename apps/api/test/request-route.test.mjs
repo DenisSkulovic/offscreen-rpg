@@ -35,9 +35,7 @@ GET /api/dev/stories/:storyId/steps
 GET /api/dev/stories/:storyId/passages/:number/changes
 GET /api/dev/stories/:storyId/events
 GET /api/storyteller/profiles
-GET /api/creative-settings/options
 GET /api/starter/templates
-GET /api/starter/experiences
 GET /api/stories
 GET /api/stories/start-offer
 GET /api/stories/starts/:clientKey
