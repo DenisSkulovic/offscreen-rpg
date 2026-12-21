@@ -3,7 +3,6 @@ import {
   cp,
   mkdtemp,
   readFile,
-  rename,
   rm,
   symlink,
   unlink,
@@ -22,7 +21,7 @@ const fixture = join(
   'fixtures',
   'starter',
 );
-const bodyPath = 'experiences/sample-experience/opening.md';
+const bodyPath = 'templates/sample-template.md';
 
 async function withCopy(run) {
   const root = await mkdtemp(join(tmpdir(), 'offscreen-starter-release-'));
@@ -34,57 +33,14 @@ async function withCopy(run) {
   }
 }
 
-async function pins() {
+test('the fixture release reads and lists, and offers no pin resolution', async () => {
   const release = await readStarterRelease(fixture);
-  const [template] = release.listTemplates();
-  const [experience] = release.listExperiences();
-  return {
-    release,
-    template: {
-      key: template.key,
-      version: template.version,
-      digest: template.digest,
-    },
-    experience: {
-      key: experience.key,
-      version: experience.version,
-      digest: experience.digest,
-    },
-  };
-}
-
-test('the fixture release reads, lists and resolves exact pins', async () => {
-  const { release, template, experience } = await pins();
   assert.equal(Object.isFrozen(release), true);
   assert.equal(release.listTemplates().length, 1);
-  assert.equal(release.listExperiences().length, 1);
   assert.equal('text' in release.listTemplates()[0], false);
   assert.equal(release.getTemplate('sample-template').text.length > 0, true);
   assert.equal(release.getTemplate('missing'), undefined);
-  const t = release.resolveTemplate(template);
-  assert.equal(t.status, 'ok');
-  assert.equal(t.value.digest, template.digest);
-  const e = release.resolveExperience(experience);
-  assert.equal(e.status, 'ok');
-  assert.equal(e.value.opening.offeredIntentions.length, 1);
-});
-
-test('a wrong digest, older version or unknown key resolves stale', async () => {
-  const { release, template, experience } = await pins();
-  assert.deepEqual(
-    release.resolveTemplate({ ...template, digest: 'f'.repeat(64) }),
-    { status: 'stale' },
-  );
-  assert.deepEqual(
-    release.resolveExperience({ ...experience, digest: 'f'.repeat(64) }),
-    { status: 'stale' },
-  );
-  assert.deepEqual(release.resolveExperience({ ...experience, version: 0 }), {
-    status: 'stale',
-  });
-  assert.deepEqual(release.resolveTemplate({ ...template, key: 'nope' }), {
-    status: 'stale',
-  });
+  assert.equal('resolveTemplate' in release, false);
 });
 
 test('one edited byte with an unchanged inventory is refused at read', async () => {
@@ -120,8 +76,7 @@ test('an item missing from the inventory is refused as unrecorded', async () => 
   });
 });
 
-test('a delisted entry is hidden and its pin resolves stale', async () => {
-  const { template, experience } = await pins();
+test('a delisted entry is hidden', async () => {
   await withCopy(async (root) => {
     const path = join(root, 'releases.json');
     const inventory = JSON.parse(await readFile(path, 'utf8'));
@@ -129,12 +84,7 @@ test('a delisted entry is hidden and its pin resolves stale', async () => {
     await writeFile(path, JSON.stringify(inventory));
     const release = await readStarterRelease(root);
     assert.equal(release.listTemplates().length, 0);
-    assert.equal(release.listExperiences().length, 0);
     assert.equal(release.getTemplate('sample-template'), undefined);
-    assert.deepEqual(release.resolveTemplate(template), { status: 'stale' });
-    assert.deepEqual(release.resolveExperience(experience), {
-      status: 'stale',
-    });
   });
 });
 
@@ -184,76 +134,50 @@ async function editInventory(root, edit) {
 test('a listed entry with no matching item is refused as incomplete', async () => {
   const incomplete = (error) => error.code === 'release-incomplete';
   await withCopy(async (root) => {
-    await rm(join(root, 'experiences', 'sample-experience'), {
-      recursive: true,
-    });
-    await assert.rejects(readStarterRelease(root), incomplete);
-  });
-  await withCopy(async (root) => {
     await editInventory(root, (entries) =>
-      entries.push({ ...entries[1], version: 2, digest: 'f'.repeat(64) }),
+      entries.push({ ...entries[0], version: 2, digest: 'f'.repeat(64) }),
     );
     await assert.rejects(readStarterRelease(root), incomplete);
   });
   await withCopy(async (root) => {
     await editInventory(root, (entries) =>
       entries.push({
-        ...entries[1],
+        ...entries[0],
         version: 2,
         digest: 'f'.repeat(64),
         listed: false,
       }),
     );
-    assert.equal((await readStarterRelease(root)).listExperiences().length, 1);
+    assert.equal((await readStarterRelease(root)).listTemplates().length, 1);
   });
 });
 
-test('a missing or symlinked experiences directory is refused by name', async () => {
+test('a delisted entry of the retired experience kind needs no files', async () => {
   await withCopy(async (root) => {
-    await editInventory(root, (entries) => (entries[1].listed = false));
-    await rm(join(root, 'experiences'), { recursive: true });
-    await assert.rejects(
-      readStarterRelease(root),
-      /has no experiences directory/,
+    await editInventory(root, (entries) =>
+      entries.push({
+        kind: 'experience',
+        key: 'bell',
+        version: 1,
+        digest: 'a'.repeat(64),
+        listed: false,
+      }),
     );
-  });
-  await withCopy(async (root) => {
-    await rename(join(root, 'experiences'), join(root, 'elsewhere'));
-    await symlink(join(root, 'elsewhere'), join(root, 'experiences'));
-    await assert.rejects(readStarterRelease(root), /must be a real directory/);
+    assert.equal((await readStarterRelease(root)).listTemplates().length, 1);
   });
 });
 
 test('returned values are frozen and later reads are unchanged', async () => {
-  const { release, template, experience } = await pins();
-  const before = JSON.stringify([
-    release.listTemplates(),
-    release.listExperiences(),
-    release.resolveTemplate(template),
-    release.resolveExperience(experience),
-  ]);
-  const held = release.resolveExperience(experience).value;
+  const release = await readStarterRelease(fixture);
+  const snapshot = () => JSON.stringify(release.listTemplates());
+  const before = snapshot();
   const attempts = [
     () => (release.listTemplates()[0].title = 'x'),
-    () => release.listExperiences().push({}),
+    () => release.listTemplates().push({}),
     () => (release.getTemplate('sample-template').text = 'x'),
-    () => (held.documents[0].text = 'x'),
-    () => held.documents.pop(),
-    () => (held.opening.offeredIntentions[0].label = 'x'),
-    () => (held.inventionMaximum.places = 'broad'),
-    () => held.locks.push('invention.places'),
-    () => (held.recommendedProfile.digest = 'f'.repeat(64)),
   ];
   for (const attempt of attempts) {
     assert.throws(attempt, TypeError);
   }
-  assert.equal(
-    JSON.stringify([
-      release.listTemplates(),
-      release.listExperiences(),
-      release.resolveTemplate(template),
-      release.resolveExperience(experience),
-    ]),
-    before,
-  );
+  assert.equal(snapshot(), before);
 });

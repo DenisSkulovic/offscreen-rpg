@@ -1,3 +1,0 @@
-# Harbor
-
-A small harbor.

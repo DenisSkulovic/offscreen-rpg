@@ -7,13 +7,6 @@
       "version": 1,
       "digest": "655a2e7e5b74bbabfd7e4ea3d32f80d96d8918c63e1b7ecebbe44416b8237552",
       "listed": true
-    },
-    {
-      "kind": "experience",
-      "key": "sample-experience",
-      "version": 1,
-      "digest": "fd8b2bd94f5ef47923330f14c03cb8b309dea7e83599b4c16eb7f1022d967bd3",
-      "listed": true
     }
   ]
 }
