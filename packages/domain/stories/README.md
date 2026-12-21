@@ -47,8 +47,6 @@ with frozen collection references, and idempotency receipts.
   and key" and "4 a save whose second source is unavailable" cases in
   [`stories.integration.ts`](test/integration/stories.integration.ts) cover both
   refusals.
-- **Origin.** Stored as all-or-none template or prepared trios on revision 1,
-  enforced by CHECKs; `readCaptureForAdmission` reads revision 1 for it.
 - **Aliases.** Slugified from the edition title when the reference is admitted,
   with `-2`, `-3`, ... on a collision; carried references keep theirs.
 - **Receipts.** `story_receipt(actor_user_id, action, key)` stores the canonical
