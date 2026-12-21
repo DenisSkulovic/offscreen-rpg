@@ -3,6 +3,7 @@ import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server';
 import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { config, proxy } from '../../proxy';
+import { REQUESTED_PATH_HEADER } from '../server/requested-path';
 
 const TRACE_HEADERS = ['traceparent', 'tracestate', 'baggage'];
 
@@ -46,5 +47,30 @@ describe('development forwarding', () => {
   it('WEB-55 outside development an /api request is left as it is', () => {
     vi.stubEnv('NODE_ENV', 'production');
     expect(forwarded('http://localhost/api/me')).toBeUndefined();
+  });
+});
+
+describe('requested page', () => {
+  const requested = (url: string, headers: Record<string, string> = {}) =>
+    proxy(new NextRequest(url, { headers })).headers.get(
+      `x-middleware-request-${REQUESTED_PATH_HEADER}`,
+    );
+
+  it('WEB-57 a page request carries the requested path and query to the page, without the framework parameter', () => {
+    expect(requested('http://localhost/stories/s1?view=journal')).toBe(
+      '/stories/s1?view=journal',
+    );
+    expect(requested('http://localhost/stories/s1?_rsc=abc&view=journal')).toBe(
+      '/stories/s1?view=journal',
+    );
+    expect(requested('http://localhost/home?_rsc=abc')).toBe('/home');
+  });
+
+  it('WEB-57 a browser cannot choose the requested path itself', () => {
+    expect(
+      requested('http://localhost/home', {
+        [REQUESTED_PATH_HEADER]: '/elsewhere',
+      }),
+    ).toBe('/home');
   });
 });

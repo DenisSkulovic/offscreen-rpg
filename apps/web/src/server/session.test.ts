@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { REQUESTED_PATH_HEADER } from './requested-path';
 import { SessionBackendError, fetchSessionUser, requireUser } from './session';
 
+const requestHeaders = vi.hoisted(() => ({ current: new Headers() }));
 vi.mock('next/headers', () => ({
-  headers: () => Promise.resolve(new Headers()),
+  headers: () => Promise.resolve(requestHeaders.current),
 }));
 vi.mock('next/navigation', () => ({
   redirect: (url: string) => {
@@ -162,7 +164,20 @@ describe('fetchSessionUser', () => {
     await expect(requireUser()).rejects.toThrow('NEXT_REDIRECT /sign-in');
   });
 
-  it.todo(
-    'WEB-57 the sign-in redirect names the requested path and query as its return destination',
-  );
+  it('WEB-57 the sign-in redirect names the requested path and query as its return destination', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(null, { status: 401 }))),
+    );
+    requestHeaders.current = new Headers({
+      [REQUESTED_PATH_HEADER]: '/stories/s1?view=journal',
+    });
+    try {
+      await expect(requireUser()).rejects.toThrow(
+        'NEXT_REDIRECT /sign-in?returnTo=%2Fstories%2Fs1%3Fview%3Djournal',
+      );
+    } finally {
+      requestHeaders.current = new Headers();
+    }
+  });
 });

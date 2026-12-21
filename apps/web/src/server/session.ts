@@ -4,7 +4,9 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { cache } from 'react';
 import { currentUserSchema, type CurrentUser } from '@offscreen/authn/schemas';
+import { returnDestination } from '@offscreen/authn-web';
 import { resolveApiInternalUrl } from '../config/api-internal-url';
+import { REQUESTED_PATH_HEADER } from './requested-path';
 
 export class SessionBackendError extends Error {
   constructor() {
@@ -59,10 +61,31 @@ export async function fetchSessionUser(
 
 /** Request-scoped memoization; each private page still invokes this entry independently. */
 export const requireUser = cache(async (): Promise<CurrentUser> => {
-  const cookie = (await headers()).get('cookie') ?? '';
-  const user = await fetchSessionUser(cookie);
+  const request = await headers();
+  const user = await fetchSessionUser(request.get('cookie') ?? '');
   if (!user) {
-    redirect('/sign-in');
+    // WEB-57: signing in returns to the page that was asked for.
+    const returnTo = returnDestination(request.get(REQUESTED_PATH_HEADER));
+    redirect(
+      returnTo === undefined
+        ? '/sign-in'
+        : `/sign-in?${new URLSearchParams({ returnTo }).toString()}`,
+    );
   }
   return user;
 });
+
+/**
+ * The signed-in user on a public page, or null when signed out or when the session cannot be
+ * resolved: a public page never fails because identity is unavailable (WEB-58, WEB-59).
+ */
+export async function findUser(): Promise<CurrentUser | null> {
+  try {
+    return await fetchSessionUser((await headers()).get('cookie') ?? '');
+  } catch (error) {
+    if (error instanceof SessionBackendError) {
+      return null;
+    }
+    throw error;
+  }
+}

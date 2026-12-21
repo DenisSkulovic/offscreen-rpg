@@ -1,50 +1,12 @@
 'use client';
 import { Button } from '@offscreen/design-system';
 import { authClient } from '../auth-client';
+import { returnDestination } from '../return-destination';
 import { useAccountAction } from './use-account-action';
-
-/**
- * The return destination, if it is a path on Web's own origin in every decoding: one leading `/`,
- * no second `/` or `\` after it, no dot segment and no control character. Anything else is dropped.
- */
-function ownOriginPath(value: string | null): string | undefined {
-  if (!value) {
-    return undefined;
-  }
-  let reading = value;
-  // Each pass decodes once more; a value still changing after a few passes is refused.
-  for (let pass = 0; pass < 4; pass += 1) {
-    if (!isPlainPath(reading)) {
-      return undefined;
-    }
-    let next: string;
-    try {
-      next = decodeURIComponent(reading);
-    } catch {
-      return undefined;
-    }
-    if (next === reading) {
-      return value;
-    }
-    reading = next;
-  }
-  return undefined;
-}
-
-function isPlainPath(path: string): boolean {
-  const pathname = path.split(/[?#]/, 1)[0] ?? '';
-  return (
-    path.startsWith('/') &&
-    !path.startsWith('//') &&
-    !path.includes('\\') &&
-    !/\p{Cc}/u.test(path) &&
-    !pathname.split('/').some((segment) => segment === '.' || segment === '..')
-  );
-}
 
 /** Where sign-in returns, and the sign-in page to come back to if the provider fails. */
 function signInTargets(): { destination: string; failurePage: string } {
-  const returnTo = ownOriginPath(
+  const returnTo = returnDestination(
     new URLSearchParams(window.location.search).get('returnTo'),
   );
   const failure = new URLSearchParams({ error: 'signin' });

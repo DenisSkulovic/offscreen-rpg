@@ -9,21 +9,63 @@ import NotFound from '../../app/not-found';
 import HomePage from '../../app/page';
 import SignInPage from '../../app/sign-in/page';
 
-describe('public pages', () => {
-  afterEach(cleanup);
+vi.mock('next/headers', () => ({
+  headers: () => Promise.resolve(new Headers({ cookie: 'session=s' })),
+}));
+vi.mock('next/navigation', () => ({
+  redirect: (url: string) => {
+    throw new Error(`NEXT_REDIRECT ${url}`);
+  },
+}));
 
-  it('renders the homepage with sign-in link', () => {
-    render(<HomePage />);
-    expect(
-      screen.getByRole('heading', { name: 'Storyhand' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText('Co-create any story you want with a writer.'),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+const ownerTag = `v1.player.${'a'.repeat(64)}`;
+const signedIn = () =>
+  new Response(
+    JSON.stringify({ id: 'u1', name: 'N', email: 'n@example.com', ownerTag }),
+    { status: 200 },
+  );
+const signedOut = () => new Response(null, { status: 401 });
+const outage = () => new Response(null, { status: 503 });
+
+function session(answer: () => Response) {
+  vi.stubEnv('API_INTERNAL_URL', 'http://game-api:3001');
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => Promise.resolve(answer())),
+  );
+}
+
+describe('public pages', () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it('WEB-59 the landing page offers sign-in to a visitor who is not signed in, even when the session cannot be read', async () => {
+    for (const answer of [signedOut, outage]) {
+      session(answer);
+      render(await HomePage());
+      expect(
+        screen.getByRole('heading', { name: 'Storyhand' }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+        'href',
+        '/sign-in',
+      );
+      expect(screen.queryByRole('link', { name: 'Your stories' })).toBeNull();
+      cleanup();
+    }
+  });
+
+  it('WEB-59 the landing page offers a signed-in participant their stories and does not redirect', async () => {
+    session(signedIn);
+    render(await HomePage());
+    expect(screen.getByRole('link', { name: 'Your stories' })).toHaveAttribute(
       'href',
-      '/sign-in',
+      '/home',
     );
+    expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull();
   });
 
   it('WEB-3 the not-found page links home', () => {
@@ -34,7 +76,40 @@ describe('public pages', () => {
     );
   });
 
+  it('WEB-58 the sign-in page sends a signed-in visitor on to an accepted return destination, else home', async () => {
+    session(signedIn);
+    await expect(
+      SignInPage({ searchParams: Promise.resolve({}) }),
+    ).rejects.toThrow('NEXT_REDIRECT /home');
+    await expect(
+      SignInPage({
+        searchParams: Promise.resolve({ returnTo: '/stories/s1?view=journal' }),
+      }),
+    ).rejects.toThrow('NEXT_REDIRECT /stories/s1?view=journal');
+    for (const foreign of [
+      'https://example.com/',
+      '//example.com',
+      '/a/../b',
+    ]) {
+      await expect(
+        SignInPage({ searchParams: Promise.resolve({ returnTo: foreign }) }),
+      ).rejects.toThrow('NEXT_REDIRECT /home');
+    }
+  });
+
+  it('WEB-58 the sign-in page renders the sign-in screen when signed out or when the session cannot be read', async () => {
+    for (const answer of [signedOut, outage]) {
+      session(answer);
+      render(await SignInPage({ searchParams: Promise.resolve({}) }));
+      expect(
+        screen.getByRole('heading', { name: 'Sign in' }),
+      ).toBeInTheDocument();
+      cleanup();
+    }
+  });
+
   it('WEB-15 mounts the sign-in screen and flags only the exact error value', async () => {
+    session(signedOut);
     render(await SignInPage({ searchParams: Promise.resolve({}) }));
     expect(
       screen.getByRole('heading', { name: 'Sign in' }),

@@ -14,7 +14,7 @@ Routes, the screen each one mounts and the product page it realizes:
 
 | Route                                                  | Screen (package)                                                 | Product page                                                                                           |
 | ------------------------------------------------------ | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `/`                                                    | none yet: a placeholder until the public demonstration exists    | [first contact](../../docs/product/experience/first-contact.md)                                        |
+| `/`                                                    | a placeholder until the public demonstration exists (WEB-59)     | [first contact](../../docs/product/experience/first-contact.md)                                        |
 | `/sign-in`                                             | `SignInScreen` (authn-web)                                       | [first contact](../../docs/product/experience/first-contact.md)                                        |
 | `/account`                                             | `AccountScreen` (authn-web)                                      | [settings](../../docs/product/experience/settings.md)                                                  |
 | `/home`, `/stories`                                    | `HomeScreen`, `MyStoriesScreen` (stories-web)                    | [stories home](../../docs/product/experience/stories-home.md)                                          |

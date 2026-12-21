@@ -1,4 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import {
+  REQUESTED_PATH_HEADER,
+  requestedPath,
+} from './src/server/requested-path';
 
 /**
  * Gives each page its own nonce-based Content Security Policy, as the Next.js CSP guide does.
@@ -16,6 +20,8 @@ export function proxy(request: NextRequest): NextResponse {
   );
   const headers = new Headers(request.headers);
   headers.set('content-security-policy', policy);
+  // Set here, so a value the browser sent is replaced (WEB-57).
+  headers.set(REQUESTED_PATH_HEADER, requestedPath(request.nextUrl));
   const response = NextResponse.next({ request: { headers } });
   response.headers.set('content-security-policy', policy);
   return response;

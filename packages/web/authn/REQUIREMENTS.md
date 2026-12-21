@@ -14,7 +14,7 @@ Let a visitor sign in and out honestly, let a participant see their account and 
 - **AW-2** Activating sign-in starts at most one provider sign-in while one is pending; the control shows and announces that it is pending and cannot be activated again.
 - **AW-3** If sign-in cannot start, the screen stays, says so in an alert and lets the visitor try again.
 - **AW-4** When the provider sign-in fails or is abandoned, the visitor returns to the sign-in page with the failure notice (`error=signin`, [WEB-15](../../../apps/web/REQUIREMENTS.md)) and with the same return destination, so a further attempt still returns them where they were.
-- **AW-5** A sign-in returns to the destination it was given only when that destination is a path on Web's own origin: one leading `/`, no second `/` or `\` after it in any decoding, no scheme, no dot segment and no control character. Any other value, and no value, returns to the home page.
+- **AW-5** A sign-in returns to the destination it was given only when that destination is a path on Web's own origin: one leading `/`, no second `/` or `\` after it in any decoding, no scheme, no dot segment and no control character. Any other value, and no value, returns to the home page. The same rule decides where the sign-in page sends a visitor who is already signed in (WEB-58), and its one implementation is exported for that.
 
 **Signing out.** Constrained by [authentication](../../../docs/system/identity-and-access.md#authentication): sign-out reports success only after revocation is confirmed.
 
@@ -48,7 +48,7 @@ Let a visitor sign in and out honestly, let a participant see their account and 
 - **AW-23** This package writes nothing to browser storage and never reads, renders or sends the session credential; the credential stays in its HTTP-only cookie.
 - **AW-24** Browser code imports only the browser-safe schemas of [Authn](../../platform/authn/REQUIREMENTS.md) and no server module. (inspection)
 - **AW-25** Controls are the design system's primitives in their own variants and sizes, without local restyling. (inspection) (not built: the sign-in and sign-out buttons keep a local height until the design system offers a 44 px size, AW-14)
-- **AW-27** `@offscreen/authn-web` exports exactly `AccountScreen`, `OwnerScope`, `PageIdentity` and `SignInScreen` at runtime, and nothing else.
+- **AW-27** `@offscreen/authn-web` exports exactly `AccountScreen`, `OwnerScope`, `PageIdentity`, `SignInScreen` and `returnDestination` (AW-5: the accepted destination, or `undefined`) at runtime, and nothing else.
 
 ## Not required
 
