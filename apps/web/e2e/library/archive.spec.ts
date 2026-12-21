@@ -1,13 +1,14 @@
 // W6-11 T04 cases 3 to 5. NOT RUN.
 import type { Page } from '@playwright/test';
 import { z } from 'zod';
-import { FUNDING, choosePrepared, startAndOpen } from '../fixtures/first-story';
+import { FUNDING, writePrompt, startAndOpen } from '../fixtures/first-story';
+import { fundUser } from '../support/funding';
 import { expect, test } from '../fixtures/test';
 
 const DOCUMENT = '**/api/stories/*/passages/*/library/*';
 
 async function openArchive(page: Page): Promise<string> {
-  await choosePrepared(page, true);
+  await writePrompt(page);
   await startAndOpen(page);
   await page.getByRole('link', { name: 'Archive' }).click();
   await expect(documents(page).first()).toBeVisible();
@@ -22,8 +23,10 @@ const viewer = (page: Page) =>
 test('a delayed body of an earlier selection is never shown', async ({
   page,
   sessions,
+  stack,
 }) => {
-  await sessions.signIn(page);
+  const user = await sessions.signIn(page);
+  await fundUser(stack.funding, user.userId);
   await openArchive(page);
   expect(await documents(page).count()).toBeGreaterThan(1);
   let release = () => {
@@ -56,8 +59,10 @@ test('a delayed body of an earlier selection is never shown', async ({
 test('unauthenticated, unknown and unavailable stay distinct', async ({
   page,
   sessions,
+  stack,
 }) => {
-  await sessions.signIn(page);
+  const user = await sessions.signIn(page);
+  await fundUser(stack.funding, user.userId);
   const archive = await openArchive(page);
 
   await page.goto(`${archive}?passage=999999`);
@@ -101,8 +106,10 @@ test('hostile Markdown renders as safe text without a network request', async ({
   page,
   context,
   sessions,
+  stack,
 }) => {
-  await sessions.signIn(page);
+  const user = await sessions.signIn(page);
+  await fundUser(stack.funding, user.userId);
   await openArchive(page);
   const hostile = [
     '<img src="https://tracker.example.com/raw.png" onerror="window.__ran=1">',

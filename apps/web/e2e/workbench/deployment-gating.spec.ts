@@ -5,8 +5,8 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  choosePrepared,
-  PREPARED_OPENING_TITLE,
+  writePrompt,
+  OPENING_TITLE,
   startAndOpen,
 } from '../fixtures/first-story';
 import { expect, test } from '../fixtures/test';
@@ -20,6 +20,7 @@ import { serviceEnvs } from '../support/producer-env';
 import type { StackState } from '../support/state';
 import { readMe } from '../support/api';
 import { must, REPO_ROOT } from '../support/workspace';
+import { fundUser } from '../support/funding';
 
 // The API cases change only the gate under test in the running API's own environment, because the API
 // also exits on unreachable dependencies. The funding source refuses these deployments too, so it is
@@ -191,15 +192,17 @@ for (const name of ['DEV_INSPECTORS', 'PREVIEW_SUBSCRIBER_REDIS_URL']) {
 test('the release stack has no inspection routes or panels, and the story still plays', async ({
   page,
   sessions,
+  stack,
 }) => {
-  await sessions.signIn(page);
-  await choosePrepared(page, true);
+  const user = await sessions.signIn(page);
+  await fundUser(stack.funding, user.userId);
+  await writePrompt(page);
   await expect(
     page.getByRole('checkbox', { name: 'Inspect (developer)' }),
   ).toHaveCount(0);
   await startAndOpen(page);
   await expect(
-    page.getByRole('heading', { level: 2, name: PREPARED_OPENING_TITLE }),
+    page.getByRole('heading', { level: 2, name: OPENING_TITLE }),
   ).toBeVisible();
 
   const storyId = must(

@@ -1,14 +1,14 @@
-// W6-11 T05. NOT RUN. Cases 3 and the Redis/API half of 5 run on a spec-owned stack with a prepared
-// story; every case with a scripted send is blocked on funding.
+// W6-11 T05. NOT RUN. Cases 3 and the Redis/API half of 5 run on a spec-owned stack with a funded
+// player; every case with a delayed scripted send is blocked.
 import type { Browser, Page } from '@playwright/test';
 import { createSessions } from '../fixtures/auth';
 import {
   startButton,
   openLink,
   FUNDING,
-  PREPARED_OPENING_TITLE,
+  OPENING_TITLE,
   modelCalls,
-  choosePrepared,
+  writePrompt,
   startAndOpen,
 } from '../fixtures/first-story';
 import { expect, guardContext, test } from '../fixtures/test';
@@ -17,6 +17,7 @@ import {
   startFaultStack,
   type FaultStack,
 } from '../support/faults';
+import { fundUser } from '../support/funding';
 
 async function player(
   browser: Browser,
@@ -27,7 +28,8 @@ async function player(
   await guardContext(context, refused);
   const page = await context.newPage();
   const sessions = createSessions(fault.stack);
-  await sessions.signIn(page);
+  const user = await sessions.signIn(page);
+  await fundUser(fault.stack.funding, user.userId);
   return {
     page,
     close: async () => {
@@ -71,7 +73,7 @@ test.describe('on a spec-owned stack', () => {
       await fault.stack.kill('api', 'SIGKILL');
       await route.abort('connectionreset');
     });
-    await choosePrepared(page, true);
+    await writePrompt(page);
     const sent = page.waitForRequest((request) => request.method() === 'POST');
     await startButton(page).click();
     const put = await sent;
@@ -91,7 +93,7 @@ test.describe('on a spec-owned stack', () => {
     expect(await replay.json()).toEqual(JSON.parse(receipt));
     await page.goto('/stories');
     await expect(
-      page.getByRole('heading', { name: 'The Bell Beneath the Tide' }),
+      page.getByRole('heading', { name: 'Untitled story' }),
     ).toHaveCount(1);
     expect(modelCalls(fault.stack.modelLog)).toBe(0);
     await close();
@@ -102,11 +104,11 @@ test.describe('on a spec-owned stack', () => {
     egress,
   }) => {
     const { page, close } = await player(browser, fault, egress);
-    await choosePrepared(page, true);
+    await writePrompt(page);
     await startAndOpen(page);
     const passage = page.getByRole('heading', {
       level: 2,
-      name: PREPARED_OPENING_TITLE,
+      name: OPENING_TITLE,
     });
     await expect(passage).toBeVisible();
     const lost = page.getByText('Live updates are unavailable.');
@@ -126,7 +128,7 @@ test.describe('on a spec-owned stack', () => {
   });
 });
 
-// Usage-row readbacks of the cases above are not authored: a prepared launch books nothing.
+// Usage-row readbacks of the cases above are not authored: a scripted launch books nothing.
 test.fixme(`${FUNDING} case 1: Worker SIGKILL during a send holds without resend; SIGTERM drains and publishes once`, () => {
   void 0;
 });

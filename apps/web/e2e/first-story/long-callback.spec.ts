@@ -3,10 +3,10 @@
 // the part the participant sees: a chosen option leads to the next passage and the Journal shows the
 // earlier passage exactly as published. The recall by research is checked by the Story Play suites.
 import {
-  choosePrepared,
+  writePrompt,
   journalEntry,
   passageText,
-  PREPARED_OPENING_TITLE,
+  OPENING_TITLE,
   startAndOpen,
 } from '../fixtures/first-story';
 import { expect, test } from '../fixtures/test';
@@ -20,7 +20,7 @@ test('the Journal shows an earlier passage exactly as it was published', async (
   test.setTimeout(90_000);
   const user = await sessions.signIn(page);
   await fundUser(stack.funding, user.userId);
-  await choosePrepared(page);
+  await writePrompt(page);
   await startAndOpen(page);
   const first = await passageText(page.getByRole('article'));
   const choices = page
@@ -32,7 +32,7 @@ test('the Journal shows an earlier passage exactly as it was published', async (
   });
   await page.getByRole('link', { name: 'Journal' }).click();
   // The list shows previews; each passage opens on its own page in its exact original text (SPW-29).
-  await journalEntry(page, PREPARED_OPENING_TITLE)
+  await journalEntry(page, OPENING_TITLE)
     .getByRole('link', { name: 'Open passage 1' })
     .click();
   expect(await passageText(page.getByRole('article'))).toBe(first);

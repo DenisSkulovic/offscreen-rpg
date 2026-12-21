@@ -17,18 +17,16 @@ const newStoryPath = (scripted: boolean) =>
 
 export const premiseBox = (page: Page) =>
   page.getByRole('textbox', { name: 'What is your story about?' });
-/** The start control: Begin for a written prompt, Play for a prepared experience. */
+/** The start control. */
 export const startButton = (page: Page) =>
-  page.getByRole('button', { name: /^(Begin|Play)$/ });
+  page.getByRole('button', { name: 'Begin' });
 /** The explicit Open the start status offers once the story is playable. */
 export const openLink = (page: Page) =>
   page.getByRole('link', { name: 'Open', exact: true });
 
 /** The start control is enabled once the server has reported the start offer; no amount is shown (STW-34). */
 async function offerReady(page: Page): Promise<void> {
-  await expect(
-    page.getByRole('button', { name: /^(Begin|Play)$/ }),
-  ).toBeEnabled();
+  await expect(startButton(page)).toBeEnabled();
   await expect(page.getByText(/\$/)).toHaveCount(0);
 }
 
@@ -42,16 +40,6 @@ export async function writePrompt(
   await offerReady(page);
 }
 
-export async function choosePrepared(
-  page: Page,
-  scripted = true,
-): Promise<void> {
-  await page.goto(newStoryPath(scripted));
-  await page.getByRole('radio', { name: /The Bell Beneath the Tide/ }).check();
-  await offerReady(page);
-}
-
-/** The prepared experience's opening passage carries its title (SPW-1, SP-61). */
 /** A passage as read: its heading and its paragraphs, without options or links (SPW-1, SPW-28). */
 export async function passageText(passage: Locator): Promise<string> {
   const heading = await passage.getByRole('heading').first().innerText();
@@ -65,17 +53,18 @@ export const journalEntry = (page: Page, heading: string) =>
     .getByRole('listitem')
     .filter({ has: page.getByRole('heading', { level: 2, name: heading }) });
 
-export const PREPARED_OPENING_TITLE = 'The Bell Beneath the Tide';
+/** The scripted writer's opening passage heading. */
+export const OPENING_TITLE = 'Passage 1';
 
-/** Starts the prepared story the form describes and waits for its titled opening passage. */
+/** Starts the story the form describes and waits for its opening passage. */
 export async function startAndOpen(page: Page): Promise<void> {
   await startButton(page).click();
   await page.waitForURL(/\/stories\/starts\//);
+  // The status is read at backing-off intervals (STW-26), so the link may appear one read later.
+  await expect(openLink(page)).toBeVisible({ timeout: 30_000 });
   await openLink(page).click();
   await expect(
-    page
-      .getByRole('article')
-      .getByRole('heading', { name: PREPARED_OPENING_TITLE }),
+    page.getByRole('article').getByRole('heading', { name: OPENING_TITLE }),
   ).toBeVisible();
 }
 

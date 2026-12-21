@@ -1,25 +1,26 @@
-// W6-11 T03 cases 1 and 2. NOT RUN. A prepared story gives a published passage without funding; every
-// case that needs admitted work is blocked.
+// W6-11 T03 cases 1 and 2. NOT RUN. A scripted story is funded for the signed-in user; every
+// case that needs a delayed or live step is blocked.
 import type { Page } from '@playwright/test';
 import {
   FUNDING,
-  PREPARED_OPENING_TITLE,
+  OPENING_TITLE,
   modelCalls,
-  choosePrepared,
+  writePrompt,
   startAndOpen,
 } from '../fixtures/first-story';
 import { expect, guardContext, test } from '../fixtures/test';
 import { readMe } from '../support/api';
 import { must } from '../support/workspace';
+import { fundUser } from '../support/funding';
 
 const LOST = 'Live updates are unavailable. Progress may be out of date.';
 const EVENTS = '**/api/stories/*/events*';
 
-async function preparedStory(page: Page): Promise<string> {
-  await choosePrepared(page, true);
+async function openedStory(page: Page): Promise<string> {
+  await writePrompt(page);
   await startAndOpen(page);
   await expect(
-    page.getByRole('heading', { level: 2, name: PREPARED_OPENING_TITLE }),
+    page.getByRole('heading', { level: 2, name: OPENING_TITLE }),
   ).toBeVisible();
   return must(
     new URL(page.url()).pathname.split('/').at(-1),
@@ -30,9 +31,11 @@ async function preparedStory(page: Page): Promise<string> {
 test('a lost stream is stated, keeps the passage and does not poll a settled story', async ({
   page,
   sessions,
+  stack,
 }) => {
-  await sessions.signIn(page);
-  const storyId = await preparedStory(page);
+  const user = await sessions.signIn(page);
+  await fundUser(stack.funding, user.userId);
+  const storyId = await openedStory(page);
   await page.route(EVENTS, (route) => route.abort('connectionreset'));
   let reads = 0;
   page.on('request', (request) => {
@@ -43,7 +46,7 @@ test('a lost stream is stated, keeps the passage and does not poll a settled sto
   await page.reload();
   await expect(page.getByText(LOST)).toBeVisible();
   await expect(
-    page.getByRole('heading', { level: 2, name: PREPARED_OPENING_TITLE }),
+    page.getByRole('heading', { level: 2, name: OPENING_TITLE }),
   ).toBeVisible();
   // Time bound: let the one revalidation of the loss finish, then cover the longest poll delay.
   await page.waitForTimeout(3_000);
@@ -63,7 +66,7 @@ test('another user gets neither the story nor its stream', async ({
   egress,
 }) => {
   await sessions.signIn(page, { name: 'Owner' });
-  const storyId = await preparedStory(page);
+  const storyId = await openedStory(page);
   const context = await browser.newContext({ baseURL: stack.origin });
   await guardContext(context, egress);
   const other = await context.newPage();
@@ -79,7 +82,7 @@ test('another user gets neither the story nor its stream', async ({
     other.getByRole('heading', { name: /not available|not found|404/i }),
   ).toBeVisible();
   await expect(
-    other.getByRole('heading', { level: 2, name: PREPARED_OPENING_TITLE }),
+    other.getByRole('heading', { level: 2, name: OPENING_TITLE }),
   ).toHaveCount(0);
   await context.close();
 });
@@ -89,12 +92,13 @@ test('@quiet viewing a settled story makes no model call', async ({
   sessions,
   stack,
 }) => {
-  await sessions.signIn(page);
+  const user = await sessions.signIn(page);
+  await fundUser(stack.funding, user.userId);
+  await openedStory(page);
   const before = modelCalls(stack.modelLog);
-  await preparedStory(page);
   await page.getByRole('link', { name: 'Journal' }).click();
   await expect(
-    page.getByRole('heading', { level: 2, name: PREPARED_OPENING_TITLE }),
+    page.getByRole('heading', { level: 2, name: OPENING_TITLE }),
   ).toBeVisible();
   expect(modelCalls(stack.modelLog)).toBe(before);
 });

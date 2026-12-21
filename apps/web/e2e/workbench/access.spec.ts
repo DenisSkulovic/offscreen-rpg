@@ -1,9 +1,10 @@
 // The embedded workbench's access rule on the real story path (SWB-1, SWB-2).
 // Run: OFFSCREEN_E2E_PROFILE=workbench pnpm test:e2e workbench/access.spec.ts --workers=1
-import { choosePrepared, startAndOpen } from '../fixtures/first-story';
+import { writePrompt, startAndOpen } from '../fixtures/first-story';
 import { expect, test } from '../fixtures/test';
 import { readMe } from '../support/api';
 import { must } from '../support/workspace';
+import { fundUser } from '../support/funding';
 
 test.skip(
   ({ stack }) => stack.profile !== 'workbench',
@@ -13,9 +14,11 @@ test.skip(
 test('an ordinary owner gets no capability and no inspection data', async ({
   page,
   sessions,
+  stack,
 }) => {
-  await sessions.signIn(page);
-  await choosePrepared(page);
+  const user = await sessions.signIn(page);
+  await fundUser(stack.funding, user.userId);
+  await writePrompt(page);
   await startAndOpen(page);
   const storyId = must(
     new URL(page.url()).pathname.split('/').at(-1),

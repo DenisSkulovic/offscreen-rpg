@@ -6,10 +6,11 @@ import {
   openLink,
   startButton,
   FUNDING,
-  PREPARED_OPENING_TITLE,
-  choosePrepared,
+  OPENING_TITLE,
+  writePrompt,
   startAndOpen,
 } from '../fixtures/first-story';
+import { fundUser } from '../support/funding';
 import { expect, test } from '../fixtures/test';
 
 async function expectAccessible(
@@ -120,7 +121,7 @@ async function walk(page: Page, info: TestInfo) {
   await expect(page.getByText('No stories yet')).toBeVisible();
   await check(page, info, 'home-empty');
 
-  await choosePrepared(page, true);
+  await writePrompt(page);
   await check(page, info, 'new-story-quoted');
   await startButton(page).click();
   await expect(openLink(page)).toBeVisible();
@@ -128,7 +129,7 @@ async function walk(page: Page, info: TestInfo) {
 
   await openLink(page).click();
   await expect(
-    page.getByRole('heading', { level: 2, name: PREPARED_OPENING_TITLE }),
+    page.getByRole('heading', { level: 2, name: OPENING_TITLE }),
   ).toBeVisible();
   await expect(page.getByRole('link', { name: 'Archive' })).toBeVisible();
   await check(page, info, 'now');
@@ -136,7 +137,7 @@ async function walk(page: Page, info: TestInfo) {
 
   await page.goto(`${story}/history`);
   await expect(
-    page.getByRole('heading', { level: 2, name: PREPARED_OPENING_TITLE }),
+    page.getByRole('heading', { level: 2, name: OPENING_TITLE }),
   ).toBeVisible();
   await check(page, info, 'journal');
 
@@ -150,7 +151,7 @@ async function walk(page: Page, info: TestInfo) {
 
   await page.goto('/stories');
   await expect(
-    page.getByRole('heading', { name: 'The Bell Beneath the Tide' }),
+    page.getByRole('heading', { name: 'Untitled story' }),
   ).toBeVisible();
   await check(page, info, 'my-stories');
 }
@@ -158,16 +159,20 @@ async function walk(page: Page, info: TestInfo) {
 test('@narrow every story page is usable at 320 px', async ({
   page,
   sessions,
+  stack,
 }, info) => {
-  await sessions.signIn(page);
+  const user = await sessions.signIn(page);
+  await fundUser(stack.funding, user.userId);
   await walk(page, info);
 });
 
 test('every story page is usable at 200 % zoom', async ({
   page,
   sessions,
+  stack,
 }, info) => {
-  await sessions.signIn(page);
+  const user = await sessions.signIn(page);
+  await fundUser(stack.funding, user.userId);
   await page.setViewportSize({ width: 640, height: 360 });
   await walk(page, info);
 });
@@ -175,9 +180,11 @@ test('every story page is usable at 200 % zoom', async ({
 test('loading and error are distinct from empty', async ({
   page,
   sessions,
+  stack,
 }, info) => {
-  await sessions.signIn(page);
-  await choosePrepared(page, true);
+  const user = await sessions.signIn(page);
+  await fundUser(stack.funding, user.userId);
+  await writePrompt(page);
   await startAndOpen(page);
   await page.getByRole('link', { name: 'Journal' }).click();
   await expect(page).toHaveURL(/\/history$/);
@@ -204,7 +211,7 @@ test('loading and error are distinct from empty', async ({
   await expectAccessible(page, info, 'journal-loading');
   release();
   await expect(
-    page.getByRole('heading', { level: 2, name: PREPARED_OPENING_TITLE }),
+    page.getByRole('heading', { level: 2, name: OPENING_TITLE }),
   ).toBeVisible();
 
   fail = true;

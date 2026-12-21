@@ -1,7 +1,7 @@
 // The story journey over HTTP in scripted mode: start, passage 1, choose, passage 2.
 // Runs against a running stack (API, Worker, PostgreSQL, Temporal, Redis) that serves a scripted
 // route. Needs API_ORIGIN, API_COOKIE (a signed-in session cookie), API_OWNER_TAG (that
-// session's owner tag) and STARTER_PIN (a prepared starter's pin). Provider-free by construction.
+// session's owner tag). Provider-free by construction.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { env } from 'node:process';
@@ -72,7 +72,7 @@ test('a story starts, publishes passage 1, takes a choice and publishes passage 
     clientKey,
     mode: 'scripted',
     maximum: MAXIMUM,
-    source: { kind: 'prepared', pin: env.STARTER_PIN ?? '' },
+    prompt: 'A lighthouse keeper finds a door in the tide.',
   });
   assert.equal(started.status, 202, JSON.stringify(started.body));
   const { storyId } = started.body;
@@ -83,7 +83,7 @@ test('a story starts, publishes passage 1, takes a choice and publishes passage 
     clientKey,
     mode: 'scripted',
     maximum: MAXIMUM,
-    source: { kind: 'prepared', pin: env.STARTER_PIN ?? '' },
+    prompt: 'A lighthouse keeper finds a door in the tide.',
   });
   assert.equal(replay.status, 202);
   assert.equal(replay.body.storyId, storyId);
