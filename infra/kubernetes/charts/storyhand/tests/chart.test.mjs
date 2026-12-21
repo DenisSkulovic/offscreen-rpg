@@ -242,16 +242,19 @@ test('WL-18 the Worker is probed on its startup, liveness and readiness paths', 
   assert.equal(workerEnv().HEALTH_HOST, '0.0.0.0');
 });
 
-test('WL-20 the API and the Worker receive the starter content directory from one chart value', () => {
+test('WL-20 the API receives the starter content directory from one chart value', () => {
   const docs = apps();
-  for (const name of ['api', 'worker']) {
-    const env = pod(docs, name).containers[0].env;
-    assert.equal(
-      env.find((e) => e.name === 'STARTER_CONTENT_DIR')?.value,
-      '/app/content/starter',
-      name,
-    );
-  }
+  const env = pod(docs, 'api').containers[0].env;
+  assert.equal(
+    env.find((e) => e.name === 'STARTER_CONTENT_DIR')?.value,
+    '/app/content/starter',
+  );
+  assert.equal(
+    pod(docs, 'worker').containers[0].env.some(
+      (e) => e.name === 'STARTER_CONTENT_DIR',
+    ),
+    false,
+  );
 });
 
 test('WL-19 the API trusts the Gateway as its one proxy hop', () => {
