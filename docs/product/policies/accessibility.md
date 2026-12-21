@@ -19,7 +19,7 @@ Every story, scene and choice must be readable and operable by everyone, includi
 
 ## Invariants
 
-- **No artistic exception.** No story, scene, styling or prepared experience hides text, removes focus, clips an option or disables an accessibility setting.
+- **No artistic exception.** No story, scene or styling hides text, removes focus, clips an option or disables an accessibility setting.
 
 ## Not required
 

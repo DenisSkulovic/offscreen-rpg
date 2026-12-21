@@ -39,7 +39,6 @@ What Storyhand must do, for whom and why. Each document answers one question; re
 | [Accessibility](policies/accessibility.md) | Product policy | What accessibility does the product owe? |
 | [Responsiveness](policies/responsiveness.md) | Product policy | What is promised about waiting? |
 | [Operator authority](policies/operator-authority.md) | Product policy | What holds for every operator action? |
-| [Prepared Play without ceremony](scenarios/prepared-play.md) | Acceptance scenario | Does a prepared experience open without ceremony? |
 | [A one-word story](scenarios/one-word-story.md) | Acceptance scenario | Does any Story Prompt, however short, begin a story? |
 | [A conscious galaxy](scenarios/conscious-galaxy.md) | Acceptance scenario | Does a story with no human or body work in full? |
 | [A promise two hundred passages back](scenarios/long-callback.md) | Acceptance scenario | Does the Storyteller recall exact words from long ago? |

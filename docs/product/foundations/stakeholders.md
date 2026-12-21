@@ -8,7 +8,7 @@
 
 A person who co-creates a story with the Storyteller, steering it through the options it offers ([vision](vision.md#the-storyteller-writes-participants-steer)).
 
-- **Goals:** start a story quickly, from a prepared experience or from their own idea; read a story that is worth reading; steer it without having to write it; come back days or weeks later and find it exactly as they left it; reread its history; later, fork it from any past passage and invite friends into it.
+- **Goals:** start a story quickly from their own idea or a ready-made preset; read a story that is worth reading; steer it without having to write it; come back days or weeks later and find it exactly as they left it; reread its history; later, fork it from any past passage and invite friends into it.
 - **Constraints:** they are not writers and do not want to fill in forms or character sheets before anything happens. They have limited patience for unexplained waiting, and the Storyteller can take up to a minute or more to write. Their sessions may be a few minutes or a long evening, with long gaps between them.
 - **Co-op:** a story has participants. In the first iteration a story has at most one; every participant goal above is meant to hold for each participant of a shared story later ([vision](vision.md#shaped-for-co-op-from-the-start)).
 
@@ -85,7 +85,7 @@ The same human may be a participant, the payer for a story, an operator and the 
 
 Each step links the document that specifies it once that document exists.
 
-**A participant's first story.** Arrive, choose a prepared experience and press Play, or describe any story in one Story Prompt ([story creation](../experience/story-creation.md)). Read the opening passage. Choose one of the options offered, and watch the Storyteller research and write ([reading and choosing](../experience/reading-and-choosing.md)). Read the continuation, choose again, and leave whenever they like.
+**A participant's first story.** Arrive and describe any story in one Story Prompt, or pick a story preset and adjust it ([story creation](../experience/story-creation.md)). Read the opening passage. Choose one of the options offered, and watch the Storyteller research and write ([reading and choosing](../experience/reading-and-choosing.md)). Read the continuation, choose again, and leave whenever they like.
 
 **A participant's return.** Come back days later to the list of their stories ([stories home](../experience/stories-home.md)), open one, and continue exactly where it stood. Reread earlier passages in its history ([journal and return](../experience/journal-and-return.md)).
 

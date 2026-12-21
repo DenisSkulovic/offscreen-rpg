@@ -45,7 +45,7 @@ A profile is the Storyteller's creative identity: its voice, taste and habits as
   - **Reference only:** use what the story's material and passages already provide; immediate sensory texture may be added, but no new reusable subject or world fact.
   - **Compatible additions:** minor, local additions that fit the material, such as a passing traveller or a roadside camp, without answering open questions about the world or redefining it.
   - **Broad invention:** substantial new material compatible with what the story has established.
-- A prepared experience declares the most it permits in each domain. A story may be stricter, never broader. A story begun from a Story Prompt takes its invention permission from its direction; where the direction says nothing, the Storyteller may invent broadly.
+- A story takes its invention permission from its direction; where the direction says nothing, the Storyteller may invent broadly.
 - Something that falls into several domains must satisfy the permission of each.
 - No permission lets the Storyteller contradict what is established or present what it remembers of an existing work as the story's own material ([role and authority](role-and-authority.md)).
 
@@ -54,7 +54,6 @@ A profile is the Storyteller's creative identity: its voice, taste and habits as
 - During a story, a participant can:
   - switch to another profile, or adopt a newer revision of the current one;
   - give the Storyteller a note of guidance, such as "more adventure for a while" or "back to quiet life", which shapes later passages without rewriting the Story Prompt.
-- A prepared experience can declare which of these adjustments it allows. The participant sees that before beginning.
 - An adjustment governs the passages written after it ([configuration](../story/configuration.md#changing-the-configuration)). It never undoes what the story established: a quieter profile does not end a war already under way, and a comic one does not turn a debt into a joke.
 
 ## Invariants

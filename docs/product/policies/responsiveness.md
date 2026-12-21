@@ -10,7 +10,7 @@ The Storyteller can take a minute or more to write a passage ([stakeholders](../
 
 - Every action is acknowledged at once, before any slow work completes.
 - During any wait longer than a moment, the participant sees what is actually happening, never a blank screen or a bare spinner.
-- A visitor reaches an interesting result without a long wait. The public demonstration responds without waiting on the Storyteller, and a prepared experience can open without preparation the participant has to wait for.
+- A visitor reaches an interesting result without a long wait. The public demonstration responds without waiting on the Storyteller.
 - A wait never blocks reading what is already published.
 
 > **Needs clarification:** the target times: how long the first passage of a new story and an ordinary next passage may take, and at what point a wait is shown as taking longer than expected.

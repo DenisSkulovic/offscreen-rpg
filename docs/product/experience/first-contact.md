@@ -11,7 +11,7 @@ A visitor, often someone arriving from the makers' portfolio, should understand 
 ### Landing
 
 - The landing page shows the promise through a representative living scene: a passage and its options, not a catalogue of features or a character-sheet form.
-- It offers two clear entrances side by side: **play a prepared experience** and **write your own story** ([story creation](story-creation.md)), and a way to try the demonstration.
+- It offers a clear entrance to **begin a story** ([story creation](story-creation.md)) and a way to try the demonstration.
 - A participant who is already signed in can still open it, and its entrance takes them to their stories ([stories home](stories-home.md)) in place of signing in. The landing page never sends anyone away by itself; the signed-in experience does not lead back to it.
 
 ### The demonstration

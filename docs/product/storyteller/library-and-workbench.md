@@ -18,7 +18,7 @@ The manuscript tells the story; the Library holds the world from which the story
 
 ### Reference material
 
-- A story may draw on reference material it does not own, such as a prepared experience's world or a rules family. Reading it is not adding to the story: the story's own developments stay its own, and nothing a story does changes the reference material.
+- A story may draw on reference material it does not own, such as an attached library collection or a rules family. Reading it is not adding to the story: the story's own developments stay its own, and nothing a story does changes the reference material.
 - Material imported into the product, such as a world or rules from outside, must be licensed for this use or supplied by someone authorized to supply it, and keeps a record of where it came from. `(not built)`
 - What a model remembers of an existing work is never a substitute for supplied material ([role and authority](role-and-authority.md)).
 

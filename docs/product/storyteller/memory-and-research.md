@@ -31,7 +31,7 @@ The Storyteller stays true to a long story by working from the story's own durab
 ### Forks
 
 - In a fork, the Storyteller knows only what was established up to the fork's starting passage. Nothing established later in the story it came from, or in another fork, reaches it ([continuity and history](../story/continuity-and-history.md#forks)).
-- Stories begun from the same prepared experience share its material, not each other's developments.
+- Stories that attach the same library collection share its material, not each other's developments.
 
 ### Exploration is not recall
 
