@@ -1,12 +1,6 @@
 import { profilePinSchema } from '@offscreen/storyteller';
 import { z } from 'zod';
-import {
-  CREATIVE_SETTINGS_LIMITS,
-  creativeSettingsInputSchema,
-  INVENTION_PRESETS,
-  inventionSchema,
-  STORY_LIMITS,
-} from '../schemas.js';
+import { creativeSettingsInputSchema, STORY_LIMITS } from '../schemas.js';
 
 const LONE_SURROGATE = /\p{Cs}/u;
 const wellFormedScalar = (value: string): boolean =>
@@ -64,15 +58,8 @@ const referenceIdsSchema = z
     error: 'a collection may be referenced once',
   });
 
-/**
- * The profile as the caller chose it: a named exact revision, `default`, or `recommended`
- * (only with a prepared origin, which names the release; otherwise not-available).
- */
-const profileChoiceSchema = z.union([
-  z.literal('default'),
-  z.literal('recommended'),
-  profilePinSchema,
-]);
+/** The profile as the caller chose it: a named exact revision, or `default`. */
+const profileChoiceSchema = z.union([z.literal('default'), profilePinSchema]);
 
 export const createStorySchema = z.strictObject({
   operationId: keySchema,
@@ -80,8 +67,7 @@ export const createStorySchema = z.strictObject({
   profile: profileChoiceSchema,
   direction: directionSchema,
   references: referenceIdsSchema,
-  /** Absent only for a prepared origin, whose own recommended settings apply. */
-  creativeSettings: creativeSettingsInputSchema.optional(),
+  creativeSettings: creativeSettingsInputSchema,
 });
 
 export const saveConfigurationSchema = z.strictObject({
@@ -97,41 +83,6 @@ export const saveConfigurationSchema = z.strictObject({
   }),
 });
 export type SaveConfigurationInput = z.infer<typeof saveConfigurationSchema>;
-
-const originPinSchema = z.strictObject({
-  key: z.string().regex(/^[a-z0-9-]{1,64}$/),
-  version: z.int().min(1).max(2_147_483_647),
-  digest: z.string().regex(/^[0-9a-f]{64}$/),
-});
-/**
- * Where a story comes from. Supplied by the server after release verification, never part of a
- * client body. An unknown lock parses here so that settings validation can refuse it by name.
- */
-export const creationOriginSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('template'), pin: originPinSchema }),
-  z.strictObject({
-    kind: z.literal('prepared'),
-    pin: originPinSchema,
-    /** The built-in profile release the experience recommends; `recommended` resolves it. */
-    recommendedProfile: z
-      .strictObject({
-        key: z.string().regex(/^[a-z0-9-]{1,64}$/),
-        sourceSequence: z.int().min(1).max(2_147_483_647),
-        digest: z.string().regex(/^[0-9a-f]{64}$/),
-      })
-      .optional(),
-    /** The release's own preset; with `releaseInvention` it is the default when the caller names no settings. */
-    releasePreset: z.enum(INVENTION_PRESETS),
-    inventionCeiling: inventionSchema,
-    releaseInvention: inventionSchema,
-    locks: z
-      .array(z.string().regex(/^[\x20-\x7e]{1,64}$/))
-      .max(CREATIVE_SETTINGS_LIMITS.locks)
-      .refine((locks) => new Set(locks).size === locks.length),
-  }),
-]);
-export type CreationOrigin = z.infer<typeof creationOriginSchema>;
-export type OriginPin = z.infer<typeof originPinSchema>;
 
 export const actorSchema = z.strictObject({
   userId: z

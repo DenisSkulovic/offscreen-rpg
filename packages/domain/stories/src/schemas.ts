@@ -44,7 +44,6 @@ export const CREATIVE_SETTINGS_LIMITS = {
   dramaticRhythm: { guidanceUnits: 500 },
   narrativeInitiative: { guidanceUnits: 500 },
   surpriseCharacter: { guidanceUnits: 500 },
-  locks: 16,
 } as const;
 
 const levelSchema = z.enum(INVENTION_LEVELS);
@@ -57,7 +56,7 @@ export const inventionSchema = z.strictObject({
 });
 export type Invention = z.infer<typeof inventionSchema>;
 
-/** What a client may send. Locks come from prepared release metadata, never from a client. */
+/** What a client may send. */
 export const creativeSettingsInputSchema = z.strictObject({
   overrides: writerFacingSettingsSchema,
   invention: inventionSchema,

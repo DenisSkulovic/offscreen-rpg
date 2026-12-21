@@ -1,10 +1,7 @@
 // Server operations and their result types. Browser-safe definitions (limits, invention
 // options, creative-settings input) are exported only by `./schemas`.
 export { readCaptureForAdmission } from './configuration/capture.js';
-export type {
-  CapturedOrigin,
-  ConfigurationCapture,
-} from './configuration/capture.js';
+export type { ConfigurationCapture } from './configuration/capture.js';
 export { saveConfiguration } from './configuration/save-configuration.js';
 export { removeMember, setCapabilities } from './members.js';
 export type { MemberResult } from './members.js';
@@ -26,7 +23,6 @@ export type {
   NotAvailableSubject,
   SaveConfigurationResult,
 } from './stories/results.js';
-export type { CreationOrigin, OriginPin } from './stories/schemas.js';
 export { lockStoryRoot } from './stories/locks.js';
 export { StoryCreationRefused } from './stories/results.js';
 export type {

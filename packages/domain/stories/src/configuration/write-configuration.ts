@@ -3,7 +3,6 @@ import {
   storyConfiguration,
   storyConfigurationReference,
 } from '../db/tables.js';
-import type { CreationOrigin } from '../stories/schemas.js';
 import type { StoredCreativeSettings } from './creative-settings.js';
 import type { ResolvedReference } from './references.js';
 
@@ -30,14 +29,8 @@ export async function writeConfiguration(
     direction: string;
     references: readonly ResolvedReference[];
     creativeSettings: StoredCreativeSettings;
-    /** Revision 1 only. */
-    origin?: CreationOrigin | undefined;
   },
 ): Promise<void> {
-  const template =
-    input.origin?.kind === 'template' ? input.origin.pin : undefined;
-  const prepared =
-    input.origin?.kind === 'prepared' ? input.origin.pin : undefined;
   await tx.insert(storyConfiguration).values({
     storyId: input.storyId,
     revision: input.revision,
@@ -46,12 +39,6 @@ export async function writeConfiguration(
     direction: encodeDirection(input.direction),
     creativeSettings: input.creativeSettings,
     settingsSchemaVersion: 1,
-    templateKey: template?.key,
-    templateVersion: template?.version,
-    templateDigest: template?.digest,
-    preparedKey: prepared?.key,
-    preparedVersion: prepared?.version,
-    preparedDigest: prepared?.digest,
   });
   if (input.references.length === 0) {
     return;

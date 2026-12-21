@@ -4,7 +4,6 @@ import {
   type WriterFacingSettingsV1,
 } from '@offscreen/storyteller';
 import type { Tx } from '@offscreen/db';
-import type { OriginPin } from '../stories/schemas.js';
 import {
   resolveEffectiveSettings,
   storedCreativeSettingsSchema,
@@ -35,8 +34,6 @@ export interface ConfigurationCapture {
   /** Exactly as stored on the captured revision. */
   readonly creativeSettings: StoredCreativeSettings;
   readonly effectiveSettings: EffectiveSettings;
-  /** Recorded on revision 1; empty for a story from a custom premise. */
-  readonly origin: CapturedOrigin;
   readonly references: readonly {
     readonly collectionId: string;
     readonly edition: number;
@@ -44,44 +41,6 @@ export interface ConfigurationCapture {
     /** Frozen adoption identity `<collection_id>@<edition>` (R1-9). */
     readonly adoptionId: string;
   }[];
-}
-
-export interface CapturedOrigin {
-  readonly template?: OriginPin;
-  readonly prepared?: OriginPin;
-}
-
-type OriginColumns = Pick<
-  typeof storyConfiguration.$inferSelect,
-  | 'templateKey'
-  | 'templateVersion'
-  | 'templateDigest'
-  | 'preparedKey'
-  | 'preparedVersion'
-  | 'preparedDigest'
->;
-
-/** The database holds each trio all-or-none. */
-export function capturedOrigin(row: OriginColumns): CapturedOrigin {
-  const pin = (
-    key: string | null,
-    version: number | null,
-    digest: string | null,
-  ): OriginPin | undefined =>
-    key === null || version === null || digest === null
-      ? undefined
-      : { key, version, digest };
-  const template = pin(
-    row.templateKey,
-    row.templateVersion,
-    row.templateDigest,
-  );
-  const prepared = pin(
-    row.preparedKey,
-    row.preparedVersion,
-    row.preparedDigest,
-  );
-  return { ...(template && { template }), ...(prepared && { prepared }) };
 }
 
 /** Stored settings that no longer parse are an integrity failure, not a client outcome. */
@@ -139,25 +98,6 @@ export async function readCaptureForAdmission(
   if (!config) {
     throw new Error('story configuration missing');
   }
-  const [first] = await tx
-    .select({
-      templateKey: storyConfiguration.templateKey,
-      templateVersion: storyConfiguration.templateVersion,
-      templateDigest: storyConfiguration.templateDigest,
-      preparedKey: storyConfiguration.preparedKey,
-      preparedVersion: storyConfiguration.preparedVersion,
-      preparedDigest: storyConfiguration.preparedDigest,
-    })
-    .from(storyConfiguration)
-    .where(
-      and(
-        eq(storyConfiguration.storyId, storyId),
-        eq(storyConfiguration.revision, 1),
-      ),
-    );
-  if (!first) {
-    throw new Error('story has no first configuration');
-  }
   const profile = await readProfileRevision(tx, {
     profileId: config.profileId,
     revisionId: config.profileRevisionId,
@@ -189,7 +129,6 @@ export async function readCaptureForAdmission(
       creativeDefaults: profile.creativeDefaults,
     },
     ...capturedSettings(config.creativeSettings, profile.creativeDefaults),
-    origin: capturedOrigin(first),
     references: refs.map((r) => ({
       ...r,
       adoptionId: `${r.collectionId}@${String(r.edition)}`,

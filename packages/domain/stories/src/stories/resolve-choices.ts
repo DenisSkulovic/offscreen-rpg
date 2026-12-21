@@ -1,7 +1,6 @@
 import type { Actor } from '@offscreen/document-collections';
 import {
   defaultProfile,
-  resolveBuiltinRelease,
   requireSelectableProfileInTransaction,
   type ProfilePin,
 } from '@offscreen/storyteller';
@@ -16,24 +15,12 @@ import {
   StoryCreationRefused,
   refUnavailable,
 } from './results.js';
-import type { CreationOrigin } from './schemas.js';
 
-/**
- * `default` is the current default profile revision, `recommended` the revision of the
- * prepared origin's recommended release; a named pin is itself.
- */
+/** `default` is the current default profile revision; a named pin is itself. */
 async function chosenPin(
   tx: Tx,
-  profile: 'default' | 'recommended' | ProfilePin,
-  origin: CreationOrigin | undefined,
+  profile: 'default' | ProfilePin,
 ): Promise<ProfilePin | undefined> {
-  if (profile === 'recommended') {
-    const release =
-      origin?.kind === 'prepared' ? origin.recommendedProfile : undefined;
-    return release === undefined
-      ? undefined
-      : await resolveBuiltinRelease(tx, release);
-  }
   if (profile !== 'default') {
     return profile;
   }
@@ -50,12 +37,11 @@ export async function resolveChoices(
   tx: Tx,
   actor: Actor,
   choices: {
-    readonly profile: 'default' | 'recommended' | ProfilePin;
+    readonly profile: 'default' | ProfilePin;
     readonly references: readonly string[];
   },
-  origin: CreationOrigin | undefined,
 ): Promise<{ pin: ProfilePin; references: ResolvedReference[] }> {
-  const named = await chosenPin(tx, choices.profile, origin);
+  const named = await chosenPin(tx, choices.profile);
   if (named === undefined) {
     throw new StoryCreationRefused(PROFILE_NOT_AVAILABLE);
   }

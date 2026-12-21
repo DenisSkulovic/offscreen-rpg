@@ -5,10 +5,7 @@ import {
   type Actor,
 } from '@offscreen/document-collections';
 import type { Db, Tx } from '@offscreen/db';
-import {
-  initialSettings,
-  settingsOrReleaseDefaults,
-} from '../configuration/creative-settings.js';
+import { initialSettings } from '../configuration/creative-settings.js';
 import { writeConfiguration } from '../configuration/write-configuration.js';
 import { story, storyMember } from '../db/tables.js';
 import {
@@ -27,13 +24,7 @@ import {
   StoryCreationRefused,
   type CreateStoryResult,
 } from './results.js';
-import {
-  actorSchema,
-  createStorySchema,
-  creationOriginSchema,
-  issuesOf,
-  type CreationOrigin,
-} from './schemas.js';
+import { actorSchema, createStorySchema, issuesOf } from './schemas.js';
 
 /**
  * Atomic Story creation as a thin wrapper: one transaction around
@@ -58,8 +49,7 @@ export async function createStory(
 
 /**
  * The single implementation of Story creation, composable in a caller-owned
- * transaction. `origin` is trusted server data (an invalid one throws) and part of the
- * intent. Settings are validated from the input and origin alone, before any query. Order:
+ * transaction. Settings are validated from the input alone, before any query. Order:
  *   1. receipt lookup by (actor, action, key): an identical intent replays the stored
  *      result after a current-membership check and never re-admits sources; a different
  *      intent is `operation-conflict`. Nothing is written yet;
@@ -80,10 +70,7 @@ export async function createStoryInTransaction(
   tx: Tx,
   actor: Actor,
   input: unknown,
-  origin?: CreationOrigin,
 ): Promise<CreateStoryResult> {
-  const source =
-    origin === undefined ? undefined : creationOriginSchema.parse(origin);
   const trusted = actorSchema.safeParse(actor);
   const parsed = createStorySchema.safeParse(input);
   if (!trusted.success) {
@@ -100,12 +87,7 @@ export async function createStoryInTransaction(
     references,
     creativeSettings,
   } = parsed.data;
-  const prepared = source?.kind === 'prepared' ? source : undefined;
-  const given = settingsOrReleaseDefaults(creativeSettings, prepared);
-  if (!given) {
-    return { kind: 'invalid-input', issues: ['creativeSettings: required'] };
-  }
-  const initial = initialSettings(given, prepared);
+  const initial = initialSettings(creativeSettings);
   if (initial.kind !== 'ok') {
     return initial;
   }
@@ -115,13 +97,12 @@ export async function createStoryInTransaction(
     direction,
     references,
     creativeSettings,
-    origin: source ?? null,
   });
   const request = { intent, digest: intentDigest(intent) };
   const storyId = deriveStoryId(actor, key);
   const collectionOperationId = deriveManagedCollectionOperationId(actor, key);
 
-  const same = creationRequest(parsed.data, source);
+  const same = creationRequest(parsed.data);
   const replay = await replayCreate(tx, actor, key, same);
   if (replay) {
     return replay;
@@ -169,12 +150,10 @@ export async function createStoryInTransaction(
       canPlay: true,
     });
 
-    const { pin, references: pinned } = await resolveChoices(
-      sp,
-      actor,
-      { profile, references },
-      source,
-    );
+    const { pin, references: pinned } = await resolveChoices(sp, actor, {
+      profile,
+      references,
+    });
 
     await writeConfiguration(sp, {
       storyId,
@@ -184,7 +163,6 @@ export async function createStoryInTransaction(
       direction,
       references: pinned,
       creativeSettings: initial.settings,
-      origin: source,
     });
     if (
       !(await insertReceipt(
@@ -208,26 +186,16 @@ export async function createStoryInTransaction(
   });
 }
 
-/** The request as the shared comparator reads it (STY-4): a prepared start is its pin and customization. */
+/** The request as the shared comparator reads it (STY-4). */
 function creationRequest(
   input: z.infer<typeof createStorySchema>,
-  origin: CreationOrigin | undefined,
 ): CreationRequest {
-  if (origin?.kind === 'prepared') {
-    return {
-      kind: 'prepared',
-      pin: origin.pin,
-      creativeSettings: input.creativeSettings,
-    };
-  }
   return {
-    kind: 'prompt',
     title: input.title,
     profile: input.profile,
     direction: input.direction,
     references: input.references,
     creativeSettings: input.creativeSettings,
-    ...(origin?.kind === 'template' ? { template: origin.pin } : {}),
   };
 }
 

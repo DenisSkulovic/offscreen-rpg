@@ -89,7 +89,7 @@ class SaveRefused extends Error {
  * Appends configuration revision N+1 after an exact-revision compare-and-set, in order:
  *   story root FOR NO KEY UPDATE; current authority (member row, `can_admin`); receipt lookup
  *   (an equal intent replays the stored result, a different one conflicts) before the CAS;
- *   CAS on the current revision; the settings against the carried ceiling and locks; profile
+ *   CAS on the current revision; the settings against the carried ceiling; profile
  *   selection only when the pin changed; source admission only for new or changed references
  *   (sorted collection-root locks); the revision, the pointer and the receipt.
  * A missing story, a non-member and a non-admin are all `not-available`. Refusals before the
@@ -141,7 +141,7 @@ async function appendRevision(
     };
   }
 
-  // Compare-and-set, then settings within the ceiling and locks fixed at creation.
+  // Compare-and-set, then settings within the ceiling fixed at creation.
   const current = root.currentConfigurationRevision;
   if (current !== expectedRevision) {
     return { kind: 'stale-revision', currentRevision: current };
@@ -164,12 +164,7 @@ async function appendRevision(
     throw new Error('story has no current configuration');
   }
   const stored = storedCreativeSettingsSchema.parse(config.creativeSettings);
-  const checked = validateSettings(
-    creativeSettings,
-    stored.inventionCeiling,
-    stored.locks,
-    stored.invention,
-  );
+  const checked = validateSettings(creativeSettings, stored.inventionCeiling);
   if (checked.kind !== 'ok') {
     return checked;
   }
@@ -221,7 +216,6 @@ async function appendRevision(
     creativeSettings: {
       ...creativeSettings,
       inventionCeiling: stored.inventionCeiling,
-      locks: stored.locks,
     },
   });
   await tx

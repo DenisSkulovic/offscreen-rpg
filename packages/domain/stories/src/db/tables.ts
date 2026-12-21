@@ -42,27 +42,6 @@ const hex64 = (column: string) => sql`${sql.raw(column)} ~ '^[0-9a-f]{64}$'`;
 const inList = (column: string, values: readonly string[]) =>
   sql`${sql.raw(column)} in (${sql.raw(values.map((value) => `'${value}'`).join(', '))})`;
 
-/** One origin pin (template or prepared release): all three columns or none, each well formed. */
-const originChecks = (origin: 'template' | 'prepared') => {
-  const key = `${origin}_key`;
-  const version = `${origin}_version`;
-  const digest = `${origin}_digest`;
-  return [
-    check(
-      `story_configuration_${origin}_trio_check`,
-      sql.raw(
-        `(${key} is null) = (${version} is null) and (${key} is null) = (${digest} is null)`,
-      ),
-    ),
-    check(
-      `story_configuration_${key}_check`,
-      sql.raw(`${key} ~ '^[a-z0-9-]{1,64}$'`),
-    ),
-    check(`story_configuration_${version}_check`, sql.raw(`${version} >= 1`)),
-    check(`story_configuration_${digest}_check`, hex64(digest)),
-  ];
-};
-
 export const STORY_LIFECYCLES = ['active', 'archived', 'finished'] as const;
 export const RECEIPT_ACTIONS = ['create-story', 'save-configuration'] as const;
 export const MAX_DIRECTION_UNITS = 24000;
@@ -146,13 +125,6 @@ export const storyConfiguration = pgTable(
       .$type<StoredCreativeSettings>()
       .notNull(),
     settingsSchemaVersion: smallint('settings_schema_version').notNull(),
-    // Origin of the story, recorded on revision 1 only and never reapplied on save.
-    templateKey: text('template_key'),
-    templateVersion: integer('template_version'),
-    templateDigest: text('template_digest'),
-    preparedKey: text('prepared_key'),
-    preparedVersion: integer('prepared_version'),
-    preparedDigest: text('prepared_digest'),
     createdAt: ts('created_at').notNull().defaultNow(),
   },
   (t) => [
@@ -193,16 +165,6 @@ export const storyConfiguration = pgTable(
     check(
       'story_configuration_settings_schema_version_check',
       sql`settings_schema_version = 1`,
-    ),
-    ...originChecks('template'),
-    ...originChecks('prepared'),
-    check(
-      'story_configuration_one_origin_check',
-      sql`template_key is null or prepared_key is null`,
-    ),
-    check(
-      'story_configuration_origin_revision_check',
-      sql`revision = 1 or (template_key is null and prepared_key is null)`,
     ),
   ],
 );
