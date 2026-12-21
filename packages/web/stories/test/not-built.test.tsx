@@ -6,13 +6,10 @@ describe('not built', () => {
     'STW-10 each story shows its premise, situation, waiting state and last participation',
   );
   it.todo(
-    'STW-13 a prepared experience shows what it fixes and allows before Play',
-  );
-  it.todo(
     'STW-14 each pre-admission refusal reason is named, distinct from failure',
   );
   it.todo(
-    'STW-35 an unfinished prompt or customization is saved as a draft with an honest outcome',
+    'STW-35 an unfinished prompt is saved as a draft with an honest outcome',
   );
   it.todo(
     'STW-36 Home offers Resume the draft with no story and a draft; drafts listed apart',

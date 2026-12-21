@@ -46,36 +46,6 @@ beforeEach(() => {
       }),
     ),
     http.get('*/api/dev/capabilities', () => refusal(404, 'not_found')),
-    http.get('*/api/starter/experiences', () =>
-      HttpResponse.json({
-        items: [
-          {
-            key: 'tides',
-            version: 1,
-            digest: 'abc',
-            title: 'Tides',
-            summary: 'A tide story',
-            adjustments: ['invention.places', 'writer-settings'],
-            locks: ['invention.history'],
-            inventionPreset: 'custom',
-            recommendedInvention: {
-              characters: 'reference-only',
-              places: 'reference-only',
-              groups: 'reference-only',
-              worldElements: 'reference-only',
-              history: 'reference-only',
-            },
-            inventionMaximum: {
-              characters: 'broad',
-              places: 'compatible-additions',
-              groups: 'broad',
-              worldElements: 'broad',
-              history: 'broad',
-            },
-          },
-        ],
-      }),
-    ),
     http.get('*/api/starter/templates', () => HttpResponse.json({ items: [] })),
     http.get('*/api/collections', () => HttpResponse.json({ items: [] })),
   );
@@ -122,7 +92,7 @@ describe('Beginning a story', () => {
     });
     expect(posts).toHaveLength(1);
     const sent = startInputSchema.parse(posts[0]);
-    expect(sent.source).toMatchObject({ kind: 'prompt', prompt: 'Fish' });
+    expect(sent).toMatchObject({ prompt: 'Fish' });
     // The record is the client key, the maximum and the selection, written before sending.
     expect(JSON.parse(String(storedAtPost))).toEqual(sent);
     expect(push).toHaveBeenCalledWith(`/stories/starts/${sent.clientKey}`);
@@ -170,7 +140,46 @@ describe('Beginning a story', () => {
     expect(posts[1]).toMatchObject({ maximum: '2000000' });
   });
 
-  it('STW-12 STW-34 a chosen Storyteller is sent as its profile and revision number, with the creative settings', async () => {
+  it('STW-12 beginning has one way in, the Story Prompt, and offers no prepared experience or creative settings', async () => {
+    const offered = {
+      key: 'tides',
+      version: 1,
+      digest: 'abc',
+      title: 'Tides',
+      summary: 'A tide story',
+      adjustments: ['invention.places'],
+      locks: [],
+      inventionPreset: 'custom',
+      recommendedInvention: {
+        characters: 'broad',
+        places: 'broad',
+        groups: 'broad',
+        worldElements: 'broad',
+        history: 'broad',
+      },
+      inventionMaximum: {
+        characters: 'broad',
+        places: 'broad',
+        groups: 'broad',
+        worldElements: 'broad',
+        history: 'broad',
+      },
+    };
+    server.use(
+      http.get('*/api/starter/experiences', () =>
+        HttpResponse.json({ items: [offered] }),
+      ),
+    );
+    await typed();
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.queryByText(/Tides/)).toBeNull();
+    expect(screen.queryByText(/customi[sz]e/i)).toBeNull();
+    expect(screen.queryByText(/invention/i)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
+    expect(screen.getAllByRole('textbox')).toHaveLength(1);
+  });
+
+  it('STW-12 STW-34 a chosen Storyteller is sent as its profile and revision number', async () => {
     server.use(
       http.post('*/api/stories', async ({ request }) => {
         posts.push(await request.json());
@@ -185,12 +194,10 @@ describe('Beginning a story', () => {
       expect(posts).toHaveLength(1);
     });
     const sent = startInputSchema.parse(posts[0]);
-    expect(sent.source).toMatchObject({
-      kind: 'prompt',
+    expect(sent).toMatchObject({
+      prompt: 'Fish',
       profile: { id: id(1), revision: 3 },
-      customization: { inventionPreset: 'open-world' },
     });
-    expect(JSON.stringify(sent.source)).not.toContain('inventionCeiling');
   });
 
   it('STW-14 shows the reason the offer reports for a start that would be refused now', async () => {
@@ -445,138 +452,6 @@ describe('Beginning a story', () => {
     await user.click(begin());
     expect(posts).toHaveLength(0);
     expect(stored()).toBe('{"nonsense":true}');
-  });
-
-  it('STW-34 a prepared experience is started with Play and its exact pin', async () => {
-    server.use(
-      http.post('*/api/stories', async ({ request }) => {
-        posts.push(await request.json());
-        return HttpResponse.json(playable);
-      }),
-    );
-    const user = userEvent.setup();
-    show();
-    await user.click(await screen.findByRole('radio', { name: /Tides/ }));
-    await user.click(screen.getByRole('button', { name: 'Play' }));
-    await waitFor(() => {
-      expect(posts).toHaveLength(1);
-    });
-    expect(posts[0]).toMatchObject({
-      source: {
-        kind: 'prepared',
-        pin: JSON.stringify({ key: 'tides', version: 1, digest: 'abc' }),
-      },
-    });
-    expect(posts[0]).not.toHaveProperty('source.customization');
-  });
-
-  it('STW-13 a prepared experience offers exactly the adjustments it exposes and sends only a changed level', async () => {
-    server.use(
-      http.post('*/api/stories', async ({ request }) => {
-        posts.push(await request.json());
-        return HttpResponse.json(playable);
-      }),
-    );
-    const user = userEvent.setup();
-    show();
-    await user.click(await screen.findByRole('radio', { name: /Tides/ }));
-    expect(screen.getByRole('combobox', { name: 'Places' })).toBeVisible();
-    expect(screen.queryByRole('combobox', { name: 'Characters' })).toBeNull();
-    await user.click(screen.getByRole('combobox', { name: 'Places' }));
-    expect(
-      screen.queryByRole('option', { name: 'broad' }),
-    ).not.toBeInTheDocument();
-    await user.click(
-      await screen.findByRole('option', { name: 'compatible-additions' }),
-    );
-    await user.click(screen.getByRole('button', { name: 'Play' }));
-    await waitFor(() => {
-      expect(posts).toHaveLength(1);
-    });
-    expect(posts[0]).toMatchObject({
-      source: {
-        kind: 'prepared',
-        customization: {
-          overrides: {},
-          inventionPreset: 'custom',
-          invention: {
-            characters: 'reference-only',
-            places: 'compatible-additions',
-          },
-        },
-      },
-    });
-  });
-
-  it('STW-13 a prepared experience shows what it fixes, and locked domains stay fixed', async () => {
-    const user = userEvent.setup();
-    show();
-    await user.click(await screen.findByRole('radio', { name: /Tides/ }));
-    const fixed = await screen.findByRole('group', {
-      name: 'Fixed for the whole story',
-    });
-    expect(fixed).toHaveTextContent('Characters: reference-only');
-    expect(fixed).toHaveTextContent('History: reference-only (locked)');
-    expect(fixed).not.toHaveTextContent('Places');
-  });
-
-  it('STW-13 an exposed writer-settings adjustment offers all five settings, and each entry is sent', async () => {
-    server.use(
-      http.post('*/api/stories', async ({ request }) => {
-        posts.push(await request.json());
-        return HttpResponse.json(playable);
-      }),
-    );
-    const user = userEvent.setup();
-    show();
-    await user.click(await screen.findByRole('radio', { name: /Tides/ }));
-    await user.type(screen.getByLabelText('Tone'), 'wry, quiet, wry');
-    await user.type(screen.getByLabelText('Tone guidance'), 'Dry humor');
-    await user.type(screen.getByLabelText('Activity emphasis'), 'talk, travel');
-    await user.type(
-      screen.getByLabelText('Activity emphasis guidance'),
-      'More talk',
-    );
-    await user.click(screen.getByRole('combobox', { name: 'Dramatic rhythm' }));
-    await user.click(await screen.findByRole('option', { name: 'quiet' }));
-    await user.type(screen.getByLabelText('Dramatic rhythm guidance'), 'Slow');
-    await user.click(
-      screen.getByRole('combobox', { name: 'Narrative initiative' }),
-    );
-    await user.click(await screen.findByRole('option', { name: 'respond' }));
-    await user.type(
-      screen.getByLabelText('Surprise character guidance'),
-      'Rare',
-    );
-    await user.click(screen.getByRole('button', { name: 'Play' }));
-    await waitFor(() => {
-      expect(posts).toHaveLength(1);
-    });
-    expect(posts[0]).toMatchObject({
-      source: {
-        kind: 'prepared',
-        customization: {
-          overrides: {
-            tone: { tags: ['wry', 'quiet'], guidance: 'Dry humor' },
-            activityEmphasis: {
-              ordered: ['talk', 'travel'],
-              guidance: 'More talk',
-            },
-            dramaticRhythm: { policy: 'quiet', guidance: 'Slow' },
-            narrativeInitiative: { policy: 'respond' },
-            surpriseCharacter: { guidance: 'Rare' },
-          },
-        },
-      },
-    });
-  });
-
-  it('STW-13 more tags than a setting allows block Play', async () => {
-    const user = userEvent.setup();
-    show();
-    await user.click(await screen.findByRole('radio', { name: /Tides/ }));
-    await user.type(screen.getByLabelText('Tone'), 'a, b, c, d, e, f, g, h, i');
-    expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
   });
 
   it('STW-29 beginning a story is a labelled native form submitted from the keyboard', async () => {

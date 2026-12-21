@@ -32,7 +32,7 @@ export const startRecord = (clientKey: string, prompt = 'Fish') => ({
   clientKey,
   mode: 'live',
   maximum: '0',
-  source: { kind: 'prompt', prompt },
+  prompt,
 });
 
 /** A refusal's problem document with its status. */
