@@ -15,8 +15,8 @@ export function AccountScreen({ user }: Readonly<{ user: CurrentUser }>) {
             Signed in as <strong>{user.name}</strong> ({user.email}).
           </p>
           <p>
-            <Link className="underline" href="/stories">
-              Back to your stories
+            <Link className="underline" href="/account/billing">
+              Membership
             </Link>
           </p>
           <SignOutButton />

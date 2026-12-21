@@ -10,12 +10,13 @@ const user = {
 };
 
 describe('account screen', () => {
-  it('AW-9 links back to the participant stories', () => {
+  it('AW-9 leads to the membership page; the header leads everywhere else', () => {
     render(<AccountScreen user={user} />);
-    expect(screen.getByRole('link', { name: /stories/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Membership' })).toHaveAttribute(
       'href',
-      '/stories',
+      '/account/billing',
     );
+    expect(screen.queryByRole('link', { name: /stories/i })).toBeNull();
   });
 
   it.fails(

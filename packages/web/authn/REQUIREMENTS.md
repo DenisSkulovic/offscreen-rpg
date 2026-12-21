@@ -24,7 +24,7 @@ Let a visitor sign in and out honestly, let a participant see their account and 
 
 **Account and personal settings.** Constrained by [personal settings](../../../docs/product/experience/settings.md#personal-settings) and its [accessibility](../../../docs/product/experience/settings.md#accessibility).
 
-- **AW-9** The account screen shows the signed-in person's name and email from the current-user read, the sign-out action, and a link back to their stories.
+- **AW-9** The account screen shows the signed-in person's name and email from the current-user read, the sign-out action, and a link to their membership page ([getting around](../../../docs/product/experience/getting-around.md)); the header around it leads everywhere else.
 - **AW-10** The account screen lets the participant set each personal setting the product names (color scheme with System as default, text size, contrast, reduced motion, sound and no-art) and shows each setting's current value from the account. (not built)
 - **AW-11** Before a setting change is saved, the screen shows what it changes. (not built)
 - **AW-12** A setting change is sent once and shown as saved only after the server confirms it; a refusal is shown as not saved and an unknown outcome as not confirmed, and none of them is retried automatically. (not built)

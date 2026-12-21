@@ -35,6 +35,11 @@ Serve the participant and operator interfaces to the browser: a conventional Nex
 - **WEB-59** The public landing page offers the home page as its entrance when the request's session resolves to a signed-in person, and sign-in otherwise, including when the session cannot be resolved; it never redirects ([landing](../../docs/product/experience/first-contact.md#landing)).
 - **WEB-15** The sign-in page shows its sign-in failure notice only when the `error` query value is exactly `signin`, the value authn-web's sign-in sends the browser back with after a failed sign-in.
 
+**Navigation.** Constrained by [getting around](../../docs/product/experience/getting-around.md) and the [WAI-ARIA landmarks](https://www.w3.org/WAI/ARIA/apg/practices/landmark-regions/).
+
+- **WEB-60** Every page under the signed-in participant area renders, before its screen's main region, one `header` holding a `nav` named Primary with the links Storyhand and Home to `/home`, My stories to `/stories`, New story to `/stories/new` and Account to `/account`. It holds no personal data, because a layout outlives a change of session (WEB-14), and no link to the operator area (WEB-17). Its links wrap rather than hide at 320 CSS pixels and have a touch target of at least 44 by 44 CSS pixels.
+- **WEB-61** The header marks its link for the current page with `aria-current="page"`, and the link of the section the page lies in with `aria-current="true"`: My stories for `/stories` and every page below it except `/stories/new`, Account for `/account` and every page below it. No other link is marked.
+
 **Operator area.** Constrained by [operator and developer access](../../docs/system/identity-and-access.md#operator-and-developer-access) and [authority comes from grants](../../docs/product/policies/operator-authority.md#authority-comes-from-grants).
 
 - **WEB-16** An operator page renders operator content only after the API has admitted the session to the operator area, and each operator page checks admission itself.

@@ -20,6 +20,7 @@ What Storyhand must do, for whom and why. Each document answers one question; re
 | [Memory and research](storyteller/memory-and-research.md) | Storyteller specification | How does the Storyteller research and remember? |
 | [Library and workbench](storyteller/library-and-workbench.md) | Storyteller specification | What does a story's Library hold, and how does work become part of the story? |
 | [First contact](experience/first-contact.md) | Experience specification | What does a visitor see before having a story? |
+| [Getting around](experience/getting-around.md) | Experience specification | How does a signed-in participant move between places? |
 | [Stories home](experience/stories-home.md) | Experience specification | How does a participant choose which story to return to? |
 | [Story creation](experience/story-creation.md) | Experience specification | How does a participant begin a story? |
 | [Reading and choosing](experience/reading-and-choosing.md) | Experience specification | What does a participant see and do inside a story? |
