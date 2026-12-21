@@ -24,7 +24,7 @@ Read-only observations by the coordinator. The commands are named so each figure
 - The +47,764 counted for `packages/foundation/db` is seven generated Drizzle `migrations/meta/*_snapshot.json` files. The footprint tool classifies them as code.
 - The Open table in [work/README.md](../../../README.md) lists 5 of the 9 folders under `work/open/`.
 - In [Story Play renewal](../../story-play-renewal/implementation/EPIC.md), every SPR issue record says `planned` after the merge e6c836bb8. The worktrees `offscreen-rpg-spr-integration` and `offscreen-rpg-story-play-renewal` and their branches remain.
-- [SPG-01](../../../archive/2026-12/story-play/2026-12-19--story-play-generation-step/implementation/spg-01-generation-step-replacement/ISSUE.md) is Cancelled and [GRAF-D01-04](../../grafana-observability/implementation/graf-d01-04-qualification/ISSUE.md) is Superseded, but both are still under `open/`.
+- [SPG-01](https://github.com/DenisSkulovic/offscreen-rpg/blob/ec3f474089452d50f87eb65d5253837ffdcf5c98/work/archive/2026-12/story-play/2026-12-19--story-play-generation-step/implementation/spg-01-generation-step-replacement/ISSUE.md) is Cancelled and [GRAF-D01-04](../../grafana-observability/implementation/graf-d01-04-qualification/ISSUE.md) is Superseded, but both are still under `open/`.
 - `work/open/domain-capabilities/` holds only an ignored `.log`. The item itself was archived on 2026-12-10.
 - [STATUS.md](../../../../STATUS.md) still presents the 2026-11-27 baseline. The last session minutes are dated 2026-12-11.
 

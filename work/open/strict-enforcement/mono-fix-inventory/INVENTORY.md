@@ -45,7 +45,7 @@ Each deletion needs its requirement owner to say the capability is not intended.
 
 ## Prettier | 3 files | evidence/prettier-unformatted.txt
 
-Status: open, owned by SPG-01. `create-activities.ts`, `generate-step.ts` and `recover.ts` hold one tolerated function each of 66 to 509 lines, and Prettier wraps a few lines in each, which the gate refuses as growth. [SPG-01](../../../archive/2026-12/story-play/2026-12-19--story-play-generation-step/implementation/spg-01-generation-step-replacement/ISSUE.md) replaces all three, so decomposing them now would be thrown away. SPG-01's closure includes formatting them. `.prettierignore` holds two exceptions only, both necessary: vendored third-party manifests pinned by sha256 (`infra/platform/**/vendor/**`) and Helm chart templates, which are Go templates, not YAML.
+Status: open, owned by SPG-01. `create-activities.ts`, `generate-step.ts` and `recover.ts` hold one tolerated function each of 66 to 509 lines, and Prettier wraps a few lines in each, which the gate refuses as growth. [SPG-01](https://github.com/DenisSkulovic/offscreen-rpg/blob/ec3f474089452d50f87eb65d5253837ffdcf5c98/work/archive/2026-12/story-play/2026-12-19--story-play-generation-step/implementation/spg-01-generation-step-replacement/ISSUE.md) replaces all three, so decomposing them now would be thrown away. SPG-01's closure includes formatting them. `.prettierignore` holds two exceptions only, both necessary: vendored third-party manifests pinned by sha256 (`infra/platform/**/vendor/**`) and Helm chart templates, which are Go templates, not YAML.
 
 ## Exceptions in force
 

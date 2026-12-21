@@ -7,7 +7,7 @@ Part of [SPR-E1](../EPIC.md). **Kind:** requirements change, baselined (MOD-35, 
 
 **Outcome:** Story Play's guarded model call sends one prepared native request through Models, which validates the result and qualifies the supplier's evidence independently of the output's validity, with no financial authority.
 
-**Requirements:** [Models, prepared native step](../../../../../packages/ai/models/CONTRACT.md) MOD-35, MOD-36, with MOD-11, MOD-16 and MOD-30; design reference: the [generation-step design](../../../../archive/2026-12/story-play/2026-12-19--story-play-generation-step/PROPOSAL.md) sections on the prepared invocation and evidence. Consumer: Story Play SP-58, SP-59, SP-65 (SPR-04 T02).
+**Requirements:** [Models, prepared native step](../../../../../packages/ai/models/CONTRACT.md) MOD-35, MOD-36, with MOD-11, MOD-16 and MOD-30; design reference: the [generation-step design](https://github.com/DenisSkulovic/offscreen-rpg/blob/ec3f474089452d50f87eb65d5253837ffdcf5c98/work/archive/2026-12/story-play/2026-12-19--story-play-generation-step/PROPOSAL.md) sections on the prepared invocation and evidence. Consumer: Story Play SP-58, SP-59, SP-65 (SPR-04 T02).
 
 **Mechanism map:**
 
