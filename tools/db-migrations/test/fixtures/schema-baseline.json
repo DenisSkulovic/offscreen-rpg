@@ -4095,42 +4095,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "template_key": {
-          "name": "template_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "template_version": {
-          "name": "template_version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "template_digest": {
-          "name": "template_digest",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "prepared_key": {
-          "name": "prepared_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "prepared_version": {
-          "name": "prepared_version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "prepared_digest": {
-          "name": "prepared_digest",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -4206,46 +4170,6 @@
         "story_configuration_settings_schema_version_check": {
           "name": "story_configuration_settings_schema_version_check",
           "value": "settings_schema_version = 1"
-        },
-        "story_configuration_template_trio_check": {
-          "name": "story_configuration_template_trio_check",
-          "value": "(template_key is null) = (template_version is null) and (template_key is null) = (template_digest is null)"
-        },
-        "story_configuration_template_key_check": {
-          "name": "story_configuration_template_key_check",
-          "value": "template_key ~ '^[a-z0-9-]{1,64}$'"
-        },
-        "story_configuration_template_version_check": {
-          "name": "story_configuration_template_version_check",
-          "value": "template_version >= 1"
-        },
-        "story_configuration_template_digest_check": {
-          "name": "story_configuration_template_digest_check",
-          "value": "template_digest ~ '^[0-9a-f]{64}$'"
-        },
-        "story_configuration_prepared_trio_check": {
-          "name": "story_configuration_prepared_trio_check",
-          "value": "(prepared_key is null) = (prepared_version is null) and (prepared_key is null) = (prepared_digest is null)"
-        },
-        "story_configuration_prepared_key_check": {
-          "name": "story_configuration_prepared_key_check",
-          "value": "prepared_key ~ '^[a-z0-9-]{1,64}$'"
-        },
-        "story_configuration_prepared_version_check": {
-          "name": "story_configuration_prepared_version_check",
-          "value": "prepared_version >= 1"
-        },
-        "story_configuration_prepared_digest_check": {
-          "name": "story_configuration_prepared_digest_check",
-          "value": "prepared_digest ~ '^[0-9a-f]{64}$'"
-        },
-        "story_configuration_one_origin_check": {
-          "name": "story_configuration_one_origin_check",
-          "value": "template_key is null or prepared_key is null"
-        },
-        "story_configuration_origin_revision_check": {
-          "name": "story_configuration_origin_revision_check",
-          "value": "revision = 1 or (template_key is null and prepared_key is null)"
         }
       },
       "isRLSEnabled": false
@@ -5184,17 +5108,11 @@
           "primaryKey": false,
           "notNull": true
         },
-        "provenance": {
-          "name": "provenance",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
         "profile_revision": {
           "name": "profile_revision",
           "type": "integer",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "settings": {
           "name": "settings",
@@ -5218,7 +5136,7 @@
           "name": "step_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "published_at": {
           "name": "published_at",
@@ -5293,10 +5211,6 @@
           "name": "story_passage_number_check",
           "value": "number >= 1"
         },
-        "story_passage_provenance_check": {
-          "name": "story_passage_provenance_check",
-          "value": "provenance in ('generated', 'authored')"
-        },
         "story_passage_options_check": {
           "name": "story_passage_options_check",
           "value": "jsonb_typeof(options) = 'array' and jsonb_array_length(options) <= 8"
@@ -5304,10 +5218,6 @@
         "story_passage_at_hand_check": {
           "name": "story_passage_at_hand_check",
           "value": "jsonb_typeof(at_hand) = 'array' and jsonb_array_length(at_hand) <= 20"
-        },
-        "story_passage_authored_step_check": {
-          "name": "story_passage_authored_step_check",
-          "value": "(provenance = 'authored') = (step_id is null)"
         }
       },
       "isRLSEnabled": false
