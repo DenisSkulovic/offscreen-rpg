@@ -53,6 +53,21 @@ const LAYER_FILES = (layer) =>
   markdown(`.agents/${layer}/`).filter((file) => !file.endsWith('README.md'));
 
 describe('Entry', () => {
+  test('AH-1 AGENTS.md states test-driven development under its own heading and links its rule', () => {
+    const section =
+      /^## Test-driven development[^\n]*\n([\s\S]*?)(?=^## )/m.exec(
+        source('AGENTS.md'),
+      );
+    assert.ok(section, 'AGENTS.md has no "## Test-driven development" heading');
+    assert.match(
+      section[1],
+      /\(\.agents\/rules\/test-driven-development\.md[)#]/,
+    );
+    assert.ok(
+      existsSync(path.join(ROOT, '.agents/rules/test-driven-development.md')),
+    );
+  });
+
   test('AH-2 every client receives AGENTS.md at session start', () => {
     assert.match(source('CLAUDE.md'), /^@AGENTS\.md$/m);
     assert.match(source('.github/copilot-instructions.md'), /AGENTS\.md/);
