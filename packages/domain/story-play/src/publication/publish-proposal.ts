@@ -18,7 +18,7 @@ import {
 import { storyDocumentClass } from '../db/tables/records.js';
 import { captureSchema } from '../reads/stored.js';
 import { SPOILER_DOCUMENT_LIMIT, type Proposal } from '../schemas/proposal.js';
-import { MEDIA_TYPE, managerOf } from './publish-prepared.js';
+import { MEDIA_TYPE, managerOf } from './library-manager.js';
 
 interface Live {
   readonly documentId: string;

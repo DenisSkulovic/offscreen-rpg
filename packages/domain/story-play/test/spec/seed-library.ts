@@ -14,7 +14,7 @@ import { storyDocumentClass } from '../../src/db/tables/records.js';
 import {
   managerOf,
   MEDIA_TYPE,
-} from '../../src/publication/publish-prepared.js';
+} from '../../src/publication/library-manager.js';
 
 export interface SeededDocument {
   readonly path: string;

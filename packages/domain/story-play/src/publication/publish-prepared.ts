@@ -11,14 +11,7 @@ import {
   storyPassage,
 } from '../db/tables/progression.js';
 import { storyDocumentClass } from '../db/tables/records.js';
-
-export const MEDIA_TYPE = 'text/plain; charset=utf-8';
-
-/** The manager the story's Library is edited as (Document Collections trusts it, DC-34). */
-export const managerOf = (storyId: string, actorId: string) => ({
-  scopeId: `story:${storyId}`,
-  actorId,
-});
+import { MEDIA_TYPE, managerOf } from './library-manager.js';
 
 /** Commits the experience's documents as edition 1 and classes them ordinary; returns the edition. */
 async function commitLibrary(
