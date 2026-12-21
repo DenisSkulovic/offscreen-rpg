@@ -139,8 +139,8 @@ export interface StorySummary {
   readonly storyId: string;
   readonly title: string;
   readonly state: 'being_started' | 'opening_failed' | 'playable';
-  /** The Storyteller profile that writes the story, where its opening step captured one (SP-97). */
-  readonly profileName?: string;
+  /** The Storyteller profile that writes the story (SP-97). */
+  readonly profileName: string;
   /** Present when the opening failed (SP-97). */
   readonly retry?: { readonly attemptId: string; readonly maximum: string };
 }
@@ -158,11 +158,15 @@ export async function listStories(
   }
   const items: StorySummary[] = [];
   for (const row of page.items) {
+    const step = await openingStep(tx, row.storyId);
+    if (step === undefined) {
+      throw new Error('story has no opening step');
+    }
     items.push({
       storyId: row.storyId,
       title: row.title,
-      ...(await openingState(tx, config, row.storyId)),
-      ...(await profileNameOf(tx, row.storyId)),
+      ...(await openingState(tx, config, row.storyId, step)),
+      profileName: await profileNameOf(tx, step),
     });
   }
   return page.nextCursor === undefined
@@ -170,32 +174,25 @@ export async function listStories(
     : { items, next: page.nextCursor };
 }
 
-/** The captured profile's name; a prepared story has no opening step and so names none. */
+/** The name of the profile the opening step captured. */
 async function profileNameOf(
   tx: Tx,
-  storyId: string,
-): Promise<{ profileName: string } | Record<string, never>> {
-  const step = await openingStep(tx, storyId);
-  if (step === undefined) {
-    return {};
-  }
+  step: NonNullable<Awaited<ReturnType<typeof openingStep>>>,
+): Promise<string> {
   const { profileId, revisionId } = pinnedCaptureSchema.parse(
     step.capture,
   ).profile;
   const revision = await readProfileRevision(tx, { profileId, revisionId });
-  return { profileName: revision.name };
+  return revision.name;
 }
 
-/** A story with no opening step was prepared: its opening is published with it (SP-97). */
+/** The opening step's state (SP-97). */
 async function openingState(
   tx: Tx,
   config: StoryPlayConfig,
   storyId: string,
+  step: NonNullable<Awaited<ReturnType<typeof openingStep>>>,
 ): Promise<Pick<StorySummary, 'state' | 'retry'>> {
-  const step = await openingStep(tx, storyId);
-  if (step === undefined) {
-    return { state: 'playable' };
-  }
   if (step.publishedPassage !== null) {
     return { state: 'playable' };
   }

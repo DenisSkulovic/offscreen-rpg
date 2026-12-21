@@ -27,10 +27,7 @@ export const passageSchema = z.strictObject({
   content: contentStateSchema,
   options: z.array(optionSchema),
   chosen: z.int().min(0).optional(),
-  provenance: z.enum(['authored', 'storyteller']),
-  profile: z
-    .strictObject({ id: z.string(), revision: z.int().min(1) })
-    .nullable(),
+  profile: z.strictObject({ id: z.string(), revision: z.int().min(1) }),
   settings: z.record(z.string(), z.unknown()),
   edition: z.int().min(0),
   publishedAt: z.string(),

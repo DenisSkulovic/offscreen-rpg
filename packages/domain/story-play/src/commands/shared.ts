@@ -1,7 +1,6 @@
 import type { Db, Tx } from '@offscreen/db';
 import type { ImageGenerator } from '@offscreen/images';
 import type { ObjectStorage } from '@offscreen/object-storage';
-import type { StarterRelease } from '@offscreen/content-packages';
 import type { ConfigurationCapture } from '@offscreen/stories';
 import type { ChangeHub } from '../inspection/change-hub.js';
 import type { RefusalCode } from '../schemas/refusals.js';
@@ -25,7 +24,6 @@ export interface ExecutionPolicy {
 
 export interface StoryPlayConfig {
   readonly db: Db;
-  readonly release: StarterRelease;
   readonly policy: ExecutionPolicy;
   /** The writer routes; admission declares the Usage route derived from the mode's route (SP-202). */
   readonly routes: WriterRoutes;

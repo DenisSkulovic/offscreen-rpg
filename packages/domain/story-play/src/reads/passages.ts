@@ -32,8 +32,7 @@ export interface Passage {
   readonly content: ContentState;
   readonly options: readonly Option[];
   readonly chosen?: number;
-  readonly provenance: 'authored' | 'storyteller';
-  readonly profile: { readonly id: string; readonly revision: number } | null;
+  readonly profile: { readonly id: string; readonly revision: number };
   readonly settings: Readonly<Record<string, unknown>>;
   readonly edition: number;
   readonly publishedAt: string;
@@ -73,11 +72,8 @@ async function chosenOption(tx: Tx, row: PassageRow) {
   return choice?.option;
 }
 
-/** An authored passage has no profile (SP-84); a generated one names its step's captured profile. */
+/** A passage names the profile its step captured (SP-84). */
 async function profileOf(tx: Tx, row: PassageRow) {
-  if (row.stepId === null || row.profileRevision === null) {
-    return null;
-  }
   const [step] = await tx
     .select({ capture: storyStep.capture })
     .from(storyStep)
@@ -104,7 +100,6 @@ export async function passageOf(
     content: contentState(text),
     options: optionsSchema.parse(row.options),
     ...(chosen === undefined ? {} : { chosen }),
-    provenance: row.provenance === 'authored' ? 'authored' : 'storyteller',
     profile: await profileOf(tx, row),
     settings: settingsSchema.parse(row.settings),
     edition: row.libraryEdition ?? 0,

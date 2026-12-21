@@ -60,12 +60,11 @@ export const storyPassage = pgTable(
     title: text('title').notNull(),
     textId: uuid('text_id').notNull(),
     options: jsonb('options').notNull(),
-    provenance: text('provenance').notNull(),
-    profileRevision: integer('profile_revision'),
+    profileRevision: integer('profile_revision').notNull(),
     settings: jsonb('settings').notNull(),
     libraryEdition: integer('library_edition'),
     atHand: jsonb('at_hand').notNull(),
-    stepId: uuid('step_id'),
+    stepId: uuid('step_id').notNull(),
     publishedAt: ts('published_at').notNull().defaultNow(),
   },
   (t) => [
@@ -91,20 +90,12 @@ export const storyPassage = pgTable(
     ),
     check('story_passage_number_check', sql`number >= 1`),
     check(
-      'story_passage_provenance_check',
-      inList('provenance', ['generated', 'authored']),
-    ),
-    check(
       'story_passage_options_check',
       sql`jsonb_typeof(options) = 'array' and jsonb_array_length(options) <= 8`,
     ),
     check(
       'story_passage_at_hand_check',
       sql`jsonb_typeof(at_hand) = 'array' and jsonb_array_length(at_hand) <= ${sql.raw(String(MAX_DOCUMENTS_AT_HAND))}`,
-    ),
-    check(
-      'story_passage_authored_step_check',
-      sql`(provenance = 'authored') = (step_id is null)`,
     ),
   ],
 );

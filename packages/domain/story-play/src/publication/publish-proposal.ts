@@ -219,7 +219,6 @@ export async function publish(
     title: proposal.title ?? '',
     textId: await putText(tx, storyId, texts.passage),
     options: proposal.options,
-    provenance: 'generated',
     profileRevision: profile.revision,
     settings: effectiveSettings,
     libraryEdition: edition,

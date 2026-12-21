@@ -3,8 +3,6 @@ export const STORY_PLAY_REFUSALS = [
   'invalid_input',
   'not_found',
   'profile_unavailable',
-  'experience_unavailable',
-  'customization_not_offered',
   'start_conflict',
   'mode_unavailable',
   'inspection_unavailable',

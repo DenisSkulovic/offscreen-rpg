@@ -15,12 +15,7 @@ import {
   type Funded,
 } from './admit.js';
 import { afterCommit, runFunded } from './run.js';
-import {
-  replayOf,
-  valueRefusal,
-  type Prompt,
-  type Started,
-} from './start-shared.js';
+import { replayOf, valueRefusal, type Started } from './start-shared.js';
 import {
   Refused,
   captureOf,
@@ -42,13 +37,13 @@ const broad = {
 /** The profile as the caller chose it: a named revision's pin, or `default` for Stories to resolve (SP-11, SP-12). */
 async function profileOf(
   tx: Tx,
-  source: Prompt,
+  input: StartInput,
 ): Promise<ProfilePin | 'default' | undefined> {
-  return source.profile === undefined
+  return input.profile === undefined
     ? 'default'
     : await readRevisionPin(tx, {
-        profileId: source.profile.id,
-        revision: source.profile.revision,
+        profileId: input.profile.id,
+        revision: input.profile.revision,
       });
 }
 
@@ -98,10 +93,9 @@ async function admitOpening(
 async function body(
   funded: Funded,
   input: StartInput,
-  source: Prompt,
 ): Promise<Result<Started | (Started & { attemptId: string })>> {
   const { tx, actor } = funded;
-  const profile = await profileOf(tx, source);
+  const profile = await profileOf(tx, input);
   if (profile === undefined) {
     return refuse('profile_unavailable');
   }
@@ -109,20 +103,17 @@ async function body(
     operationId: input.clientKey,
     title: UNTITLED_STORY_TITLE,
     profile,
-    direction: source.prompt,
-    references: source.references ?? [],
-    creativeSettings:
-      source.customization === undefined
-        ? {
-            overrides: {},
-            invention: broad,
-            inventionPreset: 'open-world',
-            inventionCeiling: broad,
-          }
-        : { ...source.customization, inventionCeiling: broad },
+    direction: input.prompt,
+    references: input.references ?? [],
+    creativeSettings: {
+      overrides: {},
+      invention: broad,
+      inventionPreset: 'open-world',
+      inventionCeiling: broad,
+    },
   });
   if (created.kind !== 'created') {
-    return valueRefusal(created.kind, false);
+    return valueRefusal(created.kind);
   }
   if (created.replayed) {
     return await replayOf(tx, input, actor, created.storyId);
@@ -136,10 +127,9 @@ export async function promptStart(
   config: StoryPlayConfig,
   actor: Actor,
   input: StartInput,
-  source: Prompt,
 ): Promise<Result<Started>> {
   const outcome = await runFunded(config, (tx, fin) =>
-    body({ tx, fin, config, actor }, input, source),
+    body({ tx, fin, config, actor }, input),
   );
   if ('attemptId' in outcome) {
     const { attemptId, ...started } = outcome;

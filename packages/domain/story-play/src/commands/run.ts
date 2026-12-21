@@ -60,30 +60,6 @@ export async function runFunded<T>(
   }
 }
 
-/** The prepared start opens no Usage operation, so it needs no finance lock. */
-export async function runPlain<T>(
-  config: StoryPlayConfig,
-  body: (tx: Tx) => Promise<T>,
-): Promise<T | Refusal> {
-  const phase = { finished: false };
-  try {
-    return await config.db.transaction(async (tx) => {
-      const value = await body(tx);
-      phase.finished = true;
-      return value;
-    });
-  } catch (error) {
-    if (phase.finished) {
-      throw new StoryPlayOutcomeUnknown();
-    }
-    if (error instanceof Refused || error instanceof StoryCreationRefused) {
-      return asRefusal(error);
-    }
-    // The transaction did not commit: the host answers unavailable, not a raw database error.
-    throw new StoryPlayUnavailable('database', { cause: error });
-  }
-}
-
 /** After commit: a lost start is left to recovery (SP-50); a lost notice is only a refresh hint. */
 export async function afterCommit(
   config: StoryPlayConfig,

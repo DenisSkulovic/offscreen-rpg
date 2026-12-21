@@ -1,5 +1,4 @@
 import { startInputSchema } from '../schemas/shapes.js';
-import { preparedStart } from './start-prepared.js';
 import { promptStart } from './start-prompt.js';
 import type { Started } from './start-shared.js';
 import {
@@ -20,8 +19,5 @@ export async function start(
   if (!parsed.success) {
     return refuse('invalid_input');
   }
-  const input = parsed.data;
-  return input.source.kind === 'prepared'
-    ? await preparedStart(config, actor, input, input.source)
-    : await promptStart(config, actor, input, input.source);
+  return await promptStart(config, actor, parsed.data);
 }

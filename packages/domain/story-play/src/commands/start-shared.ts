@@ -15,16 +15,9 @@ export interface Started {
   readonly replayed: boolean;
 }
 
-export type Prepared = Extract<StartInput['source'], { kind: 'prepared' }>;
-export type Prompt = Extract<StartInput['source'], { kind: 'prompt' }>;
-
 /** Stories' value outcomes of a creation, as this command's refusals (SP-12, SP-39). */
-export function valueRefusal(kind: string, prepared: boolean): Refusal {
+export function valueRefusal(kind: string): Refusal {
   switch (kind) {
-    case 'invalid-settings':
-      return prepared
-        ? refuse('customization_not_offered')
-        : refuse('invalid_input');
     case 'operation-conflict':
       return refuse('start_conflict');
     case 'not-available':

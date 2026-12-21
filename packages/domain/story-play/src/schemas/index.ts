@@ -7,7 +7,6 @@ export {
   FAILURE_REASONS,
   MODES,
   chooseInputSchema,
-  customizationSchema,
   microusdSchema,
   optionSchema,
   requestIllustrationInputSchema,
@@ -18,7 +17,6 @@ export {
 export type {
   Activity,
   ChooseInput,
-  Customization,
   FailureReason,
   Microusd,
   Option,
@@ -68,16 +66,10 @@ export type {
   PublishedChangesPage,
 } from './reads.js';
 export {
-  catalogueExperiencesSchema,
   catalogueProfilesSchema,
   catalogueTemplatesSchema,
-  creativeOptionsSchema,
 } from './catalogue.js';
-export type {
-  CatalogueExperiences,
-  CatalogueProfiles,
-  CatalogueTemplates,
-} from './catalogue.js';
+export type { CatalogueProfiles, CatalogueTemplates } from './catalogue.js';
 export { problemSchema } from './problem.js';
 export type { Problem } from './problem.js';
 export {

@@ -1,7 +1,6 @@
 import type { ChangeHub } from './inspection/change-hub.js';
 import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import type { StarterRelease } from '@offscreen/content-packages';
 import type { Db } from '@offscreen/db';
 import { createImageGenerator } from '@offscreen/images';
 import {
@@ -74,10 +73,9 @@ function modesOf(routes: WriterRoutes): Mode[] {
   );
 }
 
-/** What both apps give Story Play: the database, the release, where attempts start and notices go. */
+/** What both apps give Story Play: the database, where attempts start and notices go. */
 export interface StoryPlayEnvironment {
   readonly db: Db;
-  readonly release: StarterRelease;
   readonly deployment: 'development' | 'release';
   readonly routes: WriterRoutes;
   readonly startAttempt: (attemptId: string) => Promise<void>;
@@ -120,7 +118,6 @@ export function composeStoryPlayConfig(
   const { routes } = environment;
   return {
     db: environment.db,
-    release: environment.release,
     deployment: environment.deployment,
     policy: policyOf(routes),
     routes,
