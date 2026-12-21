@@ -32,7 +32,7 @@ The coordinator edits directly only for a mechanical, locally understood change 
 For each subtask verification record:
 
 1. Read the **resulting mechanism**, not the summary: the diff plus the unchanged code needed to understand it. Check that what the subtask said would disappear did, that removals are listed and justified, that nothing crossed into another mechanism, and that kept machinery has a stated reason.
-2. Compare tests and negatives with the subtask. An unrun check is NOT RUN. An expected failure from declared unfinished downstream work is a recorded limitation, not a new defect.
+2. Compare tests and negatives with the subtask. Return a record that lacks the failing run of a new or changed specification test, or whose commits mix requirements, tests and code ([test-driven development](../rules/test-driven-development.md#evidence)); never accept it this once. An unrun check is NOT RUN. An expected failure from declared unfinished downstream work is a recorded limitation, not a new defect.
 3. For documentation, inspect the changed headings and check the old meaning is gone; a label or appended paragraph is not the decided change.
 4. Correct unjustified accumulation before dependent construction continues. Give a bounded correction to the same developer when useful.
 5. If a developer was interrupted, take exclusive custody, inspect its committed and partial output, keep usable work and reassign only what remains.

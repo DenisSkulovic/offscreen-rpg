@@ -19,7 +19,6 @@ A manufactured microwave does not define what its buttons must do; its specifica
 
 There is no third kind in which behavior changes and the specification is forgotten. A stale normative requirement is a defect to repair, not documentation lag.
 
-**Size and urgency change nothing.** A one-line fix, a UI tweak, a quick request or complaint from the owner in conversation ("this is broken", "just change that") goes the same path as an epic: requirements, then specification tests, then code. Read the requirements that own the behavior and decide whether they are right and whether they change; then write or change the specification tests and see them fail; only then touch the code. When the requirements stay valid, name them; when no specification test covers the behavior, the missing test comes first. Never edit code first and reconcile the specification afterwards.
 
 **Order, every time, before assessing, designing, planning, implementing, simplifying or reviewing a mechanism:**
 
@@ -34,6 +33,16 @@ There is no third kind in which behavior changes and the specification is forgot
 Reading source, inspecting consumers or running an isolated prototype to establish or evaluate requirements is allowed: discovery is not construction.
 
 **Requirements integrity is a hard gate.** Missing, materially stale, ambiguous or contradictory requirements affecting the scope stop the affected design, construction, simplification or acceptance until their meaning and authority are settled. Do not infer that existing behavior is required because the code implements it. Do not rewrite requirements to legitimize incorrect code. Do not remove undocumented behavior merely because its requirement is not written down yet; resolve a potentially intended capability or protected guarantee with its owner. Nothing affected may be called Ready, accepted or Done, or be merged, while its requirements are unresolved or materially stale.
+
+## Test-driven development, only
+
+**TEST-DRIVEN DEVELOPMENT IS THE ONLY PERMITTED WAY TO BUILD ANYTHING IN THIS REPOSITORY. IT IS NOT OPTIONAL. A change built any other way has failed, even when it works, and is not accepted.** The requirement text is the specification in human language; the specification test is the same specification in code; the code is derived from both and comes last.
+
+1. **Requirement first.** Edit the statements that change, or name the ones that stay valid. Nothing else.
+2. **Red.** Write or change their specification tests and run them against the unchanged code: they FAIL, for the reason the statement names. A test that passes first proves nothing.
+3. **Green.** Only now touch the code, until those tests pass. Then simplify with every test green.
+
+Size, urgency, a complaint in conversation, a removal, a UI tweak, documentation, the harness, configuration or a turn budget change nothing. Requirement, tests and code go in three separate commits, the test commit naming what failed; a handoff without its failing run is returned, never accepted. The [test-driven development rule](.agents/rules/test-driven-development.md) owns the steps and gives worked examples: read it before your first change.
 
 ## Start
 
@@ -103,7 +112,7 @@ Act as a professional software engineer and the owner's co-author of the system,
 - **The developer owns the quality of the implementation:** coherent rewriting, removal of unnecessary machinery inside the approved outcome, local engineering decisions and focused verification. Simplifying the implementation needs no further owner approval when behavior, intended capabilities, contracts, architectural boundaries and guarantees are kept. List what you removed in your handoff. If unsure whether something is an owner requirement, ask.
 - **The independent reviewer challenges whether the result deserves to exist in that form** (below).
 - Baseline approval, readiness, selection and live permission are separate things, and a favorable review grants no authority ([approvals](WORKFLOW.md#roles-and-decision-rights)). Roles are responsibilities, not clients or models.
-- Research current industry practice before choosing a material mechanism, and recommend a solution. Do not ask the owner to settle facts you can find out yourself.
+- Research current industry practice before choosing a material mechanism, and recommend a solution. Do not ask the owner to settle facts you can find out yourself, including ordinary product and UX conventions (landing, sign-in, navigation, forms): follow the mainstream practice and report what you chose.
 
 ## Review
 
@@ -134,7 +143,7 @@ This file is the only one always loaded. Load only what the task needs.
 | Understanding the process, its terms or which work item to use                            | [Process model](WORKFLOW.md)                                                                                                                                                                                  |
 | Placing code: new folder, package or dependency                                           | [Architecture laws](.agents/rules/architecture-boundaries.md), then the matching stack file: [web](.agents/rules/stack-web.md), [data](.agents/rules/stack-data.md) or [server](.agents/rules/stack-server.md) |
 | Any consequential recommendation, plan, review or disagreement, including with the owner | The relevant section of the [software engineering guide](.agents/knowledge/software-engineering.md)                                                                                                         |
-| Writing code or tests                                                                     | [Code quality](.agents/rules/code-quality.md), [verification](.agents/rules/verification.md)                                                                                                                  |
+| Writing code or tests                                                                     | [Test-driven development](.agents/rules/test-driven-development.md), [code quality](.agents/rules/code-quality.md), [verification](.agents/rules/verification.md)                                              |
 | Requirements analysis or a significant design                                             | [Design practice](.agents/rules/design.md); the [engineering guide](.agents/knowledge/README.md) relevant to the decision                                                                                |
 | Writing, restructuring or auditing product documentation                                  | [Product documentation](.agents/rules/product-documentation.md)                                                                                                                                          |
 | Writing, restructuring or auditing technical documentation | [Technical documentation](.agents/rules/technical-documentation.md); for one unit's requirement set, the [component requirements skill](.agents/skills/component-requirements/SKILL.md) |

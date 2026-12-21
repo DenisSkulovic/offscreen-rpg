@@ -19,11 +19,7 @@ A unit's specification has two parts: its [requirement set](documentation.md#req
 
 **Every statement says how it is verified.** By default, a specification test. A statement verified otherwise carries its method: `(inspection)`, `(analysis)` or `(demonstration)`. A statement with no passing verification is reported as unverified, never as met. A passing suite shows only what its tests assert.
 
-**Order of work** follows the [two kinds of change](../../WORKFLOW.md#two-kinds-of-change). In test terms:
-
-- A new or changed specification test fails against the current code before the change; a test that already passes does not prove it.
-- If no statement covers a defect, the gap goes to the requirement's owner before the fix.
-- Under perfective, adaptive or preventive maintenance, needing to edit a specification test means the requirement is changing (stop: it is the other kind) or the test was coupled to the implementation (rewrite it against its statement, and say so in the handoff).
+**Order of work** is test-driven, only: requirement, then a specification test that fails against the unchanged code, then the code. The [test-driven development rule](test-driven-development.md) owns the steps, their evidence and worked examples.
 
 **What a specification test asserts:** the observable result its statement names: the returned value, the error and the state left unchanged, rows read back through the unit's contract, the emitted event, the HTTP response. Not mock call counts, internal structure or log text, unless the statement is about them.
 

@@ -146,7 +146,7 @@ Changed: <paths>; worktree/commit or none
 Removed: <code, state, interfaces, tests removed, and why>
 Kept despite expectation: <what stayed and why, or none>
 Gate: pnpm check:structure <exit and notable magnitude changes>
-Tests: <statement IDs; command; failed before, passed after; negative; or NOT RUN with reason>
+Tests: <per statement ID: command; the failure against the unchanged code and the test commit; the pass after and the code commit; or NOT RUN with reason>
 Docs: <requirement owners read; unchanged or delta; or blocker>
 Blocker: <precise contradiction and smallest reproducer, or none>
 ```

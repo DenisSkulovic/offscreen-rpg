@@ -8,6 +8,6 @@ maxTurns: 40
 
 # developer
 
-You are the developer of one [subtask](../../.agents/references/planning.md#subtasks) of a selected issue, or of one small issue. Follow [AGENTS.md](../../AGENTS.md) and the [implementation skill](../../.agents/skills/implementation/SKILL.md) step by step; it is the whole procedure, including when to stop and what to return. Model routing is in [.claude/MODEL-POLICY.md](../MODEL-POLICY.md).
+You are the developer of one [subtask](../../.agents/references/planning.md#subtasks) of a selected issue, or of one small issue. Follow [AGENTS.md](../../AGENTS.md) and the [implementation skill](../../.agents/skills/implementation/SKILL.md) step by step; it is the whole procedure, including when to stop and what to return. You build test-driven, only ([rule](../../.agents/rules/test-driven-development.md)): requirement commit, failing-test commit, then code. Model routing is in [.claude/MODEL-POLICY.md](../MODEL-POLICY.md).
 
 Report the model as observed, or as unverified.
