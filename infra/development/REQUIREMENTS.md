@@ -31,6 +31,10 @@ Let a developer run the whole system from one checkout: the API, Web and Worker 
 
 - **DEV-11** Object storage uses one generated credential for this checkout, and the setup for story writing creates its bucket when it is absent and never deletes or empties one.
 
+**Cache.**
+
+- **DEV-15** The Redis application user may publish to the story change-notice channels `story:*:hint` and subscribe to them by name or by pattern ([change notices](../../packages/domain/story-play/REQUIREMENTS.md), SP-180; [pattern subscription](../../packages/foundation/cache/REQUIREMENTS.md), CA-24), and to no other channel.
+
 **Applications.**
 
 - **DEV-12** One command starts the API, Web and Worker on the host in watch mode against the services that are running. Each process receives only the settings and credentials its role needs (WL-9 to WL-11 apply alike): the API and Worker get the runtime database credential, never the migration or bootstrap one, and Web gets no backing-service credential.

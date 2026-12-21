@@ -467,7 +467,7 @@ function lines(dir, role) {
   return parts;
 }
 
-test('setupService creates three private role files and a hashes-only ACL with the exact grants', () => {
+test('DEV-15 setupService creates three private role files and a hashes-only ACL with the exact grants', () => {
   const dir = dbOnly();
   const project = setupService(dir, 'redis', { port: '16379' });
   assert.equal(project, projectName(dir));
@@ -490,7 +490,7 @@ test('setupService creates three private role files and a hashes-only ACL with t
     acl,
     [
       'user default off',
-      `user cache on #${sha(runtime.password)} ~* &story:*:hint -@all +get +set +del +ping +client|setinfo +publish +subscribe +unsubscribe +multi +exec +incr +pexpire +pttl`,
+      `user cache on #${sha(runtime.password)} ~* &story:*:hint -@all +get +set +del +ping +client|setinfo +publish +subscribe +unsubscribe +psubscribe +punsubscribe +multi +exec +incr +pexpire +pttl`,
       `user probe on #${sha(probe)} -@all +ping`,
       '',
     ].join('\n'),

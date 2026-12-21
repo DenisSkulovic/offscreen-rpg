@@ -103,7 +103,7 @@ const PLAY_QUEUE = 'story-play-dev';
 const BUILD_ID = 'dev';
 const REDIS_ACL = 'users.acl';
 const REDIS_CACHE_GRANTS =
-  '~* &story:*:hint -@all +get +set +del +ping +client|setinfo +publish +subscribe +unsubscribe +multi +exec +incr +pexpire +pttl';
+  '~* &story:*:hint -@all +get +set +del +ping +client|setinfo +publish +subscribe +unsubscribe +psubscribe +punsubscribe +multi +exec +incr +pexpire +pttl';
 const REDIS_PROBE_GRANTS = '-@all +ping';
 const BASE_ROLES = ['compose', 'postgres', 'api', 'migrate', 'web'];
 const COMPOSE_KEYS = [
