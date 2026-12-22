@@ -211,6 +211,17 @@ describe('Now', () => {
     ).toBeDisabled();
   });
 
+  it('SPW-14 states no limit that the server did not send, nor the maximum it did', async () => {
+    setup(() => view(first, { next: { maximum: '12000' } }));
+    renderNow();
+    expect(
+      await screen.findByRole('button', { name: 'Open the door' }),
+    ).toBeEnabled();
+    expect(document.body).not.toHaveTextContent(
+      /12.?000|0\.012|limit|allowance|maximum|\$/i,
+    );
+  });
+
   it('SPW-44 SPW-17 before passage 1 shows the opening step, and retries a failed one with its attempt', async () => {
     setup(() =>
       view(null, {
