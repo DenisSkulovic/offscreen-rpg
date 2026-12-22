@@ -342,3 +342,16 @@ test('DB-51 a stored table answers every statement on it, and refuses one that n
   );
   assert.match(other ?? '', /no expected statement fits/);
 });
+
+test('DB-50 stored rows give no rows to a write that returns none', async () => {
+  const row = storedRow(items, { id: 3, name: 'c' });
+  assert.equal(
+    await endOfCase(
+      [{ statement: 'update "items"', answer: storedRows([row]) }],
+      async ({ db }) => {
+        await db.update(items).set({ name: 'd' }).where(eq(items.id, 3));
+      },
+    ),
+    undefined,
+  );
+});
