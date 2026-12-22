@@ -24,6 +24,8 @@ export const unitTests = {
   testTimeout: LIMIT_MS,
   hookTimeout: LIMIT_MS,
   retry: 0,
+  // Several units are tested side by side; a worker for every core in each would slow every case.
+  maxWorkers: 2,
   // The timeouts can be raised by a case; the time each one took cannot.
   reporters: [
     'default',
