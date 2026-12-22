@@ -137,7 +137,7 @@ const AUTH_RELATION_EXPORTS = [
   'accountRelations',
 ] as const;
 
-const MIGRATION_TERMINAL_TAG = '0036_storyteller_is_its_prompt';
+const MIGRATION_TERMINAL_TAG = '0037_storyteller_prompt';
 
 const TEXT_VERSIONING_TABLE_EXPORTS = ['textScope', 'storedText'] as const;
 
@@ -201,7 +201,7 @@ const STORY_PLAY_TERMINAL_TABLES = [
 ] as const;
 
 const MIGRATION_JOURNAL_DIGEST =
-  '9909c3310fdf097c1e09c8d381258bb7a1f03483b735b800a572dfee7748c012';
+  '228fb887952b67014065eed4781b1c6f3a456486c1541ef41b70caec46e2d039';
 
 const fixturePath = path.resolve('test/fixtures/schema-baseline.json');
 
@@ -668,7 +668,7 @@ test('migration journal on this branch is unchanged', () => {
   const digest = createHash('sha256').update(journalText).digest('hex');
   assert.equal(digest, MIGRATION_JOURNAL_DIGEST);
   const journal = parseJournal(journalText);
-  assert.equal(journal.length, 37);
+  assert.equal(journal.length, 38);
   assert.equal(journal.at(-1)?.tag, MIGRATION_TERMINAL_TAG);
 });
 

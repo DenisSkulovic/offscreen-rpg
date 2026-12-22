@@ -16,7 +16,11 @@ const steps = [
   {
     stepId: id(3),
     mode: 'live',
-    configuration: { revision: 1, profile: null },
+    configuration: {
+      revision: 1,
+      profile: null,
+      ownStorytellerPrompt: false,
+    },
     passage: null,
     attempts: [
       {

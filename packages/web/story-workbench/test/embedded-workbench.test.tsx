@@ -39,6 +39,7 @@ const steps = (marker: string, mode = 'live') => [
     configuration: {
       revision: 2,
       profile: { id: id(60), revision: 3 },
+      ownStorytellerPrompt: false,
     },
     passage: 1,
     attempts: [

@@ -1,6 +1,6 @@
 {
-  "id": "56ccba05-65cf-46d4-aad8-8a82a3409a4d",
-  "prevId": "587dd392-0cd4-4b88-bdc2-4145e57e109d",
+  "id": "6dc1bcfc-980c-40e8-8036-01e3ddd647fb",
+  "prevId": "56ccba05-65cf-46d4-aad8-8a82a3409a4d",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4073,6 +4073,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "storyteller_prompt": {
+          "name": "storyteller_prompt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -4140,6 +4146,10 @@
         "story_configuration_direction_check": {
           "name": "story_configuration_direction_check",
           "value": "char_length(direction) between 2 and 144002 and left(direction, 1) = '\"' and right(direction, 1) = '\"'"
+        },
+        "story_configuration_storyteller_prompt_check": {
+          "name": "story_configuration_storyteller_prompt_check",
+          "value": "octet_length(storyteller_prompt) between 1 and 8192 and storyteller_prompt ~ '[^[:space:]]'"
         }
       },
       "isRLSEnabled": false
