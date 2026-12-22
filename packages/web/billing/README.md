@@ -10,7 +10,7 @@ The membership screen for `/account/billing`: shows the participant's own member
 | --- | --- | --- |
 | `@offscreen/billing-web` | `src/billing-screen.tsx` | `BillingScreen` (client): states, Subscribe, Manage membership, the refresh after Checkout |
 | `@offscreen/billing-web/server` | `src/server/index.ts` | `loadBilling`: the server read for the page |
-| | `src/wire.ts` | The problem and redirect schemas and the API path |
+| | `src/wire.ts` | The redirect schema and the API path |
 
 ## Development
 

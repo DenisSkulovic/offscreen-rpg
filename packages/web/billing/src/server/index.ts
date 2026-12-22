@@ -1,9 +1,9 @@
 import 'server-only';
 
 import { billingViewSchema } from '@offscreen/billing/schemas';
-import { ApiError } from '@offscreen/web-http';
+import { ApiError, problemSchema } from '@offscreen/web-http';
 import { requestJson } from '@offscreen/web-http/server';
-import { BILLING_PATH, problemSchema, type BillingLoad } from '../wire';
+import { BILLING_PATH, type BillingLoad } from '../wire';
 
 export type { BillingLoad } from '../wire';
 
