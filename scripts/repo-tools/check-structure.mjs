@@ -523,7 +523,9 @@ else if (lint !== 0)
   );
 
 // 3b. Rules that reached more code later: existing violations are reported, a candidate may not
-// add one. Counts per file and rule are compared with the target's file under the same controls.
+// add one. Counts per file and rule are compared with the target's file under the same controls,
+// so only a changed file can hold more.
+const changedFiles = new Set(changedSince(base));
 {
   const later = new ESLint({
     overrideConfigFile: CONFIG,
@@ -547,6 +549,7 @@ else if (lint !== 0)
   for (const [key, count] of now) {
     const [file, rule] = key.split('\0');
     reported += count;
+    if (!changedFiles.has(file)) continue;
     const text = read(base, file);
     const before =
       text === undefined
@@ -585,7 +588,6 @@ else if (lint !== 0)
     'infra',
   ]);
   const squash = (text) => text.replace(/\s+/g, ' ');
-  const changed = new Set(changedSince(base));
   const clones = (() => {
     try {
       return JSON.parse(
@@ -609,7 +611,7 @@ else if (lint !== 0)
     const occurrences = (text, fragment) => text.split(fragment).length - 1;
     const added = own.filter((c) =>
       [c.firstFile, c.secondFile].some((f) => {
-        if (!changed.has(f.name)) return false;
+        if (!changedFiles.has(f.name)) return false;
         const fragment = squash(c.fragment);
         return (
           occurrences(squash(readFileSync(f.name, 'utf8')), fragment) >
