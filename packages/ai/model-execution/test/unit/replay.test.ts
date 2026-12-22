@@ -4,7 +4,11 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { runModelCall } from '../../src/call.js';
 import { financeTransaction } from '@offscreen/usage/composition';
-import * as recovery from '../../src/recovery.js';
+import {
+  everyCallAccepted,
+  settleOpenCalls,
+  settleOpenCallsIn,
+} from '../../src/recovery.js';
 import {
   ModelCallUnacknowledged,
   ScopeMismatch,
@@ -21,13 +25,6 @@ import {
   scenario,
   scopeOf,
 } from './harness.js';
-
-const { everyCallAccepted, settleOpenCalls } = recovery;
-
-const isResolution = (
-  value: unknown,
-): value is (...args: unknown[]) => Promise<{ readonly known: boolean }> =>
-  typeof value === 'function';
 
 const DIGEST = 'a'.repeat(64);
 const acceptedRow = (over: Partial<Row> = {}) =>
@@ -187,9 +184,7 @@ describe('recovery', () => {
       world: { calls: [callRow({ state: 'authorized' })] },
     });
     const committed = await financeTransaction(s.deps.db, async (tx, fin) => {
-      const settleIn: unknown = Reflect.get(recovery, 'settleOpenCallsIn');
-      assert.ok(isResolution(settleIn), 'no settleOpenCallsIn');
-      const resolved = await settleIn(tx, fin, {
+      const resolved = await settleOpenCallsIn(tx, fin, {
         operationId: OPERATION,
         execution: s.input.execution,
         scope: scopeOf(s.events),

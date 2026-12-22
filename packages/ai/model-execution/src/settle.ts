@@ -137,7 +137,7 @@ function resultAfter(
   return { kind: 'accepted', callId, digest: done, resultText };
 }
 
-/** MEX-16: holds the call unless Usage reports its exact attempt clear, and says why. */
+/** MEX-16: holds the call unless Usage reports its exact attempt clear, and says why; else what Usage holds. */
 async function holdUnlessClear(
   tx: Tx,
   fin: FinanceLock,
@@ -150,12 +150,17 @@ async function holdUnlessClear(
     binding: input.execution,
   });
   if (clearance.status === 'clear') {
-    return undefined;
+    return { costMicrousd: clearance.settlement?.costMicrousd };
   }
   await setState(tx, row, 'authorized', { state: 'held', evidence });
   return clearance.status === 'flagged'
     ? ('usage-flagged' as const)
     : ('usage-pending' as const);
+}
+
+/** What Usage holds for a call another run settled first; its cost may not be at hand (MEX-53). */
+export interface SettledElsewhere {
+  readonly costMicrousd: bigint | undefined;
 }
 
 /** B: settle the sent call, and accept its result only when Usage reports that exact attempt clear (MEX-16). */
@@ -167,7 +172,10 @@ export async function settle(
     readonly charge: Outcome;
     readonly cancelled: boolean;
   },
-): Promise<ModelCallResult | 'changed'> {
+): Promise<{
+  readonly result: ModelCallResult | 'changed';
+  readonly elsewhere: SettledElsewhere | undefined;
+}> {
   const { outcome, charge, cancelled } = sent;
   const { deps, input, row } = call;
   const resultText = JSON.stringify(outcome.result);
@@ -175,6 +183,7 @@ export async function settle(
     ? await prepareText(resultText)
     : undefined;
   const evidence = { ...outcome.evidence, cleanup: outcome.cleanup };
+  let elsewhere: SettledElsewhere | undefined;
   const done = committed(
     await financeTransaction(deps.db, async (tx, fin) => {
       await input.scope.lock(tx);
@@ -188,12 +197,15 @@ export async function settle(
       if ('reason' in reported) {
         return 'usage-refused' as const;
       }
-      const blocked = await holdUnlessClear(tx, fin, call, evidence);
-      if (blocked !== undefined) {
-        return blocked;
+      const held = await holdUnlessClear(tx, fin, call, evidence);
+      if (typeof held === 'string') {
+        return held;
       }
       if (prepared === undefined || stopped) {
-        await setState(tx, row, 'authorized', { state: 'settled', evidence });
+        const closing = { state: 'settled' as const, evidence };
+        if (!(await setState(tx, row, 'authorized', closing))) {
+          elsewhere = held;
+        }
         return stopped ? ('stopped' as const) : ('settled' as const);
       }
       const [resultTextId] = (await putTexts(tx, input.scope.id, [prepared]))
@@ -207,17 +219,21 @@ export async function settle(
         resultDigest: prepared.digest,
         evidence,
       });
+      if (!moved) {
+        elsewhere = held;
+      }
       return moved ? prepared.digest : ('changed' as const);
     }),
     'the settlement',
   );
-  return resultAfter(done, {
+  const result = resultAfter(done, {
     outcome,
     cancelled,
     cutOff: deps.clock().getTime() >= Date.parse(row.deadline),
     callId: row.id,
     resultText,
   });
+  return { result, elsewhere };
 }
 
 /** The committed result of the call, only when Usage still reports that exact attempt clear and the text is not erased (MEX-17). */

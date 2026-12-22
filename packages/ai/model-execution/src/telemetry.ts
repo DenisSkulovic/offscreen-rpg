@@ -11,6 +11,7 @@ import {
 } from '@opentelemetry/api';
 import type { StepOutcome } from '@offscreen/models/execution';
 import type { chargeFor } from './charge.js';
+import type { SettledElsewhere } from './settle.js';
 import {
   ModelCallUnacknowledged,
   ScopeMismatch,
@@ -150,17 +151,28 @@ export function recordUnsent(span: Span, outcome: StepOutcome) {
 export function recordSettlement(
   span: Span,
   { outcome, ratedUsd }: ReturnType<typeof chargeFor>,
-  stated: string | undefined,
-  result: ModelCallResult,
+  {
+    stated,
+    result,
+    elsewhere,
+  }: {
+    readonly stated: string | undefined;
+    readonly result: ModelCallResult;
+    readonly elsewhere: SettledElsewhere | undefined;
+  },
 ) {
   if (result.kind === 'held') {
     return;
   }
+  const cost = heldCost(outcome.costUsd, elsewhere);
   span.setAttributes({
     'offscreen.model_call.settlement': 'settled',
-    'offscreen.usage.cost_known': true,
-    'offscreen.usage.cost_usd': Number(outcome.costUsd),
-    ...known('offscreen.usage.cost_basis', outcome.basis),
+    'offscreen.usage.cost_known': cost !== undefined,
+    ...known('offscreen.usage.cost_usd', cost),
+    ...known(
+      'offscreen.usage.cost_basis',
+      elsewhere === undefined ? outcome.basis : undefined,
+    ),
     'offscreen.usage.cost_stated': stated !== undefined,
     ...known('offscreen.usage.stated_cost_usd', numberOf(stated)),
     ...known('offscreen.usage.rated_cost_usd', numberOf(ratedUsd)),
@@ -176,6 +188,15 @@ export function recordSettlement(
 
 const numberOf = (usd: string | undefined) =>
   usd === undefined ? undefined : Number(usd);
+
+/** The cost Usage holds: this run's, or the one of the run that settled first. */
+function heldCost(own: string, elsewhere: SettledElsewhere | undefined) {
+  if (elsewhere === undefined) {
+    return Number(own);
+  }
+  const { costMicrousd } = elsewhere;
+  return costMicrousd === undefined ? undefined : Number(costMicrousd) / 1e6;
+}
 
 /** A call resolved after its run ended, with what Usage then holds (MEX-54). */
 export function traceResolved(call: {
