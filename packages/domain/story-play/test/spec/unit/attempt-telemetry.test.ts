@@ -155,8 +155,6 @@ function configOf(world: World, ended?: (report: AttemptEndReport) => unknown) {
   // What each report or close reads differs, so the shared rows are optional; the facts a case
   // gives beyond them are not.
   const background: ExpectedStatement[] = [
-    { statement: 'delete from "story_tool_call"', values: [ATTEMPT] },
-    { statement: 'from "story_tool_call"', values: [ATTEMPT, 'unknown'] },
     {
       // Joined tables are read by position: the columns of both share names.
       statement: 'from "story_attempt" inner join "story_step"',
@@ -489,13 +487,16 @@ describe('the report of an end', () => {
     assert.deepEqual(reports, []);
   });
 
-  it('SP-224 an attempt that already ended elsewhere is not reported again', async () => {
-    const { config, reports } = reported({ attempt: { state: 'published' } });
-    assert.equal(
-      await failAttempt(config, attemptContext, 'deadline'),
-      'other',
-    );
-    assert.deepEqual(reports, []);
+  it('SP-82 SP-224 a sealed attempt, or one that ended elsewhere, is neither failed nor reported', async () => {
+    for (const state of ['sealed', 'published', 'fenced']) {
+      const { config, reports, statements } = reported({ attempt: { state } });
+      assert.equal(
+        await failAttempt(config, attemptContext, 'deadline'),
+        'other',
+      );
+      assert.deepEqual(reports, []);
+      assert.ok(!statements.some(({ text }) => text.startsWith('update')));
+    }
   });
 
   it('SP-224 an attempt that is gone, or a host that wants no report, gets none', async () => {

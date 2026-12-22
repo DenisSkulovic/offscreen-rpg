@@ -27,7 +27,8 @@ function setup(create) {
 test('WRK-60: the attempt and recovery Activities and the Workflows file are registered', () => {
   const { workload } = setup();
   assert.equal(typeof workload.activities.attemptRun, 'function');
-  assert.equal(typeof workload.activities.attemptPublish, 'function');
+  // The attempt's own Activity publishes; its retry and recovery repeat it (SP-82).
+  assert.equal(workload.activities.attemptPublish, undefined);
   assert.equal(typeof workload.activities.recoveryPass, 'function');
   assert.match(workload.workflowsPath, /workflows\.js$/);
 });

@@ -345,6 +345,45 @@ describe('publication', () => {
     assert.deepEqual(storyteller.sends, [1, 1]);
   });
 
+  const lost = [
+    {
+      name: 'the acknowledgement of its seal is lost',
+      fault: { at: 'seal_unacknowledged' },
+      submitted: [{ name: 'submit', state: 'unknown' }],
+    },
+    {
+      name: 'the record of its submission fails',
+      fault: { at: 'tool_unknown', call: 2 },
+      submitted: [],
+    },
+  ] as const;
+  for (const { name, fault, submitted } of lost) {
+    it(`SP-82 SP-57 a sealed attempt is published once, without another model call, when ${name}`, async () => {
+      const owner = await h.participant();
+      const { storyId, attemptId } = await begin(h, owner);
+      const storyteller = h.storyteller(submitting({ text: 'Sealed once.' }));
+      assert.deepEqual(await h.runAttempt(attemptId, storyteller, fault), {
+        state: 'published',
+        passage: 1,
+      });
+      await h.recover({ executionEnded: true });
+      assert.equal(
+        admitted(await h.play.readPassage(owner, storyId, 1)).text,
+        'Sealed once.',
+      );
+      assert.equal(await passageCount(h, owner, storyId), 1);
+      assert.deepEqual(storyteller.sends, [1, 1]);
+      assert.equal((await h.operationOf(attemptId))?.state, 'delivered');
+      const inspection = h.inspection(owner);
+      assert.ok(inspection !== null);
+      const [step] = admitted(await inspection.listSteps(owner, storyId));
+      assert.deepEqual(
+        step?.attempts[0]?.toolCalls.filter((c) => c.name === 'submit'),
+        submitted,
+      );
+    });
+  }
+
   it('SP-110 SP-115 a call still open when a sealed attempt is recovered is settled before the passage is published', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);

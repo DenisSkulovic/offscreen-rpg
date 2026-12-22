@@ -135,6 +135,8 @@ export type Fault =
   | { readonly at: 'before_send'; readonly call: number }
   | { readonly at: 'after_send'; readonly call: number }
   | { readonly at: 'after_seal' }
+  /** The seal commits and its acknowledgement is lost (SP-82). */
+  | { readonly at: 'seal_unacknowledged' }
   | { readonly at: 'before_publish_commit' }
   | { readonly at: 'cancel'; readonly afterCall: number }
   /** Models proves call N unsent (its send is not permitted), then the run stops before the next try (SP-58, SP-67). */

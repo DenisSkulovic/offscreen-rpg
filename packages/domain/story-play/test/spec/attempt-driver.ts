@@ -36,6 +36,7 @@ import type {
   ScriptedStep,
   ScriptedStoryteller,
 } from './harness.js';
+import { losingTheSeal } from './lost-seal.js';
 import { isRefusal, type Mode, type StoryPlay } from './target.js';
 
 /** Faults that are failed database writes: the run that meets one has crashed. */
@@ -349,12 +350,17 @@ export function createDriver(env: DriverEnvironment) {
         `select o.mode from story_attempt a join usage_operation o on o.id = a.operation_id where a.id = $1`,
         [attemptId],
       );
-      const deps = attemptDepsOf(
+      const intact = attemptDepsOf(
         faulted(await invokerOf(state), state, fault, () => {
           controller.abort();
         }),
         operation?.mode === 'scripted' ? 'scripted' : 'live',
       );
+      const { config } = intact;
+      const deps =
+        fault?.at === 'seal_unacknowledged'
+          ? { ...intact, config: { ...config, db: losingTheSeal(config.db) } }
+          : intact;
       try {
         const end = await runProductAttempt(deps, {
           attemptId,
