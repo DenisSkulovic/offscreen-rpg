@@ -12,7 +12,8 @@ Beginning a story should take one step: play something ready-made, or say in you
 
 - Beginning a story needs one thing: a **Story Prompt**, from one word to several pages. A story preset can fill it with a ready-made prompt, which the participant then edits freely ([configuration](../story/configuration.md#beginning-a-story)).
 - Beginning never asks for a title, a character, a profession, a rules family, a Storyteller profile, a mode, a review or creative settings before the first passage. A participant who wants to choose a Storyteller profile or attach library collections can do so, but never has to.
-- Story presets, Storyteller profiles and library collections are each chosen in a window over the form, which lets the participant read about one before choosing it. Opening a window, looking around and closing it change nothing.
+- Story presets and Storyteller profiles are each chosen in a window over the form, which lets the participant read about one before choosing it. Opening the window, looking around and closing it change nothing.
+- Library collections are attached and detached in a window over the form, each at once.
 - Choosing a preset replaces the text in the field. When that would replace the participant's own words, the window says so before they choose.
 - The form always shows which Storyteller will write the story and which collections are attached, and an attached collection can be removed there.
 - The Story Prompt field accepts at least 24,000 characters ([configuration](../story/configuration.md#bounds)) and keeps the text exactly as typed.
