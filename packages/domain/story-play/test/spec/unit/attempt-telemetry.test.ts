@@ -1,6 +1,6 @@
 // Specification: the spans of an attempt and the report of its end, SP-223 to SP-227, and that
 // neither changes an outcome (SP-182). A real OpenTelemetry SDK provider collects the spans; the
-// database is scripted. Whole attempts are proved in attempt-telemetry.integration.
+// database is scripted and Usage is its fake. Whole attempts are proved in attempt-telemetry.integration.
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 import { SpanStatusCode, trace } from '@opentelemetry/api';
@@ -17,7 +17,12 @@ import {
 } from '@offscreen/db/testing';
 import { story } from '@offscreen/stories/db';
 import { modelCall } from '@offscreen/model-execution/db';
-import { usageAttempt, usageOperation } from '@offscreen/usage/db';
+import {
+  fakeUsage,
+  type FakeUsage,
+  type SeededAttempt,
+  type SeededOperation,
+} from '@offscreen/usage/testing';
 import { failAttempt, holdAttempt } from '../../../src/attempt/close.js';
 import type { AttemptContext } from '../../../src/attempt/context.js';
 import { unknownOutcomeOf } from '../../../src/attempt/recovery-calls.js';
@@ -67,39 +72,31 @@ const rowOf = (table: Table, values: Values): Values =>
     ]),
   );
 
-const usageCall = (values: Values) =>
-  rowOf(usageAttempt, {
-    attemptKey: 'key',
-    source: 'openrouter',
-    provider: 'openai',
-    item: 'openai/gpt-4o-mini',
-    amountMicrousd: '100',
-    ...values,
-  });
+const usageCall = (
+  call: Pick<SeededAttempt, 'attemptId'> & Partial<SeededAttempt>,
+): SeededAttempt => ({
+  attemptKey: `key-${call.attemptId}`,
+  amountMicrousd: 100n,
+  ...call,
+});
 
 interface World {
   /** The attempt's row; absent for an attempt that is gone. */
   readonly attempt?: Values;
   readonly kind?: 'opening' | 'continuation';
-  readonly calls?: readonly Values[];
+  readonly calls?: readonly SeededAttempt[];
   readonly unknownTool?: boolean;
   /** A model call possibly sent whose spend Usage does not know. */
   readonly openCall?: boolean;
   /** Overrides of the closed Usage operation; null when it is missing. */
-  readonly operation?: Values | null;
-  /** Answered instead of taking Usage's lock. */
-  readonly lockError?: Error;
+  readonly operation?: Partial<SeededOperation> | null;
+  /** Tells Usage what to answer in place of what it holds. */
+  readonly tell?: (usage: FakeUsage) => void;
 }
 
 /** What the case holds beyond an ordinary attempt; each of it must be asked. */
 function factsOf(world: World): ExpectedStatement[] {
   const facts: ExpectedStatement[] = [];
-  if (world.lockError !== undefined) {
-    facts.push({
-      statement: 'pg_advisory_xact_lock',
-      answer: world.lockError,
-    });
-  }
   if (world.unknownTool === true) {
     facts.push({
       statement: 'select "effect_key" from "story_tool_call"',
@@ -121,13 +118,6 @@ function factsOf(world: World): ExpectedStatement[] {
       answer: storedRows([call]),
     });
   }
-  if (world.calls !== undefined) {
-    facts.push({
-      statement: 'where "usage_attempt"."operation_id" = $1 order by',
-      values: [OPERATION],
-      answer: storedRows(world.calls),
-    });
-  }
   return facts;
 }
 
@@ -135,6 +125,27 @@ const prefixed = (prefix: string, row: Values): Values =>
   Object.fromEntries(
     Object.entries(row).map(([key, value]) => [`${prefix}_${key}`, value]),
   );
+
+/** Usage with the attempt's operation, closed as failed unless the case says otherwise. */
+function usageOf(world: World): FakeUsage {
+  const usage = fakeUsage({
+    operations:
+      world.operation === null
+        ? []
+        : [
+            {
+              operationId: OPERATION,
+              execution: 'exec',
+              closedAt: NOW,
+              outcome: 'failed',
+              attempts: world.calls ?? [],
+              ...world.operation,
+            },
+          ],
+  });
+  world.tell?.(usage);
+  return usage;
+}
 
 function configOf(world: World, ended?: (report: AttemptEndReport) => unknown) {
   const attempt = {
@@ -145,22 +156,10 @@ function configOf(world: World, ended?: (report: AttemptEndReport) => unknown) {
     executionRef: 'exec',
     ...world.attempt,
   };
-  const operation = {
-    id: OPERATION,
-    mode: 'scripted',
-    execution: 'exec',
-    closedAt: NOW,
-    outcome: 'failed',
-    ...world.operation,
-  };
   const present = (row: Values) => (world.attempt === undefined ? [] : [row]);
-  const operations =
-    world.operation === null ? [] : [rowOf(usageOperation, operation)];
   // What each report or close reads differs, so the shared rows are optional; the facts a case
   // gives beyond them are not.
   const background: ExpectedStatement[] = [
-    { statement: 'lock_timeout', answer: [{ previous: '0' }] },
-    { statement: 'pg_advisory_xact_lock' },
     { statement: 'delete from "story_tool_call"', values: [ATTEMPT] },
     { statement: 'from "story_tool_call"', values: [ATTEMPT, 'unknown'] },
     {
@@ -193,26 +192,9 @@ function configOf(world: World, ended?: (report: AttemptEndReport) => unknown) {
       answer: storedRows([rowOf(story, { id: STORY })]),
     },
     {
-      statement: 'from "usage_operation" where "usage_operation"."id" = $1',
+      statement: 'from "model_call" where "model_call"."operation_id" = $1',
       values: [OPERATION],
-      answer: storedRows(
-        operations.map((row) => ({ ...row, '"deadline" <= now()': false })),
-      ),
     },
-    {
-      statement: 'select coalesce(sum(',
-      values: [OPERATION],
-      answer: [{ total: '0' }],
-    },
-    // The operation's calls, attempts, flags, settlements and allocations: none.
-    ...[
-      'from "model_call" where "model_call"."operation_id" = $1',
-      'from "usage_attempt" where "usage_attempt"."operation_id" = $1',
-      'from "usage_attempt" inner join "usage_operation"',
-      'from "usage_flag" inner join "usage_attempt"',
-      'from "usage_settlement" inner join "usage_attempt"',
-      'from "usage_allocation" where "usage_allocation"."operation_id" = $1',
-    ].map((statement) => ({ statement, values: [OPERATION] })),
   ];
   const { db, statements } = scriptedDatabase([
     ...factsOf(world),
@@ -222,6 +204,7 @@ function configOf(world: World, ended?: (report: AttemptEndReport) => unknown) {
     statements,
     config: {
       db,
+      usage: usageOf(world).operations,
       clock: () => new Date(NOW),
       ...(ended !== undefined && {
         attemptEnded: async (report: AttemptEndReport) => {
@@ -379,13 +362,13 @@ describe('the span of a tool call', () => {
 describe('the report of an end', () => {
   const calls = [
     usageCall({
-      id: 'a',
+      attemptId: 'a',
       state: 'settled',
-      costMicrousd: '1500',
+      costUsd: '0.0015',
       measurements: { input_tokens: 100, output_tokens: 20 },
     }),
-    usageCall({ id: 'b', state: 'authorized' }),
-    usageCall({ id: 'c', state: 'released' }),
+    usageCall({ attemptId: 'b', state: 'authorized' }),
+    usageCall({ attemptId: 'c', state: 'released' }),
   ];
 
   it('SP-224 SP-227 a held attempt reports its totals, counting only calls possibly sent', async () => {
@@ -468,11 +451,15 @@ describe('the report of an end', () => {
       failAttempt(refused.config, attemptContext, 'deadline'),
       /failed close refused: denied/,
     );
-    const lockError = Object.assign(new Error('lock timeout'), {
-      code: '55P03',
-      severity: 'ERROR',
+    const busy = reported({
+      attempt,
+      tell: (usage) => {
+        usage.answer('financeTransaction', {
+          status: 'denied',
+          reason: 'busy',
+        });
+      },
     });
-    const busy = reported({ attempt, lockError });
     await assert.rejects(
       failAttempt(busy.config, attemptContext, 'deadline'),
       /the failure was not recorded: denied/,

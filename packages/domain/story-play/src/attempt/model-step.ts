@@ -66,7 +66,12 @@ function fundedCalls(
 ) {
   const { config } = deps;
   return fundedStep(
-    { db: config.db, invoker: deps.invoker, clock: config.clock },
+    {
+      db: config.db,
+      usage: config.usage,
+      invoker: deps.invoker,
+      clock: config.clock,
+    },
     {
       operationId: context.operationId,
       execution: context.executionRef,

@@ -119,7 +119,7 @@ async function recoverUnsealed(run: RecoveryRun, row: AttemptRow) {
   if (row.executionRef === null || !(await executionEnded(run, row))) {
     return;
   }
-  const found = await readAttempt(config.db, row.id);
+  const found = await readAttempt(config, row.id);
   if (found === undefined) {
     return;
   }

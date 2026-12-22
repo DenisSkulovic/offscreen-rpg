@@ -65,7 +65,7 @@ type AttemptEnding = Pick<AttemptEndReport, 'outcome' | 'reason'> & {
  * A failing or slow read or report changes nothing (SP-182, SP-227).
  */
 export function reportAttemptEnd(
-  config: Pick<StoryPlayConfig, 'db' | 'attemptEnded'>,
+  config: Pick<StoryPlayConfig, 'db' | 'usage' | 'attemptEnded'>,
   attemptId: string,
   end: AttemptEnding,
 ): Promise<void> {
@@ -74,7 +74,7 @@ export function reportAttemptEnd(
     return Promise.resolve();
   }
   const report = async () => {
-    const found = await readAttempt(config.db, attemptId);
+    const found = await readAttempt(config, attemptId);
     if (found === undefined) {
       return;
     }

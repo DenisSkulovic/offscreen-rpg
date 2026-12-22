@@ -1,9 +1,6 @@
 import { and, eq, inArray } from 'drizzle-orm';
-import {
-  closeOperation,
-  financeTransaction,
-} from '@offscreen/usage/composition';
-import type { CallTally, StoryPlayConfig } from '../commands/shared.js';
+import { usageOf, type FinanceLock } from '@offscreen/usage/composition';
+import type { CallTally, StoryPlayConfig, Tx } from '../commands/shared.js';
 import { FAILURE_REASONS, storyAttempt } from '../db/tables/progression.js';
 import { reportAttemptEnd } from './reports.js';
 import type { HoldReason } from './turn-result.js';
@@ -24,8 +21,8 @@ export type ClosingAttempt = Pick<
 
 /** A finance transaction's two handles. */
 export interface Finance {
-  readonly tx: Parameters<typeof closeOperation>[0];
-  readonly fin: Parameters<typeof closeOperation>[1];
+  readonly tx: Tx;
+  readonly fin: FinanceLock;
 }
 
 /**
@@ -36,7 +33,7 @@ export interface Finance {
  */
 export async function failAttemptIn(
   { tx, fin }: Finance,
-  config: Pick<StoryPlayConfig, 'clock'>,
+  config: Pick<StoryPlayConfig, 'clock' | 'usage'>,
   context: ClosingAttempt,
   reason: FailureReason,
 ): Promise<{ readonly reason: FailureReason } | 'other'> {
@@ -62,7 +59,7 @@ export async function failAttemptIn(
       })
       .where(eq(storyAttempt.id, context.attemptId));
   }
-  const closed = await closeOperation(tx, fin, {
+  const closed = await usageOf(config).closeOperation(tx, fin, {
     operationId: context.operationId,
     execution: context.executionRef,
     outcome: 'failed',
@@ -75,12 +72,13 @@ export async function failAttemptIn(
 
 /** `failAttemptIn` in a finance transaction of its own, then the end report (SP-227). */
 export async function failAttempt(
-  config: Pick<StoryPlayConfig, 'db' | 'clock' | 'attemptEnded'>,
+  config: Pick<StoryPlayConfig, 'db' | 'clock' | 'usage' | 'attemptEnded'>,
   context: ClosingAttempt,
   reason: FailureReason,
 ): Promise<{ readonly reason: FailureReason } | 'other'> {
-  const result = await financeTransaction(config.db, (tx, fin) =>
-    failAttemptIn({ tx, fin }, config, context, reason),
+  const result = await usageOf(config).financeTransaction(
+    config.db,
+    (tx, fin) => failAttemptIn({ tx, fin }, config, context, reason),
   );
   if (result.status !== 'committed') {
     throw new Error(`the failure was not recorded: ${result.status}`);
@@ -97,7 +95,7 @@ export async function failAttempt(
 
 /** SP-172: an unknown outcome is `held`; nothing is closed and recovery decides. */
 export async function holdAttempt(
-  config: Pick<StoryPlayConfig, 'db' | 'clock' | 'attemptEnded'>,
+  config: Pick<StoryPlayConfig, 'db' | 'clock' | 'usage' | 'attemptEnded'>,
   attemptId: string,
   reason: HoldReason,
   tally?: Readonly<CallTally>,

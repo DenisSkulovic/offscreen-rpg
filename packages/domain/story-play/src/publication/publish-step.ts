@@ -1,10 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { lockStoryRoot } from '@offscreen/stories';
-import {
-  closeOperation,
-  deliverability,
-  financeTransaction,
-} from '@offscreen/usage/composition';
+import { usageOf, type FinanceLock } from '@offscreen/usage/composition';
 import { scopeErased } from '@offscreen/text-versioning/store';
 import { StoryErased } from '../text.js';
 import { reportAttemptEnd } from '../attempt/reports.js';
@@ -28,11 +24,9 @@ class Cancelled extends Error {
   }
 }
 
-type Fin = Parameters<typeof closeOperation>[1];
-
 interface Run {
   readonly tx: Tx;
-  readonly fin: Fin;
+  readonly fin: FinanceLock;
   readonly config: StoryPlayConfig;
   readonly execution: string;
   /** Read before the transaction from the sealed proposal; absent when the attempt was not sealed. */
@@ -79,7 +73,7 @@ async function fence(run: Run, row: StepRow): Promise<void> {
     .update(storyAttempt)
     .set({ state: 'fenced', updatedAt: config.clock().toISOString() })
     .where(eq(storyAttempt.id, attempt.id));
-  const closed = await closeOperation(tx, fin, {
+  const closed = await usageOf(config).closeOperation(tx, fin, {
     operationId: attempt.operationId,
     execution,
     outcome: 'failed',
@@ -100,7 +94,7 @@ async function deliver(run: Run, row: StepRow): Promise<PublishOutcome> {
     // Checked under the story lock: nothing is written for an erased story (SP-204).
     throw new Cancelled();
   }
-  const ready = await deliverability(tx, fin, {
+  const ready = await usageOf(config).deliverability(tx, fin, {
     operationId: attempt.operationId,
   });
   const next = delivery(ready.status);
@@ -118,7 +112,7 @@ async function deliver(run: Run, row: StepRow): Promise<PublishOutcome> {
     proposal: parsed.proposal,
     texts,
   });
-  const closed = await closeOperation(tx, fin, {
+  const closed = await usageOf(config).closeOperation(tx, fin, {
     operationId: attempt.operationId,
     execution,
     outcome: 'delivered',
@@ -182,12 +176,14 @@ export async function publishStep(
   const progress: Progress = {};
   try {
     const texts = await sealedTexts(config, attemptId);
-    const result = await financeTransaction(config.db, (tx, fin) =>
-      publishInTransaction(
-        { tx, fin, config, execution, texts },
-        attemptId,
-        progress,
-      ),
+    const result = await usageOf(config).financeTransaction(
+      config.db,
+      (tx, fin) =>
+        publishInTransaction(
+          { tx, fin, config, execution, texts },
+          attemptId,
+          progress,
+        ),
     );
     if (result.status === 'commitUnknown') {
       throw new Error('the publication outcome is unknown; publish again');

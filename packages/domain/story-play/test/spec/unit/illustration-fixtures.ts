@@ -1,5 +1,6 @@
-// Shared fixtures of the illustration unit tests: a scripted database that answers each statement
-// from per-table rows (as the Usage and Story Play tables would hold them) and the story's rows.
+// Shared fixtures of the illustration and erasure unit tests: a scripted database that answers each
+// statement from the rows of the story's tables, Usage's fake with the participant's account, and the
+// story's rows.
 // Statements are asserted by what they write, never by their exact text.
 import type { Table } from 'drizzle-orm';
 import { digestOf, encodeFull } from '@offscreen/text-versioning';
@@ -11,7 +12,7 @@ import {
   type Statement,
 } from '@offscreen/db/testing';
 import { story, storyMember } from '@offscreen/stories/db';
-import { usageOperation } from '@offscreen/usage/db';
+import { fakeUsage, type SeededOperation } from '@offscreen/usage/testing';
 import { storySetting } from '../../../src/db/tables/progression.js';
 
 export const STORY = '00000000-0000-4000-8000-000000000001';
@@ -30,19 +31,12 @@ export const NOW = new Date('2026-06-01T12:00:00.000Z');
 export type Tables = Record<string, readonly Record<string, unknown>[]>;
 export type Extra = readonly ExpectedStatement[];
 
-/** The story's text scope, and what Usage and an erasure issue as raw SQL. */
+/** The story's text scope, and what an erasure issues as raw SQL. */
 const BACKGROUND: Extra = [
-  { statement: 'lock_timeout', answer: [{ previous: '0' }] },
-  { statement: 'pg_advisory_xact_lock' },
   { statement: 'from text_scope where id = $1', values: [STORY] },
   { statement: 'insert into text_scope', values: [STORY] },
   { statement: 'update stored_text set payload = null', values: [STORY] },
   { statement: /^update story_attempt set .*story_id = \$1/, values: [STORY] },
-  {
-    statement: 'select coalesce(sum(',
-    values: [OPERATION],
-    answer: [{ total: '0' }],
-  },
 ];
 
 /** A statement answered from `rows` only when it carries the values that find them. */
@@ -119,95 +113,6 @@ function storyStatements(tables: Tables): Extra {
     ),
     on('insert into "model_image_job"', ['scripted']),
     on('insert into "model_image_job_disposal"', [JOB]),
-  ];
-}
-
-/** Usage's reads and writes, and the calls it settles: each names its payer, operation or attempt. */
-function usageStatements(tables: Tables): Extra {
-  const route = Object.values(ROUTE);
-  const attempts = tables.usage_attempt;
-  return [
-    on(
-      'from "usage_account" where "usage_account"."user_id" = $1',
-      [USER],
-      tables.usage_account,
-    ),
-    on(
-      'from "usage_account" where "usage_account"."id" = $1',
-      [ACCOUNT],
-      tables.usage_account,
-    ),
-    on(
-      'from "usage_freeze_change" where "usage_freeze_change"."account_id" is null order by',
-      [],
-      tables.usage_freeze_change,
-    ),
-    on(
-      'from "usage_freeze_change" where "usage_freeze_change"."account_id" = $1 order by',
-      [ACCOUNT],
-      tables.usage_freeze_change,
-    ),
-    on('from "usage_limit" where', ['scripted', ACCOUNT], tables.usage_limit),
-    on(
-      'from "usage_operation" where "usage_operation"."id" = $1',
-      [OPERATION],
-      tables.usage_operation,
-    ),
-    on(
-      /^update "usage_operation" set .* where "usage_operation"."id" = \$/,
-      [OPERATION],
-      tables.usage_operation,
-    ),
-    on(
-      'from "usage_attempt" where "usage_attempt"."id" = $1',
-      [PAID],
-      attempts,
-    ),
-    on(
-      'from "usage_attempt" where "usage_attempt"."operation_id" = $1',
-      [OPERATION],
-      attempts,
-    ),
-    on(
-      'from "usage_attempt" inner join "usage_operation"',
-      [OPERATION, 'call-0', 'run-1'],
-      attempts,
-    ),
-    {
-      // A moved attempt is read in its new state afterwards.
-      ...on(
-        /^update "usage_attempt" set "state" .* where "usage_attempt"."id" = \$/,
-        [PAID],
-        attempts,
-      ),
-      answer: (statement) => {
-        for (const attempt of attempts ?? []) {
-          Object.assign(attempt, { state: statement.values[0] });
-        }
-        return storedRows(attempts ?? [])(statement);
-      },
-    },
-    on(
-      'from "usage_allocation" where "usage_allocation"."operation_id" = $1',
-      [OPERATION],
-      tables.usage_allocation,
-    ),
-    on(
-      'from "usage_allocation" where ("usage_allocation"."operation_id" = $1 and',
-      [OPERATION, ...route],
-      tables.usage_allocation,
-    ),
-    on(
-      /^update "usage_allocation" set .* where \("usage_allocation"."operation_id" = \$/,
-      [OPERATION, ...route],
-      tables.usage_allocation,
-    ),
-    on('insert into "usage_allocation"', ['scripted']),
-    on('from "usage_flag" where ("usage_flag"."attempt_id" = $1', [PAID]),
-    on('from "usage_flag" inner join "usage_attempt"', [OPERATION]),
-    on(/^update "usage_flag" set .*"usage_flag"."attempt_id" = \$/, [PAID]),
-    on('from "usage_settlement" inner join "usage_attempt"', [OPERATION]),
-    on('insert into "usage_settlement"', [PAID]),
     on(
       'from "model_call" where "model_call"."operation_id" = $1',
       [OPERATION],
@@ -219,17 +124,23 @@ function usageStatements(tables: Tables): Extra {
   ];
 }
 
+/** Usage with the participant's account, and the operation of an attempt when the case has one. */
+export const storyUsage = (operation?: Partial<SeededOperation>) =>
+  fakeUsage({
+    accounts: [{ userId: USER, accountId: ACCOUNT }],
+    operations:
+      operation === undefined
+        ? []
+        : [{ operationId: OPERATION, accountId: ACCOUNT, ...operation }],
+  });
+
 /**
  * A scripted database over the given table rows; a table not given is empty. `extra` answers
  * first. What a case reaches differs, so these statements are optional; one that lost the
  * identity that finds its rows, or is not here, is refused.
  */
 export function serverOf(tables: Tables, extra: Extra = []) {
-  const shared = [
-    ...BACKGROUND,
-    ...storyStatements(tables),
-    ...usageStatements(tables),
-  ];
+  const shared = [...BACKGROUND, ...storyStatements(tables)];
   return scriptedDatabase([
     ...extra,
     ...shared.map((statement) => ({ ...statement, optional: true })),
@@ -248,14 +159,6 @@ type Values = Record<string, unknown>;
 /** A full table row keyed by database column name; columns not given are null. */
 export const rowOf = (table: Table, values: Values): Values =>
   storedRow(table, values);
-
-/** Usage's operation as it is read, with its deadline not passed. */
-export const operationRow = (values: Values): Values => ({
-  ...rowOf(usageOperation, values),
-  '"deadline" <= now()': false,
-  // A repeated opening compares the deadline it is given.
-  '"deadline" = $1::timestamptz': true,
-});
 
 export const storyRow = () => rowOf(story, { id: STORY });
 export const memberRow = (canPlay: boolean) =>

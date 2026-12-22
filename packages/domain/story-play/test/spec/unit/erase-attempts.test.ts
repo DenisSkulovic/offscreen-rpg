@@ -9,6 +9,7 @@ import {
   STORY,
   serverOf,
   storyRow,
+  storyUsage,
   type Extra,
 } from './illustration-fixtures.js';
 
@@ -29,6 +30,7 @@ async function eraseOver(extra: Extra) {
   ]);
   const notified: string[] = [];
   const { config } = configOver(db, {
+    usage: storyUsage({ execution: ended.execution_ref }),
     notify: (id) => {
       notified.push(id);
       return Promise.resolve();

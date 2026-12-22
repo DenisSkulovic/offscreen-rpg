@@ -13,7 +13,7 @@ import type { HoldReason } from './turn-result.js';
  * references did not apply, and it is removed for the replay to apply once (SP-112).
  */
 export async function unknownOutcomeOf(
-  config: Pick<StoryPlayConfig, 'db'>,
+  config: Pick<StoryPlayConfig, 'db' | 'usage'>,
   attempt: {
     readonly attemptId: string;
     readonly storyId: string;
@@ -27,6 +27,7 @@ export async function unknownOutcomeOf(
     return 'unknown_tool_effect';
   }
   const resolved = await settleOpenCalls(db, {
+    usage: config.usage,
     operationId: attempt.operationId,
     execution: attempt.executionRef,
     traceAttributes: {

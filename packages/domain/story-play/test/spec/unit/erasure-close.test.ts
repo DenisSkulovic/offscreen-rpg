@@ -3,72 +3,39 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { modelCall } from '@offscreen/model-execution/db';
-import { usageAllocation, usageAttempt } from '@offscreen/usage/db';
+import type { FakeUsage } from '@offscreen/usage/testing';
 import { storyAttempt } from '../../../src/db/tables/progression.js';
 import { eraseStory } from '../../../src/progress/erase-story.js';
 import { configOver } from './illustration-config.js';
 import {
-  ACCOUNT,
   ATTEMPT,
   OPERATION,
   PAID,
   ROUTE,
   STORY,
-  operationRow,
   rowOf,
   serverOf,
   storyRow,
+  storyUsage,
   writes,
-  type Extra,
-  type Tables,
 } from './illustration-fixtures.js';
 
 const EXECUTION = 'run-1';
 
-function tablesOf(
-  execution: string | null,
-  calls: readonly Record<string, unknown>[],
-): Tables {
-  return {
-    story: [storyRow()],
-    story_illustration: [],
-    story_attempt: [
-      rowOf(storyAttempt, {
-        id: ATTEMPT,
-        state: 'failed',
-        failure_reason: 'cancelled',
-      }),
-    ],
-    model_call: calls,
-    usage_operation: [
-      operationRow({
-        id: OPERATION,
-        account_id: ACCOUNT,
-        mode: 'scripted',
-        opened_day: '2026-06-01',
-        execution,
-      }),
-    ],
-    usage_attempt: [
-      rowOf(usageAttempt, {
-        id: PAID,
-        operation_id: OPERATION,
+/** Usage with the ended attempt's operation, and its one call still authorized. */
+const paid = (execution: string | null) =>
+  storyUsage({
+    execution,
+    attempts: [
+      {
         ...ROUTE,
+        attemptId: PAID,
+        attemptKey: 'call-0',
         state: 'authorized',
-        amount_microusd: '24000',
-      }),
+        amountMicrousd: 24_000n,
+      },
     ],
-    usage_allocation: [
-      rowOf(usageAllocation, {
-        operation_id: OPERATION,
-        ...ROUTE,
-        cap_microusd: '200000',
-        settled_microusd: '0',
-        reserved_microusd: '24000',
-      }),
-    ],
-  };
-}
+  });
 
 const openCall = (scopeId: string) =>
   rowOf(modelCall, {
@@ -83,31 +50,37 @@ const openCall = (scopeId: string) =>
 function eraseOver(
   execution: string | null,
   calls: readonly Record<string, unknown>[] = [],
-  failing: Extra = [],
+  tell: (usage: FakeUsage) => void = () => undefined,
 ) {
-  const { db, statements } = serverOf(tablesOf(execution, calls), [
-    ...failing,
-    {
-      statement: "update story_attempt set state = 'failed'",
-      values: [STORY],
-      answer: [
-        { id: ATTEMPT, operation_id: OPERATION, execution_ref: execution },
-      ],
-    },
-    {
-      // Nothing was still reserved, so the release moves no attempt.
-      statement: /^update "usage_attempt" .*"usage_attempt"."state" = \$/,
-      values: [OPERATION, 'reserved'],
-    },
-  ]);
+  const attempt = rowOf(storyAttempt, {
+    id: ATTEMPT,
+    state: 'failed',
+    failure_reason: 'cancelled',
+  });
+  const { db, statements } = serverOf(
+    { story: [storyRow()], story_attempt: [attempt], model_call: calls },
+    [
+      {
+        statement: "update story_attempt set state = 'failed'",
+        values: [STORY],
+        answer: [
+          { id: ATTEMPT, operation_id: OPERATION, execution_ref: execution },
+        ],
+      },
+    ],
+  );
   const notified: string[] = [];
+  const usage = paid(execution);
+  tell(usage);
   const { config } = configOver(db, {
+    usage,
     notify: (id) => {
       notified.push(id);
     },
   });
   const again = () => eraseStory(config, STORY);
-  return { statements, notified, again, done: again() };
+  const closedAs = () => usage.operation(OPERATION)?.outcome;
+  return { statements, notified, usage, closedAs, again, done: again() };
 }
 
 async function erased(
@@ -124,16 +97,12 @@ const issued = (
   word: string,
 ) => statements.filter((s) => s.text.startsWith(word)).length;
 
-const closes = (statements: Parameters<typeof writes>[0]) =>
-  writes(statements, 'update', 'usage_operation');
-
 it('SP-131: a running attempt is asked to cancel, and one failed directly has its operation closed as failed', async () => {
-  const { statements, notified } = await erased(null);
+  const { statements, notified, closedAs } = await erased(null);
   assert.ok(
     statements.some((s) => s.text.includes('set cancel_requested_at = now()')),
   );
-  assert.equal(closes(statements).length, 1);
-  assert.ok(closes(statements)[0]?.values.includes('failed'));
+  assert.equal(closedAs(), 'failed');
   // Never bound to an execution: there are no calls to settle.
   assert.equal(
     statements.filter((s) => s.text.includes('from "model_call"')).length,
@@ -143,49 +112,60 @@ it('SP-131: a running attempt is asked to cancel, and one failed directly has it
 });
 
 it('SP-115, SP-131: a call the ended attempt left open is settled at its reservation before the operation closes', async () => {
-  const { statements } = await erased(EXECUTION, [openCall(STORY)]);
-  const settled = statements.findIndex(
-    (s) =>
-      s.text.startsWith('update "usage_attempt" set "state"') &&
-      s.values.includes('settled'),
-  );
-  assert.ok(settled >= 0);
-  assert.ok(statements[settled]?.values.includes('estimated'));
-  assert.ok(statements[settled]?.values.includes('0.024'));
-  const closed = statements.findIndex((s) =>
-    s.text.startsWith('update "usage_operation"'),
-  );
-  assert.ok(settled < closed);
+  const { statements, usage, closedAs } = await erased(EXECUTION, [
+    openCall(STORY),
+  ]);
+  assert.deepEqual(usage.inputsOf('settleAttempt'), [
+    {
+      attemptId: PAID,
+      outcome: {
+        kind: 'charged',
+        costUsd: '0.024000000000',
+        basis: 'estimated',
+        effectId: null,
+      },
+    },
+  ]);
+  const asked = usage.calls.map(({ name }) => name);
+  assert.ok(asked.indexOf('settleAttempt') < asked.indexOf('closeOperation'));
+  assert.equal(closedAs(), 'failed');
   assert.equal(writes(statements, 'update', 'model_call').length, 1);
 });
 
-/** The first time the statement is asked, the server refuses it. */
-const failureAt = (statement: string, code: string): Extra => [
-  {
-    statement,
-    times: 1,
-    answer: Object.assign(new Error('the server refused'), {
-      code,
-      severity: 'ERROR',
-    }),
-  },
-];
-
 it('SP-131: a busy or failed close erases nothing and leaves the attempt open, and a second erase closes it', async () => {
-  for (const fail of [
-    failureAt('pg_advisory_xact_lock', '55P03'),
-    failureAt('update "usage_operation"', '40001'),
-  ]) {
-    const first = eraseOver(EXECUTION, [openCall(STORY)], fail);
+  const serverError = Object.assign(new Error('the server refused'), {
+    code: '40001',
+    severity: 'ERROR',
+  });
+  for (const [tell, begun] of [
+    [
+      (usage: FakeUsage) => {
+        usage.answer(
+          'financeTransaction',
+          { status: 'denied', reason: 'busy' },
+          1,
+        );
+      },
+      0,
+    ],
+    [
+      (usage: FakeUsage) => {
+        usage.answer('closeOperation', serverError, 1);
+      },
+      1,
+    ],
+  ] as const) {
+    const first = eraseOver(EXECUTION, [openCall(STORY)], tell);
     await assert.rejects(first.done);
     // One transaction holds the erasure and the close: nothing of it is committed.
     assert.equal(issued(first.statements, 'commit'), 0);
-    assert.equal(issued(first.statements, 'rollback'), 1);
+    assert.equal(issued(first.statements, 'rollback'), begun);
+    assert.equal(first.closedAs(), null);
     assert.deepEqual(first.notified, []);
 
     await first.again();
     assert.equal(issued(first.statements, 'commit'), 1);
-    assert.equal(closes(first.statements).length >= 1, true);
+    assert.equal(first.closedAs(), 'failed');
     assert.deepEqual(first.notified, [STORY]);
   }
 });

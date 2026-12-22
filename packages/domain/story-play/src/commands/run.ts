@@ -1,8 +1,5 @@
 import { StoryCreationRefused } from '@offscreen/stories';
-import {
-  financeTransaction,
-  type FinanceLock,
-} from '@offscreen/usage/composition';
+import { usageOf, type FinanceLock } from '@offscreen/usage/composition';
 import {
   Refused,
   StoryPlayOutcomeUnknown,
@@ -44,7 +41,7 @@ export async function runFunded<T>(
 ): Promise<T | Refusal> {
   let result;
   try {
-    result = await financeTransaction(config.db, body);
+    result = await usageOf(config).financeTransaction(config.db, body);
   } catch (error) {
     return asRefusal(error);
   }

@@ -47,7 +47,7 @@ export function createAttemptActivities(
     async attemptRun({ attemptId }) {
       const context = Context.current();
       const ref = executionRef();
-      const found = await readAttempt(deps.config.db, attemptId);
+      const found = await readAttempt(deps.config, attemptId);
       if (found === undefined) {
         return { state: 'left', reason: 'no attempt' };
       }

@@ -1,9 +1,6 @@
 import { eq } from 'drizzle-orm';
-import {
-  bindExecution,
-  financeTransaction,
-} from '@offscreen/usage/composition';
-import type { StoryPlayConfig } from '../commands/shared.js';
+import { usageOf, type FinanceLock } from '@offscreen/usage/composition';
+import type { StoryPlayConfig, Tx } from '../commands/shared.js';
 import { storyAttempt } from '../db/tables/progression.js';
 import { readAttempt, type AttemptContext } from './context.js';
 
@@ -12,13 +9,10 @@ export type Begun =
   /** The attempt is not for this execution to run: its state decides what happens next. */
   | { readonly kind: 'other'; readonly state: string };
 
-type Tx = Parameters<Parameters<typeof financeTransaction>[1]>[0];
-type Fin = Parameters<Parameters<typeof financeTransaction>[1]>[1];
-
 /** Locks the attempt; an `admitted` one is bound and set `running`, the same execution continues. */
 async function start(
-  config: Pick<StoryPlayConfig, 'clock'>,
-  run: { readonly tx: Tx; readonly fin: Fin },
+  config: Pick<StoryPlayConfig, 'clock' | 'usage'>,
+  run: { readonly tx: Tx; readonly fin: FinanceLock },
   who: { readonly attemptId: string; readonly executionRef: string },
 ): Promise<{ readonly state: string | null }> {
   const { tx, fin } = run;
@@ -37,7 +31,7 @@ async function start(
   if (locked.state !== 'admitted') {
     return { state: locked.state };
   }
-  const bound = await bindExecution(tx, fin, {
+  const bound = await usageOf(config).bindExecution(tx, fin, {
     operationId: locked.operationId,
     execution: executionRef,
   });
@@ -62,12 +56,13 @@ async function start(
  * other state is returned as it is.
  */
 export async function begin(
-  config: Pick<StoryPlayConfig, 'db' | 'clock'>,
+  config: Pick<StoryPlayConfig, 'db' | 'clock' | 'usage'>,
   attemptId: string,
   executionRef: string,
 ): Promise<Begun> {
-  const result = await financeTransaction(config.db, (tx, fin) =>
-    start(config, { tx, fin }, { attemptId, executionRef }),
+  const result = await usageOf(config).financeTransaction(
+    config.db,
+    (tx, fin) => start(config, { tx, fin }, { attemptId, executionRef }),
   );
   if (result.status !== 'committed') {
     throw new Error(`the attempt was not begun: ${result.status}`);
@@ -75,7 +70,7 @@ export async function begin(
   if (result.value.state !== null) {
     return { kind: 'other', state: result.value.state };
   }
-  const row = await readAttempt(config.db, attemptId);
+  const row = await readAttempt(config, attemptId);
   if (row === undefined) {
     return { kind: 'other', state: 'missing' };
   }

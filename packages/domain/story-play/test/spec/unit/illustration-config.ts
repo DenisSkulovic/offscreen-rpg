@@ -5,7 +5,7 @@ import { MemoryObjectStorage } from '@offscreen/object-storage/testing';
 import { composeStoryPlayConfig } from '../../../src/compose.js';
 import type { IllustrationJob } from '../../../src/commands/shared.js';
 import { writerRoutesSchema } from '../../../src/schemas/writer-routes.js';
-import { NOW } from './illustration-fixtures.js';
+import { NOW, storyUsage } from './illustration-fixtures.js';
 
 export const QUOTE = '40000';
 
@@ -30,10 +30,12 @@ export function configOver(
     deployment?: 'development' | 'release';
     start?: (job: IllustrationJob) => Promise<void>;
     notify?: (storyId: string) => void | Promise<void>;
+    usage?: ReturnType<typeof storyUsage>;
   } = {},
 ) {
   const storage = new MemoryObjectStorage();
-  const config = composeStoryPlayConfig({
+  const usage = options.usage ?? storyUsage();
+  const composed = composeStoryPlayConfig({
     db,
     routes,
     deployment: options.deployment ?? 'development',
@@ -45,5 +47,5 @@ export function configOver(
     },
     clock: () => NOW,
   });
-  return { config, storage };
+  return { config: { ...composed, usage: usage.operations }, storage, usage };
 }

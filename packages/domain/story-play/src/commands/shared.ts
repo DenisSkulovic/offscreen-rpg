@@ -2,6 +2,7 @@ import type { Db, Tx } from '@offscreen/db';
 import type { ImageGenerator } from '@offscreen/images';
 import type { ObjectStorage } from '@offscreen/object-storage';
 import type { ConfigurationCapture } from '@offscreen/stories';
+import type { UsageOperations } from '@offscreen/usage/composition';
 import type { ChangeHub } from '../inspection/change-hub.js';
 import type { RefusalCode } from '../schemas/refusals.js';
 import type { Microusd } from '../schemas/shapes.js';
@@ -52,6 +53,8 @@ type AttemptEndSink = (report: AttemptEndReport) => void | Promise<void>;
 
 export interface StoryPlayConfig {
   readonly db: Db;
+  /** Where Usage is reached: the real one unless a unit test gives its fake (USG-72). */
+  readonly usage?: UsageOperations | undefined;
   readonly policy: ExecutionPolicy;
   /** The writer routes; admission declares the Usage route derived from the mode's route (SP-202). */
   readonly routes: WriterRoutes;

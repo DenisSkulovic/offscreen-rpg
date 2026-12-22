@@ -1,9 +1,7 @@
 // Specification: what each Usage refusal means to a participant (SP-36).
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { storedRows } from '@offscreen/db/testing';
-import { usageAccount, usageFreezeChange } from '@offscreen/usage/db';
-import { financeTransaction } from '@offscreen/usage/composition';
+import type { FakeUsage } from '@offscreen/usage/testing';
 import {
   admitAttempt,
   requireAdmissible,
@@ -11,76 +9,75 @@ import {
 } from '../../../src/commands/admit.js';
 import { configOver } from './illustration-config.js';
 import {
-  ACCOUNT,
   OPERATION,
   STORY,
   USER,
-  operationRow,
-  rowOf,
   serverOf,
+  storyUsage,
   writes,
-  type Tables,
 } from './illustration-fixtures.js';
 
 const step = { kind: 'continuation', mode: 'scripted' } as const;
 
-/** The refusal admitting a step meets over these Usage rows, and whether anything was opened. */
-async function refusalOver(
-  tables: Tables,
-  frozen: boolean,
-  { userId = USER, cap = 1n } = {},
-) {
-  const change = rowOf(usageFreezeChange, { version: 1, frozen });
-  const { db, statements } = serverOf(
-    { ...tables, usage_freeze_change: [change] },
-    [
-      {
-        statement: 'clock_timestamp()',
-        answer: [{ at: '2026-06-01T12:00:00.000Z' }],
-        optional: true,
-      },
-      {
-        statement:
-          'from "usage_operation" where "usage_operation"."task_key" =',
-        answer: storedRows(tables.usage_operation ?? []),
-        optional: true,
-      },
-    ],
-  );
-  const { config } = configOver(db);
-  const refused: unknown = await financeTransaction(db, (tx, fin) =>
-    admitAttempt(
-      { tx, fin, config, actor: { userId } },
-      { ...step, stepId: STORY, storyId: STORY, number: 1, cap },
-    ),
-  ).then(
-    () => undefined,
-    (error: unknown) => error,
-  );
+/** The refusal admitting a step meets when Usage answers as told; nothing is recorded. */
+async function refusalWhen(tell: (usage: FakeUsage) => void) {
+  const usage = storyUsage();
+  tell(usage);
+  const { db, statements } = serverOf({});
+  const { config } = configOver(db, { usage });
+  const refused: unknown = await config.usage
+    .financeTransaction(db, (tx, fin) =>
+      admitAttempt(
+        { tx, fin, config, actor: { userId: USER } },
+        { ...step, stepId: STORY, storyId: STORY, number: 1, cap: 1n },
+      ),
+    )
+    .then(
+      () => undefined,
+      (error: unknown) => error,
+    );
   assert.equal(writes(statements, 'insert into', 'story_attempt').length, 0);
-  assert.equal(writes(statements, 'insert into', 'usage_operation').length, 0);
   return refused;
 }
 
+const denied = <R extends string>(reason: R) =>
+  ({ status: 'denied', reason }) as const;
+
 it('SP-36: a payer Usage does not know is writing_unavailable', async () => {
-  const refused = await refusalOver({ usage_account: [] }, false);
+  const refused = await refusalWhen((usage) => {
+    usage.answer('lockPayer', denied('payer_missing'));
+  });
   assert.match(JSON.stringify(refused), /writing_unavailable/);
 });
 
-it('SP-36: a freeze is writing_paused, apart from an allowance used up', async () => {
-  const account = rowOf(usageAccount, { id: ACCOUNT, user_id: USER });
-  const refused = await refusalOver({ usage_account: [account] }, true);
-  assert.match(JSON.stringify(refused), /writing_paused/);
+it('SP-36: a freeze is writing_paused, an allowance used up says so, and a platform limit is writing_unavailable', async () => {
+  for (const [reason, code] of [
+    ['frozen', /writing_paused/],
+    ['account_limit_exceeded', /allowance_used_up/],
+    ['platform_limit_exceeded', /writing_unavailable/],
+    ['payer_missing', /writing_unavailable/],
+  ] as const) {
+    const refused = await refusalWhen((usage) => {
+      usage.answer('openOperation', denied(reason));
+    });
+    assert.match(JSON.stringify(refused), code);
+  }
 });
 
 it('SP-36: any other answer of Usage is a defect, never a refusal to the participant', async () => {
-  const account = rowOf(usageAccount, { id: ACCOUNT, user_id: USER });
-  const held = { usage_account: [account] };
-  const operation = operationRow({ id: OPERATION });
   const cases = [
-    await refusalOver(held, false, { userId: '' }),
-    await refusalOver(held, false, { cap: -1n }),
-    await refusalOver({ ...held, usage_operation: [operation] }, false),
+    await refusalWhen((usage) => {
+      usage.answer('lockPayer', denied('invalid_input'));
+    }),
+    await refusalWhen((usage) => {
+      usage.answer('openOperation', denied('invalid_input'));
+    }),
+    await refusalWhen((usage) => {
+      usage.answer('openOperation', {
+        status: 'existing',
+        operationId: OPERATION,
+      });
+    }),
   ];
   for (const error of cases) {
     assert.ok(error instanceof Error);

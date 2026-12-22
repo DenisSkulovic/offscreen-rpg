@@ -1,12 +1,11 @@
 import { eq } from 'drizzle-orm';
-import { readOperation } from '@offscreen/usage/composition';
-import type { Db } from '@offscreen/db';
+import { usageOf } from '@offscreen/usage/composition';
 import {
   storyAttempt,
   storyStep,
   type FAILURE_REASONS,
 } from '../db/tables/progression.js';
-import type { Mode, StepKind } from '../commands/shared.js';
+import type { Mode, StepKind, StoryPlayConfig } from '../commands/shared.js';
 
 export type FailureReason = (typeof FAILURE_REASONS)[number];
 
@@ -26,7 +25,11 @@ export interface AttemptContext {
 }
 
 /** The attempt's row joined to its step and the mode its operation was opened in. */
-export async function readAttempt(db: Db, attemptId: string) {
+export async function readAttempt(
+  config: Pick<StoryPlayConfig, 'db' | 'usage'>,
+  attemptId: string,
+) {
+  const { db } = config;
   const [row] = await db
     .select({ attempt: storyAttempt, step: storyStep })
     .from(storyAttempt)
@@ -35,7 +38,7 @@ export async function readAttempt(db: Db, attemptId: string) {
   if (row === undefined) {
     return undefined;
   }
-  const operation = await readOperation(db, {
+  const operation = await usageOf(config).readOperation(db, {
     operationId: row.attempt.operationId,
   });
   // The attempt's foreign key guarantees its operation; a missing one is a defect, never `live`.

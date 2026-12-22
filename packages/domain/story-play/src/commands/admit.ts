@@ -1,9 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import {
-  lockPayer,
-  openOperation,
-  type FinanceLock,
-} from '@offscreen/usage/composition';
+import { usageOf, type FinanceLock } from '@offscreen/usage/composition';
 import { storyAttempt } from '../db/tables/progression.js';
 import { usageRouteOf } from '../schemas/writer-routes.js';
 import {
@@ -85,17 +81,18 @@ export async function admitAttempt(
   },
 ): Promise<string> {
   const { tx, fin, config, actor } = funded;
+  const usage = usageOf(config);
   const policy = config.policy[input.kind][input.mode];
   const attemptId = randomUUID();
   const deadline = new Date(config.clock().getTime() + policy.deadlineMs);
-  const payer = await lockPayer(tx, fin, actor.userId);
+  const payer = await usage.lockPayer(tx, fin, actor.userId);
   if (payer.status === 'denied') {
     if (payer.reason === 'payer_missing') {
       throw new Refused(refuse('writing_unavailable'));
     }
     throw new Error(`Usage refused the payer: ${payer.reason}`);
   }
-  const opened = await openOperation(tx, fin, {
+  const opened = await usage.openOperation(tx, fin, {
     taskKey: `story-play:attempt:${attemptId}`,
     mode: input.mode,
     accountId: payer.accountId,
