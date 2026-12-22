@@ -44,7 +44,7 @@ test('a switched account cannot spend from the old tab or see its draft', async 
   await sessions.signIn(page, { name: 'A' });
   const oldTag = await ownerTag(page.request);
   const puts = startPosts(page);
-  await writePrompt(page, 'Only A wrote this.', true);
+  await writePrompt(page, 'Only A wrote this.');
   await sessions.signIn(page, { name: 'B' });
   const newTag = await ownerTag(page.request);
   const refused = page.waitForResponse(
@@ -68,7 +68,7 @@ test('a switched account cannot spend from the old tab or see its draft', async 
       later.push(tag);
     }
   });
-  await writePrompt(page, 'A lighthouse keeper hears a second bell.', true);
+  await writePrompt(page, 'A lighthouse keeper hears a second bell.');
   expect(later).toContain(newTag);
   expect(later).not.toContain(oldTag);
   // The one start the old tab sent was refused, so nothing was spent.

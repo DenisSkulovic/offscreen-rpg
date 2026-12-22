@@ -1,48 +1,96 @@
-// The provider-free sender (local development and e2e) of `MODELS_SCRIPT_MODULE`: one Story Play
-// `submit` call (or, for `DOCUMENTS_PREMISE`, file writes before it) framed as the provider's
-// completion stream, with the supplier's generation id and cost. Every call is recorded. A request
-// that does not offer `submit` is refused.
+// The provider-free sender (local development and e2e) of `MODELS_SCRIPT_MODULE`: the writer of
+// scripted stories (DEV-16, DEV-17), framed as the provider's completion stream, with the supplier's
+// generation id and cost. It never reads the prompts: an attempt writes to the workspace, then
+// calls `submit` with lorem ipsum. Every call is recorded. A request that does not offer `submit`
+// is refused.
 import { randomUUID } from 'node:crypto';
 import { appendFileSync, readFileSync } from 'node:fs';
 
-let calls = 0;
+// Without a call log the count starts at this process's start time, so a restarted Worker writes anew.
+let calls = Math.floor(Date.now() / 1000);
 
-/** A premise holding these words makes the opening write and publish two ordinary documents. */
-const DOCUMENTS_PREMISE = 'The keeper keeps two notebooks.';
-const DOCUMENTS = ['bell-log.md', 'tide-table.md'];
+/** The two documents an opening writes; a continuation revises the first, which stays at hand. */
+const AT_HAND = 'lorem-notes.md';
+const DOCUMENTS = [AT_HAND, 'ipsum-places.md'];
 
-/** @param {number} call @param {readonly string[]} documents */
-const proposal = (call, documents) => ({
-  passage: {
-    text: `The bell rings beneath the tide (scripted reply ${call}).`,
+const SENTENCES = [
+  'Lorem ipsum dolor sit amet, consectetur adipiscing elit.',
+  'Sed do eiusmod *tempor incididunt* ut labore et dolore magna aliqua.',
+  'Ut enim ad minim veniam, quis **nostrud exercitation** ullamco laboris.',
+  'Duis aute irure dolor in reprehenderit in voluptate velit esse cillum.',
+  'Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia.',
+  'Curabitur pretium tincidunt lacus, *nulla gravida* orci a odio.',
+  'Integer in mauris eu nibh euismod gravida, ac pharetra nisl.',
+];
+
+const OPTIONS = [
+  'Lorem ipsum dolor',
+  'Consectetur adipiscing',
+  'Eiusmod tempor',
+  'Ullamco laboris',
+  'Voluptate velit',
+  'Occaecat cupidatat',
+  'Nulla gravida',
+];
+
+/**
+ * `count` entries of a list, starting at an entry that moves with the call.
+ * @param {readonly string[]} list @param {number} call @param {number} count
+ */
+const from = (list, call, count) =>
+  Array.from({ length: count }, (_, i) => list[(call + i) % list.length]);
+
+/** @param {string} path @param {number} call */
+const write = (path, call) => ({
+  name: 'write_file',
+  input: {
+    path,
+    content: `# ${path}\n\n${from(SENTENCES, call, 2).join(' ')}\n\nRevision ${call}.\n`,
   },
-  options: [
-    { label: 'Go down to the water' },
-    { label: 'Wake the keeper' },
-    { label: 'Wait for the bell' },
-  ],
-  publish: documents.map((file) => ({ file, path: file, spoiler: false })),
+});
+
+/** @param {number} call @param {boolean} opening */
+const proposal = (call, opening) => ({
+  title: opening ? 'Lorem ipsum' : `Dolor sit amet ${call}`,
+  passage: {
+    text: [
+      from(SENTENCES, call, 3).join(' '),
+      from(SENTENCES, call + 3, 2).join(' '),
+      `${from(SENTENCES, call + 5, 2).join(' ')} _Scripted reply ${call}._`,
+    ].join('\n\n'),
+  },
+  options: from(OPTIONS, call, 2 + (call % 4)).map((label) => ({ label })),
+  publish: (opening ? DOCUMENTS : [AT_HAND]).map((file) => ({
+    file,
+    path: file,
+    spoiler: false,
+  })),
   remove: [],
-  atHand: [],
+  atHand: [AT_HAND],
 });
 
 /**
- * What this reply calls: `submit` alone, after one reply that writes the documents when the opening
- * of a story with the documents premise has no file yet.
- * @param {string} body @param {readonly { role: string }[] | undefined} messages
- * @param {number} call
+ * Whether the request is an opening: the task block after the premise, the only part of the first
+ * message that is read.
+ * @param {readonly { role: string, content?: unknown }[]} messages
  */
-function toolCalls(body, messages, call) {
-  const wanted =
-    body.includes(DOCUMENTS_PREMISE) && body.includes('<opening-task>');
-  const written = messages?.some((message) => message.role === 'tool');
-  if (wanted && !written) {
-    return DOCUMENTS.map((path) => ({
-      name: 'write_file',
-      input: { path, content: `# ${path}\n\nNotes kept in ${path}.\n` },
-    }));
+function isOpening(messages) {
+  const content = messages.find((message) => message.role === 'user')?.content;
+  const text =
+    typeof content === 'string' ? content : JSON.stringify(content ?? '');
+  return text.slice(text.lastIndexOf('</premise>')).includes('<opening-task>');
+}
+
+/**
+ * What this reply calls: the workspace writes first, then `submit` once their results are back.
+ * @param {readonly { role: string, content?: unknown }[]} messages @param {number} call
+ */
+function toolCalls(messages, call) {
+  const opening = isOpening(messages);
+  if (!messages.some((message) => message.role === 'tool')) {
+    return (opening ? DOCUMENTS : [AT_HAND]).map((path) => write(path, call));
   }
-  return [{ name: 'submit', input: proposal(call, wanted ? DOCUMENTS : []) }];
+  return [{ name: 'submit', input: proposal(call, opening) }];
 }
 
 /** @param {Uint8Array} wire */
@@ -53,8 +101,7 @@ export function script(wire) {
     appendFileSync(log, `${wire.byteLength}\n`);
     call = readFileSync(log, 'utf8').split('\n').filter(Boolean).length;
   }
-  const body = new TextDecoder().decode(wire);
-  const request = JSON.parse(body);
+  const request = JSON.parse(new TextDecoder().decode(wire));
   const offered = request.tools?.some(
     (tool) => tool.function.name === 'submit',
   );
@@ -79,7 +126,7 @@ export function script(wire) {
     choice({ role: 'assistant', content: '' }, null),
     choice(
       {
-        tool_calls: toolCalls(body, request.messages, call).map(
+        tool_calls: toolCalls(request.messages ?? [], call).map(
           ({ name, input }, index) => ({
             index,
             id: `call-${call}-${index}`,

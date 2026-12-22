@@ -10,7 +10,8 @@ async function requestedCallback(page: Page, query: string): Promise<string> {
   );
   await page.goto(`/sign-in${query}`);
   const sent = page.waitForRequest('**/api/auth/sign-in/social');
-  await page.getByRole('button').click();
+  // Named: `next dev` adds its own tools button to the page.
+  await page.getByRole('button', { name: 'Continue with GitHub' }).click();
   return z
     .object({ callbackURL: z.string() })
     .parse((await sent).postDataJSON()).callbackURL;

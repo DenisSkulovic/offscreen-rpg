@@ -5,8 +5,7 @@
   "type": "module",
   "exports": {
     "./host-identity": "./host-identity.mjs",
-    "./usage-operator": "./usage-operator.mjs",
-    "./scripted-model": "./scripted-model.mjs"
+    "./usage-operator": "./usage-operator.mjs"
   },
   "devDependencies": {
     "yaml": "2.8.2"

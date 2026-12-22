@@ -7,6 +7,8 @@ import {
   startButton,
   startPosts,
   writePrompt,
+  OPENING_TITLE,
+  CONTINUATION_TITLE,
 } from '../fixtures/first-story';
 import { expect, test } from '../fixtures/test';
 
@@ -25,7 +27,9 @@ test('a passage is illustrated while the story stays readable and playable', asy
   await page.waitForURL(/\/stories\/starts\/[^/]+$/);
   await expect(openLink(page)).toBeVisible({ timeout: 30_000 });
   await openLink(page).click();
-  await expect(page.getByRole('heading', { name: 'Passage 1' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: OPENING_TITLE }),
+  ).toBeVisible();
   const storyId = /\/stories\/(?:[^/]+\/)?([^/?#]+)$/.exec(
     new URL(page.url()).pathname,
   )?.[1];
@@ -56,7 +60,9 @@ test('a passage is illustrated while the story stays readable and playable', asy
   ).toBeVisible();
   await expect(choices.first()).toBeEnabled();
   await choices.first().click();
-  await expect(page.getByRole('heading', { name: 'Passage 2' })).toBeVisible({
+  await expect(
+    page.getByRole('heading', { name: CONTINUATION_TITLE }),
+  ).toBeVisible({
     timeout: 60_000,
   });
 
