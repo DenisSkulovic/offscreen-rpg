@@ -64,6 +64,7 @@ test('CFG-5 the package exports exactly the presets, the commands and the Vitest
     await readFile(new URL('../package.json', import.meta.url), 'utf8'),
   );
   assert.deepEqual(Object.keys(exports).sort(), [
+    './edited-files',
     './lint-deps',
     './tsc-build',
     './typescript/base',
