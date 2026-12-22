@@ -7,7 +7,8 @@ import { stepToolBindings } from '../workspace/step-tools.js';
 import { createToolRuntime } from '../workspace/tool-runtime.js';
 import { cancelRequested } from './cancellation.js';
 import type { AttemptContext } from './context.js';
-import { traceTool } from './telemetry.js';
+import { traceRefused, traceTool } from './telemetry.js';
+import type { CallTally } from '../commands/shared.js';
 import type { AttemptDeps } from './deps.js';
 import { stepGenerator } from './model-step.js';
 import { submitBinding } from './submit.js';
@@ -50,8 +51,9 @@ function toolPort(parts: {
   readonly runtime: ReturnType<typeof createToolRuntime>;
   readonly bound: ReadonlySet<string>;
   readonly submission: { refused: boolean };
+  readonly tally: CallTally;
 }): TurnPorts['invokeTool'] {
-  const { context, cancel, runtime, bound, submission } = parts;
+  const { context, cancel, runtime, bound, submission, tally } = parts;
   return async (call) => {
     await cancel.refresh();
     const outcome = await traceTool(
@@ -63,7 +65,25 @@ function toolPort(parts: {
     // SP-46: only a refused submission that was the last work makes the run-out an invalid proposal.
     submission.refused =
       call.toolName === 'submit' && outcome.kind === 'recoverable';
+    tally.toolCalls += 1;
+    if (outcome.kind === 'recoverable' || outcome.kind === 'denied') {
+      tally.refusedCalls += 1;
+    }
     return outcome;
+  };
+}
+
+/** The port for calls Agents refuses without invoking (SP-226). */
+function refusalPort(
+  context: AttemptContext,
+  bound: ReadonlySet<string>,
+  tally: CallTally,
+): NonNullable<TurnPorts['callRefused']> {
+  return (refused) => {
+    tally.toolCalls += 1;
+    tally.refusedCalls += 1;
+    const name = bound.has(refused.toolName) ? refused.toolName : 'unknown';
+    traceRefused(context, refused, name);
   };
 }
 
@@ -117,6 +137,38 @@ async function composeStoryteller(deps: AttemptDeps, context: AttemptContext) {
   return { bindings, composed, policy };
 }
 
+/** The turn's ports over this attempt, with what its tool calls tell the attempt's end. */
+function turnPorts(
+  deps: AttemptDeps,
+  context: AttemptContext,
+  parts: {
+    readonly bindings: readonly LocalToolBinding[];
+    readonly cancel: ReturnType<typeof cancellation>;
+    readonly runtime: ReturnType<typeof createToolRuntime>;
+    readonly generateStep: TurnPorts['generateStep'];
+  },
+) {
+  const { cancel, runtime, generateStep } = parts;
+  const submission = { refused: false };
+  const tally = { toolCalls: 0, refusedCalls: 0 };
+  const bound = new Set(parts.bindings.map((binding) => binding.name));
+  const ports: TurnPorts = {
+    generateStep,
+    invokeTool: toolPort({
+      context,
+      cancel,
+      runtime,
+      bound,
+      submission,
+      tally,
+    }),
+    callRefused: refusalPort(context, bound, tally),
+    now: () => deps.config.clock().getTime(),
+    isCancelled: cancel.isCancelled,
+  };
+  return { ports, submission, tally };
+}
+
 /**
  * The Storyteller's turn (SP-50, SP-60): Agents' turn over this attempt's tools and its guarded
  * model calls. A step's outcome is read from the database by `runModelCall`, never from memory,
@@ -127,7 +179,12 @@ export async function runStoryteller(
   context: AttemptContext,
   deadlineAt: number,
   signal: AbortSignal,
-): Promise<TurnResult & { readonly turnCode?: TurnCode }> {
+): Promise<
+  TurnResult & {
+    readonly turnCode?: TurnCode;
+    readonly tally?: Readonly<CallTally>;
+  }
+> {
   const { db } = deps.config;
   const { bindings, composed, policy } = await composeStoryteller(
     deps,
@@ -151,19 +208,12 @@ export async function runStoryteller(
     signal: cancel.signal,
     refresh: () => cancel.refresh(),
   });
-  const submission = { refused: false };
-  const ports: TurnPorts = {
+  const { ports, submission, tally } = turnPorts(deps, context, {
+    bindings,
+    cancel,
+    runtime,
     generateStep: generator.generateStep,
-    invokeTool: toolPort({
-      context,
-      cancel,
-      runtime,
-      bound: new Set(bindings.map((binding) => binding.name)),
-      submission,
-    }),
-    now: () => deps.config.clock().getTime(),
-    isCancelled: cancel.isCancelled,
-  };
+  });
   const outcome = await runTurn(
     { ...composed.definition, instructions },
     {
@@ -180,5 +230,5 @@ export async function runStoryteller(
     outcome.code,
     submission.refused,
   );
-  return { ...result, turnCode: outcome.code };
+  return { ...result, turnCode: outcome.code, tally };
 }

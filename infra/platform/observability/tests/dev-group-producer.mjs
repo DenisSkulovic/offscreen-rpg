@@ -202,6 +202,13 @@ if (options.service === 'game-worker') {
         mode: 'scripted',
         outcome: 'failed',
         reason: 'model_failure',
+        modelCalls: 2,
+        inputTokens: 4,
+        outputTokens: 3,
+        costUsd: 0.000123,
+        costUnknownCalls: 0,
+        toolCalls: 1,
+        refusedCalls: 0,
       },
       'story attempt ended',
     );

@@ -42,5 +42,5 @@ export async function readAttempt(db: Db, attemptId: string) {
   if (operation === undefined) {
     throw new Error(`attempt ${attemptId} has no Usage operation`);
   }
-  return { ...row, mode: operation.mode } as const;
+  return { ...row, mode: operation.mode, operation } as const;
 }

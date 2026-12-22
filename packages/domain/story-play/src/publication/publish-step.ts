@@ -9,7 +9,7 @@ import { scopeErased } from '@offscreen/text-versioning/store';
 import { StoryErased } from '../text.js';
 import { reportAttemptEnd } from '../attempt/reports.js';
 import { mayPlay } from '../commands/story.js';
-import type { StoryPlayConfig, Tx } from '../commands/shared.js';
+import type { CallTally, StoryPlayConfig, Tx } from '../commands/shared.js';
 import { storyAttempt, storyStep } from '../db/tables/progression.js';
 import { checkProposal } from '../schemas/proposal.js';
 import { publish, type StepRow } from './publish-proposal.js';
@@ -185,6 +185,7 @@ export async function publishStep(
   config: StoryPlayConfig,
   attemptId: string,
   execution: string,
+  tally?: Readonly<CallTally>,
 ): Promise<PublishOutcome> {
   const progress: Progress = {};
   try {
@@ -215,8 +216,8 @@ export async function publishStep(
       config,
       attemptId,
       value.state === 'fenced'
-        ? { outcome: 'failed', reason: 'cancelled' }
-        : { outcome: 'published' },
+        ? { outcome: 'failed', reason: 'cancelled', tally }
+        : { outcome: 'published', tally },
     );
   }
   return value;

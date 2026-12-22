@@ -80,6 +80,26 @@ export function traceRun<T extends RunEnd>(
   });
 }
 
+/** A call Agents refused without invoking it (SP-226). */
+export function traceRefused(
+  context: AttemptContext,
+  refused: { readonly ordinal: number; readonly code: string },
+  name: string,
+): void {
+  const span = trace.getTracer(SCOPE).startSpan(`execute_tool ${name}`, {
+    attributes: {
+      ...attemptIdentity(context),
+      'gen_ai.operation.name': 'execute_tool',
+      'gen_ai.tool.name': name,
+      'offscreen.tool.ordinal': refused.ordinal,
+      'offscreen.tool.outcome': 'recoverable',
+      'error.type': refused.code,
+    },
+  });
+  errored(span);
+  span.end();
+}
+
 /** One tool call of the turn; a name the model made up is never written. */
 export function traceTool(
   context: AttemptContext,

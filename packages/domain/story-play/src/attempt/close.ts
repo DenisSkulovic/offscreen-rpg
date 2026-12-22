@@ -3,7 +3,7 @@ import {
   closeOperation,
   financeTransaction,
 } from '@offscreen/usage/composition';
-import type { StoryPlayConfig } from '../commands/shared.js';
+import type { CallTally, StoryPlayConfig } from '../commands/shared.js';
 import { FAILURE_REASONS, storyAttempt } from '../db/tables/progression.js';
 import { reportAttemptEnd } from './reports.js';
 import type { HoldReason } from './turn-result.js';
@@ -18,6 +18,8 @@ export type ClosingAttempt = Pick<
   'attemptId' | 'operationId'
 > & {
   readonly executionRef: string | null;
+  /** The calls of the run that closes it, for its end report (SP-227). */
+  readonly tally?: Readonly<CallTally> | undefined;
 };
 
 /**
@@ -71,6 +73,7 @@ export async function failAttempt(
     await reportAttemptEnd(config, context.attemptId, {
       outcome: 'failed',
       reason: result.value.reason,
+      tally: context.tally,
     });
   }
   return result.value;
@@ -81,6 +84,7 @@ export async function holdAttempt(
   config: Pick<StoryPlayConfig, 'db' | 'clock' | 'attemptEnded'>,
   attemptId: string,
   reason: HoldReason,
+  tally?: Readonly<CallTally>,
 ): Promise<void> {
   const held = await config.db
     .update(storyAttempt)
@@ -93,6 +97,10 @@ export async function holdAttempt(
     )
     .returning({ id: storyAttempt.id });
   if (held.length > 0) {
-    await reportAttemptEnd(config, attemptId, { outcome: 'held', reason });
+    await reportAttemptEnd(config, attemptId, {
+      outcome: 'held',
+      reason,
+      tally,
+    });
   }
 }

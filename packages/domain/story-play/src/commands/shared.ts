@@ -24,6 +24,12 @@ export interface ExecutionPolicy {
   readonly continuation: Readonly<Record<Mode, StepPolicy>>;
 }
 
+/** The calls of the run that ended an attempt. */
+export interface CallTally {
+  toolCalls: number;
+  refusedCalls: number;
+}
+
 /** What the host is told when an attempt reaches an end: identities and codes, no content (SP-224). */
 export interface AttemptEndReport {
   readonly storyId: string;
@@ -33,6 +39,14 @@ export interface AttemptEndReport {
   readonly outcome: 'published' | 'failed' | 'held';
   /** Why it failed (SP-46) or which outcome is unknown; absent once published. */
   readonly reason?: FailureReason | HoldReason;
+  /** The totals of SP-227, as Usage holds them when the report is made. */
+  readonly modelCalls?: number;
+  readonly inputTokens?: number;
+  readonly outputTokens?: number;
+  readonly costUsd?: number;
+  readonly costUnknownCalls?: number;
+  readonly toolCalls?: number;
+  readonly refusedCalls?: number;
 }
 type AttemptEndSink = (report: AttemptEndReport) => void | Promise<void>;
 

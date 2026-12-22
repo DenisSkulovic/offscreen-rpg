@@ -26,6 +26,7 @@ import {
   answerMeaning,
   batchRefusal,
   finalInstructions,
+  refuseEach,
   rejected,
   unsuccessful,
 } from './step-rules.js';
@@ -228,10 +229,7 @@ class Turn {
     first: number,
   ): Continuing[] {
     this.effects.skip(first, calls.length);
-    return calls.map(() => ({
-      kind: 'recoverable',
-      code: 'submission-not-alone',
-    }));
+    return refuseEach(this.ports, calls, first, 'submission-not-alone');
   }
 
   /** AGT-14 to AGT-20, AGT-28, AGT-32: run the calls serially; stop at the first stopping outcome. */

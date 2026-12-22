@@ -28,7 +28,7 @@ processors:
       - keep_keys(log.attributes, ["service", "port"]) where log.body == "api listening"
       - keep_keys(log.attributes, ["service", "activity", "role", "system", "source", "unitId", "attempt"]) where log.body == "activity started"
       - keep_keys(log.attributes, ["service", "activity", "role", "system", "source", "unitId", "attempt", "durationMs"]) where IsMatch(log.body, "^activity (completed|cancelled|failed)$")
-      - keep_keys(log.attributes, ["service", "storyId", "attemptId", "stepKind", "mode", "outcome", "reason"]) where resource.attributes["service.name"] == "game-worker" and log.body == "story attempt ended"
+      - keep_keys(log.attributes, ["service", "storyId", "attemptId", "stepKind", "mode", "outcome", "reason", "modelCalls", "inputTokens", "outputTokens", "costUsd", "costUnknownCalls", "toolCalls", "refusedCalls"]) where resource.attributes["service.name"] == "game-worker" and log.body == "story attempt ended"
       - keep_keys(log.attributes, ["service"]) where not IsMatch(log.body, "^(request (completed|failed|aborted|exception)|browser error|api listening|activity (started|completed|cancelled|failed)|story attempt ended)$")
       - set(log.attributes["offscreen.undeclared"], true) where Len(log.attributes) != log.cache["keys"]
     metric_statements:

@@ -6,7 +6,7 @@ import { eq } from 'drizzle-orm';
 import { readCaptureForAdmission } from '@offscreen/stories';
 import { storyStep } from '../db/tables/progression.js';
 import { begin } from './begin.js';
-import { failAttempt, holdAttempt } from './close.js';
+import { failAttempt, holdAttempt, type ClosingAttempt } from './close.js';
 import { traceRun, type RunEnd } from './telemetry.js';
 import type { AttemptContext, FailureReason } from './context.js';
 import type { AttemptDeps } from './deps.js';
@@ -29,15 +29,14 @@ export const DEFAULT_PUBLISH_RETRY: Omit<PublishRetry, 'wait'> = {
 /** Publishes the sealed proposal; `pending` is retried with backoff until the run timeout. */
 async function publishSealed(
   deps: Pick<AttemptDeps, 'config'>,
-  attemptId: string,
-  executionRef: string,
-  retry: PublishRetry,
+  run: AttemptRun & Pick<ClosingAttempt, 'tally'>,
 ): Promise<PublishOutcome> {
   const { config } = deps;
+  const { attemptId, executionRef, retry, tally } = run;
   const until = config.clock().getTime() + retry.runTimeoutMs;
   let delay = retry.firstDelayMs;
   for (;;) {
-    const outcome = await publishStep(config, attemptId, executionRef);
+    const outcome = await publishStep(config, attemptId, executionRef, tally);
     if (outcome.state !== 'pending' || config.clock().getTime() >= until) {
       return outcome;
     }
@@ -80,7 +79,7 @@ const leftEnd = (end: AttemptEnd & { state: 'left' }): TracedEnd => ({
 /** A known failure closes the operation as failed, unless another execution ended the attempt first. */
 async function failedEnd(
   config: AttemptDeps['config'],
-  context: AttemptContext,
+  context: AttemptContext & Pick<ClosingAttempt, 'tally'>,
   reason: FailureReason,
 ): Promise<TracedEnd> {
   const ended = await failAttempt(config, context, reason);
@@ -96,16 +95,16 @@ async function runBegun(
   context: AttemptContext,
 ): Promise<TracedEnd> {
   const { config } = deps;
-  const { attemptId, executionRef } = options;
+  const { attemptId } = options;
   const policy = config.policy[context.kind][context.mode];
   const deadlineAt = context.startedAt.getTime() + policy.deadlineMs;
   if (!(await runsCapturedConfiguration(config.db, context))) {
     return failedEnd(config, context, 'model_failure');
   }
   const turn = await runStoryteller(deps, context, deadlineAt, options.signal);
-  const { turnCode } = turn;
+  const { turnCode, tally } = turn;
   if (turn.kind === 'held') {
-    await holdAttempt(config, attemptId, turn.reason);
+    await holdAttempt(config, attemptId, turn.reason, tally);
     return {
       end: { state: 'held' },
       outcome: 'held',
@@ -114,11 +113,10 @@ async function runBegun(
     };
   }
   if (turn.kind === 'failed') {
-    return { ...(await failedEnd(config, context, turn.reason)), turnCode };
+    const closing = { ...context, tally };
+    return { ...(await failedEnd(config, closing, turn.reason)), turnCode };
   }
-  const end = publicationEnd(
-    await publishSealed(deps, attemptId, executionRef, options.retry),
-  );
+  const end = publicationEnd(await publishSealed(deps, { ...options, tally }));
   return end.state === 'left'
     ? { ...leftEnd(end), turnCode }
     : { end, outcome: 'published', turnCode };
@@ -140,12 +138,7 @@ export async function runAttempt(
     if (begun.state === 'published' || begun.state === 'sealed') {
       // SP-82, SP-175: a repeated run of a sealed or published attempt publishes once or returns its
       // passage; publication itself refuses an execution that does not own the attempt.
-      const again = await publishSealed(
-        deps,
-        attemptId,
-        executionRef,
-        options.retry,
-      );
+      const again = await publishSealed(deps, options);
       return publicationEnd(again);
     }
     return { state: 'left', reason: begun.state };
