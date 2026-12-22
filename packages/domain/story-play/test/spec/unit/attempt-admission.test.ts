@@ -25,11 +25,11 @@ import {
 const step = { kind: 'continuation', mode: 'scripted' } as const;
 
 /** The refusal admitting a step meets when Usage answers as told; nothing is recorded. */
-async function refusalWhen(tell: (usage: FakeUsage) => void) {
+async function refusalWhen(tell: (usage: FakeUsage) => void, offered = routes) {
   const usage = storyUsage();
   tell(usage);
   const { db, statements } = serverOf({});
-  const { config } = configOver(db, { usage });
+  const { config } = configOver(db, { usage, routes: offered });
   const { attempts } = createStoryPlayServices(config);
   const refused: unknown = await config.usage
     .financeTransaction(db, (tx, financeLock) =>
@@ -95,6 +95,13 @@ it('SP-36: a payer Usage does not know is writing_unavailable', async () => {
     usage.answer('lockPayer', denied('payer_missing'));
   });
   assert.match(JSON.stringify(refused), /writing_unavailable/);
+});
+
+it('SP-36: without a payer the answer is writing_unavailable, also where no writer route is configured', async () => {
+  const refused = await refusalWhen((usage) => {
+    usage.answer('lockPayer', denied('payer_missing'));
+  }, {});
+  assert.deepEqual(refused, new Refused({ refused: 'writing_unavailable' }));
 });
 
 it('SP-36: a freeze is writing_paused, an allowance used up says so, and a platform limit is writing_unavailable', async () => {
