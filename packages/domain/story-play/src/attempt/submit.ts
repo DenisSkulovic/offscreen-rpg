@@ -10,8 +10,8 @@ import { storyAttempt } from '../db/tables/progression.js';
 import {
   libraryProblems,
   unstorableText,
-  type NextPolicy,
 } from '../publication/proposal-problems.js';
+import type { NextPolicy } from '../publication/next-input.js';
 import { readProposalTexts } from '../publication/sealed-texts.js';
 import {
   checkProposal,

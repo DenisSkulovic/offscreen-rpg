@@ -11,10 +11,14 @@ type Refused = Extract<ToolOutcome, { kind: 'recoverable' }>;
 export function refuseEach(
   ports: Pick<TurnPorts, 'callRefused'>,
   calls: readonly ProposedCall[],
-  first: number,
-  code: 'submission-not-alone' | 'too-many-calls' | 'tool-limit',
-  detail?: string,
+  refusal: Readonly<{
+    /** The ordinal of the first call. */
+    first: number;
+    code: 'submission-not-alone' | 'too-many-calls' | 'tool-limit';
+    detail?: string | undefined;
+  }>,
 ): Refused[] {
+  const { first, code, detail } = refusal;
   return calls.map((call, i) => {
     try {
       ports.callRefused?.({

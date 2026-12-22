@@ -228,14 +228,17 @@ class Turn {
         ? tooManyCalls(calls.length, this.admission.limits.maxCallsPerStep)
         : attemptsExceeded(calls.length, this.budget.attemptsLeft(final));
     const first = this.budget.toolAttempts;
-    return refuseEach(this.ports, calls, first, code, detail);
+    return refuseEach(this.ports, calls, { first, code, detail });
   }
 
   private async reserveAndRun(calls: readonly ProposedCall[]): Promise<Ran> {
     const first = this.budget.reserve(calls.length);
     if (this.mixed(calls)) {
       this.effects.skip(first, calls.length);
-      return refuseEach(this.ports, calls, first, 'submission-not-alone');
+      return refuseEach(this.ports, calls, {
+        first,
+        code: 'submission-not-alone',
+      });
     }
     return runCalls(
       {
