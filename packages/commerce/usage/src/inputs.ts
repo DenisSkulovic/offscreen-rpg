@@ -232,6 +232,8 @@ export const outcome = z.discriminatedUnion('kind', [
     measurements: measurements.optional(),
     /** The prices the caller used to rate the cost. */
     priceList: measurements.optional(),
+    /** The provider named identities that contradict each other: the attempt keeps none. */
+    contradictoryEffect: z.literal(true).optional(),
   }),
   z.strictObject({
     kind: z.literal('not_charged'),

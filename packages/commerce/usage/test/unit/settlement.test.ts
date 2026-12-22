@@ -266,7 +266,7 @@ test('USG-22 contradicting identities leave the attempt with none and nothing to
     {
       ...charged({ basis: 'estimated', effectId: null }),
       contradictoryEffect: true,
-    } as Outcome,
+    },
   );
   assert.equal(setTo(booked(statements), 'effect_id'), null);
   assert.equal(setTo(booked(statements), 'reconcile_after'), null);
