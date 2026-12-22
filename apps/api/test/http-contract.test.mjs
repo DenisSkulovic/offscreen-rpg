@@ -506,6 +506,43 @@ for (const tls of [false, true]) {
   );
 }
 
+test(
+  'API-58 requests pipelined on one connection before the drain are all answered, and one sent during it does no harm',
+  { timeout: 10_000 },
+  async (t) => {
+    const { database, auth } = testAuth();
+    let lookups = 0;
+    let release;
+    const released = new Promise((resolve) => (release = resolve));
+    auth.api.getSession = async () => {
+      lookups += 1;
+      await released;
+      return { user: USER, session: { id: 's-1' } };
+    };
+    const app = await createApp(database, auth, ORIGIN);
+    await app.listen(0, '127.0.0.1');
+    const server = app.getHttpServer();
+    const connection = await rawConnection(server.address().port, false);
+    t.after(() => {
+      connection.destroy();
+      server.closeAllConnections();
+    });
+    connection.send('/api/me');
+    connection.send('/api/me');
+    await eventually(() => lookups === 2);
+    const draining = shutDownGracefully(app, 2_000);
+    await eventually(() => !server.listening);
+    // Answered synchronously by the router, before any later request listener runs.
+    const late = new Promise((resolve) => server.once('request', resolve));
+    connection.send('/api/nope');
+    await late;
+    release();
+    assert.equal(await draining, 'drained');
+    await connection.closed;
+    assert.equal(connection.received().match(/HTTP\/1\.1 200 /gu)?.length, 2);
+  },
+);
+
 test("API-66 API-45 a stream refused at Story Play's stream limit is a 429 with Retry-After", async () => {
   await withApi(
     async ({ call, signedIn }) => {
