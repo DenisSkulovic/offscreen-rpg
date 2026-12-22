@@ -26,7 +26,7 @@ import {
 } from '../fixtures/provisional.js';
 import { must } from '../fixtures/must.js';
 import { assertReconciled } from '../fixtures/reconcile.js';
-import { fundedAccount, show } from '../fixtures/usage.js';
+import { fundedAccount, setPlatformLimit, show } from '../fixtures/usage.js';
 
 let t: TestDatabase;
 before(async () => {
@@ -186,7 +186,7 @@ test('USG-4 setLimit names a limit by mode, payer, scope, window and duration, c
   await assertReconciled(t.admin);
 });
 
-test('USG-61 retireLimit retires an optional limit, refuses a mandatory one, and setting it again keeps its identity and its current window', async () => {
+test('USG-61 retireLimit retires any limit, the allowance and a platform cap included, and setting it again keeps its identity and its current window', async () => {
   operation(entries.administration, 'retireLimit');
   const { accountId } = await fundedAccount(t, { account: 100_000n });
   const sourceLimit = {
@@ -253,25 +253,25 @@ test('USG-61 retireLimit retires an optional limit, refuses a mandatory one, and
     ),
     1,
   );
-  // A mandatory limit cannot be retired.
-  assert.deepEqual(
-    await retireScoped(t.owner, {
-      accountId,
-      window: 'lifetime',
-      amountMicrousd: 100_000n,
+  // The platform's cap can go, and so can the allowance: then there is none to spend.
+  for (const [owner, window, amountMicrousd] of [
+    [null, 'day', 1n],
+    [accountId, 'lifetime', 100_000n],
+  ] as const) {
+    const retired = await retireScoped(t.owner, {
+      accountId: owner,
+      window,
+      amountMicrousd,
       expectedVersion: 1,
-    }),
-    { status: 'denied', reason: 'limit_mandatory' },
-  );
-  assert.deepEqual(
-    await retireScoped(t.owner, {
-      accountId: null,
-      window: 'day',
-      amountMicrousd: 1n,
-      expectedVersion: 1,
-    }),
-    { status: 'denied', reason: 'limit_mandatory' },
-  );
+    });
+    assert.deepEqual(retired, { status: 'retired', version: 2 });
+  }
+  assert.deepEqual(await open(t.db, opening(accountId, [alloc(ROUTE, 1n)])), {
+    status: 'denied',
+    reason: 'account_limit_exceeded',
+  });
+  // Other tests of this file share the platform's limits.
+  await setPlatformLimit(t, 'scripted', 'day', 1_000_000_000n);
   await assertReconciled(t.admin);
 });
 

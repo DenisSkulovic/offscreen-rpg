@@ -90,11 +90,11 @@ test('USG-1 lockPayer returns the enabled account and refuses a missing or disab
   });
 });
 
-test('USG-2 createAccount creates one disabled account per user; setAccountEnabled refuses a missing account', async () => {
+test('USG-2 createAccount creates one enabled account per user; setAccountEnabled refuses a missing account', async () => {
   const userId = `user-${randomUUID()}`;
   const first = await run(t.db, (tx, fin) => createAccount(tx, fin, userId));
   assert.equal(first.status, 'account');
-  assert.equal((first as { enabled: boolean }).enabled, false);
+  assert.equal((first as { enabled: boolean }).enabled, true);
   const again = await run(t.db, (tx, fin) => createAccount(tx, fin, userId));
   assert.deepEqual(again, first);
   const { rows } = await t.admin.query<{ n: number }>(
@@ -308,14 +308,11 @@ test('USG-8 lowering a limit refuses new operations but not the work of an open 
   );
 });
 
-test('USG-10 opening refuses a missing required limit and a cap that does not fit, writing nothing', async () => {
+test('USG-10 opening refuses an account without an allowance and a cap that does not fit, writing nothing', async () => {
   const userId = `user-${randomUUID()}`;
   const created = await run(t.db, (tx, fin) => createAccount(tx, fin, userId));
   assert.ok(created.status === 'account');
   const { accountId } = created;
-  await run(t.db, (tx, fin) =>
-    setAccountEnabled(tx, fin, { accountId, enabled: true }),
-  );
   const count = async () =>
     must(
       (
@@ -327,7 +324,7 @@ test('USG-10 opening refuses a missing required limit and a cap that does not fi
     ).n;
   assert.deepEqual(await open(accountId, 1n), {
     status: 'denied',
-    reason: 'limit_missing',
+    reason: 'account_limit_exceeded',
   });
   await run(t.owner, (tx, fin) =>
     setLimit(tx, fin, {

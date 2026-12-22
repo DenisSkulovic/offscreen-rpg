@@ -1,25 +1,25 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, afterEach, before, test } from 'node:test';
+import { createAccount, setLimit } from '../../src/account-administration.js';
 import {
   authorizeAttempt,
-  closeOperation,
+  bindExecution,
   financeTransaction,
   openOperation,
-  settleAttempt,
 } from '../../src/composition/index.js';
 import { assertReconciled } from '../fixtures/reconcile.js';
 import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
 import {
   defaultAllocations,
   fundedAccount,
-  openBound,
   reserved,
   run,
+  show,
   tomorrow,
 } from '../fixtures/usage.js';
 
-// A database of its own: USG-50 restricts every live operation, whatever the account.
+// A database of its own: it has no platform limit until a test sets one.
 let t: TestDatabase;
 before(async () => {
   t = await createTestDatabase();
@@ -43,73 +43,65 @@ const openLive = (accountId: string) =>
       storyId: null,
     }),
   );
-const authorize = (attemptId: string) =>
-  financeTransaction(t.db, (tx, fin) =>
-    authorizeAttempt(tx, fin, { attemptId, execution: 'exec-1' }),
-  );
-const busy = {
-  status: 'committed',
-  value: { status: 'denied', reason: 'live_busy' },
-};
 
-test('USG-50 live spending runs one operation and one unsettled authorized call at a time; scripted does not', async () => {
-  const live = await fundedAccount(t, { mode: 'live' });
-  const other = await fundedAccount(t, { mode: 'live' });
-  const operationId = await openBound(t.db, live.accountId, { mode: 'live' });
-  assert.deepEqual(await openLive(other.accountId), busy);
-
-  const first = await reserved(t.db, operationId, 10n);
-  const second = await reserved(t.db, operationId, 10n);
-  assert.equal(
-    (
-      await run(t.db, (tx, fin) =>
-        authorizeAttempt(tx, fin, { attemptId: first, execution: 'exec-1' }),
-      )
-    ).status,
-    'authorized',
-  );
-  assert.deepEqual(await authorize(second), busy);
-  await run(t.db, (tx, fin) =>
-    settleAttempt(tx, fin, { attemptId: first, outcome: { kind: 'unknown' } }),
-  );
-  assert.deepEqual(await authorize(second), busy);
-  await run(t.db, (tx, fin) =>
-    settleAttempt(tx, fin, {
-      attemptId: first,
-      outcome: { kind: 'not_charged', effectId: `gen-${randomUUID()}` },
+test('USG-2 USG-10 a new account with an allowance and no platform limit can spend live', async () => {
+  const userId = `user-${randomUUID()}`;
+  const account = await run(t.db, (tx, fin) => createAccount(tx, fin, userId));
+  assert.ok(account.status === 'account');
+  const { accountId } = account;
+  await run(t.owner, (tx, fin) =>
+    setLimit(tx, fin, {
+      changeId: randomUUID(),
+      mode: 'live',
+      accountId,
+      window: 'lifetime',
+      amountMicrousd: 100n,
+      expectedVersion: null,
+      operatorId: 'operator',
+      reason: 'test',
     }),
   );
-  assert.deepEqual(await authorize(second), {
-    status: 'committed',
-    value: { status: 'authorized' },
+  const opened = await openLive(accountId);
+  assert.ok(opened.status === 'committed');
+  assert.equal(opened.value.status, 'opened');
+});
+
+test('USG-43 concurrent live operations of one account never exceed its allowance, and every one that fits is admitted', async () => {
+  const { accountId } = await fundedAccount(t, {
+    mode: 'live',
+    account: 300n,
   });
-  await run(t.db, (tx, fin) =>
-    settleAttempt(tx, fin, {
-      attemptId: second,
-      outcome: {
-        kind: 'charged',
-        costUsd: '0.00001',
-        effectId: `gen-${randomUUID()}`,
-      },
-    }),
+  const results = await Promise.all(
+    Array.from({ length: 6 }, () => openLive(accountId)),
   );
-  await run(t.db, (tx, fin) =>
-    closeOperation(tx, fin, {
-      operationId,
-      execution: 'exec-1',
-      outcome: 'delivered',
-    }),
+  const answers = results.map((r) => {
+    assert.ok(r.status === 'committed', show(r));
+    return r.value.status === 'denied' ? r.value.reason : r.value.status;
+  });
+  assert.deepEqual(answers.sort(), [
+    'account_limit_exceeded',
+    'account_limit_exceeded',
+    'account_limit_exceeded',
+    'opened',
+    'opened',
+    'opened',
+  ]);
+  const opened = results.flatMap((r) =>
+    r.status === 'committed' && r.value.status === 'opened'
+      ? [r.value.operationId]
+      : [],
   );
-  assert.equal((await openLive(other.accountId)).status, 'committed');
-
-  const scripted = await fundedAccount(t);
-  const a = await openBound(t.db, scripted.accountId);
-  const b = await openBound(t.db, scripted.accountId);
-  for (const op of [a, b]) {
-    const attemptId = await reserved(t.db, op, 10n);
-    assert.deepEqual(await authorize(attemptId), {
-      status: 'committed',
-      value: { status: 'authorized' },
-    });
+  // Each admitted operation may have its own call sent at the same time.
+  for (const operationId of opened) {
+    await run(t.db, (tx, fin) =>
+      bindExecution(tx, fin, { operationId, execution: 'exec-1' }),
+    );
+    const attemptId = await reserved(t.db, operationId, 100n);
+    assert.deepEqual(
+      await run(t.db, (tx, fin) =>
+        authorizeAttempt(tx, fin, { attemptId, execution: 'exec-1' }),
+      ),
+      { status: 'authorized' },
+    );
   }
 });
