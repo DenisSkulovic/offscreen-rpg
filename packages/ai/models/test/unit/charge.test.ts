@@ -40,13 +40,22 @@ test('MOD-42: a stated cost within the reservation is the reported cost', () => 
   });
 });
 
-test('MOD-42: a zero, unreadable or excessive cost is rated from the tokens', () => {
-  for (const cost of ['0', '-1', 'abc', '0.0011', undefined]) {
+test('MOD-42: a zero, unreadable or absent cost is rated from the tokens', () => {
+  for (const cost of ['0', '-1', 'abc', undefined]) {
     assert.deepEqual(charge({ cost, usage }), {
       costUsd: rated,
       basis: 'estimated',
+      ratedUsd: rated,
     });
   }
+});
+
+test('MOD-42: a stated cost above the reservation costs the whole reservation', () => {
+  assert.deepEqual(charge({ cost: '0.0011', usage }), {
+    costUsd: '0.001000000000',
+    basis: 'estimated',
+    ratedUsd: rated,
+  });
 });
 
 test('MOD-42: a zero cost is taken when the prices are zero', () => {
@@ -82,5 +91,6 @@ test('MOD-42: an estimate is never above the reservation', () => {
   assert.deepEqual(charge({ usage: { input: 0, output: 1_000_000 } }), {
     costUsd: '0.001000000000',
     basis: 'estimated',
+    ratedUsd: '0.600000000000',
   });
 });
