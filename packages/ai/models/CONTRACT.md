@@ -59,7 +59,7 @@ Turn one admitted generation step into either a validated result or a truthful a
 
 **Public surface.** The declared exports of `package.json`; a runtime name not listed here is not exported.
 
-- **MOD-33** `@offscreen/models/execution` exports at runtime exactly `TransportRefused`, `chargeOf`, `createLiveExchangeReceipt`, `createPreviewHandoff`, `createStepInvoker`, `createTransport`, `readCharge`, `runtimeObservationAuthentic`, `stepOperation` and `usdDecimalLexemesEqual`.
+- **MOD-33** `@offscreen/models/execution` exports at runtime exactly `TransportRefused`, `chargeOf`, `createStepInvoker`, `createTransport`, `openRouterRouting`, `quoteMicrousd` and `readCharge`. A step invoker offers exactly `prepareWire` and `invoke`: there is no way to send a step whose result is not validated.
 - **MOD-34** `@offscreen/models/package.json` exposes the package manifest.
 
 ## Invariants
