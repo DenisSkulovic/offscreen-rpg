@@ -1,0 +1,615 @@
+// What Usage promises its consumers (USG-72). The same cases run against the fake as unit tests and
+// against the real Usage as integration tests, so the fake cannot drift from it.
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { describe, it } from 'node:test';
+import type { Db, Tx } from '@offscreen/db';
+import type {
+  FinanceLock,
+  Outcome,
+  UsageOperations,
+} from '../../src/composition/index.js';
+
+/** One Usage to hold to the contract. */
+export interface ContractSubject {
+  readonly db: Db;
+  readonly usage: UsageOperations;
+  /** A new account that may spend what these cases ask for. */
+  payer(): Promise<{ readonly userId: string; readonly accountId: string }>;
+  setFrozen(accountId: string, frozen: boolean): Promise<void>;
+}
+
+const ROUTE = { source: 'llm', provider: 'openrouter', item: 'model-a' };
+const IMAGE = { source: 'image', provider: 'fal', item: 'image-a' };
+const EXECUTION = 'exec-1';
+const FUTURE = '2100-01-01T00:00:00.000Z';
+const denied = (reason: string) => ({ status: 'denied', reason });
+
+interface Opening {
+  readonly maxAttempts?: number;
+  readonly taskKey?: string;
+  readonly bound?: boolean;
+}
+
+/** The calls of one operation of 1,000 micro-USD for text and 500 for images. */
+class Case {
+  readonly accountId: string;
+  constructor(
+    readonly subject: ContractSubject,
+    readonly payer: { readonly userId: string; readonly accountId: string },
+  ) {
+    this.accountId = payer.accountId;
+  }
+
+  async run<T>(body: (tx: Tx, fin: FinanceLock) => Promise<T>): Promise<T> {
+    const { usage, db } = this.subject;
+    const result = await usage.financeTransaction(db, body);
+    if (result.status !== 'committed') {
+      assert.fail(`the transaction was not committed: ${result.status}`);
+    }
+    return result.value;
+  }
+
+  open({ maxAttempts = 3, taskKey = randomUUID() }: Opening = {}) {
+    return this.run((tx, fin) =>
+      this.subject.usage.openOperation(tx, fin, {
+        taskKey,
+        mode: 'scripted',
+        accountId: this.accountId,
+        allocations: [
+          { ...ROUTE, maxMicrousd: 1_000n },
+          { ...IMAGE, maxMicrousd: 500n },
+        ],
+        maxAttempts,
+        deadline: FUTURE,
+        actorId: 'actor',
+        purpose: 'purpose',
+        storyId: 'story-1',
+      }),
+    );
+  }
+
+  bind(operationId: string, execution = EXECUTION) {
+    return this.run((tx, fin) =>
+      this.subject.usage.bindExecution(tx, fin, { operationId, execution }),
+    );
+  }
+
+  /** The id of a new operation, bound unless the case says otherwise. */
+  async opened(opening: Opening = {}): Promise<string> {
+    const answer = await this.open(opening);
+    if (answer.status !== 'opened') {
+      assert.fail(`the operation was not opened: ${answer.status}`);
+    }
+    if (opening.bound !== false) {
+      assert.deepEqual(await this.bind(answer.operationId), {
+        status: 'bound',
+      });
+    }
+    return answer.operationId;
+  }
+
+  reserve(
+    operationId: string,
+    attemptKey: string,
+    over: {
+      readonly amountMicrousd?: bigint;
+      readonly item?: string;
+      readonly execution?: string;
+      readonly expect?: 'existing';
+    } = {},
+  ) {
+    return this.run((tx, fin) =>
+      this.subject.usage.reserveAttempt(tx, fin, {
+        operationId,
+        execution: EXECUTION,
+        attemptKey,
+        ...ROUTE,
+        amountMicrousd: 100n,
+        ...over,
+      }),
+    );
+  }
+
+  async reserved(
+    operationId: string,
+    attemptKey: string,
+    amountMicrousd = 100n,
+  ): Promise<string> {
+    const answer = await this.reserve(operationId, attemptKey, {
+      amountMicrousd,
+    });
+    if (answer.status !== 'reserved') {
+      assert.fail(`the attempt was not reserved: ${answer.status}`);
+    }
+    return answer.attemptId;
+  }
+
+  authorize(attemptId: string, execution = EXECUTION) {
+    return this.run((tx, fin) =>
+      this.subject.usage.authorizeAttempt(tx, fin, { attemptId, execution }),
+    );
+  }
+
+  async authorized(operationId: string, attemptKey: string): Promise<string> {
+    const attemptId = await this.reserved(operationId, attemptKey);
+    assert.deepEqual(await this.authorize(attemptId), { status: 'authorized' });
+    return attemptId;
+  }
+
+  release(attemptId: string, notSent?: true) {
+    return this.run((tx, fin) =>
+      this.subject.usage.releaseAttempt(tx, fin, {
+        attemptId,
+        execution: EXECUTION,
+        ...(notSent !== undefined && { notSent }),
+      }),
+    );
+  }
+
+  settle(attemptId: string, outcome: Outcome) {
+    return this.run((tx, fin) =>
+      this.subject.usage.settleAttempt(tx, fin, { attemptId, outcome }),
+    );
+  }
+
+  close(
+    operationId: string,
+    outcome: 'delivered' | 'failed',
+    execution: string | null = EXECUTION,
+  ) {
+    return this.run((tx, fin) =>
+      this.subject.usage.closeOperation(tx, fin, {
+        operationId,
+        execution,
+        outcome,
+      }),
+    );
+  }
+
+  clearanceOf(operationId: string, attemptKey: string, binding = EXECUTION) {
+    return this.run((tx, fin) =>
+      this.subject.usage.attemptClearance(tx, fin, {
+        operationId,
+        attemptKey,
+        binding,
+      }),
+    );
+  }
+
+  deliverability(operationId: string) {
+    return this.run((tx, fin) =>
+      this.subject.usage.deliverability(tx, fin, { operationId }),
+    );
+  }
+
+  read(operationId: string) {
+    return this.subject.usage.readOperation(this.subject.db, { operationId });
+  }
+}
+
+/** A cost the provider reported, with its identity. */
+const charged = (
+  costUsd: string,
+  effectId: string | null,
+  over: {
+    readonly basis?: 'estimated';
+    readonly contradictoryEffect?: true;
+  } = {},
+): Outcome => ({ kind: 'charged', costUsd, effectId, ...over });
+
+export function usageContract(provide: () => ContractSubject): void {
+  const start = async () => {
+    const subject = provide();
+    return new Case(subject, await subject.payer());
+  };
+
+  describe('opening and binding', () => {
+    it('USG-1 USG-72 a payer is found by its user, and an unknown one is refused', async () => {
+      const c = await start();
+      const { usage } = c.subject;
+      assert.deepEqual(
+        await c.run((tx, fin) => usage.lockPayer(tx, fin, c.payer.userId)),
+        { status: 'payer', accountId: c.accountId },
+      );
+      assert.deepEqual(
+        await c.run((tx, fin) => usage.lockPayer(tx, fin, randomUUID())),
+        denied('payer_missing'),
+      );
+    });
+
+    it('USG-11 USG-72 a task opens one operation: the same request finds it, another one conflicts', async () => {
+      const c = await start();
+      const taskKey = randomUUID();
+      const operationId = await c.opened({ taskKey });
+      assert.deepEqual(await c.open({ taskKey }), {
+        status: 'existing',
+        operationId,
+      });
+      assert.deepEqual(await c.open({ taskKey, maxAttempts: 4 }), {
+        status: 'conflict',
+      });
+    });
+
+    it('USG-13 USG-46 USG-72 an unknown payer and an input out of bounds open nothing', async () => {
+      const c = await start();
+      const unknown = new Case(c.subject, {
+        userId: 'nobody',
+        accountId: randomUUID(),
+      });
+      assert.deepEqual(await unknown.open(), denied('payer_missing'));
+      assert.deepEqual(
+        await c.open({ maxAttempts: 0 }),
+        denied('invalid_input'),
+      );
+    });
+
+    it('USG-14 USG-72 an operation is bound to one execution, once', async () => {
+      const c = await start();
+      const operationId = await c.opened();
+      assert.deepEqual(await c.bind(operationId), { status: 'bound' });
+      assert.deepEqual(await c.bind(operationId, 'other'), {
+        status: 'conflict',
+      });
+      assert.deepEqual(await c.bind(randomUUID()), denied('operation_missing'));
+    });
+  });
+
+  describe('reserving, authorizing and releasing', () => {
+    it('USG-16 USG-18 USG-57 USG-72 a key reserves once: the same facts find it, others conflict or do not match', async () => {
+      const c = await start();
+      const operationId = await c.opened();
+      const attemptId = await c.reserved(operationId, 'k1');
+      const existing = { status: 'existing', attemptId };
+      const expect = 'existing' as const;
+      const amountMicrousd = 101n;
+      assert.deepEqual(await c.reserve(operationId, 'k1'), existing);
+      assert.deepEqual(await c.reserve(operationId, 'k1', { amountMicrousd }), {
+        status: 'conflict',
+      });
+      assert.deepEqual(
+        await c.reserve(operationId, 'k1', { expect }),
+        existing,
+      );
+      for (const [key, over] of [
+        ['k1', { expect, amountMicrousd }],
+        ['k2', { expect }],
+      ] as const) {
+        assert.deepEqual(
+          await c.reserve(operationId, key, over),
+          denied('reservation_mismatch'),
+        );
+      }
+    });
+
+    it('USG-15 USG-16 USG-17 USG-72 a reservation is refused by its route, execution, remainder and number of attempts', async () => {
+      const c = await start();
+      const operationId = await c.opened({ maxAttempts: 2 });
+      const refused = async (
+        reason: string,
+        over: Parameters<Case['reserve']>[2],
+      ) => {
+        assert.deepEqual(
+          await c.reserve(operationId, 'refused', over),
+          denied(reason),
+        );
+      };
+      await refused('route_mismatch', { item: 'model-b' });
+      await refused('execution_mismatch', { execution: 'other' });
+      await refused('envelope_exceeded', { amountMicrousd: 1_001n });
+      await c.reserved(operationId, 'k1', 900n);
+      await refused('envelope_exceeded', { amountMicrousd: 101n });
+      await c.reserved(operationId, 'k2', 100n);
+      await refused('attempts_exhausted', { amountMicrousd: 0n });
+      const unbound = await c.opened({ bound: false });
+      assert.deepEqual(
+        await c.reserve(unbound, 'k1'),
+        denied('execution_mismatch'),
+      );
+      assert.deepEqual(
+        await c.reserve(randomUUID(), 'k1'),
+        denied('operation_missing'),
+      );
+    });
+
+    it('USG-19 USG-20 USG-72 one call is authorized, once, by the bound execution, and not after the closure', async () => {
+      const c = await start();
+      const operationId = await c.opened();
+      const attemptId = await c.reserved(operationId, 'k1');
+      assert.deepEqual(
+        await c.authorize(attemptId, 'other'),
+        denied('execution_mismatch'),
+      );
+      assert.deepEqual(await c.authorize(attemptId), { status: 'authorized' });
+      assert.deepEqual(await c.authorize(attemptId), {
+        status: 'not_reserved',
+      });
+      assert.deepEqual(
+        await c.authorize(randomUUID()),
+        denied('attempt_missing'),
+      );
+      await c.close(operationId, 'failed');
+      assert.deepEqual(
+        await c.reserve(operationId, 'k2'),
+        denied('operation_closed'),
+      );
+    });
+
+    it('USG-21 USG-72 an authorized attempt is released only as not sent and only before any report', async () => {
+      const c = await start();
+      const operationId = await c.opened();
+      const reserved = await c.reserved(operationId, 'k1');
+      assert.deepEqual(await c.release(reserved), { status: 'released' });
+      assert.deepEqual(await c.release(reserved), { status: 'not_reserved' });
+      const unsent = await c.authorized(operationId, 'k2');
+      assert.deepEqual(await c.release(unsent), { status: 'not_reserved' });
+      assert.deepEqual(await c.release(unsent, true), { status: 'released' });
+      const sent = await c.authorized(operationId, 'k3');
+      await c.settle(sent, { kind: 'unknown' });
+      assert.deepEqual(await c.release(sent, true), { status: 'not_reserved' });
+      assert.equal((await c.read(operationId))?.reservedMicrousd, 100n);
+    });
+
+    it('USG-70 USG-72 a freeze refuses opening, reserving and authorizing, and nothing that ends spending', async () => {
+      const c = await start();
+      const operationId = await c.opened();
+      const reserved = await c.reserved(operationId, 'k1');
+      const authorized = await c.authorized(operationId, 'k2');
+      await c.subject.setFrozen(c.accountId, true);
+      assert.deepEqual(await c.open(), denied('frozen'));
+      assert.deepEqual(await c.reserve(operationId, 'k3'), denied('frozen'));
+      assert.deepEqual(await c.authorize(reserved), denied('frozen'));
+      assert.deepEqual(await c.reserve(operationId, 'k1'), {
+        status: 'existing',
+        attemptId: reserved,
+      });
+      assert.deepEqual(await c.release(reserved), { status: 'released' });
+      assert.deepEqual(await c.settle(authorized, charged('0.00005', null)), {
+        status: 'settled',
+        flags: [],
+      });
+      assert.deepEqual(await c.close(operationId, 'failed'), {
+        status: 'closed',
+      });
+      await c.subject.setFrozen(c.accountId, false);
+      assert.equal((await c.open()).status, 'opened');
+    });
+  });
+
+  describe('settling', () => {
+    it('USG-22 USG-25 USG-35 USG-72 a charge is booked exactly, and one above the reservation is flagged', async () => {
+      const c = await start();
+      const operationId = await c.opened();
+      const effect = randomUUID();
+      const first = await c.authorized(operationId, 'k1');
+      assert.deepEqual(await c.settle(first, charged('0.0000501', effect)), {
+        status: 'settled',
+        flags: [],
+      });
+      const second = await c.authorized(operationId, 'k2');
+      assert.deepEqual(await c.settle(second, charged('0.0002', null)), {
+        status: 'settled',
+        flags: ['overrun'],
+      });
+      const view = await c.read(operationId);
+      assert.ok(view);
+      assert.deepEqual(
+        {
+          usd: view.settledUsd,
+          settled: view.settledMicrousd,
+          reserved: view.reservedMicrousd,
+          unreserved: view.unreservedMicrousd,
+          held: view.heldMicrousd,
+          attempts: view.attempts.map((a) => [
+            a.attemptKey,
+            a.state,
+            a.costUsd,
+            a.costMicrousd,
+            a.effectId,
+            a.settledBy,
+            a.flags,
+          ]),
+        },
+        {
+          usd: '0.0002501',
+          settled: 251n,
+          reserved: 0n,
+          unreserved: 1_249n,
+          held: 1_249n,
+          attempts: [
+            ['k1', 'settled', '0.0000501', 51n, effect, 'runtime', []],
+            ['k2', 'settled', '0.0002', 200n, null, 'runtime', ['overrun']],
+          ],
+        },
+      );
+    });
+
+    it('USG-24 USG-72 an unknown outcome holds the reservation, flagged, until a known one resolves it', async () => {
+      const c = await start();
+      const operationId = await c.opened();
+      const attemptId = await c.authorized(operationId, 'k1');
+      const effect = randomUUID();
+      assert.deepEqual(
+        await c.settle(attemptId, { kind: 'unknown', effectId: effect }),
+        { status: 'held', flags: ['unknown_outcome'] },
+      );
+      assert.deepEqual(await c.clearanceOf(operationId, 'k1'), {
+        status: 'flagged',
+        attemptId,
+        state: 'authorized',
+        amountMicrousd: 100n,
+        settlement: null,
+      });
+      assert.deepEqual(await c.settle(attemptId, charged('0.0001', null)), {
+        status: 'settled',
+        flags: [],
+      });
+      assert.deepEqual(await c.clearanceOf(operationId, 'k1'), {
+        status: 'clear',
+        attemptId,
+        state: 'settled',
+        amountMicrousd: 100n,
+        settlement: { costMicrousd: 100n, effectId: effect },
+      });
+    });
+
+    it('USG-23 USG-28 USG-72 only an authorized attempt settles, and one not charged needs the identity', async () => {
+      const c = await start();
+      const operationId = await c.opened();
+      const attemptId = await c.reserved(operationId, 'k1');
+      assert.deepEqual(
+        await c.settle(attemptId, charged('0', null)),
+        denied('not_authorized'),
+      );
+      assert.deepEqual(
+        await c.settle(randomUUID(), charged('0', null)),
+        denied('attempt_missing'),
+      );
+      await c.authorize(attemptId);
+      assert.deepEqual(
+        await c.settle(attemptId, { kind: 'not_charged', effectId: null }),
+        denied('evidence_required'),
+      );
+      assert.deepEqual(
+        await c.settle(attemptId, {
+          kind: 'not_charged',
+          effectId: randomUUID(),
+        }),
+        { status: 'settled', flags: [] },
+      );
+      assert.equal((await c.read(operationId))?.settledUsd, '0');
+    });
+
+    it('USG-26 USG-27 USG-72 a settled cost is kept: another report is flagged unless one of them is an estimate', async () => {
+      const c = await start();
+      const operationId = await c.opened();
+      const effect = randomUUID();
+      const reported = await c.authorized(operationId, 'k1');
+      await c.settle(reported, charged('0.0001', effect));
+      const kept = { status: 'settled', flags: [] };
+      assert.deepEqual(
+        await c.settle(reported, charged('0.00010', effect)),
+        kept,
+      );
+      assert.deepEqual(
+        await c.settle(
+          reported,
+          charged('0.00002', effect, { basis: 'estimated' }),
+        ),
+        kept,
+      );
+      assert.deepEqual(await c.settle(reported, charged('0.00002', effect)), {
+        status: 'settled',
+        flags: ['amount_conflict'],
+      });
+      const estimated = await c.authorized(operationId, 'k2');
+      await c.settle(
+        estimated,
+        charged('0.0001', effect, { basis: 'estimated' }),
+      );
+      const own = randomUUID();
+      assert.deepEqual(
+        await c.settle(estimated, charged('0.00003', own)),
+        kept,
+      );
+      const attempts = (await c.read(operationId))?.attempts;
+      assert.deepEqual(
+        attempts?.map((a) => [a.costUsd, a.effectId]),
+        [
+          ['0.0001', effect],
+          ['0.0001', own],
+        ],
+      );
+    });
+  });
+
+  describe('closing and reading', () => {
+    it('USG-33 USG-58 USG-72 an operation closes once under its execution, releasing what was only reserved', async () => {
+      const c = await start();
+      const operationId = await c.opened();
+      await c.reserved(operationId, 'k1');
+      await c.authorized(operationId, 'k2');
+      assert.deepEqual(await c.deliverability(operationId), {
+        status: 'blocked',
+        reasons: ['attempt_reserved', 'attempt_authorized'],
+      });
+      assert.deepEqual(
+        await c.close(operationId, 'failed', null),
+        denied('execution_mismatch'),
+      );
+      assert.deepEqual(await c.close(operationId, 'failed'), {
+        status: 'closed',
+      });
+      assert.deepEqual(await c.close(operationId, 'failed'), {
+        status: 'closed',
+      });
+      assert.deepEqual(await c.close(operationId, 'delivered'), {
+        status: 'conflict',
+      });
+      const view = await c.read(operationId);
+      assert.deepEqual(
+        view?.attempts.map((a) => a.state),
+        ['released', 'authorized'],
+      );
+      assert.deepEqual(
+        [view.outcome, view.unreservedMicrousd, view.heldMicrousd],
+        ['failed', 0n, 100n],
+      );
+      assert.deepEqual(await c.deliverability(operationId), {
+        status: 'closed',
+      });
+    });
+
+    it('USG-56 USG-58 USG-72 what is not there is absent, and an operation with nothing open is clear', async () => {
+      const c = await start();
+      const operationId = await c.opened();
+      assert.deepEqual(await c.deliverability(operationId), {
+        status: 'clear',
+      });
+      assert.deepEqual(await c.deliverability(randomUUID()), {
+        status: 'absent',
+      });
+      await c.reserved(operationId, 'k1');
+      for (const [key, binding] of [
+        ['k1', 'other'],
+        ['k2', EXECUTION],
+      ] as const) {
+        assert.deepEqual(await c.clearanceOf(operationId, key, binding), {
+          status: 'absent',
+        });
+      }
+      assert.equal(await c.read(randomUUID()), undefined);
+    });
+
+    it('USG-44 USG-72 a body that throws leaves nothing, and its error reaches the caller', async () => {
+      const c = await start();
+      const operationId = await c.opened();
+      const error = new Error('the caller failed');
+      const { usage, db } = c.subject;
+      await assert.rejects(
+        usage.financeTransaction(db, async (tx, fin) => {
+          await usage.reserveAttempt(tx, fin, {
+            operationId,
+            execution: EXECUTION,
+            attemptKey: 'k1',
+            ...ROUTE,
+            amountMicrousd: 100n,
+          });
+          throw error;
+        }),
+        (thrown) => thrown === error,
+      );
+      assert.deepEqual((await c.read(operationId))?.attempts, []);
+    });
+
+    it('USG-45 USG-72 an operation called outside its transaction throws', async () => {
+      const c = await start();
+      const { usage } = c.subject;
+      const handles = await c.run((tx, fin) => Promise.resolve({ tx, fin }));
+      await assert.rejects(
+        usage.lockPayer(handles.tx, handles.fin, c.payer.userId),
+        /outside its financeTransaction/,
+      );
+    });
+  });
+}

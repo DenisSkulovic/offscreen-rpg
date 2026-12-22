@@ -29,7 +29,7 @@ test('USG-53 the administration entry exposes exactly the thirteen runtime names
   ]);
 });
 
-test('USG-54 the composition entry exposes exactly the fourteen runtime names', () => {
+test('USG-54 the composition entry exposes exactly the fifteen runtime names', () => {
   assert.deepEqual(names('@offscreen/usage/composition'), [
     'attemptClearance',
     'authorizeAttempt',
@@ -45,6 +45,7 @@ test('USG-54 the composition entry exposes exactly the fourteen runtime names', 
     'releaseAttempt',
     'reserveAttempt',
     'settleAttempt',
+    'usageOf',
   ]);
 });
 
@@ -71,9 +72,10 @@ test('USG-55 the db entry exposes exactly its constants and tables', () => {
   ]);
 });
 
-test('USG-60 the testing entry exposes exactly the five account, freeze, limit and attempt operations', () => {
+test('USG-60 the testing entry exposes exactly the fake and the five account, freeze, limit and attempt operations', () => {
   assert.deepEqual(names('@offscreen/usage/testing'), [
     'createAccount',
+    'fakeUsage',
     'resolveAttempt',
     'retireLimit',
     'setFreeze',

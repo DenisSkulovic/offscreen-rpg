@@ -1,0 +1,149 @@
+// Specification: the fake Usage of consumers' unit tests (USG-72): it keeps the contract the real
+// one keeps, answers what a case tells it, and shows what it was asked.
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { it } from 'node:test';
+import { scriptedDatabase } from '@offscreen/db/testing';
+import { usageOf } from '../../src/composition/index.js';
+import { ToldAnswers } from '../../src/testing/told-answers.js';
+import { fakeUsage } from '../../src/testing.js';
+import { usageContract } from '../fixtures/usage-contract.js';
+
+const { db } = scriptedDatabase();
+const ACCOUNT = randomUUID();
+
+usageContract(() => {
+  const usage = fakeUsage({
+    accounts: [{ userId: 'user-1', accountId: ACCOUNT }],
+  });
+  return {
+    db,
+    usage: usage.operations,
+    payer: () => Promise.resolve({ userId: 'user-1', accountId: ACCOUNT }),
+    setFrozen: (_accountId, frozen) => {
+      usage.setFrozen(frozen);
+      return Promise.resolve();
+    },
+  };
+});
+
+const OPERATION = randomUUID();
+const ATTEMPT = randomUUID();
+const held = {
+  operationId: OPERATION,
+  execution: 'exec-1',
+  attempts: [{ attemptId: ATTEMPT, attemptKey: 'k1', amountMicrousd: 100n }],
+};
+const ask = { attemptId: ATTEMPT, execution: 'exec-1' };
+const refusal = { status: 'denied', reason: 'operation_closed' } as const;
+
+it('USG-54 a consumer that was given no Usage calls the real one', () => {
+  const { operations } = fakeUsage();
+  assert.equal(usageOf({ usage: operations }), operations);
+  assert.notEqual(usageOf({}), operations);
+  assert.equal(usageOf({}), usageOf({ usage: undefined }));
+});
+
+it('USG-72 a told answer replaces the ledger’s as often as it was told to, and every call is seen', async () => {
+  const seen: string[] = [];
+  const usage = fakeUsage({
+    operations: [held],
+    onCall: (name) => seen.push(name),
+  });
+  const { operations } = usage;
+  usage.answer('authorizeAttempt', refusal, 1);
+  usage.answer('financeTransaction', { status: 'denied', reason: 'busy' }, 1);
+  const authorize = () =>
+    operations.financeTransaction(db, (tx, fin) =>
+      operations.authorizeAttempt(tx, fin, ask),
+    );
+  assert.deepEqual(await authorize(), { status: 'denied', reason: 'busy' });
+  assert.deepEqual(await authorize(), { status: 'committed', value: refusal });
+  assert.equal(usage.operation(OPERATION)?.attempts[0]?.state, 'reserved');
+  assert.deepEqual(await authorize(), {
+    status: 'committed',
+    value: { status: 'authorized' },
+  });
+  assert.equal(usage.operation(OPERATION)?.attempts[0]?.state, 'authorized');
+  assert.deepEqual(usage.inputsOf('authorizeAttempt'), [ask, ask]);
+  assert.deepEqual(seen, [
+    'financeTransaction',
+    'financeTransaction',
+    'authorizeAttempt',
+    'financeTransaction',
+    'authorizeAttempt',
+  ]);
+  assert.deepEqual(
+    usage.calls.map(({ name }) => name),
+    seen,
+  );
+});
+
+it('USG-72 an answer may be an error, or depend on the input and on the fake’s own', async () => {
+  const usage = fakeUsage({ operations: [held] });
+  const { operations } = usage;
+  usage.answer('readOperation', new Error('unreadable'), 1);
+  usage.answer('readOperation', async (by, proceed) => {
+    await Promise.resolve();
+    return 'taskKey' in by ? undefined : proceed();
+  });
+  const read = () => operations.readOperation(db, { operationId: OPERATION });
+  await assert.rejects(read(), /unreadable/);
+  assert.equal((await read())?.operationId, OPERATION);
+  assert.equal(
+    await operations.readOperation(db, { taskKey: `task/${OPERATION}` }),
+    undefined,
+  );
+});
+
+it('USG-72 an answer nobody asked for, or asked for too seldom, fails the case that told it', () => {
+  const answers = new ToldAnswers();
+  answers.tell('lockPayer', { status: 'denied', reason: 'payer_missing' });
+  answers.tell('authorizeAttempt', refusal, 2);
+  answers.take('authorizeAttempt', ask);
+  assert.throws(() => {
+    answers.verify();
+  }, /lockPayer: asked 0 of 1 times\s+authorizeAttempt: asked 1 of 2 times/);
+  answers.take('lockPayer', 'user-1');
+  answers.take('authorizeAttempt', ask);
+  assert.doesNotThrow(() => {
+    answers.verify();
+  });
+});
+
+it('USG-44 USG-72 a commit the case’s database loses is unknown and leaves nothing', async () => {
+  const lost = scriptedDatabase([
+    { statement: 'commit', answer: new Error('connection lost') },
+  ]);
+  const usage = fakeUsage({ operations: [held] });
+  const { operations } = usage;
+  assert.deepEqual(
+    await operations.financeTransaction(lost.db, (tx, fin) =>
+      operations.authorizeAttempt(tx, fin, ask),
+    ),
+    { status: 'commitUnknown' },
+  );
+  assert.equal(usage.operation(OPERATION)?.attempts[0]?.state, 'reserved');
+});
+
+it('USG-20 USG-72 a deadline passes only by the clock a case gives', async () => {
+  const deadline = '2026-06-01T12:00:00.000Z';
+  for (const [now, expected] of [
+    [undefined, { status: 'authorized' }],
+    [
+      () => new Date(deadline),
+      { status: 'denied', reason: 'operation_expired' },
+    ],
+  ] as const) {
+    const { operations } = fakeUsage({
+      operations: [{ ...held, deadline }],
+      ...(now && { now }),
+    });
+    assert.deepEqual(
+      await operations.financeTransaction(db, (tx, fin) =>
+        operations.authorizeAttempt(tx, fin, ask),
+      ),
+      { status: 'committed', value: expected },
+    );
+  }
+});
