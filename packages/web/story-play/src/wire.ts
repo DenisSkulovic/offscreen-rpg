@@ -1,12 +1,11 @@
+import { problemSchema as apiProblemSchema } from '@offscreen/web-http';
 import { z } from 'zod';
 import { microusdSchema } from '@offscreen/story-play/schemas';
 
 /* The browser's parse of what Story Play's response schemas do not own: the HTTP refusal and the change notice. */
 
-/** The refusal's problem document: the code, and `maximum` where it has one. */
-export const problemSchema = z.looseObject({
-  status: z.int().min(400).max(599),
-  code: z.string().min(1).max(64),
+/** The API's error body, with the `maximum` that `maximum_changed` carries. */
+export const problemSchema = apiProblemSchema.extend({
   maximum: microusdSchema.optional(),
 });
 

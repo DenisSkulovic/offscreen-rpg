@@ -54,6 +54,7 @@ Let a designated developer see what the Storyteller did for each attempt of a st
 
 - **SWB-22** No evidence is written to browser storage; only which panels are open may persist.
 - **SWB-23** Evidence is read only while a panel that shows it is open, and nothing read is kept once that panel closes, because every inspection read is audited ([Story Play development inspection](../../domain/story-play/REQUIREMENTS.md#development-inspection)).
+- **SWB-27** When an inspection read is refused because the session changed, everything read leaves the screen and the cache at once, with the page's owner scope ([AW-17](../authn/REQUIREMENTS.md)).
 
 ## Bounds
 

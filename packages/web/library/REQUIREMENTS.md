@@ -28,6 +28,7 @@ Let a participant explore their story's committed supporting documents and their
 - **LW-10** The first view is read on the server and rendered with the page.
 - **LW-11** While a region (the passages, the documents, the open document, its history) is loading, that region says so and is never shown as empty.
 - **LW-12** If a read fails for a reason a retry can help, the region shows an alert with a retry; the other regions stay usable.
+- **LW-23** A read that fails with a server error (`5xx` with the API's error body), a lost connection or a deadline is sent once more before the region reports the failure; a refusal (`4xx`) is not.
 - **LW-13** A passage with no documents says so and offers the way back to the story; a document with no earlier versions says so.
 - **LW-14** When a read answers not found, or the address names something that is not valid, the screen shows that this is not available and offers the latest passage, without a retry that cannot succeed.
 - **LW-15** A response for an earlier selection never replaces what is shown for the current one.
@@ -46,7 +47,7 @@ Let a participant explore their story's committed supporting documents and their
 ## Invariants
 
 - **LW-19** Reading the archive changes nothing, starts no work and spends nothing: the screen sends only reads ([revisiting changes nothing](../../../docs/product/story/continuity-and-history.md#invariants)).
-- **LW-20** Nothing from the archive is written to browser storage, and its cached reads end with the page's owner scope.
+- **LW-20** Nothing from the archive is written to browser storage, and its cached reads end with the page's owner scope: when a read is refused because the session changed, the archive leaves the screen and the cache at once ([AW-17](../authn/REQUIREMENTS.md)).
 
 ## Not required
 

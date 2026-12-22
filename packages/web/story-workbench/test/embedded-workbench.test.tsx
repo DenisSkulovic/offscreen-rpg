@@ -1,3 +1,4 @@
+import { OwnerScope } from '@offscreen/authn-web';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -563,6 +564,40 @@ describe('EmbeddedWorkbench', () => {
       ).not.toBeInTheDocument();
     });
     expect(screen.getByRole('button', { name: 'turns 0' })).toBeVisible();
+  });
+
+  it('SWB-27 a read refused because the session changed removes what was read for the previous account', async () => {
+    render(
+      <OwnerScope ownerTag={OWNER_TAG}>
+        <EmbeddedWorkbench storyId={STORY} ownerTag={OWNER_TAG}>
+          <Player />
+        </EmbeddedWorkbench>
+      </OwnerScope>,
+    );
+    await click('Agent execution');
+    expect(await text('one-latest')).toBeVisible();
+    act(() => {
+      stream().emit(ready);
+    });
+    // The API's error body (API-41, API-42) always carries its request id.
+    answer = () =>
+      HttpResponse.json(
+        {
+          type: 'about:blank',
+          title: 'Conflict',
+          status: 409,
+          code: 'web_owner_changed',
+          requestId: '99a494e0-69d8-4186-b1a4-a0fc013b8236',
+        },
+        { status: 409 },
+      );
+    act(() => {
+      stream().emit({ type: 'changed' });
+    });
+    const alert = await screen.findByRole('alert');
+    expect(screen.queryByText('one-latest')).not.toBeInTheDocument();
+    expect(screen.queryByText('The story')).not.toBeInTheDocument();
+    expect(alert).toHaveTextContent('Your session needs refreshing');
   });
 
   it('SWB-5 drops the previous story when the story changes', async () => {

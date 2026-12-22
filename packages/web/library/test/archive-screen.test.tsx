@@ -1,3 +1,4 @@
+import { OwnerScope } from '@offscreen/authn-web';
 import {
   type DehydratedState,
   QueryClient,
@@ -35,8 +36,18 @@ const summary = (number: number) => ({
   options: [],
   publishedAt: '2026-12-19T00:00:00.000Z',
 });
+// The API's error body (API-41, API-42) always carries its request id.
 const refusal = (status: number, code: string) =>
-  HttpResponse.json({ type: 'about:blank', status, code }, { status });
+  HttpResponse.json(
+    {
+      type: 'about:blank',
+      title: 'Refused',
+      status,
+      code,
+      requestId: '99a494e0-69d8-4186-b1a4-a0fc013b8236',
+    },
+    { status },
+  );
 
 let owners: (string | null)[];
 
@@ -342,6 +353,43 @@ describe('archive screen', () => {
     await user.click(screen.getByRole('button', { name: 'More documents' }));
     expect(await screen.findByText('more.txt')).toBeVisible();
   });
+
+  it('LW-20 a read refused because the session changed removes the archive of the previous account', async () => {
+    visit('?passage=2');
+    render(
+      <OwnerScope ownerTag={OWNER_TAG}>
+        <ArchiveScreen storyId={STORY} ownerTag={OWNER_TAG} />
+      </OwnerScope>,
+    );
+    const link = await screen.findByRole('link', { name: 'a.txt' });
+    server.use(
+      http.get('*/library/:document', () => refusal(409, 'web_owner_changed')),
+    );
+    await userEvent.click(link);
+    const alert = await screen.findByRole('alert');
+    expect(screen.queryByText('a.txt')).toBeNull();
+    expect(alert).toHaveTextContent('Your session needs refreshing');
+  });
+
+  it.each([
+    { status: 503, code: 'unavailable', reads: 2 },
+    { status: 429, code: 'rate_limited', reads: 1 },
+  ])(
+    'LW-23 a read answered $status is sent $reads time(s) before the failure shows',
+    async ({ status, code, reads }) => {
+      visit('?passage=2');
+      let sent = 0;
+      server.use(
+        http.get('*/passages/:number/library', () => {
+          sent += 1;
+          return refusal(status, code);
+        }),
+      );
+      show();
+      await screen.findByRole('alert');
+      expect(sent).toBe(reads);
+    },
+  );
 
   it('LW-20 sends the owner scope with every read', async () => {
     visit('?passage=2');

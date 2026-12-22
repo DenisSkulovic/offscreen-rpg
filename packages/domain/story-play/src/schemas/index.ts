@@ -69,8 +69,6 @@ export {
   catalogueTemplatesSchema,
 } from './catalogue.js';
 export type { CatalogueProfiles, CatalogueTemplates } from './catalogue.js';
-export { problemSchema } from './problem.js';
-export type { Problem } from './problem.js';
 export {
   inspectionConfigSchema,
   offscreenDeploymentSchema,

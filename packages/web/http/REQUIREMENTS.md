@@ -30,7 +30,8 @@ One small, native Fetch transport, so that no web package writes its own request
 - **WH-12** If the status is another `2xx`, the call fails with `unexpected_status` and that status; it is never treated as success.
 - **WH-13** A non-`2xx` response is reported with its status, its problem code and the problem document's other validated fields only when the caller's problem schema accepts the body and the document's `status` equals the HTTP status. Otherwise the call fails with `invalid_problem` and the HTTP status. `requestJson` gives no problem code a meaning of its own.
 - **WH-23** The package exports `isOwnerRefusal`: a failure is an owner refusal when its `status` is `401`, or `409` with `code` `web_owner_changed`. Feature web packages and the owner scope use this export instead of copying the rule ([AW-22](../authn/REQUIREMENTS.md)). `requestJson` still does not interpret codes (WH-13).
-- **WH-24** `@offscreen/web-http` exports exactly `ApiError`, `isOwnerRefusal` and `requestJson` at runtime, and nothing else.
+- **WH-26** The package exports `problemSchema`, the one schema of the API's error body ([API-41, API-42](../../../apps/api/REQUIREMENTS.md)) that feature packages parse with. It requires `status` (400 to 599) and `code`, keeps only those, and accepts a body with any other field, `requestId` included, so a field the API sends or adds never hides a refusal. A package that reads another field of its own refusals extends this schema.
+- **WH-24** `@offscreen/web-http` exports exactly `ApiError`, `isOwnerRefusal`, `problemSchema` and `requestJson` at runtime, and nothing else.
 - **WH-25** `@offscreen/web-http/server` exports exactly `ApiError` and `requestJson` at runtime, and nothing else.
 
 **Deadline and cancellation.** Constrained by [WEB-48](../../../apps/web/REQUIREMENTS.md): no API call waits without a deadline.

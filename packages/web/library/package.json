@@ -28,6 +28,7 @@
     "react-dom": "19.3.0"
   },
   "devDependencies": {
+    "@offscreen/authn-web": "workspace:*",
     "@offscreen/config": "workspace:*",
     "@testing-library/dom": "catalog:",
     "@testing-library/jest-dom": "catalog:",

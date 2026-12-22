@@ -1,3 +1,4 @@
+export { problemSchema } from './problem';
 export {
   ApiError,
   isOwnerRefusal,
