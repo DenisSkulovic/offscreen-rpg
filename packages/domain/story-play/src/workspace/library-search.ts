@@ -10,6 +10,7 @@ import {
 import {
   allow,
   inSnapshot,
+  libraryArgument,
   refuse,
   scopeOf,
   type LibraryToolsOptions,
@@ -46,8 +47,12 @@ export function searchTool(options: LibraryToolsOptions): LocalToolBinding {
         'Lexical search of the Library documents. Each match names the document path, its version and the line. No matches is an empty list, which does not prove the fact is absent.',
       kind: 'read',
       inputSchema: z.strictObject({
-        query: z.string().min(1).max(1000),
-        library: z.string().max(200).optional(),
+        query: z
+          .string()
+          .min(1)
+          .max(1000)
+          .describe('Words to look for in the text of the documents.'),
+        library: libraryArgument,
       }),
       outputSchema: searchOutput,
       maxInputBytes: 4096,

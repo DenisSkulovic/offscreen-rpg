@@ -60,9 +60,25 @@ export type RequestIllustrationInput = z.infer<
   typeof requestIllustrationInputSchema
 >;
 
+/** SP-193. */
+const MAX_OPTION_LABEL = 120;
+const MAX_OPTION_RISK = 500;
+
 export const optionSchema = z.strictObject({
-  label: z.string().min(1).max(120),
-  risk: z.string().max(500).optional(),
+  label: z
+    .string()
+    .min(1)
+    .max(MAX_OPTION_LABEL)
+    .describe(
+      `What the participant would attempt, at most ${String(MAX_OPTION_LABEL)} characters.`,
+    ),
+  risk: z
+    .string()
+    .max(MAX_OPTION_RISK)
+    .describe(
+      `Optional: what the participant's side knows of this option's cost and risk, at most ${String(MAX_OPTION_RISK)} characters.`,
+    )
+    .optional(),
 });
 export type Option = z.infer<typeof optionSchema>;
 

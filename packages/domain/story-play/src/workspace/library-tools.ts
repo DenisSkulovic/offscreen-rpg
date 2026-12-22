@@ -11,7 +11,9 @@ import { searchTool } from './library-search.js';
 import {
   allow,
   documentAt,
+  documentPathArgument,
   inSnapshot,
+  libraryArgument,
   refuse,
   scopeOf,
   versionsOf,
@@ -36,9 +38,19 @@ function listTool(options: LibraryToolsOptions): LocalToolBinding {
         'List the Library documents by path, with the version of each. A prefix narrows the listing; pass next as cursor for the following page.',
       kind: 'read',
       inputSchema: z.strictObject({
-        library: z.string().max(200).optional(),
-        prefix: z.string().max(1000).optional(),
-        cursor: z.string().max(1000).optional(),
+        library: libraryArgument,
+        prefix: z
+          .string()
+          .max(1000)
+          .describe(
+            'Only documents whose path starts with this, for example "characters/".',
+          )
+          .optional(),
+        cursor: z
+          .string()
+          .max(1000)
+          .describe('The next value of the previous page of this listing.')
+          .optional(),
       }),
       outputSchema: listOutput,
       maxOutputBytes: 32 * 1024,
@@ -82,9 +94,15 @@ function readTool(options: LibraryToolsOptions): LocalToolBinding {
         'Read a Library document exactly: its text and version. A version reads an earlier version of it.',
       kind: 'read',
       inputSchema: z.strictObject({
-        path: z.string().min(1).max(1000),
-        library: z.string().max(200).optional(),
-        version: z.string().max(200).optional(),
+        path: documentPathArgument,
+        library: libraryArgument,
+        version: z
+          .string()
+          .max(200)
+          .describe(
+            'A version id from library_history. Omit for the current version.',
+          )
+          .optional(),
       }),
       outputSchema: readOutput,
       maxOutputBytes: MAX_READ_BYTES,
@@ -130,12 +148,11 @@ function historyTool(options: LibraryToolsOptions): LocalToolBinding {
   return bindLocalTool(
     {
       name: 'library_history',
-      description:
-        'The versions of a Library document up to the base, oldest first.',
+      description: 'The versions of a Library document so far, oldest first.',
       kind: 'read',
       inputSchema: z.strictObject({
-        path: z.string().min(1).max(1000),
-        library: z.string().max(200).optional(),
+        path: documentPathArgument,
+        library: libraryArgument,
       }),
       outputSchema: historyOutput,
       maxOutputBytes: 32 * 1024,

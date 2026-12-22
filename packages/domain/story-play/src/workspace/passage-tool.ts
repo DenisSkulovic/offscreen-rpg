@@ -24,7 +24,12 @@ export function passageReadBinding(o: {
       name: 'passage_read',
       description: 'Read a published passage of this story by its number.',
       kind: 'read',
-      inputSchema: z.strictObject({ number: z.int().min(1) }),
+      inputSchema: z.strictObject({
+        number: z
+          .int()
+          .min(1)
+          .describe("The passage's number; the story's first passage is 1."),
+      }),
       outputSchema: passageOutput,
       maxOutputBytes: 256 * 1024,
     },

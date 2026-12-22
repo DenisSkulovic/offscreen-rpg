@@ -91,7 +91,7 @@ export function submitBinding(
     {
       name: 'submit',
       description:
-        'Submit the passage, its options and the Library changes for publication. A refused submission names its problems; correct them and submit again.',
+        'Publish the passage, its options and your Library changes together, and end your turn. Write supporting documents with write_file first, then list them in publish. A refused submission names its problems; correct them and submit again.',
       kind: 'write',
       inputSchema: submitInputSchema,
       outputSchema: z.strictObject({ sealed: z.literal(true) }),
