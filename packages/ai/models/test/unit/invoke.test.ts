@@ -388,10 +388,10 @@ test('MOD-17: a refused permit is proven unsent; a send that failed is possibly 
 
 // ---- uncertain exposure and metering -------------------------------------------------------------------------------
 
-test('MOD-18 MOD-19: missing usage or a failed send is unknown with absent counts; an explicit zero is known', async () => {
+test('MOD-18 MOD-19: a failed send is unknown; a reply without usage is accepted with absent counts; an explicit zero is known', async () => {
   answer(() => completion('hello', { usage: null }));
   const missing = await invoke();
-  assert.equal(kind(missing), 'unknown');
+  assert.equal(kind(missing), 'answer');
   assert.deepEqual(missing.evidence?.usage, {});
 
   answer(() => new Response('{"error":{"message":"x"}}', { status: 500 }));

@@ -77,3 +77,10 @@ test('MOD-42: a refusing status costs zero, estimated when an effect id was seen
     basis: 'estimated',
   });
 });
+
+test('MOD-42: an estimate is never above the reservation', () => {
+  assert.deepEqual(charge({ usage: { input: 0, output: 1_000_000 } }), {
+    costUsd: '0.001000000000',
+    basis: 'estimated',
+  });
+});

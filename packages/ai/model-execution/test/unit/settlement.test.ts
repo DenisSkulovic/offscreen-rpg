@@ -197,4 +197,19 @@ describe('which results are kept', () => {
     assert.deepEqual(await runModelCall(s.deps, s.input), { kind: 'held' });
     assert.equal(s.usage.inputsOf('settleAttempt').length, 1);
   });
+
+  it('MEX-15 a step cut off by its deadline fails with that reason', async (t) => {
+    const s = await scenario(t, {
+      world: { row: settlingRow() },
+      script: {
+        outcome: sentOutcome({
+          result: { kind: 'failed', code: 'deadline-exhausted' },
+        }),
+      },
+    });
+    assert.deepEqual(await runModelCall(s.deps, s.input), {
+      kind: 'failed',
+      reason: 'deadline',
+    });
+  });
 });

@@ -394,25 +394,26 @@ test('USG-25 a cost above the reservation is booked in full and flagged overrun'
   assert.equal(op.heldMicrousd, 0n);
 });
 
-test('USG-26 one charge identity settles one attempt; another attempt reporting it stays held', async () => {
+test('USG-26 one identity is recorded once; a second attempt naming it settles without it', async () => {
   const { accountId } = await fundedAccount(t);
   const operationId = await openBound(t.db, accountId, { cap: 1_000n });
   const first = await authorized(t.db, operationId, 100n);
   const second = await authorized(t.db, operationId, 100n);
   const id = effect();
   await settle(first, { kind: 'charged', costUsd: '0.0001', effectId: id });
+  assert.deepEqual(await settle(second, { kind: 'unknown', effectId: id }), {
+    status: 'held',
+    flags: ['unknown_outcome'],
+  });
   assert.deepEqual(
     await settle(second, { kind: 'charged', costUsd: '0.0001', effectId: id }),
-    {
-      status: 'held',
-      flags: ['effect_conflict'],
-    },
+    { status: 'settled', flags: [] },
   );
   const op = await view(operationId);
-  assert.equal(op.settledMicrousd, 100n);
+  assert.equal(op.settledMicrousd, 200n);
   assert.equal(
-    must(op.attempts.find((a) => a.attemptId === second)).state,
-    'authorized',
+    must(op.attempts.find((a) => a.attemptId === second)).effectId,
+    null,
   );
 });
 

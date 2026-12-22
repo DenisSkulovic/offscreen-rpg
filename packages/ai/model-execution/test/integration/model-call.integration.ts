@@ -554,17 +554,14 @@ describe('provider identity and settlement', () => {
     });
   });
 
-  it('MEX-13 MEX-27 a reply that states nothing is settled at the reservation and no record is read', async () => {
+  it('MEX-13 MEX-27 a complete reply that states nothing is used, settled at the reservation, and no record is read', async () => {
     const { f, scope, provider } = await setup([{ kind: 'unknown_outcome' }]);
     const input = callInput(f, scope);
-    const failed = { kind: 'failed', reason: 'model_failure' };
+    const first = await runModelCall(deps(fx, provider.invoker), input);
+    assert.equal(first.kind, 'accepted');
     assert.deepEqual(
       await runModelCall(deps(fx, provider.invoker), input),
-      failed,
-    );
-    assert.deepEqual(
-      await runModelCall(deps(fx, provider.invoker), input),
-      failed,
+      first,
     );
     assert.equal(provider.sends(), 1);
     assert.equal(provider.reads(), 0);
