@@ -88,7 +88,8 @@ test('MOD-24 a malformed record or a refused credential is not read again', asyn
   }
 });
 
-test('MOD-24 a transient failure is read again and a later complete record is the charge', async () => {
+test('MOD-24 a transient failure is read again and a later complete record is the charge', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
   for (const first of [
     () => new Response('{}', { status: 503 }),
     () => new Response('{}', { status: 404 }),
@@ -96,6 +97,11 @@ test('MOD-24 a transient failure is read again and a later complete record is th
     () => Promise.reject(new Error('network down')),
   ]) {
     const run = lookup([first, () => record()]);
+    for (const reads of [1, 2]) {
+      t.mock.timers.runAll();
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(run.reads(), reads);
+    }
     const receipt = await run.result;
     assert.ok(receipt.kind === 'ok');
     assert.equal(run.reads(), 2);

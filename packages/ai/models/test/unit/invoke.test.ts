@@ -1,7 +1,7 @@
 // Specification tests of one step (MOD-6, MOD-11 to MOD-32), over the real live transport and AI SDK adapter
 // against the synthetic provider. Nothing here reaches a network.
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import { tokensFromUsage } from '../../dist/execution/native-mapping.js';
 import {
   answer,
@@ -93,8 +93,10 @@ const notAccepted = (outcome: StepOutcome) => {
   );
 };
 
-/** A body that sends one text frame, then waits; `cancel` resolves unless told otherwise. */
-function stalledStream(options: { cancel?: 'never' } = {}): Response {
+/** A body that sends one text frame, then waits; `cancel` resolves unless told otherwise. `onRead` runs once that frame is read. */
+function stalledStream(
+  options: { cancel?: 'never'; onRead?: () => void } = {},
+): Response {
   const encoder = new TextEncoder();
   const first = `data: ${JSON.stringify({
     id: GENERATION_ID,
@@ -112,6 +114,10 @@ function stalledStream(options: { cancel?: 'never' } = {}): Response {
     start(controller) {
       controller.enqueue(encoder.encode(first));
     },
+    pull() {
+      options.onRead?.();
+      return new Promise<void>(() => undefined);
+    },
     cancel() {
       return options.cancel === 'never'
         ? new Promise<void>(() => undefined)
@@ -122,7 +128,21 @@ function stalledStream(options: { cancel?: 'never' } = {}): Response {
     headers: { 'content-type': 'text/event-stream' },
   });
 }
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Lets the stream work already queued run; no clock. */
+const settle = async () => {
+  for (let turn = 0; turn < 20; turn += 1) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+};
+/** Mocked setTimeout and Date: deadlines and cleanup bounds pass only when told to. */
+function virtualTime(t: TestContext) {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
+  return async (ms: number) => {
+    await settle();
+    t.mock.timers.tick(ms);
+    await settle();
+  };
+}
 
 // ---- transport credential ---------------------------------------------------------------------------------------
 
@@ -359,19 +379,30 @@ test('MOD-16 MOD-17: an aborted signal cancels and a passed deadline refuses, be
   assert.equal(exchanges.length, 0);
 });
 
-test('MOD-16: an abort or a deadline during the stream is never accepted', async () => {
-  answer(() => stalledStream());
+test('MOD-16: an abort or a deadline during the stream is never accepted', async (t) => {
   const controller = new AbortController();
-  setTimeout(() => {
-    controller.abort();
-  }, 100);
+  answer(() =>
+    stalledStream({
+      onRead: () => {
+        controller.abort();
+      },
+    }),
+  );
   const aborted = await invoke({ abortSignal: controller.signal });
   notAccepted(aborted);
   assert.equal(aborted.possiblySent, true);
 
-  answer(async () => (await sleep(400), completion('too late')));
-  const expired = await invoke({}, { deadlineAt: Date.now() + 150 });
-  notAccepted(expired);
+  const pass = virtualTime(t);
+  let release = (): void => undefined;
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  answer(async () => (await released, completion('too late')));
+  const pending = invoke({}, { deadlineAt: Date.now() + 150 });
+  await pass(150);
+  release();
+  await pass(CLEANUP_MS);
+  notAccepted(await pending);
   assert.equal(posts().length, 1);
 });
 
@@ -435,7 +466,7 @@ test('MOD-20: the header effect id reaches the port once, before any text, and i
       preview: (text) => Promise.resolve(events.push(`text:${text}`)),
     },
   );
-  await sleep(10);
+  await settle();
   assert.deepEqual(events, [`id:${GENERATION_ID}`, 'text:hello']);
   assert.deepEqual(outcome.evidence?.effectIds, [GENERATION_ID]);
 });
@@ -529,20 +560,26 @@ test('MOD-29: each stream cap stops the stream, once, and the result is not acce
   }
 });
 
-test('MOD-30: a stopped step returns within the cleanup bound though its body never acknowledges cancellation', async () => {
-  answer(() => stalledStream({ cancel: 'never' }));
+test('MOD-30: a stopped step returns within the cleanup bound though its body never acknowledges cancellation', async (t) => {
+  const pass = virtualTime(t);
   const controller = new AbortController();
-  setTimeout(() => {
-    controller.abort();
-  }, 50);
-  const started = Date.now();
-  notAccepted(await invoke({ abortSignal: controller.signal }));
-  assert.ok(Date.now() - started < 50 + CLEANUP_MS + 200);
+  answer(() =>
+    stalledStream({
+      cancel: 'never',
+      onRead: () => {
+        controller.abort();
+      },
+    }),
+  );
+  const pending = invoke({ abortSignal: controller.signal });
+  await pass(CLEANUP_MS);
+  notAccepted(await pending);
 });
 
 // ---- preview ------------------------------------------------------------------------------------------------------
 
-test('MOD-32: preview gets the text, never reasoning, and a stalled or failing publisher changes nothing', async () => {
+test('MOD-32: preview gets the text, never reasoning, and a stalled or failing publisher changes nothing', async (t) => {
+  virtualTime(t);
   const reasoningThenText = () =>
     sse([
       {
@@ -580,7 +617,7 @@ test('MOD-32: preview gets the text, never reasoning, and a stalled or failing p
     {},
     { preview: (t) => Promise.resolve(seen.push(t)) },
   );
-  await sleep(10);
+  await settle();
   assert.deepEqual(seen, ['hel', 'lo']);
 
   for (const preview of [
