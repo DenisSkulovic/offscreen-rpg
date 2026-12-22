@@ -66,6 +66,7 @@ export const SOURCE_SUITE_DEFINITIONS = Object.freeze([
     files: Object.freeze([
       'infra/platform/rabbitmq/tests/install.test.mjs',
       'infra/platform/rabbitmq/tests/inventory.test.mjs',
+      'infra/platform/rabbitmq/tests/vendor-bundles.integration.mjs',
       'infra/platform/rabbitmq/tests/readiness.test.mjs',
       'infra/platform/rabbitmq/tests/lifecycle.integration.mjs',
     ]),

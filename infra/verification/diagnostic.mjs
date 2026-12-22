@@ -60,6 +60,10 @@ export const ADDITIONAL_PLATFORM_TESTS = Object.freeze([
     requiresHelm: false,
   },
   {
+    file: 'infra/platform/rabbitmq/tests/vendor-bundles.integration.mjs',
+    requiresHelm: false,
+  },
+  {
     file: 'infra/platform/rabbitmq/tests/readiness.test.mjs',
     requiresHelm: false,
   },
