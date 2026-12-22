@@ -36,17 +36,34 @@ it('SP-62: a missing file is named, with the Library document that has its path'
   );
 });
 
-it('SP-62: an identical text is refused at any path, naming its document', async () => {
-  for (const path of ['other/copy.md', 'world/a.md']) {
-    assert.match(
-      (await check('same.md', path))[0] ?? '',
-      /identical to the Library document world\/a\.md/,
-    );
-  }
+it('SP-62: a copy at another path is refused, naming its document', async () => {
+  assert.match(
+    (await check('same.md', 'other/copy.md'))[0] ?? '',
+    /identical to the Library document world\/a\.md/,
+  );
 });
 
-it('SP-62: a changed text and a moved document are published', async () => {
+it('SP-62: an unchanged document at its own path is accepted', async () => {
+  assert.deepEqual(await check('same.md', 'world/a.md'), []);
+});
+
+it('SP-62: a changed text, a moved and a rolled over document are published', async () => {
   assert.deepEqual(await check('longer.md', 'world/a.md'), []);
   assert.deepEqual(await check('other.md', 'world/a.md'), []);
   assert.deepEqual(await check('same.md', 'other/a.md', ['world/a.md']), []);
+  const rollover = await publishedAgain(
+    library,
+    {
+      passage: { text: 'Fog.' },
+      options: [],
+      publish: [
+        { file: 'same.md', path: 'world/old.md', spoiler: false },
+        { file: 'longer.md', path: 'world/a.md', spoiler: false },
+      ],
+      remove: [],
+      atHand: [],
+    },
+    files,
+  );
+  assert.deepEqual(rollover, []);
 });

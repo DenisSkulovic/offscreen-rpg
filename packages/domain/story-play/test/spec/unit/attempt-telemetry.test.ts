@@ -297,7 +297,7 @@ describe('the span of a tool call', () => {
   it('SP-226 a call refused without being invoked is a span with its code', () => {
     traceRefused(
       attemptContext,
-      { ordinal: 4, code: 'submission-not-alone' },
+      { ordinal: 4, code: 'submission-not-run' },
       'submit',
     );
     const span = onlySpan();
@@ -308,7 +308,7 @@ describe('the span of a tool call', () => {
       'gen_ai.tool.name': 'submit',
       'offscreen.tool.ordinal': 4,
       'offscreen.tool.outcome': 'recoverable',
-      'error.type': 'submission-not-alone',
+      'error.type': 'submission-not-run',
     });
   });
 });

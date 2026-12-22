@@ -707,9 +707,19 @@ test('AGT-15 a refusal Agents itself gives says what to do', async () => {
     'invalid-input',
     'input-too-large',
     'unknown-tool',
+    'too-many-calls',
+    'tool-limit',
     'file-not-found',
+    'directory-not-found',
+    'file-exists',
+    'is-directory',
+    'not-directory',
+    'directory-not-empty',
     'read-required',
     'stale-file',
+    'read-only',
+    'not-applied',
+    'invalid-pattern',
   ];
   for (const code of codes) {
     const r = await run({

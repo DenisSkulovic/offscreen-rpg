@@ -22,7 +22,3 @@ it('SP-232: a text that fits is given whole, and an offset past its end gives no
   assert.deepEqual(pageOf('short'), { text: 'short' });
   assert.deepEqual(pageOf('short', 50), { text: '' });
 });
-
-it('SP-232: a short text is one page with no next', () => {
-  assert.deepEqual(pageOf('short'), { text: 'short' });
-});

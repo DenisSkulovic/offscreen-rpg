@@ -1,10 +1,9 @@
 // Specification: a replayed call is answered from its record, without stored text where none was
-// kept (SP-57); the next step is told the chosen option with its risk (SP-53).
+// kept (SP-57).
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { digestOf, encodeFull } from '@offscreen/text-versioning';
-import { chosenOptionText } from '../../../src/step-context.js';
 import { answerOf } from '../../../src/workspace/tool-results.js';
 
 const row = (state: 'applied' | 'not_invoked' | 'unknown') => ({
@@ -33,14 +32,6 @@ it('SP-57: a call with no stored result is answered by its state alone', async (
   assert.deepEqual(await answer('applied'), { kind: 'ok', output: 'done' });
   assert.equal(scripted.statements.length, 0);
   await scripted.close();
-});
-
-it('SP-53: the chosen option is told with its risk, when it has one', () => {
-  assert.equal(chosenOptionText({ label: 'Wait.' }), 'Wait.');
-  assert.equal(
-    chosenOptionText({ label: 'Wait.', risk: 'The tide.' }),
-    'Wait. (risk: The tide.)',
-  );
 });
 
 const TEXT_ID = '00000000-0000-4000-8000-000000000003';
