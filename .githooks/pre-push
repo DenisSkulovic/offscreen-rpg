@@ -48,7 +48,9 @@ fi
 # small workstation's memory. Unit tests only: integration and end-to-end tests run by hand and in CI.
 turbo() { TURBO_PRINT_VERSION_DISABLED=1 pnpm -s exec turbo run "$@" --output-logs=errors-only; }
 turbo build --concurrency=4
-turbo typecheck lint lint:root test:unit --concurrency=4
+turbo typecheck lint lint:root --concurrency=4
+# After them, not beside them: a loaded machine slows a case past its limit.
+turbo test:unit --concurrency=4
 pnpm -s test:unit root
 # Every unit's dependency rules, from the same cache: a unit is checked again only when its files or
 # a dependency's build changed. They run after the tests, which rewrite their own build/ folders.
