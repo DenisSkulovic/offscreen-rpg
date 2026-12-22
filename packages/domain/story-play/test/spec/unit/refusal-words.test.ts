@@ -40,3 +40,9 @@ it('SP-57: a workspace refusal says what to do', () => {
     assert.ok(words(refusal).length > 20, code);
   }
 });
+
+it('SP-57: a closed workspace ends the work, and another error is not a refusal', () => {
+  const closed = workspaceRefusalOf(new WorkspaceRefusal('workspace-closed'));
+  assert.equal(closed?.refusal, 'failed');
+  assert.equal(workspaceRefusalOf(new Error('other')), undefined);
+});

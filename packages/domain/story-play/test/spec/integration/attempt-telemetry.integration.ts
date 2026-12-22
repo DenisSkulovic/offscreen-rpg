@@ -266,7 +266,7 @@ describe('attempt telemetry', () => {
     );
   });
 
-  it('SP-226 SP-227 shows a mixed submission as refused calls and totals the attempt', async () => {
+  it('SP-226 SP-227 shows a submission held back by a refused call and totals the attempt', async () => {
     const { attemptId } = await opening(h);
     await h.runAttempt(
       attemptId,
@@ -277,11 +277,14 @@ describe('attempt telemetry', () => {
     );
 
     const refused = traceOf(attemptId).children.filter(
-      (span) => span.attributes['error.type'] === 'submission-not-alone',
+      (span) => span.attributes['offscreen.tool.outcome'] === 'recoverable',
     );
     assert.deepEqual(
-      refused.map(({ name }) => name),
-      ['execute_tool read_file', 'execute_tool submit'],
+      refused.map(({ name, attributes }) => [name, attributes['error.type']]),
+      [
+        ['execute_tool read_file', 'file-not-found'],
+        ['execute_tool submit', 'submission-not-run'],
+      ],
     );
     const [report] = reportsOf(h, attemptId);
     assert.ok(report !== undefined);
