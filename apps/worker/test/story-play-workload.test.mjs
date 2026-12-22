@@ -17,7 +17,10 @@ function setup(create) {
     client,
     taskQueue: 'story-play',
     config: { db: {} },
-    passages: { write: () => Promise.reject(new Error('not used')) },
+    services: {
+      writePassage: { write: () => Promise.reject(new Error('not used')) },
+      attemptEnds: {},
+    },
   });
   return { workload, created };
 }
@@ -48,7 +51,10 @@ test('WRK-62: illustration Activities are registered only where illustrations ar
     client: { schedule: {}, workflow: {} },
     taskQueue: 'q',
     config,
-    passages: { write: () => Promise.reject(new Error('unused')) },
+    services: {
+      writePassage: { write: () => Promise.reject(new Error('unused')) },
+      attemptEnds: {},
+    },
   });
   assert.equal(typeof workload.activities.imageJobAuthorize, 'function');
   assert.equal(typeof workload.activities.imageJobFinish, 'function');

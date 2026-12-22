@@ -7,15 +7,8 @@ import {
 } from '@offscreen/document-collections';
 import { readCaptureForAdmission } from '@offscreen/stories';
 import type { Tx } from '@offscreen/db';
-import { putText } from '../text.js';
-import type { SealedTexts } from './sealed-texts.js';
-import {
-  storyAttempt,
-  storyPassage,
-  storyStep,
-} from '../db/tables/progression.js';
+import type { storyAttempt, storyStep } from '../db/tables/progression.js';
 import { storyDocumentClass } from '../db/tables/records.js';
-import { captureSchema } from '../reads/stored.js';
 import { SPOILER_DOCUMENT_LIMIT, type Proposal } from '../schemas/proposal.js';
 import { MEDIA_TYPE, managerOf } from './library-manager.js';
 
@@ -137,7 +130,7 @@ export function pastSpoilerLimit(
 }
 
 /** Commits the proposal's Library edition and classes the documents it created; returns the edition. */
-async function commitLibrary(
+export async function commitLibrary(
   tx: Tx,
   row: StepRow,
   proposal: Proposal,
@@ -179,51 +172,4 @@ async function commitLibrary(
     );
   }
   return committed.edition;
-}
-
-/** Publishes the sealed proposal: the Library edition, the classes and the passage, all in `tx`. */
-export async function publish(
-  tx: Tx,
-  clock: () => Date,
-  row: StepRow,
-  sealed: { readonly proposal: Proposal; readonly texts: SealedTexts },
-): Promise<number> {
-  const { proposal, texts } = sealed;
-  const { attempt, step } = row;
-  const { storyId } = step;
-  const current = await currentEdition(tx, storyId, attempt.actorId);
-  const { library, edition: base } = current;
-  const live = await liveDocuments(tx, library, base);
-  if (pastSpoilerLimit(await spoilersHeld(tx, library), proposal, live)) {
-    throw new Error('invalid proposal: spoiler-limit');
-  }
-  const edition = await commitLibrary(tx, row, proposal, {
-    library,
-    base,
-    live,
-    files: texts.files,
-  });
-  const number = step.base + 1;
-  const { profile } = captureSchema.parse(step.capture);
-  await tx.insert(storyPassage).values({
-    storyId,
-    number,
-    title: proposal.title ?? '',
-    textId: await putText(tx, storyId, texts.passage),
-    options: proposal.options,
-    profileRevision: profile.revision,
-    libraryEdition: edition,
-    atHand: proposal.atHand,
-    stepId: step.id,
-    publishedAt: clock().toISOString(),
-  });
-  await tx
-    .update(storyStep)
-    .set({ publishedPassage: number })
-    .where(eq(storyStep.id, step.id));
-  await tx
-    .update(storyAttempt)
-    .set({ state: 'published', updatedAt: clock().toISOString() })
-    .where(eq(storyAttempt.id, attempt.id));
-  return number;
 }

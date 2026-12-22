@@ -4,10 +4,7 @@ import { lockStoryRoot } from '@offscreen/stories';
 import { eraseScope } from '@offscreen/text-versioning/store';
 import { usageOf } from '@offscreen/usage/composition';
 import { z } from 'zod';
-import {
-  createAttemptEndServices,
-  type AttemptEndServices,
-} from '../story-play.module.js';
+import type { AttemptEndServices } from '../story-play.module.js';
 import type { FundedTransaction } from '../spending/spending.service.js';
 import type { StoryPlayConfig } from '../story-play-config.types.js';
 import { storyIllustration } from '../db/tables/illustrations.js';
@@ -64,10 +61,10 @@ async function closeEnded(
  * closes its own funded operation.
  */
 export async function eraseStory(
+  attemptEnds: AttemptEndServices,
   config: StoryPlayConfig,
   storyId: string,
 ): Promise<void> {
-  const services = createAttemptEndServices(config);
   const erasure = await usageOf(config).financeTransaction(
     config.db,
     async (tx, fin) => {
@@ -96,7 +93,7 @@ export async function eraseStory(
         reports.push(
           await closeEnded(
             { tx, financeLock: fin },
-            services,
+            attemptEnds,
             endedAttempt.parse(row),
           ),
         );

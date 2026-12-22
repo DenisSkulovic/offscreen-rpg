@@ -128,7 +128,7 @@ export function createStoryPlay(given: StoryPlayConfig): StoryPlay {
     receiveNotices: (source) => receiveNotices(source, announce, announceAll),
     subscribe: (actor, storyId, signal) =>
       subscriptions.subscribe(toActor(actor), storyId, signal),
-    eraseStory: (storyId) => eraseStory(config, storyId),
+    eraseStory: (storyId) => eraseStory(services.attemptEnds, config, storyId),
     start: (actor, input) => services.startStory.start(toActor(actor), input),
     readStart: (actor, clientKey) =>
       readStart(config, toActor(actor), clientKey),
@@ -138,7 +138,7 @@ export function createStoryPlay(given: StoryPlayConfig): StoryPlay {
       services.chooseOption.choose(toActor(actor), input),
     retry: (actor, input) => services.retryStep.retry(toActor(actor), input),
     requestIllustration: (actor, input) =>
-      requestIllustration(config, toActor(actor), input),
+      requestIllustration(services.spending, config, toActor(actor), input),
     readIllustration: (actor, at) =>
       readIllustration(config, toActor(actor), at),
     readStory: (actor, id) =>

@@ -3,6 +3,7 @@
 // whatever becomes of the others (SP-221). The cost correction and the drain are MEX-55's and MEX-48's.
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
+import { createAttemptEndServices } from '../../../src/story-play.module.js';
 import { MockActivityEnvironment } from '@temporalio/testing';
 import { scriptedDatabase, type ScriptedAnswer } from '@offscreen/db/testing';
 import { fakeUsage } from '@offscreen/usage/testing';
@@ -70,6 +71,7 @@ async function pass(
   });
   const activities = createRecoveryActivities({
     config: { ...config, usage: usage.operations },
+    attemptEnds: createAttemptEndServices(config),
     lookupExecution: () => Promise.resolve('running'),
   });
   const outcome = await new MockActivityEnvironment()
@@ -127,6 +129,7 @@ async function illustrationPass(
   });
   const activities = createRecoveryActivities({
     config,
+    attemptEnds: createAttemptEndServices(config),
     lookupExecution: () => Promise.resolve('running'),
     ...(limits && { limits }),
   });

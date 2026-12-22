@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, ne } from 'drizzle-orm';
-import type { Tx } from '@offscreen/db';
-import { usageOf, type FinanceLock } from '@offscreen/usage/composition';
+import { usageOf } from '@offscreen/usage/composition';
 import type { ImageGenerator } from '@offscreen/images';
 import {
   IMAGE_JOB_LIFETIME_MS,
@@ -17,20 +16,15 @@ import {
   requestIllustrationInputSchema,
   type RequestIllustrationInput,
 } from '../schemas/shapes.js';
-import { SpendingService } from '../spending/spending.service.js';
+import type {
+  FundedTransaction,
+  SpendingService,
+} from '../spending/spending.service.js';
 import { spendingRefusal } from '../spending/spending.rules.js';
 import { lockAndAuthorize, storyMode } from '../commands/story.js';
 import { Refused } from '../story-play.errors.js';
 import type { Actor, Refusal, Result } from '../story-play.types.js';
 import type { StoryPlayConfig } from '../story-play-config.types.js';
-
-/** What the steps of a request run with. */
-interface Funded {
-  readonly tx: Tx;
-  readonly fin: FinanceLock;
-  readonly config: StoryPlayConfig;
-  readonly actor: Actor;
-}
 
 export interface IllustrationRequested {
   readonly illustrationId: string;
@@ -40,12 +34,13 @@ export interface IllustrationRequested {
 
 /** SP-208: the payer, then play authority, a live story and a published passage; anything else is `not_found`. */
 async function authorize(
-  funded: Funded,
+  { tx, financeLock }: FundedTransaction,
+  config: StoryPlayConfig,
+  actor: Actor,
   input: RequestIllustrationInput,
 ): Promise<string> {
-  const { tx, fin, config, actor } = funded;
   const { storyId, passage } = input;
-  const payer = await usageOf(config).lockPayer(tx, fin, actor.userId);
+  const payer = await usageOf(config).lockPayer(tx, financeLock, actor.userId);
   if (payer.status === 'denied') {
     throw new Refused(refusalOf(payer.reason));
   }
@@ -74,16 +69,21 @@ function refusalOf(reason: string): Refusal {
   return refusal;
 }
 
+/** The illustration to open: of which passage, who pays and what makes it. */
+type NewIllustration = Pick<RequestIllustrationInput, 'storyId' | 'passage'> & {
+  readonly accountId: string;
+  readonly generator: ImageGenerator;
+};
+
 /** SP-212: the one funded operation and the illustration record, in the finance transaction. */
 async function open(
-  funded: Funded,
-  input: RequestIllustrationInput,
-  accountId: string,
-  generator: ImageGenerator,
+  { tx, financeLock }: FundedTransaction,
+  config: StoryPlayConfig,
+  actor: Actor,
+  { accountId, generator, ...input }: NewIllustration,
 ): Promise<{ illustrationId: string; jobId: string }> {
-  const { tx, fin, config, actor } = funded;
   const illustrationId = randomUUID();
-  const opened = await usageOf(config).openOperation(tx, fin, {
+  const opened = await usageOf(config).openOperation(tx, financeLock, {
     taskKey: `story-play:illustration:${illustrationId}`,
     mode: await storyMode(tx, input.storyId),
     accountId,
@@ -122,11 +122,13 @@ async function open(
 
 /** SP-208 to SP-212 inside the finance transaction. */
 async function admit(
-  funded: Funded,
+  funding: FundedTransaction,
+  config: StoryPlayConfig,
+  actor: Actor,
   input: RequestIllustrationInput,
 ): Promise<IllustrationRequested & { readonly jobId: string }> {
-  const { tx, config } = funded;
-  const accountId = await authorize(funded, input);
+  const { tx } = funding;
+  const accountId = await authorize(funding, config, actor, input);
   const [existing] = await tx
     .select({ id: storyIllustration.id, jobId: storyIllustration.jobId })
     .from(storyIllustration)
@@ -147,7 +149,12 @@ async function admit(
   if (BigInt(input.maximum) !== quote) {
     throw new Refused({ refused: 'maximum_changed', maximum: String(quote) });
   }
-  const opened = await open(funded, input, accountId, generator);
+  const opened = await open(funding, config, actor, {
+    storyId: input.storyId,
+    passage: input.passage,
+    accountId,
+    generator,
+  });
   return { ...opened, replayed: false };
 }
 
@@ -159,6 +166,7 @@ const liveOf = (storyId: string, passage: number) =>
   );
 
 export async function requestIllustration(
+  spending: SpendingService,
   config: StoryPlayConfig,
   actor: Actor,
   raw: unknown,
@@ -168,9 +176,8 @@ export async function requestIllustration(
     return { refused: 'invalid_input' };
   }
   const input = parsed.data;
-  const spending = new SpendingService(config.db, usageOf(config));
-  const outcome = await spending.inTransaction(({ tx, financeLock }) =>
-    admit({ tx, fin: financeLock, config, actor }, input),
+  const outcome = await spending.inTransaction((funding) =>
+    admit(funding, config, actor, input),
   );
   if ('refused' in outcome) {
     return outcome;

@@ -89,8 +89,9 @@ async function takeTurn({
   let answered = 0;
   const service = new StorytellerTurnService(
     {
-      prepareTools: () =>
-        Promise.resolve({
+      prepare: () => {
+        done.push('prepared');
+        return Promise.resolve({
           invoke: (call) => {
             done.push(call.toolName);
             const answer = answers[answered] ?? OK;
@@ -98,16 +99,14 @@ async function takeTurn({
             return Promise.resolve(answer);
           },
           names: new Set(['write_file', 'submit']),
-          agent: composed.definition,
+          agent: { ...composed.definition, instructions: 'Write.' },
+          userInput: 'Begin.',
           toolsFor: (exposure) => composed.bindings.toolsFor(exposure),
           limits: calculateTurnLimits(
             { steps: maxSteps, toolCalls: 100, tokens: 10_000 },
             1_000_000,
           ),
-        }),
-      prepareBriefing: () => {
-        done.push('briefing');
-        return Promise.resolve({ instructions: 'Write.', userInput: 'Begin.' });
+        });
       },
     },
     {
@@ -142,7 +141,7 @@ it('SP-60 a turn whose submission is accepted is sealed, with its calls counted'
     turnCode: 'ok',
     tally: { toolCalls: 2, refusedCalls: 0 },
   });
-  assert.deepEqual(done, ['briefing', 'write_file', 'submit']);
+  assert.deepEqual(done, ['prepared', 'write_file', 'submit']);
 });
 
 it('SP-64 SP-131 an attempt withdrawn before its turn, or cancelled from outside, reads and sends nothing', async () => {
@@ -192,7 +191,7 @@ it('SP-226 calls Agents refuses before they run are counted as refused, and none
   });
   assert.ok(finished.kind === 'sealed');
   assert.deepEqual(finished.tally, { toolCalls: 3, refusedCalls: 2 });
-  assert.deepEqual(done, ['briefing', 'submit']);
+  assert.deepEqual(done, ['prepared', 'submit']);
 });
 
 it('SP-46 a failed model call says why the turn failed', async () => {

@@ -4,7 +4,7 @@ import {
   NON_FINAL_ATTEMPT_STATES,
   storyAttempt,
 } from '../db/tables/progression.js';
-import { createAttemptEndServices } from '../story-play.module.js';
+import type { AttemptEndServices } from '../story-play.module.js';
 import { settleAttemptCalls } from './recovery-calls.js';
 import {
   failureOf,
@@ -28,6 +28,7 @@ export const DEFAULT_RECOVERY_LIMITS: RecoveryLimits = {
 
 export interface RecoveryRun {
   readonly config: StoryPlayConfig;
+  readonly attemptEnds: AttemptEndServices;
   /** The engine's answer for an attempt's recorded execution; null: it was never bound. */
   lookupExecution(attempt: {
     readonly attemptId: string;
@@ -63,8 +64,7 @@ async function end(
 ) {
   const { config } = run;
   const { execution } = plan;
-  const { attempts, operations, publishPassage, failAttempt } =
-    createAttemptEndServices(config);
+  const { attempts, operations, publishPassage, failAttempt } = run.attemptEnds;
   const found = await attempts.find(row.id);
   if (found === undefined) {
     return;
@@ -110,7 +110,7 @@ async function recoverOne(run: RecoveryRun, row: AttemptRow): Promise<void> {
     await end(run, row, plan);
     return;
   }
-  await createAttemptEndServices(config).failAttempt.fail(
+  await run.attemptEnds.failAttempt.fail(
     { attemptId: row.id, operationId: row.operationId, executionRef: null },
     'deadline',
   );

@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { it } from 'node:test';
+import { createAttemptEndServices } from '../../../src/story-play.module.js';
 import { modelImageJob } from '@offscreen/model-execution/db';
 import { storyIllustration } from '../../../src/db/tables/illustrations.js';
 import { eraseStory } from '../../../src/progress/erase-story.js';
@@ -224,7 +225,7 @@ async function eraseOver(
       await options.notify?.();
     },
   });
-  await eraseStory(config, STORY);
+  await eraseStory(createAttemptEndServices(config), config, STORY);
   return { statements, notified };
 }
 

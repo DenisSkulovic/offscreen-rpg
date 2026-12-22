@@ -3,6 +3,8 @@
 // publication.integration.
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
+import { ChangeNoticeService } from '../../../src/progress/change-notice.service.js';
+import { SealedAttemptService } from '../../../src/publishing-a-passage/sealed-attempt.service.js';
 import type { FakeUsage } from '@offscreen/usage/testing';
 import type { StepRow } from '../../../src/publication/publish-proposal.js';
 import { PublishPassageService } from '../../../src/publishing-a-passage/publish-passage.service.js';
@@ -94,26 +96,37 @@ async function publish({
   );
   const usage = storyUsage({ execution: 'run-1' });
   tell?.(usage);
+  const operations = new AttemptOperationService(
+    db,
+    usage.operations,
+    () => NOW,
+  );
   const service = new PublishPassageService(
-    new AttemptOperationService(db, usage.operations, () => NOW),
-    {
-      find: () => Promise.resolve(row),
-      readTexts: async () => ({
-        passage: await prepareText('The tide turns.'),
-        files: new Map(),
-      }),
-      findStoryId: () =>
-        Promise.resolve(gone === 'at once' ? undefined : STORY),
-      lock: () => Promise.resolve(gone === undefined ? row : undefined),
-      markFenced: (_tx, attemptId) => note('fenced', attemptId),
-      savePassage: async () => {
-        await note('saved');
-        return 1;
+    operations,
+    new SealedAttemptService(
+      {
+        find: () => Promise.resolve(row),
+        readSealedTexts: async () => ({
+          passage: await prepareText('The tide turns.'),
+          files: new Map(),
+        }),
+        findStoryId: () =>
+          Promise.resolve(gone === 'at once' ? undefined : STORY),
+        lockWithStep: () =>
+          Promise.resolve(gone === undefined ? row : undefined),
+        markFenced: (_tx, attemptId) => note('fenced', attemptId),
       },
-    },
-    new StoryAccessService(),
+      new StoryAccessService(),
+      operations,
+      {
+        deliver: async () => {
+          await note('saved');
+          return 1;
+        },
+      },
+    ),
+    new ChangeNoticeService((storyId) => note('announced', storyId)),
     {
-      announce: (storyId) => note('announced', storyId),
       reportEnd: (attemptId, end) => note('reported', attemptId, end),
     },
   );

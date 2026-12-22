@@ -2,6 +2,7 @@
 // SP-112, SP-113). The database is scripted; what a pass writes is proved in the integration tests.
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
+import { createAttemptEndServices } from '../../../src/story-play.module.js';
 import { scriptedDatabase, storedRow, storedRows } from '@offscreen/db/testing';
 import {
   DEFAULT_RECOVERY_LIMITS,
@@ -42,8 +43,10 @@ async function pass(
   ]);
   const started: string[] = [];
   const asked: unknown[] = [];
+  const { config } = configOver(db);
   await recoverAttempts({
-    config: configOver(db).config,
+    config,
+    attemptEnds: createAttemptEndServices(config),
     limits,
     lookupExecution: (execution) => {
       asked.push(execution);

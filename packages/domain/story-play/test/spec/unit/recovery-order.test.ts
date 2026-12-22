@@ -3,6 +3,7 @@
 // (SP-116). The database is scripted; the order across passes is proved in recovery-order.integration.
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
+import { createAttemptEndServices } from '../../../src/story-play.module.js';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { recoverAttempts } from '../../../src/attempt/index.js';
 import { composeStoryPlayConfig } from '../../../src/compose.js';
@@ -80,6 +81,7 @@ function pass(
   });
   const outcome = recoverAttempts({
     config,
+    attemptEnds: createAttemptEndServices(config),
     lookupExecution: ({ attemptId }) => {
       events.push(`examine ${attemptId}`);
       return examine(attemptId);

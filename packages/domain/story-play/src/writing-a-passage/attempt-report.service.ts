@@ -15,19 +15,13 @@ type AttemptEnding = Pick<AttemptEndReport, 'outcome' | 'reason'> & {
   readonly tally?: Readonly<CallTally> | undefined;
 };
 
-/** Tells the story's readers and the host that an attempt ended. Nothing here can change how it ended (SP-182). */
+/** Tells the host that an attempt ended. Nothing here can change how it ended (SP-182). */
 export class AttemptReportService {
   constructor(
     private readonly attempts: AttemptRunRepository,
     private readonly operations: AttemptOperationService,
-    private readonly notify: (storyId: string) => void | Promise<void>,
     private readonly attemptEnded: AttemptEndSink | undefined,
   ) {}
-
-  /** The readers read the story again; a lost notice is only a lost hint to do so (SP-180). */
-  async announce(storyId: string): Promise<void> {
-    await bestEffort(() => this.notify(storyId));
-  }
 
   /** The host gets identities and codes, never content (SP-224). */
   async reportEnd(attemptId: string, ending: AttemptEnding): Promise<void> {

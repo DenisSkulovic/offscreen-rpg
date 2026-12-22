@@ -1,8 +1,10 @@
+import type { ChangeNoticeService } from '../progress/change-notice.service.js';
+
 /** Sends an attempt to the Worker once its transaction has committed. */
 export class AttemptLaunchService {
   constructor(
     private readonly startAttempt: (attemptId: string) => Promise<void>,
-    private readonly notify: (storyId: string) => void | Promise<void>,
+    private readonly notices: ChangeNoticeService,
   ) {}
 
   /** Never fails: the attempt is saved, and recovery starts one whose start was lost (SP-50). */
@@ -12,15 +14,6 @@ export class AttemptLaunchService {
     } catch (error) {
       console.error(`story play: attempt ${attemptId} was not started`, error);
     }
-    await this.announce(storyId);
-  }
-
-  /** Tells the readers that the story changed; a lost notice is only a lost hint to refresh (SP-180). */
-  async announce(storyId: string): Promise<void> {
-    try {
-      await this.notify(storyId);
-    } catch (error) {
-      console.error(`story play: story ${storyId} was not announced`, error);
-    }
+    await this.notices.announce(storyId);
   }
 }

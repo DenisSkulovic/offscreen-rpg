@@ -18,7 +18,7 @@ export interface Briefing {
   readonly userInput: string;
 }
 
-/** Prepares what the Storyteller works with in one turn: its tools, its limits and its briefing. */
+/** Prepares everything the Storyteller needs for one turn. */
 export class TurnPreparationService {
   constructor(
     private readonly db: Db,
@@ -28,8 +28,11 @@ export class TurnPreparationService {
     ) => Promise<Briefing>,
   ) {}
 
-  /** The tools for this step and `submit`, with as much work as the policy allows (SP-54, SP-197). */
-  async prepareTools(attempt: RunningAttempt, signal: AbortSignal) {
+  /**
+   * The briefing is the step's captured configuration (SP-53); the tools are the step's and `submit`,
+   * with as much work as the policy allows (SP-54, SP-197).
+   */
+  async prepare(attempt: RunningAttempt, signal: AbortSignal) {
     const { db } = this;
     const { storyId, stepId, attemptId, kind, mode } = attempt;
     const limits = this.policy[kind][mode];
@@ -46,6 +49,7 @@ export class TurnPreparationService {
     if (!composed.ok) {
       throw new Error(`the Storyteller does not compose: ${composed.code}`);
     }
+    const { instructions, userInput } = await this.composeBriefing(attempt);
     const deadlineAt = attempt.startedAt.getTime() + limits.deadlineMs;
     const runtime = createToolRuntime({
       db,
@@ -57,18 +61,14 @@ export class TurnPreparationService {
     return {
       invoke: runtime.invokeTool,
       names: new Set(bindings.map((binding) => binding.name)),
-      agent: composed.definition,
+      agent: { ...composed.definition, instructions },
+      userInput,
       toolsFor: composed.bindings.toolsFor.bind(composed.bindings),
       limits: calculateTurnLimits(limits, deadlineAt),
     };
   }
-
-  /** From the step's captured configuration (SP-53). */
-  async prepareBriefing(attempt: RunningAttempt): Promise<Briefing> {
-    return await this.composeBriefing(attempt);
-  }
 }
 
-export type PreparedTools = Awaited<
-  ReturnType<TurnPreparationService['prepareTools']>
+export type PreparedTurn = Awaited<
+  ReturnType<TurnPreparationService['prepare']>
 >;

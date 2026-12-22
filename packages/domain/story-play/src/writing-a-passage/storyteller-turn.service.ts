@@ -15,7 +15,7 @@ import type { RunningAttempt } from './running-attempt.types.js';
 import { ToolCallTally } from './tool-call-tally.state.js';
 import { decideTurnEnd, type TurnEnd } from './turn-end.rules.js';
 import type {
-  PreparedTools,
+  PreparedTurn,
   TurnPreparationService,
 } from './turn-preparation.service.js';
 
@@ -27,17 +27,14 @@ export type FinishedTurn = TurnEnd & {
 
 /** One turn under way. */
 interface Turn extends AskingTurn {
-  readonly tools: PreparedTools;
+  readonly prepared: PreparedTurn;
   readonly tally: ToolCallTally;
 }
 
 /** Lets the Storyteller take its turn: it calls tools until it submits a passage or its work runs out (SP-50, SP-60). */
 export class StorytellerTurnService {
   constructor(
-    private readonly preparation: Pick<
-      TurnPreparationService,
-      'prepareTools' | 'prepareBriefing'
-    >,
+    private readonly preparation: Pick<TurnPreparationService, 'prepare'>,
     private readonly permission: Pick<
       AttemptPermissionService,
       'stopIfWithdrawn'
@@ -52,28 +49,27 @@ export class StorytellerTurnService {
     signal: AbortSignal,
   ): Promise<FinishedTurn> {
     const cancellation = new AttemptCancellation(signal);
-    const tools = await this.preparation.prepareTools(
-      attempt,
-      cancellation.signal,
-    );
     // A cancelled attempt reads nothing and sends nothing; erased content cannot be read (SP-64, SP-131).
     await this.permission.stopIfWithdrawn(attempt, cancellation);
     if (cancellation.isCancelled) {
       return { kind: 'failed', reason: 'cancelled' };
     }
-    const briefing = await this.preparation.prepareBriefing(attempt);
+    const prepared = await this.preparation.prepare(
+      attempt,
+      cancellation.signal,
+    );
 
     const steps = new ModelStepsState();
     const tally = new ToolCallTally();
-    const { toolsFor } = tools;
+    const { toolsFor } = prepared;
     const { code: turnCode } = await runTurn(
-      { ...tools.agent, instructions: briefing.instructions },
+      prepared.agent,
       {
         turnId: attempt.attemptId,
-        userInput: briefing.userInput,
-        limits: tools.limits,
+        userInput: prepared.userInput,
+        limits: prepared.limits,
       },
-      this.connect({ attempt, cancellation, steps, toolsFor, tools, tally }),
+      this.connect({ attempt, cancellation, steps, toolsFor, prepared, tally }),
     );
     steps.rethrowCrash();
 
@@ -99,15 +95,15 @@ export class StorytellerTurnService {
   }
 
   private async invokeTool(
-    { attempt, cancellation, tools, tally }: Turn,
+    { attempt, cancellation, prepared, tally }: Turn,
     call: ToolInvocation,
   ): Promise<ToolOutcome> {
     await this.permission.stopIfWithdrawn(attempt, cancellation);
     const outcome = await traceTool(
       attempt,
       call,
-      tools.names.has(call.toolName),
-      () => tools.invoke(call),
+      prepared.names.has(call.toolName),
+      () => prepared.invoke(call),
     );
     tally.countAnswered(call.toolName, outcome.kind);
     return outcome;
@@ -115,12 +111,12 @@ export class StorytellerTurnService {
 
   /** A call Agents refused before it ran; a name the model made up is never written (SP-226). */
   private countRefusedCall(
-    { attempt, tools, tally }: Turn,
+    { attempt, prepared, tally }: Turn,
     refused: Parameters<NonNullable<TurnPorts['callRefused']>>[0],
   ): void {
     const { toolName } = refused;
     tally.countNeverRun(toolName);
-    const name = tools.names.has(toolName) ? toolName : 'unknown';
+    const name = prepared.names.has(toolName) ? toolName : 'unknown';
     traceRefused(attempt, refused, name);
   }
 }

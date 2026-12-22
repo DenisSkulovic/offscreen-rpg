@@ -14,6 +14,7 @@ import {
   type RecoveryLimits,
   type RecoveryRun,
 } from '../attempt/index.js';
+import type { AttemptEndServices } from '../story-play.module.js';
 import type { StoryPlayConfig } from '../story-play-config.types.js';
 
 const HEARTBEAT_MS = 5_000;
@@ -22,6 +23,7 @@ export const STORY_RECOVERY_SCHEDULE_ID = 'story-play-recovery';
 
 export interface RecoveryActivityDeps {
   readonly config: StoryPlayConfig;
+  readonly attemptEnds: AttemptEndServices;
   readonly lookupExecution: RecoveryRun['lookupExecution'];
   readonly limits?: Partial<RecoveryLimits>;
 }
@@ -117,6 +119,7 @@ export function createRecoveryActivities(
         const passes = await Promise.allSettled([
           recoverAttempts({
             config: deps.config,
+            attemptEnds: deps.attemptEnds,
             lookupExecution: deps.lookupExecution,
             startAttempt: (attemptId) => deps.config.startAttempt(attemptId),
             ...(deps.limits === undefined ? {} : { limits: deps.limits }),

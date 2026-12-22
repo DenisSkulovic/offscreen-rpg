@@ -17,7 +17,10 @@ import { StorySettingRepository } from './story-setting/story-setting.repository
 import type { StoryPlayConfig } from './story-play-config.types.js';
 import { orientationOf } from './compose.js';
 import type { PreviewSink } from './inspection/index.js';
-import { PublicationRepository } from './publishing-a-passage/publication.repository.js';
+import { ChangeNoticeService } from './progress/change-notice.service.js';
+import { PassageRepository } from './publishing-a-passage/passage.repository.js';
+import { ProposalDeliveryService } from './publishing-a-passage/proposal-delivery.service.js';
+import { SealedAttemptService } from './publishing-a-passage/sealed-attempt.service.js';
 import { PublishPassageService } from './publishing-a-passage/publish-passage.service.js';
 import { AttemptOperationService } from './spending/attempt-operation.service.js';
 import { StoryAccessService } from './story-access/story-access.service.js';
@@ -37,6 +40,10 @@ export interface StoryPlayServices {
   readonly startStory: StartStoryService;
   readonly chooseOption: ChooseOptionService;
   readonly retryStep: RetryStepService;
+  /** For requesting an illustration, until that is a service. */
+  readonly spending: SpendingService;
+  /** For erasing a story, until that is a service. */
+  readonly attemptEnds: AttemptEndServices;
 }
 
 /** Creates the services that answer participants and connects them, once per process. */
@@ -57,7 +64,7 @@ export function createStoryPlayServices(
   );
   const launcher = new AttemptLaunchService(
     (attemptId) => config.startAttempt(attemptId),
-    (storyId) => config.notify(storyId),
+    new ChangeNoticeService((storyId) => config.notify(storyId)),
   );
   const access = new StoryAccessService();
   const settings = new StorySettingRepository();
@@ -89,6 +96,8 @@ export function createStoryPlayServices(
       ),
       launcher,
     ),
+    spending,
+    attemptEnds: createAttemptEndServices(config),
   };
 }
 
@@ -115,28 +124,38 @@ export function createAttemptEndServices(
   const reports = new AttemptReportService(
     attempts,
     operations,
-    (storyId) => config.notify(storyId),
     config.attemptEnded,
   );
   const publishPassage = new PublishPassageService(
     operations,
-    new PublicationRepository(db, clock),
-    new StoryAccessService(),
+    new SealedAttemptService(
+      attempts,
+      new StoryAccessService(),
+      operations,
+      new ProposalDeliveryService(new PassageRepository(clock), attempts),
+    ),
+    new ChangeNoticeService((storyId) => config.notify(storyId)),
     reports,
   );
   const failAttempt = new FailAttemptService(operations, attempts, reports);
   return { operations, attempts, reports, publishPassage, failAttempt };
 }
 
-/** Creates the service that writes passages, for the Worker: only it has models to write with. */
-export function createPassageWriter(
+export interface StoryPlayWorkerServices {
+  readonly writePassage: WritePassageService;
+  /** For recovery, until that is a service. */
+  readonly attemptEnds: AttemptEndServices;
+}
+
+/** Creates the services of the Worker and connects them: only it has models to write passages with. */
+export function createStoryPlayWorkerServices(
   config: StoryPlayConfig,
   models: WriterModels,
   preview?: PreviewSink,
-): WritePassageService {
+): StoryPlayWorkerServices {
   const { db, clock, policy } = config;
-  const { operations, attempts, publishPassage, failAttempt } =
-    createAttemptEndServices(config);
+  const attemptEnds = createAttemptEndServices(config);
+  const { operations, attempts, publishPassage, failAttempt } = attemptEnds;
   const permission = new AttemptPermissionService(
     db,
     attempts,
@@ -153,10 +172,11 @@ export function createPassageWriter(
     ),
     clock,
   );
-  return new WritePassageService(
+  const writePassage = new WritePassageService(
     new BeginAttemptService(db, operations, attempts, models),
     storyteller,
     publishPassage,
     failAttempt,
   );
+  return { writePassage, attemptEnds };
 }

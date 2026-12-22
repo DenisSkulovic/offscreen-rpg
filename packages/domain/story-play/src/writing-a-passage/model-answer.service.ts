@@ -10,7 +10,7 @@ export type ModelAnswer = Parameters<
 >[0];
 type FailedAnswer = Extract<ModelAnswer, { kind: 'failed' }>;
 
-/** Does with a model's answer what only Story Play does; the turn itself reads it from the database. */
+/** Tells the rest of Story Play what a model answered; the turn itself reads only the recorded call. */
 export class ModelAnswerService {
   constructor(
     private readonly db: Db,

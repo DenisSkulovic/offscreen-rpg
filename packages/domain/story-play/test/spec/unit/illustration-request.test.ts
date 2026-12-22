@@ -4,6 +4,7 @@
 import { getTableConfig } from 'drizzle-orm/pg-core';
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
+import { SpendingService } from '../../../src/spending/spending.service.js';
 import type { IllustrationJob } from '../../../src/story-play-config.types.js';
 import { fakeUsage, type FakeUsage } from '@offscreen/usage/testing';
 import { storyIllustration } from '../../../src/db/tables/illustrations.js';
@@ -60,7 +61,12 @@ async function requestOver(
     },
     ...(options.notify && { notify: options.notify }),
   });
-  const result = await requestIllustration(config, { userId: USER }, input);
+  const result = await requestIllustration(
+    new SpendingService(config.db, config.usage),
+    config,
+    { userId: USER },
+    input,
+  );
   return { result, statements, started, usage };
 }
 
@@ -181,6 +187,7 @@ async function admitted(
     },
   });
   const result = await requestIllustration(
+    new SpendingService(config.db, config.usage),
     config,
     { userId: USER },
     {

@@ -1,6 +1,7 @@
 // The durable harness: the in-process harness plus the real Workflows on the Temporal test
 // server (VERIFICATION.md, Durable). The Temporal CLI path is `TEMPORAL_CLI`.
 import assert from 'node:assert/strict';
+import { createAttemptEndServices } from '../../src/story-play.module.js';
 import { sql } from 'drizzle-orm';
 import { Context } from '@temporalio/activity';
 import { WorkflowFailedError } from '@temporalio/client';
@@ -91,6 +92,7 @@ export async function provisionDurable(
               startIllustration: startIllustrationReal,
             },
           },
+    attemptEnds: createAttemptEndServices(config),
     lookupExecution: (attempt) =>
       lookupsFail
         ? Promise.reject(new Error('injected lookup failure'))

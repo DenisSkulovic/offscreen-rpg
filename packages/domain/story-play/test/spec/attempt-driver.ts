@@ -16,7 +16,7 @@ import type { RecoveryRun } from '../../src/attempt/index.js';
 import type { PreviewSink } from '../../src/inspection/index.js';
 import {
   createAttemptEndServices,
-  createPassageWriter,
+  createStoryPlayWorkerServices,
 } from '../../src/story-play.module.js';
 import { BeginAttemptService } from '../../src/writing-a-passage/begin-attempt.service.js';
 import type {
@@ -298,7 +298,7 @@ export function createDriver(env: DriverEnvironment) {
         }
         return invokerOf(state);
       };
-      return createPassageWriter(
+      return createStoryPlayWorkerServices(
         { ...env.config, usage },
         modelsOver({
           prepareWire: async (request) =>
@@ -307,7 +307,7 @@ export function createDriver(env: DriverEnvironment) {
             (await current()).invoke(request, ctx),
         }),
         env.preview,
-      );
+      ).writePassage;
     },
 
     storyteller(steps: readonly ScriptedStep[]): ScriptedStoryteller {
@@ -367,7 +367,7 @@ export function createDriver(env: DriverEnvironment) {
       });
       const db =
         fault?.at === 'seal_unacknowledged' ? losingTheSeal(env.db) : env.db;
-      const writer = createPassageWriter(
+      const { writePassage: writer } = createStoryPlayWorkerServices(
         { ...env.config, usage, db },
         modelsOver(invoker),
         env.preview,
@@ -404,6 +404,7 @@ export function createDriver(env: DriverEnvironment) {
       const examined = engine?.examined ?? [];
       await entry.recoverAttempts({
         config: env.config,
+        attemptEnds: createAttemptEndServices(env.config),
         lookupExecution: ({ attemptId }) => {
           examined.push(attemptId);
           return engine?.lookup?.(attemptId) ?? Promise.resolve(answer);

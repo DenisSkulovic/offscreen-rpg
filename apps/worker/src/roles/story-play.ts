@@ -20,7 +20,7 @@ import {
 import { checkTransportSuppliers } from '@offscreen/story-play/schemas';
 import { publishPreviewsTo } from '@offscreen/story-play/inspection';
 import {
-  createPassageWriter,
+  createStoryPlayWorkerServices,
   toWriterModels,
   providerRouting,
   startAttemptWith,
@@ -264,7 +264,7 @@ export async function createStoryPlayRole(
         () => undefined,
       ),
   });
-  const passages = createPassageWriter(
+  const services = createStoryPlayWorkerServices(
     storyPlay,
     toWriterModels(config.writerRoutes, invokers),
     previews && publishPreviewsTo(previews),
@@ -276,7 +276,7 @@ export async function createStoryPlayRole(
       client,
       taskQueue: config.TEMPORAL_TASK_QUEUE,
       config: storyPlay,
-      passages,
+      services,
     }),
     checkReady: () => database.checkConnection(),
     async close(): Promise<void> {
