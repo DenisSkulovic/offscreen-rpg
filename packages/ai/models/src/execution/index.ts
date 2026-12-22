@@ -24,6 +24,8 @@ export type {
   StepTokens,
 } from './invoke.js';
 export type { SupplierCharge } from './supplier-charge.js';
+export { chargeOf } from './charge.js';
+export type { Charge, SupplierReply } from './charge.js';
 export { openRouterRouting, quoteMicrousd } from './quote.js';
 export type { QuoteBounds, UnitPrices } from './quote.js';
 
