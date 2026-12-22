@@ -178,3 +178,79 @@ test('visibility: enabling names the expected head and disabling names none, or 
     );
   }
 });
+
+test('a save of a profile that does not exist is not-available', async () => {
+  const { db } = scriptedDatabase([{ ...root, answer: [] }]);
+  assert.deepEqual(await saveProfile(db, save), { status: 'not-available' });
+});
+
+test('saving the head unchanged returns the head; changed text appends the next revision', async () => {
+  const saved = async (headBody: string) => {
+    const script = scriptedDatabase([
+      root,
+      roleOf('alice', 'EDITOR'),
+      receipt('save'),
+      {
+        statement: 'from "storyteller_profile_revision" where',
+        values: [profileId],
+        answer: storedRows([
+          storedRow(storytellerProfileRevision, {
+            id: id(2),
+            name: content.name,
+            description: content.description,
+            presentation: {},
+            revision: 4,
+            body: headBody,
+          }),
+        ]),
+      },
+      { statement: 'from "storyteller_profile_revision_skill"' },
+      ...(headBody === content.body
+        ? []
+        : [
+            {
+              statement: 'insert into "storyteller_profile_revision"',
+              values: [profileId, 5, content.body, 'alice'],
+            },
+          ]),
+      {
+        statement: 'insert into "storyteller_profile_receipt"',
+        values: [digest],
+        answer: [{ id: id(9) }],
+      },
+    ]);
+    const result = await saveProfile(script.db, save);
+    assert.ok(result.status === 'applied' && !result.replayed);
+    return result.revisionId;
+  };
+  assert.equal(await saved(content.body), id(2));
+  assert.notEqual(await saved('Older text.'), id(2));
+});
+
+test('a save naming a skill version that is not stored, or two of one name, is refused before it is written', async () => {
+  const saved = (names: string[]) =>
+    saveProfile(
+      scriptedDatabase([
+        root,
+        roleOf('alice', 'EDITOR'),
+        receipt('save'),
+        {
+          statement: 'from "storyteller_profile_revision" where',
+          values: [profileId],
+          answer: storedRows([
+            storedRow(storytellerProfileRevision, { id: id(2), revision: 1 }),
+          ]),
+        },
+        {
+          statement: 'from "skill_version"',
+          values: [id(5), id(6)],
+          answer: names.map((name) => ({ name })),
+        },
+      ]).db,
+      { ...save, content: { ...content, skillVersionIds: [id(5), id(6)] } },
+    );
+  assert.deepEqual(await saved(['pacing']), { status: 'unknown-skill' });
+  assert.deepEqual(await saved(['pacing', 'pacing']), {
+    status: 'ambiguous-skill',
+  });
+});

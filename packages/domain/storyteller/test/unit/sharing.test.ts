@@ -4,6 +4,7 @@ import {
   canChangeVisibility,
   canEdit,
   canManage,
+  canReadCurrent,
   canReadHistory,
   decideSelection,
   type ProfileAccess,
@@ -64,5 +65,18 @@ test('visibility: only an owner of an active custom profile', () => {
   assert.equal(
     canChangeVisibility({ ...custom({ role: 'OWNER' }), kind: 'builtin' }),
     false,
+  );
+});
+
+test('reading the head: collaborators, and anyone when public or built-in; an archived profile only its owner', () => {
+  assert.ok(canReadCurrent(custom({ role: 'READER' })));
+  assert.ok(canReadCurrent(custom({ isPublic: true })));
+  assert.ok(canReadCurrent({ ...custom({}), kind: 'builtin' }));
+  assert.ok(!canReadCurrent(custom({})));
+  assert.ok(canReadCurrent(custom({ role: 'OWNER', isArchived: true })));
+  assert.ok(
+    !canReadCurrent(
+      custom({ role: 'EDITOR', isPublic: true, isArchived: true }),
+    ),
   );
 });

@@ -37,9 +37,6 @@ export async function verifySkillTreeBlobs(
       Object.values(storedTree.entries).map((entry) => entry.blobHash),
     ),
   ];
-  if (hashes.length === 0) {
-    return true;
-  }
   const blobs = await store.getMany(hashes);
   for (const entry of Object.values(storedTree.entries)) {
     const blob = blobs.get(entry.blobHash);
