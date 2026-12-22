@@ -159,16 +159,14 @@ function decideKept(
       amountConflict: false,
     };
   }
-  const learns = attempt.effectId === null && !effectClaimed;
+  const unnamed = attempt.effectId === null;
   const otherEffect =
     outcome.effectId !== null && outcome.effectId !== attempt.effectId;
   const reported = basisOf(outcome) === 'reported';
   if (attempt.costBasis === 'estimated') {
-    if (reported && (attempt.effectId === null || !otherEffect)) {
-      return decideReported(
-        attempt,
-        effectClaimed ? { ...outcome, effectId: null } : outcome,
-      );
+    const learns = unnamed && !effectClaimed;
+    if (reported && (learns || !otherEffect)) {
+      return decideReported(attempt, outcome);
     }
     return {
       kind: 'kept',
@@ -180,7 +178,8 @@ function decideKept(
   }
   const contradicts =
     reported &&
-    (otherEffect ||
+    // An identity left out when the attempt settled is no other effect (USG-26).
+    ((otherEffect && !(unnamed && effectClaimed)) ||
       decideCorrection(attempt, costOf(outcome)).kind === 'conflict');
   return {
     kind: 'kept',
