@@ -38,11 +38,8 @@ export type AccountUsage =
   | {
       readonly status: 'account';
       readonly accountId: string;
-      /** The latest freeze change of the account and of the platform. */
-      readonly freeze: {
-        readonly account: FreezeState | null;
-        readonly platform: FreezeState | null;
-      };
+      /** The account's own latest freeze change; the platform's is `readPlatformFreeze`'s. */
+      readonly freeze: FreezeState | null;
       readonly mode: Mode;
       /** The account's limits, then the platform's, in this mode. */
       readonly limits: readonly LimitUsage[];
@@ -78,10 +75,7 @@ async function accountUsage(
   return {
     status: 'account',
     accountId: account.id,
-    freeze: {
-      account: await latestFreeze(db, account.id),
-      platform: await latestFreeze(db, null),
-    },
+    freeze: await latestFreeze(db, account.id),
     mode: input.mode,
     limits: usageOf(counted),
   };

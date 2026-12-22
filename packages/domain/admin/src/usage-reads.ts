@@ -139,7 +139,7 @@ async function readBothModes(
   return {
     status: 'account',
     accountId: live.accountId,
-    accountFreeze: freezeOf(live.freeze.account),
+    accountFreeze: freezeOf(live.freeze),
     platformFreeze,
     observedAt,
     modes: { scripted: scripted.mode, live: live.mode },

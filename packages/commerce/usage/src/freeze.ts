@@ -1,4 +1,4 @@
-import { desc, eq, isNull, or } from 'drizzle-orm';
+import { desc, eq, isNull } from 'drizzle-orm';
 import type { Db, Executor, Tx } from '@offscreen/db';
 import { usageAccount, usageFreezeChange } from './db/tables/index.js';
 import { z } from 'zod';
@@ -61,14 +61,12 @@ export async function isFrozen(
   db: Executor,
   accountId: string,
 ): Promise<boolean> {
-  const latest = await db
-    .selectDistinctOn([usageFreezeChange.accountId], {
-      frozen: usageFreezeChange.frozen,
-    })
-    .from(usageFreezeChange)
-    .where(or(subject(accountId), subject(null)))
-    .orderBy(usageFreezeChange.accountId, desc(usageFreezeChange.version));
-  return latest.some((change) => change.frozen);
+  for (const one of [null, accountId]) {
+    if ((await latestFreeze(db, one))?.frozen === true) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /** USG-36: the platform's freeze alone. */
