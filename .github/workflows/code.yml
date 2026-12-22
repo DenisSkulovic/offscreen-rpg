@@ -75,6 +75,8 @@ jobs:
           task-cache: unit
       - name: Unit tests of every unit
         run: pnpm test:unit
+        env:
+          UNIT_TASKS: '2' # four processors; more at once and the cases wait past their limit
       - name: Unit tests of infra/, scripts/, work/ and .cursor/
         run: pnpm test:unit:root
       # Each unit's unit tests wrote coverage/coverage-summary.json (replayed from the cache on a hit).

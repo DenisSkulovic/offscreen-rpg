@@ -48,7 +48,7 @@ const TURBO = '--continue=dependencies-successful --output-logs=new-only';
 const MISNAMED =
   'infra/environments/release/web-{artifact-fixture,e1-artifact-qualification}.test.mjs';
 const ROOT = {
-  'test:unit': `turbo run test:unit --concurrency=4 ${TURBO}`,
+  'test:unit': `turbo run test:unit --concurrency=\${UNIT_TASKS:-4} ${TURBO}`,
   'test:unit:root':
     "node packages/foundation/config/bin/unit-test.mjs '{infra,scripts,work/test,.cursor}/**/!(web-artifact-fixture|web-e1-artifact-qualification).test.mjs'",
   // One at a time: database suites create server-wide roles, and the observability tests edit

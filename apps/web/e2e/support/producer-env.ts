@@ -47,7 +47,8 @@ export interface EnvInput {
 
 export function baseEnv(): Record<string, string> {
   const env: Record<string, string> = {};
-  for (const name of ['PATH', 'HOME', 'LANG', 'TMPDIR']) {
+  // pnpm reads CI and PNPM_HOME: without them it takes the installation for another store's.
+  for (const name of ['PATH', 'HOME', 'LANG', 'TMPDIR', 'CI', 'PNPM_HOME']) {
     const value = process.env[name];
     if (value) {
       env[name] = value;

@@ -151,7 +151,7 @@ before(
       `PHOENIX_SECRET=${randomBytes(24).toString('hex')}a1\nPHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD=${PASSWORD}\n`,
       { mode: 0o600 },
     );
-    await compose('up', '--detach', '--pull', 'never');
+    await compose('up', '--detach', '--pull', 'missing');
     assert.equal(await ready(), 'ready\n');
     key = await createSystemKey();
     const tracing = startAgentTracing({
