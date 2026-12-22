@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
+import { editFiles } from '@offscreen/config/edited-files';
 import { must } from '../fixtures/must';
 import { readJournal } from '../fixtures/journal';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
@@ -12,6 +10,7 @@ import {
   MigrationRefusedError,
 } from '../../src/migrations/migrate';
 import { assertLedgerPrefix } from '../../src/migrations/history';
+import { runMigrateCommand } from '../../src/migrations/command';
 import {
   describeMigrationFailure,
   MigrationUnconfirmedError,
@@ -25,7 +24,6 @@ const target = {
   expectedRole: 'game_migrate',
 };
 const FIXTURE = resolve(__dirname, '../../../test/fixtures/migrations');
-const CLI = resolve(__dirname, '../../src/migrations/cli.js');
 
 function refusal(reason: string, entry?: number) {
   return (error: unknown) => {
@@ -37,12 +35,8 @@ function refusal(reason: string, entry?: number) {
 }
 
 /** The fixture history with one more entry, whose timestamp is `when`. */
-function historyWithSecondEntry(when: number): string {
-  const dir = mkdtempSync(join(tmpdir(), 'db-history-'));
-  cpSync(FIXTURE, dir, { recursive: true });
-  writeFileSync(join(dir, '0001_second.sql'), 'SELECT 1;\n');
-  const journalPath = join(dir, 'meta/_journal.json');
-  const journal = readJournal(journalPath);
+function secondEntry(t: TestContext, when: number): void {
+  const journal = readJournal(join(FIXTURE, 'meta/_journal.json'));
   journal.entries.push({
     idx: 1,
     version: '7',
@@ -50,8 +44,10 @@ function historyWithSecondEntry(when: number): string {
     tag: '0001_second',
     breakpoints: true,
   });
-  writeFileSync(journalPath, JSON.stringify(journal));
-  return dir;
+  editFiles(t, FIXTURE, {
+    'meta/_journal.json': JSON.stringify(journal),
+    '0001_second.sql': 'SELECT 1;\n',
+  });
 }
 
 test('DB-20 DB-22 a URL that is not PostgreSQL is refused before connecting', async () => {
@@ -87,25 +83,27 @@ test('DB-20 DB-22 a URL parameter that could change the role, schema or bounds i
 
 test('DB-20 DB-21 an unreadable history is refused before connecting', async () => {
   await assert.rejects(
-    applyMigrations(target, join(tmpdir(), 'no-such-history')),
+    applyMigrations(target, '/no-such-history'),
     refusal('history'),
   );
 });
 
-test('DB-21 a history whose timestamps do not strictly increase is refused before connecting', async () => {
+test('DB-21 a history whose timestamps do not strictly increase is refused before connecting', async (t) => {
   for (const when of [1, 0]) {
-    await assert.rejects(
-      applyMigrations(target, historyWithSecondEntry(when)),
-      refusal('history', 1),
-    );
+    await t.test(`second timestamp ${String(when)}`, async (edited) => {
+      secondEntry(edited, when);
+      await assert.rejects(
+        applyMigrations(target, FIXTURE),
+        refusal('history', 1),
+      );
+    });
   }
 });
 
 // Implementation test of the ledger comparison; DB-26 itself is proved against PostgreSQL.
-test('the ledger must be an exact prefix of the history', () => {
-  const history = readMigrationFiles({
-    migrationsFolder: historyWithSecondEntry(2),
-  });
+test('the ledger must be an exact prefix of the history', (t) => {
+  secondEntry(t, 2);
+  const history = readMigrationFiles({ migrationsFolder: FIXTURE });
   const rows = history.map((m) => ({
     hash: m.hash,
     created_at: String(m.folderMillis),
@@ -142,53 +140,54 @@ test('the ledger must be an exact prefix of the history', () => {
   );
 });
 
-function migrateCommand(env: Record<string, string>) {
-  const { PATH, HOME } = process.env;
-  return spawnSync(process.execPath, [CLI], {
-    env: { PATH, HOME, ...env },
-    encoding: 'utf8',
-    timeout: 20_000,
-  });
-}
+const env = {
+  DATABASE_URL: target.connectionString,
+  DB_MIGRATE_EXPECTED_DATABASE: target.expectedDatabase,
+  DB_MIGRATE_EXPECTED_ROLE: target.expectedRole,
+};
 
-test('DB-31 a missing variable fails the command before connecting and is named', () => {
-  const run = migrateCommand({ DATABASE_URL: target.connectionString });
-  assert.equal(run.status, 1);
-  assert.equal(
-    run.stderr.trim(),
-    'Migration not started: DB_MIGRATE_EXPECTED_DATABASE, DB_MIGRATE_EXPECTED_ROLE not set.',
-  );
+test('DB-31 the command applies the history to the target its three variables name', async () => {
+  const targets: unknown[] = [];
+  const run = await runMigrateCommand(env, (asked) => {
+    targets.push(asked);
+    return Promise.resolve();
+  });
+  assert.deepEqual(targets, [target]);
+  assert.deepEqual(run, {
+    applied: true,
+    line: 'Database migrations applied.',
+  });
 });
 
-test('DB-31 DB-32 a failed command exits 1 with one line that carries no URL, credential or driver message', () => {
-  const env = {
-    DB_MIGRATE_EXPECTED_DATABASE: target.expectedDatabase,
-    DB_MIGRATE_EXPECTED_ROLE: target.expectedRole,
-  };
-  const unreachable = migrateCommand({
-    ...env,
-    DATABASE_URL: target.connectionString,
-  });
-  assert.equal(unreachable.status, 1);
-  assert.equal(
-    unreachable.stderr.trim(),
-    'Migration failed before applying anything: the database could not be reached or did not answer.',
+test('DB-31 a missing variable fails the command before connecting and is named', async () => {
+  const run = await runMigrateCommand(
+    { DATABASE_URL: target.connectionString },
+    () => assert.fail('nothing is applied'),
   );
-  const refused = migrateCommand({
-    ...env,
-    DATABASE_URL: `${target.connectionString}?options=x`,
+  assert.deepEqual(run, {
+    applied: false,
+    line: 'Migration not started: DB_MIGRATE_EXPECTED_DATABASE, DB_MIGRATE_EXPECTED_ROLE not set.',
   });
-  assert.equal(refused.status, 1);
-  assert.equal(
-    refused.stderr.trim(),
-    'Migration refused: url-option. Nothing was changed.',
+});
+
+test('DB-31 DB-32 a failed command says so in one line that carries no URL, credential or driver message', async () => {
+  const unreachable = await runMigrateCommand(env, () =>
+    Promise.reject(
+      new Error('connect ECONNREFUSED 127.0.0.1:1 for game_migrate'),
+    ),
   );
-  for (const output of [unreachable.stderr, refused.stderr]) {
-    assert.doesNotMatch(
-      output,
-      /supersecret|127\.0\.0\.1|game_migrate|ECONNREFUSED/,
-    );
-  }
+  assert.deepEqual(unreachable, {
+    applied: false,
+    line: 'Migration failed before applying anything: the database could not be reached or did not answer.',
+  });
+  const refused = await runMigrateCommand(
+    { ...env, DATABASE_URL: `${target.connectionString}?options=x` },
+    (asked) => applyMigrations(asked, FIXTURE),
+  );
+  assert.deepEqual(refused, {
+    applied: false,
+    line: 'Migration refused: url-option. Nothing was changed.',
+  });
 });
 
 test('DB-30 DB-32 an unconfirmed run keeps its cause and is described without it', () => {

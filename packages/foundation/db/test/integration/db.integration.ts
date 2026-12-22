@@ -391,6 +391,16 @@ test("DB-31 the migrate command applies this package's history, exits 0, and exi
   }
 });
 
+test('DB-31 DB-32 a migrate command that cannot run exits 1 and prints nothing but its reason', () => {
+  const result = spawnSync(process.execPath, [CLI], {
+    env: { PATH: process.env.PATH },
+    encoding: 'utf8',
+  });
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, '');
+  assert.match(result.stderr, /^Migration not started: [A-Z_, ]+ not set\.\n$/);
+});
+
 test('DB-19 DB-30 DB-34 DB-37 a failing migration leaves no partial schema, is unconfirmed and releases the lock', async () => {
   const f = await provision();
   // Two pending entries; the second fails after a statement that would otherwise succeed.
@@ -544,6 +554,23 @@ test('DB-6 DB-8 DB-39 DB-40 the check succeeds, fails within its bound when satu
   await database.checkConnection();
   await database.close();
   await assert.rejects(database.checkConnection());
+});
+
+test('DB-6 DB-39 an unreachable database fails the check within the connect bound', async () => {
+  const database = createDatabase(
+    readDatabaseConfig({
+      // Port 1 refuses connections at once.
+      DATABASE_URL: 'postgresql://u:p@127.0.0.1:1/x',
+      DB_CONNECT_TIMEOUT_MS: '500',
+    }),
+    () => {
+      void 0;
+    },
+  );
+  const started = Date.now();
+  await assert.rejects(database.checkConnection());
+  assert.ok(Date.now() - started < 2000);
+  await database.close();
 });
 
 test('DB-4 a statement over the timeout is cancelled and the pool keeps serving', async () => {
