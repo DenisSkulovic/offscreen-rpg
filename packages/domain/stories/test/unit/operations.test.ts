@@ -65,6 +65,22 @@ test('direction bound is exactly 24000 UTF-16 units', () => {
   assert.equal(ok('a\0b'), true, 'NUL is valid scalar text');
 });
 
+test('STY-9 a storyteller prompt outside the bound of a profile body is invalid input', () => {
+  const ok = (storytellerPrompt: string) =>
+    createStorySchema.safeParse({ ...base, storytellerPrompt }).success;
+  assert.equal(ok('\u00e9'.repeat(4096)), true);
+  for (const refused of [
+    '',
+    ' \n\t ',
+    'x'.repeat(8193),
+    '\u{1F600}'.repeat(2049),
+    'a\0b',
+    'a\ud800b',
+  ]) {
+    assert.equal(ok(refused), false, refused.slice(0, 8));
+  }
+});
+
 test('strict schemas reject client alias and alreadyAdopted', () => {
   assert.equal(
     createStorySchema.safeParse({
