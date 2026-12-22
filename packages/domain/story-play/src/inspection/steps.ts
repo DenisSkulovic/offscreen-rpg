@@ -1,28 +1,19 @@
-import { asc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
-import type { Executor } from '@offscreen/db';
-import { modelCall } from '@offscreen/model-execution/db';
-import { readOperation } from '@offscreen/usage/composition';
 import {
   contentState,
   readTexts,
   type ContentState,
   type StoredText,
 } from '../text.js';
-import {
-  storyAttempt,
-  storyPassage,
-  storySetting,
-  storyStep,
-} from '../db/tables/progression.js';
-import {
-  storyToolCall,
-  storyWorkspaceRevision,
-  TOOL_CALL_STATES,
-} from '../db/tables/records.js';
+import { TOOL_CALL_STATES } from '../db/tables/records.js';
 import type { Microusd } from '../schemas/shapes.js';
 import { captureSchema } from '../reads/stored.js';
 import { type DiffLine, lineDiff } from './diff.js';
+import {
+  loadRecords,
+  type Records,
+  type RecordsSource,
+} from './step-records.js';
 
 export type { ContentState };
 
@@ -94,95 +85,6 @@ const toolState = (
   }
   throw new Error(`unknown tool call state ${state}`);
 };
-
-/** SP-140: each attempt's expense is its operation's settled total, read through Usage (USG-35). */
-async function withExpense(
-  db: Executor,
-  attempts: readonly (typeof storyAttempt.$inferSelect)[],
-) {
-  return Promise.all(
-    attempts.map(async (attempt) => {
-      const operation = await readOperation(db, {
-        operationId: attempt.operationId,
-      });
-      if (operation === undefined) {
-        throw new Error(`attempt ${attempt.id} has no Usage operation`);
-      }
-      return { attempt, expense: operation.settledMicrousd };
-    }),
-  );
-}
-
-/** The steps' attempts with their expense, and the model calls of those attempts (through the attempt's operation). */
-async function loadAttemptRecords(db: Executor, stepIds: string[]) {
-  const attemptRows = await db
-    .select()
-    .from(storyAttempt)
-    .where(inArray(storyAttempt.stepId, stepIds))
-    .orderBy(asc(storyAttempt.number));
-  const attempts = await withExpense(db, attemptRows);
-  const attemptIds = attemptRows.map((a) => a.id);
-  const calls = await db
-    .select({
-      attemptId: storyAttempt.id,
-      inputTextId: modelCall.inputTextId,
-      resultTextId: modelCall.resultTextId,
-    })
-    .from(modelCall)
-    .innerJoin(
-      storyAttempt,
-      eq(storyAttempt.operationId, modelCall.operationId),
-    )
-    .where(inArray(storyAttempt.id, attemptIds))
-    .orderBy(asc(modelCall.ordinal));
-  return { attempts, calls };
-}
-
-async function loadRecords(db: Executor, storyId: string) {
-  const steps = await db
-    .select()
-    .from(storyStep)
-    .where(eq(storyStep.storyId, storyId))
-    .orderBy(asc(storyStep.base));
-  const stepIds = steps.map((s) => s.id);
-  const { attempts, calls } = await loadAttemptRecords(db, stepIds);
-  const attemptIds = attempts.map((a) => a.attempt.id);
-  const tools = await db
-    .select()
-    .from(storyToolCall)
-    .where(inArray(storyToolCall.attemptId, attemptIds))
-    .orderBy(asc(storyToolCall.sequence));
-  const revisions = await db
-    .select()
-    .from(storyWorkspaceRevision)
-    .where(inArray(storyWorkspaceRevision.stepId, stepIds))
-    .orderBy(
-      asc(storyWorkspaceRevision.path),
-      asc(storyWorkspaceRevision.revision),
-    );
-  const passages = await db
-    .select({
-      number: storyPassage.number,
-      edition: storyPassage.libraryEdition,
-    })
-    .from(storyPassage)
-    .where(eq(storyPassage.storyId, storyId));
-  const [setting] = await db
-    .select({ mode: storySetting.mode })
-    .from(storySetting)
-    .where(eq(storySetting.storyId, storyId));
-  return {
-    steps,
-    attempts,
-    calls,
-    tools,
-    revisions,
-    passages,
-    mode: setting?.mode ?? 'live',
-  };
-}
-
-type Records = Awaited<ReturnType<typeof loadRecords>>;
 
 const coverageOf = (state: string): Coverage =>
   state === 'admitted' ? 'not applicable' : 'recorded';
@@ -274,10 +176,10 @@ function attemptsOf(
 
 /** Every step of the story, oldest first, with what its attempts did and what they spent (SP-140). */
 export async function readSteps(
-  db: Executor,
+  source: RecordsSource,
   storyId: string,
 ): Promise<InspectionStep[]> {
-  const records = await loadRecords(db, storyId);
+  const records = await loadRecords(source, storyId);
   const textIds = [
     ...records.calls.flatMap((c) =>
       c.resultTextId === null
@@ -286,7 +188,7 @@ export async function readSteps(
     ),
     ...records.revisions.flatMap((r) => (r.textId === null ? [] : [r.textId])),
   ];
-  const texts = await readTexts(db, storyId, textIds);
+  const texts = await readTexts(source.db, storyId, textIds);
   return records.steps.map((step) => ({
     stepId: step.id,
     mode: records.mode,

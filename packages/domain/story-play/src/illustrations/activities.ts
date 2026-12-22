@@ -13,6 +13,8 @@ import { illustrationHooks } from './hooks.js';
 
 export interface IllustrationActivityDeps {
   readonly db: Db;
+  /** Where Usage is reached: the real one unless a unit test gives its fake (USG-72). */
+  readonly usage?: StoryPlayConfig['usage'];
   readonly illustrations: NonNullable<StoryPlayConfig['illustrations']>;
   readonly clock: () => Date;
   /** Told when a story's view changed; a lost notice is only a refresh hint. */
@@ -38,6 +40,7 @@ export function createIllustrationActivities(
 ): IllustrationActivities {
   const job = createImageJob({
     db: deps.db,
+    usage: deps.usage,
     clock: deps.clock,
     generators: deps.illustrations.generators,
     storage: deps.illustrations.storage,

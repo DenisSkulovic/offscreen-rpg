@@ -51,6 +51,7 @@ function illustrationActivities(config: AttemptActivityDeps['config']) {
   return illustrations
     ? createIllustrationActivities({
         db: config.db,
+        usage: config.usage,
         illustrations,
         clock: config.clock,
         notify: (storyId) => config.notify(storyId),

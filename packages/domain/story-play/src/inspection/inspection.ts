@@ -1,6 +1,11 @@
 import { eq } from 'drizzle-orm';
 import type { Db } from '@offscreen/db';
-import { refuse, type Actor, type Result } from '../commands/shared.js';
+import {
+  refuse,
+  type Actor,
+  type Result,
+  type StoryPlayConfig,
+} from '../commands/shared.js';
 import { storyAttempt, storyStep } from '../db/tables/progression.js';
 import { discloser } from './disclose.js';
 import { readPublishedChanges, type PublishedChanges } from './changes.js';
@@ -10,6 +15,8 @@ import { readSteps, type InspectionStep } from './steps.js';
 
 export interface InspectionConfig {
   readonly db: Db;
+  /** Where Usage is reached: the real one unless a unit test gives its fake (USG-72). */
+  readonly usage?: StoryPlayConfig['usage'];
   readonly deployment: 'development' | 'release';
   /** The developers (user ids) who may inspect. */
   readonly allowlist: readonly string[];
@@ -105,7 +112,7 @@ export function createInspection(config: InspectionConfig): Inspection | null {
       if (!(await disclose(developer, storyId, 'steps'))) {
         return DENIED;
       }
-      return await readSteps(db, storyId);
+      return await readSteps(config, storyId);
     },
     async listChanges(developer, storyId, passage, cursor) {
       if (!(await disclose(developer, storyId, `changes:${String(passage)}`))) {
