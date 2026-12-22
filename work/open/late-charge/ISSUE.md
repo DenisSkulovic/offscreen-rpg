@@ -149,4 +149,8 @@ The erasure defect is independent and can land first. Later, its own issue: a da
 
 ## Progress
 
-Step 1 in progress. The earlier "read longer" commits stay on `change/LATECHARGE-01-late-price` and are not landed.
+Built: Usage records a cost's basis, queues an estimate that has an identity and settles without one (USG-22, USG-27, USG-68; migration 0038). Models states a step's cost at once (`chargeOf`, MOD-42) and reserves no more than the wire's bytes (MOD-39).
+
+Remaining in step 1, which alone changes behavior: `invoke` stops reading the record and hands on status and stated cost (MOD-21 to MOD-25, MOD-31, MOD-36); model-execution calls `chargeOf` and settles on every path, in replay and in recovery, with the two cost figures on the span; Story Play passes the route's prices, with the cached price; the dev scripted provider; the system, product and architecture statements named above. Until then a call still waits for the record and can still be held.
+
+The earlier "read longer" commits stay on `change/LATECHARGE-01-late-price` and are not landed.
