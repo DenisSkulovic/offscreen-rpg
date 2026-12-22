@@ -29,7 +29,7 @@ The HTTP host the browser talks to: it admits and authenticates each request, bo
 - **API-10** A request matches a route only by its exact method and path: there is no trailing-slash, letter-case or `HEAD` alias of a route. Any other request under `/api`, including a retired route, answers `404` `not_available`.
 - **API-11** If a state-changing request (`POST`, `PUT`, `PATCH`, `DELETE`) under `/api` carries an `Origin` other than the configured Web origin, it answers `403` `invalid_origin` as Problem Details. The authentication routes are excluded; Authn checks their origin ([AN-30](../../packages/platform/authn/REQUIREMENTS.md)), and the billing webhook is excluded because Stripe sends no `Origin` and its signature authenticates it (API-77).
 - **API-12** A body larger than its route's limit answers `413` and is not read past the limit. A body that is not `application/json`, or is content-encoded, on a route that takes JSON answers `415`. Malformed JSON answers `400`.
-- **API-13** On a route with the larger body limit, a request without a session cookie answers `401` before its body is read.
+- **API-13** On the story start, a request without a session cookie answers `401` before its body is read.
 - **API-14** Every path parameter, query field and body is validated against the owning package's schema before the handler runs. A failure answers `400`, or `422` on a route that declares semantic validation. Identifiers are canonical lowercase UUIDs.
 - **API-15** The session is checked before the request's parameters and body are validated.
 

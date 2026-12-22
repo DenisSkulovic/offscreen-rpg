@@ -34,6 +34,7 @@ Let a designated developer see what the Storyteller did for each attempt of a st
 - **SWB-13** Amounts are exact, without floating-point rounding, and scripted amounts are labelled as synthetic.
 - **SWB-14** Evidence text is shown as literal text, never interpreted as markup ([trust boundaries](../../../docs/system/security-boundaries.md#trust-boundaries)).
 - **SWB-15** Evidence the API withholds (document bodies, diffs, the working tree) is shown as unavailable with its reason, never as empty.
+- **SWB-26** A step's admitted configuration says beside its profile that the story has its own storyteller prompt, when it has one ([SP-146](../../domain/story-play/REQUIREMENTS.md#development-inspection)), and never shows the text.
 
 **States and layout.** Constrained by the [stack's four states](../../../.agents/rules/stack-web.md#components) and [accessibility](../../../docs/product/policies/accessibility.md#required-behavior).
 

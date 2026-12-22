@@ -17,7 +17,7 @@ sequenceDiagram
     participant API as API (story-play)
     participant PG as PostgreSQL
     participant W as Worker (story-play)
-    P->>Web: Story Prompt, optional profile and collections
+    P->>Web: Story Prompt, optional profile, storyteller prompt and collections
     Web->>API: start (client key, echoed maximum)
     API->>PG: one transaction: story, creation receipt, opening step, Usage operation
     API-->>Web: the start's state
