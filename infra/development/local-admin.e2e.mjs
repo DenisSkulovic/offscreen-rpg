@@ -453,7 +453,7 @@ test('setup, renew, disable and set up again through the launcher', () => {
   assert.match(dev('admin', 'setup', EMAIL), /renewed until/);
 });
 
-test('an allowance login with an extra or missing grant is refused', () => {
+test('an allowance login with an extra grant is refused', () => {
   for (const [change, undo, problem] of [
     [
       'grant delete on usage_account to game_admin_allowance',
@@ -470,11 +470,6 @@ test('an allowance login with an extra or missing grant is refused', () => {
       'revoke set on parameter work_mem from game_admin_allowance',
       /parameter privilege/,
     ],
-    [
-      'revoke select (created_at) on usage_account from game_admin_allowance',
-      'grant select (created_at) on usage_account to game_admin_allowance',
-      /missing: \[column public\.usage_account\.created_at SELECT\]/,
-    ],
   ]) {
     asSuperuser(change);
     try {
@@ -483,6 +478,22 @@ test('an allowance login with an extra or missing grant is refused', () => {
       asSuperuser(undo);
     }
   }
+});
+
+test('an allowance login with a missing grant stops the Admin API, and setup restores it', async () => {
+  asSuperuser(
+    'revoke select (created_at) on usage_account from game_admin_allowance',
+  );
+  const refused = start('api-start');
+  assert.notEqual(await refused.exited, 0);
+  assert.match(
+    refused.log,
+    /missing: \[column public\.usage_account\.created_at SELECT\].*`pnpm dev:admin setup <email>`/,
+  );
+  // Setup applies the grant file again before it checks the login (DEV-20).
+  assert.match(dev('admin', 'setup', EMAIL), /renewed until/);
+  await startApi();
+  await stop(api);
 });
 
 test('an ordinary login with more than it should have stops the Admin API', async () => {
@@ -562,7 +573,13 @@ test('without a profile the launcher starts an API with no Admin routes', async 
 
 test('the operator reads their own account and sets its allowance', async () => {
   await startApi();
-  assert.equal((await call('/me')).body.actions.length, 4);
+  assert.deepEqual((await call('/me')).body.actions.toSorted(), [
+    'account.allowance.set',
+    'account.summary.read',
+    'account.usage.read',
+    'control.enter',
+    'platform.freeze.set',
+  ]);
   assert.equal((await call('/me', { headers: { cookie: '' } })).status, 401);
   const list = await call('/accounts');
   assert.deepEqual(
@@ -675,7 +692,7 @@ test('the browser saves, recovers a lost response and refuses a stale change', a
 
 // ---------- Who gets nothing ----------
 
-test('other users get nothing, and a real one looks like a missing one', async () => {
+test('other users get nothing; the operator reads anyone’s Usage but no other name', async () => {
   const other = await createUser('player@example.invalid', 'Some Player');
   const player = await signIn(other);
   for (const path of ['/me', '/accounts', `/accounts/${userId}/usage`]) {
@@ -683,18 +700,24 @@ test('other users get nothing, and a real one looks like a missing one', async (
     assert.equal(refused.status, 403, path);
     assert.ok(!JSON.stringify(refused.body).includes(NAME));
   }
-  for (const suffix of ['', '/usage']) {
-    const real = await call(`/accounts/${other}${suffix}`);
-    const missing = await call(`/accounts/nobody${suffix}`);
-    assert.equal(real.status, 404);
-    assert.equal(real.body.code, missing.body.code);
-  }
-  assert.equal(
+  const rowsNamingThem = () =>
     asSuperuser(
-      `select count(*) from admin.access_audit where subject_user_id = '${other}'`,
-    ).trim(),
-    '0',
-  );
+      `select action, outcome from admin.access_audit where subject_user_id = '${other}'`,
+    ).trim();
+  // The summary needs an exact grant, so a real user looks like a missing one.
+  const real = await call(`/accounts/${other}`);
+  const missing = await call('/accounts/nobody');
+  assert.equal(real.status, 404);
+  assert.equal(missing.status, 404);
+  assert.equal(real.body.code, missing.body.code);
+  assert.equal(rowsNamingThem(), '');
+  // The Usage read covers every account of this checkout: audited, and with no name in it.
+  assert.equal((await call('/accounts/nobody/usage')).status, 404);
+  const figures = await call(`/accounts/${other}/usage`);
+  assert.equal(figures.status, 200);
+  assert.equal(figures.body.status, 'missingAccount');
+  assert.ok(!JSON.stringify(figures.body).includes('Some Player'));
+  assert.equal(rowsNamingThem(), 'account.usage.read|disclosure-authorized');
 });
 
 // ---------- Requests in flight ----------
