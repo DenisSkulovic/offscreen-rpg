@@ -169,13 +169,6 @@ Usage, Models, model-execution, Story Play, API, web, worker, the migration hist
 
 ## Progress
 
-Built: Usage records a cost's basis, keeps the reported identity and settles without one (migration 0038). No step reads the provider's record; model-execution settles each call with `chargeOf` at once, in replay and in recovery (`settleOpenCalls`), so a call whose process died is freed by the next recovery pass. The route may state a cached input price.
+Step 1 is built. A model call settles at once on every path (send, replay, recovery, erasure), from the supplier's stated cost or an estimate; no step reads the provider's record; a complete reply is accepted whatever it states of its cost; the span states the cost evidence; the scripted writer can omit a cost.
 
-Remaining in step 1:
-
-- Story Play's statements and specs that expect an unknown model outcome to hold the attempt (SP-60, SP-68, SP-172 and those that use such a hold): 14 integration specs fail until rewritten. An unknown model outcome now fails the attempt, which may be retried.
-- Erasure settling the attempts it closes.
-- The reported and rated cost on the call's span, and a warning when they differ (MEX-53).
-- The system, product, architecture and participant texts named above.
-
-Image jobs still hold an unknown cost (step 3). The earlier "read longer" commits stay on `change/LATECHARGE-01-late-price` and are not landed.
+Remaining for the later steps: corrections of estimates (step 2); the holds that are left, namely image jobs, a call Usage flags, an unresolved tool effect (step 3); the `held` story state, its participant texts and its API and web shapes (step 4). The earlier "read longer" commits stay on `change/LATECHARGE-01-late-price` and are not landed.
