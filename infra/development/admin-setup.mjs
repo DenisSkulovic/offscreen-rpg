@@ -1,7 +1,8 @@
 // `pnpm dev:admin setup <email> | disable`: turns local account administration on or off for one
 // already signed-up user of this checkout. Setup creates the narrow `game_admin_allowance` database
 // login once (grants: admin-allowance-grants.sql) and writes the private `.env.admin`; running it again
-// renews the expiry. It never changes funding, and it never repairs, adopts or recreates a role.
+// applies the grant file to that login again and renews the expiry. It never changes funding, and it
+// never adopts or recreates a role.
 // scripts/dev-actions.sh checks that the database is this checkout's own before running `setup`.
 import { spawnSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -48,6 +49,7 @@ export async function setupAdmin(root, email, database, now = new Date()) {
       throw new Error(
         `the Admin profile exists but the ${ROLE} database role does not; ${SEE_README}`,
       );
+    await database.applyAdminGrants();
     await database.checkAdminLogin(profile.databaseUrl);
     // Same user, designation and password; only the expiry moves.
     replaceAdminProfile(root, state, { ...profile, expiresAt });
@@ -194,6 +196,13 @@ COMMIT;
       // psql hashes the password before sending it; it arrives on stdin, never in argv.
       psql(['-c', `\\password ${ROLE}`], `${password}\n${password}\n`);
       psql([], `ALTER ROLE ${ROLE} LOGIN;\n`);
+    },
+
+    /** Gives the existing login the rights the grant file has gained since it was created. */
+    async applyAdminGrants() {
+      const grants = grantSql();
+      (await packages()).admin.expectedAllowanceRights(grants);
+      psql([], `BEGIN;\n${grants}\nCOMMIT;\n`);
     },
 
     /** Logs in with the stored password and requires exactly the expected rights. */

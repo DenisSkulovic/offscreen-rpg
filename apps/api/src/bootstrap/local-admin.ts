@@ -132,7 +132,7 @@ export async function openLocalAdmin(
     ).catch(checkFailed);
     if (unexpected.length > 0 || missing.length > 0) {
       refuse(
-        `the database login is not as expected; unexpected: [${unexpected.join('; ')}] missing: [${missing.join('; ')}]`,
+        `the database login is not as expected; unexpected: [${unexpected.join('; ')}] missing: [${missing.join('; ')}]; run \`pnpm dev:admin setup <email>\`, then start again`,
       );
     }
     const { grants } = profile;

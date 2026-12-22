@@ -21,7 +21,7 @@ Nobody has Admin access until you grant it. How the grant works is described in 
 
 2. Restart `pnpm dev` (or start it).
 
-3. To renew after 7 days, run the same `setup` again and restart the API.
+3. To renew after 7 days, run the same `setup` again and restart the API. The same command gives the existing login the rights an update added: stop `pnpm dev`, run `pnpm dev:migrate`, run `setup`, start again.
 
 4. To turn Admin off, stop `pnpm dev`, then:
 
