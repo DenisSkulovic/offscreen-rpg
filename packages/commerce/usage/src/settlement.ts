@@ -11,10 +11,8 @@ import {
   type Report,
 } from './settlement-record.js';
 import {
-  acknowledgeInput,
   resolveInput,
   settleInput,
-  type AcknowledgeInput,
   type Outcome,
   type ResolveInput,
   type SettleInput,
@@ -281,37 +279,4 @@ export async function resolveAttempt(
   return settle(tx, attemptId, { outcome, reporter: operatorId, reason });
 }
 
-/** USG-32: an operator acknowledges a flag; costs and totals never change. */
-export async function acknowledgeFlag(
-  tx: Tx,
-  fin: FinanceLock,
-  input: AcknowledgeInput,
-): Promise<{ readonly status: 'acknowledged' } | Refusal> {
-  assertActive(fin, tx);
-  const parsed = acknowledgeInput.safeParse(input);
-  if (!parsed.success) {
-    return denied('invalid_input');
-  }
-  const { attemptId, flag, operatorId, reason } = parsed.data;
-  const updated = await tx
-    .update(usageFlag)
-    .set({ resolvedAt: sql`now()`, resolvedBy: operatorId, reason })
-    .where(
-      and(
-        eq(usageFlag.attemptId, attemptId),
-        eq(usageFlag.kind, flag),
-        sql`${usageFlag.resolvedAt} is null`,
-      ),
-    )
-    .returning({ kind: usageFlag.kind });
-  if (updated.length === 1) {
-    return { status: 'acknowledged' };
-  }
-  const [known] = await tx
-    .select({ kind: usageFlag.kind })
-    .from(usageFlag)
-    .where(and(eq(usageFlag.attemptId, attemptId), eq(usageFlag.kind, flag)));
-  return known === undefined
-    ? denied('flag_missing')
-    : { status: 'acknowledged' };
-}
+export { acknowledgeFlag } from './settlement-record.js';

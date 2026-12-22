@@ -147,6 +147,26 @@ The erasure defect is independent and can land first. Later, its own issue: a da
 - **Acceptance criteria:** a reply with a cost settles it with no record read; one without settles a rated estimate that a later record corrects in both directions; a broken-off call settles its reservation and never freezes the story; a record that never appears leaves a standing estimate; corrected totals equal the ledger; an erased story holds nothing; no case sends twice.
 - **Checks:** each unit's specification tests, `pnpm check:structure`, the migrations on a disposable database. No live call without authorization.
 
+## Requirements
+
+Changed statements are listed under "Affected statements" and "Proposed statements".
+
+## Scope
+
+In: recording, estimating and reconciling a model call's cost, and removing the holds over money. Out: the daily comparison with the provider's totals.
+
+## Specification impact
+
+A requirements change: see "Affected statements".
+
+## Plan
+
+The four steps under "Landable steps", each requirement, failing test, then code.
+
+## Footprint
+
+Usage, Models, model-execution, Story Play, API, web, worker, the migration history and their documents.
+
 ## Progress
 
 Built: Usage records a cost's basis, queues an estimate that has an identity and settles without one (USG-22, USG-27, USG-68; migration 0038). Models states a step's cost at once (`chargeOf`, MOD-42) and reserves no more than the wire's bytes (MOD-39).
