@@ -14,11 +14,10 @@ Which proof a change needs is decided by the [verification rule](../../.agents/r
 1. Run the unit tests of what you changed. Each form builds what it needs first:
 
    ```sh
-   pnpm test:unit <package>
-   pnpm test:unit <file>
+   pnpm test:unit --filter=<package>
    ```
 
-   Without an argument the command runs every unit. For Web, `pnpm --filter @offscreen/web typecheck` type-checks without a production build, and `pnpm --filter <package> exec vitest` reruns a web package's tests on save.
+   Without a filter the command runs every unit, and `pnpm test:unit:root` runs the tests of `infra/`, `scripts/`, `work/` and `.cursor/`. For one file of a built package whose tests are not compiled, run `node node_modules/@offscreen/config/bin/unit-test.mjs <file>` in the package. For Web, `pnpm --filter @offscreen/web typecheck` type-checks without a production build, and `pnpm --filter <package> exec vitest` reruns a web package's tests on save.
 
 2. Run the structure gate while you work and before you hand off:
 
@@ -38,34 +37,33 @@ Which proof a change needs is decided by the [verification rule](../../.agents/r
 
    ```sh
    eval "$(scripts/test-services.sh start)"
-   pnpm test:integration <package>
-   pnpm test:integration <file>
+   pnpm test:integration --filter=<package>
    scripts/test-services.sh stop
    ```
 
-   `pnpm test:integration root` runs the infrastructure and repository tools' tests, which need Helm and Helmfile, and `pnpm test:integration` runs everything, one unit after another. Start a new set after an interrupted run: it leaves its roles behind and the next one refuses them.
+   `pnpm test:integration:root` runs the infrastructure and repository tools' tests, which need Helm and Helmfile, and `pnpm test:integration` runs every unit's, one unit after another. Start a new set after an interrupted run: it leaves its roles behind and the next one refuses them.
 
 5. If you changed the design system, its component tests need Chromium once (`pnpm --filter @offscreen/design-system exec playwright install chromium`):
 
    ```sh
-   pnpm test:integration @offscreen/design-system
+   pnpm test:integration --filter=@offscreen/design-system
    ```
 
 6. If you changed local Admin, run its end-to-end test in a checkout that was never set up (for example a fresh worktree). It creates its own configuration and database, and removes them:
 
    ```sh
-   pnpm test:e2e root
+   pnpm test:e2e:root
    ```
 
 7. If you changed a participant journey, the API, the Worker or Web, run the browser journeys in [`apps/web/e2e`](../../apps/web/e2e) against the services of step 4, freshly started. The global setup starts the whole application with a scripted model, and stops with `NOT RUN` naming what is missing or that a provider credential is in the environment:
 
    ```sh
-   pnpm test:e2e @offscreen/web
+   pnpm test:e2e --filter=@offscreen/web
    ```
 
    Two parts of that run need more than it has, so they are skipped, also in CI, and count as **NOT RUN**. Run them by hand when your change can break them:
    - `e2e/faults/process-faults.spec.ts` (killed processes and a stopped Redis) needs a second disposable PostgreSQL, named by `E2E_FAULT_DB_ADMIN_URL`.
-   - `e2e/workbench/access.spec.ts` (who may open the embedded workbench) needs the workbench stack: `OFFSCREEN_E2E_PROFILE=workbench pnpm test:e2e @offscreen/web`.
+   - `e2e/workbench/access.spec.ts` (who may open the embedded workbench) needs the workbench stack: `OFFSCREEN_E2E_PROFILE=workbench pnpm test:e2e --filter=@offscreen/web`.
 
 8. If you changed starter content, follow [author starter content](content-package-authoring.md).
 
