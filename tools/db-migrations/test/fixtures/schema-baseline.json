@@ -1,6 +1,6 @@
 {
-  "id": "6dc1bcfc-980c-40e8-8036-01e3ddd647fb",
-  "prevId": "56ccba05-65cf-46d4-aad8-8a82a3409a4d",
+  "id": "8ae0d760-80f6-40ce-bb36-de97e4478685",
+  "prevId": "6dc1bcfc-980c-40e8-8036-01e3ddd647fb",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -633,6 +633,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "cost_basis": {
+          "name": "cost_basis",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reconcile_after": {
+          "name": "reconcile_after",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -666,6 +678,22 @@
           ],
           "isUnique": false,
           "where": "state = 'authorized'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "usage_attempt_reconcile_idx": {
+          "name": "usage_attempt_reconcile_idx",
+          "columns": [
+            {
+              "expression": "reconcile_after",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "reconcile_after is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -740,7 +768,11 @@
         },
         "usage_attempt_settled_check": {
           "name": "usage_attempt_settled_check",
-          "value": "(\"usage_attempt\".\"state\" = 'settled') = (\"usage_attempt\".\"cost_microusd\" is not null) and (\"usage_attempt\".\"cost_usd\" is null) = (\"usage_attempt\".\"cost_microusd\" is null)"
+          "value": "(\"usage_attempt\".\"state\" = 'settled') = (\"usage_attempt\".\"cost_microusd\" is not null) and (\"usage_attempt\".\"cost_usd\" is null) = (\"usage_attempt\".\"cost_microusd\" is null) and (\"usage_attempt\".\"cost_basis\" is null) = (\"usage_attempt\".\"cost_microusd\" is null)"
+        },
+        "usage_attempt_basis_check": {
+          "name": "usage_attempt_basis_check",
+          "value": "\"usage_attempt\".\"cost_basis\" is null or \"cost_basis\" in ('reported', 'estimated')"
         }
       },
       "isRLSEnabled": false
@@ -1619,6 +1651,12 @@
         },
         "measurements": {
           "name": "measurements",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "price_list": {
+          "name": "price_list",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
