@@ -32,6 +32,7 @@ test('DC-95 the root exposes exactly the declared runtime names', () => {
     'listDocumentsAt',
     'listDocumentsByPathAt',
     'pathSetCollision',
+    'pathViolation',
     'prepareManagedEdition',
     'previewDocument',
     'previewDocuments',
@@ -55,6 +56,7 @@ test('DC-95 the root exposes exactly the declared runtime names', () => {
 test('DC-96 ./schemas exposes exactly the declared runtime names', () => {
   const api = require('@offscreen/document-collections/schemas');
   assert.deepEqual(Object.keys(api).sort(), [
+    'DOCUMENT_LIMITS',
     'collectionDocumentPageSchema',
     'collectionDocumentSchema',
     'collectionPageSchema',
@@ -85,4 +87,24 @@ test('DC-97 ./db exposes exactly the declared tables and constants', () => {
     'collectionSearchText',
     'documentCollection',
   ]);
+});
+
+test('DC-103 one path is checked and the path and title limits are read without committing', () => {
+  const { pathViolation } = require('@offscreen/document-collections');
+  const {
+    DOCUMENT_LIMITS,
+  } = require('@offscreen/document-collections/schemas');
+  assert.deepEqual(DOCUMENT_LIMITS, {
+    pathUnits: 320,
+    pathBytes: 1024,
+    pathSegments: 16,
+    titleCharacters: 200,
+  });
+  assert.equal(pathViolation('characters/keeper.md'), undefined);
+  assert.equal(pathViolation('/a'), 'empty-segment');
+  assert.equal(pathViolation('a:b'), 'forbidden-character');
+  assert.equal(pathViolation('a/../b'), 'dot-segment');
+  const longest = 'a'.repeat(DOCUMENT_LIMITS.pathUnits);
+  assert.equal(pathViolation(longest), undefined);
+  assert.equal(pathViolation(`${longest}a`), 'too-long');
 });
