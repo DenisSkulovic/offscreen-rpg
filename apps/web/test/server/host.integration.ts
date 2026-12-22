@@ -127,8 +127,16 @@ test.describe('a running server', () => {
         }
       });
     });
-    await page.goto(`${web.origin}/sign-in`);
-    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+    // A signed-in visitor is sent on to Home, so this one has no session.
+    api.meStatus = 401;
+    try {
+      await page.goto(`${web.origin}/sign-in`);
+      await expect(
+        page.getByRole('heading', { name: 'Sign in' }),
+      ).toBeVisible();
+    } finally {
+      api.meStatus = 200;
+    }
     await page.waitForLoadState('networkidle');
     expect(violations).toEqual([]);
   });

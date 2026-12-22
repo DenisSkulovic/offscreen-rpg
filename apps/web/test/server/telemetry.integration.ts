@@ -60,6 +60,8 @@ test.beforeAll(async ({ request, browser }) => {
   });
   // A route handler, and a static asset, which is not observed.
   await request.get(`${web.origin}/healthz/ready`);
+  // Without a session: a signed-in visitor is sent on to Home, whose links the browser prefetches.
+  api.meStatus = 401;
   const signIn = await request.get(`${web.origin}/sign-in`);
   const asset = /\/_next\/static\/[^"]+\.js/.exec(await signIn.text())?.[0];
   if (asset === undefined) {
@@ -92,6 +94,7 @@ test.beforeAll(async ({ request, browser }) => {
   api.meDelayMs = 0;
 
   // A page in a browser: an unhandled error, then an input that settles its largest paint.
+  api.meStatus = 401;
   const reporting = await browser.newPage();
   await reporting.goto(`${web.origin}/sign-in?q=${QUERY_VALUE}`);
   await reporting.evaluate((message) => {
@@ -103,6 +106,7 @@ test.beforeAll(async ({ request, browser }) => {
   // web-vitals reports the settled paint when the browser is next idle; a beacon has no response to await.
   await reporting.waitForTimeout(1_000);
   await reporting.close({ runBeforeUnload: true });
+  api.meStatus = 200;
 
   // The metric interval is 15 s; spans and logs go out within 5 s.
   await expect

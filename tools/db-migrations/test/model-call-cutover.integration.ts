@@ -289,7 +289,14 @@ test('the migration copies every call unchanged, keeps Usage rows and erased tex
   await migrate(target, HISTORY);
   assert.deepEqual(await rowsOf(target.superUrl, NEW_ROWS), before);
   assert.deepEqual(
-    await rowsOf(target.superUrl, 'SELECT * FROM usage_attempt ORDER BY id'),
+    // Later migrations add columns; the ones the rows had are what must not change.
+    (
+      await rowsOf(target.superUrl, 'SELECT * FROM usage_attempt ORDER BY id')
+    ).map((row, index) =>
+      Object.fromEntries(
+        Object.keys(usageBefore[index] ?? {}).map((name) => [name, row[name]]),
+      ),
+    ),
     usageBefore,
     'Usage rows, outstanding liabilities included, are untouched',
   );
