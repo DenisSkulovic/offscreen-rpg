@@ -44,7 +44,7 @@ One compiler baseline for the monorepo, so strict typing is the same everywhere 
 
 **Public surface.** The package's entries are the contract workspaces extend and run.
 
-- **CFG-5** `@offscreen/config` exports exactly `./typescript/base`, `./typescript/node` and `./typescript/web`, each a JSON compiler configuration, `./tsc-build`, the build command, `./lint-deps`, the dependency rules command, `./unit-test`, the unit test command, `./edited-files`, the stub of CFG-17, and `./vitest`, the unit test settings for Vitest.
+- **CFG-5** `@offscreen/config` exports exactly `./typescript/base`, `./typescript/node` and `./typescript/web`, each a JSON compiler configuration, `./tsc-build`, the build command, `./lint-deps`, the dependency rules command, `./unit-test`, the unit test command, `./unit-test/reporter` and `./unit-test/guard`, the two modules that command has node load, `./edited-files`, the stub of CFG-17, and `./vitest`, the unit test settings for Vitest.
 
 ## Not required
 
