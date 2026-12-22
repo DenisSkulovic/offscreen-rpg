@@ -10,8 +10,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { Connection } from '@temporalio/client';
-import { readWorkerConfig } from '../dist/config/env.schema.js';
-import { createStoryPlayRole } from '../dist/roles/story-play.js';
+import { readWorkerConfig } from '../../dist/config/env.schema.js';
+import { createStoryPlayRole } from '../../dist/roles/story-play.js';
 
 const cli = process.env.TEMPORAL_CLI;
 const ENDPOINT = 'http://127.0.0.1:59999/v1/traces';
@@ -57,7 +57,6 @@ describe(
       }
       const script = join(mkdtempSync(join(tmpdir(), 'worker-')), 'script.mjs');
       writeFileSync(script, 'export function script() { void 0; }\n');
-      process.env.DATABASE_URL = 'postgres://u:p@127.0.0.1:1/db';
       config = readWorkerConfig({
         WORKER_ROLE: 'story-play',
         OFFSCREEN_DEPLOYMENT: 'development-poc',
@@ -114,6 +113,7 @@ describe(
     ) {
       const logged = [];
       const role = await createStoryPlayRole(
+        { DATABASE_URL: 'postgres://u:p@127.0.0.1:1/db' },
         { ...config, ...overrides },
         (message) => logged.push(message),
         () => {

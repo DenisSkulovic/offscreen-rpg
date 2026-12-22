@@ -8,7 +8,7 @@
     "serve": "bash ../../scripts/dev.sh play worker",
     "typecheck": "tsc --noEmit",
     "test": "c8 --reporter=json-summary --reporter=json --reporter=text-summary --report-dir coverage pnpm -s test:run",
-    "test:run": "node --test test/*.test.mjs",
+    "test:run": "node --import ./test/fixtures/no-network.mjs --test test/*.test.mjs",
     "test:integration": "node --test test/integration/*.integration.mjs",
     "start": "node dist/main.js",
     "lint": "eslint . --max-warnings 0",

@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { mock, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { createLogger } from '@offscreen/observability';
 import { Connection } from '@temporalio/client';
 import { readWorkerConfig } from '../dist/config/env.schema.js';
-import { listenHealth } from '../dist/health.js';
+import { healthServer } from '../dist/health.js';
 import { hostWorker, roleWork } from '../dist/host.js';
+import { status } from './fixtures/in-memory.mjs';
+
+const script = fileURLToPath(new URL('fixtures/script.mjs', import.meta.url));
 
 const liveWriterRoute = {
   supplier: 'openrouter',
@@ -186,11 +187,6 @@ test('WRK-51: writer routes and provider credentials have no default', async () 
 });
 
 test('WRK-50 WRK-51: live and scripted routes are accepted together', () => {
-  const script = join(mkdtempSync(join(tmpdir(), 'worker-')), 'script.mjs');
-  writeFileSync(
-    script,
-    'export const script = () => new Response();\nexport const generation = () => new Response();\n',
-  );
   const config = readWorkerConfig({
     ...valid,
     ...database,
@@ -220,11 +216,6 @@ test('WRK-2 WRK-50: the role names a missing database or script setting', async 
 });
 
 test('WRK-25: a complete configuration composes the role and fails when Temporal is unreachable', async () => {
-  const script = join(mkdtempSync(join(tmpdir(), 'worker-')), 'script.mjs');
-  writeFileSync(
-    script,
-    'export const script = () => new Response();\nexport const generation = () => new Response();\n',
-  );
   assert.equal(
     await refusal({ ...valid, ...database, MODELS_SCRIPT_MODULE: script }, 1),
     '',
@@ -235,11 +226,6 @@ test('WRK-25: a complete configuration composes the role and fails when Temporal
 });
 
 test('SP-203: a route naming a supplier other than its transport bills through refuses to start', async () => {
-  const script = join(mkdtempSync(join(tmpdir(), 'worker-')), 'script.mjs');
-  writeFileSync(
-    script,
-    'export const script = () => new Response();\nexport const generation = () => new Response();\n',
-  );
   assert.equal(
     await refusal({
       ...valid,
@@ -260,14 +246,12 @@ test('WRK-32: a failed health response ends without an unhandled rejection', asy
   };
   process.on('unhandledRejection', onRejection);
   try {
-    const server = await listenHealth(
+    const server = healthServer(
       {
         live: () => true,
         started: () => true,
         ready: () => Promise.resolve(true),
       },
-      '127.0.0.1',
-      0,
       1_000,
     );
     let injectWriteHeadFailure = false;
@@ -284,23 +268,11 @@ test('WRK-32: a failed health response ends without an unhandled rejection', asy
         throw new Error('writeHead failed');
       };
     });
-    try {
-      const base = `http://127.0.0.1:${server.address().port}`;
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 5_000);
-      try {
-        await fetch(`${base}/livez`, { signal: controller.signal });
-      } catch {
-        // Destroyed responses often reset the connection before a status arrives.
-      } finally {
-        clearTimeout(timeout);
-      }
-      await new Promise((resolve) => setImmediate(resolve));
-      assert.equal(responseDestroyed, true);
-      assert.equal(rejections.length, 0);
-    } finally {
-      server.close();
-    }
+    // The destroyed response ends the connection before a status arrives.
+    await assert.rejects(status(server, '/livez'));
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(responseDestroyed, true);
+    assert.equal(rejections.length, 0);
   } finally {
     process.off('unhandledRejection', onRejection);
   }
@@ -313,7 +285,7 @@ test('WRK-29 WRK-32: a failing readiness check answers 503 without an unhandled 
   };
   process.on('unhandledRejection', onRejection);
   try {
-    const server = await listenHealth(
+    const server = healthServer(
       {
         live: () => true,
         started: () => true,
@@ -321,43 +293,29 @@ test('WRK-29 WRK-32: a failing readiness check answers 503 without an unhandled 
           throw new Error('probe failed');
         },
       },
-      '127.0.0.1',
-      0,
       1_000,
     );
-    try {
-      const base = `http://127.0.0.1:${server.address().port}`;
-      assert.equal((await fetch(`${base}/readyz`)).status, 503);
-      await new Promise((resolve) => setImmediate(resolve));
-      assert.equal(rejections.length, 0);
-    } finally {
-      server.close();
-    }
+    assert.equal(await status(server, '/readyz'), 503);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(rejections.length, 0);
   } finally {
     process.off('unhandledRejection', onRejection);
   }
 });
 
 test('WRK-27 WRK-29: the health paths follow their probes and other paths are 404', async () => {
-  const server = await listenHealth(
+  const server = healthServer(
     {
       live: () => true,
       started: () => false,
       ready: () => Promise.reject(new Error('down')),
     },
-    '127.0.0.1',
-    0,
+    1_000,
   );
-  try {
-    const base = `http://127.0.0.1:${server.address().port}`;
-    const status = async (path) => (await fetch(base + path)).status;
-    assert.equal(await status('/livez'), 200);
-    assert.equal(await status('/startupz'), 503);
-    assert.equal(await status('/readyz'), 503);
-    assert.equal(await status('/other'), 404);
-  } finally {
-    server.close();
-  }
+  assert.equal(await status(server, '/livez'), 200);
+  assert.equal(await status(server, '/startupz'), 503);
+  assert.equal(await status(server, '/readyz'), 503);
+  assert.equal(await status(server, '/other'), 404);
 });
 
 test('WRK-51: a live route with its key is accepted with its route', () => {
