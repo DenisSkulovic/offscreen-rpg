@@ -1000,3 +1000,77 @@ describe('the turn rules and what a step can read', () => {
     assert.deepEqual(next.end, { state: 'published', passage: 2 });
   });
 });
+
+describe('documents already in the Library are not published again', () => {
+  let h: Harness;
+  before(async () => {
+    h = await provision({ deployment: 'development' });
+  });
+  after(async () => {
+    await h.cleanup();
+  });
+
+  async function second(steps: readonly ScriptedStep[]) {
+    const owner = await h.participant();
+    const storyId = await storyWithLibrary(h, owner);
+    const storyteller = h.storyteller(steps);
+    const end = await h.runAttempt(
+      await choose(h, owner, storyId, 1),
+      storyteller,
+    );
+    return { end, storyteller, owner, storyId };
+  }
+  const copy = (file: string, path: string) =>
+    submission({
+      passage: { text: 'Fog.' },
+      publish: [{ file, path, spoiler: false }],
+    });
+
+  it('SP-62 an identical copy is refused at another path and at the same one, naming the document', async () => {
+    const { end, storyteller } = await second([
+      tools(
+        call('library_read', { path: 'world/a.md' }),
+        call('write_file', {
+          path: 'c.md',
+          content: 'ORDINARY-MARKER the harbour.',
+        }),
+      ),
+      copy('c.md', 'other/copy.md'),
+      copy('c.md', 'world/a.md'),
+      submission({ passage: { text: 'Fog.' } }),
+    ]);
+    const refusal = /identical to the Library document world\/a\.md/;
+    assert.match(textOf(storyteller, 2), refusal);
+    assert.match(textOf(storyteller, 3), refusal);
+    assert.deepEqual(end, { state: 'published', passage: 2 });
+  });
+
+  it('SP-62 a missing file for a Library document says the document is already there', async () => {
+    const { storyteller } = await second([
+      copy('world/a.md', 'world/a.md'),
+      submission({ passage: { text: 'Fog.' } }),
+    ]);
+    assert.match(
+      textOf(storyteller, 1),
+      /world\/a\.md: the workspace has no such file; the Library already holds world\/a\.md/,
+    );
+  });
+
+  it('SP-62 a document may be moved', async () => {
+    const { end } = await second([
+      tools(
+        call('write_file', {
+          path: 'c.md',
+          content: 'ORDINARY-MARKER the harbour.',
+        }),
+      ),
+      submission({
+        passage: { text: 'Fog.' },
+        publish: [{ file: 'c.md', path: 'other/a.md', spoiler: false }],
+        remove: ['world/a.md'],
+        atHand: [],
+      }),
+    ]);
+    assert.deepEqual(end, { state: 'published', passage: 2 });
+  });
+});
