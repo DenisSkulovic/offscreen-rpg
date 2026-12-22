@@ -6,6 +6,7 @@ import {
 } from '@offscreen/document-collections';
 import type { Db } from '@offscreen/db';
 import type { Proposal } from '../schemas/proposal.js';
+import { publishedAgain } from './unchanged.js';
 import { nextInputProblems, type NextPolicy } from './next-input.js';
 import { managerOf } from './library-manager.js';
 import {
@@ -173,7 +174,15 @@ export async function libraryProblems(
     const { storyId, actorId, attemptId, nextPolicy } = attempt;
     const { library, edition } = await currentEdition(tx, storyId, actorId);
     const live = await liveDocuments(tx, library, edition);
-    const found = changeProblems(proposal, live);
+    const found = [
+      ...changeProblems(proposal, live),
+      ...(await publishedAgain(
+        tx,
+        { collectionId: library, edition, live },
+        proposal,
+        files,
+      )),
+    ];
     const next = await nextInputProblems(
       tx,
       { storyId, collectionId: library, edition, nextPolicy },
@@ -181,8 +190,7 @@ export async function libraryProblems(
       texts,
     );
     // The edition's own rules need changes that are otherwise sound.
-    const complete = proposal.publish.every((p) => files.has(p.file));
-    if (found.length > 0 || !complete) {
+    if (found.length > 0) {
       return [...found, ...next];
     }
     const prepared = prepareManagedEdition(managerOf(storyId, actorId), {
