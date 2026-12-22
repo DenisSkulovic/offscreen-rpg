@@ -361,32 +361,11 @@ describe('the preview of model output', () => {
       { developer: owner.userId, storyId, granted: false },
     ]);
   });
-
-  it('SP-182 reports the start and end of each activity of the attempt, metadata only', async () => {
-    const owner = await h.participant();
-    const { attemptId } = await inspectedOpening(h, owner);
-    await h.runAttempt(
-      attemptId,
-      h.storyteller(submitting({ text: 'Bells ring.' })),
-    );
-
-    const reported = h.diagnostics.filter((d) => d.attemptId === attemptId);
-    assert.ok(reported.some((d) => d.phase === 'start'));
-    assert.ok(reported.some((d) => d.phase === 'end'));
-    for (const diagnostic of reported) {
-      assert.deepEqual(Object.keys(diagnostic).sort(), [
-        'activity',
-        'attemptId',
-        'phase',
-      ]);
-    }
-    assert.ok(!JSON.stringify(h.diagnostics).includes('Bells ring.'));
-  });
 });
 
 for (const [sink, options] of [
   ['SP-181 preview', { previewFails: true }],
-  ['SP-182 diagnostics', { diagnosticsFail: true }],
+  ['SP-182 attempt report', { attemptReportFails: true }],
 ] as const) {
   describe(`a failing ${sink} sink`, () => {
     let h: Harness;

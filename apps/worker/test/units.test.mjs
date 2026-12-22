@@ -325,3 +325,52 @@ test('WRK-42: a unit continues the trace it carries in one span, and runs within
 test.todo(
   'WRK-59: a Workflow passes the trace context it was started with on to each Activity it schedules',
 );
+
+test('WRK-37 WRK-38: the host itself records the start and the end of each unit it runs', async () => {
+  const records = [];
+  const logger = createLogger(
+    { serviceName: 'game-worker' },
+    { write: (line) => records.push(JSON.parse(line)) },
+  );
+  await hostWorker(logger, async (_log, report) => {
+    const { inbound } = activityUnits(
+      'story-play',
+      'story-play-queue',
+      report,
+    )({
+      info: {
+        activityType: 'attemptRun',
+        activityId: '7',
+        attempt: 1,
+        workflowExecution: { workflowId: 'wf-1', runId: 'run-1' },
+        currentAttemptScheduledTimestampMs: Date.now(),
+        scheduledTimestampMs: Date.now(),
+        scheduleToCloseTimeoutMs: 0,
+        retryPolicy: { maximumAttempts: 3 },
+      },
+    });
+    await inbound.execute({ args: [], headers: {} }, async () => 'done');
+    await assert.rejects(
+      inbound.execute({ args: [], headers: {} }, async () => {
+        throw new Error('secret-unit-error');
+      }),
+    );
+  });
+  const units = records.filter(({ msg }) => msg.startsWith('activity '));
+  assert.deepEqual(
+    units.map(({ level, msg, activity: kind, unitId }) => [
+      level,
+      msg,
+      kind,
+      unitId,
+    ]),
+    [
+      ['info', 'activity started', 'attemptRun', 'wf-1/run-1/7'],
+      ['info', 'activity completed', 'attemptRun', 'wf-1/run-1/7'],
+      ['info', 'activity started', 'attemptRun', 'wf-1/run-1/7'],
+      ['error', 'activity failed', 'attemptRun', 'wf-1/run-1/7'],
+    ],
+  );
+  assert.equal(typeof units[1].durationMs, 'number');
+  assert.doesNotMatch(JSON.stringify(records), /secret-/);
+});
