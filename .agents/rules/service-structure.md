@@ -76,7 +76,7 @@ export class StartStoryService {
 
 **Decisions are rules.** A decision with more than one outcome lives in `*.rules.ts` as a pure function from facts to a result, and the service acts on it ([separate deciding from fetching](testing.md#separate-deciding-from-fetching)). These are functions because they have no dependencies to inject; they are grouped by topic in a named file, never scattered one per file. A rule takes values: never `tx`, a service or a callback. A function that returns an object of closures is a class in disguise and is written as one.
 
-**Wiring.** Each package has one `create…` function in its `*.module.ts` that constructs its services with `new`, in dependency order, from what the application supplies (database, clock, other packages' services). It returns the services that are the package's public surface. Packages use no container and import nothing from Nest, because the Worker uses them too. `apps/api` binds the result to Nest providers; `apps/worker` hands it to its activities.
+**Wiring.** Each package has one `create…` function in its `*.module.ts` that constructs its services with `new`, in dependency order, from what the application supplies (database, clock, other packages' services). Where the API and the Worker supply different things, each has its own `create…` function there, and one more creates the parts both use. It returns the services that are the package's public surface. Packages use no container and import nothing from Nest, because the Worker uses them too. `apps/api` binds the result to Nest providers; `apps/worker` hands it to its activities.
 
 ## Names
 
