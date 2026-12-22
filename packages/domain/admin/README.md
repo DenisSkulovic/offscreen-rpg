@@ -38,11 +38,11 @@ Host: `apps/api/src/admin-dev-main.ts`, `apps/api/src/bootstrap/local-admin.ts` 
 
 ```bash
 pnpm --filter @offscreen/admin... build
-pnpm --filter @offscreen/admin test
-DB_TEST_ADMIN_URL=postgres://postgres:<pw>@127.0.0.1:<port>/postgres pnpm --filter @offscreen/admin test:integration
+pnpm test:unit --filter=@offscreen/admin
+DB_TEST_ADMIN_URL=postgres://postgres:<pw>@127.0.0.1:<port>/postgres pnpm test:integration --filter=@offscreen/admin
 ```
 
-The unit tests cover everything before Usage is called. The integration tests (`test/integration/usage.integration.ts`) run the Usage read and the change against a fresh migrated database as the real `game_admin_allowance` login with the grant file applied: figures per mode, spending pages, replay, conflict, stale version, foreign account, database-clock expiry, answers after Usage wrote, and that the runtime login cannot write limits or delete Usage ledger rows. The API's `admin-startup` and `admin-routes` tests, the setup tests in `infra/development/config.test.mjs` and the local Admin journey (`infra/development/local-admin.e2e.mjs`) cover the rest.
+The unit tests cover everything before Usage is called. The integration tests (`test/integration/usage.integration.ts`) run the Usage read and the change against a fresh migrated database as the real `game_admin_allowance` login with the grant file applied: figures per mode, spending pages, replay, conflict, stale version, foreign account, database-clock expiry, answers after Usage wrote, and that the runtime login cannot write limits or delete Usage ledger rows. The API's `admin-startup` and `admin-routes` tests, the setup tests in `infra/development/config.integration.mjs` and the local Admin journey (`infra/development/local-admin.e2e.mjs`) cover the rest.
 
 ## Known gaps
 
@@ -54,8 +54,7 @@ The unit tests cover everything before Usage is called. The integration tests (`
 - **Low:** a change in flight at shutdown is saved but answered `outcome_unknown`, because the shared auth drain refuses the final session check. Resending the same command returns the receipt.
 - **Low:** a timeout between two statements is logged with code `unknown`.
 - **Low:** a target refused by the database-time grant check after the process-clock check passed answers 404 without a denial audit row.
-- **Shutdown with a change in flight does not finish.** After SIGTERM the API stays in the HTTP server's close (Express on a Node HTTPS server, keep-alive 65 s) and never reaches the hook that settles Admin's operations and closes its pool; `test:admin:e2e` "shutdown waits for the change in flight" fails on it. The API's drain (API-65) owns the fix.
 - `change.ts` maps a `retired` receipt that `setLimit` never returns, because Usage's `setLimit` and `retireLimit` share a result type.
 - Only unit or source tests cover an unacknowledged audit insert, cleanup after a failed startup, symlinked or malformed profile files and two payer accounts in the browser.
 - Unexpected failures answer `unavailable` or `outcome_unknown`. The API log names the step (`session-check`, `account-lookup`, `grant-check`, `audit`, `usage-read`, `allowance-write` or the operation) and an error code such as a SQLSTATE, never the message, SQL or values.
-- The local Admin journey (`pnpm test:admin:e2e`) refuses a wrong login natively: on the allowance login an extra table right, a grant option, a parameter privilege and a missing column right; on the ordinary login an audit read, audit `REFERENCES` and `MAINTAIN`, a finance column write directly and through PUBLIC, a membership, a trigger right, an audit grant option, ownership of a finance table and an executable security-definer function. No retained test covers a wrong database or role.
+- The local Admin journey (`pnpm test:e2e:root`) refuses a wrong login natively: on the allowance login an extra table right, a grant option, a parameter privilege and a missing column right; on the ordinary login an audit read, audit `REFERENCES` and `MAINTAIN`, a finance column write directly and through PUBLIC, a membership, a trigger right, an audit grant option, ownership of a finance table and an executable security-definer function. No retained test covers a wrong database or role.

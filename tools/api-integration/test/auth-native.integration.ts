@@ -1,6 +1,6 @@
 // The API's own handling of authentication: the real API, the real Better Auth SDK and real
 // PostgreSQL. What the authn instance guarantees is specified and tested in
-// packages/platform/authn (test/native); this suite keeps what the API host adds: its mount, the
+// packages/platform/authn (test/integration); this suite keeps what the API host adds: its mount, the
 // 503 for an unavailable store, the sanitized 500 of the raw mount and draining at shutdown. Needs ONE disposable PostgreSQL
 // superuser URL in DB_TEST_ADMIN_URL. The suite refuses an instance that already has the exact
 // game_migrate/game_runtime roles, creates them and one uniquely named database, applies the full
@@ -442,11 +442,14 @@ test('an unexpected SDK failure on the raw mount is a sanitized Problem Details 
       result.response.headers.get('content-type'),
       'application/problem+json; charset=utf-8',
     );
-    assert.deepEqual(JSON.parse(result.text), {
+    const id = /"requestId":"[0-9a-f-]{36}"/;
+    assert.match(result.text, id);
+    assert.deepEqual(JSON.parse(result.text.replace(id, '"requestId":""')), {
       type: 'about:blank',
       title: 'Internal Server Error',
       status: 500,
       code: 'internal_error',
+      requestId: '',
     });
     assert.deepEqual(result.response.headers.getSetCookie(), []);
     assert.equal(result.response.headers.get('location'), null);

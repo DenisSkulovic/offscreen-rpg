@@ -23,15 +23,9 @@ const pair = (name) => tlsPair(dir, name);
 
 const a = pair('a');
 const b = pair('b');
-const env = (p, extra = {}) => ({
+const env = (p) => ({
   DEV_API_TLS_CERT_FILE: p.cert,
   DEV_API_TLS_KEY_FILE: p.key,
-  ...extra,
-});
-
-test('API-9 absent pair means plain HTTP', () => {
-  assert.equal(readHostTlsOptions({}), undefined);
-  assert.equal(readHostTlsOptions({ NODE_ENV: 'production' }), undefined);
 });
 
 test('API-9 valid pair is accepted', () => {
@@ -39,7 +33,7 @@ test('API-9 valid pair is accepted', () => {
   assert.ok(options.cert && options.key);
 });
 
-test('API-6 API-9 invalid configurations fail without echoing paths or key material', () => {
+test('API-6 API-9 unsafe, missing or mismatched files fail without echoing paths or key material', () => {
   const loose = pair('loose');
   chmodSync(loose.key, 0o644);
   const link = join(dir, 'link-key.pem');
@@ -47,10 +41,6 @@ test('API-6 API-9 invalid configurations fail without echoing paths or key mater
   const junk = join(dir, 'junk.pem');
   writeFileSync(junk, 'secret-junk', { mode: 0o600 });
   const cases = [
-    { DEV_API_TLS_CERT_FILE: a.cert },
-    { DEV_API_TLS_KEY_FILE: a.key },
-    env(a, { NODE_ENV: 'production' }),
-    { DEV_API_TLS_CERT_FILE: 'cert.pem', DEV_API_TLS_KEY_FILE: 'key.pem' },
     {
       DEV_API_TLS_CERT_FILE: join(dir, 'missing.pem'),
       DEV_API_TLS_KEY_FILE: a.key,

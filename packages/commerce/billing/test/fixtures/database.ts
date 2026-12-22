@@ -1,4 +1,4 @@
-// Runs against ONE disposable PostgreSQL: the superuser URL in BILLING_TEST_ADMIN_URL when it is
+// Runs against ONE disposable PostgreSQL: the superuser URL in DB_TEST_ADMIN_URL when it is
 // set, otherwise a throwaway container that Testcontainers starts and removes (needs Docker).
 // Creates one fresh database with the real migration history and removes it, and any role it
 // created, after.
@@ -8,6 +8,7 @@ import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import { Client } from 'pg';
 import { createDatabase, readDatabaseConfig, type Db } from '@offscreen/db';
 import { applyMigrations } from '@offscreen/db/migrate';
+import { must } from './must.js';
 
 // build/test/fixtures -> repository root.
 const HISTORY = resolve(__dirname, '../../../../../foundation/db/migrations');
@@ -21,18 +22,10 @@ export interface TestDatabase {
   close(): Promise<void>;
 }
 
-/** The value, or a descriptive failure when a test premise does not hold. */
-export function must<T>(value: T | null | undefined, what = 'value'): T {
-  if (value === null || value === undefined) {
-    throw new Error(`expected ${what} to be present`);
-  }
-  return value;
-}
-
 /** The same major version as development and release. */
 const POSTGRES_IMAGE = 'postgres:18.7';
 
-let adminBase = process.env.BILLING_TEST_ADMIN_URL;
+let adminBase = process.env.DB_TEST_ADMIN_URL;
 
 /** Starts the throwaway server unless one was given; returns how to stop what was started. */
 async function ensureServer(): Promise<() => Promise<void>> {

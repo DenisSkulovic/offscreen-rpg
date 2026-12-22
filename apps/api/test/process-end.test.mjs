@@ -5,19 +5,16 @@ import '../dist/src/server.js';
 import { exitOnFatalError } from '../dist/src/bootstrap/process-lifecycle.js';
 import { startReleaseApi } from '../dist/src/start-release-api.js';
 
-// test/host/process.integration.mjs starts the real process.
 test('API-59 a failed startup logs one static record and exits nonzero', async (t) => {
-  const written = { stdout: '', stderr: '' };
+  const written = { stdout: [], stderr: [] };
   for (const name of ['stdout', 'stderr']) {
     const stream = process[name];
     const write = stream.write.bind(stream);
     t.mock.method(stream, 'write', (chunk, ...rest) => {
-      // Anything but the logger's own lines is the test runner's report.
-      if (typeof chunk !== 'string' || !/^\{"level"/.test(chunk)) {
-        return write(chunk, ...rest);
-      }
-      written[name] += chunk;
-      return true;
+      written[name].push(String(chunk));
+      // Only stdout carries something else: the test runner's own report.
+      const ours = name === 'stderr' || String(chunk).startsWith('{"level"');
+      return ours || write(chunk, ...rest);
     });
   }
   try {
@@ -30,10 +27,11 @@ test('API-59 a failed startup logs one static record and exits nonzero', async (
     t.mock.restoreAll();
     process.exitCode = 0;
   }
-  assert.ok(!(written.stdout + written.stderr).includes('SECRET-CANARY'));
+  const output = [...written.stdout, ...written.stderr];
+  assert.ok(!output.join('').includes('SECRET-CANARY'));
+  assert.deepEqual(written.stderr, []);
   const records = written.stdout
-    .trim()
-    .split('\n')
+    .filter((chunk) => chunk.startsWith('{"level"'))
     .map((line) => JSON.parse(line));
   assert.equal(records.length, 1);
   assert.equal(records[0].msg, 'api startup failed');

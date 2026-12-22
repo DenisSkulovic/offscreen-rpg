@@ -47,13 +47,12 @@ Usage notes: pass `Select` its `items` (value to label) so `SelectValue` shows t
 
 ```sh
 pnpm --filter @offscreen/design-system typecheck
-pnpm --filter @offscreen/design-system test               # unit tests (happy-dom)
-pnpm --filter @offscreen/design-system test:browser       # browser tests and every story under axe, light and dark (Chromium)
-pnpm --filter @offscreen/design-system test:visual        # stories against the screenshots in test/screenshots (Docker)
-pnpm --filter @offscreen/design-system test:visual:update # remake those screenshots after an intended visual change
+pnpm test:unit --filter=@offscreen/design-system               # unit tests (happy-dom)
+pnpm test:integration --filter=@offscreen/design-system       # browser tests and every story under axe, light and dark (Chromium)
+pnpm --filter @offscreen/design-system screenshots:update # remake those screenshots after an intended visual change
 ```
 
-`test:browser` needs Chromium once: `pnpm --filter @offscreen/design-system exec playwright install chromium`. Screenshots are compared only inside the pinned `mcr.microsoft.com/playwright:v1.65.2-noble` image, because font rendering differs between machines; CI runs the same image. Review changed screenshots in the diff like any other change.
+`test:integration` needs Chromium once: `pnpm --filter @offscreen/design-system exec playwright install chromium`. Screenshots are compared only with `DS_VISUAL=1` and inside the pinned `mcr.microsoft.com/playwright:v1.65.2-noble` image, because font rendering differs between machines; CI runs the same image. Review changed screenshots in the diff like any other change.
 
 ## Display settings interface
 

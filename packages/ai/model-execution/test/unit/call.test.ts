@@ -472,7 +472,7 @@ describe('the send', () => {
         u.answer('settleAttempt', async (input, proceed) => {
           const { kind } = input.outcome;
           if (kind === 'unknown') {
-            await new Promise((resolve) => setTimeout(resolve, 10));
+            await new Promise((resolve) => setImmediate(resolve));
           }
           order.push(kind);
           return proceed();

@@ -13,7 +13,7 @@ const sdkRequire = createRequire(
 const api = sdkRequire('@opentelemetry/api');
 const ENDPOINT = 'http://collector.test:4317';
 
-// Shutdown against an endpoint that never answers is in test/local/shutdown.local.mjs.
+// Shutdown against an endpoint that never answers is in test/integration/shutdown.integration.mjs.
 // Runs first in its own process: nothing global is registered before it.
 test('OBS-6 telemetry that is not enabled starts nothing and sends nothing', async () => {
   const exported = stubExporters();

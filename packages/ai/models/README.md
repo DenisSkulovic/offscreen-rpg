@@ -40,7 +40,7 @@ The AI SDK itself throws when a step that offered no tools gets a tool call, so 
 ```sh
 pnpm --filter @offscreen/models build
 pnpm --filter @offscreen/models typecheck   # source, then the tests (tsconfig.test.json)
-pnpm --filter @offscreen/models test        # build, then node --test over test/unit (about 3 s)
+pnpm test:unit --filter=@offscreen/models        # build, then node --test over test/unit (about 3 s)
 ```
 
 Every test is offline. `test/fixtures/provider.ts` replaces `globalThis.fetch` with a router: `POST /chat/completions` answers from the test's handler, `GET /generation` answers from its record handler, and any other request throws. The tests use a dummy key and the base URL `https://openrouter.invalid/api/v1`. Specification tests are titled with the MOD IDs they prove (`transport.test.mjs`, `wire.test.ts`, `invoke.test.ts`, `prepared-step.test.ts`). `native-result.test.mjs` drives the step with scripted native results, for what the provider stand-in cannot produce. `stream-guard` and `preview-handoff` are implementation tests.

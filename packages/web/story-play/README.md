@@ -21,7 +21,7 @@ Browser screens for reading and continuing a story: the current passage and its 
 
 ## Development
 
-`pnpm --filter @offscreen/story-play-web test` runs the specification tests, titled by the `SPW` IDs they prove; `test/not-built.test.tsx` lists the `(not built)` statements as todos until their provider fields or states exist.
+`pnpm test:unit --filter=@offscreen/story-play-web` runs the specification tests, titled by the `SPW` IDs they prove; `test/not-built.test.tsx` lists the `(not built)` statements as todos until their provider fields or states exist.
 
 The Now screen has two persistent live regions: a polite `role="status"` for received, pending and settled, and a `role="alert"` region holding the visible refusals, failures and refresh errors. They have not been checked with a screen reader. Whether the reader is elsewhere on the page (SPW-27) and the return to a journal entry (SPW-30) are tested in happy-dom only, with a stubbed layout and without Next navigation.
 

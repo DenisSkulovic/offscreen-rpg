@@ -1,8 +1,6 @@
 // The host's own lifecycle around a Temporal source. The host is given a fake SDK whose state
 // and run the test controls, so the host's handling of it runs unchanged and offline.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import { metrics } from '@opentelemetry/api';
 import { MeterProvider, MetricReader } from '@opentelemetry/sdk-metrics';
@@ -408,12 +406,8 @@ test('WRK-40: the source reports whether the Temporal frontend serves it, asked 
 });
 
 test('WRK-13: a unit the SDK could not run is counted by source, role and unit kind', async (t) => {
-  // The SDK reports such an Activity only through its logger, with this message.
-  const sdkSource = readFileSync(
-    createRequire(import.meta.url).resolve('@temporalio/worker/lib/worker.js'),
-    'utf8',
-  );
-  assert.ok(sdkSource.includes('Error while processing ActivityTask.start'));
+  // The SDK reports such an Activity only through its logger, with this message
+  // (test/integration/temporal-sdk.integration.mjs reads the installed SDK for it).
   const unstarted = async () =>
     (await points('offscreen.worker.unit.unstarted'))
       .filter(

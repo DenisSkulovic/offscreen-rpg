@@ -2,7 +2,7 @@
 // 0024_entitlements_retire_daily_steps): a database migrated before it keeps every live_writing
 // state and change record unchanged (ENT-11, ENT-12), and a database still holding a daily-step
 // record is refused and left exactly as it was, so the owner decides those records' retention.
-// Needs ENTITLEMENTS_TEST_ADMIN_URL (a disposable PostgreSQL only).
+// Needs DB_TEST_ADMIN_URL (a disposable PostgreSQL only).
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';

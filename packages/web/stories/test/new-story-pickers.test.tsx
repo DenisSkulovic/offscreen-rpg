@@ -75,6 +75,15 @@ beforeEach(() => {
 
 const prompt = () => screen.getByLabelText(/what is your story about/i);
 const button = (name: string) => screen.findByRole('button', { name });
+/** Pasted, because typing renders the whole form once for each character. */
+async function write(
+  user: ReturnType<typeof userEvent.setup>,
+  field: HTMLElement,
+  text: string,
+) {
+  await user.click(field);
+  await user.paste(text);
+}
 async function open(name: string) {
   const user = userEvent.setup();
   renderScoped(<NewStoryScreen ownerTag={OWNER_TAG} />);
@@ -97,7 +106,7 @@ describe('Story presets', () => {
     await user.click(dialog.getByRole('button', { name: 'Select' }));
     await closed();
     expect(prompt()).toHaveValue('A keeper waits.');
-    await user.type(prompt(), ' Squidward is a giant.');
+    await write(user, prompt(), ' Squidward is a giant.');
     expect(prompt()).toHaveValue('A keeper waits. Squidward is a giant.');
   });
 
@@ -121,7 +130,7 @@ describe('Story presets', () => {
     await user.keyboard('{Escape}');
     await closed();
     expect(prompt()).toHaveValue('');
-    await user.type(prompt(), 'My own');
+    await write(user, prompt(), 'My own');
     await user.click(await button('Pick a story preset'));
     const again = within(await screen.findByRole('dialog'));
     expect(again.getByText(/replaces what you have written/)).toBeVisible();
@@ -152,7 +161,7 @@ describe('Story presets', () => {
     const { user, dialog } = await open('Pick a story preset');
     await user.click(await dialog.findByRole('button', { name: 'Close' }));
     await closed();
-    await user.type(prompt(), 'My own');
+    await write(user, prompt(), 'My own');
     await user.click(await button('Pick a story preset'));
     const again = within(await screen.findByRole('dialog'));
     expect(
@@ -229,7 +238,7 @@ describe('The Storyteller', () => {
     );
     await client.refetchQueries();
     expect(screen.getByText('Storyteller: Novelist')).toBeVisible();
-    await user.type(prompt(), 'Fish');
+    await write(user, prompt(), 'Fish');
     await user.click(await button('Begin'));
     await waitFor(() => {
       expect(sent).toMatchObject({ profile: { id: id(1), revision: 1 } });
@@ -290,7 +299,7 @@ describe('The storyteller prompt', () => {
     user: ReturnType<typeof userEvent.setup>,
     sent: unknown[],
   ) => {
-    await user.type(prompt(), 'Fish');
+    await write(user, prompt(), 'Fish');
     await user.click(await button('Begin'));
     await waitFor(() => {
       expect(sent).toHaveLength(1);
@@ -304,7 +313,7 @@ describe('The storyteller prompt', () => {
     expect(await box(dialog)).toHaveValue('Observer instructions');
     await view(user, dialog, 'Novelist');
     expect(await box(dialog)).toHaveValue('Novelist instructions');
-    await user.type(await box(dialog), ' AND SPEAKS LIKE A PIRATE');
+    await write(user, await box(dialog), ' AND SPEAKS LIKE A PIRATE');
     await user.click(select(dialog));
     await closed();
     expect(
@@ -315,7 +324,7 @@ describe('The storyteller prompt', () => {
       'Novelist instructions AND SPEAKS LIKE A PIRATE',
     );
     expect(select(again)).toBeDisabled();
-    await user.type(await box(again), '!');
+    await write(user, await box(again), '!');
     expect(select(again)).toBeEnabled();
     await user.keyboard('{Escape}');
     await closed();
@@ -355,9 +364,9 @@ describe('The storyteller prompt', () => {
 
   it('STW-46 STW-45 keeps each storyteller’s edits while the dialog is open, and drops them on closing', async () => {
     const { user, dialog } = await open('Choose a storyteller');
-    await user.type(await box(dialog), ' one');
+    await write(user, await box(dialog), ' one');
     await view(user, dialog, 'Novelist');
-    await user.type(await box(dialog), ' two');
+    await write(user, await box(dialog), ' two');
     await view(user, dialog, 'Observer');
     expect(await box(dialog)).toHaveValue('Observer instructions one');
     await user.keyboard('{Escape}');
@@ -369,7 +378,7 @@ describe('The storyteller prompt', () => {
 
   it('STW-46 says when Select would replace an edited text with another storyteller’s', async () => {
     const { user, dialog } = await open('Choose a storyteller');
-    await user.type(await box(dialog), ' one');
+    await write(user, await box(dialog), ' one');
     await user.click(select(dialog));
     await closed();
     const again = await reopen(user);
@@ -386,7 +395,7 @@ describe('The storyteller prompt', () => {
     const { client } = renderScoped(<NewStoryScreen ownerTag={OWNER_TAG} />);
     await user.click(await button('Choose a storyteller'));
     const dialog = within(await screen.findByRole('dialog'));
-    await user.type(await box(dialog), ' one');
+    await write(user, await box(dialog), ' one');
     await user.click(select(dialog));
     await closed();
     server.use(
@@ -432,7 +441,7 @@ describe('The storyteller prompt', () => {
     await user.click(await button('Choose a storyteller'));
     const dialog = within(await screen.findByRole('dialog'));
     await view(user, dialog, 'Novelist');
-    await user.type(await box(dialog), ' two');
+    await write(user, await box(dialog), ' two');
     return { user, client, dialog };
   };
 
@@ -465,24 +474,45 @@ describe('The storyteller prompt', () => {
 });
 
 describe('Library collections', () => {
-  it('STW-44 attaches up to the bound and detaches in the dialog or on the form', async () => {
+  /** The dialog, and the checkbox of each own collection by its number, read once. */
+  const ownCollections = async () => {
     const { user, dialog } = await open('Add collections');
-    const box = (n: number) =>
-      dialog.getByRole('checkbox', { name: `Lore ${String(n)}` });
-    await dialog.findByRole('checkbox', { name: 'Lore 11' });
-    for (const n of [11, 12, 13, 14].slice(0, STORY_LIMITS.maxReferences)) {
+    const boxes = await dialog.findAllByRole('checkbox', { name: /^Lore 1/ });
+    const box = (n: number) => {
+      const found = boxes[n - 11];
+      if (!found) {
+        throw new Error(`no collection ${String(n)}`);
+      }
+      return found;
+    };
+    return { user, dialog, box };
+  };
+
+  it('STW-44 attaches up to the bound', async () => {
+    const { user, box } = await ownCollections();
+    const upToBound = [11, 12, 13, 14].slice(0, STORY_LIMITS.maxReferences);
+    for (const n of upToBound) {
       await user.click(box(n));
     }
+    for (const n of upToBound) {
+      expect(box(n)).toBeChecked();
+    }
+    expect(box(15)).toHaveAccessibleName('Lore 15');
     expect(box(15)).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('STW-44 detaches in the dialog or on the form', async () => {
+    const { user, dialog, box } = await ownCollections();
+    for (const n of [11, 12, 13]) {
+      await user.click(box(n));
+    }
     await user.click(box(12));
     await user.click(dialog.getByRole('button', { name: 'Done' }));
     await closed();
     const attached = within(
       screen.getByRole('list', { name: 'Attached collections' }),
     );
-    expect(attached.getAllByRole('listitem')).toHaveLength(
-      STORY_LIMITS.maxReferences - 1,
-    );
+    expect(attached.getAllByRole('listitem')).toHaveLength(2);
     await user.click(attached.getByRole('button', { name: 'Remove Lore 11' }));
     expect(attached.queryByText('Lore 11')).toBeNull();
     expect(await button('Add collections')).toHaveFocus();

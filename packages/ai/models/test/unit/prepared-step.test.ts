@@ -194,12 +194,12 @@ test('MOD-36: the supplier facts are given whether the output is valid, invalid 
 test('MOD-36: a step cancelled after its effect id is seen keeps the id', async () => {
   const controller = new AbortController();
   answer(() => {
-    setTimeout(() => {
-      controller.abort();
-    }, 50);
     const body = new ReadableStream<Uint8Array>({
       start(stream) {
         stream.enqueue(new TextEncoder().encode(': waiting\n\n'));
+      },
+      pull() {
+        controller.abort();
       },
     });
     return new Response(body, {

@@ -825,9 +825,8 @@ export function workingChunkRows(bodies: readonly WorkingBody[]):
   if (bodies.length > MAX_WORKING_BODIES) {
     return { kind: 'invalid-bodies', reason: 'too-many' };
   }
+  // Every size is checked before any body is split, so refused input costs no splitting.
   const seen = new Set<string>();
-  const rows: { id: string; ord: number; chunk: string }[] = [];
-  const chunked = new Map<string, string[]>();
   let total = 0;
   for (const body of bodies) {
     if (seen.has(body.id)) {
@@ -846,6 +845,10 @@ export function workingChunkRows(bodies: readonly WorkingBody[]):
     if (total > MAX_WORKING_TOTAL_BYTES) {
       return { kind: 'invalid-bodies', reason: 'total-too-large' };
     }
+  }
+  const rows: { id: string; ord: number; chunk: string }[] = [];
+  const chunked = new Map<string, string[]>();
+  for (const body of bodies) {
     if (!body.text.isWellFormed()) {
       return { kind: 'invalid-bodies', reason: 'ill-formed' };
     }

@@ -164,8 +164,8 @@ test('USG-43 concurrent openings never exceed a limit', async () => {
 test('USG-44 USG-48 a caller waiting longer than the lock wait is refused with busy', async () => {
   const blocker = new Client({
     connectionString: must(
-      process.env.USAGE_TEST_ADMIN_URL,
-      'USAGE_TEST_ADMIN_URL',
+      process.env.DB_TEST_ADMIN_URL,
+      'DB_TEST_ADMIN_URL',
     ).replace(/\/[^/]*$/, `/${must(t.admin.database, 'database name')}`),
   });
   await blocker.connect();

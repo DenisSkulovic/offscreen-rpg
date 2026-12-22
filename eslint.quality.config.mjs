@@ -17,7 +17,7 @@ export default [
     ],
     ignores: [
       '**/{node_modules,dist}/**',
-      '**/*.{test,spec}.{ts,tsx,mts,mjs}',
+      '**/*.{test,spec,integration,e2e}.{ts,tsx,mts,mjs}',
       '**/*.stories.tsx',
       '**/*.d.ts',
       '**/{test,tests,__tests__,fixtures}/**',

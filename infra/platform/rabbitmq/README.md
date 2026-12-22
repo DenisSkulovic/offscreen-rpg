@@ -30,5 +30,5 @@ node infra/platform/rabbitmq/install.mjs status release kind-offscreen-release
 Source checks run without a cluster:
 
 ```bash
-node --test infra/platform/rabbitmq/tests/*.test.mjs
+node --test infra/platform/rabbitmq/tests/*.{test,integration}.mjs
 ```

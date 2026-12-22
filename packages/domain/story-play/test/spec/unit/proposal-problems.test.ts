@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   changeProblems,
+  editionProblems,
   unstorableText,
 } from '../../../src/publication/proposal-problems.js';
 
@@ -101,4 +102,31 @@ it('SP-62 names each text that holds a NUL character, however deep', () => {
       'options.1.label: holds a NUL character',
     ],
   );
+});
+
+it('SP-62 names the file whose text the Library itself refuses, and why', () => {
+  const id = '00000000-0000-4000-8000-000000000001';
+  const refused = (text: string) =>
+    editionProblems(
+      {
+        storyId: id,
+        actorId: id,
+        attemptId: id,
+        library: id,
+        edition: 1,
+        live: new Map(),
+      },
+      {
+        passage: { text: 'The tide went out.' },
+        options: [],
+        publish: [{ file: 'a.md', path: 'a.md', spoiler: true }],
+        remove: [],
+        atHand: [],
+      },
+      { passage: 'The tide went out.', files: new Map([['a.md', text]]) },
+    );
+  assert.deepEqual(refused('The keeper.'), []);
+  const [problem, ...rest] = refused('The keep\u0000er.');
+  assert.deepEqual(rest, []);
+  assert.match(problem ?? '', /^publish\.0\.file: .*NUL/);
 });

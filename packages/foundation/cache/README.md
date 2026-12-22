@@ -12,9 +12,9 @@ A thin layer over the official `redis` SDK (node-redis) for every process that u
 | `src/client.ts`                  | `createRedisClient`, `RedisClient` and the policy constants (deadline, queue limit, timeouts, reconnect, heartbeat)     |
 | `src/subscriber.ts`              | `createSubscriber`, `RedisSubscriber`, `SubscriberListener`                                                             |
 | `test/unit/` | Specification tests of this package's logic, with the SDK connection stubbed |
-| `test/local/` | The client and subscriber statements with the real SDK over a loopback RESP stub, `test/fixtures/stub-redis.ts` |
-| `test/integration/redis.test.ts` | The client and subscriber statements against a real Redis                                                               |
-| `test/integration/acl.test.ts`   | ACL isolation of the hint, preview and cache users (see known gaps)                                                     |
+| `test/integration/client.integration.ts`, `subscriber.integration.ts` | The same statements with the real SDK over a loopback RESP stub, `test/fixtures/stub-redis.ts` |
+| `test/integration/redis.integration.ts` | The client and subscriber statements against a real Redis                                                               |
+| `test/integration/acl.integration.ts`   | ACL isolation of the hint, preview and cache users (see known gaps)                                                     |
 | `test/public/`                   | Post-build checks of the export map and public declarations                                                             |
 
 ## Using it
@@ -45,9 +45,8 @@ Mutable data commits to PostgreSQL first and then deletes the key. That does not
 
 ```bash
 pnpm --filter @offscreen/cache typecheck
-pnpm exec turbo run test --filter=@offscreen/cache          # unit and public checks; no Redis needed
-pnpm --filter @offscreen/cache test:local                  # the real SDK over a loopback stub; no Redis needed
-CACHE_TEST_ADMIN_URL=redis://127.0.0.1:<port> pnpm --filter @offscreen/cache test:integration
+pnpm test:unit --filter=@offscreen/cache          # unit and public checks; no Redis needed
+CACHE_TEST_ADMIN_URL=redis://127.0.0.1:<port> pnpm test:integration --filter=@offscreen/cache   # without the URL, only the suites over the stub
 ```
 
 `test:integration` needs the administrator URL of a disposable loopback Redis (for example a throwaway `redis:8.2.11-bookworm` container published on `127.0.0.1` only). It creates its own ACL users with generated passwords, deletes them afterwards and refuses any host other than loopback.
@@ -55,6 +54,6 @@ CACHE_TEST_ADMIN_URL=redis://127.0.0.1:<port> pnpm --filter @offscreen/cache tes
 ## Known gaps
 
 - The API validates its own `REDIS_URL` with a plain URL check ([`apps/api/src/config/env.schema.ts`](../../../apps/api/src/config/env.schema.ts)), not with `readRedisConfig`, so it accepts a URL without a user or password that the Worker refuses. Owner: the API.
-- `test/integration/acl.test.ts` proves an isolation between hint, preview and cache users that no deployed configuration has yet: the development Redis has one user and no preview user ([development Redis](../../../infra/development/README.md#optional-redis-service)). It verifies no statement of this package; it belongs with Story Play's held preview isolation ([risks and debt](../../../docs/architecture/risks-and-debt.md)).
+- `test/integration/acl.integration.ts` proves an isolation between hint, preview and cache users that no deployed configuration has yet: the development Redis has one user and no preview user ([development Redis](../../../infra/development/README.md#optional-redis-service)). It verifies no statement of this package; it belongs with Story Play's held preview isolation ([risks and debt](../../../docs/architecture/risks-and-debt.md)).
 - The [Redis platform](../../../infra/kubernetes/platform/redis/REQUIREMENTS.md) instance has no authentication, and this package refuses a URL without a user and password, so no application can use that instance until it gets authentication.
 - [`infra/images/release/release-process-env-shim.mjs`](../../../infra/images/release/release-process-env-shim.mjs) describes this package as parsing `process.env` strictly and lists `REDIS_*` variables it no longer reads.

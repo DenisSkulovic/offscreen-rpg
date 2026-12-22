@@ -20,6 +20,8 @@ import {
   NATIVE_DESIGN_VALUE,
 } from '../vendor-bundles.mjs';
 
+// Parses the vendored bundles once, as the file loads, instead of in the first case that needs them.
+expectedVendorIdentities();
 const releaseTarget = rabbitmqTargetFromProfile('release');
 
 function ok(stdout = '', status = 0) {

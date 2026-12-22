@@ -16,7 +16,7 @@ The telemetry backends: the optional checkout-local development group (Collector
 | `artifacts.mjs`, `artifact-history.mjs` | Release descriptors shared by render and install |
 | `identity.mjs`, `custody.mjs`, `forward.mjs`, `exec-owned.py` | Target identity, lock and pending fence, owned child processes |
 | `install.mjs`, `inventory.mjs`, `readiness.mjs`, `receipt.mjs` | Release install, structural inventory, readiness and the ensure receipt |
-| `tests/` | Release source tests (`*.test.mjs`); the development group's Docker specification suite `dev-group.integration.mjs` (`pnpm test:observability`) and its producer |
+| `tests/` | Release source tests; the development group's Docker specification suite `dev-group.integration.mjs` (`pnpm test:integration infra/platform/observability/tests/dev-group.integration.mjs`) and its producer |
 
 ## Operating
 
@@ -34,5 +34,5 @@ Render the manifests offline, and run the source checks:
 
 ```bash
 node infra/platform/common/cli.mjs render observability release all --format yaml
-node --test infra/platform/observability/tests/*.test.mjs
+node --test infra/platform/observability/tests/*.{test,integration}.mjs
 ```

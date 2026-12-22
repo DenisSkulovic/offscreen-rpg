@@ -49,8 +49,8 @@ packages/foundation/db/
 
 ## Development
 
-- `pnpm --filter @offscreen/db test` runs the offline unit suites. They need no PostgreSQL.
-- `pnpm test:db` runs the integration suite against one disposable PostgreSQL named by `DB_TEST_ADMIN_URL` ([check and test a change](../../../docs/guides/testing.md)). It creates and drops only its own randomly named databases and roles.
+- `pnpm test:unit --filter=@offscreen/db` runs the offline unit suites. They need no PostgreSQL.
+- `pnpm test:integration --filter=@offscreen/db` runs the integration suite against one disposable PostgreSQL named by `DB_TEST_ADMIN_URL` ([check and test a change](../../../docs/guides/testing.md)). It creates and drops only its own randomly named databases and roles.
 - `build` and `typecheck` need no database. `migrate` changes the database it is pointed at; read the [verification policy](../../../.agents/rules/verification.md) before running it.
 
 ## Known gaps

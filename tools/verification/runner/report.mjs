@@ -154,6 +154,21 @@ export function sanitizeChildScenarioResult(raw, context) {
   return { ...row, engine: normalized.engine };
 }
 
+/** Where a run's report goes: a new private directory of its own, written atomically. */
+export function openReportFile(repoRoot) {
+  const dir = join(repoRoot, '.offscreen', 'verification');
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const path = join(mkdtempSync(join(dir, 'run-')), 'report.json');
+  return {
+    path,
+    write(text) {
+      const temp = `${path}.tmp`;
+      writeFileSync(temp, text, { mode: 0o600 });
+      renameSync(temp, path);
+    },
+  };
+}
+
 /**
  * @param {{
  *   repoRoot: string,
@@ -163,13 +178,11 @@ export function sanitizeChildScenarioResult(raw, context) {
  *   revision?: string | null,
  *   dirty?: boolean | null,
  *   selectedSections: string[],
+ *   openReport?: typeof openReportFile,
  * }} input
  */
 export function createVerificationReport(input) {
-  const dir = join(input.repoRoot, '.offscreen', 'verification');
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const root = mkdtempSync(join(dir, 'run-'));
-  const path = join(root, 'report.json');
+  const { path, write } = (input.openReport ?? openReportFile)(input.repoRoot);
   const startedAt = new Date().toISOString();
   const report = {
     schemaVersion: REPORT_SCHEMA_VERSION,
@@ -190,17 +203,11 @@ export function createVerificationReport(input) {
     exitCode: 1,
     reportPath: path,
   };
-  return { report, path, persist: () => persistReport(report, path) };
-}
-
-/**
- * @param {object} report
- * @param {string} path
- */
-export function persistReport(report, path) {
-  const temp = `${path}.tmp`;
-  writeFileSync(temp, `${JSON.stringify(report, null, 2)}\n`, { mode: 0o600 });
-  renameSync(temp, path);
+  return {
+    report,
+    path,
+    persist: () => write(`${JSON.stringify(report, null, 2)}\n`),
+  };
 }
 
 /**

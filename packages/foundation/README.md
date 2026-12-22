@@ -21,7 +21,7 @@ Only populated directories exist in a given package; omit empty buckets.
 | --- | --- |
 | `build` | Compile production TypeScript (`tsc`) |
 | `typecheck` | Check production and typed test contracts |
-| `test` | Build (where required) and run offline suites |
+| `test:unit` | Build (where required) and run offline suites |
 | `test:integration` | Explicit integration execution where applicable |
 
 ## Test runner conventions
@@ -35,7 +35,7 @@ Only populated directories exist in a given package; omit empty buckets.
 
 | Package | Offline tests | Notes |
 | --- | --- | --- |
-| `@offscreen/cache` | `test/unit/`, `test/integration/`, `test/public/` | Unit and integration tests compile to `build/cache-tests/`; public checks run after build |
+| `@offscreen/cache` | `test/unit/`, `test/integration/`, `test/public/` | Unit and integration tests compile to `build/`; public checks run after build |
 | `@offscreen/db` | `test/unit/`, `test/integration/`, `test/typecheck/` | Fixture migrations under `test/fixtures/` |
 | `@offscreen/text-versioning` | `test/unit/`, `test/integration/`, `test/fixtures/` | None |
 | `@offscreen/object-storage` | `test/unit/` | `.mjs` against `dist/` |

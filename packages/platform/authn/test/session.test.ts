@@ -1,6 +1,6 @@
 // What a real store cannot produce: an unexpected SDK failure, a user that does not fit the
 // projection, and a read that must not touch the store at all. Reads against a real store are in
-// test/native.
+// test/integration.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { scriptedDatabase } from '@offscreen/db/testing';

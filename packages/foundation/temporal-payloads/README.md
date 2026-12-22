@@ -16,7 +16,7 @@ packages/foundation/temporal-payloads/
     data-converter.ts     # createDataConverter, failureConverterPath
     failure-converter.ts  # failureConverter, loaded by path into the workflow sandbox
   test/unit/              # offline specification tests through createDataConverter and the SDK's codec helpers
-  test/integration/       # specification tests against a test-owned Temporal server (test:native)
+  test/integration/       # specification tests against a test-owned Temporal server
 ```
 
 | Export                         | Compiled path   | Role                                                                                                                                                                                            |
@@ -33,7 +33,7 @@ A decode error is non-retryable because the key ring is fixed for the life of a 
 
 ## Tests
 
-`pnpm --filter @offscreen/temporal-payloads test` builds and runs the unit specifications. `TEMPORAL_CLI=<path to the pinned Temporal CLI 1.10.1> pnpm --filter @offscreen/temporal-payloads test:native` runs the integration specifications inside an offline user namespace against a test-owned dev server ([WSL setup](../../../infra/host/windows-wsl/README.md)).
+`pnpm test:unit --filter=@offscreen/temporal-payloads` builds and runs the unit specifications. `TEMPORAL_CLI=<path to the pinned Temporal CLI 1.10.1> pnpm test:integration --filter=@offscreen/temporal-payloads` runs the integration specifications inside an offline user namespace against a test-owned dev server ([WSL setup](../../../infra/host/windows-wsl/README.md)).
 
 ## Known gaps
 

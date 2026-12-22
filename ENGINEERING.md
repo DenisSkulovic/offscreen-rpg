@@ -80,17 +80,17 @@ The [engineering environment requirements](docs/system/engineering-environment.m
 
 ## Local commands and developer checks
 
-For day-to-day code changes, `pnpm build`, `pnpm typecheck`, and `pnpm test` remain the **full-monorepo** Turbo commands. When you want to run only what a change affects between two revisions, use Turborepo directly:
+For day-to-day code changes, `pnpm build`, `pnpm typecheck`, and `pnpm test:unit` remain the **full-monorepo** Turbo commands. When you want to run only what a change affects between two revisions, use Turborepo directly:
 
 ```bash
-TURBO_SCM_BASE=<sha> TURBO_SCM_HEAD=<sha> pnpm exec turbo run build typecheck test --affected
-TURBO_SCM_BASE=<sha> TURBO_SCM_HEAD=<sha> pnpm exec turbo run build typecheck test --affected --dry=json   # plan only
+TURBO_SCM_BASE=<sha> TURBO_SCM_HEAD=<sha> pnpm exec turbo run build typecheck test:unit --affected
+TURBO_SCM_BASE=<sha> TURBO_SCM_HEAD=<sha> pnpm exec turbo run build typecheck test:unit --affected --dry=json   # plan only
 TURBO_SCM_BASE=<sha> TURBO_SCM_HEAD=<sha> pnpm exec turbo ls --affected                              # package list
 ```
 
 Omit `TURBO_SCM_HEAD` to include uncommitted and untracked changes. A change to a package selects it and its dependents, and lockfile changes select the packages whose dependencies changed. A change to a global input in `turbo.json` `globalDependencies` (`.node-version`, `.npmrc`, `pnpm-workspace.yaml`, root `tsconfig*.json`, the shared TypeScript base, `patches/**`) selects every package and changes every task hash. A missing or shallow base selects every package.
 
-Affected selection is a local optimization, and an empty plan is never acceptance evidence. The plan can be incomplete or empty when the base is not an ancestor of the head (Turbo compares from the merge base; check with `git merge-base --is-ancestor <base> <head>`); when a changed file is in no workspace and is not a global input (for example `scripts/`, `infra/`, `content/`, `.github/`, root `package.json` and tool configuration, `work/` and documentation); when the changed workspace defines no matching task (`tools/verification`); or when a workspace manifest is deleted or renamed. Whenever selection cannot establish sufficient scope, run the full `pnpm build`, `pnpm typecheck` and `pnpm test`, plus the checks that apply to the changed files.
+Affected selection is a local optimization, and an empty plan is never acceptance evidence. The plan can be incomplete or empty when the base is not an ancestor of the head (Turbo compares from the merge base; check with `git merge-base --is-ancestor <base> <head>`); when a changed file is in no workspace and is not a global input (for example `scripts/`, `infra/`, `content/`, `.github/`, root `package.json` and tool configuration, `work/` and documentation); when the changed workspace defines no matching task (`tools/api-integration` has no unit tests); or when a workspace manifest is deleted or renamed. Whenever selection cannot establish sufficient scope, run the full `pnpm build`, `pnpm typecheck` and `pnpm test:unit`, plus the checks that apply to the changed files.
 
 `pnpm lint:deps` runs the dependency-cruiser rules (it needs a prior `pnpm build`; the boundary, ownership, retired-identity and third-party declaration rules are `error`; a workspace devDependency imported by production source is not detected, while `no-unresolvable` for non-workspace packages, `no-cross-package-relative`, `no-cycle` and `schemas-pure` stay `warn` with a named owner in `.dependency-cruiser.cjs`; it does not read `'use client'` directives, which ESLint enforces, and ESLint also refuses computed `import()`/`require()` in browser, schema and workflow roots, with `pnpm lint` covering the schema roots). CI also gates on the JSON error count because the exit code wraps at 256 errors.
 

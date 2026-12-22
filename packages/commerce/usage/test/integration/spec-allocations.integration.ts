@@ -5,7 +5,7 @@
 // `allocations` input of openOperation and checkHeadroom, `host` on reserveAttempt and the
 // usage_allocation, usage_meter, usage_meter_day and usage_limit_window tables are PROVISIONAL;
 // construction adjusts names and shapes and keeps the asserted outcomes.
-// Needs USAGE_TEST_ADMIN_URL (a disposable PostgreSQL only).
+// Needs DB_TEST_ADMIN_URL (a disposable PostgreSQL only).
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, afterEach, before, test } from 'node:test';

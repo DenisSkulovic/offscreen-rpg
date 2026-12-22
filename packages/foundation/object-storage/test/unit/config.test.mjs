@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
+import { Agent, createServer } from 'node:http';
+import { duplexPair } from 'node:stream';
 import test from 'node:test';
 import * as root from '../../dist/index.js';
 
 // Specification tests of the setting and of the storage built from it. The built storage is
-// exercised through a loopback HTTP server that records each request it answers.
+// exercised with the real SDK over connections in memory: the server records each request it
+// answers, and nothing listens. Real sockets and a real store are in test/integration.
 
 const valid = {
   OBJECT_STORAGE_BUCKET: 'offscreen-dev',
@@ -65,8 +67,26 @@ test('OBJ-2 an unset or malformed setting throws an error naming the setting, no
   }
 });
 
-/** A loopback S3 stand-in: answers PUT with 200 and everything else with 503; counts open sockets. */
-async function loopback(t) {
+/** One connection to `server` over a pair in memory, with what node's HTTP client calls on a socket. */
+function connectionTo(server) {
+  const [client, remote] = duplexPair();
+  for (const side of [client, remote]) {
+    const none = () => side;
+    Object.assign(side, {
+      setKeepAlive: none,
+      setNoDelay: none,
+      setTimeout: none,
+      ref: none,
+      unref: none,
+    });
+  }
+  client.once('close', () => remote.destroy());
+  server.emit('connection', remote);
+  return client;
+}
+
+/** An S3 stand-in: answers PUT with 200 and everything else with 503; counts open connections. */
+function standIn(t) {
   const requests = [];
   const server = createServer((request, response) => {
     requests.push({
@@ -92,13 +112,10 @@ async function loopback(t) {
     sockets.add(socket);
     socket.on('close', () => sockets.delete(socket));
   });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  t.after(() => new Promise((resolve) => server.close(resolve)));
-  return {
-    requests,
-    sockets,
-    endpoint: `http://127.0.0.1:${server.address().port}`,
-  };
+  t.mock.method(Agent.prototype, 'createConnection', () =>
+    connectionTo(server),
+  );
+  return { requests, sockets, endpoint: 'http://store.example:8333' };
 }
 
 function withCredentials(t) {
@@ -114,7 +131,7 @@ function withCredentials(t) {
 
 test('OBJ-3 the built storage addresses the configured store with default-chain credentials and sends nothing on creation', async (t) => {
   withCredentials(t);
-  const { requests, endpoint } = await loopback(t);
+  const { requests, endpoint } = standIn(t);
   const storage = root.createObjectStorage({
     bucket: 'offscreen-dev',
     region: 'us-east-1',
@@ -122,7 +139,7 @@ test('OBJ-3 the built storage addresses the configured store with default-chain 
     prefix: 'run-1',
     forcePathStyle: true,
   });
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  await new Promise((resolve) => setImmediate(resolve));
   assert.equal(requests.length, 0);
   assert.equal(
     await storage.putIfAbsent('a/b', Buffer.from('x'), 'text/plain'),
@@ -133,13 +150,14 @@ test('OBJ-3 the built storage addresses the configured store with default-chain 
   assert.equal(put.method, 'PUT');
   assert.equal(put.url.split('?')[0], '/offscreen-dev/run-1/a/b');
   assert.equal(put.headers['if-none-match'], '*');
+  assert.equal(put.headers.host, 'store.example:8333');
   assert.match(put.headers.authorization, /Credential=AKIDOBJTEST\//);
   assert.match(put.headers.authorization, /\/us-east-1\/s3\//);
 });
 
 test('OBJ-4 the built storage makes one attempt: a throttled read is unavailable after one request', async (t) => {
   withCredentials(t);
-  const { requests, endpoint } = await loopback(t);
+  const { requests, endpoint } = standIn(t);
   const storage = root.createObjectStorage({
     bucket: 'offscreen-dev',
     region: 'us-east-1',
@@ -155,7 +173,7 @@ test('OBJ-4 the built storage makes one attempt: a throttled read is unavailable
 
 test('OBJ-32 destroy closes the connections of the built storage', async (t) => {
   withCredentials(t);
-  const { sockets, endpoint } = await loopback(t);
+  const { sockets, endpoint } = standIn(t);
   const storage = root.createObjectStorage({
     bucket: 'offscreen-dev',
     region: 'us-east-1',
@@ -165,16 +183,13 @@ test('OBJ-32 destroy closes the connections of the built storage', async (t) => 
   await storage.putIfAbsent('a', Buffer.from('x'), 'text/plain');
   assert.equal(sockets.size, 1, 'the connection is kept alive after a call');
   storage.destroy();
-  const deadline = Date.now() + 2000;
-  while (sockets.size > 0 && Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
+  await new Promise((resolve) => setImmediate(resolve));
   assert.equal(sockets.size, 0);
 });
 
 test('OBJ-34 the built storage sends one DELETE for the key under its prefix', async (t) => {
   withCredentials(t);
-  const { requests, endpoint } = await loopback(t);
+  const { requests, endpoint } = standIn(t);
   const storage = root.createObjectStorage({
     bucket: 'offscreen-dev',
     region: 'us-east-1',

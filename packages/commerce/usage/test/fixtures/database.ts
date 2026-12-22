@@ -1,4 +1,4 @@
-// Needs ONE disposable PostgreSQL superuser URL in USAGE_TEST_ADMIN_URL. Creates one fresh
+// Needs ONE disposable PostgreSQL superuser URL in DB_TEST_ADMIN_URL. Creates one fresh
 // database with the real migration history and removes it, and any role it created, after.
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
@@ -57,11 +57,8 @@ const adminUrl = (
   user?: string,
   password?: string,
 ): string => {
-  const raw = process.env.USAGE_TEST_ADMIN_URL;
-  assert.ok(
-    raw,
-    'USAGE_TEST_ADMIN_URL is required (a disposable instance only)',
-  );
+  const raw = process.env.DB_TEST_ADMIN_URL;
+  assert.ok(raw, 'DB_TEST_ADMIN_URL is required (a disposable instance only)');
   const url = new URL(raw);
   url.pathname = `/${database}`;
   if (user !== undefined) {

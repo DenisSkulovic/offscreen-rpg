@@ -68,13 +68,13 @@ Starting symbols: `financeTransaction`, `openOperation`, `authorizeAttempt`, `se
 | Script | Meaning |
 | --- | --- |
 | `build` / `typecheck` | `tsc` / `tsc --noEmit` |
-| `test` | Offline unit tests in `build/test/unit`; never needs a database |
+| `test:unit` | Offline unit tests in `build/test/unit`; never needs a database |
 | `test:integration` | The specification tests in `build/test/integration`, one file at a time |
 
 ## Specification tests
 
 ```text
-USAGE_TEST_ADMIN_URL=postgres://postgres:<pw>@127.0.0.1:<port>/postgres pnpm --filter @offscreen/usage test:integration
+DB_TEST_ADMIN_URL=postgres://postgres:<pw>@127.0.0.1:<port>/postgres pnpm test:integration --filter=@offscreen/usage
 ```
 
 Needs one disposable PostgreSQL superuser URL. The fixture creates a fresh database with the real migration history (or one cut at a named migration), the `game_migrate` and `game_runtime` roles if absent, and removes what it created. Tests are named by the USG statement they prove. Limits are written through the migrator login, as the provisioning scripts do. No test makes a provider call.

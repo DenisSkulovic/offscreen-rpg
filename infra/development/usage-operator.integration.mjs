@@ -1,0 +1,78 @@
+// The local operator's Usage actions against the real Usage ledger in a disposable PostgreSQL
+// (DB_TEST_ADMIN_URL), with `@offscreen/usage` built.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { join, dirname } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { provisionLive, provisionScripted } from './usage-operator.mjs';
+
+const USD = 1_000_000n;
+const REPO = join(dirname(fileURLToPath(import.meta.url)), '../..');
+const USAGE = join(REPO, 'packages/commerce/usage');
+
+test('DEV-18 provisioning against the real Usage ledger', async () => {
+  const fixture = join(USAGE, 'build/test/fixtures/database.js');
+  const administration = join(USAGE, 'dist/src/account-administration.js');
+  execFileSync('pnpm', ['exec', 'tsc', '-p', 'tsconfig.test.json'], {
+    cwd: USAGE,
+  });
+  const { createTestDatabase } = await import(pathToFileURL(fixture).href);
+  const usage = await import(pathToFileURL(administration).href);
+  const database = await createTestDatabase();
+  try {
+    const db = database.owner;
+    const userId = randomUUID();
+    const limits = async () =>
+      (
+        await database.admin.query(
+          `select mode, account_id is null as platform, "window", amount_microusd::text as amount
+             from usage_limit order by mode, platform, "window"`,
+        )
+      ).rows.map(
+        (r) =>
+          `${r.mode}:${r.platform ? 'platform' : 'account'}:${r.window}=${r.amount}`,
+      );
+
+    assert.equal(await provisionScripted(usage, db), 2);
+    const live = await provisionLive(usage, db, userId);
+    assert.equal(live.created, true);
+    assert.equal(live.limitsSet, 1);
+    assert.equal((await provisionLive(usage, db, userId, USD)).limitsSet, 1);
+    assert.equal(
+      (await provisionLive(usage, db, userId, 2n * USD)).limitsSet,
+      1,
+    );
+    const [account] = (
+      await database.admin.query(
+        'select id::text as id from usage_account where user_id = $1',
+        [userId],
+      )
+    ).rows;
+    await usage.financeTransaction(db, (tx, fin) =>
+      usage.retireLimit(tx, fin, {
+        changeId: randomUUID(),
+        mode: 'live',
+        accountId: account.id,
+        window: 'lifetime',
+        expectedVersion: 2,
+        operatorId: 'test',
+        reason: 'test',
+      }),
+    );
+    assert.equal(
+      (await provisionLive(usage, db, userId, 2n * USD)).limitsSet,
+      1,
+    );
+    assert.equal(await provisionScripted(usage, db), 0);
+    assert.deepEqual(await limits(), [
+      'live:account:lifetime=2000000',
+      'scripted:account:lifetime=20000000',
+      'scripted:platform:day=1000000000',
+      'scripted:platform:lifetime=1000000000',
+    ]);
+  } finally {
+    await database.close();
+  }
+});

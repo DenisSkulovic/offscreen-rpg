@@ -23,7 +23,7 @@ To read stored content without this package, write the payload to a file and use
 tool: `zstd -d --long=27 frame.zst` for `zstd`, and `zstd -d --long=27 --patch-from=base.txt frame.zst`
 for `zstd-delta`.
 
-Development: `pnpm exec turbo run test --filter=@offscreen/text-versioning` runs the unit tests
+Development: `pnpm test:unit --filter=@offscreen/text-versioning` runs the unit tests
 after the package build, including a CommonJS `require()` round trip.
 
 ## Store
@@ -44,4 +44,4 @@ entries import `@offscreen/db` and `drizzle-orm`; the root entry stays the codec
 | `src/store/index.ts`   | the `./store` entry                                                 |
 
 The specification tests need a disposable PostgreSQL (loopback superuser, never a real instance):
-`DB_TEST_ADMIN_URL=postgres://postgres:PASSWORD@127.0.0.1:PORT/postgres pnpm --filter @offscreen/text-versioning test:integration`.
+`DB_TEST_ADMIN_URL=postgres://postgres:PASSWORD@127.0.0.1:PORT/postgres pnpm test:integration --filter=@offscreen/text-versioning`.

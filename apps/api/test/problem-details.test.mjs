@@ -6,7 +6,7 @@ import { createAuth } from '@offscreen/authn';
 import { createLogger } from '@offscreen/observability';
 import { AuthorityDenied } from '@offscreen/stories';
 import { createApp } from '../dist/src/app.js';
-import { readStoryConfig } from '../dist/src/config/env.schema.js';
+import { readConfig, readStoryConfig } from '../dist/src/config/env.schema.js';
 import {
   REFUSAL_STATUS,
   RefusalError,
@@ -14,6 +14,12 @@ import {
 } from '../dist/src/http/refusal-codes.js';
 import { inMemory } from './fixtures/in-memory.mjs';
 
+const scriptedRoute = JSON.parse(
+  readFileSync(
+    new URL('../../../infra/development/scripted-route.json', import.meta.url),
+    'utf8',
+  ),
+);
 const ORIGIN = 'http://localhost:3000';
 
 /** One probe route that throws whatever the case provides, through the real global filter. */
@@ -237,6 +243,17 @@ test('API-43 each 5xx writes one diagnostic of its classification and request id
   assert.ok(!JSON.stringify(lines).includes('secret-'));
 });
 
+test('API-5 API-6 configuration rejects invalid ports without echoing supplied values', () => {
+  for (const port of ['', '0', '-1', '65536', '3.5', 'secret-value']) {
+    assert.throws(() => readConfig({ API_PORT: port }), {
+      message: 'Invalid API configuration: API_PORT',
+    });
+  }
+  const { host, port } = readConfig({});
+  assert.deepEqual({ host, port }, { host: '127.0.0.1', port: 3001 });
+  assert.equal(readConfig({ API_PORT: '4000' }).port, 4000);
+});
+
 test('API-6 API-7 story configuration is absent or complete and reports names only', () => {
   assert.equal(readStoryConfig({}), undefined);
   for (const payloadCodecKeys of ['{"secret-canary', 'secret-canary']) {
@@ -254,15 +271,6 @@ test('API-6 API-7 story configuration is absent or complete and reports names on
 });
 
 test('API-7 SP-122 a scripted writer route is accepted only in the development deployment', () => {
-  const route = JSON.parse(
-    readFileSync(
-      new URL(
-        '../../../infra/development/scripted-route.json',
-        import.meta.url,
-      ),
-      'utf8',
-    ),
-  );
   const env = {
     STARTER_CONTENT_DIR: '/srv/starter',
     TEMPORAL_ADDRESS: '127.0.0.1:7233',
@@ -272,7 +280,7 @@ test('API-7 SP-122 a scripted writer route is accepted only in the development d
       current: { id: 'k', key: Buffer.alloc(32, 1).toString('base64url') },
       previous: [],
     }),
-    WRITER_ROUTES: JSON.stringify({ scripted: route }),
+    WRITER_ROUTES: JSON.stringify({ scripted: scriptedRoute }),
     REDIS_URL: 'redis://cache:secret-canary@127.0.0.1:6379',
     OBJECT_STORAGE_BUCKET: 'bucket',
     OBJECT_STORAGE_REGION: 'us-east-1',

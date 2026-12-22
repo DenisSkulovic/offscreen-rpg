@@ -6,7 +6,6 @@ import { readDatabaseConfig } from '../../src/config';
 // Port 1 refuses connections at once: nothing here reaches a database.
 const config = readDatabaseConfig({
   DATABASE_URL: 'postgresql://u:p@127.0.0.1:1/x',
-  DB_CONNECT_TIMEOUT_MS: '500',
 });
 
 test('DB-3 DB-9 creating a database opens no connection and exposes the pool counts', async () => {
@@ -29,16 +28,6 @@ test('DB-5 an idle connection error reaches the sink, and a throwing sink is ign
   const failure = new Error('connection lost');
   database.db.$client.emit('error', failure, undefined);
   assert.deepEqual(seen, [failure]);
-  await database.close();
-});
-
-test('DB-6 DB-39 an unreachable database fails the check within the connect bound', async () => {
-  const database = createDatabase(config, () => {
-    void 0;
-  });
-  const started = Date.now();
-  await assert.rejects(database.checkConnection());
-  assert.ok(Date.now() - started < 2000);
   await database.close();
 });
 

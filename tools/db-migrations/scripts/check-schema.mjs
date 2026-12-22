@@ -112,9 +112,9 @@ export async function checkSchema({
   kit = runKit,
 } = {}) {
   const before = inventory(folder);
+  const { terminal } = validateHistory(folder);
   const scratch = mkdtempSync(path.join(toolRoot, '.check-schema-'));
   try {
-    const { terminal } = validateHistory(folder);
     const { canonicalSnapshotDigest } =
       await import('../dist/src/canonical-snapshot.js');
     const history = path.join(scratch, 'history');

@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import test from 'node:test';
+import { editFiles } from '@offscreen/config/edited-files';
 import {
   REPO_ROOT,
   buildVerificationCatalog,
@@ -12,19 +10,13 @@ import {
   resolveWorkspaceName,
 } from './catalog.mjs';
 
-test('discoverWorkspacePackages reads direct child manifest names', () => {
-  const repoRoot = mkdtempSync(join(tmpdir(), 'verify-catalog-'));
-  mkdirSync(join(repoRoot, 'packages', 'db'), { recursive: true });
-  mkdirSync(join(repoRoot, 'packages', 'cache'), { recursive: true });
-  writeFileSync(
-    join(repoRoot, 'packages', 'db', 'package.json'),
-    JSON.stringify({ name: '@offscreen/cache' }),
-  );
-  writeFileSync(
-    join(repoRoot, 'packages', 'cache', 'package.json'),
-    JSON.stringify({ name: '@offscreen/cache' }),
-  );
+const repoRoot = '/nowhere/repository';
 
+test('discoverWorkspacePackages reads direct child manifest names', (t) => {
+  editFiles(t, repoRoot, {
+    'packages/db/package.json': JSON.stringify({ name: '@offscreen/cache' }),
+    'packages/cache/package.json': JSON.stringify({ name: '@offscreen/cache' }),
+  });
   const packages = discoverWorkspacePackages(repoRoot, 'packages');
   assert.deepEqual(
     packages.map((row) => row.manifestName),
@@ -44,13 +36,10 @@ test('buildVerificationCatalog registers infra only; discovered packages are not
   assert.ok(catalog.unimplemented.apps.length > 0);
 });
 
-test('a direct-child cache manifest resolves as not-implemented with no profile or adapter', () => {
-  const repoRoot = mkdtempSync(join(tmpdir(), 'verify-catalog-cache-'));
-  mkdirSync(join(repoRoot, 'packages', 'cache'), { recursive: true });
-  writeFileSync(
-    join(repoRoot, 'packages', 'cache', 'package.json'),
-    JSON.stringify({ name: '@offscreen/cache' }),
-  );
+test('a direct-child cache manifest resolves as not-implemented with no profile or adapter', (t) => {
+  editFiles(t, repoRoot, {
+    'packages/cache/package.json': JSON.stringify({ name: '@offscreen/cache' }),
+  });
   const resolved = resolveSubject('package', '@offscreen/cache', repoRoot);
   assert.equal(resolved.ok, true);
   assert.equal(resolved.subject.implementationStatus, 'not-implemented');

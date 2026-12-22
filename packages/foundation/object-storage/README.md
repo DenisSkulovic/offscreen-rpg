@@ -13,7 +13,7 @@ A thin layer over the AWS SDK's S3 client for every process that stores large im
 | `src/s3-object-storage.ts`       | The internal S3 adapter: conditional `PutObject`, bounded `GetObject`, the call deadline (`requestDeadlineMs`) |
 | `src/memory-object-storage.ts`   | `MemoryObjectStorage`, the test double exported from `./testing`                                              |
 | `test/unit/`                     | Specification tests; the S3 adapter is driven with real SDK commands and its client replaced at `send`        |
-| `test/integration/s3.test.mjs`   | The write-once and bounded-read statements against a real S3-compatible server                                |
+| `test/integration/s3.integration.mjs`   | The write-once and bounded-read statements against a real S3-compatible server                                |
 
 ## Using it
 
@@ -38,13 +38,13 @@ Tests use `new MemoryObjectStorage()` from `@offscreen/object-storage/testing`; 
 
 ```bash
 pnpm --filter @offscreen/object-storage typecheck
-pnpm exec turbo run test --filter=@offscreen/object-storage   # unit; no server needed
-OBJECT_STORAGE_TEST_ENDPOINT=http://127.0.0.1:<port> pnpm --filter @offscreen/object-storage test:integration
+pnpm test:unit --filter=@offscreen/object-storage   # unit; no server needed
+OBJECT_STORAGE_TEST_ENDPOINT=http://127.0.0.1:<port> pnpm test:integration --filter=@offscreen/object-storage
 ```
 
 `test:integration` needs the S3 endpoint of a disposable loopback server that accepts the credentials in the environment, for example a throwaway container of the development image (the digest in [`compose.objects.yaml`](../../../compose.objects.yaml)) run as `server -dir=/data -s3` with its S3 port published on `127.0.0.1` only. Without an identity file SeaweedFS accepts any credentials. The suite refuses any host other than loopback, creates its own bucket and deletes it afterwards.
 
 ## Known gaps
 
-- The integration suite is run by hand and only against SeaweedFS; neither CI nor any test runs the storage against Amazon S3 or another provider.
+- The integration suite runs only against SeaweedFS; no test runs the storage against Amazon S3 or another provider.
 - The [application chart](../../../infra/kubernetes/charts/storyhand/README.md) gives the Worker the platform's binding (OS-4) as the `OBJECT_STORAGE_*` variables and the SDK's credential variables. The release API gets no object storage binding, because it runs without the story routes, which also need Temporal and Redis there.

@@ -22,10 +22,9 @@
   "scripts": {
     "build": "node node_modules/@offscreen/config/bin/tsc-build.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "c8 --reporter=json-summary --reporter=json --reporter=text-summary --report-dir coverage pnpm -s test:run",
-    "test:run": "node node_modules/@offscreen/config/bin/unit-test.mjs test/unit/*.test.mjs test/public/*.test.mjs",
+    "test:unit": "c8 --reporter=json-summary --reporter=json --reporter=text-summary --report-dir coverage node node_modules/@offscreen/config/bin/unit-test.mjs 'test/**/*.test.{mjs,ts}'",
+    "test:integration": "node --test --test-concurrency=1 'test/**/*.integration.{mjs,ts}'",
     "lint": "eslint . --max-warnings 0",
-    "test:integration": "node --test --test-concurrency=1 test/integration/*.integration.mjs",
     "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.mjs"
   },
   "dependencies": {

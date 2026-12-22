@@ -1,5 +1,5 @@
 // The subscriber's own logic over a stubbed SDK connection: who is told what, and when. The same
-// statements over a socket are in test/local, and over a real Redis in test/integration.
+// statements over a socket and over a real Redis are in test/integration.
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { test } from 'node:test';

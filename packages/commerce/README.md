@@ -22,6 +22,6 @@ A test-mode monthly **membership** subscription is implemented and grants nothin
 
 ## Active workspace scripts
 
-`@offscreen/usage` uses `build`, `typecheck`, `test` (offline unit) and a separate native `test:integration` that is not part of any routine run. `@offscreen/entitlements` has `build`, `typecheck` and a native `test:integration` only ([development](entitlements/README.md#development)).
+`@offscreen/usage` uses `build`, `typecheck`, `test:unit` and `test:integration`, which needs a disposable PostgreSQL; so does `@offscreen/entitlements` ([development](entitlements/README.md#development)).
 
 Exports are listed in each package's README: [entitlements](entitlements/README.md#source-map), [usage](usage/README.md).

@@ -10,7 +10,7 @@
 
 ## Outcome
 
-The coding-agent harness (root `AGENTS.md`, `.agents/` and the client adapters) has one requirement set, [.agents/REQUIREMENTS.md](../../../../.agents/REQUIREMENTS.md) (prefix `AH`), and [specification tests](../../../../.agents/test/harness.test.mjs) for every statement a machine can check, run by `pnpm docs:check` in the documentation CI workflow.
+The coding-agent harness (root `AGENTS.md`, `.agents/` and the client adapters) has one requirement set, [.agents/REQUIREMENTS.md](../../../../.agents/REQUIREMENTS.md) (prefix `AH`), and [specification tests](../../../../.agents/test/harness.check.mjs) for every statement a machine can check, run by `pnpm docs:check` in the documentation CI workflow.
 
 ## Requirements
 

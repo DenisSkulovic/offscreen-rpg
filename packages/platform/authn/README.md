@@ -15,8 +15,8 @@ Server-side authentication: one native Better Auth instance (GitHub sign-in, dat
 | `src/schemas.ts`    | `currentUserSchema` and the owner-tag format                                                                                      |
 | `src/db/queries.ts` | The three identity reads for administration, and expired-session pruning                                                          |
 | `src/db/tables.ts`  | Generated table declarations: `pnpm --filter @offscreen/authn schema:generate` (offline, placeholder credentials)                 |
-| `test/*.test.ts`    | Specification tests without a database (`test`)                                                                                   |
-| `test/native/`      | Specification tests of the instance's own handler over a disposable PostgreSQL, with a GitHub stand-in on `fetch` (`test:native`) |
+| `test/*.test.ts`    | Specification tests without a database (`test:unit`)                                                                              |
+| `test/integration/` | Specification tests of the instance's own handler over a disposable PostgreSQL, with a GitHub stand-in on `fetch` |
 
 | Entry                      | Exports                                                          | Consumers                                                                                         |
 | -------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
@@ -52,12 +52,12 @@ Better Auth, its Drizzle adapter and CLI at 1.7.30:
 
 ```bash
 pnpm --filter @offscreen/authn build
-pnpm --filter @offscreen/authn test
+pnpm test:unit --filter=@offscreen/authn
 # native: one disposable PostgreSQL superuser URL on loopback only
-DB_TEST_ADMIN_URL=... pnpm --filter @offscreen/authn test:native
+DB_TEST_ADMIN_URL=... pnpm test:integration --filter=@offscreen/authn
 ```
 
-`test:native` creates the `game_migrate` and `game_runtime` roles and one uniquely named database, refuses an instance that already has those roles, and drops only what it created. The API's own handling (mount, 503, sanitized 500, draining) is tested in [`tools/api-integration`](../../../tools/api-integration/test/README.md).
+`test:integration` creates the `game_migrate` and `game_runtime` roles and one uniquely named database, refuses an instance that already has those roles, and drops only what it created. The API's own handling (mount, 503, sanitized 500, draining) is tested in [`tools/api-integration`](../../../tools/api-integration/test/README.md).
 
 ## Known gaps
 

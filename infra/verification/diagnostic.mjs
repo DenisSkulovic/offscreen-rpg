@@ -15,31 +15,46 @@ import { evaluateObservationReceipt } from '../platform/observability/receipt.mj
 // Explicit source-only allowlist: do not discover and run arbitrary live proof files.
 export const ADDITIONAL_PLATFORM_TESTS = Object.freeze([
   { file: 'infra/platform/common/tests/pins.test.mjs', requiresHelm: false },
-  { file: 'infra/platform/common/tests/render.test.mjs', requiresHelm: true },
   {
-    file: 'infra/platform/object-storage/tests/readiness.test.mjs',
+    file: 'infra/platform/common/tests/render.integration.mjs',
+    requiresHelm: true,
+  },
+  {
+    file: 'infra/platform/object-storage/tests/readiness.integration.mjs',
     requiresHelm: false,
   },
-  { file: 'infra/platform/redis/tests/install.test.mjs', requiresHelm: false },
   {
-    file: 'infra/platform/redis/tests/inventory.test.mjs',
+    file: 'infra/platform/redis/tests/install.integration.mjs',
     requiresHelm: false,
   },
-  { file: 'infra/platform/redis/tests/custody.test.mjs', requiresHelm: false },
+  {
+    file: 'infra/platform/redis/tests/inventory.integration.mjs',
+    requiresHelm: false,
+  },
+  {
+    file: 'infra/platform/redis/tests/custody.integration.mjs',
+    requiresHelm: false,
+  },
   {
     file: 'infra/platform/redis/tests/readiness.test.mjs',
     requiresHelm: false,
   },
-  { file: 'infra/platform/postgres/tests/render.test.mjs', requiresHelm: true },
   {
-    file: 'infra/platform/postgres/tests/release-install.test.mjs',
+    file: 'infra/platform/postgres/tests/render.integration.mjs',
     requiresHelm: true,
   },
   {
-    file: 'infra/platform/object-storage/tests/object-storage-chart.test.mjs',
+    file: 'infra/platform/postgres/tests/release-install.integration.mjs',
     requiresHelm: true,
   },
-  { file: 'infra/platform/rabbitmq/tests/render.test.mjs', requiresHelm: true },
+  {
+    file: 'infra/platform/object-storage/tests/object-storage-chart.integration.mjs',
+    requiresHelm: true,
+  },
+  {
+    file: 'infra/platform/rabbitmq/tests/render.integration.mjs',
+    requiresHelm: true,
+  },
   {
     file: 'infra/platform/rabbitmq/tests/inventory.test.mjs',
     requiresHelm: false,
@@ -49,11 +64,11 @@ export const ADDITIONAL_PLATFORM_TESTS = Object.freeze([
     requiresHelm: false,
   },
   {
-    file: 'infra/platform/rabbitmq/tests/lifecycle.test.mjs',
+    file: 'infra/platform/rabbitmq/tests/lifecycle.integration.mjs',
     requiresHelm: false,
   },
   {
-    file: 'infra/platform/object-storage/tests/object-storage-install.test.mjs',
+    file: 'infra/platform/object-storage/tests/object-storage-install.integration.mjs',
     requiresHelm: true,
   },
   {
@@ -61,7 +76,7 @@ export const ADDITIONAL_PLATFORM_TESTS = Object.freeze([
     requiresHelm: false,
   },
   {
-    file: 'infra/platform/object-storage/tests/mutation-guard.test.mjs',
+    file: 'infra/platform/object-storage/tests/mutation-guard.integration.mjs',
     requiresHelm: false,
   },
   {
@@ -69,32 +84,35 @@ export const ADDITIONAL_PLATFORM_TESTS = Object.freeze([
     requiresHelm: false,
   },
   {
-    file: 'infra/verification/smoke/object-storage/proof.test.mjs',
+    file: 'infra/verification/smoke/object-storage/proof.integration.mjs',
     requiresHelm: false,
   },
   {
     file: 'infra/platform/rabbitmq/tests/install.test.mjs',
     requiresHelm: false,
   },
-  { file: 'infra/platform/redis/tests/render.test.mjs', requiresHelm: true },
   {
-    file: 'infra/platform/observability/tests/render.test.mjs',
+    file: 'infra/platform/redis/tests/render.integration.mjs',
     requiresHelm: true,
   },
   {
-    file: 'infra/platform/observability/tests/identity.test.mjs',
+    file: 'infra/platform/observability/tests/render.integration.mjs',
+    requiresHelm: true,
+  },
+  {
+    file: 'infra/platform/observability/tests/identity.integration.mjs',
     requiresHelm: false,
   },
   {
-    file: 'infra/platform/observability/tests/inventory.test.mjs',
+    file: 'infra/platform/observability/tests/inventory.integration.mjs',
     requiresHelm: false,
   },
   {
-    file: 'infra/platform/observability/tests/readiness.test.mjs',
+    file: 'infra/platform/observability/tests/readiness.integration.mjs',
     requiresHelm: false,
   },
   {
-    file: 'infra/platform/observability/tests/custody.test.mjs',
+    file: 'infra/platform/observability/tests/custody.integration.mjs',
     requiresHelm: false,
   },
   {
@@ -277,17 +295,21 @@ export function buildDiagnosticChecks({
     }
   }
   for (const file of [
-    'infra/verification/verify.test.mjs',
-    'infra/verification/verify-operation.test.mjs',
-    'infra/verification/diagnostic.test.mjs',
-    'infra/environments/infra-cli.test.mjs',
+    'infra/verification/verify.integration.mjs',
+    'infra/verification/verify-operation.integration.mjs',
+    'infra/verification/diagnostic.integration.mjs',
+    'infra/environments/infra-cli.integration.mjs',
     'infra/clusters/kind/manager/host-probe.test.mjs',
     'infra/clusters/kind/manager/config.test.mjs',
     'infra/clusters/kind/manager/lifecycle.test.mjs',
-    'infra/platform/common/tests/commands.test.mjs',
+    'infra/platform/common/tests/commands.integration.mjs',
   ])
     addNodeTest(file);
-  addNodeTest('infra/monitoring/tests/operation-event.test.mjs', [], 'MON-07');
+  addNodeTest(
+    'infra/monitoring/tests/operation-event.integration.mjs',
+    [],
+    'MON-07',
+  );
   for (const { file, requiresHelm } of ADDITIONAL_PLATFORM_TESTS) {
     if (sourceSuiteFiles.has(file)) {
       continue;

@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import { mock, test } from 'node:test';
+import { createApp } from '@offscreen/api/app';
+import { createDatabase, readDatabaseConfig } from '@offscreen/db';
+import { createAuth } from '@offscreen/authn';
+
+test('API binds a real HTTP listener and closes cleanly', async () => {
+  const database = createDatabase(
+    readDatabaseConfig({
+      DATABASE_URL: 'postgresql://localhost/bootstrap_unused',
+    }),
+    () => {
+      void 0;
+    },
+  );
+  const auth = createAuth(database.db, {
+    origin: 'http://localhost:3000',
+    secret: 'bootstrap-only-placeholder-secret-1234',
+    githubClientId: 'test',
+    githubClientSecret: 'test',
+  });
+  const app = await createApp(database, auth, 'http://localhost:3000');
+  try {
+    await app.listen(0, '127.0.0.1');
+    const origin = await app.getUrl();
+    const response = await fetch(`${origin}/healthz/live`);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { status: 'ok' });
+    assert.equal((await fetch(`${origin}/api/health/live`)).status, 404);
+    assert.equal(
+      (
+        await fetch(
+          `${origin}/api/chamber-tools/stories/00000000-0000-4000-8000-000000000000`,
+        )
+      ).status,
+      404,
+    );
+    assert.equal(
+      (
+        await fetch(
+          `${origin}/api/stories/00000000-0000-4000-8000-000000000000/chamber`,
+          { method: 'PUT', headers: { origin: 'http://localhost:3000' } },
+        )
+      ).status,
+      404,
+    );
+    assert.equal(
+      (
+        await fetch(
+          `${origin}/api/stories/00000000-0000-4000-8000-000000000000/responses/00000000-0000-4000-8000-000000000001`,
+          { method: 'PUT', headers: { origin: 'http://localhost:3000' } },
+        )
+      ).status,
+      404,
+    );
+    const failure = mock.method(auth.api, 'getSession', () =>
+      Promise.reject(new Error('sensitive-query-parameter')),
+    );
+    try {
+      const unavailable = await fetch(`${origin}/api/me`);
+      assert.equal(unavailable.status, 500);
+      assert.ok(
+        !(await unavailable.text()).includes('sensitive-query-parameter'),
+      );
+    } finally {
+      failure.mock.restore();
+    }
+  } finally {
+    await app.close();
+  }
+});

@@ -1,10 +1,8 @@
-// A provider-free stand-in for the few Stripe endpoints Billing calls. The real SDK talks
-// to it over HTTP (host/port/protocol options), so requests, form encoding, idempotency
+// A provider-free stand-in for the few Stripe endpoints Billing calls, in memory. The real SDK
+// calls it through its own fetch client option, so requests, form encoding, idempotency
 // headers and error mapping are the SDK's own. It keeps Stripe's idempotency semantics:
 // the same key with the same body replays the saved response; with another body it is an
 // `idempotency_error`. Faults can be injected per path to lose a response after the effect.
-import assert from 'node:assert/strict';
-import { createServer, type IncomingMessage, type Server } from 'node:http';
 import Stripe from 'stripe';
 
 type Json = Record<string, unknown>;
@@ -51,53 +49,30 @@ export class FakeStripe {
   >();
   private readonly faults: { prefix: string; fault: Fault; times: number }[] =
     [];
-  private server: Server | undefined;
   private seq = 0;
-  port = 0;
+  /** Checkout Sessions created from now on are live-mode ones, as a wrong key would make them. */
+  liveSessions = false;
 
-  async start(): Promise<void> {
-    this.server = createServer((req, res) => {
-      void this.handle(req).then(
-        ({ status, body, drop }) => {
-          if (drop) {
-            req.socket.destroy();
-            return;
-          }
-          res.writeHead(status, {
-            'content-type': 'application/json',
-            'request-id': `req_${String(++this.seq)}`,
-          });
-          res.end(body);
-        },
-        () => {
-          res.writeHead(500).end('{}');
-        },
-      );
-    });
-    await new Promise<void>((resolve) =>
-      this.server?.listen(0, '127.0.0.1', resolve),
-    );
-    const address = this.server.address();
-    assert.ok(address !== null && typeof address === 'object');
-    this.port = address.port;
-  }
-
-  async stop(): Promise<void> {
-    await new Promise<void>((resolve) =>
-      this.server?.close(() => {
-        resolve();
-      }),
-    );
-  }
-
-  /** An SDK client pointed at this server; no retries unless asked, so tests see each fault. */
-  client(maxNetworkRetries = 0): Stripe {
+  /** An SDK client of this stand-in; no retries, so tests see each fault. */
+  client(): Stripe {
     return new Stripe('sk_test_fake', {
       apiVersion: '2026-12-16.endive',
-      host: '127.0.0.1',
-      port: this.port,
-      protocol: 'http',
-      maxNetworkRetries,
+      httpClient: Stripe.createFetchHttpClient(async (url, init) => {
+        const { status, body, drop } = await this.handle(
+          new Request(url, init),
+        );
+        if (drop) {
+          throw new TypeError('fetch failed');
+        }
+        return new Response(body, {
+          status,
+          headers: {
+            'content-type': 'application/json',
+            'request-id': `req_${String(this.requests.length)}`,
+          },
+        });
+      }),
+      maxNetworkRetries: 0,
       timeout: 2000,
     });
   }
@@ -219,19 +194,12 @@ export class FakeStripe {
   }
 
   private async handle(
-    req: IncomingMessage,
+    req: Request,
   ): Promise<{ status: number; body: string; drop?: boolean }> {
-    const url = new URL(req.url ?? '/', 'http://localhost');
-    const method = req.method ?? 'GET';
-    const raw = await new Promise<string>((resolve) => {
-      let data = '';
-      req.on('data', (chunk: Buffer) => (data += chunk.toString()));
-      req.on('end', () => {
-        resolve(data);
-      });
-    });
-    const header = req.headers['idempotency-key'];
-    const key = typeof header === 'string' ? header : undefined;
+    const url = new URL(req.url);
+    const { method } = req;
+    const raw = await req.text();
+    const key = req.headers.get('idempotency-key') ?? undefined;
     this.requests.push({ method, path: url.pathname, key });
     const fault = this.faults.find(
       (f) => f.times > 0 && url.pathname.startsWith(f.prefix),
@@ -322,7 +290,7 @@ export class FakeStripe {
       const session = {
         id,
         object: 'checkout.session',
-        livemode: false,
+        livemode: this.liveSessions,
         mode: form.get('mode'),
         customer: form.get('customer'),
         client_reference_id: form.get('client_reference_id'),

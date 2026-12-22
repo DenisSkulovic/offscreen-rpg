@@ -1,5 +1,5 @@
 // W6-11 T01, workbench profile: which stack a run boots and how its environments differ.
-// No relative imports: `harness.unit.mjs` loads this file with Node's type stripping.
+// No relative imports: `harness.test.mjs` loads this file with Node's type stripping.
 import { readdirSync } from 'node:fs';
 
 export type StackProfile = 'ordinary' | 'workbench';

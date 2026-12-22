@@ -45,20 +45,20 @@ export const SOURCE_SUITE_DEFINITIONS = Object.freeze([
       'infra/environments/platform-plan.test.mjs',
       'infra/images/distribution/kind-image-loader.test.mjs',
       'infra/platform/temporal/tests/readiness.test.mjs',
-      'infra/platform/temporal/tests/install.test.mjs',
+      'infra/platform/temporal/tests/install.integration.mjs',
       'infra/platform/temporal/tests/namespaces.test.mjs',
       'infra/platform/postgres/tests/temporal-persistence.test.mjs',
-      'infra/platform/redis/tests/install.test.mjs',
-      'infra/platform/redis/tests/inventory.test.mjs',
-      'infra/platform/redis/tests/custody.test.mjs',
+      'infra/platform/redis/tests/install.integration.mjs',
+      'infra/platform/redis/tests/inventory.integration.mjs',
+      'infra/platform/redis/tests/custody.integration.mjs',
       'infra/platform/redis/tests/readiness.test.mjs',
-      'infra/platform/redis/tests/smoke-proof.test.mjs',
+      'infra/platform/redis/tests/smoke-proof.integration.mjs',
     ]),
   },
   {
     id: 'redis-render',
     requiresHelm: true,
-    files: Object.freeze(['infra/platform/redis/tests/render.test.mjs']),
+    files: Object.freeze(['infra/platform/redis/tests/render.integration.mjs']),
   },
   {
     id: 'rabbitmq',
@@ -67,13 +67,15 @@ export const SOURCE_SUITE_DEFINITIONS = Object.freeze([
       'infra/platform/rabbitmq/tests/install.test.mjs',
       'infra/platform/rabbitmq/tests/inventory.test.mjs',
       'infra/platform/rabbitmq/tests/readiness.test.mjs',
-      'infra/platform/rabbitmq/tests/lifecycle.test.mjs',
+      'infra/platform/rabbitmq/tests/lifecycle.integration.mjs',
     ]),
   },
   {
     id: 'rabbitmq-render',
     requiresHelm: true,
-    files: Object.freeze(['infra/platform/rabbitmq/tests/render.test.mjs']),
+    files: Object.freeze([
+      'infra/platform/rabbitmq/tests/render.integration.mjs',
+    ]),
   },
   {
     id: 'workloads',
@@ -92,7 +94,7 @@ export const SOURCE_SUITE_DEFINITIONS = Object.freeze([
     id: 'object-storage-proof',
     requiresHelm: false,
     files: Object.freeze([
-      'infra/verification/smoke/object-storage/proof.test.mjs',
+      'infra/verification/smoke/object-storage/proof.integration.mjs',
     ]),
   },
 ]);
@@ -204,11 +206,11 @@ export const MON_FIXTURE_EVIDENCE = Object.freeze({
   }),
   'MON-07': Object.freeze({
     diagnosticChecks: Object.freeze([
-      'source:infra/monitoring/tests/operation-event.test.mjs',
+      'source:infra/monitoring/tests/operation-event.integration.mjs',
       'source:monitoring-python',
     ]),
     modules: Object.freeze([
-      'infra/monitoring/tests/operation-event.test.mjs',
+      'infra/monitoring/tests/operation-event.integration.mjs',
       'infra/monitoring/tests/test_report.py',
     ]),
   }),
@@ -239,9 +241,8 @@ export const DIAGNOSTIC_CHECK_CAPABILITY_LINKS = Object.freeze({
     'MON-08',
     'MON-09',
   ]),
-  'source:infra/monitoring/tests/operation-event.test.mjs': Object.freeze([
-    'MON-07',
-  ]),
+  'source:infra/monitoring/tests/operation-event.integration.mjs':
+    Object.freeze(['MON-07']),
 });
 
 const NOT_IMPLEMENTED_SUITES = new Set(['smoke', 'full']);
@@ -333,7 +334,10 @@ export function expandTestGlob(repoRoot, relativeDir) {
     return [];
   }
   return entries
-    .filter((entry) => entry.isFile() && entry.name.endsWith('.test.mjs'))
+    .filter(
+      (entry) =>
+        entry.isFile() && /\.(?:test|integration)\.mjs$/u.test(entry.name),
+    )
     .map((entry) => join(relativeDir, entry.name).replace(/\\/g, '/'))
     .sort((left, right) => left.localeCompare(right));
 }

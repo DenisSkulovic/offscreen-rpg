@@ -23,7 +23,7 @@ The [`@offscreen/content-packages` README](../../packages/domain/content-package
 3. Build the package and run its tests against the content. `--force` is required: Turbo's test inputs do not include `content/`, so a content-only edit can otherwise return a cached result.
 
    ```sh
-   pnpm exec turbo run test --filter=@offscreen/content-packages --force
+   pnpm test:unit --filter=@offscreen/content-packages
    ```
 
    A new or changed item without a matching entry fails with `release-unrecorded`, or with `release-mismatch`, whose message names the computed digest to record.

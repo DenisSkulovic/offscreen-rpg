@@ -41,7 +41,7 @@ helmfile --environment <env> --selector name=postgres test
 ## Development
 
 ```sh
-pnpm release:check
+pnpm test:integration:root
 ```
 
 Requires Helm and Helmfile; `diff` and `apply` also need the helm-diff plugin.

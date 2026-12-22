@@ -5,10 +5,11 @@ import { test } from 'node:test';
 // Post-build check of the public surface through the package's own export map.
 // The package is CommonJS, so it is read with require to see only its own names.
 const require = createRequire(import.meta.url);
+const root = require('@offscreen/document-collections');
+const schemas = require('@offscreen/document-collections/schemas');
 
 test('DC-95 the root exposes exactly the declared runtime names', () => {
-  const api = require('@offscreen/document-collections');
-  assert.deepEqual(Object.keys(api).sort(), [
+  assert.deepEqual(Object.keys(root).sort(), [
     'MAX_BATCH_BYTES',
     'MAX_BATCH_CHANGES',
     'MAX_WORKING_BODIES',
@@ -54,8 +55,7 @@ test('DC-95 the root exposes exactly the declared runtime names', () => {
 });
 
 test('DC-96 ./schemas exposes exactly the declared runtime names', () => {
-  const api = require('@offscreen/document-collections/schemas');
-  assert.deepEqual(Object.keys(api).sort(), [
+  assert.deepEqual(Object.keys(schemas).sort(), [
     'DOCUMENT_LIMITS',
     'collectionDocumentPageSchema',
     'collectionDocumentSchema',
@@ -90,10 +90,8 @@ test('DC-97 ./db exposes exactly the declared tables and constants', () => {
 });
 
 test('DC-103 one path is checked and the path and title limits are read without committing', () => {
-  const { pathViolation } = require('@offscreen/document-collections');
-  const {
-    DOCUMENT_LIMITS,
-  } = require('@offscreen/document-collections/schemas');
+  const { pathViolation } = root;
+  const { DOCUMENT_LIMITS } = schemas;
   assert.deepEqual(DOCUMENT_LIMITS, {
     pathUnits: 320,
     pathBytes: 1024,
