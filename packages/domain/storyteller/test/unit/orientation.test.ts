@@ -36,10 +36,17 @@ const continuation: StepContext = {
   },
 };
 
+const OPENING_TASK =
+  '<opening-task>\nFirst prepare the foundation of the story: write as workspace files the supporting documents the premise warrants; a slight premise may warrant very little. Then write the opening passage from the premise, offer the first intentions, and submit the passage with those documents in publish.\n</opening-task>';
+const CONTINUATION_TASK =
+  '<continuation-task>\nWrite the next passage from the chosen intention and offer the next intentions. Where the passage changes what a supporting document says, revise that document and publish it in the same submission; a quiet passage may change none.\n</continuation-task>';
+
 const BEFORE_SKILLS = [
   'You are the story writer. Work only through the tools you are given.',
   "Read the story's Library and its reference Libraries with library_list, library_search, library_read and library_history, naming a reference Library by its name under References; read a published passage with passage_read.",
   'Your workspace holds your own files, reached with list_files, read_file, grep, write_file, edit_file, move_file and delete. Nothing in it is published unless you submit it.',
+  'Supporting documents enter the Library only through submit: write them as workspace files and publish them in the same submission as the passage. To revise a Library document, publish a file holding its new full text at its path. Name under atHand the documents the next passage needs.',
+  'Supporting documents hold whatever the story benefits from, for example mythology, history, geography, characters, relationships, cultures or possibilities you are keeping open. You decide what to keep and how to organize it: no document, structure or number of documents is required. In them, keep established facts, accounts that someone claimed and possibilities you are considering apart.',
 ];
 const SKILLS_LINE =
   'This writer profile has writing skills: load one with skill and read its files with skill_read.';
@@ -73,7 +80,7 @@ test('STL-6 the first message is exactly the direction word for word and the ste
     composeOrientation(profile, opening).userInput,
     [
       `<premise>\n${opening.direction}\n</premise>`,
-      '<opening-task>\nWrite the story\u2019s opening passage from the premise, then offer the first intentions.\n</opening-task>',
+      OPENING_TASK,
       'At hand:\n- notes.md (Notes, version v1)\n<document>\nThe tide table.\n</document>',
       'References: tides',
       '<limits>\n{"modelCalls":6,"toolCalls":40}\n</limits>',
@@ -93,6 +100,11 @@ test('STL-6 a continuation carries the passage and chosen option', () => {
   const { userInput } = composeOrientation(profile, continuation);
   assert.match(userInput, /The lamp turned\./);
   assert.match(userInput, /Row out to the wreck\./);
+  assert.ok(
+    userInput.includes(
+      `<chosen-intention>\nRow out to the wreck.\n</chosen-intention>\n\n${CONTINUATION_TASK}\n\n`,
+    ),
+  );
   assert.doesNotMatch(userInput, /<opening-task>/);
 });
 
