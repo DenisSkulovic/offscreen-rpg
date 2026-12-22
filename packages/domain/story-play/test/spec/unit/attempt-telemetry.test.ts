@@ -500,9 +500,14 @@ describe('the report of an end', () => {
   });
 
   it('SP-224 an attempt that is gone, or a host that wants no report, gets none', async () => {
-    const { config, reports } = reported({});
+    const { config, reports, statements } = reported({});
     await reportAttemptEnd(config, ATTEMPT, { outcome: 'published' });
+    assert.equal(
+      await failAttempt(config, attemptContext, 'deadline'),
+      'other',
+    );
     assert.deepEqual(reports, []);
+    assert.ok(!statements.some(({ text }) => text.startsWith('update')));
 
     const silent = configOf({ attempt: { state: 'published' } });
     await reportAttemptEnd(silent.config, ATTEMPT, { outcome: 'published' });

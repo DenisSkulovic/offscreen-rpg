@@ -49,6 +49,17 @@ describe('change stream', () => {
     assert.equal((await next).done, true);
   });
 
+  it('SP-148 a stream that waits is woken by the next change of its story', async () => {
+    const hub = createChangeHub();
+    const controller = new AbortController();
+    const hints = iterate(hub.subscribe('s1', controller.signal));
+    const next = hints.next();
+    await Promise.resolve();
+    hub.announce('s1');
+    assert.equal((await next).done, false);
+    controller.abort();
+  });
+
   it('SP-148 a reconnect tells every open stream', async () => {
     const hub = createChangeHub();
     const controller = new AbortController();

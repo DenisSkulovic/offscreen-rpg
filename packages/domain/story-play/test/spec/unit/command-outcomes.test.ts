@@ -78,3 +78,21 @@ it('SP-50 SP-180 a start or a notice that failed after the commit does not fail 
     ],
   );
 });
+
+it('SP-50 SP-180 a command that admitted an attempt starts it, one that admitted none starts nothing, and both tell the readers', async () => {
+  for (const [attempt, expected] of [
+    ['attempt', ['start attempt', 'notify story']],
+    [undefined, ['notify story']],
+  ] as const) {
+    const done: string[] = [];
+    const { config } = configOver(scriptedDatabase().db, {
+      notify: (storyId) => void done.push(`notify ${storyId}`),
+    });
+    const startAttempt = (attemptId: string) => {
+      done.push(`start ${attemptId}`);
+      return Promise.resolve();
+    };
+    await afterCommit({ ...config, startAttempt }, 'story', attempt);
+    assert.deepEqual(done, expected);
+  }
+});

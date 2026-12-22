@@ -1,14 +1,16 @@
-// Specification: the recovery pass corrects estimated costs from the suppliers its host gives it,
-// whatever becomes of attempt recovery (SP-221). The pass itself is MEX-55's.
+// Specification: beside attempt recovery, the recovery pass corrects estimated costs from the
+// suppliers its host gives it, starts the pending illustrations again and works the disposal queue,
+// whatever becomes of the others (SP-221). The cost correction and the drain are MEX-55's and MEX-48's.
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { MockActivityEnvironment } from '@temporalio/testing';
 import { scriptedDatabase, type ScriptedAnswer } from '@offscreen/db/testing';
 import { fakeUsage } from '@offscreen/usage/testing';
 import { composeStoryPlayConfig } from '../../../src/compose.js';
+import { DEFAULT_RECOVERY_LIMITS } from '../../../src/attempt/index.js';
 import type { StoryPlayConfig } from '../../../src/commands/shared.js';
 import { createRecoveryActivities } from '../../../src/worker/recovery.js';
-import { routes } from './illustration-config.js';
+import { configOver, routes } from './illustration-config.js';
 
 const OPERATION = '00000000-0000-4000-8000-0000000000a1';
 const NOW = new Date('2026-06-01T01:00:00.000Z');
@@ -95,4 +97,60 @@ it('SP-221 a host without a supplier reads and changes no cost', async () => {
       calls: 0,
     });
   }
+});
+
+/** One pass over the jobs `one` and `two`, both pending; starting `one` ends as `first` says. */
+async function illustrationPass(
+  limits: { rows: number } | undefined,
+  first: () => Promise<void>,
+) {
+  const rows = limits?.rows ?? DEFAULT_RECOVERY_LIMITS.rows;
+  const started: string[] = [];
+  const { db } = scriptedDatabase([
+    { statement: 'from "story_attempt" where' },
+    {
+      statement: /from "model_image_job" where .* order by .*"created_at" asc/,
+      values: ['pending', rows],
+      answer: ['one', 'two'].map((name) => ({
+        id: `job-${name}`,
+        subject: name,
+      })),
+    },
+    { statement: 'from "model_image_job_disposal" order by', values: [rows] },
+  ]);
+  const { config } = configOver(db, {
+    start: ({ illustrationId, jobId }) => {
+      started.push(`${illustrationId} ${jobId}`);
+      return illustrationId === 'one' ? first() : Promise.resolve();
+    },
+  });
+  const activities = createRecoveryActivities({
+    config,
+    lookupExecution: () => Promise.resolve('running'),
+    ...(limits && { limits }),
+  });
+  const outcome = await new MockActivityEnvironment()
+    .run(() => activities.recoveryPass())
+    .then(
+      () => 'done',
+      () => 'failed',
+    );
+  return { outcome, started };
+}
+
+it('SP-221 a recovery pass starts each pending illustration again and works the disposal queue, up to the row limit', async () => {
+  for (const limits of [undefined, { rows: 7 }]) {
+    assert.deepEqual(await illustrationPass(limits, () => Promise.resolve()), {
+      outcome: 'done',
+      started: ['one job-one', 'two job-two'],
+    });
+  }
+});
+
+it('SP-221 an illustration that cannot be started fails the pass and holds back neither the next one nor the disposals', async () => {
+  const down = () => Promise.reject(new Error('Temporal down'));
+  assert.deepEqual(await illustrationPass(undefined, down), {
+    outcome: 'failed',
+    started: ['one job-one', 'two job-two'],
+  });
 });

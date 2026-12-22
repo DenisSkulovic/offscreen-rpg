@@ -45,9 +45,6 @@ export function createChangeHub(): ChangeHub {
             if (!waiter.pending) {
               await new Promise<void>((resolve) => {
                 waiter.wake = resolve;
-                if (signal.aborted) {
-                  resolve();
-                }
               });
               waiter.wake = undefined;
               continue;

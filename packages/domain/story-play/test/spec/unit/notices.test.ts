@@ -23,7 +23,7 @@ function fakeCache() {
   };
   return {
     source,
-    publish: (channel: string) => listener?.('1', channel),
+    publish: (channel: string | null) => listener?.('1', channel),
     reconnect: () => listener?.(null, null),
     pattern: () => pattern,
     released: () => released,
@@ -42,6 +42,7 @@ describe('SP-180 receiveNotices', () => {
     assert.equal(cache.pattern(), 'story:*:hint');
     cache.publish('story:abc:hint');
     cache.publish('story:other:thing');
+    cache.publish(null);
     assert.deepEqual(told, ['abc']);
   });
 
