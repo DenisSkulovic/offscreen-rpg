@@ -207,9 +207,7 @@ async function admitted(
 ) {
   const tables: Tables = {
     ...base(),
-    usage_account: [
-      rowOf(usageAccount, { id: ACCOUNT, user_id: USER, enabled: true }),
-    ],
+    usage_account: [rowOf(usageAccount, { id: ACCOUNT, user_id: USER })],
     usage_limit: options.limits ?? [
       limit('l1', ACCOUNT, 'lifetime'),
       limit('l2', null, 'lifetime'),
@@ -308,4 +306,31 @@ it('SP-210, SP-212: the illustration table allows one live record per passage an
     config.checks.map((c) => c.name),
     ['story_illustration_state_check'],
   );
+});
+
+it('SP-36: any other answer of Usage to an illustration is a defect, never a refusal', async () => {
+  const operation = rowOf(usageOperation, { id: ILLUSTRATION });
+  const existing: Extra = (s) =>
+    s.text.includes('"usage_operation"') ? [operation] : usageReads(s);
+  for (const [accountId, extra] of [
+    ['', usageReads],
+    [ACCOUNT, existing],
+  ] as const) {
+    const { db } = serverOf(
+      {
+        ...base(),
+        usage_account: [rowOf(usageAccount, { id: accountId, user_id: USER })],
+        usage_operation: [operation],
+      },
+      extra,
+    );
+    await assert.rejects(
+      requestIllustration(
+        configOver(db).config,
+        { userId: USER },
+        { storyId: STORY, passage: 1, maximum: QUOTE },
+      ),
+      /^Error: (Usage refused|unexpected operation)/,
+    );
+  }
 });
