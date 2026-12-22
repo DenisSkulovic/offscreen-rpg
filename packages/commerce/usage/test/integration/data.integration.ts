@@ -105,7 +105,7 @@ test('USG-36 readAccountUsage reports each limit of the account and the platform
   const usage = await readAccountUsage(t.db, { userId, mode: 'scripted' });
   assert.equal(usage.status, 'account');
   assert.equal(usage.accountId, accountId);
-  assert.deepEqual(usage.freeze, { account: null, platform: null });
+  assert.equal(usage.freeze, null);
   const { rows: bySource } = await t.admin.query<{
     source: string;
     settled: string;

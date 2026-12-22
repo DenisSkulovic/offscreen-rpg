@@ -1,7 +1,11 @@
 // Specification: what each Usage refusal means to a participant (SP-36).
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { usageAccount, usageOperation } from '@offscreen/usage/db';
+import {
+  usageAccount,
+  usageFreezeChange,
+  usageOperation,
+} from '@offscreen/usage/db';
 import { financeTransaction } from '@offscreen/usage/composition';
 import {
   admitAttempt,
@@ -26,14 +30,14 @@ async function refusalOver(
   frozen: boolean,
   { userId = USER, cap = 1n } = {},
 ) {
-  const { db, statements } = serverOf(tables, (s) => {
-    if (s.text.includes('distinct on')) {
-      return frozen ? [{ frozen: true }] : [];
-    }
-    return s.text.includes('clock_timestamp')
-      ? [{ at: '2026-06-01T12:00:00.000Z' }]
-      : undefined;
-  });
+  const change = rowOf(usageFreezeChange, { version: 1, frozen });
+  const { db, statements } = serverOf(
+    { ...tables, usage_freeze_change: [change] },
+    (s) =>
+      s.text.includes('clock_timestamp')
+        ? [{ at: '2026-06-01T12:00:00.000Z' }]
+        : undefined,
+  );
   const { config } = configOver(db);
   const refused: unknown = await financeTransaction(db, (tx, fin) =>
     admitAttempt(
