@@ -112,13 +112,13 @@ const promptRequest = {
   references: [],
 };
 
-function creationDb(member: boolean) {
+function creationDb(member: boolean, intent = storedIntent) {
   return scriptedDatabase((statement) => {
     const text = statement.text.toLowerCase();
     if (text.includes('"story_receipt"')) {
       return [
         {
-          intent: storedIntent,
+          intent,
           digest: 'd',
           storyId: id(7),
           resultConfigurationRevision: 1,
@@ -157,6 +157,16 @@ test('STY-4 readCreation reports a conflict when a field differs', async () => {
       { kind: 'conflict' },
     );
   }
+});
+
+test('STY-4 readCreation never replays an intent stored in an earlier format', async () => {
+  const { db } = creationDb(true, storedIntent.replace('"v":2', '"v":1'));
+  assert.deepEqual(
+    await db.transaction((tx) =>
+      readCreation(tx, { userId: 'u' }, 'key-1', promptRequest),
+    ),
+    { kind: 'conflict' },
+  );
 });
 
 test('STY-4 readCreation is none for a removed member, an unused key and an invalid key', async () => {
