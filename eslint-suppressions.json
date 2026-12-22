@@ -42,27 +42,9 @@
       "count": 1
     }
   },
-  "packages/ai/models/src/execution/execute-generation.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "packages/ai/models/src/execution/live-receipt.ts": {
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "packages/ai/models/src/execution/native-mapping.ts": {
     "complexity": {
       "count": 2
-    }
-  },
-  "packages/ai/models/src/execution/openrouter-generation.ts": {
-    "max-lines": {
-      "count": 1
     }
   },
   "packages/ai/models/src/execution/preview-handoff.ts": {
