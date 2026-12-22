@@ -11,6 +11,8 @@
 | **End-to-end**  | that a person's journey works                       | the whole running application, through its own interface                                                                          | `test:e2e`         | `*.e2e.*`, or `*.spec.*` under `e2e/` |
 
 - **No other kind, name or command runs tests.** A command, a CI job and a file each hold exactly one kind. Words such as native, durable, local, fast or host describe a dependency or a speed, not a kind.
+- **A check of the repository's own files is not a test.** One that reads documents, manifests or names and exercises no code is a static check: `*.check.*`, run by `pnpm docs:check`.
+- **Run them** with `pnpm test:unit` or `pnpm test:integration`, alone for every unit, or followed by a package name or one file ([guide](../../docs/guides/testing.md)). [test-kinds.check.mjs](../../scripts/repo-tools/test-kinds.check.mjs) refuses a script, file or CI job that mixes kinds.
 - **What a case proves decides its kind,** never its folder, its speed or what it happens to use today.
 - **A unit test case ends within 500 ms.** It only computes, so most take a few. A slow one is a defect in the test or the design. Nothing raises or skips the limit, and a unit test that opens a connection, starts a process or writes a file is refused ([config](../../packages/foundation/config/REQUIREMENTS.md#required-behavior)).
 

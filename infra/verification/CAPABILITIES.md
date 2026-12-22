@@ -55,12 +55,12 @@ pnpm infra:verify --suite source --json
 `smoke` and `full` are not implemented yet (exit 2). The source suite invokes only `node --test` groups listed below.
 
 - `node --test infra/environments/platform-plan.test.mjs infra/images/distribution/kind-image-loader.test.mjs`.
-- `pnpm release:check` (Helm and Helmfile required).
+- `pnpm test:integration root` (Helm and Helmfile required).
 - `node --test infra/environments/release/test/*.test.mjs`.
 - `node --test infra/platform/rabbitmq/tests/install.test.mjs infra/platform/rabbitmq/tests/inventory.test.mjs infra/platform/rabbitmq/tests/readiness.test.mjs infra/platform/rabbitmq/tests/lifecycle.integration.mjs` (`rabbitmq` source group).
 - `node --test infra/platform/rabbitmq/tests/render.integration.mjs` (`rabbitmq-render`; Helm required).
 - Service-specific live probes under smoke/{postgres,object-storage,redis,gateway}; operating steps are in each unit's README.
-- Native observability source proof: `node --test infra/platform/observability/tests/*.test.mjs` (Helm required for render); diagnostic suite adds rows when `pnpm infra:verify --suite diagnostic --observability` is used.
+- Native observability source proof: `node --test infra/platform/observability/tests/*.{test,integration}.mjs` (Helm required for render); diagnostic suite adds rows when `pnpm infra:verify --suite diagnostic --observability` is used.
 - Release acceptance under release-acceptance/; fault/chaos scenarios have independent authorization and oracles.
 
 Measure cold/warm wall time; report actual seconds, not arbitrary SLA. Run multi-replica cases only when implemented. Stop polishing when ordinary supported flows are proven; record failures as bounded corrective Changes.

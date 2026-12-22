@@ -24,7 +24,7 @@ Routes: `apps/web/app/(control)/control/`, with a `loading.tsx` while admission 
 ## Development
 
 ```bash
-pnpm --filter @offscreen/admin-web test
+pnpm test:unit @offscreen/admin-web
 pnpm --filter @offscreen/admin-web typecheck
 pnpm --filter @offscreen/admin-web lint
 ```

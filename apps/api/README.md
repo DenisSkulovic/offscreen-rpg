@@ -88,9 +88,8 @@ Two things a trace does not tell you. A child span marked `returned` only came b
 ```bash
 pnpm --filter @offscreen/api build
 pnpm --filter @offscreen/api typecheck
-pnpm --filter @offscreen/api test                # unit tests: HTTP over an in-memory stream, no socket
-pnpm --filter @offscreen/api test:host           # the real process, listener, TLS pair and local Admin files; also run by pnpm test:auth (CI)
-pnpm --filter @offscreen/api test:integration   # needs DB_TEST_ADMIN_URL; builds the Story Play spec harness first
+pnpm test:unit @offscreen/api                # unit tests: HTTP over an in-memory stream, no socket
+pnpm test:integration @offscreen/api         # the real process, listener, TLS pair and local Admin files, and the story routes over DB_TEST_ADMIN_URL
 ```
 
 Development host: `pnpm --filter @offscreen/api dev` (checkout launcher via `scripts/dev.sh api-dev`, which runs `dist/src/dev-main.js`). Database role, TLS and ports are described in the [local development guide](../../docs/guides/fresh-clone-bootstrap.md). Deployment and production configuration are owned by application-deployment and infrastructure docs — not duplicated here.

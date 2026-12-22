@@ -35,7 +35,7 @@ The release is being rebuilt as a cluster-agnostic definition ([INFRA-REQ-01](..
 
 | Path                                             | Holds                                                                                                     |
 | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| [`kubernetes/`](kubernetes/README.md)            | The release definition for any conforming cluster: one Helmfile, per-environment values, the application chart and the platform services; checked by `pnpm release:check` |
+| [`kubernetes/`](kubernetes/README.md)            | The release definition for any conforming cluster: one Helmfile, per-environment values, the application chart and the platform services; checked by `pnpm test:integration root` |
 | [`kind/`](kind/README.md)                        | The local Kind cluster and image registry that run the release definition on the workstation              |
 | [`images/`](images/README.md)                    | The immutable API and Web images                                                                          |
 | [`clusters/`](clusters/README.md)                | Superseded Kind definitions, retired by INFRA-REQ-01                                                      |

@@ -202,7 +202,7 @@ Intended product operations, kept although nothing calls them yet: create, save,
 
 ```bash
 pnpm turbo run build typecheck --filter=@offscreen/storyteller
-pnpm --filter @offscreen/storyteller test
+pnpm test:unit @offscreen/storyteller
 ```
 
-`pnpm --filter @offscreen/storyteller test:integration` needs `DB_TEST_ADMIN_URL`: a loopback URL for the `postgres` superuser of a disposable PostgreSQL. It creates and drops its own database and roles. Never point it at a shared instance.
+`pnpm test:integration @offscreen/storyteller` needs `DB_TEST_ADMIN_URL`: a loopback URL for the `postgres` superuser of a disposable PostgreSQL. It creates and drops its own database and roles. Never point it at a shared instance.

@@ -43,10 +43,10 @@ Migration: `0025_billing` in [`@offscreen/db`](../../foundation/db/README.md). C
 
 ```bash
 pnpm --filter @offscreen/billing build
-pnpm --filter @offscreen/billing test     # unit, public surface and integration, with coverage
+pnpm test:unit @offscreen/billing     # unit and public surface, with coverage
 ```
 
-The integration suite runs against a throwaway PostgreSQL 18.7 that [Testcontainers](https://node.testcontainers.org/modules/postgresql/) starts and removes, so `test` needs Docker (CI's runner has it). To use a server you already run instead, set `BILLING_TEST_ADMIN_URL` to a disposable superuser URL; the suite creates and drops its own database there. Stripe is replaced by `test/fixtures/fake-stripe.ts`, an in-process HTTP server that the real SDK talks to (with Stripe's idempotency replay, saved server errors and injectable lost responses), so no test contacts Stripe.
+The integration suite runs against a throwaway PostgreSQL 18.7 that [Testcontainers](https://node.testcontainers.org/modules/postgresql/) starts and removes, so `test:integration` needs Docker. To use a server you already run instead, set `DB_TEST_ADMIN_URL` to a disposable superuser URL; the suite creates and drops its own database there. Stripe is replaced by `test/fixtures/fake-stripe.ts`, an in-process HTTP server that the real SDK talks to (with Stripe's idempotency replay, saved server errors and injectable lost responses), so no test contacts Stripe.
 
 ## Sandbox guide (Stripe CLI)
 

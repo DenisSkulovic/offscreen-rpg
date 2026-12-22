@@ -22,7 +22,7 @@ Documents render through [`@offscreen/document-viewer`](../document-viewer/READM
 
 ## Development
 
-`pnpm --filter @offscreen/library-web test` runs the specification tests, titled by the `LW` IDs they prove; `todo` tests mark statements not built or needing a browser. Without a Next router, `test/next-navigation.ts` stands in for Next's sync of `useSearchParams` with native history calls.
+`pnpm test:unit @offscreen/library-web` runs the specification tests, titled by the `LW` IDs they prove; `todo` tests mark statements not built or needing a browser. Without a Next router, `test/next-navigation.ts` stands in for Next's sync of `useSearchParams` with native history calls.
 
 ## Known gaps
 

@@ -21,7 +21,7 @@ Only populated directories exist in a given package; omit empty buckets.
 | --- | --- |
 | `build` | Compile production TypeScript (`tsc`) |
 | `typecheck` | Check production and typed test contracts |
-| `test` | Build (where required) and run offline suites |
+| `test:unit` | Build (where required) and run offline suites |
 | `test:integration` | Explicit integration execution where applicable |
 
 ## Test runner conventions

@@ -42,8 +42,8 @@ Health listens on `HEALTH_HOST:HEALTH_PORT`: `/livez`, `/startupz`, `/readyz`.
 
 ```bash
 pnpm --filter @offscreen/worker typecheck
-pnpm exec turbo run test --filter=@offscreen/worker   # builds, then runs the unit tests, which open no socket
-pnpm --filter @offscreen/worker test:integration      # after a build: the real process, listener and (with TEMPORAL_CLI) Temporal; about 13 s, run by no hook or CI job
+pnpm test:unit @offscreen/worker   # builds, then runs the unit tests, which open no socket
+pnpm test:integration @offscreen/worker      # the real process, listener and (with TEMPORAL_CLI) Temporal; about 13 s
 ```
 
 No Worker image or Deployment exists.

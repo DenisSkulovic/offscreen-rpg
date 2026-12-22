@@ -62,7 +62,7 @@ No API, Web or Worker source imports Agents directly; the Worker reaches it thro
 
 ## Build and test
 
-`pnpm --filter @offscreen/agents build`, `typecheck` and `test` (`node --test test/unit/*.test.mjs`). Tests import compiled `dist/`. Fixtures in `test/fixtures/` are not exported.
+`pnpm --filter @offscreen/agents build`, `typecheck` and `test:unit`. Tests import compiled `dist/`. Fixtures in `test/fixtures/` are not exported.
 
 Every test titled with statement IDs is a specification test of those statements; tests without IDs are implementation tests.
 

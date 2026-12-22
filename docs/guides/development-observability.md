@@ -54,7 +54,7 @@ The members mount `infra/platform/observability/dev/` and the dashboards as dire
 The Collector admits only what each application declares in [`collector.yaml`](../../infra/platform/observability/dev/collector.yaml): log messages, metric names and span scopes, each with its attribute keys. Anything else is dropped whole and counted under **Dropped by admission** on the Telemetry dashboard. When you add one, declare it there in both `transform/declare` and `filter/admission`, then run the group's specification suite (it starts its own disposable group):
 
 ```sh
-pnpm test:observability
+pnpm test:integration infra/platform/observability/tests/dev-group.integration.mjs
 ```
 
 ## Result

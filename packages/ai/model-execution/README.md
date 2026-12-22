@@ -42,7 +42,7 @@ A crash between settlement and `onResult` loses the unused proposals of a cancel
 
 ```sh
 pnpm --filter @offscreen/model-execution build typecheck lint test
-DB_TEST_ADMIN_URL=<disposable loopback superuser URL> pnpm --filter @offscreen/model-execution test:integration
+DB_TEST_ADMIN_URL=<disposable loopback superuser URL> pnpm test:integration @offscreen/model-execution
 ```
 
 The integration suite creates its own database and applies the real migration history, which creates `model_call`.
