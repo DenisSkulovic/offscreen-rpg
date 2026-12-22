@@ -1,55 +1,45 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Db } from '@offscreen/db';
-import { scriptedDatabase } from '@offscreen/db/testing';
+import {
+  scriptedDatabase,
+  type ExpectedStatement,
+} from '@offscreen/db/testing';
 import { assertActive, financeTransaction } from '../../src/transaction.js';
 
-/** A real database over a scripted driver whose transaction runs the body, then ends as `finish` says. */
-function fakeDb(
-  finish:
-    | 'commit'
-    | 'lost'
-    | 'lock-timeout'
-    | 'serialization'
-    | 'no-setting'
-    | 'code-only',
-): Db {
-  return scriptedDatabase(({ text }) => {
-    if (/^commit$/i.test(text) && finish === 'lost') {
-      return new Error('Connection terminated unexpectedly');
-    }
-    if (text.includes("current_setting('lock_timeout')")) {
-      if (finish === 'lock-timeout') {
-        return Object.assign(
-          new Error('canceling statement due to lock timeout'),
-          { code: '55P03', severity: 'ERROR' },
-        );
-      }
-      if (finish === 'serialization') {
-        return Object.assign(new Error('driver wrapper'), {
-          cause: { code: '40001', severity: 'ERROR' },
-        });
-      }
-      if (finish === 'code-only') {
-        return Object.assign(new Error('not the driver'), {
-          code: 'invalid_input',
-        });
-      }
-      return finish === 'no-setting' ? [] : [{ previous: '0' }];
-    }
-    return [];
-  }).db;
-}
+const LOCK_SETTING = "current_setting('lock_timeout')";
+
+/** Every statement the lock wrapper issues before the body, as a server that grants it. */
+const LOCKING = [
+  { statement: LOCK_SETTING, answer: [{ previous: '0' }] },
+  { statement: 'pg_advisory_xact_lock' },
+  { statement: /^select set_config\('lock_timeout'/ },
+];
+
+const granted = (): Db => scriptedDatabase(LOCKING).db;
+
+/** A database that answers the lock wrapper's first statement so. */
+const answering = (answer: ExpectedStatement['answer']): Db =>
+  scriptedDatabase([{ statement: LOCK_SETTING, answer: answer ?? [] }]).db;
 
 test('USG-44 a commit that is not acknowledged is reported as commitUnknown, never as a refusal', async () => {
   assert.deepEqual(
-    await financeTransaction(fakeDb('lost'), () => Promise.resolve('done')),
+    await financeTransaction(
+      scriptedDatabase([
+        ...LOCKING,
+        {
+          statement: /^commit$/i,
+          answer: new Error('Connection terminated unexpectedly'),
+        },
+      ]).db,
+      () => Promise.resolve('done'),
+    ),
     {
       status: 'commitUnknown',
     },
   );
   assert.deepEqual(
-    await financeTransaction(fakeDb('commit'), () => Promise.resolve('done')),
+    await financeTransaction(granted(), () => Promise.resolve('done')),
     {
       status: 'committed',
       value: 'done',
@@ -59,8 +49,14 @@ test('USG-44 a commit that is not acknowledged is reported as commitUnknown, nev
 
 test('USG-44 a lock timeout is busy, and an error thrown by the caller rolls back and propagates', async () => {
   assert.deepEqual(
-    await financeTransaction(fakeDb('lock-timeout'), () =>
-      Promise.resolve('never'),
+    await financeTransaction(
+      answering(
+        Object.assign(new Error('canceling statement due to lock timeout'), {
+          code: '55P03',
+          severity: 'ERROR',
+        }),
+      ),
+      () => Promise.resolve('never'),
     ),
     {
       status: 'denied',
@@ -68,7 +64,7 @@ test('USG-44 a lock timeout is busy, and an error thrown by the caller rolls bac
     },
   );
   await assert.rejects(
-    financeTransaction(fakeDb('commit'), () =>
+    financeTransaction(granted(), () =>
       Promise.reject(new TypeError('a defect')),
     ),
     TypeError,
@@ -77,8 +73,13 @@ test('USG-44 a lock timeout is busy, and an error thrown by the caller rolls bac
 
 test('USG-44 another database error before the body finished is transaction_failed, also when its code is on the cause', async () => {
   assert.deepEqual(
-    await financeTransaction(fakeDb('serialization'), () =>
-      Promise.resolve('never'),
+    await financeTransaction(
+      answering(
+        Object.assign(new Error('driver wrapper'), {
+          cause: { code: '40001', severity: 'ERROR' },
+        }),
+      ),
+      () => Promise.resolve('never'),
     ),
     { status: 'denied', reason: 'transaction_failed' },
   );
@@ -86,7 +87,12 @@ test('USG-44 another database error before the body finished is transaction_fail
 
 test('USG-44 an error with a code but no driver severity is not a database failure and propagates', async () => {
   await assert.rejects(
-    financeTransaction(fakeDb('code-only'), () => Promise.resolve('never')),
+    financeTransaction(
+      answering(
+        Object.assign(new Error('not the driver'), { code: 'invalid_input' }),
+      ),
+      () => Promise.resolve('never'),
+    ),
     (error: { cause?: { code?: string } }) =>
       error.cause?.code === 'invalid_input',
   );
@@ -94,13 +100,13 @@ test('USG-44 an error with a code but no driver severity is not a database failu
 
 test('USG-44 a transaction that cannot read its lock setting is a defect, not a refusal', async () => {
   await assert.rejects(
-    financeTransaction(fakeDb('no-setting'), () => Promise.resolve('never')),
+    financeTransaction(answering([]), () => Promise.resolve('never')),
     /lock timeout setting was not read/,
   );
 });
 
 test('USG-44 a Usage call holds the lock only inside its own financeTransaction body', async () => {
-  const check = await financeTransaction(fakeDb('commit'), (tx, fin) => {
+  const check = await financeTransaction(granted(), (tx, fin) => {
     assert.doesNotThrow(() => {
       assertActive(fin, tx);
     });

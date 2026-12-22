@@ -2,8 +2,13 @@
 // USG-68), over a scripted driver. Statements are asserted by what they write, never by exact text.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getTableColumns, type Table } from 'drizzle-orm';
-import { scriptedDatabase, type Statement } from '@offscreen/db/testing';
+import {
+  scriptedDatabase,
+  storedRow,
+  storedRows,
+  type ExpectedStatement,
+  type Statement,
+} from '@offscreen/db/testing';
 import {
   usageAllocation,
   usageAttempt,
@@ -20,14 +25,8 @@ const route = { source: 'llm', provider: 'openrouter', item: 'model' };
 
 type Values = Record<string, unknown>;
 
-/** A full row in the table's column order; columns not given are null. */
-const rowOf = (table: Table, values: Values): Values =>
-  Object.fromEntries(
-    Object.values(getTableColumns(table)).map((column) => [
-      column.name,
-      values[column.name] ?? null,
-    ]),
-  );
+/** Usage's own computed column of an operation. */
+const EXPIRED = '"deadline" <= now()';
 
 interface Ledger {
   /** The attempt's stored columns; undefined: no such attempt. */
@@ -43,72 +42,98 @@ interface Ledger {
   lost?: 'operation' | 'allocation' | 'update';
 }
 
+/** What Usage issues whether or not a settlement reaches it: its lock, and the rows it writes. */
+const BACKGROUND: readonly ExpectedStatement[] = [
+  { statement: 'lock_timeout', answer: [{ previous: '0' }] },
+  { statement: 'pg_advisory_xact_lock' },
+  ...[
+    'update "usage_attempt"',
+    'insert into "usage_settlement"',
+    'insert into "usage_flag"',
+    'update "usage_flag"',
+    'insert into usage_meter',
+    'insert into usage_meter_day',
+    'update usage_meter_day',
+    'update usage_limit_window',
+  ].map((statement) => ({ statement, optional: true })),
+];
+
 function serverOf(ledger: Ledger) {
-  const allocation = rowOf(usageAllocation, {
+  const allocation = storedRow(usageAllocation, {
     operation_id: OPERATION,
     ...route,
     cap_microusd: '200000',
     settled_microusd: '0',
     reserved_microusd: '24000',
   });
-  // An update answers the row as moved, so the meters see the difference.
-  const allocationFor = ({ text, values }: Statement): Values[] => {
-    const update = text.startsWith('update');
-    if (ledger.lost === (update ? 'update' : 'allocation')) {
-      return [];
-    }
-    return update
-      ? [
-          {
-            ...allocation,
-            settled_microusd: String(values[0]),
-            reserved_microusd: String(values[1]),
-          },
-        ]
-      : [allocation];
+  const operation = {
+    ...storedRow(usageOperation, {
+      id: OPERATION,
+      account_id: OPERATION,
+      mode: 'scripted',
+      opened_day: '2026-06-01',
+      closed_at: ledger.closed ? '2026-06-02' : null,
+    }),
+    [EXPIRED]: false,
   };
-  const answers: [RegExp, () => Values[]][] = [
-    [/lock_timeout/, () => [{ previous: '0' }]],
-    [
-      /update usage_meter m/,
-      () => (ledger.metered ? [{ id: ATTEMPT, settled: ledger.metered }] : []),
-    ],
-    [
-      /^select .* from "usage_attempt" where \("usage_attempt"\."provider"/,
-      () => (ledger.claimed ? [{ id: 'another' }] : []),
-    ],
-    [
-      /^select .* from "usage_attempt"/,
-      () => (ledger.attempt ? [rowOf(usageAttempt, ledger.attempt)] : []),
-    ],
-    [
-      /^select .* from "usage_operation"/,
-      () =>
-        ledger.lost === 'operation'
-          ? []
-          : [
-              {
-                ...rowOf(usageOperation, {
-                  id: OPERATION,
-                  account_id: OPERATION,
-                  mode: 'scripted',
-                  opened_day: '2026-06-01',
-                  closed_at: ledger.closed ? '2026-06-02' : null,
-                }),
-                expired: false,
-              },
-            ],
-    ],
-    [
-      /^select .* from "usage_flag"/,
-      () => (ledger.openFlags ?? []).map((kind) => ({ kind })),
-    ],
-  ];
-  return scriptedDatabase((statement) =>
-    statement.text.includes('"usage_allocation"')
-      ? allocationFor(statement)
-      : (answers.find(([match]) => match.test(statement.text))?.[1]() ?? []),
-  );
+  return scriptedDatabase([
+    {
+      statement: 'from "usage_attempt" where ("usage_attempt"."provider"',
+      values: [route.provider, 'gen-1'],
+      optional: ledger.claimed !== true,
+      answer: ledger.claimed ? [{ id: 'another' }] : [],
+    },
+    {
+      statement: 'from "usage_attempt"',
+      values: [ATTEMPT],
+      optional: ledger.attempt === undefined,
+      answer: storedRows(
+        ledger.attempt ? [storedRow(usageAttempt, ledger.attempt)] : [],
+      ),
+    },
+    {
+      statement: 'from "usage_operation"',
+      values: [OPERATION],
+      optional: ledger.closed !== true && ledger.lost !== 'operation',
+      answer: storedRows(ledger.lost === 'operation' ? [] : [operation]),
+    },
+    {
+      statement: 'from "usage_allocation"',
+      values: [OPERATION, ...Object.values(route)],
+      optional: ledger.lost !== 'allocation',
+      answer: storedRows(ledger.lost === 'allocation' ? [] : [allocation]),
+    },
+    {
+      statement: 'update "usage_allocation"',
+      values: [OPERATION, ...Object.values(route)],
+      optional: ledger.lost !== 'update',
+      // The row as moved, so the meters see the difference.
+      answer: (statement) =>
+        storedRows(
+          ledger.lost === 'update'
+            ? []
+            : [
+                {
+                  ...allocation,
+                  settled_microusd: String(statement.values[0]),
+                  reserved_microusd: String(statement.values[1]),
+                },
+              ],
+        )(statement),
+    },
+    {
+      statement: 'from "usage_flag"',
+      values: [ATTEMPT],
+      optional: ledger.openFlags === undefined,
+      answer: (ledger.openFlags ?? []).map((kind) => ({ kind })),
+    },
+    {
+      statement: 'update usage_meter m',
+      optional: ledger.metered === undefined,
+      answer: ledger.metered ? [{ id: ATTEMPT, settled: ledger.metered }] : [],
+    },
+    ...BACKGROUND,
+  ]);
 }
 
 const authorized = (values: Values = {}): Values => ({
@@ -385,11 +410,11 @@ test('USG-25 an overrun or a closed operation gives no room back beyond what was
 });
 
 test('USG-46 a report outside the bounds refuses and writes nothing', async () => {
-  for (const costUsd of ['not money', `1${'0'.repeat(20)}`]) {
-    const { answer, statements } = await settle(
-      { attempt: authorized() },
-      charged({ costUsd }),
-    );
+  for (const [ledger, costUsd] of [
+    [{}, 'not money'],
+    [{ attempt: authorized() }, `1${'0'.repeat(20)}`],
+  ] as const) {
+    const { answer, statements } = await settle(ledger, charged({ costUsd }));
     assert.deepEqual(answer, { status: 'denied', reason: 'invalid_input' });
     assert.equal(booked(statements), undefined);
   }
@@ -413,9 +438,10 @@ test('USG-38 a settlement that cannot move what it holds fails as a whole', asyn
 });
 
 test('USG-38 a position that did not exist before counts whole in every scope', async () => {
-  const { db, statements } = scriptedDatabase(({ text }) =>
-    text.includes('lock_timeout') ? [{ previous: '0' }] : [],
-  );
+  const { db, statements } = scriptedDatabase([
+    { statement: 'insert into usage_meter' },
+    { statement: 'update usage_meter m' },
+  ]);
   await db.transaction((tx) =>
     moveMeters(tx, {
       op: {
@@ -442,15 +468,22 @@ async function acknowledge(
   known: boolean,
   operatorId = 'operator',
 ) {
-  const { db } = scriptedDatabase(({ text }) => {
-    if (text.includes('lock_timeout')) {
-      return [{ previous: '0' }];
-    }
-    if (text.startsWith('update "usage_flag"')) {
-      return updated ? [{ kind: flag }] : [];
-    }
-    return text.startsWith('select') && known ? [{ kind: flag }] : [];
-  });
+  const { db } = scriptedDatabase([
+    { statement: 'lock_timeout', answer: [{ previous: '0' }] },
+    { statement: 'pg_advisory_xact_lock' },
+    {
+      statement: 'update "usage_flag"',
+      values: [ATTEMPT, flag],
+      optional: true,
+      answer: updated ? [{ kind: flag }] : [],
+    },
+    {
+      statement: 'from "usage_flag"',
+      values: [ATTEMPT, flag],
+      optional: true,
+      answer: known ? [{ kind: flag }] : [],
+    },
+  ]);
   const result = await financeTransaction(db, (tx, fin) =>
     acknowledgeFlag(tx, fin, {
       attemptId: ATTEMPT,
