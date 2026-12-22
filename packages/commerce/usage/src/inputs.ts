@@ -219,16 +219,24 @@ export const releaseInput = attemptInput.extend({
 });
 export type ReleaseInput = z.input<typeof releaseInput>;
 
+/** Whether the provider stated the cost or the caller worked it out (USG-68). */
+const costBasis = z.enum(['reported', 'estimated']);
+
 export const outcome = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('charged'),
     costUsd: cost,
-    effectId: text(),
+    /** Null when the provider gave the call no identity. */
+    effectId: text().nullable(),
+    basis: costBasis.optional(),
     measurements: measurements.optional(),
+    /** The prices the caller used to rate the cost. */
+    priceList: measurements.optional(),
   }),
   z.strictObject({
     kind: z.literal('not_charged'),
     effectId: text().nullable(),
+    basis: costBasis.optional(),
     measurements: measurements.optional(),
   }),
   z.strictObject({

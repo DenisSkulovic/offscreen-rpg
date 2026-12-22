@@ -59,6 +59,32 @@ const answer = async (
   flags: await openFlags(tx, attemptId),
 });
 
+const basisOf = (outcome: KnownOutcome) => outcome.basis ?? 'reported';
+
+/** USG-68: only an estimate that the provider can be asked about is read again. */
+const reconcileAfter = (basis: string, effectId: string | null) =>
+  basis === 'estimated' && effectId !== null ? sql`now()` : null;
+
+/** USG-27: an estimate only adds the identity an estimated attempt lacks. */
+async function addIdentity(
+  tx: Tx,
+  attempt: AttemptRow,
+  effectId: string | null,
+): Promise<void> {
+  if (
+    effectId === null ||
+    attempt.effectId !== null ||
+    attempt.costBasis !== 'estimated' ||
+    (await effectClaimed(tx, attempt, effectId))
+  ) {
+    return;
+  }
+  await tx
+    .update(usageAttempt)
+    .set({ effectId, reconcileAfter: sql`now()` })
+    .where(eq(usageAttempt.id, attempt.id));
+}
+
 /** USG-27: a report about an attempt that is already settled changes no cost. */
 async function reportOnSettled(
   tx: Tx,
@@ -66,14 +92,19 @@ async function reportOnSettled(
   report: Report,
 ): Promise<Settled> {
   const { outcome } = report;
-  if (outcome.kind !== 'unknown') {
+  if (outcome.kind !== 'unknown' && basisOf(outcome) === 'estimated') {
+    await addIdentity(tx, attempt, outcome.effectId);
+  } else if (outcome.kind !== 'unknown') {
     const same =
       outcome.effectId === attempt.effectId &&
       attempt.costUsd !== null &&
       costOf(outcome) === canonicalDecimal(parseDecimal(attempt.costUsd));
     if (!same) {
       await recordReport(tx, attempt.id, report);
-      await raiseFlag(tx, attempt.id, 'amount_conflict');
+      // A reported cost against an estimate is kept, not yet applied.
+      if (attempt.costBasis === 'reported') {
+        await raiseFlag(tx, attempt.id, 'amount_conflict');
+      }
     }
   }
   return answer(tx, attempt.id, 'settled');
@@ -141,6 +172,8 @@ async function book(
       costUsd,
       costMicrousd,
       measurements: outcome.measurements ?? null,
+      costBasis: basisOf(outcome),
+      reconcileAfter: reconcileAfter(basisOf(outcome), outcome.effectId),
       endedAt: sql`now()`,
     })
     .where(eq(usageAttempt.id, attempt.id));

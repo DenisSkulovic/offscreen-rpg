@@ -125,6 +125,9 @@ export const usageAttempt = pgTable(
     costUsd: numeric('cost_usd'),
     costMicrousd: micro('cost_microusd'),
     measurements: jsonb('measurements').$type<Record<string, number>>(),
+    costBasis: text('cost_basis', { enum: ['reported', 'estimated'] }),
+    /** When an estimate's provider record is next to be read; null: never. */
+    reconcileAfter: ts('reconcile_after'),
     createdAt: ts('created_at').notNull().defaultNow(),
     authorizedAt: ts('authorized_at'),
     endedAt: ts('ended_at'),
@@ -134,6 +137,9 @@ export const usageAttempt = pgTable(
     index('usage_attempt_authorized_idx')
       .on(t.operationId)
       .where(sql`state = 'authorized'`),
+    index('usage_attempt_reconcile_idx')
+      .on(t.reconcileAfter)
+      .where(sql`reconcile_after is not null`),
     unique('usage_attempt_effect_unique').on(t.provider, t.effectId),
     foreignKey({
       name: 'usage_attempt_allocation_fk',
@@ -161,7 +167,11 @@ export const usageAttempt = pgTable(
     check('usage_attempt_amount_check', sql`${t.amountMicrousd} >= 0`),
     check(
       'usage_attempt_settled_check',
-      sql`(${t.state} = 'settled') = (${t.costMicrousd} is not null) and (${t.costUsd} is null) = (${t.costMicrousd} is null)`,
+      sql`(${t.state} = 'settled') = (${t.costMicrousd} is not null) and (${t.costUsd} is null) = (${t.costMicrousd} is null) and (${t.costBasis} is null) = (${t.costMicrousd} is null)`,
+    ),
+    check(
+      'usage_attempt_basis_check',
+      sql`${t.costBasis} is null or ${oneOf('cost_basis', ['reported', 'estimated'])}`,
     ),
   ],
 );
@@ -178,6 +188,7 @@ export const usageSettlement = pgTable(
     effectId: text('effect_id'),
     costUsd: numeric('cost_usd'),
     measurements: jsonb('measurements').$type<Record<string, number>>(),
+    priceList: jsonb('price_list').$type<Record<string, number>>(),
     reporter: text('reporter').notNull(),
     reason: text('reason'),
     recordedAt: ts('recorded_at').notNull().defaultNow(),

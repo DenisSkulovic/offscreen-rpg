@@ -288,7 +288,7 @@ test('USG-39 the runtime role cannot delete Usage records or rewrite its change 
   }
 });
 
-test('USG-40 a settlement record holds only the effect identity, cost, measurements and who reported it when', async () => {
+test('USG-40 a settlement record holds only the effect identity, cost, measurements, price list and who reported it when', async () => {
   const { rows } = await t.admin.query<{ column_name: string }>(
     "select column_name from information_schema.columns where table_name = 'usage_settlement' order by column_name",
   );
@@ -301,6 +301,7 @@ test('USG-40 a settlement record holds only the effect identity, cost, measureme
       'id',
       'kind',
       'measurements',
+      'price_list',
       'reason',
       'recorded_at',
       'reporter',

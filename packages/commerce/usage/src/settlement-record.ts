@@ -73,6 +73,8 @@ export async function recordReport(
           effectId: outcome.effectId,
           costUsd: costOf(outcome),
           measurements: outcome.measurements ?? null,
+          priceList:
+            outcome.kind === 'charged' ? (outcome.priceList ?? null) : null,
         }),
   });
 }
