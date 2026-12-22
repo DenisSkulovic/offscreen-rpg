@@ -926,6 +926,94 @@ test('e premise text round-trips exactly, including NUL; 24000 units pass and 24
   );
 });
 
+const captured = (storyId: string, revision?: number) =>
+  db.transaction((tx) => readCaptureForAdmission(tx, storyId, revision));
+
+test('STY-9 a storyteller prompt is kept exactly, and one outside the bound of a profile body creates nothing', async () => {
+  const pin = await newProfile('alice');
+  for (const storytellerPrompt of [
+    '  Speak like a pirate.\n\t"Arr" \u{1F600}  ',
+    '\u00e9'.repeat(4096),
+  ]) {
+    const s = await made(alice, input(pin, { storytellerPrompt }));
+    assert.equal(
+      (await captured(s.storyId)).storytellerPrompt,
+      storytellerPrompt,
+    );
+  }
+  const none = await made(alice, input(pin));
+  assert.equal((await captured(none.storyId)).storytellerPrompt, null);
+
+  const before = await counts();
+  for (const storytellerPrompt of [
+    '',
+    ' \n\t ',
+    'x'.repeat(8193),
+    '\u{1F600}'.repeat(2049),
+    'a\0b',
+    'a\ud800b',
+  ]) {
+    const refused = await createStory(
+      db,
+      alice,
+      input(pin, { storytellerPrompt }),
+    );
+    assert.equal(refused.kind, 'invalid-input', storytellerPrompt.slice(0, 8));
+  }
+  assert.deepEqual(await counts(), before);
+});
+
+test('STY-9 STY-4 the storyteller prompt is part of the creation intent', async () => {
+  const pin = await newProfile('alice');
+  const i = input(pin, { storytellerPrompt: 'Speak like a pirate.' });
+  const first = await made(alice, i);
+  assert.deepEqual(await createStory(db, alice, i), {
+    ...first,
+    replayed: true,
+  });
+  const { storytellerPrompt: _, ...without } = i;
+  for (const other of [
+    { ...i, storytellerPrompt: 'Speak like a parrot.' },
+    without,
+  ]) {
+    assert.deepEqual(await createStory(db, alice, other), {
+      kind: 'operation-conflict',
+    });
+  }
+});
+
+test('STY-10 a save carries the storyteller prompt while the profile revision is unchanged and drops it when it changes', async () => {
+  const pin = await newProfile('alice');
+  const s = await made(
+    alice,
+    input(pin, { storytellerPrompt: 'Speak like a pirate.' }),
+  );
+  assert.equal((await save(alice, s.storyId, 1)).kind, 'saved');
+  assert.equal(
+    (await captured(s.storyId)).storytellerPrompt,
+    'Speak like a pirate.',
+  );
+  assert.equal(
+    (await save(alice, s.storyId, 2, { profilePin: pin })).kind,
+    'saved',
+  );
+  assert.equal(
+    (await captured(s.storyId)).storytellerPrompt,
+    'Speak like a pirate.',
+  );
+  const other = await newProfile('alice');
+  assert.equal(
+    (await save(alice, s.storyId, 3, { profilePin: other })).kind,
+    'saved',
+  );
+  assert.equal((await captured(s.storyId)).storytellerPrompt, null);
+  // An admitted revision keeps its own text.
+  assert.equal(
+    (await captured(s.storyId, 1)).storytellerPrompt,
+    'Speak like a pirate.',
+  );
+});
+
 test('9 a repeat replays after the chosen profile moved on or a source gained an edition; other input under the key conflicts', async () => {
   const owner = await newProfile('alice');
   const src = await newSource(alice, 'Lore');

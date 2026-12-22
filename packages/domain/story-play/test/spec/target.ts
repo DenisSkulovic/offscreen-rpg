@@ -150,6 +150,7 @@ export interface StartInput {
   readonly maximum: Microusd;
   readonly prompt: string;
   readonly profile?: { readonly id: string; readonly revision: number };
+  readonly storytellerPrompt?: string;
   readonly references?: readonly string[];
   readonly inspect?: true;
 }

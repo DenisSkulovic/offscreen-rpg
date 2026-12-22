@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { deriveAlias } from '../../src/configuration/alias.js';
 import { requestIntent } from '../../src/stories/identity.js';
+import { agrees } from '../../src/stories/read-creation.js';
 import { issuesOf } from '../../src/stories/schemas.js';
 import { z } from 'zod';
 
@@ -47,4 +48,20 @@ test('Idempotency: input issues are reported as path and message', () => {
     .safeParse({ a: { b: 1 } });
   assert.ok(!parsed.success);
   assert.match(issuesOf(parsed.error).join(), /^a\.b: /);
+});
+
+// A create-story intent exactly as it was stored before a storyteller prompt existed.
+const EARLIER_INTENT =
+  '{"action":"create-story","actor":"alice","input":{"direction":"Begin at dawn.","profile":"default","references":[],"title":"A story"},"v":2}';
+
+test('STY-9 STY-4 a receipt stored without a storyteller prompt still replays, and a request that names one conflicts', () => {
+  const request = {
+    title: 'A story',
+    profile: 'default',
+    direction: 'Begin at dawn.',
+    references: [],
+  };
+  assert.equal(agrees(request, EARLIER_INTENT), true);
+  const edited = { ...request, storytellerPrompt: 'Like a pirate.' };
+  assert.equal(agrees(edited, EARLIER_INTENT), false);
 });

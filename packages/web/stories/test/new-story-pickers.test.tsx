@@ -26,6 +26,7 @@ const profile = (n: number, name: string) => ({
   builtinKey: null,
   name,
   description: `How ${name} writes`,
+  instructions: `${name} instructions`,
   presentation: {},
 });
 const profiles = (fallback: number | null) =>
@@ -259,6 +260,165 @@ describe('The Storyteller', () => {
     expect(
       screen.getByText(/default storyteller is unavailable; choose one/),
     ).toBeInTheDocument();
+  });
+});
+
+type Shown = Awaited<ReturnType<typeof open>>['dialog'];
+
+describe('The storyteller prompt', () => {
+  const box = (dialog: Shown) =>
+    dialog.findByRole('textbox', { name: 'Instructions' });
+  const select = (dialog: Shown) =>
+    dialog.getByRole('button', { name: 'Select' });
+  const view = (
+    user: ReturnType<typeof userEvent.setup>,
+    dialog: Shown,
+    name: string,
+  ) => user.click(dialog.getByRole('button', { name }));
+  const reopen = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(await button('Choose a storyteller'));
+    return within(await screen.findByRole('dialog'));
+  };
+  /** Every start the form sends, refused so that the form stays. */
+  const sentStarts = () => {
+    const sent: unknown[] = [];
+    server.use(
+      http.post('*/api/stories', async ({ request }) => {
+        sent.push(await request.json());
+        return refusal(422, 'profile_unavailable');
+      }),
+    );
+    return sent;
+  };
+  const begin = async (
+    user: ReturnType<typeof userEvent.setup>,
+    sent: unknown[],
+  ) => {
+    await user.type(prompt(), 'Fish');
+    await user.click(await button('Begin'));
+    await waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    return sent[0];
+  };
+
+  it('STW-43 STW-46 STW-47 Select takes the edited instructions, the form says so, and the start sends them with that revision', async () => {
+    const sent = sentStarts();
+    const { user, dialog } = await open('Choose a storyteller');
+    expect(await box(dialog)).toHaveValue('Observer instructions');
+    await view(user, dialog, 'Novelist');
+    expect(await box(dialog)).toHaveValue('Novelist instructions');
+    await user.type(await box(dialog), ' AND SPEAKS LIKE A PIRATE');
+    await user.click(select(dialog));
+    await closed();
+    expect(
+      screen.getByText('Storyteller: Novelist, instructions edited'),
+    ).toBeVisible();
+    const again = await reopen(user);
+    expect(await box(again)).toHaveValue(
+      'Novelist instructions AND SPEAKS LIKE A PIRATE',
+    );
+    expect(select(again)).toBeDisabled();
+    await user.type(await box(again), '!');
+    expect(select(again)).toBeEnabled();
+    await user.keyboard('{Escape}');
+    await closed();
+    expect(await begin(user, sent)).toMatchObject({
+      profile: { id: id(1), revision: 1 },
+      storytellerPrompt: 'Novelist instructions AND SPEAKS LIKE A PIRATE',
+    });
+  });
+
+  it('STW-47 sends no storyteller prompt while the text is the storyteller’s own', async () => {
+    const sent = sentStarts();
+    const { user, dialog } = await open('Choose a storyteller');
+    await user.click(select(dialog));
+    await closed();
+    expect(screen.getByText('Storyteller: Observer')).toBeVisible();
+    const body = await begin(user, sent);
+    expect(body).toMatchObject({ profile: { id: id(2), revision: 1 } });
+    expect(body).not.toHaveProperty('storytellerPrompt');
+  });
+
+  it('STW-46 states the size against the bound, refuses a blank or too long text, and restores the own text', async () => {
+    const { user, dialog } = await open('Choose a storyteller');
+    const field = await box(dialog);
+    expect(field).toHaveAccessibleDescription(/^21 of 8192 bytes$/);
+    expect(dialog.queryByRole('button', { name: /restore/i })).toBeNull();
+    await user.clear(field);
+    expect(select(dialog)).toBeDisabled();
+    expect(field).toHaveAccessibleDescription(/blank/);
+    await user.click(field);
+    await user.paste('\u20ac'.repeat(2731));
+    expect(select(dialog)).toBeDisabled();
+    expect(field).toHaveAccessibleDescription(/8193 of 8192 bytes - too long/);
+    await user.click(dialog.getByRole('button', { name: /restore/i }));
+    expect(field).toHaveValue('Observer instructions');
+    expect(select(dialog)).toBeEnabled();
+  });
+
+  it('STW-46 STW-45 keeps each storyteller’s edits while the dialog is open, and drops them on closing', async () => {
+    const { user, dialog } = await open('Choose a storyteller');
+    await user.type(await box(dialog), ' one');
+    await view(user, dialog, 'Novelist');
+    await user.type(await box(dialog), ' two');
+    await view(user, dialog, 'Observer');
+    expect(await box(dialog)).toHaveValue('Observer instructions one');
+    await user.keyboard('{Escape}');
+    await closed();
+    expect(screen.getByText('Storyteller: Observer (default)')).toBeVisible();
+    const again = await reopen(user);
+    expect(await box(again)).toHaveValue('Observer instructions');
+  });
+
+  it('STW-46 says when Select would replace an edited text with another storyteller’s', async () => {
+    const { user, dialog } = await open('Choose a storyteller');
+    await user.type(await box(dialog), ' one');
+    await user.click(select(dialog));
+    await closed();
+    const again = await reopen(user);
+    expect(again.queryByText(/replaces/)).toBeNull();
+    await view(user, again, 'Novelist');
+    expect(select(again)).toHaveAccessibleDescription(
+      /replaces your edited instructions for Observer/,
+    );
+  });
+
+  it('STW-43 STW-47 an edited text stays with the revision that filled it when the list moves on', async () => {
+    const sent = sentStarts();
+    const user = userEvent.setup();
+    const { client } = renderScoped(
+      <NewStoryScreen ownerTag={OWNER_TAG} requestedExecutionMode="live" />,
+    );
+    await user.click(await button('Choose a storyteller'));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.type(await box(dialog), ' one');
+    await user.click(select(dialog));
+    await closed();
+    server.use(
+      http.get('*/api/storyteller/profiles', () =>
+        HttpResponse.json({
+          default: { profileId: id(2), revisionId: id(60) },
+          items: [
+            {
+              ...profile(2, 'Observer'),
+              headRevisionId: id(60),
+              headRevision: 2,
+              instructions: 'Newer instructions',
+            },
+          ],
+        }),
+      ),
+    );
+    await client.refetchQueries();
+    const again = await reopen(user);
+    expect(await box(again)).toHaveValue('Observer instructions one');
+    await user.click(again.getByRole('button', { name: 'Close' }));
+    await closed();
+    expect(await begin(user, sent)).toMatchObject({
+      profile: { id: id(2), revision: 1 },
+      storytellerPrompt: 'Observer instructions one',
+    });
   });
 });
 

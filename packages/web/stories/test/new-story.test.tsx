@@ -39,6 +39,7 @@ beforeEach(() => {
             builtinKey: 'novelist',
             name: 'Novelist',
             description: null,
+            instructions: 'Write.',
             presentation: {},
           },
         ],

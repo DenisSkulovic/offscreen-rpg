@@ -56,6 +56,10 @@ test('STL-2 ./db exposes exactly the eight tables', () => {
   ]);
 });
 
-test('STL-3 ./schemas exposes exactly the profile pin', () => {
-  assert.deepEqual(Object.keys(schemas).sort(), ['profilePinSchema']);
+test('STL-3 ./schemas exposes exactly the profile pin, the body bound and its limits', () => {
+  assert.deepEqual(Object.keys(schemas).sort(), [
+    'PROFILE_LIMITS',
+    'profileBodySchema',
+    'profilePinSchema',
+  ]);
 });

@@ -2032,6 +2032,20 @@ test("G02 selection: an EDITOR's custom profile is not listed, the OWNER's is", 
   );
 });
 
+test('STL-9 a selectable entry carries the instructions of its head revision, and no other catalogue read does', async () => {
+  await emptyStoryteller();
+  const observer = await builtin('observer');
+  await publish(observer);
+  const advanced = `${observer.body}Advanced.\n`;
+  await publish(release(observer, 2, { body: advanced }));
+  const [entry] = (await selectable('stranger')).items;
+  assert.ok(entry);
+  assert.equal(Reflect.get(entry, 'instructions'), advanced);
+  const listed = await listProfiles(db, 'stranger');
+  assert.ok('items' in listed);
+  assert.equal(JSON.stringify(listed).includes('Advanced.'), false);
+});
+
 test('G02 selection: filtering precedes pagination', async () => {
   await emptyStoryteller();
   const owner = 'u-g02-page';

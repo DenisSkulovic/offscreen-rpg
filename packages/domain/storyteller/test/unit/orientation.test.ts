@@ -6,8 +6,9 @@ import {
   type StepContext,
 } from '../../src/orientation/compose.js';
 
+const INSTRUCTIONS = 'Write with patience.\n\n  Keep "quotes" and é exactly.';
 const profile: ProfileForOrientation = {
-  body: 'Write with patience.\n\n  Keep "quotes" and é exactly.',
+  instructions: INSTRUCTIONS,
   hasSkills: false,
 };
 
@@ -52,14 +53,14 @@ const AFTER_SKILLS = [
 test('STL-6 STL-7 the instructions are exactly the fixed technical text and the profile word for word', () => {
   assert.equal(
     composeOrientation(profile, opening).instructions,
-    `${[...BEFORE_SKILLS, ...AFTER_SKILLS].join('\n')}\n\nWriter profile:\n${profile.body}`,
+    `${[...BEFORE_SKILLS, ...AFTER_SKILLS].join('\n')}\n\nWriter profile:\n${INSTRUCTIONS}`,
   );
 });
 
 test('STL-7 skills are mentioned only when the revision has some', () => {
   assert.equal(
     composeOrientation({ ...profile, hasSkills: true }, opening).instructions,
-    `${[...BEFORE_SKILLS, SKILLS_LINE, ...AFTER_SKILLS].join('\n')}\n\nWriter profile:\n${profile.body}`,
+    `${[...BEFORE_SKILLS, SKILLS_LINE, ...AFTER_SKILLS].join('\n')}\n\nWriter profile:\n${INSTRUCTIONS}`,
   );
   assert.doesNotMatch(
     composeOrientation(profile, opening).instructions,

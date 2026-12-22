@@ -44,6 +44,7 @@ test('named constraints are present', () => {
         'story_configuration_pkey',
         'story_configuration_profile_revision_fkey',
         'story_configuration_direction_check',
+        'story_configuration_storyteller_prompt_check',
       ],
     ],
     [

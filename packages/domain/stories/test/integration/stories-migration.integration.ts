@@ -1,4 +1,4 @@
-// Native proof of the pre-release cutover migrations: what 0035 and 0036 refuse and remove. Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only); serial.
+// Native proof of the pre-release cutover migrations: what 0035 and 0036 refuse and remove and what 0037 adds. Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only); serial.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import {
@@ -261,5 +261,32 @@ test('STY-8 0036 drops the settings columns of stories, passages and profile rev
          ('storyteller_profile_revision', 'creative_defaults'))`,
     );
     assert.deepEqual(left.rows, []);
+  });
+});
+
+test('STY-9 0037 keeps a database with stories, and their configurations have no storyteller prompt', async () => {
+  await onHistory(36, async (fx, admin) => {
+    const pin = await seedProfile(fx);
+    const storyId = await seedStory(fx, admin, 1);
+    await admin.query(
+      `insert into story_configuration (story_id, revision, profile_id, profile_revision_id, direction)
+       values ($1, 1, $2, $3, '"Before."')`,
+      [storyId, pin.profileId, pin.revisionId],
+    );
+    await migrateToHead(fx);
+    const kept = await admin.query(
+      'select direction, storyteller_prompt from story_configuration',
+    );
+    assert.deepEqual(kept.rows, [
+      { direction: '"Before."', storyteller_prompt: null },
+    ]);
+    for (const refused of ['', '   ', 'x'.repeat(8193)]) {
+      await assert.rejects(
+        admin.query('update story_configuration set storyteller_prompt = $1', [
+          refused,
+        ]),
+        /story_configuration_storyteller_prompt_check/,
+      );
+    }
   });
 });

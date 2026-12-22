@@ -150,6 +150,95 @@ describe('starting a story', () => {
     );
   });
 
+  it('SP-11 SP-52 SP-53 a storyteller prompt replaces the profile’s instructions in the opening and in the continuation', async () => {
+    const owner = await h.participant();
+    const profile = await h.profile(owner);
+    const storytellerPrompt = 'Speak like a pirate.\n  Always.';
+    const started = admitted(
+      await h.play.start(owner, {
+        ...promptStart(h, 'A lamp on a cliff.'),
+        profile: { id: profile.id, revision: profile.revision },
+        storytellerPrompt,
+      }),
+    );
+    const opening = h.storyteller(submitting({}));
+    assert.equal(
+      (await h.runAttempt(lastAttempt(h), opening)).state,
+      'published',
+    );
+    admitted(
+      await h.play.choose(owner, {
+        storyId: started.storyId,
+        passage: 1,
+        option: 0,
+        maximum: await h.maximumFor(owner, started.storyId),
+      }),
+    );
+    const continuation = h.storyteller(submitting({}));
+    assert.equal(
+      (await h.runAttempt(lastAttempt(h), continuation)).state,
+      'published',
+    );
+    for (const storyteller of [opening, continuation]) {
+      const first = storyteller.requests[0];
+      assert.ok(first);
+      assert.ok(first.system.includes(storytellerPrompt));
+      assert.ok(!requestText(first).includes(profile.instructions));
+    }
+  });
+
+  it('SP-222 a step’s stored capture holds neither the Story Prompt nor the storyteller prompt', async () => {
+    const owner = await h.participant();
+    const profile = await h.profile(owner);
+    const started = admitted(
+      await h.play.start(owner, {
+        ...promptStart(h, 'A lamp on a cliff.'),
+        profile: { id: profile.id, revision: profile.revision },
+        storytellerPrompt: 'Speak like a pirate.',
+      }),
+    );
+    const [step] = await h.rows<{ capture: string }>(
+      'select capture::text as capture from story_step where story_id = $1',
+      [started.storyId],
+    );
+    assert.ok(step);
+    assert.doesNotMatch(step.capture, /pirate|lamp on a cliff/);
+  });
+
+  it('SP-11 SP-16 a storyteller prompt beyond its bound or without a profile keeps nothing, and another one under the same key conflicts', async () => {
+    const owner = await h.participant();
+    const profile = await h.profile(owner);
+    const start = {
+      ...promptStart(h, 'A lamp on a cliff.'),
+      profile: { id: profile.id, revision: profile.revision },
+    };
+    for (const input of [
+      { ...start, storytellerPrompt: '   ' },
+      { ...start, storytellerPrompt: 'x'.repeat(8193) },
+      {
+        ...promptStart(h, 'A lamp on a cliff.'),
+        storytellerPrompt: 'Speak like a pirate.',
+      },
+    ]) {
+      assert.deepEqual(
+        await keepsNothing(h, () => h.play.start(owner, input)),
+        { refused: 'invalid_input' },
+      );
+    }
+    const sent = { ...start, storytellerPrompt: 'Speak like a pirate.' };
+    admitted(await h.play.start(owner, sent));
+    assert.equal(admitted(await h.play.start(owner, sent)).replayed, true);
+    for (const input of [
+      start,
+      { ...start, storytellerPrompt: 'Speak like a parrot.' },
+    ]) {
+      assert.deepEqual(
+        await keepsNothing(h, () => h.play.start(owner, input)),
+        { refused: 'start_conflict' },
+      );
+    }
+  });
+
   it('SP-12 with no profile named the story uses the current novelist revision', async () => {
     const owner = await h.participant();
     const started = admitted(

@@ -118,3 +118,70 @@ test('API-10 the retired prepared-experience and creative-option routes do not e
     }
   });
 });
+
+/** The longest start the browser sends, in three-byte characters. */
+const longestStart = () =>
+  JSON.stringify({
+    clientKey: 'longest',
+    mode: 'live',
+    maximum: '500',
+    prompt: '\u20ac'.repeat(24_000),
+    profile: { id: ID, revision: 1 },
+    storytellerPrompt: '\u20ac'.repeat(2730),
+  });
+const post = (body, headers = {}) => ({
+  method: 'POST',
+  headers: { 'content-type': 'application/json', ...headers },
+  body,
+});
+
+test('API-12 the story start takes the longest prompts whole, and refuses a body over its limit', async () => {
+  const received = [];
+  const taking = {
+    ...storyPlay,
+    start: async (_actor, body) => {
+      received.push(body);
+      return { storyId: ID, stepId: null, replayed: false };
+    },
+  };
+  await withApp({ story: { storyPlay: taking } }, async (_get, _owner, raw) => {
+    const body = longestStart();
+    assert.ok(Buffer.byteLength(body) > 64 * 1024);
+    const accepted = await raw('stories', post(body));
+    assert.equal(accepted.status, 202);
+    assert.deepEqual(received, [JSON.parse(body)]);
+
+    const over = await raw(
+      'stories',
+      post(JSON.stringify({ prompt: 'x'.repeat(256 * 1024) })),
+    );
+    assert.equal(over.status, 413);
+    assert.equal((await over.json()).code, 'body_too_large');
+    assert.equal(received.length, 1);
+  });
+});
+
+test('API-12 every other route keeps the 64 KiB limit', async () => {
+  await withApp({ story: { storyPlay } }, async (_get, _owner, raw) => {
+    const response = await raw(
+      `stories/${ID}/passages/1/illustration`,
+      post(JSON.stringify({ maximum: 'x'.repeat(65 * 1024) })),
+    );
+    assert.equal(response.status, 413);
+  });
+});
+
+test('API-13 a story start without a session cookie is refused before its body is read', async () => {
+  await withApp({ story: { storyPlay } }, async (_get, owner, raw) => {
+    const { url } = await raw('stories/start-offer?mode=live');
+    // Over the limit: a body that were read would be refused as too large instead.
+    const anonymous = await globalThis.fetch(
+      new URL('/api/stories', url),
+      post('x'.repeat(300 * 1024), {
+        origin: 'http://localhost:3000',
+        'x-offscreen-owner': owner,
+      }),
+    );
+    assert.equal(anonymous.status, 401);
+  });
+});

@@ -96,11 +96,16 @@ describe('development inspection', () => {
     assert.equal(listed.length, 1);
     const [step] = listed;
     assert.ok(step !== undefined);
-    // SP-146: the captured configuration holds no setting beside the profile.
+    // SP-146: beside the profile the step says only whether the story has its own text.
     assert.deepEqual(Object.keys(step.configuration).sort(), [
+      'ownStorytellerPrompt',
       'profile',
       'revision',
     ]);
+    assert.equal(
+      Reflect.get(step.configuration, 'ownStorytellerPrompt'),
+      false,
+    );
     assert.deepEqual(
       step.attempts.map((a) => a.attemptId),
       [attemptId],
@@ -128,6 +133,29 @@ describe('development inspection', () => {
       ['First draft.', 'Second draft.'],
     );
     assert.ok((drafts[1]?.revision ?? 0) > (drafts[0]?.revision ?? 0));
+  });
+
+  it('SP-146 says that a story has its own storyteller prompt, and never its text', async () => {
+    const owner = await h.participant();
+    const profile = await h.profile(owner);
+    const started = granted(
+      await h.play.start(owner, {
+        clientKey: randomUUID(),
+        mode: 'scripted',
+        maximum: h.policy.opening.scripted.cap,
+        prompt: PROMPT,
+        profile: { id: profile.id, revision: profile.revision },
+        storytellerPrompt: 'Speak like a pirate.',
+        inspect: true,
+      }),
+    );
+    const listed = granted(
+      await inspectionOf(h, owner).listSteps(owner, started.storyId),
+    );
+    const [step] = listed;
+    assert.ok(step !== undefined);
+    assert.equal(Reflect.get(step.configuration, 'ownStorytellerPrompt'), true);
+    assert.doesNotMatch(JSON.stringify(listed), /pirate/);
   });
 
   it('SP-140 shows what each attempt publishes and what it spent', async () => {
