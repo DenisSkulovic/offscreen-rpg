@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { CATALOG_SCENARIO_IDS } from '@offscreen/infra-verification/verify';
@@ -53,7 +52,7 @@ test('mapInfraScenarioFromChild maps source coverage and preserves live NOT-RUN'
 });
 
 test('invokeInfraVerifyChild rejects malformed and never runs provisioning', async () => {
-  const repoRoot = mkdtempSync(join(tmpdir(), 'verify-infra-adapter-'));
+  const repoRoot = '/nowhere/repository';
   let commandSeen = '';
   const result = await invokeInfraVerifyChild({
     repoRoot,
@@ -70,7 +69,7 @@ test('invokeInfraVerifyChild rejects malformed and never runs provisioning', asy
 });
 
 test('createInfraScenarioRunner uses one child invocation per section', async () => {
-  const repoRoot = mkdtempSync(join(tmpdir(), 'verify-infra-adapter-'));
+  const repoRoot = '/nowhere/repository';
   let invokeCount = 0;
   const childJson = JSON.stringify({
     suite: 'source',
@@ -127,7 +126,7 @@ test('createInfraScenarioRunner uses one child invocation per section', async ()
 });
 
 test('adapter child path leaves foreign report roots untouched', async () => {
-  const repoRoot = mkdtempSync(join(tmpdir(), 'verify-infra-adapter-'));
+  const repoRoot = '/nowhere/repository';
   const before = existsSync(join(repoRoot, '.offscreen'));
   await invokeInfraVerifyChild({
     repoRoot,

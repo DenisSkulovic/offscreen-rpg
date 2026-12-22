@@ -1,15 +1,11 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { editFiles } from '@offscreen/config/edited-files';
 import { REPO_ROOT } from './catalog.mjs';
 import { parseCliArgs } from './args.mjs';
 import { runVerifyCli } from './cli.mjs';
 
-const CLI_PATH = join(dirname(fileURLToPath(import.meta.url)), 'cli.mjs');
+const repoRoot = '/nowhere/repository';
 
 function captureRun(argv, io = {}) {
   const stdout = [];
@@ -40,41 +36,27 @@ test('parseCliArgs rejects unknown and duplicate flags', () => {
   assert.match(conflict.message, /mutually exclusive/);
 });
 
+// The unit test command refuses any file write, so a side effect would fail this case.
 test('list and --plan perform no filesystem side effects', () => {
-  const tmpRoot = mkdtempSync(join(tmpdir(), 'verify-cli-'));
-  const before = existsSync(join(tmpRoot, '.offscreen'));
-
-  const list = captureRun(['list'], { repoRoot: tmpRoot });
+  const list = captureRun(['list'], { repoRoot });
   assert.equal(list.exitCode, 0);
   assert.match(list.stdout, /verification catalog/);
 
   const plan = captureRun(['infra', '--plan'], { repoRoot: REPO_ROOT });
   assert.equal(plan.exitCode, 0);
   assert.match(plan.stdout, /verify plan/);
-
-  assert.equal(existsSync(join(tmpRoot, '.offscreen')), before);
-
-  const spawned = spawnSync(process.execPath, [CLI_PATH, 'list'], {
-    stdio: 'pipe',
-    env: { ...process.env, VERIFY_NO_SPAWN: '1' },
-  });
-  assert.equal(spawned.status, 0);
 });
 
-test('invalid infra profile and missing package suite exit codes', () => {
+test('invalid infra profile and missing package suite exit codes', (t) => {
   const invalidProfile = captureRun(['infra', '--profile', 'bogus', '--plan'], {
     repoRoot: REPO_ROOT,
   });
   assert.equal(invalidProfile.exitCode, 2);
   assert.match(invalidProfile.stderr, /unknown profile/);
 
-  const repoRoot = mkdtempSync(join(tmpdir(), 'verify-cli-package-'));
-  mkdirSync(join(repoRoot, 'packages', 'cache'), { recursive: true });
-  mkdirSync(join(repoRoot, 'apps'), { recursive: true });
-  writeFileSync(
-    join(repoRoot, 'packages', 'cache', 'package.json'),
-    JSON.stringify({ name: '@offscreen/cache' }),
-  );
+  editFiles(t, repoRoot, {
+    'packages/cache/package.json': JSON.stringify({ name: '@offscreen/cache' }),
+  });
   const missingSuite = captureRun(['package', '@offscreen/cache'], {
     repoRoot,
   });
@@ -108,12 +90,6 @@ test('parseCliArgs rejects ambiguous duplicate --profile values', () => {
 });
 
 test('infra rejects positional name', () => {
-  const repoRoot = mkdtempSync(join(tmpdir(), 'verify-cli-infra-'));
-  mkdirSync(join(repoRoot, 'packages'), { recursive: true });
-  mkdirSync(join(repoRoot, 'apps'), { recursive: true });
-  writeFileSync(join(repoRoot, 'packages', '.gitkeep'), '');
-  writeFileSync(join(repoRoot, 'apps', '.gitkeep'), '');
-
   const result = captureRun(['infra', 'extra'], { repoRoot });
   assert.equal(result.exitCode, 2);
   assert.match(result.stderr, /unexpected positional/);

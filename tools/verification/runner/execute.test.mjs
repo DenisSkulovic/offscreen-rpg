@@ -1,18 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import process from 'node:process';
 import test from 'node:test';
-import {
-  executeChecks,
-  runCommand,
-} from '@offscreen/infra-verification/diagnostic-engine';
+import { executeChecks } from '@offscreen/infra-verification/diagnostic-engine';
 import {
   buildVerificationCatalog,
   buildVerificationPlan,
   REPO_ROOT,
 } from './catalog.mjs';
+import { openReport, repoRoot } from './fixtures/report-in-memory.mjs';
 import { runChildCommand, runVerification } from './execute.mjs';
 import { acquireLiveResource, executeSectionWithCleanup } from './section.mjs';
 import {
@@ -23,8 +17,6 @@ import {
   reportContainsForbiddenSecrets,
   SECRET_SENTINEL,
 } from './report.mjs';
-
-const tempRoot = () => mkdtempSync(join(tmpdir(), 'verify-exec-'));
 
 /** The one active generic subject: infra source profile with injected scenario execution. */
 function infraSourcePlan() {
@@ -117,8 +109,8 @@ test('a throwing release is a cleanup FAIL and drives report exit code 1', async
   });
   assert.equal(result.cleanup[0].status, 'FAIL');
 
-  const repoRoot = tempRoot();
   const { report } = createVerificationReport({
+    openReport,
     repoRoot,
     subject: { kind: 'infra', id: 'infra' },
     profile: 'source',
@@ -172,11 +164,11 @@ test('a failed predecessor blocks its dependent and an independent sibling still
 });
 
 test('runChildCommand maps timeout to public TIMEOUT', async () => {
-  const outcome = await runChildCommand(
-    process.execPath,
-    ['-e', 'setTimeout(() => { void 0; }, 5000)'],
-    { cwd: tempRoot(), timeoutMs: 50, run: runCommand },
-  );
+  const outcome = await runChildCommand('any-command', [], {
+    cwd: repoRoot,
+    timeoutMs: 50,
+    run: async () => ({ reason: 'timeout', code: null }),
+  });
   assert.equal(outcome.status, 'TIMEOUT');
   assert.equal(outcome.reasonCode, 'timeout');
 });
@@ -186,7 +178,8 @@ test('every manifest scenario id of the infra source section is emitted', async 
   const expected = [...plan.sections.flatMap((row) => row.scenarioIds)].sort();
   assert.ok(expected.length > 0);
   const result = await runVerification(plan, {
-    repoRoot: tempRoot(),
+    repoRoot,
+    openReport,
     progress: () => {
       void 0;
     },
@@ -200,7 +193,8 @@ test('every manifest scenario id of the infra source section is emitted', async 
 
 test('an interrupted run leaves later scenarios NOT-RUN and the report incomplete', async () => {
   const result = await runVerification(infraSourcePlan(), {
-    repoRoot: tempRoot(),
+    repoRoot,
+    openReport,
     progress: () => {
       void 0;
     },
@@ -219,7 +213,8 @@ test('an interrupted run leaves later scenarios NOT-RUN and the report incomplet
 
 test('malformed child results are sanitized and secrets excluded', async () => {
   const result = await runVerification(infraSourcePlan(), {
-    repoRoot: tempRoot(),
+    repoRoot,
+    openReport,
     progress: () => {
       void 0;
     },

@@ -86,6 +86,7 @@ function recordBlockedSection(row, plan, recorder) {
  *   progress?: (chunk: string) => void,
  *   revision?: string | null,
  *   dirty?: boolean | null,
+ *   openReport?: typeof import('./report.mjs').openReportFile,
  * }} deps
  */
 export async function runVerification(catalogPlan, deps) {
@@ -113,6 +114,7 @@ export async function runVerification(catalogPlan, deps) {
     revision: deps.revision ?? null,
     dirty: deps.dirty ?? null,
     selectedSections: plan.sections.map((row) => row.id),
+    openReport: deps.openReport,
   });
   runContext.runId = report.runId;
 

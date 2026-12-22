@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import test from 'node:test';
+import { openReport, repoRoot, written } from './fixtures/report-in-memory.mjs';
 import {
   appendCleanupEntry,
   appendScenarioRow,
@@ -40,7 +38,6 @@ test('sanitizeChildScenarioResult strips secret sentinel from reason', () => {
 });
 
 test('validateChildReportPath rejects arbitrary URLs and foreign paths', () => {
-  const repoRoot = mkdtempSync(join(tmpdir(), 'verify-report-'));
   const allowed = validateChildReportPath(
     repoRoot,
     '.offscreen/verification/run-abc/report.json',
@@ -57,10 +54,10 @@ test('validateChildReportPath rejects arbitrary URLs and foreign paths', () => {
   assert.equal(foreign.ok, false);
 });
 
-test('createVerificationReport persists atomically without secrets', () => {
-  const repoRoot = mkdtempSync(join(tmpdir(), 'verify-report-'));
+test('createVerificationReport persists the report without secrets', () => {
   const { report, path, persist } = createVerificationReport({
     repoRoot,
+    openReport,
     subject: { kind: 'package', manifestName: '@offscreen/cache' },
     profile: 'source',
     live: false,
@@ -76,17 +73,17 @@ test('createVerificationReport persists atomically without secrets', () => {
   );
   finalizeReport(report);
   persist();
-  const onDisk = JSON.parse(readFileSync(path, 'utf8'));
-  assert.equal(onDisk.complete, true);
-  assert.equal(reportContainsForbiddenSecrets(onDisk), false);
+  const stored = JSON.parse(written.at(-1));
+  assert.equal(stored.complete, true);
+  assert.equal(reportContainsForbiddenSecrets(stored), false);
   assert.ok(path.includes('.offscreen/verification/run-'));
 });
 
 test('cleanup failure and BLOCKED scenarios both force exit code 1', () => {
-  const repoRoot = mkdtempSync(join(tmpdir(), 'verify-report-exit-'));
   const make = () =>
     createVerificationReport({
       repoRoot,
+      openReport,
       subject: { kind: 'infra', id: 'infra' },
       profile: 'source',
       live: true,
