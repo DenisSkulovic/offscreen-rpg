@@ -2,6 +2,8 @@
 // neither changes an outcome (SP-182). A real OpenTelemetry SDK provider collects the spans; the
 // database is scripted and Usage is its fake. Whole attempts are proved in attempt-telemetry.integration.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { beforeEach, describe, it } from 'node:test';
 import { SpanStatusCode, trace } from '@opentelemetry/api';
 import {
@@ -34,6 +36,7 @@ import {
 } from '../../../src/attempt/telemetry.js';
 import type { AttemptEndReport } from '../../../src/commands/shared.js';
 import { storyAttempt, storyStep } from '../../../src/db/tables/progression.js';
+import { REPO_ROOT } from '../../fixtures/repo-root.js';
 
 const exporter = new InMemorySpanExporter();
 trace.setGlobalTracerProvider(
@@ -224,10 +227,27 @@ function reported(world: World) {
   };
 }
 
+/** The attribute keys the development collector declares for the scope; one more drops the span (OBG-4). */
+const DECLARED = new Set(
+  /keep_keys\(span\.attributes, \[(.*)\]\).*"offscreen\.story-play"$/mu
+    .exec(
+      readFileSync(
+        join(REPO_ROOT, 'infra/platform/observability/dev/collector.yaml'),
+        'utf8',
+      ),
+    )?.[1]
+    ?.match(/[^", ]+/gu),
+);
+
 function onlySpan() {
   const [span, ...rest] = exporter.getFinishedSpans();
   assert.ok(span !== undefined, 'no span');
   assert.equal(rest.length, 0);
+  assert.deepEqual(
+    Object.keys(span.attributes).filter((key) => !DECLARED.has(key)),
+    [],
+    'the collector would drop this span',
+  );
   return span;
 }
 

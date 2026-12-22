@@ -177,16 +177,15 @@ describe('recovery', () => {
       world: { calls: [callRow({ state: 'authorized' })] },
     });
     const { db, usage } = s.deps;
-    const committed = await usage.financeTransaction(db, async (tx, fin) => {
-      const resolved = await settleOpenCallsIn(tx, fin, {
+    const committed = await usage.financeTransaction(db, (tx, fin) =>
+      settleOpenCallsIn(tx, fin, {
         usage,
         operationId: OPERATION,
         execution: s.input.execution,
         scope: scopeOf(s.events),
-      });
-      return resolved.known;
-    });
-    assert.deepEqual(committed, { status: 'committed', value: true });
+      }),
+    );
+    assert.deepEqual(committed, { status: 'committed', value: undefined });
     assert.equal(issued(s.statements, 'begin').length, 1);
     assert.equal(issued(s.statements, 'update "model_call"').length, 1);
   });

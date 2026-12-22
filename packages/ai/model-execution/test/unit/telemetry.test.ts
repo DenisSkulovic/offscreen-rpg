@@ -1,6 +1,8 @@
 // Specification: the content-free span of one funded model call (MEX-53). A real OpenTelemetry
 // SDK provider collects the spans; the database is scripted and Usage faked. Provider-free.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { beforeEach, describe, it } from 'node:test';
 import { context, SpanKind, SpanStatusCode, trace } from '@opentelemetry/api';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
@@ -22,6 +24,7 @@ import {
   sentOutcome,
   unsentOutcome,
 } from './harness.js';
+import { REPO_ROOT } from '../fixtures/repo-root.js';
 
 const exporter = new InMemorySpanExporter();
 trace.setGlobalTracerProvider(
@@ -38,10 +41,27 @@ const BASE = {
   'offscreen.model_call.step': 1,
 };
 
+/** The attribute keys the development collector declares for the scope; one more drops the span (OBG-4). */
+const DECLARED = new Set(
+  /keep_keys\(span\.attributes, \[(.*)\]\).*"offscreen\.model-execution"$/mu
+    .exec(
+      readFileSync(
+        join(REPO_ROOT, 'infra/platform/observability/dev/collector.yaml'),
+        'utf8',
+      ),
+    )?.[1]
+    ?.match(/[^", ]+/gu),
+);
+
 function onlySpan() {
   const [span, ...rest] = exporter.getFinishedSpans();
   assert.ok(span !== undefined, 'no span');
   assert.equal(rest.length, 0);
+  assert.deepEqual(
+    Object.keys(span.attributes).filter((key) => !DECLARED.has(key)),
+    [],
+    'the collector would drop this span',
+  );
   return span;
 }
 
@@ -70,10 +90,6 @@ describe('the span of one model call', () => {
       'gen_ai.usage.output_tokens': 3,
       'offscreen.usage.cost_known': true,
       'offscreen.usage.cost_usd': 0.000123,
-      'offscreen.usage.cost_basis': 'reported',
-      'offscreen.usage.cost_stated': true,
-      'offscreen.usage.stated_cost_usd': 0.000123,
-      'offscreen.usage.rated_cost_usd': 0.0000024,
     });
     assert.notEqual(span.status.code, SpanStatusCode.ERROR);
     assert.deepEqual(span.events, []);
@@ -211,49 +227,6 @@ describe('the span of one model call', () => {
     assert.equal(attributes['offscreen.usage.cost_known'], false);
     assert.equal(attributes['error.type'], 'exception');
     assert.doesNotMatch(JSON.stringify(attributes), /secret/);
-  });
-
-  it('MEX-53 the rated cost is the tokens at the prices, even above the reservation', async () => {
-    const s = await scenario({
-      script: {
-        outcome: sentOutcome({
-          evidence: {
-            effectIds: ['gen-1'],
-            usage: { input: 0, output: 1_000_000 },
-          },
-        }),
-      },
-    });
-    await runModelCall(s.deps, s.input);
-    const { attributes } = onlySpan();
-    assert.equal(attributes['offscreen.usage.cost_usd'], 0.001);
-    assert.equal(attributes['offscreen.usage.rated_cost_usd'], 0.6);
-  });
-
-  it('MEX-53 a call another run settled first reports the cost Usage holds', async () => {
-    const s = await scenario({
-      world: {
-        row: callRow({ state: 'reserved', usageAttemptId: ATTEMPT }),
-        updateMoves: false,
-      },
-      tell: (u) => {
-        u.answer('attemptClearance', {
-          status: 'clear',
-          attemptId: ATTEMPT,
-          state: 'settled',
-          amountMicrousd: 1_000n,
-          settlement: { costMicrousd: 1_000n, effectId: 'gen-1' },
-        });
-      },
-      script: {
-        outcome: sentOutcome({ result: { kind: 'failed', code: 'bad' } }),
-      },
-    });
-    await runModelCall(s.deps, s.input);
-    const { attributes } = onlySpan();
-    assert.equal(attributes['offscreen.usage.cost_known'], true);
-    assert.equal(attributes['offscreen.usage.cost_usd'], 0.001);
-    assert.equal(attributes['offscreen.usage.cost_basis'], undefined);
   });
 
   it('MEX-54 a call resolved later reports its final cost', async () => {
