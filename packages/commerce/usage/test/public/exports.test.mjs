@@ -11,11 +11,12 @@ test('USG-52 the root exposes exactly the two runtime names', () => {
   assert.deepEqual(names('@offscreen/usage'), ['clearance', 'readOperation']);
 });
 
-test('USG-53 the administration entry exposes exactly the twelve runtime names', () => {
+test('USG-53 the administration entry exposes exactly the thirteen runtime names', () => {
   assert.deepEqual(names('@offscreen/usage/administration'), [
     'acknowledgeFlag',
     'createAccount',
     'financeTransaction',
+    'listUsageAccounts',
     'readAccountSpending',
     'readAccountUsage',
     'readOperation',

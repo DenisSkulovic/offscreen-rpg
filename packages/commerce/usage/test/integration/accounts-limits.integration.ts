@@ -4,6 +4,7 @@ import { after, afterEach, before, test } from 'node:test';
 import {
   createAccount,
   readAccountUsage,
+  listUsageAccounts,
   readPlatformFreeze,
   setFreeze,
   setLimit,
@@ -479,4 +480,35 @@ test('USG-13 opening refuses a missing account, and a frozen one as frozen', asy
     status: 'denied',
     reason: 'frozen',
   });
+});
+
+test('USG-71 lists accounts by user identifier with their freeze, allowances and spending, a page at a time', async () => {
+  const funded = await fundedAccount(t, { account: 5_000n });
+  await freeze(t, funded.accountId);
+  const all: string[] = [];
+  let after: string | null = null;
+  for (;;) {
+    const page = await listUsageAccounts(t.db, { after, limit: 2 });
+    all.push(...page.map((row) => row.userId));
+    const mine = page.find((row) => row.userId === funded.userId);
+    if (mine) {
+      assert.equal(mine.frozen, true);
+      assert.deepEqual(mine.modes.scripted, {
+        allowanceMicrousd: 5_000n,
+        spentMicrousd: 0n,
+      });
+      assert.ok(Date.parse(mine.createdAt) > 0);
+    }
+    if (page.length < 2) {
+      break;
+    }
+    after = page[1]?.userId ?? null;
+  }
+  const { rows } = await t.admin.query<{ user_id: string }>(
+    'select user_id from usage_account order by user_id collate "C"',
+  );
+  assert.deepEqual(
+    all,
+    rows.map((row) => row.user_id),
+  );
 });

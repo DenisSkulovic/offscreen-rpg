@@ -44,7 +44,8 @@ test('a grant names one known action and the right kind of target', () => {
   for (const wrong of [
     { action: 'account.delete' },
     { action: 'control.enter' },
-    { resourceUserId: null },
+    { action: 'account.summary.read', resourceUserId: null },
+    { action: 'platform.freeze.set' },
     { resourceUserId: '' },
     { resourceUserId: 'line\nbreak' },
     { designationId: ID.toUpperCase() },
@@ -196,6 +197,8 @@ const modeUsage = (limits: readonly object[]) => ({
 const usage = {
   status: 'account',
   accountId: ID,
+  accountFreeze: null,
+  platformFreeze: null,
   observedAt: AT,
   modes: {
     scripted: modeUsage([]),
@@ -309,7 +312,11 @@ test('spending comes a page at a time and resumes from the last scope', () => {
 
 test('a missing account is not an account with no limits', () => {
   assert.ok(
-    accepts(accountUsageSchema, { status: 'missingAccount', observedAt: AT }),
+    accepts(accountUsageSchema, {
+      status: 'missingAccount',
+      platformFreeze: null,
+      observedAt: AT,
+    }),
   );
   assert.ok(
     !accepts(accountUsageSchema, {
