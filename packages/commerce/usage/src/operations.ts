@@ -55,9 +55,9 @@ export async function lockAttempt(
   return attempt;
 }
 
-export const stateOf = (op: {
-  readonly closedAt: string | null;
-}): OperationState => ({ closed: op.closedAt !== null });
+const stateOf = (op: { readonly closedAt: string | null }): OperationState => ({
+  closed: op.closedAt !== null,
+});
 
 /** The operation's allocation of this route, locked, or undefined when the route was not admitted. */
 export async function lockAllocation(

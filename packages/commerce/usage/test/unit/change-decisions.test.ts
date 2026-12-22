@@ -5,7 +5,6 @@ import { test } from 'node:test';
 import { freezeRefusal, replayedFreeze } from '../../src/decisions/freeze.js';
 import {
   limitChangeRefusal,
-  MAX_ACTIVE_LIMITS,
   replayedLimitChange,
   type LimitChange,
 } from '../../src/decisions/limits.js';
@@ -110,7 +109,6 @@ test('USG-61 a retired limit is set again by its version and is not retired twic
 });
 
 test('USG-67 one more active limit than 32 is refused; changing or retiring one of them is not', () => {
-  assert.equal(MAX_ACTIVE_LIMITS, 32);
   const full = { ...facts, activeLimits: 32 };
   const absent = { ...full, current: undefined };
   const retired = { ...full, current: { version: 1, retiredAt: RETIRED } };

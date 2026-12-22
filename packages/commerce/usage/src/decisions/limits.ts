@@ -34,7 +34,7 @@ export interface RecordedLimitChange {
 }
 
 /** The bound of USG-67 (REQUIREMENTS.md): active limits per mode for the platform and for each account. */
-export const MAX_ACTIVE_LIMITS = 32;
+const MAX_ACTIVE_LIMITS = 32;
 
 const identityOf = (l: LimitIdentity) =>
   JSON.stringify([
@@ -70,6 +70,16 @@ export function replayedLimitChange(
     : conflict;
 }
 
+type CurrentLimit = Pick<LimitRow, 'version' | 'retiredAt'> | undefined;
+
+const isActive = (current: CurrentLimit): boolean =>
+  current?.retiredAt === null;
+
+/** The caller named a version other than the limit's current one, or retires a retired limit. */
+const isStale = (change: LimitChange, current: CurrentLimit): boolean =>
+  (current?.version ?? null) !== change.expectedVersion ||
+  (change.kind === 'retire' && !isActive(current));
+
 /** Why a new change is not made, if it is not. */
 export function limitChangeRefusal(
   change: LimitChange,
@@ -77,7 +87,7 @@ export function limitChangeRefusal(
     /** Whether the account it names exists; true for the platform. */
     readonly payerExists: boolean;
     /** The limit the change names; undefined while it does not exist. */
-    readonly current: Pick<LimitRow, 'version' | 'retiredAt'> | undefined;
+    readonly current: CurrentLimit;
     /** The payer's active limits in the change's mode. */
     readonly activeLimits: number;
   },
@@ -86,14 +96,10 @@ export function limitChangeRefusal(
   if (!payerExists) {
     return 'account_missing';
   }
-  const inactive = current?.retiredAt !== null;
-  if (
-    (current?.version ?? null) !== change.expectedVersion ||
-    (change.kind === 'retire' && inactive)
-  ) {
+  if (isStale(change, current)) {
     return 'version_mismatch';
   }
-  const activates = change.kind === 'set' && inactive;
+  const activates = change.kind === 'set' && !isActive(current);
   return activates && activeLimits >= MAX_ACTIVE_LIMITS
     ? 'limit_bound'
     : undefined;

@@ -72,6 +72,18 @@ interface OpenedOperation extends Pick<
   readonly allocations: readonly (Route & { readonly capMicrousd: bigint })[];
 }
 
+const sameAllocations = (
+  held: OpenedOperation['allocations'],
+  asked: Allocations,
+): boolean => {
+  const key = (r: Route) => JSON.stringify([r.source, r.provider, r.item]);
+  const wanted = new Map(asked.map((a) => [key(a), a.maxMicrousd]));
+  return (
+    held.length === wanted.size &&
+    held.every((a) => wanted.get(key(a)) === a.capMicrousd)
+  );
+};
+
 /** USG-11: the answer the task key already has, if it was used; allocations compare as a set. */
 export function replayedOpening(
   held: OpenedOperation | undefined,
@@ -83,8 +95,6 @@ export function replayedOpening(
   if (held === undefined) {
     return undefined;
   }
-  const key = (r: Route) => JSON.stringify([r.source, r.provider, r.item]);
-  const wanted = new Map(asked.allocations.map((a) => [key(a), a.maxMicrousd]));
   const same =
     held.mode === asked.mode &&
     held.accountId === asked.accountId &&
@@ -93,8 +103,7 @@ export function replayedOpening(
     held.actorId === asked.actorId &&
     held.purpose === asked.purpose &&
     held.storyId === asked.storyId &&
-    held.allocations.length === wanted.size &&
-    held.allocations.every((a) => wanted.get(key(a)) === a.capMicrousd);
+    sameAllocations(held.allocations, asked.allocations);
   return same
     ? { status: 'existing', operationId: held.operationId }
     : conflict;
