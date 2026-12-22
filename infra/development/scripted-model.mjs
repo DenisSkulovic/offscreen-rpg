@@ -1,6 +1,7 @@
-// The provider-free sender (local development and e2e) of `MODELS_SCRIPT_MODULE`: one Story Play `submit`
-// call (or, for `DOCUMENTS_PREMISE`, file writes before it) framed as the provider's completion stream, with the supplier's generation id and cost. Every call is
-// recorded. A request that does not offer `submit` is refused.
+// The provider-free sender (local development and e2e) of `MODELS_SCRIPT_MODULE`: one Story Play
+// `submit` call (or, for `DOCUMENTS_PREMISE`, file writes before it) framed as the provider's
+// completion stream, with the supplier's generation id and cost. Every call is recorded. A request
+// that does not offer `submit` is refused.
 import { randomUUID } from 'node:crypto';
 import { appendFileSync, readFileSync } from 'node:fs';
 
@@ -28,14 +29,13 @@ const proposal = (call, documents) => ({
 /**
  * What this reply calls: `submit` alone, after one reply that writes the documents when the opening
  * of a story with the documents premise has no file yet.
- * @param {string} body @param {number} call
+ * @param {string} body @param {readonly { role: string }[] | undefined} messages
+ * @param {number} call
  */
-function toolCalls(body, call) {
+function toolCalls(body, messages, call) {
   const wanted =
     body.includes(DOCUMENTS_PREMISE) && body.includes('<opening-task>');
-  const written = JSON.parse(body).messages?.some(
-    (message) => message.role === 'tool',
-  );
+  const written = messages?.some((message) => message.role === 'tool');
   if (wanted && !written) {
     return DOCUMENTS.map((path) => ({
       name: 'write_file',
@@ -79,12 +79,14 @@ export function script(wire) {
     choice({ role: 'assistant', content: '' }, null),
     choice(
       {
-        tool_calls: toolCalls(body, call).map(({ name, input }, index) => ({
-          index,
-          id: `call-${call}-${index}`,
-          type: 'function',
-          function: { name, arguments: JSON.stringify(input) },
-        })),
+        tool_calls: toolCalls(body, request.messages, call).map(
+          ({ name, input }, index) => ({
+            index,
+            id: `call-${call}-${index}`,
+            type: 'function',
+            function: { name, arguments: JSON.stringify(input) },
+          }),
+        ),
       },
       null,
     ),
