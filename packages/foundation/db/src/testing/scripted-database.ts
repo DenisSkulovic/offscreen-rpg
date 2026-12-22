@@ -23,7 +23,7 @@ export type ScriptedAnswer =
   | { readonly rows: readonly Row[]; readonly rowCount?: number }
   | Error;
 
-/** A statement the case expects, and its answer. Every one must be asked before the case ends. */
+/** A statement the case expects, and its answer. It must be asked before the case ends, unless `optional`. */
 export interface ExpectedStatement {
   /** Part of its text, or a pattern of it; runs of white space count as one space. */
   readonly statement: string | RegExp;
@@ -38,6 +38,11 @@ export interface ExpectedStatement {
     | ((statement: Statement) => ScriptedAnswer | Promise<ScriptedAnswer>);
   /** Exactly how often it answers; then the next that fits does. Without it, once or more. */
   readonly times?: number;
+  /**
+   * May go unasked: only for what a shared fixture answers in every case, such as a lock,
+   * never for a fact the case itself states.
+   */
+  readonly optional?: boolean;
 }
 
 export interface ScriptedDatabase {
@@ -121,7 +126,8 @@ class Script {
   verify(): void {
     const missed = this.expected.flatMap((e) => {
       const asked = this.asked.get(e) ?? 0;
-      if (asked === (e.times ?? Math.max(asked, 1))) {
+      const enough = e.times ?? Math.max(asked, 1);
+      if (asked === enough || (asked === 0 && e.optional === true)) {
         return [];
       }
       const count =
