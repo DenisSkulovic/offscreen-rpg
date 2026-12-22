@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { useState } from 'react';
@@ -461,12 +461,14 @@ describe('EmbeddedWorkbench', () => {
     expect(screen.queryByText(/[{}]/)).toBeNull();
   });
 
-  it('SWB-26 SP-146 says beside the profile that the story has its own storyteller prompt', async () => {
+  it('SWB-26 SP-146 says nothing of a storyteller prompt the story does not have', async () => {
     open(STORY);
     await click('Agent execution');
     expect(await text(/revision 3$/)).toBeVisible();
     expect(screen.queryByText(/own storyteller prompt/)).toBeNull();
-    cleanup();
+  });
+
+  it('SWB-26 SP-146 says beside the profile that the story has its own storyteller prompt', async () => {
     answer = () =>
       HttpResponse.json(
         steps('one').map((step) => ({
