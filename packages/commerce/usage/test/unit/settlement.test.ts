@@ -286,6 +286,16 @@ test('USG-27 a reported result on an estimate adds the identity it lacks and mov
   assert.equal(writesTo(statements, 'usage_flag').length, 0);
 });
 
+test('USG-27 an unknown report about a settled attempt changes nothing', async () => {
+  const { answer, statements } = await settle(
+    { attempt: settled({ cost_basis: 'estimated' }) },
+    { kind: 'unknown', effectId: 'gen-1' },
+  );
+  assert.deepEqual(answer, { status: 'settled', flags: [] });
+  assert.equal(booked(statements), undefined);
+  assert.equal(writesTo(statements, 'usage_settlement').length, 0);
+});
+
 test('USG-27 a different reported cost is recorded, never applied, and flags only a reported attempt', async () => {
   for (const [basis, flagged] of [
     ['reported', 1],
