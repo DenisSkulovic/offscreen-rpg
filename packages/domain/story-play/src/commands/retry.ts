@@ -7,6 +7,7 @@ import {
   requireModeOffered,
   type Funded,
 } from './admit.js';
+import { decideRetry } from './retry-decision.js';
 import { afterCommit, runFunded } from './run.js';
 import { lockAndAuthorize, storyMode } from './story.js';
 import {
@@ -53,17 +54,15 @@ async function named(funded: Funded, input: RetryInput) {
 /** SP-40 to SP-44: a new attempt of the same step, from the same base and captured configuration. */
 async function admitRetry(funded: Funded, input: RetryInput): Promise<Retried> {
   const found = await named(funded, input);
-  if (found.next !== undefined) {
-    return { attemptId: found.next.id, replayed: true };
+  const decision = decideRetry(found);
+  if (decision.kind === 'repeated') {
+    return { attemptId: decision.attemptId, replayed: true };
   }
-  if (found.attempt.state === 'held') {
-    throw new Refused(refuse('outcome_uncertain'));
-  }
-  if (found.attempt.state !== 'failed' && found.attempt.state !== 'fenced') {
-    throw new Refused(refuse('not_retryable'));
+  if (decision.kind === 'refused') {
+    throw new Refused(decision.refusal);
   }
   const { config, tx } = funded;
-  const kind = found.step.kind === 'opening' ? 'opening' : 'continuation';
+  const { number, step: kind } = decision;
   const mode = await storyMode(tx, input.storyId);
   requireModeOffered(config, mode);
   const cap = requireAdmissible(config, {
@@ -74,7 +73,7 @@ async function admitRetry(funded: Funded, input: RetryInput): Promise<Retried> {
   const attemptId = await admitAttempt(funded, {
     stepId: found.step.id,
     storyId: input.storyId,
-    number: found.attempt.number + 1,
+    number,
     kind,
     mode,
     cap,
