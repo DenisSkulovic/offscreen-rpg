@@ -35,7 +35,6 @@ Let a participant read their story and steer it, with every state of continuing 
 - **SPW-18** Taking longer than expected: writing is still under way past the usual time, presented as neither failure nor success. (not built: the threshold is not settled, see below)
 - **SPW-19** Charge uncertain: whether the step was charged is not yet known. (not built: the story read does not say when a charge is uncertain)
 - **SPW-20** Allowance used up: the allowance shared across the participant's stories cannot pay; the choice is not shown as accepted, and a one-time allowance is never presented as renewing.
-- **SPW-21** Live writing not available is named as such, never as failure or as an exhausted allowance.
 - **SPW-22** Offline: a lost connection is shown as such, not as a story outcome.
 - **SPW-23** Out of date: options of a passage the story has moved past are inert, choosing one does nothing, and the current passage is shown.
 - **SPW-40** A response to an older read never replaces what a newer read showed.

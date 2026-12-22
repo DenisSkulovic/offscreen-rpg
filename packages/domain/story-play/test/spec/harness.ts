@@ -15,7 +15,6 @@ import {
   type Tx,
 } from '@offscreen/db';
 import { applyBatch, createCollection } from '@offscreen/document-collections';
-import { setFeature } from '@offscreen/entitlements';
 import {
   createImageGenerator,
   type ImageGenerator,
@@ -31,11 +30,7 @@ import {
   publishBuiltinProfile,
   publishSkill,
 } from '@offscreen/storyteller';
-import {
-  createAccount,
-  setAccountEnabled,
-  setLimit,
-} from '@offscreen/usage/testing';
+import { createAccount, retireLimit, setLimit } from '@offscreen/usage/testing';
 import {
   bindExecution,
   closeOperation,
@@ -77,10 +72,10 @@ type ScriptedImageScript = Extract<
 >['script'];
 
 export interface Participant extends Actor {
-  /** Grants or revokes Entitlements' `live_writing` for this user. */
-  setLiveWriting(held: boolean): Promise<void>;
   /** Sets the remaining Usage allowance of the user's account. */
   setAllowance(amount: Microusd): Promise<void>;
+  /** Retires the account's live allowance, leaving it none. */
+  retireAllowance(): Promise<void>;
   /** Completes `count` live operations of the user's account elsewhere, as earlier delivered steps. */
   completeLiveSteps(count: number): Promise<void>;
 }
@@ -93,7 +88,6 @@ export interface ProfileRevision {
 
 export interface ParticipantOptions {
   readonly allowance?: Microusd;
-  readonly liveWriting?: boolean;
 }
 
 /** One scripted model step: the tool calls the model asks for, or a fault. */
@@ -239,8 +233,6 @@ export interface Harness {
   ): Promise<{ readonly storyId: string }>;
   /** The actor's first page of stories; a refusal is a failure of the case. */
   storiesOf(actor: Actor): Promise<Page<StorySummary>>;
-  /** Entitlements' state cannot be read by the runtime, as a failed dependency, until the returned restore runs. */
-  failEntitlements(): Promise<() => Promise<void>>;
   /** Read-only SQL for statements about stored data. */
   rows<T extends Record<string, unknown> = Record<string, unknown>>(
     sql: string,
@@ -292,13 +284,6 @@ export interface Harness {
   setCap(kind: 'opening' | 'continuation', mode: Mode, cap: Microusd): void;
   /** Sets the platform spending limit for a mode; null restores it (SP-36). */
   setPlatformLimit(mode: Mode, remaining: Microusd | null): Promise<void>;
-  /** Holds an authorized live operation of another story under USG-50 until released (SP-37). */
-  holdLiveWriter(): Promise<{ release(): Promise<void> }>;
-  /**
-   * Closes every live operation a case left open, through Usage's `closeOperation`, so the next
-   * case does not meet `writer_busy` (SP-37, USG-50). Each file calls it before every case.
-   */
-  endOpenLiveOperations(): Promise<void>;
   /** Delivers the supplier's late evidence for one model call (1-based) of a held attempt (SP-110, SP-115). */
   deliverEvidence(
     attemptId: string,
@@ -399,8 +384,6 @@ export interface ProvisionOptions {
   readonly attemptReportFails?: boolean;
   /** Makes the attempt-end sink never answer (SP-227). */
   readonly attemptReportHangs?: boolean;
-  /** Makes Entitlements reads fail. */
-  readonly entitlementsFail?: boolean;
   /** Fields of the Worker's routes that differ from the API's admission routes (SP-203). */
   readonly workerRoute?: {
     readonly supplier?: string;
@@ -573,50 +556,6 @@ async function setUsageLimit(
   }
 }
 
-/** Sets a user's `live_writing` state through Entitlements' operator change. */
-async function setLiveWritingState(
-  money: Money,
-  userId: string,
-  held: boolean,
-): Promise<void> {
-  const [current] = await money.sql<{ version: number }>(
-    `select version from entitlement_feature where user_id = $1 and feature = 'live_writing'`,
-    [userId],
-  );
-  const result = await money.owner.transaction((tx) =>
-    setFeature(tx, {
-      changeId: randomUUID(),
-      userId,
-      feature: 'live_writing',
-      held,
-      expectedVersion: current?.version ?? null,
-      operator: 'harness',
-      reason: 'harness',
-    }),
-  );
-  if (result.status !== 'updated') {
-    throw new Error(`harness feature: ${JSON.stringify(result)}`);
-  }
-}
-
-/** Closes every open live operation as failed, through Usage's `closeOperation` (USG-33, USG-50). */
-async function endOpenLiveOperations(money: Money): Promise<void> {
-  const open = await money.sql<{ id: string; execution: string | null }>(
-    `select id, execution from usage_operation where mode = 'live' and closed_at is null`,
-  );
-  for (const { id: operationId, execution: bound } of open) {
-    const execution = bound ?? operationId;
-    await run(money.runtime, async (tx, fin) => {
-      await bindExecution(tx, fin, { operationId, execution });
-      return closeOperation(tx, fin, {
-        operationId,
-        execution,
-        outcome: 'failed',
-      });
-    });
-  }
-}
-
 async function newParticipant(
   money: Money,
   options: ParticipantOptions = {},
@@ -629,25 +568,40 @@ async function newParticipant(
     throw new Error(`harness account: ${JSON.stringify(account)}`);
   }
   const { accountId } = account;
-  await run(money.runtime, (tx, fin) =>
-    setAccountEnabled(tx, fin, { accountId, enabled: true }),
-  );
   const setAllowance = async (amount: Microusd) => {
     for (const mode of MODES) {
       await setUsageLimit(money, mode, 'lifetime', accountId, BigInt(amount));
     }
   };
   await setAllowance(options.allowance ?? DEFAULT_ALLOWANCE);
-  if (options.liveWriting !== undefined) {
-    await setLiveWritingState(money, userId, options.liveWriting);
-  }
   return {
     userId,
     setAllowance,
-    setLiveWriting: (held) => setLiveWritingState(money, userId, held),
+    async retireAllowance() {
+      const [current] = await money.sql<{
+        version: number;
+        amount_microusd: string;
+      }>(
+        `select version, amount_microusd from usage_limit where mode = 'live' and account_id = $1 and "window" = 'lifetime'`,
+        [accountId],
+      );
+      const result = await run(money.owner, (tx, fin) =>
+        retireLimit(tx, fin, {
+          changeId: randomUUID(),
+          mode: 'live',
+          accountId,
+          window: 'lifetime',
+          amountMicrousd: BigInt(current?.amount_microusd ?? '0'),
+          expectedVersion: current?.version ?? 0,
+          operatorId: 'harness',
+          reason: 'harness',
+        }),
+      );
+      if (result.status !== 'retired') {
+        throw new Error(`harness retire: ${JSON.stringify(result)}`);
+      }
+    },
     async completeLiveSteps(count) {
-      // A step opens only when no live operation is open (USG-50) and the allowance has room.
-      await endOpenLiveOperations(money);
       // Opening a step needs room under the account's allowance; give it room, then restore.
       const [allowance] = await money.sql<{ amount_microusd: string }>(
         `select amount_microusd from usage_limit where mode = 'live' and account_id = $1 and "window" = 'lifetime'`,
@@ -831,9 +785,6 @@ export async function provision(
           ? 'create trigger harness_failure after insert on story for each row execute function harness_injected_failure()'
           : 'create trigger harness_failure before insert on usage_operation for each row execute function harness_injected_failure()',
       );
-    }
-    if (options.entitlementsFail === true) {
-      await sql('revoke select on entitlement_feature from game_runtime');
     }
 
     const routes = harnessRoutes(policy);
@@ -1023,12 +974,6 @@ export async function provision(
         }
         return page;
       },
-      async failEntitlements() {
-        await sql('revoke select on entitlement_feature from game_runtime');
-        return async () => {
-          await sql('grant select on entitlement_feature to game_runtime');
-        };
-      },
       async removeMember(storyId, owner, member) {
         const result = await removeMember(
           fixture.runtime,
@@ -1210,46 +1155,6 @@ export async function provision(
         for (const window of ['lifetime', 'day'] as const) {
           await setUsageLimit(money, mode, window, null, amount);
         }
-      },
-      endOpenLiveOperations: () => endOpenLiveOperations(money),
-      async holdLiveWriter() {
-        const holder = await newParticipant(money);
-        const [account] = await sql<{ id: string }>(
-          'select id from usage_account where user_id = $1',
-          [holder.userId],
-        );
-        const accountId = account?.id ?? '';
-        const opened = await run(money.runtime, (tx, fin) =>
-          openOperation(tx, fin, {
-            taskKey: `task/${randomUUID()}`,
-            mode: 'live',
-            accountId,
-            allocations: [{ ...HARNESS_LIVE_ROUTE, maxMicrousd: 1000n }],
-            maxAttempts: 1,
-            deadline: new Date(Date.now() + 86_400_000).toISOString(),
-            actorId: holder.userId,
-            purpose: 'step',
-            storyId: null,
-          }),
-        );
-        if (opened.status !== 'opened') {
-          throw new Error(`harness live writer: ${JSON.stringify(opened)}`);
-        }
-        const { operationId } = opened;
-        await run(money.runtime, (tx, fin) =>
-          bindExecution(tx, fin, { operationId, execution: 'harness-hold' }),
-        );
-        return {
-          async release() {
-            await run(money.runtime, (tx, fin) =>
-              closeOperation(tx, fin, {
-                operationId,
-                execution: 'harness-hold',
-                outcome: 'failed',
-              }),
-            );
-          },
-        };
       },
       async documentId(storyId, path) {
         const [row] = await sql<{ document_id: string }>(

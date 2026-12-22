@@ -227,7 +227,7 @@ export function startStateOptions(ownerTag: string, clientKey: string) {
   });
 }
 
-/** What a start would draw at most, and why it would be refused now (SP-200); read before the click. */
+/** What a start would draw at most (SP-200); read before the click. */
 export const startOfferOptions = (ownerTag: string, mode: StartInput['mode']) =>
   queryOptions({
     queryKey: ['stories', ownerTag, 'start-offer', mode],

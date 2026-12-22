@@ -94,7 +94,6 @@ export function useStartRecord(ownerTag: string): StartRecord | null {
 const PRE_ADMISSION_STATUS: ReadonlyMap<string, number> = new Map([
   ['invalid_input', 400],
   ['allowance_used_up', 402],
-  ['live_writing_unavailable', 403],
   ['not_found', 404],
   ['maximum_changed', 409],
   ['profile_unavailable', 422],
@@ -102,7 +101,6 @@ const PRE_ADMISSION_STATUS: ReadonlyMap<string, number> = new Map([
   ['inspection_unavailable', 422],
   ['not_offered', 422],
   ['writing_unavailable', 503],
-  ['writer_busy', 503],
 ]);
 
 export function isPreAdmissionRefusal(error: unknown): error is ApiError {

@@ -30,24 +30,10 @@ export function stepText(step: StepState): string {
   }
 }
 
-/** A reason the server reported for why the next step cannot start now. */
-export function blockedText(
-  blocked: NonNullable<StoryView['next']>['blocked'],
-): string {
-  if (blocked === 'live_writing_unavailable') {
-    return 'Live writing is not available to you now.';
-  }
-  return blocked === 'writer_busy'
-    ? 'Another story is being written. You can continue when it finishes.'
-    : '';
-}
-
 const NOTICE_TEXT: Record<NoticeCode, string> = {
   maximumChanged: '',
   allowanceUsedUp:
     'Your sponsored allowance cannot pay for this. Nothing was started.',
-  liveWritingUnavailable:
-    'Live writing is not available to you now. Nothing was started.',
   writerUnavailable:
     'The Storyteller cannot write right now. Nothing was started; try again soon.',
   movedOn: 'The story moved on, so nothing was started.',

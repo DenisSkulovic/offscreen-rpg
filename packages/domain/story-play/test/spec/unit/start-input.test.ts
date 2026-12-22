@@ -81,11 +81,12 @@ it('SP-11 a start carries no creative settings, and no prepared source', () => {
   );
 });
 
-it('SP-200 the start offer is a maximum and an optional reason', () => {
+it('SP-200 the start offer is a maximum alone', () => {
   assert.deepEqual(startOfferSchema.parse({ maximum: '5' }), { maximum: '5' });
   assert.deepEqual(
-    startOfferSchema.parse({ maximum: '5', blocked: 'writer_busy' }),
-    { maximum: '5', blocked: 'writer_busy' },
+    startOfferSchema.safeParse({ maximum: '5', blocked: 'writer_busy' })
+      .success,
+    false,
   );
   assert.throws(() => startOfferSchema.parse({ maximum: 5 }));
 });

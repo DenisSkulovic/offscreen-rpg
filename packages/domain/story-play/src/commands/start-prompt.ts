@@ -45,12 +45,12 @@ async function admitOpening(
   input: StartInput,
   storyId: string,
 ): Promise<{ stepId: string; attemptId: string }> {
-  const { tx, config, actor } = funded;
+  const { tx, config } = funded;
   requireModeOffered(config, input.mode);
   if (input.inspect === true && config.deployment !== 'development') {
     throw new Refused(refuse('inspection_unavailable'));
   }
-  const cap = await requireAdmissible(tx, config, actor, {
+  const cap = requireAdmissible(config, {
     kind: 'opening',
     mode: input.mode,
     maximum: input.maximum,

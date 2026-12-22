@@ -7,12 +7,8 @@ import test from 'node:test';
 const require = createRequire(import.meta.url);
 const names = (entry) => Object.keys(require(entry)).sort();
 
-test('USG-52 the root exposes exactly the three runtime names', () => {
-  assert.deepEqual(names('@offscreen/usage'), [
-    'clearance',
-    'liveHeld',
-    'readOperation',
-  ]);
+test('USG-52 the root exposes exactly the two runtime names', () => {
+  assert.deepEqual(names('@offscreen/usage'), ['clearance', 'readOperation']);
 });
 
 test('USG-53 the administration entry exposes exactly the eleven runtime names', () => {

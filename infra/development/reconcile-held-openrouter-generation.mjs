@@ -5,7 +5,6 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { assertLivePlayProvisioning, readPlayProviderKey } from './config.mjs';
 import {
-  confirmTyped,
   findHeldAttempt,
   openUsage,
   resolveHeldAttempt,
@@ -82,9 +81,6 @@ async function main() {
     if (!confirm) {
       console.log('No change made. Re-run with --confirm to record it.');
       return;
-    }
-    if (!(await confirmTyped('Type YES to record the charge: ', 'YES'))) {
-      throw new Error('operator did not confirm');
     }
     const result = await resolveHeldAttempt(usage, db, {
       attempt,

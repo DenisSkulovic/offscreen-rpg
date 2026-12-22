@@ -26,7 +26,6 @@ export type {
   StepState,
 } from './shapes.js';
 export {
-  blockedSchema,
   contentStateSchema,
   illustrationSchema,
   passagePageSchema,

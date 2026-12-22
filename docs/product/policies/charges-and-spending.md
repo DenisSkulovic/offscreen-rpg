@@ -16,10 +16,10 @@ The Storyteller's work costs real money. Participants and the makers must be abl
 ### Who pays and how much
 
 - Each charge goes to the account that pays for the story. A participant's allowance is shared across all of their stories; no story has an allowance of its own.
-- Each account has a spending limit. An operator sets it ([operator accounts and spending](../experience/operator-accounts-and-spending.md)); a participant may lower their own limit but never raise it.
+- Each account has a spending limit, its allowance. An operator sets it ([operator accounts and spending](../experience/operator-accounts-and-spending.md)); a participant may lower their own limit but never raise it. The allowance is all that permits the Storyteller's paid work: an account with none can read what it has and starts nothing that costs money.
 - An account's allowance may be made of several limits at once: on all its spending, on one kind of usage, on one supplier or on one model, each over the account's whole life, a calendar day, week or month, or a recurring period. A recurring period starts with the first step taken after the previous one ended and lasts a fixed time; nothing renews while the account is idle. A step is taken only when every one of these limits can cover it.
 - A recurring period starts when a step is admitted, even if that step then fails and costs the participant nothing.
-- The platform's own safety ceilings may likewise be set per kind of usage, supplier or model, over its whole life or calendar periods.
+- The platform may also set ceilings of its own, per kind of usage, supplier or model, over its whole life or calendar periods. None is required.
 - When an allowance or limit cannot pay for the next step, the step is not taken and the participant is told so ([reading and choosing](../experience/reading-and-choosing.md#states)). A one-time allowance is never presented as one that renews, and a renewing one never as one-time.
 
 - Paying for Storyhand is [membership and payments](membership-and-payments.md). In its first increment a membership adds nothing to an allowance or a limit; a payment never raises a limit by itself.

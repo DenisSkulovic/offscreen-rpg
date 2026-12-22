@@ -211,24 +211,6 @@ describe('Now', () => {
     ).toBeDisabled();
   });
 
-  it('SPW-14 SPW-21 offers no choice and names the reason the story view reports', async () => {
-    setup(() =>
-      view(first, {
-        next: {
-          maximum: '12000',
-          blocked: 'live_writing_unavailable',
-        },
-      }),
-    );
-    renderNow();
-    expect(
-      await screen.findByText(/Live writing is not available/),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Open the door' }),
-    ).toBeDisabled();
-  });
-
   it('SPW-44 SPW-17 before passage 1 shows the opening step, and retries a failed one with its attempt', async () => {
     setup(() =>
       view(null, {

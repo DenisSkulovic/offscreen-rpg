@@ -280,8 +280,10 @@ it('SP-212: a start or an announcement lost after the commit does not undo or re
   }
 });
 
-it('SP-37: a payer without the mandatory limits is a defect that opens nothing, not a refusal', async () => {
-  await assert.rejects(admitted({ limits: [] }), /limit_missing/u);
+it('SP-36: a payer with no allowance is allowance_used_up and nothing is opened', async () => {
+  assert.deepEqual((await admitted({ limits: [] })).result, {
+    refused: 'allowance_used_up',
+  });
 });
 
 it('SP-210, SP-212: the illustration table allows one live record per passage and one record per job, and ties both to what they name', () => {

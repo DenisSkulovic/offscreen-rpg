@@ -18,10 +18,17 @@ import {
   scenario,
   sentOutcome,
   unsentOutcome,
+  SCOPE,
 } from './harness.js';
 
 const refusal = (reason: DenyReason) =>
   Promise.resolve({ status: 'denied' as const, reason });
+/** What PostgreSQL answers when a lock is not granted in time. */
+const lockRefused = () =>
+  Object.assign(new Error('lock timeout'), {
+    code: '55P03',
+    severity: 'ERROR',
+  });
 const conflict = () => Promise.resolve({ status: 'conflict' as const });
 
 describe('the call and its record', () => {
@@ -208,8 +215,10 @@ describe('dispatch', () => {
 
   it('MEX-20 a busy reservation or a commit Usage does not acknowledge throws ModelCallUnacknowledged', async (t) => {
     const busy = await scenario(t, {
-      world: { row: callRow() },
-      usage: { reserveAttempt: () => refusal('busy') },
+      world: {
+        row: callRow(),
+        failing: new Map([['pg_advisory_xact_lock', lockRefused()]]),
+      },
     });
     await assert.rejects(
       runModelCall(busy.deps, busy.input),
@@ -301,10 +310,18 @@ describe('dispatch', () => {
     assert.equal(s.usage.inputsOf('releaseAttempt').length, 0);
   });
 
-  it('MEX-8 an authorization refused as busy throws ModelCallUnacknowledged and sends nothing', async (t) => {
+  it('MEX-8 an authorization whose lock is refused throws ModelCallUnacknowledged and sends nothing', async (t) => {
+    let locks = 0;
     const s = await scenario(t, {
       world: { row: callRow() },
-      usage: { authorizeAttempt: () => refusal('busy') },
+      input: {
+        scope: {
+          id: SCOPE,
+          // The reservation takes the lock; the authorization is refused it.
+          lock: () =>
+            ++locks === 1 ? Promise.resolve() : Promise.reject(lockRefused()),
+        },
+      },
     });
     await assert.rejects(
       runModelCall(s.deps, s.input),

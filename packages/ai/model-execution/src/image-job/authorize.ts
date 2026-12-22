@@ -15,16 +15,12 @@ import {
 } from './job.js';
 import { attemptKeyOf, executionOf, imageJobAllocation } from './policy.js';
 import {
-  ImageJobUnacknowledged,
   type Admission,
   type ImageJobDeps,
   type ImageJobFailure,
   type ImageJobRow,
   type ImageJobStep,
 } from './types.js';
-
-/** Reasons Usage gives that a rerun can get past. */
-const TRANSIENT = new Set(['busy', 'transaction_failed', 'live_busy']);
 
 const REFUSALS = { gone: 'gone', stop: 'stopped' } as const;
 
@@ -64,9 +60,6 @@ async function reserve(
     if (reserved.status === 'reserved' || reserved.status === 'existing') {
       return true;
     }
-    if (reserved.status === 'denied' && TRANSIENT.has(reserved.reason)) {
-      throw new ImageJobUnacknowledged('the reservation');
-    }
     await job.fail({ failure: 'not_reserved' });
     return false;
   });
@@ -87,9 +80,6 @@ async function authorize(
       });
       if (granted.status === 'authorized') {
         return true;
-      }
-      if (granted.status === 'denied' && TRANSIENT.has(granted.reason)) {
-        throw new ImageJobUnacknowledged('the authorization');
       }
       refusal = 'not_authorized';
     }

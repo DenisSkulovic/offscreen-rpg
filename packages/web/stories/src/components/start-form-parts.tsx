@@ -1,17 +1,11 @@
 import Link from 'next/link';
 import { Button, Checkbox, Label } from '@offscreen/design-system';
-import type { StartOffer } from '@offscreen/story-play/schemas';
 import { TEXT_LINK } from './link-styles';
 import type { StartOutcome, useStart } from '../use-start';
 
 const REFUSALS = new Map<string, string>([
   ['allowance_used_up', 'Your sponsored allowance is not enough for this.'],
-  [
-    'live_writing_unavailable',
-    'Live writing is not available to you right now.',
-  ],
   ['writing_unavailable', 'Writing is unavailable right now. Try again soon.'],
-  ['writer_busy', 'The Storyteller is busy. Try again in a moment.'],
   ['profile_unavailable', 'That Storyteller is unavailable; choose another.'],
   ['invalid_input', 'Your Story Prompt or choices could not be accepted.'],
 ]);
@@ -139,11 +133,4 @@ export function DeveloperOption({
       <Label htmlFor={id}>{label}</Label>
     </div>
   );
-}
-
-/** Why the start would be refused now, as the offer reports it. */
-export function blockedText(blocked: NonNullable<StartOffer['blocked']>) {
-  return blocked === 'writer_busy'
-    ? 'The Storyteller is busy. Try again in a moment.'
-    : 'Live writing is not available to you right now.';
 }

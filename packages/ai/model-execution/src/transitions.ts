@@ -7,9 +7,8 @@ import {
 } from '@offscreen/usage/composition';
 import { committed, setState } from './store.js';
 import { noteRefusal } from './telemetry.js';
-import { ModelCallUnacknowledged, type Call } from './types.js';
+import type { Call } from './types.js';
 
-const TRANSIENT = new Set(['busy', 'transaction_failed', 'live_busy']);
 const WORK_LIMIT = new Set(['attempts_exhausted', 'envelope_exceeded']);
 
 /** How a final refusal ends the call (MEX-5). */
@@ -52,9 +51,6 @@ export async function reserve(call: Call, wire: PreparedWire) {
   }
   if (result.status === 'denied') {
     noteRefusal(result.reason);
-    if (TRANSIENT.has(result.reason)) {
-      throw new ModelCallUnacknowledged('the reservation');
-    }
     if (result.reason === 'route_mismatch') {
       // The operation's allocation does not cover this route (MEX-5): a configuration fault, nothing is sent.
       console.error(
@@ -102,7 +98,7 @@ export async function release(
  */
 export async function authorize(call: Call, usageAttemptId: string) {
   const { deps, input, row } = call;
-  const result = committed(
+  return committed(
     await financeTransaction(deps.db, async (tx, fin) => {
       const request = {
         attemptId: usageAttemptId,
@@ -120,9 +116,6 @@ export async function authorize(call: Call, usageAttemptId: string) {
       if (granted !== undefined && granted.status !== 'denied') {
         return { kind: 'unknown' } as const;
       }
-      if (granted !== undefined && TRANSIENT.has(granted.reason)) {
-        return { kind: 'transient' } as const;
-      }
       const released = await releaseAttempt(tx, fin, request);
       if (released.status !== 'released') {
         return { kind: 'unreleased' } as const;
@@ -134,8 +127,4 @@ export async function authorize(call: Call, usageAttemptId: string) {
     }),
     'the authorization',
   );
-  if (result.kind === 'transient') {
-    throw new ModelCallUnacknowledged('the authorization');
-  }
-  return result;
 }

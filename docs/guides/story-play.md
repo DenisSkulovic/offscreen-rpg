@@ -61,25 +61,15 @@ Story writing adds three services to the checkout (Redis, a Temporal dev server 
    - `.env.play.route.json`: the live writer route, in the same shape as [`infra/development/scripted-route.json`](../../infra/development/scripted-route.json) but declaring the live OpenRouter transport and `"supplier": "openrouter"`.
    - `.env.play.provider`: one line, `MODELS_API_KEY=<openrouter-key>`. Only the Worker receives it.
 
-2. Give your signed-up account a Usage account, with `<email>` its address:
+2. Give your signed-up account a Usage account and a live allowance in USD, with `<email>` its address:
 
    ```sh
-   pnpm dev:play provision-live <email>
+   pnpm dev:play provision-live <email> <usd>
    ```
 
-   It creates and enables your Usage account if you have none, with a zero live allowance (and your scripted allowance once step 4 has run). It keeps an existing account and its limits, refuses a disabled account, and sets no platform limit, so nothing can be spent live yet. Rerunning it is safe.
+   It creates your Usage account if you have none, enables it if it is disabled, and sets your live allowance to the amount (and gives your scripted allowance once step 4 has run). The allowance is all that permits live spending. Without an amount it leaves the live allowance as it is; [local Admin](local-admin.md) changes it too. Rerunning it is safe.
 
-3. Allow live spending:
-
-   ```sh
-   pnpm dev:play activate-live
-   ```
-
-   It shows the live platform limits it will set (1 USD per day and in total) and an activation digest, and asks you to type the digest back (or set `OFFSCREEN_LIVE_ACTIVATE_APPROVE` to it). It never changes an existing limit and grants no account allowance.
-
-4. Give your account a live allowance in [local Admin](local-admin.md).
-
-5. Restart `pnpm dev`. Restart it again whenever you change the route or provider file.
+3. Restart `pnpm dev`. Restart it again whenever you change the route or provider file.
 
 ### Inspection panels (optional)
 
@@ -96,7 +86,7 @@ To turn the panels off, remove both lines and restart. Only these files turn the
 ## Result
 
 - A story started with **Scripted run (developer)** ticked opens and the scripted text arrives, with progress shown while it writes.
-- With live activated and an allowance granted, a story started with the box unticked is written by the live model and its cost is charged to your Usage account.
+- With a live route and a live allowance, a story started with the box unticked is written by the live model and its cost is charged to your Usage account.
 - With inspection on, a story started with **Inspect (developer)** ticked shows the panels.
 
 ## Troubleshooting
@@ -106,7 +96,7 @@ To turn the panels off, remove both lines and restart. Only these files turn the
 | `pnpm dev` or `dev:play` says a service is not running healthy | Redis, Temporal or object storage is stopped | `pnpm dev:service <service> up` for the named service |
 | `prepare` refuses a port | The Worker health port collides with another port of the checkout | Choose another port |
 | Redis is refused as inconsistent | It was set up before the hint channels existed | `pnpm dev:service redis stop`, remove its container, delete `.env.redis.ports`, `.env.redis.probe`, `.env.redis.runtime` and `.offscreen-dev-runtime/redis`, then set it up again; the cache holds no data |
-| A story cannot start: no allowance | A limit is missing or used up in that mode | Rerun `pnpm dev:play provision-scripted` (scripted); for live run `activate-live` and grant an allowance in [local Admin](local-admin.md) |
-| `provision-live` refuses | No signed-up user has that email, or the user's Usage account is disabled | Sign up first, or enable the account deliberately in local Admin; it changes nothing when it refuses |
+| A story cannot start: no allowance | The account has no allowance or has used it up in that mode, or a platform limit set earlier is full | Rerun `pnpm dev:play provision-scripted` (scripted); for live, raise the allowance with `provision-live` or in [local Admin](local-admin.md) |
+| `provision-live` refuses | No signed-up user has that email, or the amount is not USD with at most six decimals | Sign up first, or correct the amount; it changes nothing when it refuses |
 | Worker or Story Play edits have no effect | `pnpm dev` does not restart the Worker on edits | Restart `pnpm dev`; Ctrl-C lets the Worker finish its in-flight work first, a second Ctrl-C forces it |
 | The launcher says the `api` or `web` configuration is invalid after adding an inspection line | The line is malformed, or `DEV_INSPECTORS` is set without story writing | Run `node infra/development/config.mjs emit api >/dev/null` (or `emit web`) to see why; keep `>/dev/null`, the output contains secrets |

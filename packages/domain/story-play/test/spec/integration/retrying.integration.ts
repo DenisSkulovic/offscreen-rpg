@@ -126,10 +126,9 @@ describe('retrying a step', () => {
     assert.deepEqual(end, { state: 'published', passage: 1 });
   });
 
-  it('SP-40 a retry is admitted under the admission rules: a lower maximum and a revoked feature refuse it', async () => {
+  it('SP-40 a retry is admitted under the admission rules: a lower maximum refuses it', async () => {
     const owner = await h.participant({
       allowance: ALLOWANCE,
-      liveWriting: true,
     });
     const { storyId, attemptId } = await chosenStory(h, owner, 'live');
     await h.runAttempt(attemptId, h.storyteller([MODEL_FAILURE]));
@@ -143,15 +142,6 @@ describe('retrying a step', () => {
         maximum: (BigInt(offered.retry.maximum) - 1n).toString(),
       }),
       { refused: 'maximum_changed', maximum: offered.retry.maximum },
-    );
-    await owner.setLiveWriting(false);
-    assert.deepEqual(
-      await h.play.retry(owner, {
-        storyId,
-        attemptId,
-        maximum: offered.retry.maximum,
-      }),
-      { refused: 'live_writing_unavailable' },
     );
     assert.equal(h.started.length, attempts);
   });
@@ -321,7 +311,6 @@ describe('retrying a step', () => {
   it('SP-45 a known failure closes the operation as failed at no charge', async () => {
     const owner = await h.participant({
       allowance: ALLOWANCE,
-      liveWriting: true,
     });
     const { attemptId } = await chosenStory(h, owner, 'live');
     await h.runAttempt(attemptId, h.storyteller([MODEL_FAILURE]));

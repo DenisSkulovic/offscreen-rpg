@@ -17,7 +17,7 @@ import {
 } from '../live/use-story-events';
 import { forgetOtherSessions } from '../command-record-key';
 import { isStoryRefused, storyViewOptions } from '../queries';
-import { blockedText, politeText } from '../story-text';
+import { politeText } from '../story-text';
 import { type Command, useCommand } from '../use-command';
 import type { StoryView } from '@offscreen/story-play/schemas';
 import { useNewPassage } from './use-new-passage';
@@ -136,7 +136,7 @@ function Story({
   connection,
   reading,
 }: StoryProps) {
-  const { passage, continuation, next } = view;
+  const { passage, continuation } = view;
   return (
     <>
       {passage && (
@@ -158,7 +158,6 @@ function Story({
       {continuation && (
         <ContinuationPanel step={continuation} command={command} />
       )}
-      {next?.blocked && <p>{blockedText(next.blocked)}</p>}
       <ChoiceList view={view} command={command} />
       {reading.offered && (
         <div className="sticky bottom-4">

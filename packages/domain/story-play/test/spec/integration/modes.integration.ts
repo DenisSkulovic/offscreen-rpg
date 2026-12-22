@@ -80,7 +80,7 @@ describe('both modes offered in development', () => {
   });
 
   it('SP-120 keeps a live story live for its later steps', async () => {
-    const owner = await h.participant({ liveWriting: true });
+    const owner = await h.participant();
     const { storyId } = await h.startedStory(owner, 2, 'live');
     assert.equal(await modeOf(h, owner, storyId), 'live');
   });
@@ -107,19 +107,6 @@ describe('both modes offered in development', () => {
     );
   });
 
-  it('SP-34 SP-121 does not apply the live-only checks to a scripted story', async () => {
-    const owner = await h.participant({ liveWriting: false });
-    const { storyId } = granted(await startPrompt(h, owner, 'scripted'));
-    const view = granted(await h.play.readStory(owner, storyId));
-    assert.equal(view.mode, 'scripted');
-    assert.equal(view.passage, null);
-    const attemptId = h.started.at(-1);
-    assert.ok(attemptId !== undefined);
-    await h.runAttempt(attemptId, h.storyteller(submitting({})));
-    const after = granted(await h.play.readStory(owner, storyId));
-    assert.equal(after.next?.blocked, undefined);
-  });
-
   it('SP-121 applies the account limit to a scripted start', async () => {
     const poor = await h.participant({ allowance: '0' });
     assert.deepEqual(await startPrompt(h, poor, 'scripted'), {
@@ -139,7 +126,7 @@ describe('a deployment that offers only live', () => {
   });
 
   it('SP-122 refuses a scripted start as mode_unavailable and never substitutes live', async () => {
-    const owner = await h.participant({ liveWriting: true });
+    const owner = await h.participant();
     assert.deepEqual(await startPrompt(h, owner, 'scripted'), {
       refused: 'mode_unavailable',
     });
@@ -161,7 +148,7 @@ describe('the release deployment', () => {
   });
 
   it('SP-122 refuses a scripted start as mode_unavailable even when the mode is configured', async () => {
-    const owner = await h.participant({ liveWriting: true });
+    const owner = await h.participant();
     assert.deepEqual(await startPrompt(h, owner, 'scripted'), {
       refused: 'mode_unavailable',
     });

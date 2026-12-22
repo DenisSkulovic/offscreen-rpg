@@ -11,16 +11,16 @@ The Storyteller's work costs real money. Every provider charge must stay within 
 **Who pays.** Constrained by [who pays and how much](../product/policies/charges-and-spending.md#who-pays-and-how-much).
 
 - Spending belongs to an account. An account's allowance and limit are shared across all its stories and other eligible activities. A story attributes expense and names the authorized resource; it is never a budget.
-- The server resolves the payer as the actor's single enabled payer account. None, several or a disabled one refuses.
+- The server resolves the payer as the actor's single payer account. None, several or a disabled one refuses.
 - Nothing the Storyteller writes, no prompt, model output, tool result, profile, Story Prompt, setting or client field selects the payer, the amount or the limit, or widens what may be spent ([only accounts decide spending](../product/policies/charges-and-spending.md#invariants)).
-- Platform safety ceilings apply independently of any account's allowance; both apply to every admission. Either may be limited as a whole and per kind of usage, supplier or model.
+- The account's allowance is what permits spending: without one nothing is admitted. A platform ceiling is optional; one that is set applies to every admission independently of any account's allowance. Either may be limited as a whole and per kind of usage, supplier or model.
 - Scripted and live spending have separate limits. Neither reads, consumes or stands in for the other, and scripted spending never spends real money ([reading spending](../product/experience/operator-accounts-and-spending.md#reading-spending)).
 
 **Admission.**
 
 - One stable application task is one financial operation, whatever retries, replays, steps or physical sends happen inside it. A fresh attempt the participant explicitly consents to after a conclusively resolved failure is a new task with its own agreed maximum (the one shown to the participant) and its own limit check ([never charged twice](../product/policies/charges-and-spending.md#invariants)).
-- Before any provider send, the task's whole cap, split into one allocation per route it may use, is held against every applicable account and platform limit of every matching scope at once. If any limit lacks room, or any required fact is missing, stale or ambiguous, nothing is admitted and nothing is sent.
-- Paid admission checks the authenticated actor, the resource authorization, the payer, the approved route, the applicable allowance and limits, and any restrictions. Permission to use a capability is not funding, and an available allowance is not permission.
+- Before any provider send, the task's whole cap, split into one allocation per route it may use, is held against every applicable account and platform limit of every matching scope at once. If the account has no allowance, any limit lacks room, or any required fact is missing, stale or ambiguous, nothing is admitted and nothing is sent.
+- Paid admission checks the authenticated actor, the resource authorization, the payer, the approved route and the applicable allowance and limits. Permission to use a capability is not funding, and an allowance authorizes no action on any story or resource.
 - The amount held for a send is derived from the exact final request, the approved immutable price and conservative maxima, rounded up.
 
 **Dispatch.**
@@ -41,9 +41,9 @@ The Storyteller's work costs real money. Every provider charge must stay within 
 **Flags, refusals and recovery.**
 
 - Recovery of uncertain expense is explicit, protected and based on evidence. It never resends, delivers a result, debits money or resets a limit. Correcting a supplier invoice needs a separately approved adjustment; there are no refunds.
-- A financial flag restricts only its own attempt; no other attempt, operation, account or mode is refused because of it ([USG-30](../../packages/commerce/usage/REQUIREMENTS.md#required-behavior)). Independent scripted tasks spend concurrently. Live spending is serialized by a selected restriction ([USG-50](../../packages/commerce/usage/REQUIREMENTS.md#required-behavior)) until concurrent live spending is qualified and authorized by the owner.
-- A refusal of funded work, for a limit or a restriction, is typed, is never a reason to resend, and never promises an automatic resumption.
-- Live funded execution requires an explicit, bounded live permission from the owner. A test, fixture, document or source review is not that permission, and a test result is not a price, a charge or a receipt.
+- A financial flag restricts only its own attempt; no other attempt, operation, account or mode is refused because of it ([USG-30](../../packages/commerce/usage/REQUIREMENTS.md#required-behavior)). Independent tasks spend concurrently in either mode, within their limits.
+- A refusal of funded work, for an allowance or a limit, is typed, is never a reason to resend, and never promises an automatic resumption.
+- Live spending is possible exactly when the deployment has a live route and the paying account has live allowance left; no other approval, activation or feature permits or refuses it. Automated tests and CI never call a paid provider, and a test result is not a price, a charge or a receipt.
 
 **Customer payments.** Constrained by [membership and payments](../product/policies/membership-and-payments.md). [Billing](../../packages/commerce/billing/REQUIREMENTS.md) owns them.
 

@@ -9,10 +9,10 @@ import {
 } from './db/tables/index.js';
 import type { Mode } from './inputs.js';
 import { positionOf } from './meters.js';
-import { liveBusy, stateOf } from './operations.js';
+import { stateOf } from './operations.js';
 import { canonicalDecimal, parseDecimal } from './money.js';
 
-/* Read-only views (USG-35, USG-36, USG-59). They take no lock and write nothing. */
+/* Read-only views (USG-35, USG-36). They take no lock and write nothing. */
 
 export interface AttemptView {
   readonly attemptId: string;
@@ -199,13 +199,4 @@ export async function readOperation(
     allocations,
     attempts,
   };
-}
-
-/** USG-59: whether the live restriction of USG-50 is held now. Writes nothing, takes no lock. */
-export async function liveHeld(
-  db: Executor,
-): Promise<{ readonly status: 'held' | 'free' }> {
-  const held =
-    (await liveBusy(db, 'operation')) || (await liveBusy(db, 'call'));
-  return { status: held ? 'held' : 'free' };
 }

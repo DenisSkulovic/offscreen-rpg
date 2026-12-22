@@ -1,15 +1,15 @@
-// `pnpm dev:play provision-live <email>`: gives an existing signed-up user an enabled Usage
-// account with a zero live allowance. Existing accounts and limits are kept; a disabled account
-// is refused. Sets no platform limit, so nothing can be spent live until `activate-live`.
+// `pnpm dev:play provision-live <email> [usd]`: creates the signed-up user's Usage account when
+// absent, and with an amount sets its live allowance, which is all that live spending needs.
 // Migrator login only.
 import { assertLivePlayProvisioning } from './config.mjs';
-import { openUsage, provisionLive } from './usage-operator.mjs';
+import { openUsage, parseUsd, provisionLive } from './usage-operator.mjs';
 
 const root = process.cwd();
-const email = process.argv[2];
+const [email, usd] = process.argv.slice(2);
 
 async function main() {
-  if (!email) throw new Error('usage: provision-live.mjs <email>');
+  if (!email) throw new Error('usage: provision-live.mjs <email> [usd]');
+  const amount = usd === undefined ? undefined : parseUsd(usd);
   assertLivePlayProvisioning(root);
   const { usage, db, close } = await openUsage(root);
   try {
@@ -24,12 +24,15 @@ async function main() {
       usage,
       db,
       users.rows[0].id,
+      amount,
     );
     console.log(
-      `${created ? 'Created and enabled' : 'Kept'} Usage account ${accountId}; set ${limitsSet} limit(s).`,
+      `${created ? 'Created' : 'Kept'} Usage account ${accountId}; set ${limitsSet} limit(s).`,
     );
     console.log(
-      'Its live allowance is zero until you raise it in local Admin; live spending needs activate-live.',
+      amount === undefined
+        ? 'Live spending draws on its live allowance; set one here or in local Admin.'
+        : `Its live allowance is now ${usd} USD.`,
     );
   } finally {
     await close();

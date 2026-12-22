@@ -272,45 +272,19 @@ describe('what the next step needs', () => {
     const view = await viewOf(owner, storyId);
     assert.equal(view.next?.maximum, await h.maximumFor(owner, storyId));
     assert.equal(view.next.maximum, h.policy.continuation.scripted.cap);
-    assert.equal(view.next.blocked, undefined);
   });
 
-  it('SP-91 reports live writing not held as the reason the next step would be refused', async () => {
-    const owner = await h.participant({ liveWriting: true });
-    const { storyId } = await h.startedStory(owner, 1, 'live');
-    await owner.setLiveWriting(false);
-    const view = await viewOf(owner, storyId);
-    assert.equal(view.next?.blocked, 'live_writing_unavailable');
-  });
-
-  it('SP-91 reports writer_busy while another account holds a live attempt', async () => {
-    const owner = await h.participant({ liveWriting: true });
-    const other = await h.participant({ liveWriting: true });
+  it('SP-37 SP-91 an unsettled live attempt of another account refuses no live step', async () => {
+    const owner = await h.participant();
+    const other = await h.participant();
     const { storyId } = await h.startedStory(owner, 1, 'live');
     const held = await h.startedStory(other, 1, 'live');
     const { attemptId } = await choose(other, held.storyId, 1);
     await h.runAttempt(attemptId, h.storyteller([UNKNOWN_OUTCOME]));
-    assert.equal((await viewOf(owner, storyId)).next?.blocked, 'writer_busy');
-    // Settle the held call and let recovery fail the attempt, so the writer is free for the tests after.
-    await h.deliverEvidence(attemptId, 1, 'settled');
-    await h.recover({ executionEnded: true });
-    assert.notEqual(
-      (await viewOf(owner, storyId)).next?.blocked,
-      'writer_busy',
-    );
-  });
-});
-
-describe('a failed dependency read in the story view', () => {
-  it('SP-91 fails the view instead of showing no reason when Entitlements cannot be read', async () => {
-    const owner = await h.participant({ liveWriting: true });
-    const { storyId } = await h.startedStory(owner, 1, 'live');
-    const restore = await h.failEntitlements();
-    try {
-      await assert.rejects(h.play.readStory(owner, storyId));
-    } finally {
-      await restore();
-    }
+    assert.deepEqual((await viewOf(owner, storyId)).next, {
+      maximum: h.policy.continuation.live.cap,
+    });
+    await choose(owner, storyId, 1);
   });
 });
 

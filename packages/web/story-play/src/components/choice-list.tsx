@@ -17,10 +17,7 @@ export function ChoiceList({ view, command }: ChoiceListProps) {
     return null;
   }
   const open =
-    next !== null &&
-    !next.blocked &&
-    view.continuation === null &&
-    passage.chosen === undefined;
+    next !== null && view.continuation === null && passage.chosen === undefined;
   return (
     <ul aria-label="What you can do" className="space-y-3">
       {passage.options.map((option, index) => (

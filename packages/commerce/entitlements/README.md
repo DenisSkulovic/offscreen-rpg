@@ -17,7 +17,7 @@ Migrations: `0020_entitlement_features` and `0024_entitlements_retire_daily_step
 ## Consumers
 
 - The migration registry in [`tools/db-migrations`](../../../tools/db-migrations/README.md) imports the tables.
-- Story Play's step admission calls `checkFeature` for `live_writing` inside the `financeTransaction` that opens the operation. Admin (`readFeatures`, `setFeature`) is the intended second consumer and does not use it yet ([proposal](../../../work/open/entitlements/PROPOSAL.md)).
+- No unit asks Entitlements today. Admin (`readFeatures`, `setFeature`) is the intended consumer and does not use it yet ([proposal](../../../work/open/entitlements/PROPOSAL.md)).
 
 ## Development
 
@@ -33,8 +33,7 @@ The integration suite needs one disposable PostgreSQL superuser URL. It creates 
 
 ## Known gaps
 
-- **Admin does not use Entitlements.** No operator can show or change features yet, so only the default and changes made directly in the database reach Story Play.
-- **Usage still decides account permission** through `usage_account.enabled` (`payer_disabled`). It leaves Usage when Story Play checks `live_writing`.
+- **No consumer.** No operator can show or change features, and no product step asks one.
 - **Database roles.** Both tables are writable by the runtime login, like every application table. Which login may change features is decided with Admin.
 - **Upgrading a database that holds daily-step records.** `0024_entitlements_retire_daily_steps` refuses to run while any feature state or change record names `daily_steps` or a daily limit, and changes nothing; no later migration can apply until then. No code ever wrote such a record outside tests, and no environment holding data was checked when it was written (none was running). If one refuses, the coordinator stops and brings the owner the affected records and the retention options; no database is reset.
 - **Retention after account deletion** is not specified ([requirements](CONTRACT.md#owned-data)).
