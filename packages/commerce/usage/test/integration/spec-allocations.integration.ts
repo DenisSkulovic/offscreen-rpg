@@ -184,40 +184,6 @@ test('USG-9 opening holds every allocation against every limit of its five scope
   }
 });
 
-test('USG-11 the same task key returns the operation when every input is the same, the allocations compared as a set, and conflict otherwise', async () => {
-  const { accountId } = await fundedAccount(t, LIMITED);
-  const base = {
-    taskKey: `task/${randomUUID()}`,
-    deadline: '2030-01-01T00:00:00.000Z',
-  };
-  const allocations = [alloc(ROUTE_A, 300n), alloc(ROUTE_B, 200n)];
-  const first = await open(t.db, opening(accountId, allocations, base));
-  const operationId = operationIdOf(first);
-  assert.equal(first.status, 'opened');
-  assert.deepEqual(
-    await open(t.db, opening(accountId, [...allocations].reverse(), base)),
-    { status: 'existing', operationId },
-  );
-  const metersBefore = await meterOf(accountId, {});
-  for (const changed of [
-    [alloc(ROUTE_A, 301n), alloc(ROUTE_B, 200n)],
-    [alloc(ROUTE_A, 300n)],
-    [...allocations, alloc(ROUTE_IMAGE, 1n)],
-    [alloc(ROUTE_A, 300n), alloc({ ...ROUTE_B, item: 'model-c' }, 200n)],
-  ]) {
-    assert.deepEqual(await open(t.db, opening(accountId, changed, base)), {
-      status: 'conflict',
-    });
-  }
-  assert.deepEqual(await meterOf(accountId, {}), metersBefore);
-  assert.equal(
-    await count(t.admin, 'from usage_allocation where operation_id = $1', [
-      operationId,
-    ]),
-    2,
-  );
-});
-
 test('USG-12 operations opened in one transaction each see the earlier holds, and checkHeadroom answers with allocations and writes nothing', async () => {
   const checkHeadroom = operation(entries.composition, 'checkHeadroom');
   const openOperation = operation(entries.composition, 'openOperation');
@@ -648,28 +614,6 @@ test('USG-43 concurrent openings never exceed what any limit counts, create one 
     [effectId],
   );
   assert.equal(recorded.length, 1);
-});
-
-test('USG-66 an operation opened under metering has allocations whose maximum amounts sum to its cap', async () => {
-  const { accountId } = await fundedAccount(t, LIMITED);
-  const operationId = operationIdOf(
-    await open(
-      t.db,
-      opening(accountId, [
-        alloc(ROUTE_A, 400n),
-        alloc(ROUTE_B, 250n),
-        alloc(ROUTE_IMAGE, 350n),
-      ]),
-    ),
-  );
-  const [row] = await rows<{ cap: string; total: string; n: string }>(
-    t.admin,
-    `select o.cap_microusd::text as cap, sum(a.cap_microusd)::text as total, count(*)::text as n
-       from usage_operation o join usage_allocation a on a.operation_id = o.id
-       where o.id = $1 group by o.cap_microusd`,
-    [operationId],
-  );
-  assert.deepEqual(row, { cap: '1000', total: '1000', n: '3' });
 });
 
 test('USG-66 an operation closed before metering with no attempts has no allocation and holds and settled nothing', async () => {

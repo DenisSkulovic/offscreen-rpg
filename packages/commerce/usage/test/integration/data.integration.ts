@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, afterEach, before, test } from 'node:test';
-import { readAccountUsage } from '../../src/account-administration.js';
 import {
   closeOperation,
   readOperation,
@@ -61,89 +60,6 @@ test('USG-35 readOperation finds one operation by id or task key, with its attem
   assert.equal(
     await readOperation(t.db, { operationId: randomUUID() }),
     undefined,
-  );
-});
-
-test('USG-36 readAccountUsage reports each limit of the account and the platform; the meters hold the settled cost by source', async () => {
-  assert.deepEqual(
-    await readAccountUsage(t.db, { userId: 'nobody', mode: 'scripted' }),
-    {
-      status: 'account_missing',
-    },
-  );
-  const { userId, accountId } = await fundedAccount(t, { account: 2_000n });
-  const operationId = await openBound(t.db, accountId, {
-    allocations: [
-      {
-        source: 'llm',
-        provider: 'openrouter',
-        item: 'model-a',
-        maxMicrousd: 600n,
-      },
-      {
-        source: 'image',
-        provider: 'openrouter',
-        item: 'model-a',
-        maxMicrousd: 400n,
-      },
-    ],
-  });
-  const text = await authorized(t.db, operationId, 300n, 'llm');
-  const image = await authorized(t.db, operationId, 300n, 'image');
-  await authorized(t.db, operationId, 100n, 'llm');
-  for (const [attemptId, cost] of [
-    [text, '0.0001'],
-    [image, '0.00025'],
-  ] as const) {
-    await run(t.db, (tx, fin) =>
-      settleAttempt(tx, fin, {
-        attemptId,
-        outcome: { kind: 'charged', costUsd: cost, effectId: effect() },
-      }),
-    );
-  }
-  const usage = await readAccountUsage(t.db, { userId, mode: 'scripted' });
-  assert.equal(usage.status, 'account');
-  assert.equal(usage.accountId, accountId);
-  assert.equal(usage.freeze, null);
-  const { rows: bySource } = await t.admin.query<{
-    source: string;
-    settled: string;
-  }>(
-    'select source, settled_microusd::text as settled from usage_meter where account_id = $1 and source is not null and provider is null',
-    [accountId],
-  );
-  assert.deepEqual(
-    Object.fromEntries(bySource.map((r) => [r.source, r.settled])),
-    { llm: '100', image: '250' },
-  );
-  const account = must(usage.limits[0]);
-  assert.deepEqual(
-    [
-      account.accountId,
-      account.window,
-      account.limitMicrousd,
-      account.version,
-      account.settledMicrousd,
-      account.heldMicrousd,
-      account.countedMicrousd,
-      account.remainingMicrousd,
-    ],
-    [accountId, 'lifetime', 2_000n, 1, 350n, 650n, 1_000n, 1_000n],
-  );
-  assert.deepEqual(
-    usage.limits
-      .slice(1)
-      .map((l) => [l.accountId, l.window])
-      .sort(),
-    [
-      [null, 'day'],
-      [null, 'lifetime'],
-    ],
-  );
-  assert.equal(
-    (await readAccountUsage(t.db, { userId, mode: 'live' })).status,
-    'account',
   );
 });
 

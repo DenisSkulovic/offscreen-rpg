@@ -1,5 +1,6 @@
-// Specification: what a reported outcome of an authorized call records (USG-22 to USG-28, USG-32,
-// USG-68), over a scripted driver. Statements are asserted by what they write, never by exact text.
+// Specification: what a decided settlement writes and that it fails as a whole (USG-22 to USG-27,
+// USG-32, USG-38), over a scripted driver; `settlement-decision` proves what is decided. Statements
+// are asserted by what they write, never by exact text.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -33,8 +34,6 @@ const EXPIRED = '"deadline" <= now()';
 interface Ledger {
   /** The attempt's stored columns; undefined: no such attempt. */
   attempt?: Values | undefined;
-  /** Whether another attempt already holds the effect identity. */
-  claimed?: boolean;
   openFlags?: readonly string[];
   /** The settled change each moved meter reports; none moved when absent. */
   metered?: string;
@@ -92,8 +91,7 @@ function serverOf(ledger: Ledger) {
     {
       statement: 'from "usage_attempt" where ("usage_attempt"."provider"',
       values: [route.provider, 'gen-1', ATTEMPT],
-      optional: ledger.claimed !== true,
-      answer: ledger.claimed ? [{ id: 'another' }] : [],
+      optional: true,
     },
     {
       statement: 'from "usage_attempt"',
@@ -212,48 +210,13 @@ test('USG-22 a charge books its exact cost and basis and returns the rest of the
   for (const value of ['settled', 'gen-1', '0.0100004', '10001', 'reported']) {
     assert.ok(holds(booked(statements), value), value);
   }
+  assert.equal(setTo(booked(statements), 'reconcile_after'), null);
   const moved = writesTo(statements, 'usage_allocation')[0];
   assert.ok(holds(moved, 10001));
   assert.ok(holds(moved, 0));
   assert.equal(writesTo(statements, 'usage_settlement').length, 1);
   // The day's settled money moves in the same transaction (USG-38).
   assert.ok(statements.some((s) => s.text.includes('update usage_meter_day')));
-});
-
-test('USG-68 only an estimate with the provider’s identity is left to be read again', async () => {
-  for (const [outcome, queued] of [
-    [charged({ basis: 'estimated' }), true],
-    [charged({ basis: 'estimated', effectId: null }), false],
-    [charged({}), false],
-  ] as const) {
-    const { statements } = await settle({ attempt: authorized() }, outcome);
-    assert.equal(
-      booked(statements)?.text.includes('"reconcile_after" = now()'),
-      queued,
-    );
-  }
-});
-
-test('USG-25 a cost above the reservation is booked in full and flags the attempt overrun', async () => {
-  const { answer, statements } = await settle(
-    { attempt: authorized(), openFlags: ['overrun'] },
-    charged({ costUsd: '0.05' }),
-  );
-  assert.deepEqual(answer, { status: 'settled', flags: ['overrun'] });
-  assert.ok(holds(booked(statements), 50000));
-  assert.ok(
-    writesTo(statements, 'usage_flag').some((s) => holds(s, 'overrun')),
-  );
-});
-
-test('USG-26 an identity another attempt holds settles without it', async () => {
-  const { answer, statements } = await settle(
-    { attempt: authorized(), claimed: true },
-    charged({}),
-  );
-  assert.deepEqual(answer, { status: 'settled', flags: [] });
-  assert.ok(holds(booked(statements), 'settled'));
-  assert.ok(!holds(booked(statements), 'gen-1'));
 });
 
 test('USG-24 an unknown outcome keeps the reservation held, flags it and keeps the identity it names', async () => {
@@ -265,56 +228,6 @@ test('USG-24 an unknown outcome keeps the reservation held, flags it and keeps t
   assert.ok(holds(booked(statements), 'gen-1'));
   assert.ok(!holds(booked(statements), 'settled'));
   assert.equal(writesTo(statements, 'usage_allocation').length, 0);
-});
-
-test('USG-23 a zero charge needs the provider’s identity for the effect', async () => {
-  const { answer, statements } = await settle(
-    { attempt: authorized() },
-    { kind: 'not_charged', effectId: null },
-  );
-  assert.deepEqual(answer, { status: 'denied', reason: 'evidence_required' });
-  assert.equal(booked(statements), undefined);
-});
-
-test('USG-28 only an authorized attempt settles', async () => {
-  for (const [ledger, reason] of [
-    [{ attempt: authorized({ state: 'reserved' }) }, 'not_authorized'],
-    [{}, 'attempt_missing'],
-  ] as const) {
-    const { answer, statements } = await settle(ledger, charged({}));
-    assert.deepEqual(answer, { status: 'denied', reason });
-    assert.equal(booked(statements), undefined);
-  }
-});
-
-test('USG-27 an estimate adds only the identity an estimated attempt lacks', async () => {
-  const estimate = charged({ basis: 'estimated' });
-  const lacking = settled({ cost_basis: 'estimated' });
-  const added = await settle({ attempt: lacking }, estimate);
-  assert.deepEqual(added.answer, { status: 'settled', flags: [] });
-  assert.ok(holds(booked(added.statements), 'gen-1'));
-  assert.ok(!holds(booked(added.statements), '0.01'));
-  for (const ledger of [
-    { attempt: lacking, claimed: true },
-    { attempt: settled({ cost_basis: 'reported' }) },
-    { attempt: settled({ cost_basis: 'estimated', effect_id: 'gen-0' }) },
-  ]) {
-    const { statements } = await settle(ledger, estimate);
-    assert.equal(booked(statements), undefined);
-    assert.equal(writesTo(statements, 'usage_settlement').length, 0);
-  }
-});
-
-test('USG-22 contradicting identities leave the attempt with none and nothing to read', async () => {
-  const { statements } = await settle(
-    { attempt: authorized({ effect_id: 'gen-1' }) },
-    {
-      ...charged({ basis: 'estimated', effectId: null }),
-      contradictoryEffect: true,
-    },
-  );
-  assert.equal(setTo(booked(statements), 'effect_id'), null);
-  assert.equal(setTo(booked(statements), 'reconcile_after'), null);
 });
 
 test('USG-27 a reported result on an estimate adds the identity it lacks and moves no total', async () => {
@@ -329,16 +242,6 @@ test('USG-27 a reported result on an estimate adds the identity it lacks and mov
   assert.equal(writesTo(statements, 'usage_allocation').length, 0);
   assert.equal(writesTo(statements, 'usage_settlement').length, 1);
   assert.equal(writesTo(statements, 'usage_flag').length, 0);
-});
-
-test('USG-27 an unknown report about a settled attempt changes nothing', async () => {
-  const { answer, statements } = await settle(
-    { attempt: settled({ cost_basis: 'estimated' }) },
-    { kind: 'unknown', effectId: 'gen-1' },
-  );
-  assert.deepEqual(answer, { status: 'settled', flags: [] });
-  assert.equal(booked(statements), undefined);
-  assert.equal(writesTo(statements, 'usage_settlement').length, 0);
 });
 
 test('USG-27 a different reported cost is recorded, never applied, and flags only a reported attempt', async () => {

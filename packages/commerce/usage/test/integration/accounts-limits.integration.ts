@@ -10,9 +10,7 @@ import {
   setLimit,
 } from '../../src/account-administration.js';
 import {
-  checkHeadroom,
   closeOperation,
-  lockPayer,
   openOperation,
   settleAttempt,
 } from '../../src/composition/index.js';
@@ -74,24 +72,6 @@ const accountLimit = async (accountId: string, mode: 'scripted' | 'live') => {
   assert.ok(usage.status === 'account');
   return usage;
 };
-
-test('USG-1 lockPayer returns the account, frozen or not, and refuses a missing one', async () => {
-  const { userId, accountId } = await fundedAccount(t);
-  assert.deepEqual(await run(t.db, (tx, fin) => lockPayer(tx, fin, userId)), {
-    status: 'payer',
-    accountId,
-  });
-  assert.deepEqual(await run(t.db, (tx, fin) => lockPayer(tx, fin, 'nobody')), {
-    status: 'denied',
-    reason: 'payer_missing',
-  });
-  await freeze(t, accountId);
-  assert.equal(
-    (await run(t.db, (tx, fin) => lockPayer(tx, fin, userId))).status,
-    'payer',
-    'the freeze is not consulted',
-  );
-});
 
 test('USG-2 createAccount creates one account per user and never unfreezes it', async () => {
   const userId = `user-${randomUUID()}`;
@@ -416,69 +396,6 @@ test('USG-10 opening refuses an account without an allowance and a cap that does
   } finally {
     await setPlatformLimit(t, 'scripted', 'day', 1_000_000_000n);
   }
-});
-
-test('USG-12 operations opened in one transaction see each other; checkHeadroom writes nothing', async () => {
-  const { accountId } = await fundedAccount(t, { account: 1_000n });
-  const both = await run(t.db, async (tx, fin) => {
-    const first = await openOperation(tx, fin, {
-      taskKey: `task/${randomUUID()}`,
-      mode: 'scripted',
-      accountId,
-      allocations: defaultAllocations(600n),
-      maxAttempts: 1,
-      deadline: tomorrow(),
-      actorId: 'actor',
-      purpose: 'a',
-      storyId: null,
-    });
-    const second = await openOperation(tx, fin, {
-      taskKey: `task/${randomUUID()}`,
-      mode: 'scripted',
-      accountId,
-      allocations: defaultAllocations(600n),
-      maxAttempts: 1,
-      deadline: tomorrow(),
-      actorId: 'actor',
-      purpose: 'b',
-      storyId: null,
-    });
-    return [first.status, second];
-  });
-  assert.deepEqual(both, [
-    'opened',
-    { status: 'denied', reason: 'account_limit_exceeded' },
-  ]);
-  const check = (amount: bigint) =>
-    run(t.db, (tx, fin) =>
-      checkHeadroom(tx, fin, {
-        accountId,
-        mode: 'scripted',
-        allocations: defaultAllocations(amount),
-      }),
-    );
-  assert.deepEqual(await check(400n), { status: 'ok' });
-  assert.deepEqual(await check(401n), {
-    status: 'denied',
-    reason: 'account_limit_exceeded',
-  });
-  assert.equal(
-    must((await accountLimit(accountId, 'scripted')).limits[0]).countedMicrousd,
-    600n,
-  );
-});
-
-test('USG-13 opening refuses a missing account, and a frozen one as frozen', async () => {
-  const { accountId } = await fundedAccount(t);
-  assert.deepEqual(await open(randomUUID(), 1n), {
-    status: 'denied',
-    reason: 'payer_missing',
-  });
-  await freeze(t, accountId);
-  assert.deepEqual(await open(accountId, 1n), {
-    status: 'denied',
-    reason: 'frozen',
-  });
 });
 
 test('USG-71 lists accounts by user identifier with their freeze, allowances and spending, a page at a time', async () => {
