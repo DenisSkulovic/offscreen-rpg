@@ -5,7 +5,7 @@
 **Blocked:** no
 **Parent:** none
 **Target branch:** `main`
-**Branch:** `change/COST-01-settle-at-once`
+**Branch:** one for each step. Step 1's landed on `main` at `64637c9c3`; step 2's is cut from `main` when that step starts.
 **Selected by:** owner, 2026-12-22
 
 ## Outcome
@@ -171,6 +171,6 @@ Usage, Models, model-execution, Story Play, API, web, worker, the migration hist
 
 ## Progress
 
-Step 1 is built. A model call settles at once on every path (send, replay, recovery, erasure), from the supplier's stated cost or an estimate; no step reads the provider's record; a complete reply is accepted whatever it states of its cost; the span states the cost evidence; the scripted writer can omit a cost.
+Step 1 is on `main`. A model call settles at once on every path (send, replay, recovery, erasure), from the supplier's stated cost or an estimate; no step reads the provider's record; a complete reply is accepted whatever it states of its cost; the span states the cost evidence; the scripted writer can omit a cost.
 
-Remaining for the later steps: corrections of estimates (step 2); the holds that are left, namely image jobs, a call Usage flags, an unresolved tool effect (step 3); the `held` story state, its participant texts and its API and web shapes (step 4). The earlier "read longer" commits stay on `change/LATECHARGE-01-late-price` and are not landed.
+The issue stays open. Remaining, in the later steps: corrections of estimates (step 2); the holds that are left, namely image jobs, a call Usage flags, an unresolved tool effect (step 3); the `held` story state, its participant texts and its API and web shapes (step 4). The earlier "read longer" commits stay on `change/LATECHARGE-01-late-price` and are not landed.
