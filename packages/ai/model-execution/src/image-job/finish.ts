@@ -120,13 +120,10 @@ function settle(
   evidence: ImageJobEvidence,
 ): Promise<boolean> {
   return inJob(deps, row, 'the settlement', async ({ tx, fin }) => {
-    const settled = await settleImageJob(
-      usageOf(deps),
-      tx,
-      fin,
+    const settled = await settleImageJob(usageOf(deps), tx, fin, {
       attemptId,
       evidence,
-    );
+    });
     return 'status' in settled && settled.status === 'settled';
   });
 }

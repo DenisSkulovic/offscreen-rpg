@@ -143,9 +143,9 @@ async function recordAccepted(
   }
   try {
     await inJob(deps, row, 'the early report', (job) =>
-      settleImageJob(usageOf(deps), job.tx, job.fin, attemptId, {
-        kind: 'unknown',
-        requestId,
+      settleImageJob(usageOf(deps), job.tx, job.fin, {
+        attemptId,
+        evidence: { kind: 'unknown', requestId },
       }),
     );
   } catch (error) {

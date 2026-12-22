@@ -54,7 +54,10 @@ async function settleOrRelease(
     if (released.status !== 'released') {
       throw new Error(`the release was refused: ${released.status}`);
     }
-  } else if ('reason' in (await settleImageJob(usage, tx, fin, id, as))) {
+  } else if (
+    'reason' in
+    (await settleImageJob(usage, tx, fin, { attemptId: id, evidence: as }))
+  ) {
     // A report Usage refuses leaves the hold in place; the job still ends (MEX-40).
     console.error(`image job: ${row.id} ${as.kind} report was refused`);
   }
