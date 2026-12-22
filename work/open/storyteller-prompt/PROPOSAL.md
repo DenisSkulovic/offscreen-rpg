@@ -1,5 +1,7 @@
 # Per-story storyteller prompt
 
+**State:** Exploring
+
 **Type:** design proposal. **Standing:** candidate, awaiting independent allocation and design review. **Direction:** owner, 2026-12-21.
 
 ## Problem
