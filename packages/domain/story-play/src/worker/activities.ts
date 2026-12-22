@@ -1,6 +1,6 @@
 import { Context } from '@temporalio/activity';
 import { publishStep } from '../publication/publish-step.js';
-import type { PublishOutcome } from '../publication/publish-step.js';
+import type { PublishOutcome } from '../publication/publish-decision.js';
 import { readAttempt } from '../attempt/context.js';
 import {
   DEFAULT_PUBLISH_RETRY,

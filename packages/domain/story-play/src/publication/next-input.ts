@@ -5,7 +5,10 @@ import {
 } from '@offscreen/document-collections';
 import { assembleModelContext, CONTEXT_CAPS } from '@offscreen/agents/turn';
 import type { Tx } from '@offscreen/db';
-import { readCaptureForAdmission } from '@offscreen/stories';
+import {
+  readCaptureForAdmission,
+  type ConfigurationCapture,
+} from '@offscreen/stories';
 import { composeOrientation } from '@offscreen/storyteller';
 import type { Proposal } from '../schemas/proposal.js';
 import { chosenOptionText, stepContext } from '../step-context.js';
@@ -62,6 +65,44 @@ function largestOption(options: Proposal['options']): string {
  * is composed as the step composes it and judged by Agents' own context rule; the option with the
  * most bytes stands for the one the participant may choose.
  */
+export function nextStepProblems(
+  next: {
+    readonly capture: Pick<ConfigurationCapture, 'direction' | 'references'>;
+    readonly policy: NextPolicy;
+    readonly atHand: readonly {
+      readonly path: string;
+      readonly text: string;
+    }[];
+  },
+  options: Proposal['options'],
+  passage: string,
+): string[] {
+  const { userInput } = composeOrientation(
+    { instructions: '', hasSkills: false },
+    stepContext({
+      capture: next.capture,
+      policy: next.policy,
+      continuation: {
+        latestPassage: passage || ' ',
+        chosenOption: largestOption(options),
+      },
+      atHand: next.atHand,
+    }),
+  );
+  const context = assembleModelContext({
+    instructions: ' ',
+    userInput,
+  });
+  if (context.ok || context.code !== 'text-too-large') {
+    return [];
+  }
+  const size = Buffer.byteLength(userInput);
+  return [
+    `${next.atHand.length === 0 ? 'passage' : 'atHand'}: the next step would be given ${String(size)} bytes (the premise, this passage and the documents at hand) and can take ${String(CONTEXT_CAPS.inputBytes)}; keep fewer or shorter documents at hand, or shorten the passage`,
+  ];
+}
+
+/** Reads what the next step would be given and asks the rule about it. */
 export async function nextInputProblems(
   tx: Tx,
   library: {
@@ -76,8 +117,7 @@ export async function nextInputProblems(
     readonly files: ReadonlyMap<string, string>;
   },
 ): Promise<string[]> {
-  const { storyId } = library;
-  const capture = await readCaptureForAdmission(tx, storyId);
+  const capture = await readCaptureForAdmission(tx, library.storyId);
   const atHand = [];
   for (const path of new Set(proposal.atHand)) {
     const text = await textAfter(
@@ -88,27 +128,9 @@ export async function nextInputProblems(
     );
     atHand.push({ path, text });
   }
-  const { userInput } = composeOrientation(
-    { instructions: '', hasSkills: false },
-    stepContext({
-      capture,
-      policy: library.nextPolicy,
-      continuation: {
-        latestPassage: texts.passage || ' ',
-        chosenOption: largestOption(proposal.options),
-      },
-      atHand,
-    }),
+  return nextStepProblems(
+    { capture, policy: library.nextPolicy, atHand },
+    proposal.options,
+    texts.passage,
   );
-  const context = assembleModelContext({
-    instructions: ' ',
-    userInput,
-  });
-  if (context.ok || context.code !== 'text-too-large') {
-    return [];
-  }
-  const size = Buffer.byteLength(userInput);
-  return [
-    `${proposal.atHand.length === 0 ? 'passage' : 'atHand'}: the next step would be given ${String(size)} bytes (the premise, this passage and the documents at hand) and can take ${String(CONTEXT_CAPS.inputBytes)}; keep fewer or shorter documents at hand, or shorten the passage`,
-  ];
 }

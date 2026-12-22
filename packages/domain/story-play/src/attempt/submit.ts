@@ -7,10 +7,8 @@ import {
 } from '@offscreen/agents/composition';
 import type { Db } from '@offscreen/db';
 import { storyAttempt } from '../db/tables/progression.js';
-import {
-  libraryProblems,
-  unstorableText,
-} from '../publication/proposal-problems.js';
+import { libraryProblems } from '../publication/library-problems.js';
+import { unstorableText } from '../publication/proposal-problems.js';
 import type { NextPolicy } from '../publication/next-input.js';
 import { readProposalTexts } from '../publication/sealed-texts.js';
 import {
