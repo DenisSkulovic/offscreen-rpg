@@ -39,3 +39,11 @@ for (const { unit, scripts } of units) {
     },
   );
 }
+
+test('pnpm check runs the integration tests that need no started service', () => {
+  const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'));
+  assert.match(scripts.check, / test:local /);
+  assert.ok(
+    'test:local' in JSON.parse(readFileSync('turbo.json', 'utf8')).tasks,
+  );
+});

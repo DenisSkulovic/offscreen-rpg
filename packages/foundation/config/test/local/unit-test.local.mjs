@@ -62,11 +62,11 @@ const runVitest = (body, config = CONFIG, ...options) =>
   );
 const refused = (run, ...named) => {
   assert.equal(run.status, 1, run.stdout + run.stderr);
-  for (const name of named)
-    assert.match(
-      run.stderr,
-      new RegExp(`a\\.test\\.mjs > ${name}: [5-9]\\d\\d ms`),
-    );
+  for (const name of named) {
+    const line = new RegExp(`a\\.test\\.mjs > ${name}: (\\d+) ms`);
+    assert.match(run.stderr, line);
+    assert.ok(Number(line.exec(run.stderr).at(-1)) >= 500);
+  }
 };
 const accepted = (run) => {
   assert.equal(run.status, 0, run.stdout + run.stderr);
@@ -110,7 +110,7 @@ test('CFG-12 a slow import and a file of many quick cases are within the limit',
 
 test('CFG-12 what a file spends outside its cases, in hooks or on timers left running, is held to the limit', () => {
   refused(runNode(FILE_HOOKS), OUTSIDE);
-  refused(runNode("before(() => block(600)); test('x', () => {});"), 'hooks');
+  refused(runNode("before(() => block(600)); test('x', () => {});"), OUTSIDE);
   refused(
     runNode("test('leaves a timer', () => { setTimeout(() => {}, 700); });"),
     OUTSIDE,
