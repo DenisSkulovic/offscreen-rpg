@@ -17,11 +17,11 @@ import {
   PASSAGE_UNITS,
   submitInputSchema,
 } from '../schemas/proposal.js';
+import { CALL_INPUT_BYTES } from '../limits.js';
+import { withStatedBound } from '../workspace/call-bound.js';
 import { StoryErased } from '../text.js';
 import { liveFiles, normalize } from '../workspace/files.js';
 import type { AttemptContext } from './context.js';
-
-const MAX_SUBMIT_BYTES = 256 * 1024;
 
 type Proposal = Extract<
   ReturnType<typeof checkProposal>,
@@ -66,7 +66,7 @@ async function problemsOf(
   const texts = await readProposalTexts(db, step, proposal);
   return [
     ...passageProblems(texts.passage),
-    ...(await libraryProblems(db, context, proposal, texts.files)),
+    ...(await libraryProblems(db, context, proposal, texts)),
   ];
 }
 
@@ -122,7 +122,7 @@ export function submitBinding(
   db: Db,
   context: AttemptContext,
 ): LocalToolBinding {
-  return bindLocalTool(
+  const submit = bindLocalTool(
     {
       name: 'submit',
       description:
@@ -130,7 +130,7 @@ export function submitBinding(
       kind: 'write',
       inputSchema: submitInputSchema,
       outputSchema: z.strictObject({ sealed: z.literal(true) }),
-      maxInputBytes: MAX_SUBMIT_BYTES,
+      maxInputBytes: CALL_INPUT_BYTES,
     },
     // SP-57: the seal is the effect; a refusal is known to have none, so the call is never unknown.
     async (input, _signal, observe) => {
@@ -164,4 +164,5 @@ export function submitBinding(
       return { sealed: true } as const;
     },
   );
+  return withStatedBound(submit);
 }

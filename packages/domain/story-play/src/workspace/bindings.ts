@@ -8,6 +8,8 @@ import {
   type LocalToolBinding,
 } from '@offscreen/agents/composition';
 import type { Db } from '@offscreen/db';
+import { CALL_INPUT_BYTES } from '../limits.js';
+import { withStatedBound } from './call-bound.js';
 import { workspaceFilesystem, workspaceRefusalOf } from './filesystem.js';
 import { passageReadBinding } from './passage-tool.js';
 import {
@@ -108,11 +110,19 @@ export async function workspaceBindings(
     readTracker: new AttemptReadTracker(),
     refusalOf: workspaceRefusalOf,
     resolveWorkspace: workspaceFor,
+    tools: {
+      write_file: { maxInputBytes: CALL_INPUT_BYTES },
+      edit_file: { maxInputBytes: CALL_INPUT_BYTES },
+    },
   });
   return [
     ...libraryToolBindings({ db, ...libraries }),
     passageReadBinding({ db, storyId }),
-    ...files,
+    ...files.map((binding) =>
+      binding.name === 'write_file' || binding.name === 'edit_file'
+        ? withStatedBound(binding)
+        : binding,
+    ),
     ...(base.skills === undefined ? [] : skillToolBindings(base)),
   ];
 }

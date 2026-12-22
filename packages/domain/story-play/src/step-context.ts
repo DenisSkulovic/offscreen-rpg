@@ -1,6 +1,7 @@
 import type { StepContext } from '@offscreen/storyteller';
 import type { ConfigurationCapture } from '@offscreen/stories';
 import type { StepPolicy } from './commands/shared.js';
+import { CALLS_PER_STEP } from './limits.js';
 
 /** What a continuation step starts from: the latest passage and the option the reader chose. */
 export interface ContinuationInput {
@@ -31,6 +32,7 @@ export function stepContext(input: {
       steps: policy.steps,
       toolCalls: policy.toolCalls,
       tokens: policy.tokens,
+      callsPerStep: CALLS_PER_STEP,
     },
   };
 }

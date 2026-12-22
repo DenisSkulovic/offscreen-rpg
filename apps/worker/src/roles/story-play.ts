@@ -35,7 +35,7 @@ const EXCHANGE = {
 const STREAM_CAPS = {
   events: 200_000,
   textUnits: 1024 * 1024,
-  metadataBytes: 512 * 1024,
+  metadataBytes: 2 * 1024 * 1024,
   rawBytes: EXCHANGE.maxResponseBytes,
 };
 const SEND_PATH = '/chat/completions';

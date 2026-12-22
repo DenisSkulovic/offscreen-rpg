@@ -14,6 +14,7 @@ interface StoredOutcome {
   kind: 'ok' | 'recoverable';
   output: Extract<ToolOutcome, { kind: 'ok' }>['output'];
   code: string;
+  detail?: string;
 }
 
 const isStoredOutcome = (value: unknown): value is StoredOutcome =>
@@ -33,25 +34,36 @@ export async function answerOf(
   if (row.state === 'unknown') {
     return { kind: 'unknown', recoveryRef: row.effectKey };
   }
+  const kept = await storedOutcome(db, storyId, row.resultTextId);
+  // SP-57: a refused write is recorded as not invoked, and its refusal is what was answered.
+  if (kept?.kind === 'recoverable') {
+    const { code, detail } = kept;
+    return {
+      kind: 'recoverable',
+      code,
+      ...(detail === undefined ? {} : { detail }),
+    };
+  }
   if (row.state === 'not_invoked') {
     return { kind: 'cancelled', effect: 'none' };
   }
-  if (row.resultTextId === null) {
-    return SYNTHESIZED;
+  return kept === undefined ? SYNTHESIZED : { kind: 'ok', output: kept.output };
+}
+
+async function storedOutcome(
+  db: Db,
+  storyId: string,
+  textId: string | null,
+): Promise<StoredOutcome | undefined> {
+  if (textId === null) {
+    return undefined;
   }
-  const stored = (await readTexts(db, storyId, [row.resultTextId])).get(
-    row.resultTextId,
-  );
+  const stored = (await readTexts(db, storyId, [textId])).get(textId);
   if (stored?.state !== 'present') {
-    return SYNTHESIZED;
+    return undefined;
   }
   const kept: unknown = JSON.parse(stored.text);
-  if (!isStoredOutcome(kept)) {
-    return SYNTHESIZED;
-  }
-  return kept.kind === 'ok'
-    ? { kind: 'ok', output: kept.output }
-    : { kind: 'recoverable', code: kept.code };
+  return isStoredOutcome(kept) ? kept : undefined;
 }
 
 /**
