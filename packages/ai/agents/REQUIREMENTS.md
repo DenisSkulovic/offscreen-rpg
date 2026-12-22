@@ -28,7 +28,8 @@ Let a domain package give a model a bounded task: alternate model steps with cal
 
 **Proposal batches.** A batch is admitted whole or not at all, before any call in it runs.
 
-- **AGT-10** If a batch is empty, has more calls than the per-step limit, or has a call with a missing, empty or over-long call id, a non-string tool name, or an input that is not JSON or is over the per-call input limit, the turn ends with `invalid-proposal` and no call of the batch runs.
+- **AGT-10** If a batch is empty, or has a call with a missing, empty or over-long call id, a non-string tool name, or an input that is not JSON or is over the per-call input limit, the turn ends with `invalid-proposal` and no call of the batch runs.
+- **AGT-74** A batch with more calls than the per-step limit, otherwise admissible, runs none of them: each gets a recoverable result `too-many-calls` whose detail names the limit and the count, no tool attempt is reserved, and the turn continues.
 - **AGT-11** If a call id repeats one already proposed in the task or in the same batch, the turn ends with `duplicate-conflict` and no call of the batch runs.
 - **AGT-12** If the batch would take the task past its tool-attempt limit (under a tool terminal, outside the final phase: past the limit less the reserved submissions), the turn ends with `tool-limit` and no call of the batch runs.
 - **AGT-13** An admitted batch reserves one attempt per call before its first call runs. Reserved attempts are never refunded.
@@ -55,7 +56,8 @@ Let a domain package give a model a bounded task: alternate model steps with cal
 
 - **AGT-26** Under the text terminal, an answer with non-empty text completes the turn with `ok` and the text.
 - **AGT-27** Under the object terminal, an object answer in the final step completes the turn with `ok` and the object. A text answer in an earlier step joins the context and makes the next step final.
-- **AGT-28** Under a tool terminal, an `ok` outcome of the submission tool, called alone in its batch, completes the turn with `ok` and the tool's output; nothing more is generated or called. A text answer outside the final phase joins the context and makes the next step final.
+- **AGT-28** Under a tool terminal, an `ok` outcome of the submission tool, called alone in its batch, completes the turn with `ok` and the tool's output; nothing more is generated or called. A text answer outside the final phase joins the context and makes the next step final, except under AGT-75.
+- **AGT-75** Under a tool terminal the admitted limit `textReminders` (none when absent) lets that many text answers outside the final phase each be followed by a user message saying that every reply must call a tool and naming the submission tool; the next step is then an ordinary one, within the same limits.
 - **AGT-29** Under a tool terminal, a batch that calls the submission tool beside other calls runs none of them: each call gets the `recoverable` result `submission-not-alone`, and the task continues.
 - **AGT-30** Any other answer (empty text, text in the final step of an object or tool terminal, an object outside the final step of the object terminal, both text and object, or neither) ends the turn with `invalid-answer`. A proposal in the final step of a text or object terminal ends it with `invalid-proposal`.
 - **AGT-31** A step is final when it is the last step the limits allow, the task's ordinary tool attempts are spent, the time left is within the final time reserve, or the ordinary token allowances are spent (AGT-36). Its instructions end with an instruction to finish from the known work. Under a tool terminal the final phase has one step per reserved submission attempt (1 to 3); if it ends without an accepted submission, the turn ends with `step-limit`.
