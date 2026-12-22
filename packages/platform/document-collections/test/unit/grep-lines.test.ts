@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { test } from 'node:test';
-import { LocalFilesystem, Workspace } from '@mastra/core/workspace';
+import { Workspace, type WorkspaceFilesystem } from '@mastra/core/workspace';
 import { must } from '../fixtures/must.js';
 import { mastraGrepTool } from '../fixtures/search.js';
 import { extractLines } from '../../src/search/lines.js';
@@ -21,41 +18,65 @@ interface Seen {
   context: Map<number, string>;
 }
 
-/** Run Mastra's real grep tool on the local filesystem and parse its output. */
+/** Mastra's view of a workspace that holds the one file `/a.txt`, in memory. */
+function oneFile(body: string): WorkspaceFilesystem {
+  const unused = () => Promise.reject(new Error('not used by grep'));
+  const at = new Date(0);
+  return {
+    id: 'memory',
+    name: 'memory',
+    provider: 'memory',
+    status: 'ready',
+    readOnly: true,
+    readFile: () => Promise.resolve(body),
+    readdir: () => Promise.resolve([{ name: 'a.txt', type: 'file' }]),
+    exists: () => Promise.resolve(true),
+    stat: (path) =>
+      Promise.resolve({
+        name: path,
+        path,
+        type: path.endsWith('.txt') ? 'file' : 'directory',
+        size: body.length,
+        createdAt: at,
+        modifiedAt: at,
+      }),
+    writeFile: unused,
+    appendFile: unused,
+    deleteFile: unused,
+    copyFile: unused,
+    moveFile: unused,
+    mkdir: unused,
+    rmdir: unused,
+  };
+}
+
+/** Run Mastra's real grep tool on one file and parse its output. */
 async function mastraGrep(
   body: string,
   pattern: string,
   caseSensitive: boolean,
   contextLines: number,
 ): Promise<Seen> {
-  const dir = await mkdtemp(path.join(tmpdir(), 'grep-lines-'));
-  try {
-    await writeFile(path.join(dir, 'a.txt'), body);
-    const workspace = new Workspace({
-      filesystem: new LocalFilesystem({ basePath: dir }),
-    });
-    const grep = await mastraGrepTool(workspace);
-    const out = await grep(
-      { pattern, contextLines, caseSensitive },
-      { workspace },
-    );
-    const seen: Seen = { matches: new Map(), context: new Map() };
-    for (const row of out.split('\n').slice(2)) {
-      const m = /^\.\/a\.txt:(\d+):(\d+): (.*)$/s.exec(row);
-      const c = /^\.\/a\.txt:(\d+)- (.*)$/s.exec(row);
-      if (m) {
-        seen.matches.set(Number(m[1]), {
-          column: Number(m[2]) - 1,
-          text: must(m[3]),
-        });
-      } else if (c) {
-        seen.context.set(Number(c[1]), must(c[2]));
-      }
+  const workspace = new Workspace({ filesystem: oneFile(body) });
+  const grep = await mastraGrepTool(workspace);
+  const out = await grep(
+    { pattern, contextLines, caseSensitive },
+    { workspace },
+  );
+  const seen: Seen = { matches: new Map(), context: new Map() };
+  for (const row of out.split('\n').slice(2)) {
+    const m = /^(?:\.\/)?a\.txt:(\d+):(\d+): (.*)$/s.exec(row);
+    const c = /^(?:\.\/)?a\.txt:(\d+)- (.*)$/s.exec(row);
+    if (m) {
+      seen.matches.set(Number(m[1]), {
+        column: Number(m[2]) - 1,
+        text: must(m[3]),
+      });
+    } else if (c) {
+      seen.context.set(Number(c[1]), must(c[2]));
     }
-    return seen;
-  } finally {
-    await rm(dir, { recursive: true, force: true });
   }
+  return seen;
 }
 
 for (const [b, body] of CORPUS.entries()) {
