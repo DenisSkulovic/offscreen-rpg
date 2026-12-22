@@ -458,7 +458,7 @@ describe('the send', () => {
           const kind = input.outcome.kind;
           early += kind === 'unknown' ? 1 : 0;
           if (kind === 'unknown') {
-            await new Promise((resolve) => setTimeout(resolve, 10));
+            await new Promise((resolve) => setImmediate(resolve));
           }
           order.push(kind);
           return { status: 'settled', flags: [] };
