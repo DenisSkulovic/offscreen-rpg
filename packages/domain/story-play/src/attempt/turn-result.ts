@@ -38,3 +38,24 @@ const RESULTS: Readonly<Record<TurnCode, TurnResult>> = {
 };
 
 export const resultOf = (code: TurnCode): TurnResult => RESULTS[code];
+
+/**
+ * SP-46: the work ran out (a limit, or a final step that did not submit, AGT-9); that is an invalid
+ * proposal only when the last submission was refused.
+ */
+export function withRunOut(
+  result: TurnResult,
+  turnCode: TurnCode,
+  submissionRefused: boolean,
+): TurnResult {
+  const ranOut =
+    result.kind === 'failed' &&
+    (result.reason === 'work_limit' || turnCode === 'invalid-proposal');
+  if (!ranOut) {
+    return result;
+  }
+  return {
+    kind: 'failed',
+    reason: submissionRefused ? 'invalid_proposal' : 'work_limit',
+  };
+}

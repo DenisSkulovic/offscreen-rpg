@@ -13,7 +13,7 @@ import type { AttemptDeps } from './deps.js';
 import { stepGenerator } from './model-step.js';
 import { submitBinding } from './submit.js';
 import { turnLimits } from './turn-limits.js';
-import { resultOf, type TurnResult } from './turn-result.js';
+import { resultOf, withRunOut, type TurnResult } from './turn-result.js';
 
 const TOOL_VERSION = '1.0.0';
 
@@ -100,27 +100,6 @@ function refusalPort(
 async function cancelledAtStart(cancel: ReturnType<typeof cancellation>) {
   await cancel.refresh();
   return cancel.isCancelled();
-}
-
-/**
- * SP-46: the work ran out (a limit, or a final step that did not submit, AGT-9); that is an invalid
- * proposal only when the last submission was refused.
- */
-function withRunOut(
-  result: TurnResult,
-  turnCode: string,
-  submissionRefused: boolean,
-): TurnResult {
-  const ranOut =
-    result.kind === 'failed' &&
-    (result.reason === 'work_limit' || turnCode === 'invalid-proposal');
-  if (!ranOut) {
-    return result;
-  }
-  return {
-    kind: 'failed',
-    reason: submissionRefused ? 'invalid_proposal' : 'work_limit',
-  };
 }
 
 /** The Storyteller's tools for this step, composed with the mode's work limits. */
