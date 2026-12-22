@@ -130,6 +130,18 @@ describe('Now', () => {
     expect(await screen.findByText(/allowance cannot pay/)).toBeInTheDocument();
   });
 
+  it('SPW-49 says writing is paused', async () => {
+    setup();
+    choiceHandler(() => problem(503, 'writing_paused'));
+    renderNow();
+    await choose();
+    expect(
+      await screen.findByText(
+        'Writing is paused for now. Nothing was started.',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('SPW-13 SPW-12 keeps the record after a lost response and reads the story once', async () => {
     let reads = 0;
     setup(() => {
