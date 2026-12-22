@@ -1433,6 +1433,9 @@ function fakeDatabase({ roleExists = false, userId = ADMIN_USER, fail } = {}) {
     },
     findUserIdByEmail: async () => userId,
     adminRoleExists: async () => database.roleExists,
+    async applyAdminGrants() {
+      database.calls.push('grants');
+    },
     async createAdminRole(password) {
       database.calls.push('create');
       database.passwords.push(password);
