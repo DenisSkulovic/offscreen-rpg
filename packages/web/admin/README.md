@@ -1,6 +1,6 @@
 # @offscreen/admin-web
 
-Screens of Offscreen Control, the local development administration area at `/control`: the account list, an account page with its summary and Usage figures, and the allowance form.
+Screens of Offscreen Control, the local development administration area at `/control`: the account list, the Usage account list and the platform's freeze, and an account page with its summary, Usage figures, freeze and allowance form.
 
 **Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).** This page maps the source and its known gaps.
 
@@ -9,7 +9,7 @@ Screens of Offscreen Control, the local development administration area at `/con
 | Path | What it does |
 | --- | --- |
 | `src/server/index.ts` | `loadAdminEntry`: the server-side admission check every Control page makes, one attempt |
-| `src/queries.ts` | Read options (on request only: no retry, no refetch, nothing kept), the allowance request, and Admin's definite "not saved" refusals |
+| `src/queries.ts` | Read options (on request only: no retry, no refetch, nothing kept), the allowance and freeze requests, and Admin's definite "not saved" refusals |
 | `src/money.ts` | Exact USD ↔ microdollar text |
 | `src/components/usage-view.tsx` | The account, and per mode its limits (any number, with scope, window, period end and amounts) and its spending by scope a page at a time |
 | `src/components/allowance-form.tsx` | One account's change in flight: the mode choice, the frozen command and its retry, the draft reset on a new limit version, and the leave warning |

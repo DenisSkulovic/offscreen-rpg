@@ -11,9 +11,10 @@ The Storyteller's work costs real money. Every provider charge must stay within 
 **Who pays.** Constrained by [who pays and how much](../product/policies/charges-and-spending.md#who-pays-and-how-much).
 
 - Spending belongs to an account. An account's allowance and limit are shared across all its stories and other eligible activities. A story attributes expense and names the authorized resource; it is never a budget.
-- The server resolves the payer as the actor's single payer account. None, several or a disabled one refuses.
+- The server resolves the payer as the actor's single payer account. None or several refuses.
 - Nothing the Storyteller writes, no prompt, model output, tool result, profile, Story Prompt, setting or client field selects the payer, the amount or the limit, or widens what may be spent ([only accounts decide spending](../product/policies/charges-and-spending.md#invariants)).
 - The account's allowance is what permits spending: without one nothing is admitted. A platform ceiling is optional; one that is set applies to every admission independently of any account's allowance. Either may be limited as a whole and per kind of usage, supplier or model.
+- A frozen account, or a frozen platform, admits, reserves and authorizes nothing; a send authorized before the freeze may still be made and is settled ([USG-69](../../packages/commerce/usage/REQUIREMENTS.md#required-behavior)).
 - Scripted and live spending have separate limits. Neither reads, consumes or stands in for the other, and scripted spending never spends real money ([reading spending](../product/experience/operator-accounts-and-spending.md#reading-spending)).
 
 **Admission.**
@@ -43,7 +44,7 @@ The Storyteller's work costs real money. Every provider charge must stay within 
 - Recovery of uncertain expense is explicit, protected and based on evidence. It never resends, delivers a result, debits money or resets a limit. Correcting a supplier invoice needs a separately approved adjustment; there are no refunds.
 - A financial flag restricts only its own attempt; no other attempt, operation, account or mode is refused because of it ([USG-30](../../packages/commerce/usage/REQUIREMENTS.md#required-behavior)). Independent tasks spend concurrently in either mode, within their limits.
 - A refusal of funded work, for an allowance or a limit, is typed, is never a reason to resend, and never promises an automatic resumption.
-- Live spending is possible exactly when the deployment has a live route and the paying account has live allowance left; no other approval, activation or feature permits or refuses it. Automated tests and CI never call a paid provider, and a test result is not a price, a charge or a receipt.
+- Live spending is possible exactly when the deployment has a live route the paying account has live allowance left and neither it nor the platform is frozen; no other approval, activation or feature permits or refuses it. Automated tests and CI never call a paid provider, and a test result is not a price, a charge or a receipt.
 
 **Customer payments.** Constrained by [membership and payments](../product/policies/membership-and-payments.md). [Billing](../../packages/commerce/billing/REQUIREMENTS.md) owns them.
 

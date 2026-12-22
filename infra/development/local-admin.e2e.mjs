@@ -329,7 +329,7 @@ async function withUsage(body) {
   }
 }
 
-/** A signed-up user with a session, their enabled Usage account and the scripted platform limits. */
+/** A signed-up user with a session, their Usage account and the scripted platform limits. */
 async function createUserAndUsageAccount() {
   userId = await createUser(EMAIL, NAME);
   const session = await signIn(userId);
@@ -342,12 +342,6 @@ async function createUserAndUsageAccount() {
       admin.createAccount(tx, fin, userId),
     );
     assert.equal(account.status, 'account');
-    await run((tx, fin) =>
-      admin.setAccountEnabled(tx, fin, {
-        accountId: account.accountId,
-        enabled: true,
-      }),
-    );
     for (const window of ['lifetime', 'day']) {
       const set = await run((tx, fin) =>
         admin.setLimit(tx, fin, {
@@ -477,9 +471,9 @@ test('an allowance login with an extra or missing grant is refused', () => {
       /parameter privilege/,
     ],
     [
-      'revoke select (enabled) on usage_account from game_admin_allowance',
-      'grant select (enabled) on usage_account to game_admin_allowance',
-      /missing: \[column public\.usage_account\.enabled SELECT\]/,
+      'revoke select (created_at) on usage_account from game_admin_allowance',
+      'grant select (created_at) on usage_account to game_admin_allowance',
+      /missing: \[column public\.usage_account\.created_at SELECT\]/,
     ],
   ]) {
     asSuperuser(change);
@@ -935,20 +929,22 @@ async function openControl(browser) {
   return { page, session };
 }
 
-test('the browser tells disabled, held, over-spent and missing apart', async () => {
+test('the browser tells frozen, held, over-spent and missing apart', async () => {
   const { accountId } = await usage();
   const accountPage = `${apiEnv.APP_ORIGIN}/control/${userId}`;
   await addSettledAndUnresolvedSpend(accountId);
-  asSuperuser(
-    `update usage_account set enabled = false where id = '${accountId}'`,
-  );
   const { chromium } = load('apps/web')('@playwright/test');
   const browser = await chromium.launch();
   try {
     const { page } = await openControl(browser);
     await page.goto(accountPage);
     const shows = (text) => page.getByText(text).first().waitFor();
-    await shows('The account is disabled. Setting a limit does not enable it.');
+    await page.getByRole('button', { name: 'Freeze spending' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Reason').fill('e2e');
+    await dialog.getByRole('button', { name: 'Freeze' }).click();
+    await shows(/Saved to this account’s freeze as version 1/);
+    await shows('This account is frozen.');
     // Neither operation is closed, so each still holds its whole cap (USG-10, USG-33):
     // $0.20 settled at $0.15 holds its $0.05 remainder, the unresolved one its $0.25.
     await shows(/all spending: settled \$0\.15, held \$0\.30/);
@@ -964,7 +960,7 @@ test('the browser tells disabled, held, over-spent and missing apart', async () 
     await save.click();
     await shows(/Saved to the scripted mode as version/);
     const after = await usage();
-    assert.equal(after.enabled, false);
+    assert.equal(after.accountFreeze.frozen, true);
     assert.equal(accountLimit(after).limitMicrousd, '100000');
     assert.equal(accountLimit(after).countedMicrousd, '450000');
     assert.equal(accountLimit(after).heldMicrousd, '300000');
@@ -999,13 +995,14 @@ test('the browser tells disabled, held, over-spent and missing apart', async () 
     );
     await page.reload();
     await shows('This user has no Usage account.');
-    assert.equal(await form.count(), 0);
+    // The form stays: its change would create the account (ADW-8).
+    assert.equal(await form.count(), 1);
     const missing = await call(
       `/accounts/${userId}/usage/spending?mode=scripted&after=${encodeURIComponent(JSON.stringify(scope))}`,
     );
     assert.equal(missing.body.status, 'missingAccount');
     asSuperuser(
-      `update usage_account set user_id = '${userId}', enabled = true where id = '${accountId}'`,
+      `update usage_account set user_id = '${userId}' where id = '${accountId}'`,
     );
 
     // The ordinary API behind the same web server: the pages hold nothing private.

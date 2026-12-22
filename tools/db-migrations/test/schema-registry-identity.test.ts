@@ -76,6 +76,7 @@ const USAGE_TERMINAL_TABLES = [
   'public.usage_allocation',
   'public.usage_attempt',
   'public.usage_flag',
+  'public.usage_freeze_change',
   'public.usage_limit',
   'public.usage_limit_change',
   'public.usage_limit_window',

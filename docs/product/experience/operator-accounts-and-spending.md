@@ -1,16 +1,17 @@
 # Operator accounts and spending
 
-**Type:** experience specification. **Owns:** the operator surface for finding a participant's account, reading its allowance and spending, setting its spending limit, and changing its features. **Does not own:** the spending promises made to participants ([charges and spending](../policies/charges-and-spending.md)), or [operator authority](../policies/operator-authority.md).
+**Type:** experience specification. **Owns:** the operator surface for finding a participant's account, reading its allowance and spending, setting its spending limit, freezing spending, and changing its features. **Does not own:** the spending promises made to participants ([charges and spending](../policies/charges-and-spending.md)), or [operator authority](../policies/operator-authority.md).
 
 ## Purpose
 
-An operator must be able to answer "why can't this participant continue?" and control how much a participant's stories may spend.
+An operator must be able to answer "why can't this participant continue?" and control how much a participant's stories may spend, including stopping it at once.
 
 ## Required behavior
 
 ### Finding an account
 
 - An operator finds exactly the accounts their grant covers, and no others. Accounts outside the grant do not appear, not even as a count.
+- An operator whose grant covers every account's spending also sees the list of accounts that spend or may spend, each with whether it is frozen and what it may and did spend. The list names accounts by reference only, with no name or address.
 
 ### Reading spending
 
@@ -21,10 +22,16 @@ An operator must be able to answer "why can't this participant continue?" and co
 
 ### Setting the limit
 
-- An operator can set an account's spending limit, as a recorded change with its reason.
+- An operator can set an account's spending limit, as a recorded change with its reason. A user who has never had an allowance can be given one the same way.
 - A first limit on an account that has already spent counts that spending in its current period from the moment it is set; nothing has to be prepared first. A recurring period that has not started yet has spent nothing.
 - A limit that is removed and set again keeps its current period: removing and re-setting never gives an account a fresh allowance early. Spending made while it was removed is not counted under it.
 - A change shows its outcome as it actually is: saved, refused or unknown.
+
+### Freezing spending
+
+- An operator can freeze and unfreeze spending for one account and for the whole platform, each as a recorded change with its operator, time and reason. It takes one action and an ordinary confirmation with the reason, nothing more.
+- While frozen, no new paid work starts and a running step stops at its next provider call. A call already authorized may still be sent; it finishes and is counted.
+- The operator sees whether the account and the platform are frozen, and the last change of each.
 
 ### Features
 
@@ -36,6 +43,7 @@ An operator must be able to answer "why can't this participant continue?" and co
 - **Only the targeted account changes.** Setting one account's limit never changes another's.
 - **Features and money stay apart.** Granting or revoking a feature never changes a spending limit or spending, and setting a spending limit never grants a feature.
 - **Limits never rewrite spending.** Changing a limit never alters what was already spent or recorded.
+- **A freeze changes nothing else.** Freezing and unfreezing alter no limit, no spending and no feature; after an unfreeze the account spends within the same allowance.
 
 ## Not required
 

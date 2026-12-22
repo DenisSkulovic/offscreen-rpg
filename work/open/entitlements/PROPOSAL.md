@@ -2,7 +2,7 @@
 
 **State:** Baselined
 
-**Type:** product-level requirements proposal. **Standing:** decided 2026-12-10 by the tech lead under the owner's delegation ("refer to industry standards and make your own judgement"), against `main` f9f7541ab. Written into the product policy [access and entitlements](../../../docs/product/policies/access-and-entitlements.md) and the [Entitlements requirements](../../../packages/commerce/entitlements/CONTRACT.md) (ENT-REQ-02), and built there. Next: Story Play and Admin consume it, then `enabled` leaves Usage.
+**Type:** product-level requirements proposal. **Standing:** decided 2026-12-10 by the tech lead under the owner's delegation ("refer to industry standards and make your own judgement"), against `main` f9f7541ab. Written into the product policy [access and entitlements](../../../docs/product/policies/access-and-entitlements.md) and the [Entitlements requirements](../../../packages/commerce/entitlements/CONTRACT.md) (ENT-REQ-02), and built there. Next: Story Play and Admin consume it. `usage_account.enabled` already left Usage (FREEZE-01): stopping an account's spending is now an operator's freeze.
 
 ## Problem
 
@@ -10,7 +10,7 @@ Storyhand needs one place that answers _"is this account entitled to use this, r
 
 - `@offscreen/entitlements` holds a pure evaluator (`resolveEligibility`) that owns no data and expects a grant that nothing can create. It has no consumer ([risks and debt](../../../docs/architecture/risks-and-debt.md)).
 - The permission facts that do exist live in the money ledger, Usage:
-  - `usage_account.enabled` is an on/off switch for the whole account; a disabled account refuses with `payer_disabled` ([USG-1, USG-13, USG-20](../../../packages/commerce/usage/REQUIREMENTS.md)).
+  - An operator's freeze stops an account's or everyone's spending ([USG-69](../../../packages/commerce/usage/REQUIREMENTS.md)); it is not a feature grant.
   - Whether an account may write with real models is expressed as _whether it has a `live` lifetime limit_: without one, opening refuses with `limit_missing` (USG-10). Permission is encoded as money configuration, which the system rules forbid: an allowance never establishes capability permission ([identity and access](../../../docs/system/identity-and-access.md#authorization), [financial integrity](../../../docs/system/financial-integrity.md)).
 - There is no operator restriction (the [admin stakeholders](../../../docs/product/foundations/stakeholders.md#operator) need to "tell apart an account restriction" from an exhausted allowance), and no non-money usage limit.
 
@@ -52,7 +52,7 @@ _Changed from the draft:_ the draft's three-state account standing (active, rest
 - Writing with real models requires the account to hold _live writing_. It is not held by default: an operator grants it. This is the usual arrangement for a product in closed access whose model costs the platform pays, and it keeps today's fail-closed behavior (Usage accounts are created disabled).
 - Scripted test play spends no real money and is not gated by an entitlement; Usage's scripted limits bound it.
 - The spending limit stays Usage's. Holding live writing never sets a limit, and a limit never grants live writing.
-- `usage_account.enabled` and `payer_disabled` leave Usage: Usage answers only whether the account can pay.
+- Usage answers only whether the account can pay: its allowance and limits, and no freeze.
 - Revisit the default when participants can pay or a free allowance becomes a product policy.
 
 ### D3. No metered feature — owner decision 2026-12-19
@@ -80,9 +80,9 @@ _Changed from the draft:_ the draft's three-state account standing (active, rest
 | `docs/product/policies/`                      | New _Access and entitlements_ policy page; edits to [accounts and spending](../../../docs/product/experience/operator-accounts-and-spending.md) and the [reading and choosing states](../../../docs/product/experience/reading-and-choosing.md#states)                                                                  |
 | `docs/system/identity-and-access.md`          | Names Entitlements as the owner of feature permission                                                                                                                                                                                                                                                                   |
 | `packages/commerce/entitlements`              | Rewritten: owns the catalog, grants, revocations and their change record (tables via migrations); one check called inside the consumer's transaction; operator writes. The pure evaluator and its tests are replaced: no consumer can supply its grants, and its model (grants carried in each request) is not this one |
-| `packages/commerce/usage`                     | Requirements change: `enabled` and `payer_disabled` removed from USG-1, USG-2, USG-13 and USG-20                                                                                                                                                                                                                        |
+| `packages/commerce/usage`                     | No change: FREEZE-01 removed `enabled` and `payer_disabled`                                                                                                                                                                                                                                                             |
 | `packages/domain/story-play`                  | Step admission checks live writing beside Usage's headroom                                                                                                                                                                                                                                                              |
 | `packages/domain/admin`, `packages/web/admin` | Operators see and change an account's features, with reasons                                                                                                                                                                                                                                                            |
-| Provisioning and fixtures                     | Wherever accounts are enabled today, live writing is granted instead                                                                                                                                                                                                                                                    |
+| Provisioning and fixtures                     | Wherever accounts are provisioned today, live writing is also granted                                                                                                                                                                                                                                                   |
 
-Order: product pages → Entitlements requirement set and failing specification tests → Usage requirements change → build Entitlements → Story Play and Admin consume it → remove `enabled` from Usage. Entitlements goes first among the open Usage, Story Play and Admin requirement issues, because they link to it.
+Order: product pages → Entitlements requirement set and failing specification tests → Usage requirements change → build Entitlements → Story Play and Admin consume it. Entitlements goes first among the open Usage, Story Play and Admin requirement issues, because they link to it.

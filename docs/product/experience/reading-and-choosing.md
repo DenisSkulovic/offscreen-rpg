@@ -45,6 +45,7 @@ These stay distinct, each with its own wording:
 | Taking longer than expected | Writing is still under way past the usual time. It is not presented as failure or success.                                                                                                                                              |
 | Charge uncertain            | Whether the step was charged is not yet known. The participant is never charged twice for finding out.                                                                                                                                  |
 | Allowance used up           | The participant's allowance, shared across all their stories, cannot pay for the next passage. The choice is not shown as accepted; a one-time allowance is never presented as one that renews ([charges and spending](../policies/charges-and-spending.md)). |
+| Writing paused              | Writing is paused for now. The story is unchanged and the participant can try the same choice again later. It says nothing about money. |
 | Offline                     | The connection is lost. It is not a new outcome in the story.                                                                                                                                                                           |
 | Ended                       | The story has concluded with its last passage. Nothing can be chosen or read on, and the screen says the story has ended; history and the archive stay open. |
 | Out of date                 | The options shown belong to a passage the story has already moved past. Choosing one does nothing; the participant is shown the current passage.                                                                                        |
@@ -60,7 +61,7 @@ These stay distinct, each with its own wording:
 
 ### Illustrations
 
-- A participant who can steer the story may ask for an illustration of any published passage. The request is refused for the same reasons a step is (allowance used up, writing not available); it does not count as one of the day's steps.
+- A participant who can steer the story may ask for an illustration of any published passage. The request is refused for the same reasons a step is (allowance used up, writing paused, writing not available); it does not count as one of the day's steps.
 - A passage has at most one illustration. Asking again while one is pending or shown shows that one; asking again is offered only after the earlier request failed.
 - While an illustration is being made, the passage shows a quiet **Illustration pending** state; when it fails, a quiet **Illustration unavailable** state with the option to ask again. Neither replaces, moves or covers the passage text or the options, and neither is announced as a story event.
 - The participant's allowance bears what an illustration cost, shown or failed ([charges and spending](../policies/charges-and-spending.md#invariants)).

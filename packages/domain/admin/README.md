@@ -18,11 +18,13 @@ Local-development administration: which staff member may see or change which acc
 | --- | --- |
 | `src/authorization.ts` | Exact grants, the fresh session and grant check, the target check and its concealed denial |
 | `src/accounts.ts` | Account list and account summary |
+| `src/freeze.ts` | Freezing and unfreezing an account or the platform, the platform's freeze read and the Usage account list |
+| `src/change.ts` | What a limit and a freeze change share: admission, the grant checks around Usage's write, audit and outcomes |
 | `src/usage-reads.ts` | The Usage read of both modes and later pages of spending, with the database-clock grant check before and after |
-| `src/allowance.ts` | The allowance change: admission and the account check before Usage, Usage's `setLimit` inside its transaction between two database-clock grant checks, and the receipt or refusal; after Usage is called nothing unexpected is answered as "not saved" |
+| `src/allowance.ts` | The allowance change: the account check, the account a first allowance creates and Usage's `setLimit`; after Usage is called nothing unexpected is answered as "not saved" |
 | `src/operations.ts` | The public operations, the four-request limit and shutdown |
 | `src/failures.ts` | Names the step and error code of an unexpected failure; a failing reporter changes no answer |
-| `src/local-profile.ts` | The private `.env.admin` file and its four grants |
+| `src/local-profile.ts` | The private `.env.admin` file and its grants |
 | `src/schemas.ts` | The shapes shared with the API and the browser |
 | `src/db/tables.ts` | The `admin.access_audit` table |
 | `src/db/queries.ts` | The audit insert, the database-clock expiry check and the transaction bound |
