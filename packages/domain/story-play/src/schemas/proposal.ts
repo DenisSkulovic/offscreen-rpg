@@ -25,7 +25,7 @@ const NEXT_INPUT = `The premise, this passage and the documents at hand together
 
 /** SP-229: what `submit` tells the model about each part of a proposal. */
 const ABOUT = {
-  passage: `The passage the participant reads, in Markdown, at most ${String(PASSAGE_UNITS)} characters: either its text, or the workspace file that holds it. ${NEXT_INPUT}`,
+  passage: `The passage, in Markdown: exactly what the participant reads, without a label or a heading that announces it, at most ${String(PASSAGE_UNITS)} characters: either its text, or the workspace file that holds it. ${NEXT_INPUT}`,
   passageFile: `The path of a workspace file you wrote that holds the passage, at most ${String(MAX_PATH)} characters.`,
   passageText: 'The passage itself, in Markdown.',
   title: `Optional title of the passage, at most ${String(MAX_TITLE)} characters.`,
