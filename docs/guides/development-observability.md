@@ -120,7 +120,7 @@ pnpm -s dev:service observability query metrics 'sum by (offscreen_worker_outcom
 
 To debug a story: find its `story attempt ended` record by `storyId`, take the record's `trace_id`, then read that trace.
 
-With no end record (the attempt was ended by recovery or a publication Activity, or the process was killed), search the spans instead, which each carry both ids: `query traces '{ span.offscreen.story.attempt.id = "<attempt-id>" }'`. A call that recovery settled later is a `resolve model call` span. If the process died before any span was exported, take the unit's records: `query logs '{service_name="game-worker"} |= "activity" | unitId=~".*<attempt-id>.*"'`, then their `trace_id`.
+When recovery or a publication Activity ended the attempt, the end record's `trace_id` opens that Activity's trace, not the one of the writing; when the process was killed there may be no end record yet. In both cases search the spans, which each carry both ids: `query traces '{ span.offscreen.story.attempt.id = "<attempt-id>" }'`. A call that recovery settled later is a `resolve model call` span. If the process died before any span was exported, take the unit's records: `query logs '{service_name="game-worker"} |= "activity" | unitId=~".*<attempt-id>.*"'`, then their `trace_id`.
 
 An answer over 2 MB is refused: narrow the query. A malformed query is reported as refused by the backend.
 
