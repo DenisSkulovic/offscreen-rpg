@@ -28,7 +28,7 @@ function columnsOf(text: string): string[] {
   const list =
     / returning (.+)$/i.exec(plain(text))?.[1] ??
     /^select (?:distinct )?(.+?) from /i.exec(plain(text))?.[1];
-  return itemsOf(list ?? '').map(
+  return (list === undefined ? [] : itemsOf(list)).map(
     (item) => /^(?:"[^"]+"\.)?"([^"]+)"$/.exec(item)?.[1] ?? item,
   );
 }
@@ -40,6 +40,9 @@ function columnsOf(text: string): string[] {
 export function storedRows(rows: readonly Row[]) {
   return ({ text }: Statement): ScriptedAnswer => {
     const columns = columnsOf(text);
+    if (columns.length === 0) {
+      return [];
+    }
     return rows.map((row) =>
       Object.fromEntries(
         columns.map((column, position) => {
