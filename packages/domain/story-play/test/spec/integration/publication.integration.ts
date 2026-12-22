@@ -633,14 +633,22 @@ const UNPUBLISHABLE: readonly [string, Partial<Proposal>, RegExp][] = [
   [
     'a leading slash',
     published('/characters/x.md'),
-    /publish\.0\.path: empty-segment/,
+    /publish\.0\.path .*?: must not start or end with/,
   ],
-  ['a colon', published('a:b.md'), /publish\.0\.path: forbidden-character/],
-  ['a dot segment', published('a/../b.md'), /publish\.0\.path: dot-segment/],
+  [
+    'a colon',
+    published('a:b.md'),
+    /publish\.0\.path .*?: must not contain a control character/,
+  ],
+  [
+    'a dot segment',
+    published('a/../b.md'),
+    /publish\.0\.path .*?: must not contain a \\?"\./,
+  ],
   [
     'a path over 320 characters',
     published(`${'a'.repeat(150)}/${'b'.repeat(170)}`),
-    /publish\.0\.path: too-long/,
+    /publish\.0\.path .*?: is too long/,
   ],
   [
     'a title over 200 characters',
@@ -650,12 +658,12 @@ const UNPUBLISHABLE: readonly [string, Partial<Proposal>, RegExp][] = [
   [
     'an invalid removed path',
     { remove: ['/x.md'] },
-    /remove\.0: empty-segment/,
+    /remove\.0 .*?: must not start or end with/,
   ],
   [
     'an invalid at-hand path',
     { atHand: ['a\\b'] },
-    /atHand\.0: forbidden-character/,
+    /atHand\.0 .*?: must not contain a control character/,
   ],
   [
     'one path published twice',
@@ -868,7 +876,104 @@ describe("the size of the Storyteller's work", () => {
       ],
       { at: 'before_send', call: 3 },
     );
-    assert.match(textOf(storyteller, 2), /publish\.0\.path: empty-segment/);
+    assert.match(
+      textOf(storyteller, 2),
+      /publish\.0\.path .*?: must not start or end with/,
+    );
     assert.deepEqual(end, { state: 'published', passage: 1 });
+  });
+});
+
+describe('the turn rules and what a step can read', () => {
+  let h: Harness;
+  before(async () => {
+    h = await provision({ deployment: 'development' });
+  });
+  after(async () => {
+    await h.cleanup();
+  });
+
+  async function run(
+    steps: readonly ScriptedStep[],
+    owner?: Participant,
+    attempt?: string,
+  ) {
+    const who = owner ?? (await h.participant());
+    const begun = attempt === undefined ? await begin(h, who) : undefined;
+    const storyteller = h.storyteller(steps);
+    const end = await h.runAttempt(
+      attempt ?? begun?.attemptId ?? '',
+      storyteller,
+    );
+    return { end, storyteller, owner: who, storyId: begun?.storyId ?? '' };
+  }
+
+  it('SP-224 a reply with more calls than a step takes runs none, says the limit and the turn goes on', async () => {
+    const many = Array.from({ length: 17 }, (_, i) =>
+      write(`${String(i)}.md`, 10),
+    );
+    const { end, storyteller } = await run([tools(...many), ...submitting({})]);
+    assert.match(textOf(storyteller, 1), /too-many-calls.*at most 16 /);
+    assert.deepEqual(end, { state: 'published', passage: 1 });
+  });
+
+  it('SP-224 a reply without a tool call is reminded and the preparation goes on', async () => {
+    const { end, storyteller, owner, storyId } = await run([
+      tools(),
+      tools(write('a.md', 100)),
+      submission({
+        passage: { text: 'Fog.' },
+        publish: [{ file: 'a.md', path: 'a.md', spoiler: false }],
+      }),
+    ]);
+    assert.match(textOf(storyteller, 1), /must call a tool/);
+    assert.deepEqual(end, { state: 'published', passage: 1 });
+    assert.equal((await libraryPaths(h, owner, storyId, 1)).length, 1);
+  });
+
+  it('SP-62 every problem is named in one refusal, in words', async () => {
+    const { storyteller } = await run([
+      submission({
+        passage: { text: 'Fog.' },
+        options: [{ label: 'Wait.' }],
+        publish: [{ file: 'none.md', path: '/x.md', spoiler: false }],
+        remove: ['gone.md'],
+      }),
+      ...submitting({}),
+    ]);
+    const refusal = textOf(storyteller, 1);
+    assert.match(refusal, /options: /);
+    assert.match(refusal, /none\.md: the workspace has no such file/);
+    assert.match(refusal, /publish\.0\.path .*?: must not start or end with/);
+    assert.match(refusal, /remove\.0: there is no document at gone\.md/);
+  });
+
+  it('SP-225 SP-226 a passage too large for the next step is refused, and a long one is read in pages', async () => {
+    const long = 'p'.repeat(25_000);
+    const first = await run([
+      submission({ passage: { text: 'x'.repeat(98_304) } }),
+      tools(write('a.md', 25_000)),
+      submission({
+        passage: { text: long },
+        publish: [{ file: 'a.md', path: 'a.md', spoiler: false }],
+      }),
+    ]);
+    assert.match(textOf(first.storyteller, 1), /passage: [^"]*98304/);
+    assert.deepEqual(first.end, { state: 'published', passage: 1 });
+    const next = await run(
+      [
+        tools(call('passage_read', { number: 1 })),
+        tools(call('library_read', { path: 'a.md', offset: 20_000 })),
+        ...submitting({}),
+      ],
+      first.owner,
+      await choose(h, first.owner, first.storyId, 1),
+    );
+    assert.deepEqual(next.end, { state: 'published', passage: 2 });
+    const result = (index: number) =>
+      next.storyteller.requests[index]?.messages.at(-1)?.content ?? '';
+    assert.match(result(1), /"next":10000/);
+    assert.match(result(2), /x{5000}/);
+    assert.doesNotMatch(result(2), /"next"|x{5001}/);
   });
 });

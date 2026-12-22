@@ -171,6 +171,11 @@ describe('the tool definitions the model receives', () => {
     says(field(submit, 'atHand'), /next passage/, /replaces the whole list/);
   });
 
+  it('SP-225 submit states what the passage and the documents at hand may take together', async () => {
+    const schema = JSON.stringify((await sentTools()).get('submit'));
+    assert.equal(schema.match(/98304/g)?.length, 2);
+  });
+
   it('SP-224 states the input bound of each tool that takes text', async () => {
     const tools = await sentTools();
     for (const name of ['write_file', 'edit_file', 'submit']) {
