@@ -1,9 +1,11 @@
 // The metering migration (0028) on a seeded pre-metering database (USG-66, USG-38, USG-39):
 // each precondition refuses and leaves the database as it was, and a clean database carries
-// costs, flags, settlements and limit history, maps provider and host, and gets meters equal to
+// costs, settlements and limit history, maps provider and host, and gets meters equal to
 // the old running totals. Needs DB_TEST_ADMIN_URL (a disposable PostgreSQL only).
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
+import { closeOperation } from '../../src/composition/index.js';
 import { createTestDatabase } from '../fixtures/database.js';
 import {
   seedAccount,
@@ -14,7 +16,13 @@ import {
 } from '../fixtures/pre-metering.js';
 import { assertReconciled } from '../fixtures/reconcile.js';
 import { rows } from '../fixtures/provisional.js';
-import { show } from '../fixtures/usage.js';
+import {
+  authorized,
+  fundedAccount,
+  openBound,
+  run,
+  show,
+} from '../fixtures/usage.js';
 
 const BEFORE = '0027_text_store_cutover';
 
@@ -154,7 +162,7 @@ test('USG-66 the migration lists the unmapped attempt ids in its error', async (
   }
 });
 
-test('USG-38 USG-39 USG-66 a clean database keeps costs, flags, settlements and limit history, maps provider and host, and gets meters equal to the old totals', async () => {
+test('USG-38 USG-39 USG-66 a clean database keeps costs, settlements and limit history, maps provider and host, and gets meters equal to the old totals', async () => {
   const old = await createTestDatabase(BEFORE);
   try {
     const db = old.admin;
@@ -205,13 +213,9 @@ test('USG-38 USG-39 USG-66 a clean database keeps costs, flags, settlements and 
       );
     const before = {
       costs: await costs(),
-      flags: await rows(
-        db,
-        'select attempt_id, kind from usage_flag order by 1, 2',
-      ),
       settlements: await rows(
         db,
-        'select id, attempt_id, kind, effect_id, cost_usd::text, reporter from usage_settlement order by id',
+        'select id, attempt_id, effect_id, cost_usd::text, reporter from usage_settlement order by id',
       ),
       limits: await rows(
         db,
@@ -233,13 +237,9 @@ test('USG-38 USG-39 USG-66 a clean database keeps costs, flags, settlements and 
     const after = await costs();
     assert.deepEqual(after, before.costs);
     assert.deepEqual(
-      await rows(db, 'select attempt_id, kind from usage_flag order by 1, 2'),
-      before.flags,
-    );
-    assert.deepEqual(
       await rows(
         db,
-        'select id, attempt_id, kind, effect_id, cost_usd::text, reporter from usage_settlement order by id',
+        'select id, attempt_id, effect_id, cost_usd::text, reporter from usage_settlement order by id',
       ),
       before.settlements,
     );
@@ -365,6 +365,11 @@ test('USG-38 USG-39 USG-66 a clean database keeps costs, flags, settlements and 
       await rows(db, `select to_regclass('usage_total') is null as gone`),
       [{ gone: true }],
     );
+    // So are the flags; every record a flag came from is kept above (0044).
+    assert.deepEqual(
+      await rows(db, `select to_regclass('usage_flag') is null as gone`),
+      [{ gone: true }],
+    );
     assert.deepEqual(
       await rows(
         db,
@@ -372,6 +377,70 @@ test('USG-38 USG-39 USG-66 a clean database keeps costs, flags, settlements and 
       ),
       [],
     );
+  } finally {
+    await old.close();
+  }
+});
+
+test('USG-38 USG-40 MEX-27 migration 0044 settles at its reservation the call a final story attempt left open, and leaves a live one to recovery', async () => {
+  const old = await createTestDatabase('0043_cost_correction');
+  try {
+    const { accountId } = await fundedAccount(old);
+    const calls = [];
+    for (const [state, close] of [
+      ['failed', true],
+      ['failed', false],
+      ['held', false],
+    ] as const) {
+      const operationId = await openBound(old.db, accountId, { cap: 1_000n });
+      const attemptId = await authorized(old.db, operationId, 300n);
+      if (close) {
+        await run(old.db, (tx, fin) =>
+          closeOperation(tx, fin, {
+            operationId,
+            execution: 'exec-1',
+            outcome: 'failed',
+          }),
+        );
+      }
+      calls.push({ operationId, attemptId, state });
+    }
+    // The story and texts these rows name are no part of the case.
+    await old.admin.query('set session_replication_role = replica');
+    for (const { operationId, attemptId, state } of calls) {
+      await old.admin.query(
+        `insert into story_attempt (id, story_id, step_id, number, state, failure_reason, actor_id, operation_id, cap_microusd, start_deadline)
+         values (gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), 1, $1, case when $1 = 'failed' then 'cancelled' end, 'actor', $2, 1000, now())`,
+        [state, operationId],
+      );
+      await old.admin.query(
+        `insert into model_call (id, operation_id, ordinal, scope_id, deadline, input_text_id, reservation_key, state)
+         select $1, operation_id, 1, $2, now(), $2, attempt_key, 'held' from usage_attempt where id = $3`,
+        [randomUUID(), randomUUID(), attemptId],
+      );
+    }
+    await old.admin.query('set session_replication_role = origin');
+
+    await old.migrate();
+
+    const settled = { call: 'settled', attempt: 'settled', cost: 300 };
+    for (const [index, expected] of [
+      { ...settled, basis: 'estimated' },
+      { ...settled, basis: 'estimated' },
+      { call: 'authorized', attempt: 'authorized', cost: null, basis: null },
+    ].entries()) {
+      assert.deepEqual(
+        await rows(
+          old.admin,
+          `select c.state as call, u.state as attempt, u.cost_microusd::int as cost, u.cost_basis as basis
+           from usage_attempt u join model_call c on c.reservation_key = u.attempt_key and c.operation_id = u.operation_id
+           where u.id = $1`,
+          [calls[index]?.attemptId],
+        ),
+        [expected],
+      );
+    }
+    await assertReconciled(old.admin);
   } finally {
     await old.close();
   }

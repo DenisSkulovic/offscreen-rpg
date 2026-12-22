@@ -3,7 +3,6 @@ import type { Executor } from '@offscreen/db';
 import {
   usageAllocation,
   usageAttempt,
-  usageFlag,
   usageOperation,
   usageSettlement,
 } from './db/tables/index.js';
@@ -28,10 +27,8 @@ export interface AttemptView {
   readonly costUsd: string | null;
   readonly costMicrousd: bigint | null;
   readonly measurements: Readonly<Record<string, number>> | null;
-  /** Who booked the cost: `runtime`, or the operator who resolved it. */
+  /** Who booked the cost: `runtime`, or the operator who resolved it in an earlier version. */
   readonly settledBy: string | null;
-  /** Flags still open. */
-  readonly flags: readonly string[];
 }
 
 export interface AllocationView {
@@ -71,7 +68,7 @@ export interface OperationView {
   readonly attempts: readonly AttemptView[];
 }
 
-/** An operation's attempts in creation order, with their unresolved flags and who settled each. */
+/** An operation's attempts in creation order, with who settled each. */
 async function attemptsOf(
   db: Executor,
   operationId: string,
@@ -81,16 +78,6 @@ async function attemptsOf(
     .from(usageAttempt)
     .where(eq(usageAttempt.operationId, operationId))
     .orderBy(usageAttempt.createdAt, usageAttempt.id);
-  const flags = await db
-    .select({ attemptId: usageFlag.attemptId, kind: usageFlag.kind })
-    .from(usageFlag)
-    .innerJoin(usageAttempt, eq(usageAttempt.id, usageFlag.attemptId))
-    .where(
-      and(
-        eq(usageAttempt.operationId, operationId),
-        sql`${usageFlag.resolvedAt} is null`,
-      ),
-    );
   // Who reported the charge, the first entry of an attempt's ledger (USG-40).
   const charges = await db
     .select({
@@ -119,7 +106,6 @@ async function attemptsOf(
     costMicrousd: a.costMicrousd,
     measurements: a.measurements ?? null,
     settledBy: charges.find((x) => x.attemptId === a.id)?.reporter ?? null,
-    flags: flags.filter((f) => f.attemptId === a.id).map((f) => f.kind),
   }));
 }
 

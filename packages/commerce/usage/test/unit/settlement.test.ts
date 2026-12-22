@@ -1,5 +1,5 @@
 // Specification: what a decided settlement writes and that it fails as a whole (USG-22 to USG-27,
-// USG-32, USG-38), over a scripted driver; `settlement-decision` proves what is decided. Statements
+// USG-38), over a scripted driver; `settlement-decision` proves what is decided. Statements
 // are asserted by what they write, never by exact text.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -16,7 +16,7 @@ import {
   usageOperation,
 } from '../../src/db/tables/index.js';
 import { moveMeters } from '../../src/meters.js';
-import { acknowledgeFlag, settleAttempt } from '../../src/settlement.js';
+import { recordEffect, settleAttempt } from '../../src/settlement.js';
 import type { Outcome } from '../../src/inputs.js';
 import { financeTransaction } from '../../src/transaction.js';
 
@@ -34,7 +34,6 @@ const EXPIRED = '"deadline" <= now()';
 interface Ledger {
   /** The attempt's stored columns; undefined: no such attempt. */
   attempt?: Values | undefined;
-  openFlags?: readonly string[];
   /** The settled change each moved meter reports; none moved when absent. */
   metered?: string;
   /** Whether the operation is already closed. */
@@ -51,8 +50,6 @@ const BACKGROUND: readonly ExpectedStatement[] = [
     // The attempt itself, found by its id and nothing else.
     /^update "usage_attempt" set .* where "usage_attempt"."id" = \$\d+$/,
     'insert into "usage_settlement"',
-    'insert into "usage_flag"',
-    /^update "usage_flag" set .* where \("usage_flag"."attempt_id" = \$\d+ and "usage_flag"."kind" = \$/,
   ].map((statement) => ({ statement, values: [ATTEMPT], optional: true })),
   // Usage's meters of the payer.
   { statement: 'insert into usage_meter (', values: [ACCOUNT], optional: true },
@@ -138,12 +135,6 @@ function serverOf(ledger: Ledger) {
               ],
         )(statement),
     },
-    {
-      statement: 'from "usage_flag"',
-      values: [ATTEMPT],
-      optional: ledger.openFlags === undefined,
-      answer: (ledger.openFlags ?? []).map((kind) => ({ kind })),
-    },
     // The platform's meters, then the payer's.
     ...[
       { statement: /^update usage_meter m .*account_id is null/, payer: [] },
@@ -206,8 +197,7 @@ const setTo = (statement: Statement | undefined, column: string): unknown => {
   return place === undefined ? 'absent' : statement?.values[Number(place) - 1];
 };
 
-const charged = (values: Partial<Extract<Outcome, { kind: 'charged' }>>) => ({
-  kind: 'charged' as const,
+const charged = (values: Partial<Outcome>): Outcome => ({
   costUsd: '0.01',
   effectId: 'gen-1',
   ...values,
@@ -218,7 +208,7 @@ test('USG-22 a charge books its exact cost and basis and returns the rest of the
     { attempt: authorized(), metered: '10001' },
     charged({ costUsd: '0.0100004' }),
   );
-  assert.deepEqual(answer, { status: 'settled', flags: [] });
+  assert.deepEqual(answer, { status: 'settled', warnings: [] });
   for (const value of ['settled', 'gen-1', '0.0100004', '10001', 'reported']) {
     assert.ok(holds(booked(statements), value), value);
   }
@@ -231,15 +221,18 @@ test('USG-22 a charge books its exact cost and basis and returns the rest of the
   assert.ok(statements.some((s) => s.text.includes('update usage_meter_day')));
 });
 
-test('USG-24 an unknown outcome keeps the reservation held, flags it and keeps the identity it names', async () => {
-  const { answer, statements } = await settle(
-    { attempt: authorized(), openFlags: ['unknown_outcome'] },
-    { kind: 'unknown', effectId: 'gen-1' },
+test('USG-24 an early identity is written to its attempt alone and moves no money', async () => {
+  const { db, statements } = serverOf({ attempt: authorized() });
+  const result = await financeTransaction(db, (tx, fin) =>
+    recordEffect(tx, fin, { attemptId: ATTEMPT, effectId: 'gen-1' }),
   );
-  assert.deepEqual(answer, { status: 'held', flags: ['unknown_outcome'] });
-  assert.ok(holds(booked(statements), 'gen-1'));
-  assert.ok(!holds(booked(statements), 'settled'));
+  assert.deepEqual(result, {
+    status: 'committed',
+    value: { status: 'recorded' },
+  });
+  assert.equal(setTo(booked(statements), 'effect_id'), 'gen-1');
   assert.equal(writesTo(statements, 'usage_allocation').length, 0);
+  assert.equal(writesTo(statements, 'usage_settlement').length, 0);
 });
 
 test('USG-27 USG-74 a reported result on an estimate moves its cost and total by the difference, with who reported it', async () => {
@@ -250,7 +243,7 @@ test('USG-27 USG-74 a reported result on an estimate moves its cost and total by
     },
     charged({ costUsd: '0.02' }),
   );
-  assert.deepEqual(answer, { status: 'settled', flags: [] });
+  assert.deepEqual(answer, { status: 'settled', warnings: [] });
   const update = booked(statements);
   assert.equal(setTo(update, 'effect_id'), 'gen-1');
   assert.equal(setTo(update, 'cost_basis'), 'reported');
@@ -259,35 +252,28 @@ test('USG-27 USG-74 a reported result on an estimate moves its cost and total by
   const [entry, ...more] = writesTo(statements, 'usage_settlement');
   assert.equal(more.length, 0);
   assert.ok(holds(entry, 10_000) && holds(entry, 'runtime'));
-  assert.equal(writesTo(statements, 'usage_flag').length, 0);
 });
 
-test('USG-27 a report that contradicts a settled attempt is recorded, never applied, and flags only a reported one', async () => {
-  for (const [basis, effect, flagged] of [
-    ['reported', 'gen-1', 1],
-    ['estimated', 'gen-0', 0],
+test('USG-27 a report that contradicts or repeats a settled attempt writes nothing', async () => {
+  for (const [basis, effect, costUsd] of [
+    ['reported', 'gen-1', '0.02'],
+    ['estimated', 'gen-0', '0.02'],
+    ['reported', 'gen-1', '0.01'],
   ] as const) {
     const { statements } = await settle(
       { attempt: settled({ cost_basis: basis, effect_id: effect }) },
-      charged({ costUsd: '0.02' }),
+      charged({ costUsd }),
     );
-    assert.equal(booked(statements), undefined);
-    assert.equal(writesTo(statements, 'usage_settlement').length, 1);
-    assert.equal(writesTo(statements, 'usage_flag').length, flagged);
+    assert.ok(!statements.some((s) => /^(update|insert)/.test(s.text)));
   }
-  const same = await settle(
-    { attempt: settled({ cost_basis: 'reported', effect_id: 'gen-1' }) },
-    charged({}),
-  );
-  assert.equal(writesTo(same.statements, 'usage_settlement').length, 0);
 });
 
-test('USG-23 a zero charge with the provider’s identity settles at zero and returns the reservation', async () => {
+test('USG-22 a cost of zero settles at zero and returns the reservation', async () => {
   const { answer, statements } = await settle(
     { attempt: authorized() },
-    { kind: 'not_charged', effectId: 'gen-1' },
+    charged({ costUsd: '0' }),
   );
-  assert.deepEqual(answer, { status: 'settled', flags: [] });
+  assert.deepEqual(answer, { status: 'settled', warnings: [] });
   assert.ok(holds(booked(statements), 0));
   assert.ok(holds(writesTo(statements, 'usage_allocation')[0], 0));
   // The operation is open: what it holds is unchanged, so no meter moves.
@@ -297,7 +283,7 @@ test('USG-23 a zero charge with the provider’s identity settles at zero and re
 test('USG-38 releasing a closed operation’s reservation at zero cost moves held money only', async () => {
   const { statements } = await settle(
     { attempt: authorized(), closed: true },
-    { kind: 'not_charged', effectId: 'gen-1' },
+    charged({ costUsd: '0' }),
   );
   const sent = (part: string) => statements.some((s) => s.text.includes(part));
   assert.ok(sent('update usage_meter m'));
@@ -317,16 +303,6 @@ test('USG-22 a charge keeps the measurements and price list it was rated with', 
   const record = writesTo(statements, 'usage_settlement')[0];
   assert.ok(holds(record, '{"input_tokens":12}'));
   assert.ok(holds(record, '{"input":150}'));
-});
-
-test('USG-24 an unknown outcome that names no identity writes none', async () => {
-  const { answer, statements } = await settle(
-    { attempt: authorized(), openFlags: ['unknown_outcome'] },
-    { kind: 'unknown' },
-  );
-  assert.deepEqual(answer, { status: 'held', flags: ['unknown_outcome'] });
-  assert.equal(booked(statements), undefined);
-  assert.equal(writesTo(statements, 'usage_settlement').length, 1);
 });
 
 test('USG-25 an overrun or a closed operation gives no room back beyond what was reserved', async () => {
@@ -401,52 +377,4 @@ test('USG-38 a position that did not exist before counts whole in every scope', 
   );
   assert.equal(moved.length, 2);
   assert.ok(moved.every((s) => holds(s, 24000)));
-});
-
-async function acknowledge(
-  flag: 'overrun',
-  updated: boolean,
-  known: boolean,
-  operatorId = 'operator',
-) {
-  const { db } = scriptedDatabase([
-    { statement: 'lock_timeout', answer: [{ previous: '0' }] },
-    { statement: 'pg_advisory_xact_lock' },
-    {
-      statement: 'update "usage_flag"',
-      values: [ATTEMPT, flag],
-      optional: true,
-      answer: updated ? [{ kind: flag }] : [],
-    },
-    {
-      statement: 'from "usage_flag"',
-      values: [ATTEMPT, flag],
-      optional: true,
-      answer: known ? [{ kind: flag }] : [],
-    },
-  ]);
-  const result = await financeTransaction(db, (tx, fin) =>
-    acknowledgeFlag(tx, fin, {
-      attemptId: ATTEMPT,
-      flag,
-      operatorId,
-      reason: 'checked',
-    }),
-  );
-  assert.equal(result.status, 'committed');
-  return result.value;
-}
-
-test('USG-32 an operator acknowledges an open or acknowledged flag; a flag that does not exist is refused', async () => {
-  const acknowledged = { status: 'acknowledged' };
-  assert.deepEqual(await acknowledge('overrun', true, true), acknowledged);
-  assert.deepEqual(await acknowledge('overrun', false, true), acknowledged);
-  assert.deepEqual(await acknowledge('overrun', false, false), {
-    status: 'denied',
-    reason: 'flag_missing',
-  });
-  assert.deepEqual(await acknowledge('overrun', true, true, ''), {
-    status: 'denied',
-    reason: 'invalid_input',
-  });
 });

@@ -128,10 +128,10 @@ export async function endJob(
 }
 
 /**
- * The job's outcome is not provable as unsent: its hold stays, with the id when known, and the
- * job fails, so no record is left without a way to finish (MEX-36).
+ * The job's outcome is not provable as unsent: it costs its quote, keeps the id when known, and
+ * fails, so no record is left without a way to finish (MEX-36).
  */
-export async function holdAndFail(
+export async function settleAndFail(
   deps: ImageJobDeps,
   row: ImageJobRow,
   failure: Ending['failure'] = 'submission_unknown',
@@ -141,11 +141,6 @@ export async function holdAndFail(
     failure,
     ...(row.requestId !== null && { requestId: row.requestId }),
     ...(row.submission !== 'accepted' && { submission: 'unknown' as const }),
-    ...(attempt && {
-      attempt: {
-        id: attempt.attemptId,
-        as: { kind: 'unknown', requestId: row.requestId },
-      },
-    }),
+    ...(attempt && { attempt: { of: attempt, as: 'settle' } }),
   });
 }

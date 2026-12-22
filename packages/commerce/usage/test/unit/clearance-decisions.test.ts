@@ -1,62 +1,38 @@
-// Specification: whether a result may be used, and what an operation adds up to (USG-34, USG-35,
-// USG-42, USG-56, USG-58), decided from plain values.
+// Specification: whether a result may be used, and what an operation adds up to (USG-35, USG-42,
+// USG-56, USG-58), decided from plain values.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   decideAttemptClearance,
-  decideClearance,
   decideDeliverability,
-  type OpenWork,
 } from '../../src/decisions/clearance.js';
 import { inRouteOrder, totalsOf } from '../../src/reads.js';
 
-const work = (values: Partial<OpenWork> = {}): OpenWork => ({
-  closed: true,
-  states: [],
-  flagged: false,
-  ...values,
-});
-const blocked = (...reasons: string[]) => ({ status: 'blocked', reasons });
-const clear = { status: 'clear' };
-/** What each state of an operation's attempts and flags holds back. */
-const held = [
-  [{}, []],
-  [{ states: ['settled', 'released'] }, []],
-  [{ states: ['reserved'] }, ['attempt_reserved']],
-  [{ states: ['settled', 'authorized'] }, ['attempt_authorized']],
-  [{ states: ['settled'], flagged: true }, ['flag_unresolved']],
-  [
-    { states: ['authorized', 'reserved'], flagged: true },
-    ['attempt_reserved', 'attempt_authorized', 'flag_unresolved'],
-  ],
-] as const satisfies [Partial<OpenWork>, string[]][];
-
-test('USG-34 a closed operation is clear with nothing open; every reason is named', () => {
-  for (const [values, reasons] of held) {
+test('USG-58 an open operation is deliverable with nothing reserved or authorized, and every reason is named', () => {
+  for (const [states, reasons] of [
+    [[], []],
+    [['settled', 'released'], []],
+    [['reserved'], ['attempt_reserved']],
+    [['settled', 'authorized'], ['attempt_authorized']],
+    [
+      ['authorized', 'reserved'],
+      ['attempt_reserved', 'attempt_authorized'],
+    ],
+  ] as const) {
     assert.deepEqual(
-      decideClearance(work(values)),
-      reasons.length === 0 ? clear : blocked(...reasons),
+      decideDeliverability({ closed: false, states }),
+      reasons.length === 0
+        ? { status: 'clear' }
+        : { status: 'blocked', reasons },
     );
-    assert.deepEqual(
-      decideClearance(work({ ...values, closed: false })),
-      blocked('operation_open', ...reasons),
-    );
-  }
-  assert.deepEqual(decideClearance(undefined), blocked('operation_missing'));
-});
-
-test('USG-58 an open operation is deliverable by the same reasons, and a closed one is closed whatever it holds', () => {
-  for (const [values, reasons] of held) {
-    assert.deepEqual(
-      decideDeliverability(work({ ...values, closed: false })),
-      reasons.length === 0 ? clear : blocked(...reasons),
-    );
-    assert.deepEqual(decideDeliverability(work(values)), { status: 'closed' });
+    assert.deepEqual(decideDeliverability({ closed: true, states }), {
+      status: 'closed',
+    });
   }
   assert.deepEqual(decideDeliverability(undefined), { status: 'absent' });
 });
 
-test('USG-56 one attempt is clear only once settled with no open flag', () => {
+test('USG-56 one attempt is clear only once settled', () => {
   const attempt = {
     attemptId: 'attempt',
     amountMicrousd: 100n,
@@ -65,29 +41,19 @@ test('USG-56 one attempt is clear only once settled with no open flag', () => {
   };
   for (const state of ['reserved', 'authorized', 'released'] as const) {
     const facts = { ...attempt, state };
-    const shown = {
+    assert.deepEqual(decideAttemptClearance(facts), {
+      status: 'pending',
       attemptId: 'attempt',
       state,
       amountMicrousd: 100n,
       settlement: null,
-    };
-    assert.deepEqual(decideAttemptClearance(facts, false), {
-      status: 'pending',
-      ...shown,
-    });
-    assert.deepEqual(decideAttemptClearance(facts, true), {
-      status: 'flagged',
-      ...shown,
     });
   }
   const settled = { ...attempt, state: 'settled', costMicrousd: 0n } as const;
-  const answer = decideAttemptClearance(settled, false);
+  const answer = decideAttemptClearance(settled);
   assert.ok(answer.status === 'clear');
   assert.deepEqual(answer.settlement, { costMicrousd: 0n, effectId: 'gen-1' });
-  assert.equal(decideAttemptClearance(settled, true).status, 'flagged');
-  assert.deepEqual(decideAttemptClearance(undefined, false), {
-    status: 'absent',
-  });
+  assert.deepEqual(decideAttemptClearance(undefined), { status: 'absent' });
 });
 
 const money = (cap: bigint, settled: bigint, reserved: bigint) => ({

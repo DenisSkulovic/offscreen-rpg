@@ -54,7 +54,7 @@ import {
   usageRouteOf,
   type WriterRoute,
 } from '../../src/schemas/writer-routes.js';
-import { deliverEvidence, holdClearance } from './usage-evidence.js';
+import { holdClearance } from './usage-evidence.js';
 import { loadInspection, loadStoryPlay } from './target.js';
 import type {
   AttemptEndReport,
@@ -106,12 +106,11 @@ export type ScriptedStep =
         readonly input: unknown;
       }[];
     }
+  /** Usage refuses the call's settlement, so the call and its attempt are held (MEX-16). */
   | { readonly kind: 'unknown_outcome' }
   | { readonly kind: 'failure' }
   | { readonly kind: 'lost_response' }
   | { readonly kind: 'conflicting_effect_ids' }
-  /** The supplier's committed result differs from the one delivered (SP-66). */
-  | { readonly kind: 'different_committed_result' }
   /** Advances the harness clock before this model step answers (deadlines, SP-46, SP-65). */
   | { readonly kind: 'advance_clock'; readonly ms: number };
 
@@ -289,8 +288,6 @@ export interface Harness {
   ): Promise<void>;
   /** Changes the policy cap for future admissions (SP-16, SP-22, SP-31). */
   setCap(kind: 'opening' | 'continuation', mode: Mode, cap: Microusd): void;
-  /** Delivers the supplier's late evidence for one model call (1-based) of a held attempt (SP-110, SP-115). */
-  deliverEvidence(attemptId: string, call: number): Promise<void>;
   /** The document id behind a Library path, including a withheld spoiler-sensitive one. */
   documentId(storyId: string, path: string): Promise<string>;
   /**
@@ -1241,8 +1238,6 @@ export async function provision(
           storyId: row.story_id,
           granted: row.granted,
         })),
-      deliverEvidence: (attemptId, callNumber) =>
-        deliverEvidence(sql, attemptId, callNumber),
       holdClearance: (attemptId) => holdClearance(sql, attemptId),
       attemptEnds,
     };
@@ -1295,9 +1290,6 @@ export function submitting(
 export const UNKNOWN_OUTCOME: ScriptedStep = { kind: 'unknown_outcome' };
 export const MODEL_FAILURE: ScriptedStep = { kind: 'failure' };
 export const LOST_RESPONSE: ScriptedStep = { kind: 'lost_response' };
-export const DIFFERENT_COMMITTED_RESULT: ScriptedStep = {
-  kind: 'different_committed_result',
-};
 export const CONFLICTING_EFFECT_IDS: ScriptedStep = {
   kind: 'conflicting_effect_ids',
 };

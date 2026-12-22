@@ -13,7 +13,7 @@ import {
   correctAttempt,
   postponeReconciliation,
 } from '../reconciliation.js';
-import { settleAttempt } from '../settlement.js';
+import { recordEffect, settleAttempt } from '../settlement.js';
 import { financeTransaction } from '../transaction.js';
 
 /** What a consumer of funded work asks of Usage. */
@@ -30,6 +30,7 @@ const operations = {
   openOperation,
   postponeReconciliation,
   readOperation,
+  recordEffect,
   releaseAttempt,
   reserveAttempt,
   settleAttempt,

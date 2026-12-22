@@ -18,12 +18,10 @@ import { usageAccount } from './accounts.js';
 import {
   bytes,
   COST_BASES,
-  FLAGS,
   ATTEMPT_STATES,
   micro,
   MODES,
   oneOf,
-  SETTLEMENT_KINDS,
   ts,
 } from './columns.js';
 
@@ -177,7 +175,7 @@ export const usageAttempt = pgTable(
   ],
 );
 
-/** Append-only: every report about an attempt's outcome, accepted or conflicting. */
+/** Append-only: the charge of an attempt and its correction (USG-40). */
 export const usageSettlement = pgTable(
   'usage_settlement',
   {
@@ -185,17 +183,15 @@ export const usageSettlement = pgTable(
     attemptId: uuid('attempt_id')
       .notNull()
       .references(() => usageAttempt.id),
-    kind: text('kind').notNull(),
     effectId: text('effect_id'),
     costUsd: numeric('cost_usd'),
     basis: text('basis', { enum: COST_BASES }),
-    /** The place of a record that moved money (1 the charge, 2 its correction) and what it added. */
+    /** Its place (1 the charge, 2 its correction) and what it added; null on an earlier version's report that moved nothing. */
     seq: integer('seq'),
     deltaMicrousd: micro('delta_microusd'),
     measurements: jsonb('measurements').$type<Record<string, number>>(),
     priceList: jsonb('price_list').$type<Record<string, number>>(),
     reporter: text('reporter').notNull(),
-    reason: text('reason'),
     recordedAt: ts('recorded_at').notNull().defaultNow(),
   },
   (t) => [
@@ -208,37 +204,6 @@ export const usageSettlement = pgTable(
       'usage_settlement_seq_check',
       sql`(${t.seq} is null) = (${t.deltaMicrousd} is null) and (${t.seq} is null or (${t.seq} >= 1 and ${t.costUsd} is not null))`,
     ),
-    check('usage_settlement_kind_check', oneOf('kind', SETTLEMENT_KINDS)),
     check('usage_settlement_reporter_check', bytes('reporter')),
-    check(
-      'usage_settlement_reason_check',
-      sql`${t.reason} is null or ${bytes('reason', 1024)}`,
-    ),
-  ],
-);
-
-/** A question about one attempt, open until it is resolved by settlement or an operator. */
-export const usageFlag = pgTable(
-  'usage_flag',
-  {
-    attemptId: uuid('attempt_id').notNull(),
-    kind: text('kind').notNull(),
-    raisedAt: ts('raised_at').notNull().defaultNow(),
-    resolvedAt: ts('resolved_at'),
-    resolvedBy: text('resolved_by'),
-    reason: text('reason'),
-  },
-  (t) => [
-    primaryKey({ columns: [t.attemptId, t.kind] }),
-    foreignKey({
-      name: 'usage_flag_attempt_fk',
-      columns: [t.attemptId],
-      foreignColumns: [usageAttempt.id],
-    }),
-    check('usage_flag_kind_check', oneOf('kind', FLAGS)),
-    check(
-      'usage_flag_resolution_check',
-      sql`(${t.resolvedAt} is null) = (${t.resolvedBy} is null)`,
-    ),
   ],
 );

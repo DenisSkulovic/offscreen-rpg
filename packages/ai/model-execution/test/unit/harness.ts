@@ -16,10 +16,7 @@ import type {
   StepOutcome,
 } from '@offscreen/models/execution';
 import { prepareText } from '@offscreen/text-versioning/store';
-import type {
-  AttemptClearance,
-  DenyReason,
-} from '@offscreen/usage/composition';
+import type { DenyReason } from '@offscreen/usage/composition';
 import {
   fakeUsage,
   type FakeUsage,
@@ -71,8 +68,6 @@ export interface World {
   erased: boolean;
   /** The stored result text, as a chain row of the scope; absent means missing. */
   resultText: { text: string; erased?: boolean } | undefined;
-  /** Whether the accepted row is still delivered (its result text not erased). */
-  stillDelivered: boolean;
   /** The attempts Usage holds; without it, what each call's own state says of its attempt. */
   attempts?: readonly SeededAttempt[];
   /** Whether `update model_call` moved a row. */
@@ -88,7 +83,6 @@ export const newWorld = (over: Partial<World> = {}): World => ({
   calls: [],
   erased: false,
   resultText: undefined,
-  stillDelivered: true,
   updateMoves: true,
   failing: new Map(),
   ...over,
@@ -139,12 +133,6 @@ function scopeTexts(
       optional: true,
     },
     { statement: 'insert into "stored_text"', values: [SCOPE], optional: true },
-    {
-      statement: 'select 1 from model_call c join stored_text',
-      values: [CALL_ID, RESULT_TEXT],
-      answer: world.stillDelivered ? [{ '?column?': 1 }] : [],
-      optional: world.stillDelivered,
-    },
   ];
 }
 
@@ -354,15 +342,13 @@ export function scriptedInvoker(script: InvokerScript) {
 }
 
 /** What Usage holds for a call whose row is in this state, or nothing before it is reserved. */
-const ATTEMPT_STATE = {
-  recorded: undefined,
+const ATTEMPT_STATE: Partial<Record<string, SeededAttempt['state']>> = {
   reserved: 'reserved',
   authorized: 'authorized',
-  held: 'authorized',
   released: 'released',
   settled: 'settled',
   accepted: 'settled',
-} as const;
+};
 
 function attemptsOf(world: World): SeededAttempt[] {
   const rows = [
@@ -445,9 +431,9 @@ export function inputOf(
   };
 }
 
-/** Silences and records the package's error logs. */
-export function captureErrors() {
-  const log = mock.method(console, 'error', () => undefined);
+/** Silences and records what the package logs at one level. */
+export function captureLog(level: 'error' | 'warn') {
+  const log = mock.method(console, level, () => undefined);
   return {
     lines: () => log.mock.calls.map((call) => String(call.arguments[0])),
     restore: () => {
@@ -455,16 +441,7 @@ export function captureErrors() {
     },
   };
 }
-
-export const clearanceOf = (
-  status: 'pending' | 'flagged',
-): AttemptClearance => ({
-  status,
-  attemptId: ATTEMPT,
-  state: 'authorized',
-  amountMicrousd: 1_000n,
-  settlement: null,
-});
+export const captureErrors = () => captureLog('error');
 
 export interface Options {
   world?: Partial<World>;

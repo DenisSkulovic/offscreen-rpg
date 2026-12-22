@@ -149,6 +149,7 @@ function operationsOver(
     reserveAttempt: locked('reserveAttempt'),
     authorizeAttempt: locked('authorizeAttempt'),
     releaseAttempt: locked('releaseAttempt'),
+    recordEffect: locked('recordEffect'),
     settleAttempt: locked('settleAttempt'),
     claimReconciliations: locked('claimReconciliations'),
     correctAttempt: locked('correctAttempt'),

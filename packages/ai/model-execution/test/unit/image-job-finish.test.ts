@@ -20,6 +20,8 @@ import {
   serverOf,
   failedWrite,
   signal,
+  ATTEMPT,
+  AT_QUOTE,
   RECORDED,
   attemptState,
   closedAs,
@@ -28,7 +30,7 @@ import {
   writes,
   type ConsumerOptions,
 } from './image-job-fixtures.js';
-import { setOf } from './harness.js';
+import { captureLog, refusal, setOf } from './harness.js';
 
 const KEY = `image-jobs/${JOB}`;
 
@@ -77,7 +79,7 @@ it('MEX-40, MEX-42, MEX-43: a completed job settles its cost, stores the image p
   const { statements, charge, closed, calls, storage } = await finish({
     kind: 'completed',
   });
-  assert.equal(charge?.kind, 'charged');
+  assert.equal(charge?.basis, 'reported');
   assert.equal(delivered(statements).length, 1);
   assert.equal(closed, 'delivered');
   assert.ok((await stored(storage)).byteLength > 0);
@@ -90,7 +92,7 @@ it('MEX-41: an image the provider flagged is charged, never stored or delivered,
     { kind: 'completed' },
     { script: { result: 'flagged' } },
   );
-  assert.equal(charge?.kind, 'charged');
+  assert.equal(charge?.basis, 'reported');
   assert.equal(failure, 'image_flagged');
   assert.equal(delivered(statements).length, 0);
   assert.equal(closed, 'failed');
@@ -105,54 +107,99 @@ it('MEX-41: a completed job whose image does not validate is charged but not del
     { kind: 'completed' },
     { script: { image: 'invalid' } },
   );
-  assert.equal(charge?.kind, 'charged');
+  assert.equal(charge?.basis, 'reported');
   assert.match(String(failure), /^image_/u);
   assert.equal(delivered(statements).length, 0);
   await assert.rejects(stored(storage));
 });
 
-it('MEX-36, MEX-40: a result that expired or is unavailable keeps the hold with the request id and fails', async () => {
-  const { statements, charge, usage, failure, requestId } = await finish(
+it('MEX-36, MEX-40: a result that expired or is unavailable costs the quote for good and fails', async () => {
+  const { statements, charge, usage, failure } = await finish(
     { kind: 'completed' },
     { script: { result: 'expired' } },
   );
-  assert.deepEqual(charge, { kind: 'unknown', effectId: requestId });
+  assert.deepEqual(charge, AT_QUOTE);
   assert.equal(failure, 'result_expired');
   assert.equal(delivered(statements).length, 0);
-  assert.equal(attemptState(usage), 'authorized');
+  assert.equal(attemptState(usage), 'settled');
 });
 
-it('MEX-40: a job that ran past its deadline or was lost fails with its hold kept, and nothing is stored', async () => {
+it('MEX-40: a job that ran past its deadline or was lost fails at its quote, and nothing is stored', async () => {
   for (const [kind, reason] of [
     ['timeout', 'deadline'],
     ['lost', 'job_lost'],
   ] as const) {
     const { statements, charge, failure } = await finish({ kind });
     assert.equal(failure, reason);
-    assert.equal(charge?.kind, 'unknown');
+    assert.deepEqual(charge, AT_QUOTE);
     assert.equal(delivered(statements).length, 0);
   }
 });
 
-it('MEX-40: a job without a request id fails as no_job and reports no identity', async () => {
+it('MEX-40: a job without a request id fails as no_job at its quote', async () => {
   const { charge, failure } = await finish(
     { kind: 'completed' },
     { requestId: false },
   );
   assert.equal(failure, 'no_job');
-  assert.deepEqual(charge, { kind: 'unknown' });
+  assert.deepEqual(charge, AT_QUOTE);
 });
 
-it('MEX-40: a failed job reports its evidence: a zero cost is not charged, a priced one is, an unresolved one is unknown', async () => {
-  for (const [charge, kind] of [
-    [{ state: 'exact', costUsd: '0', effectId: 'req-1' }, 'not_charged'],
-    [{ state: 'exact', costUsd: '0.02', effectId: 'req-1' }, 'charged'],
-    [{ state: 'unresolved', effectId: 'req-1' }, 'unknown'],
+it('MEX-40: a failed job costs what the provider states, zero included, and its quote when it states nothing', async () => {
+  const stated = (costUsd: string) => ({ costUsd, effectId: 'req-1' });
+  for (const [charge, cost] of [
+    [{ state: 'exact', ...stated('0') }, stated('0')],
+    [{ state: 'exact', ...stated('0.02') }, stated('0.02')],
+    [{ state: 'unresolved', effectId: 'req-1' }, AT_QUOTE],
   ] as const) {
-    const reported = await finish({ kind: 'failed', charge });
-    assert.equal(reported.failure, 'provider_failed');
-    assert.equal(reported.charge?.kind, kind);
+    const ended = await finish({ kind: 'failed', charge });
+    assert.equal(ended.failure, 'provider_failed');
+    assert.deepEqual(ended.charge, { basis: 'reported', ...cost });
+    assert.equal(attemptState(ended.usage), 'settled');
   }
+});
+
+it('MEX-13, MEX-40: a stated cost above the quote is booked, warned about and never holds the image back', async (t) => {
+  const log = captureLog('warn');
+  t.after(log.restore);
+  const { closed, statements } = await finish(
+    { kind: 'completed' },
+    { usage: jobUsage({ amountMicrousd: 1n }) },
+  );
+  assert.equal(closed, 'delivered');
+  assert.equal(delivered(statements).length, 1);
+  const [line] = log.lines();
+  assert.ok(line?.includes('overrun') && line.includes(ATTEMPT), line);
+});
+
+it('MEX-40: a stated cost Usage refuses is logged and the job costs its quote, whether it delivers or fails', async (t) => {
+  const log = captureLog('error');
+  t.after(log.restore);
+  const exact = { state: 'exact', costUsd: '0.02', effectId: 'r' } as const;
+  for (const [end, closed] of [
+    [{ kind: 'completed' }, 'delivered'],
+    [{ kind: 'failed', charge: exact }, 'failed'],
+  ] as const) {
+    const usage = jobUsage();
+    usage.answer('settleAttempt', refusal('invalid_input'), 1);
+    const ended = await finish(end, { usage });
+    assert.equal(ended.closed, closed);
+    assert.deepEqual(reportsOf(usage)[1], AT_QUOTE);
+    assert.equal(attemptState(usage), 'settled');
+  }
+  assert.equal(log.lines().length, 2);
+  assert.ok(log.lines().every((line) => line.includes(ATTEMPT)));
+});
+
+it('MEX-40: a job whose report Usage refuses fails and is never delivered', async () => {
+  const usage = jobUsage();
+  usage.answer('settleAttempt', refusal('attempt_missing'));
+  const { failure, statements } = await finish(
+    { kind: 'completed' },
+    { usage },
+  );
+  assert.equal(failure, 'not_settled');
+  assert.equal(delivered(statements).length, 0);
 });
 
 it('MEX-36: a job with no Usage attempt fails as no_attempt and settles nothing', async () => {
@@ -164,10 +211,12 @@ it('MEX-36: a job with no Usage attempt fails as no_attempt and settles nothing'
   assert.equal(charge, undefined);
 });
 
-it('MEX-43: an image is delivered only when delivery is clear in Usage: an open flag closes the operation as failed', async () => {
+it('MEX-43: an image is delivered only when delivery is clear in Usage: an operation closed meanwhile delivers nothing', async () => {
+  const usage = jobUsage();
+  usage.answer('deliverability', { status: 'closed' });
   const { statements, closed, failure, storage } = await finish(
     { kind: 'completed' },
-    { usage: jobUsage({ flags: ['overrun'] }) },
+    { usage },
   );
   assert.equal(failure, 'delivery_blocked');
   assert.equal(delivered(statements).length, 0);

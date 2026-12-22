@@ -110,17 +110,10 @@ export function decideAuthorization(
 /** USG-21: an authorized attempt is released only on proof, and with no sign, of no send. */
 export function decideRelease(
   attempt: { readonly state: AttemptState; readonly effectId: string | null },
-  proof: {
-    readonly notSent: boolean;
-    /** Whether any outcome was ever reported for it. */
-    readonly reported: boolean;
-  },
+  notSent: boolean,
 ): Decided<{ readonly status: 'released' | 'not_reserved' }> {
   const unsent =
-    attempt.state === 'authorized' &&
-    proof.notSent &&
-    !proof.reported &&
-    attempt.effectId === null;
+    attempt.state === 'authorized' && notSent && attempt.effectId === null;
   const releases = attempt.state === 'reserved' || unsent;
   return {
     answer: { status: releases ? 'released' : 'not_reserved' },

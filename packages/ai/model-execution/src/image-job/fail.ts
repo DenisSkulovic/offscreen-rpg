@@ -1,13 +1,15 @@
-// How a job ends without an image: the hold is settled or released first, then the job and its
+// How a job ends without an image: the attempt is settled or released first, then the job and its
 // operation close, then the consumer is told (MEX-43).
 import { and, eq } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
+import type { ChargeEvidence } from '@offscreen/images';
 import {
   usageOf,
+  type AttemptView,
   type FinanceLock,
   type UsageOperations,
 } from '@offscreen/usage/composition';
-import { settleImageJob, type ImageJobEvidence } from '../settle.js';
+import { settleImageJob } from '../settle.js';
 import { modelImageJob } from '../db/tables.js';
 import { queueDisposal } from './disposal.js';
 import { executionOf } from './policy.js';
@@ -18,15 +20,17 @@ import type {
   ImageJobRow,
 } from './types.js';
 
-/** A job's hold ends in Usage: released (never authorized), released unsent, or reported with what is known. */
+/** A job's attempt ends in Usage: released (never authorized), released unsent, or settled. */
 export interface Ending {
   readonly failure: ImageJobFailure;
   readonly submission?: ImageJobRow['submission'];
   /** The provider's request id, when this ending learned one the record does not hold yet. */
   readonly requestId?: string;
   readonly attempt?: {
-    readonly id: string;
-    readonly as: 'release' | 'not_sent' | ImageJobEvidence;
+    readonly of: AttemptView;
+    readonly as: 'release' | 'not_sent' | 'settle';
+    /** What the provider stated it cost, when it did (MEX-40). */
+    readonly charge?: ChargeEvidence | undefined;
   };
 }
 
@@ -42,24 +46,23 @@ async function settleOrRelease(
   usage: UsageOperations,
   { tx, fin }: EndingScope,
   row: ImageJobRow,
-  attempt: NonNullable<Ending['attempt']>,
+  { of, as, charge }: NonNullable<Ending['attempt']>,
 ): Promise<void> {
-  const { id, as } = attempt;
-  if (typeof as === 'string') {
-    const released = await usage.releaseAttempt(tx, fin, {
-      attemptId: id,
-      execution: executionOf(row.id),
-      ...(as === 'not_sent' && { notSent: true }),
-    });
-    if (released.status !== 'released') {
-      throw new Error(`the release was refused: ${released.status}`);
+  if (as === 'settle') {
+    const settled = await settleImageJob(usage, tx, fin, { ...of, charge });
+    if (settled.status !== 'settled') {
+      // The job still ends (MEX-40).
+      console.error(`image job: ${row.id} settlement was refused`);
     }
-  } else if (
-    'reason' in
-    (await settleImageJob(usage, tx, fin, { attemptId: id, evidence: as }))
-  ) {
-    // A report Usage refuses leaves the hold in place; the job still ends (MEX-40).
-    console.error(`image job: ${row.id} ${as.kind} report was refused`);
+    return;
+  }
+  const released = await usage.releaseAttempt(tx, fin, {
+    attemptId: of.attemptId,
+    execution: executionOf(row.id),
+    ...(as === 'not_sent' && { notSent: true }),
+  });
+  if (released.status !== 'released') {
+    throw new Error(`the release was refused: ${released.status}`);
   }
 }
 

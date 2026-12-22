@@ -54,6 +54,7 @@ function eraseOver(
 ) {
   const attempt = rowOf(storyAttempt, {
     id: ATTEMPT,
+    story_id: STORY,
     state: 'failed',
     failure_reason: 'cancelled',
   });
@@ -119,7 +120,6 @@ it('SP-115, SP-131: a call the ended attempt left open is settled at its reserva
     {
       attemptId: PAID,
       outcome: {
-        kind: 'charged',
         costUsd: '0.024000000000',
         basis: 'estimated',
         effectId: null,

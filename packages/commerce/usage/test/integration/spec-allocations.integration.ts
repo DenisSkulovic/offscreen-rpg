@@ -367,13 +367,12 @@ test('USG-22 a charged settlement grows the settled total of its allocation by t
       settleAttempt(tx, fin, {
         attemptId,
         outcome: {
-          kind: 'charged',
           costUsd: '0.0001230001',
           effectId: randomUUID(),
         },
       }),
     ),
-    { status: 'settled', flags: [] },
+    { status: 'settled', warnings: [] },
   );
   assert.deepEqual(await allocationOf(operationId, ROUTE_A), {
     cap: '1000',
@@ -392,7 +391,7 @@ test('USG-22 a charged settlement grows the settled total of its allocation by t
   );
 });
 
-test('USG-25 a cost above the reservation is recorded in full in every scope, flags overrun and gives no other allocation more room', async () => {
+test('USG-25 a cost above the reservation is recorded in full in every scope, warns of it and gives no other allocation more room', async () => {
   const { accountId } = await fundedAccount(t, LIMITED);
   const operationId = await openBoundTo(t.db, accountId, [
     alloc(ROUTE_A, 100n),
@@ -401,7 +400,7 @@ test('USG-25 a cost above the reservation is recorded in full in every scope, fl
   const attemptId = await authorizeRoute(t.db, operationId, ROUTE_A, 100n);
   assert.deepEqual(await settleCost(t.db, attemptId, usd(1_500n)), {
     status: 'settled',
-    flags: ['overrun'],
+    warnings: ['overrun'],
   });
   assert.equal((await allocationOf(operationId, ROUTE_A)).settled, '1500');
   for (const scope of scopesOf(ROUTE_A)) {
@@ -690,7 +689,7 @@ test('USG-43 concurrent openings never exceed what any limit counts, create one 
       financeTransaction(t.db, (tx, fin) =>
         settleAttempt(tx, fin, {
           attemptId,
-          outcome: { kind: 'charged', costUsd: usd(100n), effectId },
+          outcome: { costUsd: usd(100n), effectId },
         }),
       ),
     ),

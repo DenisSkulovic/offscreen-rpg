@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
+import { sql } from 'drizzle-orm';
 import {
   call,
   MODEL_FAILURE,
@@ -598,6 +599,48 @@ describe('the Storyteller step', () => {
       [['passage.md', 'Kept.']],
     );
   });
+
+  for (const [reason, stop] of [
+    [
+      'cancelled',
+      (attemptId: string) =>
+        h.db.execute(
+          sql`update story_attempt set cancel_requested_at = now() where id = ${attemptId}`,
+        ),
+    ],
+    [
+      'deadline',
+      () => {
+        h.clock.advance(h.policy.opening.scripted.deadlineMs + 1);
+        return Promise.resolve();
+      },
+    ],
+  ] as const) {
+    it(`SP-64 MEX-27 a call sent by a process that died is settled at its reservation when the rerun fails as ${reason}`, async () => {
+      const owner = await h.participant();
+      const { attemptId } = await begin(h, owner);
+      const storyteller = h.storyteller(submitting({}));
+      const died = await h.runAttempt(attemptId, storyteller, {
+        at: 'after_send',
+        call: 1,
+      });
+      assert.equal(died.state, 'interrupted');
+      await stop(attemptId);
+      assert.deepEqual(await h.runAttempt(attemptId, storyteller), {
+        state: 'failed',
+        reason,
+      });
+      assert.deepEqual(storyteller.sends, [1], 'nothing is sent again');
+      const { state, charged } = await operation(h, attemptId);
+      assert.deepEqual([state, charged], ['failed', '100000']);
+      const rows = await h.rows(
+        `select u.state, u.cost_basis from usage_attempt u
+           join story_attempt a on a.operation_id = u.operation_id where a.id = $1`,
+        [attemptId],
+      );
+      assert.deepEqual(rows, [{ state: 'settled', cost_basis: 'estimated' }]);
+    });
+  }
 
   it('SP-64 SP-207 a revocation committed after the turn refreshed and before the authorization prevents the send, and the reservation is released', async () => {
     const owner = await h.participant();

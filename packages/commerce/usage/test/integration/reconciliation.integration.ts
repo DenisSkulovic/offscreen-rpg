@@ -9,10 +9,8 @@ import {
   closeOperation,
   correctAttempt,
   postponeReconciliation,
-  readOperation,
   settleAttempt,
 } from '../../src/composition/index.js';
-import { resolveAttempt } from '../../src/testing.js';
 import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
 import {
   ROUTE_A,
@@ -45,7 +43,6 @@ const estimate = (attemptId: string, effectId: string) =>
     settleAttempt(tx, fin, {
       attemptId,
       outcome: {
-        kind: 'charged',
         costUsd: '0.0002',
         effectId,
         basis: 'estimated',
@@ -186,8 +183,8 @@ test('USG-40 USG-74 the ledger numbers a charge and its correction, and refuses 
   ]);
   await assert.rejects(
     t.admin.query(
-      `insert into usage_settlement (id, attempt_id, kind, cost_usd, basis, seq, delta_microusd, reporter)
-       values ($1, $2, 'charged', 0, 'reported', 2, 0, 'runtime')`,
+      `insert into usage_settlement (id, attempt_id, cost_usd, basis, seq, delta_microusd, reporter)
+       values ($1, $2, 0, 'reported', 2, 0, 'runtime')`,
       [randomUUID(), attemptId],
     ),
     /usage_settlement_seq_unique/,
@@ -204,7 +201,7 @@ test('USG-74 USG-43 corrections racing each other and a repeated settlement book
     estimate(attemptId, effectId),
     ...Array.from({ length: 4 }, () => correct(attemptId, '0.0003')),
   ]);
-  assert.deepEqual(settled, { status: 'settled', flags: [] });
+  assert.deepEqual(settled, { status: 'settled', warnings: [] });
   assert.deepEqual(corrected.map((c) => c.status).sort(), [
     'corrected',
     ...Array<string>(3).fill('existing'),
@@ -245,37 +242,4 @@ test('USG-75 the time a postponed read answers is the time the attempt keeps', a
     after: new Date(postponed.readAfter),
     minutes: 120,
   });
-});
-
-test('USG-27 USG-31 USG-40 an operator’s reported cost corrects an estimate in the ledger, settled by who charged it', async () => {
-  const { accountId } = await fundedAccount(t);
-  const operationId = await openBound(t.db, accountId);
-  const attemptId = await authorized(t.db, operationId, 200n);
-  const effectId = randomUUID();
-  await estimate(attemptId, effectId);
-  assert.deepEqual(
-    await run(t.db, (tx, fin) =>
-      resolveAttempt(tx, fin, {
-        attemptId,
-        outcome: { kind: 'charged', costUsd: '0.00015', effectId },
-        operatorId: 'operator-1',
-        reason: 'invoice',
-      }),
-    ),
-    { status: 'settled', flags: [] },
-  );
-  assert.deepEqual(await entriesOf(attemptId), [
-    { seq: 1, cost: '0.0002', delta: '200', basis: 'estimated', effectId },
-    { seq: 2, cost: '0.00015', delta: '-50', basis: 'reported', effectId },
-  ]);
-  // The ledger's numbers order it, whatever the clock said.
-  await t.admin.query(
-    "update usage_settlement set recorded_at = now() + interval '1 hour' where attempt_id = $1 and seq = 1",
-    [attemptId],
-  );
-  const operation = await readOperation(t.db, { operationId });
-  assert.deepEqual(
-    operation?.attempts.map((a) => a.settledBy),
-    ['runtime'],
-  );
 });

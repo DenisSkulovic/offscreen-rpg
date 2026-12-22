@@ -18,9 +18,9 @@ import {
   OPERATION,
   RESULT_TEXT,
   callRow,
-  clearanceOf,
   seededAttempt,
   issued,
+  refusal,
   scenario,
   scopeOf,
 } from './harness.js';
@@ -47,24 +47,16 @@ describe('replay', () => {
       digest: DIGEST,
       resultText: STORED,
     });
-    assert.deepEqual(
-      s.usage.calls.map(({ name }) => name),
-      ['financeTransaction', 'attemptClearance'],
-    );
+    assert.deepEqual(s.usage.calls, []);
     assert.equal(s.seen.invoked, 0);
     assert.equal(issued(s.statements, 'insert').length, 0);
   });
 
-  it('MEX-17 an accepted call whose result is erased, missing or no longer delivered is held', async () => {
+  it('MEX-17 an accepted call whose result is erased or missing is held', async () => {
     const cases = [
       { row: acceptedRow(), resultText: { text: STORED, erased: true } },
       { row: acceptedRow(), resultText: undefined },
       { row: acceptedRow({ resultTextId: null }), resultText: undefined },
-      {
-        row: acceptedRow(),
-        resultText: { text: STORED },
-        stillDelivered: false,
-      },
     ];
     for (const world of cases) {
       const s = await scenario({ world });
@@ -73,21 +65,34 @@ describe('replay', () => {
     }
   });
 
-  it('MEX-17 an accepted call whose attempt Usage does not report clear is held', async () => {
-    const s = await scenario({
-      world: { row: acceptedRow(), resultText: { text: STORED } },
-      tell: (u) => {
-        u.answer('attemptClearance', clearanceOf('flagged'));
-      },
-    });
-    assert.deepEqual(await runModelCall(s.deps, s.input), { kind: 'held' });
+  it('MEX-17 MEX-27 a call that may have been sent is settled at its reservation and fails; a released one is released', async () => {
+    for (const [state, expected, settled] of [
+      [
+        'authorized',
+        { kind: 'failed', reason: 'model_failure' },
+        [{ costUsd: '0.001000000000', basis: 'estimated', effectId: null }],
+      ],
+      ['released', { kind: 'released' }, []],
+    ] as const) {
+      const s = await scenario({
+        world: {
+          row: callRow({ state: 'authorized', usageAttemptId: ATTEMPT }),
+          attempts: [seededAttempt({ state })],
+        },
+      });
+      assert.deepEqual(await runModelCall(s.deps, s.input), expected);
+      assert.equal(s.seen.invoked, 0);
+      assert.deepEqual(
+        s.usage.inputsOf('settleAttempt').map(({ outcome }) => outcome),
+        settled,
+      );
+    }
   });
 
-  it('MEX-17 MEX-20 a delivery check Usage does not acknowledge throws ModelCallUnacknowledged', async () => {
+  it('MEX-17 MEX-20 a settlement of an open call that is not acknowledged throws ModelCallUnacknowledged', async () => {
     const s = await scenario({
       world: {
-        row: acceptedRow(),
-        resultText: { text: STORED },
+        row: callRow({ state: 'authorized', usageAttemptId: ATTEMPT }),
         failing: new Map([['commit', new Error('lost')]]),
       },
     });
@@ -133,7 +138,7 @@ describe('recovery', () => {
     });
     const released = callRow({
       id: '00000000-0000-4000-8000-0000000000c3',
-      state: 'held',
+      state: 'authorized',
       reservationKey: 'k/released',
     });
     const s = await scenario({
@@ -145,7 +150,7 @@ describe('recovery', () => {
         ],
       },
     });
-    assert.equal(await recover(s), true);
+    await recover(s);
     const states = issued(s.statements, 'update "model_call"').map(
       ({ values }) => values[0],
     );
@@ -157,12 +162,11 @@ describe('recovery', () => {
     const s = await scenario({
       world: { calls: [callRow({ state: 'authorized' })] },
     });
-    assert.equal(await recover(s), true);
+    await recover(s);
     assert.deepEqual(s.usage.inputsOf('settleAttempt'), [
       {
         attemptId: ATTEMPT,
         outcome: {
-          kind: 'charged',
           costUsd: '0.001000000000',
           basis: 'estimated',
           effectId: null,
@@ -190,24 +194,24 @@ describe('recovery', () => {
     assert.equal(issued(s.statements, 'update "model_call"').length, 1);
   });
 
-  it('MEX-18 a call stays held while Usage flags it or cannot say, and the pass reports it', async () => {
-    for (const answer of [
-      { ...clearanceOf('flagged'), state: 'settled' as const },
-      { status: 'absent' as const },
-      { status: 'denied' as const, reason: 'invalid_input' as const },
-    ]) {
+  it('MEX-18 an attempt Usage does not have or does not settle is an error that changes nothing', async () => {
+    for (const [name, answer] of [
+      ['attemptClearance', { status: 'absent' as const }],
+      ['attemptClearance', refusal('invalid_input')],
+      ['settleAttempt', refusal('invalid_input')],
+    ] as const) {
       const s = await scenario({
-        world: { calls: [callRow({ state: 'held' })] },
+        world: { calls: [callRow({ state: 'authorized' })] },
         tell: (u) => {
-          u.answer('attemptClearance', answer);
+          u.answer(name, answer);
         },
       });
-      assert.equal(await recover(s), false);
+      await assert.rejects(recover(s), /not settled/);
       assert.equal(issued(s.statements, 'update "model_call"').length, 0);
     }
   });
 
-  it('MEX-18 calls that are not open are left alone and a pass over them is known', async () => {
+  it('MEX-18 calls that are not open are left alone', async () => {
     const states = [
       'recorded',
       'reserved',
@@ -218,7 +222,7 @@ describe('recovery', () => {
     const s = await scenario({
       world: { calls: states.map((state) => callRow({ state })) },
     });
-    assert.equal(await recover(s), true);
+    await recover(s);
     assert.deepEqual(s.usage.calls, []);
   });
 
@@ -235,7 +239,7 @@ describe('recovery', () => {
   it('MEX-19 every call is accepted only when each call of the operation holds its accepted result', async () => {
     const cases = [
       [['accepted', 'accepted'], true],
-      [['accepted', 'held'], false],
+      [['accepted', 'authorized'], false],
       [[], true],
     ] as const;
     for (const [states, expected] of cases) {

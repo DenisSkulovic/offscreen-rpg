@@ -8,6 +8,7 @@ import {
   QUOTE,
   granted,
   withCase,
+  assertCostsQuote,
   operationOf,
   stored,
 } from '../illustration-cases.js';
@@ -42,7 +43,7 @@ describe('SP-214 to SP-216 the illustration workflow', () => {
         assert.equal(operation.outcome, 'delivered');
         assert.equal(Number(operation.cost), 0.04);
         assert.equal(operation.effect_id, done.requestId);
-        assert.equal(operation.flags, '0');
+        assert.equal(operation.basis, 'reported');
         assert.equal(generator.submits, 1);
       },
     );
@@ -64,7 +65,7 @@ describe('SP-214 to SP-216 the illustration workflow', () => {
   });
 
   for (const submit of ['lost', 'lost_with_id'] as const) {
-    it(`SP-215 a lost submit response (${submit}) is never sent again: the hold stays and the illustration fails`, async () => {
+    it(`SP-215 a lost submit response (${submit}) is never sent again: it costs its quote and the illustration fails`, async () => {
       await withCase({ submit }, async ({ h, generator, illustrationId }) => {
         await h.startIllustration(illustrationId);
         const done = await h.awaitIllustration(illustrationId);
@@ -76,19 +77,13 @@ describe('SP-214 to SP-216 the illustration workflow', () => {
         await new Promise((resolve) => setTimeout(resolve, 1000));
         assert.equal(generator.submits, 1);
         const operation = await operationOf(h, illustrationId);
-        assert.equal(operation.attempt_state, 'authorized');
-        assert.equal(operation.cost, null);
-        assert.equal(operation.flags, '1');
         assert.equal(operation.outcome, 'failed');
-        assert.equal(
-          operation.effect_id,
-          submit === 'lost_with_id' ? done.requestId : null,
-        );
+        assertCostsQuote(operation);
       });
     });
   }
 
-  it('SP-214 a provider failure with exact zero cost settles as not charged and fails', async () => {
+  it('SP-214 a provider failure with exact zero cost settles at zero and fails', async () => {
     await withCase(
       { result: 'failure' },
       async ({ h, illustrationId, storage }) => {
@@ -105,7 +100,7 @@ describe('SP-214 to SP-216 the illustration workflow', () => {
     );
   });
 
-  it('SP-216 an expired result fails with the hold kept and publishes nothing', async () => {
+  it('SP-216 an expired result fails at its quote and publishes nothing', async () => {
     await withCase(
       { result: 'expired' },
       async ({ h, illustrationId, storage }) => {
@@ -114,8 +109,7 @@ describe('SP-214 to SP-216 the illustration workflow', () => {
         assert.equal(done.state, 'failed');
         assert.equal(done.failure, 'result_expired');
         const operation = await operationOf(h, illustrationId);
-        assert.equal(operation.attempt_state, 'authorized');
-        assert.equal(operation.flags, '1');
+        assertCostsQuote(operation);
         assert.equal(await stored(h, storage, illustrationId), undefined);
       },
     );

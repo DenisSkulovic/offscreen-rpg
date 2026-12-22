@@ -61,7 +61,7 @@ sequenceDiagram
 | The maximum changed | Refused before any effect; the browser shows the new maximum and the participant chooses again | Participant |
 | The workflow start is lost (crash, unavailable Temporal) | The admission is committed; the reconcile workflow finds the unstarted attempt and starts it | Reconcile workflow, on its schedule |
 | A model reply is lost | The Worker asks the database what happened and sends again only if the call is proven unsent | Worker, through Usage |
-| An effect is unresolved, or Usage flags a call | The operation is held; publication waits until it is resolved | Operator recovery in Usage |
+| A tool effect is unresolved | The attempt is held until recovery resolves it | Recovery pass |
 | The writer fails or is cut off | The attempt ends as a resolved failure; the last published passage stays current and no other choice is substituted | Participant, by an explicit retry naming the failed attempt |
 | The hint is lost | Nothing is lost; the next read shows the new passage | Browser's next read |
 | The browser loses the command response | The repeated choice is recognised from its passage and option | Browser, by repeating the same choice |

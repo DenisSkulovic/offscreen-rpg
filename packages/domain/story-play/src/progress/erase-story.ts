@@ -1,8 +1,5 @@
 import { eq, sql } from 'drizzle-orm';
-import {
-  disposeImageJobs,
-  settleOpenCallsIn,
-} from '@offscreen/model-execution';
+import { disposeImageJobs } from '@offscreen/model-execution';
 import { lockStoryRoot } from '@offscreen/stories';
 import { eraseScope } from '@offscreen/text-versioning/store';
 import { usageOf } from '@offscreen/usage/composition';
@@ -30,7 +27,6 @@ const endedAttempt = z.object({
 async function closeEnded(
   finance: Finance,
   config: StoryPlayConfig,
-  storyId: string,
   row: z.infer<typeof endedAttempt>,
 ): Promise<() => Promise<void>> {
   const attempt = {
@@ -38,19 +34,6 @@ async function closeEnded(
     operationId: row.operation_id,
     executionRef: row.execution_ref,
   };
-  if (attempt.executionRef !== null) {
-    await settleOpenCallsIn(finance.tx, finance.fin, {
-      usage: config.usage,
-      operationId: attempt.operationId,
-      execution: attempt.executionRef,
-      scope: {
-        id: storyId,
-        lock: async (held) => {
-          await lockStoryRoot(held, storyId);
-        },
-      },
-    });
-  }
   const failed = await failAttemptIn(finance, config, attempt, 'cancelled');
   return async () => {
     if (failed !== 'other') {
@@ -103,12 +86,7 @@ export async function eraseStory(
       const reports = [];
       for (const row of rows) {
         reports.push(
-          await closeEnded(
-            { tx, fin },
-            config,
-            storyId,
-            endedAttempt.parse(row),
-          ),
+          await closeEnded({ tx, fin }, config, endedAttempt.parse(row)),
         );
       }
       return reports;

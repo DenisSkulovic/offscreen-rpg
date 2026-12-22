@@ -38,7 +38,6 @@ test('USG-35 readOperation finds one operation by id or task key, with its attem
     settleAttempt(tx, fin, {
       attemptId,
       outcome: {
-        kind: 'charged',
         costUsd: '0.0001',
         effectId: effect(),
         measurements: { output_tokens: 10 },
@@ -123,11 +122,8 @@ test('USG-38 the meters and meter days always equal the totals computed from ope
   await run(t.db, (tx, fin) =>
     settleAttempt(tx, fin, {
       attemptId: a,
-      outcome: { kind: 'charged', costUsd: '0.00031', effectId: effect() },
+      outcome: { costUsd: '0.00031', effectId: effect() },
     }),
-  );
-  await run(t.db, (tx, fin) =>
-    settleAttempt(tx, fin, { attemptId: b, outcome: { kind: 'unknown' } }),
   );
   await run(t.db, (tx, fin) =>
     closeOperation(tx, fin, {
@@ -141,7 +137,7 @@ test('USG-38 the meters and meter days always equal the totals computed from ope
   await run(t.db, (tx, fin) =>
     settleAttempt(tx, fin, {
       attemptId: c,
-      outcome: { kind: 'charged', costUsd: '0.0001', effectId: effect() },
+      outcome: { costUsd: '0.0001', effectId: effect() },
     }),
   );
   await run(t.db, (tx, fin) =>
@@ -154,7 +150,7 @@ test('USG-38 the meters and meter days always equal the totals computed from ope
   await run(t.db, (tx, fin) =>
     settleAttempt(tx, fin, {
       attemptId: b,
-      outcome: { kind: 'charged', costUsd: '0.0005', effectId: effect() },
+      outcome: { costUsd: '0.0005', effectId: effect() },
     }),
   );
   await openBound(t.db, accountId, { cap: 50n });
@@ -168,7 +164,7 @@ test('USG-39 the runtime role cannot delete Usage records or rewrite its change 
   await run(t.db, (tx, fin) =>
     settleAttempt(tx, fin, {
       attemptId,
-      outcome: { kind: 'not_charged', effectId: effect() },
+      outcome: { costUsd: '0', effectId: effect() },
     }),
   );
   await t.admin.query('set role game_runtime');
@@ -185,7 +181,6 @@ test('USG-39 the runtime role cannot delete Usage records or rewrite its change 
       'usage_operation',
       'usage_attempt',
       'usage_settlement',
-      'usage_flag',
     ]) {
       await assert.rejects(
         t.admin.query(`delete from ${table}`),
@@ -194,7 +189,7 @@ test('USG-39 the runtime role cannot delete Usage records or rewrite its change 
       );
     }
     await assert.rejects(
-      t.admin.query("update usage_settlement set reason = 'x'"),
+      t.admin.query('update usage_settlement set cost_usd = 0'),
       /permission denied/,
     );
     await assert.rejects(
@@ -219,10 +214,8 @@ test('USG-40 a settlement record holds only the effect identity, cost, basis, mo
       'delta_microusd',
       'effect_id',
       'id',
-      'kind',
       'measurements',
       'price_list',
-      'reason',
       'recorded_at',
       'reporter',
       'seq',
@@ -445,23 +438,21 @@ test('USG-39 migration 0019 archives every old record and carries accounts, limi
       state: string;
       cost: string | null;
       measurements: unknown;
-      flags: string[];
     }>(
-      `select id, state, cost_microusd::text as cost, measurements,
-              (select coalesce(array_agg(kind), '{}') from usage_flag f where f.attempt_id = a.id) as flags
+      `select id, state, cost_microusd::text as cost, measurements
        from usage_attempt a where operation_id = $1 order by created_at, id`,
       [ids.open],
     );
-    type Row = [string, string, string | null, unknown, string[]];
+    type Row = [string, string, string | null, unknown];
     const byId = (x: Row, y: Row) => x[0].localeCompare(y[0]);
     const expected: Row[] = [
-      [ids.reserved, 'reserved', null, null, []],
-      [ids.settled, 'settled', '124', { input_tokens: 1200 }, []],
-      [ids.uncertain, 'authorized', null, null, ['unknown_outcome']],
+      [ids.reserved, 'reserved', null, null],
+      [ids.settled, 'settled', '124', { input_tokens: 1200 }],
+      [ids.uncertain, 'authorized', null, null],
     ];
     assert.deepEqual(
       attempts.rows
-        .map((a): Row => [a.id, a.state, a.cost, a.measurements, a.flags])
+        .map((a): Row => [a.id, a.state, a.cost, a.measurements])
         .sort(byId),
       expected.sort(byId),
     );

@@ -7,6 +7,7 @@ import {
   QUOTE,
   granted,
   withCase,
+  assertCostsQuote,
   operationOf,
   stored,
   leaveOnly,
@@ -57,15 +58,13 @@ describe('SP-215 MEX-39 an illustration job interrupted or out of time', () => {
       assert.equal(done.failure, 'submission_unknown');
       assert.equal(attempts, 1);
       const operation = await operationOf(h, illustrationId);
-      assert.equal(operation.attempt_state, 'authorized');
-      assert.equal(operation.cost, null);
-      assert.equal(operation.flags, '1');
+      assertCostsQuote(operation);
     } finally {
       await h.cleanup();
     }
   });
 
-  it('MEX-39 a completion later than the deadline settles unknown with the request id and publishes nothing', async () => {
+  it('MEX-39 a completion later than the deadline settles at the quote and publishes nothing', async () => {
     await withCase(
       { delayMs: 120_000 },
       async ({ h, generator, illustrationId, storage }) => {
@@ -77,18 +76,15 @@ describe('SP-215 MEX-39 an illustration job interrupted or out of time', () => {
         assert.equal(done.failure, 'deadline');
         assert.ok(done.requestId !== null);
         const operation = await operationOf(h, illustrationId);
-        assert.equal(operation.attempt_state, 'authorized');
-        assert.equal(operation.cost, null);
-        assert.equal(operation.flags, '1');
-        assert.equal(operation.effect_id, done.requestId);
+        assertCostsQuote(operation);
         assert.equal(await stored(h, storage, illustrationId), undefined);
-        // MEX-39: the job is cancelled once at the provider; the hold stays regardless.
+        // MEX-39: the job is cancelled once at the provider, and costs its quote regardless.
         assert.deepEqual(generator.cancelled, [done.requestId]);
       },
     );
   });
 
-  it('MEX-39 a cancellation the provider cannot answer, or that throws, still ends the illustration as deadline with the hold kept', async () => {
+  it('MEX-39 a cancellation the provider cannot answer, or that throws, still ends the illustration as deadline at its quote', async () => {
     for (const make of [
       (g: ReturnType<typeof illustrationGenerator>) => g,
       (g: ReturnType<typeof illustrationGenerator>) => ({
@@ -119,8 +115,7 @@ describe('SP-215 MEX-39 an illustration job interrupted or out of time', () => {
         const done = await h.awaitIllustration(illustrationId);
         assert.equal(done.failure, 'deadline');
         const operation = await operationOf(h, illustrationId);
-        assert.equal(operation.attempt_state, 'authorized');
-        assert.equal(operation.flags, '1');
+        assertCostsQuote(operation);
       } finally {
         await h.cleanup();
       }

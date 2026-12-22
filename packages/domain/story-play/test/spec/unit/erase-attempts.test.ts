@@ -2,11 +2,13 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { eraseStory } from '../../../src/progress/erase-story.js';
+import { storyAttempt } from '../../../src/db/tables/progression.js';
 import { configOver } from './illustration-config.js';
 import {
   ATTEMPT,
   OPERATION,
   STORY,
+  rowOf,
   serverOf,
   storyRow,
   storyUsage,
@@ -19,15 +21,25 @@ const ended = {
   execution_ref: 'workflow/run',
 };
 
+const attempt = rowOf(storyAttempt, {
+  id: ATTEMPT,
+  story_id: STORY,
+  state: 'failed',
+  failure_reason: 'cancelled',
+});
+
 async function eraseOver(extra: Extra) {
-  const { db, statements } = serverOf({ story: [storyRow()] }, [
-    ...extra,
-    {
-      statement: "update story_attempt set state = 'failed'",
-      values: [STORY],
-      answer: [ended],
-    },
-  ]);
+  const { db, statements } = serverOf(
+    { story: [storyRow()], story_attempt: [attempt] },
+    [
+      ...extra,
+      {
+        statement: "update story_attempt set state = 'failed'",
+        values: [STORY],
+        answer: [ended],
+      },
+    ],
+  );
   const notified: string[] = [];
   const { config } = configOver(db, {
     usage: storyUsage({ execution: ended.execution_ref }),

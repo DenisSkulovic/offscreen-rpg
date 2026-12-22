@@ -7,7 +7,6 @@ import { after, before, describe, it } from 'node:test';
 import {
   call,
   CONFLICTING_EFFECT_IDS,
-  DIFFERENT_COMMITTED_RESULT,
   LOST_RESPONSE,
   provision,
   submitting,
@@ -223,13 +222,10 @@ describe('the guarded model call', () => {
     );
   });
 
-  it('SP-66 a result whose committed digest differs from the call is not accepted, and recovery never replaces it', async () => {
+  it('SP-66 a result whose settlement Usage refuses is not accepted, and recovery never replaces it', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);
-    const storyteller = h.storyteller([
-      DIFFERENT_COMMITTED_RESULT,
-      ...submitting({}),
-    ]);
+    const storyteller = h.storyteller([UNKNOWN_OUTCOME, ...submitting({})]);
     const end = await h.runAttempt(attemptId, storyteller);
     assert.notEqual(end.state, 'published');
     await h.recover({ executionEnded: true });
@@ -283,7 +279,7 @@ describe('the guarded model call', () => {
     });
     const found = await operation(h, attemptId);
     assert.equal(found.state, 'open');
-    assert.equal(found.charged, '123', 'the stated cost is recorded');
+    assert.equal(found.charged, '0', 'its settlement was refused');
     const view = admitted(await h.play.readStory(owner, storyId));
     assert.deepEqual(view.continuation, { state: 'held' });
     assert.deepEqual(

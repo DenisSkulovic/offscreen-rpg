@@ -6,9 +6,9 @@ import { storyToolCall, storyWorkspaceRevision } from '../db/tables/records.js';
 import type { HoldReason } from './turn-result.js';
 
 /**
- * SP-112, SP-115: which outcome of an attempt is still unknown, if any: every model call of an attempt whose execution ended is settled or
- * released (`settleOpenCalls` of model execution, which sends nothing) and every tool effect must
- * be known. One still unknown keeps the attempt held. An `unknown` tool effect is resolved first: a
+ * SP-112, SP-115: closes every model call of an attempt whose execution ended (`settleOpenCalls`
+ * of model execution, which sends nothing), unless a tool effect is still unknown, which keeps the
+ * attempt held. An `unknown` tool effect is resolved first: a
  * write commits its revisions in the same transaction as its call row, so a row no revision
  * references did not apply, and it is removed for the replay to apply once (SP-112).
  */
@@ -26,7 +26,7 @@ export async function unknownOutcomeOf(
   if (await hasUnknownToolEffect(db, attempt.attemptId)) {
     return 'unknown_tool_effect';
   }
-  const resolved = await settleOpenCalls(db, {
+  await settleOpenCalls(db, {
     usage: config.usage,
     operationId: attempt.operationId,
     execution: attempt.executionRef,
@@ -41,7 +41,7 @@ export async function unknownOutcomeOf(
       },
     },
   });
-  return resolved ? undefined : 'unknown_model_outcome';
+  return undefined;
 }
 
 /** SP-115: whether any tool effect of the attempt is still unknown. */

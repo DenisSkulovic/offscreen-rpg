@@ -239,20 +239,14 @@ test('USG-19 USG-20 one reserved attempt is authorized, while its operation may 
 test('USG-21 an authorized attempt is released only on proof it was not sent and with no sign of a send', () => {
   const released = write({ status: 'released' });
   const kept = only({ status: 'not_reserved' });
-  const sent = { notSent: false, reported: false };
-  const unsent = { notSent: true, reported: false };
   const of = (state: (typeof ATTEMPT_STATES)[number], effectId?: string) => ({
     state,
     effectId: effectId ?? null,
   });
-  assert.deepEqual(decideRelease(of('reserved'), sent), released);
-  assert.deepEqual(decideRelease(of('authorized'), unsent), released);
-  assert.deepEqual(decideRelease(of('authorized'), sent), kept);
-  assert.deepEqual(decideRelease(of('authorized', 'gen-1'), unsent), kept);
-  assert.deepEqual(
-    decideRelease(of('authorized'), { ...unsent, reported: true }),
-    kept,
-  );
-  assert.deepEqual(decideRelease(of('settled'), unsent), kept);
-  assert.deepEqual(decideRelease(of('released'), unsent), kept);
+  assert.deepEqual(decideRelease(of('reserved'), false), released);
+  assert.deepEqual(decideRelease(of('authorized'), true), released);
+  assert.deepEqual(decideRelease(of('authorized'), false), kept);
+  assert.deepEqual(decideRelease(of('authorized', 'gen-1'), true), kept);
+  assert.deepEqual(decideRelease(of('settled'), true), kept);
+  assert.deepEqual(decideRelease(of('released'), true), kept);
 });

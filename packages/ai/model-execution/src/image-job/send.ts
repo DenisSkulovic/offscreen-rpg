@@ -3,8 +3,7 @@
 import { and, eq, isNull } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import type { ImageGenerator, PreparedImageJob } from '@offscreen/images';
-import { usageOf, type AttemptView } from '@offscreen/usage/composition';
-import { settleImageJob } from '../settle.js';
+import type { AttemptView } from '@offscreen/usage/composition';
 import { modelImageJob } from '../db/tables.js';
 import { queueDisposal } from './disposal.js';
 import { refusalOf } from './authorize.js';
@@ -13,7 +12,7 @@ import {
   attemptOf,
   endJob,
   generatorOf,
-  holdAndFail,
+  settleAndFail,
   inJob,
   untilOf,
 } from './job.js';
@@ -34,17 +33,17 @@ const pollOf = (generator: ImageGenerator | undefined): ImageJobStep => ({
   pollMs: pollMsOf(generator),
 });
 
-/** The job is proven unsent: the hold is released and the job fails (MEX-36). */
+/** The job is proven unsent: its attempt is released and the job fails (MEX-36). */
 const releaseUnsent = (
   deps: ImageJobDeps,
   row: ImageJobRow,
-  attemptId: string,
+  attempt: AttemptView,
   failure: ImageJobFailure,
 ): Promise<ImageJobStep> =>
   endJob(deps, row, {
     failure,
     submission: 'not_sent',
-    attempt: { id: attemptId, as: 'not_sent' },
+    attempt: { of: attempt, as: 'not_sent' },
   });
 
 /** The wire for the consumer's prompt; none when it gives no text or the generator refuses it (MEX-37). */
@@ -90,7 +89,7 @@ async function gateSending(
       await job.fail({
         failure: refusal ?? 'prompt_unavailable',
         submission: 'not_sent',
-        attempt: { id: attempt.attemptId, as: 'not_sent' },
+        attempt: { of: attempt, as: 'not_sent' },
       });
       return 'refused';
     }
@@ -109,11 +108,10 @@ async function gateSending(
   });
 }
 
-/** The provider's request id is the effect id as soon as it is known; the hold stays until the cost is (MEX-35). */
+/** The provider's request id is kept on the job as soon as it is known (MEX-35). */
 async function recordAccepted(
   deps: ImageJobDeps,
   row: ImageJobRow,
-  attemptId: string,
   requestId: string,
 ): Promise<void> {
   const recorded = await deps.db
@@ -139,36 +137,27 @@ async function recordAccepted(
         );
       await queueDisposal(tx, { id: row.id, requestId, route: row.route });
     });
-    return;
-  }
-  try {
-    await inJob(deps, row, 'the early report', (job) =>
-      settleImageJob(usageOf(deps), job.tx, job.fin, {
-        attemptId,
-        evidence: { kind: 'unknown', requestId },
-      }),
-    );
-  } catch (error) {
-    // The settlement reports the id again.
-    console.error(`image job: ${row.id} id report failed`, error);
   }
 }
 
-/** Sends the job once; what the provider answered decides the release, the hold or the polling. */
+/** Sends the job once; what the provider answered decides the release, the settlement or the polling. */
 async function send(
   deps: ImageJobDeps,
   row: ImageJobRow,
-  attemptId: string,
+  attempt: AttemptView,
   { generator, wire, signal }: Sending,
 ): Promise<ImageJobStep> {
   const outcome = await generator.submit(wire, { permit: () => true, signal });
   if (outcome.kind === 'not_sent') {
-    return releaseUnsent(deps, row, attemptId, 'not_sent');
+    return releaseUnsent(deps, row, attempt, 'not_sent');
   }
   if (outcome.kind === 'unknown') {
-    return holdAndFail(deps, { ...row, requestId: outcome.requestId ?? null });
+    return settleAndFail(deps, {
+      ...row,
+      requestId: outcome.requestId ?? null,
+    });
   }
-  await recordAccepted(deps, row, attemptId, outcome.requestId);
+  await recordAccepted(deps, row, outcome.requestId);
   return pollOf(generator);
 }
 
@@ -187,18 +176,18 @@ async function sendAuthorized(
 ): Promise<ImageJobStep> {
   const generator = generatorOf(deps, row);
   if (generator === undefined) {
-    return releaseUnsent(deps, row, attempt.attemptId, 'no_generator');
+    return releaseUnsent(deps, row, attempt, 'no_generator');
   }
   const gate = await gateSending(deps, row, attempt, generator);
   if (gate === 'refused') {
     return END;
   }
   return gate === 'taken'
-    ? holdAndFail(deps, row)
-    : send(deps, row, attempt.attemptId, { generator, wire: gate, signal });
+    ? settleAndFail(deps, row)
+    : send(deps, row, attempt, { generator, wire: gate, signal });
 }
 
-/** MEX-35: the one submission of a job; anything not provably unsent keeps its hold. */
+/** MEX-35: the one submission of a job; anything not provably unsent costs its quote. */
 export async function submitStep(
   deps: ImageJobDeps,
   row: ImageJobRow,
@@ -211,10 +200,10 @@ export async function submitStep(
     return pollOf(generatorOf(deps, row));
   }
   if (row.submission !== 'unsent') {
-    return holdAndFail(deps, row);
+    return settleAndFail(deps, row);
   }
   const attempt = await attemptOf(deps, row);
   return attempt?.state === 'authorized'
     ? sendAuthorized(deps, row, attempt, signal)
-    : holdAndFail(deps, row, 'no_attempt');
+    : settleAndFail(deps, row, 'no_attempt');
 }

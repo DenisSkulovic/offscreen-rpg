@@ -23,11 +23,4 @@ export const ATTEMPT_STATES = [
   'settled',
   'released',
 ] as const;
-export const FLAGS = [
-  'unknown_outcome',
-  'overrun',
-  'effect_conflict',
-  'amount_conflict',
-] as const;
-export const SETTLEMENT_KINDS = ['charged', 'not_charged', 'unknown'] as const;
 export const COST_BASES = ['reported', 'estimated'] as const;

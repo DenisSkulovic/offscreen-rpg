@@ -1,11 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
-import {
-  usageAttempt,
-  usageOperation,
-  usageSettlement,
-} from './db/tables/index.js';
+import { usageAttempt, usageOperation } from './db/tables/index.js';
 import {
   allocationToReserve,
   decideAuthorization,
@@ -161,16 +157,6 @@ export async function authorizeAttempt(
   return decided.answer;
 }
 
-/** Whether any outcome was reported for the attempt. */
-async function wasReported(tx: Tx, attempt: AttemptRow): Promise<boolean> {
-  const reports = await tx
-    .select({ id: usageSettlement.id })
-    .from(usageSettlement)
-    .where(eq(usageSettlement.attemptId, attempt.id))
-    .limit(1);
-  return reports.length > 0;
-}
-
 /** USG-21: returns an attempt's amount to its operation; an authorized one only on proof it was not sent. */
 export async function releaseAttempt(
   tx: Tx,
@@ -183,10 +169,7 @@ export async function releaseAttempt(
     return owned;
   }
   const { attempt, op } = owned;
-  const decided = decideRelease(attempt, {
-    notSent: input.notSent === true,
-    reported: await wasReported(tx, attempt),
-  });
+  const decided = decideRelease(attempt, input.notSent === true);
   if (!decided.write) {
     return decided.answer;
   }

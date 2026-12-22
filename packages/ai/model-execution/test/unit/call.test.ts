@@ -43,7 +43,6 @@ describe('the call and its record', () => {
         'usage:authorizeAttempt',
         'usage:financeTransaction',
         'usage:settleAttempt',
-        'usage:attemptClearance',
       ],
     );
     // The input is stored under the scope lock before the row that names it.
@@ -463,55 +462,55 @@ describe('the send', () => {
     assert.equal(s.seen.invoked, 0);
   });
 
-  it('MEX-12 each provider effect id is reported once to Usage as unknown, and settlement waits for the reports', async () => {
+  it('MEX-12 each provider effect id is recorded once with Usage, and settlement waits for the records', async () => {
     const order: string[] = [];
     const s = await scenario({
       world: { row: callRow() },
       script: { outcome: sentOutcome(), effectIds: ['gen-1', 'gen-1'] },
       tell: (u) => {
-        u.answer('settleAttempt', async (input, proceed) => {
-          const { kind } = input.outcome;
-          if (kind === 'unknown') {
-            await new Promise((resolve) => setImmediate(resolve));
-          }
-          order.push(kind);
+        u.answer('recordEffect', async (_input, proceed) => {
+          await new Promise((resolve) => setImmediate(resolve));
+          order.push('recorded');
+          return proceed();
+        });
+        u.answer('settleAttempt', (_input, proceed) => {
+          order.push('settled');
           return proceed();
         });
       },
     });
     await runModelCall(s.deps, s.input);
-    assert.deepEqual(order, ['unknown', 'charged']);
-    assert.deepEqual(s.usage.inputsOf('settleAttempt')[0], {
-      attemptId: ATTEMPT,
-      outcome: { kind: 'unknown', effectId: 'gen-1' },
-    });
+    assert.deepEqual(order, ['recorded', 'settled']);
+    assert.deepEqual(s.usage.inputsOf('recordEffect'), [
+      { attemptId: ATTEMPT, effectId: 'gen-1' },
+    ]);
   });
 
-  it('MEX-12 a failed early report is logged without content and changes nothing else', async (t) => {
+  it('MEX-12 a refused early record is logged without content and changes nothing else', async (t) => {
     const errors = captureErrors();
     t.after(errors.restore);
     const s = await scenario({
       world: { row: callRow() },
       script: { outcome: sentOutcome(), effectIds: ['gen-1'] },
       tell: (u) => {
-        u.answer('settleAttempt', refusal('attempt_missing'), 1);
+        u.answer('recordEffect', refusal('attempt_missing'));
       },
     });
     const result = await runModelCall(s.deps, s.input);
     assert.equal(result.kind, 'accepted');
     assert.deepEqual(errors.lines(), [
-      'model call: the early provider id was not reported',
+      `model call: the early provider id of ${ATTEMPT} was not recorded`,
     ]);
   });
 
-  it('MEX-12 an early report that throws is dropped the same way', async (t) => {
+  it('MEX-12 an early record that throws is dropped the same way', async (t) => {
     const errors = captureErrors();
     t.after(errors.restore);
     const s = await scenario({
       world: { row: callRow() },
       script: { outcome: sentOutcome(), effectIds: ['gen-1'] },
       tell: (u) => {
-        u.answer('settleAttempt', new Error('boom'), 1);
+        u.answer('recordEffect', new Error('boom'));
       },
     });
     assert.equal((await runModelCall(s.deps, s.input)).kind, 'accepted');
