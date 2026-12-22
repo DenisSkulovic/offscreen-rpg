@@ -6,6 +6,7 @@ import type { StartOutcome, useStart } from '../use-start';
 const REFUSALS = new Map<string, string>([
   ['allowance_used_up', 'Your sponsored allowance is not enough for this.'],
   ['writing_unavailable', 'Writing is unavailable right now. Try again soon.'],
+  ['writing_paused', 'Writing is paused for now.'],
   ['profile_unavailable', 'That Storyteller is unavailable; choose another.'],
   ['invalid_input', 'Your Story Prompt or choices could not be accepted.'],
 ]);

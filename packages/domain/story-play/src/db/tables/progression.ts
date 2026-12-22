@@ -44,6 +44,7 @@ export const FAILURE_REASONS = [
   'invalid_proposal',
   'model_failure',
   'cancelled',
+  'paused',
 ] as const;
 /** At most this many documents at hand after a passage (SP-81). */
 export const MAX_DOCUMENTS_AT_HAND = 20;

@@ -16,6 +16,7 @@ const FAILURE_TEXT = {
   invalid_proposal: 'The Storyteller proposed something the story cannot use.',
   model_failure: 'The writing model failed.',
   cancelled: 'The writing was cancelled.',
+  paused: 'Writing is paused for now.',
 } as const;
 
 /** What the server reports the step is doing; nothing is invented. */
@@ -34,6 +35,7 @@ const NOTICE_TEXT: Record<NoticeCode, string> = {
   maximumChanged: '',
   allowanceUsedUp:
     'Your sponsored allowance cannot pay for this. Nothing was started.',
+  writingPaused: 'Writing is paused for now. Nothing was started.',
   writerUnavailable:
     'The Storyteller cannot write right now. Nothing was started; try again soon.',
   movedOn: 'The story moved on, so nothing was started.',

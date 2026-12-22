@@ -175,7 +175,7 @@ function afterAuthorization(
 }
 
 const refusal = (reason: string): ModelCallResult =>
-  reason === 'attempts_exhausted' || reason === 'envelope_exceeded'
+  ['attempts_exhausted', 'envelope_exceeded', 'frozen'].includes(reason)
     ? workLimit(reason)
     : { kind: 'released' };
 

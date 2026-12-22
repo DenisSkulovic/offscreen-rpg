@@ -281,6 +281,13 @@
       "when": 1797957820360,
       "tag": "0039_usage_freeze",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797958147132,
+      "tag": "0040_paused_attempt",
+      "breakpoints": true
     }
   ]
 }
