@@ -15,30 +15,19 @@ import type { NextPolicy } from '../publication/next-input.js';
 import { readProposalTexts } from '../publication/sealed-texts.js';
 import {
   checkProposal,
-  PASSAGE_UNITS,
   submitInputSchema,
+  type Proposal,
 } from '../schemas/proposal.js';
 import { CALL_INPUT_BYTES } from '../limits.js';
 import { withStatedBound } from '../workspace/call-bound.js';
 import { StoryErased } from '../text.js';
-import { liveFiles, normalize } from '../workspace/files.js';
+import { liveFiles } from '../workspace/files.js';
 import type { AttemptContext } from './context.js';
-
-type Proposal = Extract<
-  ReturnType<typeof checkProposal>,
-  { ok: true }
->['proposal'];
-
-function passageProblems(passage: string): string[] {
-  if (passage.length === 0) {
-    return ['passage: the passage is empty'];
-  }
-  return passage.length > PASSAGE_UNITS
-    ? [
-        `passage: a passage is at most ${String(PASSAGE_UNITS)} characters, and this one is longer`,
-      ]
-    : [];
-}
+import {
+  everyProblem,
+  heldFiles,
+  passageProblems,
+} from './submission-problems.js';
 
 /** What is wrong with a proposal that passed its own rules: the workspace and the Library's state. */
 async function problemsOf(
@@ -50,24 +39,11 @@ async function problemsOf(
   if (unstorable.length > 0) {
     return unstorable;
   }
-  const files = new Set(
-    (await liveFiles(db, context.stepId)).map((f) => f.path),
+  const files = await liveFiles(db, context.stepId);
+  const { readable, missing } = heldFiles(
+    proposal,
+    files.map((f) => f.path),
   );
-  const held = (file: string) => files.has(normalize(file));
-  // A missing published file is named with what the Library holds (libraryProblems).
-  const missing =
-    'file' in proposal.passage && !held(proposal.passage.file)
-      ? [`${proposal.passage.file}: the workspace has no such file`]
-      : [];
-  // The other checks still run, without what names a missing file.
-  const readable = {
-    ...proposal,
-    passage:
-      'file' in proposal.passage && !held(proposal.passage.file)
-        ? { text: '-' }
-        : proposal.passage,
-    publish: proposal.publish.filter((p) => held(p.file)),
-  };
   const step = { id: context.stepId, storyId: context.storyId };
   const texts = await readProposalTexts(db, step, readable);
   return [
@@ -152,14 +128,7 @@ export function submitBinding(
               { ...context, nextPolicy },
               proposal,
             );
-      // A part already refused for its size is not named twice.
-      const shape = checked.ok ? [] : checked.problems;
-      const problems = [
-        ...shape,
-        ...found.filter(
-          (p) => !shape.some((s) => s.startsWith(`${p.split(':')[0] ?? ''}: `)),
-        ),
-      ];
+      const problems = everyProblem(checked.ok ? [] : checked.problems, found);
       if (!checked.ok || problems.length > 0) {
         observe({ kind: 'known-no-effect' });
         throw new LocalToolRefusal(
