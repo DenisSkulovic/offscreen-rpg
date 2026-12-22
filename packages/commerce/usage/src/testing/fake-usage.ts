@@ -77,31 +77,24 @@ interface LedgerState {
 /** Usage's lock: one transaction after another, each leaving nothing unless it commits. */
 function transactionsOver(ledger: LedgerState) {
   let last: Promise<unknown> = Promise.resolve();
-  async function transaction<T>(
-    db: Db,
-    body: (tx: Tx, fin: FinanceLock) => Promise<T>,
-  ): Promise<FinanceResult<T>> {
-    const before = structuredClone(ledger.current);
-    let committed = false;
-    try {
-      const result = await financeTransactionUnder(
-        () => Promise.resolve(),
-        db,
-        body,
-      );
-      committed = result.status === 'committed';
-      return result;
-    } finally {
-      if (!committed) {
-        ledger.current = before;
-      }
-    }
-  }
   return <T>(
     db: Db,
     body: (tx: Tx, fin: FinanceLock) => Promise<T>,
   ): Promise<FinanceResult<T>> => {
-    const run = last.then(() => transaction(db, body));
+    const run = last.then(async () => {
+      const before = structuredClone(ledger.current);
+      let committed = false;
+      try {
+        const unlocked = () => Promise.resolve();
+        const result = await financeTransactionUnder(unlocked, db, body);
+        committed = result.status === 'committed';
+        return result;
+      } finally {
+        if (!committed) {
+          ledger.current = before;
+        }
+      }
+    });
     last = run.catch(() => undefined);
     return run;
   };
@@ -131,7 +124,6 @@ function operationsOver(
   const locked =
     <K extends Exclude<UsageCallName, 'financeTransaction' | 'readOperation'>>(
       name: K,
-      rule: (input: UsageInputs[K]) => UsageAnswers[K],
     ) =>
     async (
       tx: Tx,
@@ -139,7 +131,7 @@ function operationsOver(
       input: UsageInputs[K],
     ): Promise<UsageAnswers[K]> => {
       assertActive(fin, tx);
-      return answered(name, input, () => rule(input));
+      return answered(name, input, () => rules[name](input));
     };
   return {
     financeTransaction: async (db, body) => {
@@ -148,16 +140,16 @@ function operationsOver(
         ? transaction(db, body)
         : resolve(told, undefined, () => denied('busy'));
     },
-    lockPayer: locked('lockPayer', rules.lockPayer),
-    openOperation: locked('openOperation', rules.openOperation),
-    bindExecution: locked('bindExecution', rules.bindExecution),
-    closeOperation: locked('closeOperation', rules.closeOperation),
-    deliverability: locked('deliverability', rules.deliverability),
-    attemptClearance: locked('attemptClearance', rules.attemptClearance),
-    reserveAttempt: locked('reserveAttempt', rules.reserveAttempt),
-    authorizeAttempt: locked('authorizeAttempt', rules.authorizeAttempt),
-    releaseAttempt: locked('releaseAttempt', rules.releaseAttempt),
-    settleAttempt: locked('settleAttempt', rules.settleAttempt),
+    lockPayer: locked('lockPayer'),
+    openOperation: locked('openOperation'),
+    bindExecution: locked('bindExecution'),
+    closeOperation: locked('closeOperation'),
+    deliverability: locked('deliverability'),
+    attemptClearance: locked('attemptClearance'),
+    reserveAttempt: locked('reserveAttempt'),
+    authorizeAttempt: locked('authorizeAttempt'),
+    releaseAttempt: locked('releaseAttempt'),
+    settleAttempt: locked('settleAttempt'),
     readOperation: (_db: Executor, by) =>
       answered('readOperation', by, () => rules.readOperation(by)),
   };
