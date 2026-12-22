@@ -424,7 +424,11 @@ async function rawConnection(port, tls) {
   let received = '';
   socket.setEncoding('utf8');
   socket.on('data', (chunk) => (received += chunk));
-  const closed = new Promise((resolve) => socket.once('close', resolve));
+  // The server closed its side: a client that keeps its own side open sees only 'end'.
+  const closed = new Promise((resolve) => {
+    socket.once('end', resolve);
+    socket.once('close', resolve);
+  });
   return {
     send: (path) =>
       socket.write(
@@ -446,56 +450,60 @@ const tlsDir = mkdtempSync(join(tmpdir(), 'api-drain-tls-'));
 after(() => rmSync(tlsDir, { recursive: true, force: true }));
 
 for (const tls of [false, true]) {
-  test(`API-65 API-58 a kept-alive, an unused and a busy connection do not hold the drain past its deadline${tls ? ', over TLS' : ''}`, async () => {
-    const { database, auth } = testAuth();
-    let lookups = 0;
-    let reached;
-    let release;
-    const held = new Promise((resolve) => (reached = resolve));
-    const released = new Promise((resolve) => (release = resolve));
-    auth.api.getSession = async () => {
-      lookups += 1;
-      if (lookups === 2) {
-        reached();
-        await released;
+  test(
+    `API-65 API-58 a kept-alive, an unused and a busy connection do not hold the drain past its deadline${tls ? ', over TLS' : ''}`,
+    { timeout: 10_000 },
+    async () => {
+      const { database, auth } = testAuth();
+      let lookups = 0;
+      let reached;
+      let release;
+      const held = new Promise((resolve) => (reached = resolve));
+      const released = new Promise((resolve) => (release = resolve));
+      auth.api.getSession = async () => {
+        lookups += 1;
+        if (lookups === 2) {
+          reached();
+          await released;
+        }
+        return { user: USER, session: { id: 's-1' } };
+      };
+      const pair = tls && tlsPair(tlsDir, 'drain');
+      const app = await createApp(database, auth, ORIGIN, {
+        ...(pair && {
+          httpsOptions: {
+            key: readFileSync(pair.key),
+            cert: readFileSync(pair.cert),
+          },
+        }),
+      });
+      await app.listen(0, '127.0.0.1');
+      const server = app.getHttpServer();
+      const { port } = server.address();
+      const idle = await rawConnection(port, tls);
+      idle.send('/api/me');
+      await eventually(() => /\r\n\r\n[\s\S]*\}/u.test(idle.received()));
+      const busy = await rawConnection(port, tls);
+      busy.send('/api/me');
+      await held;
+      const unused = await rawConnection(port, tls);
+      try {
+        const draining = shutDownGracefully(app, 2_000);
+        await eventually(() => !server.listening);
+        release();
+        assert.equal(await draining, 'drained');
+        // The admitted request still completes, and its client is told not to reuse the connection.
+        await busy.closed;
+        assert.match(busy.received(), /^HTTP\/1\.1 200 /u);
+        assert.match(busy.received(), /\r\nconnection: close\r\n/iu);
+        await Promise.all([idle.closed, unused.closed]);
+      } finally {
+        // Only a failed run gets here with connections still open.
+        for (const connection of [idle, busy, unused]) connection.destroy();
+        server.closeAllConnections();
       }
-      return { user: USER, session: { id: 's-1' } };
-    };
-    const pair = tls && tlsPair(tlsDir, 'drain');
-    const app = await createApp(database, auth, ORIGIN, {
-      ...(pair && {
-        httpsOptions: {
-          key: readFileSync(pair.key),
-          cert: readFileSync(pair.cert),
-        },
-      }),
-    });
-    await app.listen(0, '127.0.0.1');
-    const server = app.getHttpServer();
-    const { port } = server.address();
-    const idle = await rawConnection(port, tls);
-    idle.send('/api/me');
-    await eventually(() => /\r\n\r\n[\s\S]*\}/u.test(idle.received()));
-    const busy = await rawConnection(port, tls);
-    busy.send('/api/me');
-    await held;
-    const unused = await rawConnection(port, tls);
-    try {
-      const draining = shutDownGracefully(app, 2_000);
-      await eventually(() => !server.listening);
-      release();
-      assert.equal(await draining, 'drained');
-      // The admitted request still completes, and its client is told not to reuse the connection.
-      await busy.closed;
-      assert.match(busy.received(), /^HTTP\/1\.1 200 /u);
-      assert.match(busy.received(), /\r\nconnection: close\r\n/iu);
-      await Promise.all([idle.closed, unused.closed]);
-    } finally {
-      // Only a failed run gets here with connections still open.
-      for (const connection of [idle, busy, unused]) connection.destroy();
-      server.closeAllConnections();
-    }
-  });
+    },
+  );
 }
 
 test("API-66 API-45 a stream refused at Story Play's stream limit is a 429 with Retry-After", async () => {
