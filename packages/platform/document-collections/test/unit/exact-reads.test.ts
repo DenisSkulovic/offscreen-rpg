@@ -148,6 +148,21 @@ test('DC-47 the listing for consumers names each text digest and the one for mem
   assert.deepEqual(members, { kind: 'ok', documents: [summary] });
 });
 
+test('DC-39 the listing for members is not available to a non-member or for a missing edition', async () => {
+  const root = [{ mode: 'ordinary', retiredAt: null }];
+  for (const answers of [
+    [root, []],
+    [root, [{ role: 'reader' }], []],
+  ]) {
+    const fake = fakeTx(answers);
+    assert.deepEqual(
+      await fake.within((tx) => listDocuments(tx, { userId: 'u-1' }, { ref })),
+      { kind: 'not-available' },
+    );
+    assert.equal(fake.queries().length, answers.length);
+  }
+});
+
 test('DC-41 a range read is exact, and an out-of-bounds or pair-splitting range is invalid-range', async () => {
   const text = 'a😀b'; // UTF-16 length 4
   const read = (range: { start: number; end?: number }) =>
