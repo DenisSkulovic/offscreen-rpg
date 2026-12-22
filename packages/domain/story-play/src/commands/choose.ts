@@ -9,6 +9,7 @@ import {
   requireModeOffered,
   type Funded,
 } from './admit.js';
+import { choiceRefusal, repeatedChoice } from './choose-decision.js';
 import { afterCommit, runFunded } from './run.js';
 import { latestPassage, lockAndAuthorize, storyMode } from './story.js';
 import {
@@ -43,19 +44,14 @@ async function identify(
         eq(storyChoice.passage, input.passage),
       ),
     );
-  if (made?.option === input.option) {
-    return { stepId: made.stepId, replayed: true };
+  const repeated = repeatedChoice(input, made);
+  if (repeated !== undefined) {
+    return { stepId: repeated, replayed: true };
   }
   const current = await latestPassage(tx, input.storyId);
-  if (current?.number !== input.passage) {
-    throw new Refused(refuse('out_of_date'));
-  }
-  const offered = Array.isArray(current.options) ? current.options.length : 0;
-  if (input.option >= offered) {
-    throw new Refused(refuse('not_offered'));
-  }
-  if (made !== undefined) {
-    throw new Refused(refuse('already_chosen'));
+  const refusal = choiceRefusal(input, current, made);
+  if (refusal !== undefined) {
+    throw new Refused(refusal);
   }
   return undefined;
 }
