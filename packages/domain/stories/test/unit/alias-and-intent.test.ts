@@ -65,3 +65,29 @@ test('STY-9 STY-4 a receipt stored without a storyteller prompt still replays, a
   const edited = { ...request, storytellerPrompt: 'Like a pirate.' };
   assert.equal(agrees(edited, EARLIER_INTENT), false);
 });
+
+test('STY-4 STY-9 a request agrees with its own intent and with none that differs in one field', () => {
+  const request = {
+    title: 'A story',
+    profile: 'default',
+    direction: 'Begin at dawn.',
+    references: ['a', 'b'],
+    storytellerPrompt: 'Like a pirate.',
+  };
+  const intent = requestIntent('create-story', { userId: 'u1' }, request);
+  assert.equal(agrees(request, intent), true);
+  for (const change of [
+    { title: 'Other' },
+    { profile: { profileId: 'p', revisionId: 'r' } },
+    { direction: 'Elsewhere.' },
+    { references: ['b', 'a'] },
+    { storytellerPrompt: 'Like a parrot.' },
+    { storytellerPrompt: undefined },
+  ]) {
+    assert.equal(
+      agrees({ ...request, ...change }, intent),
+      false,
+      JSON.stringify(change),
+    );
+  }
+});
