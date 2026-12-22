@@ -18,8 +18,6 @@ const opening: StepContext = {
   atHand: [
     {
       path: 'notes.md',
-      title: 'Notes',
-      versionId: 'v1',
       text: 'The tide table.',
     },
   ],
@@ -41,7 +39,7 @@ const OPENING_TASK =
 const CONTINUATION_TASK =
   '<continuation-task>\nWrite the next passage from the chosen intention and offer the next intentions. Keep the Library true to the story: when the passage introduces something later passages must remember, write a document for it; when it changes what a document says, revise that document. Publish these in the same submission. A quiet passage may need none.\n</continuation-task>';
 const HELD =
-  'At hand (chosen with the previous passage; library_list shows everything the Library holds):';
+  'At hand (each document below is given in full, so it need not be read; chosen with the previous passage; library_list shows everything the Library holds):';
 
 const BEFORE_SKILLS = [
   'You are the story writer. Work only through the tools you are given.',
@@ -84,7 +82,7 @@ test('STL-6 the first message is exactly the direction word for word and the ste
     [
       `<premise>\n${opening.direction}\n</premise>`,
       OPENING_TASK,
-      `${HELD}\n- notes.md (Notes, version v1)\n<document>\nThe tide table.\n</document>`,
+      `${HELD}\n- notes.md\n<document>\nThe tide table.\n</document>`,
       'References: tides',
       '<limits>\n{"modelCalls":6,"toolCalls":40}\n</limits>',
     ].join('\n\n'),
