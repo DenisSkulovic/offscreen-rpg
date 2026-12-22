@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import { startTelemetry } from '../../dist/startup.js';
+import { stubExporters } from '../stub-exporters.mjs';
 
 // Own process (node --test runs each file separately): the ESM import hook is process-global.
 test('OBS-8 a record written inside an active span carries its trace id, with Pino loaded after the start', async () => {
@@ -9,10 +10,11 @@ test('OBS-8 a record written inside an active span carries its trace id, with Pi
     createRequire(import.meta.url).resolve('@opentelemetry/sdk-node'),
   );
   const { trace } = sdkRequire('@opentelemetry/api');
+  stubExporters();
   const telemetry = startTelemetry({
     serviceName: 'probe',
     enabled: true,
-    endpoint: 'http://127.0.0.1:9',
+    endpoint: 'http://collector.test:4317',
     traces: true,
     sampleRatio: 1,
   });

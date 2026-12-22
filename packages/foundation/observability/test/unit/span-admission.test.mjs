@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import { startTelemetry } from '../../dist/startup.js';
-import { grpcReceiver } from '../otlp-receivers.mjs';
+import { stubExporters } from '../stub-exporters.mjs';
 
 // Own process (node --test runs each file separately): telemetry is process-global.
 const sdkRequire = createRequire(
@@ -11,11 +11,11 @@ const sdkRequire = createRequire(
 const { trace } = sdkRequire('@opentelemetry/api');
 
 test('OBS-11 OBS-12 only spans admitSpan returns true for are exported, and every trace is sampled by default', async () => {
-  const receiver = await grpcReceiver();
+  const exported = stubExporters();
   const telemetry = startTelemetry({
     serviceName: 'probe',
     enabled: true,
-    endpoint: receiver.endpoint,
+    endpoint: 'http://collector.test:4317',
     traces: true,
     admitSpan: (span) => {
       if (span.name === 'unreadable') throw new Error('predicate failed');
@@ -29,11 +29,9 @@ test('OBS-11 OBS-12 only spans admitSpan returns true for are exported, and ever
     trace.getTracer('probe').startSpan(name).end();
   }
   await telemetry.shutdown();
-  await receiver.close();
 
-  const sent = receiver.bodies('traces');
-  for (let i = 0; i < 20; i++) {
-    assert.match(sent, new RegExp(`admitted-${i}-end`));
-  }
-  assert.doesNotMatch(sent, /refused|unreadable/);
+  assert.deepEqual(
+    exported.spans.map((span) => span.name),
+    Array.from({ length: 20 }, (_, i) => `admitted-${i}-end`),
+  );
 });

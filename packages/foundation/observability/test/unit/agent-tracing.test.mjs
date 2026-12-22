@@ -2,59 +2,11 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { trace } from '@opentelemetry/api';
-import { startAgentTracing } from '../../dist/agent-tracing.js';
-import { httpReceiver, sleep } from '../otlp-receivers.mjs';
+import { start, step } from '../agent-tracing-support.mjs';
+import { stubExporters, textOf } from '../stub-exporters.mjs';
 
-const KEY = 'test-key-canary';
-const VOCABULARY = {
-  'demo.step': {
-    kind: 'LLM',
-    attributes: {
-      'session.id': { type: 'uuid' },
-      'demo.outcome': { type: 'enum', values: ['ok', 'failed'] },
-      'demo.count': { type: 'integer', min: 0, max: 100 },
-      'demo.cost': { type: 'decimal' },
-    },
-  },
-  'demo.other': {
-    kind: 'CHAIN',
-    attributes: { 'session.id': { type: 'uuid' } },
-  },
-};
-
-function start(endpoint, options = {}) {
-  const diagnostics = [];
-  const tracing = startAgentTracing({
-    endpoint,
-    apiKey: KEY,
-    serviceName: 'probe-worker',
-    projectName: 'probe-project',
-    vocabulary: VOCABULARY,
-    onDiagnostic: (code) => diagnostics.push(code),
-    ...options,
-  });
-  return { tracing, diagnostics };
-}
-
-function step(attributes = {}, overrides = {}) {
-  return {
-    name: 'demo.step',
-    startedAtMs: Date.now() - 5,
-    endedAtMs: Date.now(),
-    failed: false,
-    attributes: {
-      'session.id': randomUUID(),
-      'demo.outcome': 'ok',
-      'demo.count': 3,
-      'demo.cost': '0.0125',
-      ...attributes,
-    },
-    ...overrides,
-  };
-}
-
-// OTLP protobuf: Span.status (field 15, length 2) holding only Status.code (field 3) = ERROR (2).
-const ERROR_STATUS_WITHOUT_MESSAGE = '\x7a\x02\x18\x02';
+// What a real endpoint receives, or never answers, is in test/local/agent-tracing.local.mjs.
+const ENDPOINT = 'http://127.0.0.1:6006/v1/traces';
 
 test('OBS-22 without an endpoint and a key, tracing stays off without a diagnostic', () => {
   const { tracing, diagnostics } = start(undefined, { apiKey: undefined });
@@ -98,6 +50,7 @@ test('OBS-23 partial, insecure, malformed or ambiently extended configuration is
 });
 
 test('OBS-23 a loopback http endpoint or an https endpoint is accepted', async () => {
+  stubExporters();
   for (const endpoint of [
     'http://127.0.0.1:6006/v1/traces',
     'http://[::1]:6006/v1/traces',
@@ -112,45 +65,41 @@ test('OBS-23 a loopback http endpoint or an https endpoint is accepted', async (
 });
 
 test('OBS-24 the tracer is never the global provider', async () => {
-  const receiver = await httpReceiver();
-  const { tracing } = start(receiver.endpoint);
+  stubExporters();
+  const { tracing } = start(ENDPOINT);
   tracing.record(step());
   assert.equal(trace.getTracer('probe').startSpan('x').isRecording(), false);
   await tracing.shutdown();
-  await receiver.close();
 });
 
-test('OBS-25 a declared record is exported with the key, resource, kind, attributes and an error status without message', async () => {
-  const receiver = await httpReceiver();
-  const { tracing, diagnostics } = start(receiver.endpoint);
+test('OBS-25 a declared record is exported with the resource, kind, attributes and an error status without message', async () => {
+  const { spans } = stubExporters();
+  const { tracing, diagnostics } = start(ENDPOINT);
   const attemptId = randomUUID();
   tracing.record(step({ 'session.id': attemptId }, { failed: true }));
   await tracing.shutdown();
-  await receiver.close();
-
-  assert.equal(receiver.requests.length, 1);
-  assert.equal(receiver.requests[0].headers.authorization, `Bearer ${KEY}`);
-  const body = receiver.bodies();
-  for (const expected of [
-    'probe-worker',
-    'openinference.project.name',
+  assert.equal(spans.length, 1);
+  const [span] = spans;
+  assert.equal(span.name, 'demo.step');
+  assert.deepEqual(span.status, { code: 2 });
+  assert.deepEqual(span.attributes, {
+    'openinference.span.kind': 'LLM',
+    'session.id': attemptId,
+    'demo.outcome': 'ok',
+    'demo.count': 3,
+    'demo.cost': '0.0125',
+  });
+  assert.equal(span.resource.attributes['service.name'], 'probe-worker');
+  assert.equal(
+    span.resource.attributes['openinference.project.name'],
     'probe-project',
-    'demo.step',
-    'openinference.span.kind',
-    'LLM',
-    attemptId,
-    'demo.outcome',
-    '0.0125',
-    ERROR_STATUS_WITHOUT_MESSAGE,
-  ]) {
-    assert.ok(body.includes(expected), `missing ${JSON.stringify(expected)}`);
-  }
+  );
   assert.deepEqual(diagnostics, []);
 });
 
 test('OBS-26 OBS-27 a record with anything undeclared or unaccepted is dropped whole, and reported once', async () => {
-  const receiver = await httpReceiver();
-  const { tracing, diagnostics } = start(receiver.endpoint);
+  const { spans } = stubExporters();
+  const { tracing, diagnostics } = start(ENDPOINT);
   const kept = randomUUID();
   const dropped = [
     step({}, { name: 'demo.unknown' }),
@@ -173,9 +122,8 @@ test('OBS-26 OBS-27 a record with anything undeclared or unaccepted is dropped w
   }
   tracing.record(step({ 'session.id': kept, 'demo.cost': undefined }));
   await tracing.shutdown();
-  await receiver.close();
 
-  const body = receiver.bodies();
+  const body = textOf(spans);
   assert.ok(body.includes(kept));
   for (const marker of ['marker', 'demo.unknown', 'free.text', ...droppedIds]) {
     assert.equal(body.includes(marker), false, `${marker} was exported`);
@@ -184,7 +132,8 @@ test('OBS-26 OBS-27 a record with anything undeclared or unaccepted is dropped w
 });
 
 test('OBS-27 record never throws, also on malformed input and after shutdown', async () => {
-  const { tracing } = start('http://127.0.0.1:9/v1/traces');
+  stubExporters();
+  const { tracing } = start(ENDPOINT);
   for (const record of [
     undefined,
     null,
@@ -198,65 +147,29 @@ test('OBS-27 record never throws, also on malformed input and after shutdown', a
   assert.doesNotThrow(() => tracing.record(step()));
 });
 
-test(
-  'OBS-28 OBS-29 shutdown resolves once within the bound for a failing, silent or absent endpoint, and reports a failed export',
-  { timeout: 30_000 },
-  async () => {
-    const failing = await httpReceiver((_request, response) =>
-      response.writeHead(500).end(),
-    );
-    const silent = await httpReceiver(() => {
-      void 0;
-    });
-    for (const [endpoint, expected] of [
-      [failing.endpoint, ['agent_tracing_shutdown_failed']],
-      [silent.endpoint, ['agent_tracing_shutdown_failed']],
-      ['http://127.0.0.1:9/v1/traces', ['agent_tracing_shutdown_failed']],
-    ]) {
-      const { tracing, diagnostics } = start(endpoint);
-      tracing.record(step());
-      const started = performance.now();
-      const first = tracing.shutdown();
-      assert.equal(tracing.shutdown(), first);
-      await first;
-      assert.ok(
-        performance.now() - started < 5_500,
-        `${endpoint} exceeded the bound`,
-      );
-      assert.deepEqual(diagnostics, expected, endpoint);
-    }
-    await failing.close();
-    await silent.close();
-  },
-);
+test('OBS-28 shutdown resolves once and reports a failed export', async () => {
+  stubExporters((done) => done({ code: 1 }));
+  const { tracing, diagnostics } = start(ENDPOINT);
+  tracing.record(step());
+  const first = tracing.shutdown();
+  assert.equal(tracing.shutdown(), first);
+  await first;
+  assert.deepEqual(diagnostics, ['agent_tracing_shutdown_failed']);
+});
 
-test(
-  'OBS-31 at queue capacity new records are dropped and nothing blocks',
-  { timeout: 30_000 },
-  async () => {
-    const silent = await httpReceiver(() => {
-      void 0;
-    });
-    const { tracing } = start(silent.endpoint);
-    const ids = [];
-    const started = performance.now();
-    for (let i = 0; i < 1000; i++) {
-      const id = randomUUID();
-      ids.push(id);
-      tracing.record(step({ 'session.id': id }));
-    }
-    assert.ok(performance.now() - started < 1_000, 'recording blocked');
-    await sleep(100);
-    await tracing.shutdown();
-    await silent.close();
-    const body = silent.bodies();
-    const sent = ids.filter((id) => body.includes(id)).length;
-    assert.ok(sent < 1000, 'every record was queued');
-  },
-);
+test('OBS-31 at queue capacity new records are dropped and nothing blocks', async () => {
+  const { spans } = stubExporters();
+  const { tracing } = start(ENDPOINT);
+  for (let i = 0; i < 200; i++) {
+    tracing.record(step());
+  }
+  await tracing.shutdown();
+  assert.ok(spans.length > 0 && spans.length < 200, 'every record was queued');
+});
 
 test('OBS-27 record never throws when the span cannot be recorded, and a throwing diagnostic callback changes nothing', async () => {
-  const { tracing } = start('http://127.0.0.1:9/v1/traces', {
+  stubExporters();
+  const { tracing } = start(ENDPOINT, {
     onDiagnostic: () => {
       throw new Error('callback fault');
     },

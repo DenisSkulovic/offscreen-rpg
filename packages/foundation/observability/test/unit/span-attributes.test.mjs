@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import { startTelemetry } from '../../dist/startup.js';
-import { grpcReceiver } from '../otlp-receivers.mjs';
+import { stubExporters, textOf } from '../stub-exporters.mjs';
 
 // Own process (node --test runs each file separately): telemetry is process-global.
 const sdkRequire = createRequire(
@@ -11,11 +11,11 @@ const sdkRequire = createRequire(
 const { context, trace, SpanStatusCode } = sdkRequire('@opentelemetry/api');
 
 test('OBS-34 an exported span keeps only the listed attributes, no events, links or status description', async () => {
-  const receiver = await grpcReceiver();
+  const exported = stubExporters();
   const telemetry = startTelemetry({
     serviceName: 'probe',
     enabled: true,
-    endpoint: receiver.endpoint,
+    endpoint: 'http://collector.test:4317',
     traces: true,
     spanAttributes: ['kept.key'],
   });
@@ -40,9 +40,8 @@ test('OBS-34 an exported span keeps only the listed attributes, no events, links
   });
   span.end();
   await telemetry.shutdown();
-  await receiver.close();
 
-  const sent = receiver.bodies('traces');
+  const sent = textOf(exported.spans);
   assert.match(sent, /probe-span/);
   assert.match(sent, /kept-value/);
   assert.doesNotMatch(
