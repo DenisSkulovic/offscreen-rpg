@@ -16,6 +16,7 @@ import {
 import {
   decodeDirection,
   encodeDirection,
+  writeConfiguration,
 } from '../../src/configuration/write-configuration.js';
 import {
   createStorySchema,
@@ -302,4 +303,29 @@ test('STY-8 a creation or save that carries any other creative field is refused 
       /^(select|insert|update|delete)/i.test(text),
     ),
   );
+});
+
+test('STY-9 a configuration revision is written with its storyteller prompt exactly, or with none', async () => {
+  const { db, statements } = scriptedDatabase(() => []);
+  const revision = {
+    storyId: uuid(3),
+    revision: 1,
+    profileId: pin.profileId,
+    profileRevisionId: pin.revisionId,
+    direction: 'go',
+  };
+  await db.transaction(async (tx) => {
+    await writeConfiguration(tx, {
+      ...revision,
+      storytellerPrompt: ' Speak like a pirate.\n',
+      references: [{ collectionId: uuid(11), edition: 0, alias: 'lore' }],
+    });
+    await writeConfiguration(tx, { ...revision, references: [] });
+  });
+  const written = statements.filter((s) =>
+    s.text.startsWith('insert into "story_configuration" '),
+  );
+  assert.equal(written.length, 2);
+  assert.ok(written[0]?.values.includes(' Speak like a pirate.\n'));
+  assert.ok(!written[1]?.values.includes(' Speak like a pirate.\n'));
 });
