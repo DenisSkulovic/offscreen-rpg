@@ -14,7 +14,7 @@ import {
   scopeErased,
 } from '@offscreen/text-versioning/store';
 import { usdOf } from './charge.js';
-import { committed, setState } from './store.js';
+import { committed, financeWhenFree, setState } from './store.js';
 import { noteUnresolved } from './telemetry.js';
 import type { Call, ModelCallResult } from './types.js';
 
@@ -214,7 +214,7 @@ export async function settle(
     : undefined;
   const evidence = { ...outcome.evidence, cleanup: outcome.cleanup };
   const { done, elsewhere } = committed(
-    await financeTransaction(deps.db, async (tx, fin) => {
+    await financeWhenFree(deps.db, async (tx, fin) => {
       await input.scope.lock(tx);
       // Read under the lock: an erasure and the consumer's cancellation commit under it too (MEX-15).
       const stopped =
