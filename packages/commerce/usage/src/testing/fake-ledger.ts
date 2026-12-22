@@ -24,7 +24,6 @@ interface RouteCap extends Route {
 }
 
 export type HeldAttempt = Writable<AttemptView> & {
-  costBasis: 'reported' | 'estimated';
   /** When it settled, and when its record is next to be read (USG-73). */
   endedAt: string | null;
   reconcileAfter: string | null;
@@ -48,8 +47,9 @@ export type HeldOperation = Writable<OperationFacts> & {
 
 /** An attempt a case starts with: what it does not say is an ordinary call's. */
 export type SeededAttempt = Pick<AttemptView, 'attemptId' | 'attemptKey'> &
-  Partial<AttemptView & Pick<HeldAttempt, 'endedAt' | 'reconcileAfter'>> & {
-    readonly basis?: HeldAttempt['costBasis'];
+  Partial<Omit<HeldAttempt, 'costBasis'>> & {
+    /** Of its cost: `reported` when a settled attempt does not say. */
+    readonly basis?: 'reported' | 'estimated';
   };
 
 /** An operation a case starts with; without allocations it has those of its attempts. */
@@ -69,7 +69,7 @@ const OPENED = '2026-01-01T00:00:00.000Z';
 const FAR = '9999-12-31T00:00:00.000Z';
 
 export const attemptOf = ({
-  basis: costBasis = 'reported',
+  basis = 'reported',
   ...seed
 }: SeededAttempt): HeldAttempt => {
   const costUsd = seed.costUsd ?? (seed.state === 'settled' ? '0' : null);
@@ -83,11 +83,11 @@ export const attemptOf = ({
     effectId: null,
     measurements: null,
     settledBy: seed.state === 'settled' ? 'runtime' : null,
-    costBasis,
     endedAt: seed.state === 'settled' ? OPENED : null,
     reconcileAfter: null,
     ...seed,
     costUsd,
+    costBasis: costUsd === null ? null : basis,
     costMicrousd: costUsd === null ? null : microusdCeil(parseDecimal(costUsd)),
   };
 };
@@ -176,12 +176,8 @@ export function viewOf(op: HeldOperation): OperationView {
     ...totalsOf(op.closedAt !== null, allocations),
     allocations,
     attempts: op.attempts.map(
-      ({
-        costBasis: _basis,
-        endedAt: _endedAt,
-        reconcileAfter: _reconcileAfter,
-        ...attempt
-      }) => attempt,
+      ({ endedAt: _endedAt, reconcileAfter: _reconcileAfter, ...attempt }) =>
+        attempt,
     ),
   };
 }

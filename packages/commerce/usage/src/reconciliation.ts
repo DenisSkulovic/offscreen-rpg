@@ -1,8 +1,8 @@
-import { and, asc, eq, inArray, lte, sql } from 'drizzle-orm';
-import type { Tx } from '@offscreen/db';
+import { and, asc, eq, inArray, isNotNull, lte, sql } from 'drizzle-orm';
+import type { Executor, Tx } from '@offscreen/db';
 import { iso } from './calendar.js';
 import { clockTime } from './counting.js';
-import { usageAttempt } from './db/tables/index.js';
+import { usageAttempt, usageOperation } from './db/tables/index.js';
 import {
   decidePostponement,
   type Postponed,
@@ -14,6 +14,7 @@ import {
   postponeInput,
   type ClaimInput,
   type CorrectInput,
+  type Mode,
   type PostponeInput,
 } from './inputs.js';
 import { lockAttempt } from './operations.js';
@@ -29,8 +30,41 @@ import {
 
 /*
  * Reconciling an estimated cost with the provider's record (USG-73 to USG-75): which records are
- * due to be read, the correction one leads to, and when it is read again. The caller reads them.
+ * due to be read, the correction one leads to, when it is read again, and how much of the settled
+ * money still waits for one. The caller reads the records.
  */
+
+/**
+ * USG-36: how much of the accounts' settled money, by account and mode, may still be corrected.
+ * Only an estimate with a read due has a next read, for at most 24 hours (USG-68, USG-75), so the
+ * index of the reads due holds all of them however long the history is.
+ */
+export async function readProvisional(
+  db: Executor,
+  accountIds: readonly string[],
+): Promise<(accountId: string, mode: Mode) => bigint> {
+  const { accountId, mode } = usageOperation;
+  const sums = await db
+    .select({
+      accountId,
+      mode,
+      microusd: sql<string>`sum(${usageAttempt.costMicrousd})::text`,
+    })
+    .from(usageAttempt)
+    .innerJoin(usageOperation, eq(usageOperation.id, usageAttempt.operationId))
+    .where(
+      and(
+        inArray(accountId, [...accountIds]),
+        isNotNull(usageAttempt.reconcileAfter),
+      ),
+    )
+    .groupBy(accountId, mode);
+  return (account, inMode) =>
+    BigInt(
+      sums.find((s) => s.accountId === account && s.mode === inMode)
+        ?.microusd ?? 0,
+    );
+}
 
 /** An estimated attempt whose provider record is to be read. */
 export interface DueReconciliation {

@@ -42,7 +42,7 @@ Other consumers:
 | `src/attempts.ts` | Reserve (including `expect: 'existing'`, the replay-only verification of USG-57), authorize and release |
 | `src/clearance.ts` | `deliverability` (USG-58) and `attemptClearance`, the one-attempt read of USG-56 |
 | `src/settlement.ts` | `recordEffect` and `settleAttempt`: the effect's identity, then the cost; and the append of a settlement record (USG-22 to USG-29) |
-| `src/reconciliation.ts` | Which estimates are due to be reconciled, their correction and their next read (USG-73 to USG-75) |
+| `src/reconciliation.ts` | Which estimates are due to be reconciled, their correction and their next read (USG-73 to USG-75), and how much spending still waits for one (USG-36) |
 | `src/composition/operations.ts` | `usageOf`: Usage's operations as one argument a consumer takes (USG-54) |
 | `src/testing.ts`, `src/testing/` | The `testing` entry (USG-60) and the fake Usage in memory (USG-72): storage, told answers and transactions |
 | `src/reads.ts` | `readOperation` |

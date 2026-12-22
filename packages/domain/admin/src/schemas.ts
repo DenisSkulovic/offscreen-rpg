@@ -203,6 +203,8 @@ const spendingPageShape = {
 
 const modeUsageSchema = z.strictObject({
   limits: z.array(limitUsageSchema).max(MAX_LIMITS),
+  /** What of the account's settled money is an estimate that may still change. */
+  provisionalMicrousd: totalSchema,
   /** The first page of the account's settled and held spending by scope. */
   spending: z.strictObject(spendingPageShape),
 });

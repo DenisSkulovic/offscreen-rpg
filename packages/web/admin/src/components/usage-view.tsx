@@ -172,6 +172,7 @@ function useSpendingPages({
 /** The spending by scope, one page at a time; the pages read so far stay until the figures are read again. */
 function Spending(figures: FiguresProps) {
   const { scopes, next, failed, reading, readNext } = useSpendingPages(figures);
+  const { provisionalMicrousd } = figures.usage;
   return (
     <div>
       <h4 className="font-semibold">Spending by scope</h4>
@@ -186,6 +187,11 @@ function Spending(figures: FiguresProps) {
             </li>
           ))}
         </ul>
+      )}
+      {provisionalMicrousd !== '0' && (
+        <p>
+          {`${formatUsd(provisionalMicrousd)} of the spending is an estimate and may still change.`}
+        </p>
       )}
       {failed && <p role="alert">The next page could not be read right now.</p>}
       {next !== null && (

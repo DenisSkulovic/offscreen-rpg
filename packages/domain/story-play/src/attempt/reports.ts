@@ -51,7 +51,8 @@ function totalsOf(attempts: Attempts) {
     inputTokens: measured('input_tokens'),
     outputTokens: measured('output_tokens'),
     costUsd: Number(cost) / 1e6,
-    costUnknownCalls: sent.filter((call) => call.costMicrousd === null).length,
+    costEstimatedCalls: sent.filter((call) => call.costBasis === 'estimated')
+      .length,
   };
 }
 

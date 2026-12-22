@@ -229,7 +229,9 @@ export async function listUsageAccounts(
 const totalsOf = (totals: {
   allowanceMicrousd: bigint | null;
   spentMicrousd: bigint;
+  provisionalMicrousd: bigint;
 }) => ({
   allowanceMicrousd: totals.allowanceMicrousd?.toString() ?? null,
   spentMicrousd: totals.spentMicrousd.toString(),
+  provisionalMicrousd: totals.provisionalMicrousd.toString(),
 });

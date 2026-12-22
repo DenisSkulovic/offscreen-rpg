@@ -10,6 +10,7 @@ import { usageAccount, usageMeter, WINDOWS } from './db/tables/index.js';
 import { spendingInput, type Mode, type SpendingInput } from './inputs.js';
 import { latestFreeze, type FreezeState } from './freeze.js';
 import { scopeKeyOf, type Scope } from './meters.js';
+import { readProvisional } from './reconciliation.js';
 import { denied, type Refusal } from './transaction.js';
 
 /* The account read (USG-36): every active limit with what it counts now. */
@@ -41,6 +42,8 @@ export type AccountUsage =
       /** The account's own latest freeze change; the platform's is `readPlatformFreeze`'s. */
       readonly freeze: FreezeState | null;
       readonly mode: Mode;
+      /** What of the account's settled money is an estimate that may still be corrected. */
+      readonly provisionalMicrousd: bigint;
       /** The account's limits, then the platform's, in this mode. */
       readonly limits: readonly LimitUsage[];
     };
@@ -72,11 +75,13 @@ async function accountUsage(
     { mode: input.mode, accountId: account.id, at: await clockTime(db) },
     await activeLimits(db, input.mode, account.id),
   );
+  const provisional = await readProvisional(db, [account.id]);
   return {
     status: 'account',
     accountId: account.id,
     freeze: await latestFreeze(db, account.id),
     mode: input.mode,
+    provisionalMicrousd: provisional(account.id, input.mode),
     limits: usageOf(counted),
   };
 }

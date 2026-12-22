@@ -26,6 +26,8 @@ export interface AttemptView {
   /** The provider's exact USD cost, once settled. */
   readonly costUsd: string | null;
   readonly costMicrousd: bigint | null;
+  /** Whether the provider stated the cost or the caller estimated it, once settled. */
+  readonly costBasis: 'reported' | 'estimated' | null;
   readonly measurements: Readonly<Record<string, number>> | null;
   /** Who booked the cost: `runtime`, or the operator who resolved it in an earlier version. */
   readonly settledBy: string | null;
@@ -104,6 +106,7 @@ async function attemptsOf(
     effectId: a.effectId,
     costUsd: a.costUsd,
     costMicrousd: a.costMicrousd,
+    costBasis: a.costBasis,
     measurements: a.measurements ?? null,
     settledBy: charges.find((x) => x.attemptId === a.id)?.reporter ?? null,
   }));

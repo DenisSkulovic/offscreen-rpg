@@ -114,12 +114,15 @@ function AccountRow({
         Created <LocalTime iso={account.createdAt} />
       </p>
       {modeSchema.options.map((mode) => {
-        const { allowanceMicrousd, spentMicrousd } = account.modes[mode];
+        const { allowanceMicrousd, spentMicrousd, provisionalMicrousd } =
+          account.modes[mode];
         const allowance =
           allowanceMicrousd === null ? 'not set' : formatUsd(allowanceMicrousd);
         return (
           <p key={mode} className="text-sm">
             {`${MODE_NAME[mode]}: allowance ${allowance}, spent ${formatUsd(spentMicrousd)}`}
+            {provisionalMicrousd !== '0' &&
+              `. ${formatUsd(provisionalMicrousd)} of it is an estimate and may still change.`}
           </p>
         );
       })}

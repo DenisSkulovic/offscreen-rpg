@@ -113,7 +113,11 @@ async function readMode(
   return {
     accountId: usage.accountId,
     freeze: usage.freeze,
-    mode: { limits: usage.limits.map(limitOf), spending: { scopes, next } },
+    mode: {
+      limits: usage.limits.map(limitOf),
+      provisionalMicrousd: usage.provisionalMicrousd.toString(),
+      spending: { scopes, next },
+    },
   };
 }
 

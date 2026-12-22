@@ -179,10 +179,12 @@ Usage, Models, model-execution, Story Play, API, web, worker, the migration hist
 
 Step 1 is on `main`. A model call settles at once on every path (send, replay, recovery, erasure), from the supplier's stated cost or an estimate; no step reads the provider's record; a complete reply is accepted whatever it states of its cost; the span states the cost evidence; the scripted writer can omit a cost.
 
-Step 2 is built except for the operator's figure of what may still change: Usage keeps and applies corrections, and Story Play's recovery pass reads each due record once and corrects, postpones or ends it. The command that settled a held generation by hand is gone.
+Step 2 is built: Usage keeps and applies corrections, and Story Play's recovery pass reads each due record once and corrects, postpones or ends it. The command that settled a held generation by hand is gone. Admin shows, for each account and mode, how much of the spending is an estimate that may still change; its local login may read the columns this needs, so `pnpm dev:admin setup` must be run again after landing, before the Admin API starts.
 
 Step 3 is built. Usage has no flags, operator resolution or settlement kinds: what was a flag is a warning the caller logs, and a known zero is a cost of zero. A call has no `held` state; a settlement Usage refuses leaves it authorized for recovery. An image job costs what the provider states, or its quote for good.
 
 Step 4 is built. An attempt whose model call or tool effect stays unknown settles its open calls and fails, and may be retried; recovery settles an ended execution's open calls before it publishes or fails the attempt.
 
-Remaining: the operator's figure (step 2); `costUnknownCalls` of an attempt's end report as a count of estimated calls (SP-227). The earlier "read longer" commits stay on `change/LATECHARGE-01-late-price` and are not landed.
+An attempt's end report counts the calls whose cost is an estimate (`costEstimatedCalls`, SP-227).
+
+The earlier "read longer" commits stay on `change/LATECHARGE-01-late-price` and are not landed.

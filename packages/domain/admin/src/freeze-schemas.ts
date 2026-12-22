@@ -56,6 +56,8 @@ export type PlatformFreeze = z.infer<typeof platformFreezeSchema>;
 const modeTotalsSchema = z.strictObject({
   allowanceMicrousd: capSchema.nullable(),
   spentMicrousd: totalSchema,
+  /** What of it is an estimate that may still change. */
+  provisionalMicrousd: totalSchema,
 });
 
 export const usageAccountsQuerySchema = z.strictObject({

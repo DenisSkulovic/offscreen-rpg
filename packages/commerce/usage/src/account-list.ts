@@ -3,6 +3,7 @@ import type { Db, Executor } from '@offscreen/db';
 import { usageAccount, usageLimit, usageMeter } from './db/tables/index.js';
 import { latestFreeze } from './freeze.js';
 import type { Mode } from './inputs.js';
+import { readProvisional } from './reconciliation.js';
 
 /* The operator's list of paying accounts (USG-71). */
 
@@ -10,6 +11,8 @@ export interface ModeTotals {
   /** The lifetime limit over all spending, or none. */
   readonly allowanceMicrousd: bigint | null;
   readonly spentMicrousd: bigint;
+  /** What of it is an estimate that may still be corrected. */
+  readonly provisionalMicrousd: bigint;
 }
 
 export interface ListedAccount {
@@ -44,6 +47,7 @@ async function totalsOf(db: Executor, ids: readonly string[]) {
         isNull(usageMeter.item),
       ),
     );
+  const provisional = await readProvisional(db, ids);
   return (accountId: string, mode: Mode): ModeTotals => ({
     allowanceMicrousd:
       allowances.find((l) => l.accountId === accountId && l.mode === mode)
@@ -51,6 +55,7 @@ async function totalsOf(db: Executor, ids: readonly string[]) {
     spentMicrousd:
       spent.find((m) => m.accountId === accountId && m.mode === mode)
         ?.settledMicrousd ?? 0n,
+    provisionalMicrousd: provisional(accountId, mode),
   });
 }
 
