@@ -76,7 +76,7 @@ test('AGT-2 a malformed admission or definition ends with invalid-admission and 
     { admitted: { limits: { submissionAttempts: 1 } } }, // only for a tool terminal
     { admitted: { turnId: '' } },
     { admitted: { turnId: 7 } },
-    { admitted: { mission: '' } },
+    { admitted: { userInput: '' } },
     { admitted: { userInput: undefined } },
     { definition: { ...createDefinition(), tools: [{ name: 'BAD' }] } },
     { definition: { ...createDefinition(), instructions: 3 } },
@@ -168,7 +168,7 @@ test('AGT-3 lowered limits that leave no usable turn are invalid-admission befor
 });
 
 test('AGT-4 an initial context over a cap ends with context-limit and calls no port', async () => {
-  const r = await run({ caps: { missionInputBytes: 10 } });
+  const r = await run({ caps: { inputBytes: 10 } });
   assert.equal(r.outcome.code, 'context-limit');
   assert.deepEqual(r.log.events, []);
 });

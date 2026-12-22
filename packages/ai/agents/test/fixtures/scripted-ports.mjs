@@ -59,7 +59,6 @@ export function createDefinition({
 export function createAdmitted({ limits, ...rest } = {}) {
   return {
     turnId: 'turn-1',
-    mission: 'Answer the question.',
     userInput: 'What do A and B say?',
     limits: { ...LIMITS, ...limits },
     ...rest,
