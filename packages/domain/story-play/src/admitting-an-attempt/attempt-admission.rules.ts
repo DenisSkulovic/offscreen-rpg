@@ -1,4 +1,3 @@
-import { refuse } from '../refusal.mapper.js';
 import { usageRouteOf, type WriterRoutes } from '../schemas/writer-routes.js';
 import type {
   ExecutionPolicy,
@@ -43,7 +42,7 @@ export function modeRefusal(
 ): Refusal | undefined {
   const offered =
     modes.includes(mode) && (mode === 'live' || deployment === 'development');
-  return offered ? undefined : refuse('mode_unavailable');
+  return offered ? undefined : { refused: 'mode_unavailable' };
 }
 
 /** A story may be opened for inspection only in development (SP-142). */
@@ -52,7 +51,7 @@ export function inspectionRefusal(
   inspect: boolean,
 ): Refusal | undefined {
   return inspect && deployment !== 'development'
-    ? refuse('inspection_unavailable')
+    ? { refused: 'inspection_unavailable' }
     : undefined;
 }
 

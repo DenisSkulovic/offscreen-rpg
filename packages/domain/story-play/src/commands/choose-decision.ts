@@ -2,7 +2,6 @@
 // reads and writes are in choose.
 import type { storyChoice, storyPassage } from '../db/tables/progression.js';
 import type { ChooseInput } from '../schemas/shapes.js';
-import { refuse } from '../refusal.mapper.js';
 import type { Refusal } from '../story-play.types.js';
 
 /** The choice already made on the passage the command names. */
@@ -22,11 +21,11 @@ export function choiceRefusal(
   made: Made | undefined,
 ): Refusal | undefined {
   if (current?.number !== passage) {
-    return refuse('out_of_date');
+    return { refused: 'out_of_date' };
   }
   const offered = Array.isArray(current.options) ? current.options.length : 0;
   if (option >= offered) {
-    return refuse('not_offered');
+    return { refused: 'not_offered' };
   }
-  return made === undefined ? undefined : refuse('already_chosen');
+  return made === undefined ? undefined : { refused: 'already_chosen' };
 }

@@ -8,7 +8,6 @@ import {
 import { storyAttempt, storyPassage } from '../db/tables/progression.js';
 import { Refused } from '../story-play.errors.js';
 import { StoryOpeningRepository } from '../starting-a-story/story-opening.repository.js';
-import { refuse } from '../refusal.mapper.js';
 import type { Actor, Mode } from '../story-play.types.js';
 
 /** SP-99: a missing story, a non-member and a member without the capability answer alike. */
@@ -63,7 +62,7 @@ export async function lockAndAuthorize(
 ): Promise<void> {
   const root = await lockStoryRoot(tx, storyId);
   if (root === undefined || !(await mayPlay(tx, actor, storyId))) {
-    throw new Refused(refuse('not_found'));
+    throw new Refused({ refused: 'not_found' });
   }
 }
 

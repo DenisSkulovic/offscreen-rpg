@@ -7,7 +7,6 @@ import { choiceRefusal, repeatedChoice } from './choose-decision.js';
 import { latestPassage, lockAndAuthorize, storyMode } from './story.js';
 import { Refused } from '../story-play.errors.js';
 import { toStepCapture } from '../admitting-an-attempt/step-capture.mapper.js';
-import { refuse } from '../refusal.mapper.js';
 import type { Actor, Result } from '../story-play.types.js';
 import type { StoryPlayServices } from '../story-play.module.js';
 import type { FundedTransaction } from '../spending/spending.service.js';
@@ -97,7 +96,7 @@ export async function choose(
 ): Promise<Result<Chosen>> {
   const parsed = chooseInputSchema.safeParse(raw);
   if (!parsed.success) {
-    return refuse('invalid_input');
+    return { refused: 'invalid_input' };
   }
   const input = parsed.data;
   const outcome = await spending.inTransaction(async (funding) => {

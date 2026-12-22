@@ -1,7 +1,6 @@
 // SP-40, SP-41: what a retry is, decided from the attempt it names and that attempt's successor.
 // The reads and writes are in retry.
 import type { storyAttempt, storyStep } from '../db/tables/progression.js';
-import { refuse } from '../refusal.mapper.js';
 import type { Refusal, StepKind } from '../story-play.types.js';
 
 interface Named {
@@ -26,7 +25,7 @@ export function decideRetry({ attempt, step, next }: Named): RetryDecision {
     return { kind: 'repeated', attemptId: next.id };
   }
   if (attempt.state !== 'failed' && attempt.state !== 'fenced') {
-    return { kind: 'refused', refusal: refuse('not_retryable') };
+    return { kind: 'refused', refusal: { refused: 'not_retryable' } };
   }
   return {
     kind: 'admit',

@@ -21,7 +21,6 @@ import { SpendingService } from '../spending/spending.service.js';
 import { spendingRefusal } from '../spending/spending.rules.js';
 import { lockAndAuthorize, storyMode } from '../commands/story.js';
 import { Refused } from '../story-play.errors.js';
-import { refuse } from '../refusal.mapper.js';
 import type { Actor, Refusal, Result } from '../story-play.types.js';
 import type { StoryPlayConfig } from '../story-play-config.types.js';
 
@@ -52,7 +51,7 @@ async function authorize(
   }
   await lockAndAuthorize(tx, actor, storyId);
   if (await scopeErased(tx, storyId)) {
-    throw new Refused(refuse('not_found'));
+    throw new Refused({ refused: 'not_found' });
   }
   const [published] = await tx
     .select({ number: storyPassage.number })
@@ -61,7 +60,7 @@ async function authorize(
       and(eq(storyPassage.storyId, storyId), eq(storyPassage.number, passage)),
     );
   if (published === undefined) {
-    throw new Refused(refuse('not_found'));
+    throw new Refused({ refused: 'not_found' });
   }
   return payer.accountId;
 }
@@ -142,7 +141,7 @@ async function admit(
   const generator =
     config.illustrations?.generators[await storyMode(tx, input.storyId)];
   if (generator === undefined) {
-    throw new Refused(refuse('writing_unavailable'));
+    throw new Refused({ refused: 'writing_unavailable' });
   }
   const quote = imageJobQuote(generator);
   if (BigInt(input.maximum) !== quote) {
@@ -166,7 +165,7 @@ export async function requestIllustration(
 ): Promise<Result<IllustrationRequested>> {
   const parsed = requestIllustrationInputSchema.safeParse(raw);
   if (!parsed.success) {
-    return refuse('invalid_input');
+    return { refused: 'invalid_input' };
   }
   const input = parsed.data;
   const spending = new SpendingService(config.db, usageOf(config));

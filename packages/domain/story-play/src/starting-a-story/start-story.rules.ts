@@ -1,6 +1,5 @@
 // What a start is refused with (SP-12, SP-16, SP-39).
 import type { StoryCreationRefused } from '@offscreen/stories';
-import { refuse } from '../refusal.mapper.js';
 import type { StartInput } from '../schemas/shapes.js';
 import type { Mode, Refusal } from '../story-play.types.js';
 
@@ -8,12 +7,12 @@ import type { Mode, Refusal } from '../story-play.types.js';
 export function declinedCreationRefusal(kind: string): Refusal {
   switch (kind) {
     case 'operation-conflict':
-      return refuse('start_conflict');
+      return { refused: 'start_conflict' };
     case 'not-available':
     case 'copy-first':
-      return refuse('not_found');
+      return { refused: 'not_found' };
     default:
-      return refuse('invalid_input');
+      return { refused: 'invalid_input' };
   }
 }
 
@@ -22,14 +21,14 @@ export function abandonedCreationRefusal({
   outcome,
 }: Pick<StoryCreationRefused, 'outcome'>): Refusal {
   if (outcome.kind === 'copy-first') {
-    return refuse('profile_unavailable');
+    return { refused: 'profile_unavailable' };
   }
   if (outcome.kind === 'operation-conflict') {
-    return refuse('start_conflict');
+    return { refused: 'start_conflict' };
   }
   return outcome.subject?.kind === 'profile'
-    ? refuse('profile_unavailable')
-    : refuse('not_found');
+    ? { refused: 'profile_unavailable' }
+    : { refused: 'not_found' };
 }
 
 /** A repeated start conflicts when it asks for another mode or inspection than the story has (SP-16). */
@@ -40,5 +39,5 @@ export function repeatedStartRefusal(
   return setting?.mode === input.mode &&
     setting.inspect === (input.inspect === true)
     ? undefined
-    : refuse('start_conflict');
+    : { refused: 'start_conflict' };
 }

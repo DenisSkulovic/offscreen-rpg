@@ -2,7 +2,6 @@ import { desc, and, eq } from 'drizzle-orm';
 import { imageJobQuote, readJobImage } from '@offscreen/model-execution';
 import { modelImageJob } from '@offscreen/model-execution/db';
 import { scopeErased } from '@offscreen/text-versioning/store';
-import { refuse } from '../refusal.mapper.js';
 import type { Actor, Refusal } from '../story-play.types.js';
 import type { StoryPlayConfig } from '../story-play-config.types.js';
 import type { Tx } from '@offscreen/db';
@@ -93,7 +92,7 @@ export async function readIllustration(
   const storage = config.illustrations?.storage;
   const address = addressSchema.safeParse(input);
   if (storage === undefined || !address.success) {
-    return refuse('not_found');
+    return { refused: 'not_found' };
   }
   const { storyId, passage } = address.data;
   const shown = await config.db.transaction(async (tx) => {
@@ -116,8 +115,8 @@ export async function readIllustration(
     return row;
   });
   if (shown === undefined) {
-    return refuse('not_found');
+    return { refused: 'not_found' };
   }
   const image = await readJobImage(config.db, storage, shown.jobId);
-  return image === 'not_found' ? refuse('not_found') : image;
+  return image === 'not_found' ? { refused: 'not_found' } : image;
 }

@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { modeRefusal } from '../admitting-an-attempt/attempt-admission.rules.js';
-import { refuse } from '../refusal.mapper.js';
 import type { Result } from '../story-play.types.js';
 import type { StoryPlayConfig } from '../story-play-config.types.js';
 import { MODES, type Microusd } from '../schemas/shapes.js';
@@ -22,7 +21,7 @@ export function readStartOffer(
 ): Result<StartOffer> {
   const parsed = modeSchema.safeParse(requested);
   if (!parsed.success) {
-    return refuse('invalid_input');
+    return { refused: 'invalid_input' };
   }
   const mode = parsed.data;
   const refusal = modeRefusal(config, mode);

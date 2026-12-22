@@ -11,7 +11,6 @@ import type { Tx } from '@offscreen/db';
 import type { AttemptAdmissionService } from '../admitting-an-attempt/attempt-admission.service.js';
 import type { AttemptLaunchService } from '../admitting-an-attempt/attempt-launch.service.js';
 import { mayPlay } from '../commands/story.js';
-import { refuse } from '../refusal.mapper.js';
 import { startInputSchema, type StartInput } from '../schemas/shapes.js';
 import type {
   FundedTransaction,
@@ -51,7 +50,7 @@ export class StartStoryService {
   async start(actor: Actor, request: unknown): Promise<Result<StartedStory>> {
     const parsed = startInputSchema.safeParse(request);
     if (!parsed.success) {
-      return refuse('invalid_input');
+      return { refused: 'invalid_input' };
     }
     const input = parsed.data;
 
@@ -84,7 +83,7 @@ export class StartStoryService {
   ): Promise<Refusal | { storyId: string; replayed: boolean }> {
     const profile = await this.findChosenProfile(tx, input);
     if (profile === undefined) {
-      return refuse('profile_unavailable');
+      return { refused: 'profile_unavailable' };
     }
     try {
       const creation = await createStoryInTransaction(tx, actor, {
@@ -130,7 +129,7 @@ export class StartStoryService {
   ): Promise<Result<SavedStart>> {
     await lockStoryRoot(tx, storyId);
     if (!(await mayPlay(tx, actor, storyId))) {
-      return refuse('not_found');
+      return { refused: 'not_found' };
     }
     const setting = await this.openings.findSetting(tx, storyId);
     const refusal = repeatedStartRefusal(input, setting);

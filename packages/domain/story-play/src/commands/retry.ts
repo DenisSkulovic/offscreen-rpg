@@ -4,7 +4,6 @@ import { retryInputSchema, type RetryInput } from '../schemas/shapes.js';
 import { decideRetry } from './retry-decision.js';
 import { lockAndAuthorize, storyMode } from './story.js';
 import { Refused } from '../story-play.errors.js';
-import { refuse } from '../refusal.mapper.js';
 import type { Actor, Result } from '../story-play.types.js';
 import type { StoryPlayServices } from '../story-play.module.js';
 import type { FundedTransaction } from '../spending/spending.service.js';
@@ -29,7 +28,7 @@ async function named(tx: Tx, input: RetryInput) {
       ),
     );
   if (found === undefined) {
-    throw new Refused(refuse('not_found'));
+    throw new Refused({ refused: 'not_found' });
   }
   const [next] = await tx
     .select({ id: storyAttempt.id })
@@ -83,7 +82,7 @@ export async function retry(
 ): Promise<Result<Retried>> {
   const parsed = retryInputSchema.safeParse(raw);
   if (!parsed.success) {
-    return refuse('invalid_input');
+    return { refused: 'invalid_input' };
   }
   const input = parsed.data;
   const outcome = await spending.inTransaction(async (funding) => {

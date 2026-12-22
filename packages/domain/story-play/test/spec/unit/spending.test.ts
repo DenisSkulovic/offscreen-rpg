@@ -2,7 +2,6 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { scriptedDatabase } from '@offscreen/db/testing';
-import { refuse } from '../../../src/refusal.mapper.js';
 import { SpendingService } from '../../../src/spending/spending.service.js';
 import { Refused } from '../../../src/story-play.errors.js';
 import { configOver } from './illustration-config.js';
@@ -16,7 +15,7 @@ const failing = (error: Error) =>
   );
 
 it('SP-39 a refusal thrown inside the transaction is answered as its code', async () => {
-  assert.deepEqual(await failing(new Refused(refuse('not_found'))), {
+  assert.deepEqual(await failing(new Refused({ refused: 'not_found' })), {
     refused: 'not_found',
   });
 });

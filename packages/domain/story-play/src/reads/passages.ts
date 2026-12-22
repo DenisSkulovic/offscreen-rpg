@@ -14,7 +14,6 @@ import { mayRead } from '../commands/story.js';
 import type { Actor, Refusal } from '../story-play.types.js';
 import type { StoryPlayConfig } from '../story-play-config.types.js';
 import type { Tx } from '@offscreen/db';
-import { refuse } from '../refusal.mapper.js';
 import type { Illustration } from '../schemas/responses.js';
 import type { Option } from '../schemas/shapes.js';
 import { illustrationOf } from '../illustrations/read.js';
@@ -51,7 +50,7 @@ export interface Page<T> {
 const PAGE = 20;
 const PREVIEW_UNITS = 160;
 
-export const notFound = (): Refusal => refuse('not_found');
+export const notFound = (): Refusal => ({ refused: 'not_found' });
 
 type PassageRow = typeof storyPassage.$inferSelect;
 
@@ -157,7 +156,7 @@ export async function listPassages(
   }
   const limit = before === undefined ? undefined : Number(before);
   if (limit !== undefined && !Number.isInteger(limit)) {
-    return refuse('invalid_input');
+    return { refused: 'invalid_input' };
   }
   const rows = await tx
     .select()

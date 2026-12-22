@@ -1,7 +1,6 @@
 import { eq } from 'drizzle-orm';
 import type { Db } from '@offscreen/db';
-import { refuse } from '../refusal.mapper.js';
-import type { Actor, Result } from '../story-play.types.js';
+import type { Actor, Refusal, Result } from '../story-play.types.js';
 import type { StoryPlayConfig } from '../story-play-config.types.js';
 import { storyAttempt, storyStep } from '../db/tables/progression.js';
 import { discloser } from './disclose.js';
@@ -57,7 +56,7 @@ export interface Inspection {
   ): Promise<Result<AsyncIterable<InspectionEvent>>>;
 }
 
-const DENIED = refuse('not_found');
+const DENIED: Refusal = { refused: 'not_found' };
 
 async function storyOfAttempt(
   db: Db,

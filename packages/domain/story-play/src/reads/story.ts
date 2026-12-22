@@ -2,7 +2,6 @@ import { and, desc, eq, isNull } from 'drizzle-orm';
 import { readProfileRevision } from '@offscreen/storyteller';
 import { listMemberStories, readStoryTitle } from '@offscreen/stories';
 import { stepStateOf } from '../commands/read-start.js';
-import { refuse } from '../refusal.mapper.js';
 import type { Actor, Mode, Refusal } from '../story-play.types.js';
 import type { StoryPlayConfig } from '../story-play-config.types.js';
 import type { Tx } from '@offscreen/db';
@@ -109,7 +108,7 @@ export async function listStories(
 ): Promise<Page<StorySummary> | Refusal> {
   const page = await listMemberStories(tx, actor, { cursor });
   if (page.kind === 'invalid-cursor') {
-    return refuse('invalid_input');
+    return { refused: 'invalid_input' };
   }
   const items: StorySummary[] = [];
   for (const row of page.items) {
