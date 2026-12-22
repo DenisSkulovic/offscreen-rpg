@@ -1,5 +1,5 @@
 import { onlineManager } from '@tanstack/react-query';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -39,6 +39,7 @@ describe('Illustrations', () => {
   afterEach(() => {
     onlineManager.setOnline(true);
     vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 
   it('SPW-45 shows nothing where the story has no illustrations', async () => {
@@ -190,6 +191,8 @@ describe('Illustrations', () => {
   });
 
   it('SPW-48 reads a past passage again while its illustration is pending, and stops once it is shown', async () => {
+    // Real time keeps passing, so the screen settles; the wait between two reads is skipped.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     let reads = 0;
     server.use(
       http.get(`${API}/passages/1`, () => {
@@ -207,13 +210,11 @@ describe('Illustrations', () => {
       <PublicationScreen storyId={STORY} ownerTag={OWNER} sequence="1" />,
     );
     expect(await screen.findByText('Illustration pending')).toBeVisible();
+    await act(() => vi.advanceTimersByTimeAsync(4000));
     expect(
-      await screen.findByRole(
-        'img',
-        { name: 'Illustration of passage 1' },
-        { timeout: 4000 },
-      ),
+      await screen.findByRole('img', { name: 'Illustration of passage 1' }),
     ).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(4000));
     expect(screen.queryByText('Illustration pending')).toBeNull();
     expect(reads).toBe(2);
   });

@@ -34,6 +34,10 @@ async function sent() {
   );
 }
 
+// The first load compiles the pages; every test then evaluates them again as its new document.
+await import('./browser-reports');
+await import('../../app/error');
+await import('../../app/global-error');
 beforeEach(async () => {
   vi.resetModules();
   ({ BrowserReports, VITALS_SAMPLE_RATE: sampleRate } =

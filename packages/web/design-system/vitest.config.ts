@@ -1,6 +1,7 @@
 import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
 import { playwright } from '@vitest/browser-playwright';
 import react from '@vitejs/plugin-react';
+import { unitTests } from '@offscreen/config/vitest';
 import { defineConfig } from 'vitest/config';
 
 const browser = (project: string) => ({
@@ -40,6 +41,8 @@ const storyProject = (scheme: 'light' | 'dark') => ({
 export default defineConfig({
   plugins: [react()],
   test: {
+    // The limit's judge is a root setting; its timeouts belong to the unit project alone.
+    reporters: unitTests.reporters,
     coverage: {
       include: ['src/**'],
     },
@@ -49,6 +52,7 @@ export default defineConfig({
       {
         extends: true,
         test: {
+          ...unitTests,
           name: 'unit',
           environment: 'happy-dom',
           setupFiles: ['./test/setup.ts'],

@@ -10,7 +10,10 @@ import {
   it,
   vi,
 } from 'vitest';
-import { loadBilling } from '../src/server';
+import * as screens from '../src';
+import * as serverEntry from '../src/server';
+
+const { loadBilling } = serverEntry;
 
 vi.mock('server-only', () => ({}));
 
@@ -90,12 +93,8 @@ describe('loadBilling', () => {
 });
 
 describe('public surface', () => {
-  it('BLW-6 exports exactly the screen and the server loader', async () => {
-    expect(Object.keys(await import('../src')).sort()).toEqual([
-      'BillingScreen',
-    ]);
-    expect(Object.keys(await import('../src/server')).sort()).toEqual([
-      'loadBilling',
-    ]);
+  it('BLW-6 exports exactly the screen and the server loader', () => {
+    expect(Object.keys(screens)).toEqual(['BillingScreen']);
+    expect(Object.keys(serverEntry)).toEqual(['loadBilling']);
   });
 });
