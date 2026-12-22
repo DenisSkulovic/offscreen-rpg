@@ -142,6 +142,8 @@ Written into the units only after the boundary review.
 
 Landing step 1: stop the old Worker before applying migration 0038; it settles without a cost basis, which the new check refuses.
 
+Landing step 2: stop every process that settles a call (Worker, API, operator commands) before applying migration 0043; code from before it writes a settlement record without its basis, which the new check refuses, so every charge would be rejected.
+
 The erasure defect is independent and can land first. Later, its own issue: a daily comparison of our totals with `GET /api/v1/activity` (last 30 completed UTC days, by model and endpoint; needs a management key we do not have) that reports drift to an operator and never blocks a story.
 
 ## Verification plan
