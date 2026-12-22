@@ -162,31 +162,40 @@ function decideReported(
   };
 }
 
-function decideKept(
+const namesOther = (attempt: SettlingAttempt, outcome: Outcome): boolean =>
+  outcome.effectId !== null && outcome.effectId !== attempt.effectId;
+
+/** USG-27: an estimated attempt learns the identity it lacks and takes its own reported cost. */
+function decideEstimated(
   attempt: SettlingAttempt,
   outcome: Outcome,
   effectClaimed: boolean,
 ): SettlementDecision {
-  const unnamed = attempt.effectId === null;
-  const otherEffect =
-    outcome.effectId !== null && outcome.effectId !== attempt.effectId;
-  const reported = basisOf(outcome) === 'reported';
-  if (attempt.costBasis === 'estimated') {
-    const learns = unnamed && !effectClaimed;
-    if (!reported) {
-      return kept(learns ? outcome.effectId : null);
-    }
-    // A cost of another effect is not this attempt's.
-    return learns || !otherEffect
-      ? decideReported(attempt, outcome)
-      : kept(null, ['report_ignored']);
+  const learns = attempt.effectId === null && !effectClaimed;
+  if (basisOf(outcome) === 'estimated') {
+    return kept(learns ? outcome.effectId : null);
   }
-  const contradicts =
-    reported &&
-    // An identity left out when the attempt settled is no other effect (USG-26).
-    ((otherEffect && !(unnamed && effectClaimed)) ||
-      decideCorrection(attempt, costOf(outcome)).kind === 'conflict');
-  return kept(null, contradicts ? ['report_ignored'] : []);
+  // A cost of another effect is not this attempt's.
+  return learns || !namesOther(attempt, outcome)
+    ? decideReported(attempt, outcome)
+    : kept(null, ['report_ignored']);
+}
+
+/** USG-27: a reported cost stays; another reported result is warned about. */
+function decideRepeated(
+  attempt: SettlingAttempt,
+  outcome: Outcome,
+  effectClaimed: boolean,
+): SettlementDecision {
+  if (basisOf(outcome) === 'estimated') {
+    return kept(null);
+  }
+  // An identity left out when the attempt settled is no other effect (USG-26).
+  const leftOut = attempt.effectId === null && effectClaimed;
+  const same =
+    (leftOut || !namesOther(attempt, outcome)) &&
+    decideCorrection(attempt, costOf(outcome)).kind !== 'conflict';
+  return kept(null, same ? [] : ['report_ignored']);
 }
 
 function decideBooked(
@@ -234,7 +243,9 @@ export function decideSettlement(
     case 'authorized':
       return decideBooked(attempt, outcome, effectClaimed);
     case 'settled':
-      return decideKept(attempt, outcome, effectClaimed);
+      return attempt.costBasis === 'estimated'
+        ? decideEstimated(attempt, outcome, effectClaimed)
+        : decideRepeated(attempt, outcome, effectClaimed);
     case 'reserved':
     case 'released':
       return { kind: 'refused', reason: 'not_authorized' };

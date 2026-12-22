@@ -224,9 +224,13 @@ export function settleImageJob(
   usage: UsageOperations,
   tx: Tx,
   fin: FinanceLock,
-  attempt: { readonly attemptId: string; readonly amountMicrousd: bigint },
-  charge?: ChargeEvidence,
+  attempt: {
+    readonly attemptId: string;
+    readonly amountMicrousd: bigint;
+    readonly charge: ChargeEvidence | undefined;
+  },
 ) {
+  const { charge } = attempt;
   return charge?.state === 'exact'
     ? settleWarned(usage, tx, fin, {
         attemptId: attempt.attemptId,

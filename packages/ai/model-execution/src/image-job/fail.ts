@@ -49,7 +49,7 @@ async function settleOrRelease(
   { of, as, charge }: NonNullable<Ending['attempt']>,
 ): Promise<void> {
   if (as === 'settle') {
-    const settled = await settleImageJob(usage, tx, fin, of, charge);
+    const settled = await settleImageJob(usage, tx, fin, { ...of, charge });
     if (settled.status !== 'settled') {
       // The job still ends (MEX-40).
       console.error(`image job: ${row.id} settlement was refused`);
