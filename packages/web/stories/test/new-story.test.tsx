@@ -56,10 +56,7 @@ afterEach(() => {
 });
 
 const playable = { state: 'playable', storyId: id(3) };
-const show = () =>
-  renderScoped(
-    <NewStoryScreen ownerTag={OWNER_TAG} requestedExecutionMode="live" />,
-  );
+const show = () => renderScoped(<NewStoryScreen ownerTag={OWNER_TAG} />);
 const begin = () => screen.getByRole('button', { name: 'Begin' });
 
 async function typed(text = 'Fish') {
@@ -470,5 +467,132 @@ describe('Beginning a story', () => {
     await waitFor(() => {
       expect(posts.length).toBeGreaterThan(0);
     });
+  });
+});
+
+const scriptedBox = () =>
+  screen.queryByRole('checkbox', { name: 'Scripted run (developer)' });
+
+/** The start offer of each mode: a maximum, or the refusal of a mode that is not offered. */
+function offers(live: string | null, scripted: string | null) {
+  const asked: string[] = [];
+  server.use(
+    http.get('*/api/stories/start-offer', ({ request }) => {
+      const mode = new URL(request.url).searchParams.get('mode') ?? '';
+      asked.push(mode);
+      const maximum = mode === 'scripted' ? scripted : live;
+      return maximum === null
+        ? refusal(422, 'mode_unavailable')
+        : HttpResponse.json({ maximum });
+    }),
+    http.post('*/api/stories', async ({ request }) => {
+      posts.push(await request.json());
+      return HttpResponse.json(playable);
+    }),
+  );
+  return asked;
+}
+
+async function sentOnBegin(user: ReturnType<typeof userEvent.setup>) {
+  await waitFor(() => {
+    expect(begin()).toBeEnabled();
+  });
+  await user.click(begin());
+  await waitFor(() => {
+    expect(posts.length).toBeGreaterThan(0);
+  });
+  return posts.at(-1);
+}
+
+async function filled() {
+  const user = userEvent.setup();
+  show();
+  await user.type(
+    await screen.findByLabelText(/what is your story about/i),
+    'Fish',
+  );
+  return user;
+}
+
+describe('The developer\u2019s scripted run', () => {
+  it('STW-48 offers an unticked checkbox where the scripted mode is offered, and starts live until it is ticked', async () => {
+    offers('1500000', '700000');
+    const user = await filled();
+    const box = await screen.findByRole('checkbox', {
+      name: 'Scripted run (developer)',
+    });
+    expect(box).not.toBeChecked();
+    expect(screen.queryByText(/scripted model/)).toBeNull();
+    expect(await sentOnBegin(user)).toMatchObject({
+      mode: 'live',
+      maximum: '1500000',
+    });
+  });
+
+  it('STW-48 a ticked box starts scripted with the scripted maximum, says so, and unticked goes back', async () => {
+    offers('1500000', '700000');
+    const user = await filled();
+    const box = await screen.findByRole('checkbox', {
+      name: 'Scripted run (developer)',
+    });
+    await user.click(box);
+    expect(screen.getByText(/scripted model/)).toBeVisible();
+    await user.click(box);
+    expect(screen.queryByText(/scripted model/)).toBeNull();
+    await user.click(box);
+    expect(await sentOnBegin(user)).toMatchObject({
+      mode: 'scripted',
+      maximum: '700000',
+    });
+  });
+
+  it('STW-48 there is no checkbox where the scripted mode is not offered, and the address chooses nothing', async () => {
+    window.history.replaceState(null, '', '/stories/new?scripted=true');
+    const asked = offers('1500000', null);
+    const user = await filled();
+    await waitFor(() => {
+      expect(asked).toContain('scripted');
+    });
+    expect(scriptedBox()).toBeNull();
+    expect(await sentOnBegin(user)).toMatchObject({ mode: 'live' });
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('STW-48 where only the scripted mode is offered, Begin waits for the box', async () => {
+    offers(null, '700000');
+    const user = await filled();
+    const box = await screen.findByRole('checkbox', {
+      name: 'Scripted run (developer)',
+    });
+    expect(begin()).toBeDisabled();
+    await user.click(box);
+    expect(await sentOnBegin(user)).toMatchObject({
+      mode: 'scripted',
+      maximum: '700000',
+    });
+  });
+
+  it('STW-48 a maximum the server reported for live is never sent with a scripted start', async () => {
+    offers('1500000', '700000');
+    server.use(
+      http.post('*/api/stories', async ({ request }) => {
+        posts.push(await request.json());
+        return posts.length === 1
+          ? refusal(409, 'maximum_changed', { maximum: '2000000' })
+          : HttpResponse.json(playable);
+      }),
+    );
+    const user = await filled();
+    const box = await screen.findByRole('checkbox', {
+      name: 'Scripted run (developer)',
+    });
+    await sentOnBegin(user);
+    expect(await screen.findByText(/something changed/i)).toBeVisible();
+    await user.click(box);
+    await user.click(begin());
+    await waitFor(() => {
+      expect(posts).toHaveLength(2);
+    });
+    expect(posts[1]).toMatchObject({ mode: 'scripted', maximum: '700000' });
   });
 });

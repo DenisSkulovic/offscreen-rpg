@@ -77,9 +77,7 @@ const prompt = () => screen.getByLabelText(/what is your story about/i);
 const button = (name: string) => screen.findByRole('button', { name });
 async function open(name: string) {
   const user = userEvent.setup();
-  renderScoped(
-    <NewStoryScreen ownerTag={OWNER_TAG} requestedExecutionMode="live" />,
-  );
+  renderScoped(<NewStoryScreen ownerTag={OWNER_TAG} />);
   await user.click(await button(name));
   return { user, dialog: within(await screen.findByRole('dialog')) };
 }
@@ -215,9 +213,7 @@ describe('The Storyteller', () => {
       }),
     );
     const user = userEvent.setup();
-    const { client } = renderScoped(
-      <NewStoryScreen ownerTag={OWNER_TAG} requestedExecutionMode="live" />,
-    );
+    const { client } = renderScoped(<NewStoryScreen ownerTag={OWNER_TAG} />);
     await user.click(await button('Choose a storyteller'));
     const dialog = within(await screen.findByRole('dialog'));
     await user.click(await dialog.findByRole('button', { name: 'Novelist' }));
@@ -387,9 +383,7 @@ describe('The storyteller prompt', () => {
   it('STW-43 STW-47 an edited text stays with the revision that filled it when the list moves on', async () => {
     const sent = sentStarts();
     const user = userEvent.setup();
-    const { client } = renderScoped(
-      <NewStoryScreen ownerTag={OWNER_TAG} requestedExecutionMode="live" />,
-    );
+    const { client } = renderScoped(<NewStoryScreen ownerTag={OWNER_TAG} />);
     await user.click(await button('Choose a storyteller'));
     const dialog = within(await screen.findByRole('dialog'));
     await user.type(await box(dialog), ' one');
@@ -434,9 +428,7 @@ describe('The storyteller prompt', () => {
   };
   const rendered = async () => {
     const user = userEvent.setup();
-    const { client } = renderScoped(
-      <NewStoryScreen ownerTag={OWNER_TAG} requestedExecutionMode="live" />,
-    );
+    const { client } = renderScoped(<NewStoryScreen ownerTag={OWNER_TAG} />);
     await user.click(await button('Choose a storyteller'));
     const dialog = within(await screen.findByRole('dialog'));
     await view(user, dialog, 'Novelist');
