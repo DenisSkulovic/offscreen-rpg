@@ -259,6 +259,31 @@ describe('freezing the platform', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('ADW-35 the platform’s unfreeze dialog says that frozen accounts stay frozen', async () => {
+    answer([]);
+    server.use(
+      http.get('*/api/admin/freeze', () =>
+        HttpResponse.json({
+          freeze: {
+            frozen: true,
+            version: '1',
+            operatorId: 'me',
+            reason: 'Stop all',
+            changedAt: '2026-01-02T00:00:00.000Z',
+          },
+          observedAt: '2026-01-02T00:00:00.000Z',
+        }),
+      ),
+    );
+    show('me', true);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Unfreeze spending' }),
+    );
+    expect(await screen.findByRole('dialog')).toHaveTextContent(
+      /except for accounts that are frozen themselves/,
+    );
+  });
+
   it('ADW-35 ADW-36 freezes the platform with a reason', async () => {
     answer([]);
     const writes: unknown[] = [];

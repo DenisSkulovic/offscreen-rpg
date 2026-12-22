@@ -96,6 +96,7 @@ describe('ADW-6 the account page shows the metering figures', () => {
           ownerTag={OWNER_TAG}
           targetUserId="u1"
           canSetAllowance
+          canReadSummary
         />
       </OwnerScope>,
     );

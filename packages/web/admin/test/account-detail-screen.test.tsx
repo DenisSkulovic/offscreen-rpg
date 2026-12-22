@@ -160,13 +160,14 @@ function onWrite(...answers: (() => Response)[]) {
 
 const saved = () => HttpResponse.json({ status: 'applied', version: '9' });
 
-function show(canSetAllowance = true) {
+function show(canSetAllowance = true, canReadSummary = true) {
   render(
     <OwnerScope ownerTag={OWNER_TAG}>
       <AccountDetailScreen
         ownerTag={OWNER_TAG}
         targetUserId="u1"
         canSetAllowance={canSetAllowance}
+        canReadSummary={canReadSummary}
       />
     </OwnerScope>,
   );
@@ -316,6 +317,22 @@ describe('reading an account', () => {
     });
     expect(screen.getByText(/Saved to the scripted mode/)).toBeInTheDocument();
     expect(await amountField()).toHaveValue('');
+  });
+
+  it('ADW-5 asks for no summary the operator cannot be granted', async () => {
+    let asked = 0;
+    server.use(
+      http.get('*/api/admin/accounts/:userId', () => {
+        asked += 1;
+        return problem(404, 'not_available');
+      }),
+    );
+    show(true, false);
+    await modeSection('live');
+    expect(
+      screen.getByText('The account summary is not available.'),
+    ).toBeInTheDocument();
+    expect(asked).toBe(0);
   });
 
   it('ADW-5 ADW-9 keeps "not available" and "unavailable" apart, and offers no form for either', async () => {
@@ -868,6 +885,22 @@ describe('freezing an account', () => {
       });
     });
   });
+
+  it.each([
+    [null, /New provider calls are allowed again, within the allowance/],
+    [change(true, '2'), /the whole platform is.*until that is unfrozen too/],
+  ])(
+    'ADW-35 the unfreeze dialog promises calls only when the platform is not frozen',
+    async (platformFreeze, words) => {
+      nextUsage = () =>
+        usage({ accountFreeze: change(true, '4'), platformFreeze });
+      show();
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Unfreeze spending' }),
+      );
+      expect(await screen.findByRole('dialog')).toHaveTextContent(words);
+    },
+  );
 
   it('ADW-35 offers no freeze button without the grant', async () => {
     show(false);
