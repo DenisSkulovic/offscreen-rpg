@@ -127,9 +127,10 @@ test('AGT-3 definition ceilings lower the admitted limits, never raise them', as
   // A ceiling of 1 tool call refuses a batch of 2.
   const fewer = await run({
     definitionLimits: { maxSteps: 4, maxToolCalls: 1 },
-    generate: [proposals([read('c1'), read('c2')])],
+    generate: [proposals([read('c1'), read('c2')]), answer('done')],
   });
-  assert.equal(fewer.outcome.code, 'tool-limit');
+  assert.equal(fewer.outcome.code, 'ok');
+  assert.equal(fewer.log.invoke.length, 0);
 });
 
 test('AGT-3 lowered limits that leave no usable turn are invalid-admission before any port call', async () => {
@@ -329,27 +330,38 @@ test('AGT-11 a call id repeated in the batch or the task ends with duplicate-con
   assert.equal(inTask.log.invoke.length, 1);
 });
 
-test('AGT-12 a batch that would pass the tool-attempt limit ends with tool-limit and runs no call', async () => {
+test('AGT-12 a batch that would pass the tool-attempt limit runs nothing, names what is left and the turn goes on', async () => {
   const r = await run({
     admitted: { limits: { maxToolAttempts: 3 } },
     generate: [
       proposals([read('c1'), read('c2')]),
       proposals([read('c3'), read('c4')]),
+      answer('done'),
     ],
     invoke: [ok(), ok()],
   });
-  assert.equal(r.outcome.code, 'tool-limit');
+  assert.equal(r.outcome.code, 'ok');
   assert.equal(r.log.invoke.length, 2);
-  // Under a tool terminal, outside the final phase, the reserved submissions are not available.
+  assert.equal(r.outcome.usage.toolAttempts, 2);
+  assert.match(
+    JSON.stringify(r.log.generate[2].messages.at(-1)),
+    /tool-limit.*1 more tool call.*proposed 2/,
+  );
+  // Under a tool terminal the reserved submission stays available.
   const reserved = await run({
     tools: SUBMIT_TOOLS,
     terminal: { tool: 'submit' },
     admitted: { limits: { maxToolAttempts: 3, submissionAttempts: 1 } },
-    generate: [proposals([read('c1')]), proposals([read('c2'), read('c3')])],
-    invoke: [ok()],
+    generate: [
+      proposals([read('c1')]),
+      proposals([read('c2'), read('c3')]),
+      proposals([call('c4', 'submit', { text: 'p' })]),
+    ],
+    invoke: [ok(), ok({ proposal: 'p1' })],
   });
-  assert.equal(reserved.outcome.code, 'tool-limit');
-  assert.equal(reserved.log.invoke.length, 1);
+  assert.equal(reserved.outcome.code, 'ok');
+  assert.deepEqual(reserved.outcome.submitted, { proposal: 'p1' });
+  assert.equal(reserved.log.invoke.length, 2);
 });
 
 test('AGT-13 AGT-19 attempts are reserved for the whole batch and never refunded', async () => {

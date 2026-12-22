@@ -976,4 +976,27 @@ describe('the turn rules and what a step can read', () => {
     assert.match(result(2), /x{5000}/);
     assert.doesNotMatch(result(2), /"next"|x{5001}/);
   });
+
+  it('SP-231 a submission accepted at the next input bound starts its next step', async () => {
+    const options = [
+      { label: 'é'.repeat(100), risk: 'é'.repeat(300) },
+      { label: 'a'.repeat(120), risk: 'a'.repeat(500) },
+    ];
+    const sized = (length: number) =>
+      submission({ passage: { text: 'x'.repeat(length) }, options });
+    const probe = await run([sized(98_304), ...submitting({})]);
+    const named = /would be given (\d+) bytes/.exec(
+      textOf(probe.storyteller, 1),
+    );
+    const fits = 98_304 - (Number(named?.[1]) - 98_304);
+    const first = await run([sized(fits + 1), sized(fits)]);
+    assert.match(textOf(first.storyteller, 1), /would be given 98305 bytes/);
+    assert.deepEqual(first.end, { state: 'published', passage: 1 });
+    const next = await run(
+      submitting({}),
+      first.owner,
+      await choose(h, first.owner, first.storyId, 1),
+    );
+    assert.deepEqual(next.end, { state: 'published', passage: 2 });
+  });
 });
