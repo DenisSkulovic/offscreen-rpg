@@ -7,18 +7,16 @@ import { join, dirname } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
-  activateLive,
-  activationDigest,
   findHeldAttempt,
-  missingLivePlatformLimits,
   fundScriptedAccount,
   provisionLive,
   provisionScripted,
-  readLivePlatformLimits,
   resolveHeldAttempt,
 } from './usage-operator.mjs';
+import * as operator from './usage-operator.mjs';
 
 const USD = 1_000_000n;
+const parseUsd = (text) => operator.parseUsd(text);
 
 /**
  * Usage as the scripts see it: accounts, limits with `setLimit`'s versioning, attempts and
@@ -78,7 +76,7 @@ function fakeUsage({
     async createAccount(_tx, _fin, userId) {
       let account = state.accounts.find((a) => a.userId === userId);
       if (!account) {
-        account = { id: randomUUID(), userId, enabled: false };
+        account = { id: randomUUID(), userId, enabled: true };
         state.accounts.push(account);
       }
       return {
@@ -104,7 +102,7 @@ function fakeUsage({
         return { status: 'denied', reason: 'version_mismatch' };
       }
       state.limits.set(k, input.amountMicrousd);
-      return { status: 'set', version: 1 };
+      return { status: 'set', version: (input.expectedVersion ?? 0) + 1 };
     },
     async readPlatformLimits(_db, { mode }) {
       return {
@@ -127,6 +125,7 @@ function fakeUsage({
         accountId: scope === 'platform' ? null : account.id,
         scope: { source: null, provider: null, item: null },
         window,
+        version: 1,
         limitMicrousd: amount,
       });
       const limits = [...state.limits]
@@ -202,22 +201,31 @@ test('the end-to-end harness funds a fresh user with an enabled account and a sc
   assert.equal(f.state.limits.size, 1);
 });
 
-test('provision-live gives a user an enabled account with a zero live allowance and no platform limit', async () => {
+test('DEV-18 provision-live creates an absent account and sets no live limit', async () => {
   const f = fakeUsage();
   const result = await provisionLive(f.usage, f.db, 'u1');
   const [account] = f.state.accounts;
   assert.deepEqual(result, {
     accountId: account.id,
     created: true,
-    limitsSet: 1,
+    limitsSet: 0,
   });
   assert.equal(account.enabled, true);
-  assert.equal(f.state.limits.get(`live:${account.id}:lifetime`), 0n);
-  assert.deepEqual(
-    [...f.state.limits.keys()],
-    [`live:${account.id}:lifetime`],
-    'no platform limit',
-  );
+  assert.equal(f.state.limits.size, 0);
+});
+
+test('DEV-18 provision-live sets the live allowance to a given amount, replacing an earlier one', async () => {
+  const f = fakeUsage({
+    accounts: [{ id: 'a1', userId: 'u1', enabled: true }],
+    limits: { 'live:a1:lifetime': 0n },
+  });
+  await provisionLive(f.usage, f.db, 'u1', parseUsd('2.5'));
+  assert.equal(f.state.limits.get('live:a1:lifetime'), 2_500_000n);
+  assert.equal(f.state.limits.size, 1);
+  assert.equal(parseUsd('1'), USD);
+  for (const bad of ['', '-1', '1.2345678', '1e3', 'one']) {
+    assert.throws(() => parseUsd(bad), /amount in USD/);
+  }
 });
 
 test('provision-live also gives the account its scripted allowance once scripted play is provisioned', async () => {
@@ -225,7 +233,7 @@ test('provision-live also gives the account its scripted allowance once scripted
     limits: { 'scripted:platform:lifetime': 1n, 'scripted:platform:day': 1n },
   });
   const { accountId, limitsSet } = await provisionLive(f.usage, f.db, 'u1');
-  assert.equal(limitsSet, 2);
+  assert.equal(limitsSet, 1);
   assert.equal(f.state.limits.get(`scripted:${accountId}:lifetime`), 20n * USD);
 });
 
@@ -243,66 +251,18 @@ test('provision-live reuses an existing account and limits and never replaces th
   assert.equal(f.state.accounts.length, 1);
 });
 
-test('provision-live refuses a disabled account and changes nothing', async () => {
+test('DEV-18 provision-live enables a disabled account', async () => {
   const f = fakeUsage({
     accounts: [{ id: 'a1', userId: 'u1', enabled: false }],
   });
-  await assert.rejects(
-    provisionLive(f.usage, f.db, 'u1'),
-    /disabled; enable it deliberately/,
-  );
-  assert.equal(f.state.accounts[0].enabled, false);
-  assert.equal(f.state.limits.size, 0);
+  await provisionLive(f.usage, f.db, 'u1');
+  assert.equal(f.state.accounts[0].enabled, true);
 });
 
-test('activate-live sets the approved live platform limits where absent and keeps existing ones', async () => {
-  const f = fakeUsage({
-    accounts: [{ id: 'a1', userId: 'u1', enabled: true }],
-    limits: { 'scripted:platform:day': 9n },
-  });
-  assert.deepEqual(await readLivePlatformLimits(f.usage, f.db), {});
-  assert.deepEqual(missingLivePlatformLimits({}), { lifetime: USD, day: USD });
-  assert.deepEqual(missingLivePlatformLimits({ day: 5n }), { lifetime: USD });
-  assert.deepEqual(await activateLive(f.usage, f.db), ['lifetime', 'day']);
-  assert.equal(f.state.limits.get('live:platform:lifetime'), USD);
-  assert.equal(f.state.limits.get('live:platform:day'), USD);
-  assert.deepEqual(await readLivePlatformLimits(f.usage, f.db), {
-    lifetime: USD,
-    day: USD,
-  });
-
-  const partial = fakeUsage({
-    accounts: [{ id: 'a1', userId: 'u1', enabled: true }],
-    limits: { 'live:platform:day': 5n },
-  });
-  assert.deepEqual(await activateLive(partial.usage, partial.db), ['lifetime']);
-  assert.equal(
-    partial.state.limits.get('live:platform:day'),
-    5n,
-    'an existing limit is never changed',
-  );
-  assert.deepEqual(
-    await activateLive(partial.usage, partial.db),
-    [],
-    'a rerun changes nothing',
-  );
-});
-
-test('activation reads the platform limits without any account', async () => {
-  const f = fakeUsage();
-  assert.deepEqual(await readLivePlatformLimits(f.usage, f.db), {});
-});
-
-test('the activation approval names the database and the amounts it sets', () => {
-  const target = { project: 'p', database: 'game', role: 'game_migrate' };
-  const digest = activationDigest(target, { lifetime: USD, day: USD });
-  assert.match(digest, /^[0-9a-f]{64}$/);
-  assert.equal(activationDigest(target, { lifetime: USD, day: USD }), digest);
-  assert.notEqual(
-    activationDigest({ ...target, project: 'q' }, { lifetime: USD, day: USD }),
-    digest,
-  );
-  assert.notEqual(activationDigest(target, { lifetime: USD }), digest);
+test('DEV-18 DEV-19 the operator has no activation step and asks for nothing to be typed', () => {
+  for (const name of ['activateLive', 'activationDigest', 'confirmTyped']) {
+    assert.equal(name in operator, false, name);
+  }
 });
 
 const heldAttempt = (overrides = {}) => ({
@@ -409,7 +369,7 @@ const REPO = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const USAGE = join(REPO, 'packages/commerce/usage');
 
 test(
-  'provisioning and activation against the real Usage ledger',
+  'DEV-18 provisioning against the real Usage ledger',
   {
     skip:
       process.env.USAGE_TEST_ADMIN_URL === undefined
@@ -447,29 +407,19 @@ test(
       assert.equal(await provisionScripted(usage, db), 2);
       const live = await provisionLive(usage, db, userId);
       assert.equal(live.created, true);
-      assert.equal(live.limitsSet, 2);
-      assert.deepEqual(await provisionLive(usage, db, userId), {
-        ...live,
-        created: false,
-        limitsSet: 0,
-      });
+      assert.equal(live.limitsSet, 1);
+      assert.equal((await provisionLive(usage, db, userId, USD)).limitsSet, 1);
+      assert.equal(
+        (await provisionLive(usage, db, userId, 2n * USD)).limitsSet,
+        1,
+      );
       assert.equal(await provisionScripted(usage, db), 0);
-      assert.deepEqual(await activateLive(usage, db), ['lifetime', 'day']);
-      assert.deepEqual(await activateLive(usage, db), []);
       assert.deepEqual(await limits(), [
-        'live:account:lifetime=0',
-        'live:platform:day=1000000',
-        'live:platform:lifetime=1000000',
+        'live:account:lifetime=2000000',
         'scripted:account:lifetime=20000000',
         'scripted:platform:day=1000000000',
         'scripted:platform:lifetime=1000000000',
       ]);
-
-      const other = randomUUID();
-      await usage.financeTransaction(db, (tx, fin) =>
-        usage.createAccount(tx, fin, other),
-      );
-      await assert.rejects(provisionLive(usage, db, other), /disabled/);
     } finally {
       await database.close();
     }
