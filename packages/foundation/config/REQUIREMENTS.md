@@ -1,6 +1,6 @@
 # Config requirements
 
-Component requirements of `@offscreen/config`, ID prefix `CFG`. **Owns:** the shared TypeScript compiler settings that every workspace extends, and the build command that compiles a workspace with them. **Does not own:** a workspace's roots, output directories and included files (that workspace), or lint, format and runtime settings. The source map and operating notes are in the [README](README.md).
+Component requirements of `@offscreen/config`, ID prefix `CFG`. **Owns:** the shared TypeScript compiler settings that every workspace extends, the build command that compiles a workspace with them, and the time limit every unit test runs under. **Does not own:** a workspace's roots, output directories and included files (that workspace), or lint, format and runtime settings. The source map and operating notes are in the [README](README.md).
 
 ## Purpose
 
@@ -33,9 +33,16 @@ One compiler baseline for the monorepo, so strict typing is the same everywhere 
 - **CFG-10** Run in a workspace, it checks that workspace's own files against the repository's `.dependency-cruiser.cjs`, with paths relative to the repository root: for an app its `app`, `src`, `test` and `e2e` folders, for a package its `src`, `test`, `stories`, `scripts` and `.storybook` folders, for a tool its `src`, `test`, `scripts`, `runner` and `suites` folders, those that exist, and the `.ts`, `.mts` and `.mjs` files at its top level. With `--all` it checks those files of every workspace in one run. Either way it exits 0 when no rule is broken.
 - **CFG-11** When a rule is broken it lists each violation by rule, importing file and imported file, and exits 1 whatever the number of violations. When the checker cannot run, it names the cause and exits 1.
 
+**Unit test limit.** Unit tests run in an instant, so a slow one is a defect that shows at once. A workspace runs its unit tests with `node node_modules/@offscreen/config/bin/unit-test.mjs [node --test options] <files>`, or with Vitest under the settings of `@offscreen/config/vitest`. A case that needs longer, or needs a process, a server or a database, is an [integration test](../../../.agents/rules/verification.md#test-levels-and-who-runs-what).
+
+- **CFG-12** Every unit test case ends within 500 ms, the hooks that run around it (`beforeEach`, `afterEach`) included, and so do, together, the hooks that run once around the cases of a file (`before`, `after`, `beforeAll`, `afterAll`). Anything longer fails the run, whether it waits or blocks the process, and the run names the file, the case (or the file's hooks) and the time it took.
+- **CFG-13** No case, file or workspace raises or skips the limit: a timeout set on a case, on a hook, in a test file or on the command line does not change it. The number is written once.
+- **CFG-14** The command otherwise behaves as `node --test` with the same options: the same output for the reporter asked for (`spec` when none is), and the same exit status, which is 1 when only the limit was exceeded.
+- **CFG-15** The Vitest settings stop a waiting case or hook at the limit and retry nothing. In a workspace with several Vitest projects they judge every project except those that run in a real browser, which are not unit tests.
+
 **Public surface.** The package's entries are the contract workspaces extend and run.
 
-- **CFG-5** `@offscreen/config` exports exactly `./typescript/base`, `./typescript/node` and `./typescript/web`, each a JSON compiler configuration, `./tsc-build`, the build command, and `./lint-deps`, the dependency rules command.
+- **CFG-5** `@offscreen/config` exports exactly `./typescript/base`, `./typescript/node` and `./typescript/web`, each a JSON compiler configuration, `./tsc-build`, the build command, `./lint-deps`, the dependency rules command, `./unit-test`, the unit test command, and `./vitest`, the unit test settings for Vitest.
 
 ## Not required
 
