@@ -96,6 +96,48 @@ describe('preview batches', () => {
   });
 });
 
+describe('who a preview still reaches', () => {
+  const allow = () => Promise.resolve(true);
+  const piece = { from: 1, to: 1, text: 'x' };
+
+  it('SP-141 a refused or failed read check before a batch withholds it and ends the stream', async () => {
+    for (const permit of [
+      () => Promise.resolve(false),
+      () => Promise.reject(new Error('database gone')),
+    ]) {
+      const hub = createPreviewHub();
+      const { signal } = new AbortController();
+      const batches = iterate(hub.subscribe('a', signal, permit));
+      hub.receive('a', piece);
+      assert.deepEqual(await batches.next(), { done: true, value: undefined });
+    }
+  });
+
+  it('SP-149 a waiting subscriber gets the next batch of its own attempt, and stops on abort', async () => {
+    const hub = createPreviewHub();
+    const first = new AbortController();
+    const second = new AbortController();
+    const leaving = iterate(hub.subscribe('a', first.signal, allow));
+    const staying = iterate(hub.subscribe('a', second.signal, allow));
+    const [left, next] = [leaving.next(), staying.next()];
+    first.abort();
+    assert.equal((await left).done, true);
+    hub.receive('other', piece);
+    hub.receive('a', piece);
+    assert.deepEqual((await next).value, piece);
+    second.abort();
+    assert.equal((await staying.next()).done, true);
+  });
+
+  it('SP-148 a stream opened after its caller left ends at once', async () => {
+    const signal = AbortSignal.abort();
+    const hints = iterate(createChangeHub().subscribe('s1', signal));
+    assert.equal((await hints.next()).done, true);
+    const batches = iterate(createPreviewHub().subscribe('a', signal, allow));
+    assert.equal((await batches.next()).done, true);
+  });
+});
+
 describe('preview across processes', () => {
   /** A cache with pattern subscription, in memory. */
   function fakeCache() {
@@ -171,6 +213,25 @@ describe('preview across processes', () => {
       text: 'three',
     });
     controller.abort();
+  });
+
+  it('SP-149 the Worker numbers a bounded number of attempts, and forgets the one that sent longest ago', async () => {
+    const bound = 1000;
+    const sent: string[] = [];
+    const publish = publishPreviewsTo({
+      publish: (channel, message) => {
+        sent.push(`${channel} ${message}`);
+        return Promise.resolve();
+      },
+    });
+    await publish('first', 'a');
+    for (let n = 0; n < bound; n += 1) {
+      await publish(`other-${String(n)}`, 'x');
+    }
+    await publish(`other-${String(bound - 1)}`, 'y');
+    await publish('first', 'b');
+    assert.match(sent.at(-2) ?? '', /"from":2/);
+    assert.match(sent.at(-1) ?? '', /^preview:first .*"from":1/);
   });
 
   it('SP-181 a failing publisher and a reconnect change nothing for the attempt', async () => {
