@@ -76,12 +76,9 @@ export async function resolveReferences(
     }
   }
 
-  const sorted = [...fresh].sort((a, b) => {
-    if (a.collectionId === b.collectionId) {
-      return 0;
-    }
-    return a.collectionId < b.collectionId ? -1 : 1;
-  });
+  const sorted = [...fresh].sort((a, b) =>
+    a.collectionId < b.collectionId ? -1 : 1,
+  );
   const admitted = await admitFresh(tx, actor, sorted);
   if ('unavailable' in admitted) {
     return { unavailableAt: requested.indexOf(admitted.unavailable) };
