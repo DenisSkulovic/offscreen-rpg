@@ -14,7 +14,10 @@ import {
   publishAll,
   publishProfile,
 } from '../src/outcome.js';
-import { ReleaseValidationError } from '../src/read-bounded.js';
+import {
+  readBoundedBytes,
+  ReleaseValidationError,
+} from '../src/read-bounded.js';
 import { validateReleaseTree } from '../src/validate-release-tree.js';
 import { contentRoot, readManifest } from './fixtures/content.js';
 
@@ -137,6 +140,74 @@ for (const [name, profileFile] of [
     assert.equal(validated.error.code, 'unsafe-source-path');
   });
 }
+
+for (const [code, manifest] of [
+  ['invalid-manifest', () => '{'],
+  [
+    'key-mismatch',
+    (committed) => JSON.stringify({ ...committed, key: 'other' }),
+  ],
+  [
+    'body-length-mismatch',
+    (committed) =>
+      JSON.stringify({
+        ...committed,
+        profileByteLength: committed.profileByteLength + 1,
+      }),
+  ],
+  [
+    'missing-skill',
+    (committed) =>
+      JSON.stringify({
+        ...committed,
+        skills: [
+          {
+            name: 'absent-craft',
+            sourceVersion: '1',
+            treeDigest: 'a'.repeat(64),
+          },
+        ],
+      }),
+  ],
+] satisfies [
+  string,
+  (committed: ReturnType<typeof readManifest>) => string,
+][]) {
+  test(`a tree whose manifest does not match it is refused as ${code}`, async (t) => {
+    const committed = readManifest(join(contentRoot, MANIFEST));
+    const validated = await validateEdited(t, {
+      [MANIFEST]: manifest(committed),
+    });
+    assert.equal(validated.ok, false);
+    assert.ok(
+      validated.error instanceof ReleaseValidationError,
+      String(validated.error),
+    );
+    assert.equal(validated.error.code, code);
+  });
+}
+
+test('a file is read up to its bound, and an empty or a larger one is refused', async (t) => {
+  const folder = join(contentRoot, 'profiles/novelist');
+  editFiles(t, folder, { 'PROFILE.md': 'abcd', 'profile.json': '' });
+  assert.equal(
+    (await readBoundedBytes(folder, 'PROFILE.md', 4)).toString(),
+    'abcd',
+  );
+  await assert.rejects(readBoundedBytes(folder, 'PROFILE.md', 3), {
+    code: 'file-too-large',
+  });
+  await assert.rejects(readBoundedBytes(folder, 'profile.json', 4), {
+    code: 'empty-file',
+  });
+});
+
+test('a profile body with a NUL byte is refused', async (t) => {
+  const validated = await validateEdited(t, novelistBody(Buffer.from('a\0b')));
+  assert.equal(validated.ok, false);
+  assert.ok(validated.error instanceof ReleaseValidationError);
+  assert.equal(validated.error.code, 'nul-byte');
+});
 
 test('an out-of-bounds operator or source ref, a bad key and an unknown argument or command are refused', () => {
   const publish = ['publish', 'dir', '--operator'];
