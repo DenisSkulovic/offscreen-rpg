@@ -17,7 +17,7 @@ Give a designated operator an honest view of the accounts they were granted and 
 
 - **ADW-3** The list shows exactly the accounts the API returns, filtered only in the browser, with a shortcut to the operator's own account only when it is among them.
 - **ADW-4** When the API returns no account, the list says nothing is granted and shows no count.
-- **ADW-5** A refused (`403`) and a missing (`404`) account read the same, "not available", without saying which.
+- **ADW-5** A refused (`403`) and a missing (`404`) account read the same, "not available", without saying which. The account page asks for the name and creation time only of the operator's own account, the only one the local profile grants them for; for any other it says the summary is not available without asking for it.
 
 **Reading spending.** Constrained by [reading spending](../../../docs/product/experience/operator-accounts-and-spending.md#reading-spending).
 
@@ -47,7 +47,7 @@ Give a designated operator an honest view of the accounts they were granted and 
 **Usage accounts and freezing.** Constrained by [finding an account](../../../docs/product/experience/operator-accounts-and-spending.md#finding-an-account) and the Admin [freeze and usage accounts](../../domain/admin/REQUIREMENTS.md#required-behavior).
 
 - **ADW-34** The list page also lists Usage's account records one page at a time, with a control for the next page and one back to the first: each by its user ID, linking to that account's page, with when it was created, whether it is frozen, and each mode's allowance ("not set" when there is none) and spent money. The operator's own is marked; no name or email is shown; a refused read says the list is not available.
-- **ADW-35** The account page shows whether that account's spending is frozen and whether the whole platform's is, each with its last change (who, when and why) or that there was none. An operator holding the allowance grant can freeze or unfreeze the account there, and one holding the platform freeze grant sees the platform's state on the list page and can freeze or unfreeze it: one button opening an ordinary dialog that requires a reason, and nothing more.
+- **ADW-35** The account page shows whether that account's spending is frozen and whether the whole platform's is, each with its last change (who, when and why) or that there was none. An operator holding the allowance grant can freeze or unfreeze the account there, and one holding the platform freeze grant sees the platform's state on the list page and can freeze or unfreeze it: one button opening an ordinary dialog that says what the change does and requires a reason, and nothing more. The dialog of an unfreeze never promises calls that the other freeze still stops: an account's says so when the platform is frozen, and the platform's that accounts frozen themselves stay frozen.
 - **ADW-36** A freeze change gets a new command identity and the freeze version just read, names what it changes in its outcome, and follows ADW-17, ADW-19, ADW-21, ADW-23 and ADW-24; `freeze_revision_mismatch`, `freeze_command_conflict`, `invalid_request`, `not_available` and `unavailable` are shown as not saved, followed by a fresh read.
 
 **Features.** Constrained by [features](../../../docs/product/experience/operator-accounts-and-spending.md#features).
