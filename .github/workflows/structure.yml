@@ -2,7 +2,9 @@ name: Structure gate
 # A required check on main (branch protection): a commit lands only when this passed on it.
 # The locked merge alone verifies the authorization a control change declares.
 on:
+  # Detection after landing; nobody waits for this run (see code.yml).
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:

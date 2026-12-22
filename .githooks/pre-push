@@ -1,24 +1,47 @@
 #!/bin/sh
-# Installed by pnpm repo:hooks:install. Local prevention only: git push --no-verify skips it.
+# Installed by pnpm repo:hooks:install. The local admission checks of the engineering environment
+# (docs/system/engineering-environment.md, "main stays green"): the locked join's push to main runs
+# them and they admit the commit; every other push runs them too. Never bypass with --no-verify.
 # Runs origin/main's copy of the gate, so a branch cannot weaken the gate that checks it.
 # A selected tooling issue declares its reviewed revision: CHECK_STRUCTURE_FLAGS="--allow-control-change <sha>".
 set -eu
 # A push that only deletes refs carries no commits to check.
 deletes_only=1
-while read -r _ local_sha _ _; do
+to_main=0
+while read -r _ local_sha remote_ref _; do
   case $local_sha in *[!0]*) deletes_only=0 ;; esac
+  [ "$remote_ref" = refs/heads/main ] && to_main=1
 done
 [ "$deletes_only" = 1 ] && exit 0
 cd "$(git rev-parse --show-toplevel)"
 gate=$(git show origin/main:scripts/repo-tools/check-structure.mjs 2>/dev/null || cat scripts/repo-tools/check-structure.mjs) # local copy only before the gate exists on main
 printf '%s\n' "$gate" | node --input-type=module - --target origin/main ${CHECK_STRUCTURE_FLAGS:-}
-# The checks of every unit the pushed commits affect, against origin/main. Turbo's affected graph
-# does not see a file outside every unit (root configuration, content, scripts), so such a change
-# checks every unit. Results come from the task cache shared by every worktree, so a task that
-# already passed for the same inputs is not run again.
-# Four tasks at once: wider runs of type-aware lint and tests exhaust a small workstation's memory.
-affected=--affected
-git diff --name-only --no-renames "$(git merge-base origin/main HEAD)" HEAD |
-  grep -qvE '^(apps|packages|tools|infra|docs|work)/|\.md$' && affected=
-TURBO_SCM_BASE=origin/main pnpm -s exec turbo run build typecheck lint lint:root test $affected \
-  --concurrency=4 --output-logs=errors-only
+pnpm -s docs:check
+# Pre-commit formatted what was staged; this covers every file the pushed commits change.
+git diff --name-only --diff-filter=d -z "$(git merge-base origin/main HEAD)" HEAD |
+  xargs -0 -r pnpm -s exec prettier --check --ignore-unknown
+# Every unit's tasks: the shared task cache replays each task whose inputs did not change, so only
+# what the change reaches runs. Four tasks at once: wider runs of type-aware lint and tests exhaust a
+# small workstation's memory.
+turbo() { TURBO_PRINT_VERSION_DISABLED=1 pnpm -s exec turbo run "$@" --concurrency=4 --output-logs=errors-only; }
+turbo build
+# The dependency rules follow imports into the built dist, so they start after the build and run
+# beside the other tasks. depcruise's own cache tracks files through Git and misses dist, so it is off.
+rules=$(mktemp)
+pnpm -s lint:deps --no-cache --output-type json > "$rules" &
+cruise=$!
+trap 'kill "$cruise" 2>/dev/null || true; rm -f "$rules"' EXIT
+turbo typecheck lint lint:root test
+wait "$cruise" || true # depcruise exits with its error count; the JSON summary is the verdict
+if ! jq -e '.summary.error == 0' "$rules" > /dev/null; then
+  pnpm -s exec depcruise-fmt --output-type err-long "$rules" || true
+  exit 1
+fi
+# Coverage against the numbers main last landed with on this workstation; a push to main records its own.
+numbers=$(git rev-parse --git-common-dir)/offscreen-coverage-main.json
+if [ "$to_main" = 1 ]; then
+  node scripts/repo-tools/check-coverage.mjs --target-file "$numbers" --write "$numbers.next"
+  mv "$numbers.next" "$numbers"
+else
+  node scripts/repo-tools/check-coverage.mjs --target-file "$numbers"
+fi

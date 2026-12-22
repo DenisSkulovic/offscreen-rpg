@@ -1,6 +1,9 @@
 name: Code checks
 on:
+  # Detection after landing: the local admission checks admit a commit to main (see
+  # docs/system/engineering-environment.md, "main stays green"); nobody waits for this run.
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -9,63 +12,6 @@ concurrency:
   group: code-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  # Which jobs the change can reach. A unit is affected when the input hash of one of its tasks
-  # differs from the merge base's: Turbo's dry run hashes each task's declared inputs and its
-  # dependencies' hashes without running anything, so a file no task reads affects no unit and a
-  # change reaches every unit that depends on it. Hashes do not see a file outside every unit (root
-  # configuration, content, scripts), so such a change runs every job, as does a push to main, a
-  # branch with no merge base on main and a change to the workflows. A job skipped here passes as a
-  # required check, so each job also runs when this job did not succeed.
-  changes:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      infrastructure: ${{ steps.reach.outputs.infrastructure }}
-      database: ${{ steps.reach.outputs.database }}
-      identity: ${{ steps.reach.outputs.identity }}
-      design-system: ${{ steps.reach.outputs.design-system }}
-      dependency-rules: ${{ steps.reach.outputs.dependency-rules }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - uses: ./.github/actions/setup
-        with:
-          filter: '.'
-          task-cache: 'false'
-      - id: reach
-        run: |
-          if [ "$GITHUB_REF_NAME" = main ]; then base=; else base=$(git merge-base origin/main HEAD || true); fi
-          git cat-file -e "${base:-none}^{commit}" 2>/dev/null || base=
-          files=$( [ -n "$base" ] && git diff --name-only --no-renames "$base" HEAD || true )
-          if [ -z "$base" ] || grep -qvE '^$|^(apps|packages|tools|infra|docs|work)/|\.md$' <<< "$files"; then
-            base=
-            for job in infrastructure database identity design-system dependency-rules; do echo "$job=true" >> "$GITHUB_OUTPUT"; done
-          else
-            set -o pipefail
-            hashes() { TURBO_PRINT_VERSION_DISABLED=1 pnpm -s exec turbo run build typecheck lint test --dry=json --cwd "$1" | jq -r '.tasks[] | select(.command != "<NONEXISTENT>") | "\(.taskId) \(.hash)"' | sort; }
-            git worktree add -q --detach "$RUNNER_TEMP/base" "$base"
-            before=$(hashes "$RUNNER_TEMP/base")
-            after=$(hashes .)
-            units=" $(comm -13 <(echo "$before") <(echo "$after") | cut -d'#' -f1 | sort -u | tr '\n' ' ')"
-            has() { for unit; do [[ "$units" == *" $unit "* ]] && return 0; done; return 1; }
-            reach() { if "$@"; then echo true; else echo false; fi; }
-            {
-              # The infrastructure tests also read the apps' sources and manifests and packages
-              # they compose, which the infra workspaces do not declare: an affected app reaches them.
-              echo "infrastructure=$(reach eval 'grep -q "^infra/" <<< "$files" || has @offscreen/api @offscreen/web @offscreen/worker @offscreen/admin @offscreen/config @offscreen/story-play @offscreen/infra-development @offscreen/infra-verification')"
-              echo "database=$(reach has @offscreen/db)"
-              echo "identity=$(reach has @offscreen/api-integration)"
-              echo "design-system=$(reach has @offscreen/design-system)"
-              echo "dependency-rules=$(reach eval '[ -n "${units// /}" ] || grep -q "^\.dependency-cruiser" <<< "$files"')"
-            } >> "$GITHUB_OUTPUT"
-            echo "Affected units:$units"
-          fi
-          cat "$GITHUB_OUTPUT"
-  # Every workspace task in one Turbo run: builds, typechecks, lint (workspaces and the root, with type
-  # information) and unit tests, one task per core, each cached by its input hash. A failure never
-  # hides an independent result. Do not weaken any check to manufacture a green workflow.
   code:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -125,8 +71,6 @@ jobs:
       - name: Check formatting
         run: pnpm format:check
   dependency-rules:
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.dependency-rules == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -145,8 +89,6 @@ jobs:
           pnpm exec depcruise-fmt --output-type err-long depcruise.json || true
           jq -e '.summary.error == 0' depcruise.json
   infrastructure:
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.infrastructure == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -173,8 +115,6 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm release:check
   database:
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.database == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
@@ -200,8 +140,6 @@ jobs:
   # Browser tests, every story under axe in both schemes, and screenshot comparison.
   # Screenshots are only comparable in this pinned image: fonts render per machine.
   design-system-browser:
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.design-system == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     container:
@@ -223,8 +161,6 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm --filter @offscreen/design-system storybook:build
   identity:
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.identity == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

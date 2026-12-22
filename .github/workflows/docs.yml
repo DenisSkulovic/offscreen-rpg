@@ -1,6 +1,8 @@
 name: Documentation checks
 on:
+  # Detection after landing; nobody waits for this run (see code.yml).
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:
