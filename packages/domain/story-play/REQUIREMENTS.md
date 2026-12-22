@@ -54,7 +54,7 @@ Constrained by [continuing a story](../../../docs/product/story/options-and-choi
 - **SP-42** While an attempt is held because an outcome is unknown, a retry is refused with `outcome_uncertain`.
 - **SP-43** A retry continues in the step's workspace as the failed attempt left it; it does not start the preparation over ([the workspace](../../../docs/product/storyteller/library-and-workbench.md#the-workspace)).
 - **SP-44** Nothing retries a step automatically. A failed attempt never becomes another option, another base or a new set of options.
-- **SP-45** When an attempt ends in a failure with every outcome known, Story Play closes its Usage operation as failed, so the failure costs the participant nothing ([failures are free](../../../docs/product/policies/charges-and-spending.md#invariants), [USG-7](../../../packages/commerce/usage/REQUIREMENTS.md#required-behavior)). A published step closes it as delivered (SP-80).
+- **SP-45** When an attempt ends in a failure with every outcome known, Story Play closes its Usage operation as failed; what its calls cost counts against the participant's allowance ([failed attempts count](../../../docs/product/policies/charges-and-spending.md#invariants), [USG-7](../../../packages/commerce/usage/REQUIREMENTS.md#required-behavior)). A published step closes it as delivered (SP-80).
 - **SP-46** A failed attempt records why it failed (a work limit reached, the deadline, an invalid proposal, a model failure, cancellation). It is an invalid proposal when the work limit ends the attempt after its last submission was refused (SP-62). The story view reports that reason class, so a participant facing a repeated limit failure is not invited to repeat it blindly.
 
 ### The Storyteller's step
