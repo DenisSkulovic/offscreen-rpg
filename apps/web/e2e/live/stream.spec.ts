@@ -65,7 +65,8 @@ test('another user gets neither the story nor its stream', async ({
   stack,
   egress,
 }) => {
-  await sessions.signIn(page, { name: 'Owner' });
+  const owner = await sessions.signIn(page, { name: 'Owner' });
+  await fundUser(stack.funding, owner.userId);
   const storyId = await openedStory(page);
   const context = await browser.newContext({ baseURL: stack.origin });
   await guardContext(context, egress);

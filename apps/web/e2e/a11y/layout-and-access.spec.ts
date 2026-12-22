@@ -6,6 +6,7 @@ import {
   openLink,
   startButton,
   FUNDING,
+  DOCUMENTS_PREMISE,
   OPENING_TITLE,
   writePrompt,
   startAndOpen,
@@ -121,10 +122,11 @@ async function walk(page: Page, info: TestInfo) {
   await expect(page.getByText('No stories yet')).toBeVisible();
   await check(page, info, 'home-empty');
 
-  await writePrompt(page);
+  await writePrompt(page, DOCUMENTS_PREMISE);
   await check(page, info, 'new-story-quoted');
   await startButton(page).click();
-  await expect(openLink(page)).toBeVisible();
+  // The status is read at backing-off intervals (STW-26), so the link may appear one read later.
+  await expect(openLink(page)).toBeVisible({ timeout: 30_000 });
   await check(page, info, 'start-ready');
 
   await openLink(page).click();

@@ -1,14 +1,19 @@
 // W6-11 T04 cases 3 to 5. NOT RUN.
 import type { Page } from '@playwright/test';
 import { z } from 'zod';
-import { FUNDING, writePrompt, startAndOpen } from '../fixtures/first-story';
+import {
+  DOCUMENTS_PREMISE,
+  FUNDING,
+  writePrompt,
+  startAndOpen,
+} from '../fixtures/first-story';
 import { fundUser } from '../support/funding';
 import { expect, test } from '../fixtures/test';
 
 const DOCUMENT = '**/api/stories/*/passages/*/library/*';
 
 async function openArchive(page: Page): Promise<string> {
-  await writePrompt(page);
+  await writePrompt(page, DOCUMENTS_PREMISE);
   await startAndOpen(page);
   await page.getByRole('link', { name: 'Archive' }).click();
   await expect(documents(page).first()).toBeVisible();
@@ -87,8 +92,10 @@ test('unauthenticated, unknown and unavailable stay distinct', async ({
 test('a re-login or another account leaves no earlier body on screen', async ({
   page,
   sessions,
+  stack,
 }) => {
-  await sessions.signIn(page, { name: 'A' });
+  const user = await sessions.signIn(page, { name: 'A' });
+  await fundUser(stack.funding, user.userId);
   await openArchive(page);
   await documents(page).nth(0).click();
   await expect(viewer(page)).toHaveAttribute('aria-busy', 'false');

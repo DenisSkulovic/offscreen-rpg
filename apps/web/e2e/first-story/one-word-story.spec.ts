@@ -21,9 +21,6 @@ test('a one-word prompt begins a story: status, passage, choice, next passage, J
   await fundUser(stack.funding, user.userId);
   const posts = startPosts(page);
   await writePrompt(page, 'BAH');
-  await expect(
-    page.getByText(/simulated: a scripted story is not charged/i),
-  ).toBeVisible();
   await expect(startButton(page)).toBeEnabled();
 
   await startButton(page).click();

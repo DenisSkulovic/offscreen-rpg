@@ -53,6 +53,9 @@ export const journalEntry = (page: Page, heading: string) =>
     .getByRole('listitem')
     .filter({ has: page.getByRole('heading', { level: 2, name: heading }) });
 
+/** The premise for which the scripted writer writes two documents (`infra/development/scripted-model.mjs`). */
+export const DOCUMENTS_PREMISE = 'The keeper keeps two notebooks.';
+
 /** The scripted writer's opening passage heading. */
 export const OPENING_TITLE = 'Passage 1';
 

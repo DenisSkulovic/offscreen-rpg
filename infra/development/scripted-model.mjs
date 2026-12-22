@@ -1,10 +1,49 @@
 // The provider-free sender (local development and e2e) of `MODELS_SCRIPT_MODULE`: one Story Play `submit`
-// call framed as the provider's completion stream, with the supplier's generation id and cost. Every call is
+// call (or, for `DOCUMENTS_PREMISE`, file writes before it) framed as the provider's completion stream, with the supplier's generation id and cost. Every call is
 // recorded. A request that does not offer `submit` is refused.
 import { randomUUID } from 'node:crypto';
 import { appendFileSync, readFileSync } from 'node:fs';
 
 let calls = 0;
+
+/** A premise holding these words makes the opening write and publish two ordinary documents. */
+const DOCUMENTS_PREMISE = 'The keeper keeps two notebooks.';
+const DOCUMENTS = ['bell-log.md', 'tide-table.md'];
+
+/** @param {number} call @param {readonly string[]} documents */
+const proposal = (call, documents) => ({
+  passage: {
+    text: `The bell rings beneath the tide (scripted reply ${call}).`,
+  },
+  options: [
+    { label: 'Go down to the water' },
+    { label: 'Wake the keeper' },
+    { label: 'Wait for the bell' },
+  ],
+  publish: documents.map((file) => ({ file, path: file, spoiler: false })),
+  remove: [],
+  atHand: [],
+});
+
+/**
+ * What this reply calls: `submit` alone, after one reply that writes the documents when the opening
+ * of a story with the documents premise has no file yet.
+ * @param {string} body @param {number} call
+ */
+function toolCalls(body, call) {
+  const wanted =
+    body.includes(DOCUMENTS_PREMISE) && body.includes('<opening-task>');
+  const written = JSON.parse(body).messages?.some(
+    (message) => message.role === 'tool',
+  );
+  if (wanted && !written) {
+    return DOCUMENTS.map((path) => ({
+      name: 'write_file',
+      input: { path, content: `# ${path}\n\nNotes kept in ${path}.\n` },
+    }));
+  }
+  return [{ name: 'submit', input: proposal(call, wanted ? DOCUMENTS : []) }];
+}
 
 /** @param {Uint8Array} wire */
 export function script(wire) {
@@ -14,7 +53,8 @@ export function script(wire) {
     appendFileSync(log, `${wire.byteLength}\n`);
     call = readFileSync(log, 'utf8').split('\n').filter(Boolean).length;
   }
-  const request = JSON.parse(new TextDecoder().decode(wire));
+  const body = new TextDecoder().decode(wire);
+  const request = JSON.parse(body);
   const offered = request.tools?.some(
     (tool) => tool.function.name === 'submit',
   );
@@ -23,20 +63,6 @@ export function script(wire) {
       status: 400,
       headers: { 'content-type': 'application/json' },
     });
-  // One renewed Story Play proposal (SP-61): the passage as text, three options, no Library change.
-  const proposal = {
-    passage: {
-      text: `The bell rings beneath the tide (scripted reply ${call}).`,
-    },
-    options: [
-      { label: 'Go down to the water' },
-      { label: 'Wake the keeper' },
-      { label: 'Wait for the bell' },
-    ],
-    publish: [],
-    remove: [],
-    atHand: [],
-  };
   const id = `gen-${randomUUID()}`;
   const head = {
     id,
@@ -53,17 +79,12 @@ export function script(wire) {
     choice({ role: 'assistant', content: '' }, null),
     choice(
       {
-        tool_calls: [
-          {
-            index: 0,
-            id: `call-${call}`,
-            type: 'function',
-            function: {
-              name: 'submit',
-              arguments: JSON.stringify(proposal),
-            },
-          },
-        ],
+        tool_calls: toolCalls(body, call).map(({ name, input }, index) => ({
+          index,
+          id: `call-${call}-${index}`,
+          type: 'function',
+          function: { name, arguments: JSON.stringify(input) },
+        })),
       },
       null,
     ),
