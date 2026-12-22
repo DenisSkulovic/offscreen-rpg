@@ -957,3 +957,36 @@ test('AGT-68 the same inputs and port results give the same port calls and outco
     Math.random = realRandom;
   }
 });
+
+test('AGT-80 each call refused without being invoked is told to the port, whose throw changes nothing', async () => {
+  const told = [];
+  const replies = [
+    proposals([call('c1', 'read'), call('c2', 'submit')]),
+    proposals([call('c3', 'submit')]),
+  ];
+  const outcome = await runTurn(
+    {
+      name: 'a',
+      instructions: 'i',
+      tools: ['read', 'submit'].map((name) => ({ name, effect: 'read' })),
+      terminal: { tool: 'submit' },
+      limits: {},
+    },
+    { turnId: 'turn-1', mission: 'm', userInput: 'u', limits: {} },
+    {
+      generateStep: async () => replies.shift(),
+      invokeTool: async () => ok({}),
+      callRefused: (refused) => {
+        told.push([refused.ordinal, refused.toolName, refused.code]);
+        throw new Error('consumer failure');
+      },
+      now: () => 0,
+      isCancelled: () => false,
+    },
+  );
+  assert.equal(outcome.code, 'ok');
+  assert.deepEqual(told, [
+    [0, 'read', 'submission-not-alone'],
+    [1, 'submit', 'submission-not-alone'],
+  ]);
+});

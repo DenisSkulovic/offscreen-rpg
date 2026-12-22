@@ -19,7 +19,7 @@ import {
   UNKNOWN_OUTCOME,
   type Harness,
 } from '../harness.js';
-import { isRefusal, type Result } from '../target.js';
+import { isRefusal, type Result, type StorytellerTool } from '../target.js';
 import { randomUUID } from 'node:crypto';
 
 const exporter = new InMemorySpanExporter();
@@ -83,6 +83,20 @@ const outcomeOf = ({ attributes }: ReadableSpan) => [
 
 const reportsOf = (h: Harness, attemptId: string) =>
   h.attemptEnds.filter((report) => report.attemptId === attemptId);
+
+const identityOf = ({
+  storyId,
+  attemptId,
+  stepKind,
+  mode,
+  outcome,
+}: Harness['attemptEnds'][number]) => ({
+  storyId,
+  attemptId,
+  stepKind,
+  mode,
+  outcome,
+});
 
 const nothingWritten = () =>
   JSON.stringify(
@@ -166,7 +180,7 @@ describe('attempt telemetry', () => {
     assert.equal(write.attributes['offscreen.tool.outcome'], 'ok');
     assert.notEqual(write.status.code, SpanStatusCode.ERROR);
 
-    assert.deepEqual(reportsOf(h, attemptId), [
+    assert.deepEqual(reportsOf(h, attemptId).map(identityOf), [
       {
         storyId,
         attemptId,
@@ -250,5 +264,130 @@ describe('attempt telemetry', () => {
       reportsOf(h, attemptId).map((r) => [r.outcome, r.reason]),
       [['failed', 'deadline']],
     );
+  });
+
+  it('SP-226 SP-227 shows a mixed submission as refused calls and totals the attempt', async () => {
+    const { attemptId } = await opening(h);
+    await h.runAttempt(
+      attemptId,
+      h.storyteller([
+        tools(call('read_file', { path: 'absent.md' }), call('submit', {})),
+        ...submitting({ text: PASSAGE }),
+      ]),
+    );
+
+    const refused = traceOf(attemptId).children.filter(
+      (span) => span.attributes['error.type'] === 'submission-not-alone',
+    );
+    assert.deepEqual(
+      refused.map(({ name }) => name),
+      ['execute_tool read_file', 'execute_tool submit'],
+    );
+    const [report] = reportsOf(h, attemptId);
+    assert.ok(report !== undefined);
+    assert.equal(report.modelCalls, 3);
+    assert.equal(report.toolCalls, 4);
+    assert.equal(report.refusedCalls, 2);
+    assert.equal(report.costUnknownCalls, 0);
+    assert.ok((report.costUsd ?? 0) > 0);
+    assert.ok((report.inputTokens ?? 0) > 0);
+    assert.ok((report.outputTokens ?? 0) > 0);
+  });
+
+  it('SP-223 shows a refused submission and then the accepted one', async () => {
+    const { attemptId } = await opening(h);
+    await h.runAttempt(
+      attemptId,
+      h.storyteller([
+        tools(call('submit', {})),
+        ...submitting({ text: PASSAGE }),
+      ]),
+    );
+
+    const [first] = traceOf(attemptId).children.filter(
+      ({ name }) => name === 'execute_tool submit',
+    );
+    assert.equal(first?.attributes['offscreen.tool.outcome'], 'recoverable');
+    assert.ok(first.attributes['error.type'] !== undefined);
+  });
+
+  it('SP-223 shows a call of an unknown tool only as the turn code, never by its name', async () => {
+    const { attemptId } = await opening(h);
+    // A name outside the Storyteller's tools, as a model may make one up.
+    const invented: { name: StorytellerTool; input: unknown } = call(
+      'read_file',
+      {},
+    );
+    Object.assign(invented, { name: 'secret-tool-name' });
+    await h.runAttempt(attemptId, h.storyteller([tools(invented)]));
+
+    const { attempt } = traceOf(attemptId);
+    assert.equal(
+      attempt.attributes['offscreen.story.turn.code'],
+      'invalid-proposal',
+    );
+    assert.ok(!nothingWritten().includes('secret-tool-name'));
+  });
+
+  it('SP-223 SP-224 shows a cancellation during the turn', async () => {
+    const { attemptId } = await opening(h);
+    await h.runAttempt(attemptId, h.storyteller(submitting({})), {
+      at: 'cancel',
+      afterCall: 1,
+    });
+
+    assert.deepEqual(outcomeOf(traceOf(attemptId).attempt), [
+      'failed',
+      'cancelled',
+    ]);
+    assert.deepEqual(
+      reportsOf(h, attemptId).map((r) => r.reason),
+      ['cancelled'],
+    );
+  });
+
+  it('SP-223 SP-224 shows the deadline reached during the turn', async () => {
+    const { attemptId } = await opening(h);
+    await h.runAttempt(attemptId, h.storyteller(submitting({})), {
+      at: 'after_answer',
+      call: 1,
+      run: () => {
+        h.clock.advance(60 * 60 * 1000);
+        return Promise.resolve();
+      },
+    });
+
+    assert.deepEqual(outcomeOf(traceOf(attemptId).attempt), [
+      'failed',
+      'deadline',
+    ]);
+  });
+
+  it('SP-223 shows a run that stops after a send as interrupted', async () => {
+    const { attemptId } = await opening(h);
+    await h.runAttempt(attemptId, h.storyteller(submitting({})), {
+      at: 'after_send',
+      call: 1,
+    });
+
+    assert.deepEqual(outcomeOf(traceOf(attemptId).attempt), [
+      'interrupted',
+      undefined,
+    ]);
+    assert.deepEqual(reportsOf(h, attemptId), []);
+  });
+
+  it('SP-182 ends an attempt the same when the exporter fails', async (t) => {
+    const { attemptId } = await opening(h);
+    t.mock.method(exporter, 'export', () => {
+      throw new Error('export failed');
+    });
+
+    const end = await h.runAttempt(
+      attemptId,
+      h.storyteller(submitting({ text: PASSAGE })),
+    );
+
+    assert.deepEqual(end, { state: 'published', passage: 1 });
   });
 });

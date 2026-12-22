@@ -297,6 +297,13 @@ export interface AttemptEndReport {
   readonly mode: string;
   readonly outcome: string;
   readonly reason?: string;
+  readonly modelCalls?: number;
+  readonly inputTokens?: number;
+  readonly outputTokens?: number;
+  readonly costUsd?: number;
+  readonly costUnknownCalls?: number;
+  readonly toolCalls?: number;
+  readonly refusedCalls?: number;
 }
 
 /** Submission the Storyteller's `submit` tool takes (E1-INTERFACE, SP-61). */
