@@ -143,3 +143,30 @@ it('SP-16 SP-99 a start under a used key that asks for something else is a confl
     refused: 'not_found',
   });
 });
+
+it('SP-12 SP-39 a creation Stories gives up halfway is rolled back and answered with why, and nothing is launched or announced', async () => {
+  const { db, statements } = scriptedDatabase([
+    { statement: 'from "story_receipt"', values: [USER, 'k'], answer: [] },
+    {
+      statement: 'insert into "document_collection"',
+      values: [USER],
+      answer: [{ id: STORY }],
+    },
+    { statement: 'insert into', optional: true },
+    { statement: 'select', answer: [], optional: true },
+  ]);
+  const { config } = configOver(db, {
+    notify: () => assert.fail('a refused start announces nothing'),
+  });
+  const { startStory } = createStoryPlayServices({
+    ...config,
+    startAttempt: () => assert.fail('a refused start launches nothing'),
+  });
+  assert.deepEqual(await startStory.start({ userId: USER }, earlier), {
+    refused: 'profile_unavailable',
+  });
+  const texts = statements.map(({ text }) => text);
+  assert.ok(texts.some((text) => text.startsWith('insert into "story"')));
+  assert.equal(texts.at(-1), 'rollback');
+  assert.ok(!texts.includes('commit'));
+});

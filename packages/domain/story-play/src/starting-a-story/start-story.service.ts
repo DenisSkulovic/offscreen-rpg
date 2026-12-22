@@ -1,29 +1,17 @@
-import { randomUUID } from 'node:crypto';
-import {
-  createStoryInTransaction,
-  lockStoryRoot,
-  readCaptureForAdmission,
-  StoryCreationRefused,
-} from '@offscreen/stories';
-import { UNTITLED_STORY_TITLE } from '@offscreen/stories/schemas';
-import { readRevisionPin, type ProfilePin } from '@offscreen/storyteller';
 import type { Tx } from '@offscreen/db';
-import type { AttemptAdmissionService } from '../admitting-an-attempt/attempt-admission.service.js';
 import type { AttemptLaunchService } from '../admitting-an-attempt/attempt-launch.service.js';
-import { mayPlay } from '../commands/story.js';
 import { startInputSchema, type StartInput } from '../schemas/shapes.js';
 import type {
   FundedTransaction,
   SpendingService,
 } from '../spending/spending.service.js';
-import { Refused } from '../story-play.errors.js';
 import type { Actor, Refusal, Result } from '../story-play.types.js';
-import {
-  abandonedCreationRefusal,
-  declinedCreationRefusal,
-  repeatedStartRefusal,
-} from './start-story.rules.js';
-import type { StoryOpeningRepository } from './story-opening.repository.js';
+import type { OpeningStepService } from './opening-step.service.js';
+import { repeatedStartRefusal } from './start-story.rules.js';
+import type {
+  CreatedStory,
+  StoryCreationService,
+} from './story-creation.service.js';
 
 export interface StartedStory {
   readonly storyId: string;
@@ -41,8 +29,8 @@ interface SavedStart extends StartedStory {
 export class StartStoryService {
   constructor(
     private readonly spending: SpendingService,
-    private readonly openings: StoryOpeningRepository,
-    private readonly attempts: AttemptAdmissionService,
+    private readonly stories: StoryCreationService,
+    private readonly openings: OpeningStepService,
     private readonly launcher: AttemptLaunchService,
   ) {}
 
@@ -75,101 +63,43 @@ export class StartStoryService {
     return started;
   }
 
-  /** The client key makes this repeatable: the same start again finds the story it made before (SP-16). */
+  /** A profile the participant named must exist before anything is created (SP-12). */
   private async createStory(
     tx: Tx,
     actor: Actor,
     input: StartInput,
-  ): Promise<Refusal | { storyId: string; replayed: boolean }> {
-    const profile = await this.findChosenProfile(tx, input);
+  ): Promise<CreatedStory | Refusal> {
+    const profile = await this.stories.findProfile(tx, input.profile);
     if (profile === undefined) {
       return { refused: 'profile_unavailable' };
     }
-    try {
-      const creation = await createStoryInTransaction(tx, actor, {
-        operationId: input.clientKey,
-        title: UNTITLED_STORY_TITLE,
-        profile,
-        direction: input.prompt,
-        references: input.references ?? [],
-        ...(input.storytellerPrompt !== undefined && {
-          storytellerPrompt: input.storytellerPrompt,
-        }),
-      });
-      return creation.kind === 'created'
-        ? creation
-        : declinedCreationRefusal(creation.kind);
-    } catch (error) {
-      if (error instanceof StoryCreationRefused) {
-        throw new Refused(abandonedCreationRefusal(error));
-      }
-      throw error;
-    }
+    return await this.stories.create(tx, actor, { ...input, profile });
   }
 
-  /** The exact profile revision the participant named, or `default` for Stories to resolve (SP-11, SP-12). */
-  private async findChosenProfile(
-    tx: Tx,
-    { profile }: StartInput,
-  ): Promise<ProfilePin | 'default' | undefined> {
-    return profile === undefined
-      ? 'default'
-      : await readRevisionPin(tx, {
-          profileId: profile.id,
-          revision: profile.revision,
-        });
-  }
-
-  /** Answers with the story and step of the earlier start, or refuses if this one asks for something else (SP-16, SP-99). */
+  /** Answers with the step of the earlier start, or refuses if this one asks for something else (SP-16). */
   private async repeatEarlierStart(
     tx: Tx,
     actor: Actor,
     input: StartInput,
     storyId: string,
   ): Promise<Result<SavedStart>> {
-    await lockStoryRoot(tx, storyId);
-    if (!(await mayPlay(tx, actor, storyId))) {
-      return { refused: 'not_found' };
-    }
-    const setting = await this.openings.findSetting(tx, storyId);
-    const refusal = repeatedStartRefusal(input, setting);
-    if (refusal !== undefined) {
-      return refusal;
-    }
-    const step = await this.openings.findOpeningStep(tx, storyId);
-    return { storyId, stepId: step?.id ?? null, replayed: true };
+    const earlier = await this.openings.findEarlier(tx, actor, storyId);
+    const refusal = repeatedStartRefusal(input, earlier.setting);
+    return refusal ?? { storyId, stepId: earlier.stepId, replayed: true };
   }
 
-  /** A refusal here is thrown, so the story just created is rolled back with everything else. */
   private async openFirstStep(
     funding: FundedTransaction,
     actor: Actor,
-    input: StartInput,
+    { mode, maximum, inspect }: StartInput,
     storyId: string,
   ): Promise<SavedStart> {
-    const { tx } = funding;
-    const { mode, maximum } = input;
-    const inspect = input.inspect === true;
-    this.attempts.requireAdmissible({
-      kind: 'opening',
-      mode,
-      maximum,
-      inspect,
-    });
-
-    await lockStoryRoot(tx, storyId);
-    const configuration = await readCaptureForAdmission(tx, storyId, 1);
-    await this.openings.saveSetting(tx, { storyId, mode, inspect });
-    const stepId = randomUUID();
-    await this.openings.saveOpeningStep(tx, { stepId, storyId, configuration });
-
-    const newAttemptId = await this.attempts.admit(funding, actor, {
+    const { stepId, attemptId } = await this.openings.open(funding, actor, {
       storyId,
-      stepId,
-      number: 1,
-      kind: 'opening',
       mode,
+      inspect: inspect === true,
+      maximum,
     });
-    return { storyId, stepId, replayed: false, newAttemptId };
+    return { storyId, stepId, replayed: false, newAttemptId: attemptId };
   }
 }

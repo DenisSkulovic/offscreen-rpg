@@ -2,8 +2,9 @@ import { desc, eq } from 'drizzle-orm';
 import type { Executor, Tx } from '@offscreen/db';
 import { storyAttempt, storyPassage } from '../db/tables/progression.js';
 import { StoryAccessService } from '../story-access/story-access.service.js';
-import { StoryOpeningRepository } from '../starting-a-story/story-opening.repository.js';
-import type { Actor, Mode } from '../story-play.types.js';
+import { OpeningStepRepository } from '../starting-a-story/opening-step.repository.js';
+import { StorySettingRepository } from '../story-setting/story-setting.repository.js';
+import type { Actor } from '../story-play.types.js';
 
 const access = new StoryAccessService();
 
@@ -15,13 +16,16 @@ export const mayRead = (tx: Tx, actor: Actor, storyId: string) =>
 export const lockAndAuthorize = (tx: Tx, actor: Actor, storyId: string) =>
   access.lockForPlay(tx, actor, storyId);
 
-const openings = new StoryOpeningRepository();
+const openings = new OpeningStepRepository();
+const settings = new StorySettingRepository();
 
-/** Until the reads that call these are services that receive the repository. */
+/** Until the reads that call these are services that receive the repositories. */
 export const openingStep = (tx: Tx, storyId: string) =>
-  openings.findOpeningStep(tx, storyId);
+  openings.find(tx, storyId);
 export const storySetting = (tx: Executor, storyId: string) =>
-  openings.findSetting(tx, storyId);
+  settings.find(tx, storyId);
+export const storyMode = (tx: Executor, storyId: string) =>
+  settings.readMode(tx, storyId);
 
 export async function latestPassage(tx: Tx, storyId: string) {
   const [passage] = await tx
@@ -44,11 +48,3 @@ export async function latestAttempt(tx: Tx, stepId: string) {
 }
 
 export type StoryAttemptRow = typeof storyAttempt.$inferSelect;
-
-export async function storyMode(tx: Executor, storyId: string): Promise<Mode> {
-  const setting = await storySetting(tx, storyId);
-  if (setting === undefined) {
-    throw new Error(`story ${storyId} has no setting`);
-  }
-  return setting.mode;
-}

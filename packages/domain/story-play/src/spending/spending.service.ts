@@ -18,9 +18,6 @@ export interface FundedTransaction {
   readonly financeLock: FinanceLock;
 }
 
-/** Work that may spend at most what it names; who pays is found from the actor. */
-export type SpendingRequest = Omit<OpenInput, 'accountId' | 'actorId'>;
-
 /** Spends a participant's allowance through Usage. */
 export class SpendingService {
   constructor(
@@ -55,33 +52,8 @@ export class SpendingService {
     }
   }
 
-  /** Sets the requested amount aside from the actor's allowance; returns the Usage operation that holds it. */
-  async openOperation(
-    funding: FundedTransaction,
-    actor: Actor,
-    request: SpendingRequest,
-  ): Promise<string> {
-    const { tx, financeLock } = funding;
-    const accountId = await this.lockPayer(funding, actor);
-    const opened = await this.usage.openOperation(tx, financeLock, {
-      ...request,
-      accountId,
-      actorId: actor.userId,
-    });
-    if (opened.status === 'denied') {
-      const refusal = spendingRefusal(opened.reason);
-      if (refusal === undefined) {
-        throw new Error(`Usage refused the operation: ${opened.reason}`);
-      }
-      throw new Refused(refusal);
-    }
-    if (opened.status !== 'opened') {
-      throw new Error(`unexpected operation outcome: ${opened.status}`);
-    }
-    return opened.operationId;
-  }
-
-  private async lockPayer(
+  /** The account that pays for what the actor asks; locked before anything else is, so its answer holds. */
+  async lockPayer(
     { tx, financeLock }: FundedTransaction,
     actor: Actor,
   ): Promise<string> {
@@ -97,5 +69,24 @@ export class SpendingService {
       throw new Error(`Usage refused the payer: ${payer.reason}`);
     }
     throw new Refused(refusal);
+  }
+
+  /** Sets the requested amount aside from the payer's allowance; returns the Usage operation that holds it. */
+  async openOperation(
+    { tx, financeLock }: FundedTransaction,
+    request: OpenInput,
+  ): Promise<string> {
+    const opened = await this.usage.openOperation(tx, financeLock, request);
+    if (opened.status === 'denied') {
+      const refusal = spendingRefusal(opened.reason);
+      if (refusal === undefined) {
+        throw new Error(`Usage refused the operation: ${opened.reason}`);
+      }
+      throw new Refused(refusal);
+    }
+    if (opened.status !== 'opened') {
+      throw new Error(`unexpected operation outcome: ${opened.status}`);
+    }
+    return opened.operationId;
   }
 }

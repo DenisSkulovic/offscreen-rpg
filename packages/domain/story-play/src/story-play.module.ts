@@ -4,7 +4,10 @@ import { AttemptLaunchService } from './admitting-an-attempt/attempt-launch.serv
 import { AttemptRepository } from './admitting-an-attempt/attempt.repository.js';
 import { SpendingService } from './spending/spending.service.js';
 import { StartStoryService } from './starting-a-story/start-story.service.js';
-import { StoryOpeningRepository } from './starting-a-story/story-opening.repository.js';
+import { OpeningStepRepository } from './starting-a-story/opening-step.repository.js';
+import { OpeningStepService } from './starting-a-story/opening-step.service.js';
+import { StoryCreationService } from './starting-a-story/story-creation.service.js';
+import { StorySettingRepository } from './story-setting/story-setting.repository.js';
 import type { StoryPlayConfig } from './story-play-config.types.js';
 import { orientationOf } from './compose.js';
 import type { PreviewSink } from './inspection/index.js';
@@ -54,8 +57,13 @@ export function createStoryPlayServices(
   );
   const startStory = new StartStoryService(
     spending,
-    new StoryOpeningRepository(),
-    attempts,
+    new StoryCreationService(),
+    new OpeningStepService(
+      new StoryAccessService(),
+      new StorySettingRepository(),
+      new OpeningStepRepository(),
+      attempts,
+    ),
     launcher,
   );
   return { startStory, spending, attempts, launcher };

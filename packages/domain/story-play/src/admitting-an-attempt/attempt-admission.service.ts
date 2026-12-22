@@ -50,9 +50,12 @@ export class AttemptAdmissionService {
     const cap = BigInt(limits.cap);
     const attemptId = randomUUID();
     const startDeadline = this.clock().getTime() + limits.deadlineMs;
-    const operationId = await this.spending.openOperation(funding, actor, {
+    const accountId = await this.spending.lockPayer(funding, actor);
+    const operationId = await this.spending.openOperation(funding, {
       taskKey: `story-play:attempt:${attemptId}`,
       mode,
+      accountId,
+      actorId: actor.userId,
       allocations: [toUsageAllocation(this.settings.routes, mode, cap)],
       maxAttempts: limits.steps,
       // The operation outlives a late start by the time the work may take (SP-110).
