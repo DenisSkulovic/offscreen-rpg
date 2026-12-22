@@ -14,7 +14,7 @@ export const attemptsOf = (steps: InspectionSteps) =>
   steps.flatMap((step) => step.attempts.map((attempt) => ({ step, attempt })));
 
 /** An attempt is still moving until it reaches one of these. */
-const SETTLED = new Set(['published', 'failed', 'held', 'cancelled']);
+const SETTLED = new Set(['published', 'failed', 'cancelled']);
 /** Entries carry no id, so a key is the content plus how many identical entries came before. */
 function keyed<T>(items: readonly T[], content: (item: T) => string) {
   const seen = new Map<string, number>();
@@ -156,7 +156,6 @@ function AttemptView({
       <p>
         <Badge>{attempt.state}</Badge>{' '}
         {attempt.failure === null ? null : `Failure: ${attempt.failure}. `}
-        {attempt.state === 'held' ? 'Held: no reason is recorded. ' : null}
         Expense: {attempt.expense} microusd
         {step.mode === 'scripted' ? ' (synthetic: scripted run)' : ''}
       </p>

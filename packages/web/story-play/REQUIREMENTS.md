@@ -33,7 +33,6 @@ Let a participant read their story and steer it, with every state of continuing 
 - **SPW-16** Not accepted: the refusal's reason, and that nothing changed in the story.
 - **SPW-17** Failed: writing failed, the story is unchanged, and the same choice can be tried again where the server offers a retry, naming the attempt it expects. The screen also says that anything the attempt used counts against the allowance, without an amount ([failed attempts count](../../../docs/product/policies/charges-and-spending.md#invariants)); the wording holds whether or not it used anything, which the story view does not tell.
 - **SPW-18** Taking longer than expected: writing is still under way past the usual time, presented as neither failure nor success. (not built: the threshold is not settled, see below)
-- **SPW-19** Charge uncertain: whether the step was charged is not yet known. (not built: the story read does not say when a charge is uncertain)
 - **SPW-20** Allowance used up: the allowance shared across the participant's stories cannot pay; the choice is not shown as accepted, and a one-time allowance is never presented as renewing.
 - **SPW-22** Offline: a lost connection is shown as such, not as a story outcome.
 - **SPW-23** Out of date: options of a passage the story has moved past are inert, choosing one does nothing, and the current passage is shown.
@@ -43,7 +42,7 @@ Let a participant read their story and steer it, with every state of continuing 
 **While the Storyteller works.** Constrained by [while the Storyteller works](../../../docs/product/experience/reading-and-choosing.md#while-the-storyteller-works) and [a new passage](../../../docs/product/experience/reading-and-choosing.md#a-new-passage).
 
 - **SPW-25** The last published passage stays readable, and the screen shows only the phase the server reports, never invented progress and never a bare spinner.
-- **SPW-26** Progress hints only prompt an authorized read of the story; while hints are lost the screen says progress may be out of date and reads the story at bounded, backing-off intervals until it settles, including while it is held.
+- **SPW-26** Progress hints only prompt an authorized read of the story; while hints are lost the screen says progress may be out of date and reads the story at bounded, backing-off intervals until it settles.
 - **SPW-27** A new passage and its options replace the old ones together. When the participant is reading elsewhere on the page, a discreet **Read new passage** notice appears instead of moving the page; it never takes focus or scrolls by itself. (unverified: where the reader is is measured against a stubbed layout, not in a browser)
 
 **The journal.** Constrained by [the journal](../../../docs/product/experience/journal-and-return.md#the-journal).
@@ -56,14 +55,14 @@ Let a participant read their story and steer it, with every state of continuing 
 
 **Before the first passage.** Constrained by [starting](../../../docs/product/experience/story-creation.md#starting) and Story Play's [story view before passage 1](../../domain/story-play/REQUIREMENTS.md#reading-a-story).
 
-- **SPW-44** Before passage 1 exists, the screen shows the opening step's state from the story view: being written with the Storyteller's activity, failed with its retry (under SPW-5 to SPW-13), or charge uncertain. (not built: the screen knows a blocked opening instead)
+- **SPW-44** Before passage 1 exists, the screen shows the opening step's state from the story view: being written with the Storyteller's activity, or failed with its retry (under SPW-5 to SPW-13). (not built: the screen knows a blocked opening instead)
 
 **Illustrations.** Constrained by [reading and choosing: illustrations](../../../docs/product/experience/reading-and-choosing.md#illustrations) and [SP-213](../../domain/story-play/REQUIREMENTS.md).
 
 - **SPW-45** An illustration, or its state, appears below the passage text and never replaces, moves or covers the text or the options; where the passage carries none, nothing appears, and an image that cannot be loaded is hidden without a message.
 - **SPW-46** A shown illustration is the stored image at its reported size, loaded lazily, with the alternative text "Illustration of passage N".
 - **SPW-47** Where the view offers an illustration (none or failed), any published passage, the current one or a past one on its page, shows a control to ask, which sends the maximum the view reports once and then reads the story and that passage again; a refusal is shown in the words of a choice's refusal (SPW-7, SPW-20, SPW-21). Pending reads "Illustration pending" and failed reads "Illustration unavailable" with the control to ask again; neither is announced as a story event. The `writing_paused` refusal is shown likewise (SPW-49).
-- **SPW-48** While an illustration is pending, an unchanged story is read again at the held-step intervals when no stream is accepted (SPW-26), and a past passage's page reads that passage again at the same intervals; both stop once it is shown or failed. (unverified: the current story's interval is not driven by a test)
+- **SPW-48** While an illustration is pending, an unchanged story is read again at its own backing-off intervals when no stream is accepted (SPW-26), and a past passage's page reads that passage again at the same intervals; both stop once it is shown or failed. (unverified: the current story's interval is not driven by a test)
 - **SPW-49** The refusal `writing_paused` reads "Writing is paused for now. Nothing was started." A step failed as `paused` reads "Writing did not finish, and the story is unchanged. Writing was paused." and then what every failed step says of the allowance (SPW-17).
 
 **Accessibility.** Constrained by [reading and choosing, accessibility](../../../docs/product/experience/reading-and-choosing.md#accessibility) and [accessibility](../../../docs/product/policies/accessibility.md#required-behavior).
@@ -88,7 +87,7 @@ Let a participant read their story and steer it, with every state of continuing 
 
 ## Bounds
 
-- **Policy:** progress reads without a stream back off 2, 5 and 10 s on failures, and unchanged reads of a held story back off 2, 5, 10 and 30 s: constants in [`src/live/use-progress-fallback.ts`](src/live/use-progress-fallback.ts). Ordinary reads use a 30 s stale time and one retry of a transient failure ([stack web](../../../.agents/rules/stack-web.md#state-and-data)).
+- **Policy:** progress reads without a stream back off 2, 5 and 10 s on failures, and unchanged reads while an illustration is pending back off 2, 5, 10 and 30 s: constants in [`src/live/use-progress-fallback.ts`](src/live/use-progress-fallback.ts). Ordinary reads use a 30 s stale time and one retry of a transient failure ([stack web](../../../.agents/rules/stack-web.md#state-and-data)).
 
 > **Needs clarification:** how long writing may take before it is shown as taking longer than expected (SPW-18): owned by [responsiveness](../../../docs/product/policies/responsiveness.md#required-behavior).
 

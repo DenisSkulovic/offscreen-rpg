@@ -109,15 +109,3 @@ export async function settleOpenCallsIn(
     await settleOpenCallIn(tx, fin, input, call);
   }
 }
-
-/** MEX-19: whether every call of the operation holds its accepted result. */
-export async function everyCallAccepted(
-  db: Db,
-  operationId: string,
-): Promise<boolean> {
-  const calls = await db
-    .select({ state: modelCall.state })
-    .from(modelCall)
-    .where(eq(modelCall.operationId, operationId));
-  return calls.every((call) => call.state === 'accepted');
-}

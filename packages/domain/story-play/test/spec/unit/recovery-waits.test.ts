@@ -103,11 +103,3 @@ it('SP-114 a pass takes no more attempts than its bound', async () => {
   });
   assert.equal(asked.length, 1);
 });
-
-it('SP-112 a held attempt that carries a seal is left to be published', async () => {
-  const { asked, started } = await pass(
-    { state: 'held', proposal: { text: 'sealed' } },
-    'ended',
-  );
-  assert.deepEqual([asked, started], [[], []]);
-});

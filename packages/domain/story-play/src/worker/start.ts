@@ -24,8 +24,8 @@ export function startAttemptWith(
         taskQueue,
         args: [{ attemptId }],
         workflowRunTimeout: ATTEMPT_RUN_TIMEOUT_MS,
-        // A closed execution may start again (a held attempt resumes, SP-110); the attempt's own state
-        // decides what a run does, and a live execution is never started twice.
+        // A closed execution may start again (one that ended before it began the attempt, SP-110); the
+        // attempt's own state decides what a run does, and a live execution is never started twice.
         workflowIdReusePolicy: 'ALLOW_DUPLICATE',
       });
     } catch (error) {

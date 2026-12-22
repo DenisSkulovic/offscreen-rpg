@@ -10,7 +10,6 @@ import {
   provision,
   submitting,
   tools,
-  UNKNOWN_OUTCOME,
   type Harness,
   type Participant,
 } from '../harness.js';
@@ -384,7 +383,7 @@ describe('starting a story', () => {
     assert.equal(await storyCount(h, owner), 1);
   });
 
-  it('SP-18 reading a start by its client key reports not found, being started, failed, held and playable', async () => {
+  it('SP-18 reading a start by its client key reports not found, being started, failed and playable', async () => {
     const owner = await h.participant();
     const stranger = await h.participant();
 
@@ -412,15 +411,6 @@ describe('starting a story', () => {
     assert.equal(failedState.state, 'failed');
     assert.equal(known(failedState).storyId, failed.storyId);
     assert.equal(known(failedState).step?.state, 'failed');
-
-    // Held.
-    const heldInput = promptStart(h, 'A harbour at noon.');
-    admitted(await h.play.start(owner, heldInput));
-    await h.runAttempt(lastAttempt(h), h.storyteller([UNKNOWN_OUTCOME]));
-    assert.equal(
-      (await h.play.readStart(owner, heldInput.clientKey)).state,
-      'held',
-    );
 
     // Another actor's key is not found.
     assert.deepEqual(

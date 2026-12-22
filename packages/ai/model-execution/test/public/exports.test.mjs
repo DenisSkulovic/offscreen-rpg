@@ -16,7 +16,6 @@ test('MEX-22 the main entry exports the step adapter, recovery and the image job
     'createImageJob',
     'disposeImageJobs',
     'drainImageDisposals',
-    'everyCallAccepted',
     'generateStep',
     'imageJobAllocation',
     'imageJobQuote',

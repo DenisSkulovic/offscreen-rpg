@@ -8,7 +8,6 @@ import {
   provision,
   submitting,
   tools,
-  UNKNOWN_OUTCOME,
   type Harness,
   type Participant,
   type ScriptedStep,
@@ -173,16 +172,6 @@ describe('the story view before passage 1', () => {
     assert.notEqual(view.continuation.retry.attemptId, '');
   });
 
-  it('SP-89 SP-90 shows a held opening as held, with the charge uncertain', async () => {
-    const owner = await h.participant();
-    const { storyId, attemptId } = await begin(owner);
-    const end = await h.runAttempt(attemptId, h.storyteller([UNKNOWN_OUTCOME]));
-    assert.equal(end.state, 'held');
-    const view = await viewOf(owner, storyId);
-    assert.equal(view.passage, null);
-    assert.deepEqual(view.continuation, { state: 'held' });
-  });
-
   it('SP-89 SP-90 shows passage 1 in full and no continuation once it is published', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(owner);
@@ -274,13 +263,16 @@ describe('what the next step needs', () => {
     assert.equal(view.next.maximum, h.policy.continuation.scripted.cap);
   });
 
-  it('SP-37 SP-91 an unsettled live attempt of another account refuses no live step', async () => {
+  it('SP-37 SP-91 a live step in progress in another account refuses no live step', async () => {
     const owner = await h.participant();
     const other = await h.participant();
     const { storyId } = await h.startedStory(owner, 1, 'live');
-    const held = await h.startedStory(other, 1, 'live');
-    const { attemptId } = await choose(other, held.storyId, 1);
-    await h.runAttempt(attemptId, h.storyteller([UNKNOWN_OUTCOME]));
+    const busy = await h.startedStory(other, 1, 'live');
+    const { attemptId } = await choose(other, busy.storyId, 1);
+    await h.runAttempt(attemptId, h.storyteller(submitting({})), {
+      at: 'after_send',
+      call: 1,
+    });
     assert.deepEqual((await viewOf(owner, storyId)).next, {
       maximum: h.policy.continuation.live.cap,
     });
@@ -305,11 +297,6 @@ describe('pending work never replaces the latest passage', () => {
       state: 'failed',
       run: (attemptId) =>
         h.runAttempt(attemptId, h.storyteller([MODEL_FAILURE])),
-    },
-    {
-      state: 'held',
-      run: (attemptId) =>
-        h.runAttempt(attemptId, h.storyteller([UNKNOWN_OUTCOME])),
     },
   ];
   for (const { state, run } of cases) {
@@ -630,8 +617,6 @@ describe('the story list', () => {
     const owner = await h.participant();
     const other = await h.participant();
     const writing = await begin(owner);
-    const held = await begin(owner);
-    await h.runAttempt(held.attemptId, h.storyteller([UNKNOWN_OUTCOME]));
     const failed = await begin(owner);
     await h.runAttempt(failed.attemptId, h.storyteller([MODEL_FAILURE]));
     const playable = await h.startedStory(owner, 1);
@@ -650,7 +635,6 @@ describe('the story list', () => {
     } while (cursor !== undefined);
 
     assert.equal(listed.get(writing.storyId), 'being_started');
-    assert.equal(listed.get(held.storyId), 'being_started');
     assert.equal(listed.get(failed.storyId), 'opening_failed');
     assert.notEqual(retries.get(failed.storyId), undefined);
     assert.equal(retries.get(playable.storyId), undefined);

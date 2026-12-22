@@ -57,7 +57,7 @@ Get a signed-in participant back into the right story, or into a new one, with o
 
 **Start progress.** Constrained by [starting](../../../docs/product/experience/story-creation.md#starting) and Story Play's [start state](../../domain/story-play/REQUIREMENTS.md#starting-a-story).
 
-- **STW-22** The status screen shows a start as being written (with the Storyteller's activity), charge uncertain, failed or ready, and offers only the actions the server offers ([SP-18, SP-89](../../domain/story-play/REQUIREMENTS.md#reading-a-story)).
+- **STW-22** The status screen shows a start as being written (with the Storyteller's activity), failed or ready, and offers only the actions the server offers ([SP-18, SP-89](../../domain/story-play/REQUIREMENTS.md#reading-a-story)).
 - **STW-23** A ready start shows an explicit Open for the first passage; opening is navigation.
 - **STW-24** A failed start says so and offers the retry of its opening step, which continues from the preparation already made ([SP-40, SP-43](../../domain/story-play/REQUIREMENTS.md#retrying-a-step)).
 - **STW-25** A start is never shown as never started. A read by client key that finds nothing shows it as not found yet, since the lost request may still commit or may never have arrived; a read that fails shows it as uncertain. In both, the record is kept, no other start can be sent from the tab, and the participant can check again or send the same recorded start again (STW-16), which can start it only once ([SP-18](../../domain/story-play/REQUIREMENTS.md#starting-a-story)).

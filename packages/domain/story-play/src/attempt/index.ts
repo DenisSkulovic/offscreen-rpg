@@ -1,4 +1,4 @@
-export { runAttempt, DEFAULT_PUBLISH_RETRY } from './run.js';
+export { runAttempt } from './run.js';
 export type { AttemptEnd } from './run.js';
 export type { AttemptDeps } from './deps.js';
 export { DEFAULT_RECOVERY_LIMITS, recoverAttempts } from './recovery.js';

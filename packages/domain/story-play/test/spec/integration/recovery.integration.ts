@@ -44,8 +44,6 @@ async function viewOf(
   return granted(await h.play.readStory(owner, storyId));
 }
 
-const UNKNOWN_OUTCOME = { kind: 'unknown_outcome' } as const;
-
 describe('the recovery pass', () => {
   let h: Harness;
   before(async () => {
@@ -115,14 +113,15 @@ describe('the recovery pass', () => {
     });
   }
 
-  it('SP-110 SP-112 SP-115 settles the open call of a held attempt at its reservation and fails the attempt, without sending', async () => {
+  it('SP-110 SP-112 SP-115 settles the call an ended execution left open at its reservation and fails the attempt, without sending', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await admittedStep(h, owner);
-    const storyteller = h.storyteller([UNKNOWN_OUTCOME]);
-    await h.runAttempt(attemptId, storyteller);
-    assert.deepEqual((await viewOf(h, owner, storyId)).continuation, {
-      state: 'held',
+    const storyteller = h.storyteller(submitting({}));
+    const died = await h.runAttempt(attemptId, storyteller, {
+      at: 'after_send',
+      call: 1,
     });
+    assert.equal(died.state, 'interrupted');
     const sends = [...storyteller.sends];
 
     await h.recover({ executionEnded: true });

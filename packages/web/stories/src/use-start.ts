@@ -89,7 +89,7 @@ export function useStartRecord(ownerTag: string): StartRecord | null {
 
 /**
  * Refusals the API publishes as made before any admission, each with its canonical status
- * (the HTTP contract). `start_conflict` and `outcome_uncertain` are not: the start may exist.
+ * (the HTTP contract). `start_conflict` is not: the start may exist.
  */
 const PRE_ADMISSION_STATUS: ReadonlyMap<string, number> = new Map([
   ['invalid_input', 400],

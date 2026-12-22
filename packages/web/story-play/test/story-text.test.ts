@@ -8,10 +8,6 @@ describe('story text', () => {
     );
   });
 
-  it('SPW-44 names a held step as an uncertain charge', () => {
-    expect(stepText({ state: 'held' })).toMatch(/not yet known.*charged/);
-  });
-
   it('SPW-17 a failed step says that what it used counts against the allowance, without an amount', () => {
     const text = stepText({
       state: 'failed',

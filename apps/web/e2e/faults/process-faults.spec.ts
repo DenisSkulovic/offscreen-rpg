@@ -129,7 +129,7 @@ test.describe('on a spec-owned stack', () => {
 });
 
 // Usage-row readbacks of the cases above are not authored: a scripted launch books nothing.
-test.fixme(`${FUNDING} case 1: Worker SIGKILL during a send holds without resend; SIGTERM drains and publishes once`, () => {
+test.fixme(`${FUNDING} case 1: Worker SIGKILL during a send fails the attempt without resend; SIGTERM drains and publishes once`, () => {
   void 0;
 });
 test.fixme(`${FUNDING} case 2: a restarted Worker resumes the open Run`, () => {
@@ -150,6 +150,6 @@ test.fixme(`${FUNDING} [BLOCKED: no erasure command reachable from the stack] ca
 test.fixme(`${FUNDING} [BLOCKED: no story membership revoke producer] case 7: revoke during a send`, () => {
   void 0;
 });
-test.fixme(`${FUNDING} case 8: a new build takes new Runs while an attempt is held`, () => {
+test.fixme(`${FUNDING} case 8: a new build takes new Runs while an attempt runs`, () => {
   void 0;
 });

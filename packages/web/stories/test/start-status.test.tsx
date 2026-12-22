@@ -80,18 +80,6 @@ describe('Start status', () => {
     });
   });
 
-  it('STW-22 a held start is shown as held and offers only a check', async () => {
-    answer({ state: 'held', storyId: id(3) });
-    show();
-    expect(
-      await screen.findByText(/opening of your story is held/),
-    ).toBeVisible();
-    expect(
-      screen.queryByRole('link', { name: 'Open' }),
-    ).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Check status' })).toBeVisible();
-  });
-
   it('STW-25 a read that finds nothing shows the start as not found yet, keeps the record and can be checked again', async () => {
     window.sessionStorage.setItem(KEY, JSON.stringify(startRecord(id(9))));
     answer({ state: 'not_found' });

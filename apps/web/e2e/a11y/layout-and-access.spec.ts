@@ -224,7 +224,7 @@ test('loading and error are distinct from empty', async ({
   await expectAccessible(page, info, 'journal-error');
 });
 
-test.fixme(`${FUNDING} held and failed states are distinct and accessible`, () => {
+test.fixme(`${FUNDING} a failed state is accessible`, () => {
   void 0;
 });
 test.fixme(`${FUNDING} a new passage does not scroll the page and focus moves only on "Read new passage"`, () => {

@@ -195,7 +195,7 @@ describe('the order recovery examines attempts in', () => {
       await admin.query('set local enable_sort = off');
       const { rows } = await admin.query<{ 'QUERY PLAN': string }>(
         `explain select * from story_attempt
-           where state in ('admitted', 'running', 'sealed', 'held')
+           where state in ('admitted', 'running', 'sealed')
            order by recovery_examined_at, id limit 2`,
       );
       await admin.query('rollback');
@@ -207,7 +207,7 @@ describe('the order recovery examines attempts in', () => {
       );
       assert.match(
         def.rows[0]?.indexdef ?? '',
-        /\(recovery_examined_at, id\) WHERE \(state = ANY \(ARRAY\['admitted'::text, 'running'::text, 'sealed'::text, 'held'::text\]\)\)$/,
+        /\(recovery_examined_at, id\) WHERE \(state = ANY \(ARRAY\['admitted'::text, 'running'::text, 'sealed'::text\]\)\)$/,
       );
     } finally {
       await admin.end();

@@ -158,7 +158,6 @@ test('WRK-64: each attempt-end report is one record with exactly its fields, war
   const { records } = await host(t, async (_log, _reportActivity, ended) => {
     ended({ ...identity, outcome: 'published' });
     ended({ ...identity, outcome: 'failed', reason: 'model_failure' });
-    ended({ ...identity, outcome: 'held', reason: 'unknown_model_outcome' });
   });
   const written = records.slice(1, -1).map((record) => {
     const kept = { ...record };
@@ -175,6 +174,5 @@ test('WRK-64: each attempt-end report is one record with exactly its fields, war
   assert.deepEqual(written, [
     record('info', { outcome: 'published' }),
     record('warn', { outcome: 'failed', reason: 'model_failure' }),
-    record('warn', { outcome: 'held', reason: 'unknown_model_outcome' }),
   ]);
 });

@@ -270,28 +270,25 @@ describe('the guarded model call', () => {
     );
   });
 
-  it('SP-172 a held call is neither failure nor success: it holds the attempt until resolved', async () => {
+  it('SP-172 SP-45 a call left open fails its attempt at once, settled at its reservation, and the step may be retried', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);
     const storyteller = h.storyteller([UNKNOWN_OUTCOME, ...submitting({})]);
     assert.deepEqual(await h.runAttempt(attemptId, storyteller), {
-      state: 'held',
+      state: 'failed',
+      reason: 'model_failure',
     });
     const found = await operation(h, attemptId);
-    assert.equal(found.state, 'open');
-    assert.equal(found.charged, '0', 'its settlement was refused');
+    assert.equal(found.state, 'failed');
+    assert.equal(found.charged, '100000', 'the whole reservation counts');
+    assert.deepEqual(storyteller.sends, [1], 'nothing is sent again');
     const view = admitted(await h.play.readStory(owner, storyId));
-    assert.deepEqual(view.continuation, { state: 'held' });
-    assert.deepEqual(
-      await h.play.retry(owner, {
-        storyId,
-        attemptId,
-        maximum: h.policy.opening.scripted.cap,
-      }),
-      { refused: 'outcome_uncertain' },
-    );
-    await h.recover({ executionEnded: true });
-    assert.deepEqual(storyteller.sends, [1], 'recovery never sends again');
+    assert.ok(view.continuation?.state === 'failed');
+    const again = await h.play.retry(owner, {
+      storyId,
+      ...view.continuation.retry,
+    });
+    assert.notEqual(admitted(again).attemptId, attemptId);
   });
 
   it('SP-57 SP-69 a result delivered after the cancellation is not used: its tools are not invoked and its expense is settled', async () => {

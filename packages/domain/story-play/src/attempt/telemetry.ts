@@ -19,7 +19,7 @@ export const attemptIdentity = (context: AttemptContext) => ({
 
 /** How one run of the turn ended, for its span. */
 export interface RunEnd {
-  readonly outcome: 'published' | 'failed' | 'held' | 'left';
+  readonly outcome: 'published' | 'failed' | 'left';
   readonly reason?: string | undefined;
   readonly turnCode?: TurnCode | undefined;
 }

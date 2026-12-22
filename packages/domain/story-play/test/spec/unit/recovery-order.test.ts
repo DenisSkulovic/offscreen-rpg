@@ -66,7 +66,7 @@ function pass(
     },
     {
       statement: 'from "story_attempt" where "story_attempt"."state" in',
-      values: ['admitted', 'running', 'sealed', 'held'],
+      values: ['admitted', 'running', 'sealed'],
       answer: [attempt(A), attempt(B)],
     },
   ]);

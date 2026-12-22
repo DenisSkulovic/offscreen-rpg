@@ -3,20 +3,14 @@ import type { FailureReason } from './context.js';
 
 export type TurnResult =
   | { readonly kind: 'sealed' }
-  | { readonly kind: 'failed'; readonly reason: FailureReason }
-  | { readonly kind: 'held'; readonly reason: HoldReason };
-
-/** Which outcome is unknown, for an attempt that is held (SP-224). */
-export type HoldReason = 'unknown_model_outcome' | 'unknown_tool_effect';
-
-const held = (reason: HoldReason): TurnResult => ({ kind: 'held', reason });
+  | { readonly kind: 'failed'; readonly reason: FailureReason };
 
 const failed = (reason: FailureReason): TurnResult => ({
   kind: 'failed',
   reason,
 });
 
-/** Turn codes that are known limits, known failures or unknown outcomes (SP-46, SP-172). */
+/** Turn codes that are limits or failures, an unknown outcome included (SP-46, SP-172). */
 const RESULTS: Readonly<Record<TurnCode, TurnResult>> = {
   ok: { kind: 'sealed' },
   deadline: failed('deadline'),
@@ -27,8 +21,8 @@ const RESULTS: Readonly<Record<TurnCode, TurnResult>> = {
   'capacity-limit': failed('work_limit'),
   'invalid-proposal': failed('invalid_proposal'),
   'invalid-answer': failed('invalid_proposal'),
-  'unknown-effect': held('unknown_tool_effect'),
-  'generation-unresolved': held('unknown_model_outcome'),
+  'unknown-effect': failed('model_failure'),
+  'generation-unresolved': failed('model_failure'),
   'context-incompatible': failed('model_failure'),
   'duplicate-conflict': failed('model_failure'),
   'effect-denied': failed('model_failure'),

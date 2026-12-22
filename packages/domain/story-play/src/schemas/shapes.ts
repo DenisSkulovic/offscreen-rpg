@@ -109,6 +109,5 @@ export const stepStateSchema = z.discriminatedUnion('state', [
     reason: z.enum(FAILURE_REASONS),
     retry: z.strictObject({ attemptId: z.uuid(), maximum: microusdSchema }),
   }),
-  z.strictObject({ state: z.literal('held') }),
 ]);
 export type StepState = z.infer<typeof stepStateSchema>;

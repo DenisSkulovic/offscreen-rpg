@@ -35,7 +35,7 @@ Playing a story: accept what the participant asked for, run the Storyteller's st
 
 - **A lost workflow start.** The recovery schedule (`worker/recovery.ts`, `ensureRecoverySchedule`) finds attempts without a running execution and starts or ends them; `attempt/recovery.ts` holds its limits.
 - **A lost model reply.** The call's row is its state; recovery in `model-call/` asks the database and sends again only when the call is proven unsent.
-- **An uncertain charge.** The operation is held and publication waits for Usage to resolve it.
+- **An unknown cost or tool effect.** Nothing waits for it: the cost is settled at an estimate, and an attempt it stops fails and may be retried.
 - **A failed or cancelled step.** The last published passage stays current; a retry names the failed attempt and continues in the same workspace.
 - **Drain before changing an Activity wire shape.** A workflow history started on another shape cannot continue on new code, so drain open attempt workflows before activating a build that changes one.
 

@@ -14,13 +14,7 @@ const open = { publishedPassage: null };
 it('SP-80 an attempt its own execution sealed goes on; any other execution or state is refused', () => {
   assert.equal(settledOutcome(mine, open, 'run-1'), undefined);
   assert.deepEqual(settledOutcome(mine, open, 'run-2'), { state: 'refused' });
-  for (const state of [
-    'admitted',
-    'running',
-    'held',
-    'failed',
-    'fenced',
-  ] as const) {
+  for (const state of ['admitted', 'running', 'failed', 'fenced'] as const) {
     assert.deepEqual(settledOutcome({ ...mine, state }, open, 'run-1'), {
       state: 'refused',
     });
@@ -40,11 +34,12 @@ it('SP-82 a step that has its passage answers with it, whoever asks', () => {
   }
 });
 
-it('SP-80 SP-82 publication needs the operation clear: held back it waits, closed it is cancelled, anything else is a defect', () => {
+it('SP-80 publication needs the operation clear: closed it is cancelled, anything else is a defect and never waits', () => {
   assert.deepEqual(
-    [delivery('clear'), delivery('blocked'), delivery('closed')],
-    ['publish', 'wait', 'cancel'],
+    [delivery('clear'), delivery('closed')],
+    ['publish', 'cancel'],
   );
+  assert.throws(() => delivery('blocked'), /is blocked/);
   assert.throws(() => delivery('absent'), /is absent/);
   assert.throws(() => delivery('denied'), /is denied/);
 });

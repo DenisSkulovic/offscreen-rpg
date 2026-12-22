@@ -24,7 +24,6 @@ export const STORY_PLAY_REFUSAL_CODES = [
   'writing_unavailable',
   'writing_paused',
   'not_retryable',
-  'outcome_uncertain',
 ] as const;
 export type RefusalCode = (typeof STORY_PLAY_REFUSAL_CODES)[number];
 
@@ -65,8 +64,7 @@ export type StepState =
         readonly attemptId: string;
         readonly maximum: Microusd;
       };
-    }
-  | { readonly state: 'held' };
+    };
 
 /** SP-164: stored content is present (possibly empty), erased or corrupt; nothing is reconstructed. */
 export type ContentState = 'present' | 'erased' | 'corrupt';
@@ -154,7 +152,7 @@ export interface StartInput {
 export type StartState =
   | { readonly state: 'not_found' }
   | {
-      readonly state: 'being_started' | 'failed' | 'held' | 'playable';
+      readonly state: 'being_started' | 'failed' | 'playable';
       readonly storyId: string;
       readonly step?: StepState;
     };

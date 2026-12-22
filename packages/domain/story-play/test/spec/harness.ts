@@ -54,7 +54,7 @@ import {
   usageRouteOf,
   type WriterRoute,
 } from '../../src/schemas/writer-routes.js';
-import { holdClearance } from './usage-evidence.js';
+import { holdClearance, leaveCallOpen, openCalls } from './usage-evidence.js';
 import { loadInspection, loadStoryPlay } from './target.js';
 import type {
   AttemptEndReport,
@@ -106,7 +106,7 @@ export type ScriptedStep =
         readonly input: unknown;
       }[];
     }
-  /** Usage refuses the call's settlement, so the call and its attempt are held (MEX-16). */
+  /** Usage refuses the settlement of the reply once, so the call is left open (MEX-16). */
   | { readonly kind: 'unknown_outcome' }
   | { readonly kind: 'failure' }
   | { readonly kind: 'lost_response' }
@@ -159,7 +159,6 @@ export type Fault =
 export type AttemptEnd =
   | { readonly state: 'published'; readonly passage: number }
   | { readonly state: 'failed'; readonly reason: string }
-  | { readonly state: 'held' }
   | { readonly state: 'fenced' }
   | { readonly state: 'interrupted' };
 
@@ -301,6 +300,10 @@ export interface Harness {
   readonly attemptEnds: readonly AttemptEndReport[];
   /** Keeps Usage's clearance of the attempt pending until released (SP-80, SP-82). */
   holdClearance(attemptId: string): Promise<{ release(): Promise<void> }>;
+  /** Leaves one possibly sent call of the attempt unsettled, as a process that died would (SP-115). */
+  leaveCallOpen(attemptId: string): Promise<void>;
+  /** The keys of the attempt's model calls or Usage attempts that are not settled. */
+  openCalls(attemptId: string): Promise<readonly string[]>;
   cleanup(): Promise<void>;
 }
 
@@ -1239,6 +1242,8 @@ export async function provision(
           granted: row.granted,
         })),
       holdClearance: (attemptId) => holdClearance(sql, attemptId),
+      leaveCallOpen: (attemptId) => leaveCallOpen(sql, attemptId),
+      openCalls: (attemptId) => openCalls(sql, attemptId),
       attemptEnds,
     };
     return harness;

@@ -13,7 +13,6 @@ import type { Db } from '@offscreen/db';
 import type { StepInvoker } from '@offscreen/models/execution';
 import { usageOf, type UsageOperations } from '@offscreen/usage/composition';
 import {
-  DEFAULT_PUBLISH_RETRY,
   runAttempt as runProductAttempt,
   type AttemptDeps,
   type AttemptEnd as ProductEnd,
@@ -86,7 +85,7 @@ async function endOf(
   attemptId: string,
   end: ProductEnd,
 ): Promise<AttemptEnd> {
-  if (end.state === 'published' || end.state === 'held') {
+  if (end.state === 'published') {
     return end;
   }
   const [row] = await env.sql(
@@ -205,15 +204,18 @@ export function createDriver(env: DriverEnvironment) {
   let bound: StorytellerState | undefined;
 
   let refusesSettlement = false;
-  /** Usage, refusing the settlement of a call whose outcome the script leaves unknown (MEX-16). */
+  /** Usage, refusing once the settlement of a call whose outcome the script leaves unknown (MEX-16). */
   const usage = {
     ...usageOf(env.config),
     settleAttempt: (
       ...asked: Parameters<UsageOperations['settleAttempt']>
-    ): ReturnType<UsageOperations['settleAttempt']> =>
-      refusesSettlement
-        ? Promise.resolve({ status: 'denied', reason: 'not_authorized' })
-        : usageOf(env.config).settleAttempt(...asked),
+    ): ReturnType<UsageOperations['settleAttempt']> => {
+      if (refusesSettlement) {
+        refusesSettlement = false;
+        return Promise.resolve({ status: 'denied', reason: 'not_authorized' });
+      }
+      return usageOf(env.config).settleAttempt(...asked);
+    },
   };
 
   /** The scripted invoker with the fault of one run applied around its sends. */
@@ -353,22 +355,10 @@ export function createDriver(env: DriverEnvironment) {
         }),
         operation?.mode === 'scripted' ? 'scripted' : 'live',
       );
-      const retry = {
-        ...DEFAULT_PUBLISH_RETRY,
-        // A publication that keeps failing is a crashed execution, not a wait.
-        wait: (ms: number) => {
-          if (fault !== undefined && DATABASE_FAULTS.has(fault.at)) {
-            throw new FaultInjected(fault);
-          }
-          env.clock.advance(ms);
-          return Promise.resolve();
-        },
-      };
       try {
         const end = await runProductAttempt(deps, {
           attemptId,
           executionRef: options?.execution ?? `execution-${attemptId}`,
-          retry,
           signal: controller.signal,
         });
         return await endOf(env, attemptId, end);

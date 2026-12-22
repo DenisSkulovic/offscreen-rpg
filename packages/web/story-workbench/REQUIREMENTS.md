@@ -29,7 +29,7 @@ Let a designated developer see what the Storyteller did for each attempt of a st
 
 **Honest evidence.** Constrained by [honest observations](../../../docs/system/observability-and-operability.md#invariants).
 
-- **SWB-11** Each attempt shows its status, and a held attempt its reason and a failed attempt its code, as visibly as a successful one.
+- **SWB-11** Each attempt shows its status, and a failed attempt its code, as visibly as a successful one.
 - **SWB-12** Missing, not recorded, corrupt, truncated, partial and not applicable facts are each named as such, never shown as zero or as an empty list.
 - **SWB-13** Amounts are exact, without floating-point rounding, and scripted amounts are labelled as synthetic.
 - **SWB-14** Evidence text is shown as literal text, never interpreted as markup ([trust boundaries](../../../docs/system/security-boundaries.md#trust-boundaries)).

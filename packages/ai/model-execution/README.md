@@ -6,7 +6,7 @@ Makes one paid model call, or runs an agent whose steps are paid model calls, un
 
 ## Entries
 
-- `@offscreen/model-execution`: `generateStep`, `settleOpenCalls`, `settleOpenCallsIn`, `everyCallAccepted` and the type `ModelCallInput`.
+- `@offscreen/model-execution`: `generateStep`, `settleOpenCalls`, `settleOpenCallsIn` and the type `ModelCallInput`.
 - Image jobs: `createImageJob` (the job's steps, composed with the consumer's hooks), `openImageJob`, `readJobImage`, `disposeImageJobs`, `drainImageDisposals`, `pendingImageJobs` (by consumer key), `imageJobAllocation`, `imageJobQuote` and the policy constants. The consumer's Workflow adapter calls the steps; this package has no Temporal dependency.
 - `@offscreen/model-execution/db`: the `modelCall`, `modelImageJob` and `modelImageJobDisposal` tables, for the migration registry and read-only joins. Only this package writes them.
 
@@ -20,7 +20,7 @@ src/
   settle.ts         # settlement and early provider-id reports
   reconcile.ts      # estimated costs corrected from the suppliers' records
   delivery.ts       # the delivery check of an accepted call
-  recovery.ts       # settleOpenCalls, settleOpenCallsIn, everyCallAccepted
+  recovery.ts       # settleOpenCalls, settleOpenCallsIn
   step.ts           # generateStep: an Agents step request as a funded call
   store.ts          # the call row, its recorded input and the scope binding
   image-job/        # the funded image job: types (consumer hooks), policy, open/read, authorize,

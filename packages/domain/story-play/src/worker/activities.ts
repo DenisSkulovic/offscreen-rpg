@@ -3,7 +3,6 @@ import { publishStep } from '../publication/publish-step.js';
 import type { PublishOutcome } from '../publication/publish-decision.js';
 import { readAttempt } from '../attempt/context.js';
 import {
-  DEFAULT_PUBLISH_RETRY,
   runAttempt,
   type AttemptDeps,
   type AttemptEnd,
@@ -11,12 +10,6 @@ import {
 import type { Mode, StoryPlayConfig } from '../commands/shared.js';
 
 const HEARTBEAT_MS = 5_000;
-
-function wait(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
-}
 
 export interface AttemptActivityDeps {
   readonly config: StoryPlayConfig;
@@ -59,8 +52,6 @@ export function createAttemptActivities(
         return await runAttempt(deps.depsFor(found.mode), {
           attemptId,
           executionRef: ref,
-          // One publication try: the Workflow's attemptPublish owns retrying a pending one.
-          retry: { ...DEFAULT_PUBLISH_RETRY, runTimeoutMs: 0, wait },
           signal: context.cancellationSignal,
         });
       } finally {

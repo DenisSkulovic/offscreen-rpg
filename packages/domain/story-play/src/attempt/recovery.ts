@@ -1,19 +1,19 @@
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { asc, eq, inArray, sql } from 'drizzle-orm';
 import type { StoryPlayConfig } from '../commands/shared.js';
 import {
   NON_FINAL_ATTEMPT_STATES,
   storyAttempt,
 } from '../db/tables/progression.js';
 import { publishStep } from '../publication/publish-step.js';
-import { failAttempt, holdAttempt } from './close.js';
+import { failAttempt } from './close.js';
 import { readAttempt } from './context.js';
-import { everyCallAccepted } from '@offscreen/model-execution';
-import { unknownOutcomeOf } from './recovery-calls.js';
+import { settleAttemptCalls } from './recovery-calls.js';
 import {
   failureOf,
   hasEnded,
   planOf,
   type ExecutionState,
+  type RecoveryPlan,
 } from './recovery-decision.js';
 
 /** SP-199: how often a pass runs, how many rows it takes and when it must have ended. */
@@ -55,47 +55,29 @@ async function executionEnded(
 }
 
 /**
- * A held attempt whose every model result is committed was held for an effect now resolved: it runs again
- * under its execution and its replay applies the write once (SP-110, SP-172). True when the attempt was held.
+ * SP-110: ends an attempt whose execution ended. The calls it left open are settled first; then a
+ * sealed one is published and any other fails (SP-112).
  */
-async function resumeResolvedHold(run: RecoveryRun, row: AttemptRow) {
+async function end(
+  run: RecoveryRun,
+  row: AttemptRow,
+  plan: Extract<RecoveryPlan, { onceEnded: 'publish' | 'settle' }>,
+) {
   const { config } = run;
-  if (
-    row.state !== 'held' ||
-    !(await everyCallAccepted(config.db, row.operationId))
-  ) {
-    return false;
-  }
-  const resumed = await config.db
-    .update(storyAttempt)
-    .set({ state: 'running', updatedAt: config.clock().toISOString() })
-    .where(and(eq(storyAttempt.id, row.id), eq(storyAttempt.state, 'held')))
-    .returning({ id: storyAttempt.id });
-  // Only the pass that moved it out of held starts it.
-  if (resumed.length > 0) {
-    await run.startAttempt(row.id);
-  }
-  return true;
-}
-
-/** SP-112: an ended, unsealed attempt fails only when every call and tool effect is known; else it is held. */
-async function settle(run: RecoveryRun, row: AttemptRow, execution: string) {
-  const { config } = run;
+  const { execution } = plan;
   const found = await readAttempt(config, row.id);
   if (found === undefined) {
     return;
   }
-  const unknown = await unknownOutcomeOf(config, {
+  await settleAttemptCalls(config, {
     attemptId: row.id,
     storyId: found.step.storyId,
     operationId: row.operationId,
     executionRef: execution,
   });
-  if (unknown !== undefined) {
-    await holdAttempt(config, row.id, unknown);
-    return;
-  }
-  if (await resumeResolvedHold(run, row)) {
+  if (plan.onceEnded === 'publish') {
+    // The sealed proposal is all a publication needs.
+    await publishStep(config, row.id, execution);
     return;
   }
   const policy =
@@ -124,21 +106,15 @@ async function recoverOne(run: RecoveryRun, row: AttemptRow): Promise<void> {
   if (!(await executionEnded(run, row))) {
     return;
   }
-  switch (plan.onceEnded) {
-    case 'expire':
-      await failAttempt(
-        config,
-        { attemptId: row.id, operationId: row.operationId, executionRef: null },
-        'deadline',
-      );
-      return;
-    case 'publish':
-      // The sealed proposal is all a publication needs.
-      await publishStep(config, row.id, plan.execution);
-      return;
-    case 'settle':
-      await settle(run, row, plan.execution);
+  if (plan.onceEnded !== 'expire') {
+    await end(run, row, plan);
+    return;
   }
+  await failAttempt(
+    config,
+    { attemptId: row.id, operationId: row.operationId, executionRef: null },
+    'deadline',
+  );
 }
 
 /** SP-116: the attempt's turn is taken before it is examined, so an examination that throws still yields. */

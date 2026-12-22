@@ -26,8 +26,6 @@ export function stepText(step: StepState): string {
       return ACTIVITY_TEXT[step.activity];
     case 'failed':
       return `Writing did not finish, and the story is unchanged. ${FAILURE_TEXT[step.reason]} Anything it used counts against your allowance.`;
-    case 'held':
-      return 'It is not yet known whether this step was charged, so the story is waiting.';
   }
 }
 
@@ -72,9 +70,6 @@ export function politeText(
   const step = view.continuation;
   if (step?.state === 'writing') {
     return 'Your choice was received. The next passage is being written.';
-  }
-  if (step?.state === 'held') {
-    return stepText(step);
   }
   return settled ? 'A new passage is ready.' : '';
 }

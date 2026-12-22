@@ -35,14 +35,10 @@ it('SP-46 SP-60 work that ran out is a work limit, and an invalid proposal only 
   }
 });
 
-it('SP-42 SP-46 an unknown outcome holds the attempt and a sealed one is sealed, never a failure', () => {
-  assert.deepEqual(endOf('unknown-effect', true), {
-    kind: 'held',
-    reason: 'unknown_tool_effect',
-  });
-  assert.deepEqual(endOf('generation-unresolved', true), {
-    kind: 'held',
-    reason: 'unknown_model_outcome',
-  });
+it('SP-172 SP-46 an unknown outcome fails the attempt, whatever it last submitted, and only a sealed turn is sealed', () => {
+  for (const code of ['unknown-effect', 'generation-unresolved'] as const) {
+    assert.deepEqual(endOf(code), failed('model_failure'));
+    assert.deepEqual(endOf(code, true), failed('model_failure'));
+  }
   assert.deepEqual(endOf('ok'), { kind: 'sealed' });
 });

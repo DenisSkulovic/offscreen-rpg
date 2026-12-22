@@ -11,7 +11,6 @@ import {
   provision,
   submitting,
   tools,
-  UNKNOWN_OUTCOME,
   type Fault,
   type Harness,
   type Participant,
@@ -466,7 +465,7 @@ describe('the Storyteller step', () => {
     const { storyId, attemptId } = await begin(h, owner);
     const storyteller = h.storyteller(submitting({ text: 'Once.' }));
     // The crash comes after the write was applied and before the next call is sent. A crash after a
-    // send would leave that call possibly sent, which SP-58 holds rather than sends again.
+    // send would leave that call possibly sent, which SP-58 settles rather than sends again.
     const crash = await h.runAttempt(attemptId, storyteller, {
       at: 'before_send',
       call: 2,
@@ -485,7 +484,7 @@ describe('the Storyteller step', () => {
     assert.deepEqual(storyteller.sends, [1, 1]);
   });
 
-  it('SP-57 a write whose effect is unknown holds the attempt and is resolved, never repeated', async () => {
+  it('SP-57 SP-43 a write whose effect is unknown fails the attempt, and the retry continues from what the workspace holds', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);
     const storyteller = h.storyteller(submitting({ text: 'Unknown once.' }));
@@ -494,23 +493,25 @@ describe('the Storyteller step', () => {
         at: 'tool_unknown',
         call: 1,
       }),
-      { state: 'held' },
+      { state: 'failed', reason: 'model_failure' },
     );
+    assert.equal(storyteller.requests.length, 1, 'the turn does not continue');
+    assert.deepEqual((await firstStep(h, owner, storyId)).workspace, []);
+    const { retry } = failedOf(
+      admitted(await h.play.readStory(owner, storyId)),
+    );
+    const again = admitted(await h.play.retry(owner, { storyId, ...retry }));
     assert.deepEqual(
-      admitted(await h.play.readStory(owner, storyId)).continuation,
-      { state: 'held' },
+      await h.runAttempt(
+        again.attemptId,
+        h.storyteller(submitting({ text: 'Written once.' })),
+      ),
+      { state: 'published', passage: 1 },
     );
-    await h.recover({ executionEnded: true });
-    assert.deepEqual(await h.runAttempt(attemptId, storyteller), {
-      state: 'published',
-      passage: 1,
-    });
     const step = await firstStep(h, owner, storyId);
     assert.deepEqual(
-      step.workspace
-        .filter((file) => file.path === 'passage.md')
-        .map((file) => [file.revision, file.text]),
-      [[1, 'Unknown once.']],
+      step.workspace.map((file) => [file.revision, file.text]),
+      [[1, 'Written once.']],
     );
   });
 
@@ -529,20 +530,6 @@ describe('the Storyteller step', () => {
     assert.ok(storyteller.sends.every((sends) => sends <= 1));
     const view = admitted(await h.play.readStory(owner, storyId));
     assert.equal(failedOf(view).reason, 'work_limit');
-  });
-
-  it('SP-60 an unknown model outcome at the end of the work holds the attempt instead of failing it', async () => {
-    const owner = await h.participant();
-    const { storyId, attemptId } = await begin(h, owner);
-    const storyteller = h.storyteller([
-      tools(call('library_list', {})),
-      UNKNOWN_OUTCOME,
-    ]);
-    assert.deepEqual(await h.runAttempt(attemptId, storyteller), {
-      state: 'held',
-    });
-    const view = admitted(await h.play.readStory(owner, storyId));
-    assert.deepEqual(view.continuation, { state: 'held' });
   });
 
   it('SP-60 nothing is sent once the deadline has passed, and the failure is known', async () => {
