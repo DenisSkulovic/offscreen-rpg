@@ -6,7 +6,7 @@ import path from 'node:path';
 export default function globalSetup(): void {
   if (!existsSync(path.join(STANDALONE, 'server.js'))) {
     throw new Error(
-      'No standalone build: run `pnpm --filter @offscreen/web test:server`',
+      'No standalone build: run `pnpm test:integration @offscreen/web`',
     );
   }
   cpSync(

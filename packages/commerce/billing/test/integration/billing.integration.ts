@@ -1,4 +1,4 @@
-// Billing specification tests against a disposable PostgreSQL (BILLING_TEST_ADMIN_URL) and
+// Billing specification tests against a disposable PostgreSQL (DB_TEST_ADMIN_URL) and
 // the in-memory fake Stripe, through the real Stripe SDK. No network beyond 127.0.0.1.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';

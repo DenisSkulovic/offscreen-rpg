@@ -1,7 +1,7 @@
 // The lock-order case of USG-63 and USG-64 in real time: an opening that began before another
 // committed, and waited for the finance lock, is admitted no earlier than that commit, joins the
 // elapsed window the other opened, and its settlement lands in that window.
-// Needs USAGE_TEST_ADMIN_URL (a disposable PostgreSQL only).
+// Needs DB_TEST_ADMIN_URL (a disposable PostgreSQL only).
 import assert from 'node:assert/strict';
 import { after, afterEach, before, test } from 'node:test';
 import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';

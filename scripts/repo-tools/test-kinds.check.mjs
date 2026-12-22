@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { parse } from 'yaml';
-import { ROOT_FILES } from './run-tests.mjs';
+import { MISNAMED, ROOT_FILES, sourceOf } from './run-tests.mjs';
 
 const KINDS = ['test:unit', 'test:integration', 'test:e2e'];
 const UNIT_COMMAND = 'node node_modules/@offscreen/config/bin/unit-test.mjs';
@@ -22,11 +22,13 @@ const files = execFileSync(
   { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
 )
   .split('\n')
-  .filter((file) => file && existsSync(file));
+  // Throwaway prototypes are checked by nothing ("Every file is checked").
+  .filter((file) => file && existsSync(file) && !file.includes('/prototypes/'));
 const read = (file) => readFileSync(file, 'utf8');
 
 /** The command that runs a file with this name, or undefined when the name claims no kind. */
 function kindOf(file) {
+  if (MISNAMED.includes(file)) return 'test:integration';
   const suffix = SUFFIX.exec(file)?.[1];
   if (suffix === 'test') return 'test:unit';
   if (suffix === 'integration') return 'test:integration';
@@ -54,16 +56,7 @@ function scriptPatterns(unit, script) {
   return script
     .split(/[\s'"]+/u)
     .filter((word) => /\.[cm]?[jt]sx?$/u.test(word) && !word.startsWith('-'))
-    .map((word) =>
-      path.join(
-        unit,
-        /^build\//u.test(word)
-          ? word
-              .replace(/^build\/(?:spec\/|cache-tests\/)?/u, '')
-              .replace(/\.js$/u, '.ts')
-          : word,
-      ),
-    );
+    .map((word) => path.join(unit, sourceOf(word)));
 }
 
 /** The patterns of the runner configuration a script uses (Vitest or Playwright). */
@@ -148,6 +141,7 @@ test('each test script runs files of its own kind only', () => {
     ({ unit, scripts }) =>
       KINDS.flatMap((kind) =>
         reached(patternsOf(unit, scripts, kind))
+          .filter((file) => kind !== 'test:unit' || !MISNAMED.includes(file))
           .filter((file) => kindOf(file) !== kind)
           .map((file) => `${unit} ${kind}: ${file}`),
       ),

@@ -9,7 +9,7 @@ import {
 } from '../../src/index.js';
 import { must } from '../fixtures/must.js';
 
-// Proves the isolation of the story channel users on a real Redis. NOT run by `test` or CI; skipped
+// Proves the isolation of the story channel users on a real Redis. Skipped
 // without CACHE_TEST_ADMIN_URL, the administrator of a disposable loopback Redis. It creates its
 // own users with generated passwords, deletes them afterwards and never prints a URL.
 

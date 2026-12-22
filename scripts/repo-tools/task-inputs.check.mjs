@@ -18,7 +18,7 @@ const tasks = JSON.parse(
       'build',
       'typecheck',
       'lint',
-      'test',
+      'test:unit',
       '--dry=json',
     ],
     {
@@ -36,7 +36,7 @@ const TEST_SOURCE = /(^|\/)(test|tests|e2e)\/|\.(test|spec)\.[^/]+$/u;
 // The one task that reads its unit's own documentation: MEX-45 checks the failure reasons the
 // requirement lists against the code.
 const DOCUMENTATION_READERS = new Map([
-  ['@offscreen/model-execution#test', ['REQUIREMENTS.md']],
+  ['@offscreen/model-execution#test:unit', ['REQUIREMENTS.md']],
 ]);
 
 test('a unit’s top-level documentation is an input only of a task that reads it', () => {
@@ -71,7 +71,7 @@ test('test sources are not inputs of a build', () => {
 
 test('Markdown below a unit’s top level, such as a test fixture, stays a test input', () => {
   const nested = tasks
-    .filter((task) => task.task === 'test')
+    .filter((task) => task.task === 'test:unit')
     .flatMap((task) => {
       const files = execFileSync(
         'git',

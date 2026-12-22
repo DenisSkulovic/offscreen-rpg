@@ -1,5 +1,5 @@
 // Coverage admission. Reads every unit's coverage/coverage-summary.json (written by the unit's
-// ordinary `test` script) and applies the floors of the engineering environment. The floors live
+// `test:unit` script) and applies the floors of the engineering environment. The floors live
 // here and nowhere else; this file is a protected control.
 //
 // Usage: node scripts/repo-tools/check-coverage.mjs [--root <dir>] [--target-file <json>] [--write <json>]
@@ -9,7 +9,7 @@
 //   --write        write the current numbers in that format
 // Refuses: a unit at or above its floor on the target that falls below it; a unit below its
 // floor with more uncovered lines or more uncovered branches than on the target; a unit with a
-// src/ and a test script but no summary. A unit below its floor with no more uncovered code is
+// src/ and a test:unit script but no summary. A unit below its floor with no more uncovered code is
 // reported, never allowed by a record.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -66,11 +66,12 @@ for (const unit of unitDirs()) {
   const manifest = path.join(root, unit, 'package.json');
   if (!existsSync(manifest) || !existsSync(path.join(root, unit, 'src')))
     continue;
-  if (!JSON.parse(readFileSync(manifest, 'utf8')).scripts?.test) continue;
+  if (!JSON.parse(readFileSync(manifest, 'utf8')).scripts?.['test:unit'])
+    continue;
   const summary = path.join(root, unit, 'coverage', 'coverage-summary.json');
   if (!existsSync(summary)) {
     refusals.push(
-      `${unit}: no coverage/coverage-summary.json; its test script must write one`,
+      `${unit}: no coverage/coverage-summary.json; its test:unit script must write one`,
     );
     continue;
   }

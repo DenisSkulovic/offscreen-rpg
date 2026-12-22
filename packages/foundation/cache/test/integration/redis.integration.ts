@@ -11,7 +11,7 @@ import {
 import { must } from '../fixtures/must.js';
 
 // The client and subscriber statements against a real Redis, confirming what the unit tests show
-// against the loopback stub. NOT run by `test` or CI. Requires CACHE_TEST_ADMIN_URL, the
+// against the loopback stub. Requires CACHE_TEST_ADMIN_URL, the
 // administrator of a disposable loopback Redis. The suite creates its own ACL user with a generated
 // password, deletes it afterwards, touches only its own keys and channels and never prints a URL.
 

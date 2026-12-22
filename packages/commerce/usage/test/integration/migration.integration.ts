@@ -1,7 +1,7 @@
 // The metering migration (0028) on a seeded pre-metering database (USG-66, USG-38, USG-39):
 // each precondition refuses and leaves the database as it was, and a clean database carries
 // costs, flags, settlements and limit history, maps provider and host, and gets meters equal to
-// the old running totals. Needs USAGE_TEST_ADMIN_URL (a disposable PostgreSQL only).
+// the old running totals. Needs DB_TEST_ADMIN_URL (a disposable PostgreSQL only).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createTestDatabase } from '../fixtures/database.js';

@@ -206,7 +206,7 @@ test('refuses code-check, compiler, Turbo and CI script control changes', () => 
     );
   }
   const g = fixture();
-  setScripts(g, { ...SCRIPTS, test: 'echo ok' });
+  setScripts(g, { ...SCRIPTS, 'test:unit': 'echo ok' });
   assert.match(g.gate(), /script test/);
   const h = fixture(); // workspace order is the declared selection order
   h.write(

@@ -11,7 +11,7 @@ import {
 import { createObjectStorage, ObjectStorageError } from '../../dist/index.js';
 
 // The write-once and bounded-read statements against a real S3-compatible server, confirming what
-// the unit tests show at the SDK boundary. NOT run by `test` or CI. Requires
+// the unit tests show at the SDK boundary. Requires
 // OBJECT_STORAGE_TEST_ENDPOINT, the loopback S3 endpoint of a disposable server that accepts the
 // credentials in the environment (a SeaweedFS without identities accepts any). The suite creates
 // its own bucket, and empties and deletes it afterwards.

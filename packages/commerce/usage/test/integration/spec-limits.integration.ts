@@ -1,7 +1,7 @@
 // Specification tests of the metering statements about limits and their reads: scopes
 // (USG-62), setting and retiring limits (USG-4, USG-61), bounds (USG-67), the account reads
 // (USG-36, USG-65) and the scope key (USG-38).
-// Needs USAGE_TEST_ADMIN_URL (a disposable PostgreSQL only).
+// Needs DB_TEST_ADMIN_URL (a disposable PostgreSQL only).
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';

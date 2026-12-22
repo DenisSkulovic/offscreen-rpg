@@ -13,7 +13,7 @@ export default defineConfig({
     // happy-dom keeps Node's fetch so msw/node can intercept; jsdom's fetch bypasses it.
     environment: 'happy-dom',
     setupFiles: ['./src/test/setup.ts'],
-    include: ['src/**/*.{test,spec}.{ts,tsx}'],
+    include: ['src/**/*.test.{ts,tsx}'],
     clearMocks: true,
     restoreMocks: true,
   },

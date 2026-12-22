@@ -1,5 +1,5 @@
 // STOR-Q1 / WVW-10 G03, codec portion only. Opt-in: nothing runs without --smoke or --full, and
-// the package `test` script does not match this directory. Needs the built package (dist/) and
+// the package's test scripts does not match this directory. Needs the built package (dist/) and
 // Node built-ins only. Prints one JSON report on stdout; progress goes to stderr.
 //
 //   node test/qualification/codec.mjs --smoke   small sizes, 8 outstanding, no latency verdict

@@ -4,8 +4,7 @@
 // Some tests stop a request part way by locking a table from here, change something (the session,
 // the clock, the process), then unlock. Usage gives up on a lock after 1 s, so those steps are short.
 //
-//   pnpm exec turbo run build --filter=@offscreen/api... --filter=@offscreen/web^...
-//   pnpm test:admin:e2e
+//   pnpm test:e2e root
 //
 // Run it only in a checkout that was never configured (a fresh worktree): it creates the
 // configuration and services, and removes both afterwards. It refuses anything that already exists.

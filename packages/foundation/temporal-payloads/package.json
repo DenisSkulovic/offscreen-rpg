@@ -12,9 +12,8 @@
   "scripts": {
     "build": "node node_modules/@offscreen/config/bin/tsc-build.mjs -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "test": "c8 --reporter=json-summary --reporter=json --reporter=text-summary --report-dir coverage pnpm -s test:run",
-    "test:run": "pnpm run build && node node_modules/@offscreen/config/bin/unit-test.mjs test/unit/*.test.ts test/public/*.test.ts",
-    "test:native": "timeout --kill-after=10s 300s unshare --user --map-root-user --net -- sh -c 'ip link set lo up && exec env -i TEMPORAL_CLI=\"$1\" \"$2\" --test test/integration/*.integration.ts' sh \"${TEMPORAL_CLI:?}\" \"$(command -v node)\"",
+    "test:unit": "pnpm run build && c8 --reporter=json-summary --reporter=json --reporter=text-summary --report-dir coverage node node_modules/@offscreen/config/bin/unit-test.mjs test/unit/*.test.ts test/public/*.test.ts",
+    "test:integration": "timeout --kill-after=10s 300s unshare --user --map-root-user --net -- sh -c 'ip link set lo up && exec env -i TEMPORAL_CLI=\"$1\" \"$2\" --test test/integration/*.integration.ts' sh \"${TEMPORAL_CLI:?}\" \"$(command -v node)\"",
     "typecheck:native": "tsc -p tsconfig.native-test.json",
     "lint": "eslint . --max-warnings 0",
     "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.mjs"

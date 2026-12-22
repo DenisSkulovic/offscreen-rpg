@@ -8,8 +8,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --coverage.enabled --coverage.reporter=json-summary --coverage.reporter=json",
-    "test:fast": "vitest run",
+    "test:unit": "vitest run --coverage.enabled --coverage.reporter=json-summary --coverage.reporter=json",
     "lint": "eslint . --max-warnings 0",
     "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.mjs"
   },

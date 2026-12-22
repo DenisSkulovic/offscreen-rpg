@@ -137,10 +137,10 @@ const PROTECTED_SCRIPTS = [
   'lint:deps',
   'format:check',
   'typecheck',
-  'test',
+  'test:unit',
+  'test:integration',
+  'test:e2e',
   'build',
-  'test:db',
-  'test:auth',
 ];
 const TOOLS = [
   'eslint',

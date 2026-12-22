@@ -19,8 +19,8 @@
     }
   },
   "scripts": {
-    "test": "node bin/unit-test.mjs test/*.test.mjs",
-    "test:local": "node --test test/local/*.local.mjs",
+    "test:unit": "node bin/unit-test.mjs test/*.test.mjs",
+    "test:integration": "node --test test/integration/*.integration.mjs",
     "lint:deps": "node bin/lint-deps.mjs"
   },
   "peerDependencies": {

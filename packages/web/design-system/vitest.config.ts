@@ -57,14 +57,13 @@ export default defineConfig({
           environment: 'happy-dom',
           setupFiles: ['./test/setup.ts'],
           include: ['test/**/*.test.{ts,tsx}'],
-          exclude: ['test/browser/**'],
         },
       },
       {
         extends: true,
         test: {
           name: 'browser',
-          include: ['test/browser/**/*.test.{ts,tsx}'],
+          include: ['test/browser/**/*.integration.{ts,tsx}'],
           browser: browser('browser'),
         },
       },

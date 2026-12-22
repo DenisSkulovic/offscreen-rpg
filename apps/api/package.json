@@ -19,10 +19,8 @@
     "serve": "bash ../../scripts/dev.sh api-watch",
     "start": "bash ../../scripts/dev.sh api-start",
     "typecheck": "tsc --noEmit",
-    "test": "c8 --reporter=json-summary --reporter=json --reporter=text-summary --report-dir coverage pnpm -s test:run",
-    "test:run": "node node_modules/@offscreen/config/bin/unit-test.mjs test/*.test.mjs",
-    "test:host": "node --test test/host/*.integration.mjs",
-    "test:integration": "pnpm -C ../../packages/domain/story-play exec tsc -p test/spec/tsconfig.json && node --test --test-concurrency=1 test/integration/*.integration.mjs",
+    "test:unit": "c8 --reporter=json-summary --reporter=json --reporter=text-summary --report-dir coverage node node_modules/@offscreen/config/bin/unit-test.mjs test/*.test.mjs",
+    "test:integration": "pnpm -C ../../packages/domain/story-play exec tsc -p test/spec/tsconfig.json && node --test --test-concurrency=1 test/host/*.integration.mjs test/integration/*.integration.mjs",
     "lint": "eslint . --max-warnings 0",
     "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.mjs"
   },

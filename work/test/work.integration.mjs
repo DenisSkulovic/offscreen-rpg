@@ -1,76 +1,21 @@
-// Specification tests of the work records tree: each test names the work/REQUIREMENTS.md statements it proves.
+// Specification tests of the work record tools on fixture trees: each test names the work/REQUIREMENTS.md statements it proves.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
   mkdtempSync,
-  readdirSync,
   readFileSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
+import { archivedItems, ledgerRows } from './records.mjs';
 
 const root = new URL('../..', import.meta.url).pathname;
 const prune = join(root, 'scripts/repo-tools/work-prune.mjs');
-const archiveLeaf = /^(\d{4})-(\d{2})-(\d{2})--[a-z0-9][a-z0-9-]*$/;
-const ledgerHeader = '| Item | Closed | Outcome | Locator |';
 const remote = 'https://github.com/example/repo';
-
-const dirs = (path) =>
-  existsSync(path)
-    ? readdirSync(path, { withFileTypes: true })
-        .filter((e) => e.isDirectory())
-        .map((e) => e.name)
-    : [];
-
-// Every item folder under work/archive/<month>/<area>/.
-const archivedItems = (base) =>
-  dirs(join(base, 'work/archive')).flatMap((month) =>
-    dirs(join(base, 'work/archive', month)).flatMap((area) =>
-      dirs(join(base, 'work/archive', month, area)).map((leaf) => ({
-        month,
-        area,
-        leaf,
-      })),
-    ),
-  );
-
-const daysBefore = (date, today) =>
-  Math.round((Date.parse(today) - Date.parse(date)) / 86_400_000);
-const localToday = () => new Date().toLocaleDateString('en-CA');
-
-// Rows of every pruned-items table in the ledger.
-const ledgerRows = (base) =>
-  readdirSync(join(base, 'work/ledger'))
-    .filter((f) => f.endsWith('.md'))
-    .flatMap((file) => {
-      const lines = readFileSync(join(base, 'work/ledger', file), 'utf8').split(
-        '\n',
-      );
-      const rows = [];
-      for (let i = 0; i < lines.length; i++) {
-        const cellsOf = (line) =>
-          line
-            .split('|')
-            .slice(1, -1)
-            .map((c) => c.trim())
-            .join('|');
-        if (cellsOf(lines[i]) !== cellsOf(ledgerHeader)) continue;
-        for (let j = i + 2; j < lines.length && lines[j].startsWith('|'); j++) {
-          rows.push({
-            file,
-            cells: lines[j]
-              .split('|')
-              .slice(1, -1)
-              .map((c) => c.trim()),
-          });
-        }
-      }
-      return rows;
-    });
 
 // A throwaway repository: archive items (leaf → record text), other files (path → text).
 const fixture = (leaves, files = {}, { withOrigin = true } = {}) => {
@@ -103,21 +48,6 @@ const runPrune = (dir, today = '2026-01-05') =>
   spawnSync('node', [prune, '--today', today], { cwd: dir, encoding: 'utf8' });
 
 describe('closing and deleting work items', () => {
-  test('WK-2 every archived item is filed under its closing month as <date>--<slug>', () => {
-    for (const { month, leaf } of archivedItems(root)) {
-      const match = archiveLeaf.exec(leaf);
-      assert.ok(
-        match,
-        `archive folder ${month}/…/${leaf} does not match <yyyy-mm-dd>--<slug>`,
-      );
-      assert.equal(
-        `${match[1]}-${match[2]}`,
-        month,
-        `${leaf} is filed under ${month}`,
-      );
-    }
-  });
-
   test('WK-3 work:prune deletes items closed two or more days ago and writes one row for each', () => {
     const { dir, git, head } = fixture({
       '2026-01-01--old-item': record('Done'),
@@ -298,40 +228,6 @@ describe('the ledger', () => {
       );
     }
     assert.equal(rows[1].cells[2], 'Spans');
-  });
-
-  test('WK-6 every pruned row in this repository resolves', () => {
-    for (const { file, cells } of ledgerRows(root)) {
-      assert.equal(cells.length, 4, `${file}: ${cells.join(' | ')}`);
-      const locator = cells[3].replaceAll('`', '');
-      assert.match(
-        locator,
-        /^[0-9a-f]{40}:work\/archive\//,
-        `${file}: ${locator}`,
-      );
-      assert.equal(
-        spawnSync('git', ['cat-file', '-e', locator], { cwd: root }).status,
-        0,
-        `${file}: ${locator}`,
-      );
-    }
-  });
-});
-
-describe('invariants', () => {
-  test('WK-7 no archived item closed more than two days ago remains in the tree', () => {
-    const today = localToday();
-    const overdue = archivedItems(root)
-      .filter(
-        ({ leaf }) =>
-          archiveLeaf.test(leaf) && daysBefore(leaf.slice(0, 10), today) > 2,
-      )
-      .map(({ month, area, leaf }) => `work/archive/${month}/${area}/${leaf}`);
-    assert.deepEqual(
-      overdue,
-      [],
-      'run `pnpm work:prune` and commit the result',
-    );
   });
 });
 

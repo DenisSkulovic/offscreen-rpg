@@ -31,7 +31,7 @@
       "outputs": [],
       "inputs": ["$TURBO_DEFAULT$", "!*.md"]
     },
-    "test": {
+    "test:unit": {
       "dependsOn": ["build"],
       "outputs": [
         "coverage/coverage-summary.json",
@@ -41,15 +41,31 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/content/**",
         "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql",
+        "$TURBO_ROOT$/infra/development/scripted-route.json",
         "!*.md"
       ]
     },
-    "test:local": {
-      "dependsOn": ["build", "test"],
-      "outputs": [],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/content/**", "!*.md"]
+    "test:integration": {
+      "dependsOn": ["build"],
+      "cache": false,
+      "passThroughEnv": [
+        "DB_TEST_ADMIN_URL",
+        "CACHE_TEST_ADMIN_URL",
+        "OBJECT_STORAGE_TEST_ENDPOINT",
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_REGION",
+        "TEMPORAL_CLI",
+        "DS_VISUAL",
+        "PLAYWRIGHT_BROWSERS_PATH"
+      ]
     },
-    "@offscreen/model-execution#test": {
+    "test:e2e": {
+      "dependsOn": ["build"],
+      "cache": false,
+      "passThroughEnv": ["*"]
+    },
+    "@offscreen/model-execution#test:unit": {
       "dependsOn": ["build"],
       "outputs": [
         "coverage/coverage-summary.json",
@@ -117,7 +133,23 @@
       "outputs": [".next/types/**", "next-env.d.ts"],
       "inputs": ["$TURBO_DEFAULT$", "!*.md"]
     },
-    "@offscreen/web#test": {
+    "@offscreen/web#test:unit": {
+      "dependsOn": ["^build"],
+      "outputs": [
+        "coverage/coverage-summary.json",
+        "coverage/coverage-final.json"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/content/**",
+        "$TURBO_ROOT$/apps/api/src/**",
+        "$TURBO_ROOT$/packages/platform/authn/src/**",
+        "$TURBO_ROOT$/packages/foundation/temporal-payloads/test/integration/fixtures/harness.ts",
+        "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql",
+        "!*.md"
+      ]
+    },
+    "@offscreen/authn-web#test:unit": {
       "dependsOn": ["^build"],
       "outputs": [
         "coverage/coverage-summary.json",
@@ -130,33 +162,7 @@
         "!*.md"
       ]
     },
-    "@offscreen/authn-web#test": {
-      "dependsOn": ["^build"],
-      "outputs": [
-        "coverage/coverage-summary.json",
-        "coverage/coverage-final.json"
-      ],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/content/**",
-        "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql",
-        "!*.md"
-      ]
-    },
-    "@offscreen/design-system#test": {
-      "dependsOn": ["^build"],
-      "outputs": [
-        "coverage/coverage-summary.json",
-        "coverage/coverage-final.json"
-      ],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/content/**",
-        "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql",
-        "!*.md"
-      ]
-    },
-    "@offscreen/api-integration#test": {
+    "@offscreen/design-system#test:unit": {
       "dependsOn": ["^build"],
       "outputs": [
         "coverage/coverage-summary.json",

@@ -7,10 +7,9 @@
     "serve": "bash ../../scripts/dev.sh web",
     "build": "next build",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "vitest run --coverage.enabled --coverage.reporter=json-summary --coverage.reporter=json",
-    "test:watch": "vitest",
-    "test:e2e": "node --test e2e/support/harness.unit.mjs && playwright test",
-    "test:server": "turbo run build --filter=@offscreen/web --output-logs=errors-only && playwright test -c test/server/playwright.config.ts",
+    "test:unit": "node node_modules/@offscreen/config/bin/unit-test.mjs e2e/support/*.test.mjs && vitest run --coverage.enabled --coverage.reporter=json-summary --coverage.reporter=json",
+    "test:integration": "node --test e2e/support/*.integration.mjs && playwright test -c test/server/playwright.config.ts",
+    "test:e2e": "playwright test",
     "lint": "eslint . --max-warnings 0",
     "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.mjs"
   },

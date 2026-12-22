@@ -5,7 +5,7 @@
 // admission step taking `at`, see fixtures/provisional.ts), the scoped limit shapes and the usage_limit_window and
 // usage_operation_window tables are PROVISIONAL; construction adjusts names and shapes and keeps
 // the asserted outcomes. Every case is written against the admission time, never the wall clock.
-// Needs USAGE_TEST_ADMIN_URL (a disposable PostgreSQL only).
+// Needs DB_TEST_ADMIN_URL (a disposable PostgreSQL only).
 import assert from 'node:assert/strict';
 import { after, afterEach, before, test } from 'node:test';
 import { Client } from 'pg';
@@ -183,9 +183,7 @@ test('USG-5 a lifetime window never resets and an elapsed window lasts whole min
 
 test('USG-63 the admission time is read after the lock is held: an opening that waited for the lock is recorded no earlier than the release of the lock', async () => {
   const { accountId } = await fundedAccount(t);
-  const url = new URL(
-    must(process.env.USAGE_TEST_ADMIN_URL, 'USAGE_TEST_ADMIN_URL'),
-  );
+  const url = new URL(must(process.env.DB_TEST_ADMIN_URL, 'DB_TEST_ADMIN_URL'));
   url.pathname = `/${must(t.admin.database, 'database name')}`;
   const blocker = new Client({ connectionString: url.toString() });
   await blocker.connect();

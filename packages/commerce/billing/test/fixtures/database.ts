@@ -1,4 +1,4 @@
-// Runs against ONE disposable PostgreSQL: the superuser URL in BILLING_TEST_ADMIN_URL when it is
+// Runs against ONE disposable PostgreSQL: the superuser URL in DB_TEST_ADMIN_URL when it is
 // set, otherwise a throwaway container that Testcontainers starts and removes (needs Docker).
 // Creates one fresh database with the real migration history and removes it, and any role it
 // created, after.
@@ -25,7 +25,7 @@ export interface TestDatabase {
 /** The same major version as development and release. */
 const POSTGRES_IMAGE = 'postgres:18.7';
 
-let adminBase = process.env.BILLING_TEST_ADMIN_URL;
+let adminBase = process.env.DB_TEST_ADMIN_URL;
 
 /** Starts the throwaway server unless one was given; returns how to stop what was started. */
 async function ensureServer(): Promise<() => Promise<void>> {
