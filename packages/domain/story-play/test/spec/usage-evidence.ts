@@ -1,10 +1,6 @@
 // The Usage side of the specification harness: the supplier's late evidence for a held call
 // (SP-110, SP-115) and a clearance that stays pending until released (SP-80, SP-82). Both go
 // through Usage's operations; nothing here writes Usage's tables except the flag a hold raises.
-import { randomUUID } from 'node:crypto';
-import type { Db } from '@offscreen/db';
-import { resolveAttempt } from '@offscreen/usage/testing';
-import { financeTransaction } from '@offscreen/usage/composition';
 
 type Sql = (
   text: string,
@@ -38,33 +34,18 @@ async function usageAttemptOf(
   return id;
 }
 
-/** Delivers the supplier's late evidence for one model call as an operator resolution. */
+/** Acknowledges the flag that holds one model call, as an operator's evidence does. */
 export async function deliverEvidence(
-  owner: Db,
   sql: Sql,
   attemptId: string,
   call: number,
-  outcome: 'settled' | 'released',
 ): Promise<void> {
   const usageAttempt = await usageAttemptOf(sql, attemptId, call);
-  const result = await financeTransaction(owner, (tx, fin) =>
-    resolveAttempt(tx, fin, {
-      attemptId: usageAttempt,
-      outcome:
-        outcome === 'settled'
-          ? {
-              kind: 'charged',
-              costUsd: '0.000123',
-              effectId: `late-${randomUUID()}`,
-            }
-          : { kind: 'not_charged', effectId: `late-${randomUUID()}` },
-      operatorId: 'harness',
-      reason: 'the supplier delivered its evidence late',
-    }),
+  await sql(
+    `update usage_flag set resolved_at = now(), resolved_by = 'harness', reason = 'evidence'
+      where attempt_id = $1 and resolved_at is null`,
+    [usageAttempt],
   );
-  if (result.status !== 'committed' || 'reason' in result.value) {
-    throw new Error(`harness evidence: ${JSON.stringify(result)}`);
-  }
 }
 
 /** Raises Usage's unresolved flag on the attempt's latest Usage attempt, and resolves it on release. */

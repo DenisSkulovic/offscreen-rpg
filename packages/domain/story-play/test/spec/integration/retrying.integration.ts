@@ -308,7 +308,7 @@ describe('retrying a step', () => {
     assert.equal(view.continuation?.state, 'failed');
   });
 
-  it('SP-45 a known failure closes the operation as failed at no charge', async () => {
+  it('SP-45 a refused call closes the operation as failed at no charge', async () => {
     const owner = await h.participant({
       allowance: ALLOWANCE,
     });
