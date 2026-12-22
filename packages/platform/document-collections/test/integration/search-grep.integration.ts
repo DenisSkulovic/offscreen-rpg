@@ -641,7 +641,11 @@ test('property: PostgreSQL narrowing never misses a JavaScript match over the ac
     const predicates = [...patterns].flatMap((pattern) => {
       try {
         const predicate = toCandidateSql(pattern, caseSensitive);
-        return isPgNarrowable(pattern, caseSensitive) ? [predicate] : [];
+        // What JavaScript matches comes from the pattern itself, not from the code under test.
+        const regex = new RegExp(pattern, caseSensitive ? 'g' : 'gi');
+        return isPgNarrowable(pattern, caseSensitive)
+          ? [{ source: predicate.source, regex }]
+          : [];
       } catch (error) {
         assert.ok(error instanceof UnsupportedGrepPatternError, pattern);
         return [];

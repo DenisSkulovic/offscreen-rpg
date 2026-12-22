@@ -129,13 +129,14 @@ const members = async (collectionId: string) =>
 
 test('DC-1 DC-30 creation makes a private collection at genesis edition 0 with the actor as only Owner; a repeat replays, a different title conflicts', async () => {
   const operationId = op();
+  const title = '😀'.repeat(200); // the longest one, in characters (DC-86)
   const first = await createCollection(db, alice, {
     operationId,
-    title: 'One',
+    title,
   });
   const again = await createCollection(db, alice, {
     operationId,
-    title: 'One',
+    title,
   });
   assert.ok(first.kind === 'created' && again.kind === 'created');
   assert.equal(again.collectionId, first.collectionId);
@@ -148,7 +149,7 @@ test('DC-1 DC-30 creation makes a private collection at genesis edition 0 with t
   );
   const head = await getCurrentEdition(db, alice, first.collectionId);
   assert.ok(head.kind === 'ok');
-  assert.deepEqual([head.edition, head.title], [0, 'One']);
+  assert.deepEqual([head.edition, head.title], [0, title]);
   assert.deepEqual(await members(first.collectionId), [['alice', 'owner']]);
   assert.deepEqual(
     await getCurrentEdition(db, mallory, first.collectionId),

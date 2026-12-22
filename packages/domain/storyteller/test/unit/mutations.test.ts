@@ -142,8 +142,7 @@ test('the last owner is neither demoted nor removed; with another owner both app
         ? []
         : [
             {
-              statement:
-                /^(insert into|delete from) "storyteller_profile_member"/,
+              statement: `${action === 'set-member' ? 'insert into' : 'delete from'} "storyteller_profile_member"`,
               values: [profileId, 'alice'],
             },
             {
