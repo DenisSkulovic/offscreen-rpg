@@ -225,3 +225,30 @@ test('DEV-16 DEV-17 without a call log a restarted writer does not repeat the op
   );
   assert.notEqual(revised.input.content, before.input.content);
 });
+
+test('DEV-16: the reply omits its cost when told to', async () => {
+  const usageOf = async () => {
+    const reply = script(
+      new TextEncoder().encode(
+        JSON.stringify({
+          messages: [],
+          tools: [{ function: { name: 'submit' } }],
+        }),
+      ),
+    );
+    const frames = (await reply.text()).split('\n\n');
+    const data = frames.filter((frame) => frame.includes('"usage"'));
+    return JSON.parse(data[0].slice('data: '.length)).usage;
+  };
+  process.env.OFFSCREEN_E2E_MODEL_NO_COST = '1';
+  try {
+    assert.deepEqual(await usageOf(), {
+      prompt_tokens: 4,
+      completion_tokens: 3,
+      total_tokens: 7,
+    });
+  } finally {
+    delete process.env.OFFSCREEN_E2E_MODEL_NO_COST;
+  }
+  assert.equal((await usageOf()).cost, 0.000001);
+});
