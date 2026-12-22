@@ -112,7 +112,8 @@ export async function nextInputProblems(
   if (context.ok || context.code !== 'text-too-large') {
     return [];
   }
-  const size = Buffer.byteLength(userInput, 'utf8');
+  // Agents' rule counts the mission with the input.
+  const size = Buffer.byteLength(STEP_MISSION) + Buffer.byteLength(userInput);
   return [
     `${proposal.atHand.length === 0 ? 'passage' : 'atHand'}: the next step would be given ${String(size)} bytes (the premise, this passage and the documents at hand) and can take ${String(CONTEXT_CAPS.missionInputBytes)}; keep fewer or shorter documents at hand, or shorten the passage`,
   ];
