@@ -5,7 +5,7 @@
 **Blocked:** no
 **Parent:** none
 **Target branch:** `main`
-**Branch:** `change/COST-01-settle-at-once`
+**Branch:** one for each step. Step 1's landed on `main` at `64637c9c3`; step 2's is cut from `main` when that step starts.
 **Selected by:** owner, 2026-12-22
 
 ## Outcome
@@ -173,7 +173,7 @@ Usage, Models, model-execution, Story Play, API, web, worker, the migration hist
 
 ## Progress
 
-Step 1 is built. A model call settles at once on every path (send, replay, recovery, erasure), from the supplier's stated cost or an estimate; no step reads the provider's record; a complete reply is accepted whatever it states of its cost; the span states the cost evidence; the scripted writer can omit a cost.
+Step 1 is on `main`. A model call settles at once on every path (send, replay, recovery, erasure), from the supplier's stated cost or an estimate; no step reads the provider's record; a complete reply is accepted whatever it states of its cost; the span states the cost evidence; the scripted writer can omit a cost.
 
 Step 2 is built except for the operator's figure of what may still change: Usage keeps and applies corrections, and Story Play's recovery pass reads each due record once and corrects, postpones or ends it. The command that settled a held generation by hand is gone.
 
