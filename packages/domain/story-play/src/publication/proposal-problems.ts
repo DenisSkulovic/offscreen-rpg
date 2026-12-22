@@ -205,7 +205,7 @@ export async function libraryProblems(
       ...(await publishedAgain(
         { live, textOf: documentText(tx, { collectionId: library, edition }) },
         proposal,
-        files,
+        texts,
       )),
     ];
     const next = await nextInputProblems(

@@ -23,7 +23,7 @@ const check = (file: string, path: string, remove: string[] = []) =>
       remove,
       atHand: [],
     },
-    files,
+    { passage: 'Fog.', files },
   );
 
 it('SP-62: a missing file is named, with the Library document that has its path', async () => {
@@ -63,7 +63,34 @@ it('SP-62: a changed text, a moved and a rolled over document are published', as
       remove: [],
       atHand: [],
     },
-    files,
+    { passage: 'Fog.', files },
   );
   assert.deepEqual(rollover, []);
+});
+
+it('SP-62: the passage is not published as a Library document', async () => {
+  const problems = await publishedAgain(
+    library,
+    {
+      passage: { file: 'passage.md' },
+      options: [],
+      publish: [
+        { file: 'passage.md', path: 'world/passage.md', spoiler: false },
+        { file: 'copy.md', path: 'world/copy.md', spoiler: false },
+      ],
+      remove: [],
+      atHand: [],
+    },
+    {
+      passage: 'The tide turns.',
+      files: new Map([
+        ['passage.md', 'The tide turns.'],
+        ['copy.md', 'The tide turns.'],
+      ]),
+    },
+  );
+  assert.equal(problems.length, 2);
+  for (const problem of problems) {
+    assert.match(problem, /the passage is kept by itself and is not published/);
+  }
 });
