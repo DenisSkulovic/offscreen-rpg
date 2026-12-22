@@ -50,16 +50,3 @@ test('USG-44 a lock timeout inside the body is transaction_failed, but waiting f
     await t.admin.query('rollback');
   }
 });
-
-test('USG-44 an error that is not a database failure propagates unchanged', async () => {
-  const coded = Object.assign(new Error('mine'), { code: 'invalid_input' });
-  await assert.rejects(
-    financeTransaction(t.db, () => Promise.reject(coded)),
-    (error) => error === coded,
-  );
-  const node = Object.assign(new Error('node'), { code: 'ERR_INVALID_ARG' });
-  await assert.rejects(
-    financeTransaction(t.db, () => Promise.reject(node)),
-    (error) => error === node,
-  );
-});

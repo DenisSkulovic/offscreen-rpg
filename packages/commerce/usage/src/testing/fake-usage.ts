@@ -12,11 +12,11 @@ import {
 } from '../transaction.js';
 import {
   operationOf,
-  viewOf,
   type Ledger,
   type SeededOperation,
 } from './fake-ledger.js';
 import { fakeRules } from './fake-operations.js';
+import type { Rules } from './fake-rules.js';
 import {
   ToldAnswers,
   type Told,
@@ -69,46 +69,61 @@ async function resolve<K extends UsageCallName>(
   return typeof told === 'function' ? await told(input, own) : told;
 }
 
-/**
- * Usage in memory, for the unit tests of its consumers (USG-72). It keeps its accounts, operations
- * and attempts as the real one promises, over the case's own database: a transaction that fails or
- * is not committed there leaves nothing here either. It has no limits: tell `openOperation` to
- * refuse with one.
- */
-export function fakeUsage(options: FakeUsageOptions = {}): FakeUsage {
-  let ledger: Ledger = {
-    accounts: [...(options.accounts ?? [])],
-    operations: (options.operations ?? []).map(operationOf),
-    frozen: false,
-  };
-  const answers = new ToldAnswers();
-  // Inside a test this is that test's own hook; at the top of a file, the file's.
-  after(() => {
-    answers.verify();
-  });
-  const rules = fakeRules({
-    ledger: () => ledger,
-    now: options.now ?? (() => new Date(0)),
-    newId: options.newId ?? randomUUID,
-  });
+/** The ledger a case sees and changes; each transaction that does not commit restores it. */
+interface LedgerState {
+  current: Ledger;
+}
 
-  const asked = <K extends UsageCallName>(name: K, input: UsageInputs[K]) => {
-    options.onCall?.(name);
-    return answers.take(name, input);
+/** Usage's lock: one transaction after another, each leaving nothing unless it commits. */
+function transactionsOver(ledger: LedgerState) {
+  let last: Promise<unknown> = Promise.resolve();
+  return <T>(
+    db: Db,
+    body: (tx: Tx, fin: FinanceLock) => Promise<T>,
+  ): Promise<FinanceResult<T>> => {
+    const run = last.then(async () => {
+      const before = structuredClone(ledger.current);
+      let committed = false;
+      try {
+        const unlocked = () => Promise.resolve();
+        const result = await financeTransactionUnder(unlocked, db, body);
+        committed = result.status === 'committed';
+        return result;
+      } finally {
+        if (!committed) {
+          ledger.current = before;
+        }
+      }
+    });
+    last = run.catch(() => undefined);
+    return run;
   };
-  async function answered<K extends UsageCallName>(
+}
+
+type Asked = <K extends UsageCallName>(
+  name: K,
+  input: UsageInputs[K],
+) => Told<K> | undefined;
+
+/** Usage's operations: what the case told, else what the rules say of the ledger. */
+function operationsOver(
+  ledger: LedgerState,
+  rules: Rules,
+  asked: Asked,
+): UsageOperations {
+  const transaction = transactionsOver(ledger);
+  const answered = async <K extends UsageCallName>(
     name: K,
     input: UsageInputs[K],
     own: () => UsageAnswers[K],
-  ): Promise<UsageAnswers[K]> {
+  ): Promise<UsageAnswers[K]> => {
     const told = asked(name, input);
     return told === undefined ? own() : resolve(told, input, own);
-  }
+  };
   /** An operation that runs only inside its own transaction (USG-45). */
   const locked =
     <K extends Exclude<UsageCallName, 'financeTransaction' | 'readOperation'>>(
       name: K,
-      rule: (input: UsageInputs[K]) => UsageAnswers[K],
     ) =>
     async (
       tx: Tx,
@@ -116,67 +131,67 @@ export function fakeUsage(options: FakeUsageOptions = {}): FakeUsage {
       input: UsageInputs[K],
     ): Promise<UsageAnswers[K]> => {
       assertActive(fin, tx);
-      return answered(name, input, () => rule(input));
+      return answered(name, input, () => rules[name](input));
     };
-
-  /** Usage's lock: one transaction after another. */
-  let last: Promise<unknown> = Promise.resolve();
-  async function transaction<T>(
-    db: Db,
-    body: (tx: Tx, fin: FinanceLock) => Promise<T>,
-  ): Promise<FinanceResult<T>> {
-    const before = structuredClone(ledger);
-    let committed = false;
-    try {
-      const result = await financeTransactionUnder(
-        () => Promise.resolve(),
-        db,
-        body,
-      );
-      committed = result.status === 'committed';
-      return result;
-    } finally {
-      if (!committed) {
-        ledger = before;
-      }
-    }
-  }
-
   return {
-    operations: {
-      financeTransaction: async (db, body) => {
-        const told = asked('financeTransaction', undefined);
-        if (told !== undefined) {
-          return resolve(told, undefined, () => denied('busy'));
-        }
-        const run = last.then(() => transaction(db, body));
-        last = run.catch(() => undefined);
-        return run;
-      },
-      lockPayer: locked('lockPayer', rules.lockPayer),
-      openOperation: locked('openOperation', rules.openOperation),
-      bindExecution: locked('bindExecution', rules.bindExecution),
-      closeOperation: locked('closeOperation', rules.closeOperation),
-      deliverability: locked('deliverability', rules.deliverability),
-      attemptClearance: locked('attemptClearance', rules.attemptClearance),
-      reserveAttempt: locked('reserveAttempt', rules.reserveAttempt),
-      authorizeAttempt: locked('authorizeAttempt', rules.authorizeAttempt),
-      releaseAttempt: locked('releaseAttempt', rules.releaseAttempt),
-      settleAttempt: locked('settleAttempt', rules.settleAttempt),
-      readOperation: (_db: Executor, by) =>
-        answered('readOperation', by, () => rules.readOperation(by)),
+    financeTransaction: async (db, body) => {
+      const told = asked('financeTransaction', undefined);
+      return told === undefined
+        ? transaction(db, body)
+        : resolve(told, undefined, () => denied('busy'));
     },
+    lockPayer: locked('lockPayer'),
+    openOperation: locked('openOperation'),
+    bindExecution: locked('bindExecution'),
+    closeOperation: locked('closeOperation'),
+    deliverability: locked('deliverability'),
+    attemptClearance: locked('attemptClearance'),
+    reserveAttempt: locked('reserveAttempt'),
+    authorizeAttempt: locked('authorizeAttempt'),
+    releaseAttempt: locked('releaseAttempt'),
+    settleAttempt: locked('settleAttempt'),
+    readOperation: (_db: Executor, by) =>
+      answered('readOperation', by, () => rules.readOperation(by)),
+  };
+}
+
+/**
+ * Usage in memory, for the unit tests of its consumers (USG-72). It keeps its accounts, operations
+ * and attempts as the real one promises, over the case's own database: a transaction that fails or
+ * is not committed there leaves nothing here either. It has no limits: tell `openOperation` to
+ * refuse with one.
+ */
+export function fakeUsage(options: FakeUsageOptions = {}): FakeUsage {
+  const ledger: LedgerState = {
+    current: {
+      accounts: [...(options.accounts ?? [])],
+      operations: (options.operations ?? []).map(operationOf),
+      frozen: false,
+    },
+  };
+  const answers = new ToldAnswers();
+  // Inside a test this is that test's own hook; at the top of a file, the file's.
+  after(() => {
+    answers.verify();
+  });
+  const rules = fakeRules({
+    ledger: () => ledger.current,
+    now: options.now ?? (() => new Date(0)),
+    newId: options.newId ?? randomUUID,
+  });
+  return {
+    operations: operationsOver(ledger, rules, (name, input) => {
+      options.onCall?.(name);
+      return answers.take(name, input);
+    }),
     answer: (name, told, times) => {
       answers.tell(name, told, times);
     },
     setFrozen: (frozen) => {
-      ledger.frozen = frozen;
+      ledger.current.frozen = frozen;
     },
     calls: answers.calls,
     inputsOf: (name) => answers.inputsOf(name),
-    operation: (id) => {
-      const op = ledger.operations.find((held) => held.operationId === id);
-      return op && viewOf(op);
-    },
+    operation: (operationId) => rules.readOperation({ operationId }),
   };
 }

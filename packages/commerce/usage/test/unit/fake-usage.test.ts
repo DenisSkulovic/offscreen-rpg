@@ -147,3 +147,34 @@ it('USG-20 USG-72 a deadline passes only by the clock a case gives', async () =>
     );
   }
 });
+
+it('USG-35 USG-72 seeded attempts of one route share its allocation, so their cost counts once', async () => {
+  const settled = (attemptId: string, item: string) => ({
+    attemptId,
+    attemptKey: attemptId,
+    item,
+    state: 'settled' as const,
+    amountMicrousd: 200n,
+    costUsd: '0.0001',
+  });
+  const { operations } = fakeUsage({
+    operations: [
+      {
+        operationId: OPERATION,
+        attempts: [settled('a', 'x'), settled('b', 'x'), settled('c', 'y')],
+      },
+    ],
+  });
+  const view = await operations.readOperation(db, { operationId: OPERATION });
+  assert.deepEqual(
+    view?.allocations.map((a) => [a.item, a.capMicrousd, a.settledMicrousd]),
+    [
+      ['x', 400n, 200n],
+      ['y', 200n, 100n],
+    ],
+  );
+  assert.deepEqual(
+    [view.settledMicrousd, view.settledUsd, view.capMicrousd],
+    [300n, '0.0003', 600n],
+  );
+});

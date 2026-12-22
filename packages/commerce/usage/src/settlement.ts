@@ -2,27 +2,22 @@ import { and, eq, ne, sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import { usageAttempt, usageFlag } from './db/tables/index.js';
 import {
-  costOf,
+  decideSettlement,
+  type SettlementDecision,
+} from './decisions/settlement.js';
+import {
   openFlags,
   raiseFlag,
   recordReport,
   type Flag,
-  type KnownOutcome,
   type Report,
 } from './settlement-record.js';
 import {
   resolveInput,
   settleInput,
-  type Outcome,
   type ResolveInput,
   type SettleInput,
 } from './inputs.js';
-import {
-  canonicalDecimal,
-  MAX_BIGINT,
-  microusdCeil,
-  parseDecimal,
-} from './money.js';
 import {
   lockAllocation,
   lockAttempt,
@@ -57,59 +52,6 @@ const answer = async (
   flags: await openFlags(tx, attemptId),
 });
 
-const basisOf = (outcome: KnownOutcome) => outcome.basis ?? 'reported';
-
-/** USG-68: only an estimate that the provider can be asked about is read again. */
-const reconcileAfter = (basis: string, effectId: string | null) =>
-  basis === 'estimated' && effectId !== null ? sql`now()` : null;
-
-/** USG-27: the only thing a later result changes: it adds the identity an estimated attempt lacks. */
-async function addIdentity(
-  tx: Tx,
-  attempt: AttemptRow,
-  effectId: string | null,
-): Promise<void> {
-  if (
-    effectId === null ||
-    attempt.effectId !== null ||
-    attempt.costBasis !== 'estimated' ||
-    (await effectClaimed(tx, attempt, effectId))
-  ) {
-    return;
-  }
-  await tx
-    .update(usageAttempt)
-    .set({ effectId, reconcileAfter: sql`now()` })
-    .where(eq(usageAttempt.id, attempt.id));
-}
-
-/** USG-27: a report about an attempt that is already settled changes no cost. */
-async function reportOnSettled(
-  tx: Tx,
-  attempt: AttemptRow,
-  report: Report,
-): Promise<Settled> {
-  const { outcome } = report;
-  if (outcome.kind === 'unknown') {
-    return answer(tx, attempt.id, 'settled');
-  }
-  await addIdentity(tx, attempt, outcome.effectId);
-  if (basisOf(outcome) === 'reported') {
-    const same =
-      outcome.effectId === attempt.effectId &&
-      attempt.costUsd !== null &&
-      costOf(outcome) === canonicalDecimal(parseDecimal(attempt.costUsd));
-    if (!same) {
-      await recordReport(tx, attempt.id, report);
-      // A reported cost against an estimate is kept, not yet applied.
-      if (attempt.costBasis === 'reported') {
-        await raiseFlag(tx, attempt.id, 'amount_conflict');
-      }
-    }
-  }
-  return answer(tx, attempt.id, 'settled');
-}
-
 /** USG-26: whether another attempt of the same provider already holds this effect identity. */
 async function effectClaimed(
   tx: Tx,
@@ -129,13 +71,40 @@ async function effectClaimed(
   return claimed !== undefined;
 }
 
-/** USG-24: an unknown outcome keeps the whole reservation held and flags it. */
-async function holdUnknown(
+type Decided<K extends SettlementDecision['kind']> = Extract<
+  SettlementDecision,
+  { kind: K }
+>;
+
+/** USG-27: a report about a settled attempt adds an identity or a record, never a cost. */
+async function writeKept(
   tx: Tx,
   attempt: AttemptRow,
+  decided: Decided<'kept'>,
   report: Report,
 ): Promise<Settled> {
-  const effectId = report.outcome.effectId ?? null;
+  if (decided.learnedEffectId !== null) {
+    await tx
+      .update(usageAttempt)
+      .set({ effectId: decided.learnedEffectId, reconcileAfter: sql`now()` })
+      .where(eq(usageAttempt.id, attempt.id));
+  }
+  if (decided.recordReport) {
+    await recordReport(tx, attempt.id, report);
+  }
+  if (decided.amountConflict) {
+    await raiseFlag(tx, attempt.id, 'amount_conflict');
+  }
+  return answer(tx, attempt.id, 'settled');
+}
+
+/** USG-24: an unknown outcome keeps the whole reservation held and flags it. */
+async function writeHeld(
+  tx: Tx,
+  attempt: AttemptRow,
+  { effectId }: Decided<'held'>,
+  report: Report,
+): Promise<Settled> {
   // A held attempt keeps the identity it last reported, so its charge can be found.
   if (effectId !== null) {
     await tx
@@ -149,23 +118,13 @@ async function holdUnknown(
 }
 
 /** USG-22, USG-23, USG-25: books the exact cost and returns the rest of the reservation. */
-async function book(
+async function writeBooked(
   tx: Tx,
   attempt: AttemptRow,
-  outcome: KnownOutcome,
+  decided: Decided<'booked'>,
   report: Report,
-): Promise<Settled | Refusal> {
-  const costUsd = costOf(outcome);
-  const costMicrousd = microusdCeil(parseDecimal(costUsd));
-  if (costMicrousd > MAX_BIGINT) {
-    return denied('invalid_input');
-  }
-  // A settlement that names no identity keeps the one already reported, unless it was
-  // contradicted (USG-22).
-  const effectId =
-    'contradictoryEffect' in outcome
-      ? null
-      : (outcome.effectId ?? attempt.effectId);
+): Promise<Settled> {
+  const { effectId, costUsd, costMicrousd, costBasis } = decided;
   const op = await lockOperation(tx, attempt.operationId);
   if (op === undefined) {
     throw new Error('an attempt without its operation');
@@ -177,9 +136,9 @@ async function book(
       effectId,
       costUsd,
       costMicrousd,
-      measurements: outcome.measurements ?? null,
-      costBasis: basisOf(outcome),
-      reconcileAfter: reconcileAfter(basisOf(outcome), effectId),
+      measurements: decided.outcome.measurements ?? null,
+      costBasis,
+      reconcileAfter: decided.readAgain ? sql`now()` : null,
       endedAt: sql`now()`,
     })
     .where(eq(usageAttempt.id, attempt.id));
@@ -206,23 +165,10 @@ async function book(
         sql`${usageFlag.resolvedAt} is null`,
       ),
     );
-  if (costMicrousd > attempt.amountMicrousd) {
+  if (decided.overrun) {
     await raiseFlag(tx, attempt.id, 'overrun');
   }
   return answer(tx, attempt.id, 'settled');
-}
-
-/** USG-23, USG-28: why this report cannot settle the attempt, if it cannot. */
-function settleRefusal(
-  attempt: AttemptRow,
-  outcome: Outcome,
-): 'not_authorized' | 'evidence_required' | undefined {
-  if (attempt.state !== 'authorized' && attempt.state !== 'settled') {
-    return 'not_authorized';
-  }
-  return outcome.kind === 'not_charged' && outcome.effectId === null
-    ? 'evidence_required'
-    : undefined;
 }
 
 /** One report about an attempt's outcome, by the runtime or an operator. */
@@ -236,22 +182,28 @@ async function settle(
   if (attempt === undefined) {
     return denied('attempt_missing');
   }
-  const refusal = settleRefusal(attempt, outcome);
-  if (refusal !== undefined) {
-    return denied(refusal);
-  }
-  if (attempt.state === 'settled') {
-    return reportOnSettled(tx, attempt, report);
-  }
   const effectId = outcome.effectId ?? null;
-  // USG-26: an identity another attempt holds is never recorded twice.
-  const claimed =
-    effectId !== null && (await effectClaimed(tx, attempt, effectId));
-  const own = claimed ? { ...outcome, effectId: null } : outcome;
-  if (own.kind === 'unknown') {
-    return holdUnknown(tx, attempt, { ...report, outcome: own });
+  const decided = decideSettlement(
+    attempt,
+    outcome,
+    effectId !== null && (await effectClaimed(tx, attempt, effectId)),
+  );
+  switch (decided.kind) {
+    case 'refused':
+      return denied(decided.reason);
+    case 'kept':
+      return writeKept(tx, attempt, decided, report);
+    case 'held':
+      return writeHeld(tx, attempt, decided, {
+        ...report,
+        outcome: decided.outcome,
+      });
+    case 'booked':
+      return writeBooked(tx, attempt, decided, {
+        ...report,
+        outcome: decided.outcome,
+      });
   }
-  return book(tx, attempt, own, { ...report, outcome: own });
 }
 
 /** USG-22 to USG-29: the runtime's report of a provider call's outcome. */

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { eq, getTableColumns, sql } from 'drizzle-orm';
-import type { Executor, Tx } from '@offscreen/db';
+import type { Tx } from '@offscreen/db';
 import {
   activeLimits,
   clockTime,
@@ -9,28 +9,25 @@ import {
 } from './counting.js';
 import { usageAllocation, usageOperation } from './db/tables/index.js';
 import {
+  admissionRefusal,
+  applicableLimits,
+  replayedOpening,
+  windowsToJoin,
+  type Opening,
+} from './decisions/admission.js';
+import {
   headroomInput,
   openInput,
   type HeadroomInput,
-  type Mode,
   type OpenInput,
 } from './inputs.js';
-import {
-  moveMeters,
-  PLATFORM_TIME_ZONE,
-  positionOf,
-  scopeKeyOf,
-  scopesOf,
-  type Scope,
-} from './meters.js';
-import { payerRefusal } from './operations.js';
+import { moveMeters, PLATFORM_TIME_ZONE, positionOf } from './meters.js';
+import { readPayerRefusal } from './operations.js';
 import { recordWindows } from './windows.js';
 import {
   assertActive,
-  conflict,
   denied,
   type Conflict,
-  type DenyReason,
   type FinanceLock,
   type Refusal,
 } from './transaction.js';
@@ -42,68 +39,27 @@ import {
  * ordinary parameter and read no clock, so a test can place an admission anywhere in time.
  */
 
-type Fields = ReturnType<typeof openInput.parse>;
-type Allocations = Fields['allocations'];
-
-/** The money each scope would hold if every allocation were admitted. */
-function demandOf(
-  allocations: Allocations,
-): Map<string, { scope: Scope; amount: bigint }> {
-  const demand = new Map<string, { scope: Scope; amount: bigint }>();
-  for (const route of allocations) {
-    for (const scope of scopesOf(route)) {
-      const key = scopeKeyOf(scope);
-      demand.set(key, {
-        scope,
-        amount: (demand.get(key)?.amount ?? 0n) + route.maxMicrousd,
-      });
-    }
-  }
-  return demand;
-}
-
-/** USG-10: the account's lifetime limit of scope everything; without it there is nothing to spend. */
-const isAllowance = (limit: CountedLimit['limit']): boolean =>
-  limit.accountId !== null &&
-  limit.window === 'lifetime' &&
-  limit.source === null &&
-  limit.provider === null &&
-  limit.item === null;
-
-type Check =
-  | { readonly refusal: DenyReason }
-  | { readonly refusal?: undefined; readonly counted: CountedLimit[] };
-
-/**
- * USG-10, USG-12: the refusal an operation with these allocations would get at `at`, or the
- * counted limits it is admitted under. The account's limits are checked before the platform's.
- */
-async function check(
-  db: Executor,
-  open: { accountId: string; mode: Mode; allocations: Allocations },
+/** USG-10, USG-12: the counted limits the allocations are admitted under at `at`, or the refusal. */
+async function admit(
+  tx: Tx,
+  open: Pick<Opening, 'accountId' | 'mode' | 'allocations'>,
   at: string,
-): Promise<Check> {
+): Promise<{ counted: CountedLimit[] } | Refusal> {
   const { accountId, mode, allocations } = open;
-  const active = await activeLimits(db, mode, accountId);
-  if (!active.some(isAllowance)) {
-    return { refusal: 'account_limit_exceeded' };
-  }
-  const demand = demandOf(allocations);
+  const payer = await readPayerRefusal(tx, accountId);
+  const active = await activeLimits(tx, mode, accountId);
   const counted = await countLimits(
-    db,
+    tx,
     { mode, accountId, at },
-    active.filter((l) => demand.has(scopeKeyOf(l))),
+    applicableLimits(active, allocations),
   );
-  const over = (account: boolean) =>
-    counted.some(
-      (c) =>
-        (c.limit.accountId !== null) === account &&
-        c.remainingMicrousd < (demand.get(scopeKeyOf(c.limit))?.amount ?? 0n),
-    );
-  if (over(true)) {
-    return { refusal: 'account_limit_exceeded' };
-  }
-  return over(false) ? { refusal: 'platform_limit_exceeded' } : { counted };
+  const refusal = admissionRefusal({
+    payer,
+    activeLimits: active,
+    counted,
+    allocations,
+  });
+  return refusal === undefined ? { counted } : denied(refusal);
 }
 
 /** USG-12: whether an operation with these allocations would be admitted at `at`. Writes nothing. */
@@ -118,10 +74,8 @@ export async function checkHeadroomAt(
   if (!parsed.success) {
     return denied('invalid_input');
   }
-  const refusal =
-    (await payerRefusal(tx, parsed.data.accountId)) ??
-    (await check(tx, parsed.data, at)).refusal;
-  return refusal === undefined ? { status: 'ok' } : denied(refusal);
+  const admitted = await admit(tx, parsed.data, at);
+  return 'status' in admitted ? admitted : { status: 'ok' };
 }
 
 export async function checkHeadroom(
@@ -133,42 +87,30 @@ export async function checkHeadroom(
   return checkHeadroomAt(tx, fin, input, await clockTime(tx));
 }
 
-/** USG-11: whether a stored opening is the same request, its allocations compared as a set. */
-async function sameOpening(
-  tx: Tx,
-  existing: typeof usageOperation.$inferSelect & {
-    readonly sameDeadline: boolean;
-  },
-  open: Fields,
-): Promise<boolean> {
-  if (
-    existing.mode !== open.mode ||
-    existing.accountId !== open.accountId ||
-    existing.capMicrousd !== open.capMicrousd ||
-    existing.maxAttempts !== open.maxAttempts ||
-    !existing.sameDeadline ||
-    existing.actorId !== open.actorId ||
-    existing.purpose !== open.purpose ||
-    existing.storyId !== open.storyId
-  ) {
-    return false;
-  }
-  const stored = await tx
-    .select()
-    .from(usageAllocation)
-    .where(eq(usageAllocation.operationId, existing.id));
-  const key = (a: { source: string; provider: string; item: string }) =>
-    JSON.stringify([a.source, a.provider, a.item]);
-  const wanted = new Map(open.allocations.map((a) => [key(a), a.maxMicrousd]));
-  return (
-    stored.length === wanted.size &&
-    stored.every((a) => wanted.get(key(a)) === a.capMicrousd)
+/** USG-11: the answer the task key already has, if it was used. */
+async function replayOpening(tx: Tx, open: Opening, deadline: string) {
+  const [held] = await tx
+    .select({
+      ...getTableColumns(usageOperation),
+      sameDeadline: sql<boolean>`${usageOperation.deadline} = ${deadline}::timestamptz`,
+    })
+    .from(usageOperation)
+    .where(eq(usageOperation.taskKey, open.taskKey));
+  const allocations = held
+    ? await tx
+        .select()
+        .from(usageAllocation)
+        .where(eq(usageAllocation.operationId, held.id))
+    : [];
+  return replayedOpening(
+    held && { ...held, operationId: held.id, allocations },
+    open,
   );
 }
 
 async function insertOperation(
   tx: Tx,
-  open: Fields,
+  open: Opening,
   when: { readonly deadline: string; readonly at: string },
 ) {
   const { deadline, at } = when;
@@ -211,7 +153,7 @@ async function insertOperation(
 async function holdAllocations(
   tx: Tx,
   op: typeof usageOperation.$inferSelect,
-  allocations: Allocations,
+  allocations: Opening['allocations'],
 ): Promise<void> {
   for (const a of allocations) {
     await moveMeters(tx, {
@@ -248,28 +190,16 @@ export async function openOperationAt(
   }
   const open = parsed.data;
   const deadline = new Date(open.deadline).toISOString();
-  const [existing] = await tx
-    .select({
-      ...getTableColumns(usageOperation),
-      sameDeadline: sql<boolean>`${usageOperation.deadline} = ${deadline}::timestamptz`,
-    })
-    .from(usageOperation)
-    .where(eq(usageOperation.taskKey, open.taskKey));
-  if (existing !== undefined) {
-    return (await sameOpening(tx, existing, open))
-      ? { status: 'existing', operationId: existing.id }
-      : conflict;
+  const replay = await replayOpening(tx, open, deadline);
+  if (replay !== undefined) {
+    return replay;
   }
-  const refusal = await payerRefusal(tx, open.accountId);
-  if (refusal !== undefined) {
-    return denied(refusal);
-  }
-  const admitted = await check(tx, open, at);
-  if (admitted.refusal !== undefined) {
-    return denied(admitted.refusal);
+  const admitted = await admit(tx, open, at);
+  if ('status' in admitted) {
+    return admitted;
   }
   const op = await insertOperation(tx, open, { deadline, at });
-  await recordWindows(tx, op.id, at, admitted.counted);
+  await recordWindows(tx, op.id, windowsToJoin(admitted.counted, at));
   await holdAllocations(tx, op, open.allocations);
   return { status: 'opened', operationId: op.id };
 }

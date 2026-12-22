@@ -8,34 +8,36 @@ import {
   type DeliverabilityInput,
 } from './inputs.js';
 import {
+  decideAttemptClearance,
+  decideClearance,
+  decideDeliverability,
+  type AttemptClearance,
+  type OpenWork,
+  type OperationClearance,
+} from './decisions/clearance.js';
+import {
   assertActive,
   denied,
   type FinanceLock,
   type Refusal,
 } from './transaction.js';
 
-export type ClearanceBlock =
-  | 'operation_missing'
-  | 'operation_open'
-  | 'attempt_reserved'
-  | 'attempt_authorized'
-  | 'flag_unresolved';
+export type {
+  AttemptClearance,
+  ClearanceBlock,
+} from './decisions/clearance.js';
 
-type OperationClearance =
-  | { readonly status: 'clear' }
-  | { readonly status: 'blocked'; readonly reasons: readonly ClearanceBlock[] };
-
-/** The reasons that hold an operation's result back, in one read; null if it is missing. */
-async function readBlocks(
+/** What the operation still has open; undefined if it is missing. */
+async function openWorkOf(
   db: Executor,
   operationId: string,
-): Promise<{ closed: boolean; blocks: ClearanceBlock[] } | null> {
+): Promise<OpenWork | undefined> {
   const [op] = await db
     .select({ closedAt: usageOperation.closedAt })
     .from(usageOperation)
     .where(eq(usageOperation.id, operationId));
   if (op === undefined) {
-    return null;
+    return undefined;
   }
   const states = await db
     .selectDistinct({ state: usageAttempt.state })
@@ -52,32 +54,19 @@ async function readBlocks(
       ),
     )
     .limit(1);
-  const blocks: ClearanceBlock[] = [];
-  if (states.some(({ state }) => state === 'reserved')) {
-    blocks.push('attempt_reserved');
-  }
-  if (states.some(({ state }) => state === 'authorized')) {
-    blocks.push('attempt_authorized');
-  }
-  if (flag !== undefined) {
-    blocks.push('flag_unresolved');
-  }
-  return { closed: op.closedAt !== null, blocks };
+  return {
+    closed: op.closedAt !== null,
+    states: states.map(({ state }) => state),
+    flagged: flag !== undefined,
+  };
 }
-
-const answer = (reasons: ClearanceBlock[]): OperationClearance =>
-  reasons.length === 0 ? { status: 'clear' } : { status: 'blocked', reasons };
 
 /** USG-34: whether the operation's result may be delivered. */
 export async function clearance(
   db: Executor,
   operationId: string,
 ): Promise<OperationClearance> {
-  const read = await readBlocks(db, operationId);
-  if (read === null) {
-    return { status: 'blocked', reasons: ['operation_missing'] };
-  }
-  return answer(read.closed ? read.blocks : ['operation_open', ...read.blocks]);
+  return decideClearance(await openWorkOf(db, operationId));
 }
 
 /**
@@ -96,27 +85,8 @@ export async function deliverability(
   if (!parsed.success) {
     return denied('invalid_input');
   }
-  const read = await readBlocks(tx, parsed.data.operationId);
-  if (read === null) {
-    return { status: 'absent' };
-  }
-  return read.closed ? { status: 'closed' } : answer(read.blocks);
+  return decideDeliverability(await openWorkOf(tx, parsed.data.operationId));
 }
-
-export type AttemptClearance =
-  | { readonly status: 'absent' }
-  | {
-      readonly status: 'clear' | 'pending' | 'flagged';
-      readonly attemptId: string;
-      readonly state: typeof usageAttempt.$inferSelect.state;
-      /** What was reserved for the attempt. */
-      readonly amountMicrousd: bigint;
-      /** The settled cost and the provider's effect identity; null until settled. */
-      readonly settlement: {
-        readonly costMicrousd: bigint;
-        readonly effectId: string | null;
-      } | null;
-    };
 
 /**
  * USG-56: whether one exact physical attempt is settled with no open flag. It is not
@@ -135,7 +105,7 @@ export async function attemptClearance(
   const { operationId, attemptKey, binding } = parsed.data;
   const [attempt] = await tx
     .select({
-      id: usageAttempt.id,
+      attemptId: usageAttempt.id,
       state: usageAttempt.state,
       amountMicrousd: usageAttempt.amountMicrousd,
       costMicrousd: usageAttempt.costMicrousd,
@@ -150,30 +120,17 @@ export async function attemptClearance(
         eq(usageOperation.execution, binding),
       ),
     );
-  if (attempt === undefined) {
-    return { status: 'absent' };
-  }
-  const [flag] = await tx
-    .select({ kind: usageFlag.kind })
-    .from(usageFlag)
-    .where(
-      and(eq(usageFlag.attemptId, attempt.id), isNull(usageFlag.resolvedAt)),
-    )
-    .limit(1);
-  let status: 'clear' | 'pending' | 'flagged' = 'pending';
-  if (flag !== undefined) {
-    status = 'flagged';
-  } else if (attempt.state === 'settled') {
-    status = 'clear';
-  }
-  return {
-    status,
-    attemptId: attempt.id,
-    state: attempt.state,
-    amountMicrousd: attempt.amountMicrousd,
-    settlement:
-      attempt.costMicrousd === null
-        ? null
-        : { costMicrousd: attempt.costMicrousd, effectId: attempt.effectId },
-  };
+  const [flag] = attempt
+    ? await tx
+        .select({ kind: usageFlag.kind })
+        .from(usageFlag)
+        .where(
+          and(
+            eq(usageFlag.attemptId, attempt.attemptId),
+            isNull(usageFlag.resolvedAt),
+          ),
+        )
+        .limit(1)
+    : [];
+  return decideAttemptClearance(attempt, flag !== undefined);
 }

@@ -6,6 +6,11 @@ import {
   usageAttempt,
   usageOperation,
 } from './db/tables/index.js';
+import {
+  decideBinding,
+  decideClosing,
+  payerRefusal,
+} from './decisions/operations.js';
 import { isFrozen } from './freeze.js';
 import {
   bindInput,
@@ -21,7 +26,6 @@ import {
 } from './meters.js';
 import {
   assertActive,
-  conflict,
   denied,
   type DenyReason,
   type Conflict,
@@ -51,9 +55,9 @@ export async function lockAttempt(
   return attempt;
 }
 
-export const stateOf = (op: {
-  readonly closedAt: string | null;
-}): OperationState => ({ closed: op.closedAt !== null });
+const stateOf = (op: { readonly closedAt: string | null }): OperationState => ({
+  closed: op.closedAt !== null,
+});
 
 /** The operation's allocation of this route, locked, or undefined when the route was not admitted. */
 export async function lockAllocation(
@@ -127,7 +131,7 @@ export async function lockOperation(
 }
 
 /** Why the account cannot spend, or undefined when it can. */
-export async function payerRefusal(
+export async function readPayerRefusal(
   tx: Tx,
   accountId: string,
 ): Promise<DenyReason | undefined> {
@@ -135,10 +139,10 @@ export async function payerRefusal(
     .select({ id: usageAccount.id })
     .from(usageAccount)
     .where(eq(usageAccount.id, accountId));
-  if (account === undefined) {
-    return 'payer_missing';
-  }
-  return (await isFrozen(tx, accountId)) ? 'frozen' : undefined;
+  return payerRefusal({
+    exists: account !== undefined,
+    frozen: await isFrozen(tx, accountId),
+  });
 }
 
 /** USG-14: binds an open operation to one execution, once. */
@@ -153,21 +157,17 @@ export async function bindExecution(
     return denied('invalid_input');
   }
   const { operationId, execution } = parsed.data;
-  const op = await lockOperation(tx, operationId);
-  if (op === undefined) {
-    return denied('operation_missing');
+  const decided = decideBinding(
+    await lockOperation(tx, operationId),
+    execution,
+  );
+  if (decided.write) {
+    await tx
+      .update(usageOperation)
+      .set({ execution })
+      .where(eq(usageOperation.id, operationId));
   }
-  if (op.execution !== null) {
-    return op.execution === execution ? { status: 'bound' } : conflict;
-  }
-  if (op.closedAt !== null) {
-    return denied('operation_closed');
-  }
-  await tx
-    .update(usageOperation)
-    .set({ execution })
-    .where(eq(usageOperation.id, operationId));
-  return { status: 'bound' };
+  return decided.answer;
 }
 
 /** Releases every reserved attempt of the operation and returns what each one held. */
@@ -236,15 +236,12 @@ export async function closeOperation(
     return denied('invalid_input');
   }
   const { operationId, execution, outcome } = parsed.data;
-  const op = await lockOperation(tx, operationId);
-  if (op === undefined) {
-    return denied('operation_missing');
-  }
-  if (op.execution !== execution) {
-    return denied('execution_mismatch');
-  }
-  if (op.closedAt !== null) {
-    return op.outcome === outcome ? { status: 'closed' } : conflict;
+  const decided = decideClosing(await lockOperation(tx, operationId), {
+    execution,
+    outcome,
+  });
+  if (!decided.write) {
+    return decided.answer;
   }
   const released = await releaseReserved(tx, operationId);
   const allocations = await tx
@@ -265,9 +262,9 @@ export async function closeOperation(
     await moveMeters(tx, {
       op: closed,
       route: before,
-      before: positionOf(stateOf(op), before),
+      before: positionOf({ closed: false }, before),
       after: positionOf(stateOf(closed), after),
     });
   }
-  return { status: 'closed' };
+  return decided.answer;
 }

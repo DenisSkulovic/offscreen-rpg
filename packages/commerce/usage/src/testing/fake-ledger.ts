@@ -1,29 +1,31 @@
 import { randomUUID } from 'node:crypto';
 import type { Mode } from '../inputs.js';
-import { positionOf } from '../meters.js';
+import type { Route } from '../meters.js';
 import {
   canonicalDecimal,
   microusdCeil,
   parseDecimal,
   type Decimal,
 } from '../money.js';
-import type { AttemptView, OperationView } from '../reads.js';
+import {
+  inRouteOrder,
+  totalsOf,
+  type AttemptView,
+  type OperationView,
+} from '../reads.js';
 
 /* The accounts, operations and attempts the fake Usage holds in memory, and their public view. */
 
 type Writable<T> = { -readonly [K in keyof T]: T[K] };
 
 /** A route and the most that may be spent on it. */
-interface RouteCap {
-  readonly source: string;
-  readonly provider: string;
-  readonly item: string;
+interface RouteCap extends Route {
   readonly capMicrousd: bigint;
 }
 
 export type HeldAttempt = Writable<Omit<AttemptView, 'flags'>> & {
   flags: AttemptView['flags'][number][];
-  basis: 'reported' | 'estimated';
+  costBasis: 'reported' | 'estimated';
   /** Whether any outcome was reported for it (USG-21). */
   reported: boolean;
 };
@@ -46,7 +48,7 @@ export type HeldOperation = Writable<OperationFacts> & {
 
 /** An attempt a case starts with: what it does not say is an ordinary call's. */
 export type SeededAttempt = Pick<AttemptView, 'attemptId' | 'attemptKey'> &
-  Partial<AttemptView> & { readonly basis?: HeldAttempt['basis'] };
+  Partial<AttemptView> & { readonly basis?: HeldAttempt['costBasis'] };
 
 /** An operation a case starts with; without allocations it has those of its attempts. */
 export type SeededOperation = Pick<OperationView, 'operationId'> &
@@ -64,7 +66,10 @@ export interface Ledger {
 const OPENED = '2026-01-01T00:00:00.000Z';
 const FAR = '9999-12-31T00:00:00.000Z';
 
-export const attemptOf = (seed: SeededAttempt): HeldAttempt => {
+export const attemptOf = ({
+  basis: costBasis = 'reported',
+  ...seed
+}: SeededAttempt): HeldAttempt => {
   const costUsd = seed.costUsd ?? (seed.state === 'settled' ? '0' : null);
   return {
     source: 'source',
@@ -76,7 +81,7 @@ export const attemptOf = (seed: SeededAttempt): HeldAttempt => {
     effectId: null,
     measurements: null,
     settledBy: seed.state === 'settled' ? 'runtime' : null,
-    basis: 'reported',
+    costBasis,
     reported: seed.state === 'settled',
     ...seed,
     costUsd,
@@ -84,6 +89,21 @@ export const attemptOf = (seed: SeededAttempt): HeldAttempt => {
     flags: [...(seed.flags ?? [])],
   };
 };
+
+/** One allocation for each route of these attempts, of all they reserved. */
+function allocationsFor(attempts: readonly HeldAttempt[]): RouteCap[] {
+  const routes = attempts.filter(
+    (attempt, index) => attempts.findIndex(onRoute(attempt)) === index,
+  );
+  return routes.map((route) => ({
+    source: route.source,
+    provider: route.provider,
+    item: route.item,
+    capMicrousd: sum(
+      attempts.filter(onRoute(route)).map((a) => a.amountMicrousd),
+    ),
+  }));
+}
 
 export function operationOf(seed: SeededOperation): HeldOperation {
   const attempts = (seed.attempts ?? []).map(attemptOf);
@@ -102,20 +122,13 @@ export function operationOf(seed: SeededOperation): HeldOperation {
     outcome: null,
     ...seed,
     attempts,
-    allocations:
-      seed.allocations ??
-      attempts.map(({ source, provider, item, amountMicrousd }) => ({
-        source,
-        provider,
-        item,
-        capMicrousd: amountMicrousd,
-      })),
+    allocations: seed.allocations ?? allocationsFor(attempts),
   };
 }
 
 export const onRoute =
-  (route: Omit<RouteCap, 'capMicrousd'>) =>
-  (other: Omit<RouteCap, 'capMicrousd'>): boolean =>
+  (route: Route) =>
+  (other: Route): boolean =>
     route.source === other.source &&
     route.provider === other.provider &&
     route.item === other.item;
@@ -149,35 +162,19 @@ function totalUsd(costs: readonly string[]): string {
   );
 }
 
-const routeName = (a: RouteCap) =>
-  JSON.stringify([a.source, a.provider, a.item]);
-
 /** USG-35: the operation as `readOperation` shows it. */
 export function viewOf(op: HeldOperation): OperationView {
-  const allocations = op.allocations
-    .map((allocation) => spendingOf(op, allocation))
-    .sort((x, y) => routeName(x).localeCompare(routeName(y)));
-  const closed = op.closedAt !== null;
-  const total = (of: (a: (typeof allocations)[number]) => bigint) =>
-    sum(allocations.map(of));
-  const settledMicrousd = total((a) => a.settledMicrousd);
-  const reservedMicrousd = total((a) => a.reservedMicrousd);
+  const allocations = inRouteOrder(
+    op.allocations.map((allocation) => spendingOf(op, allocation)),
+  );
   return {
     ...op,
-    capMicrousd: total((a) => a.capMicrousd),
+    capMicrousd: sum(allocations.map((a) => a.capMicrousd)),
     settledUsd: totalUsd(op.attempts.flatMap((a) => a.costUsd ?? [])),
-    settledMicrousd,
-    reservedMicrousd,
-    unreservedMicrousd: closed
-      ? 0n
-      : total((a) => {
-          const left = a.capMicrousd - a.settledMicrousd - a.reservedMicrousd;
-          return left > 0n ? left : 0n;
-        }),
-    heldMicrousd: total((a) => positionOf({ closed }, a).held),
+    ...totalsOf(op.closedAt !== null, allocations),
     allocations,
     attempts: op.attempts.map(
-      ({ basis: _basis, reported: _reported, ...attempt }) => ({
+      ({ costBasis: _basis, reported: _reported, ...attempt }) => ({
         ...attempt,
         flags: [...attempt.flags],
       }),

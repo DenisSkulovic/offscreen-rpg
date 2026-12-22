@@ -36,14 +36,15 @@ Other consumers:
 | `src/meters.ts` | Meter movement: the one place meters, meter days and elapsed windows change (USG-38) |
 | `src/calendar.ts` | The platform's calendar periods (USG-5) and what a meter settled in them |
 | `src/limits.ts` | `setLimit` and `retireLimit`: versioned, recorded limit changes, retirement and reactivation, the active-limit bound |
-| `src/operations.ts` | Open, bind, close and clearance |
-| `src/limit-replay.ts`, `src/reservation-replay.ts` | Verification of a repeated limit change or reservation against the recorded one |
+| `src/operations.ts` | Bind and close; the row locks and allocation updates the other operations share |
+| `src/decisions/` | Usage's rules, each a function from what was read to a decision: admission, operations, attempts, settlement, clearance, limit and freeze changes. The real operations and the fake call the same ones |
+| `src/reservation-replay.ts` | Reads the recorded reservation a repeated call is compared with |
 | `src/attempts.ts` | Reserve (including `expect: 'existing'`, the replay-only verification of USG-57), authorize and release |
 | `src/clearance.ts` | `clearance` (USG-34), `deliverability` (USG-58) and `attemptClearance`, the one-attempt read of USG-56 |
 | `src/settlement.ts` | Settle, operator resolution and flag acknowledgement |
 | `src/settlement-record.ts` | Flags and the settlement record of an attempt's reported outcomes |
 | `src/composition/operations.ts` | `usageOf`: Usage's operations as one argument a consumer takes (USG-54) |
-| `src/testing.ts`, `src/testing/` | The `testing` entry (USG-60) and the fake Usage in memory (USG-72) |
+| `src/testing.ts`, `src/testing/` | The `testing` entry (USG-60) and the fake Usage in memory (USG-72): storage, told answers and transactions |
 | `src/reads.ts` | `readOperation` |
 | `src/account-usage.ts` | `readAccountUsage` (USG-36) and the paged `readAccountSpending` (USG-65) |
 | `src/money.ts` | Exact decimal and micro-USD arithmetic |

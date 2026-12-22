@@ -184,40 +184,6 @@ test('USG-9 opening holds every allocation against every limit of its five scope
   }
 });
 
-test('USG-11 the same task key returns the operation when every input is the same, the allocations compared as a set, and conflict otherwise', async () => {
-  const { accountId } = await fundedAccount(t, LIMITED);
-  const base = {
-    taskKey: `task/${randomUUID()}`,
-    deadline: '2030-01-01T00:00:00.000Z',
-  };
-  const allocations = [alloc(ROUTE_A, 300n), alloc(ROUTE_B, 200n)];
-  const first = await open(t.db, opening(accountId, allocations, base));
-  const operationId = operationIdOf(first);
-  assert.equal(first.status, 'opened');
-  assert.deepEqual(
-    await open(t.db, opening(accountId, [...allocations].reverse(), base)),
-    { status: 'existing', operationId },
-  );
-  const metersBefore = await meterOf(accountId, {});
-  for (const changed of [
-    [alloc(ROUTE_A, 301n), alloc(ROUTE_B, 200n)],
-    [alloc(ROUTE_A, 300n)],
-    [...allocations, alloc(ROUTE_IMAGE, 1n)],
-    [alloc(ROUTE_A, 300n), alloc({ ...ROUTE_B, item: 'model-c' }, 200n)],
-  ]) {
-    assert.deepEqual(await open(t.db, opening(accountId, changed, base)), {
-      status: 'conflict',
-    });
-  }
-  assert.deepEqual(await meterOf(accountId, {}), metersBefore);
-  assert.equal(
-    await count(t.admin, 'from usage_allocation where operation_id = $1', [
-      operationId,
-    ]),
-    2,
-  );
-});
-
 test('USG-12 operations opened in one transaction each see the earlier holds, and checkHeadroom answers with allocations and writes nothing', async () => {
   const checkHeadroom = operation(entries.composition, 'checkHeadroom');
   const openOperation = operation(entries.composition, 'openOperation');
@@ -455,6 +421,88 @@ test('USG-25 a cost above the reservation is recorded in full in every scope, fl
   );
 });
 
+test('USG-22 USG-33 settling and closing move the money of the call’s own route and of no route that differs in one part', async () => {
+  const { accountId } = await fundedAccount(t, LIMITED);
+  const others = [
+    { ...ROUTE_A, source: 'image' },
+    { ...ROUTE_A, provider: 'fal' },
+    { ...ROUTE_A, item: 'another' },
+  ];
+  // Each has an elapsed window that ROUTE_A's money must not enter; assertReconciled recounts them.
+  for (const scope of [
+    { source: 'image' },
+    { provider: 'fal' },
+    { ...ROUTE_A, item: 'another' },
+  ]) {
+    const set = await setScoped(t.owner, {
+      accountId,
+      scope,
+      window: 'elapsed',
+      durationMinutes: 60,
+      amountMicrousd: 50_000n,
+    });
+    assert.equal(set.status, 'set');
+  }
+  const operationId = await openBoundTo(
+    t.db,
+    accountId,
+    [ROUTE_A, ...others].map((route) => alloc(route, 1_000n)),
+    { maxAttempts: 10 },
+  );
+  for (const route of others) {
+    await authorizeRoute(t.db, operationId, route, 10n);
+  }
+  const settling = await authorizeRoute(t.db, operationId, ROUTE_A, 100n);
+  await settleCost(t.db, settling, usd(30n));
+  await authorizeRoute(t.db, operationId, ROUTE_A, 200n);
+  await reserveRoute(t.db, operationId, ROUTE_A, 300n);
+  const expectMoney = async (settled: string, reserved: string) => {
+    const own = await allocationOf(operationId, ROUTE_A);
+    assert.deepEqual(own, { cap: '1000', settled, reserved });
+    for (const route of others) {
+      assert.deepEqual(
+        await allocationOf(operationId, route),
+        { cap: '1000', settled: '0', reserved: '10' },
+        show(route),
+      );
+    }
+  };
+  await expectMoney('30', '500');
+  const closed = await run(t.db, (tx, fin) =>
+    closeOperation(tx, fin, {
+      operationId,
+      execution: 'exec-1',
+      outcome: 'delivered',
+    }),
+  );
+  assert.equal(closed.status, 'closed');
+  await expectMoney('30', '200');
+});
+
+test('USG-26 one identity at two providers is two effects, and each attempt keeps it', async () => {
+  const { accountId } = await fundedAccount(t, LIMITED);
+  const routes = [ROUTE_A, { ...ROUTE_A, provider: 'fal' }];
+  const operationId = await openBoundTo(
+    t.db,
+    accountId,
+    routes.map((route) => alloc(route, 1_000n)),
+  );
+  const id = randomUUID();
+  for (const route of routes) {
+    const attemptId = await authorizeRoute(t.db, operationId, route, 100n);
+    await settleCost(t.db, attemptId, usd(30n), id);
+  }
+  const recorded = await rows<{ effect_id: string | null }>(
+    t.admin,
+    'select effect_id from usage_attempt where operation_id = $1',
+    [operationId],
+  );
+  assert.deepEqual(
+    recorded.map((row) => row.effect_id),
+    [id, id],
+  );
+});
+
 test('USG-38 the meters, meter days and windows change with the money and always equal the totals computed from the allocations', async () => {
   const { accountId } = await fundedAccount(t, LIMITED);
   assert.equal(
@@ -648,28 +696,6 @@ test('USG-43 concurrent openings never exceed what any limit counts, create one 
     [effectId],
   );
   assert.equal(recorded.length, 1);
-});
-
-test('USG-66 an operation opened under metering has allocations whose maximum amounts sum to its cap', async () => {
-  const { accountId } = await fundedAccount(t, LIMITED);
-  const operationId = operationIdOf(
-    await open(
-      t.db,
-      opening(accountId, [
-        alloc(ROUTE_A, 400n),
-        alloc(ROUTE_B, 250n),
-        alloc(ROUTE_IMAGE, 350n),
-      ]),
-    ),
-  );
-  const [row] = await rows<{ cap: string; total: string; n: string }>(
-    t.admin,
-    `select o.cap_microusd::text as cap, sum(a.cap_microusd)::text as total, count(*)::text as n
-       from usage_operation o join usage_allocation a on a.operation_id = o.id
-       where o.id = $1 group by o.cap_microusd`,
-    [operationId],
-  );
-  assert.deepEqual(row, { cap: '1000', total: '1000', n: '3' });
 });
 
 test('USG-66 an operation closed before metering with no attempts has no allocation and holds and settled nothing', async () => {

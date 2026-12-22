@@ -2,10 +2,10 @@ import { desc, eq, isNull } from 'drizzle-orm';
 import type { Db, Executor, Tx } from '@offscreen/db';
 import { usageAccount, usageFreezeChange } from './db/tables/index.js';
 import { z } from 'zod';
+import { freezeRefusal, replayedFreeze } from './decisions/freeze.js';
 import { limitRecord, uuid } from './inputs.js';
 import {
   assertActive,
-  conflict,
   denied,
   type Conflict,
   type FinanceLock,
@@ -83,29 +83,18 @@ async function replayOf(
     .select()
     .from(usageFreezeChange)
     .where(eq(usageFreezeChange.changeId, change.changeId));
-  if (recorded === undefined) {
-    return undefined;
-  }
-  const same =
-    recorded.accountId === change.accountId &&
-    recorded.frozen === change.frozen &&
-    recorded.version === (change.expectedVersion ?? 0) + 1 &&
-    recorded.operatorId === change.operatorId &&
-    recorded.reason === change.reason;
-  return same
-    ? { status: 'existing' as const, version: recorded.version }
-    : conflict;
+  return replayedFreeze(recorded, change);
 }
 
-async function accountMissing(tx: Tx, accountId: string | null) {
+async function subjectExists(tx: Tx, accountId: string | null) {
   if (accountId === null) {
-    return false;
+    return true;
   }
   const [account] = await tx
     .select({ id: usageAccount.id })
     .from(usageAccount)
     .where(eq(usageAccount.id, accountId));
-  return account === undefined;
+  return account !== undefined;
 }
 
 /** USG-69: records one freeze or unfreeze against the current freeze version. */
@@ -128,12 +117,14 @@ export async function setFreeze(
   if (replay !== undefined) {
     return replay;
   }
-  if (await accountMissing(tx, change.accountId)) {
-    return denied('account_missing');
-  }
+  const exists = await subjectExists(tx, change.accountId);
   const current = await latestFreeze(tx, change.accountId);
-  if ((current?.version ?? null) !== change.expectedVersion) {
-    return denied('version_mismatch');
+  const refusal = freezeRefusal(change, {
+    subjectExists: exists,
+    currentVersion: current?.version ?? null,
+  });
+  if (refusal !== undefined) {
+    return denied(refusal);
   }
   const version = (current?.version ?? 0) + 1;
   await tx.insert(usageFreezeChange).values({

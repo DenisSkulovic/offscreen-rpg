@@ -8,7 +8,11 @@ import {
   usageLimit,
   usageLimitChange,
 } from './db/tables/index.js';
-import { replayOf, type LimitChange } from './limit-replay.js';
+import {
+  limitChangeRefusal,
+  replayedLimitChange,
+  type LimitChange,
+} from './decisions/limits.js';
 import {
   retireLimitInput,
   setLimitInput,
@@ -29,8 +33,6 @@ import {
  * version and `retiredAt`.
  */
 
-/** The bound of USG-67 (REQUIREMENTS.md): active limits per mode for the platform and for each account. */
-const MAX_ACTIVE_LIMITS = 32;
 const sameAs = (column: AnyPgColumn, value: string | number | null) =>
   value === null ? isNull(column) : eq(column, value);
 
@@ -83,19 +85,14 @@ async function activeCount(
   return row?.n ?? 0;
 }
 
-/** The caller named a version other than the limit's current one, or retired an already retired limit. */
-const isStale = (change: LimitChange, current: Limit | undefined): boolean =>
-  (current?.version ?? null) !== change.expectedVersion ||
-  (change.kind === 'retire' && current?.retiredAt !== null);
-
-/** USG-67: whether this change would make one more limit active beyond the bound. */
-async function exceedsBound(
-  tx: Tx,
-  change: LimitChange,
-  current: Limit | undefined,
-): Promise<boolean> {
-  const activates = change.kind === 'set' && current?.retiredAt !== null;
-  return activates && (await activeCount(tx, change)) >= MAX_ACTIVE_LIMITS;
+/** USG-4 replay: the earlier answer to this change identity, if it was used. */
+export async function replayOf(tx: Tx, change: LimitChange) {
+  const [earlier] = await tx
+    .select({ change: usageLimitChange, limit: usageLimit })
+    .from(usageLimitChange)
+    .innerJoin(usageLimit, eq(usageLimit.id, usageLimitChange.limitId))
+    .where(eq(usageLimitChange.changeId, change.changeId));
+  return replayedLimitChange(earlier, change);
 }
 
 /** A first version: only a set creates a limit (a retirement names the version of an existing one). */
@@ -186,18 +183,16 @@ async function changeLimit(
   if (replay !== undefined) {
     return replay;
   }
-  if (
-    change.accountId !== null &&
-    !(await accountExists(tx, change.accountId))
-  ) {
-    return denied('account_missing');
-  }
+  const payerExists =
+    change.accountId === null || (await accountExists(tx, change.accountId));
   const current = await limitOf(tx, change);
-  if (isStale(change, current)) {
-    return denied('version_mismatch');
-  }
-  if (await exceedsBound(tx, change, current)) {
-    return denied('limit_bound');
+  const refusal = limitChangeRefusal(change, {
+    payerExists,
+    current,
+    activeLimits: await activeCount(tx, change),
+  });
+  if (refusal !== undefined) {
+    return denied(refusal);
   }
   const version = await writeLimit(tx, change, current, await clockTime(tx));
   return { status: change.kind === 'set' ? 'set' : 'retired', version };

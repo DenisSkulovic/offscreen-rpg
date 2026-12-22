@@ -7,6 +7,12 @@ import {
   usageSettlement,
 } from './db/tables/index.js';
 import {
+  allocationToReserve,
+  decideAuthorization,
+  decideRelease,
+} from './decisions/attempts.js';
+import { boundTo } from './decisions/operations.js';
+import {
   attemptInput,
   releaseInput,
   reserveInput,
@@ -18,9 +24,8 @@ import {
   lockAllocation,
   lockAttempt,
   lockOperation,
-  payerRefusal,
+  readPayerRefusal,
   updateAllocation,
-  type AllocationRow,
   type AttemptRow,
   type OperationRow,
 } from './operations.js';
@@ -31,7 +36,6 @@ import {
 import {
   assertActive,
   denied,
-  type DenyReason,
   type Conflict,
   type FinanceLock,
   type Refusal,
@@ -48,46 +52,7 @@ async function boundOperation(
   operationId: string,
   execution: string,
 ): Promise<OperationRow | Refusal> {
-  const op = await lockOperation(tx, operationId);
-  if (op === undefined) {
-    return denied('operation_missing');
-  }
-  return op.execution === execution ? op : denied('execution_mismatch');
-}
-
-/** Why the operation cannot take a new reservation or authorization, if it cannot. */
-async function spendingRefusal(
-  tx: Tx,
-  op: OperationRow,
-): Promise<DenyReason | undefined> {
-  if (op.closedAt !== null) {
-    return 'operation_closed';
-  }
-  if (op.expired) {
-    return 'operation_expired';
-  }
-  return payerRefusal(tx, op.accountId);
-}
-
-/** USG-17: why the operation cannot reserve `amount` for one more call on its allocation, if it cannot. */
-async function reservationRefusal(
-  tx: Tx,
-  op: OperationRow,
-  allocation: AllocationRow,
-  amount: bigint,
-): Promise<DenyReason | undefined> {
-  const refusal = await spendingRefusal(tx, op);
-  if (refusal !== undefined) {
-    return refusal;
-  }
-  if (op.attemptCount >= op.maxAttempts) {
-    return 'attempts_exhausted';
-  }
-  const unreserved =
-    allocation.capMicrousd -
-    allocation.settledMicrousd -
-    allocation.reservedMicrousd;
-  return amount > unreserved ? 'envelope_exceeded' : undefined;
+  return boundTo(await lockOperation(tx, operationId), execution);
 }
 
 /** USG-16 to USG-18, USG-57: reserves the quoted amount for one provider call. */
@@ -117,18 +82,14 @@ export async function reserveAttempt(
   if (existing !== undefined) {
     return existing;
   }
-  const allocation = await lockAllocation(tx, op.id, call);
-  if (allocation === undefined) {
-    return denied('route_mismatch');
-  }
-  const refusal = await reservationRefusal(
-    tx,
+  const allocation = allocationToReserve({
     op,
-    allocation,
-    call.amountMicrousd,
-  );
-  if (refusal !== undefined) {
-    return denied(refusal);
+    allocation: await lockAllocation(tx, op.id, call),
+    payer: await readPayerRefusal(tx, op.accountId),
+    amountMicrousd: call.amountMicrousd,
+  });
+  if ('status' in allocation) {
+    return allocation;
   }
   const attemptId = randomUUID();
   await tx.insert(usageAttempt).values({
@@ -186,28 +147,28 @@ export async function authorizeAttempt(
     return owned;
   }
   const { attempt, op } = owned;
-  if (attempt.state !== 'reserved') {
-    return { status: 'not_reserved' };
+  const decided = decideAuthorization(
+    attempt,
+    op,
+    await readPayerRefusal(tx, op.accountId),
+  );
+  if (decided.write) {
+    await tx
+      .update(usageAttempt)
+      .set({ state: 'authorized', authorizedAt: sql`now()` })
+      .where(eq(usageAttempt.id, attempt.id));
   }
-  const refusal = await spendingRefusal(tx, op);
-  if (refusal !== undefined) {
-    return denied(refusal);
-  }
-  await tx
-    .update(usageAttempt)
-    .set({ state: 'authorized', authorizedAt: sql`now()` })
-    .where(eq(usageAttempt.id, attempt.id));
-  return { status: 'authorized' };
+  return decided.answer;
 }
 
-/** Whether Usage holds any sign that the attempt's request was sent (USG-21). */
-async function showsSend(tx: Tx, attempt: AttemptRow): Promise<boolean> {
+/** Whether any outcome was reported for the attempt. */
+async function wasReported(tx: Tx, attempt: AttemptRow): Promise<boolean> {
   const reports = await tx
     .select({ id: usageSettlement.id })
     .from(usageSettlement)
     .where(eq(usageSettlement.attemptId, attempt.id))
     .limit(1);
-  return attempt.effectId !== null || reports.length > 0;
+  return reports.length > 0;
 }
 
 /** USG-21: returns an attempt's amount to its operation; an authorized one only on proof it was not sent. */
@@ -222,13 +183,12 @@ export async function releaseAttempt(
     return owned;
   }
   const { attempt, op } = owned;
-  const releasable =
-    attempt.state === 'reserved' ||
-    (attempt.state === 'authorized' &&
-      input.notSent === true &&
-      !(await showsSend(tx, attempt)));
-  if (!releasable) {
-    return { status: 'not_reserved' };
+  const decided = decideRelease(attempt, {
+    notSent: input.notSent === true,
+    reported: await wasReported(tx, attempt),
+  });
+  if (!decided.write) {
+    return decided.answer;
   }
   await tx
     .update(usageAttempt)
@@ -241,5 +201,5 @@ export async function releaseAttempt(
   await updateAllocation(tx, op, allocation, {
     reservedMicrousd: allocation.reservedMicrousd - attempt.amountMicrousd,
   });
-  return { status: 'released' };
+  return decided.answer;
 }

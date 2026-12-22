@@ -8,8 +8,7 @@ import {
   usageSettlement,
 } from './db/tables/index.js';
 import type { Mode } from './inputs.js';
-import { positionOf } from './meters.js';
-import { stateOf } from './operations.js';
+import { positionOf, type AllocationMoney, type Route } from './meters.js';
 import { canonicalDecimal, parseDecimal } from './money.js';
 
 /* Read-only views (USG-35, USG-36). They take no lock and write nothing. */
@@ -129,17 +128,41 @@ async function attemptsOf(
   }));
 }
 
+type AllocationTotals = Pick<
+  OperationView,
+  'settledMicrousd' | 'reservedMicrousd' | 'unreservedMicrousd' | 'heldMicrousd'
+>;
+
+/** USG-35: what an operation's allocations add up to. Overspending one gives none back. */
+export function totalsOf(
+  closed: boolean,
+  allocations: readonly AllocationMoney[],
+): AllocationTotals {
+  const sum = (amount: (a: AllocationMoney) => bigint) =>
+    allocations.reduce((total, a) => total + amount(a), 0n);
+  const heldMicrousd = sum((a) => positionOf({ closed }, a).held);
+  const reservedMicrousd = sum((a) => a.reservedMicrousd);
+  return {
+    settledMicrousd: sum((a) => a.settledMicrousd),
+    reservedMicrousd,
+    unreservedMicrousd: heldMicrousd - reservedMicrousd,
+    heldMicrousd,
+  };
+}
+
+/** In route order. */
+export const inRouteOrder = <R extends Route>(routes: readonly R[]): R[] => {
+  const name = (r: Route) => JSON.stringify([r.source, r.provider, r.item]);
+  return [...routes].sort((x, y) => name(x).localeCompare(name(y)));
+};
+
 /** The operation's allocations in route order. */
 async function allocationsOf(db: Executor, operationId: string) {
   const allocations = await db
     .select()
     .from(usageAllocation)
     .where(eq(usageAllocation.operationId, operationId));
-  return allocations.sort((x, y) =>
-    JSON.stringify([x.source, x.provider, x.item]).localeCompare(
-      JSON.stringify([y.source, y.provider, y.item]),
-    ),
-  );
+  return inRouteOrder(allocations);
 }
 
 /** USG-35: one operation by id or task key, with its attempts and totals. */
@@ -167,9 +190,6 @@ export async function readOperation(
     .from(usageAttempt)
     .where(eq(usageAttempt.operationId, op.id));
   const allocations = await allocationsOf(db, op.id);
-  const state = stateOf(op);
-  const sum = (amount: (a: (typeof allocations)[number]) => bigint) =>
-    allocations.reduce((total, a) => total + amount(a), 0n);
   return {
     operationId: op.id,
     taskKey: op.taskKey,
@@ -186,16 +206,7 @@ export async function readOperation(
     closedAt: op.closedAt,
     outcome: op.outcome,
     settledUsd: canonicalDecimal(parseDecimal(usd?.total ?? '0')),
-    settledMicrousd: sum((a) => a.settledMicrousd),
-    reservedMicrousd: sum((a) => a.reservedMicrousd),
-    unreservedMicrousd: state.closed
-      ? 0n
-      : sum((a) =>
-          a.capMicrousd > a.settledMicrousd + a.reservedMicrousd
-            ? a.capMicrousd - a.settledMicrousd - a.reservedMicrousd
-            : 0n,
-        ),
-    heldMicrousd: sum((a) => positionOf(state, a).held),
+    ...totalsOf(op.closedAt !== null, allocations),
     allocations,
     attempts,
   };
