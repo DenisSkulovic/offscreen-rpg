@@ -16,27 +16,13 @@ import {
 } from '../../src/counting.js';
 import { readAccountUsage } from '../../src/account-usage.js';
 import { scopeKeyOf } from '../../src/meters.js';
+import { LIMIT_ACCOUNT as ACCOUNT, limitRow } from '../fixtures/limit-row.js';
 
-const ACCOUNT = '00000000-0000-4000-8000-000000000001';
-const LIMIT = '00000000-0000-4000-8000-000000000002';
 const METER = '00000000-0000-4000-8000-000000000003';
 const AT = '2026-12-22T10:00:00.000000Z';
 
-const limit = (values: Partial<LimitRow> = {}): LimitRow => ({
-  id: LIMIT,
-  mode: 'live',
-  accountId: ACCOUNT,
-  source: null,
-  provider: null,
-  item: null,
-  window: 'lifetime',
-  durationMinutes: null,
-  amountMicrousd: 1_000n,
-  version: 1,
-  retiredAt: null,
-  updatedAt: AT,
-  ...values,
-});
+const limit = limitRow;
+const LIMIT = limit().id;
 
 const everything = scopeKeyOf({ source: null, provider: null, item: null });
 const PERIODS = {
