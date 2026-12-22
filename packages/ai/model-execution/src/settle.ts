@@ -141,7 +141,7 @@ function resultAfter(
   return { kind: 'accepted', callId, digest: done, resultText };
 }
 
-/** MEX-16: holds the call unless Usage reports its exact attempt clear, and says why; else what Usage holds. */
+/** MEX-16: holds the call unless Usage reports its exact attempt clear, and says why. */
 async function holdUnlessClear(
   tx: Tx,
   fin: FinanceLock,
@@ -154,7 +154,7 @@ async function holdUnlessClear(
     binding: input.execution,
   });
   if (clearance.status === 'clear') {
-    return { costMicrousd: clearance.settlement?.costMicrousd };
+    return undefined;
   }
   await setState(tx, row, 'authorized', { state: 'held', evidence });
   return clearance.status === 'flagged'
@@ -162,14 +162,9 @@ async function holdUnlessClear(
     : ('usage-pending' as const);
 }
 
-/** What Usage holds for a call another run settled first; its cost may not be at hand (MEX-53). */
-export interface SettledElsewhere {
-  readonly costMicrousd: bigint | undefined;
-}
-
 /**
- * MEX-15, MEX-16: the row's final state, with the result when it is kept. `moved` is false when
- * another run closed the row first; a kept result then has to be read back (`changed`).
+ * MEX-15, MEX-16: the row's final state, with the result when it is kept. When another run closed
+ * the row first, a kept result has to be read back (`changed`).
  */
 async function closeRow(
   tx: Tx,
@@ -182,9 +177,8 @@ async function closeRow(
 ) {
   const { evidence, stopped, prepared } = closing;
   if (prepared === undefined || stopped) {
-    const state = 'settled' as const;
-    const moved = await setState(tx, row, 'authorized', { state, evidence });
-    return { done: stopped ? 'stopped' : state, moved };
+    await setState(tx, row, 'authorized', { state: 'settled', evidence });
+    return stopped ? 'stopped' : 'settled';
   }
   const [resultTextId] = (await putTexts(tx, input.scope.id, [prepared])).ids;
   if (resultTextId === undefined) {
@@ -196,7 +190,7 @@ async function closeRow(
     resultDigest: prepared.digest,
     evidence,
   });
-  return { done: moved ? prepared.digest : 'changed', moved };
+  return moved ? prepared.digest : 'changed';
 }
 
 /** B: settle the sent call, and accept its result only when Usage reports that exact attempt clear (MEX-16). */
@@ -208,10 +202,7 @@ export async function settle(
     readonly charge: Outcome;
     readonly cancelled: boolean;
   },
-): Promise<{
-  readonly result: ModelCallResult | 'changed';
-  readonly elsewhere: SettledElsewhere | undefined;
-}> {
+): Promise<ModelCallResult | 'changed'> {
   const { outcome, charge, cancelled } = sent;
   const { deps, input, row } = call;
   const resultText = JSON.stringify(outcome.result);
@@ -219,7 +210,7 @@ export async function settle(
     ? await prepareText(resultText)
     : undefined;
   const evidence = { ...outcome.evidence, cleanup: outcome.cleanup };
-  const { done, elsewhere } = committed(
+  const done = committed(
     await financeWhenFree(deps, async (tx, fin) => {
       await input.scope.lock(tx);
       // Read under the lock: an erasure and the consumer's cancellation commit under it too (MEX-15).
@@ -230,25 +221,22 @@ export async function settle(
         outcome: charge,
       });
       if ('reason' in reported) {
-        return { done: 'usage-refused', elsewhere: undefined };
+        return 'usage-refused';
       }
-      const held = await holdUnlessClear(tx, fin, call, evidence);
-      if (typeof held === 'string') {
-        return { done: held, elsewhere: undefined };
-      }
-      const closed = await closeRow(tx, call, { evidence, stopped, prepared });
-      return { done: closed.done, elsewhere: closed.moved ? undefined : held };
+      return (
+        (await holdUnlessClear(tx, fin, call, evidence)) ??
+        (await closeRow(tx, call, { evidence, stopped, prepared }))
+      );
     }),
     'the settlement',
   );
-  const result = resultAfter(done, {
+  return resultAfter(done, {
     outcome,
     cancelled,
     cutOff: deps.clock().getTime() >= Date.parse(row.deadline),
     callId: row.id,
     resultText,
   });
-  return { result, elsewhere };
 }
 
 const ZERO = /^0*(?:\.0*)?$/u;
