@@ -2,9 +2,11 @@
 
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import Link from 'next/link';
+import { useState } from 'react';
 import type { AccountUsage, AdminAccount } from '@offscreen/admin/schemas';
 import { Button } from '@offscreen/design-system';
 import { AllowanceForm } from '../components/allowance-form';
+import { FreezeChange, FreezeSummary } from '../components/freeze-control';
 import { LocalTime } from '../components/local-time';
 import { Loading, ReadFailure } from '../components/read-states';
 import { UsageView } from '../components/usage-view';
@@ -17,7 +19,7 @@ import {
 export interface AccountDetailScreenProps {
   ownerTag: string;
   targetUserId: string;
-  /** The operator holds an allowance grant for some account; the server checks which. */
+  /** The operator holds an allowance grant, which also freezes; the server checks for which. */
   canSetAllowance: boolean;
 }
 
@@ -103,6 +105,9 @@ function UsageFigures({
   targetUserId,
   canSetAllowance,
 }: AccountDetailScreenProps & { usage: UseQueryResult<AccountUsage> }) {
+  const account = useAccountGeneration(
+    usage.data?.status === 'account' ? usage.data.accountId : null,
+  );
   // After access is refused, nothing read earlier stays on screen.
   if (isNotAvailable(usage.error)) {
     return <p role="status">Usage is not available for this account.</p>;
@@ -130,10 +135,18 @@ function UsageFigures({
         ownerTag={ownerTag}
         targetUserId={targetUserId}
       />
-      {canSetAllowance && usage.data.status === 'account' && (
-        // One account's change state: another account, or none, starts empty.
+      {/* One account's change state: another account, or none where there was one, starts empty. */}
+      <AccountFreeze
+        key={`freeze ${String(account)}`}
+        ownerTag={ownerTag}
+        targetUserId={targetUserId}
+        usage={usage.data}
+        canChange={canSetAllowance}
+        figuresAreCurrent={!usage.isError && !usage.isFetching}
+      />
+      {canSetAllowance && (
         <AllowanceForm
-          key={usage.data.accountId}
+          key={account}
           ownerTag={ownerTag}
           targetUserId={targetUserId}
           usage={usage.data}
@@ -141,5 +154,58 @@ function UsageFigures({
         />
       )}
     </>
+  );
+}
+
+/** Counts the accounts replaced; an account appearing where there was none is not one. */
+function useAccountGeneration(accountId: string | null): number {
+  const [seen, setSeen] = useState({ accountId, generation: 0 });
+  if (accountId !== seen.accountId) {
+    setSeen({
+      accountId,
+      generation: seen.generation + (seen.accountId === null ? 0 : 1),
+    });
+  }
+  return seen.generation;
+}
+
+function AccountFreeze({
+  ownerTag,
+  targetUserId,
+  usage,
+  canChange,
+  figuresAreCurrent,
+}: {
+  ownerTag: string;
+  targetUserId: string;
+  usage: AccountUsage;
+  canChange: boolean;
+  figuresAreCurrent: boolean;
+}) {
+  return (
+    <section aria-labelledby="freeze-heading" className="space-y-3">
+      <h3 id="freeze-heading" className="font-semibold">
+        Freeze
+      </h3>
+      <FreezeSummary
+        subject="The whole platform"
+        state={usage.platformFreeze}
+      />
+      {usage.status === 'account' && (
+        <>
+          <FreezeSummary subject="This account" state={usage.accountFreeze} />
+          {canChange && (
+            <FreezeChange
+              ownerTag={ownerTag}
+              userId={targetUserId}
+              accountId={usage.accountId}
+              state={usage.accountFreeze}
+              readKey={accountUsageOptions(ownerTag, targetUserId).queryKey}
+              stateIsCurrent={figuresAreCurrent}
+            />
+          )}
+        </>
+      )}
+    </section>
   );
 }

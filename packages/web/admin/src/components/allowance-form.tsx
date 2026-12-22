@@ -1,8 +1,12 @@
 'use client';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
-import { modeSchema, type Mode } from '@offscreen/admin/schemas';
+import { useState } from 'react';
+import {
+  modeSchema,
+  type AccountUsage,
+  type Mode,
+} from '@offscreen/admin/schemas';
 import {
   Field,
   FieldLabel,
@@ -17,19 +21,18 @@ import {
   type AllowanceCommand,
 } from '../queries';
 import { AllowanceDraft, type ChangeTarget } from './allowance-draft';
-import { AllowanceOutcome, type AllowanceSave } from './allowance-outcome';
 import {
-  accountLifetimeLimit,
-  MODE_MEANING,
-  MODE_NAME,
-  type ReadableAccountUsage,
-} from './usage-view';
+  ChangeOutcome,
+  useLeaveWarning,
+  type ChangeSave,
+} from './change-outcome';
+import { accountLifetimeLimit, MODE_MEANING, MODE_NAME } from './usage-view';
 
 export interface AllowanceFormProps {
   ownerTag: string;
   targetUserId: string;
-  /** The latest figures for this form's one account. */
-  usage: ReadableAccountUsage;
+  /** The latest figures: of this form's one account, or that there is none yet. */
+  usage: AccountUsage;
   /** False while a read is running or has failed: no new change may start then. */
   figuresAreCurrent: boolean;
 }
@@ -38,7 +41,7 @@ export interface AllowanceFormProps {
 function useAllowanceSave(
   ownerTag: string,
   targetUserId: string,
-): AllowanceSave {
+): ChangeSave<AllowanceCommand> {
   const queryClient = useQueryClient();
   const readAgain = () =>
     queryClient.invalidateQueries({
@@ -58,7 +61,7 @@ function useAllowanceSave(
 
 /**
  * The one change in flight and its outcome for one account. The caller keys it by that
- * account, so another account, or none, discards it. It lives above the draft, so a refresh
+ * account, so another account, or none where there was one, discards it. It lives above the draft, so a refresh
  * that shows a new version of the chosen limit empties the draft but keeps an unconfirmed
  * change and its retry.
  */
@@ -73,25 +76,15 @@ export function AllowanceForm({
   const refusal = save.isError ? notSavedReason(save.error) : undefined;
   const unconfirmed = save.isError && !refusal;
   const locked = save.isPending || unconfirmed;
-  const current = accountLifetimeLimit(usage.modes[mode]);
+  const account = usage.status === 'account' ? usage : null;
+  const current = account && accountLifetimeLimit(account.modes[mode]);
   const target: ChangeTarget = {
     mode,
-    accountId: usage.accountId,
+    accountId: account?.accountId ?? null,
     expectedVersion: current?.version ?? null,
   };
 
-  useEffect(() => {
-    if (!locked) {
-      return;
-    }
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => {
-      window.removeEventListener('beforeunload', warn);
-    };
-  }, [locked]);
+  useLeaveWarning(locked);
 
   return (
     <section aria-labelledby="allowance-heading" className="space-y-3">
@@ -99,9 +92,9 @@ export function AllowanceForm({
         Set the account&apos;s lifetime limit
       </h3>
       <ModeChoice mode={mode} locked={locked} onChange={setMode} />
-      {/* Another mode, or another version of its limit, starts an empty draft. */}
+      {/* Another account, mode or version of its limit starts an empty draft. */}
       <AllowanceDraft
-        key={`${mode} ${target.expectedVersion ?? 'not set'}`}
+        key={`${target.accountId ?? 'none'} ${mode} ${target.expectedVersion ?? 'not set'}`}
         target={target}
         countedMicrousd={current?.countedMicrousd}
         locked={locked}
@@ -111,7 +104,11 @@ export function AllowanceForm({
           save.mutate(command);
         }}
       />
-      <AllowanceOutcome save={save} refusal={refusal} />
+      <ChangeOutcome
+        save={save}
+        refusal={refusal}
+        target={(command) => `the ${command.body.mode} mode`}
+      />
     </section>
   );
 }
