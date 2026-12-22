@@ -840,6 +840,25 @@ describe("the size of the Storyteller's work", () => {
     assert.match(textOf(storyteller, 0), /"callsPerStep":16/);
   });
 
+  it('SP-61 a reply that writes three files and submits publishes on that reply', async () => {
+    const names = ['a', 'b', 'c'];
+    const { end, storyteller, owner, storyId } = await run([
+      tools(
+        ...names.map((n) => write(`${n}.md`, 100)),
+        ...submitting({
+          publish: names.map((n) => ({
+            file: `${n}.md`,
+            path: `world/${n}.md`,
+            spoiler: false,
+          })),
+        }).flatMap((step) => (step.kind === 'tools' ? step.calls : [])),
+      ),
+    ]);
+    assert.deepEqual(end, { state: 'published', passage: 1 });
+    assert.equal(storyteller.requests.length, 1);
+    assert.equal((await libraryPaths(h, owner, storyId, 1)).length, 3);
+  });
+
   it('SP-231 documents at hand that the next step could not carry are refused and correctable', async () => {
     const atHand = ['world/a.md', 'world/b.md'];
     const publish = [
