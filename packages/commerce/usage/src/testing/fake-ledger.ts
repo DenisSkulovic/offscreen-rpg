@@ -90,6 +90,21 @@ export const attemptOf = ({
   };
 };
 
+/** One allocation for each route of these attempts, of all they reserved. */
+function allocationsFor(attempts: readonly HeldAttempt[]): RouteCap[] {
+  const routes = attempts.filter(
+    (attempt, index) => attempts.findIndex(onRoute(attempt)) === index,
+  );
+  return routes.map((route) => ({
+    source: route.source,
+    provider: route.provider,
+    item: route.item,
+    capMicrousd: sum(
+      attempts.filter(onRoute(route)).map((a) => a.amountMicrousd),
+    ),
+  }));
+}
+
 export function operationOf(seed: SeededOperation): HeldOperation {
   const attempts = (seed.attempts ?? []).map(attemptOf);
   return {
@@ -107,14 +122,7 @@ export function operationOf(seed: SeededOperation): HeldOperation {
     outcome: null,
     ...seed,
     attempts,
-    allocations:
-      seed.allocations ??
-      attempts.map(({ source, provider, item, amountMicrousd }) => ({
-        source,
-        provider,
-        item,
-        capMicrousd: amountMicrousd,
-      })),
+    allocations: seed.allocations ?? allocationsFor(attempts),
   };
 }
 
