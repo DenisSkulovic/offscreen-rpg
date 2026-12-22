@@ -8,19 +8,16 @@ import { show } from './usage.js';
 
 /** One row per allocation and payer-scope the allocation puts money into. */
 const POSITIONS = `
-  select o.mode, o.id as operation_id, o.account_id, o.opened_day, o.outcome,
+  select o.mode, o.id as operation_id, o.account_id, o.opened_day,
          a.source, a.provider, a.item, a.settled_microusd as settled,
          case when o.closed_at is not null then a.reserved_microusd
               else greatest(a.cap_microusd - a.settled_microusd - a.reserved_microusd, 0) + a.reserved_microusd end as held
   from usage_allocation a join usage_operation o on o.id = a.operation_id`;
 
 const SCOPED = `
-  select p.mode, payer.account_id, p.opened_day, k.source, k.provider, k.item, payer.settled, p.held
+  select p.mode, payer.account_id, p.opened_day, k.source, k.provider, k.item, p.settled, p.held
   from (${POSITIONS}) p
-  cross join lateral (values
-    (null::uuid, p.settled),
-    (p.account_id, case when p.outcome = 'failed' then 0::bigint else p.settled end)
-  ) as payer(account_id, settled)
+  cross join lateral (values (null::uuid), (p.account_id)) as payer(account_id)
   cross join lateral (values
     (null::text, null::text, null::text), (p.source, null, null), (null, p.provider, null),
     (p.source, p.provider, null), (p.source, p.provider, p.item)
@@ -73,7 +70,7 @@ export async function assertReconciled(admin: Client): Promise<void> {
        from usage_operation_window ow
        join usage_limit l on l.id = ow.limit_id
        join usage_operation o on o.id = ow.operation_id
-       left join usage_allocation a on a.operation_id = o.id and o.outcome is distinct from 'failed'
+       left join usage_allocation a on a.operation_id = o.id
          and (l.source is null or l.source = a.source) and (l.provider is null or l.provider = a.provider)
          and (l.item is null or l.item = a.item)
        group by 1, 2)

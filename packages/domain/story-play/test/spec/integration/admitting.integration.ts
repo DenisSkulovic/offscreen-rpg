@@ -4,8 +4,10 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
 import {
+  call,
   MODEL_FAILURE,
   provision,
+  tools,
   submitting,
   type Harness,
   type Participant,
@@ -284,6 +286,41 @@ describe('admitting a step', () => {
         });
       }
     }
+  });
+
+  it('SP-45 SP-36 failing steps use up the allowance, and the next one is allowance_used_up', async () => {
+    // What failed steps spent counts, so an allowance one short of it plus a cap refuses the next.
+    const cap = BigInt(h.policy.continuation.live.cap);
+    const owner = await h.participant({ allowance: String(cap * 3n) });
+    const { storyId } = await h.startedStory(owner, 1, 'live');
+    const choose = () =>
+      h.play.choose(owner, {
+        storyId,
+        passage: 1,
+        option: 0,
+        maximum: h.policy.continuation.live.cap,
+      });
+    let spent = 0n;
+    for (const room of [3n, 2n]) {
+      await owner.setAllowance(String(cap * room));
+      admitted(await choose());
+      const attemptId = lastAttempt(h);
+      // One call is delivered and paid for, then the model fails.
+      await h.runAttempt(
+        attemptId,
+        h.storyteller([
+          tools(call('read_file', { path: 'absent.md' })),
+          MODEL_FAILURE,
+        ]),
+      );
+      const operation = await h.operationOf(attemptId);
+      assert.equal(operation?.state, 'failed');
+      assert.ok(BigInt(operation.charged) > 0n, 'a failed step spends');
+      spent += BigInt(operation.charged);
+    }
+    await owner.setAllowance(String(spent + cap - 1n));
+    const refusal = await choose();
+    assert.deepEqual(refusal, { refused: 'allowance_used_up' });
   });
 
   it('SP-39 a story the actor cannot read is answered exactly as a missing story, on every command', async () => {

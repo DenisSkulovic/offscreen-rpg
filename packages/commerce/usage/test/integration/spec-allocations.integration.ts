@@ -522,7 +522,7 @@ test('USG-38 the meters, meter days and windows change with the money and always
     held: '0',
   });
 
-  // A failed operation's cost stays in the platform's meters and leaves the account's.
+  // A failed operation's cost counts in the account's meters and the platform's.
   const platformBefore = await meterOf(null, {});
   const second = await openBoundTo(t.db, accountId, [alloc(ROUTE_A, 100n)]);
   const failing = await authorizeRoute(t.db, second, ROUTE_A, 50n);
@@ -535,10 +535,10 @@ test('USG-38 the meters, meter days and windows change with the money and always
     }),
   );
   assert.deepEqual(await meterOf(accountId, {}), {
-    settled: '100',
+    settled: '150',
     held: '0',
   });
-  assert.deepEqual(await window(), [{ settled: '100' }]);
+  assert.deepEqual(await window(), [{ settled: '150' }]);
   const platformAfter = await meterOf(null, {});
   assert.equal(
     BigInt(platformAfter?.settled ?? 'x') -
@@ -550,7 +550,7 @@ test('USG-38 the meters, meter days and windows change with the money and always
     t.admin,
     `select coalesce(sum(a.settled_microusd), 0)::text as settled from usage_allocation a
        join usage_operation o on o.id = a.operation_id
-       where o.account_id = $1 and o.outcome is distinct from 'failed'`,
+       where o.account_id = $1`,
     [accountId],
   );
   assert.equal(computed?.settled, (await meterOf(accountId, {}))?.settled);
