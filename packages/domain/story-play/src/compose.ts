@@ -14,7 +14,7 @@ import {
   readProfileRevision,
 } from '@offscreen/storyteller';
 import type { AttemptContext } from './attempt/context.js';
-import type { AttemptDeps, DiagnosticEvent } from './attempt/deps.js';
+import type { AttemptDeps } from './attempt/deps.js';
 import type {
   ExecutionPolicy,
   Mode,
@@ -81,6 +81,8 @@ export interface StoryPlayEnvironment {
   readonly startAttempt: (attemptId: string) => Promise<void>;
   readonly notify: (storyId: string) => void | Promise<void>;
   readonly changes?: ChangeHub;
+  /** Where the Worker is told of each end an attempt reaches (SP-224). */
+  readonly attemptEnded?: StoryPlayConfig['attemptEnded'];
   /** Where illustrations are offered: their storage and start. The generators are the composer's (SP-211). */
   readonly illustrations?: Omit<
     NonNullable<StoryPlayConfig['illustrations']>,
@@ -125,6 +127,9 @@ export function composeStoryPlayConfig(
     startAttempt: environment.startAttempt,
     notify: environment.notify,
     ...(environment.changes && { changes: environment.changes }),
+    ...(environment.attemptEnded && {
+      attemptEnded: environment.attemptEnded,
+    }),
     ...(environment.illustrations && {
       illustrations: {
         ...environment.illustrations,
@@ -241,7 +246,6 @@ export function composeAttemptDeps(input: {
   readonly invokers: Partial<
     Record<Mode, Pick<StepInvoker, 'prepareWire' | 'invoke'>>
   >;
-  readonly diagnostics?: (event: DiagnosticEvent) => void | Promise<void>;
   readonly preview?: AttemptDeps['preview'];
 }): (mode: Mode) => AttemptDeps {
   const orientation = orientationOf(input.config);
@@ -257,7 +261,6 @@ export function composeAttemptDeps(input: {
       route: reservationRoute(found),
       quote: quoteOf(found),
       orientation,
-      ...(input.diagnostics && { diagnostics: input.diagnostics }),
       ...(input.preview && { preview: input.preview }),
     };
   };

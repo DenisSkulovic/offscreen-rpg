@@ -7,7 +7,8 @@ import { readCaptureForAdmission } from '@offscreen/stories';
 import { storyStep } from '../db/tables/progression.js';
 import { begin } from './begin.js';
 import { failAttempt, holdAttempt } from './close.js';
-import { reportActivity } from './reports.js';
+import { traceRun, type RunEnd } from './telemetry.js';
+import type { AttemptContext, FailureReason } from './context.js';
 import type { AttemptDeps } from './deps.js';
 import { runStoryteller } from './turn.js';
 
@@ -60,21 +61,67 @@ export type AttemptEnd =
   /** Not run here: another state or execution owns the attempt, or publication is left to recovery. */
   | { readonly state: 'left'; readonly reason: string };
 
-const publicationEnd = (outcome: PublishOutcome): AttemptEnd =>
+const publicationEnd = (
+  outcome: PublishOutcome,
+): Extract<AttemptEnd, { state: 'published' | 'left' }> =>
   outcome.state === 'published'
     ? { state: 'published', passage: outcome.passage }
     : { state: 'left', reason: `publication ${outcome.state}` };
 
+/** A run's end, with what its span says beyond the state (SP-223). */
+type TracedEnd = RunEnd & { readonly end: AttemptEnd };
+
+const leftEnd = (end: AttemptEnd & { state: 'left' }): TracedEnd => ({
+  end,
+  outcome: 'left',
+  reason: end.reason,
+});
+
 /** A known failure closes the operation as failed, unless another execution ended the attempt first. */
 async function failedEnd(
   config: AttemptDeps['config'],
-  context: Parameters<typeof failAttempt>[1],
-  reason: Parameters<typeof failAttempt>[2],
-): Promise<AttemptEnd> {
+  context: AttemptContext,
+  reason: FailureReason,
+): Promise<TracedEnd> {
   const ended = await failAttempt(config, context, reason);
-  return ended === 'failed'
-    ? { state: 'failed' }
-    : { state: 'left', reason: 'ended elsewhere' };
+  return ended === 'other'
+    ? leftEnd({ state: 'left', reason: 'ended elsewhere' })
+    : { end: { state: 'failed' }, outcome: 'failed', reason: ended.reason };
+}
+
+/** The turn of a begun attempt, then its publication or recorded end. */
+async function runBegun(
+  deps: AttemptDeps,
+  options: AttemptRun,
+  context: AttemptContext,
+): Promise<TracedEnd> {
+  const { config } = deps;
+  const { attemptId, executionRef } = options;
+  const policy = config.policy[context.kind][context.mode];
+  const deadlineAt = context.startedAt.getTime() + policy.deadlineMs;
+  if (!(await runsCapturedConfiguration(config.db, context))) {
+    return failedEnd(config, context, 'model_failure');
+  }
+  const turn = await runStoryteller(deps, context, deadlineAt, options.signal);
+  const { turnCode } = turn;
+  if (turn.kind === 'held') {
+    await holdAttempt(config, attemptId, turn.reason);
+    return {
+      end: { state: 'held' },
+      outcome: 'held',
+      reason: turn.reason,
+      turnCode,
+    };
+  }
+  if (turn.kind === 'failed') {
+    return { ...(await failedEnd(config, context, turn.reason)), turnCode };
+  }
+  const end = publicationEnd(
+    await publishSealed(deps, attemptId, executionRef, options.retry),
+  );
+  return end.state === 'left'
+    ? { ...leftEnd(end), turnCode }
+    : { end, outcome: 'published', turnCode };
 }
 
 /**
@@ -104,36 +151,8 @@ export async function runAttempt(
     return { state: 'left', reason: begun.state };
   }
   const { context } = begun;
-  const policy = config.policy[context.kind][context.mode];
-  const deadlineAt = context.startedAt.getTime() + policy.deadlineMs;
-  if (!(await runsCapturedConfiguration(config.db, context))) {
-    return failedEnd(config, context, 'model_failure');
-  }
-  const turn = await runStoryteller(deps, context, deadlineAt, options.signal);
-  if (turn.kind === 'held') {
-    await holdAttempt(config, attemptId);
-    return { state: 'held' };
-  }
-  if (turn.kind === 'failed') {
-    return failedEnd(config, context, turn.reason);
-  }
-  await reportActivity(deps, {
-    activity: 'publication',
-    phase: 'start',
-    attemptId,
-  });
-  const published = await publishSealed(
-    deps,
-    attemptId,
-    executionRef,
-    options.retry,
-  );
-  await reportActivity(deps, {
-    activity: 'publication',
-    phase: 'end',
-    attemptId,
-  });
-  return publicationEnd(published);
+  const ran = await traceRun(context, () => runBegun(deps, options, context));
+  return ran.end;
 }
 
 /** SP-52: the story's configuration is still the one this step was admitted on. */

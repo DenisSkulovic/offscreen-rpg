@@ -52,6 +52,7 @@
     "@offscreen/storyteller": "workspace:*",
     "@offscreen/text-versioning": "workspace:*",
     "@offscreen/usage": "workspace:*",
+    "@opentelemetry/api": "1.10.0",
     "@temporalio/activity": "1.24.0",
     "@temporalio/client": "1.24.0",
     "@temporalio/workflow": "1.24.0",
@@ -60,7 +61,6 @@
   },
   "devDependencies": {
     "@offscreen/config": "workspace:*",
-    "@opentelemetry/api": "1.10.0",
     "@opentelemetry/context-async-hooks": "2.12.1",
     "@opentelemetry/sdk-trace-base": "2.12.1",
     "@temporalio/testing": "1.24.0",

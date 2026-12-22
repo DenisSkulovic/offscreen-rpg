@@ -1,6 +1,6 @@
 # Trace agent work with Phoenix
 
-**Type:** guide. **Task:** Run this checkout's Phoenix trace viewer and send the Worker's agent metadata traces to it. **Reader:** a contributor whose checkout already [writes stories locally](story-play.md).
+**Type:** guide. **Task:** Run this checkout's Phoenix trace viewer and connect the Worker to it for agent metadata traces. **Reader:** a contributor whose checkout already [writes stories locally](story-play.md).
 
 Phoenix is separate from the [observability group](development-observability.md): its own Compose project, credentials and commands, and `pnpm dev` never starts it. What the service guarantees is in its [requirements](../../infra/platform/observability/phoenix/REQUIREMENTS.md) (`OBP`). Only metadata is sent: no story text, prompts, tool input or output, or error bodies.
 
@@ -35,7 +35,7 @@ Phoenix is separate from the [observability group](development-observability.md)
 
 ## Result
 
-After a story step, Phoenix shows the Worker's Activity spans, each as its own trace grouped by attempt. When tracing cannot work the Worker prints one line naming why, for example `dev: agent tracing is off (Phoenix is not running); starting without it`, and runs untraced. Without `.env.phoenix.ingest` it prints nothing.
+**The Worker currently sends Phoenix nothing** ([WRK-54 and WRK-55](../../apps/worker/REQUIREMENTS.md#required-behavior) are not built): the launcher passes the endpoint and key, and no code starts the tracer. To follow a story step, use the [observability group](development-observability.md#following-a-storyteller-attempt). When tracing cannot work the Worker prints one line naming why, for example `dev: agent tracing is off (Phoenix is not running); starting without it`, and runs untraced. Without `.env.phoenix.ingest` it prints nothing.
 
 ## Troubleshooting
 

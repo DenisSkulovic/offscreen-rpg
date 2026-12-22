@@ -323,6 +323,9 @@ test('WRK-42: a unit continues the trace it carries in one span, and runs within
 });
 
 test.todo(
+  'WRK-54 WRK-55: the role starts agent tracing and its Activities reach the tracer',
+);
+test.todo(
   'WRK-59: a Workflow passes the trace context it was started with on to each Activity it schedules',
 );
 

@@ -8,7 +8,7 @@ import { publishStep } from '../publication/publish-step.js';
 import { failAttempt, holdAttempt } from './close.js';
 import { readAttempt } from './context.js';
 import { everyCallAccepted } from '@offscreen/model-execution';
-import { allCallsKnown } from './recovery-calls.js';
+import { unknownOutcomeOf } from './recovery-calls.js';
 
 /** The longest an attempt's Workflow runs; the engine not knowing a run after this is its answer (SP-111). */
 export const ATTEMPT_RUN_TIMEOUT_MS = 24 * 60 * 60 * 1000;
@@ -123,14 +123,14 @@ async function recoverUnsealed(run: RecoveryRun, row: AttemptRow) {
   if (found === undefined) {
     return;
   }
-  const known = await allCallsKnown(config, {
+  const unknown = await unknownOutcomeOf(config, {
     attemptId: row.id,
     storyId: found.step.storyId,
     operationId: row.operationId,
     executionRef: row.executionRef,
   });
-  if (!known) {
-    await holdAttempt(config, row.id);
+  if (unknown !== undefined) {
+    await holdAttempt(config, row.id, unknown);
     return;
   }
   if (await resumeResolvedHold(run, row)) {

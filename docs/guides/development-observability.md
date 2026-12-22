@@ -73,7 +73,8 @@ Generate some local traffic, wait at least one 15-second metric interval, then l
 
 - **No data is unknown, not zero or healthy.** Export is best-effort, and a stopped or restarted process leaves a stale series (older than 60 s). A measured `0` is a real zero. Grafana cannot tell "export off" from "export failing": check `observability ps` and the launcher's message.
 - **Requests.** Every API request ends in one record: `request completed`, `request failed` or `request aborted`. Aborted means the response did not finish, usually because the client left; without a `status` no response had started. Neither says whether the work behind the request was done: check the current state before retrying.
-- **Activities.** `activity completed` means the Activity returned, not that the step succeeded; its `outcome` says what was decided. Records name no story or attempt: to follow one, use the database or Temporal history.
+- **Activities.** `activity completed` means the Activity returned, not that the step succeeded. An Activity record names its unit (the Workflow ID), not a story.
+- **Storyteller attempts.** Each end of an attempt is one `story attempt ended` record with `storyId`, `attemptId`, `stepKind`, `mode`, `outcome` (`published`, `failed`, `held`) and, unless published, `reason`; its `trace_id` opens the trace. No record yet means the attempt has not ended, or the record was lost.
 - **Pools and queries.** A pool's "used" includes connections still opening. Waiting above 0 at 100% utilization means callers queue; readings are 15 s apart, so short waits are missed. Query panels count failed and successful queries alike and include `begin` and `commit`; a refused connection is not counted.
 - **Rates** miss the first observations of each new label combination after an API start. The 5xx record panel shows single rare failures.
 
@@ -83,18 +84,47 @@ Useful queries in Explore with Loki (`<trace-id>` is a trace ID copied from a re
 {service_name="game-api"} |= "request aborted" | status=""
 {service_name="game-api"} | trace_id="<trace-id>"
 {service_name="game-api"} | severity_text="warn"
-{service_name="game-worker"} |= "activity completed" | activity="closeFinance" | outcome="held"
-{service_name="game-worker"} |= "activity completed" | outcome=~"refused|blocked"
-{service_name="game-worker"} |~ "story play reconciliation of a row failed|activity failed"
+{service_name="game-worker"} |= "story attempt ended" | outcome=~"failed|held"
+{service_name="game-worker"} |= "story attempt ended" | storyId="<story-id>"
+{service_name="game-worker"} |= "activity failed"
 ```
 
 In Tempo, `{ span.offscreen.http.outcome = "aborted" }` finds abandoned requests. From a Loki record, **Open trace** beside `trace_id` opens its trace.
+
+### Following a Storyteller attempt
+
+An attempt's run is one trace: the Worker's unit span `process <task queue>`, under it `invoke_agent storyteller`, and under that one span per model call (`chat <model>`) and per tool call (`execute_tool <tool>`). Names and identities only, never a prompt, passage, path, tool input or output, or error text.
+
+| Span | Attributes |
+| --- | --- |
+| `invoke_agent storyteller` | `offscreen.story.id`, `offscreen.story.attempt.id`, `offscreen.story.step.kind`, `offscreen.story.mode`, `offscreen.story.attempt.outcome` (also `left` and `interrupted`), `offscreen.story.attempt.reason`, `offscreen.story.turn.code` |
+| `chat <model>` | `gen_ai.provider.name`, `gen_ai.request.model`, `offscreen.model_call.step`, `.try`, `.dispatch` (`sent`, `not_sent`, `replayed`), `.outcome`, `.result`, `.result_code`, `.settlement`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `offscreen.usage.cost_known`, `offscreen.usage.cost_usd`, `error.type` |
+| `execute_tool <tool>` | `gen_ai.tool.name`, `offscreen.tool.ordinal`, `offscreen.tool.outcome`, `error.type` (the refusal's code) |
+
+Which attributes each span must carry is in [SP-223](../../packages/domain/story-play/REQUIREMENTS.md#attempt-telemetry) and [MEX-53](../../packages/ai/model-execution/REQUIREMENTS.md#best-effort). An absent token count or cost is unknown, not zero.
+
+### Reading from a terminal
+
+A developer or coding agent reads the data without Grafana or its password. The command runs inside this checkout's running group, only reads, and prints the backend's JSON:
+
+```sh
+# LogQL over the last 24 hours, newest first, at most 200 lines
+pnpm -s dev:service observability query logs '{service_name="game-worker"} |= "story attempt ended"'
+# TraceQL search over the last 24 hours, at most 50 traces
+pnpm -s dev:service observability query traces '{ span.offscreen.story.id = "<story-id>" }'
+# One trace, by the trace_id of a record or a search result
+pnpm -s dev:service observability query trace <32-hex-trace-id>
+# PromQL, instant
+pnpm -s dev:service observability query metrics 'sum by (offscreen_worker_outcome) (messaging_process_duration_seconds_count{service_name="game-worker"})'
+```
+
+To debug a story: find its `story attempt ended` record by `storyId`, take the record's `trace_id`, then read that trace. Tokens and cost per model call are span attributes: there is no metric labelled by story or attempt.
 
 Two API warnings concern story writing:
 
 | Warning | Meaning |
 | --- | --- |
-| `story play attempt start failed; left to the reconciler` | The command was admitted but its Workflow did not start; the Worker's reconciler retries. Look for the Worker's `activity` records |
+| `story play attempt start failed; left to recovery` | The command was admitted but its Workflow did not start; the Worker's recovery pass retries. Look for the Worker's `activity` records |
 | `redis connection error` | An API connection to Redis failed; it repeats on every reconnect. Live progress hints may stop; reload to read the current state |
 
 ## Troubleshooting

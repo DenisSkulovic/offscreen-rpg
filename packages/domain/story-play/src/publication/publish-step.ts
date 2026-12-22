@@ -7,6 +7,7 @@ import {
 } from '@offscreen/usage/composition';
 import { scopeErased } from '@offscreen/text-versioning/store';
 import { StoryErased } from '../text.js';
+import { reportAttemptEnd } from '../attempt/reports.js';
 import { mayPlay } from '../commands/story.js';
 import type { StoryPlayConfig, Tx } from '../commands/shared.js';
 import { storyAttempt, storyStep } from '../db/tables/progression.js';
@@ -42,6 +43,8 @@ interface Run {
 interface Progress {
   value?: PublishOutcome;
   storyId?: string;
+  /** This call is the one that published or fenced, not a repeat that reads it (SP-224). */
+  ended?: boolean;
 }
 
 /** Locks the story root, then the attempt and its step. */
@@ -153,8 +156,10 @@ async function publishInTransaction(
   } else if (!(await mayPlay(tx, { userId: attempt.actorId }, step.storyId))) {
     await fence(run, row);
     progress.value = { state: 'fenced' };
+    progress.ended = true;
   } else {
     progress.value = await deliver(run, row);
+    progress.ended = progress.value.state === 'published';
   }
 }
 
@@ -205,6 +210,15 @@ export async function publishStep(
   }
   const value = progress.value ?? { state: 'refused' as const };
   await announce(config, value, progress.storyId);
+  if (progress.ended === true) {
+    await reportAttemptEnd(
+      config,
+      attemptId,
+      value.state === 'fenced'
+        ? { outcome: 'failed', reason: 'cancelled' }
+        : { outcome: 'published' },
+    );
+  }
   return value;
 }
 

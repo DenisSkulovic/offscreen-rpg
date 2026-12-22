@@ -57,6 +57,7 @@ import {
 import { deliverEvidence, holdClearance } from './usage-evidence.js';
 import { loadInspection, loadStoryPlay } from './target.js';
 import type {
+  AttemptEndReport,
   Actor,
   ExecutionPolicy,
   Inspection,
@@ -161,16 +162,6 @@ export type AttemptEnd =
   | { readonly state: 'held' }
   | { readonly state: 'fenced' }
   | { readonly state: 'interrupted' };
-
-/** One attempt-end report, as the host receives it (SP-224). */
-export interface AttemptEndReport {
-  readonly storyId: string;
-  readonly attemptId: string;
-  readonly stepKind: string;
-  readonly mode: string;
-  readonly outcome: string;
-  readonly reason?: string;
-}
 
 /** One recovery pass's engine answers and limits. */
 export interface RecoverOptions {

@@ -1,16 +1,14 @@
 // Runs this process's one role and records its lifecycle. Loaded after telemetry has started.
 import { createLogger, type Logger } from '@offscreen/observability';
+import type { StoryPlayConfig } from '@offscreen/story-play';
 import { ConfigurationError, readWorkerConfig } from './config/env.schema.js';
 import { createStoryPlayRole } from './roles/story-play.js';
 import { runTemporalWorker } from './transports/temporal.js';
-import { currentUnit } from './units.js';
+import { currentUnit, type ReportUnit } from './units.js';
 
 type RoleLog = (message: string, error?: unknown) => void;
-interface ActivityReport {
-  readonly event: string;
-  readonly activity: string;
-}
-type ReportActivity = (report: ActivityReport) => void;
+/** What Story Play reports when an attempt ends: identities and codes only (SP-224). */
+type AttemptEnded = NonNullable<StoryPlayConfig['attemptEnded']>;
 
 /** The role's own messages that are logged as written. Any other becomes `worker diagnostic`. */
 const ROLE_DIAGNOSTICS: ReadonlySet<string> = new Set([
@@ -32,20 +30,25 @@ const roles = {
 
 async function runRole(
   log: RoleLog,
-  reportActivity: ReportActivity,
+  reportActivity: ReportUnit,
+  attemptEnded: AttemptEnded,
 ): Promise<void> {
   const config = readWorkerConfig(process.env);
-  const role = await roles[config.WORKER_ROLE](config, log, reportActivity);
-  await runTemporalWorker(config, role);
+  const role = await roles[config.WORKER_ROLE](config, log, attemptEnded);
+  await runTemporalWorker(config, role, undefined, reportActivity);
 }
 
 /**
  * Resolves to whether the workload succeeded. Log records are exported, so they hold only
- * fixed text and the fields of an activity report: nothing from an error.
+ * fixed text and the fields of a unit or attempt-end report: nothing from an error.
  */
 export async function hostWorker(
   logger: Logger,
-  work: (log: RoleLog, reportActivity: ReportActivity) => Promise<void>,
+  work: (
+    log: RoleLog,
+    reportActivity: ReportUnit,
+    attemptEnded: AttemptEnded,
+  ) => Promise<void>,
 ): Promise<boolean> {
   logger.info('worker starting');
   try {
@@ -56,7 +59,7 @@ export async function hostWorker(
         );
       },
       ({ event, ...fields }) => {
-        // The role's `activity` field is the unit kind; the source adds the rest of its identity.
+        // The `activity` field is the unit kind; the source adds the rest of its identity.
         const unit = currentUnit();
         logger[event === 'failed' ? 'error' : 'info'](
           unit === undefined
@@ -70,6 +73,12 @@ export async function hostWorker(
                 attempt: unit.attempt,
               },
           `activity ${event}`,
+        );
+      },
+      (report) => {
+        logger[report.outcome === 'published' ? 'info' : 'warn'](
+          report,
+          'story attempt ended',
         );
       },
     );

@@ -2,12 +2,12 @@ import {
   composeAgent,
   type LocalToolBinding,
 } from '@offscreen/agents/composition';
-import { runTurn, type TurnPorts } from '@offscreen/agents/turn';
+import { runTurn, type TurnCode, type TurnPorts } from '@offscreen/agents/turn';
 import { stepToolBindings } from '../workspace/step-tools.js';
 import { createToolRuntime } from '../workspace/tool-runtime.js';
 import { cancelRequested } from './cancellation.js';
 import type { AttemptContext } from './context.js';
-import { reportActivity } from './reports.js';
+import { traceTool } from './telemetry.js';
 import type { AttemptDeps } from './deps.js';
 import { stepGenerator } from './model-step.js';
 import { submitBinding } from './submit.js';
@@ -43,33 +43,23 @@ function cancellation(
   };
 }
 
-/** The turn's tool port: a cancellation check, then the call, observed by the diagnostics sink. */
-function toolPort(
-  deps: AttemptDeps,
-  context: AttemptContext,
-  parts: {
-    readonly cancel: ReturnType<typeof cancellation>;
-    readonly runtime: ReturnType<typeof createToolRuntime>;
-    readonly submission: { refused: boolean };
-  },
-): TurnPorts['invokeTool'] {
-  const { cancel, runtime, submission } = parts;
-  const event = {
-    activity: 'tool_call',
-    attemptId: context.attemptId,
-  } as const;
+/** The turn's tool port: a cancellation check, then the call inside its span (SP-223). */
+function toolPort(parts: {
+  readonly cancel: ReturnType<typeof cancellation>;
+  readonly runtime: ReturnType<typeof createToolRuntime>;
+  readonly bound: ReadonlySet<string>;
+  readonly submission: { refused: boolean };
+}): TurnPorts['invokeTool'] {
+  const { cancel, runtime, bound, submission } = parts;
   return async (call) => {
     await cancel.refresh();
-    await reportActivity(deps, { ...event, phase: 'start' });
-    try {
-      const outcome = await runtime.invokeTool(call);
-      // SP-46: only a refused submission that was the last work makes the run-out an invalid proposal.
-      submission.refused =
-        call.toolName === 'submit' && outcome.kind === 'recoverable';
-      return outcome;
-    } finally {
-      await reportActivity(deps, { ...event, phase: 'end' });
-    }
+    const outcome = await traceTool(call, bound.has(call.toolName), () =>
+      runtime.invokeTool(call),
+    );
+    // SP-46: only a refused submission that was the last work makes the run-out an invalid proposal.
+    submission.refused =
+      call.toolName === 'submit' && outcome.kind === 'recoverable';
+    return outcome;
   };
 }
 
@@ -133,7 +123,7 @@ export async function runStoryteller(
   context: AttemptContext,
   deadlineAt: number,
   signal: AbortSignal,
-): Promise<TurnResult> {
+): Promise<TurnResult & { readonly turnCode?: TurnCode }> {
   const { db } = deps.config;
   const { bindings, composed, policy } = await composeStoryteller(
     deps,
@@ -160,7 +150,12 @@ export async function runStoryteller(
   const submission = { refused: false };
   const ports: TurnPorts = {
     generateStep: generator.generateStep,
-    invokeTool: toolPort(deps, context, { cancel, runtime, submission }),
+    invokeTool: toolPort({
+      cancel,
+      runtime,
+      bound: new Set(bindings.map((binding) => binding.name)),
+      submission,
+    }),
     now: () => deps.config.clock().getTime(),
     isCancelled: cancel.isCancelled,
   };
@@ -175,9 +170,10 @@ export async function runStoryteller(
     ports,
   );
   generator.crash();
-  return withRunOut(
+  const result = withRunOut(
     generator.stopped() ?? resultOf(outcome.code),
     outcome.code,
     submission.refused,
   );
+  return { ...result, turnCode: outcome.code };
 }

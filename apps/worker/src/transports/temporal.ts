@@ -12,6 +12,7 @@ import {
   sdkTelemetry,
   sourceMetrics,
 } from './temporal-telemetry.js';
+import type { ReportUnit } from '../units.js';
 import { activityUnits } from './temporal-units.js';
 
 export interface TemporalWorkload {
@@ -37,7 +38,7 @@ function createWorker(
   sdk: typeof temporalSdk,
   connection: NativeConnection,
   config: WorkerConfig,
-  role: TemporalWorkload,
+  { role, report }: { role: TemporalWorkload; report: ReportUnit },
 ) {
   return sdk.worker.create({
     connection,
@@ -46,7 +47,9 @@ function createWorker(
     activities: role.activities,
     dataConverter: role.dataConverter,
     interceptors: {
-      activity: [activityUnits(config.WORKER_ROLE, config.TEMPORAL_TASK_QUEUE)],
+      activity: [
+        activityUnits(config.WORKER_ROLE, config.TEMPORAL_TASK_QUEUE, report),
+      ],
     },
     ...(config.WORKFLOW_BUNDLE_PATH === undefined
       ? { workflowsPath: role.workflowsPath }
@@ -156,12 +159,13 @@ export async function runTemporalWorker(
   config: WorkerConfig,
   role: TemporalWorkload,
   sdk: typeof temporalSdk = temporalSdk,
+  report: ReportUnit = () => undefined,
 ): Promise<void> {
   sdk.runtime.install({ shutdownSignals: [], ...sdkTelemetry(config) });
   const connection = await sdk.nativeConnection.connect({
     address: config.TEMPORAL_ADDRESS,
   });
-  const worker = await createWorker(sdk, connection, config, role);
+  const worker = await createWorker(sdk, connection, config, { role, report });
   const stop = stopControl(
     worker,
     config.WORKER_SHUTDOWN_GRACE_MS + config.WORKER_SHUTDOWN_CANCEL_MS,

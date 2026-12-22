@@ -29,11 +29,11 @@
     "@offscreen/object-storage": "workspace:*",
     "@offscreen/text-versioning": "workspace:*",
     "@offscreen/usage": "workspace:*",
+    "@opentelemetry/api": "1.10.0",
     "drizzle-orm": "catalog:"
   },
   "devDependencies": {
     "@offscreen/config": "workspace:*",
-    "@opentelemetry/api": "1.10.0",
     "@opentelemetry/context-async-hooks": "2.12.1",
     "@opentelemetry/sdk-trace-base": "2.12.1",
     "@types/node": "catalog:",

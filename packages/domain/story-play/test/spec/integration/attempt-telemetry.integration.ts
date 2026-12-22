@@ -140,16 +140,18 @@ describe('attempt telemetry', () => {
       ],
     );
     const tool = children.filter(({ name }) => name.startsWith('execute_tool'));
-    assert.deepEqual(tool[0].attributes, {
+    const [read, write] = tool;
+    assert.ok(read !== undefined && write !== undefined);
+    assert.deepEqual(read.attributes, {
       'gen_ai.operation.name': 'execute_tool',
       'gen_ai.tool.name': 'read_file',
       'offscreen.tool.ordinal': 0,
       'offscreen.tool.outcome': 'recoverable',
       'error.type': 'file-not-found',
     });
-    assert.equal(tool[0].status.code, SpanStatusCode.ERROR);
-    assert.equal(tool[1].attributes['offscreen.tool.outcome'], 'ok');
-    assert.notEqual(tool[1].status.code, SpanStatusCode.ERROR);
+    assert.equal(read.status.code, SpanStatusCode.ERROR);
+    assert.equal(write.attributes['offscreen.tool.outcome'], 'ok');
+    assert.notEqual(write.status.code, SpanStatusCode.ERROR);
 
     assert.deepEqual(reportsOf(h, attemptId), [
       {

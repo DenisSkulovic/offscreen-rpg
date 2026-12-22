@@ -376,7 +376,7 @@ for (const [sink, options] of [
       await h.cleanup();
     });
 
-    it(`${sink} failing never changes an attempt’s result`, async () => {
+    it('SP-181 SP-182 a failing sink never changes an attempt’s result', async () => {
       const owner = await h.participant();
       const { storyId, attemptId } = await inspectedOpening(h, owner);
       await inspectionOf(h, owner).preview(

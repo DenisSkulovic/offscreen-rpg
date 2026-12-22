@@ -1,9 +1,11 @@
 import { createHash } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
+import type { Span } from '@opentelemetry/api';
 import type { PreparedWire } from '@offscreen/models/execution';
 import { modelCall } from './db/tables.js';
 import { earlyReports, resolveAccepted, settle } from './settle.js';
 import { assertScope, loadRow, record } from './store.js';
+import { recordSent, recordSettlement, traceCall } from './telemetry.js';
 import { authorize, release, reserve, workLimit } from './transitions.js';
 import {
   attemptOf,
@@ -68,7 +70,7 @@ const digestOfBytes = (bytes: Uint8Array) =>
 
 /** Sends once under one permit that matches the exact wire, then settles (MEX-8). */
 async function send(
-  call: Call,
+  call: TracedCall,
   usageAttemptId: string,
   wire: PreparedWire,
 ): Promise<ModelCallResult> {
@@ -91,13 +93,16 @@ async function send(
       ? { kind: 'released' }
       : { kind: 'held' };
   }
+  recordSent(call.span, outcome);
   const settled = await settle(
     call,
     usageAttemptId,
     outcome,
     input.request.abortSignal.aborted,
   );
-  return settled === 'changed' ? recover(deps, input) : settled;
+  const result = settled === 'changed' ? await recover(deps, input) : settled;
+  recordSettlement(call.span, outcome, result);
+  return result;
 }
 
 /** A stable wire, or none: the request is serialized twice and must give identical bytes (MEX-4). */
@@ -127,7 +132,7 @@ async function stopBeforeSend(
 
 /** What the authorization allows: the one send, or the stop it says (MEX-6, MEX-8). */
 function afterAuthorization(
-  call: Call,
+  call: TracedCall,
   usageAttemptId: string,
   wire: PreparedWire,
   granted: Awaited<ReturnType<typeof authorize>>,
@@ -151,7 +156,8 @@ const refusal = (reason: string): ModelCallResult =>
     : { kind: 'released' };
 
 /** Reserves, authorizes once and sends once; every stop before the send leaves the call unsent. */
-async function dispatch(call: Call): Promise<ModelCallResult> {
+async function dispatch(call: TracedCall): Promise<ModelCallResult> {
+  call.span.setAttribute('offscreen.model_call.dispatch', 'not_sent');
   const wire = await stableWire(call);
   if (wire === undefined) {
     return { kind: 'failed', reason: 'model_failure' };
@@ -161,6 +167,10 @@ async function dispatch(call: Call): Promise<ModelCallResult> {
     return reserved;
   }
   const { usageAttemptId } = reserved;
+  call.span.setAttribute(
+    'offscreen.model_call.try',
+    attemptOf(call.row.reservationKey),
+  );
   const stopped = await stopBeforeSend(call, usageAttemptId);
   if (stopped !== undefined) {
     return stopped;
@@ -176,10 +186,13 @@ async function dispatch(call: Call): Promise<ModelCallResult> {
 const sendable = (row: Row) =>
   row.state === 'recorded' || row.state === 'reserved';
 
-/** Sends the call once, or resolves it from its record; see `db/tables.ts` for the states (MEX-1). */
-export async function runModelCall(
+/** A call with the span that reports it (MEX-53). */
+type TracedCall = Call & { readonly span: Span };
+
+async function runCall(
   deps: ModelCallDeps,
   input: ModelCallInput,
+  span: Span,
 ): Promise<ModelCallResult> {
   // Before any lock, write, read of text or send (MEX-3).
   await assertScope(deps.db, input.operationId, input.scope.id);
@@ -197,6 +210,7 @@ export async function runModelCall(
     return { kind: 'failed', reason: 'deadline' };
   }
   if (!sendable(row)) {
+    span.setAttribute('offscreen.model_call.dispatch', 'replayed');
     return recover(deps, input);
   }
   if (
@@ -205,5 +219,13 @@ export async function runModelCall(
   ) {
     return { kind: 'failed', reason: 'deadline' };
   }
-  return dispatch({ deps, input, row });
+  return dispatch({ deps, input, row, span });
+}
+
+/** Sends the call once, or resolves it from its record; see `db/tables.ts` for the states (MEX-1). */
+export function runModelCall(
+  deps: ModelCallDeps,
+  input: ModelCallInput,
+): Promise<ModelCallResult> {
+  return traceCall(input, (span) => runCall(deps, input, span));
 }

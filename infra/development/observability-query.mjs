@@ -1,0 +1,44 @@
+// The one read an agent or developer makes of this checkout's telemetry (OBG-38): the backend URL,
+// inside the group, for a query. Prints the URL for dev-actions.sh to fetch; reads no credential.
+const DAY_SECONDS = 24 * 60 * 60;
+const USAGE =
+  'usage: dev.sh service observability query <logs|traces|trace|metrics> <expression>';
+
+const since = () => Math.floor(Date.now() / 1000) - DAY_SECONDS;
+const url = (base, parameters) => `${base}?${new URLSearchParams(parameters)}`;
+
+const QUERIES = {
+  logs: (query) =>
+    url('http://loki:3100/loki/api/v1/query_range', {
+      query,
+      since: '24h',
+      direction: 'backward',
+      limit: '200',
+    }),
+  traces: (q) =>
+    url('http://tempo:3200/api/search', {
+      q,
+      start: String(since()),
+      end: String(Math.ceil(Date.now() / 1000)),
+      limit: '50',
+    }),
+  trace: (id) =>
+    /^[0-9a-f]{32}$/.test(id)
+      ? `http://tempo:3200/api/traces/${id}`
+      : undefined,
+  metrics: (query) => url('http://localhost:9090/api/v1/query', { query }),
+};
+
+const [verb, kind, expression, ...rest] = process.argv.slice(2);
+const target =
+  verb === 'url' &&
+  Object.hasOwn(QUERIES, kind ?? '') &&
+  expression &&
+  rest.length === 0
+    ? QUERIES[kind](expression)
+    : undefined;
+if (target === undefined) {
+  console.error(USAGE);
+  process.exit(1);
+}
+process.stdout.write(target);

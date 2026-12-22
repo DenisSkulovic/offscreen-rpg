@@ -12,7 +12,11 @@ import {
   type WireScript,
 } from '@offscreen/models/execution';
 import { createObjectStorage } from '@offscreen/object-storage';
-import { composeStoryPlayConfig, type Mode } from '@offscreen/story-play';
+import {
+  composeStoryPlayConfig,
+  type Mode,
+  type StoryPlayConfig,
+} from '@offscreen/story-play';
 import { checkTransportSuppliers } from '@offscreen/story-play/schemas';
 import { publishPreviewsTo } from '@offscreen/story-play/inspection';
 import {
@@ -206,8 +210,7 @@ function openRedis(
 export async function createStoryPlayRole(
   config: WorkerConfig,
   log: (message: string, error?: unknown) => void,
-  // The renewed attempt reports through its own records, not activity reports.
-  _reportActivity?: unknown,
+  attemptEnded: NonNullable<StoryPlayConfig['attemptEnded']>,
 ) {
   const databaseConfig = databaseSettings();
   const invokers = invokersFor(await transportsFor(config), config);
@@ -234,7 +237,6 @@ export async function createStoryPlayRole(
     'runtime',
   );
   const { cache, previews } = openRedis(config, log);
-  const start = startAttemptWith(client, config.TEMPORAL_TASK_QUEUE);
   const storyPlay = composeStoryPlayConfig({
     db: database.db,
     deployment:
@@ -242,7 +244,8 @@ export async function createStoryPlayRole(
         ? 'development'
         : 'release',
     routes: config.writerRoutes,
-    startAttempt: start,
+    startAttempt: startAttemptWith(client, config.TEMPORAL_TASK_QUEUE),
+    attemptEnded,
     illustrations: {
       storage: objects,
       startIllustration: startIllustrationWith(

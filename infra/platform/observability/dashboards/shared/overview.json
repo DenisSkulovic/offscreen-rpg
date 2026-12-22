@@ -786,8 +786,8 @@
     {
       "id": 10,
       "type": "timeseries",
-      "title": "Business outcomes reported per interval",
-      "description": "Estimated from delivered logs; export is best-effort. `outcome` of `activity completed`. One story can report several, and a hold is reported once, not for as long as it lasts.",
+      "title": "Storyteller attempts ended per interval",
+      "description": "Estimated from delivered logs; export is best-effort. One `story attempt ended` record per end: published, failed or held, with its reason.",
       "datasource": {
         "type": "loki",
         "uid": "offscreen-logs"
@@ -796,60 +796,19 @@
       "gridPos": {
         "x": 0,
         "y": 90,
-        "w": 12,
+        "w": 24,
         "h": 8
       },
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (outcome, activity) (count_over_time({service_name=\"game-worker\"} |= \"activity completed\" | outcome!=\"\" [$__auto]))",
+          "expr": "sum by (outcome, reason) (count_over_time({service_name=\"game-worker\"} |= \"story attempt ended\" [$__auto]))",
           "datasource": {
             "type": "loki",
             "uid": "offscreen-logs"
           },
           "queryType": "range",
-          "legendFormat": "{{outcome}} ({{activity}})"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "custom": {
-            "spanNulls": false,
-            "drawStyle": "bars",
-            "fillOpacity": 60
-          }
-        },
-        "overrides": []
-      },
-      "options": {}
-    },
-    {
-      "id": 11,
-      "type": "timeseries",
-      "title": "Reconcile failed-row observations per interval",
-      "description": "Estimated from delivered logs; export is best-effort. Sum of `failed` over reconcile passes. A row that fails in several passes is counted each time: this is not a number of distinct failed rows. A pass that could not run reports no count.",
-      "datasource": {
-        "type": "loki",
-        "uid": "offscreen-logs"
-      },
-      "interval": "1m",
-      "gridPos": {
-        "x": 12,
-        "y": 90,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum(sum_over_time({service_name=\"game-worker\"} |= \"activity completed\" | activity=\"reconcile\" | failed >= 0 | __error__=\"\" | unwrap failed [$__auto]))",
-          "datasource": {
-            "type": "loki",
-            "uid": "offscreen-logs"
-          },
-          "queryType": "range",
-          "legendFormat": "observations"
+          "legendFormat": "{{outcome}} {{reason}}"
         }
       ],
       "fieldConfig": {
@@ -868,8 +827,8 @@
     {
       "id": 12,
       "type": "logs",
-      "title": "Recent held, refused, blocked and failed reconciliation records",
-      "description": "Past events, not what is held or broken now. Records name no story or attempt. An empty list does not mean nothing is held.",
+      "title": "Recent held and failed Storyteller attempts, and failed Activities",
+      "description": "Past events, not what is held or broken now. An attempt record names its story and attempt; its trace id opens the trace. An empty list does not mean nothing is held.",
       "datasource": {
         "type": "loki",
         "uid": "offscreen-logs"
@@ -883,7 +842,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "{service_name=\"game-worker\"} |= \"activity completed\" | outcome=~\"held|refused|blocked\" | line_format \"{{.activity}} {{.outcome}} {{.reason}}\"",
+          "expr": "{service_name=\"game-worker\"} |= \"story attempt ended\" | outcome=~\"held|failed\" | line_format \"{{.outcome}} {{.reason}} story {{.storyId}} attempt {{.attemptId}}\"",
           "datasource": {
             "type": "loki",
             "uid": "offscreen-logs"
@@ -893,27 +852,7 @@
         },
         {
           "refId": "B",
-          "expr": "{service_name=\"game-worker\"} |= \"activity completed\" | activity=\"reconcile\" | failed > 0 | line_format \"reconcile pass: failed rows {{.failed}}\"",
-          "datasource": {
-            "type": "loki",
-            "uid": "offscreen-logs"
-          },
-          "queryType": "range",
-          "maxLines": 100
-        },
-        {
-          "refId": "C",
-          "expr": "{service_name=\"game-worker\"} |= \"story play reconciliation of a row failed\"",
-          "datasource": {
-            "type": "loki",
-            "uid": "offscreen-logs"
-          },
-          "queryType": "range",
-          "maxLines": 100
-        },
-        {
-          "refId": "D",
-          "expr": "{service_name=\"game-worker\"} |= \"activity failed\" | activity=\"reconcile\" | line_format \"reconcile pass failed {{.failureCode}}\"",
+          "expr": "{service_name=\"game-worker\"} |= \"activity failed\" | line_format \"{{.activity}} failed, unit {{.unitId}}\"",
           "datasource": {
             "type": "loki",
             "uid": "offscreen-logs"
