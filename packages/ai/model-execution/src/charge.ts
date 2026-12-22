@@ -68,3 +68,9 @@ export function chargeFor(
     ratedUsd: rated,
   };
 }
+
+/** Micro-USD as exact decimal USD. */
+export const usdOf = (micro: bigint) => {
+  const digits = micro.toString().padStart(7, '0');
+  return `${digits.slice(0, -6)}.${digits.slice(-6)}000000`;
+};

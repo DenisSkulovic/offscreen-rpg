@@ -200,6 +200,20 @@ export const stepFailure = (
 
 export type Read<Msg, Obj> = ReturnType<typeof readResult<Msg, Obj>>;
 
+/** MOD-18: why the reply's exposure cannot be classified, if it cannot. */
+function unknownCode<Msg, Obj>(
+  { verdict, quantity, cleanup }: Read<Msg, Obj>,
+  uncounted: boolean,
+): string | undefined {
+  if (verdict.kind === 'unknown') {
+    return verdict.code;
+  }
+  if (quantity.state !== 'known' && !uncounted) {
+    return 'quantity-invalid';
+  }
+  return cleanup === 'unconfirmed' ? 'cleanup-unconfirmed' : undefined;
+}
+
 export function outcomeOf<Msg, Obj>(
   read: Read<Msg, Obj>,
   cause: Cause | undefined,
@@ -208,14 +222,9 @@ export function outcomeOf<Msg, Obj>(
 ): Obs<Msg, Obj> {
   const { verdict } = read;
   const complete = verdict.kind === 'accepted' && cause === undefined;
-  if (verdict.kind === 'unknown') {
-    return stepFailure('unknown', verdict.code);
-  }
-  if (read.quantity.state !== 'known' && !(uncounted && complete)) {
-    return stepFailure('unknown', 'quantity-invalid');
-  }
-  if (read.cleanup === 'unconfirmed') {
-    return stepFailure('unknown', 'cleanup-unconfirmed');
+  const unclassified = unknownCode(read, complete && uncounted);
+  if (unclassified !== undefined) {
+    return stepFailure('unknown', unclassified);
   }
   if (cause !== undefined) {
     return stepFailure(
@@ -229,7 +238,10 @@ export function outcomeOf<Msg, Obj>(
   if (verdict.kind === 'rejected') {
     return stepFailure(verdict.outcome, verdict.code);
   }
-  return verdict.observation;
+  // An unknown verdict has already returned above.
+  return verdict.kind === 'accepted'
+    ? verdict.observation
+    : stepFailure('unknown', verdict.code);
 }
 
 /** An accepted observation with the step's reported token counts (MOD-37); a count not reported is not carried. */
