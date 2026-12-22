@@ -16,7 +16,7 @@ const FAILURE_TEXT = {
   invalid_proposal: 'The Storyteller proposed something the story cannot use.',
   model_failure: 'The writing model failed.',
   cancelled: 'The writing was cancelled.',
-  paused: 'Writing is paused for now.',
+  paused: 'Writing was paused.',
 } as const;
 
 /** What the server reports the step is doing; nothing is invented. */
