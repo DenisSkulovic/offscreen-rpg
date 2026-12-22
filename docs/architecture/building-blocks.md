@@ -99,7 +99,7 @@ Arrows point from a package to the packages it depends on. Dependencies on `foun
 | [authn](../../packages/platform/authn/README.md) | Platform package | Better Auth, Drizzle | Sign-in through GitHub and database-backed cookie sessions. |
 | [agents](../../packages/ai/agents/README.md) | AI package | Mastra | Generic bounded agent execution: turns, tools, budgets. Knows nothing of stories. |
 | [models](../../packages/ai/models/README.md) | AI package | AI SDK, OpenRouter provider | Guarded model inference through OpenRouter. |
-| [usage](../../packages/commerce/usage/README.md) | Commerce package | TypeScript, Drizzle | The sole authority over provider expense: envelopes, reservations, one-use send permits, settlement, holds and recovery. Depends on db. |
+| [usage](../../packages/commerce/usage/README.md) | Commerce package | TypeScript, Drizzle | The sole authority over provider expense: envelopes, reservations, one-use send permits, settlement and correction. Depends on db. |
 | [entitlements](../../packages/commerce/entitlements/README.md) | Commerce package | TypeScript | Which product features an account holds. No unit asks it today. |
 | [db](../../packages/foundation/db/README.md) | Foundation package | node-postgres, Drizzle | The connection pool, the Drizzle client and the migration runner. Declares no domain tables. |
 | [text-versioning](../../packages/foundation/text-versioning/README.md) | Foundation package | TypeScript, zstd, Drizzle | Versioned text: a storage-free codec with full and delta encoding, and the PostgreSQL store of scoped, immutable, erasable texts that Document Collections and Story Play share. |
