@@ -163,8 +163,14 @@ function jobStatements(tables: Tables): ExpectedStatement[] {
   return [
     on('from "model_image_job" where "model_image_job"."id" = $1', [JOB], jobs),
     on('insert into "model_image_job"', [OPERATION]),
+    // The one move that sends: only a job nobody sent before.
     on(
-      /^update "model_image_job" set .*"model_image_job"."state" = \$/,
+      /^update "model_image_job" set "submission" = \$1, "updated_at"/,
+      [JOB, 'pending', 'unsent'],
+      jobs,
+    ),
+    on(
+      /^update "model_image_job" set (?:"state"|"submission" = \$1, "request_id").*"model_image_job"."state" = \$/,
       [JOB, 'pending'],
       jobs,
     ),
