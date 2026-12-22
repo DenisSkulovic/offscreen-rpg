@@ -96,6 +96,8 @@ const FILE_HOOKS = `
 describe('suite', () => { before(() => block(600)); test('in suite', () => {}); });
 `;
 
+const OUTSIDE = 'outside its cases';
+
 test('CFG-12 a case over the limit fails the run and is named with its time, blocking, waiting or in its hooks', () => {
   const run = runNode(SLOW);
   refused(run, 'blocks', 'waits', 'slow around');
@@ -106,9 +108,13 @@ test('CFG-12 a slow import and a file of many quick cases are within the limit',
   accepted(runNode(QUICK));
 });
 
-test('CFG-12 the hooks that run once around the cases of a file are held to the limit', () => {
-  refused(runNode(FILE_HOOKS), 'hooks');
+test('CFG-12 what a file spends outside its cases, in hooks or on timers left running, is held to the limit', () => {
+  refused(runNode(FILE_HOOKS), OUTSIDE);
   refused(runNode("before(() => block(600)); test('x', () => {});"), 'hooks');
+  refused(
+    runNode("test('leaves a timer', () => { setTimeout(() => {}, 700); });"),
+    OUTSIDE,
+  );
 });
 
 test('CFG-13 neither a case, a hook, a subtest nor the command line raises the limit', () => {
@@ -124,7 +130,7 @@ test('CFG-13 neither a case, a hook, a subtest nor the command line raises the l
   refused(
     runNode("before(() => wait(600), { timeout: 5000 }); test('x', () => {});"),
     // node counts a waiting file hook in the case it delays.
-    '(hooks|x)',
+    `(${OUTSIDE}|x)`,
   );
 });
 
@@ -148,7 +154,7 @@ test('CFG-12 CFG-15 Vitest refuses the same cases', () => {
   refused(run, 'blocks', 'waits', 'hooks > slow around');
   assert.doesNotMatch(run.stderr, /quick: /);
   accepted(runVitest(QUICK));
-  refused(runVitest(FILE_HOOKS), 'hooks');
+  refused(runVitest(FILE_HOOKS), OUTSIDE);
 });
 
 test('CFG-13 a Vitest case, hook, file or option does not raise the limit', () => {
@@ -163,7 +169,7 @@ test('CFG-13 a Vitest case, hook, file or option does not raise the limit', () =
     ),
     'raised',
     'raised by its file',
-    'hooks',
+    OUTSIDE,
   );
 });
 
