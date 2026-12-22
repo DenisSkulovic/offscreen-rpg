@@ -73,14 +73,20 @@ describe('the recovery pass', () => {
     assert.equal(storyteller.requests.length, requests);
   });
 
-  const unsealed: readonly { name: string; fault: Fault }[] = [
-    { name: 'after its calls settled', fault: { at: 'before_send', call: 2 } },
+  // What the delivered calls cost counts; a call never sent costs nothing (SP-45, USG-7).
+  const unsealed: readonly { name: string; fault: Fault; charged: string }[] = [
+    {
+      name: 'after its calls settled',
+      fault: { at: 'before_send', call: 2 },
+      charged: '123',
+    },
     {
       name: 'before its first call was sent',
       fault: { at: 'before_send', call: 1 },
+      charged: '0',
     },
   ];
-  for (const { name, fault } of unsealed) {
+  for (const { name, fault, charged } of unsealed) {
     it(`SP-110 SP-112 fails an attempt whose execution ended without a seal ${name}, closing its operation as failed`, async () => {
       const owner = await h.participant();
       const { storyId, attemptId } = await admittedStep(h, owner);
@@ -101,7 +107,7 @@ describe('the recovery pass', () => {
           state: (await h.operationOf(attemptId))?.state,
           charged: (await h.operationOf(attemptId))?.charged,
         },
-        { state: 'failed', charged: '0' },
+        { state: 'failed', charged },
       );
       assert.deepEqual(storyteller.sends, sends, 'recovery sent a model call');
     });
@@ -178,7 +184,7 @@ describe('the recovery pass', () => {
           state: (await h.operationOf(attemptId))?.state,
           charged: (await h.operationOf(attemptId))?.charged,
         },
-        { state: 'failed', charged: '0' },
+        { state: 'failed', charged: outcome === 'settled' ? '123' : '0' },
       );
       assert.deepEqual(storyteller.sends, sends, 'recovery sent a model call');
     });

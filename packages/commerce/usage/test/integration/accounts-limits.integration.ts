@@ -22,6 +22,7 @@ import {
   defaultAllocations,
   fundedAccount,
   openBound,
+  reserved,
   run,
   setPlatformLimit,
   tomorrow,
@@ -202,9 +203,11 @@ test('USG-4 setLimit sets an absolute amount against the current version, replay
   ]);
 });
 
-test("USG-7 a failed operation's settled cost leaves the account's limits and stays on the platform's", async () => {
+test("USG-7 a failed operation's settled cost counts against the account's limits and the platform's, and a released reservation costs nothing", async () => {
   const { accountId } = await fundedAccount(t, { account: 1_000n });
-  const op = await openBound(t.db, accountId, { cap: 400n, maxAttempts: 2 });
+  const op = await openBound(t.db, accountId, { cap: 400n, maxAttempts: 3 });
+  // Never sent: the closure releases it, and it costs nothing.
+  await reserved(t.db, op, 100n);
   const charged = await authorized(t.db, op, 100n);
   const pending = await authorized(t.db, op, 100n);
   await run(t.db, (tx, fin) =>
@@ -234,14 +237,15 @@ test("USG-7 a failed operation's settled cost leaves the account's limits and st
   const platform = must(
     usage.limits.find((l) => l.accountId === null && l.window === 'lifetime'),
   );
-  assert.equal(account.settledMicrousd, 0n);
+  assert.equal(account.settledMicrousd, 100n);
   assert.equal(
     account.heldMicrousd,
     100n,
     'the unsettled call stays held against the account',
   );
+  assert.equal(account.countedMicrousd, 200n);
   assert.equal(platform.settledMicrousd, platformBefore.settledMicrousd);
-  // A late charge of the failed operation is the platform's only.
+  // A late charge of the failed operation counts against both as well.
   await run(t.db, (tx, fin) =>
     settleAttempt(tx, fin, {
       attemptId: pending,
@@ -255,7 +259,11 @@ test("USG-7 a failed operation's settled cost leaves the account's limits and st
   const late = await accountLimit(accountId, 'scripted');
   assert.equal(
     must(late.limits.find((l) => l.accountId !== null)).countedMicrousd,
-    0n,
+    200n,
+  );
+  assert.equal(
+    must(late.limits.find((l) => l.accountId !== null)).settledMicrousd,
+    200n,
   );
   assert.equal(
     must(

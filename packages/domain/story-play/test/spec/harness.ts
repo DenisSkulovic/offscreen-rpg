@@ -254,7 +254,7 @@ export interface Harness {
       readonly granted: boolean;
     }[]
   >;
-  /** Usage's record of the attempt's operation: state, cap, the amount charged to the participant (zero for a failed operation, SP-45), releases and send permissions. */
+  /** Usage's record of the attempt's operation: state, cap, the amount charged to the participant (SP-45), releases and send permissions. */
   operationOf(attemptId: string): Promise<{
     readonly state: 'open' | 'delivered' | 'failed';
     readonly cap: Microusd;
@@ -1078,7 +1078,7 @@ export async function provision(
         return {
           state: row.closedAt === null ? 'open' : (row.outcome ?? 'open'),
           cap: String(row.capMicrousd),
-          charged: row.outcome === 'failed' ? '0' : String(row.settledMicrousd),
+          charged: String(row.settledMicrousd),
           releases: counts?.releases ?? 0,
           sendPermits: counts?.permits ?? 0,
         };

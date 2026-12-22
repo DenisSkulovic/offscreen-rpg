@@ -333,10 +333,9 @@ describe('the guarded model call', () => {
     assert.deepEqual(step.workspace, []);
     const found = await operation(h, attemptId);
     assert.equal(found.state, 'failed');
-    assert.equal(
-      found.charged,
-      '0',
-      'a failed operation costs the participant nothing',
+    assert.ok(
+      BigInt(found.charged) > 0n,
+      'what a cancelled step spent counts against the allowance',
     );
     assert.ok(
       step.attempts.reduce((sum, a) => sum + BigInt(a.expense), 0n) > 0n,

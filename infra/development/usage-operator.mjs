@@ -155,12 +155,16 @@ export function parseUsd(text) {
  */
 export async function provisionLive(usage, db, userId, amountMicrousd) {
   const before = await usage.readAccountUsage(db, { userId, mode: 'live' });
-  const allowance = before.limits?.find(
-    (l) =>
-      l.accountId !== null &&
-      l.window === 'lifetime' &&
-      Object.values(l.scope).every((part) => part === null),
-  );
+  // A retired allowance keeps its version, which Usage's account read does not list. Read
+  // before the transaction: the script's pool has one connection.
+  const [current] = (
+    await db.$client.query(
+      `select l.version from usage_limit l join usage_account a on a.id = l.account_id
+       where a.user_id = $1 and l.mode = 'live' and l."window" = 'lifetime'
+         and l.source is null and l.provider is null and l.item is null`,
+      [userId],
+    )
+  ).rows;
   return inTransaction(usage, db, async (tx, fin) => {
     const account = await usage.createAccount(tx, fin, userId);
     if (account.status !== 'account')
@@ -171,7 +175,6 @@ export async function provisionLive(usage, db, userId, amountMicrousd) {
     }
     let limitsSet = 0;
     if (amountMicrousd !== undefined) {
-      // A change since the read is refused by its version.
       const result = await usage.setLimit(tx, fin, {
         changeId: randomUUID(),
         mode: 'live',
@@ -179,7 +182,7 @@ export async function provisionLive(usage, db, userId, amountMicrousd) {
         window: 'lifetime',
         scope: ALL_USAGE,
         amountMicrousd,
-        expectedVersion: allowance?.version ?? null,
+        expectedVersion: current?.version ?? null,
         ...LIVE_ACTOR,
       });
       if (result.status !== 'set')

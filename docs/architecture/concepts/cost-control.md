@@ -13,4 +13,4 @@
 - **One send per authorization.** Each model call is reserved within its route's allocation (a call on a route that was not admitted is refused before it is sent), authorized once (a repeated authorization is refused), sent once without retrying at the transport, and settled with its exact charge. No provider call runs inside a financial transaction.
 - **Unknown is not zero.** A charge, effect or finality that is not known stays held against every limit until it is resolved by evidence, through protected operator recovery. Publication waits for clearance.
 - **Modes.** Live and scripted execution are separate modes with separate limits, so scripted development never touches live money. Tasks spend concurrently in either mode: one lock serializes Usage's changes, so no limit is ever exceeded.
-- **Failed steps.** A step that fails without publishing costs the participant nothing: Story Play closes its operation as failed, and Usage then counts its cost against the platform's limits only (USG-7).
+- **Failed steps.** What a step's calls cost counts against the account's and the platform's limits however the step ended; a call never sent costs nothing (USG-7).

@@ -27,10 +27,12 @@ function fakeUsage({
   limits = {},
   attempts = [],
   operations = [],
+  retired = {},
 } = {}) {
   const state = {
     accounts: accounts.map((a) => ({ ...a })),
     limits: new Map(Object.entries(limits)),
+    retired: new Map(Object.entries(retired)),
     resolved: [],
   };
   const key = (mode, accountId, window) =>
@@ -47,6 +49,14 @@ function fakeUsage({
     },
     $client: {
       async query(text, [effectId]) {
+        // The stored version of the account's live allowance, retired or not.
+        if (/from usage_limit/i.test(text)) {
+          const owner = state.accounts.find((a) => a.userId === effectId)?.id;
+          const k = `live:${owner}:lifetime`;
+          const version =
+            state.retired.get(k) ?? (state.limits.has(k) ? 1 : undefined);
+          return rows(version === undefined ? [] : [{ version }]);
+        }
         assert.match(text, /from usage_attempt/i);
         return rows(
           attempts
@@ -98,7 +108,8 @@ function fakeUsage({
         item: null,
       });
       const k = key(input.mode, input.accountId, input.window);
-      if (state.limits.has(k) !== (input.expectedVersion !== null)) {
+      const known = state.limits.has(k) || state.retired.has(k);
+      if (known !== (input.expectedVersion !== null)) {
         return { status: 'denied', reason: 'version_mismatch' };
       }
       state.limits.set(k, input.amountMicrousd);
@@ -249,6 +260,15 @@ test('provision-live reuses an existing account and limits and never replaces th
   });
   assert.equal(f.state.limits.get('live:a1:lifetime'), 3n);
   assert.equal(f.state.accounts.length, 1);
+});
+
+test('DEV-18 provision-live sets an allowance again after it was retired', async () => {
+  const f = fakeUsage({
+    accounts: [{ id: 'a1', userId: 'u1', enabled: true }],
+    retired: { 'live:a1:lifetime': 2 },
+  });
+  await provisionLive(f.usage, f.db, 'u1', USD);
+  assert.equal(f.state.limits.get('live:a1:lifetime'), USD);
 });
 
 test('DEV-18 provision-live enables a disabled account', async () => {
@@ -409,6 +429,27 @@ test(
       assert.equal(live.created, true);
       assert.equal(live.limitsSet, 1);
       assert.equal((await provisionLive(usage, db, userId, USD)).limitsSet, 1);
+      assert.equal(
+        (await provisionLive(usage, db, userId, 2n * USD)).limitsSet,
+        1,
+      );
+      const [account] = (
+        await database.admin.query(
+          'select id::text as id from usage_account where user_id = $1',
+          [userId],
+        )
+      ).rows;
+      await usage.financeTransaction(db, (tx, fin) =>
+        usage.retireLimit(tx, fin, {
+          changeId: randomUUID(),
+          mode: 'live',
+          accountId: account.id,
+          window: 'lifetime',
+          expectedVersion: 2,
+          operatorId: 'test',
+          reason: 'test',
+        }),
+      );
       assert.equal(
         (await provisionLive(usage, db, userId, 2n * USD)).limitsSet,
         1,

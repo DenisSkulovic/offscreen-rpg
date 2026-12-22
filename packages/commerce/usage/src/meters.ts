@@ -47,13 +47,10 @@ export interface Position {
   /** Reserved plus, while the operation is open, the unreserved remainder. */
   readonly held: bigint;
   readonly settled: bigint;
-  /** A failed operation's settled cost is the platform's alone (USG-7). */
-  readonly accountSettled: bigint;
 }
 
 export interface OperationState {
   readonly closed: boolean;
-  readonly outcome: 'delivered' | 'failed' | null;
 }
 
 export interface AllocationMoney {
@@ -73,7 +70,6 @@ export function positionOf(
       ? reservedMicrousd
       : (unreserved > 0n ? unreserved : 0n) + reservedMicrousd,
     settled: settledMicrousd,
-    accountSettled: op.outcome === 'failed' ? 0n : settledMicrousd,
   };
 }
 
@@ -200,11 +196,10 @@ export async function moveMeters(
   { op, route, before, after }: Movement,
 ): Promise<void> {
   const held = after.held - (before?.held ?? 0n);
-  const platform = after.settled - (before?.settled ?? 0n);
-  const account = after.accountSettled - (before?.accountSettled ?? 0n);
+  const settled = after.settled - (before?.settled ?? 0n);
   const deltas = scopesOf(route).flatMap((scope) => [
-    { accountId: null, scope, settled: platform, held },
-    { accountId: op.accountId, scope, settled: account, held },
+    { accountId: null, scope, settled, held },
+    { accountId: op.accountId, scope, settled, held },
   ]);
   const changed = deltas.filter((d) => d.settled !== 0n || d.held !== 0n);
   if (changed.length === 0) {
@@ -212,7 +207,7 @@ export async function moveMeters(
   }
   const meters = await addToMeters(tx, op.mode, changed);
   await addToDays(tx, op.openedDay, meters);
-  if (account !== 0n) {
-    await addToWindows(tx, op.id, route, account);
+  if (settled !== 0n) {
+    await addToWindows(tx, op.id, route, settled);
   }
 }

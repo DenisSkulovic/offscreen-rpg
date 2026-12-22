@@ -14,12 +14,13 @@ const POSITIONS = `
               else greatest(a.cap_microusd - a.settled_microusd - a.reserved_microusd, 0) + a.reserved_microusd end as held
   from usage_allocation a join usage_operation o on o.id = a.operation_id`;
 
-const SCOPED = `
+/** History closed before failed work counted: a failed operation's cost is on no account meter. */
+const scoped = (accountSettled: string) => `
   select p.mode, payer.account_id, p.opened_day, k.source, k.provider, k.item, payer.settled, p.held
   from (${POSITIONS}) p
   cross join lateral (values
     (null::uuid, p.settled),
-    (p.account_id, case when p.outcome = 'failed' then 0::bigint else p.settled end)
+    (p.account_id, ${accountSettled})
   ) as payer(account_id, settled)
   cross join lateral (values
     (null::text, null::text, null::text), (p.source, null, null), (null, p.provider, null),
@@ -35,7 +36,15 @@ async function mismatches(admin: Client, text: string): Promise<unknown[]> {
   return (await admin.query<object>(text)).rows;
 }
 
-export async function assertReconciled(admin: Client): Promise<void> {
+export async function assertReconciled(
+  admin: Client,
+  { migratedHistory = false } = {},
+): Promise<void> {
+  const scopedRows = scoped(
+    migratedHistory
+      ? "case when p.outcome = 'failed' then 0::bigint else p.settled end"
+      : 'p.settled',
+  );
   const problems: Record<string, unknown[]> = {};
   const check = async (name: string, text: string) => {
     const rows = await mismatches(admin, text);
@@ -48,7 +57,7 @@ export async function assertReconciled(admin: Client): Promise<void> {
     'meters',
     `with expected as (
        select mode, account_id, source, provider, item, sum(settled) as settled, sum(held) as held
-       from (${SCOPED}) s group by 1, 2, 3, 4, 5)
+       from (${scopedRows}) s group by 1, 2, 3, 4, 5)
      select e.*, m.settled_microusd as actual_settled, m.held_microusd as actual_held
      from expected e full join usage_meter m on ${sameKey('e', 'm')}
      where coalesce(e.settled, 0) <> coalesce(m.settled_microusd, 0)
@@ -58,7 +67,7 @@ export async function assertReconciled(admin: Client): Promise<void> {
     'meter days',
     `with expected as (
        select mode, account_id, source, provider, item, opened_day as day, sum(settled) as settled
-       from (${SCOPED}) s group by 1, 2, 3, 4, 5, 6),
+       from (${scopedRows}) s group by 1, 2, 3, 4, 5, 6),
      actual as (
        select m.mode, m.account_id, m.source, m.provider, m.item, d.day, d.settled_microusd as settled
        from usage_meter_day d join usage_meter m on m.id = d.meter_id)
@@ -73,7 +82,7 @@ export async function assertReconciled(admin: Client): Promise<void> {
        from usage_operation_window ow
        join usage_limit l on l.id = ow.limit_id
        join usage_operation o on o.id = ow.operation_id
-       left join usage_allocation a on a.operation_id = o.id and o.outcome is distinct from 'failed'
+       left join usage_allocation a on a.operation_id = o.id
          and (l.source is null or l.source = a.source) and (l.provider is null or l.provider = a.provider)
          and (l.item is null or l.item = a.item)
        group by 1, 2)

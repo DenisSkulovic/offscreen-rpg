@@ -18,7 +18,7 @@ The Storyteller's work costs real money. Participants and the makers must be abl
 - Each charge goes to the account that pays for the story. A participant's allowance is shared across all of their stories; no story has an allowance of its own.
 - Each account has a spending limit, its allowance. An operator sets it ([operator accounts and spending](../experience/operator-accounts-and-spending.md)); a participant may lower their own limit but never raise it. The allowance is all that permits the Storyteller's paid work: an account with none can read what it has and starts nothing that costs money.
 - An account's allowance may be made of several limits at once: on all its spending, on one kind of usage, on one supplier or on one model, each over the account's whole life, a calendar day, week or month, or a recurring period. A recurring period starts with the first step taken after the previous one ended and lasts a fixed time; nothing renews while the account is idle. A step is taken only when every one of these limits can cover it.
-- A recurring period starts when a step is admitted, even if that step then fails and costs the participant nothing.
+- A recurring period starts when a step is admitted, even if that step then fails.
 - The platform may also set ceilings of its own, per kind of usage, supplier or model, over its whole life or calendar periods. None is required.
 - When an allowance or limit cannot pay for the next step, the step is not taken and the participant is told so ([reading and choosing](../experience/reading-and-choosing.md#states)). A one-time allowance is never presented as one that renews, and a renewing one never as one-time.
 
@@ -33,7 +33,7 @@ The Storyteller's work costs real money. Participants and the makers must be abl
 - **Never beyond the limit.** No step is taken that every one of the account's limits, and every platform ceiling, cannot cover.
 - **Uncertain stays uncertain.** When whether or how much a step cost is not yet known, it is treated as spent until it is known, shown as uncertain, and never resolved by charging or refunding blindly.
 - **Only accounts decide spending.** Nothing the Storyteller writes, no profile, guidance or Story Prompt, and no setting widens what may be spent.
-- **Failures are free.** A step that fails without publishing a passage costs the participant nothing: its expense is the platform's. Until it is known whether the step published, its cost is held against the allowance as uncertain.
+- **Failed attempts count.** What the Storyteller's work cost counts against the allowance whether the step published a passage, failed or was cancelled. Work that was never sent costs nothing. A cost that is not yet known is held against the allowance until it is.
 
 ## Not required
 
