@@ -9,7 +9,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test:unit": "vitest run --coverage.enabled --coverage.reporter=json-summary --coverage.reporter=json --project unit",
+    "test:unit": "node node_modules/@offscreen/config/bin/unit-test-vitest.mjs --coverage.enabled --coverage.reporter=json-summary --coverage.reporter=json --project=unit",
     "test:integration": "vitest run --project browser --project stories-light --project stories-dark",
     "storybook": "storybook dev --disable-telemetry --host 127.0.0.1 --port 6006 --exact-port --no-open",
     "storybook:build": "storybook build --disable-telemetry --output-dir storybook-static",

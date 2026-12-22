@@ -113,12 +113,15 @@ function packageOf(file) {
 
 const NODE_FILES = /[^\s'"]*\.(?:test|integration)\.[jtm]+s/gu;
 const RUNNER =
-  /node --test|unit-test\.mjs|vitest run|playwright test| --test /u;
+  /node --test|unit-test(?:-vitest)?\.mjs|vitest run|playwright test| --test /u;
+
+/** A runner that finds its files itself and takes one to run alone. */
+const FINDS_FILES = /unit-test-vitest\.mjs|vitest run|playwright test/u;
 
 /** One command of a test script, narrowed to a file, without coverage; undefined if it runs others. */
 function narrowCommand(command, file) {
   if (!RUNNER.test(command)) return command;
-  if (/vitest run|playwright test/u.test(command))
+  if (FINDS_FILES.test(command))
     return `${command.replace(/ --coverage\S*/gu, '')} ${file}`;
   const words = command.match(NODE_FILES) ?? [];
   const word = words.find((each) => path.matchesGlob(file, sourceOf(each)));
@@ -135,14 +138,12 @@ function narrow(script, file) {
   const commands = script.split(' && ');
   const nodeOwns = commands.some(
     (command) =>
-      !/vitest run|playwright test/u.test(command) &&
+      !FINDS_FILES.test(command) &&
       RUNNER.test(command) &&
       narrowCommand(command, file),
   );
   return commands
-    .filter(
-      (command) => !(nodeOwns && /vitest run|playwright test/u.test(command)),
-    )
+    .filter((command) => !(nodeOwns && FINDS_FILES.test(command)))
     .map((command) => narrowCommand(command, file))
     .filter(Boolean)
     .join(' && ');

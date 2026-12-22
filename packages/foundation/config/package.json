@@ -9,15 +9,13 @@
     "./tsc-build": "./bin/tsc-build.mjs",
     "./lint-deps": "./bin/lint-deps.mjs",
     "./unit-test": "./bin/unit-test.mjs",
+    "./unit-test-vitest": "./bin/unit-test-vitest.mjs",
     "./unit-test/reporter": "./unit-test/node-reporter.mjs",
-    "./unit-test/guard": "./unit-test/stubbed-only.mjs",
+    "./unit-test/vitest-reporter": "./unit-test/vitest-reporter.mjs",
+    "./unit-test/guard": "./unit-test/guard.mjs",
     "./edited-files": {
       "types": "./unit-test/edited-files.d.mts",
       "default": "./unit-test/edited-files.mjs"
-    },
-    "./vitest": {
-      "types": "./unit-test/vitest.d.mts",
-      "default": "./unit-test/vitest.mjs"
     }
   },
   "scripts": {
