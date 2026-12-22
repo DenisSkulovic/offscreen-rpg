@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import process from 'node:process';
 import test from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 import { commandOutcome, runCommand } from './diagnostic-engine.mjs';
 
@@ -125,12 +126,19 @@ test(
     assert.equal(result.reason, 'timeout');
     const pid = Number(result.stdout.trim().split('\n')[0]);
     assert.equal(Number.isInteger(pid), true);
-    let alive = true;
-    try {
-      process.kill(pid, 0);
-    } catch {
-      alive = false;
+    const isAlive = () => {
+      try {
+        process.kill(pid, 0);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    // A killed process still answers until its new parent has collected it.
+    const giveUpAt = Date.now() + 5_000;
+    while (isAlive() && Date.now() < giveUpAt) {
+      await sleep(20);
     }
-    assert.equal(alive, false);
+    assert.equal(isAlive(), false);
   },
 );
