@@ -1,6 +1,6 @@
 # The storyteller is its prompt
 
-**State:** Exploring
+**State:** Done
 
 **Type:** design proposal. **Standing:** revised after design reviews 01 and 02, accepted 2026-12-22, and the owner's decision of 2026-12-22.
 
