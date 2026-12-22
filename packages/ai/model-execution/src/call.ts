@@ -120,11 +120,11 @@ async function send(
   const charge = chargeFor(input.prices, input.quote(wire), outcome);
   const settled = await settle(call, usageAttemptId, {
     outcome,
-    charge,
+    charge: charge.outcome,
     cancelled: input.request.abortSignal.aborted,
   });
   const result = settled === 'changed' ? await recover(deps, input) : settled;
-  recordSettlement(call.span, charge.costUsd, result);
+  recordSettlement(call.span, charge, outcome.evidence?.cost, result);
   return result;
 }
 

@@ -309,3 +309,28 @@ describe('erasing a story', () => {
     assert.deepEqual(h.previewed.slice(previewed), []);
   });
 });
+
+describe('erasing a story with a held attempt', () => {
+  it('SP-131 settles its open call and closes its operation', async () => {
+    const owner = await h.participant();
+    const { storyId } = granted(
+      await h.play.start(owner, {
+        clientKey: randomUUID(),
+        mode: 'scripted',
+        prompt: 'A lighthouse.',
+        maximum: h.policy.opening.scripted.cap,
+      }),
+    );
+    const attemptId = h.started.at(-1);
+    assert.ok(attemptId !== undefined);
+    const end = await h.runAttempt(
+      attemptId,
+      h.storyteller([{ kind: 'unknown_outcome' }]),
+    );
+    assert.equal(end.state, 'held');
+
+    await h.play.eraseStory(storyId);
+
+    assert.equal((await h.operationOf(attemptId))?.state, 'failed');
+  });
+});

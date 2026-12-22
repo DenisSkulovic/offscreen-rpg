@@ -72,6 +72,10 @@ describe('the span of one model call', () => {
       'gen_ai.usage.output_tokens': 3,
       'offscreen.usage.cost_known': true,
       'offscreen.usage.cost_usd': 0.000123,
+      'offscreen.usage.cost_basis': 'reported',
+      'offscreen.usage.cost_stated': true,
+      'offscreen.usage.stated_cost_usd': 0.000123,
+      'offscreen.usage.rated_cost_usd': 0.0000024,
     });
     assert.notEqual(span.status.code, SpanStatusCode.ERROR);
     assert.deepEqual(span.events, []);

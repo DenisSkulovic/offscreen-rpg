@@ -32,7 +32,7 @@ The Storyteller's work costs real money. Participants and the makers must be abl
 
 - **Never charged twice.** One choice or one start is charged at most once, however often it is clicked, retried, reloaded or recovered after a lost connection.
 - **Never beyond the limit.** No step is taken that every one of the account's limits, and every platform ceiling, cannot cover.
-- **Uncertain stays uncertain.** When whether or how much a step cost is not yet known, it is treated as spent until it is known, shown as uncertain, and never resolved by charging or refunding blindly.
+- **Uncertain stays uncertain.** When whether or how much a step cost is not yet known, it is treated as spent until it is known, shown as uncertain, and never resolved by charging or refunding blindly. When a step's exact cost is not stated, an estimate counts at once and may later be corrected.
 - **Only accounts decide spending.** Nothing the Storyteller writes, no profile, guidance or Story Prompt, and no setting widens what may be spent.
 - **Failed attempts count.** What the Storyteller's work cost counts against the allowance whether the step published a passage, failed or was cancelled. Work that was never sent costs nothing. A cost that is not yet known is held against the allowance until it is.
 

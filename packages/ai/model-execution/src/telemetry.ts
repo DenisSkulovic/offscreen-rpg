@@ -10,6 +10,7 @@ import {
   type Span,
 } from '@opentelemetry/api';
 import type { StepOutcome } from '@offscreen/models/execution';
+import type { chargeFor } from './charge.js';
 import {
   ModelCallUnacknowledged,
   ScopeMismatch,
@@ -145,21 +146,36 @@ export function recordUnsent(span: Span, outcome: StepOutcome) {
   }
 }
 
-/** The charge is reported only once Usage holds it: an unresolved one has no cost. */
+/** The charge is reported only once Usage holds it: a held call has no cost. */
 export function recordSettlement(
   span: Span,
-  costUsd: string,
+  { outcome, ratedUsd }: ReturnType<typeof chargeFor>,
+  stated: string | undefined,
   result: ModelCallResult,
 ) {
   if (result.kind === 'held') {
     return;
   }
-  span.setAttribute('offscreen.model_call.settlement', 'settled');
   span.setAttributes({
+    'offscreen.model_call.settlement': 'settled',
     'offscreen.usage.cost_known': true,
-    'offscreen.usage.cost_usd': Number(costUsd),
+    'offscreen.usage.cost_usd': Number(outcome.costUsd),
+    ...known('offscreen.usage.cost_basis', outcome.basis),
+    'offscreen.usage.cost_stated': stated !== undefined,
+    ...known('offscreen.usage.stated_cost_usd', numberOf(stated)),
+    ...known('offscreen.usage.rated_cost_usd', numberOf(ratedUsd)),
   });
+  if (
+    stated !== undefined &&
+    ratedUsd !== undefined &&
+    Number(stated) !== Number(ratedUsd)
+  ) {
+    console.warn('model call: the stated cost differs from the rated cost');
+  }
 }
+
+const numberOf = (usd: string | undefined) =>
+  usd === undefined ? undefined : Number(usd);
 
 /** A call resolved after its run ended, with what Usage then holds (MEX-54). */
 export function traceResolved(call: {

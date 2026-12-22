@@ -31,7 +31,7 @@ const ABOUT = {
   title: `Optional title of the passage, at most ${String(MAX_TITLE)} characters.`,
   options: `The intentions offered to the participant after the passage: between ${String(MIN_OPTIONS)} and ${String(MAX_OPTIONS)} of them.`,
   publish:
-    "Workspace files to put into the story's Library with this passage, as new or revised documents. Only what is listed here is kept for later passages. Documents already in the Library stay as they are: publish only new or changed ones. Empty to publish none.",
+    "Workspace files to put into the story's Library with this passage, as new or revised documents. Only what is listed here is kept for later passages. Documents already in the Library stay as they are: publish only new or changed ones. The passage is kept by itself and is not published. Empty to publish none.",
   publishFile: `The path of the workspace file you wrote, at most ${String(MAX_PATH)} characters.`,
   publishPath: `The Library path to publish the file to, ${LIBRARY_PATH_FORM}, for example "characters/keeper.md"; its last part becomes the document's title. No document may also be the folder of another. A new path creates a document; the path of an existing one revises it with the file's full text.`,
   spoiler:

@@ -15,15 +15,10 @@ import {
   readTexts,
   scopeErased,
 } from '@offscreen/text-versioning/store';
+import { usdOf } from './charge.js';
 import { committed, setState } from './store.js';
 import { noteUnresolved } from './telemetry.js';
 import type { Call, ModelCallResult } from './types.js';
-
-/** Micro-USD as exact decimal USD. */
-const usdOf = (micro: bigint) => {
-  const digits = micro.toString().padStart(7, '0');
-  return `${digits.slice(0, -6)}.${digits.slice(-6)}000000`;
-};
 
 /** MEX-18: an attempt whose send never reported is settled at what was reserved, as an estimate. */
 export function settleAtReservation(

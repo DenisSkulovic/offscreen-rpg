@@ -286,7 +286,7 @@ function answer(
     // A known failure: the supplier names the generation and its own record says nothing was charged.
     KIND_OF_EFFECT.set(effect, { kind: step.kind, cost: '0' });
     return new Response('upstream error', {
-      status: 500,
+      status: 429,
       headers: { 'x-generation-id': effect },
     });
   }

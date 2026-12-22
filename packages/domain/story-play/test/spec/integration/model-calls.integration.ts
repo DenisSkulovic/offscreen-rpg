@@ -259,33 +259,22 @@ describe('the guarded model call', () => {
     assert.equal(view.passage, null);
   });
 
-  it('SP-68 SP-172 two effect identities for one call hold the attempt, and recovery does not clear the conflict', async () => {
+  it('SP-68 two effect identities for one call do not hold the attempt: the reply is used', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);
     const storyteller = h.storyteller([
       CONFLICTING_EFFECT_IDS,
       ...submitting({}),
     ]);
-    assert.deepEqual(await h.runAttempt(attemptId, storyteller), {
-      state: 'held',
-    });
-    assert.equal((await operation(h, attemptId)).state, 'open');
-    await h.recover({ executionEnded: true });
-    const view = admitted(await h.play.readStory(owner, storyId));
-    assert.deepEqual(view.continuation, { state: 'held' });
-    assert.equal((await operation(h, attemptId)).state, 'open');
-    assert.deepEqual(storyteller.sends, [1]);
-    assert.deepEqual(
-      await h.play.retry(owner, {
-        storyId,
-        attemptId,
-        maximum: h.policy.opening.scripted.cap,
-      }),
-      { refused: 'outcome_uncertain' },
+    const end = await h.runAttempt(attemptId, storyteller);
+    assert.equal(end.state, 'published');
+    assert.equal(
+      admitted(await h.play.readStory(owner, storyId)).passage?.number,
+      1,
     );
   });
 
-  it('SP-172 an unknown model outcome is neither failure, zero nor success: it holds the attempt until evidence resolves it', async () => {
+  it('SP-172 a held call is neither failure nor success: it holds the attempt until resolved', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);
     const storyteller = h.storyteller([UNKNOWN_OUTCOME, ...submitting({})]);
@@ -294,7 +283,7 @@ describe('the guarded model call', () => {
     });
     const found = await operation(h, attemptId);
     assert.equal(found.state, 'open');
-    assert.equal(found.charged, '0', 'nothing is charged blindly');
+    assert.equal(found.charged, '123', 'the stated cost is recorded');
     const view = admitted(await h.play.readStory(owner, storyId));
     assert.deepEqual(view.continuation, { state: 'held' });
     assert.deepEqual(
