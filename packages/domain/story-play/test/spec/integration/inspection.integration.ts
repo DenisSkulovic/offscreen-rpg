@@ -439,7 +439,7 @@ describe('the release deployment', () => {
   });
 
   it('SP-142 has no inspection, and refuses an opt-in at start as inspection_unavailable with nothing created', async () => {
-    const owner = await h.participant({ liveWriting: true });
+    const owner = await h.participant();
     assert.equal(h.inspection(owner), null);
 
     const answer = await h.play.start(owner, {

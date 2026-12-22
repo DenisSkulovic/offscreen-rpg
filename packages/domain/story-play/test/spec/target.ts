@@ -20,10 +20,8 @@ export const STORY_PLAY_REFUSAL_CODES = [
   'out_of_date',
   'not_offered',
   'maximum_changed',
-  'live_writing_unavailable',
   'allowance_used_up',
   'writing_unavailable',
-  'writer_busy',
   'not_retryable',
   'outcome_uncertain',
 ] as const;
@@ -102,11 +100,8 @@ export interface StoryView {
   readonly continuation: StepState | null;
   readonly next: {
     readonly maximum: Microusd;
-    readonly blocked?: 'live_writing_unavailable';
   } | null;
 }
-
-export type BlockedReason = 'live_writing_unavailable' | 'writer_busy';
 
 export interface PassageSummary {
   readonly number: number;
@@ -181,7 +176,6 @@ export interface StoryPlay {
   ): Promise<
     Result<{
       readonly maximum: Microusd;
-      readonly blocked?: BlockedReason;
     }>
   >;
   choose(

@@ -2,7 +2,7 @@
 // VERIFICATION.md, Integration. Each test makes its own participants and stories.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { after, before, beforeEach, describe, it } from 'node:test';
+import { after, before, describe, it } from 'node:test';
 import {
   call,
   MODEL_FAILURE,
@@ -83,9 +83,6 @@ describe('starting a story', () => {
   let h: Harness;
   before(async () => {
     h = await provision();
-  });
-  beforeEach(async () => {
-    await h.endOpenLiveOperations();
   });
   after(async () => {
     await h.cleanup();
@@ -398,15 +395,13 @@ describe('starting a story', () => {
     assert.equal(h.started.length, attempts);
   });
 
-  it('SP-16 SP-22 a live start replays unchanged after the allowance is used up, and the feature revoked', async () => {
+  it('SP-16 SP-22 a live start replays unchanged after the allowance is used up', async () => {
     const owner = await h.participant({
       allowance: ALLOWANCE,
-      liveWriting: true,
     });
     const input = promptStart(h, 'A road with no end.', 'live');
     const first = admitted(await h.play.start(owner, input));
     await owner.setAllowance('0');
-    await owner.setLiveWriting(false);
     const attempts = h.started.length;
     const again = admitted(await h.play.start(owner, input));
     assert.equal(again.storyId, first.storyId);
@@ -513,13 +508,10 @@ describe('starting a story', () => {
   });
 
   it('SP-18 SP-19 a refused start keeps no story, prompt, receipt or operation, and its key reads as not found', async () => {
-    const live = await h.participant({
-      allowance: ALLOWANCE,
-      liveWriting: false,
-    });
+    const live = await h.participant({ allowance: '0' });
     const input = promptStart(h, 'A prompt that must not be kept.', 'live');
     assert.deepEqual(await keepsNothing(h, () => h.play.start(live, input)), {
-      refused: 'live_writing_unavailable',
+      refused: 'allowance_used_up',
     });
     assert.equal(await storyCount(h, live), 0);
     assert.deepEqual(await h.play.readStart(live, input.clientKey), {
@@ -537,18 +529,15 @@ describe('starting a story', () => {
   });
 
   it('SP-19 a refused start can be submitted again with the same text and succeeds', async () => {
-    const owner = await h.participant({
-      allowance: ALLOWANCE,
-      liveWriting: false,
-    });
+    const owner = await h.participant({ allowance: '0' });
     const prompt = 'A prompt kept only by the browser.';
     assert.deepEqual(
       await h.play.start(owner, promptStart(h, prompt, 'live')),
       {
-        refused: 'live_writing_unavailable',
+        refused: 'allowance_used_up',
       },
     );
-    await owner.setLiveWriting(true);
+    await owner.setAllowance(ALLOWANCE);
     const again = admitted(
       await h.play.start(owner, promptStart(h, prompt, 'live')),
     );
@@ -605,9 +594,6 @@ describe('the start offer', () => {
   before(async () => {
     h = await provision();
   });
-  beforeEach(async () => {
-    await h.endOpenLiveOperations();
-  });
   after(async () => {
     await h.cleanup();
   });
@@ -616,7 +602,6 @@ describe('the start offer', () => {
     const owner = await h.participant();
     const offer = admitted(await h.play.readStartOffer(owner, 'scripted'));
     assert.equal(offer.maximum, h.policy.opening.scripted.cap);
-    assert.equal(offer.blocked, undefined);
     admitted(
       await h.play.start(owner, {
         ...promptStart(h, 'A harbour at dusk.'),
@@ -625,15 +610,11 @@ describe('the start offer', () => {
     );
   });
 
-  it('SP-200 SP-98 reads change nothing and report why a live start would be refused', async () => {
-    const live = await h.participant({
-      allowance: ALLOWANCE,
-      liveWriting: false,
-    });
+  it('SP-200 SP-98 the start offer is the maximum alone and changes nothing', async () => {
+    const live = await h.participant({ allowance: '0' });
     const before = await snapshot(h);
     assert.deepEqual(await h.play.readStartOffer(live, 'live'), {
       maximum: h.policy.opening.live.cap,
-      blocked: 'live_writing_unavailable',
     });
     assert.deepEqual(await snapshot(h), before);
   });

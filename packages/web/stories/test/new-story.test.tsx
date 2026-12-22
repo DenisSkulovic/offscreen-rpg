@@ -199,16 +199,6 @@ describe('Beginning a story', () => {
     });
   });
 
-  it('STW-14 shows the reason the offer reports for a start that would be refused now', async () => {
-    server.use(
-      http.get('*/api/stories/start-offer', () =>
-        HttpResponse.json({ maximum: '1500000', blocked: 'writer_busy' }),
-      ),
-    );
-    show();
-    expect(await screen.findByText(/Storyteller is busy/)).toBeVisible();
-  });
-
   it('STW-41 STW-21 a refusal before admission removes the record, names its reason and keeps the text', async () => {
     server.use(
       http.post('*/api/stories', () => refusal(402, 'allowance_used_up')),

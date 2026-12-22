@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blockedText, noticeText, stepText } from '../src/story-text';
+import { noticeText, stepText } from '../src/story-text';
 
 describe('story text', () => {
   it('SPW-25 says only the activity the server reports', () => {
@@ -10,11 +10,6 @@ describe('story text', () => {
 
   it('SPW-44 names a held step as an uncertain charge', () => {
     expect(stepText({ state: 'held' })).toMatch(/not yet known.*charged/);
-  });
-
-  it('SPW-21 names live writing as unavailable, and says nothing otherwise', () => {
-    expect(blockedText('live_writing_unavailable')).toMatch(/Live writing/);
-    expect(blockedText(undefined)).toBe('');
   });
 
   it('SPW-5 a changed maximum is explained without an amount', () => {

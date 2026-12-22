@@ -83,7 +83,6 @@ test('API-41 every table code maps to its status', async () => {
         {
           content_busy: '1',
           rate_limited: '5',
-          writer_busy: '5',
           retry_later: '5',
         }[code] ?? null,
       );

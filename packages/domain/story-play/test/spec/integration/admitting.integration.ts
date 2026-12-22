@@ -2,7 +2,7 @@
 // VERIFICATION.md, Integration. Each test makes its own participants and stories.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { after, before, beforeEach, describe, it } from 'node:test';
+import { after, before, describe, it } from 'node:test';
 import {
   provision,
   submitting,
@@ -62,16 +62,13 @@ function promptStart(h: Harness, mode: Mode, maximum?: Microusd): StartInput {
 }
 
 function livePlayer(h: Harness): Promise<Participant> {
-  return h.participant({ allowance: ALLOWANCE, liveWriting: true });
+  return h.participant({ allowance: ALLOWANCE });
 }
 
 describe('admitting a step', () => {
   let h: Harness;
   before(async () => {
     h = await provision();
-  });
-  beforeEach(async () => {
-    await h.endOpenLiveOperations();
   });
   after(async () => {
     await h.cleanup();
@@ -219,35 +216,12 @@ describe('admitting a step', () => {
     assert.equal(h.started.length, attempts);
   });
 
-  it('SP-34 a live start without live_writing is live_writing_unavailable and creates nothing', async () => {
-    const owner = await h.participant({
-      allowance: ALLOWANCE,
-      liveWriting: false,
-    });
-    assert.deepEqual(
-      await keepsNothing(h, () => h.play.start(owner, promptStart(h, 'live'))),
-      { refused: 'live_writing_unavailable' },
-    );
+  it('SP-36 a funded live start needs no feature grant', async () => {
+    const owner = await h.participant({ allowance: ALLOWANCE });
+    admitted(await h.play.start(owner, promptStart(h, 'live')));
   });
 
-  it('SP-34 a live choice after live_writing was revoked is live_writing_unavailable and nothing changes', async () => {
-    const owner = await livePlayer(h);
-    const { storyId } = await h.startedStory(owner, 1, 'live');
-    await owner.setLiveWriting(false);
-    const attempts = h.started.length;
-    assert.deepEqual(
-      await h.play.choose(owner, {
-        storyId,
-        passage: 1,
-        option: 0,
-        maximum: h.policy.continuation.live.cap,
-      }),
-      { refused: 'live_writing_unavailable' },
-    );
-    assert.equal(h.started.length, attempts);
-  });
-
-  it('SP-34 SP-36 an eligible, funded user is admitted beyond the former 200-step threshold', async () => {
+  it('SP-36 an eligible, funded user is admitted beyond the former 200-step threshold', async () => {
     const owner = await livePlayer(h);
     await owner.completeLiveSteps(200);
     admitted(await h.play.start(owner, promptStart(h, 'live')));
@@ -255,27 +229,9 @@ describe('admitting a step', () => {
     admitted(await h.play.start(owner, promptStart(h, 'live')));
   });
 
-  it('SP-34 scripted mode skips the live_writing check', async () => {
-    const owner = await h.participant({ liveWriting: false });
-    admitted(await h.play.start(owner, promptStart(h, 'scripted')));
-    await h.runAttempt(lastAttempt(h), h.storyteller(submitting({})));
-    const refusal = await h.play.start(owner, promptStart(h, 'scripted'));
-    assert.equal(isRefusal(refusal), false);
-    const { storyId } = await h.startedStory(owner, 1);
-    admitted(
-      await h.play.choose(owner, {
-        storyId,
-        passage: 1,
-        option: 0,
-        maximum: await h.maximumFor(owner, storyId),
-      }),
-    );
-  });
-
   it('SP-36 an exhausted account allowance is allowance_used_up', async () => {
     const owner = await h.participant({
       allowance: '0',
-      liveWriting: true,
     });
     assert.deepEqual(
       await keepsNothing(h, () => h.play.start(owner, promptStart(h, 'live'))),
@@ -296,22 +252,6 @@ describe('admitting a step', () => {
     } finally {
       await h.setPlatformLimit('live', null);
     }
-  });
-
-  it('SP-37 a platform-wide live restriction refuses another live step with writer_busy, and lifting it admits', async () => {
-    const other = await livePlayer(h);
-    const held = await h.holdLiveWriter();
-    try {
-      assert.deepEqual(
-        await keepsNothing(h, () =>
-          h.play.start(other, promptStart(h, 'live')),
-        ),
-        { refused: 'writer_busy' },
-      );
-    } finally {
-      await held.release();
-    }
-    admitted(await h.play.start(other, promptStart(h, 'live')));
   });
 
   it('SP-39 a story the actor cannot read is answered exactly as a missing story, on every command', async () => {
@@ -370,27 +310,6 @@ describe('admitting a step', () => {
       refusals.map((r) => (isRefusal(r) ? r.refused : undefined)),
       ['not_offered', 'maximum_changed', 'out_of_date', 'not_found'],
     );
-  });
-});
-
-describe('admitting a step when Entitlements cannot answer', () => {
-  let h: Harness;
-  before(async () => {
-    h = await provision({ entitlementsFail: true });
-  });
-  after(async () => {
-    await h.cleanup();
-  });
-
-  it('SP-38 a live start is not admitted and nothing is written when the feature and the limit cannot be established', async () => {
-    const owner = await h.participant({
-      allowance: ALLOWANCE,
-      liveWriting: true,
-    });
-    const before = await snapshot(h);
-    await assert.rejects(h.play.start(owner, promptStart(h, 'live')));
-    assert.deepEqual(await snapshot(h), before);
-    assert.equal(h.started.length, 0);
   });
 });
 
