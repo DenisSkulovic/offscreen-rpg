@@ -703,6 +703,16 @@ const UNPUBLISHABLE: readonly [string, Partial<Proposal>, RegExp][] = [
     /passage: [^"]*empty/,
   ],
   ['a NUL in the title', { title: 'Night\u0000' }, /title: [^"]*NUL/],
+  [
+    'a NUL in the passage text',
+    { passage: { text: 'The tide\u0000 turns.' } },
+    /passage\.text: [^"]*NUL/,
+  ],
+  [
+    'ill-formed text in an option',
+    { options: [{ label: 'Wait\ud800' }, { label: 'Go' }] },
+    /options\.0\.label: [^"]*ill-formed/,
+  ],
 ];
 
 function published(path: string): Partial<Proposal> {

@@ -82,19 +82,6 @@ describe('proposal bounds', () => {
     assert.equal(empty.ok, false);
   });
 
-  it('SP-62 refuses text the story cannot store, naming the field', async () => {
-    const { checkProposal } = await loadProposalRules();
-    for (const [bad, field] of [
-      [{ title: 'a\u0000' }, 'title'],
-      [{ passage: { text: 'a\ud800' } }, 'passage.text'],
-      [{ options: [{ label: 'a\u0000' }, { label: 'b' }] }, 'options.0.label'],
-    ] as const) {
-      const result = checkProposal({ ...base, ...bad });
-      assert.ok(!result.ok, field);
-      assert.ok(result.problems.some((p) => p.startsWith(`${field}: `)));
-    }
-  });
-
   it('SP-61 keeps the title optional and the passage as Markdown, exactly', async () => {
     const { checkProposal } = await loadProposalRules();
     const text = '# Night\n\n*The lamp* gutters.\u0000\u{1F600}';
