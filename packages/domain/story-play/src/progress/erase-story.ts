@@ -1,9 +1,15 @@
 import { eq, sql } from 'drizzle-orm';
-import { disposeImageJobs, settleOpenCalls } from '@offscreen/model-execution';
+import type { Tx } from '@offscreen/db';
+import {
+  disposeImageJobs,
+  settleOpenCallsIn,
+} from '@offscreen/model-execution';
 import { lockStoryRoot } from '@offscreen/stories';
 import { eraseScope } from '@offscreen/text-versioning/store';
+import { financeTransaction } from '@offscreen/usage/composition';
 import { z } from 'zod';
-import { failAttempt } from '../attempt/close.js';
+import { failAttemptIn } from '../attempt/close.js';
+import { reportAttemptEnd } from '../attempt/reports.js';
 import type { StoryPlayConfig } from '../commands/shared.js';
 import { storyIllustration } from '../db/tables/illustrations.js';
 import { NON_FINAL_ATTEMPT_STATES } from '../db/tables/progression.js';
@@ -18,40 +24,54 @@ const endedAttempt = z.object({
   execution_ref: z.string().nullable(),
 });
 
-/** SP-131: settles what an ended attempt left open and closes its operation. */
+type Fin = Parameters<typeof settleOpenCallsIn>[1];
+
+/**
+ * SP-131: settles what an ended attempt left open and closes its operation, in the erasure's
+ * transaction. Answers what to report once that has committed.
+ */
 async function closeEnded(
+  tx: Tx,
+  fin: Fin,
   config: StoryPlayConfig,
   storyId: string,
   row: z.infer<typeof endedAttempt>,
-): Promise<void> {
+): Promise<() => Promise<void>> {
   const attempt = {
     attemptId: row.id,
     operationId: row.operation_id,
     executionRef: row.execution_ref,
   };
-  try {
-    if (attempt.executionRef !== null) {
-      await settleOpenCalls(config.db, {
-        operationId: attempt.operationId,
-        execution: attempt.executionRef,
-        scope: {
-          id: storyId,
-          lock: async (tx) => {
-            await lockStoryRoot(tx, storyId);
+  const calls =
+    attempt.executionRef === null
+      ? undefined
+      : await settleOpenCallsIn(tx, fin, {
+          operationId: attempt.operationId,
+          execution: attempt.executionRef,
+          scope: {
+            id: storyId,
+            lock: async (held) => {
+              await lockStoryRoot(held, storyId);
+            },
           },
-        },
+        });
+  const failed = await failAttemptIn(tx, fin, config, attempt, 'cancelled');
+  return async () => {
+    calls?.report();
+    if (failed !== 'other') {
+      await reportAttemptEnd(config, row.id, {
+        outcome: 'failed',
+        reason: failed.reason,
       });
     }
-    await failAttempt(config, attempt, 'cancelled');
-  } catch (error) {
-    console.error(`story play: attempt ${row.id} was not closed`, error);
-  }
+  };
 }
 
 /**
- * SP-130, SP-131: one transaction under the story lock erases every text of the story, records a
- * cancellation request on each running attempt (its executor stops, settles and fails it, SP-64)
- * and fails every other non-final attempt as `cancelled`. The failed ones are then closed in Usage.
+ * SP-130, SP-131: one finance transaction under the story lock erases every text of the story,
+ * records a cancellation request on each running attempt (its executor stops, settles and fails
+ * it, SP-64), and fails every other non-final attempt as `cancelled`, settling its open calls and
+ * closing its operation. When it cannot commit, nothing is erased and the caller repeats it.
  *
  * SP-218: the story's illustration records, which are derived copies, are deleted and their jobs'
  * stored images and provider jobs are queued for disposal in the same transaction (the recovery
@@ -62,7 +82,7 @@ export async function eraseStory(
   config: StoryPlayConfig,
   storyId: string,
 ): Promise<void> {
-  const ended = await config.db.transaction(async (tx) => {
+  const erasure = await financeTransaction(config.db, async (tx, fin) => {
     if ((await lockStoryRoot(tx, storyId)) === undefined) {
       return [];
     }
@@ -83,10 +103,19 @@ export async function eraseStory(
       update story_attempt set state = 'failed', failure_reason = 'cancelled', updated_at = now()
       where state in (${nonFinal}) and state <> 'running' and ${inStory}
       returning id, operation_id, execution_ref`);
-    return rows;
+    const reports = [];
+    for (const row of rows) {
+      reports.push(
+        await closeEnded(tx, fin, config, storyId, endedAttempt.parse(row)),
+      );
+    }
+    return reports;
   });
-  for (const row of ended) {
-    await closeEnded(config, storyId, endedAttempt.parse(row));
+  if (erasure.status !== 'committed') {
+    throw new Error(`the erasure was not recorded: ${erasure.status}`);
+  }
+  for (const report of erasure.value) {
+    await report();
   }
   try {
     await config.notify(storyId);
