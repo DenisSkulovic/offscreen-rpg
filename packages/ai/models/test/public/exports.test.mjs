@@ -8,6 +8,7 @@ test('MOD-33 ./execution exposes exactly the declared runtime names', async () =
   const api = await import('@offscreen/models/execution');
   assert.deepEqual(Object.keys(api).sort(), [
     'TransportRefused',
+    'chargeOf',
     'createLiveExchangeReceipt',
     'createPreviewHandoff',
     'createStepInvoker',
