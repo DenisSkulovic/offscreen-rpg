@@ -178,13 +178,19 @@ describe('publication', () => {
       tools(
         call('write_file', { path: 'passage.md', content: 'Corrected.' }),
         call('write_file', { path: 'empty.md', content: '' }),
+        call('write_file', { path: 'nul.md', content: 'A\u0000note.' }),
       ),
       submission({ title: 'WRONG-ONE', options: [{ label: 'Only' }] }),
       submission({
         title: 'WRONG-TWO',
+        options: [{ label: 'Only' }],
         passage: { file: 'empty.md' },
         publish: [{ file: 'missing.md', path: 'world/missing.md' }],
         remove: ['world/gone.md'],
+      }),
+      submission({
+        title: 'WRONG-THREE',
+        publish: [{ file: 'nul.md', path: 'world/nul.md' }],
       }),
       submission({ title: 'Right' }),
     ]);
@@ -194,14 +200,19 @@ describe('publication', () => {
     });
     assert.equal(
       storyteller.requests.length,
-      4,
+      5,
       'the Storyteller saw each refusal and sent a new proposal',
     );
-    // One refusal names what each source shows: the workspace, its texts and the Library.
-    const told = textOf(storyteller, 3);
+    // One refusal names what each source shows: its form, the workspace, its texts and the Library.
+    const told = refusalOf(storyteller, 3);
+    assert.match(told, /options: /);
     assert.match(told, /passage: the passage is empty/);
     assert.match(told, /missing\.md: the workspace has no such file/);
     assert.match(told, /remove\.0: there is no document at world\/gone\.md/);
+    assert.match(
+      refusalOf(storyteller, 4),
+      /publish\.0\.file: holds a NUL character; write the file again/,
+    );
     const passage = admitted(await h.play.readPassage(owner, storyId, 1));
     assert.equal(passage.title, 'Right');
     assert.equal(passage.text, 'Corrected.');
@@ -563,6 +574,10 @@ function textOf(storyteller: ScriptedStoryteller, index: number): string {
   assert.ok(request, `no request ${String(index)}`);
   return [request.system, ...request.messages.map((m) => m.content)].join('\n');
 }
+
+/** What the last call before a request was told, without the refusals before it. */
+const refusalOf = (storyteller: ScriptedStoryteller, index: number) =>
+  storyteller.requests[index]?.messages.at(-1)?.content ?? '';
 
 const SECRET = 'SPOILER-MARKER the keeper drowned the bell.';
 

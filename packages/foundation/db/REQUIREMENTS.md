@@ -65,11 +65,10 @@ Give each process that runs SQL against the authoritative PostgreSQL store a bou
 - **DB-48** A statement that no expected statement fits is refused with an error that names its text and parameters, and fails the test case also when the code under test catches that error. Transaction control is the one exception: it succeeds unless an expected statement fits it.
 - **DB-49** An expected statement that was never asked, or not asked `times` times, fails the test case when it ends, without the case calling anything. One marked `optional` need not be asked: that is for what a shared fixture answers in every case, never for a fact the case itself states.
 - **DB-50** `storedRows(rows)` answers a statement with the columns it selects or returns, taken by name from whole table rows, in its own order; a column no row holds fails the case, and a statement that returns nothing gets no rows. `storedRow(table, values)` is a whole row of a table, with null for each column not given; a value for a column the table does not have is an error.
-- **DB-51** `storedTable(name, rows, keys)` expects any statement on one table and answers it like `storedRows`, for code that asks one table in several ways. A select, update or delete must carry at least one of `keys`, the identities of the rows; one that carries none is refused, so a lost filter fails the case.
 
 **Public surface.** The entries of the package's export map are the contract consumers import.
 
-- **DB-45** `@offscreen/db` exports at runtime exactly `createDatabase` and `readDatabaseConfig`, and the types `Database`, `Db`, `Executor`, `Tx` and `DatabaseConfig`; `@offscreen/db/migrate` exports exactly `applyMigrations`, `MigrationRefusedError` and `MigrationUnconfirmedError`, and the type `MigrationTarget`; `@offscreen/db/testing` exports exactly `scriptedDatabase`, `storedRow`, `storedRows` and `storedTable`, and the types `ExpectedStatement`, `ScriptedAnswer`, `ScriptedDatabase` and `Statement`. Nothing else is exported.
+- **DB-45** `@offscreen/db` exports at runtime exactly `createDatabase` and `readDatabaseConfig`, and the types `Database`, `Db`, `Executor`, `Tx` and `DatabaseConfig`; `@offscreen/db/migrate` exports exactly `applyMigrations`, `MigrationRefusedError` and `MigrationUnconfirmedError`, and the type `MigrationTarget`; `@offscreen/db/testing` exports exactly `scriptedDatabase`, `storedRow` and `storedRows`, and the types `ExpectedStatement`, `ScriptedAnswer`, `ScriptedDatabase` and `Statement`. Nothing else is exported.
 
 ## Owned data
 
