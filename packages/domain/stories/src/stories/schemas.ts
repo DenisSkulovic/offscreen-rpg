@@ -1,4 +1,5 @@
 import { profilePinSchema } from '@offscreen/storyteller';
+import { profileBodySchema } from '@offscreen/storyteller/schemas';
 import { z } from 'zod';
 import { STORY_LIMITS } from '../schemas.js';
 
@@ -67,6 +68,7 @@ export const createStorySchema = z.strictObject({
   profile: profileChoiceSchema,
   direction: directionSchema,
   references: referenceIdsSchema,
+  storytellerPrompt: profileBodySchema.optional(),
 });
 
 export const saveConfigurationSchema = z.strictObject({

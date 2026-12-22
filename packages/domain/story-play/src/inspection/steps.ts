@@ -37,6 +37,7 @@ export interface InspectionStep {
   readonly configuration: {
     readonly revision: number;
     readonly profile: { readonly id: string; readonly revision: number } | null;
+    readonly ownStorytellerPrompt: boolean;
   };
   /** The passage the step published, once it has. */
   readonly passage: number | null;
@@ -221,6 +222,7 @@ function configurationOf(
           revision: capture.data.profile.revision,
         }
       : null,
+    ownStorytellerPrompt: capture.data?.ownStorytellerPrompt === true,
   };
 }
 

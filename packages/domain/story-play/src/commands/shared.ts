@@ -90,12 +90,18 @@ export class StoryPlayOutcomeUnknown extends Error {
   }
 }
 
-export type Capture = Omit<ConfigurationCapture, 'direction'>;
+export type Capture = Omit<
+  ConfigurationCapture,
+  'direction' | 'storytellerPrompt'
+> & { readonly ownStorytellerPrompt: boolean };
 
-/** A step keeps its captured configuration without the Story Prompt, which Stories owns. */
+/**
+ * A step keeps its captured configuration without the Story Prompt and the storyteller prompt,
+ * which Stories owns; it says only whether the story has its own (SP-222, SP-146).
+ */
 export function captureOf(capture: ConfigurationCapture): Capture {
-  const { direction: _direction, ...rest } = capture;
-  return rest;
+  const { direction: _direction, storytellerPrompt, ...rest } = capture;
+  return { ...rest, ownStorytellerPrompt: storytellerPrompt !== null };
 }
 
 export type { Tx };

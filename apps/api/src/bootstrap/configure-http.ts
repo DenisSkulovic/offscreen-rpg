@@ -26,6 +26,17 @@ export type ConfigureHttpInput = Readonly<{
 
 const BILLING_WEBHOOK_PATH = '/billing/webhook';
 
+/** API-13: a larger body is read only for a caller that presents a session cookie. */
+function requireSessionCookie(logger: Logger | undefined) {
+  return (request: Request, response: Response, next: NextFunction) => {
+    if (request.headers.cookie?.includes('session_token=')) {
+      next();
+      return;
+    }
+    sendProblem(new RefusalError('unauthenticated'), request, response, logger);
+  };
+}
+
 export function configureHttp(
   app: NestExpressApplication,
   input: ConfigureHttpInput,
@@ -72,6 +83,12 @@ export function configureHttp(
     limit: limitAuthRoute(app.get(ThrottlerStorage), input.logger),
     logger: input.logger,
   });
+  // The longest Story Prompt and storyteller prompt fit on the story start only.
+  server.post(
+    '/api/stories',
+    requireSessionCookie(input.logger),
+    express.json({ limit: '256kb' }),
+  );
   app.useBodyParser('json', { limit: '64kb' });
   app.useGlobalFilters(
     new ProblemDetailsFilter(app.getHttpAdapter(), input.logger),

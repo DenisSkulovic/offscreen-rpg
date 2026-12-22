@@ -97,6 +97,9 @@ async function body(
     profile,
     direction: input.prompt,
     references: input.references ?? [],
+    ...(input.storytellerPrompt !== undefined && {
+      storytellerPrompt: input.storytellerPrompt,
+    }),
   });
   if (created.kind !== 'created') {
     return valueRefusal(created.kind);

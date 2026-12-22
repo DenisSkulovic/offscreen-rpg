@@ -46,19 +46,20 @@ export interface StepContext {
 }
 
 export interface ProfileForOrientation {
-  readonly body: string;
+  /** The story's storyteller prompt, else its pinned profile revision's body. */
+  readonly instructions: string;
   readonly hasSkills: boolean;
 }
 
 /**
- * STL-6: the step's instructions and first message from a pinned profile revision and the step's
- * context. Pure and deterministic: replay depends on the same bytes.
+ * STL-6: the step's instructions and first message from the instructions that write the story and
+ * the step's context. Pure and deterministic: replay depends on the same bytes.
  */
 export function composeOrientation(
   profile: ProfileForOrientation,
   step: StepContext,
 ): { readonly instructions: string; readonly userInput: string } {
-  const instructions = `${hostInstructions(profile.hasSkills)}\n\nWriter profile:\n${profile.body}`;
+  const instructions = `${hostInstructions(profile.hasSkills)}\n\nWriter profile:\n${profile.instructions}`;
 
   const task =
     step.task.kind === 'opening'

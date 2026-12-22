@@ -17,8 +17,9 @@ import {
 } from '../components/start-form-parts';
 import { StoryPresetPicker } from '../components/story-preset-picker';
 import {
+  isEdited,
   StorytellerPicker,
-  type StorytellerProfile,
+  type StorytellerChoice,
 } from '../components/storyteller-picker';
 import {
   devCapabilitiesOptions,
@@ -42,7 +43,7 @@ export function NewStoryScreen({
   const start = useStart({ ownerTag });
 
   const [premise, setPremise] = useState('');
-  const [chosen, setChosen] = useState<StorytellerProfile>();
+  const [chosen, setChosen] = useState<StorytellerChoice>();
   const [references, setReferences] = useState<ChosenReference[]>([]);
   const [inspect, setInspect] = useState(false);
   const canInspect = capabilities.data?.inspect === true;
@@ -75,9 +76,12 @@ export function NewStoryScreen({
               ...(chosen
                 ? {
                     profile: {
-                      id: chosen.profileId,
-                      revision: chosen.headRevision,
+                      id: chosen.profile.profileId,
+                      revision: chosen.profile.headRevision,
                     },
+                    ...(isEdited(chosen)
+                      ? { storytellerPrompt: chosen.prompt }
+                      : {}),
                   }
                 : {}),
               ...(references.length > 0

@@ -1,4 +1,5 @@
 import { STORY_LIMITS } from '@offscreen/stories/schemas';
+import { profileBodySchema } from '@offscreen/storyteller/schemas';
 import { z } from 'zod';
 
 /** A decimal integer string: money never travels as a float. */
@@ -11,20 +12,28 @@ const clientKeySchema = z.string().min(1).max(STORY_LIMITS.keyChars);
 
 const referenceSchema = z.uuid();
 
-export const startInputSchema = z.strictObject({
-  clientKey: clientKeySchema,
-  mode: modeSchema,
-  maximum: microusdSchema,
-  prompt: z.string().max(STORY_LIMITS.directionUnits),
-  profile: z
-    .strictObject({ id: z.uuid(), revision: z.int().min(1) })
-    .optional(),
-  references: z
-    .array(referenceSchema)
-    .max(STORY_LIMITS.maxReferences)
-    .optional(),
-  inspect: z.literal(true).optional(),
-});
+export const startInputSchema = z
+  .strictObject({
+    clientKey: clientKeySchema,
+    mode: modeSchema,
+    maximum: microusdSchema,
+    prompt: z.string().max(STORY_LIMITS.directionUnits),
+    profile: z
+      .strictObject({ id: z.uuid(), revision: z.int().min(1) })
+      .optional(),
+    /** Replaces the named profile's instructions for this story (SP-11). */
+    storytellerPrompt: profileBodySchema.optional(),
+    references: z
+      .array(referenceSchema)
+      .max(STORY_LIMITS.maxReferences)
+      .optional(),
+    inspect: z.literal(true).optional(),
+  })
+  .refine(
+    (start) =>
+      start.storytellerPrompt === undefined || start.profile !== undefined,
+    { path: ['storytellerPrompt'], error: 'needs the profile it replaces' },
+  );
 export type StartInput = z.infer<typeof startInputSchema>;
 
 export const chooseInputSchema = z.strictObject({

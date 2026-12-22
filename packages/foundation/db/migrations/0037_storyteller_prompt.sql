@@ -1,0 +1,2 @@
+ALTER TABLE "story_configuration" ADD COLUMN "storyteller_prompt" text;--> statement-breakpoint
+ALTER TABLE "story_configuration" ADD CONSTRAINT "story_configuration_storyteller_prompt_check" CHECK (octet_length(storyteller_prompt) between 1 and 8192 and storyteller_prompt ~ '[^[:space:]]');

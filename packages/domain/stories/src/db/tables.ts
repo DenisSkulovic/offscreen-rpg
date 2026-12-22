@@ -118,6 +118,8 @@ export const storyConfiguration = pgTable(
     profileId: uuid('profile_id').notNull(),
     profileRevisionId: uuid('profile_revision_id').notNull(),
     direction: text('direction').notNull(),
+    /** The text that replaces the pinned profile's body for this story; null means none. */
+    storytellerPrompt: text('storyteller_prompt'),
     createdAt: ts('created_at').notNull().defaultNow(),
   },
   (t) => [
@@ -150,6 +152,11 @@ export const storyConfiguration = pgTable(
     check(
       'story_configuration_direction_check',
       sql`char_length(direction) between 2 and ${sql.raw(String(MAX_ENCODED_DIRECTION_CHARS))} and left(direction, 1) = '"' and right(direction, 1) = '"'`,
+    ),
+    // A backstop: the operation enforces Storyteller's bound of a profile body.
+    check(
+      'story_configuration_storyteller_prompt_check',
+      sql`octet_length(storyteller_prompt) between 1 and 8192 and storyteller_prompt ~ '[^[:space:]]'`,
     ),
   ],
 );

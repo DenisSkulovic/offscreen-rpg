@@ -83,12 +83,15 @@ export async function createStoryInTransaction(
     profile,
     direction,
     references,
+    storytellerPrompt,
   } = parsed.data;
   const intent = requestIntent('create-story', actor, {
     title,
     profile,
     direction,
     references,
+    // Absent stays absent, so an intent without one reads as it did before the field.
+    storytellerPrompt,
   });
   const request = { intent, digest: intentDigest(intent) };
   const storyId = deriveStoryId(actor, key);
@@ -153,6 +156,7 @@ export async function createStoryInTransaction(
       profileId: pin.profileId,
       profileRevisionId: pin.revisionId,
       direction,
+      storytellerPrompt,
       references: pinned,
     });
     if (
@@ -186,6 +190,7 @@ function creationRequest(
     profile: input.profile,
     direction: input.direction,
     references: input.references,
+    storytellerPrompt: input.storytellerPrompt,
   };
 }
 

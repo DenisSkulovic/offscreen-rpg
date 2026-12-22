@@ -260,6 +260,13 @@
       "when": 1797938536843,
       "tag": "0036_storyteller_is_its_prompt",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797940787279,
+      "tag": "0037_storyteller_prompt",
+      "breakpoints": true
     }
   ]
 }

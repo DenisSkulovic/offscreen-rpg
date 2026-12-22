@@ -175,7 +175,10 @@ export function orientationOf(
         ? []
         : await atHandOf(db, context, continuation.number);
     return composeOrientation(
-      { body: profile.body, hasSkills: profile.skillVersionIds.length > 0 },
+      {
+        instructions: capture.storytellerPrompt ?? profile.body,
+        hasSkills: profile.skillVersionIds.length > 0,
+      },
       stepContext({
         capture,
         policy,

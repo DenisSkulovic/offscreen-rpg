@@ -161,6 +161,8 @@ export interface SelectableProfileListItem {
   builtinKey: string | null;
   name: string;
   description: string;
+  /** The head's body, for the participant to read and edit before a start (STL-9). */
+  instructions: string;
   presentation: Record<string, string>;
 }
 
@@ -197,6 +199,7 @@ export async function listSelectableProfiles(
       builtinKey: p.builtinKey,
       name: r.name,
       description: r.description,
+      instructions: r.body,
       presentation: r.presentation,
     })
     .from(p)
@@ -221,6 +224,7 @@ export async function listSelectableProfiles(
       builtinKey: row.builtinKey,
       name: row.name,
       description: row.description,
+      instructions: row.instructions,
       presentation: presentationOf(row.presentation),
     })),
     ...(page.nextCursor === undefined ? {} : { nextCursor: page.nextCursor }),

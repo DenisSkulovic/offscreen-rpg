@@ -1606,6 +1606,9 @@ importers:
       '@offscreen/story-play':
         specifier: workspace:*
         version: link:../../domain/story-play
+      '@offscreen/storyteller':
+        specifier: workspace:*
+        version: link:../../domain/storyteller
       '@offscreen/web-http':
         specifier: workspace:*
         version: link:../http

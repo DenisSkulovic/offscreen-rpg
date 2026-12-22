@@ -138,6 +138,7 @@ async function appendRevision(
     .select({
       profileId: storyConfiguration.profileId,
       profileRevisionId: storyConfiguration.profileRevisionId,
+      storytellerPrompt: storyConfiguration.storytellerPrompt,
     })
     .from(storyConfiguration)
     .where(
@@ -193,6 +194,7 @@ async function appendRevision(
     profileId: pin.profileId,
     profileRevisionId: pin.revisionId,
     direction,
+    storytellerPrompt: carriedPrompt(config, pin.revisionId),
     references: resolved,
   });
   await tx
@@ -219,6 +221,16 @@ async function appendRevision(
     replayed: false,
   };
 }
+
+/** STY-10: the storyteller prompt belongs to the profile revision it was written for. */
+const carriedPrompt = (
+  previous: {
+    profileRevisionId: string;
+    storytellerPrompt: string | null;
+  },
+  revisionId: string,
+): string | null =>
+  previous.profileRevisionId === revisionId ? previous.storytellerPrompt : null;
 
 async function carriedReferences(
   tx: Tx,

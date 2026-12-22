@@ -1,23 +1,10 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { canonicalDigest } from '../canonical.js';
+import { PROFILE_LIMITS, profileBodySchema } from '../schemas.js';
+import { wellFormed } from '../well-formed.js';
 
-/** STO E1 §3 initial bounds; not lifted. Name/description count UTF-16 units. */
-export const PROFILE_LIMITS = Object.freeze({
-  bodyBytes: 8 * 1024,
-  nameUnits: 120,
-  descriptionUnits: 512,
-  skillsPerRevision: 8,
-  requestKeyChars: 128,
-  listMax: 50,
-  presentationBytes: 1024,
-});
-
-const LONE_SURROGATE = /\p{Cs}/u;
-
-/** Stored text: no lone surrogates (not UTF-8 encodable) and no NUL (refused by PostgreSQL). */
-export const wellFormed = (value: string) =>
-  !LONE_SURROGATE.test(value) && !value.includes('\0');
+export { PROFILE_LIMITS, profileBodySchema, wellFormed };
 
 export const uuidSchema = z.uuid();
 export const requestKeySchema = z
@@ -39,16 +26,6 @@ export const profileNameSchema = z
 export const profileDescriptionSchema = z
   .string()
   .refine((v) => v.length <= PROFILE_LIMITS.descriptionUnits && wellFormed(v));
-
-/** Nonblank, well-formed, at most 8192 UTF-8 bytes. */
-export const profileBodySchema = z
-  .string()
-  .refine(
-    (v) =>
-      v.trim().length > 0 &&
-      wellFormed(v) &&
-      Buffer.byteLength(v, 'utf8') <= PROFILE_LIMITS.bodyBytes,
-  );
 
 export const profileContentSchema = z.strictObject({
   name: profileNameSchema,

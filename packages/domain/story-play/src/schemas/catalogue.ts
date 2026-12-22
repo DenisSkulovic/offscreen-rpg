@@ -15,6 +15,7 @@ export const catalogueProfilesSchema = z.strictObject({
       builtinKey: z.string().nullable(),
       name: z.string(),
       description: z.string().nullable(),
+      instructions: z.string(),
       presentation: z.record(z.string(), z.string()),
     }),
   ),

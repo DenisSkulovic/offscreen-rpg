@@ -141,6 +141,7 @@ export function PickerDialog({
   unavailable,
   failed,
   onSelect,
+  onOpen,
 }: Readonly<{
   trigger: string;
   title: string;
@@ -152,6 +153,8 @@ export function PickerDialog({
   /** The items could not be read. */
   failed: boolean;
   onSelect: (id: string) => void;
+  /** The dialog opens afresh. */
+  onOpen?: () => void;
 }>) {
   const [open, setOpen] = useState(false);
   const [viewedId, setViewedId] = useState<string>();
@@ -165,6 +168,9 @@ export function PickerDialog({
       onOpenChange={(next) => {
         setViewedId(undefined);
         setOpen(next);
+        if (next) {
+          onOpen?.();
+        }
       }}
     >
       {viewed ? (

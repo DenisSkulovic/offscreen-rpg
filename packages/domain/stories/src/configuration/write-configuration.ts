@@ -26,6 +26,7 @@ export async function writeConfiguration(
     profileId: string;
     profileRevisionId: string;
     direction: string;
+    storytellerPrompt?: string | null | undefined;
     references: readonly ResolvedReference[];
   },
 ): Promise<void> {
@@ -35,6 +36,7 @@ export async function writeConfiguration(
     profileId: input.profileId,
     profileRevisionId: input.profileRevisionId,
     direction: encodeDirection(input.direction),
+    storytellerPrompt: input.storytellerPrompt,
   });
   if (input.references.length === 0) {
     return;

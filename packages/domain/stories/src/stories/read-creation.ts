@@ -13,6 +13,7 @@ export interface CreationRequest {
   readonly profile: unknown;
   readonly direction: string;
   readonly references: readonly string[];
+  readonly storytellerPrompt?: string | undefined;
 }
 
 export type CreationRead =
@@ -27,6 +28,7 @@ const storedIntentSchema = z.object({
     profile: z.unknown(),
     direction: z.unknown(),
     references: z.unknown(),
+    storytellerPrompt: z.unknown().optional(),
   }),
 });
 
@@ -46,7 +48,8 @@ export function agrees(request: CreationRequest, intent: string): boolean {
     same(request.title, stored.title) &&
     same(request.profile, stored.profile) &&
     same(request.direction, stored.direction) &&
-    same(request.references, stored.references)
+    same(request.references, stored.references) &&
+    same(request.storytellerPrompt, stored.storytellerPrompt)
   );
 }
 

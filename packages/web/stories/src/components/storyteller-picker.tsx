@@ -1,16 +1,32 @@
 import type { CatalogueProfiles } from '@offscreen/story-play/schemas';
-import { PickerDialog } from './picker-dialog';
+import {
+  PROFILE_LIMITS,
+  profileBodySchema,
+} from '@offscreen/storyteller/schemas';
+import { Button, Label, Textarea } from '@offscreen/design-system';
+import { useId, useState } from 'react';
+import { PickerDialog, type PickerItem } from './picker-dialog';
 
 export type StorytellerProfile = CatalogueProfiles['items'][number];
+
+/** A Storyteller taken for the start: the revision that filled the text, and the text. */
+export interface StorytellerChoice {
+  profile: StorytellerProfile;
+  prompt: string;
+}
+
+export const isEdited = ({ profile, prompt }: StorytellerChoice) =>
+  prompt !== profile.instructions;
 
 /** Who will write; without a choice, the server's default (STW-43). */
 function writerText(
   profiles: CatalogueProfiles | undefined,
   failed: boolean,
-  value: StorytellerProfile | undefined,
+  value: StorytellerChoice | undefined,
 ): string {
   if (value) {
-    return `Storyteller: ${value.name}`;
+    const edited = isEdited(value) ? ', instructions edited' : '';
+    return `Storyteller: ${value.profile.name}${edited}`;
   }
   if (!profiles) {
     return failed
@@ -27,6 +43,109 @@ function writerText(
     : 'Storyteller: the default storyteller';
 }
 
+/** What is wrong with a text beyond Storyteller's bound, after its size (STW-46). */
+function problemOf(text: string, size: number): string {
+  if (profileBodySchema.safeParse(text).success) {
+    return '';
+  }
+  if (text.trim() === '') {
+    return ' - blank';
+  }
+  return size > PROFILE_LIMITS.bodyBytes ? ' - too long' : ' - cannot be used';
+}
+
+/** The viewed Storyteller's instructions, editable for this story (STW-46). */
+function Instructions({
+  draft,
+  onChange,
+}: Readonly<{
+  draft: StorytellerChoice;
+  onChange: (prompt: string) => void;
+}>) {
+  const id = useId();
+  const size = new TextEncoder().encode(draft.prompt).length;
+  const problem = problemOf(draft.prompt, size);
+  return (
+    <div className="space-y-1">
+      <Label htmlFor={id}>Instructions</Label>
+      <Textarea
+        id={id}
+        className="max-h-64 min-h-32"
+        aria-describedby={`${id}-size`}
+        aria-invalid={problem !== ''}
+        value={draft.prompt}
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
+      />
+      <p id={`${id}-size`} className="text-sm">
+        {size} of {PROFILE_LIMITS.bodyBytes} bytes{problem}
+      </p>
+      {isEdited(draft) ? (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            onChange(draft.profile.instructions);
+          }}
+        >
+          Restore the original instructions
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+type Drafts = Readonly<Record<string, StorytellerChoice>>;
+
+/** An edited text stays with the revision that filled it (STW-47). */
+function draftOf(
+  drafts: Drafts,
+  value: StorytellerChoice | undefined,
+  profile: StorytellerProfile,
+): StorytellerChoice {
+  const draft = drafts[profile.profileId];
+  if (draft) {
+    return draft;
+  }
+  return value?.profile.profileId === profile.profileId && isEdited(value)
+    ? value
+    : { profile, prompt: profile.instructions };
+}
+
+/** One Storyteller of the dialog: what is read about it, and whether Select takes it. */
+function itemOf(
+  profile: StorytellerProfile,
+  draft: StorytellerChoice,
+  value: StorytellerChoice | undefined,
+  onEdit: (draft: StorytellerChoice) => void,
+): PickerItem {
+  const chosen =
+    value?.profile.headRevisionId === draft.profile.headRevisionId &&
+    value.prompt === draft.prompt;
+  const replaces =
+    value && isEdited(value) && value.profile.profileId !== profile.profileId;
+  return {
+    id: profile.profileId,
+    name: profile.name,
+    detail: (
+      <>
+        <p className="whitespace-pre-wrap">{profile.description}</p>
+        <Instructions
+          draft={draft}
+          onChange={(prompt) => {
+            onEdit({ profile: draft.profile, prompt });
+          }}
+        />
+      </>
+    ),
+    note: replaces
+      ? `Select replaces your edited instructions for ${value.profile.name}.`
+      : undefined,
+    selectable: !chosen && profileBodySchema.safeParse(draft.prompt).success,
+  };
+}
+
 export function StorytellerPicker({
   profiles,
   failed,
@@ -36,31 +155,38 @@ export function StorytellerPicker({
   profiles: CatalogueProfiles | undefined;
   failed: boolean;
   /** The chosen profile itself, so the choice outlives a list that drops it. */
-  value: StorytellerProfile | undefined;
-  onChange: (profile: StorytellerProfile | undefined) => void;
+  value: StorytellerChoice | undefined;
+  onChange: (choice: StorytellerChoice) => void;
 }>) {
-  const items = profiles?.items ?? [];
+  /** Edits of the open dialog, by profile. */
+  const [drafts, setDrafts] = useState<Drafts>({});
+  const listed = profiles?.items ?? [];
   return (
     <div className="space-y-2">
       <p>{writerText(profiles, failed, value)}</p>
       <PickerDialog
         trigger="Choose a storyteller"
         title="Storytellers"
-        items={items.map((profile) => ({
-          id: profile.profileId,
-          name: profile.name,
-          detail: <p className="whitespace-pre-wrap">{profile.description}</p>,
-          selectable: profile.headRevisionId !== value?.headRevisionId,
-        }))}
-        initialId={value?.profileId ?? profiles?.default?.profileId}
+        items={listed.map((profile) =>
+          itemOf(profile, draftOf(drafts, value, profile), value, (draft) => {
+            setDrafts({ ...drafts, [profile.profileId]: draft });
+          }),
+        )}
+        initialId={value?.profile.profileId ?? profiles?.default?.profileId}
         unavailable={
           profiles
             ? 'There are no storytellers to choose.'
             : writerText(profiles, failed, undefined)
         }
         failed={failed}
+        onOpen={() => {
+          setDrafts({});
+        }}
         onSelect={(id) => {
-          onChange(items.find((profile) => profile.profileId === id));
+          const profile = listed.find((p) => p.profileId === id);
+          if (profile) {
+            onChange(draftOf(drafts, value, profile));
+          }
         }}
       />
     </div>

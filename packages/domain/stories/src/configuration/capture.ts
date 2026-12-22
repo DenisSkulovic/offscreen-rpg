@@ -14,6 +14,8 @@ export interface ConfigurationCapture {
   readonly libraryId: string;
   readonly configurationRevision: number;
   readonly direction: string;
+  /** The text that writes the story in place of the profile's body, or none (STY-9). */
+  readonly storytellerPrompt: string | null;
   readonly profile: {
     readonly profileId: string;
     readonly revisionId: string;
@@ -58,6 +60,7 @@ export async function readCaptureForAdmission(
       profileId: storyConfiguration.profileId,
       profileRevisionId: storyConfiguration.profileRevisionId,
       direction: storyConfiguration.direction,
+      storytellerPrompt: storyConfiguration.storytellerPrompt,
     })
     .from(storyConfiguration)
     .where(
@@ -92,6 +95,7 @@ export async function readCaptureForAdmission(
     libraryId: root.libraryId,
     configurationRevision: captured,
     direction: decodeDirection(config.direction),
+    storytellerPrompt: config.storytellerPrompt,
     profile: {
       profileId: profile.profileId,
       revisionId: profile.revisionId,
