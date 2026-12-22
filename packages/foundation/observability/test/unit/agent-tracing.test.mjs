@@ -5,7 +5,7 @@ import { trace } from '@opentelemetry/api';
 import { start, step } from '../agent-tracing-support.mjs';
 import { stubExporters, textOf } from '../stub-exporters.mjs';
 
-// What a real endpoint receives, or never answers, is in test/local/agent-tracing.local.mjs.
+// What a real endpoint receives, or never answers, is in test/integration/agent-tracing.integration.mjs.
 const ENDPOINT = 'http://127.0.0.1:6006/v1/traces';
 
 test('OBS-22 without an endpoint and a key, tracing stays off without a diagnostic', () => {

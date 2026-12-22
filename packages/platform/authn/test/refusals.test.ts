@@ -1,5 +1,5 @@
 // Refusals and answers that need no real store: they happen before the store is read, or when it
-// cannot answer. The flows against a real store are in test/native.
+// cannot answer. The flows against a real store are in test/integration.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createHmac } from 'node:crypto';

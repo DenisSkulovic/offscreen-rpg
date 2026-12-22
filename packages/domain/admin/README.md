@@ -40,7 +40,7 @@ pnpm --filter @offscreen/admin test
 DB_TEST_ADMIN_URL=postgres://postgres:<pw>@127.0.0.1:<port>/postgres pnpm --filter @offscreen/admin test:integration
 ```
 
-The unit tests cover everything before Usage is called. The integration tests (`test/integration/usage.integration.ts`) run the Usage read and the change against a fresh migrated database as the real `game_admin_allowance` login with the grant file applied: figures per mode, spending pages, replay, conflict, stale version, foreign account, database-clock expiry, answers after Usage wrote, and that the runtime login cannot write limits or delete Usage ledger rows. The API's `admin-startup` and `admin-routes` tests, the setup tests in `infra/development/config.test.mjs` and the local Admin journey (`infra/development/local-admin.e2e.mjs`) cover the rest.
+The unit tests cover everything before Usage is called. The integration tests (`test/integration/usage.integration.ts`) run the Usage read and the change against a fresh migrated database as the real `game_admin_allowance` login with the grant file applied: figures per mode, spending pages, replay, conflict, stale version, foreign account, database-clock expiry, answers after Usage wrote, and that the runtime login cannot write limits or delete Usage ledger rows. The API's `admin-startup` and `admin-routes` tests, the setup tests in `infra/development/config.integration.mjs` and the local Admin journey (`infra/development/local-admin.e2e.mjs`) cover the rest.
 
 ## Known gaps
 

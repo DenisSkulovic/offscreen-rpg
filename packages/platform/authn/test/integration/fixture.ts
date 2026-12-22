@@ -15,7 +15,7 @@ import { createDatabase, readDatabaseConfig } from '@offscreen/db';
 import { applyMigrations } from '@offscreen/db/migrate';
 import { createAuth, type AuthConfig } from '../../src/index.js';
 
-// build/test/native -> repository root.
+// build/test/integration -> repository root.
 const MIGRATIONS = resolve(
   dirname(fileURLToPath(import.meta.url)),
   '../../../../../../packages/foundation/db/migrations',

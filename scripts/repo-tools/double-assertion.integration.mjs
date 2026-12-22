@@ -1,5 +1,5 @@
 // Witness: a double assertion is refused; a checked narrowing is not.
-// Run: node --test scripts/repo-tools/double-assertion.test.mjs
+// Run: node --test scripts/repo-tools/double-assertion.integration.mjs
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { test } from 'node:test';

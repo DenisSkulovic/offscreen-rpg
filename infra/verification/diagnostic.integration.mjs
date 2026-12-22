@@ -121,7 +121,8 @@ test('monitoring diagnostic checks discover python fixtures and tag MON-07', () 
   assert.match(python.command.join(' '), /test_\*\.py/);
   const operation = checks.filter(
     (check) =>
-      check.id === 'source:infra/monitoring/tests/operation-event.test.mjs',
+      check.id ===
+      'source:infra/monitoring/tests/operation-event.integration.mjs',
   );
   assert.equal(operation.length, 1);
   assert.equal(operation[0].capability, 'MON-07');
@@ -149,7 +150,7 @@ test('source suite definitions do not duplicate additional platform Redis render
     resolveFiles: resolveSuiteFiles,
     parseCounts: () => ({ complete: false }),
   });
-  const renderFile = 'infra/platform/redis/tests/render.test.mjs';
+  const renderFile = 'infra/platform/redis/tests/render.integration.mjs';
   const renderChecks = checks.filter(
     (check) => check.id === `source:${renderFile}`,
   );

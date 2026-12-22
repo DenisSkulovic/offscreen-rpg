@@ -1,5 +1,5 @@
 // What this package decides about the client, without a connection: its options and its error
-// handling. What the SDK then does on a connection is in test/local and test/integration.
+// handling. What the SDK then does on a connection is in test/integration.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createRedisClient } from '../../src/client.js';

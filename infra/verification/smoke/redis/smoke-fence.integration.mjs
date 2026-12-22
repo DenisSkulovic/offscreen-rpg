@@ -27,7 +27,7 @@ import {
   TTL_KEY,
   refuseFlushallUnlessProofNamespace,
 } from '../../../platform/redis/smoke-proof.mjs';
-import { buildHappyProofRunner } from '../../../platform/redis/tests/smoke-proof.test.mjs';
+import { buildHappyProofRunner } from '../../../platform/redis/tests/smoke-proof.integration.mjs';
 
 const releaseProfile = readPlatformProfile('release');
 const releaseTarget = redisTargetFromProfile('release');

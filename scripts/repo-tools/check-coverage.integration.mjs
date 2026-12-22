@@ -1,5 +1,5 @@
 // Specification tests for the coverage admission statement of the engineering environment
-// ("Every unit meets a coverage floor"). Run: node --test scripts/repo-tools/check-coverage.test.mjs
+// ("Every unit meets a coverage floor"). Run: node --test scripts/repo-tools/check-coverage.integration.mjs
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';

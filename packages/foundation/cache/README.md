@@ -13,8 +13,8 @@ A thin layer over the official `redis` SDK (node-redis) for every process that u
 | `src/subscriber.ts`              | `createSubscriber`, `RedisSubscriber`, `SubscriberListener`                                                             |
 | `test/unit/` | Specification tests of this package's logic, with the SDK connection stubbed |
 | `test/local/` | The client and subscriber statements with the real SDK over a loopback RESP stub, `test/fixtures/stub-redis.ts` |
-| `test/integration/redis.test.ts` | The client and subscriber statements against a real Redis                                                               |
-| `test/integration/acl.test.ts`   | ACL isolation of the hint, preview and cache users (see known gaps)                                                     |
+| `test/integration/redis.integration.ts` | The client and subscriber statements against a real Redis                                                               |
+| `test/integration/acl.integration.ts`   | ACL isolation of the hint, preview and cache users (see known gaps)                                                     |
 | `test/public/`                   | Post-build checks of the export map and public declarations                                                             |
 
 ## Using it
@@ -55,6 +55,6 @@ CACHE_TEST_ADMIN_URL=redis://127.0.0.1:<port> pnpm --filter @offscreen/cache tes
 ## Known gaps
 
 - The API validates its own `REDIS_URL` with a plain URL check ([`apps/api/src/config/env.schema.ts`](../../../apps/api/src/config/env.schema.ts)), not with `readRedisConfig`, so it accepts a URL without a user or password that the Worker refuses. Owner: the API.
-- `test/integration/acl.test.ts` proves an isolation between hint, preview and cache users that no deployed configuration has yet: the development Redis has one user and no preview user ([development Redis](../../../infra/development/README.md#optional-redis-service)). It verifies no statement of this package; it belongs with Story Play's held preview isolation ([risks and debt](../../../docs/architecture/risks-and-debt.md)).
+- `test/integration/acl.integration.ts` proves an isolation between hint, preview and cache users that no deployed configuration has yet: the development Redis has one user and no preview user ([development Redis](../../../infra/development/README.md#optional-redis-service)). It verifies no statement of this package; it belongs with Story Play's held preview isolation ([risks and debt](../../../docs/architecture/risks-and-debt.md)).
 - The [Redis platform](../../../infra/kubernetes/platform/redis/REQUIREMENTS.md) instance has no authentication, and this package refuses a URL without a user and password, so no application can use that instance until it gets authentication.
 - [`infra/images/release/release-process-env-shim.mjs`](../../../infra/images/release/release-process-env-shim.mjs) describes this package as parsing `process.env` strictly and lists `REDIS_*` variables it no longer reads.

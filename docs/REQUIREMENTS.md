@@ -1,6 +1,6 @@
 # Documentation requirements
 
-Component requirements of the documentation tree `docs/`, ID prefix `DOC`. **Owns:** what every page under `docs/` must be: which areas and document types exist, where each lives, how it opens, what it holds and must not hold, how a reader reaches it, and what keeps it current. **Does not own:** how to write each type well, which is the writing practice in the [documentation rule](../.agents/rules/documentation.md) and the type rules it links; the requirement-set shape and current-state editing of every maintained document ([documentation rule](../.agents/rules/documentation.md)); documentation outside `docs/`. The specification tests are in [test/](test/docs.test.mjs) and run with `pnpm docs:check`.
+Component requirements of the documentation tree `docs/`, ID prefix `DOC`. **Owns:** what every page under `docs/` must be: which areas and document types exist, where each lives, how it opens, what it holds and must not hold, how a reader reaches it, and what keeps it current. **Does not own:** how to write each type well, which is the writing practice in the [documentation rule](../.agents/rules/documentation.md) and the type rules it links; the requirement-set shape and current-state editing of every maintained document ([documentation rule](../.agents/rules/documentation.md)); documentation outside `docs/`. The specification tests are in [test/](test/docs.check.mjs) and run with `pnpm docs:check`.
 
 ## Purpose
 

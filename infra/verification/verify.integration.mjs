@@ -39,7 +39,7 @@ function suiteKeyFromFiles(files) {
   const sample = files[0] ?? '';
   if (
     files.some((file) =>
-      file.includes('infra/platform/redis/tests/render.test.mjs'),
+      file.includes('infra/platform/redis/tests/render.integration.mjs'),
     )
   ) {
     return 'redis-render';
@@ -368,7 +368,7 @@ test('MON fixture evidence covers MON-01..09 with report and export modules for 
   );
   assert.deepEqual(
     DIAGNOSTIC_CHECK_CAPABILITY_LINKS[
-      'source:infra/monitoring/tests/operation-event.test.mjs'
+      'source:infra/monitoring/tests/operation-event.integration.mjs'
     ],
     ['MON-07'],
   );

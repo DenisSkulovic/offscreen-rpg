@@ -1,4 +1,4 @@
-// The scripted writer (DEV-16, DEV-17): run with `node --test infra/development/scripted-model.test.mjs`.
+// The scripted writer (DEV-16, DEV-17): run with `node --test infra/development/scripted-model.integration.mjs`.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';

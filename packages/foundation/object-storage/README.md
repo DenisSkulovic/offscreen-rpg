@@ -13,7 +13,7 @@ A thin layer over the AWS SDK's S3 client for every process that stores large im
 | `src/s3-object-storage.ts`       | The internal S3 adapter: conditional `PutObject`, bounded `GetObject`, the call deadline (`requestDeadlineMs`) |
 | `src/memory-object-storage.ts`   | `MemoryObjectStorage`, the test double exported from `./testing`                                              |
 | `test/unit/`                     | Specification tests; the S3 adapter is driven with real SDK commands and its client replaced at `send`        |
-| `test/integration/s3.test.mjs`   | The write-once and bounded-read statements against a real S3-compatible server                                |
+| `test/integration/s3.integration.mjs`   | The write-once and bounded-read statements against a real S3-compatible server                                |
 
 ## Using it
 

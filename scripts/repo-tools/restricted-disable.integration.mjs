@@ -1,5 +1,5 @@
 // Witness: correctness-boundary eslint-disable comments are refused; D-tier described
-// disables are not. Run: node --test scripts/repo-tools/restricted-disable.test.mjs
+// disables are not. Run: node --test scripts/repo-tools/restricted-disable.integration.mjs
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { test } from 'node:test';

@@ -67,5 +67,5 @@ Demonstrated coverage is in [STATUS](../STATUS.md).
 ## Known gaps
 
 - `clusters/kind/manager/lifecycle.test.mjs` fails: creating the toolkit cluster under a minikube context returns `ok: true` where the test expects a `foreign-context` refusal.
-- `platform/observability/tests/readiness.test.mjs` fails intermittently.
+- `platform/observability/tests/readiness.integration.mjs` fails intermittently.
 - There is no Worker image or release workload, so story writing does not run in the release environment.

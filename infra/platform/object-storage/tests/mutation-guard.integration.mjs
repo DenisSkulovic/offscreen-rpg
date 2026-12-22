@@ -26,7 +26,7 @@ const TEST_MUTATION_COMMANDS = ['node', 'kubectl', 'helm'];
 
 const modulePath = fileURLToPath(
   import.meta.url.replace(
-    '/tests/mutation-guard.test.mjs',
+    '/tests/mutation-guard.integration.mjs',
     '/providers/seaweedfs/mutation-guard.mjs',
   ),
 );

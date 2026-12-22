@@ -1,6 +1,6 @@
 # Repository tooling
 
-A script lives here only when Git, pnpm, Turborepo, dependency-cruiser or another maintained dependency cannot do the job. Prefer deleting one over extending it. These tools have no tests: if one breaks, fix it. The exception is the structure gate, whose small control-authority witness `check-structure.test.mjs` runs when the gate or its controls change ([code quality](../../.agents/rules/code-quality.md#structure-gate)).
+A script lives here only when Git, pnpm, Turborepo, dependency-cruiser or another maintained dependency cannot do the job. Prefer deleting one over extending it. These tools have no tests: if one breaks, fix it. The exception is the structure gate, whose small control-authority witness `check-structure.integration.mjs` runs when the gate or its controls change ([code quality](../../.agents/rules/code-quality.md#structure-gate)).
 
 | File | What it does |
 | --- | --- |

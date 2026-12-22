@@ -1,5 +1,5 @@
 // Regression witness for the structure gate's control authority (owner exception 2026-12-09).
-// Run when the gate or its controls change: node --test scripts/repo-tools/check-structure.test.mjs
+// Run when the gate or its controls change: node --test scripts/repo-tools/check-structure.integration.mjs
 // Only the control check is exercised: a stub `pnpm` fails the later lint and Knip steps, and
 // stops pnpm from installing into the fixture. A fixture can give the stub a Knip JSON report.
 import assert from 'node:assert/strict';

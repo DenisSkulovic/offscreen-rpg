@@ -1,5 +1,5 @@
 // Witness for the trace check: each rule refuses its case and passes the corrected one.
-// Run: node --test scripts/repo-tools/check-trace.test.mjs
+// Run: node --test scripts/repo-tools/check-trace.integration.mjs
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';

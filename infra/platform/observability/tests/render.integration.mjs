@@ -24,7 +24,7 @@ import {
   renderObservabilityDocuments,
 } from '../artifacts.mjs';
 
-// render.test.mjs tampers with checked-in values files in place, and both files
+// render.integration.mjs tampers with checked-in values files in place, and both files
 // load them. Serialize the two files (separate processes under `node --test`)
 // with a process-lifetime lock so neither observes the other's temporary edits.
 function acquireSourceTreeLock() {
