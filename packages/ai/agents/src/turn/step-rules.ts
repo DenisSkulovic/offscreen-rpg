@@ -43,7 +43,6 @@ function wellFormedBatch(
   return (
     Array.isArray(calls) &&
     calls.length > 0 &&
-    calls.length <= bounds.maxCallsPerStep &&
     calls.every((call) => wellFormedCall(call, bounds))
   );
 }
@@ -60,7 +59,7 @@ export type BatchContext = CallBounds &
 export function batchRefusal(
   calls: unknown,
   context: BatchContext,
-): TurnCode | undefined {
+): TurnCode | 'too-many-calls' | undefined {
   if (!wellFormedBatch(calls, context)) {
     return 'invalid-proposal';
   }
@@ -73,6 +72,9 @@ export function batchRefusal(
   }
   if (calls.some((call) => !context.exposure.includes(call.toolName))) {
     return 'invalid-proposal';
+  }
+  if (ids.length > context.maxCallsPerStep) {
+    return 'too-many-calls';
   }
   return ids.length > context.attemptsLeft ? 'tool-limit' : undefined;
 }

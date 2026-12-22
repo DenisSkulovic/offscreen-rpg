@@ -44,6 +44,7 @@ class Turn {
   private readonly submission: string | undefined;
   private readonly budget: Budget;
   private readonly effects: Effects;
+  private reminded = 0;
 
   constructor(
     private readonly admission: Admission,
@@ -158,9 +159,7 @@ class Turn {
     const terminal = this.admission.definition.terminal;
     const meaning = answerMeaning(terminal, step.final, observed);
     if (meaning === 'continue') {
-      this.budget.finishNext();
-      const caps = this.admission.caps;
-      return this.join(acceptResponse(observed.responseMessages, [], caps));
+      return this.continueAfterText(observed);
     }
     if (meaning === 'text' && typeof observed.text === 'string') {
       return this.finish('ok', { answer: observed.text });
@@ -170,6 +169,22 @@ class Turn {
       : this.finish('invalid-answer');
   }
 
+  /** AGT-28, AGT-75: a text answer is reminded while the limit allows, else the turn finishes. */
+  private continueAfterText(observed: Answer): Next {
+    const { caps, limits } = this.admission;
+    const said = acceptResponse(observed.responseMessages, [], caps);
+    if (typeof said === 'string') {
+      return this.finish(rejected(said));
+    }
+    if (this.reminded >= (limits.textReminders ?? 0)) {
+      this.budget.finishNext();
+      return this.join(said);
+    }
+    this.reminded += 1;
+    const reminder = `Every reply must call a tool. To finish, call ${String(this.submission)}.`;
+    return this.join([...said, { role: 'user', content: reminder }]);
+  }
+
   /** AGT-9 to AGT-13, AGT-22, AGT-29: admit the batch and its response whole, then run it. */
   private async batch(
     { calls, responseMessages }: Proposals,
@@ -177,18 +192,18 @@ class Turn {
   ): Promise<Next> {
     const caps = this.admission.caps;
     const refusal = this.admitBatch(calls, step);
-    if (refusal !== undefined) {
+    if (refusal !== undefined && refusal !== 'too-many-calls') {
       return this.finish(refusal);
     }
     const response = acceptResponse(responseMessages, calls, caps);
     if (typeof response === 'string') {
       return this.finish(rejected(response));
     }
-    const first = this.budget.reserve(calls.length);
     calls.forEach((call) => this.seenCallIds.add(call.toolCallId));
-    const results = this.mixed(calls)
-      ? this.refuseMixed(calls, first)
-      : await this.invokeAll(calls, first);
+    const results =
+      refusal === 'too-many-calls'
+        ? this.refuseOversized(calls)
+        : await this.reserveAndRun(calls);
     if (!Array.isArray(results)) {
       return results;
     }
@@ -200,7 +215,24 @@ class Turn {
     );
   }
 
-  private admitBatch(calls: unknown, step: Planned): TurnCode | undefined {
+  private reserveAndRun(calls: readonly ProposedCall[]) {
+    const first = this.budget.reserve(calls.length);
+    return this.mixed(calls)
+      ? this.refuseMixed(calls, first)
+      : this.invokeAll(calls, first);
+  }
+
+  /** AGT-74: no call of the batch runs or is reserved; each result names the limit. */
+  private refuseOversized(calls: readonly ProposedCall[]): Continuing[] {
+    const detail = `one reply may propose at most ${String(this.admission.limits.maxCallsPerStep)} tool calls, and this one proposed ${String(calls.length)}; none ran`;
+    return calls.map(() => ({
+      kind: 'recoverable',
+      code: 'too-many-calls',
+      detail,
+    }));
+  }
+
+  private admitBatch(calls: unknown, step: Planned) {
     if (step.final && this.submission === undefined) {
       return 'invalid-proposal';
     }
