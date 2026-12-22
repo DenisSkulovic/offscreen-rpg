@@ -1,9 +1,9 @@
 // Specification tests of the unit test limit (CFG-12 to CFG-16): throwaway test files run by the real
-// runners, `node --test` through the command and Vitest under the shared settings.
+// runners, `node --test` and Vitest, through the two commands.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import process from 'node:process';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -11,11 +11,10 @@ import { fileURLToPath } from 'node:url';
 const command = fileURLToPath(
   new URL('../../bin/unit-test.mjs', import.meta.url),
 );
-const vitest = join(
-  dirname(fileURLToPath(import.meta.resolve('vitest/package.json'))),
-  'vitest.mjs',
+const vitest = fileURLToPath(
+  new URL('../../bin/unit-test-vitest.mjs', import.meta.url),
 );
-// Inside the package, so that a Vitest fixture resolves `vitest` and `@offscreen/config/vitest`.
+// Inside the package, so that a Vitest fixture resolves `vitest`.
 const parent = fileURLToPath(new URL('../../build/', import.meta.url));
 mkdirSync(parent, { recursive: true });
 const roots = [];
@@ -42,23 +41,27 @@ function files(contents) {
 // The runner's own variables would make a nested \`node --test\` report to this one.
 const { NODE_TEST_CONTEXT: _, ...env } = process.env;
 const spawnNode = (cwd, args) =>
-  spawnSync(process.execPath, args, { cwd, env, encoding: 'utf8' });
+  spawnSync(process.execPath, args, {
+    cwd,
+    env,
+    encoding: 'utf8',
+    timeout: 20_000,
+    killSignal: 'SIGKILL',
+  });
 const runNode = (body, ...options) =>
   spawnNode(files({ 'a.test.mjs': NODE + BLOCK + body }), [
     command,
     ...options,
     'a.test.mjs',
   ]);
-const CONFIG = `import { unitTests } from '@offscreen/config/vitest';
-export default { test: { ...unitTests, include: ['*.test.mjs'] } };
-`;
+const CONFIG = "export default { test: { include: ['*.test.mjs'] } };\n";
 const runVitest = (body, config = CONFIG, ...options) =>
   spawnNode(
     files({
       'a.test.mjs': VITEST + BLOCK + body,
       'vitest.config.mjs': config,
     }),
-    [vitest, 'run', ...options],
+    [vitest, ...options],
   );
 const refused = (run, ...named) => {
   assert.equal(run.status, 1, run.stdout + run.stderr);
@@ -67,6 +70,11 @@ const refused = (run, ...named) => {
     assert.match(run.stderr, line);
     assert.ok(Number(line.exec(run.stderr).at(-1)) >= 500);
   }
+};
+const refusedOption = (run, option) => {
+  assert.equal(run.status, 1, option);
+  assert.ok(run.stderr.includes(`refuses ${option.split(' ').at(-1)}`), option);
+  assert.doesNotMatch(run.stdout, /quick/u);
 };
 const accepted = (run) => {
   assert.equal(run.status, 0, run.stdout + run.stderr);
@@ -117,12 +125,11 @@ test('CFG-12 what a file spends outside its cases, in hooks or on timers left ru
   );
 });
 
-test('CFG-13 neither a case, a hook, a subtest nor the command line raises the limit', () => {
+test('CFG-13 neither a case, a hook nor a subtest raises the limit', () => {
   refused(
     runNode(
       `test('raised', { timeout: 5000 }, () => wait(600));
        test('has subtests', async (t) => { await t.test('subtest', { timeout: 5000 }, () => wait(600)); });`,
-      '--test-timeout=5000',
     ),
     'raised',
     'subtest',
@@ -132,6 +139,25 @@ test('CFG-13 neither a case, a hook, a subtest nor the command line raises the l
     // node counts a waiting file hook in the case it delays.
     `(${OUTSIDE}|x)`,
   );
+});
+
+test('CFG-13 an option the commands do not name is refused before anything runs', () => {
+  const quick = "test('quick', () => {});";
+  for (const option of [
+    '--test-timeout=5000',
+    '--test-isolation=none',
+    '--test-concurrency=8',
+    '--import=./other.mjs',
+  ])
+    refusedOption(runNode(quick, option), option);
+  for (const option of [
+    '--testTimeout=5000',
+    '--reporter=default',
+    '--retry=2',
+    '--config=other.config.mjs',
+    '--coverage.enabled --pool=threads',
+  ])
+    refusedOption(runVitest(quick, CONFIG, ...option.split(' ')), option);
 });
 
 test('CFG-14 output, options and exit status are those of node --test', () => {
@@ -157,75 +183,122 @@ test('CFG-12 CFG-15 Vitest refuses the same cases', () => {
   refused(runVitest(FILE_HOOKS), OUTSIDE);
 });
 
-test('CFG-13 a Vitest case, hook, file or option does not raise the limit', () => {
+test('CFG-13 neither a Vitest case, hook, file nor configuration raises the limit', () => {
+  const body = `vi.setConfig({ testTimeout: 5000 });
+    before(() => wait(600), 5000);
+    test('raised', { timeout: 5000 }, () => wait(600));
+    test('raised by its file', () => wait(600));`;
+  const settings = `include: ['*.test.mjs'], testTimeout: 5000, hookTimeout: 5000, retry: 2,
+    maxWorkers: 8, reporters: ['dot']`;
+  for (const config of [
+    `export default { test: { ${settings} } };`,
+    `export default { test: { projects: [{ test: { name: 'unit', ${settings} } }] } };`,
+  ])
+    refused(runVitest(body, config), 'raised', 'raised by its file', OUTSIDE);
+});
+
+test('CFG-15 a Vitest case that waits is stopped at the limit', () => {
+  const started = Date.now();
   refused(
     runVitest(
-      `vi.setConfig({ testTimeout: 5000 });
-       before(() => wait(600), 5000);
-       test('raised', { timeout: 5000 }, () => wait(600));
-       test('raised by its file', () => wait(600));`,
-      CONFIG,
-      '--testTimeout=5000',
+      "test('waits', () => wait(60_000));",
+      "export default { test: { include: ['*.test.mjs'], testTimeout: 60_000 } };",
     ),
-    'raised',
-    'raised by its file',
-    OUTSIDE,
+    'waits',
   );
+  assert.ok(Date.now() - started < 30_000);
 });
 
-test('CFG-15 a Vitest case that waits is stopped at the limit and is not retried', () => {
+test('CFG-15 a Vitest case that passed only when tried again fails the run', () => {
   const run = runVitest(
-    "test('waits', () => { console.log('attempt'); return wait(60_000); });",
-    CONFIG,
-    // Vitest passes a worker's console on in batches, and can end before the last one.
-    '--disableConsoleIntercept',
+    `let tries = 0;
+     test('flaky', { retry: 2 }, () => { if (++tries < 2) throw new Error('first'); });`,
   );
-  refused(run, 'waits');
-  assert.equal(run.stdout.match(/^attempt$/gmu)?.length, 1);
-});
-
-test('CFG-16 a network, process or file system effect fails the case and is named', () => {
-  const run = runNode(`
-import { execFileSync, spawn } from 'node:child_process';
-import { createSocket } from 'node:dgram';
-import { writeFileSync } from 'node:fs';
-import { mkdtemp } from 'node:fs/promises';
-import { connect, createServer } from 'node:net';
-test('listens', () => { createServer().listen(0).unref(); });
-test('connects', () => { connect(9, '127.0.0.1').on('error', () => {}); });
-test('fetches', async () => {
-  await fetch('http://127.0.0.1:9').catch((error) => { throw error.cause ?? error; });
-});
-test('sends', () => { createSocket('udp4').unref().send('x', 9, '127.0.0.1'); });
-test('spawns', () => { spawn(process.execPath, ['-e', '']); });
-test('runs', () => { execFileSync(process.execPath, ['-e', '']); });
-test('writes', () => { writeFileSync('written', 'x'); });
-test('creates', () => mkdtemp('made-'));
-`);
   assert.equal(run.status, 1, run.stdout + run.stderr);
-  for (const operation of [
-    'listen on a port (listen)',
-    'open a connection (connect)',
-    'open a socket (send)',
-    'start a process (spawn)',
-    'start a process (execFileSync)',
-    'write a file (writeFileSync)',
-    'write a file (mkdtemp)',
-  ])
-    assert.ok(run.stdout.includes(`must not ${operation}`), operation);
-  assert.doesNotMatch(run.stdout, /✔/u);
+  assert.match(run.stderr, /a\.test\.mjs > flaky: passed only on another try/u);
 });
 
-test('CFG-16 a stub in place of the effect, and reading a file, are accepted', () => {
-  accepted(
-    runNode(`
-import childProcess from 'node:child_process';
-import { readFileSync } from 'node:fs';
-test('stubbed', (t) => {
-  t.mock.method(childProcess, 'execFileSync', () => 'stub');
+/** One case for each effect a unit test may not have, with the operation the refusal names. */
+const EFFECTS = {
+  'createServer().listen(0).unref()': 'listen on a port (listen)',
+  "connect(9, '127.0.0.1')": 'open a connection (connect)',
+  "fetch('http://127.0.0.1:9')": 'open a connection (connect)',
+  "createSocket('udp4').unref().send('x', 9, '127.0.0.1')":
+    'open a socket (send)',
+  "dns.lookup('localhost', () => {})": 'look up a name (lookup)',
+  "dns.promises.resolve4('localhost')": 'look up a name (resolve4)',
+  'new dns.Resolver().resolve("localhost", () => {})':
+    'look up a name (resolve)',
+  "spawn(process.execPath, ['-e', ''])": 'start a process (spawn)',
+  "execFileSync(process.execPath, ['-e', ''])":
+    'start a process (execFileSync)',
+  'new Worker(\'require("node:net").createServer().listen(0)\', { eval: true })':
+    'start a thread (Worker)',
+  "fs.writeFileSync('written', 'x')": 'write a file (writeFileSync)',
+  "fs.promises.mkdtemp('made-')": 'write a file (mkdtemp)',
+  "fs.utimesSync('a.test.mjs', 1, 1)": 'write a file (utimesSync)',
+  "fs.openSync('opened', 'w')": 'write a file (openSync)',
+  "fs.openSync('opened', fs.constants.O_WRONLY | fs.constants.O_CREAT)":
+    'write a file (openSync)',
+  "fs.open('opened', 'r+', () => {})": 'write a file (open)',
+  "fs.promises.open('opened', 'a')": 'write a file (open)',
+};
+const IMPORTS = `import { execFileSync, spawn } from 'node:child_process';
+import { createSocket } from 'node:dgram';
+import dns from 'node:dns';
+import fs from 'node:fs';
+import { connect, createServer } from 'node:net';
+import { Worker } from 'node:worker_threads';
+`;
+
+for (const [runner, run] of [
+  ['node:test', runNode],
+  ['Vitest', runVitest],
+]) {
+  test(`CFG-16 under ${runner} every effect outside the process is refused, and named even when caught`, () => {
+    const cases = Object.keys(EFFECTS).map(
+      (effect, at) => `test('effect ${at}', async () => {
+  let refusal;
+  try { await (${effect}); } catch (error) { refusal = error.cause ?? error; }
+  if (!refusal?.message.startsWith('A unit test must not')) throw new Error('not refused');
+});`,
+    );
+    const { status, stdout, stderr } = run(IMPORTS + cases.join('\n'));
+    assert.equal(status, 1, stdout + stderr);
+    assert.doesNotMatch(stdout, /not refused/u);
+    for (const operation of new Set(Object.values(EFFECTS)))
+      assert.ok(
+        stderr.includes(`a.test.mjs: must not ${operation}`),
+        `${operation}\n${stderr}`,
+      );
+  });
+
+  test(`CFG-16 under ${runner} an uncaught refusal fails its case`, () => {
+    const { status, stdout, stderr } = run(
+      `${IMPORTS}test('writes', () => fs.writeFileSync('written', 'x'));`,
+    );
+    assert.equal(status, 1);
+    assert.match(
+      stdout + stderr,
+      /A unit test must not write a file \(writeFileSync\)/u,
+    );
+  });
+
+  test(`CFG-16 under ${runner} a stub in place of the effect, and reading a file, are accepted`, () => {
+    const stub =
+      runner === 'Vitest'
+        ? "vi.spyOn(childProcess, 'execFileSync').mockReturnValue('stub')"
+        : "t.mock.method(childProcess, 'execFileSync', () => 'stub')";
+    accepted(
+      run(`import childProcess from 'node:child_process';
+import fs from 'node:fs';
+test('stubbed', async (t) => {
+  ${stub};
   childProcess.execFileSync('anything');
-  readFileSync('a.test.mjs');
-});
-`),
-  );
-});
+  fs.readFileSync('a.test.mjs');
+  fs.closeSync(fs.openSync('a.test.mjs'));
+  await (await fs.promises.open('a.test.mjs', 'r')).close();
+});`),
+    );
+  });
+}
