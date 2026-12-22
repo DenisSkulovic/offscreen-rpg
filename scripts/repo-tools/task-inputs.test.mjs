@@ -1,0 +1,91 @@
+// Specification test of docs/system/engineering-environment.md, invariant "A task's inputs are the
+// files it reads, and only those": Turbo itself reports every task's hashed inputs (a dry run
+// executes nothing), and those inputs are compared with what each task reads.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { test } from 'node:test';
+
+const tasks = JSON.parse(
+  execFileSync(
+    'pnpm',
+    [
+      '-s',
+      'exec',
+      'turbo',
+      'run',
+      'build',
+      'typecheck',
+      'lint',
+      'test',
+      '--dry=json',
+    ],
+    {
+      encoding: 'utf8',
+      env: { ...process.env, TURBO_PRINT_VERSION_DISABLED: '1' },
+      maxBuffer: 256 * 1024 * 1024,
+    },
+  ),
+).tasks.filter((task) => task.command !== '<NONEXISTENT>');
+
+const TOP_LEVEL_DOC = /^[^/]+\.md$/u;
+const TEST_SOURCE = /(^|\/)(test|tests|e2e)\/|\.(test|spec)\.[^/]+$/u;
+
+// The one task that reads its unit's own documentation: MEX-45 checks the failure reasons the
+// requirement lists against the code.
+const DOCUMENTATION_READERS = new Map([
+  ['@offscreen/model-execution#test', ['REQUIREMENTS.md']],
+]);
+
+test('a unit’s top-level documentation is an input only of a task that reads it', () => {
+  const offending = tasks.flatMap((task) => {
+    const reads = DOCUMENTATION_READERS.get(task.taskId) ?? [];
+    return Object.keys(task.inputs)
+      .filter((file) => TOP_LEVEL_DOC.test(file) && !reads.includes(file))
+      .map((file) => `${task.taskId}: ${file}`);
+  });
+  assert.deepEqual(offending, []);
+});
+
+test('a task that reads its unit’s documentation keeps it as an input', () => {
+  for (const [taskId, files] of DOCUMENTATION_READERS) {
+    const task = tasks.find((candidate) => candidate.taskId === taskId);
+    assert.ok(task, `${taskId} exists`);
+    for (const file of files)
+      assert.ok(file in task.inputs, `${taskId} reads ${file}`);
+  }
+});
+
+test('test sources are not inputs of a build', () => {
+  const offending = tasks
+    .filter((task) => task.task === 'build')
+    .flatMap((task) =>
+      Object.keys(task.inputs)
+        .filter((file) => TEST_SOURCE.test(file))
+        .map((file) => `${task.taskId}: ${file}`),
+    );
+  assert.deepEqual(offending, []);
+});
+
+test('Markdown below a unit’s top level, such as a test fixture, stays a test input', () => {
+  const nested = tasks
+    .filter((task) => task.task === 'test')
+    .flatMap((task) => {
+      const files = execFileSync(
+        'git',
+        ['ls-files', '--', `${task.directory}/**/*.md`],
+        {
+          encoding: 'utf8',
+        },
+      )
+        .split('\n')
+        .filter(Boolean)
+        .map((file) => file.slice(task.directory.length + 1))
+        .filter((file) => file.includes('/'));
+      return files.map((file) => ({ task, file }));
+    });
+  assert.ok(nested.length > 0, 'the repository has nested Markdown to check');
+  const missing = nested
+    .filter(({ task, file }) => !(file in task.inputs))
+    .map(({ task, file }) => `${task.taskId}: ${file}`);
+  assert.deepEqual(missing, []);
+});
