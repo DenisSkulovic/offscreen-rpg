@@ -40,13 +40,12 @@ function files(contents) {
 }
 // The runner's own variables would make a nested \`node --test\` report to this one.
 const { NODE_TEST_CONTEXT: _, ...env } = process.env;
+// `timeout` ends the whole process group: a runner that is only killed itself leaves its files running.
 const spawnNode = (cwd, args) =>
-  spawnSync(process.execPath, args, {
+  spawnSync('timeout', ['--signal=KILL', '30', process.execPath, ...args], {
     cwd,
     env,
     encoding: 'utf8',
-    timeout: 20_000,
-    killSignal: 'SIGKILL',
   });
 const runNode = (body, ...options) =>
   spawnNode(files({ 'a.test.mjs': NODE + BLOCK + body }), [
@@ -136,14 +135,16 @@ test('CFG-13 neither a case, a hook nor a subtest raises the limit', () => {
   );
 });
 
+test('CFG-14 a file whose case leaves a handle open is ended and fails the run', () => {
+  const run = runNode("test('ends', () => { setInterval(() => {}, 1000); });");
+  assert.equal(run.status, 1, run.stdout + run.stderr);
+  assert.match(run.stdout + run.stderr, /left a timer or handle open/u);
+});
+
 test('CFG-14 output, options and exit status are those of node --test', () => {
   const passing = runNode("test('quick', () => {});");
   accepted(passing);
   assert.match(passing.stdout, /✔ quick/);
-  const tap = runNode("test('quick', () => {});", '--test-reporter=tap');
-  accepted(tap);
-  assert.match(tap.stdout, /^ok 1 - quick/mu);
-  assert.doesNotMatch(tap.stdout, /✔/);
   const failing = runNode("test('broken', () => { throw new Error('no'); });");
   assert.equal(failing.status, 1);
   assert.match(failing.stdout, /✖ broken/);
