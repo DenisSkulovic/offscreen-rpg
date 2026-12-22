@@ -2,36 +2,43 @@
 // story and a published passage, the live record that is replayed, the quote the participant
 // confirmed, and the start that never turns a committed request into a refusal (SP-208 to SP-213).
 import { getTableConfig } from 'drizzle-orm/pg-core';
+import { storedRows } from '@offscreen/db/testing';
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import type { IllustrationJob } from '../../../src/commands/shared.js';
-import { usageAccount, usageLimit, usageOperation } from '@offscreen/usage/db';
+import { usageAccount, usageLimit } from '@offscreen/usage/db';
 import { storyIllustration } from '../../../src/db/tables/illustrations.js';
 import { requestIllustration } from '../../../src/illustrations/request.js';
 import { configOver, QUOTE } from './illustration-config.js';
 import {
+  ACCOUNT,
   ILLUSTRATION,
+  JOB,
   NOW,
+  OPERATION,
   STORY,
   USER,
+  erasedScope,
+  memberRow,
+  operationRow,
   rowOf,
   serverOf,
+  settingRow,
+  storyRow,
   writes,
   type Extra,
   type Tables,
 } from './illustration-fixtures.js';
 
 const account = (enabled: boolean) =>
-  rowOf(usageAccount, { id: 'account-1', user_id: USER, enabled });
+  rowOf(usageAccount, { id: ACCOUNT, user_id: USER, enabled });
 
 const base = (): Tables => ({
   usage_account: [account(true)],
-  story: [{ id: STORY }],
-  story_member: [
-    { id: 'member-1', can_admin: false, can_read: true, can_play: true },
-  ],
+  story: [storyRow()],
+  story_member: [memberRow(true)],
   story_passage: [{ number: 1 }],
-  story_setting: [{ story_id: STORY, mode: 'scripted', inspect: false }],
+  story_setting: [settingRow()],
   story_illustration: [],
 });
 
@@ -45,11 +52,10 @@ async function requestOver(
   } = {},
   input: unknown = { storyId: STORY, passage: 1, maximum: QUOTE },
 ) {
-  const extra: Extra = (s) =>
-    options.erased && s.text.includes('from text_scope')
-      ? [{ erased: true }]
-      : undefined;
-  const { db, statements } = serverOf(change(base()), extra);
+  const { db, statements } = serverOf(
+    change(base()),
+    options.erased ? [erasedScope] : [],
+  );
   const started: string[] = [];
   const { config } = configOver(db, {
     ...(options.deployment && { deployment: options.deployment }),
@@ -102,9 +108,7 @@ it('SP-208, SP-99: a missing story, a member who cannot play, an erased story an
     [
       (t) => ({
         ...t,
-        story_member: [
-          { id: 'm', can_admin: false, can_read: true, can_play: false },
-        ],
+        story_member: [memberRow(false)],
       }),
       false,
     ],
@@ -126,7 +130,7 @@ it('SP-210: a passage that already has a live illustration is answered with it, 
         id: ILLUSTRATION,
         story_id: STORY,
         passage_number: 1,
-        job_id: 'job-1',
+        job_id: JOB,
         state: 'pending',
       }),
     ],
@@ -161,8 +165,6 @@ it('SP-36, SP-37: a story without a recorded setting is a defect, not a refusal'
   );
 });
 
-const ACCOUNT = '00000000-0000-4000-8000-000000000008';
-
 const limit = (
   id: string,
   accountId: string | null,
@@ -177,31 +179,44 @@ const limit = (
     version: 1,
   });
 
+const DAY = '2026-06-01';
+const DAY_START = '2026-05-31T21:00:00.000000Z';
+
 /** The statements Usage's admission reads by raw SQL, answered as its database would. */
-const usageReads: Extra = (s) => {
-  if (s.text.includes('clock_timestamp')) {
-    return [{ at: NOW.toISOString().replace('Z', '000Z') }];
-  }
-  if (s.text.includes("date_trunc('week'")) {
-    return [
+const usageReads: Extra = [
+  {
+    statement: 'clock_timestamp()',
+    answer: [{ at: NOW.toISOString().replace('Z', '000Z') }],
+  },
+  {
+    statement: "date_trunc('week'",
+    values: ['Europe/Vilnius'],
+    optional: true,
+    answer: [
       {
-        day: '2026-06-01',
-        week_start: '2026-06-01',
-        month_start: '2026-06-01',
-        day_start: '2026-05-31T21:00:00.000000Z',
+        day: DAY,
+        week_start: DAY,
+        month_start: DAY,
+        day_start: DAY_START,
         day_end: '2026-06-01T21:00:00.000000Z',
-        week_begin: '2026-05-31T21:00:00.000000Z',
+        week_begin: DAY_START,
         week_end: '2026-06-07T21:00:00.000000Z',
-        month_begin: '2026-05-31T21:00:00.000000Z',
+        month_begin: DAY_START,
         month_end: '2026-06-30T21:00:00.000000Z',
       },
-    ];
-  }
-  if (s.text.startsWith('select') && s.text.includes('"usage_operation"')) {
-    return [];
-  }
-  return undefined;
-};
+    ],
+  },
+  // No operation was opened for this task before.
+  { statement: 'from "usage_operation" where "usage_operation"."task_key" =' },
+  {
+    statement: 'insert into "usage_operation"',
+    values: ['scripted', ACCOUNT, USER],
+    optional: true,
+    answer: storedRows([operationRow({ id: OPERATION })]),
+  },
+  // The meters are Usage's own; no case here is about them.
+  { statement: 'usage_meter', optional: true },
+];
 
 async function admitted(
   options: {
@@ -219,9 +234,6 @@ async function admitted(
       limit('l1', ACCOUNT, 'lifetime'),
       limit('l2', null, 'lifetime'),
       limit('l3', null, 'day'),
-    ],
-    usage_operation: [
-      rowOf(usageOperation, { id: '00000000-0000-4000-8000-0000000000c1' }),
     ],
   };
   const { db, statements } = serverOf(tables, usageReads);

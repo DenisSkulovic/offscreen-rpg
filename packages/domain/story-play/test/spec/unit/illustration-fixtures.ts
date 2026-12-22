@@ -1,99 +1,129 @@
 // Shared fixtures of the illustration unit tests: a scripted database that answers each statement
-// from per-table rows (as the Usage and Story Play tables would hold them), the job's record and
-// its dependencies. Statements are asserted by what they write, never by their exact text.
-import { getTableColumns, type Table } from 'drizzle-orm';
+// from per-table rows (as the Usage and Story Play tables would hold them) and the story's rows.
+// Statements are asserted by what they write, never by their exact text.
+import type { Table } from 'drizzle-orm';
 import { digestOf, encodeFull } from '@offscreen/text-versioning';
-import { scriptedDatabase, type Statement } from '@offscreen/db/testing';
+import {
+  scriptedDatabase,
+  storedRow,
+  storedRows,
+  storedTable,
+  type ExpectedStatement,
+  type Statement,
+} from '@offscreen/db/testing';
+import { story, storyMember } from '@offscreen/stories/db';
+import { usageOperation } from '@offscreen/usage/db';
+import { storySetting } from '../../../src/db/tables/progression.js';
 
 export const STORY = '00000000-0000-4000-8000-000000000001';
 export const ILLUSTRATION = '00000000-0000-4000-8000-000000000002';
+export const USER = '00000000-0000-4000-8000-000000000009';
+export const ACCOUNT = '00000000-0000-4000-8000-000000000008';
+export const JOB = '00000000-0000-4000-8000-0000000000a1';
+export const ATTEMPT = '00000000-0000-4000-8000-0000000000b1';
+export const OPERATION = '00000000-0000-4000-8000-0000000000b2';
+export const PAID = '00000000-0000-4000-8000-0000000000b3';
 export const NOW = new Date('2026-06-01T12:00:00.000Z');
 
 export type Tables = Record<string, readonly Record<string, unknown>[]>;
-export type Extra = (
-  statement: Statement,
-) => readonly Record<string, unknown>[] | Error | undefined;
+export type Extra = readonly ExpectedStatement[];
 
-/** The database column names a statement's select or returning list asks for, in order. */
-function columnsOf(list: string): string[] {
-  return list
-    .split(', ')
-    .map((item) =>
-      item.includes('<= now()')
-        ? 'expired'
-        : ([...item.matchAll(/"([^"]+)"/gu)].at(-1)?.[1] ?? ''),
-    );
+/** The tables these cases reach, and the identities their rows go by. */
+const KEYS: Readonly<Record<string, readonly string[]>> = {
+  story: [STORY],
+  story_member: [USER],
+  story_passage: [STORY],
+  story_setting: [STORY],
+  story_illustration: [STORY, ILLUSTRATION],
+  story_attempt: [ATTEMPT],
+  model_call: [OPERATION, 'call-1'],
+  model_image_job: [JOB],
+  model_image_job_disposal: [JOB],
+  usage_account: [USER, ACCOUNT],
+  usage_limit: [ACCOUNT],
+  usage_operation: [OPERATION],
+  usage_attempt: [OPERATION, PAID],
+  usage_allocation: [OPERATION],
+  usage_flag: [OPERATION, PAID],
+  usage_settlement: [OPERATION, PAID],
+};
+
+/** The story's text scope, and what Usage and an erasure issue as raw SQL. */
+const BACKGROUND: Extra = [
+  { statement: 'lock_timeout', answer: [{ previous: '0' }] },
+  { statement: 'pg_advisory_xact_lock' },
+  { statement: 'from text_scope where id = $1', values: [STORY] },
+  { statement: 'insert into text_scope', values: [STORY] },
+  { statement: 'update stored_text set payload = null', values: [STORY] },
+  { statement: /^update story_attempt set .*story_id = \$1/, values: [STORY] },
+  {
+    statement: 'select coalesce(sum(',
+    values: [OPERATION],
+    answer: [{ total: '0' }],
+  },
+].map((statement) => ({ ...statement, optional: true }));
+
+/** A moved attempt is read in its new state afterwards, as Usage's own reads would. */
+const moving = (attempts: Tables[string]): ExpectedStatement => ({
+  statement: /^update "usage_attempt" set "state" .*"id" = \$\d+( returning|$)/,
+  values: [PAID],
+  optional: true,
+  answer: (statement) => {
+    for (const attempt of attempts) {
+      Object.assign(attempt, { state: statement.values[0] });
+    }
+    return statement.text.includes(' returning ')
+      ? storedRows(attempts)(statement)
+      : [];
+  },
+});
+
+/**
+ * A scripted database over the given table rows; a table not given is empty. `extra` answers
+ * before the tables. What a case reaches differs, so the shared tables are optional; a statement
+ * on any other table, or one that names none of a table's rows, is refused.
+ */
+export function serverOf(tables: Tables, extra: Extra = []) {
+  return scriptedDatabase([
+    ...extra,
+    ...BACKGROUND,
+    moving(tables.usage_attempt ?? []),
+    ...Object.entries(KEYS).map(([name, keys]) => ({
+      ...storedTable(name, tables[name] ?? [], keys),
+      optional: true,
+    })),
+  ]);
 }
 
-function listOf(text: string): string | undefined {
-  const returning = / returning (.+)$/u.exec(text);
-  if (returning?.[1] !== undefined) {
-    return returning[1];
-  }
-  return /^select (?:distinct )?(.+?) from /u.exec(text)?.[1];
-}
-
-function tableOf(text: string): string | undefined {
-  return /^(?:select .*? from|update|insert into|delete from) "([a-z_]+)"/u.exec(
-    text,
-  )?.[1];
-}
-
-/** Rows come back in the order of the statement's column list, as the driver would give them. */
-function answer(tables: Tables, text: string) {
-  const name = tableOf(text);
-  const list = listOf(text);
-  if (name === undefined || list === undefined) {
-    return [];
-  }
-  const columns = columnsOf(list);
-  return (tables[name] ?? []).map((row) =>
-    Object.fromEntries(
-      columns.map((column, i) => [`${String(i)}:${column}`, row[column]]),
-    ),
-  );
-}
-
-/** A scripted database over the given table rows; `extra` answers statements the tables cannot. */
-export function serverOf(tables: Tables, extra: Extra = () => undefined) {
-  return scriptedDatabase((statement) => {
-    if (statement.text.includes('lock_timeout')) {
-      return [{ previous: '0' }];
-    }
-    const answered = extra(statement);
-    if (answered !== undefined) {
-      return answered;
-    }
-    if (statement.text.includes('coalesce(sum(')) {
-      return [{ total: '0' }];
-    }
-    if (
-      statement.text.includes(
-        '("usage_attempt"."provider" = $1 and "usage_attempt"."effect_id"',
-      )
-    ) {
-      return [];
-    }
-    if (statement.text.startsWith('update "usage_attempt" set "state"')) {
-      // A moved attempt is read in its new state afterwards, as Usage's own reads would.
-      for (const attempt of tables.usage_attempt ?? []) {
-        Object.assign(attempt, { state: statement.values[0] });
-      }
-    }
-    return answer(tables, statement.text);
-  });
-}
+/** The story's text scope, erased: whatever a case does must ask for it. */
+export const erasedScope: ExpectedStatement = {
+  statement: 'from text_scope where id = $1',
+  values: [STORY],
+  answer: [{ erased: true }],
+};
 
 type Values = Record<string, unknown>;
 
 /** A full table row keyed by database column name; columns not given are null. */
-export function rowOf(table: Table, values: Values): Values {
-  const row: Values = { expired: values.expired ?? false };
-  for (const column of Object.values(getTableColumns(table))) {
-    row[column.name] = values[column.name] ?? null;
-  }
-  return row;
-}
+export const rowOf = (table: Table, values: Values): Values =>
+  storedRow(table, values);
+
+/** Usage's operation as it is read, with its deadline not passed. */
+export const operationRow = (values: Values): Values => ({
+  ...rowOf(usageOperation, values),
+  '"deadline" <= now()': false,
+});
+
+export const storyRow = () => rowOf(story, { id: STORY });
+export const memberRow = (canPlay: boolean) =>
+  rowOf(storyMember, {
+    id: 'member-1',
+    can_admin: false,
+    can_read: true,
+    can_play: canPlay,
+  });
+export const settingRow = () =>
+  rowOf(storySetting, { story_id: STORY, mode: 'scripted', inspect: false });
 
 export const writes = (
   statements: readonly Statement[],
@@ -121,12 +151,15 @@ export async function passageOf(
   return {
     tables: {
       story_passage: [{ number: 1, text_id: TEXT }],
-      story_member: [
-        { id: 'member-1', can_admin: false, can_read: true, can_play: true },
-      ],
+      story_member: [memberRow(true)],
     },
-    extra: (s) => (s.text.includes('recursive') ? [chain] : undefined),
+    extra: [
+      {
+        statement: 'with recursive c(',
+        values: [STORY, [TEXT]],
+        answer: [chain],
+        optional: true,
+      },
+    ],
   };
 }
-
-export const USER = '00000000-0000-4000-8000-000000000009';

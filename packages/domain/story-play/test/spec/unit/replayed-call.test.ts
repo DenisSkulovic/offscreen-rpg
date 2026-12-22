@@ -18,7 +18,7 @@ const row = (state: 'applied' | 'not_invoked' | 'unknown') => ({
 });
 
 it('SP-57: a call with no stored result is answered by its state alone', async () => {
-  const scripted = scriptedDatabase(() => []);
+  const scripted = scriptedDatabase();
   const answer = (state: Parameters<typeof row>[0]) =>
     answerOf(scripted.db, 'story', row(state));
   assert.deepEqual(await answer('unknown'), {
@@ -31,7 +31,6 @@ it('SP-57: a call with no stored result is answered by its state alone', async (
   });
   assert.deepEqual(await answer('applied'), { kind: 'ok', output: 'done' });
   assert.equal(scripted.statements.length, 0);
-  await scripted.close();
 });
 
 const TEXT_ID = '00000000-0000-4000-8000-000000000003';
@@ -44,22 +43,27 @@ async function replayed(
 ) {
   const text = JSON.stringify(stored);
   const frame = await encodeFull(text);
-  const scripted = scriptedDatabase(() => [
+  const scripted = scriptedDatabase([
     {
-      target: TEXT_ID,
-      id: TEXT_ID,
-      digest: digestOf(text),
-      base_id: null,
-      encoding: frame.encoding,
-      payload: erased ? null : frame.payload,
-      erased_at: erased ? '2026-01-01' : null,
+      statement: 'with recursive c(',
+      values: ['story', [TEXT_ID]],
+      answer: [
+        {
+          target: TEXT_ID,
+          id: TEXT_ID,
+          digest: digestOf(text),
+          base_id: null,
+          encoding: frame.encoding,
+          payload: erased ? null : frame.payload,
+          erased_at: erased ? '2026-01-01' : null,
+        },
+      ],
     },
   ]);
   const outcome = await answerOf(scripted.db, 'story', {
     ...row(state),
     resultTextId: TEXT_ID,
   });
-  await scripted.close();
   return outcome;
 }
 

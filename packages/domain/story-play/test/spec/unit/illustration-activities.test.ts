@@ -7,9 +7,7 @@ import { MockActivityEnvironment } from '@temporalio/testing';
 import { createIllustrationActivities } from '../../../src/illustrations/activities.js';
 import { configOver } from './illustration-config.js';
 import type { Statement } from '@offscreen/db/testing';
-import { NOW, serverOf } from './illustration-fixtures.js';
-
-const JOB = '00000000-0000-4000-8000-0000000000a1';
+import { JOB, NOW, serverOf } from './illustration-fixtures.js';
 
 function activities() {
   const { db, statements } = serverOf({});

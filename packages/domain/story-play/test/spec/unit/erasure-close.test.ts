@@ -3,26 +3,25 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { modelCall } from '@offscreen/model-execution/db';
-import {
-  usageAllocation,
-  usageAttempt,
-  usageOperation,
-} from '@offscreen/usage/db';
+import { usageAllocation, usageAttempt } from '@offscreen/usage/db';
 import { storyAttempt } from '../../../src/db/tables/progression.js';
 import { eraseStory } from '../../../src/progress/erase-story.js';
 import { configOver } from './illustration-config.js';
 import {
+  ACCOUNT,
+  ATTEMPT,
+  OPERATION,
+  PAID,
   STORY,
+  operationRow,
   rowOf,
   serverOf,
+  storyRow,
   writes,
+  type Extra,
   type Tables,
 } from './illustration-fixtures.js';
 
-const ATTEMPT = '00000000-0000-4000-8000-0000000000b1';
-const OPERATION = '00000000-0000-4000-8000-0000000000b2';
-const PAID = '00000000-0000-4000-8000-0000000000b3';
-const ACCOUNT = '00000000-0000-4000-8000-0000000000b4';
 const EXECUTION = 'run-1';
 const route = { source: 'story', provider: 'scripted', item: 'model' };
 
@@ -31,7 +30,7 @@ function tablesOf(
   calls: readonly Record<string, unknown>[],
 ): Tables {
   return {
-    story: [{ id: STORY }],
+    story: [storyRow()],
     story_illustration: [],
     story_attempt: [
       rowOf(storyAttempt, {
@@ -42,7 +41,7 @@ function tablesOf(
     ],
     model_call: calls,
     usage_operation: [
-      rowOf(usageOperation, {
+      operationRow({
         id: OPERATION,
         account_id: ACCOUNT,
         mode: 'scripted',
@@ -84,31 +83,23 @@ const openCall = (scopeId: string) =>
 function eraseOver(
   execution: string | null,
   calls: readonly Record<string, unknown>[] = [],
-  failing: (text: string) => Error | undefined = () => undefined,
+  failing: Extra = [],
 ) {
-  const { db, statements } = serverOf(
-    tablesOf(execution, calls),
-    ({ text }) => {
-      const failure = failing(text);
-      if (failure !== undefined) {
-        return failure;
-      }
-      if (text.includes("set state = 'failed'")) {
-        return [
-          {
-            id: ATTEMPT,
-            operation_id: OPERATION,
-            execution_ref: execution,
-          },
-        ];
-      }
-      // releaseReserved: nothing was still reserved.
-      return text.startsWith('update "usage_attempt"') &&
-        text.includes('"usage_attempt"."state" = $')
-        ? []
-        : undefined;
+  const { db, statements } = serverOf(tablesOf(execution, calls), [
+    ...failing,
+    {
+      statement: "update story_attempt set state = 'failed'",
+      values: [STORY],
+      answer: [
+        { id: ATTEMPT, operation_id: OPERATION, execution_ref: execution },
+      ],
     },
-  );
+    {
+      // Nothing was still reserved, so the release moves no attempt.
+      statement: /^update "usage_attempt" .*"usage_attempt"."state" = \$/,
+      values: [OPERATION, 'reserved'],
+    },
+  ]);
   const notified: string[] = [];
   const { config } = configOver(db, {
     notify: (id) => {
@@ -168,30 +159,30 @@ it('SP-115, SP-131: a call the ended attempt left open is settled at its reserva
   assert.equal(writes(statements, 'update', 'model_call').length, 1);
 });
 
-const failureAt = (start: string, code: string) => (text: string) =>
-  text.includes(start)
-    ? Object.assign(new Error('the server refused'), {
-        code,
-        severity: 'ERROR',
-      })
-    : undefined;
+/** The first time the statement is asked, the server refuses it. */
+const failureAt = (statement: string, code: string): Extra => [
+  {
+    statement,
+    times: 1,
+    answer: Object.assign(new Error('the server refused'), {
+      code,
+      severity: 'ERROR',
+    }),
+  },
+];
 
 it('SP-131: a busy or failed close erases nothing and leaves the attempt open, and a second erase closes it', async () => {
   for (const fail of [
     failureAt('pg_advisory_xact_lock', '55P03'),
     failureAt('update "usage_operation"', '40001'),
   ]) {
-    let failing = true;
-    const first = eraseOver(EXECUTION, [openCall(STORY)], (text) =>
-      failing ? fail(text) : undefined,
-    );
+    const first = eraseOver(EXECUTION, [openCall(STORY)], fail);
     await assert.rejects(first.done);
     // One transaction holds the erasure and the close: nothing of it is committed.
     assert.equal(issued(first.statements, 'commit'), 0);
     assert.equal(issued(first.statements, 'rollback'), 1);
     assert.deepEqual(first.notified, []);
 
-    failing = false;
     await first.again();
     assert.equal(issued(first.statements, 'commit'), 1);
     assert.equal(closes(first.statements).length >= 1, true);

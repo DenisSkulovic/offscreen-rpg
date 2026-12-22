@@ -2,7 +2,10 @@
 // and the text store's scope states decide what a read or a write may do (SP-204, SP-205).
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { scriptedDatabase, type Statement } from '@offscreen/db/testing';
+import {
+  scriptedDatabase,
+  type ExpectedStatement,
+} from '@offscreen/db/testing';
 import { digestOf, encodeFull } from '@offscreen/text-versioning';
 import { prepareText } from '@offscreen/text-versioning/store';
 import { readSealedTexts } from '../../../src/publication/sealed-texts.js';
@@ -43,17 +46,32 @@ async function chainRow(text: string, erased = false) {
   };
 }
 
+/** The state of the story's text scope. */
+const scopeState = (erased: boolean): ExpectedStatement => ({
+  statement: 'from text_scope where id = $1',
+  values: [STORY],
+  answer: [{ erased }],
+});
+
 /** A store holding one workspace revision per path (or none), and the given chain rows. */
 function storeWith(
   revisionTextId: string | null | undefined,
   chain: Record<string, unknown>[],
 ) {
-  return scriptedDatabase((s: Statement) => {
-    if (s.text.includes('recursive')) {
-      return chain;
-    }
-    return revisionTextId === undefined ? [] : [{ textId: revisionTextId }];
-  });
+  return scriptedDatabase([
+    {
+      statement: 'from "story_workspace_revision" where',
+      values: [STEP],
+      answer: revisionTextId === undefined ? [] : [{ textId: revisionTextId }],
+      optional: true,
+    },
+    {
+      statement: 'with recursive c(',
+      values: [STORY, [TEXT_ID]],
+      answer: chain,
+      optional: chain.length === 0,
+    },
+  ]);
 }
 
 it('SP-194: a sealed proposal reads its passage and published files from the text store', async () => {
@@ -153,9 +171,11 @@ it('SP-164: the store states read as present, erased or corrupt', async () => {
 it('SP-204: a live story stores a text and returns its id; an erased one throws StoryErased', async () => {
   const prepared = await prepareText('a passage');
   for (const erased of [false, true]) {
-    const { db, statements } = scriptedDatabase((s) =>
-      s.text.includes('from text_scope') ? [{ erased }] : [],
-    );
+    const { db, statements } = scriptedDatabase([
+      { statement: 'insert into text_scope', values: [STORY] },
+      scopeState(erased),
+      { statement: 'insert into "stored_text"', values: [STORY] },
+    ]);
     const outcome = db.transaction((tx) => putText(tx, STORY, prepared));
     if (erased) {
       await assert.rejects(outcome, StoryErased);
@@ -170,7 +190,7 @@ it('SP-204: a live story stores a text and returns its id; an erased one throws 
 
 it('SP-205: work on an erased story stops at the liveness check, and a live one proceeds', async () => {
   for (const erased of [false, true]) {
-    const { db } = scriptedDatabase(() => [{ erased }]);
+    const { db } = scriptedDatabase([scopeState(erased)]);
     const check = db.transaction((tx) => assertStoryLive(tx, STORY));
     if (erased) {
       await assert.rejects(check, StoryErased);

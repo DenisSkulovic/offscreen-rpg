@@ -12,41 +12,42 @@ import {
 } from '../../../src/illustrations/read.js';
 import { configOver, QUOTE } from './illustration-config.js';
 import {
+  JOB,
   STORY,
   USER,
+  erasedScope,
+  memberRow,
   rowOf,
   serverOf,
+  settingRow,
+  storyRow,
   writes,
   type Extra,
   type Tables,
 } from './illustration-fixtures.js';
 
-const JOB = '00000000-0000-4000-8000-0000000000a1';
 const actor = { userId: USER };
-const member = (canPlay: boolean) => ({
-  id: 'member-1',
-  can_admin: false,
-  can_read: true,
-  can_play: canPlay,
-});
 
-const illustration = (values: Record<string, unknown>) =>
-  rowOf(storyIllustration, {
+const illustration = (values: Record<string, unknown>) => ({
+  width: null,
+  height: null,
+  ...rowOf(storyIllustration, {
     id: 'illustration-1',
     story_id: STORY,
     passage_number: 1,
     job_id: JOB,
     ...values,
-  });
+  }),
+});
 
 function tablesOf(
   rows: readonly Record<string, unknown>[],
   canPlay = true,
 ): Tables {
   return {
-    story: [{ id: STORY }],
-    story_member: [member(canPlay)],
-    story_setting: [{ story_id: STORY, mode: 'scripted', inspect: false }],
+    story: [storyRow()],
+    story_member: [memberRow(canPlay)],
+    story_setting: [settingRow()],
     story_illustration: rows,
   };
 }
@@ -165,8 +166,7 @@ it('SP-217, SP-99: an invalid address, a missing, erased or foreign story and a 
   assert.deepEqual(
     (
       await readOver({
-        extra: (s) =>
-          s.text.includes('from text_scope') ? [{ erased: true }] : undefined,
+        extra: [erasedScope],
       })
     ).result,
     notFound,
@@ -208,7 +208,7 @@ async function eraseOver(
   } = {},
 ) {
   const tables: Tables = {
-    story: options.story === false ? [] : [{ id: STORY }],
+    story: options.story === false ? [] : [storyRow()],
     story_illustration: options.illustrations ?? [illustration({})],
     model_image_job:
       options.reached === false

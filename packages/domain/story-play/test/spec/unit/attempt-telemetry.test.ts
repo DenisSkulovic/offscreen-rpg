@@ -10,7 +10,13 @@ import {
   SimpleSpanProcessor,
 } from '@opentelemetry/sdk-trace-base';
 import { getTableColumns, type Table } from 'drizzle-orm';
-import { scriptedDatabase, type Statement } from '@offscreen/db/testing';
+import {
+  scriptedDatabase,
+  storedRows,
+  storedTable,
+  type ExpectedStatement,
+} from '@offscreen/db/testing';
+import { story } from '@offscreen/stories/db';
 import { modelCall } from '@offscreen/model-execution/db';
 import { usageAttempt, usageOperation } from '@offscreen/usage/db';
 import { failAttempt, holdAttempt } from '../../../src/attempt/close.js';
@@ -53,11 +59,11 @@ const attemptContext: AttemptContext = {
 
 type Values = Readonly<Record<string, unknown>>;
 
-/** A row in the table's column order, as Drizzle reads it; the prefix keeps joined names apart. */
-const rowOf = (table: Table, values: Values, prefix = ''): Values =>
+/** A whole row by column name, from the values the application names by its own keys. */
+const rowOf = (table: Table, values: Values): Values =>
   Object.fromEntries(
-    Object.keys(getTableColumns(table)).map((key) => [
-      `${prefix}${key}`,
+    Object.entries(getTableColumns(table)).map(([key, column]) => [
+      column.name,
       values[key] ?? null,
     ]),
   );
@@ -86,6 +92,47 @@ interface World {
   readonly lockError?: Error;
 }
 
+/** What the case holds beyond an ordinary attempt; each of it must be asked. */
+function factsOf(world: World): ExpectedStatement[] {
+  const facts: ExpectedStatement[] = [];
+  if (world.lockError !== undefined) {
+    facts.push({
+      statement: 'pg_advisory_xact_lock',
+      answer: world.lockError,
+    });
+  }
+  if (world.unknownTool === true) {
+    facts.push({
+      statement: 'select "effect_key" from "story_tool_call"',
+      values: [ATTEMPT, 'unknown'],
+      answer: [{ effect_key: 'k' }],
+    });
+  }
+  if (world.openCall === true) {
+    const call = rowOf(modelCall, {
+      operationId: OPERATION,
+      scopeId: STORY,
+      ordinal: 1,
+      reservationKey: 'key',
+      state: 'held',
+    });
+    facts.push(storedTable('model_call', [call], [OPERATION]));
+  }
+  if (world.calls !== undefined) {
+    facts.push({
+      statement: 'where "usage_attempt"."operation_id" = $1 order by',
+      values: [OPERATION],
+      answer: storedRows(world.calls),
+    });
+  }
+  return facts;
+}
+
+const prefixed = (prefix: string, row: Values): Values =>
+  Object.fromEntries(
+    Object.entries(row).map(([key, value]) => [`${prefix}_${key}`, value]),
+  );
+
 function configOf(world: World, ended?: (report: AttemptEndReport) => unknown) {
   const attempt = {
     id: ATTEMPT,
@@ -104,57 +151,55 @@ function configOf(world: World, ended?: (report: AttemptEndReport) => unknown) {
     ...world.operation,
   };
   const present = (row: Values) => (world.attempt === undefined ? [] : [row]);
-  const answers: readonly (readonly [string, readonly Values[] | Error])[] = [
-    ['pg_advisory_xact_lock', world.lockError ?? []],
-    ['current_setting', [{ previous: '0' }]],
-    ['delete from "story_tool_call"', []],
-    [
-      'from "story_tool_call"',
-      world.unknownTool === true ? [{ key: 'k' }] : [],
-    ],
-    [
-      'inner join "story_step"',
-      present({
-        ...rowOf(storyAttempt, attempt, 'attempt_'),
+  const operations =
+    world.operation === null ? [] : [rowOf(usageOperation, operation)];
+  // What each report or close reads differs, so the shared rows are optional; the facts a case
+  // gives beyond them are not.
+  const background: ExpectedStatement[] = [
+    { statement: 'lock_timeout', answer: [{ previous: '0' }] },
+    { statement: 'pg_advisory_xact_lock' },
+    { statement: 'delete from "story_tool_call"', values: [ATTEMPT] },
+    { statement: 'from "story_tool_call"', values: [ATTEMPT, 'unknown'] },
+    {
+      // Joined tables are read by position: the columns of both share names.
+      statement: 'from "story_attempt" inner join "story_step"',
+      values: [ATTEMPT],
+      answer: present({
+        ...prefixed('attempt', rowOf(storyAttempt, attempt)),
         ...rowOf(storyStep, {
           id: STEP,
           storyId: STORY,
           kind: world.kind ?? 'opening',
         }),
       }),
-    ],
-    ['update "story_attempt"', present({ id: ATTEMPT })],
-    ['from "story_attempt"', present(rowOf(storyAttempt, attempt))],
-    [
-      'from "usage_operation"',
-      world.operation === null
-        ? []
-        : [{ ...rowOf(usageOperation, operation), expired: false }],
-    ],
-    [
-      'from "model_call"',
-      world.openCall === true
-        ? [
-            rowOf(modelCall, {
-              operationId: OPERATION,
-              scopeId: STORY,
-              ordinal: 1,
-              reservationKey: 'key',
-              state: 'held',
-            }),
-          ]
-        : [],
-    ],
-    ['from "story"', [{ id: STORY }]],
-    ['coalesce(sum', [{ total: '0' }]],
-    ['from "usage_flag"', []],
-    ['from "usage_settlement"', []],
-    ['from "usage_attempt"', world.calls ?? []],
+    },
+    storedTable('story_attempt', present(rowOf(storyAttempt, attempt)), [
+      ATTEMPT,
+    ]),
+    storedTable('story', [rowOf(story, { id: STORY })], [STORY]),
+    {
+      statement: 'from "usage_operation" where "usage_operation"."id" = $1',
+      values: [OPERATION],
+      answer: storedRows(
+        operations.map((row) => ({ ...row, '"deadline" <= now()': false })),
+      ),
+    },
+    storedTable('model_call', [], [OPERATION]),
+    {
+      statement: 'select coalesce(sum(',
+      values: [OPERATION],
+      answer: [{ total: '0' }],
+    },
+    storedTable('usage_flag', [], [OPERATION]),
+    storedTable('usage_settlement', [], [OPERATION]),
+    storedTable('usage_allocation', [], [OPERATION]),
+    storedTable('usage_operation', operations, [OPERATION]),
+    storedTable('usage_attempt', [], [OPERATION]),
   ];
-  const { db, statements } = scriptedDatabase(
-    ({ text }: Statement) =>
-      answers.find(([key]) => text.includes(key))?.[1] ?? [],
-  );
+  const { db, statements } = scriptedDatabase([
+    ...factsOf(world),
+    ...background.map((statement) => ({ ...statement, optional: true })),
+  ]);
   return {
     statements,
     config: {
