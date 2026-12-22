@@ -22,7 +22,6 @@ const RESULTS: Readonly<Record<TurnCode, TurnResult>> = {
   deadline: failed('deadline'),
   cancelled: failed('cancelled'),
   'step-limit': failed('work_limit'),
-  'tool-limit': failed('work_limit'),
   'context-limit': failed('work_limit'),
   'generation-limit': failed('work_limit'),
   'capacity-limit': failed('work_limit'),

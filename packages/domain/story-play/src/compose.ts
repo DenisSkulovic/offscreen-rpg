@@ -28,7 +28,7 @@ import {
   storyStep,
 } from './db/tables/progression.js';
 import { atHandOf } from './at-hand.js';
-import { stepContext } from './step-context.js';
+import { chosenOptionText, stepContext } from './step-context.js';
 import {
   usageRouteOf,
   type WriterRoute,
@@ -226,10 +226,7 @@ async function continuationOf(db: Db, storyId: string) {
   return {
     number: latest.number,
     latestPassage: text.text,
-    chosenOption:
-      chosen.risk === undefined
-        ? chosen.label
-        : `${chosen.label} (risk: ${chosen.risk})`,
+    chosenOption: chosenOptionText(chosen),
   };
 }
 

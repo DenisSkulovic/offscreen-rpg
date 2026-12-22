@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { prepareBody, type PreparedBody } from '../bodies.js';
 import { MAX_BODY_BYTES } from '../db/tables.js';
+import { DOCUMENT_LIMITS } from '../schemas/limits.js';
 import { pathViolation } from './path.js';
 
 /** Capacity starting points (LIB E1 §3), enforced before any effect; not product quotas. */
@@ -16,7 +17,7 @@ const text = (max: number) =>
     },
     `1..${String(max)} characters without NUL`,
   );
-const title = text(200);
+const title = text(DOCUMENT_LIMITS.titleCharacters);
 const mediaType = text(255);
 const labels = z.array(text(64)).max(32);
 const path = z.string();

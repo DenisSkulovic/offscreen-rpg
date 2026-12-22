@@ -22,6 +22,8 @@ export type TurnLimits = Readonly<{
   finalTimeReserveMs: number;
   /** Tool terminal only, 1 to 3: final steps reserved for the submission. */
   submissionAttempts?: number;
+  /** Tool terminal only: text answers that are reminded instead of ending the ordinary work. */
+  textReminders?: number;
 }>;
 
 const NON_NEGATIVE = [
@@ -50,6 +52,15 @@ const integer = (
   value >= min &&
   value <= max;
 
+/** The limits only a tool terminal has. */
+function wellFormedSubmission(raw: (key: string) => unknown): boolean {
+  const reminders = raw('textReminders');
+  return (
+    integer(raw('submissionAttempts'), 1, 3) &&
+    (reminders === undefined || integer(reminders, 0))
+  );
+}
+
 /** Whether `value` holds exactly the expected keys, each in range. */
 function wellFormed(
   value: unknown,
@@ -62,13 +73,13 @@ function wellFormed(
   const keys: readonly string[] = [
     ...NON_NEGATIVE,
     ...POSITIVE,
-    ...(toolTerminal ? ['submissionAttempts'] : []),
+    ...(toolTerminal ? ['submissionAttempts', 'textReminders'] : []),
   ];
   return (
     Object.keys(value).every((key) => keys.includes(key)) &&
     NON_NEGATIVE.every((key) => integer(raw(key), 0)) &&
     POSITIVE.every((key) => integer(raw(key), 1)) &&
-    (!toolTerminal || integer(raw('submissionAttempts'), 1, 3))
+    (!toolTerminal || wellFormedSubmission(raw))
   );
 }
 

@@ -1130,14 +1130,12 @@ test('with live story play configured Admin administers the live limits, keeps t
 
   await startApi();
   const figures = await usage();
-  // The existing account is kept and gains a zero live limit; no platform limit makes live spendable.
-  const live = accountLimit(figures, 'live');
-  assert.deepEqual([live.version, live.limitMicrousd], ['1', '0']);
-  assert.ok(figures.modes.live.limits.every((l) => l.payer === 'account'));
+  // The existing account is kept; without an amount it gets no live allowance and cannot spend.
+  assert.equal(accountLimit(figures, 'live'), undefined);
   const raised = await setAllowance(
     figures.accountId,
     randomUUID(),
-    live.version,
+    null,
     '550000',
     undefined,
     'live',

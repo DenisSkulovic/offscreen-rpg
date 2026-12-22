@@ -127,9 +127,10 @@ test('AGT-3 definition ceilings lower the admitted limits, never raise them', as
   // A ceiling of 1 tool call refuses a batch of 2.
   const fewer = await run({
     definitionLimits: { maxSteps: 4, maxToolCalls: 1 },
-    generate: [proposals([read('c1'), read('c2')])],
+    generate: [proposals([read('c1'), read('c2')]), answer('done')],
   });
-  assert.equal(fewer.outcome.code, 'tool-limit');
+  assert.equal(fewer.outcome.code, 'ok');
+  assert.equal(fewer.log.invoke.length, 0);
 });
 
 test('AGT-3 lowered limits that leave no usable turn are invalid-admission before any port call', async () => {
@@ -295,7 +296,6 @@ test('AGT-9 AGT-67 a call to a tool not offered in the step refuses the batch an
 test('AGT-10 a structurally invalid batch ends with invalid-proposal and runs no call', async () => {
   const batches = [
     [],
-    [read('c1'), read('c2'), read('c3')], // over maxCallsPerStep 2
     [read('')],
     [read('x'.repeat(129))],
     [{ toolCallId: 'c1', toolName: 7, input: {} }],
@@ -330,27 +330,38 @@ test('AGT-11 a call id repeated in the batch or the task ends with duplicate-con
   assert.equal(inTask.log.invoke.length, 1);
 });
 
-test('AGT-12 a batch that would pass the tool-attempt limit ends with tool-limit and runs no call', async () => {
+test('AGT-12 a batch that would pass the tool-attempt limit runs nothing, names what is left and the turn goes on', async () => {
   const r = await run({
     admitted: { limits: { maxToolAttempts: 3 } },
     generate: [
       proposals([read('c1'), read('c2')]),
       proposals([read('c3'), read('c4')]),
+      answer('done'),
     ],
     invoke: [ok(), ok()],
   });
-  assert.equal(r.outcome.code, 'tool-limit');
+  assert.equal(r.outcome.code, 'ok');
   assert.equal(r.log.invoke.length, 2);
-  // Under a tool terminal, outside the final phase, the reserved submissions are not available.
+  assert.equal(r.outcome.usage.toolAttempts, 2);
+  assert.match(
+    JSON.stringify(r.log.generate[2].messages.at(-1)),
+    /tool-limit.*1 more tool call.*proposed 2/,
+  );
+  // Under a tool terminal the reserved submission stays available.
   const reserved = await run({
     tools: SUBMIT_TOOLS,
     terminal: { tool: 'submit' },
     admitted: { limits: { maxToolAttempts: 3, submissionAttempts: 1 } },
-    generate: [proposals([read('c1')]), proposals([read('c2'), read('c3')])],
-    invoke: [ok()],
+    generate: [
+      proposals([read('c1')]),
+      proposals([read('c2'), read('c3')]),
+      proposals([call('c4', 'submit', { text: 'p' })]),
+    ],
+    invoke: [ok(), ok({ proposal: 'p1' })],
   });
-  assert.equal(reserved.outcome.code, 'tool-limit');
-  assert.equal(reserved.log.invoke.length, 1);
+  assert.equal(reserved.outcome.code, 'ok');
+  assert.deepEqual(reserved.outcome.submitted, { proposal: 'p1' });
+  assert.equal(reserved.log.invoke.length, 2);
 });
 
 test('AGT-13 AGT-19 attempts are reserved for the whole batch and never refunded', async () => {
@@ -956,6 +967,66 @@ test('AGT-68 the same inputs and port results give the same port calls and outco
     Date.now = realNow;
     Math.random = realRandom;
   }
+});
+
+test('AGT-82 a batch over the per-step limit runs nothing, names the limit and the turn goes on', async () => {
+  const r = await run({
+    generate: [
+      proposals([read('c1'), read('c2'), read('c3')]),
+      answer('Done.'),
+    ],
+  });
+  assert.equal(r.outcome.code, 'ok');
+  assert.equal(r.log.invoke.length, 0);
+  assert.equal(r.outcome.usage.toolAttempts, 0);
+  assert.match(
+    JSON.stringify(r.log.generate[1].messages.at(-1)),
+    /too-many-calls.*at most 2 .*3/,
+  );
+});
+
+test('AGT-80 AGT-82 each call of an oversized batch is told to the port', async () => {
+  const told = [];
+  const scripted = createScriptedPorts({
+    generate: [
+      proposals([read('c1'), read('c2'), read('c3')]),
+      answer('Done.'),
+    ],
+  });
+  await runTurn(createDefinition(), createAdmitted(), {
+    ...scripted.ports,
+    callRefused: (refused) => {
+      told.push([refused.ordinal, refused.toolName, refused.code]);
+    },
+  });
+  assert.deepEqual(
+    told,
+    [0, 1, 2].map((ordinal) => [ordinal, 'read_doc', 'too-many-calls']),
+  );
+});
+
+test('AGT-81 a text answer under a tool terminal is reminded, within the textReminders limit', async () => {
+  const r = await run({
+    tools: SUBMIT_TOOLS,
+    terminal: { tool: 'submit' },
+    admitted: { limits: { submissionAttempts: 1, textReminders: 1 } },
+    generate: [
+      answer('Thinking.'),
+      answer('Still thinking.'),
+      proposals([call('c1', 'submit', { text: 'p' })]),
+    ],
+    invoke: [ok({ proposal: 'p1' })],
+  });
+  assert.equal(r.outcome.code, 'ok');
+  const [first, second, third] = r.log.generate;
+  assert.equal(first.finalOnly, false);
+  assert.equal(second.finalOnly, false);
+  assert.match(
+    JSON.stringify(second.messages.at(-1)),
+    /must call a tool.*submit/,
+  );
+  assert.equal(second.messages.at(-1).role, 'user');
+  assert.equal(third.finalOnly, true);
 });
 
 test('AGT-80 each call refused without being invoked is told to the port, whose throw changes nothing', async () => {

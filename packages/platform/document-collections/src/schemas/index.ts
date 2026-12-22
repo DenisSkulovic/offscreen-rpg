@@ -1,6 +1,8 @@
 // Browser-safe request and response shapes of the catalogue and preview routes. Zod only.
 import { z } from 'zod';
 
+export { DOCUMENT_LIMITS } from './limits.js';
+
 const cursor = z.string().min(1).max(4096);
 const edition = z.int().min(1).max(2_147_483_647);
 const offset = z.coerce.number().int().min(0);

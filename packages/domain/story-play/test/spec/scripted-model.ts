@@ -256,7 +256,7 @@ export async function scriptedInvoker(
     baseURL: BASE,
     endpointPath: '/chat/completions',
     maxRequestBytes: 4 * 1024 * 1024,
-    maxResponseBytes: 1024 * 1024,
+    maxResponseBytes: 8 * 1024 * 1024,
     effectIdHeaders: ['x-generation-id'],
     script(wire) {
       const index = register(state, wire);
@@ -283,9 +283,9 @@ export async function scriptedInvoker(
     },
     caps: {
       events: 8192,
-      textUnits: 65536,
-      metadataBytes: 512 * 1024,
-      rawBytes: 2 * 1024 * 1024,
+      textUnits: 1024 * 1024,
+      metadataBytes: 2 * 1024 * 1024,
+      rawBytes: 8 * 1024 * 1024,
     },
     cleanupMs: 300,
   });

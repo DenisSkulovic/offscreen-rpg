@@ -12,6 +12,7 @@ import {
   type Harness,
   type Participant,
   type ScriptedStep,
+  type ScriptedStoryteller,
 } from '../harness.js';
 import { isRefusal, type Proposal, type Result } from '../target.js';
 
@@ -540,5 +541,462 @@ describe('publication', () => {
       'Converged.',
     );
     assert.deepEqual(storyteller.sends, [1, 1]);
+  });
+});
+
+/** Every word one model request carried: the instructions, the task and the tool results. */
+function textOf(storyteller: ScriptedStoryteller, index: number): string {
+  const request = storyteller.requests[index];
+  assert.ok(request, `no request ${String(index)}`);
+  return [request.system, ...request.messages.map((m) => m.content)].join('\n');
+}
+
+const SECRET = 'SPOILER-MARKER the keeper drowned the bell.';
+
+/** A published story whose Library holds `world/a.md` and `world/secret.md`, both at hand. */
+async function storyWithLibrary(h: Harness, owner: Participant) {
+  const { storyId } = await openStory(
+    h,
+    owner,
+    proposalSteps(
+      { 'a.md': 'ORDINARY-MARKER the harbour.', 'secret.md': SECRET },
+      {
+        publish: [
+          { file: 'a.md', path: 'world/a.md', spoiler: false },
+          // The default classification: spoiler-sensitive (SP-63).
+          { file: 'secret.md', path: 'world/secret.md' },
+        ],
+        atHand: ['world/a.md', 'world/secret.md'],
+      },
+    ),
+  );
+  return storyId;
+}
+
+describe("the Storyteller's own Library", () => {
+  let h: Harness;
+  before(async () => {
+    h = await provision({ deployment: 'development' });
+  });
+  after(async () => {
+    await h.cleanup();
+  });
+
+  it('SP-53 SP-96 a spoiler-sensitive document at hand reaches the next step with its text and stays hidden from the participant', async () => {
+    const owner = await h.participant();
+    const storyId = await storyWithLibrary(h, owner);
+    const next = h.storyteller(submitting({}));
+    await h.runAttempt(await choose(h, owner, storyId, 1), next);
+    const first = textOf(next, 0);
+    assert.ok(first.includes('ORDINARY-MARKER'));
+    assert.ok(first.includes(SECRET), 'the spoiler-sensitive document at hand');
+    assert.deepEqual(await libraryPaths(h, owner, storyId, 1), ['world/a.md']);
+    // The harness database holds this one story so far.
+    const [hidden] = await h.rows<{ document_id: string }>(
+      `select c.document_id from story_document_class c
+         join collection_document_version v
+           on v.document_id = c.document_id and v.collection_id = c.library_id
+        where v.path = 'world/secret.md' and c.class = 'spoiler_sensitive'`,
+    );
+    assert.ok(hidden);
+    assert.deepEqual(
+      await h.play.readLibraryDocument(owner, {
+        storyId,
+        passage: 1,
+        documentId: hidden.document_id,
+      }),
+      { refused: 'not_found' },
+    );
+  });
+
+  it('SP-54 SP-55 library_list, library_search and library_read give the Storyteller its spoiler-sensitive documents', async () => {
+    const owner = await h.participant();
+    const storyId = await storyWithLibrary(h, owner);
+    const next = h.storyteller([
+      tools(call('library_list', {})),
+      tools(call('library_search', { query: 'drowned' })),
+      tools(call('library_read', { path: 'world/secret.md' })),
+      ...submitting({}),
+    ]);
+    await h.runAttempt(await choose(h, owner, storyId, 1), next);
+    // Each request ends with the result of the call before it.
+    const result = (index: number) =>
+      next.requests[index]?.messages.at(-1)?.content ?? '';
+    assert.match(result(1), /world\/secret\.md/);
+    assert.match(result(2), /world\/secret\.md/);
+    assert.ok(result(3).includes(SECRET));
+  });
+});
+
+/** A proposal that could not publish, and what its refusal must name. */
+const UNPUBLISHABLE: readonly [string, Partial<Proposal>, RegExp][] = [
+  [
+    'a leading slash',
+    published('/characters/x.md'),
+    /publish\.0\.path .*?: must not start or end with/,
+  ],
+  [
+    'a colon',
+    published('a:b.md'),
+    /publish\.0\.path .*?: must not contain a control character/,
+  ],
+  [
+    'a dot segment',
+    published('a/../b.md'),
+    /publish\.0\.path .*?: must not contain a \\?"\./,
+  ],
+  [
+    'a path over 320 characters',
+    published(`${'a'.repeat(150)}/${'b'.repeat(170)}`),
+    /publish\.0\.path .*?: is too long/,
+  ],
+  [
+    'a title over 200 characters',
+    published(`${'t'.repeat(198)}.md`),
+    /publish\.0\.path: [^"]*title/,
+  ],
+  [
+    'an invalid removed path',
+    { remove: ['/x.md'] },
+    /remove\.0 .*?: must not start or end with/,
+  ],
+  [
+    'an invalid at-hand path',
+    { atHand: ['a\\b'] },
+    /atHand\.0 .*?: must not contain a control character/,
+  ],
+  [
+    'one path published twice',
+    {
+      publish: [
+        { file: 'n.md', path: 'world/new.md', spoiler: false },
+        { file: 'n.md', path: 'world/new.md', spoiler: false },
+      ],
+    },
+    /publish\.1\.path: [^"]*twice/,
+  ],
+  [
+    'one document removed twice',
+    { remove: ['world/a.md', 'world/a.md'] },
+    /remove\.1: [^"]*twice/,
+  ],
+  [
+    'a path published and removed',
+    { ...published('world/a.md'), remove: ['world/a.md'] },
+    /remove\.0: [^"]*also published/,
+  ],
+  [
+    'an unknown removal',
+    { remove: ['none.md'] },
+    /remove\.0: [^"]*no document/,
+  ],
+  [
+    'an unknown document at hand',
+    { atHand: ['none.md'] },
+    /atHand\.0: [^"]*no document/,
+  ],
+  [
+    'a removed document at hand',
+    { remove: ['world/a.md'], atHand: ['world/a.md'] },
+    /atHand\.0: [^"]*no document/,
+  ],
+  [
+    'a path inside a document',
+    published('world/a.md/child.md'),
+    /world\/a\.md[^"]*folder/,
+  ],
+  [
+    'an empty passage file',
+    { passage: { file: 'empty.md' } },
+    /passage: [^"]*empty/,
+  ],
+  ['a NUL in the title', { title: 'Night\u0000' }, /title: [^"]*NUL/],
+  [
+    'a NUL in the passage text',
+    { passage: { text: 'The tide\u0000 turns.' } },
+    /passage\.text: [^"]*NUL/,
+  ],
+];
+
+function published(path: string): Partial<Proposal> {
+  return { publish: [{ file: 'n.md', path, spoiler: false }] };
+}
+
+describe('a proposal that could not publish', () => {
+  let h: Harness;
+  before(async () => {
+    h = await provision({ deployment: 'development' });
+  });
+  after(async () => {
+    await h.cleanup();
+  });
+
+  /** A continuation that submits `bad`, then a sound proposal; returns what it was told. */
+  async function correcting(bad: Partial<Proposal>) {
+    const owner = await h.participant();
+    const storyId = await storyWithLibrary(h, owner);
+    const storyteller = h.storyteller([
+      tools(
+        call('write_file', { path: 'passage.md', content: 'The tide turns.' }),
+        call('write_file', { path: 'n.md', content: 'A note.' }),
+        call('write_file', { path: 'empty.md', content: '' }),
+      ),
+      submission(bad),
+      submission({}),
+    ]);
+    const end = await h.runAttempt(
+      await choose(h, owner, storyId, 1),
+      storyteller,
+    );
+    return { end, storyteller, owner, storyId };
+  }
+
+  for (const [name, bad, told] of UNPUBLISHABLE) {
+    it(`SP-62 ${name} is refused, named and correctable`, async () => {
+      const { end, storyteller } = await correcting(bad);
+      assert.equal(storyteller.requests.length, 3, 'the refusal was answered');
+      assert.match(textOf(storyteller, 2), told);
+      assert.deepEqual(end, { state: 'published', passage: 2 });
+    });
+  }
+
+  it('SP-61 a workspace file named with a leading slash is that file, and publishes', async () => {
+    const { end, owner, storyId } = await correcting({
+      passage: { file: '/passage.md' },
+      publish: [{ file: './n.md', path: 'world/n.md', spoiler: false }],
+    });
+    assert.deepEqual(end, { state: 'published', passage: 2 });
+    assert.ok(
+      (await libraryPaths(h, owner, storyId, 2)).includes('world/n.md'),
+    );
+  });
+});
+
+const CALL_BYTES = 256 * 1024;
+
+/** A write of one document of `length` characters. */
+const write = (path: string, length: number) =>
+  call('write_file', { path, content: 'x'.repeat(length) });
+
+describe("the size of the Storyteller's work", () => {
+  let h: Harness;
+  before(async () => {
+    h = await provision({ deployment: 'development' });
+  });
+  after(async () => {
+    await h.cleanup();
+  });
+
+  async function run(
+    steps: readonly ScriptedStep[],
+    fault?: Parameters<Harness['runAttempt']>[2],
+  ) {
+    const owner = await h.participant();
+    const { storyId, attemptId } = await begin(h, owner);
+    const storyteller = h.storyteller(steps);
+    let end = await h.runAttempt(attemptId, storyteller, fault);
+    if (end.state === 'interrupted') {
+      end = await h.runAttempt(attemptId, storyteller);
+    }
+    return { end, storyteller, owner, storyId };
+  }
+
+  it('SP-230 a step writes six documents of several KB in one go, and edits one', async () => {
+    const names = ['a', 'b', 'c', 'd', 'e', 'f'];
+    const { end, owner, storyId } = await run([
+      tools(...names.map((n) => write(`${n}.md`, 8000))),
+      tools(call('read_file', { path: 'a.md' })),
+      tools(
+        call('edit_file', {
+          path: 'a.md',
+          old_string: 'x'.repeat(8000),
+          new_string: 'y'.repeat(9000),
+        }),
+      ),
+      submission({
+        passage: { text: 'The lamp gutters.' },
+        publish: names.map((n) => ({
+          file: `${n}.md`,
+          path: `world/${n}.md`,
+          spoiler: false,
+        })),
+      }),
+    ]);
+    assert.deepEqual(end, { state: 'published', passage: 1 });
+    assert.equal((await libraryPaths(h, owner, storyId, 1)).length, 6);
+  });
+
+  it('SP-230 a write over the bound is refused, names the bound, and can be corrected', async () => {
+    const { end, storyteller } = await run([
+      tools(write('big.md', CALL_BYTES)),
+      ...submitting({}),
+    ]);
+    assert.match(textOf(storyteller, 1), /input-too-large[^}]*262144/);
+    assert.deepEqual(end, { state: 'published', passage: 1 });
+  });
+
+  it('SP-230 the Storyteller is told how many calls a step may propose', async () => {
+    const { storyteller } = await run(submitting({}));
+    assert.match(textOf(storyteller, 0), /"callsPerStep":16/);
+  });
+
+  it('SP-231 documents at hand that the next step could not carry are refused and correctable', async () => {
+    const atHand = ['world/a.md', 'world/b.md'];
+    const publish = [
+      { file: 'a.md', path: 'world/a.md', spoiler: false },
+      { file: 'b.md', path: 'world/b.md', spoiler: false },
+    ];
+    const { end, storyteller, owner, storyId } = await run([
+      tools(write('a.md', 50_000), write('b.md', 50_000)),
+      submission({ passage: { text: 'Fog.' }, publish, atHand }),
+      submission({
+        passage: { text: 'Fog.' },
+        publish,
+        atHand: ['world/a.md'],
+      }),
+    ]);
+    assert.match(textOf(storyteller, 2), /atHand: [^"]*98304/);
+    assert.deepEqual(end, { state: 'published', passage: 1 });
+    const next = h.storyteller(submitting({}));
+    assert.deepEqual(
+      await h.runAttempt(await choose(h, owner, storyId, 1), next),
+      { state: 'published', passage: 2 },
+    );
+  });
+
+  it('SP-57 a replayed turn is given the same refusal, with its named problems', async () => {
+    const { end, storyteller } = await run(
+      [
+        tools(call('write_file', { path: 'n.md', content: 'A note.' })),
+        submission({
+          passage: { text: 'Fog.' },
+          publish: [{ file: 'n.md', path: '/n.md', spoiler: false }],
+        }),
+        submission({ passage: { text: 'Fog.' } }),
+      ],
+      { at: 'before_send', call: 3 },
+    );
+    assert.match(
+      textOf(storyteller, 2),
+      /publish\.0\.path .*?: must not start or end with/,
+    );
+    assert.deepEqual(end, { state: 'published', passage: 1 });
+  });
+});
+
+describe('the turn rules and what a step can read', () => {
+  let h: Harness;
+  before(async () => {
+    h = await provision({ deployment: 'development' });
+  });
+  after(async () => {
+    await h.cleanup();
+  });
+
+  async function run(
+    steps: readonly ScriptedStep[],
+    owner?: Participant,
+    attempt?: string,
+  ) {
+    const who = owner ?? (await h.participant());
+    const begun = attempt === undefined ? await begin(h, who) : undefined;
+    const storyteller = h.storyteller(steps);
+    const end = await h.runAttempt(
+      attempt ?? begun?.attemptId ?? '',
+      storyteller,
+    );
+    return { end, storyteller, owner: who, storyId: begun?.storyId ?? '' };
+  }
+
+  it('SP-230 a reply with more calls than a step takes runs none, says the limit and the turn goes on', async () => {
+    const many = Array.from({ length: 17 }, (_, i) =>
+      write(`${String(i)}.md`, 10),
+    );
+    const { end, storyteller } = await run([tools(...many), ...submitting({})]);
+    assert.match(textOf(storyteller, 1), /too-many-calls.*at most 16 /);
+    assert.deepEqual(end, { state: 'published', passage: 1 });
+  });
+
+  it('SP-230 a reply without a tool call is reminded and the preparation goes on', async () => {
+    const { end, storyteller, owner, storyId } = await run([
+      tools(),
+      tools(write('a.md', 100)),
+      submission({
+        passage: { text: 'Fog.' },
+        publish: [{ file: 'a.md', path: 'a.md', spoiler: false }],
+      }),
+    ]);
+    assert.match(textOf(storyteller, 1), /must call a tool/);
+    assert.deepEqual(end, { state: 'published', passage: 1 });
+    assert.equal((await libraryPaths(h, owner, storyId, 1)).length, 1);
+  });
+
+  it('SP-62 every problem is named in one refusal, in words', async () => {
+    const { storyteller } = await run([
+      submission({
+        passage: { text: 'Fog.' },
+        options: [{ label: 'Wait.' }],
+        publish: [{ file: 'none.md', path: '/x.md', spoiler: false }],
+        remove: ['gone.md'],
+      }),
+      ...submitting({}),
+    ]);
+    const refusal = textOf(storyteller, 1);
+    assert.match(refusal, /options: /);
+    assert.match(refusal, /none\.md: the workspace has no such file/);
+    assert.match(refusal, /publish\.0\.path .*?: must not start or end with/);
+    assert.match(refusal, /remove\.0: there is no document at gone\.md/);
+  });
+
+  it('SP-231 SP-232 a passage too large for the next step is refused, and a long one is read in pages', async () => {
+    const long = 'p'.repeat(25_000);
+    const first = await run([
+      submission({ passage: { text: 'x'.repeat(98_304) } }),
+      tools(write('a.md', 25_000)),
+      submission({
+        passage: { text: long },
+        publish: [{ file: 'a.md', path: 'a.md', spoiler: false }],
+      }),
+    ]);
+    assert.match(textOf(first.storyteller, 1), /passage: [^"]*98304/);
+    assert.deepEqual(first.end, { state: 'published', passage: 1 });
+    const next = await run(
+      [
+        tools(call('passage_read', { number: 1 })),
+        tools(call('library_read', { path: 'a.md', offset: 20_000 })),
+        ...submitting({}),
+      ],
+      first.owner,
+      await choose(h, first.owner, first.storyId, 1),
+    );
+    assert.deepEqual(next.end, { state: 'published', passage: 2 });
+    const result = (index: number) =>
+      next.storyteller.requests[index]?.messages.at(-1)?.content ?? '';
+    assert.match(result(1), /"next":10000/);
+    assert.match(result(2), /x{5000}/);
+    assert.doesNotMatch(result(2), /"next"|x{5001}/);
+  });
+
+  it('SP-231 a submission accepted at the next input bound starts its next step', async () => {
+    const options = [
+      { label: 'é'.repeat(100), risk: 'é'.repeat(300) },
+      { label: 'a'.repeat(120), risk: 'a'.repeat(500) },
+    ];
+    const sized = (length: number) =>
+      submission({ passage: { text: 'x'.repeat(length) }, options });
+    const probe = await run([sized(98_304), ...submitting({})]);
+    const named = /would be given (\d+) bytes/.exec(
+      textOf(probe.storyteller, 1),
+    );
+    const fits = 98_304 - (Number(named?.[1]) - 98_304);
+    const first = await run([sized(fits + 1), sized(fits)]);
+    assert.match(textOf(first.storyteller, 1), /would be given 98305 bytes/);
+    assert.deepEqual(first.end, { state: 'published', passage: 1 });
+    const next = await run(
+      submitting({}),
+      first.owner,
+      await choose(h, first.owner, first.storyId, 1),
+    );
+    assert.deepEqual(next.end, { state: 'published', passage: 2 });
   });
 });

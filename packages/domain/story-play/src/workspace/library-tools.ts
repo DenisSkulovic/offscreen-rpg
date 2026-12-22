@@ -8,10 +8,13 @@ import {
   readDocumentAt,
 } from '@offscreen/document-collections';
 import { searchTool } from './library-search.js';
+import { MAX_PAGE_BYTES, offsetArgument, PAGED, pageOf } from './page.js';
 import {
   allow,
   documentAt,
+  documentPathArgument,
   inSnapshot,
+  libraryArgument,
   refuse,
   scopeOf,
   versionsOf,
@@ -21,7 +24,6 @@ import {
 export type { LibraryToolsOptions } from './library-scope.js';
 
 const LIST_PAGE = 50;
-const MAX_READ_BYTES = 256 * 1024;
 
 const listOutput = z.object({
   entries: z.array(z.object({ path: z.string(), version: z.string() })),
@@ -36,9 +38,19 @@ function listTool(options: LibraryToolsOptions): LocalToolBinding {
         'List the Library documents by path, with the version of each. A prefix narrows the listing; pass next as cursor for the following page.',
       kind: 'read',
       inputSchema: z.strictObject({
-        library: z.string().max(200).optional(),
-        prefix: z.string().max(1000).optional(),
-        cursor: z.string().max(1000).optional(),
+        library: libraryArgument,
+        prefix: z
+          .string()
+          .max(1000)
+          .describe(
+            'Only documents whose path starts with this, for example "characters/".',
+          )
+          .optional(),
+        cursor: z
+          .string()
+          .max(1000)
+          .describe('The next value of the previous page of this listing.')
+          .optional(),
       }),
       outputSchema: listOutput,
       maxOutputBytes: 32 * 1024,
@@ -72,22 +84,29 @@ const readOutput = z.object({
   path: z.string(),
   version: z.string(),
   text: z.string(),
+  next: z.number().optional(),
 });
 
 function readTool(options: LibraryToolsOptions): LocalToolBinding {
   return bindLocalTool(
     {
       name: 'library_read',
-      description:
-        'Read a Library document exactly: its text and version. A version reads an earlier version of it.',
+      description: `Read a Library document exactly: its text and version. A version reads an earlier version of it. ${PAGED}`,
       kind: 'read',
       inputSchema: z.strictObject({
-        path: z.string().min(1).max(1000),
-        library: z.string().max(200).optional(),
-        version: z.string().max(200).optional(),
+        path: documentPathArgument,
+        library: libraryArgument,
+        version: z
+          .string()
+          .max(200)
+          .describe(
+            'A version id from library_history. Omit for the current version.',
+          )
+          .optional(),
+        offset: offsetArgument,
       }),
       outputSchema: readOutput,
-      maxOutputBytes: MAX_READ_BYTES,
+      maxOutputBytes: MAX_PAGE_BYTES,
     },
     (input) =>
       inSnapshot(options.db, async (tx) => {
@@ -109,7 +128,11 @@ function readTool(options: LibraryToolsOptions): LocalToolBinding {
           authorize: allow,
         });
         return read.kind === 'ok'
-          ? { path: read.path, version: read.versionId, text: read.text }
+          ? {
+              path: read.path,
+              version: read.versionId,
+              ...pageOf(read.text, input.offset),
+            }
           : refuse('not-found');
       }),
   );
@@ -130,12 +153,11 @@ function historyTool(options: LibraryToolsOptions): LocalToolBinding {
   return bindLocalTool(
     {
       name: 'library_history',
-      description:
-        'The versions of a Library document up to the base, oldest first.',
+      description: 'The versions of a Library document so far, oldest first.',
       kind: 'read',
       inputSchema: z.strictObject({
-        path: z.string().min(1).max(1000),
-        library: z.string().max(200).optional(),
+        path: documentPathArgument,
+        library: libraryArgument,
       }),
       outputSchema: historyOutput,
       maxOutputBytes: 32 * 1024,

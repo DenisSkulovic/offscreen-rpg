@@ -1,5 +1,4 @@
-// The agent turn (AGT-5 to AGT-38, AGT-67, AGT-68): deterministic async code over injected ports,
-// safe to run as Workflow code. It never retries and never calls a provider.
+// The agent turn (AGT-5 to AGT-38, AGT-67, AGT-68): deterministic, Workflow-safe code over ports.
 import type { ModelMessage } from 'ai';
 import { serializedBytes } from '../context/model-context.js';
 import {
@@ -16,24 +15,24 @@ import {
 import { Budget, type Step } from './budget.js';
 import { Effects } from './effects.js';
 import type { TurnCode, TurnOutcome } from './outcome.js';
-import type {
-  ProposedCall,
-  StepObservation,
-  ToolOutcome,
-  TurnPorts,
-} from './ports.js';
+import type { ProposedCall, StepObservation, TurnPorts } from './ports.js';
 import {
   answerMeaning,
   batchRefusal,
   finalInstructions,
-  refuseEach,
   rejected,
   unsuccessful,
 } from './step-rules.js';
+import {
+  attemptsExceeded,
+  refuseEach,
+  tooManyCalls,
+  toolReminder,
+} from './corrections.js';
+import { runCalls, type Ran } from './run-calls.js';
 
 type Answer = Extract<StepObservation, { kind: 'answer' }>;
 type Proposals = Extract<StepObservation, { kind: 'proposals' }>;
-type Continuing = Extract<ToolOutcome, { kind: 'ok' | 'recoverable' }>;
 type Accepted = Partial<Pick<TurnOutcome, 'answer' | 'object' | 'submitted'>>;
 /** What the turn does next: stop with an outcome, or carry on. */
 type Next = TurnOutcome | undefined;
@@ -45,6 +44,7 @@ class Turn {
   private readonly submission: string | undefined;
   private readonly budget: Budget;
   private readonly effects: Effects;
+  private reminded = 0;
 
   constructor(
     private readonly admission: Admission,
@@ -159,9 +159,7 @@ class Turn {
     const terminal = this.admission.definition.terminal;
     const meaning = answerMeaning(terminal, step.final, observed);
     if (meaning === 'continue') {
-      this.budget.finishNext();
-      const caps = this.admission.caps;
-      return this.join(acceptResponse(observed.responseMessages, [], caps));
+      return this.continueAfterText(observed);
     }
     if (meaning === 'text' && typeof observed.text === 'string') {
       return this.finish('ok', { answer: observed.text });
@@ -171,6 +169,21 @@ class Turn {
       : this.finish('invalid-answer');
   }
 
+  /** AGT-28, AGT-81: a text answer is reminded while the limit allows, else the turn finishes. */
+  private continueAfterText(observed: Answer): Next {
+    const { caps, limits } = this.admission;
+    const said = acceptResponse(observed.responseMessages, [], caps);
+    if (typeof said === 'string') {
+      return this.finish(rejected(said));
+    }
+    if (this.reminded >= (limits.textReminders ?? 0)) {
+      this.budget.finishNext();
+      return this.join(said);
+    }
+    this.reminded += 1;
+    return this.join([...said, toolReminder(String(this.submission))]);
+  }
+
   /** AGT-9 to AGT-13, AGT-22, AGT-29: admit the batch and its response whole, then run it. */
   private async batch(
     { calls, responseMessages }: Proposals,
@@ -178,21 +191,24 @@ class Turn {
   ): Promise<Next> {
     const caps = this.admission.caps;
     const refusal = this.admitBatch(calls, step);
-    if (refusal !== undefined) {
+    const correctable =
+      refusal === 'too-many-calls' || refusal === 'tool-limit';
+    if (refusal !== undefined && !correctable) {
       return this.finish(refusal);
     }
     const response = acceptResponse(responseMessages, calls, caps);
     if (typeof response === 'string') {
       return this.finish(rejected(response));
     }
-    const first = this.budget.reserve(calls.length);
     calls.forEach((call) => this.seenCallIds.add(call.toolCallId));
-    const results = this.mixed(calls)
-      ? this.refuseMixed(calls, first)
-      : await this.invokeAll(calls, first);
-    if (!Array.isArray(results)) {
-      return results;
+    const ran =
+      refusal === undefined
+        ? await this.reserveAndRun(calls)
+        : this.refuseOverLimit(calls, refusal, step.final);
+    if ('code' in ran) {
+      return this.finish(ran.code, ran.accepted);
     }
+    const results = ran;
     const toolMessage = toolResultMessage(calls, results, caps);
     return this.join(
       typeof toolMessage === 'string'
@@ -201,7 +217,42 @@ class Turn {
     );
   }
 
-  private admitBatch(calls: unknown, step: Planned): TurnCode | undefined {
+  /** AGT-12, AGT-82: no attempt is reserved; each call is told with the ordinal it would have had. */
+  private refuseOverLimit(
+    calls: readonly ProposedCall[],
+    code: 'too-many-calls' | 'tool-limit',
+    final: boolean,
+  ) {
+    const detail =
+      code === 'too-many-calls'
+        ? tooManyCalls(calls.length, this.admission.limits.maxCallsPerStep)
+        : attemptsExceeded(calls.length, this.budget.attemptsLeft(final));
+    const first = this.budget.toolAttempts;
+    return refuseEach(this.ports, calls, { first, code, detail });
+  }
+
+  private async reserveAndRun(calls: readonly ProposedCall[]): Promise<Ran> {
+    const first = this.budget.reserve(calls.length);
+    if (this.mixed(calls)) {
+      this.effects.skip(first, calls.length);
+      return refuseEach(this.ports, calls, {
+        first,
+        code: 'submission-not-alone',
+      });
+    }
+    return runCalls(
+      {
+        ports: this.ports,
+        effects: this.effects,
+        halted: () => this.halted(),
+        submission: this.submission,
+      },
+      calls,
+      first,
+    );
+  }
+
+  private admitBatch(calls: unknown, step: Planned) {
     if (step.final && this.submission === undefined) {
       return 'invalid-proposal';
     }
@@ -221,62 +272,6 @@ class Turn {
       calls.length > 1 &&
       calls.some((call) => call.toolName === this.submission)
     );
-  }
-
-  /** AGT-29: a submission must be alone; no call of the batch runs. */
-  private refuseMixed(
-    calls: readonly ProposedCall[],
-    first: number,
-  ): Continuing[] {
-    this.effects.skip(first, calls.length);
-    return refuseEach(this.ports, calls, first, 'submission-not-alone');
-  }
-
-  /** AGT-14 to AGT-20, AGT-28, AGT-32: run the calls serially; stop at the first stopping outcome. */
-  private async invokeAll(
-    calls: readonly ProposedCall[],
-    first: number,
-  ): Promise<Continuing[] | TurnOutcome> {
-    const results: Continuing[] = [];
-    for (const [i, call] of calls.entries()) {
-      const outcome = this.halted() ?? (await this.invoke(call, first + i));
-      if (typeof outcome === 'string') {
-        this.effects.skip(first + i, calls.length - i);
-        return this.finish(outcome);
-      }
-      const stop = this.effects.settle(outcome, call.toolName, first + i);
-      if (stop !== undefined) {
-        this.effects.skip(first + i + 1, calls.length - i - 1);
-        return this.finish(stop);
-      }
-      if (outcome.kind !== 'ok' && outcome.kind !== 'recoverable') {
-        return this.finish('effect-failed');
-      }
-      if (outcome.kind === 'ok' && call.toolName === this.submission) {
-        return this.finish('ok', { submitted: outcome.output });
-      }
-      results.push(outcome);
-    }
-    return results;
-  }
-
-  /** One call through the port; a throw is an unknown effect (AGT-18). */
-  private async invoke(
-    call: ProposedCall,
-    ordinal: number,
-  ): Promise<ToolOutcome> {
-    const effectKey = this.effects.key(ordinal);
-    try {
-      return await this.ports.invokeTool({
-        ordinal,
-        effectKey,
-        toolName: call.toolName,
-        toolCallId: call.toolCallId,
-        input: call.input,
-      });
-    } catch {
-      return { kind: 'unknown', recoveryRef: `recover:${effectKey}` };
-    }
   }
 }
 

@@ -21,8 +21,6 @@ export type TurnCode =
   | 'unknown-effect'
   /** The step limit was reached without an accepted terminal. */
   | 'step-limit'
-  /** A batch would have passed the tool-attempt limit. */
-  | 'tool-limit'
   /** The context would have passed a context cap. */
   | 'context-limit'
   /** The deadline passed. */

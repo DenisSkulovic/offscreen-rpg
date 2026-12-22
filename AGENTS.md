@@ -48,7 +48,7 @@ Size, urgency, a complaint in conversation, a removal, a UI tweak, documentation
 **Rely on what the running system recorded, as you rely on requirements and CI.** Requirements say what must happen, tests show the code can do it, and logs, traces, metrics, Temporal history and recorded model calls show what did happen.
 
 - Before you explain a failure, a slow path or a surprising result, look up the actual run. A cause read only from the code is a hypothesis; call it one.
-- After you change behavior that crosses a process, run the journey once and read its trail. Keep the observability group running while you develop.
+- After you change behavior that crosses a process, run the journey once, scripted unless a live call is already authorized, and read its trail. When you run the applications, start this checkout's observability group first if resources allow.
 - When the evidence you need is not there, that is a defect to fix in the unit that should emit it, not a licence to guess.
 
 The [runtime evidence rule](.agents/rules/runtime-evidence.md) says which source answers which question and how to query it.

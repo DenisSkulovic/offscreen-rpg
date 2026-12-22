@@ -1,67 +1,71 @@
-import type { Db } from '@offscreen/db';
+import {
+  listDocumentsByPathAt,
+  readDocumentAt,
+  type EditionRef,
+} from '@offscreen/document-collections';
+import type { Db, Tx } from '@offscreen/db';
+import { readStoryLibraryId } from '@offscreen/stories';
 import type { StepContext } from '@offscreen/storyteller';
+import { z } from 'zod';
 import type { AttemptContext } from './attempt/context.js';
-import { readLibrary, readLibraryDocument } from './reads/library.js';
+import { findPassage } from './reads/passages.js';
+import { allow, inSnapshot } from './workspace/library-scope.js';
 
-/** One library entry at hand, read with its text. */
+type AtHand = StepContext['atHand'][number];
+
+/** One document at hand with its text; nothing where the edition has no document at the path. */
 async function atHandEntry(
-  db: Db,
-  context: AttemptContext,
-  passage: number,
-  entry: { path: string; documentId: string; versionId: string },
-): Promise<StepContext['atHand'][number]> {
-  const document = await db.transaction((tx) =>
-    readLibraryDocument(
-      tx,
-      { userId: context.actorId },
-      {
-        storyId: context.storyId,
-        passage,
-        documentId: entry.documentId,
-        versionId: entry.versionId,
-      },
-    ),
-  );
-  if ('refused' in document) {
-    throw new Error(`the document at hand ${entry.path} cannot be read`);
+  tx: Tx,
+  ref: EditionRef,
+  path: string,
+): Promise<AtHand[]> {
+  const listed = await listDocumentsByPathAt(tx, {
+    ref,
+    path,
+    limit: 1,
+    authorize: allow,
+  });
+  const found = listed.kind === 'ok' ? listed.documents[0] : undefined;
+  if (found === undefined) {
+    return [];
   }
-  return {
-    path: entry.path,
-    title: entry.path,
-    versionId: entry.versionId,
-    text: document.text,
-  };
+  const read = await readDocumentAt(tx, {
+    ref,
+    documentId: found.documentId,
+    versionId: found.versionId,
+    authorize: allow,
+  });
+  if (read.kind !== 'ok') {
+    throw new Error(`the document at hand ${path} cannot be read`);
+  }
+  return [{ path, title: path, versionId: found.versionId, text: read.text }];
 }
 
-/** Every library document at hand for the passage, read with its text. */
+/**
+ * SP-53: every document at hand for the passage, with its text at that passage's Library edition.
+ * This is the Storyteller's read, so spoiler classes, which limit what a participant sees, do not
+ * apply.
+ */
 export async function atHandOf(
   db: Db,
   context: AttemptContext,
   passage: number,
-) {
-  const atHand: StepContext['atHand'][number][] = [];
-  let cursor: string | undefined;
-  do {
-    const page = await db.transaction((tx) =>
-      readLibrary(
-        tx,
-        { userId: context.actorId },
-        {
-          storyId: context.storyId,
-          passage,
-          ...(cursor === undefined ? {} : { cursor }),
-        },
-      ),
-    );
-    if ('refused' in page) {
-      return atHand;
+): Promise<AtHand[]> {
+  return inSnapshot(db, async (tx) => {
+    const row = await findPassage(tx, context.storyId, passage);
+    const libraryId = await readStoryLibraryId(tx, context.storyId);
+    if (row === undefined || libraryId === undefined) {
+      return [];
     }
-    for (const entry of page.items) {
-      if (entry.atHand) {
-        atHand.push(await atHandEntry(db, context, passage, entry));
-      }
+    const ref = {
+      collectionId: libraryId,
+      edition: row.libraryEdition ?? 0,
+    };
+    const paths = [...new Set(z.array(z.string()).parse(row.atHand))].sort();
+    const atHand: AtHand[] = [];
+    for (const path of paths) {
+      atHand.push(...(await atHandEntry(tx, ref, path)));
     }
-    cursor = page.next;
-  } while (cursor !== undefined);
-  return atHand;
+    return atHand;
+  });
 }

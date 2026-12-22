@@ -7,6 +7,7 @@ import {
   type PreparedText,
 } from '../text.js';
 import { storyWorkspaceRevision } from '../db/tables/records.js';
+import { normalize } from '../workspace/files.js';
 import { PASSAGE_UNITS, type Proposal } from '../schemas/proposal.js';
 
 async function workspaceText(
@@ -21,7 +22,7 @@ async function workspaceText(
     .where(
       and(
         eq(storyWorkspaceRevision.stepId, stepId),
-        eq(storyWorkspaceRevision.path, path),
+        eq(storyWorkspaceRevision.path, normalize(path)),
       ),
     )
     .orderBy(desc(storyWorkspaceRevision.revision))
@@ -45,11 +46,12 @@ export interface SealedTexts {
   readonly files: ReadonlyMap<string, string>;
 }
 
-export async function readSealedTexts(
+/** The passage's text and each published file's, by the name the proposal gives the file. */
+export async function readProposalTexts(
   db: Executor,
   step: { readonly id: string; readonly storyId: string },
   proposal: Proposal,
-): Promise<SealedTexts> {
+) {
   const read = (path: string) => workspaceText(db, step.storyId, step.id, path);
   const files = new Map<string, string>();
   for (const p of proposal.publish) {
@@ -59,6 +61,15 @@ export async function readSealedTexts(
     'file' in proposal.passage
       ? await read(proposal.passage.file)
       : proposal.passage.text;
+  return { passage, files };
+}
+
+export async function readSealedTexts(
+  db: Executor,
+  step: { readonly id: string; readonly storyId: string },
+  proposal: Proposal,
+): Promise<SealedTexts> {
+  const { passage, files } = await readProposalTexts(db, step, proposal);
   if (passage.length > PASSAGE_UNITS) {
     // SP-194 also binds a passage given as a workspace file; nothing is stored.
     throw new Error('the sealed passage exceeds the passage length limit');

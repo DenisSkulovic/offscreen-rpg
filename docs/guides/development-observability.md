@@ -118,7 +118,7 @@ pnpm -s dev:service observability query trace <32-hex-trace-id>
 pnpm -s dev:service observability query metrics 'sum by (offscreen_worker_outcome) (messaging_process_duration_seconds_count{service_name="game-worker"})'
 ```
 
-To debug a story: find its `story attempt ended` record by `storyId`, take the record's `trace_id`, then read that trace.
+To debug a story: find its `story attempt ended` record by `storyId`, take the record's `trace_id`, then read that trace, unless recovery or publication ended the attempt (below). A trace can be read by ID at once; the search finds it about 30 seconds later.
 
 When recovery or a publication Activity ended the attempt, the end record's `trace_id` opens that Activity's trace, not the one of the writing; when the process was killed there may be no end record yet. In both cases search the spans, which each carry both ids: `query traces '{ span.offscreen.story.attempt.id = "<attempt-id>" }'`. A call that recovery settled later is a `resolve model call` span. If the process died before any span was exported, take the unit's records: `query logs '{service_name="game-worker"} |= "activity" | unitId=~".*<attempt-id>.*"'`, then their `trace_id`.
 

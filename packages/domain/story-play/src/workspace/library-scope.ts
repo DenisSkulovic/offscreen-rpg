@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { LocalToolRefusal } from '@offscreen/agents/composition';
 import {
   documentHistory,
@@ -19,6 +20,23 @@ export interface LibraryToolsOptions {
   /** The reference Libraries of the capture, each at its captured edition. */
   readonly references: readonly LibraryScope[];
 }
+
+/** SP-229: the arguments the Library tools share. */
+export const libraryArgument = z
+  .string()
+  .max(200)
+  .describe(
+    "A reference Library's name, as listed under References. Omit for this story's own Library.",
+  )
+  .optional();
+
+export const documentPathArgument = z
+  .string()
+  .min(1)
+  .max(1000)
+  .describe(
+    'The Library path of the document, as library_list or library_search gives it.',
+  );
 
 export const allow = (): Promise<void> => Promise.resolve();
 

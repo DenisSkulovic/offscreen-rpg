@@ -5,7 +5,7 @@ import { utf8Bytes } from '../context/model-context.js';
 import type { Terminal } from '../composition/definition.js';
 import type { TurnCode } from './outcome.js';
 import type { Rejection } from '../context/response.js';
-import type { ProposedCall, StepObservation, TurnPorts } from './ports.js';
+import type { ProposedCall, StepObservation } from './ports.js';
 
 /** Serialized bytes of a JSON value, or undefined when it is not JSON. */
 export function jsonBytes(value: unknown): number | undefined {
@@ -43,7 +43,6 @@ function wellFormedBatch(
   return (
     Array.isArray(calls) &&
     calls.length > 0 &&
-    calls.length <= bounds.maxCallsPerStep &&
     calls.every((call) => wellFormedCall(call, bounds))
   );
 }
@@ -60,7 +59,7 @@ export type BatchContext = CallBounds &
 export function batchRefusal(
   calls: unknown,
   context: BatchContext,
-): TurnCode | undefined {
+): TurnCode | 'too-many-calls' | 'tool-limit' | undefined {
   if (!wellFormedBatch(calls, context)) {
     return 'invalid-proposal';
   }
@@ -73,6 +72,9 @@ export function batchRefusal(
   }
   if (calls.some((call) => !context.exposure.includes(call.toolName))) {
     return 'invalid-proposal';
+  }
+  if (ids.length > context.maxCallsPerStep) {
+    return 'too-many-calls';
   }
   return ids.length > context.attemptsLeft ? 'tool-limit' : undefined;
 }
@@ -133,28 +135,4 @@ export function finalInstructions(
       ? 'Produce the final result now from the known work. Do not call tools.'
       : `Submit the final result now from the known work by calling ${submission}. Call no other tool.`;
   return `${instructions}\n\n${finishing} State plainly what is incomplete.`;
-}
-
-/**
- * AGT-29, AGT-80: the results of a batch none of whose calls runs, each told to the consumer
- * first. Its report never changes the turn.
- */
-export function refuseEach(
-  ports: Pick<TurnPorts, 'callRefused'>,
-  calls: readonly ProposedCall[],
-  first: number,
-  code: 'submission-not-alone',
-): { readonly kind: 'recoverable'; readonly code: string }[] {
-  return calls.map((call, i) => {
-    try {
-      ports.callRefused?.({
-        ordinal: first + i,
-        toolName: call.toolName,
-        code,
-      });
-    } catch {
-      // A consumer's failure is its own.
-    }
-    return { kind: 'recoverable', code };
-  });
 }
