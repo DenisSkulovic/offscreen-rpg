@@ -1,4 +1,4 @@
-// Specification tests of the unit test limit (CFG-12 to CFG-15): throwaway test files run by the real
+// Specification tests of the unit test limit (CFG-12 to CFG-16): throwaway test files run by the real
 // runners, `node --test` through the command and Vitest under the shared settings.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -179,4 +179,50 @@ test('CFG-15 a Vitest case that waits is stopped at the limit and is not retried
   );
   refused(run, 'waits');
   assert.equal(run.stdout.match(/^attempt$/gmu)?.length, 1);
+});
+
+test('CFG-16 a network, process or file system effect fails the case and is named', () => {
+  const run = runNode(`
+import { execFileSync, spawn } from 'node:child_process';
+import { createSocket } from 'node:dgram';
+import { writeFileSync } from 'node:fs';
+import { mkdtemp } from 'node:fs/promises';
+import { connect, createServer } from 'node:net';
+test('listens', () => { createServer().listen(0).unref(); });
+test('connects', () => { connect(9, '127.0.0.1').on('error', () => {}); });
+test('fetches', async () => {
+  await fetch('http://127.0.0.1:9').catch((error) => { throw error.cause ?? error; });
+});
+test('sends', () => { createSocket('udp4').unref().send('x', 9, '127.0.0.1'); });
+test('spawns', () => { spawn(process.execPath, ['-e', '']); });
+test('runs', () => { execFileSync(process.execPath, ['-e', '']); });
+test('writes', () => { writeFileSync('written', 'x'); });
+test('creates', () => mkdtemp('made-'));
+`);
+  assert.equal(run.status, 1, run.stdout + run.stderr);
+  for (const operation of [
+    'listen on a port (listen)',
+    'open a connection (connect)',
+    'open a socket (send)',
+    'start a process (spawn)',
+    'start a process (execFileSync)',
+    'write a file (writeFileSync)',
+    'write a file (mkdtemp)',
+  ])
+    assert.ok(run.stdout.includes(`must not ${operation}`), operation);
+  assert.doesNotMatch(run.stdout, /✔/u);
+});
+
+test('CFG-16 a stub in place of the effect, and reading a file, are accepted', () => {
+  accepted(
+    runNode(`
+import childProcess from 'node:child_process';
+import { readFileSync } from 'node:fs';
+test('stubbed', (t) => {
+  t.mock.method(childProcess, 'execFileSync', () => 'stub');
+  childProcess.execFileSync('anything');
+  readFileSync('a.test.mjs');
+});
+`),
+  );
 });
