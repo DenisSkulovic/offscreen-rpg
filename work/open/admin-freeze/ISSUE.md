@@ -10,17 +10,18 @@
 
 ## Outcome
 
-In the Admin an operator freezes and unfreezes spending for one account and for the whole platform, and permits a user to spend by setting an allowance, with no command line. Once a freeze is saved, no paid step starts and no further provider call is sent.
+In the Admin an operator freezes and unfreezes spending for one account and for the whole platform, and permits a user to spend by setting an allowance, with no command line. Once a freeze is saved, no paid step starts and no further provider call is authorized; a call authorized before the freeze may still be sent.
 
 Owner decision, 2026-12-22: the usage allowance is the only automatic limit on real spend. The freeze is the operator's manual stop. No typed codes and no confirmation beyond an ordinary dialog.
 
 ## Behaviour
 
 - **Frozen** (the account or the platform): no operation opens and no further call is reserved or authorized; one already authorized may still be sent. It finishes, is settled and counted. Settling, releasing, closing, publishing, reconciling and reading go on.
-- **A running step** stops at its next call and ends failed with reason `paused`. A step whose last call was already sent may still publish. The participant reads "Writing is paused for now." and can retry after the unfreeze.
+- **A running step** stops at its next call and ends failed with reason `paused`. A step whose last call was already authorized may still publish. The participant reads "Writing is paused for now." and can retry after the unfreeze.
 - **Both modes.** Decided: the freeze stops scripted mode too. It is one rule with no mode branch, it can be tried at no cost, and scripted mode exists only in development (SP-122). It is also what the replaced `enabled` flag did.
 - **Images** use the same opening, reservation and authorization, so they stop with no rule of their own. A new request answers `writing_paused`. A job caught between request and send fails with its existing generic reason; asking again answers `writing_paused`.
 - **`enabled` goes.** It is set `true` at creation; only tests and provisioning (which sets it back to `true`) write it. The freeze carries the one concept. Creating an account writes no freeze record, so provisioning cannot unfreeze.
+- **Accounts that were disabled become active.** Migration `0039` drops the column and writes no freeze for a row that had `enabled = false`: that account can spend whatever allowance it has. No product action ever disabled an account, so such a row exists only where someone wrote it by hand or a test did, in a disposable development database; turning it into a freeze would record an operator decision, with an operator and a reason, that nobody made. An operator who wants it stopped freezes it.
 - **Creating an account.** Today only `pnpm dev:play provision-live` creates one, and the Admin form needs one. Setting an allowance for a user without an account now creates it in the same transaction; any answer other than `set` or `existing` rolls all of it back, so an account never appears without the allowance that asked for it.
 - **Every account of the checkout.** The local operator holds `account.usage.read` (needed to read the version a change names) and `account.allowance.set` (which covers freeze and unfreeze) for every account, from the local profile only, audited per account. The account summary and the list of granted accounts stay as they are. Any other account is reached from a second list on the same screen, built from Usage's own records (user ID, created, frozen, each mode's allowance and spent money, the operator's own marked), so it needs no new grant and reads no name or email.
 

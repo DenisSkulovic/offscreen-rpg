@@ -30,7 +30,7 @@ An operator must be able to answer "why can't this participant continue?" and co
 ### Freezing spending
 
 - An operator can freeze and unfreeze spending for one account and for the whole platform, each as a recorded change with its operator, time and reason. It takes one action and an ordinary confirmation with the reason, nothing more.
-- While frozen, no new paid work starts and a running step stops at its next provider call. A call already authorized may still be sent; it finishes and is counted.
+- While frozen, no new paid work starts and a running step stops at its next provider call. A call already authorized may still be sent; it finishes and is counted. This holds for scripted test play as well as for ordinary stories, so a freeze can be tried at no cost.
 - The operator sees whether the account and the platform are frozen, and the last change of each.
 
 ### Features
