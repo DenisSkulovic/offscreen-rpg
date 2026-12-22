@@ -13,6 +13,7 @@ import {
 import { configOver, QUOTE } from './illustration-config.js';
 import {
   JOB,
+  PASSAGE,
   STORY,
   USER,
   erasedScope,
@@ -34,7 +35,7 @@ const illustration = (values: Record<string, unknown>) => ({
   ...rowOf(storyIllustration, {
     id: 'illustration-1',
     story_id: STORY,
-    passage_number: 1,
+    passage_number: PASSAGE,
     job_id: JOB,
     ...values,
   }),
@@ -59,7 +60,7 @@ async function offeredOver(
   const { db } = serverOf(tables);
   const { config } = configOver(db, { deployment });
   return db.transaction((tx) =>
-    illustrationOf(tx, config, actor, { storyId: STORY, number: 1 }),
+    illustrationOf(tx, config, actor, { storyId: STORY, number: PASSAGE }),
   );
 }
 
@@ -137,7 +138,7 @@ async function readOver(options: {
   const result = await readIllustration(
     config,
     actor,
-    options.input ?? { storyId: STORY, passage: 1 },
+    options.input ?? { storyId: STORY, passage: PASSAGE },
   );
   return { result, statements };
 }

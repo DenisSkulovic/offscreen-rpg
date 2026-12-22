@@ -5,9 +5,14 @@ import {
   adminAccountsSchema,
   adminProblemSchema,
   allowanceReceiptSchema,
+  freezeReceiptSchema,
+  platformFreezeSchema,
   spendingPageSchema,
+  usageAccountsSchema,
   type Mode,
   type SetAllowance,
+  type SetFreeze,
+  type SetPlatformFreeze,
   type UsageScope,
 } from '@offscreen/admin/schemas';
 import { ApiError, requestJson, type JsonParser } from '@offscreen/web-http';
@@ -69,6 +74,51 @@ export function accountUsageOptions(ownerTag: string, userId: string) {
   });
 }
 
+/** One page of Usage's account records, after the user the previous page named as `next`. */
+export function usageAccountsOptions(ownerTag: string, after: string | null) {
+  return queryOptions({
+    queryKey: ['admin', ownerTag, 'usage-accounts', after],
+    queryFn: ({ signal }) => {
+      const query =
+        after === null ? '' : `?${new URLSearchParams({ after }).toString()}`;
+      const path = `/api/admin/usage-accounts${query}`;
+      return get(path, usageAccountsSchema, ownerTag, signal);
+    },
+    ...ON_REQUEST_ONLY,
+  });
+}
+
+export function platformFreezeOptions(ownerTag: string) {
+  return queryOptions({
+    queryKey: ['admin', ownerTag, 'platform-freeze'],
+    queryFn: ({ signal }) =>
+      get('/api/admin/freeze', platformFreezeSchema, ownerTag, signal),
+    ...ON_REQUEST_ONLY,
+  });
+}
+
+/** One intended freeze or unfreeze, of an account or (without one) of the platform. */
+export interface FreezeCommand {
+  commandId: string;
+  body: SetFreeze | SetPlatformFreeze;
+}
+
+export function sendFreeze(
+  ownerTag: string,
+  userId: string | null,
+  { commandId, body }: FreezeCommand,
+) {
+  const scope = userId === null ? '/api/admin' : `${accountPath(userId)}/usage`;
+  return requestJson({
+    path: `${scope}/freeze/${encodeURIComponent(commandId)}`,
+    method: 'PUT',
+    body,
+    ownerTag,
+    schema: freezeReceiptSchema,
+    problemSchema: adminProblemSchema,
+  });
+}
+
 /** The page of one mode's spending after the scope the previous page named as `next`. */
 export function readSpendingPage(
   ownerTag: string,
@@ -111,7 +161,9 @@ export const isNotAvailable = (error: unknown): boolean =>
   error instanceof ApiError && (error.status === 403 || error.status === 404);
 
 /* Admin's definite refusals: each means nothing was written. */
-const NOT_SAVED: Partial<Record<string, string>> = {
+type Refusals = Partial<Record<string, string>>;
+
+const NOT_SAVED: Refusals = {
   '409 allowance_revision_mismatch':
     'the limit changed after you read it. Check the refreshed figures and submit again.',
   '409 allowance_command_conflict':
@@ -125,13 +177,29 @@ const NOT_SAVED: Partial<Record<string, string>> = {
     'the limit could not be changed right now. Check the refreshed figures and submit again.',
 };
 
-/**
- * Why the server certainly saved nothing, or undefined. The caller names the mode. Every other
- * failure (lost response, timeout, `outcome_unknown`, an unreadable success) may follow a saved change.
+const FREEZE_NOT_SAVED: Refusals = {
+  '409 freeze_revision_mismatch':
+    'the freeze changed after you read it. Check the refreshed state and submit again.',
+  '409 freeze_command_conflict':
+    'this change ID already belongs to a different change. Check the refreshed state and submit again.',
+  '400 invalid_request': 'the server rejected the request as invalid.',
+  '404 not_available':
+    'this cannot be changed under your current grants. Check the refreshed state.',
+  '503 unavailable':
+    'it could not be changed right now. Check the refreshed state and submit again.',
+};
+
+/*
+ * Why the server certainly saved nothing, or undefined. The caller names what was changed. Every
+ * other failure (lost response, timeout, `outcome_unknown`, an unreadable success) may follow a
+ * saved change.
  */
-export function notSavedReason(error: unknown): string | undefined {
-  if (!(error instanceof ApiError)) {
-    return undefined;
-  }
-  return NOT_SAVED[`${String(error.status)} ${error.code}`];
-}
+const reasonIn =
+  (refusals: Refusals) =>
+  (error: unknown): string | undefined =>
+    error instanceof ApiError
+      ? refusals[`${String(error.status)} ${error.code}`]
+      : undefined;
+
+export const notSavedReason = reasonIn(NOT_SAVED);
+export const freezeNotSavedReason = reasonIn(FREEZE_NOT_SAVED);

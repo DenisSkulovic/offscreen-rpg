@@ -22,6 +22,7 @@ export const STORY_PLAY_REFUSAL_CODES = [
   'maximum_changed',
   'allowance_used_up',
   'writing_unavailable',
+  'writing_paused',
   'not_retryable',
   'outcome_uncertain',
 ] as const;

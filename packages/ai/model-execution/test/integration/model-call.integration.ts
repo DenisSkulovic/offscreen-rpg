@@ -23,7 +23,7 @@ import {
   settlementKinds,
   wrapped,
 } from '../fixtures/call.js';
-import { funded } from '../fixtures/funded.js';
+import { funded, setPlatformFrozen } from '../fixtures/funded.js';
 import { provision, type Fixture } from '../fixtures/postgres.js';
 import { scripted, type Step } from '../fixtures/scripted.js';
 
@@ -312,6 +312,43 @@ describe('dispatch', () => {
     assert.equal(attempt.authorized, false);
     assert.equal(order.at(-1), 'admit');
     assert.equal(order.at(-2), 'lock');
+  });
+
+  it('MEX-5 a call reserved while spending is frozen ends paused, unsent and unreserved', async () => {
+    const { f, scope, provider } = await setup();
+    await setPlatformFrozen(fx, true);
+    try {
+      const result = await runModelCall(
+        deps(fx, provider.invoker),
+        callInput(f, scope),
+      );
+      assert.deepEqual(result, { kind: 'failed', reason: 'paused' });
+      assert.equal(provider.sends(), 0);
+      assert.deepEqual(await attemptsOf(fx, f.operationId), []);
+    } finally {
+      await setPlatformFrozen(fx, false);
+    }
+  });
+
+  it('MEX-6 a freeze before the authorization releases the reservation and the call ends paused', async () => {
+    const { f, scope, provider } = await setup();
+    try {
+      const result = await runModelCall(
+        deps(fx, provider.invoker),
+        callInput(f, scope, {
+          admit: async () => {
+            await setPlatformFrozen(fx, true);
+            return true;
+          },
+        }),
+      );
+      assert.deepEqual(result, { kind: 'failed', reason: 'paused' });
+      assert.equal(provider.sends(), 0);
+      const [attempt] = await attemptsOf(fx, f.operationId);
+      assert.equal(attempt?.state, 'released');
+    } finally {
+      await setPlatformFrozen(fx, false);
+    }
   });
 
   it('MEX-8 a cancelled call is released exactly once and never sent', async () => {

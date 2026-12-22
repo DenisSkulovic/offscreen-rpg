@@ -35,4 +35,19 @@ describe('story text', () => {
       'Something changed, so nothing was started. Ask again.',
     );
   });
+
+  it('SPW-49 words a paused step and refusal', () => {
+    expect(
+      stepText({
+        state: 'failed',
+        reason: 'paused',
+        retry: { attemptId: 'a', maximum: '1' },
+      }),
+    ).toBe(
+      'Writing did not finish, and the story is unchanged. Writing was paused. Anything it used counts against your allowance.',
+    );
+    expect(noticeText({ code: 'writingPaused' }, 'Try again')).toBe(
+      'Writing is paused for now. Nothing was started.',
+    );
+  });
 });

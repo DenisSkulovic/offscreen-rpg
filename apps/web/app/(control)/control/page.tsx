@@ -19,7 +19,11 @@ export default async function ControlPage() {
   }
   return (
     <PageIdentity ownerTag={ownerTag}>
-      <AccountListScreen ownerTag={ownerTag} userId={id} />
+      <AccountListScreen
+        ownerTag={ownerTag}
+        userId={id}
+        canFreezePlatform={entry.me.actions.includes('platform.freeze.set')}
+      />
     </PageIdentity>
   );
 }

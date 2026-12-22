@@ -1433,6 +1433,9 @@ function fakeDatabase({ roleExists = false, userId = ADMIN_USER, fail } = {}) {
     },
     findUserIdByEmail: async () => userId,
     adminRoleExists: async () => database.roleExists,
+    async applyAdminGrants() {
+      database.calls.push('grants');
+    },
     async createAdminRole(password) {
       database.calls.push('create');
       database.passwords.push(password);
@@ -1703,6 +1706,23 @@ test('role creation sends the password only on stdin and enables login last', as
   assert.equal(setPassword.input, `${password}\n${password}\n`);
   assert.equal(enable.input, 'ALTER ROLE game_admin_allowance LOGIN;\n');
   assert.ok(!JSON.stringify(runs.map((run) => run.args)).includes(password));
+});
+
+test('DEV-20 a failed role creation and a failed repair of its rights each say what happened', async () => {
+  const database = localDatabase(adminCheckout(), {
+    psql: () => {
+      throw new Error('psql failed');
+    },
+    packages: fakePackages(),
+  });
+  await assert.rejects(
+    database.createAdminRole('p'.repeat(43)),
+    /creating the game_admin_allowance role failed and may be half done/,
+  );
+  await assert.rejects(
+    database.applyAdminGrants(),
+    /applying the grant file to the existing game_admin_allowance role failed; its rights are as they were/,
+  );
 });
 
 test('a grant file the login check cannot read creates nothing', async () => {

@@ -58,6 +58,7 @@ const AUTH_TERMINAL_TABLES = [
 const USAGE_TABLE_EXPORTS = [
   'usageAccount',
   'usageAllocation',
+  'usageFreezeChange',
   'usageLimit',
   'usageLimitChange',
   'usageLimitWindow',
@@ -75,6 +76,7 @@ const USAGE_TERMINAL_TABLES = [
   'public.usage_allocation',
   'public.usage_attempt',
   'public.usage_flag',
+  'public.usage_freeze_change',
   'public.usage_limit',
   'public.usage_limit_change',
   'public.usage_limit_window',
@@ -137,7 +139,7 @@ const AUTH_RELATION_EXPORTS = [
   'accountRelations',
 ] as const;
 
-const MIGRATION_TERMINAL_TAG = '0038_cost_basis';
+const MIGRATION_TERMINAL_TAG = '0041_admin_freeze_audit';
 
 const TEXT_VERSIONING_TABLE_EXPORTS = ['textScope', 'storedText'] as const;
 
@@ -201,7 +203,7 @@ const STORY_PLAY_TERMINAL_TABLES = [
 ] as const;
 
 const MIGRATION_JOURNAL_DIGEST =
-  'e4ccc36dfb0539917043fb5983d31b07effeb13e659d5ac2473498a290c30c30';
+  'd5a59911bdfb0fa8c1ab0b6f7ed628be57561595d82c9fe6fed93ec2444b2652';
 
 const fixturePath = path.resolve('test/fixtures/schema-baseline.json');
 
@@ -668,7 +670,7 @@ test('migration journal on this branch is unchanged', () => {
   const digest = createHash('sha256').update(journalText).digest('hex');
   assert.equal(digest, MIGRATION_JOURNAL_DIGEST);
   const journal = parseJournal(journalText);
-  assert.equal(journal.length, 39);
+  assert.equal(journal.length, 42);
   assert.equal(journal.at(-1)?.tag, MIGRATION_TERMINAL_TAG);
 });
 

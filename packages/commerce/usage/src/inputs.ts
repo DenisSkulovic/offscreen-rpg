@@ -25,7 +25,7 @@ const routePart = text().refine(
 );
 const micro = z.bigint().min(0n).max(MAX_BIGINT);
 const instant = z.union([z.date(), z.iso.datetime({ offset: true })]);
-const uuid = z.uuid();
+export const uuid = z.uuid();
 
 const cost = z
   .string()
@@ -83,7 +83,7 @@ const limitName = {
   /** Whole minutes of an `elapsed` window; none for every other window. */
   durationMinutes: z.number().int().nullable().default(null),
 };
-const limitRecord = { operatorId: text(), reason: text(1024) };
+export const limitRecord = { operatorId: text(), reason: text(1024) };
 
 const hasValidDuration = (limit: {
   window: string;

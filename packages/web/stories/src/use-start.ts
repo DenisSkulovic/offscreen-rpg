@@ -101,6 +101,7 @@ const PRE_ADMISSION_STATUS: ReadonlyMap<string, number> = new Map([
   ['inspection_unavailable', 422],
   ['not_offered', 422],
   ['writing_unavailable', 503],
+  ['writing_paused', 503],
 ]);
 
 export function isPreAdmissionRefusal(error: unknown): error is ApiError {

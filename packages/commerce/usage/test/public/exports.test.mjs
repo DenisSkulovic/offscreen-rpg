@@ -11,18 +11,20 @@ test('USG-52 the root exposes exactly the two runtime names', () => {
   assert.deepEqual(names('@offscreen/usage'), ['clearance', 'readOperation']);
 });
 
-test('USG-53 the administration entry exposes exactly the eleven runtime names', () => {
+test('USG-53 the administration entry exposes exactly the thirteen runtime names', () => {
   assert.deepEqual(names('@offscreen/usage/administration'), [
     'acknowledgeFlag',
     'createAccount',
     'financeTransaction',
+    'listUsageAccounts',
     'readAccountSpending',
     'readAccountUsage',
     'readOperation',
+    'readPlatformFreeze',
     'readPlatformLimits',
     'resolveAttempt',
     'retireLimit',
-    'setAccountEnabled',
+    'setFreeze',
     'setLimit',
   ]);
 });
@@ -57,6 +59,7 @@ test('USG-55 the db entry exposes exactly its constants and tables', () => {
     'usageAllocation',
     'usageAttempt',
     'usageFlag',
+    'usageFreezeChange',
     'usageLimit',
     'usageLimitChange',
     'usageLimitWindow',
@@ -68,12 +71,12 @@ test('USG-55 the db entry exposes exactly its constants and tables', () => {
   ]);
 });
 
-test('USG-60 the testing entry exposes exactly the five account, limit and attempt operations', () => {
+test('USG-60 the testing entry exposes exactly the five account, freeze, limit and attempt operations', () => {
   assert.deepEqual(names('@offscreen/usage/testing'), [
     'createAccount',
     'resolveAttempt',
     'retireLimit',
-    'setAccountEnabled',
+    'setFreeze',
     'setLimit',
   ]);
 });

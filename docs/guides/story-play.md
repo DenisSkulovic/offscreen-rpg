@@ -43,7 +43,7 @@ Story writing adds three services to the checkout (Redis, a Temporal dev server 
    pnpm dev:play provision-scripted
    ```
 
-   It sets the scripted limits that are missing: 1000 simulated USD per day and in total for the platform, 20 for every enabled Usage account. It never changes an existing limit and never touches live limits. Rerun it after a new account is enabled, to give that account its scripted allowance.
+   It sets the scripted limits that are missing: 1000 simulated USD per day and in total for the platform, 20 for every Usage account. It never changes an existing limit and never touches live limits. Rerun it after a new account is created, to give that account its scripted allowance.
 
 5. Start everything:
 
@@ -67,7 +67,7 @@ Story writing adds three services to the checkout (Redis, a Temporal dev server 
    pnpm dev:play provision-live <email> <usd>
    ```
 
-   It creates your Usage account if you have none, enables it if it is disabled, and sets your live allowance to the amount (and gives your scripted allowance once step 4 has run). The allowance is all that permits live spending. Without an amount it leaves the live allowance as it is; [local Admin](local-admin.md) changes it too. Rerunning it is safe.
+   It creates your Usage account if you have none and sets your live allowance to the amount (and gives your scripted allowance once step 4 has run). The allowance is all that permits live spending. Without an amount it leaves the live allowance as it is; [local Admin](local-admin.md) changes it too. Rerunning it is safe.
 
 3. Restart `pnpm dev`. Restart it again whenever you change the route or provider file.
 
@@ -96,6 +96,7 @@ To turn the panels off, remove both lines and restart. Only these files turn the
 | `pnpm dev` or `dev:play` says a service is not running healthy | Redis, Temporal or object storage is stopped | `pnpm dev:service <service> up` for the named service |
 | `prepare` refuses a port | The Worker health port collides with another port of the checkout | Choose another port |
 | Redis is refused as inconsistent | It was set up before the hint channels existed | `pnpm dev:service redis stop`, remove its container, delete `.env.redis.ports`, `.env.redis.probe`, `.env.redis.runtime` and `.offscreen-dev-runtime/redis`, then set it up again; the cache holds no data |
+| Writing is paused | Spending is frozen for the account or the platform | Unfreeze it in [local Admin](local-admin.md) |
 | A story cannot start: no allowance | The account has no allowance or has used it up in that mode, or a platform limit set earlier is full | Rerun `pnpm dev:play provision-scripted` (scripted); for live, raise the allowance with `provision-live` or in [local Admin](local-admin.md) |
 | `provision-live` refuses | No signed-up user has that email, or the amount is not USD with at most six decimals | Sign up first, or correct the amount; it changes nothing when it refuses |
 | Worker or Story Play edits have no effect | `pnpm dev` does not restart the Worker on edits | Restart `pnpm dev`; Ctrl-C lets the Worker finish its in-flight work first, a second Ctrl-C forces it |

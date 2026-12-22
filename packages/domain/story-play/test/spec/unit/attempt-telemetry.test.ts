@@ -13,7 +13,6 @@ import { getTableColumns, type Table } from 'drizzle-orm';
 import {
   scriptedDatabase,
   storedRows,
-  storedTable,
   type ExpectedStatement,
 } from '@offscreen/db/testing';
 import { story } from '@offscreen/stories/db';
@@ -116,7 +115,11 @@ function factsOf(world: World): ExpectedStatement[] {
       reservationKey: 'key',
       state: 'held',
     });
-    facts.push(storedTable('model_call', [call], [OPERATION]));
+    facts.push({
+      statement: 'from "model_call" where "model_call"."operation_id" = $1',
+      values: [OPERATION],
+      answer: storedRows([call]),
+    });
   }
   if (world.calls !== undefined) {
     facts.push({
@@ -173,10 +176,22 @@ function configOf(world: World, ended?: (report: AttemptEndReport) => unknown) {
         }),
       }),
     },
-    storedTable('story_attempt', present(rowOf(storyAttempt, attempt)), [
-      ATTEMPT,
-    ]),
-    storedTable('story', [rowOf(story, { id: STORY })], [STORY]),
+    {
+      statement: 'from "story_attempt" where "story_attempt"."id" = $1',
+      values: [ATTEMPT],
+      answer: storedRows(present(rowOf(storyAttempt, attempt))),
+    },
+    {
+      statement:
+        /^update "story_attempt" set .* where .*"story_attempt"."id" = \$/,
+      values: [ATTEMPT],
+      answer: storedRows(present(rowOf(storyAttempt, attempt))),
+    },
+    {
+      statement: 'from "story" where "story"."id" = $1',
+      values: [STORY],
+      answer: storedRows([rowOf(story, { id: STORY })]),
+    },
     {
       statement: 'from "usage_operation" where "usage_operation"."id" = $1',
       values: [OPERATION],
@@ -184,17 +199,20 @@ function configOf(world: World, ended?: (report: AttemptEndReport) => unknown) {
         operations.map((row) => ({ ...row, '"deadline" <= now()': false })),
       ),
     },
-    storedTable('model_call', [], [OPERATION]),
     {
       statement: 'select coalesce(sum(',
       values: [OPERATION],
       answer: [{ total: '0' }],
     },
-    storedTable('usage_flag', [], [OPERATION]),
-    storedTable('usage_settlement', [], [OPERATION]),
-    storedTable('usage_allocation', [], [OPERATION]),
-    storedTable('usage_operation', operations, [OPERATION]),
-    storedTable('usage_attempt', [], [OPERATION]),
+    // The operation's calls, attempts, flags, settlements and allocations: none.
+    ...[
+      'from "model_call" where "model_call"."operation_id" = $1',
+      'from "usage_attempt" where "usage_attempt"."operation_id" = $1',
+      'from "usage_attempt" inner join "usage_operation"',
+      'from "usage_flag" inner join "usage_attempt"',
+      'from "usage_settlement" inner join "usage_attempt"',
+      'from "usage_allocation" where "usage_allocation"."operation_id" = $1',
+    ].map((statement) => ({ statement, values: [OPERATION] })),
   ];
   const { db, statements } = scriptedDatabase([
     ...factsOf(world),

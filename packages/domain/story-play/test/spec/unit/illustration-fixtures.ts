@@ -7,7 +7,6 @@ import {
   scriptedDatabase,
   storedRow,
   storedRows,
-  storedTable,
   type ExpectedStatement,
   type Statement,
 } from '@offscreen/db/testing';
@@ -23,30 +22,13 @@ export const JOB = '00000000-0000-4000-8000-0000000000a1';
 export const ATTEMPT = '00000000-0000-4000-8000-0000000000b1';
 export const OPERATION = '00000000-0000-4000-8000-0000000000b2';
 export const PAID = '00000000-0000-4000-8000-0000000000b3';
+/** Not 1: a read's own limit of one row must not stand for the passage's number. */
+export const PASSAGE = 4;
+export const ROUTE = { source: 'story', provider: 'scripted', item: 'model' };
 export const NOW = new Date('2026-06-01T12:00:00.000Z');
 
 export type Tables = Record<string, readonly Record<string, unknown>[]>;
 export type Extra = readonly ExpectedStatement[];
-
-/** The tables these cases reach, and the identities their rows go by. */
-const KEYS: Readonly<Record<string, readonly string[]>> = {
-  story: [STORY],
-  story_member: [USER],
-  story_passage: [STORY],
-  story_setting: [STORY],
-  story_illustration: [STORY, ILLUSTRATION],
-  story_attempt: [ATTEMPT],
-  model_call: [OPERATION, 'call-1'],
-  model_image_job: [JOB],
-  model_image_job_disposal: [JOB],
-  usage_account: [USER, ACCOUNT],
-  usage_limit: [ACCOUNT],
-  usage_operation: [OPERATION],
-  usage_attempt: [OPERATION, PAID],
-  usage_allocation: [OPERATION],
-  usage_flag: [OPERATION, PAID],
-  usage_settlement: [OPERATION, PAID],
-};
 
 /** The story's text scope, and what Usage and an erasure issue as raw SQL. */
 const BACKGROUND: Extra = [
@@ -61,37 +43,196 @@ const BACKGROUND: Extra = [
     values: [OPERATION],
     answer: [{ total: '0' }],
   },
-].map((statement) => ({ ...statement, optional: true }));
+];
 
-/** A moved attempt is read in its new state afterwards, as Usage's own reads would. */
-const moving = (attempts: Tables[string]): ExpectedStatement => ({
-  statement: /^update "usage_attempt" set "state" .*"id" = \$\d+( returning|$)/,
-  values: [PAID],
-  optional: true,
-  answer: (statement) => {
-    for (const attempt of attempts) {
-      Object.assign(attempt, { state: statement.values[0] });
-    }
-    return statement.text.includes(' returning ')
-      ? storedRows(attempts)(statement)
-      : [];
-  },
-});
+/** A statement answered from `rows` only when it carries the values that find them. */
+const on = (
+  statement: ExpectedStatement['statement'],
+  values: readonly unknown[],
+  rows: Tables[string] = [],
+): ExpectedStatement => ({ statement, values, answer: storedRows(rows) });
+
+/** The story's own reads and writes: each names its story, member, passage or record. */
+function storyStatements(tables: Tables): Extra {
+  const illustration = 'from "story_illustration" where';
+  const ofPassage =
+    '("story_illustration"."story_id" = $1 and "story_illustration"."passage_number" = $2';
+  const illustrations = tables.story_illustration;
+  return [
+    on('from "story" where "story"."id" = $1', [STORY], tables.story),
+    on(
+      'from "story_member" where ("story_member"."story_id" = $1 and "story_member"."user_id" = $2)',
+      [STORY, USER],
+      tables.story_member,
+    ),
+    on(
+      'from "story_setting" where "story_setting"."story_id" = $1',
+      [STORY],
+      tables.story_setting,
+    ),
+    on(
+      'from "story_passage" where ("story_passage"."story_id" = $1 and "story_passage"."number" = $2)',
+      [STORY, PASSAGE],
+      tables.story_passage,
+    ),
+    on(
+      `${illustration} "story_illustration"."id" = $1`,
+      [ILLUSTRATION],
+      illustrations,
+    ),
+    on(
+      `${illustration} ${ofPassage} and "story_illustration"."state" = $3)`,
+      [STORY, PASSAGE, 'shown'],
+      illustrations,
+    ),
+    on(
+      `${illustration} ${ofPassage} and "story_illustration"."state" <> $3)`,
+      [STORY, PASSAGE, 'failed'],
+      illustrations,
+    ),
+    on(
+      `= "story_illustration"."job_id" where ${ofPassage}) order by "story_illustration"."created_at" desc`,
+      [STORY, PASSAGE],
+      illustrations,
+    ),
+    on('insert into "story_illustration"', [STORY, PASSAGE, USER]),
+    on('update "story_illustration" set', [ILLUSTRATION, 'pending']),
+    on(
+      'delete from "story_illustration" where "story_illustration"."story_id" = $1',
+      [STORY],
+      illustrations,
+    ),
+    on(
+      'from "story_attempt" where "story_attempt"."id" = $1',
+      [ATTEMPT],
+      tables.story_attempt,
+    ),
+    on(
+      'from "model_image_job" where "model_image_job"."id" = $1',
+      [JOB],
+      tables.model_image_job,
+    ),
+    on(
+      'from "model_image_job" where ("model_image_job"."id" in ($1)',
+      [JOB],
+      tables.model_image_job,
+    ),
+    on('insert into "model_image_job"', ['scripted']),
+    on('insert into "model_image_job_disposal"', [JOB]),
+  ];
+}
+
+/** Usage's reads and writes, and the calls it settles: each names its payer, operation or attempt. */
+function usageStatements(tables: Tables): Extra {
+  const route = Object.values(ROUTE);
+  const attempts = tables.usage_attempt;
+  return [
+    on(
+      'from "usage_account" where "usage_account"."user_id" = $1',
+      [USER],
+      tables.usage_account,
+    ),
+    on(
+      'from "usage_account" where "usage_account"."id" = $1',
+      [ACCOUNT],
+      tables.usage_account,
+    ),
+    on(
+      'from "usage_freeze_change" where "usage_freeze_change"."account_id" is null order by',
+      [],
+      tables.usage_freeze_change,
+    ),
+    on(
+      'from "usage_freeze_change" where "usage_freeze_change"."account_id" = $1 order by',
+      [ACCOUNT],
+      tables.usage_freeze_change,
+    ),
+    on('from "usage_limit" where', ['scripted', ACCOUNT], tables.usage_limit),
+    on(
+      'from "usage_operation" where "usage_operation"."id" = $1',
+      [OPERATION],
+      tables.usage_operation,
+    ),
+    on(
+      /^update "usage_operation" set .* where "usage_operation"."id" = \$/,
+      [OPERATION],
+      tables.usage_operation,
+    ),
+    on(
+      'from "usage_attempt" where "usage_attempt"."id" = $1',
+      [PAID],
+      attempts,
+    ),
+    on(
+      'from "usage_attempt" where "usage_attempt"."operation_id" = $1',
+      [OPERATION],
+      attempts,
+    ),
+    on(
+      'from "usage_attempt" inner join "usage_operation"',
+      [OPERATION, 'call-0', 'run-1'],
+      attempts,
+    ),
+    {
+      // A moved attempt is read in its new state afterwards.
+      ...on(
+        /^update "usage_attempt" set "state" .* where "usage_attempt"."id" = \$/,
+        [PAID],
+        attempts,
+      ),
+      answer: (statement) => {
+        for (const attempt of attempts ?? []) {
+          Object.assign(attempt, { state: statement.values[0] });
+        }
+        return storedRows(attempts ?? [])(statement);
+      },
+    },
+    on(
+      'from "usage_allocation" where "usage_allocation"."operation_id" = $1',
+      [OPERATION],
+      tables.usage_allocation,
+    ),
+    on(
+      'from "usage_allocation" where ("usage_allocation"."operation_id" = $1 and',
+      [OPERATION, ...route],
+      tables.usage_allocation,
+    ),
+    on(
+      /^update "usage_allocation" set .* where \("usage_allocation"."operation_id" = \$/,
+      [OPERATION, ...route],
+      tables.usage_allocation,
+    ),
+    on('insert into "usage_allocation"', ['scripted']),
+    on('from "usage_flag" where ("usage_flag"."attempt_id" = $1', [PAID]),
+    on('from "usage_flag" inner join "usage_attempt"', [OPERATION]),
+    on(/^update "usage_flag" set .*"usage_flag"."attempt_id" = \$/, [PAID]),
+    on('from "usage_settlement" inner join "usage_attempt"', [OPERATION]),
+    on('insert into "usage_settlement"', [PAID]),
+    on(
+      'from "model_call" where "model_call"."operation_id" = $1',
+      [OPERATION],
+      tables.model_call,
+    ),
+    on(/^update "model_call" set .* where \("model_call"."id" = \$/, [
+      'call-1',
+    ]),
+  ];
+}
 
 /**
  * A scripted database over the given table rows; a table not given is empty. `extra` answers
- * before the tables. What a case reaches differs, so the shared tables are optional; a statement
- * on any other table, or one that names none of a table's rows, is refused.
+ * first. What a case reaches differs, so these statements are optional; one that lost the
+ * identity that finds its rows, or is not here, is refused.
  */
 export function serverOf(tables: Tables, extra: Extra = []) {
+  const shared = [
+    ...BACKGROUND,
+    ...storyStatements(tables),
+    ...usageStatements(tables),
+  ];
   return scriptedDatabase([
     ...extra,
-    ...BACKGROUND,
-    moving(tables.usage_attempt ?? []),
-    ...Object.entries(KEYS).map(([name, keys]) => ({
-      ...storedTable(name, tables[name] ?? [], keys),
-      optional: true,
-    })),
+    ...shared.map((statement) => ({ ...statement, optional: true })),
   ]);
 }
 
@@ -112,6 +253,8 @@ export const rowOf = (table: Table, values: Values): Values =>
 export const operationRow = (values: Values): Values => ({
   ...rowOf(usageOperation, values),
   '"deadline" <= now()': false,
+  // A repeated opening compares the deadline it is given.
+  '"deadline" = $1::timestamptz': true,
 });
 
 export const storyRow = () => rowOf(story, { id: STORY });
@@ -133,7 +276,7 @@ export const writes = (
 
 export const TEXT = '00000000-0000-4000-8000-000000000005';
 
-/** The rows of a story whose first passage is `text` (or whose text is erased), and a play-capable member. */
+/** The rows of a story whose passage is `text` (or whose text is erased), and a play-capable member. */
 export async function passageOf(
   text: string,
   options: { erased?: boolean | undefined } = {},
@@ -150,7 +293,7 @@ export async function passageOf(
   };
   return {
     tables: {
-      story_passage: [{ number: 1, text_id: TEXT }],
+      story_passage: [{ number: PASSAGE, text_id: TEXT }],
       story_member: [memberRow(true)],
     },
     extra: [

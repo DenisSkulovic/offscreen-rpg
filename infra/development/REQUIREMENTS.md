@@ -42,8 +42,10 @@ Let a developer run the whole system from one checkout: the API, Web and Worker 
 
 **Live accounts and recovery.** Local operator commands, using the migrator login.
 
-- **DEV-18** `pnpm dev:play provision-live <email> [usd]` creates the signed-up user's Usage account when it is absent and enables it when it is disabled. Given an amount in USD with at most six decimals, it sets the account's live lifetime allowance to that amount, replacing any earlier one; without one it leaves the live allowance as it is. It sets no platform limit, and no other command or approval is needed before the allowance can be spent.
+- **DEV-18** `pnpm dev:play provision-live <email> [usd]` creates the signed-up user's Usage account when it is absent; it never unfreezes spending. Given an amount in USD with at most six decimals, it sets the account's live lifetime allowance to that amount, replacing any earlier one; without one it leaves the live allowance as it is. It sets no platform limit, and no other command or approval is needed before the allowance can be spent.
 - **DEV-19** `pnpm dev:play reconcile-held-openrouter-generation --generation-id <id>` shows what it would record and changes nothing; with `--confirm` it records it, asking no further question.
+- **DEV-20** `pnpm dev:admin setup <email>` run again for the same user applies the Admin grant file to the existing Admin login before checking it, so a new right needs no manual repair. When applying it fails, the message says that, and that the login's rights are as they were. The API's refusal of a login with other rights names that command.
+- **DEV-21** `pnpm dev:play provision-scripted` gives every account its scripted allowance where it has none.
 
 **Scripted writer.** The provider-free model transport of scripted stories ([SP-120](../../packages/domain/story-play/REQUIREMENTS.md#execution-modes)).
 

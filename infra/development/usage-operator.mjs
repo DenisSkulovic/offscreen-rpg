@@ -95,7 +95,7 @@ async function readPlatformLimits(usage, db, mode) {
 }
 
 /**
- * `provision-scripted`: the scripted platform limits and, for every enabled account, its
+ * `provision-scripted`: the scripted platform limits and, for every account, its
  * scripted allowance, where absent. Live is never touched. Returns how many limits it set.
  */
 export function provisionScripted(usage, db) {
@@ -112,7 +112,7 @@ export function provisionScripted(usage, db) {
         set += 1;
     }
     const { rows } = await tx.execute(
-      'select id::text as id from usage_account where enabled order by id',
+      'select id::text as id from usage_account order by id',
     );
     for (const { id } of rows) {
       const limit = scriptedAccountLimit(id);
@@ -123,16 +123,12 @@ export function provisionScripted(usage, db) {
   });
 }
 
-/** For the end-to-end stack: a fresh user's enabled account with its scripted allowance. */
+/** For the end-to-end stack: a fresh user's account with its scripted allowance. */
 export function fundScriptedAccount(usage, db, userId) {
   return inTransaction(usage, db, async (tx, fin) => {
     const account = await usage.createAccount(tx, fin, userId);
     if (account.status !== 'account')
       throw new Error(`Usage createAccount: ${account.reason}`);
-    await usage.setAccountEnabled(tx, fin, {
-      accountId: account.accountId,
-      enabled: true,
-    });
     const limit = scriptedAccountLimit(account.accountId);
     await setLimitIfAbsent(usage, tx, fin, limit, SCRIPTED_ACTOR);
     return account.accountId;
@@ -149,9 +145,9 @@ export function parseUsd(text) {
 }
 
 /**
- * `provision-live`: the user's account, created when there is none and enabled when it is
- * disabled (nothing but the old creation default disables one). A given amount becomes its
+ * `provision-live`: the user's account, created when there is none. A given amount becomes its
  * live lifetime allowance. Its scripted allowance follows once scripted play is provisioned.
+ * It never unfreezes spending.
  */
 export async function provisionLive(usage, db, userId, amountMicrousd) {
   const before = await usage.readAccountUsage(db, { userId, mode: 'live' });
@@ -170,9 +166,6 @@ export async function provisionLive(usage, db, userId, amountMicrousd) {
     if (account.status !== 'account')
       throw new Error(`Usage createAccount: ${account.reason}`);
     const { accountId } = account;
-    if (!account.enabled) {
-      await usage.setAccountEnabled(tx, fin, { accountId, enabled: true });
-    }
     let limitsSet = 0;
     if (amountMicrousd !== undefined) {
       const result = await usage.setLimit(tx, fin, {

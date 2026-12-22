@@ -73,7 +73,7 @@ export type ModelCallResult =
   | {
       readonly kind: 'failed';
       readonly reason:
-        'work_limit' | 'deadline' | 'model_failure' | 'cancelled';
+        'work_limit' | 'deadline' | 'model_failure' | 'cancelled' | 'paused';
       /** The proposals of a settled call whose result was not used because it was cancelled. */
       readonly unusedCalls?: readonly UnusedCall[];
     }

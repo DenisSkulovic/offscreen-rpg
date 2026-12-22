@@ -6,7 +6,6 @@ import {
   scriptedDatabase,
   storedRow,
   storedRows,
-  storedTable,
   type ExpectedStatement,
   type Statement,
 } from '@offscreen/db/testing';
@@ -30,75 +29,178 @@ export const SUBJECT = '00000000-0000-4000-8000-000000000001';
 export const JOB = '00000000-0000-4000-8000-000000000002';
 export const OPERATION = '00000000-0000-4000-8000-000000000003';
 export const ATTEMPT = '00000000-0000-4000-8000-000000000004';
+export const PAYER = '00000000-0000-4000-8000-000000000009';
 export const NOW = new Date('2026-06-01T12:00:00.000Z');
 
 export type Tables = Record<string, readonly Record<string, unknown>[]>;
-/** The tables a job reaches through Usage and its own, and the identities their rows go by. */
-const KEYS: Readonly<Record<string, readonly string[]>> = {
-  usage_operation: [OPERATION],
-  usage_attempt: [OPERATION, ATTEMPT],
-  usage_allocation: [OPERATION],
-  usage_flag: [OPERATION, ATTEMPT],
-  usage_settlement: [OPERATION, ATTEMPT],
-  model_image_job: [JOB],
-  model_image_job_disposal: [JOB],
-};
+/** A statement answered from `rows` only when it carries the values that find them. */
+const on = (
+  statement: ExpectedStatement['statement'],
+  values: readonly unknown[],
+  rows: Tables[string] = [],
+): ExpectedStatement => ({ statement, values, answer: storedRows(rows) });
 
-/** Usage's lock and sums, and the check that no other attempt has the provider's identity. */
-const USAGE: readonly ExpectedStatement[] = [
-  { statement: 'lock_timeout', answer: [{ previous: '0' }] },
-  { statement: 'pg_advisory_xact_lock' },
-  {
-    statement: 'select coalesce(sum(',
-    values: [OPERATION],
-    answer: [{ total: '0' }],
-  },
-  {
-    statement:
-      'from "usage_attempt" where ("usage_attempt"."provider" = $1 and',
-    values: ['scripted'],
-  },
-].map((statement) => ({ ...statement, optional: true }));
-
-/** A moved attempt is read in its new state afterwards, as Usage's own reads would. */
-const moving = (attempts: Tables[string]): ExpectedStatement => {
-  const attempt = storedTable(
-    'usage_attempt',
-    attempts,
-    KEYS.usage_attempt ?? [],
-  );
-  return {
-    ...attempt,
-    statement: 'update "usage_attempt" set "state"',
-    optional: true,
-    answer: (statement) => {
-      for (const row of attempts) {
-        Object.assign(row, { state: statement.values[0] });
-      }
-      return typeof attempt.answer === 'function'
-        ? attempt.answer(statement)
-        : [];
+/** Usage's reads and writes for one job: each names its operation, attempt, route or payer. */
+function usageStatements(tables: Tables): ExpectedStatement[] {
+  const attempts = tables.usage_attempt;
+  const route = ['image', 'scripted', 'fal-ai/scripted-image'];
+  return [
+    { statement: 'lock_timeout', answer: [{ previous: '0' }] },
+    { statement: 'pg_advisory_xact_lock' },
+    {
+      statement: 'select coalesce(sum(',
+      values: [OPERATION],
+      answer: [{ total: '0' }],
     },
-  };
-};
+    on(
+      'from "usage_operation" where "usage_operation"."id" = $1',
+      [OPERATION],
+      tables.usage_operation,
+    ),
+    on(
+      /^update "usage_operation" set .* where "usage_operation"."id" = \$/,
+      [OPERATION],
+      tables.usage_operation,
+    ),
+    // No other attempt has the provider's identity.
+    on('from "usage_attempt" where ("usage_attempt"."provider" = $1 and', [
+      'scripted',
+      ATTEMPT,
+    ]),
+    on(
+      'from "usage_attempt" where "usage_attempt"."id" = $1',
+      [ATTEMPT],
+      attempts,
+    ),
+    on(
+      'from "usage_attempt" where "usage_attempt"."operation_id" = $1',
+      [OPERATION],
+      attempts,
+    ),
+    on(
+      'from "usage_attempt" where ("usage_attempt"."operation_id" = $1 and "usage_attempt"."attempt_key" = $2)',
+      [OPERATION, `image-job:${JOB}`],
+      attempts,
+    ),
+    on('insert into "usage_attempt"', [OPERATION], attempts),
+    {
+      // A moved attempt is read in its new state afterwards.
+      statement:
+        /^update "usage_attempt" set .* where "usage_attempt"."id" = \$/,
+      values: [ATTEMPT],
+      answer: (statement) => {
+        if (statement.text.startsWith('update "usage_attempt" set "state"')) {
+          for (const attempt of attempts ?? []) {
+            Object.assign(attempt, { state: statement.values[0] });
+          }
+        }
+        return storedRows(attempts ?? [])(statement);
+      },
+    },
+    {
+      // Closing releases what is only reserved, and nothing else.
+      statement:
+        /^update "usage_attempt" set .* where \("usage_attempt"."operation_id" = \$\d+ and "usage_attempt"."state" = \$/,
+      values: [OPERATION, 'reserved'],
+      answer: (statement) =>
+        storedRows(
+          (attempts ?? []).filter((attempt) => attempt.state === 'reserved'),
+        )(statement),
+    },
+    on(
+      'from "usage_allocation" where "usage_allocation"."operation_id" = $1',
+      [OPERATION],
+      tables.usage_allocation,
+    ),
+    on(
+      'from "usage_allocation" where ("usage_allocation"."operation_id" = $1 and',
+      [OPERATION, ...route],
+      tables.usage_allocation,
+    ),
+    on(
+      /^update "usage_allocation" set .* where \("usage_allocation"."operation_id" = \$/,
+      [OPERATION, ...route],
+      tables.usage_allocation,
+    ),
+    on(
+      'from "usage_flag" where ("usage_flag"."attempt_id" = $1',
+      [ATTEMPT],
+      tables.usage_flag,
+    ),
+    on(
+      'from "usage_flag" inner join "usage_attempt"',
+      [OPERATION],
+      tables.usage_flag,
+    ),
+    on('insert into "usage_flag"', [ATTEMPT]),
+    on(/^update "usage_flag" set .*"usage_flag"."attempt_id" = \$/, [ATTEMPT]),
+    on('from "usage_settlement" inner join "usage_attempt"', [OPERATION]),
+    on('from "usage_settlement" where "usage_settlement"."attempt_id" = $1', [
+      ATTEMPT,
+    ]),
+    on('insert into "usage_settlement"', [ATTEMPT]),
+    on(
+      'from "usage_account" where "usage_account"."id" = $1',
+      [PAYER],
+      tables.usage_account,
+    ),
+    on(
+      'from "usage_freeze_change" where "usage_freeze_change"."account_id" is null order by',
+      [],
+    ),
+    on(
+      'from "usage_freeze_change" where "usage_freeze_change"."account_id" = $1 order by',
+      [PAYER],
+      tables.usage_freeze_change,
+    ),
+  ];
+}
+
+/** The job's own reads and writes: each names the job, and a move also the state it leaves. */
+function jobStatements(tables: Tables): ExpectedStatement[] {
+  const jobs = tables.model_image_job;
+  const disposal = 'where "model_image_job_disposal"."id" = $';
+  return [
+    on('from "model_image_job" where "model_image_job"."id" = $1', [JOB], jobs),
+    on('insert into "model_image_job"', [OPERATION]),
+    on(
+      /^update "model_image_job" set .*"model_image_job"."state" = \$/,
+      [JOB, 'pending'],
+      jobs,
+    ),
+    on(/^update "model_image_job" set "request_id" .*"request_id" is null/, [
+      JOB,
+    ]),
+    on('insert into "model_image_job_disposal"', ['scripted']),
+    on(
+      `update "model_image_job_disposal" set "attempted_at" = clock_timestamp() ${disposal}1`,
+      [JOB],
+      tables.model_image_job_disposal,
+    ),
+    on(
+      `update "model_image_job_disposal" set "attempted_at" = $1 ${disposal}2`,
+      [JOB],
+    ),
+    on(
+      'delete from "model_image_job_disposal" where ("model_image_job_disposal"."id" = $1 and',
+      [JOB],
+    ),
+  ];
+}
 
 /**
  * A scripted database over the given table rows; a table not given is empty. `extra` answers
- * before the tables. What a job reaches differs by case, so the shared tables are optional; a
- * statement on any other table, or one that names none of a table's rows, is refused.
+ * first. What a job reaches differs by case, so these statements are optional; one that lost the
+ * identity that finds its rows, or is not here, is refused.
  */
 export function serverOf(
   tables: Tables,
   extra: readonly ExpectedStatement[] = [],
 ) {
+  const shared = [...usageStatements(tables), ...jobStatements(tables)];
   return scriptedDatabase([
     ...extra,
-    ...USAGE,
-    moving(tables.usage_attempt ?? []),
-    ...Object.entries(KEYS).map(([name, keys]) => ({
-      ...storedTable(name, tables[name] ?? [], keys),
-      optional: true,
-    })),
+    ...shared.map((statement) => ({ ...statement, optional: true })),
   ]);
 }
 

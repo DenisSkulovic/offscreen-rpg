@@ -9,6 +9,7 @@ import { illustrationHooks } from '../../../src/illustrations/hooks.js';
 import {
   ILLUSTRATION,
   NOW,
+  PASSAGE,
   STORY,
   USER,
   erasedScope,
@@ -24,7 +25,7 @@ const record = () => ({
     rowOf(storyIllustration, {
       id: ILLUSTRATION,
       story_id: STORY,
-      passage_number: 1,
+      passage_number: PASSAGE,
       actor_id: USER,
     }),
   ],

@@ -6,13 +6,17 @@ import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import type { AdminAccounts } from '@offscreen/admin/schemas';
 import { Input, Label } from '@offscreen/design-system';
+import { PlatformFreeze } from '../components/platform-freeze';
 import { Loading, ReadFailure } from '../components/read-states';
+import { UsageAccounts } from '../components/usage-accounts';
 import { accountListOptions, isNotAvailable } from '../queries';
 
 export interface AccountListScreenProps {
   ownerTag: string;
-  /** The signed-in user, for the "My account" shortcut. */
+  /** The signed-in user, for the "My account" shortcut and the list's own mark. */
   userId: string;
+  /** The operator holds the platform freeze grant; the server checks it. */
+  canFreezePlatform: boolean;
 }
 
 const detailHref = (userId: string) => `/control/${encodeURIComponent(userId)}`;
@@ -31,16 +35,19 @@ function showFilter(filter: string) {
   window.history.replaceState(null, '', url);
 }
 
-/** The accounts this operator was explicitly granted. There is no wider search. */
+/** The accounts this operator was explicitly granted by name, and Usage's account records. */
 export function AccountListScreen({
   ownerTag,
   userId,
+  canFreezePlatform,
 }: AccountListScreenProps) {
   const list = useQuery(accountListOptions(ownerTag));
   return (
     <main className="mx-auto w-full max-w-4xl space-y-4 p-4">
       <h1 className="text-xl font-semibold">Accounts</h1>
       <AccountList list={list} userId={userId} />
+      {canFreezePlatform && <PlatformFreeze ownerTag={ownerTag} />}
+      <UsageAccounts ownerTag={ownerTag} userId={userId} />
     </main>
   );
 }

@@ -33,7 +33,9 @@ export type AdminRefusalCode =
   | 'outcome_unknown'
   | 'allowance_revision_mismatch'
   | 'allowance_command_conflict'
-  | 'allowance_unavailable';
+  | 'allowance_unavailable'
+  | 'freeze_revision_mismatch'
+  | 'freeze_command_conflict';
 
 export type AdminRefusal = Readonly<{ ok: false; code: AdminRefusalCode }>;
 export type AdminResult<T> = Readonly<{ ok: true; value: T }> | AdminRefusal;
@@ -48,10 +50,15 @@ export const refused = (code: AdminRefusalCode): AdminRefusal => ({
 });
 
 /** One permission: an action on one user, or `control.enter` on nobody. */
-type Permission = Readonly<{
+export type Permission = Readonly<{
   action: AdminAction;
   resourceUserId: string | null;
 }>;
+
+const EVERY_ACCOUNT_ACTIONS: readonly AdminAction[] = [
+  'account.usage.read',
+  'account.allowance.set',
+];
 
 export const ENTER_CONTROL: Permission = {
   action: 'control.enter',
@@ -83,6 +90,15 @@ async function sessionRefusal(
   return 'unavailable';
 }
 
+/** A local grant with no target covers every account for the every-account actions. */
+const covers = (
+  grant: AdminGrant,
+  { action, resourceUserId }: Permission,
+): boolean =>
+  grant.action === action &&
+  (grant.resourceUserId === resourceUserId ||
+    (grant.resourceUserId === null && EVERY_ACCOUNT_ACTIONS.includes(action)));
+
 /**
  * The trusted grants of one environment, copied and frozen. Throws on a malformed
  * list. A grant stops working at the instant it expires.
@@ -108,11 +124,8 @@ export function createAccessRules(
         grant.actorUserId === actorId && time < Date.parse(grant.expiresAt),
     );
   };
-  const findGrant = (actorId: string, { action, resourceUserId }: Permission) =>
-    unexpiredGrantsOf(actorId).find(
-      (grant) =>
-        grant.action === action && grant.resourceUserId === resourceUserId,
-    );
+  const findGrant = (actorId: string, permission: Permission) =>
+    unexpiredGrantsOf(actorId).find((grant) => covers(grant, permission));
 
   return {
     findGrant,
@@ -165,7 +178,7 @@ export type AdminDependencies = Readonly<{
   now: () => Date;
 }>;
 
-type TargetedAction = Exclude<AdminAction, 'control.enter'>;
+type GrantedAction = Exclude<AdminAction, 'control.enter'>;
 
 /**
  * A staff member asked about a user they may not touch, or who does not exist.
@@ -174,7 +187,7 @@ type TargetedAction = Exclude<AdminAction, 'control.enter'>;
 export async function refuseTarget(
   { db, environment }: AdminDependencies,
   caller: AdminCaller,
-  action: TargetedAction,
+  action: GrantedAction,
   shell: AdminGrant,
 ): Promise<AdminRefusal> {
   await writeAccessAudit(db, environment, [
@@ -191,11 +204,30 @@ export async function refuseTarget(
   return refused('not_available');
 }
 
+/**
+ * The control shell and one grant with no target. The refusal is not audited: no user was
+ * named, so there is nothing to conceal.
+ */
+export function checkUntargeted(
+  { access }: AdminDependencies,
+  caller: AdminCaller,
+  action: GrantedAction,
+) {
+  if (!access.findGrant(caller.actorId, ENTER_CONTROL)) {
+    return refused('forbidden');
+  }
+  const permission: Permission = { action, resourceUserId: null };
+  const grant = access.findGrant(caller.actorId, permission);
+  return grant
+    ? { ok: true as const, grant, permission }
+    : refused('not_available');
+}
+
 /** The grants for one action on one user. Nothing about the user is read yet. */
 export async function checkTarget(
   dependencies: AdminDependencies,
   caller: AdminCaller,
-  action: TargetedAction,
+  action: GrantedAction,
   targetUserId: string,
 ) {
   const { access } = dependencies;

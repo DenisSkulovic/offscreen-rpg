@@ -1,0 +1,2 @@
+ALTER TABLE "story_attempt" DROP CONSTRAINT "story_attempt_failure_reason_value_check";--> statement-breakpoint
+ALTER TABLE "story_attempt" ADD CONSTRAINT "story_attempt_failure_reason_value_check" CHECK (failure_reason is null or failure_reason in ('work_limit', 'deadline', 'invalid_proposal', 'model_failure', 'cancelled', 'paused'));

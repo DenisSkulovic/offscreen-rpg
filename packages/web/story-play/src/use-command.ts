@@ -120,6 +120,7 @@ const PRE_ADMISSION_STATUS: ReadonlyMap<string, number> = new Map([
   ['not_retryable', 409],
   ['not_offered', 422],
   ['writing_unavailable', 503],
+  ['writing_paused', 503],
 ]);
 
 const isDefinitive = (error: unknown): error is ApiError =>
@@ -130,6 +131,7 @@ export type NoticeCode =
   | 'maximumChanged'
   | 'allowanceUsedUp'
   | 'writerUnavailable'
+  | 'writingPaused'
   | 'movedOn'
   | 'refused'
   | 'storageUnavailable'
@@ -145,6 +147,7 @@ const NOTICE_OF_CODE: Record<string, NoticeCode> = {
   maximum_changed: 'maximumChanged',
   allowance_used_up: 'allowanceUsedUp',
   writing_unavailable: 'writerUnavailable',
+  writing_paused: 'writingPaused',
   already_chosen: 'movedOn',
   out_of_date: 'movedOn',
   not_retryable: 'movedOn',

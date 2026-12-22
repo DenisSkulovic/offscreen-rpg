@@ -16,6 +16,7 @@ import {
   JOB,
   NOW,
   OPERATION,
+  PASSAGE,
   STORY,
   USER,
   erasedScope,
@@ -30,14 +31,11 @@ import {
   type Tables,
 } from './illustration-fixtures.js';
 
-const account = (enabled: boolean) =>
-  rowOf(usageAccount, { id: ACCOUNT, user_id: USER, enabled });
-
 const base = (): Tables => ({
-  usage_account: [account(true)],
+  usage_account: [rowOf(usageAccount, { id: ACCOUNT, user_id: USER })],
   story: [storyRow()],
   story_member: [memberRow(true)],
-  story_passage: [{ number: 1 }],
+  story_passage: [{ number: PASSAGE }],
   story_setting: [settingRow()],
   story_illustration: [],
 });
@@ -50,7 +48,7 @@ async function requestOver(
     start?: () => Promise<void>;
     notify?: () => Promise<void>;
   } = {},
-  input: unknown = { storyId: STORY, passage: 1, maximum: QUOTE },
+  input: unknown = { storyId: STORY, passage: PASSAGE, maximum: QUOTE },
 ) {
   const { db, statements } = serverOf(
     change(base()),
@@ -80,9 +78,9 @@ const nothingOpened = (statements: Parameters<typeof writes>[0]) => {
 it('SP-208: an input that is not a story, a passage and a maximum is invalid_input and touches nothing', async () => {
   for (const input of [
     {},
-    { storyId: 'x', passage: 1, maximum: QUOTE },
+    { storyId: 'x', passage: PASSAGE, maximum: QUOTE },
     { storyId: STORY, passage: 0, maximum: QUOTE },
-    { storyId: STORY, passage: 1, maximum: QUOTE, extra: true },
+    { storyId: STORY, passage: PASSAGE, maximum: QUOTE, extra: true },
   ]) {
     const { result, statements } = await requestOver(undefined, {}, input);
     assert.deepEqual(result, { refused: 'invalid_input' });
@@ -90,15 +88,13 @@ it('SP-208: an input that is not a story, a passage and a maximum is invalid_inp
   }
 });
 
-it('SP-208, SP-36: a payer Usage does not know or has disabled is writing_unavailable and opens nothing', async () => {
-  for (const accounts of [[], [account(false)]]) {
-    const { result, statements } = await requestOver((t) => ({
-      ...t,
-      usage_account: accounts,
-    }));
-    assert.deepEqual(result, { refused: 'writing_unavailable' });
-    nothingOpened(statements);
-  }
+it('SP-208, SP-36: a payer Usage does not know is writing_unavailable and opens nothing', async () => {
+  const { result, statements } = await requestOver((t) => ({
+    ...t,
+    usage_account: [],
+  }));
+  assert.deepEqual(result, { refused: 'writing_unavailable' });
+  nothingOpened(statements);
 });
 
 it('SP-208, SP-99: a missing story, a member who cannot play, an erased story and an unpublished passage all answer not_found', async () => {
@@ -129,7 +125,7 @@ it('SP-210: a passage that already has a live illustration is answered with it, 
       rowOf(storyIllustration, {
         id: ILLUSTRATION,
         story_id: STORY,
-        passage_number: 1,
+        passage_number: PASSAGE,
         job_id: JOB,
         state: 'pending',
       }),
@@ -151,7 +147,7 @@ it('SP-211: a mode without a generator offers no illustration: writing_unavailab
 it('SP-209: a maximum other than the current quote is refused with the quote, and nothing is opened', async () => {
   const { result, statements } = await requestOver(undefined, undefined, {
     storyId: STORY,
-    passage: 1,
+    passage: PASSAGE,
     maximum: '39999',
   });
   assert.deepEqual(result, { refused: 'maximum_changed', maximum: QUOTE });
@@ -227,9 +223,7 @@ async function admitted(
 ) {
   const tables: Tables = {
     ...base(),
-    usage_account: [
-      rowOf(usageAccount, { id: ACCOUNT, user_id: USER, enabled: true }),
-    ],
+    usage_account: [rowOf(usageAccount, { id: ACCOUNT, user_id: USER })],
     usage_limit: options.limits ?? [
       limit('l1', ACCOUNT, 'lifetime'),
       limit('l2', null, 'lifetime'),
@@ -254,7 +248,7 @@ async function admitted(
     { userId: USER },
     {
       storyId: STORY,
-      passage: 1,
+      passage: PASSAGE,
       maximum: QUOTE,
     },
   );
@@ -325,4 +319,35 @@ it('SP-210, SP-212: the illustration table allows one live record per passage an
     config.checks.map((c) => c.name),
     ['story_illustration_state_check'],
   );
+});
+
+it('SP-36: any other answer of Usage to an illustration is a defect, never a refusal', async () => {
+  const opened: Extra = [
+    {
+      statement: 'from "usage_operation" where "usage_operation"."task_key" =',
+      answer: storedRows([operationRow({ id: OPERATION })]),
+    },
+  ];
+  const reads = usageReads.map((read) => ({ ...read, optional: true }));
+  // An account Usage cannot take for one, and an operation already open for this task.
+  for (const [accountId, extra] of [
+    ['', reads],
+    [ACCOUNT, [...opened, ...reads]],
+  ] as const) {
+    const { db } = serverOf(
+      {
+        ...base(),
+        usage_account: [rowOf(usageAccount, { id: accountId, user_id: USER })],
+      },
+      extra,
+    );
+    await assert.rejects(
+      requestIllustration(
+        configOver(db).config,
+        { userId: USER },
+        { storyId: STORY, passage: PASSAGE, maximum: QUOTE },
+      ),
+      /^Error: (Usage refused|unexpected operation)/,
+    );
+  }
 });

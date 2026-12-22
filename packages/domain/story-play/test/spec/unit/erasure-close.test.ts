@@ -12,6 +12,7 @@ import {
   ATTEMPT,
   OPERATION,
   PAID,
+  ROUTE,
   STORY,
   operationRow,
   rowOf,
@@ -23,7 +24,6 @@ import {
 } from './illustration-fixtures.js';
 
 const EXECUTION = 'run-1';
-const route = { source: 'story', provider: 'scripted', item: 'model' };
 
 function tablesOf(
   execution: string | null,
@@ -53,7 +53,7 @@ function tablesOf(
       rowOf(usageAttempt, {
         id: PAID,
         operation_id: OPERATION,
-        ...route,
+        ...ROUTE,
         state: 'authorized',
         amount_microusd: '24000',
       }),
@@ -61,7 +61,7 @@ function tablesOf(
     usage_allocation: [
       rowOf(usageAllocation, {
         operation_id: OPERATION,
-        ...route,
+        ...ROUTE,
         cap_microusd: '200000',
         settled_microusd: '0',
         reserved_microusd: '24000',

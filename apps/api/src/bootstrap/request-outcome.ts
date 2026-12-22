@@ -27,6 +27,8 @@ const ROUTES: Readonly<Record<string, ReadonlySet<string>>> = {
     '/api/admin/accounts',
     '/api/admin/accounts/:userId',
     '/api/admin/accounts/:userId/usage',
+    '/api/admin/usage-accounts',
+    '/api/admin/freeze',
     '/api/billing',
     '/api/collections',
     '/api/collections/:collectionId/editions/:edition/documents',
@@ -59,7 +61,11 @@ const ROUTES: Readonly<Record<string, ReadonlySet<string>>> = {
     '/api/stories/:storyId/passages/:number/choice',
     '/api/stories/:storyId/attempts/:attemptId/retry',
   ]),
-  PUT: new Set(['/api/admin/accounts/:userId/usage/allowance/:commandId']),
+  PUT: new Set([
+    '/api/admin/accounts/:userId/usage/allowance/:commandId',
+    '/api/admin/accounts/:userId/usage/freeze/:commandId',
+    '/api/admin/freeze/:commandId',
+  ]),
 };
 
 /** Whether telemetry may name this route for this method. */

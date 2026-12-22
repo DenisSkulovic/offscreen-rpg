@@ -1,0 +1,66 @@
+// Specification: erasing a story closes the attempts it ends (SP-131).
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
+import { eraseStory } from '../../../src/progress/erase-story.js';
+import { configOver } from './illustration-config.js';
+import {
+  ATTEMPT,
+  OPERATION,
+  STORY,
+  serverOf,
+  storyRow,
+  type Extra,
+} from './illustration-fixtures.js';
+
+const ended = {
+  id: ATTEMPT,
+  operation_id: OPERATION,
+  execution_ref: 'workflow/run',
+};
+
+async function eraseOver(extra: Extra) {
+  const { db, statements } = serverOf({ story: [storyRow()] }, [
+    ...extra,
+    {
+      statement: "update story_attempt set state = 'failed'",
+      values: [STORY],
+      answer: [ended],
+    },
+  ]);
+  const notified: string[] = [];
+  const { config } = configOver(db, {
+    notify: (id) => {
+      notified.push(id);
+      return Promise.resolve();
+    },
+  });
+  const failure: unknown = await eraseStory(config, STORY).then(
+    () => undefined,
+    (error: unknown) => error,
+  );
+  return { statements, notified, failure };
+}
+
+it('SP-131: erasure settles the calls an ended attempt left open', async () => {
+  const { statements, notified } = await eraseOver([]);
+  assert.ok(
+    statements.some(
+      (s) =>
+        s.text.includes('from "model_call"') &&
+        s.values.includes(ended.operation_id),
+    ),
+  );
+  assert.deepEqual(notified, [STORY]);
+});
+
+it('SP-131: an attempt that cannot be closed refuses the erasure and announces nothing', async () => {
+  const { notified, failure } = await eraseOver([
+    {
+      statement: 'from "model_call"',
+      values: [OPERATION],
+      answer: new Error('the calls are unreadable'),
+    },
+  ]);
+  assert.ok(failure instanceof Error);
+  assert.deepEqual(notified, []);
+});

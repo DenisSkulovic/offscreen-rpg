@@ -12,7 +12,7 @@ export {
   SETTLEMENT_KINDS,
   WINDOWS,
 } from './columns.js';
-export { usageAccount } from './accounts.js';
+export { usageAccount, usageFreezeChange } from './accounts.js';
 export {
   usageAttempt,
   usageAllocation,

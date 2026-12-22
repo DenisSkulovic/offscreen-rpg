@@ -19,8 +19,6 @@ import { formatUsd } from '../money';
 import { readSpendingPage } from '../queries';
 import { LocalTime } from './local-time';
 
-export type ReadableAccountUsage = Extract<AccountUsage, { status: 'account' }>;
-
 export const MODE_NAME = { scripted: 'Scripted', live: 'Live' } as const;
 
 /** What an amount in each mode means. Scripted play costs no supplier money. */
@@ -246,11 +244,6 @@ export function UsageView({
     <div key={usage.observedAt} className="space-y-4">
       {observed}
       <p className="break-all">Usage account {usage.accountId}</p>
-      <p>
-        {usage.enabled
-          ? 'The account is enabled. This does not mean spending can start.'
-          : 'The account is disabled. Setting a limit does not enable it.'}
-      </p>
       {(['scripted', 'live'] as const).map((mode) => (
         <ModeFigures
           key={mode}

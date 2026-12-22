@@ -215,6 +215,18 @@ describe('Beginning a story', () => {
     expect(begin()).toBeEnabled();
   });
 
+  it('STW-14 names writing that is paused', async () => {
+    server.use(
+      http.post('*/api/stories', () => refusal(503, 'writing_paused')),
+    );
+    const user = await typed('My prompt');
+    await user.click(begin());
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Writing is paused for now.',
+    );
+    expect(stored()).toBeNull();
+  });
+
   it('STW-21 a code on another status is not a refusal made before admission', () => {
     expect(isPreAdmissionRefusal(new ApiError(402, 'allowance_used_up'))).toBe(
       true,

@@ -13,6 +13,9 @@ const WORK_LIMIT = new Set(['attempts_exhausted', 'envelope_exceeded']);
 
 /** How a final refusal ends the call (MEX-5). */
 export const workLimit = (reason: string) => {
+  if (reason === 'frozen') {
+    return { kind: 'failed', reason: 'paused' } as const;
+  }
   const other = reason === 'operation_expired' ? 'deadline' : 'model_failure';
   return {
     kind: 'failed',

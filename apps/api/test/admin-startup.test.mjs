@@ -131,6 +131,11 @@ test('API-67 an ordinary login that is not as expected stops startup before the 
   assert.deepEqual(pool.configs, []);
 });
 
+test('DEV-20 a login with other rights is refused naming the command that applies them', async () => {
+  const pool = await open({ rights: RIGHTS.slice(1) });
+  assert.match(pool.error.message, /pnpm dev:admin setup <email>/);
+});
+
 test('API-67 a login that can do less or more than the grant file is refused and closed', async () => {
   const extra = 'column public.usage_admin_action.incident_id INSERT';
   for (const [name, rights] of Object.entries({
