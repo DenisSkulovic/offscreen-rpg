@@ -17,6 +17,8 @@ export const MISNAMED = [
   'infra/environments/release/web-e1-artifact-qualification.test.mjs',
 ];
 
+const ALONE = 'infra/platform/observability/';
+
 /** Test files the root commands run themselves, by kind. */
 export const ROOT_FILES = {
   'test:unit': ['{infra,scripts,work/test,.cursor}/**/*.test.mjs'],
@@ -42,7 +44,8 @@ function run(command, args, cwd = '.') {
     env: { ...process.env, TURBO_PRINT_VERSION_DISABLED: '1' },
   });
   if (error) console.error(`run-tests: ${error.message}`);
-  if (status !== 0) process.exit(status ?? 1);
+  // The rest still runs, so one report shows every failure.
+  if (status !== 0) process.exitCode = 1;
 }
 
 const turbo = (...args) =>
@@ -55,10 +58,16 @@ const turbo = (...args) =>
     '--output-logs=new-only',
   ]);
 
+/** Nothing is tested over a build that failed. */
+function build(...filters) {
+  turbo('build', ...filters);
+  if (process.exitCode) process.exit();
+}
+
 function runUnits(kind, filters) {
   // Database suites create server-wide roles, so on one server they run one after the other.
   const width = kind === 'test:unit' ? '4' : '1';
-  if (kind !== 'test:unit') turbo('build', ...filters);
+  if (kind !== 'test:unit') build(...filters);
   turbo(
     kind,
     ...filters,
@@ -73,19 +82,26 @@ function runRootFiles(kind) {
       !file.includes('node_modules') &&
       (kind !== 'test:unit' || !MISNAMED.includes(file)),
   );
-  if (kind === 'test:unit')
-    return run('node', [
-      'packages/foundation/config/bin/unit-test.mjs',
-      ...files,
-    ]);
+  if (kind === 'test:unit') {
+    run('node', ['packages/foundation/config/bin/unit-test.mjs', ...files]);
+    return;
+  }
   // The Admin journey starts Web from source, so it needs only the packages below Web.
-  turbo('build', '--filter=@offscreen/api', '--filter=@offscreen/web^...');
-  return run('node', [
-    '--test',
-    '--test-concurrency=1',
-    '--test-force-exit',
-    ...files,
-  ]);
+  build('--filter=@offscreen/api', '--filter=@offscreen/web^...');
+  // The observability files edit checked-in values in place and start containers: one at a time.
+  const alone = files.filter((file) => file.startsWith(ALONE));
+  const together = files.filter((file) => !file.startsWith(ALONE));
+  for (const [group, width] of [
+    [together, 4],
+    [alone, 1],
+  ])
+    if (group.length > 0)
+      run('node', [
+        '--test',
+        `--test-concurrency=${width}`,
+        '--test-force-exit',
+        ...group,
+      ]);
 }
 
 function packageOf(file) {
@@ -142,11 +158,12 @@ function runFile(kind, file) {
       kind === 'test:unit'
         ? ['packages/foundation/config/bin/unit-test.mjs']
         : ['--test'];
-    return run('node', [...node, file]);
+    run('node', [...node, file]);
+    return;
   }
-  turbo('build', `--filter=${name}`);
+  build(`--filter=${name}`);
   const command = narrow(scripts[kind], path.relative(dir, file));
-  return run('pnpm', ['-s', 'exec', 'sh', '-c', command], dir);
+  run('pnpm', ['-s', 'exec', 'sh', '-c', command], dir);
 }
 
 function main([kind, ...args]) {

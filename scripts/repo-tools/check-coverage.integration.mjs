@@ -22,7 +22,7 @@ const run = ({ summary, target }) => {
   const root = mkdtempSync(join(tmpdir(), 'check-coverage-'));
   const dir = join(root, 'packages/foundation/demo');
   mkdirSync(join(dir, 'src'), { recursive: true });
-  writeFileSync(join(dir, 'package.json'), '{"scripts":{"test":"x"}}');
+  writeFileSync(join(dir, 'package.json'), '{"scripts":{"test:unit":"x"}}');
   if (summary) {
     mkdirSync(join(dir, 'coverage'));
     const total = Object.fromEntries(
@@ -107,7 +107,7 @@ test('the numbers it writes for the target carry the uncovered counts', () => {
   const dir = join(root, 'packages/foundation/demo');
   mkdirSync(join(dir, 'coverage'), { recursive: true });
   mkdirSync(join(dir, 'src'));
-  writeFileSync(join(dir, 'package.json'), '{"scripts":{"test":"x"}}');
+  writeFileSync(join(dir, 'package.json'), '{"scripts":{"test:unit":"x"}}');
   writeFileSync(
     join(dir, 'coverage/coverage-summary.json'),
     JSON.stringify({

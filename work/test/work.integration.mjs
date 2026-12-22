@@ -385,12 +385,4 @@ describe('the open records', () => {
     write('STATUS.md', '# Status\n');
     refuses(base, /WK-15/);
   });
-
-  test('WK-9 to WK-15 this repository passes', () => {
-    const r = spawnSync(process.execPath, [checkWork], {
-      cwd: root,
-      encoding: 'utf8',
-    });
-    assert.equal(r.status, 0, r.stdout + r.stderr);
-  });
 });

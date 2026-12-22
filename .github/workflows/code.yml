@@ -104,17 +104,30 @@ jobs:
         with:
           path: .turbo/cache
           key: turbo-unit-${{ runner.os }}-${{ github.sha }}
-  # Suites on one server run one after the other, because they create server-wide roles.
+  # Suites on one server run one after the other, because they create server-wide roles, so the
+  # units are shared out over jobs with servers of their own.
   integration:
-    name: Integration tests (services)
+    name: Integration tests (${{ matrix.units }})
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - units: documents
+            filters: --filter=@offscreen/document-collections
+          - units: stories and applications
+            filters: --filter=@offscreen/story-play --filter=@offscreen/stories --filter=@offscreen/storyteller --filter=@offscreen/db-migrations --filter=@offscreen/api --filter=@offscreen/worker
+          # Everything else, so a new unit is never left out; the design system has its own job.
+          - units: all other units
+            filters: --filter=!@offscreen/design-system --filter=!@offscreen/document-collections --filter=!@offscreen/story-play --filter=!@offscreen/stories --filter=!@offscreen/storyteller --filter=!@offscreen/db-migrations --filter=!@offscreen/api --filter=!@offscreen/worker
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - name: Start PostgreSQL, Redis and object storage, and get the Temporal CLI
+        shell: bash # with pipefail, so a failed start fails the step
         run: scripts/test-services.sh start | sed 's/^export //' >> "$GITHUB_ENV"
       # The Temporal Payloads suite runs in a network namespace of its own, which Ubuntu refuses an
       # ordinary user, and the Web server suite opens a browser.
@@ -122,8 +135,8 @@ jobs:
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           pnpm --filter @offscreen/web exec playwright install --with-deps chromium
-      - name: Integration tests of every unit but the design system
-        run: pnpm test:integration --filter='!@offscreen/design-system'
+      - name: Integration tests
+        run: pnpm test:integration ${{ matrix.filters }}
   integration-infrastructure:
     name: Integration tests (infrastructure and tools)
     runs-on: ubuntu-latest
@@ -146,6 +159,7 @@ jobs:
           tar -xzf /tmp/helmfile.tgz -C "$HOME/.local/bin" helmfile
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Start PostgreSQL, Redis and object storage, and get the Temporal CLI
+        shell: bash # with pipefail, so a failed start fails the step
         run: scripts/test-services.sh start | sed 's/^export //' >> "$GITHUB_ENV"
       - name: Integration tests of infra/ and scripts/
         run: pnpm test:integration root
@@ -180,6 +194,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - name: Start PostgreSQL, Redis and object storage, and get the Temporal CLI
+        shell: bash # with pipefail, so a failed start fails the step
         run: scripts/test-services.sh start | sed 's/^export //' >> "$GITHUB_ENV"
       - name: Install Chromium
         run: pnpm --filter @offscreen/web exec playwright install --with-deps chromium
