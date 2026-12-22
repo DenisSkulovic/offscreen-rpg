@@ -60,19 +60,37 @@ interface UsageShape {
   accountId?: string;
 }
 
+const change = (frozen: boolean, version: string) => ({
+  frozen,
+  version,
+  operatorId: 'operator-1',
+  reason: 'Runaway spending',
+  changedAt: OBSERVED,
+});
+
+interface Frozen {
+  accountFreeze?: ReturnType<typeof change> | null;
+  platformFreeze?: ReturnType<typeof change> | null;
+}
+
 const usage = ({
   scripted = '3',
   live = '7',
   accountId = ACCOUNT_ID,
-}: UsageShape = {}) => ({
+  accountFreeze = null,
+  platformFreeze = null,
+}: UsageShape & Frozen = {}) => ({
   status: 'account' as const,
   accountId,
+  accountFreeze,
+  platformFreeze,
   observedAt: OBSERVED,
   modes: { scripted: modeUsage(scripted), live: modeUsage(live) },
 });
 
 const missingAccount = () => ({
   status: 'missingAccount' as const,
+  platformFreeze: null,
   observedAt: OBSERVED,
 });
 
@@ -268,14 +286,36 @@ describe('reading an account', () => {
     ).toBeInTheDocument();
   });
 
-  it('ADW-8 shows a missing account with no figure and no form', async () => {
+  it('ADW-8 ADW-18 shows a missing account with no figure and gives it a first allowance', async () => {
     nextUsage = missingAccount;
+    onWrite(saved);
     show();
     expect(
       await screen.findByText('This user has no Usage account.'),
     ).toBeInTheDocument();
     expect(screen.queryByText(/\$/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('form')).not.toBeInTheDocument();
+    await submit('12');
+    await waitFor(() => {
+      expect(writes).toHaveLength(1);
+    });
+    expect(writes[0]?.body).toMatchObject({
+      accountId: null,
+      expectedVersion: null,
+      mode: 'scripted',
+    });
+  });
+
+  it('ADW-22 an account appearing where there was none keeps the outcome and empties the draft', async () => {
+    nextUsage = () => (writes.length === 0 ? missingAccount() : usage());
+    onWrite(saved);
+    show();
+    await submit('12');
+    await screen.findByText(/Saved to the scripted mode/);
+    await screen.findByRole('region', {
+      name: 'Live mode (real provider expense)',
+    });
+    expect(screen.getByText(/Saved to the scripted mode/)).toBeInTheDocument();
+    expect(await amountField()).toHaveValue('');
   });
 
   it('ADW-5 ADW-9 keeps "not available" and "unavailable" apart, and offers no form for either', async () => {
@@ -751,5 +791,105 @@ describe('setting a lifetime limit', () => {
     expect(screen.queryByText(/Usage account/)).not.toBeInTheDocument();
     expect(screen.queryByRole('form')).not.toBeInTheDocument();
     expect(writes).toHaveLength(1);
+  });
+});
+
+/** Answers each freeze write with the next response; the last one repeats. */
+function onFreeze(...answers: (() => Response)[]) {
+  server.use(
+    http.put(
+      '*/api/admin/accounts/:userId/usage/freeze/:commandId',
+      async ({ params, request }) => {
+        writes.push({
+          commandId: String(params.commandId),
+          body: await request.json(),
+        });
+        const answer = answers[Math.min(writes.length, answers.length) - 1];
+        if (!answer) {
+          throw new Error('onFreeze needs an answer');
+        }
+        return answer();
+      },
+    ),
+  );
+}
+
+const freezeRegion = () => screen.findByRole('region', { name: 'Freeze' });
+
+async function changeFreeze(action: 'Freeze' | 'Unfreeze', reason: string) {
+  await userEvent.click(
+    await screen.findByRole('button', { name: `${action} spending` }),
+  );
+  const dialog = await screen.findByRole('dialog');
+  const confirm = within(dialog).getByRole('button', { name: action });
+  expect(confirm).toBeDisabled();
+  await userEvent.type(within(dialog).getByLabelText('Reason'), reason);
+  await userEvent.click(confirm);
+}
+
+describe('freezing an account', () => {
+  it('ADW-35 ADW-36 freezes with a reason and the version just read', async () => {
+    onFreeze(() => HttpResponse.json({ status: 'applied', version: '1' }));
+    show();
+    const region = await freezeRegion();
+    expect(region).toHaveTextContent('This account is not frozen.');
+    expect(region).toHaveTextContent('No freeze was ever recorded.');
+    await changeFreeze('Freeze', 'Runaway spending');
+    await screen.findByText(/Saved to this account’s freeze as version 1/);
+    expect(writes[0]?.body).toEqual({
+      accountId: ACCOUNT_ID,
+      frozen: true,
+      expectedVersion: null,
+      reason: 'Runaway spending',
+    });
+    await waitFor(() => {
+      expect(usageReads).toBe(2);
+    });
+  });
+
+  it('ADW-35 shows who froze it, why, and offers to unfreeze', async () => {
+    nextUsage = () =>
+      usage({
+        accountFreeze: change(true, '4'),
+        platformFreeze: change(true, '2'),
+      });
+    onFreeze(() => HttpResponse.json({ status: 'applied', version: '5' }));
+    show();
+    const region = await freezeRegion();
+    expect(region).toHaveTextContent('This account is frozen.');
+    expect(region).toHaveTextContent('The whole platform is frozen.');
+    expect(region).toHaveTextContent('operator-1');
+    expect(region).toHaveTextContent('Runaway spending');
+    await changeFreeze('Unfreeze', 'Fixed');
+    await waitFor(() => {
+      expect(writes[0]?.body).toMatchObject({
+        frozen: false,
+        expectedVersion: '4',
+      });
+    });
+  });
+
+  it('ADW-35 offers no freeze button without the grant', async () => {
+    show(false);
+    const region = await freezeRegion();
+    expect(within(region).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('ADW-36 says a refused change was not saved and an unknown one may have been', async () => {
+    onFreeze(
+      () => problem(409, 'freeze_revision_mismatch'),
+      () => problem(503, 'outcome_unknown'),
+      () => HttpResponse.json({ status: 'sameCommand', version: '1' }),
+    );
+    show();
+    await changeFreeze('Freeze', 'First');
+    await screen.findByText(/Not saved to this account’s freeze/);
+    await changeFreeze('Freeze', 'Second');
+    await screen.findByText(/may or may not have been saved/);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Retry the same change' }),
+    );
+    await screen.findByText(/Already saved to this account’s freeze/);
+    expect(writes[2]).toEqual(writes[1]);
   });
 });

@@ -68,6 +68,8 @@ describe('ADW-6 the account page shows the metering figures', () => {
       http.get('*/api/admin/accounts/:userId/usage', () =>
         HttpResponse.json({
           status: 'account',
+          accountFreeze: null,
+          platformFreeze: null,
           accountId: '00000000-0000-4000-8000-000000000001',
           observedAt: OBSERVED,
           modes: { scripted: mode(), live: mode() },

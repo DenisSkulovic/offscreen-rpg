@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { AccountListScreen } from '../src';
 import { server } from './server';
 
@@ -24,13 +24,51 @@ function answer(accounts: ReturnType<typeof account>[]) {
   );
 }
 
-function show(userId: string) {
+function show(userId: string, canFreezePlatform = false) {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <AccountListScreen ownerTag={OWNER_TAG} userId={userId} />
+      <AccountListScreen
+        ownerTag={OWNER_TAG}
+        userId={userId}
+        canFreezePlatform={canFreezePlatform}
+      />
     </QueryClientProvider>,
   );
 }
+
+const usageRow = (userId: string, frozen = false) => ({
+  userId,
+  createdAt: '2026-01-01T00:00:00.000Z',
+  frozen,
+  modes: {
+    scripted: { allowanceMicrousd: null, spentMicrousd: '0' },
+    live: { allowanceMicrousd: '10000000', spentMicrousd: '2500000' },
+  },
+});
+
+/** The Usage account list answers one page per `after`. */
+function answerUsage(
+  pages: Partial<
+    Record<
+      string,
+      { accounts: ReturnType<typeof usageRow>[]; next: string | null }
+    >
+  >,
+) {
+  server.use(
+    http.get('*/api/admin/usage-accounts', ({ request }) => {
+      const after = new URL(request.url).searchParams.get('after') ?? '';
+      return HttpResponse.json({
+        ...pages[after],
+        observedAt: '2026-01-02T00:00:00.000Z',
+      });
+    }),
+  );
+}
+
+beforeEach(() => {
+  answerUsage({ '': { accounts: [], next: null } });
+});
 
 describe('AccountListScreen', () => {
   it('ADW-3 links granted accounts, offers My account and filters locally', async () => {
@@ -98,7 +136,7 @@ describe('AccountListScreen', () => {
   it('ADW-9 says the accounts are loading', async () => {
     answer([]);
     show('me');
-    expect(screen.getByRole('status')).toHaveTextContent('Loading accounts');
+    expect(screen.getByText('Loading accounts…')).toBeInTheDocument();
     await screen.findByText('No accounts are granted to you.');
   });
 
@@ -150,5 +188,106 @@ describe('AccountListScreen', () => {
     expect(
       await screen.findByText('Accounts are not available.'),
     ).toBeInTheDocument();
+  });
+});
+
+const usageList = () => screen.findByRole('region', { name: 'Usage accounts' });
+
+describe('Usage accounts', () => {
+  it('ADW-34 lists each account with its money, marks the operator and pages', async () => {
+    answer([]);
+    answerUsage({
+      '': {
+        accounts: [usageRow('me'), usageRow('other', true)],
+        next: 'other',
+      },
+      other: { accounts: [usageRow('third')], next: null },
+    });
+    show('me');
+    const list = await usageList();
+    const mine = await within(list).findByRole('link', { name: 'me' });
+    expect(mine).toHaveAttribute('href', '/control/me');
+    const rows = within(list).getAllByRole('listitem');
+    expect(rows[0]).toHaveTextContent('(you)');
+    expect(rows[0]).toHaveTextContent(
+      'Scripted: allowance not set, spent $0.00',
+    );
+    expect(rows[0]).toHaveTextContent('Live: allowance $10.00, spent $2.50');
+    expect(rows[0]).not.toHaveTextContent('Frozen');
+    expect(rows[1]).toHaveTextContent('Frozen');
+    expect(rows[1]).not.toHaveTextContent('(you)');
+
+    await userEvent.click(
+      within(list).getByRole('button', { name: 'Next page' }),
+    );
+    await within(list).findByRole('link', { name: 'third' });
+    await userEvent.click(
+      within(list).getByRole('button', { name: 'First page' }),
+    );
+    await within(list).findByRole('link', { name: 'me' });
+  });
+
+  it('ADW-34 says a refused list is not available', async () => {
+    answer([]);
+    server.use(
+      http.get('*/api/admin/usage-accounts', () =>
+        HttpResponse.json(
+          {
+            type: 'about:blank',
+            title: 'Refused',
+            status: 404,
+            code: 'not_available',
+          },
+          { status: 404 },
+        ),
+      ),
+    );
+    show('me');
+    expect(
+      await screen.findByText('Usage accounts are not available.'),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('freezing the platform', () => {
+  it('ADW-35 is not offered without the grant, and reads nothing', async () => {
+    answer([]);
+    show('me');
+    await screen.findByText('No Usage account yet.');
+    expect(
+      screen.queryByRole('region', { name: 'Freeze' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('ADW-35 ADW-36 freezes the platform with a reason', async () => {
+    answer([]);
+    const writes: unknown[] = [];
+    server.use(
+      http.get('*/api/admin/freeze', () =>
+        HttpResponse.json({
+          freeze: null,
+          observedAt: '2026-01-02T00:00:00.000Z',
+        }),
+      ),
+      http.put('*/api/admin/freeze/:commandId', async ({ request }) => {
+        writes.push(await request.json());
+        return HttpResponse.json({ status: 'applied', version: '1' });
+      }),
+    );
+    show('me', true);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Freeze spending' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText('Reason'), 'Stop all');
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Freeze' }),
+    );
+    await screen.findByText(/Saved to the platform’s freeze as version 1/);
+    await waitFor(() => {
+      expect(writes).toEqual([
+        { frozen: true, expectedVersion: null, reason: 'Stop all' },
+      ]);
+    });
   });
 });
