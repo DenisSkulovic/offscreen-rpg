@@ -123,7 +123,7 @@ The interface specification is the schema in [`src/db/tables/index.ts`](src/db/t
 
 ## Bounds
 
-- **USG-46** **Limit:** an operation allows 1 to 1,000 attempts; a key, source, provider, item, purpose, charge identity, user or execution reference is 1 to 256 UTF-8 bytes; amounts and caps are whole micro-USD from 0 to 2⁶³ − 1, and a cap is at least 1. A call outside these bounds refuses with `invalid_input` and writes nothing. A freeze change's reason and operator have the bounds of a limit change's.
+- **USG-46** **Limit:** an operation allows 1 to 1,000 attempts; a key, source, provider, item, purpose, charge identity, user or execution reference is 1 to 256 UTF-8 bytes without a NUL character, which PostgreSQL cannot store; amounts and caps are whole micro-USD from 0 to 2⁶³ − 1, and a cap is at least 1. A call outside these bounds refuses with `invalid_input` and writes nothing. A freeze change's reason and operator have the bounds of a limit change's.
 - **USG-47** **Limit:** a settlement carries at most 20 measurements and a cost of at most 64 characters. Policy: `MAX_MEASUREMENTS` in [`src/inputs.ts`](src/inputs.ts).
 - **USG-48** **Limit:** `financeTransaction` waits at most 1 s for Usage's lock, then refuses with `busy`. Policy: `LOCK_WAIT` in [`src/transaction.ts`](src/transaction.ts).
 - **USG-67** **Limit:** at most 32 active limits per mode for the platform and 32 per mode for each account; setting or reactivating one more refuses with `limit_bound`. An operation has 1 to 8 allocations; an elapsed duration is 60 to 527,040 minutes. A call outside these bounds refuses and writes nothing.
