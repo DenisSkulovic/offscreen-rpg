@@ -21,6 +21,8 @@ import { financeTransaction } from '../../src/transaction.js';
 
 const ATTEMPT = '00000000-0000-4000-8000-0000000000a1';
 const OPERATION = '00000000-0000-4000-8000-0000000000a2';
+const ACCOUNT = '00000000-0000-4000-8000-0000000000a3';
+const METER = '00000000-0000-4000-8000-0000000000a4';
 const route = { source: 'llm', provider: 'openrouter', item: 'model' };
 
 type Values = Record<string, unknown>;
@@ -47,15 +49,25 @@ const BACKGROUND: readonly ExpectedStatement[] = [
   { statement: 'lock_timeout', answer: [{ previous: '0' }] },
   { statement: 'pg_advisory_xact_lock' },
   ...[
-    'update "usage_attempt"',
+    // The attempt itself, found by its id and nothing else.
+    /^update "usage_attempt" set .* where "usage_attempt"."id" = \$\d+$/,
     'insert into "usage_settlement"',
     'insert into "usage_flag"',
-    'update "usage_flag"',
-    'insert into usage_meter',
-    'insert into usage_meter_day',
-    'update usage_meter_day',
-    'update usage_limit_window',
-  ].map((statement) => ({ statement, optional: true })),
+    /^update "usage_flag" set .* where \("usage_flag"."attempt_id" = \$\d+ and "usage_flag"."kind" = \$/,
+  ].map((statement) => ({ statement, values: [ATTEMPT], optional: true })),
+  // Usage's meters of the payer.
+  { statement: 'insert into usage_meter (', values: [ACCOUNT], optional: true },
+  {
+    statement: 'insert into usage_meter_day',
+    values: [METER],
+    optional: true,
+  },
+  { statement: 'update usage_meter_day', values: [METER], optional: true },
+  {
+    statement: 'update usage_limit_window',
+    values: [OPERATION, ...Object.values(route)],
+    optional: true,
+  },
 ];
 
 function serverOf(ledger: Ledger) {
@@ -69,7 +81,7 @@ function serverOf(ledger: Ledger) {
   const operation = {
     ...storedRow(usageOperation, {
       id: OPERATION,
-      account_id: OPERATION,
+      account_id: ACCOUNT,
       mode: 'scripted',
       opened_day: '2026-06-01',
       closed_at: ledger.closed ? '2026-06-02' : null,
@@ -79,7 +91,7 @@ function serverOf(ledger: Ledger) {
   return scriptedDatabase([
     {
       statement: 'from "usage_attempt" where ("usage_attempt"."provider"',
-      values: [route.provider, 'gen-1'],
+      values: [route.provider, 'gen-1', ATTEMPT],
       optional: ledger.claimed !== true,
       answer: ledger.claimed ? [{ id: 'another' }] : [],
     },
@@ -127,11 +139,19 @@ function serverOf(ledger: Ledger) {
       optional: ledger.openFlags === undefined,
       answer: (ledger.openFlags ?? []).map((kind) => ({ kind })),
     },
-    {
-      statement: 'update usage_meter m',
+    // The platform's meters, then the payer's.
+    ...[
+      { statement: /^update usage_meter m .*account_id is null/, payer: [] },
+      {
+        statement: /^update usage_meter m .*m.account_id = \$/,
+        payer: [ACCOUNT],
+      },
+    ].map(({ statement, payer }) => ({
+      statement,
+      values: ['scripted', ...payer],
       optional: ledger.metered === undefined,
-      answer: ledger.metered ? [{ id: ATTEMPT, settled: ledger.metered }] : [],
-    },
+      answer: ledger.metered ? [{ id: METER, settled: ledger.metered }] : [],
+    })),
     ...BACKGROUND,
   ]);
 }
