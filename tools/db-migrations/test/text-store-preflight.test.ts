@@ -2,12 +2,10 @@
 // the transaction and its execute function. Provider-free; the real PostgreSQL run is the integration test.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { spawnSync } from 'node:child_process';
-import path from 'node:path';
 import test from 'node:test';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { BEFORE_CHECKS } from '../src/text-store-preflight-checks.js';
-import { preflight } from '../src/text-store-preflight.js';
+import { preflight, runPreflightCommand } from '../src/text-store-preflight.js';
 
 type Row = Record<string, unknown>;
 
@@ -224,34 +222,55 @@ test('after: the output carries counts only, never an id, digest or text', async
   assert.doesNotMatch(output, /secret|[0-9a-f]{8}-[0-9a-f]{4}|[0-9a-f]{40}/);
 });
 
-const script = path.resolve(__dirname, '../src/text-store-preflight.js');
-const run = (args: string[], url?: string) =>
-  spawnSync(process.execPath, [script, ...args], {
-    env: {
-      PATH: process.env.PATH,
-      ...(url === undefined ? {} : { TEXT_STORE_PREFLIGHT_URL: url }),
-      NODE_V8_COVERAGE: process.env.NODE_V8_COVERAGE,
-    },
-    encoding: 'utf8',
-    timeout: 30_000,
-  });
-
-test('the command exits 2 with usage for an unknown mode or a missing url', () => {
-  for (const result of [
-    run(['sideways'], 'postgres://u:p@127.0.0.1:1/db'),
-    run([], 'postgres://u:p@127.0.0.1:1/db'),
-    run(['before']),
-    run(['after'], ''),
-  ]) {
-    assert.equal(result.status, 2);
+test('the command answers usage and code 2 for an unknown mode or a missing url, without connecting', async () => {
+  for (const [mode, url] of [
+    ['sideways', 'postgres://u:p@h/db'],
+    [undefined, 'postgres://u:p@h/db'],
+    ['before', undefined],
+    ['after', ''],
+  ] as const) {
+    const result = await runPreflightCommand(mode, url, () =>
+      assert.fail('nothing connects'),
+    );
+    assert.equal(result.code, 2);
     assert.match(result.stderr, /usage: TEXT_STORE_PREFLIGHT_URL/);
-    assert.equal(result.stdout, '');
+    assert.deepEqual(result.stdout, []);
   }
 });
 
-test('the command exits 1 on a connection failure and does not print the url', () => {
-  const result = run(['before'], 'postgres://user:hunter2@127.0.0.1:1/db');
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /^failed: \w+/);
-  assert.doesNotMatch(result.stderr + result.stdout, /hunter2|127\.0\.0\.1/);
+test('the command answers code 1 on a connection failure, never prints the url, and closes the pool', async () => {
+  let closed = 0;
+  const result = await runPreflightCommand(
+    'before',
+    'postgres://user:hunter2@127.0.0.1:1/db',
+    () => ({
+      db: scriptedDatabase(() => {
+        throw new Error(
+          'connect ECONNREFUSED postgres://user:hunter2@127.0.0.1',
+        );
+      }).db,
+      close: () => {
+        closed += 1;
+        return Promise.resolve();
+      },
+    }),
+  );
+  assert.equal(result.code, 1);
+  assert.match(result.stderr, /^failed: \w+$/);
+  assert.deepEqual(result.stdout, []);
+  assert.equal(closed, 1);
+});
+
+test('the command answers the report, then ok with code 0 or NOT ok with code 1', async () => {
+  const run = (counts: readonly number[]) =>
+    runPreflightCommand('before', 'postgres://u:p@h/db', () => ({
+      db: fake({ legacyTables: true, counts }).db,
+      close: () => Promise.resolve(),
+    }));
+  const clean = await run([]);
+  assert.equal(clean.code, 0);
+  assert.equal(clean.stdout.at(-1), 'result: ok');
+  const stops = await run([1]);
+  assert.equal(stops.code, 1);
+  assert.equal(stops.stdout.at(-1), 'result: NOT ok');
 });

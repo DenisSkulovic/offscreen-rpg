@@ -9,6 +9,7 @@ import { sql } from 'drizzle-orm';
 import {
   createDatabase,
   readDatabaseConfig,
+  type Database,
   type Db,
   type Tx,
 } from '@offscreen/db';
@@ -165,36 +166,58 @@ export function preflight(db: Db, mode: Mode): Promise<Report> {
   );
 }
 
-async function main(): Promise<number> {
-  const mode = process.argv[2];
-  const url = process.env.TEXT_STORE_PREFLIGHT_URL;
-  if ((mode !== 'before' && mode !== 'after') || !url) {
-    console.error(
-      'usage: TEXT_STORE_PREFLIGHT_URL=<url> text-store-preflight before|after',
-    );
-    return 2;
-  }
-  const database = createDatabase(
+const open = (url: string) =>
+  createDatabase(
     readDatabaseConfig({ DATABASE_URL: url, DB_POOL_MAX: '1' }),
     () => undefined,
   );
+
+/** The command: what it prints, by stream, and its exit code. */
+export async function runPreflightCommand(
+  mode: string | undefined,
+  url: string | undefined,
+  connect: (url: string) => Pick<Database, 'db' | 'close'> = open,
+): Promise<{ code: number; stdout: readonly string[]; stderr: string }> {
+  if ((mode !== 'before' && mode !== 'after') || !url) {
+    return {
+      code: 2,
+      stdout: [],
+      stderr:
+        'usage: TEXT_STORE_PREFLIGHT_URL=<url> text-store-preflight before|after',
+    };
+  }
+  const database = connect(url);
   try {
     const report = await preflight(database.db, mode);
-    console.log(report.lines.join('\n'));
-    console.log(report.ok ? 'result: ok' : 'result: NOT ok');
-    return report.ok ? 0 : 1;
+    return {
+      code: report.ok ? 0 : 1,
+      stdout: [...report.lines, report.ok ? 'result: ok' : 'result: NOT ok'],
+      stderr: '',
+    };
   } catch (error) {
     // The message of a connection error can carry the url; print the kind only.
-    console.error(`failed: ${error instanceof Error ? error.name : 'error'}`);
-    return 1;
+    return {
+      code: 1,
+      stdout: [],
+      stderr: `failed: ${error instanceof Error ? error.name : 'error'}`,
+    };
   } finally {
     await database.close();
   }
 }
 
 if (require.main === module) {
-  main().then(
-    (code) => {
+  runPreflightCommand(
+    process.argv[2],
+    process.env.TEXT_STORE_PREFLIGHT_URL,
+  ).then(
+    ({ code, stdout, stderr }) => {
+      if (stdout.length > 0) {
+        console.log(stdout.join('\n'));
+      }
+      if (stderr !== '') {
+        console.error(stderr);
+      }
       process.exitCode = code;
     },
     () => {
