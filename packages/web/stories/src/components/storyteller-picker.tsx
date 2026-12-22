@@ -25,7 +25,7 @@ function writerText(
   value: StorytellerChoice | undefined,
 ): string {
   if (value) {
-    const edited = isEdited(value) ? ', instructions edited' : '';
+    const edited = isEdited(value) ? ', prompt edited' : '';
     return `Storyteller: ${value.profile.name}${edited}`;
   }
   if (!profiles) {
@@ -55,7 +55,7 @@ function problemOf(text: string, size: number): string {
 }
 
 /** The viewed Storyteller's instructions, editable for this story (STW-46). */
-function Instructions({
+function StorytellerPrompt({
   draft,
   onChange,
 }: Readonly<{
@@ -66,8 +66,22 @@ function Instructions({
   const size = new TextEncoder().encode(draft.prompt).length;
   const problem = problemOf(draft.prompt, size);
   return (
-    <div className="space-y-1">
-      <Label htmlFor={id}>Instructions</Label>
+    <div className="space-y-1 p-1">
+      <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
+        <Label htmlFor={id}>Storyteller prompt</Label>
+        {isEdited(draft) ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              onChange(draft.profile.instructions);
+            }}
+          >
+            Restore original
+          </Button>
+        ) : null}
+      </div>
       <Textarea
         id={id}
         className="max-h-64 min-h-32"
@@ -79,19 +93,9 @@ function Instructions({
         }}
       />
       <p id={`${id}-size`} className="text-sm">
-        {size} of {PROFILE_LIMITS.bodyBytes} bytes{problem}
+        {size} / {PROFILE_LIMITS.bodyBytes}
+        {problem}
       </p>
-      {isEdited(draft) ? (
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => {
-            onChange(draft.profile.instructions);
-          }}
-        >
-          Restore the original instructions
-        </Button>
-      ) : null}
     </div>
   );
 }
@@ -131,7 +135,7 @@ function itemOf(
     detail: (
       <>
         <p className="whitespace-pre-wrap">{profile.description}</p>
-        <Instructions
+        <StorytellerPrompt
           draft={draft}
           onChange={(prompt) => {
             onEdit({ profile: draft.profile, prompt });
@@ -140,7 +144,7 @@ function itemOf(
       </>
     ),
     note: replaces
-      ? `Select replaces your edited instructions for ${value.profile.name}.`
+      ? `Select replaces your edited prompt for ${value.profile.name}.`
       : undefined,
     selectable: !chosen && profileBodySchema.safeParse(draft.prompt).success,
   };
