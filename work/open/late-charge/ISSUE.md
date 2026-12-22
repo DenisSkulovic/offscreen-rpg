@@ -169,8 +169,13 @@ Usage, Models, model-execution, Story Play, API, web, worker, the migration hist
 
 ## Progress
 
-Built: Usage records a cost's basis, queues an estimate that has an identity and settles without one (USG-22, USG-27, USG-68; migration 0038). Models states a step's cost at once (`chargeOf`, MOD-42) and reserves no more than the wire's bytes (MOD-39).
+Built: Usage records a cost's basis, keeps the reported identity and settles without one (migration 0038). No step reads the provider's record; model-execution settles each call with `chargeOf` at once, in replay and in recovery (`settleOpenCalls`), so a call whose process died is freed by the next recovery pass. The route may state a cached input price.
 
-Remaining in step 1, which alone changes behavior: `invoke` stops reading the record and hands on status and stated cost (MOD-21 to MOD-25, MOD-31, MOD-36); model-execution calls `chargeOf` and settles on every path, in replay and in recovery, with the two cost figures on the span; Story Play passes the route's prices, with the cached price; the dev scripted provider; the system, product and architecture statements named above. Until then a call still waits for the record and can still be held.
+Remaining in step 1:
 
-The earlier "read longer" commits stay on `change/LATECHARGE-01-late-price` and are not landed.
+- Story Play's statements and specs that expect an unknown model outcome to hold the attempt (SP-60, SP-68, SP-172 and those that use such a hold): 14 integration specs fail until rewritten. An unknown model outcome now fails the attempt, which may be retried.
+- Erasure settling the attempts it closes.
+- The reported and rated cost on the call's span, and a warning when they differ (MEX-53).
+- The system, product, architecture and participant texts named above.
+
+Image jobs still hold an unknown cost (step 3). The earlier "read longer" commits stay on `change/LATECHARGE-01-late-price` and are not landed.
