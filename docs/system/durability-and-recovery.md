@@ -35,7 +35,7 @@ A participant who comes back days later must find their story exactly as they le
 
 ## Invariants
 
-- An unknown outcome is never converted into a known failure, a safe retry or a zero without reconciliation against the authoritative record.
+- An unknown outcome is never converted into a known failure, a safe retry or a zero without reconciliation against the authoritative record. A model call's unknown cost is recorded as an estimate marked as one ([financial integrity](financial-integrity.md#invariants)); the call is still never sent again.
 - Committed records outlive the code that wrote them. A release, a migration or the retirement of an implementation never deletes or rewrites committed records, including financial records and their protections.
 - A restore or failover that loses acknowledged records stops the affected work until it is reconciled against external evidence, such as the supplier's records. It is never hidden by resetting state.
 - Deleting an environment, its execution history or its cluster is not a backup.
