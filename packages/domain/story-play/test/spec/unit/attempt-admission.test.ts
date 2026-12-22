@@ -10,7 +10,9 @@ import {
   modeRefusal,
   toUsageAllocation,
 } from '../../../src/admitting-an-attempt/attempt-admission.rules.js';
-import { createStoryPlayServices } from '../../../src/story-play.module.js';
+import { AttemptAdmissionService } from '../../../src/admitting-an-attempt/attempt-admission.service.js';
+import { AttemptRepository } from '../../../src/admitting-an-attempt/attempt.repository.js';
+import { SpendingService } from '../../../src/spending/spending.service.js';
 import { Refused } from '../../../src/story-play.errors.js';
 import { configOver, routes } from './illustration-config.js';
 import {
@@ -24,13 +26,24 @@ import {
 
 const step = { kind: 'continuation', mode: 'scripted' } as const;
 
+function admissionOver(config: ReturnType<typeof configOver>['config']) {
+  const spending = new SpendingService(config.db, config.usage);
+  const attempts = new AttemptAdmissionService(
+    spending,
+    new AttemptRepository(),
+    config,
+    config.clock,
+  );
+  return { spending, attempts };
+}
+
 /** The refusal admitting a step meets when Usage answers as told; nothing is recorded. */
 async function refusalWhen(tell: (usage: FakeUsage) => void, offered = routes) {
   const usage = storyUsage();
   tell(usage);
   const { db, statements } = serverOf({});
   const { config } = configOver(db, { usage, routes: offered });
-  const { attempts } = createStoryPlayServices(config);
+  const { attempts } = admissionOver(config);
   const refused: unknown = await config.usage
     .financeTransaction(db, (tx, financeLock) =>
       attempts.admit(
@@ -66,7 +79,7 @@ it('SP-31 SP-32 the operation of each kind of step is capped by the policy, what
     ]);
     const { config } = configOver(db, { usage, routes: { scripted, live } });
     const policy = config.policy[kind][mode];
-    const { spending, attempts } = createStoryPlayServices(config);
+    const { spending, attempts } = admissionOver(config);
     attempts.requireAdmissible({
       kind,
       mode,
@@ -156,7 +169,7 @@ it('SP-122, SP-36: a mode not configured is not offered and a maximum below the 
   assert.equal(modeRefusal(config, 'scripted'), undefined);
   assert.deepEqual(modeRefusal({ ...config, modes: [] }, 'live'), refused);
   assert.deepEqual(modeRefusal({ ...config, modes: [] }, 'scripted'), refused);
-  const { attempts } = createStoryPlayServices(config);
+  const { attempts } = admissionOver(config);
   assert.doesNotThrow(() => {
     attempts.requireAdmissible({ ...step, maximum: cap });
   });

@@ -1,6 +1,6 @@
 import { desc, eq } from 'drizzle-orm';
 import type { Executor, Tx } from '@offscreen/db';
-import { storyAttempt, storyPassage } from '../db/tables/progression.js';
+import { storyAttempt } from '../db/tables/progression.js';
 import { StoryAccessService } from '../story-access/story-access.service.js';
 import { OpeningStepRepository } from '../starting-a-story/opening-step.repository.js';
 import { StorySettingRepository } from '../story-setting/story-setting.repository.js';
@@ -26,16 +26,6 @@ export const storySetting = (tx: Executor, storyId: string) =>
   settings.find(tx, storyId);
 export const storyMode = (tx: Executor, storyId: string) =>
   settings.readMode(tx, storyId);
-
-export async function latestPassage(tx: Tx, storyId: string) {
-  const [passage] = await tx
-    .select({ number: storyPassage.number, options: storyPassage.options })
-    .from(storyPassage)
-    .where(eq(storyPassage.storyId, storyId))
-    .orderBy(desc(storyPassage.number))
-    .limit(1);
-  return passage;
-}
 
 export async function latestAttempt(tx: Tx, stepId: string) {
   const [attempt] = await tx

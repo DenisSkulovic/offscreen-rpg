@@ -1,5 +1,5 @@
 // Specification: continuing a story (SP-20 to SP-24): what choose loads, locks and writes. What a
-// choice is, is decided in choose-decision.test; the continuation's input is proved in step.integration.
+// choice is, is decided in choose-option-rules.test; the continuation's input is proved in step.integration.
 // VERIFICATION.md, Integration. Each test makes its own participants and stories.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';

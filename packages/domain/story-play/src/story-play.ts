@@ -1,10 +1,10 @@
-import { choose, type Chosen } from './commands/choose.js';
+import type { ChosenOption } from './choosing-an-option/choose-option.service.js';
 import { readStart, type StartState } from './commands/read-start.js';
 import {
   requestIllustration,
   type IllustrationRequested,
 } from './illustrations/request.js';
-import { retry, type Retried } from './commands/retry.js';
+import type { NextAttempt } from './retrying-a-step/next-attempt.service.js';
 import type { Actor, Result } from './story-play.types.js';
 import type { StoryPlayConfig } from './story-play-config.types.js';
 import {
@@ -44,8 +44,8 @@ export interface StoryPlay {
   readStart(actor: Actor, clientKey: string): Promise<StartState>;
   /** SP-200: the maximum a start would draw, before the first click. */
   readStartOffer(actor: Actor, mode: unknown): Promise<Result<StartOffer>>;
-  choose(actor: Actor, input: unknown): Promise<Result<Chosen>>;
-  retry(actor: Actor, input: unknown): Promise<Result<Retried>>;
+  choose(actor: Actor, input: unknown): Promise<Result<ChosenOption>>;
+  retry(actor: Actor, input: unknown): Promise<Result<NextAttempt>>;
   /** SP-208 to SP-212: asks for an illustration of a published passage. */
   requestIllustration(
     actor: Actor,
@@ -134,8 +134,9 @@ export function createStoryPlay(given: StoryPlayConfig): StoryPlay {
       readStart(config, toActor(actor), clientKey),
     readStartOffer: (_actor, mode) =>
       Promise.resolve(readStartOffer(config, mode)),
-    choose: (actor, input) => choose(services, toActor(actor), input),
-    retry: (actor, input) => retry(services, toActor(actor), input),
+    choose: (actor, input) =>
+      services.chooseOption.choose(toActor(actor), input),
+    retry: (actor, input) => services.retryStep.retry(toActor(actor), input),
     requestIllustration: (actor, input) =>
       requestIllustration(config, toActor(actor), input),
     readIllustration: (actor, at) =>

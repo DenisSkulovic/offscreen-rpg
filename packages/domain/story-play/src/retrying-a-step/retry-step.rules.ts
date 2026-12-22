@@ -1,5 +1,4 @@
-// SP-40, SP-41: what a retry is, decided from the attempt it names and that attempt's successor.
-// The reads and writes are in retry.
+// What a retry is, decided from the attempt it names and that attempt's successor (SP-40, SP-41).
 import type { storyAttempt, storyStep } from '../db/tables/progression.js';
 import type { Refusal, StepKind } from '../story-play.types.js';
 

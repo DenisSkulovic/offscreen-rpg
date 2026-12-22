@@ -1,11 +1,13 @@
-// Specification: what a start answers when no story is to be made: it is refused (SP-12, SP-39), or it
-// was made before (SP-16, SP-99). What a new start writes is proved in starting.integration.
+// Specification: what a start answers: it is refused (SP-12, SP-39), it was made before (SP-16,
+// SP-99), or its story is new (SP-15). What a new start writes is proved in starting.integration.
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { scriptedDatabase, storedRows } from '@offscreen/db/testing';
 import { UNTITLED_STORY_TITLE } from '@offscreen/stories/schemas';
 import { storyReceipt } from '@offscreen/stories/db';
 import { storyStep } from '../../../src/db/tables/progression.js';
+import { SpendingService } from '../../../src/spending/spending.service.js';
+import { StartStoryService } from '../../../src/starting-a-story/start-story.service.js';
 import { createStoryPlayServices } from '../../../src/story-play.module.js';
 import { configOver } from './illustration-config.js';
 import {
@@ -169,4 +171,44 @@ it('SP-12 SP-39 a creation Stories gives up halfway is rolled back and answered 
   assert.ok(texts.some((text) => text.startsWith('insert into "story"')));
   assert.equal(texts.at(-1), 'rollback');
   assert.ok(!texts.includes('commit'));
+});
+
+it('SP-15 SP-50 a new story gets its opening step in the transaction that creates it, and its attempt is launched once that has committed', async () => {
+  const { db, statements } = scriptedDatabase();
+  const { config } = configOver(db);
+  const done: unknown[] = [];
+  const note = <T>(step: unknown, answer: T) => {
+    done.push(step);
+    return Promise.resolve(answer);
+  };
+  const service = new StartStoryService(
+    new SpendingService(db, config.usage),
+    {
+      findProfile: () => note('profile', 'default'),
+      create: () => note('created', { storyId: STORY, replayed: false }),
+    },
+    {
+      findEarlier: () => assert.fail('the story is new'),
+      open: (_funding, _actor, opening) =>
+        note(opening, { stepId: STEP, attemptId: 'attempt' }),
+    },
+    {
+      launch: (storyId, attemptId) => {
+        assert.equal(statements.at(-1)?.text, 'commit');
+        return note([storyId, attemptId], undefined);
+      },
+    },
+  );
+  assert.deepEqual(await service.start({ userId: USER }, earlier), {
+    storyId: STORY,
+    stepId: STEP,
+    replayed: false,
+  });
+  const { mode, maximum } = earlier;
+  assert.deepEqual(done, [
+    'profile',
+    'created',
+    { storyId: STORY, mode, inspect: false, maximum },
+    [STORY, 'attempt'],
+  ]);
 });

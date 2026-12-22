@@ -29,9 +29,12 @@ interface SavedStart extends StartedStory {
 export class StartStoryService {
   constructor(
     private readonly spending: SpendingService,
-    private readonly stories: StoryCreationService,
-    private readonly openings: OpeningStepService,
-    private readonly launcher: AttemptLaunchService,
+    private readonly stories: Pick<
+      StoryCreationService,
+      'findProfile' | 'create'
+    >,
+    private readonly openings: Pick<OpeningStepService, 'findEarlier' | 'open'>,
+    private readonly launcher: Pick<AttemptLaunchService, 'launch'>,
   ) {}
 
   /** The story and its first step are saved together, in one transaction, or not at all (SP-15). */

@@ -4,16 +4,16 @@ import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import {
   choiceRefusal,
-  repeatedChoice,
-} from '../../../src/commands/choose-decision.js';
+  findRepeatedStep,
+} from '../../../src/choosing-an-option/choose-option.rules.js';
 
 const made = { option: 1, stepId: 'step-1' };
 const current = { number: 3, options: [{ label: 'a' }, { label: 'b' }] };
 
 it('SP-22 the choice already made is answered with its step, and any other option is not a repeat', () => {
-  assert.equal(repeatedChoice({ option: 1 }, made), 'step-1');
-  assert.equal(repeatedChoice({ option: 0 }, made), undefined);
-  assert.equal(repeatedChoice({ option: 1 }, undefined), undefined);
+  assert.equal(findRepeatedStep({ option: 1 }, made), 'step-1');
+  assert.equal(findRepeatedStep({ option: 0 }, made), undefined);
+  assert.equal(findRepeatedStep({ option: 1 }, undefined), undefined);
 });
 
 it('SP-20 an offered option of the current passage is admitted when none was chosen', () => {

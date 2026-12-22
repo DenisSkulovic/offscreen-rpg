@@ -2,6 +2,12 @@ import { usageOf } from '@offscreen/usage/composition';
 import { AttemptAdmissionService } from './admitting-an-attempt/attempt-admission.service.js';
 import { AttemptLaunchService } from './admitting-an-attempt/attempt-launch.service.js';
 import { AttemptRepository } from './admitting-an-attempt/attempt.repository.js';
+import { ChoiceRepository } from './choosing-an-option/choice.repository.js';
+import { ChooseOptionService } from './choosing-an-option/choose-option.service.js';
+import { ContinuationStepService } from './choosing-an-option/continuation-step.service.js';
+import { NextAttemptService } from './retrying-a-step/next-attempt.service.js';
+import { RetriedAttemptRepository } from './retrying-a-step/retried-attempt.repository.js';
+import { RetryStepService } from './retrying-a-step/retry-step.service.js';
 import { SpendingService } from './spending/spending.service.js';
 import { StartStoryService } from './starting-a-story/start-story.service.js';
 import { OpeningStepRepository } from './starting-a-story/opening-step.repository.js';
@@ -29,10 +35,8 @@ import type { WriterModels } from './writing-a-passage/writer-model.rules.js';
 
 export interface StoryPlayServices {
   readonly startStory: StartStoryService;
-  // Given out only until `choose` and `retry` are services that receive these themselves.
-  readonly spending: SpendingService;
-  readonly attempts: AttemptAdmissionService;
-  readonly launcher: AttemptLaunchService;
+  readonly chooseOption: ChooseOptionService;
+  readonly retryStep: RetryStepService;
 }
 
 /** Creates the services that answer participants and connects them, once per process. */
@@ -55,18 +59,37 @@ export function createStoryPlayServices(
     (attemptId) => config.startAttempt(attemptId),
     (storyId) => config.notify(storyId),
   );
-  const startStory = new StartStoryService(
-    spending,
-    new StoryCreationService(),
-    new OpeningStepService(
-      new StoryAccessService(),
-      new StorySettingRepository(),
-      new OpeningStepRepository(),
-      attempts,
+  const access = new StoryAccessService();
+  const settings = new StorySettingRepository();
+  return {
+    startStory: new StartStoryService(
+      spending,
+      new StoryCreationService(),
+      new OpeningStepService(
+        access,
+        settings,
+        new OpeningStepRepository(),
+        attempts,
+      ),
+      launcher,
     ),
-    launcher,
-  );
-  return { startStory, spending, attempts, launcher };
+    chooseOption: new ChooseOptionService(
+      spending,
+      access,
+      new ContinuationStepService(new ChoiceRepository(), settings, attempts),
+      launcher,
+    ),
+    retryStep: new RetryStepService(
+      spending,
+      access,
+      new NextAttemptService(
+        new RetriedAttemptRepository(),
+        settings,
+        attempts,
+      ),
+      launcher,
+    ),
+  };
 }
 
 type AttemptEndConfig = Pick<

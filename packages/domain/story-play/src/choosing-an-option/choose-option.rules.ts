@@ -1,5 +1,4 @@
-// SP-21 to SP-23: what a choice is, decided from the choice on record and the current passage. The
-// reads and writes are in choose.
+// What a choice is, decided from the choice on record and the current passage (SP-21 to SP-23).
 import type { storyChoice, storyPassage } from '../db/tables/progression.js';
 import type { ChooseInput } from '../schemas/shapes.js';
 import type { Refusal } from '../story-play.types.js';
@@ -9,7 +8,7 @@ type Made = Pick<typeof storyChoice.$inferSelect, 'option' | 'stepId'>;
 type Current = Pick<typeof storyPassage.$inferSelect, 'number' | 'options'>;
 
 /** SP-22: the step an earlier identical choice opened, whatever has become of it and of the story. */
-export const repeatedChoice = (
+export const findRepeatedStep = (
   { option }: Pick<ChooseInput, 'option'>,
   made: Made | undefined,
 ): string | undefined => (made?.option === option ? made.stepId : undefined);

@@ -2,7 +2,7 @@
 // SP-41). Loading those, the locks and the writes are proved in retrying.integration.
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { decideRetry } from '../../../src/commands/retry-decision.js';
+import { decideRetry } from '../../../src/retrying-a-step/retry-step.rules.js';
 
 const failed = { state: 'failed', number: 2 } as const;
 const continuation = { kind: 'continuation' };
