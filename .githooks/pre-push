@@ -44,18 +44,17 @@ else
   git diff --name-only --diff-filter=d -z "$base" HEAD | xargs -0 -r pnpm -s exec prettier --check --ignore-unknown
 fi
 # Every unit's tasks: the shared task cache replays each task whose inputs did not change, so only
-# what the change reaches runs. Four tasks at once, three beside the dependency rules: wider runs of
-# type-aware lint and tests exhaust a small workstation's memory.
+# what the change reaches runs. Four tasks at once: wider runs of type-aware lint and tests exhaust a
+# small workstation's memory.
 turbo() { TURBO_PRINT_VERSION_DISABLED=1 pnpm -s exec turbo run "$@" --output-logs=errors-only; }
 turbo build --concurrency=4
-# The dependency rules follow imports into the built dist, so they start after the build and run
-# beside the other tasks. depcruise's own cache tracks files through Git and misses dist, so it is off.
+turbo typecheck lint lint:root test --concurrency=4
+# The dependency rules follow imports into the built dist, so they run after the build, and after
+# the tests, which rewrite their own build/ folders while they run. depcruise's own cache tracks
+# files through Git and misses dist, so it is off.
 rules=$(mktemp)
-pnpm -s lint:deps --no-cache --output-type json > "$rules" &
-cruise=$!
-trap 'pkill -P "$cruise" 2>/dev/null || true; kill "$cruise" 2>/dev/null || true; rm -f "$rules"' EXIT
-turbo typecheck lint lint:root test --concurrency=3
-wait "$cruise" || true # depcruise exits with its error count; the JSON summary is the verdict
+trap 'rm -f "$rules"' EXIT
+pnpm -s lint:deps --no-cache --output-type json > "$rules" || true # exits with its error count
 if ! jq -e '.summary.error == 0' "$rules" > /dev/null; then
   pnpm -s exec depcruise-fmt --output-type err-long "$rules" || true
   exit 1
