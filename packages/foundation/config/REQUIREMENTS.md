@@ -28,9 +28,14 @@ One compiler baseline for the monorepo, so strict typing is the same everywhere 
 - **CFG-8** The build never replaces the `dist` directory itself and does not rewrite an output whose content is unchanged, so a process watching `dist` (`node --watch`) sees each changed file.
 - **CFG-9** Two builds of one workspace may run at once. Each stages its compile in its own folder, neither reads or deletes the other's, and no staging folder remains after either ends.
 
+**Dependency rules command.** A workspace checks its imports against the repository's dependency rules with `node node_modules/@offscreen/config/bin/lint-deps.mjs`, so the check can be a cached task of each workspace; `--all` checks every workspace at once.
+
+- **CFG-10** Run in a workspace, it checks that workspace's own files against the repository's `.dependency-cruiser.cjs`, with paths relative to the repository root: for an app its `app`, `src`, `test` and `e2e` folders, for a package its `src`, `test`, `stories`, `scripts` and `.storybook` folders, for a tool its `src`, `test`, `scripts`, `runner` and `suites` folders, those that exist, and the `.ts`, `.mts` and `.mjs` files at its top level. With `--all` it checks those files of every workspace in one run. Either way it exits 0 when no rule is broken.
+- **CFG-11** When a rule is broken it lists each violation by rule, importing file and imported file, and exits 1 whatever the number of violations. When the checker cannot run, it names the cause and exits 1.
+
 **Public surface.** The package's entries are the contract workspaces extend and run.
 
-- **CFG-5** `@offscreen/config` exports exactly `./typescript/base`, `./typescript/node` and `./typescript/web`, each a JSON compiler configuration, and `./tsc-build`, the build command.
+- **CFG-5** `@offscreen/config` exports exactly `./typescript/base`, `./typescript/node` and `./typescript/web`, each a JSON compiler configuration, `./tsc-build`, the build command, and `./lint-deps`, the dependency rules command.
 
 ## Not required
 
