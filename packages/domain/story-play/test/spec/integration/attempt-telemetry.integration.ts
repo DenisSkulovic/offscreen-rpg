@@ -59,7 +59,9 @@ async function opening(h: Harness) {
 function traceOf(attemptId: string) {
   const spans = exporter.getFinishedSpans();
   const [attempt, ...rest] = spans.filter(
-    (span) => span.attributes['offscreen.story.attempt.id'] === attemptId,
+    (span) =>
+      span.name === 'invoke_agent storyteller' &&
+      span.attributes['offscreen.story.attempt.id'] === attemptId,
   );
   assert.ok(attempt !== undefined, 'no attempt span');
   assert.equal(rest.length, 0);
@@ -139,6 +141,15 @@ describe('attempt telemetry', () => {
         'execute_tool submit',
       ],
     );
+    // SP-225: every span of the attempt is found by its story or attempt id.
+    for (const child of children) {
+      assert.equal(child.attributes['offscreen.story.id'], storyId, child.name);
+      assert.equal(
+        child.attributes['offscreen.story.attempt.id'],
+        attemptId,
+        child.name,
+      );
+    }
     const tool = children.filter(({ name }) => name.startsWith('execute_tool'));
     const [read, write] = tool;
     assert.ok(read !== undefined && write !== undefined);
@@ -146,6 +157,8 @@ describe('attempt telemetry', () => {
       'gen_ai.operation.name': 'execute_tool',
       'gen_ai.tool.name': 'read_file',
       'offscreen.tool.ordinal': 0,
+      'offscreen.story.id': storyId,
+      'offscreen.story.attempt.id': attemptId,
       'offscreen.tool.outcome': 'recoverable',
       'error.type': 'file-not-found',
     });
