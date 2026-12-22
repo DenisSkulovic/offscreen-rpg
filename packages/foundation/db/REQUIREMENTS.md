@@ -58,9 +58,17 @@ Give each process that runs SQL against the authoritative PostgreSQL store a bou
 - **DB-31** The `migrate` command reads the target from `DATABASE_URL`, `DB_MIGRATE_EXPECTED_DATABASE` and `DB_MIGRATE_EXPECTED_ROLE`, applies this package's history, and exits 0 on success and 1 on failure. A missing variable is a failure before connecting, and the output names it.
 - **DB-32** The `migrate` command's output says whether the run was refused (with its reason) or is unconfirmed, and contains no SQL, connection string, credential, database identifier or driver message.
 
+**The database stub.** `scriptedDatabase(expected)` stands in for this package's client in the unit tests of every package, under the [testing standard](../../../.agents/rules/testing.md#stubs). It serves cases whose logic is the orchestration itself: it never proves that a query is right. The interface specification is `ExpectedStatement` in [`src/testing/scripted-database.ts`](src/testing/scripted-database.ts).
+
+- **DB-46** `scriptedDatabase(expected)` returns the native client with production's SQL generation and transactions over a driver that never connects, and records every statement in order.
+- **DB-47** Each expected statement names its text (contained, or matched by a pattern, whatever the white space) and, where given, parameters that must all be among the statement's. The first that fits answers, however often it is asked and in any order, or exactly `times` times where given: with rows, a row count, an error, or a function of the statement, which may answer later.
+- **DB-48** A statement that no expected statement fits is refused with an error that names its text and parameters, and fails the test case also when the code under test catches that error. Transaction control is the one exception: it succeeds unless an expected statement fits it.
+- **DB-49** An expected statement that was never asked, or not asked `times` times, fails the test case when it ends, without the case calling anything.
+- **DB-50** `storedRows(rows)` answers a statement with the columns it selects or returns, taken by name from whole table rows, in its own order; a column no row holds fails the case. `storedRow(table, values)` is a whole row of a table, with null for each column not given; a value for a column the table does not have is an error.
+
 **Public surface.** The entries of the package's export map are the contract consumers import.
 
-- **DB-45** `@offscreen/db` exports at runtime exactly `createDatabase` and `readDatabaseConfig`, and the types `Database`, `Db`, `Executor`, `Tx` and `DatabaseConfig`; `@offscreen/db/migrate` exports exactly `applyMigrations`, `MigrationRefusedError` and `MigrationUnconfirmedError`, and the type `MigrationTarget`; `@offscreen/db/testing` exports exactly `scriptedDatabase`, and the types `ScriptedAnswer` and `Statement`. Nothing else is exported.
+- **DB-45** `@offscreen/db` exports at runtime exactly `createDatabase` and `readDatabaseConfig`, and the types `Database`, `Db`, `Executor`, `Tx` and `DatabaseConfig`; `@offscreen/db/migrate` exports exactly `applyMigrations`, `MigrationRefusedError` and `MigrationUnconfirmedError`, and the type `MigrationTarget`; `@offscreen/db/testing` exports exactly `scriptedDatabase`, `storedRow` and `storedRows`, and the types `ExpectedStatement`, `ScriptedAnswer`, `ScriptedDatabase` and `Statement`. Nothing else is exported.
 
 ## Owned data
 
