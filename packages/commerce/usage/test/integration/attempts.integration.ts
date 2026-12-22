@@ -302,17 +302,23 @@ test('USG-32 an operator acknowledges a flag without changing money', async () =
     effectId: effect(),
   });
   const before = await view(operationId);
-  const ack = (flag: 'overrun' | 'amount_conflict') =>
+  const ack = (
+    flag: 'overrun' | 'amount_conflict',
+    operatorId = 'operator-3',
+  ) =>
     run(t.db, (tx, fin) =>
       acknowledgeFlag(tx, fin, {
         attemptId,
         flag,
-        operatorId: 'operator-3',
+        operatorId,
         reason: 'invoice checked',
       }),
     );
   assert.deepEqual(await ack('overrun'), { status: 'acknowledged' });
-  assert.deepEqual(await ack('overrun'), { status: 'acknowledged' });
+  // Who acknowledged it first stays on record.
+  assert.deepEqual(await ack('overrun', 'operator-4'), {
+    status: 'acknowledged',
+  });
   assert.deepEqual(await ack('amount_conflict'), {
     status: 'denied',
     reason: 'flag_missing',

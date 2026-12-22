@@ -148,7 +148,7 @@ test("USG-3 spending in one mode never changes the other mode's totals or headro
       mode: 'live',
       accountId,
       window: 'lifetime',
-      amountMicrousd: 500n,
+      amountMicrousd: 600n,
       expectedVersion: null,
       operatorId: 'operator',
       reason: 'test',
@@ -159,7 +159,8 @@ test("USG-3 spending in one mode never changes the other mode's totals or headro
   assert.equal((await open(accountId, 500n, 'scripted')).status, 'opened');
   const live = await accountLimit(accountId, 'live');
   assert.equal(must(live.limits[0]).countedMicrousd, 0n);
-  assert.equal((await open(accountId, 500n, 'live')).status, 'opened');
+  // Each mode's own limit applies: scripted's 500 would refuse this.
+  assert.equal((await open(accountId, 600n, 'live')).status, 'opened');
   assert.deepEqual(await open(accountId, 1n, 'live'), {
     status: 'denied',
     reason: 'account_limit_exceeded',

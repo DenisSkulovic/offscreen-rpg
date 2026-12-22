@@ -30,6 +30,8 @@ const effect = () => `gen-${randomUUID()}`;
 
 test('USG-35 readOperation finds one operation by id or task key, with its attempts and totals', async () => {
   const { accountId } = await fundedAccount(t);
+  // Another operation, to be found by neither.
+  await openBound(t.db, accountId);
   const operationId = await openBound(t.db, accountId, { cap: 1_000n });
   const attemptId = await authorized(t.db, operationId, 300n);
   await run(t.db, (tx, fin) =>

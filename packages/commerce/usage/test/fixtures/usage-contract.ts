@@ -246,8 +246,10 @@ export function usageContract(provide: () => ContractSubject): void {
 
     it('USG-14 USG-72 an operation is bound to one execution, once', async () => {
       const c = await start();
+      const other = await c.opened({ bound: false });
       const operationId = await c.opened();
       assert.deepEqual(await c.bind(operationId), { status: 'bound' });
+      assert.equal((await c.read(other))?.execution, null);
       assert.deepEqual(await c.bind(operationId, 'other'), {
         status: 'conflict',
       });
@@ -271,6 +273,8 @@ export function usageContract(provide: () => ContractSubject): void {
         await c.reserve(operationId, 'k1', { expect }),
         existing,
       );
+      // Another operation's reservation under the key is not this one's.
+      await c.reserved(await c.opened(), 'k2');
       for (const [key, over] of [
         ['k1', { expect, amountMicrousd }],
         ['k2', { expect }],
@@ -595,6 +599,7 @@ export function usageContract(provide: () => ContractSubject): void {
         status: 'absent',
       });
       await c.reserved(operationId, 'k1');
+      await c.bind(await c.opened({ bound: false }), 'other');
       for (const [key, binding] of [
         ['k1', 'other'],
         ['k2', EXECUTION],

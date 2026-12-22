@@ -335,6 +335,11 @@ test('USG-67 at most 32 active limits per mode and payer, elapsed durations of 6
     'retired',
   );
   assert.equal((await setScoped(t.owner, elapsed(90))).status, 'set');
+  // The other mode has its own 32.
+  assert.equal(
+    (await setScoped(t.owner, elapsed(91, { mode: 'live' }))).status,
+    'set',
+  );
   assert.deepEqual(
     await setScoped(t.owner, elapsed(61, { expectedVersion: 2 })),
     { status: 'denied', reason: 'limit_bound' },
@@ -539,6 +544,12 @@ test("USG-65 readAccountSpending returns the account's scopes in stable pages of
       [randomUUID(), accountId, source, provider, item],
     );
   }
+  // The other mode's money is in no page.
+  await t.admin.query(
+    `insert into usage_meter (id, mode, account_id, settled_microusd, held_microusd)
+       values ($1, 'live', $2, 9, 9)`,
+    [randomUUID(), accountId],
+  );
   const seen: string[] = [];
   let cursor: unknown = null;
   let pages = 0;
@@ -619,6 +630,53 @@ test("USG-65 readAccountSpending returns the account's scopes in stable pages of
     }),
     { status: 'account_missing' },
   );
+});
+
+test('USG-71 an account is listed with neither a narrower limit nor a narrower scope as its allowance or spending', async () => {
+  const { userId, accountId } = await fundedAccount(t);
+  const mode = 'live';
+  const listed = async () =>
+    records(
+      await operation(entries.administration, 'listUsageAccounts')(t.db, {
+        after: null,
+        limit: 100,
+      }),
+    ).find((row) => row.userId === userId)?.modes;
+  const scripted = { allowanceMicrousd: 1_000_000n, spentMicrousd: 0n };
+  const none = { allowanceMicrousd: null, spentMicrousd: 0n };
+  const narrower = [
+    { window: 'month' },
+    { scope: { source: 'llm' } },
+    { scope: { provider: 'openrouter' } },
+  ];
+  for (const limit of narrower) {
+    const amountMicrousd = 4_000n;
+    await setScoped(t.owner, { accountId, mode, amountMicrousd, ...limit });
+  }
+  for (const [source, provider] of [
+    ['llm', null],
+    [null, 'openrouter'],
+  ]) {
+    await t.admin.query(
+      `insert into usage_meter (id, mode, account_id, source, provider, settled_microusd, held_microusd)
+         values ($1, 'live', $2, $3, $4, 7, 3)`,
+      [randomUUID(), accountId, source, provider],
+    );
+  }
+  assert.deepEqual(await listed(), { scripted, live: none });
+  const amountMicrousd = 5_000n;
+  await setScoped(t.owner, { accountId, mode, amountMicrousd });
+  assert.deepEqual(await listed(), {
+    scripted,
+    live: { ...none, allowanceMicrousd: 5_000n },
+  });
+  await retireScoped(t.owner, {
+    accountId,
+    mode,
+    amountMicrousd,
+    expectedVersion: 1,
+  });
+  assert.deepEqual(await listed(), { scripted, live: none });
 });
 
 test('USG-38 distinct scopes never share a scope key: a part holding the separator U+001F is refused by the database', async () => {
