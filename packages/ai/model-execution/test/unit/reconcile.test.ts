@@ -206,15 +206,40 @@ it('MEX-55 MEX-57 a row that fails leaves its attempt, logs no error text and do
     { status: 'denied', reason: 'attempt_missing' },
     1,
   );
+  s.usage.answer(
+    'postponeReconciliation',
+    { status: 'denied', reason: 'attempt_missing' },
+    1,
+  );
   await s.pass();
   assert.deepEqual(s.costs(), [200n, 200n, 300n]);
   assert.deepEqual(counted(), counts({ claimed: 3, corrected: 1, failed: 2 }));
   assert.deepEqual(
     warned(),
-    [1, 2].map((n) => [
-      `reconciliation: attempt ${estimate(n).attemptId}: the answer was not recorded`,
+    [
+      [1, 'the answer was not recorded'],
+      [2, 'the cost was refused'],
+      [2, 'the answer was not recorded'],
+    ].map(([n, text]) => [
+      `reconciliation: attempt ${estimate(Number(n)).attemptId}: ${String(text)}`,
     ]),
   );
+});
+
+it('MEX-55 MEX-57 a cost Usage cannot hold is logged and postpones the reads', async (t) => {
+  const warned = warnings(t);
+  const s = setup([estimate(1)], {
+    'gen-1': () => record('gen-1', '1000000000000000000'),
+  });
+  await s.pass();
+  assert.deepEqual(s.usage.inputsOf('postponeReconciliation'), [
+    { attemptId: estimate(1).attemptId },
+  ]);
+  assert.deepEqual(s.costs(), [200n]);
+  assert.deepEqual(counted(), counts({ claimed: 1, postponed: 1 }));
+  assert.deepEqual(warned(), [
+    [`reconciliation: attempt ${estimate(1).attemptId}: the cost was refused`],
+  ]);
 });
 
 it('MEX-55 a pass whose claim is refused reads nothing', async () => {
