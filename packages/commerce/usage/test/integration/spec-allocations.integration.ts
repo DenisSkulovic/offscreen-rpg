@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto';
 import { after, afterEach, before, test } from 'node:test';
 import { freeze } from '../fixtures/freeze.js';
 import {
+  authorizeAttempt,
   closeOperation,
   financeTransaction,
   settleAttempt,
@@ -308,12 +309,22 @@ test('USG-17 a reservation is refused past its own allocation, which no other al
   );
 
   const expiring = await openBoundTo(t.db, accountId, [alloc(ROUTE_A, 300n)]);
+  const early = await reserveRoute(t.db, expiring, ROUTE_A, 1n);
+  assert.ok(typeof early.attemptId === 'string', show(early));
+  const attemptId = early.attemptId;
   await t.admin.query(
     "update usage_operation set deadline = now() - interval '1 second' where id = $1",
     [expiring],
   );
   assert.deepEqual(
     await reserveRoute(t.db, expiring, ROUTE_A, 1n),
+    refused('operation_expired'),
+  );
+  // USG-20: the attempt reserved in time is not authorized after the deadline either.
+  assert.deepEqual(
+    await run(t.db, (tx, fin) =>
+      authorizeAttempt(tx, fin, { attemptId, execution: 'exec-1' }),
+    ),
     refused('operation_expired'),
   );
 

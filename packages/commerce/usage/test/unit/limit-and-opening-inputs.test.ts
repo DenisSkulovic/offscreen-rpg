@@ -121,6 +121,7 @@ test('USG-46 a key, a purpose and an actor are 1 to 256 UTF-8 bytes, and attempt
     assert.equal(opens({ [name]: 'é'.repeat(128) }), true, name);
     assert.equal(opens({ [name]: 'é'.repeat(129) }), false, name);
     assert.equal(opens({ [name]: '' }), false, name);
+    assert.equal(opens({ [name]: 'a\0b' }), false, name);
   }
   for (const [attempts, accepted] of [
     [0, false],
