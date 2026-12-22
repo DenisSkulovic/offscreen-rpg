@@ -13,7 +13,7 @@ import {
   type FinanceLock,
   type Refusal,
 } from './transaction.js';
-import { canonicalDecimal, parseDecimal } from './money.js';
+import { costOf } from './decisions/settlement.js';
 
 /* The flags and the settlement record of an attempt's reported outcomes. */
 
@@ -51,19 +51,12 @@ export async function openFlags(tx: Tx, attemptId: string): Promise<Flag[]> {
   return rows.map((row) => row.kind);
 }
 
-export type KnownOutcome = Exclude<Outcome, { kind: 'unknown' }>;
-
 /** Who reports an outcome, and why when it is an operator. */
 export interface Report {
   readonly outcome: Outcome;
   readonly reporter: string;
   readonly reason: string | null;
 }
-
-export const costOf = (outcome: KnownOutcome): string =>
-  outcome.kind === 'charged'
-    ? canonicalDecimal(parseDecimal(outcome.costUsd))
-    : '0';
 
 /** Appends the report to the attempt's settlement record (USG-39, USG-40). */
 export async function recordReport(

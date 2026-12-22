@@ -23,7 +23,7 @@ interface RouteCap {
 
 export type HeldAttempt = Writable<Omit<AttemptView, 'flags'>> & {
   flags: AttemptView['flags'][number][];
-  basis: 'reported' | 'estimated';
+  costBasis: 'reported' | 'estimated';
   /** Whether any outcome was reported for it (USG-21). */
   reported: boolean;
 };
@@ -46,7 +46,7 @@ export type HeldOperation = Writable<OperationFacts> & {
 
 /** An attempt a case starts with: what it does not say is an ordinary call's. */
 export type SeededAttempt = Pick<AttemptView, 'attemptId' | 'attemptKey'> &
-  Partial<AttemptView> & { readonly basis?: HeldAttempt['basis'] };
+  Partial<AttemptView> & { readonly basis?: HeldAttempt['costBasis'] };
 
 /** An operation a case starts with; without allocations it has those of its attempts. */
 export type SeededOperation = Pick<OperationView, 'operationId'> &
@@ -64,7 +64,10 @@ export interface Ledger {
 const OPENED = '2026-01-01T00:00:00.000Z';
 const FAR = '9999-12-31T00:00:00.000Z';
 
-export const attemptOf = (seed: SeededAttempt): HeldAttempt => {
+export const attemptOf = ({
+  basis: costBasis = 'reported',
+  ...seed
+}: SeededAttempt): HeldAttempt => {
   const costUsd = seed.costUsd ?? (seed.state === 'settled' ? '0' : null);
   return {
     source: 'source',
@@ -76,7 +79,7 @@ export const attemptOf = (seed: SeededAttempt): HeldAttempt => {
     effectId: null,
     measurements: null,
     settledBy: seed.state === 'settled' ? 'runtime' : null,
-    basis: 'reported',
+    costBasis,
     reported: seed.state === 'settled',
     ...seed,
     costUsd,
@@ -177,7 +180,7 @@ export function viewOf(op: HeldOperation): OperationView {
     heldMicrousd: total((a) => positionOf({ closed }, a).held),
     allocations,
     attempts: op.attempts.map(
-      ({ basis: _basis, reported: _reported, ...attempt }) => ({
+      ({ costBasis: _basis, reported: _reported, ...attempt }) => ({
         ...attempt,
         flags: [...attempt.flags],
       }),
