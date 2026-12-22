@@ -1,28 +1,14 @@
 import { StoryCreationRefused } from '@offscreen/stories';
 import { usageOf, type FinanceLock } from '@offscreen/usage/composition';
+import { creationRefusal } from './start-decision.js';
 import {
   Refused,
   StoryPlayOutcomeUnknown,
   StoryPlayUnavailable,
-  refuse,
   type Refusal,
   type StoryPlayConfig,
   type Tx,
 } from './shared.js';
-
-/** What a thrown creation refusal of Stories means to the caller (SP-12, SP-39, STY-5). */
-function creationRefusal(error: StoryCreationRefused): Refusal {
-  const { outcome } = error;
-  if (outcome.kind === 'copy-first') {
-    return refuse('profile_unavailable');
-  }
-  if (outcome.kind === 'operation-conflict') {
-    return refuse('start_conflict');
-  }
-  return outcome.subject?.kind === 'profile'
-    ? refuse('profile_unavailable')
-    : refuse('not_found');
-}
 
 function asRefusal(error: unknown): Refusal {
   if (error instanceof Refused) {

@@ -15,7 +15,8 @@ import {
   type Funded,
 } from './admit.js';
 import { afterCommit, runFunded } from './run.js';
-import { replayOf, valueRefusal, type Started } from './start-shared.js';
+import { inspectionRefusal, valueRefusal } from './start-decision.js';
+import { replayOf, type Started } from './start-shared.js';
 import {
   Refused,
   captureOf,
@@ -47,8 +48,9 @@ async function admitOpening(
 ): Promise<{ stepId: string; attemptId: string }> {
   const { tx, config } = funded;
   requireModeOffered(config, input.mode);
-  if (input.inspect === true && config.deployment !== 'development') {
-    throw new Refused(refuse('inspection_unavailable'));
+  const refusal = inspectionRefusal(input, config.deployment);
+  if (refusal !== undefined) {
+    throw new Refused(refusal);
   }
   const cap = requireAdmissible(config, {
     kind: 'opening',
