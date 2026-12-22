@@ -46,16 +46,14 @@ Turn one admitted generation step into either a validated result or a truthful a
 
 **Supplier evidence.** Constrained by [a known charge is recorded once, at the exact supplier amount, matched by the supplier's durable identity](../../../docs/system/financial-integrity.md#required-behavior).
 
-- **MOD-21** After a possibly sent step with an effect id, the outcome's `evidence` carries the supplier's charge for that effect, read from the provider's generation record: the exact cost text the supplier wrote, and its input and output token counts. The read is a `GET`, never a generation request.
-- **MOD-22** The charge is known only when the record's id, model and provider match the step, the record is not bring-your-own-key and not cancelled, its finish reason is terminal, its cost is a nonnegative decimal number and its token counts are present. Otherwise the charge is unresolved with its reason, and a record for another identity is never known. If the stream names a second, different effect id, the charge is unresolved as an identity conflict.
-- **MOD-23** If the stream's reported token counts or cost disagree with the record, the charge is unresolved as contradictory.
-- **MOD-24** A transient read failure (network, timeout, HTTP 404, 408, 429 or 5xx, an incomplete record) is read again within the bound. An identity mismatch, a refused credential (401, 403), a malformed record and a caller abort are not.
-- **MOD-25** The charge is read through the step's transport, so a scripted step gets its charge from its script and never from the provider.
+- **MOD-21** After a possibly sent step, the outcome's `evidence` carries what the reply itself stated: the effect ids seen, the token counts, the finish reason, the supplier's cost text, and the HTTP status of a refused or failed response. A step reads nothing from the provider's record of it, so no step waits for the provider's price.
+- **MOD-22** A lookup of the provider's generation record takes it only when the record's id, model and provider match, it is not bring-your-own-key and not cancelled, its finish reason is terminal, its cost is a nonnegative decimal number and its token counts are present. Otherwise it is unresolved with its reason, and a record for another identity is never taken.
+- **MOD-24** In a record lookup, a transient read failure (network, timeout, HTTP 404, 408, 429 or 5xx, an incomplete record) is read again within the bound. An identity mismatch, a refused credential (401, 403), a malformed record and a caller abort are not.
 
 **Prepared native step.** Selected by the [generation-step design](https://github.com/DenisSkulovic/offscreen-rpg/blob/ec3f474089452d50f87eb65d5253837ffdcf5c98/work/archive/2026-12/story-play/2026-12-19--story-play-generation-step/PROPOSAL.md) for the Story Play renewal; Story Play composes the step's lifecycle around it ([SP-58, SP-65 to SP-69](../../domain/story-play/REQUIREMENTS.md#the-storytellers-step)).
 
 - **MOD-35** A prepared native step keeps the admitted request options, supports the answer, object and tool-call terminals, validates its result, and enforces the one-send, cutoff and cleanup bounds of MOD-11, MOD-16 and MOD-30, with no financial port.
-- **MOD-36** Supplier evidence is qualified independently of whether the output is valid, and qualifying it never creates financial authority.
+- **MOD-36** The supplier's facts are given whether or not the output is valid, and they never create financial authority.
 - **MOD-37** An answer or proposals observation carries the step's input and output token counts, as the provider reported them and only those it reported, so the agent turn can sum them (for AGT-36).
 - **MOD-41** Supplier evidence also carries, only where the provider reported them, the step's finish reason and its cached input and reasoning output token counts.
 
@@ -66,7 +64,7 @@ Turn one admitted generation step into either a validated result or a truthful a
 
 ## Invariants
 
-- **MOD-26** No amount is derived from a floating-point number: a known charge is the supplier's own text, and the stream's reported cost is used only to detect a contradiction. `(not built)`
+- **MOD-26** No amount is derived from a floating-point number: a reported cost is the supplier's own text. `(not built)`
 - **MOD-27** An outcome is plain data: it holds no provider client, function, stream or credential, so a consumer may store it ([durable execution never holds secrets or clients](../../../docs/system/security-boundaries.md#secrets-and-credentials)).
 - **MOD-28** The package reads no ambient configuration: the model, routing, endpoint and credential come only from the configuration a composition root passes. (inspection)
 
@@ -74,7 +72,7 @@ Turn one admitted generation step into either a validated result or a truthful a
 
 - **MOD-29** **Limit:** a step's stream is stopped, its source cancelled once and its result never accepted when it exceeds any of its caps: events, text UTF-16 code units, metadata bytes (non-text parts and response headers as UTF-8 JSON) or raw body bytes.
 - **MOD-30** **Limit:** once a step is stopped, `invoke` returns within the cleanup bound, whether or not the stream's source acknowledges its cancellation or the native call honours the abort. An unacknowledged cancellation leaves cleanup unconfirmed.
-- **MOD-31** **Limit:** the supplier read ends by the lookup bound or the step's deadline, whichever comes first, each request ends by the per-request bound, and a record larger than the record bound is not read.
+- **MOD-31** **Limit:** a record lookup ends by the lookup bound or the caller's deadline, whichever comes first, each request ends by the per-request bound, and a record larger than the record bound is not read.
 - **Policy:** the request, response and stream caps are chosen by the composition root ([Worker](../../../apps/worker/src/roles/story-play.ts)); the cleanup bound, the lookup bounds and the record bound are constants in [`src/execution/`](src/execution/).
 
 ## Best effort

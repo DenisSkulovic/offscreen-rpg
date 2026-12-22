@@ -44,15 +44,15 @@ Let any server-side consumer make a paid model call, or run an agent whose steps
 **Provider identity and settlement.** Constrained by [settlement and delivery](../../../docs/system/financial-integrity.md#required-behavior) and [unknown is never zero](../../../docs/system/financial-integrity.md#invariants).
 
 - **MEX-12** When Models reports the provider's effect id during the stream, the call reports it to Usage as an `unknown` outcome carrying that id, without delaying the stream. A failed report is logged without content and changes nothing else.
-- **MEX-13** After the send, the call reports every outcome the supplier's evidence supports to Usage. A qualified charge with exactly one effect id is reported as charged with its token measurements; anything else is reported as unknown, never as zero. Settlement first waits for any early report of MEX-12 to finish.
-- **MEX-14** Two different effect ids for one call leave its charge unresolved and the call held. A later report never clears that conflict.
-- **MEX-15** A sent call is settled whether or not its output is valid, erased or cancelled. Only an answer or proposals, with confirmed cleanup, qualified evidence and no cancellation (neither the abort signal nor the consumer's `admit` in the settlement transaction), are kept as the call's accepted result. Any other result settles the call as failed (`model_failure`, or `cancelled` with the unused result returned to the consumer).
+- **MEX-13** After the send, the call settles its attempt once, at the cost and basis `chargeOf` (MOD-42) states from the reply, the route's prices and the amount reserved, with the effect id when exactly one was seen, the provider's token counts and the price list. Settlement first waits for any early report of MEX-12 to finish.
+- **MEX-14** Two different effect ids for one call settle it at the whole reservation, estimated and without an identity, with a warning; the reply is used as any other.
+- **MEX-15** A sent call is settled whether or not its output is valid, erased or cancelled. Only an answer or proposals, with confirmed cleanup and no cancellation (neither the abort signal nor the consumer's `admit` in the settlement transaction), are kept as the call's accepted result. Any other result settles the call as failed (`model_failure`, or `cancelled` with the unused result returned to the consumer).
 - **MEX-16** The accepted result is stored in the call's scope together with the provider-reported token counts of its step, in the settlement transaction, and only when Usage reports that exact physical attempt clear. Otherwise the call is held. (for SP-201)
 
 **Delivery, replay and recovery.** Constrained by [a result is delivered only after the operation is clear](../../../docs/system/financial-integrity.md#required-behavior).
 
-- **MEX-17** A replay never sends or charges again. It returns the committed result when the call is accepted, its result text is present and not erased in its scope, and Usage reports its physical attempt clear; `failed` for a settled call, `released` for a released call, and `held` otherwise.
-- **MEX-18** `resolveOpenCalls` resolves each authorized or held call of an operation from Usage's record of its exact physical attempt: settled when clear, released when released. It sends nothing and leaves a call held while Usage's record is unknown. It reports whether every call is known.
+- **MEX-17** A replay never sends or charges again. It returns the committed result when the call is accepted, its result text is present and not erased in its scope, and Usage reports its physical attempt clear; `failed` for a settled call and `released` for a released call. A call still authorized or held is first settled as in MEX-18 and then replays as `failed`; `held` otherwise.
+- **MEX-18** `settleOpenCalls` closes each authorized or held call of an operation from Usage's record of its exact physical attempt: an attempt still authorized is settled at once at the amount reserved, estimated, so a call whose process died waits for nobody; the call is then settled when Usage reports it clear, and released when released. It sends nothing and leaves a call held while Usage flags it. It reports whether every call is known.
 - **MEX-19** `everyCallAccepted` reports whether every call of an operation holds its accepted result.
 - **MEX-20** A transition that Usage does not acknowledge, or that meets a busy database, fails with `ModelCallUnacknowledged`. Running the call again continues from the record.
 
@@ -62,7 +62,7 @@ Let any server-side consumer make a paid model call, or run an agent whose steps
 
 **Public surface.**
 
-- **MEX-22** The package exports `generateStep`, `resolveOpenCalls`, `everyCallAccepted` and the type `ModelCallInput` from its main entry, and the `modelCall` table from `./db` for the migration registry and consumers' read-only joins. For image jobs it exports `createImageJob` (composes the job's functions from the consumer's hooks, MEX-30), `openImageJob`, `imageJobAllocation`, `imageJobQuote`, `readJobImage`, `disposeImageJobs`, `drainImageDisposals`, `pendingImageJobs`, the policy constants `IMAGE_JOB_DEADLINE_MS` and `DISPOSAL_BUDGET_MS`, and the types of the hooks and steps; and `modelImageJob` and `modelImageJobDisposal` from `./db`. A single funded call is a one-step turn through `generateStep`.
+- **MEX-22** The package exports `generateStep`, `settleOpenCalls`, `everyCallAccepted` and the type `ModelCallInput` from its main entry, and the `modelCall` table from `./db` for the migration registry and consumers' read-only joins. For image jobs it exports `createImageJob` (composes the job's functions from the consumer's hooks, MEX-30), `openImageJob`, `imageJobAllocation`, `imageJobQuote`, `readJobImage`, `disposeImageJobs`, `drainImageDisposals`, `pendingImageJobs`, the policy constants `IMAGE_JOB_DEADLINE_MS` and `DISPOSAL_BUDGET_MS`, and the types of the hooks and steps; and `modelImageJob` and `modelImageJobDisposal` from `./db`. A single funded call is a one-step turn through `generateStep`.
 
 ## Image jobs
 
@@ -126,7 +126,7 @@ The schema is `modelCall`, `modelImageJob` and `modelImageJobDisposal` in [`src/
 ## Invariants
 
 - **MEX-26** A logical call has at most one authorized, unsettled physical attempt at a time. Concurrent runs of one call obtain at most one send permit.
-- **MEX-27** A call whose outcome is unknown keeps Usage's whole reservation held until evidence resolves it. The same holds for an image job (MEX-36).
+- **MEX-27** A call that may have been sent is settled at once at a reported or an estimated cost (MEX-13, MEX-18): no model call keeps a reservation waiting for the provider. An image job whose outcome is unknown keeps the reservation held until evidence resolves it (MEX-36).
 
 ## Best effort
 
@@ -137,7 +137,7 @@ The schema is `modelCall`, `modelImageJob` and `modelImageJobDisposal` in [`src/
 
   A held run says why as `offscreen.model_call.settlement_reason` when its charge or result is unresolved: the supplier evidence's own reason, else `usage-refused`, `usage-pending`, `usage-flagged`, `unresolved-record` (a replay) or `result-unavailable`. A `failed`, `held` or `error` run carries an error status and, as `error.type`, its failure reason, its settlement reason or Usage's refusal, and for a throw the error class (`ModelCallUnacknowledged`, `ScopeMismatch` or `exception`). The span carries no input, output or error message, and never changes the call ([telemetry never changes an outcome](../../../docs/system/observability-and-operability.md#invariants)).
 
-- **MEX-54** A call that `resolveOpenCalls` later resolves is one span `resolve model call` of the same scope, with the consumer's `traceAttributes`, `offscreen.model_call.step`, `offscreen.model_call.settlement` (`settled` or `released`), `offscreen.usage.cost_known` and, where Usage holds a cost, `offscreen.usage.cost_usd` and `gen_ai.response.id`.
+- **MEX-54** A call that `settleOpenCalls` later resolves is one span `resolve model call` of the same scope, with the consumer's `traceAttributes`, `offscreen.model_call.step`, `offscreen.model_call.settlement` (`settled` or `released`), `offscreen.usage.cost_known` and, where Usage holds a cost, `offscreen.usage.cost_usd` and `gen_ai.response.id`.
 
 ## Not required
 
