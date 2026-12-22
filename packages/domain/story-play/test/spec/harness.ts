@@ -578,11 +578,8 @@ async function newParticipant(
     userId,
     setAllowance,
     async retireAllowance() {
-      const [current] = await money.sql<{
-        version: number;
-        amount_microusd: string;
-      }>(
-        `select version, amount_microusd from usage_limit where mode = 'live' and account_id = $1 and "window" = 'lifetime'`,
+      const [current] = await money.sql<{ version: number }>(
+        `select version from usage_limit where mode = 'live' and account_id = $1 and "window" = 'lifetime'`,
         [accountId],
       );
       const result = await run(money.owner, (tx, fin) =>
@@ -591,7 +588,6 @@ async function newParticipant(
           mode: 'live',
           accountId,
           window: 'lifetime',
-          amountMicrousd: BigInt(current?.amount_microusd ?? '0'),
           expectedVersion: current?.version ?? 0,
           operatorId: 'harness',
           reason: 'harness',
