@@ -1,3 +1,4 @@
+import { DOCUMENT_LIMITS } from '@offscreen/document-collections/schemas';
 import {
   pathSetCollision,
   pathViolation,
@@ -32,13 +33,34 @@ export function unstorableText(value: unknown, at = ''): string[] {
   );
 }
 
+const SLASHES = 'must not start or end with "/" or contain an empty part';
+
+/** The Library's path rules in words. */
+const PATH_WORDS: Record<
+  NonNullable<ReturnType<typeof pathViolation>>,
+  string
+> = {
+  'not-string': 'must be text',
+  'not-nfc': 'must use composed (NFC) characters',
+  'ill-formed': 'holds a broken character',
+  'too-long': `is too long: at most ${String(DOCUMENT_LIMITS.pathUnits)} characters and ${String(DOCUMENT_LIMITS.pathBytes)} bytes`,
+  'too-many-segments': `has too many parts: at most ${String(DOCUMENT_LIMITS.pathSegments)}`,
+  'empty-segment': SLASHES,
+  'dot-segment': 'must not contain a "." or ".." part',
+  'forbidden-character':
+    'must not contain a control character, a backslash or a colon',
+};
+
 /** Each path the Library's own rule refuses, by the field that names it. */
-function invalidPaths(field: string, paths: readonly string[]): string[] {
+function invalidPaths(
+  field: (index: number) => string,
+  paths: readonly string[],
+): string[] {
   return paths.flatMap((path, index) => {
     const violation = pathViolation(path);
     return violation === undefined
       ? []
-      : [`${field}.${String(index)}: ${violation}`];
+      : [`${field(index)} "${path}": ${PATH_WORDS[violation]}`];
   });
 }
 
@@ -67,10 +89,12 @@ function conflictingChanges(
       if (published.includes(path)) {
         return [`${at}: ${path} is also published`];
       }
-      return live.has(path) ? [] : [`${at}: there is no document at ${path}`];
+      return live.has(path) || pathViolation(path) !== undefined
+        ? []
+        : [`${at}: there is no document at ${path}`];
     }),
     ...proposal.atHand.flatMap((path, i) =>
-      after.has(path)
+      after.has(path) || pathViolation(path) !== undefined
         ? []
         : [
             `atHand.${String(i)}: there will be no document at ${path} after this publication`,
@@ -215,24 +239,29 @@ export async function libraryProblems(
   const { files } = texts;
   const invalid = [
     ...invalidPaths(
-      'publish',
+      (i) => `publish.${String(i)}.path`,
       proposal.publish.map((p) => p.path),
-    ).map((problem) => problem.replace(':', '.path:')),
-    ...invalidPaths('remove', proposal.remove),
-    ...invalidPaths('atHand', proposal.atHand),
+    ),
+    ...invalidPaths((i) => `remove.${String(i)}`, proposal.remove),
+    ...invalidPaths((i) => `atHand.${String(i)}`, proposal.atHand),
   ];
-  if (invalid.length > 0) {
-    return invalid;
-  }
   return db.transaction(async (tx) => {
     const { storyId, actorId, attemptId } = attempt;
     const { library, edition } = await currentEdition(tx, storyId, actorId);
     const live = await liveDocuments(tx, library, edition);
-    const conflicts = conflictingChanges(proposal, live);
-    const problems =
-      conflicts.length > 0 ? conflicts : folderCollisions(proposal, live);
-    if (problems.length > 0) {
-      return problems;
+    const found = [
+      ...invalid,
+      ...conflictingChanges(proposal, live),
+      ...(invalid.length > 0 ? [] : folderCollisions(proposal, live)),
+    ];
+    const next = await nextInputProblems(tx, storyId, proposal, texts, {
+      collectionId: library,
+      edition,
+    });
+    // The edition's own rules need changes that are otherwise sound.
+    const complete = proposal.publish.every((p) => files.has(p.file));
+    if (found.length > 0 || !complete) {
+      return [...found, ...next];
     }
     const prepared = prepareManagedEdition(managerOf(storyId, actorId), {
       collectionId: library,
@@ -241,17 +270,14 @@ export async function libraryProblems(
       changes: proposalChanges(proposal, live, files),
     });
     if (prepared.kind !== 'ok') {
-      return prepared.issues.map(inProposalTerms);
+      return [...prepared.issues.map(inProposalTerms), ...next];
     }
     const tooMany = await beyondSpoilerLimit(tx, library, proposal, live);
     return [
       ...(tooMany
         ? ['spoiler-limit: the Library holds too many spoiler documents']
         : []),
-      ...(await nextInputProblems(tx, storyId, proposal, texts, {
-        collectionId: library,
-        edition,
-      })),
+      ...next,
     ];
   });
 }

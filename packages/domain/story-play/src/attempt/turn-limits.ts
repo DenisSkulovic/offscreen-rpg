@@ -1,4 +1,4 @@
-import { CALL_INPUT_BYTES, CALLS_PER_STEP } from '../limits.js';
+import { CALL_INPUT_BYTES, CALLS_PER_STEP, TEXT_REMINDERS } from '../limits.js';
 
 /** Admitted turn limits from the step policy; the rest are the Storyteller's fixed bounds. */
 export function turnLimits(
@@ -10,6 +10,7 @@ export function turnLimits(
     maxSteps: policy.steps,
     maxToolAttempts: policy.toolCalls,
     maxCallsPerStep: CALLS_PER_STEP,
+    textReminders: TEXT_REMINDERS,
     // The turn's hard stop stands above the tools' own bound, so a call over that is refused
     // by the tool, correctably, and never ends the turn here.
     maxToolInputBytes: 4 * CALL_INPUT_BYTES,

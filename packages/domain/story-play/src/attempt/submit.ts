@@ -52,19 +52,27 @@ async function problemsOf(
   const files = new Set(
     (await liveFiles(db, context.stepId)).map((f) => f.path),
   );
+  const held = (file: string) => files.has(normalize(file));
   const named = [
     ...('file' in proposal.passage ? [proposal.passage.file] : []),
     ...proposal.publish.map((p) => p.file),
   ];
   const missing = named
-    .filter((file) => !files.has(normalize(file)))
+    .filter((file) => !held(file))
     .map((file) => `${file}: the workspace has no such file`);
-  if (missing.length > 0) {
-    return missing;
-  }
+  // The other checks still run, without what names a missing file.
+  const readable = {
+    ...proposal,
+    passage:
+      'file' in proposal.passage && !held(proposal.passage.file)
+        ? { text: '-' }
+        : proposal.passage,
+    publish: proposal.publish.filter((p) => held(p.file)),
+  };
   const step = { id: context.stepId, storyId: context.storyId };
-  const texts = await readProposalTexts(db, step, proposal);
+  const texts = await readProposalTexts(db, step, readable);
   return [
+    ...missing,
     ...passageProblems(texts.passage),
     ...(await libraryProblems(db, context, proposal, texts)),
   ];
@@ -135,20 +143,20 @@ export function submitBinding(
     // SP-57: the seal is the effect; a refusal is known to have none, so the call is never unknown.
     async (input, _signal, observe) => {
       const checked = checkProposal(input);
-      if (!checked.ok) {
-        observe({ kind: 'known-no-effect' });
-        throw new LocalToolRefusal(
-          'recoverable',
-          'invalid-proposal',
-          checked.problems.join('; '),
-        );
-      }
-      const problems = await problemsUnlessErased(
-        db,
-        context,
-        checked.proposal,
-      );
-      if (problems.length > 0) {
+      const proposal = checked.ok ? checked.proposal : checked.draft;
+      const found =
+        proposal === undefined
+          ? []
+          : await problemsUnlessErased(db, context, proposal);
+      // A part already refused for its size is not named twice.
+      const shape = checked.ok ? [] : checked.problems;
+      const problems = [
+        ...shape,
+        ...found.filter(
+          (p) => !shape.some((s) => s.startsWith(`${p.split(':')[0] ?? ''}: `)),
+        ),
+      ];
+      if (!checked.ok || problems.length > 0) {
         observe({ kind: 'known-no-effect' });
         throw new LocalToolRefusal(
           'recoverable',

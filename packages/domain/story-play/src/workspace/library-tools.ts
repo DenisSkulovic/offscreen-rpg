@@ -8,6 +8,7 @@ import {
   readDocumentAt,
 } from '@offscreen/document-collections';
 import { searchTool } from './library-search.js';
+import { MAX_PAGE_BYTES, offsetArgument, PAGED, pageOf } from './page.js';
 import {
   allow,
   documentAt,
@@ -23,7 +24,6 @@ import {
 export type { LibraryToolsOptions } from './library-scope.js';
 
 const LIST_PAGE = 50;
-const MAX_READ_BYTES = 256 * 1024;
 
 const listOutput = z.object({
   entries: z.array(z.object({ path: z.string(), version: z.string() })),
@@ -84,14 +84,14 @@ const readOutput = z.object({
   path: z.string(),
   version: z.string(),
   text: z.string(),
+  next: z.number().optional(),
 });
 
 function readTool(options: LibraryToolsOptions): LocalToolBinding {
   return bindLocalTool(
     {
       name: 'library_read',
-      description:
-        'Read a Library document exactly: its text and version. A version reads an earlier version of it.',
+      description: `Read a Library document exactly: its text and version. A version reads an earlier version of it. ${PAGED}`,
       kind: 'read',
       inputSchema: z.strictObject({
         path: documentPathArgument,
@@ -103,9 +103,10 @@ function readTool(options: LibraryToolsOptions): LocalToolBinding {
             'A version id from library_history. Omit for the current version.',
           )
           .optional(),
+        offset: offsetArgument,
       }),
       outputSchema: readOutput,
-      maxOutputBytes: MAX_READ_BYTES,
+      maxOutputBytes: MAX_PAGE_BYTES,
     },
     (input) =>
       inSnapshot(options.db, async (tx) => {
@@ -127,7 +128,11 @@ function readTool(options: LibraryToolsOptions): LocalToolBinding {
           authorize: allow,
         });
         return read.kind === 'ok'
-          ? { path: read.path, version: read.versionId, text: read.text }
+          ? {
+              path: read.path,
+              version: read.versionId,
+              ...pageOf(read.text, input.offset),
+            }
           : refuse('not-found');
       }),
   );

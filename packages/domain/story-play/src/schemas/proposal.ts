@@ -1,4 +1,5 @@
 import { DOCUMENT_LIMITS } from '@offscreen/document-collections/schemas';
+import { CONTEXT_CAPS } from '@offscreen/agents/turn';
 import { z } from 'zod';
 import { optionSchema, type Activity, type Option } from './shapes.js';
 
@@ -19,9 +20,12 @@ const libraryPathSchema = z.string().min(1);
 
 const LIBRARY_PATH_FORM = `relative and slash-separated, with no leading or trailing slash, no empty, "." or ".." part, no backslash, colon or control character, at most ${String(DOCUMENT_LIMITS.pathUnits)} characters (${String(DOCUMENT_LIMITS.pathBytes)} bytes) and ${String(DOCUMENT_LIMITS.pathSegments)} parts, the last at most ${String(DOCUMENT_LIMITS.titleCharacters)} characters`;
 
+/** SP-225: said of both parts that count toward it. */
+const NEXT_INPUT = `The premise, this passage and the documents at hand together must fit ${String(CONTEXT_CAPS.missionInputBytes)} bytes, or the submission is refused.`;
+
 /** SP-223: what `submit` tells the model about each part of a proposal. */
 const ABOUT = {
-  passage: `The passage the participant reads, in Markdown, at most ${String(PASSAGE_UNITS)} characters: either its text, or the workspace file that holds it.`,
+  passage: `The passage the participant reads, in Markdown, at most ${String(PASSAGE_UNITS)} characters: either its text, or the workspace file that holds it. ${NEXT_INPUT}`,
   passageFile: `The path of a workspace file you wrote that holds the passage, at most ${String(MAX_PATH)} characters.`,
   passageText: 'The passage itself, in Markdown.',
   title: `Optional title of the passage, at most ${String(MAX_TITLE)} characters.`,
@@ -34,7 +38,7 @@ const ABOUT = {
     'For a new document only: false marks it ordinary, which the participant may see; true or omitted marks it spoiler-sensitive, which stays hidden from them. A revised document keeps its classification.',
   remove:
     "Library paths of existing documents to remove from the story's Library, each once and none of them also published. Empty to remove none.",
-  atHand: `Library paths of the documents whose full text you are given with the next passage, at most ${String(MAX_AT_HAND)}. It replaces the whole list each time, so name again every document that should stay. Each must be in the Library once this submission is published.`,
+  atHand: `Library paths of the documents whose full text you are given with the next passage, at most ${String(MAX_AT_HAND)}. It replaces the whole list each time, so name again every document that should stay. Each must be in the Library once this submission is published. ${NEXT_INPUT}`,
 } as const;
 
 /**
@@ -102,27 +106,35 @@ export interface Proposal {
 }
 
 /** SP-61, SP-62: a proposal that cannot publish is a correctable refusal naming its problems. */
-export function checkProposal(
-  input: unknown,
-):
+export function checkProposal(input: unknown):
   | { readonly ok: true; readonly proposal: Proposal }
-  | { readonly ok: false; readonly problems: readonly string[] } {
+  | {
+      readonly ok: false;
+      readonly problems: readonly string[];
+      /** Present when only bounds failed, so the other checks can still be made. */
+      readonly draft?: Proposal;
+    } {
   const parsed = proposalSchema.safeParse(input);
   if (!parsed.success) {
+    const shaped = submitInputSchema.safeParse(input);
     return {
       ok: false,
       problems: parsed.error.issues.map(
         (issue) => `${issue.path.join('.') || 'proposal'}: ${issue.message}`,
       ),
+      ...(shaped.success ? { draft: asProposal(shaped.data) } : {}),
     };
   }
-  const { publish, ...rest } = parsed.data;
+  return { ok: true, proposal: asProposal(parsed.data) };
+}
+
+function asProposal({
+  publish,
+  ...rest
+}: z.infer<typeof submitInputSchema>): Proposal {
   return {
-    ok: true,
-    proposal: {
-      ...rest,
-      publish: publish.map((p) => ({ ...p, spoiler: p.spoiler !== false })),
-    },
+    ...rest,
+    publish: publish.map((p) => ({ ...p, spoiler: p.spoiler !== false })),
   };
 }
 
