@@ -11,7 +11,6 @@ import { traceRefused, traceTool } from './telemetry.js';
 import type { CallTally } from '../commands/shared.js';
 import type { AttemptDeps } from './deps.js';
 import { stepGenerator } from './model-step.js';
-import { STEP_MISSION } from '../step-context.js';
 import { submitBinding } from './submit.js';
 import { turnLimits } from './turn-limits.js';
 import { resultOf, type TurnResult } from './turn-result.js';
@@ -74,15 +73,25 @@ function toolPort(parts: {
   };
 }
 
+/** What the attempt's calls have come to so far. */
+interface Outcomes {
+  readonly submission: { refused: boolean };
+  readonly tally: CallTally;
+}
+
 /** The port for calls Agents refuses without invoking (SP-226). */
 function refusalPort(
   context: AttemptContext,
   bound: ReadonlySet<string>,
-  tally: CallTally,
+  { submission, tally }: Outcomes,
 ): NonNullable<TurnPorts['callRefused']> {
   return (refused) => {
     tally.toolCalls += 1;
     tally.refusedCalls += 1;
+    // SP-46: a submission that did not run was not refused on its content.
+    if (refused.toolName === 'submit') {
+      submission.refused = false;
+    }
     const name = bound.has(refused.toolName) ? refused.toolName : 'unknown';
     traceRefused(context, refused, name);
   };
@@ -163,7 +172,7 @@ function turnPorts(
       submission,
       tally,
     }),
-    callRefused: refusalPort(context, bound, tally),
+    callRefused: refusalPort(context, bound, { submission, tally }),
     now: () => deps.config.clock().getTime(),
     isCancelled: cancel.isCancelled,
   };
@@ -219,7 +228,6 @@ export async function runStoryteller(
     { ...composed.definition, instructions },
     {
       turnId: context.attemptId,
-      mission: STEP_MISSION,
       userInput,
       limits: turnLimits(policy, deadlineAt),
     },

@@ -3,9 +3,11 @@ import {
   pathSetCollision,
   pathViolation,
   prepareManagedEdition,
+  readDocumentAt,
 } from '@offscreen/document-collections';
-import type { Db } from '@offscreen/db';
+import type { Db, Tx } from '@offscreen/db';
 import type { Proposal } from '../schemas/proposal.js';
+import { publishedAgain } from './unchanged.js';
 import { nextInputProblems, type NextPolicy } from './next-input.js';
 import { managerOf } from './library-manager.js';
 import {
@@ -13,6 +15,7 @@ import {
   currentEdition,
   liveDocuments,
   proposalChanges,
+  type Live,
 } from './publish-proposal.js';
 
 /** SP-62: the fields whose text the story cannot store, the sealed proposal included. */
@@ -136,19 +139,43 @@ export function changeProblems(
   ];
 }
 
+const SPOILER_LIMIT_PROBLEM =
+  'spoiler-limit: the Library holds too many spoiler documents; publish new ones with spoiler: false, or remove some that are no longer needed';
+
+/** What to do about each refusal of a published file's text. */
+const BODY_WORDS: ReadonlyMap<string, string> = new Map([
+  ['nul', 'holds a NUL character; write the file again without it'],
+  ['ill-formed', 'holds a broken character; write the file again'],
+  ['too-large', 'is too large for one document; split it into several'],
+]);
+
 /** A refusal of the edition's own rules, named by the proposal field it came from. */
 const inProposalTerms = (issue: string): string =>
   issue.replace(
-    /^changes\.(\d+)\.(title|body|path)/,
-    (_, index: string, part: string) => {
+    /^changes\.(\d+)\.(title|body|path)(?:: (nul|ill-formed|too-large)$)?/,
+    (_, index: string, part: string, reason?: string) => {
       if (part === 'body') {
-        return `publish.${index}.file`;
+        const words = BODY_WORDS.get(reason ?? '');
+        return `publish.${index}.file${words === undefined ? '' : `: ${words}`}`;
       }
       return part === 'title'
         ? `publish.${index}.path: the title, the last part of the path`
         : `publish.${index}.path`;
     },
   );
+
+/** Reads one live document's text in the edition. */
+const documentText =
+  (tx: Tx, ref: { collectionId: string; edition: number }) =>
+  async (document: Live) => {
+    const read = await readDocumentAt(tx, {
+      ref,
+      documentId: document.documentId,
+      versionId: document.versionId,
+      authorize: () => Promise.resolve(),
+    });
+    return read.kind === 'ok' ? read.text : undefined;
+  };
 
 /**
  * SP-62: what the story's Library would refuse in a proposal, found before the seal by Document
@@ -173,7 +200,14 @@ export async function libraryProblems(
     const { storyId, actorId, attemptId, nextPolicy } = attempt;
     const { library, edition } = await currentEdition(tx, storyId, actorId);
     const live = await liveDocuments(tx, library, edition);
-    const found = changeProblems(proposal, live);
+    const found = [
+      ...changeProblems(proposal, live),
+      ...(await publishedAgain(
+        { live, textOf: documentText(tx, { collectionId: library, edition }) },
+        proposal,
+        files,
+      )),
+    ];
     const next = await nextInputProblems(
       tx,
       { storyId, collectionId: library, edition, nextPolicy },
@@ -181,8 +215,7 @@ export async function libraryProblems(
       texts,
     );
     // The edition's own rules need changes that are otherwise sound.
-    const complete = proposal.publish.every((p) => files.has(p.file));
-    if (found.length > 0 || !complete) {
+    if (found.length > 0) {
       return [...found, ...next];
     }
     const prepared = prepareManagedEdition(managerOf(storyId, actorId), {
@@ -195,11 +228,6 @@ export async function libraryProblems(
       return [...prepared.issues.map(inProposalTerms), ...next];
     }
     const tooMany = await beyondSpoilerLimit(tx, library, proposal, live);
-    return [
-      ...(tooMany
-        ? ['spoiler-limit: the Library holds too many spoiler documents']
-        : []),
-      ...next,
-    ];
+    return [...(tooMany ? [SPOILER_LIMIT_PROBLEM] : []), ...next];
   });
 }

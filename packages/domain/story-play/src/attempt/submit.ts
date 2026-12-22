@@ -54,13 +54,11 @@ async function problemsOf(
     (await liveFiles(db, context.stepId)).map((f) => f.path),
   );
   const held = (file: string) => files.has(normalize(file));
-  const named = [
-    ...('file' in proposal.passage ? [proposal.passage.file] : []),
-    ...proposal.publish.map((p) => p.file),
-  ];
-  const missing = named
-    .filter((file) => !held(file))
-    .map((file) => `${file}: the workspace has no such file`);
+  // A missing published file is named with what the Library holds (libraryProblems).
+  const missing =
+    'file' in proposal.passage && !held(proposal.passage.file)
+      ? [`${proposal.passage.file}: the workspace has no such file`]
+      : [];
   // The other checks still run, without what names a missing file.
   const readable = {
     ...proposal,

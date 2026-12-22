@@ -22,6 +22,7 @@ import { MEDIA_TYPE, managerOf } from './library-manager.js';
 export interface Live {
   readonly documentId: string;
   readonly versionId: string;
+  readonly utf8Bytes: number;
 }
 
 export async function liveDocuments(
@@ -41,7 +42,8 @@ export async function liveDocuments(
       throw new Error('the story Library edition is missing');
     }
     for (const d of page.documents) {
-      live.set(d.path, { documentId: d.documentId, versionId: d.versionId });
+      const { documentId, versionId, utf8Bytes } = d;
+      live.set(d.path, { documentId, versionId, utf8Bytes });
     }
     afterPath = page.nextAfterPath;
   } while (afterPath !== undefined);

@@ -21,17 +21,17 @@ const libraryPathSchema = z.string().min(1);
 const LIBRARY_PATH_FORM = `relative and slash-separated, with no leading or trailing slash, no empty, "." or ".." part, no backslash, colon or control character, at most ${String(DOCUMENT_LIMITS.pathUnits)} characters (${String(DOCUMENT_LIMITS.pathBytes)} bytes) and ${String(DOCUMENT_LIMITS.pathSegments)} parts, the last at most ${String(DOCUMENT_LIMITS.titleCharacters)} characters`;
 
 /** SP-231: said of both parts that count toward it. */
-const NEXT_INPUT = `The premise, this passage and the documents at hand together must fit ${String(CONTEXT_CAPS.missionInputBytes)} bytes, or the submission is refused.`;
+const NEXT_INPUT = `The premise, this passage and the documents at hand together must fit ${String(CONTEXT_CAPS.inputBytes)} bytes, or the submission is refused.`;
 
 /** SP-229: what `submit` tells the model about each part of a proposal. */
 const ABOUT = {
-  passage: `The passage the participant reads, in Markdown, at most ${String(PASSAGE_UNITS)} characters: either its text, or the workspace file that holds it. ${NEXT_INPUT}`,
+  passage: `The passage, in Markdown: exactly what the participant reads, without a label or a heading that announces it, at most ${String(PASSAGE_UNITS)} characters: either its text, or the workspace file that holds it. ${NEXT_INPUT}`,
   passageFile: `The path of a workspace file you wrote that holds the passage, at most ${String(MAX_PATH)} characters.`,
   passageText: 'The passage itself, in Markdown.',
   title: `Optional title of the passage, at most ${String(MAX_TITLE)} characters.`,
   options: `The intentions offered to the participant after the passage: between ${String(MIN_OPTIONS)} and ${String(MAX_OPTIONS)} of them.`,
   publish:
-    "Workspace files to put into the story's Library with this passage, as new or revised documents. Only what is listed here is kept for later passages. Empty to publish none.",
+    "Workspace files to put into the story's Library with this passage, as new or revised documents. Only what is listed here is kept for later passages. Documents already in the Library stay as they are: publish only new or changed ones. Empty to publish none.",
   publishFile: `The path of the workspace file you wrote, at most ${String(MAX_PATH)} characters.`,
   publishPath: `The Library path to publish the file to, ${LIBRARY_PATH_FORM}, for example "characters/keeper.md"; its last part becomes the document's title. No document may also be the folder of another. A new path creates a document; the path of an existing one revises it with the file's full text.`,
   spoiler:

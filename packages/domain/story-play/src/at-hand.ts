@@ -38,7 +38,7 @@ async function atHandEntry(
   if (read.kind !== 'ok') {
     throw new Error(`the document at hand ${path} cannot be read`);
   }
-  return [{ path, title: path, versionId: found.versionId, text: read.text }];
+  return [{ path, text: read.text }];
 }
 
 /**

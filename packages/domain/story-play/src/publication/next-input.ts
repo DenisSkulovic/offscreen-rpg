@@ -8,11 +8,7 @@ import type { Tx } from '@offscreen/db';
 import { readCaptureForAdmission } from '@offscreen/stories';
 import { composeOrientation } from '@offscreen/storyteller';
 import type { Proposal } from '../schemas/proposal.js';
-import {
-  chosenOptionText,
-  STEP_MISSION,
-  stepContext,
-} from '../step-context.js';
+import { chosenOptionText, stepContext } from '../step-context.js';
 
 /** The text a document at hand would have after this publication. */
 async function textAfter(
@@ -90,7 +86,7 @@ export async function nextInputProblems(
       { proposal, files: texts.files },
       path,
     );
-    atHand.push({ path, title: path, versionId: storyId, text });
+    atHand.push({ path, text });
   }
   const { userInput } = composeOrientation(
     { instructions: '', hasSkills: false },
@@ -106,15 +102,13 @@ export async function nextInputProblems(
   );
   const context = assembleModelContext({
     instructions: ' ',
-    mission: STEP_MISSION,
     userInput,
   });
   if (context.ok || context.code !== 'text-too-large') {
     return [];
   }
-  // Agents' rule counts the mission with the input.
-  const size = Buffer.byteLength(STEP_MISSION) + Buffer.byteLength(userInput);
+  const size = Buffer.byteLength(userInput);
   return [
-    `${proposal.atHand.length === 0 ? 'passage' : 'atHand'}: the next step would be given ${String(size)} bytes (the premise, this passage and the documents at hand) and can take ${String(CONTEXT_CAPS.missionInputBytes)}; keep fewer or shorter documents at hand, or shorten the passage`,
+    `${proposal.atHand.length === 0 ? 'passage' : 'atHand'}: the next step would be given ${String(size)} bytes (the premise, this passage and the documents at hand) and can take ${String(CONTEXT_CAPS.inputBytes)}; keep fewer or shorter documents at hand, or shorten the passage`,
   ];
 }

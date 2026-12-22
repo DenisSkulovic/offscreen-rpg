@@ -44,7 +44,7 @@ const toolCallPart = (c, extra = {}) => ({
   ...extra,
 });
 
-test('AGT-21 each step sees the instructions, one user message with mission and input, then everything accepted, in order', async () => {
+test('AGT-21 each step sees the instructions, one user message holding the input as written, then everything accepted, in order', async () => {
   const s1 = proposals([read('c1')]);
   const s2 = proposals([read('c2')]);
   const r = await run({
@@ -55,10 +55,7 @@ test('AGT-21 each step sees the instructions, one user message with mission and 
   const [first, second, third] = r.log.generate.map((g) => g.messages);
   assert.equal(first.length, 1);
   assert.equal(first[0].role, 'user');
-  assert.deepEqual(JSON.parse(first[0].content), {
-    mission: 'Answer the question.',
-    input: 'What do A and B say?',
-  });
+  assert.equal(first[0].content, 'What do A and B say?');
   assert.deepEqual(second.slice(0, 1), first);
   assert.deepEqual(second[1], s1.responseMessages[0]);
   assert.equal(second[2].role, 'tool');
@@ -214,7 +211,6 @@ test('AGT-24 AGT-74 accepted messages that take the context over a cap end with 
 const initial = (over = {}) =>
   assembleModelContext({
     instructions: 'Follow the rules.',
-    mission: 'Find it.',
     userInput: 'Where is it?',
     ...over,
   });
@@ -224,24 +220,22 @@ test('AGT-25 assembleModelContext returns the initial context or names the refus
   assert.equal(r.ok, true);
   assert.equal(r.value.instructions, 'Follow the rules.');
   assert.equal(r.value.messages.length, 1);
-  assert.deepEqual(JSON.parse(r.value.messages[0].content), {
-    mission: 'Find it.',
-    input: 'Where is it?',
-  });
+  assert.equal(r.value.messages[0].content, 'Where is it?');
   assert.equal(initial({ instructions: '' }).code, 'invalid-input');
-  assert.equal(initial({ mission: 7 }).code, 'invalid-input');
+  assert.equal(initial({ userInput: 7 }).code, 'invalid-input');
+  assert.equal(initial({ userInput: '' }).code, 'invalid-input');
   assert.equal(initial({ instructions: 'bad\udc00' }).code, 'invalid-unicode');
   assert.equal(initial({ caps: { nope: 1 } }).code, 'caps-invalid');
   assert.equal(initial({ caps: { stepBytes: -1 } }).code, 'caps-invalid');
 });
 
 test('AGT-25 AGT-74 caps apply at their exact byte boundary, count UTF-8 and can only be lowered', () => {
-  const cap = CONTEXT_CAPS.missionInputBytes;
-  const mission = '世'.repeat(Math.floor(cap / 3) - 1);
-  const room = cap - bytes(mission);
-  assert.equal(initial({ mission, userInput: 'a'.repeat(room) }).ok, true);
+  const cap = CONTEXT_CAPS.inputBytes;
+  const prefix = '世'.repeat(Math.floor(cap / 3) - 1);
+  const room = cap - bytes(prefix);
+  assert.equal(initial({ userInput: prefix + 'a'.repeat(room) }).ok, true);
   assert.equal(
-    initial({ mission, userInput: 'a'.repeat(room + 1) }).code,
+    initial({ userInput: prefix + 'a'.repeat(room + 1) }).code,
     'text-too-large',
   );
   const instructionsCap = CONTEXT_CAPS.instructionsBytes;
@@ -255,21 +249,17 @@ test('AGT-25 AGT-74 caps apply at their exact byte boundary, count UTF-8 and can
   );
   assert.equal(
     initial({
-      mission: 'x'.repeat(cap + 1),
-      caps: { missionInputBytes: cap * 2 },
+      userInput: 'x'.repeat(cap + 1),
+      caps: { inputBytes: cap * 2 },
     }).code,
     'text-too-large',
   );
-  assert.equal(
-    initial({ caps: { missionInputBytes: 5 } }).code,
-    'text-too-large',
-  );
+  assert.equal(initial({ caps: { inputBytes: 5 } }).code, 'text-too-large');
 });
 
 test('AGT-25 the inputs are not mutated and the result does not alias them', () => {
   const input = Object.freeze({
     instructions: 'Follow the rules.',
-    mission: 'Find it.',
     userInput: 'Where is it?',
     caps: Object.freeze({ stepBytes: 100_000 }),
   });

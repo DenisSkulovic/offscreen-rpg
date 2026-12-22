@@ -76,7 +76,7 @@ test('AGT-2 a malformed admission or definition ends with invalid-admission and 
     { admitted: { limits: { submissionAttempts: 1 } } }, // only for a tool terminal
     { admitted: { turnId: '' } },
     { admitted: { turnId: 7 } },
-    { admitted: { mission: '' } },
+    { admitted: { userInput: '' } },
     { admitted: { userInput: undefined } },
     { definition: { ...createDefinition(), tools: [{ name: 'BAD' }] } },
     { definition: { ...createDefinition(), instructions: 3 } },
@@ -168,7 +168,7 @@ test('AGT-3 lowered limits that leave no usable turn are invalid-admission befor
 });
 
 test('AGT-4 an initial context over a cap ends with context-limit and calls no port', async () => {
-  const r = await run({ caps: { missionInputBytes: 10 } });
+  const r = await run({ caps: { inputBytes: 10 } });
   assert.equal(r.outcome.code, 'context-limit');
   assert.deepEqual(r.log.events, []);
 });
@@ -583,7 +583,7 @@ test('AGT-27 the object terminal completes on an object in the final step; earli
   );
 });
 
-test('AGT-28 the tool terminal completes on an ok submission called alone; nothing more runs', async () => {
+test('AGT-28 the tool terminal completes on an ok submission; nothing more runs', async () => {
   const r = await run({
     tools: SUBMIT_TOOLS,
     terminal: { tool: 'submit' },
@@ -627,25 +627,108 @@ test('AGT-28 the tool terminal completes on an ok submission called alone; nothi
   );
 });
 
-test('AGT-29 a submission beside other calls runs none of them and the task continues', async () => {
-  const mixed = proposals([read('c1'), call('c2', 'submit')]);
-  const r = await run({
-    tools: SUBMIT_TOOLS,
-    terminal: { tool: 'submit' },
-    admitted: { limits: { submissionAttempts: 1 } },
-    generate: [mixed, proposals([call('c3', 'submit')])],
-    invoke: [ok({ proposal: 'p1' })],
+const SUBMITTING = {
+  tools: SUBMIT_TOOLS,
+  terminal: { tool: 'submit' },
+};
+const oneSubmission = (generate, invoke, limits = {}) =>
+  run({
+    ...SUBMITTING,
+    admitted: {
+      limits: { submissionAttempts: 1, maxCallsPerStep: 4, ...limits },
+    },
+    generate,
+    invoke,
   });
+const outputs = (request) =>
+  request.messages.at(-1).content.map((p) => p.output);
+
+test('AGT-14 AGT-29 the other calls run first and the submission last, whatever its position', async () => {
+  const r = await oneSubmission(
+    [proposals([call('c1', 'submit'), read('c2'), read('c3')])],
+    [ok({ text: 'a' }), ok({ text: 'b' }), ok({ proposal: 'p1' })],
+  );
   assert.equal(r.outcome.code, 'ok');
-  assert.equal(r.log.invoke.length, 1);
-  assert.deepEqual(r.outcome.notInvoked, ['turn-1:e0', 'turn-1:e1']);
+  assert.deepEqual(r.outcome.submitted, { proposal: 'p1' });
   assert.deepEqual(
-    r.log.generate[1].messages.at(-1).content.map((p) => p.output),
+    r.log.invoke.map((c) => [c.toolName, c.ordinal, c.effectKey]),
     [
-      { type: 'error-json', value: { code: 'submission-not-alone' } },
-      { type: 'error-json', value: { code: 'submission-not-alone' } },
+      ['read_doc', 1, 'turn-1:e1'],
+      ['read_doc', 2, 'turn-1:e2'],
+      ['submit', 0, 'turn-1:e0'],
     ],
   );
+  assert.deepEqual(r.outcome.notInvoked, []);
+});
+
+test('AGT-29 a failed call keeps the submission from running and is named; results stay in proposal order', async () => {
+  const r = await oneSubmission(
+    [
+      proposals([call('c1', 'submit'), read('c2')]),
+      proposals([call('c3', 'submit')]),
+    ],
+    [{ kind: 'recoverable', code: 'not-found' }, ok({ proposal: 'p1' })],
+  );
+  assert.equal(r.outcome.code, 'ok');
+  assert.equal(r.log.invoke.length, 2);
+  assert.deepEqual(r.outcome.notInvoked, ['turn-1:e0']);
+  const [submission, other] = outputs(r.log.generate[1]);
+  assert.equal(submission.value.code, 'submission-not-run');
+  assert.match(submission.value.detail, /read_doc.*call 2.*not-found/);
+  assert.equal(other.value.code, 'not-found');
+});
+
+test('AGT-29 two submissions in one reply are both refused in words while the other calls run', async () => {
+  const r = await oneSubmission(
+    [
+      proposals([call('c1', 'submit'), read('c2'), call('c3', 'submit')]),
+      proposals([call('c4', 'submit')]),
+    ],
+    [ok({ text: 'a' }), ok({ proposal: 'p1' })],
+  );
+  assert.equal(r.outcome.code, 'ok');
+  assert.deepEqual(r.outcome.notInvoked, ['turn-1:e0', 'turn-1:e2']);
+  const [first, , third] = outputs(r.log.generate[1]);
+  assert.equal(first.value.code, 'several-submissions');
+  assert.match(third.value.detail, /one submission/);
+});
+
+test('AGT-19 AGT-29 a stopping call leaves the later calls and the submission listed in order', async () => {
+  const r = await oneSubmission(
+    [proposals([call('c1', 'submit'), read('c2'), read('c3')])],
+    [{ kind: 'denied', code: 'x', effect: 'none' }],
+  );
+  assert.equal(r.outcome.code, 'effect-denied');
+  assert.deepEqual(r.outcome.notInvoked, ['turn-1:e0', 'turn-1:e2']);
+});
+
+test('AGT-15 a refusal Agents itself gives says what to do', async () => {
+  const codes = [
+    'invalid-input',
+    'input-too-large',
+    'unknown-tool',
+    'too-many-calls',
+    'tool-limit',
+    'file-not-found',
+    'directory-not-found',
+    'file-exists',
+    'is-directory',
+    'not-directory',
+    'directory-not-empty',
+    'read-required',
+    'stale-file',
+    'read-only',
+    'not-applied',
+    'invalid-pattern',
+  ];
+  for (const code of codes) {
+    const r = await run({
+      generate: [proposals([read('c1')]), answer('done')],
+      invoke: [{ kind: 'recoverable', code }],
+    });
+    const [output] = outputs(r.log.generate[1]);
+    assert.ok(output.value.message?.length > 20, code);
+  }
 });
 
 test('AGT-30 an answer of the wrong form ends with invalid-answer; a final-step proposal with invalid-proposal', async () => {
@@ -1033,7 +1116,7 @@ test('AGT-80 each call refused without being invoked is told to the port, whose 
   const told = [];
   const scripted = createScriptedPorts({
     generate: [
-      proposals([read('c1'), call('c2', 'submit')]),
+      proposals([call('c1', 'submit'), call('c2', 'submit')]),
       proposals([call('c3', 'submit')]),
     ],
     invoke: [ok({ proposal: 'p1' })],
@@ -1051,7 +1134,7 @@ test('AGT-80 each call refused without being invoked is told to the port, whose 
   );
   assert.equal(outcome.code, 'ok');
   assert.deepEqual(told, [
-    [0, 'read_doc', 'submission-not-alone'],
-    [1, 'submit', 'submission-not-alone'],
+    [0, 'submit', 'several-submissions'],
+    [1, 'submit', 'several-submissions'],
   ]);
 });

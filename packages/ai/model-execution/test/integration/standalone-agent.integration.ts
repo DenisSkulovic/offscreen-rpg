@@ -95,7 +95,6 @@ describe('a funded agent turn without a story', () => {
     };
     const task = {
       turnId: 'turn-1',
-      mission: 'Echo.',
       userInput: 'hi',
       limits: limits(),
     };

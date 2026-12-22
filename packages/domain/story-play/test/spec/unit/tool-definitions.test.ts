@@ -187,6 +187,22 @@ describe('the tool definitions the model receives', () => {
     says(field(submit, 'atHand'), /next passage/, /replaces the whole list/);
   });
 
+  it('SP-229 publish says that Library documents stay and only new or changed ones are published', async () => {
+    const schema = JSON.stringify((await sentTools()).get('submit'));
+    assert.match(
+      schema,
+      /already in the Library stay as they are.*only new or changed/,
+    );
+  });
+
+  it('SP-229 the passage is said to be exactly what the participant reads', async () => {
+    const schema = JSON.stringify((await sentTools()).get('submit'));
+    assert.match(
+      schema,
+      /exactly what the participant reads.*without a label or a heading/,
+    );
+  });
+
   it('SP-231 submit states what the passage and the documents at hand may take together', async () => {
     const schema = JSON.stringify((await sentTools()).get('submit'));
     assert.equal(schema.match(/98304/g)?.length, 2);

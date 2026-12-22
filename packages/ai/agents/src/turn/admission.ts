@@ -24,7 +24,6 @@ export type TurnDefinition = ExecutionDefinition &
 /** One admitted task. `limits` is validated before any port is called. */
 export type AdmittedTurn = Readonly<{
   turnId: string;
-  mission: string;
   userInput: string;
   limits: unknown;
 }>;
@@ -81,7 +80,6 @@ export function admit(
   }
   const context = assembleModelContext({
     instructions: definition.instructions,
-    mission: admitted.mission,
     userInput: admitted.userInput,
     caps,
   });
