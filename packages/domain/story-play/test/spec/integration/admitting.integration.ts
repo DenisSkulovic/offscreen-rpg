@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
 import {
+  MODEL_FAILURE,
   provision,
   submitting,
   type Harness,
@@ -251,6 +252,37 @@ describe('admitting a step', () => {
       );
     } finally {
       await h.setPlatformLimit('live', null);
+    }
+  });
+
+  it('SP-36 a choice and a retry without allowance are allowance_used_up and leave nothing', async () => {
+    const owner = await livePlayer(h);
+    const open = await h.startedStory(owner, 1, 'live');
+    const failed = await h.startedStory(owner, 1, 'live');
+    const maximum = h.policy.continuation.live.cap;
+    const choose = (storyId: string) =>
+      h.play.choose(owner, { storyId, passage: 1, option: 0, maximum });
+    admitted(await choose(failed.storyId));
+    const attemptId = lastAttempt(h);
+    await h.runAttempt(attemptId, h.storyteller([MODEL_FAILURE]));
+    for (const remove of [
+      () => owner.setAllowance('0'),
+      () => owner.retireAllowance(),
+    ]) {
+      await remove();
+      for (const command of [
+        () => choose(open.storyId),
+        () =>
+          h.play.retry(owner, {
+            storyId: failed.storyId,
+            attemptId,
+            maximum,
+          }),
+      ]) {
+        assert.deepEqual(await keepsNothing<unknown>(h, command), {
+          refused: 'allowance_used_up',
+        });
+      }
     }
   });
 

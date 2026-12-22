@@ -30,7 +30,7 @@ import {
   publishBuiltinProfile,
   publishSkill,
 } from '@offscreen/storyteller';
-import { createAccount, setLimit } from '@offscreen/usage/testing';
+import { createAccount, retireLimit, setLimit } from '@offscreen/usage/testing';
 import {
   bindExecution,
   closeOperation,
@@ -74,6 +74,8 @@ type ScriptedImageScript = Extract<
 export interface Participant extends Actor {
   /** Sets the remaining Usage allowance of the user's account. */
   setAllowance(amount: Microusd): Promise<void>;
+  /** Retires the account's live allowance, leaving it none. */
+  retireAllowance(): Promise<void>;
   /** Completes `count` live operations of the user's account elsewhere, as earlier delivered steps. */
   completeLiveSteps(count: number): Promise<void>;
 }
@@ -575,6 +577,30 @@ async function newParticipant(
   return {
     userId,
     setAllowance,
+    async retireAllowance() {
+      const [current] = await money.sql<{
+        version: number;
+        amount_microusd: string;
+      }>(
+        `select version, amount_microusd from usage_limit where mode = 'live' and account_id = $1 and "window" = 'lifetime'`,
+        [accountId],
+      );
+      const result = await run(money.owner, (tx, fin) =>
+        retireLimit(tx, fin, {
+          changeId: randomUUID(),
+          mode: 'live',
+          accountId,
+          window: 'lifetime',
+          amountMicrousd: BigInt(current?.amount_microusd ?? '0'),
+          expectedVersion: current?.version ?? 0,
+          operatorId: 'harness',
+          reason: 'harness',
+        }),
+      );
+      if (result.status !== 'retired') {
+        throw new Error(`harness retire: ${JSON.stringify(result)}`);
+      }
+    },
     async completeLiveSteps(count) {
       // Opening a step needs room under the account's allowance; give it room, then restore.
       const [allowance] = await money.sql<{ amount_microusd: string }>(
