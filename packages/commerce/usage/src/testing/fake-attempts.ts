@@ -8,16 +8,15 @@ import {
   type Reservation,
 } from '../decisions/attempts.js';
 import { boundTo, payerRefusal } from '../decisions/operations.js';
-import { decideSettlement } from '../decisions/settlement.js';
+import { decideEffect, decideSettlement } from '../decisions/settlement.js';
 import {
   attemptInput,
+  effectInput,
   releaseInput,
   reserveInput,
   settleInput,
-  type Outcome,
 } from '../inputs.js';
 import type { Settled } from '../settlement.js';
-import type { Flag } from '../settlement-record.js';
 import { denied, type Refusal } from '../transaction.js';
 import {
   attemptOf,
@@ -118,54 +117,74 @@ function release(
   if ('status' in found) {
     return found;
   }
-  const { answer, write } = decideRelease(found.attempt, {
-    notSent: notSent === true,
-    reported: found.attempt.reported,
-  });
+  const { answer, write } = decideRelease(found.attempt, notSent === true);
   if (write) {
     found.attempt.state = 'released';
   }
   return answer;
 }
 
-const raise = (attempt: HeldAttempt, flag: Flag): void => {
-  if (!attempt.flags.includes(flag)) {
-    attempt.flags.push(flag);
-  }
-};
-
 /**
- * Keeps in memory what `decideSettlement` says a report does to an attempt. `effectClaimed`:
- * another attempt of the provider already has the identity the outcome names (USG-26).
+ * The attempt, and whether another one of its provider already has the identity named for its
+ * effect (USG-26).
  */
-function settleHeld(
-  attempt: HeldAttempt,
-  outcome: Outcome,
-  effectClaimed: boolean,
-  now: string,
+function reportedOn(
+  rules: FakeRules,
+  attemptId: string,
+  effectId: string | null,
+): { attempt: HeldAttempt; effectClaimed: boolean } | undefined {
+  const attempts = rules.ledger().operations.flatMap((op) => op.attempts);
+  const attempt = attempts.find((a) => a.attemptId === attemptId);
+  return (
+    attempt && {
+      attempt,
+      effectClaimed:
+        effectId !== null &&
+        attempts.some(
+          (other) =>
+            other !== attempt &&
+            other.provider === attempt.provider &&
+            other.effectId === effectId,
+        ),
+    }
+  );
+}
+
+function recordEffect(
+  rules: FakeRules,
+  { attemptId, effectId }: z.output<typeof effectInput>,
+) {
+  const found = reportedOn(rules, attemptId, effectId);
+  if (found === undefined) {
+    return denied('attempt_missing');
+  }
+  const { answer, write } = decideEffect(found.attempt, found.effectClaimed);
+  if (write) {
+    found.attempt.effectId = effectId;
+  }
+  return answer;
+}
+
+/** Keeps in memory what `decideSettlement` says a cost does to an attempt. */
+function settle(
+  rules: FakeRules,
+  { attemptId, outcome }: z.output<typeof settleInput>,
 ): Settled | Refusal {
-  const decided = decideSettlement(attempt, outcome, effectClaimed);
+  const found = reportedOn(rules, attemptId, outcome.effectId);
+  if (found === undefined) {
+    return denied('attempt_missing');
+  }
+  const { attempt } = found;
+  const now = rules.now().toISOString();
+  const decided = decideSettlement(attempt, outcome, found.effectClaimed);
   if (decided.kind === 'refused') {
     return denied(decided.reason);
   }
-  attempt.reported = true;
-  if (decided.kind === 'kept') {
-    if (decided.learnedEffectId !== null) {
-      attempt.effectId = decided.learnedEffectId;
-      attempt.reconcileAfter = now;
-    }
-    if (decided.amountConflict) {
-      raise(attempt, 'amount_conflict');
-    }
-  } else if (decided.kind === 'corrected') {
+  if (decided.kind === 'corrected') {
     attempt.effectId = decided.effectId;
     correctHeld(attempt, decided, decided.outcome.measurements);
-  } else if (decided.kind === 'held') {
-    attempt.effectId = decided.effectId ?? attempt.effectId;
-    raise(attempt, 'unknown_outcome');
-  } else {
+  } else if (decided.kind === 'booked') {
     const { effectId, costUsd, costMicrousd, costBasis } = decided;
-    attempt.flags = attempt.flags.filter((flag) => flag !== 'unknown_outcome');
     Object.assign(attempt, {
       state: 'settled',
       settledBy: 'runtime',
@@ -173,44 +192,25 @@ function settleHeld(
       ...{ effectId, costUsd, costMicrousd, costBasis, endedAt: now },
       reconcileAfter: decided.readAgain ? now : null,
     } satisfies Partial<HeldAttempt>);
-    if (decided.overrun) {
-      raise(attempt, 'overrun');
-    }
+  } else if (decided.learnedEffectId !== null) {
+    attempt.effectId = decided.learnedEffectId;
+    attempt.reconcileAfter = now;
   }
-  return {
-    status: decided.kind === 'held' ? 'held' : 'settled',
-    flags: [...attempt.flags],
-  };
-}
-
-function settle(
-  rules: FakeRules,
-  { attemptId, outcome }: z.output<typeof settleInput>,
-) {
-  const attempts = rules.ledger().operations.flatMap((op) => op.attempts);
-  const attempt = attempts.find((a) => a.attemptId === attemptId);
-  if (attempt === undefined) {
-    return denied('attempt_missing');
-  }
-  const effectId = outcome.effectId ?? null;
-  const effectClaimed =
-    effectId !== null &&
-    attempts.some(
-      (other) =>
-        other !== attempt &&
-        other.provider === attempt.provider &&
-        other.effectId === effectId,
-    );
-  return settleHeld(attempt, outcome, effectClaimed, rules.now().toISOString());
+  return { status: 'settled', warnings: decided.warnings };
 }
 
 export const attemptRules = (
   rules: FakeRules,
 ): Rules<
-  'authorizeAttempt' | 'releaseAttempt' | 'reserveAttempt' | 'settleAttempt'
+  | 'authorizeAttempt'
+  | 'recordEffect'
+  | 'releaseAttempt'
+  | 'reserveAttempt'
+  | 'settleAttempt'
 > => ({
   reserveAttempt: parsed(reserveInput, (call) => reserve(rules, call)),
   authorizeAttempt: parsed(attemptInput, (asked) => authorize(rules, asked)),
   releaseAttempt: parsed(releaseInput, (asked) => release(rules, asked)),
+  recordEffect: parsed(effectInput, (asked) => recordEffect(rules, asked)),
   settleAttempt: parsed(settleInput, (asked) => settle(rules, asked)),
 });

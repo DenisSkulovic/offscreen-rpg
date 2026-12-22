@@ -7,10 +7,7 @@ import { jsonSchema, tool } from 'ai';
 import { sql } from 'drizzle-orm';
 import type { StepOutcome } from '@offscreen/models/execution';
 import { eraseScope, readTexts } from '@offscreen/text-versioning/store';
-import {
-  financeTransaction,
-  settleAttempt,
-} from '@offscreen/usage/composition';
+import { financeTransaction } from '@offscreen/usage/composition';
 import { runModelCall } from '../../src/call.js';
 import { everyCallAccepted, settleOpenCalls } from '../../src/recovery.js';
 import { ModelCallUnacknowledged } from '../../src/types.js';
@@ -20,7 +17,7 @@ import {
   deps,
   newScope,
   rowOf,
-  settlementKinds,
+  ledgerOf,
   wrapped,
 } from '../fixtures/call.js';
 import { funded, setPlatformFrozen } from '../fixtures/funded.js';
@@ -67,14 +64,14 @@ describe('the call and its record', () => {
     assert.equal(only.state, 'settled');
     assert.equal(only.authorized, true);
     assert.equal(only.effectId, provider.effectIds()[0]);
-    const kinds = await settlementKinds(fx, f.operationId);
-    assert.equal(kinds.at(-1), 'charged');
+    const ledger = await ledgerOf(fx, f.operationId);
+    assert.deepEqual(ledger, ['reported']);
 
     const again = await runModelCall(deps(fx, provider.invoker), input);
     assert.deepEqual(again, first);
     assert.equal(provider.sends(), 1);
     assert.deepEqual(await attemptsOf(fx, f.operationId), settled);
-    assert.deepEqual(await settlementKinds(fx, f.operationId), kinds);
+    assert.deepEqual(await ledgerOf(fx, f.operationId), ledger);
     const row = await rowOf(fx, f.operationId);
     assert.equal(row?.state, 'accepted');
     assert.match(String(row.reservation_key), /^model-call\/[0-9a-f-]{36}\/1$/);
@@ -246,26 +243,6 @@ describe('release that Usage does not acknowledge, and the settled result', () =
       await runModelCall(deps(fx, provider.invoker), input),
       first,
     );
-  });
-
-  it('MEX-16 an attempt that is not clear at settlement stores no result and the call is held', async () => {
-    const { f, scope, provider } = await setup();
-    const invoker = wrapped(provider.invoker, {
-      invoke: async (request, ctx) => {
-        const outcome = await provider.invoker.invoke(request, ctx);
-        await fx.sql(
-          `insert into usage_flag (attempt_id, kind) select id, 'amount_conflict' from usage_attempt where operation_id = $1`,
-          [f.operationId],
-        );
-        return outcome;
-      },
-    });
-    const result = await runModelCall(deps(fx, invoker), callInput(f, scope));
-    assert.deepEqual(result, { kind: 'held' });
-    const row = await rowOf(fx, f.operationId);
-    assert.ok(row);
-    assert.equal(row.state, 'held');
-    assert.equal(row.result_text_id, null);
   });
 });
 
@@ -525,20 +502,17 @@ describe('dispatch', () => {
 });
 
 describe('provider identity and settlement', () => {
-  it('MEX-12 MEX-13 the provider id is reported as unknown during the stream, then the charge resolves it', async () => {
+  it('MEX-12 MEX-13 the provider id is recorded during the stream, and the ledger holds only the charge', async () => {
     const { f, scope, provider } = await setup();
     const result = await runModelCall(
       deps(fx, provider.invoker),
       callInput(f, scope),
     );
     assert.equal(result.kind, 'accepted');
-    assert.deepEqual(await settlementKinds(fx, f.operationId), [
-      'unknown',
-      'charged',
-    ]);
+    assert.deepEqual(await ledgerOf(fx, f.operationId), ['reported']);
   });
 
-  it('MEX-12 a failed early report is tolerated: the final settlement still carries the id', async () => {
+  it('MEX-12 a refused early record is tolerated: the final settlement still carries the id', async () => {
     const { f, scope, provider } = await setup();
     const invoker = wrapped(provider.invoker, {
       invoke: (request, ctx) =>
@@ -549,30 +523,7 @@ describe('provider identity and settlement', () => {
     });
     const result = await runModelCall(deps(fx, invoker), callInput(f, scope));
     assert.equal(result.kind, 'accepted');
-    assert.deepEqual(await settlementKinds(fx, f.operationId), ['charged']);
-  });
-
-  it('MEX-12 MEX-13 an unknown report after the charge changes nothing, in either commit order', async () => {
-    const { f, scope, provider } = await setup();
-    const input = callInput(f, scope);
-    const result = await runModelCall(deps(fx, provider.invoker), input);
-    assert.equal(result.kind, 'accepted');
-    const [attempt] = await fx.sql(
-      'select id from usage_attempt where operation_id = $1',
-      [f.operationId],
-    );
-    const late = await financeTransaction(fx.runtime, (tx, fin) =>
-      settleAttempt(tx, fin, {
-        attemptId: String(attempt?.id),
-        outcome: { kind: 'unknown', effectId: provider.effectIds()[0] ?? '' },
-      }),
-    );
-    assert.equal(late.status, 'committed');
-    assert.equal((await attemptsOf(fx, f.operationId))[0]?.state, 'settled');
-    assert.deepEqual(
-      await runModelCall(deps(fx, provider.invoker), input),
-      result,
-    );
+    assert.deepEqual(await ledgerOf(fx, f.operationId), ['reported']);
   });
 
   it('MEX-14 MEX-27 two different effect ids settle the reservation as an estimate and the reply is used', async () => {
@@ -616,7 +567,7 @@ describe('provider identity and settlement', () => {
     });
   });
 
-  it('MEX-10 MEX-12 an early-reported id makes a notSent release refuse: the call is held, not released', async () => {
+  it('MEX-10 MEX-12 an early id makes a notSent release refuse: the call is held, not released', async () => {
     const { f, scope, provider } = await setup();
     const invoker = wrapped(provider.invoker, {
       invoke: async (_request, ctx): Promise<StepOutcome> => {
@@ -723,20 +674,6 @@ describe('provider identity and settlement', () => {
     assert.equal((await rowOf(fx, f.operationId))?.state, 'accepted');
     assert.equal((await attemptsOf(fx, f.operationId))[0]?.state, 'settled');
   });
-
-  it('MEX-17 a replay is held while Usage does not report the attempt clear', async () => {
-    const { f, scope, provider } = await setup();
-    const input = callInput(f, scope);
-    await runModelCall(deps(fx, provider.invoker), input);
-    await fx.sql(
-      `insert into usage_flag (attempt_id, kind) select id, 'unknown_outcome' from usage_attempt where operation_id = $1
-         on conflict (attempt_id, kind) do update set resolved_at = null, resolved_by = null, reason = null`,
-      [f.operationId],
-    );
-    assert.deepEqual(await runModelCall(deps(fx, provider.invoker), input), {
-      kind: 'held',
-    });
-  });
 });
 
 describe('recovery', () => {
@@ -754,7 +691,7 @@ describe('recovery', () => {
     );
     assert.equal((await rowOf(fx, f.operationId))?.state, 'authorized');
     const open = { operationId: f.operationId, execution: f.execution, scope };
-    assert.equal(await settleOpenCalls(fx.runtime, open), true);
+    await settleOpenCalls(fx.runtime, open);
     assert.equal((await rowOf(fx, f.operationId))?.state, 'settled');
     assert.deepEqual(await costOf(f.operationId), {
       basis: 'estimated',

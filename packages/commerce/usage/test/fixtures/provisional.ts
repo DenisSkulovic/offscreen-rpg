@@ -271,7 +271,7 @@ export function settleCost(
   return run(db, (tx, fin) =>
     settleAttempt(tx, fin, {
       attemptId,
-      outcome: { kind: 'charged', costUsd, effectId },
+      outcome: { costUsd, effectId },
     }),
   );
 }

@@ -7,13 +7,12 @@ import test from 'node:test';
 const require = createRequire(import.meta.url);
 const names = (entry) => Object.keys(require(entry)).sort();
 
-test('USG-52 the root exposes exactly the two runtime names', () => {
-  assert.deepEqual(names('@offscreen/usage'), ['clearance', 'readOperation']);
+test('USG-52 the root exposes exactly the one runtime name', () => {
+  assert.deepEqual(names('@offscreen/usage'), ['readOperation']);
 });
 
-test('USG-53 the administration entry exposes exactly the thirteen runtime names', () => {
+test('USG-53 the administration entry exposes exactly the eleven runtime names', () => {
   assert.deepEqual(names('@offscreen/usage/administration'), [
-    'acknowledgeFlag',
     'createAccount',
     'financeTransaction',
     'listUsageAccounts',
@@ -22,7 +21,6 @@ test('USG-53 the administration entry exposes exactly the thirteen runtime names
     'readOperation',
     'readPlatformFreeze',
     'readPlatformLimits',
-    'resolveAttempt',
     'retireLimit',
     'setFreeze',
     'setLimit',
@@ -36,7 +34,6 @@ test('USG-54 the composition entry exposes exactly the eighteen runtime names', 
     'bindExecution',
     'checkHeadroom',
     'claimReconciliations',
-    'clearance',
     'closeOperation',
     'correctAttempt',
     'deliverability',
@@ -45,6 +42,7 @@ test('USG-54 the composition entry exposes exactly the eighteen runtime names', 
     'openOperation',
     'postponeReconciliation',
     'readOperation',
+    'recordEffect',
     'releaseAttempt',
     'reserveAttempt',
     'settleAttempt',
@@ -55,14 +53,11 @@ test('USG-54 the composition entry exposes exactly the eighteen runtime names', 
 test('USG-55 the db entry exposes exactly its constants and tables', () => {
   assert.deepEqual(names('@offscreen/usage/db'), [
     'ATTEMPT_STATES',
-    'FLAGS',
     'MODES',
-    'SETTLEMENT_KINDS',
     'WINDOWS',
     'usageAccount',
     'usageAllocation',
     'usageAttempt',
-    'usageFlag',
     'usageFreezeChange',
     'usageLimit',
     'usageLimitChange',
@@ -75,11 +70,10 @@ test('USG-55 the db entry exposes exactly its constants and tables', () => {
   ]);
 });
 
-test('USG-60 the testing entry exposes exactly the fake and the five account, freeze, limit and attempt operations', () => {
+test('USG-60 the testing entry exposes exactly the fake and the four account, freeze and limit operations', () => {
   assert.deepEqual(names('@offscreen/usage/testing'), [
     'createAccount',
     'fakeUsage',
-    'resolveAttempt',
     'retireLimit',
     'setFreeze',
     'setLimit',

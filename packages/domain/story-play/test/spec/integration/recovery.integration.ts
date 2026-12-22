@@ -12,7 +12,6 @@ import {
   type Participant,
 } from '../harness.js';
 import { isRefusal, type Result, type StoryView } from '../target.js';
-import { snapshot } from './stored-data.js';
 
 function granted<T>(result: Result<T>): T {
   if (isRefusal(result)) {
@@ -116,49 +115,16 @@ describe('the recovery pass', () => {
     });
   }
 
-  it('SP-110 SP-112 SP-115 holds an attempt with an unknown call, changing nothing and sending nothing', async () => {
+  it('SP-110 SP-112 SP-115 settles the open call of a held attempt at its reservation and fails the attempt, without sending', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await admittedStep(h, owner);
     const storyteller = h.storyteller([UNKNOWN_OUTCOME]);
-    assert.equal(
-      (
-        await h.runAttempt(attemptId, storyteller, {
-          at: 'after_send',
-          call: 1,
-        })
-      ).state,
-      'interrupted',
-    );
-    const sends = [...storyteller.sends];
-
-    await h.recover({ executionEnded: true });
-    assert.deepEqual(
-      await viewOf(h, owner, storyId).then((v) => v.continuation),
-      { state: 'held' },
-    );
-    const operation = await h.operationOf(attemptId);
-    assert.equal(operation?.state, 'open');
-    const stored = await snapshot(h);
-
-    // The finance facts are still unknown, so a second pass changes nothing.
-    await h.recover({ executionEnded: true });
-    assert.deepEqual(await snapshot(h), stored);
-    assert.deepEqual(await h.operationOf(attemptId), operation);
-    assert.deepEqual(storyteller.sends, sends, 'recovery sent a model call');
-  });
-
-  it('SP-110 SP-112 SP-115 resolves a held attempt once the finance evidence clears the call, without sending', async () => {
-    const owner = await h.participant();
-    const { storyId, attemptId } = await admittedStep(h, owner);
-    const storyteller = h.storyteller([UNKNOWN_OUTCOME]);
-    await h.runAttempt(attemptId, storyteller, { at: 'after_send', call: 1 });
-    await h.recover({ executionEnded: true });
+    await h.runAttempt(attemptId, storyteller);
     assert.deepEqual((await viewOf(h, owner, storyId)).continuation, {
       state: 'held',
     });
     const sends = [...storyteller.sends];
 
-    await h.deliverEvidence(attemptId, 1);
     await h.recover({ executionEnded: true });
 
     const view = await viewOf(h, owner, storyId);

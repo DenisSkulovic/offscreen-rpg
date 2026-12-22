@@ -79,7 +79,7 @@ Reservation before sending, one send per authorization, and the allowance as the
 | Table                                                                      | Target shape                                                                                                                                                                                                                          |
 | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `usage_attempt`                                                            | States unchanged. New `cost_basis` (`reported`, `estimated`; set exactly when settled) and `reconcile_after` (null: nothing more expected), with a partial index. `cost_usd`, `cost_microusd`, `measurements` hold the current values |
-| `usage_settlement`                                                         | The append-only cost ledger, without `kind` (step 2): `attempt_id`, `seq` (1 is the charge, later rows are corrections), `cost_usd`, `delta_microusd`, `basis`, `effect_id`, `measurements`, `price_list`, `reporter`, `recorded_at`  |
+| `usage_settlement`                                                         | The append-only cost ledger, without `kind` (step 3): `attempt_id`, `seq` (1 is the charge, later rows are corrections), `cost_usd`, `delta_microusd`, `basis`, `effect_id`, `measurements`, `price_list`, `reporter`, `recorded_at`  |
 | `usage_flag`                                                               | Dropped (step 3)                                                                                                                                                                                                                      |
 | `usage_meter`, `usage_meter_day`, `usage_limit_window`, `usage_allocation` | Unchanged shape                                                                                                                                                                                                                       |
 | `model_call`, `story_attempt`                                              | State checks without `held` (steps 3 and 4)                                                                                                                                                                                           |
@@ -144,6 +144,8 @@ Landing step 1: stop the old Worker before applying migration 0038; it settles w
 
 Landing step 2: stop every process that settles a call (Worker, API, operator commands) before applying migration 0043; code from before it writes a settlement record without its basis, which the new check refuses, so every charge would be rejected.
 
+Landing step 3: stop every process that settles a call or reads Usage (Worker, API, Admin, operator commands) before applying migration 0044; code from before it writes the settlement kind and reads `usage_flag`, which are gone. The migration turns `held` model calls into `authorized` ones, which the next recovery pass settles at their reservation. An image job that had already failed with its hold kept is not reached by any recovery: its reservation stays. Only scripted jobs can be in that state, since fal was never live.
+
 The erasure defect is independent and can land first. Later, its own issue: a daily comparison of our totals with `GET /api/v1/activity` (last 30 completed UTC days, by model and endpoint; needs a management key we do not have) that reports drift to an operator and never blocks a story.
 
 ## Verification plan
@@ -177,4 +179,6 @@ Step 1 is on `main`. A model call settles at once on every path (send, replay, r
 
 Step 2 is built except for the operator's figure of what may still change: Usage keeps and applies corrections, and Story Play's recovery pass reads each due record once and corrects, postpones or ends it. The command that settled a held generation by hand is gone.
 
-Remaining for the later steps: that figure (step 2); the holds that are left, namely image jobs, a call Usage flags, an unresolved tool effect (step 3); the `held` story state, its participant texts and its API and web shapes (step 4). The earlier "read longer" commits stay on `change/LATECHARGE-01-late-price` and are not landed.
+Step 3 is built. Usage has no flags, operator resolution or settlement kinds: what was a flag is a warning the caller logs, and a known zero is a cost of zero. A call has no `held` state; a settlement Usage refuses leaves it authorized for recovery. An image job costs what the provider states, or its quote for good.
+
+Remaining: the operator's figure (step 2); the `held` story state with the unresolved tool effect that sets it, publication's `pending` answer, its participant texts and its API and web shapes (step 4). The earlier "read longer" commits stay on `change/LATECHARGE-01-late-price` and are not landed.

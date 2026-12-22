@@ -5,18 +5,11 @@
  * append-only ones, from the runtime role.
  */
 
-export {
-  ATTEMPT_STATES,
-  FLAGS,
-  MODES,
-  SETTLEMENT_KINDS,
-  WINDOWS,
-} from './columns.js';
+export { ATTEMPT_STATES, MODES, WINDOWS } from './columns.js';
 export { usageAccount, usageFreezeChange } from './accounts.js';
 export {
   usageAttempt,
   usageAllocation,
-  usageFlag,
   usageOperation,
   usageSettlement,
 } from './operations.js';

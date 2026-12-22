@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  decideEffect,
   decideSettlement,
   type SettlementDecision,
   type SettlingAttempt,
@@ -28,14 +29,12 @@ const settled = (
     ...{ costBasis, effectId },
   });
 
-type Charged = Extract<Outcome, { kind: 'charged' }>;
-const charged = (values: Partial<Charged> = {}): Charged => ({
-  kind: 'charged',
+const charged = (values: Partial<Outcome> = {}): Outcome => ({
   costUsd: '0.0002',
   effectId: 'gen-1',
   ...values,
 });
-const estimated = (values: Partial<Charged> = {}) =>
+const estimated = (values: Partial<Outcome> = {}) =>
   charged({ basis: 'estimated', ...values });
 
 const decide = (held: SettlingAttempt, outcome: Outcome, claimed = false) =>
@@ -46,12 +45,12 @@ function booked(held: SettlingAttempt, outcome: Outcome, claimed = false) {
   return decided;
 }
 const refused = (reason: string) => ({ kind: 'refused', reason });
-const unchanged: SettlementDecision = {
+const kept: SettlementDecision = {
   kind: 'kept',
   learnedEffectId: null,
-  recordReport: false,
-  amountConflict: false,
+  warnings: [],
 };
+const ignored = { ...kept, warnings: ['report_ignored'] };
 
 test('USG-22 USG-41 a charge books its exact cost, rounded up once to whole micro-USD, and its basis', () => {
   const outcome = charged({ costUsd: '0.00012300010' });
@@ -63,14 +62,14 @@ test('USG-22 USG-41 a charge books its exact cost, rounded up once to whole micr
     costMicrousd: 124n,
     costBasis: 'reported',
     readAgain: false,
-    overrun: false,
+    warnings: [],
   });
   assert.equal(booked(attempt(), estimated()).costBasis, 'estimated');
 });
 
 test('USG-22 a settlement without an identity keeps the one already reported, unless that was contradicted', () => {
   const held = attempt({ effectId: 'gen-0' });
-  const effectOf = (values: Partial<Charged>) =>
+  const effectOf = (values: Partial<Outcome>) =>
     booked(held, charged(values)).effectId;
   assert.equal(effectOf({ effectId: null }), 'gen-0');
   assert.equal(effectOf({ effectId: 'gen-1' }), 'gen-1');
@@ -91,86 +90,76 @@ test('USG-68 only an estimate that has the provider’s identity is read again',
   );
 });
 
-test('USG-23 a call that was not charged settles at zero, and only with the provider’s identity', () => {
-  const zero = booked(attempt(), { kind: 'not_charged', effectId: 'gen-1' });
-  assert.deepEqual([zero.costUsd, zero.costMicrousd], ['0', 0n]);
-  for (const held of [attempt(), settled('reported', 'gen-1')]) {
-    assert.deepEqual(
-      decide(held, { kind: 'not_charged', effectId: null }),
-      refused('evidence_required'),
-    );
+test('USG-22 a cost of zero books zero, with or without the provider’s identity', () => {
+  for (const effectId of ['gen-1', null]) {
+    const zero = booked(attempt(), charged({ costUsd: '0', effectId }));
+    assert.deepEqual([zero.costUsd, zero.costMicrousd], ['0', 0n]);
   }
 });
 
-test('USG-24 an unknown outcome is held and may name the effect', () => {
-  assert.deepEqual(decide(attempt(), { kind: 'unknown', effectId: 'gen-1' }), {
-    kind: 'held',
-    outcome: { kind: 'unknown', effectId: 'gen-1' },
-    effectId: 'gen-1',
+test('USG-24 only an authorized attempt takes an identity, and only one no other attempt holds', () => {
+  assert.deepEqual(decideEffect(attempt(), false), {
+    answer: { status: 'recorded' },
+    write: true,
   });
-  assert.deepEqual(decide(attempt(), { kind: 'unknown' }), {
-    kind: 'held',
-    outcome: { kind: 'unknown' },
-    effectId: null,
+  assert.deepEqual(decideEffect(attempt(), true), {
+    answer: { status: 'claimed' },
+    write: false,
   });
+  for (const state of ['reserved', 'released', 'settled'] as const) {
+    assert.deepEqual(decideEffect(attempt({ state }), false), {
+      answer: { status: 'denied', reason: 'not_authorized' },
+      write: false,
+    });
+  }
 });
 
-test('USG-25 a cost above the reservation is booked in full and is an overrun', () => {
-  const cost = (costUsd: string) => {
-    const { costMicrousd, overrun } = booked(attempt(), charged({ costUsd }));
-    return [costMicrousd, overrun];
-  };
-  assert.deepEqual(cost('0.001'), [1_000n, false]);
-  assert.deepEqual(cost('0.0010001'), [1_001n, true]);
-  assert.deepEqual(cost('0.0015'), [1_500n, true]);
+test('USG-25 a cost above the reservation is booked in full and warned about', () => {
+  for (const [costUsd, costMicrousd, warnings] of [
+    ['0.001', 1_000n, []],
+    ['0.0010001', 1_001n, ['overrun']],
+    ['0.0015', 1_500n, ['overrun']],
+  ] as const) {
+    const decided = booked(attempt(), charged({ costUsd }));
+    assert.deepEqual(decided, { ...decided, costMicrousd, warnings });
+  }
 });
 
-test('USG-26 an identity another attempt holds is left out of what is booked, held and recorded', () => {
+test('USG-26 an identity another attempt holds is left out of what is booked and warned about', () => {
   const settling = booked(attempt(), charged(), true);
   assert.equal(settling.effectId, null);
   assert.equal(settling.outcome.effectId, null);
-  assert.deepEqual(
-    decide(attempt(), { kind: 'unknown', effectId: 'gen-1' }, true),
-    {
-      kind: 'held',
-      outcome: { kind: 'unknown', effectId: null },
-      effectId: null,
-    },
-  );
+  assert.deepEqual(settling.warnings, ['effect_claimed']);
 });
 
-test('USG-27 the same result again, an unknown one and an estimate change nothing on a reported attempt', () => {
+test('USG-27 the same result again and an estimate change nothing on a reported attempt', () => {
   const held = settled('reported', 'gen-1');
   for (const outcome of [
     charged({ costUsd: '0.00020' }),
     charged({ effectId: null }),
-    { kind: 'unknown', effectId: 'gen-2' } as const,
     estimated({ costUsd: '0.9', effectId: 'gen-2' }),
   ]) {
-    assert.deepEqual(decide(held, outcome), unchanged, outcome.kind);
+    assert.deepEqual(decide(held, outcome), kept);
   }
 });
 
-test('USG-27 a different reported cost or identity on a reported attempt is recorded and conflicts', () => {
-  const conflict = { ...unchanged, recordReport: true, amountConflict: true };
+test('USG-27 a different reported cost or identity on a reported attempt changes nothing and is warned about', () => {
   const held = settled('reported', 'gen-1');
-  assert.deepEqual(decide(held, charged({ costUsd: '0.0003' })), conflict);
-  assert.deepEqual(decide(held, charged({ effectId: 'gen-2' })), conflict);
-  assert.deepEqual(
-    decide(held, { kind: 'not_charged', effectId: 'gen-1' }),
-    conflict,
-  );
+  for (const late of [
+    charged({ costUsd: '0.0003' }),
+    charged({ costUsd: '0' }),
+    charged({ effectId: 'gen-2' }),
+  ]) {
+    assert.deepEqual(decide(held, late), ignored);
+  }
 });
 
 test('USG-27 USG-68 an estimated attempt learns only the identity it lacks and another attempt does not hold', () => {
-  const learned = { ...unchanged, learnedEffectId: 'gen-1' };
+  const learned = { ...kept, learnedEffectId: 'gen-1' };
   const cheaper = estimated({ costUsd: '0.0001' });
   assert.deepEqual(decide(settled('estimated', null), cheaper), learned);
-  assert.deepEqual(
-    decide(settled('estimated', null), cheaper, true),
-    unchanged,
-  );
-  assert.deepEqual(decide(settled('estimated', 'gen-0'), cheaper), unchanged);
+  assert.deepEqual(decide(settled('estimated', null), cheaper, true), kept);
+  assert.deepEqual(decide(settled('estimated', 'gen-0'), cheaper), kept);
 });
 
 test('USG-27 USG-74 a reported result for an estimated attempt is its correction, and names the effect it lacks', () => {
@@ -182,6 +171,7 @@ test('USG-27 USG-74 a reported result for an estimated attempt is its correction
     costUsd: '0.0009',
     costMicrousd: 900n,
     deltaMicrousd: 700n,
+    warnings: [],
   };
   for (const held of ['gen-1', null]) {
     assert.deepEqual(decide(settled('estimated', held), outcome), corrected);
@@ -191,32 +181,31 @@ test('USG-27 USG-74 a reported result for an estimated attempt is its correction
     ...corrected,
     outcome: unnamed,
   });
-  const free = decide(settled('estimated', 'gen-1'), {
-    kind: 'not_charged',
-    effectId: 'gen-1',
-  });
+  const free = decide(settled('estimated', 'gen-1'), charged({ costUsd: '0' }));
   assert.ok(free.kind === 'corrected', free.kind);
   assert.equal(free.deltaMicrousd, -200n);
+  const dearer = decide(
+    settled('estimated', 'gen-1'),
+    charged({ costUsd: '0.0015' }),
+  );
+  assert.ok(dearer.kind === 'corrected', dearer.kind);
+  assert.deepEqual(dearer.warnings, ['overrun']);
 });
 
 test('USG-27 USG-26 a reported result whose identity was left out repeats without effect', () => {
   const held = settled('reported', null);
-  assert.deepEqual(decide(held, charged(), true), unchanged);
-  assert.deepEqual(decide(held, charged({ costUsd: '0.0009' }), true), {
-    ...unchanged,
-    recordReport: true,
-    amountConflict: true,
-  });
+  assert.deepEqual(decide(held, charged(), true), kept);
+  assert.deepEqual(decide(held, charged({ costUsd: '0.0009' }), true), ignored);
 });
 
-test('USG-27 a reported result of another effect than the estimate’s, or of one another attempt holds, is only recorded', () => {
+test('USG-27 a reported result of another effect than the estimate’s, or of one another attempt holds, changes nothing and is warned about', () => {
   assert.deepEqual(
     decide(settled('estimated', null), charged({ costUsd: '0.0009' }), true),
-    { ...unchanged, recordReport: true },
+    ignored,
   );
   assert.deepEqual(
     decide(settled('estimated', 'gen-0'), charged({ costUsd: '0.0009' })),
-    { ...unchanged, recordReport: true },
+    ignored,
   );
 });
 
@@ -227,14 +216,6 @@ test('USG-28 only an authorized attempt settles', () => {
       refused('not_authorized'),
     );
   }
-  // The state is judged before the evidence.
-  assert.deepEqual(
-    decide(attempt({ state: 'reserved' }), {
-      kind: 'not_charged',
-      effectId: null,
-    }),
-    refused('not_authorized'),
-  );
 });
 
 test('USG-46 a cost beyond the amounts Usage keeps is refused', () => {

@@ -3,9 +3,9 @@
 import { createHash } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { maximumObjectBytes } from '@offscreen/object-storage';
-import type { ImageGenerator } from '@offscreen/images';
-import { usageOf } from '@offscreen/usage/composition';
-import { settleImageJob, type ImageJobEvidence } from '../settle.js';
+import type { ChargeEvidence, ImageGenerator } from '@offscreen/images';
+import { usageOf, type AttemptView } from '@offscreen/usage/composition';
+import { settleImageJob } from '../settle.js';
 import { modelImageJob } from '../db/tables.js';
 import { rearmDisposal } from './disposal.js';
 import { refusalOf } from './authorize.js';
@@ -112,19 +112,17 @@ async function deliver(
   });
 }
 
-/** Reports the cost to Usage; true only when it is settled. */
+/** Settles what the job cost; true only when Usage took it (MEX-40). */
 function settle(
   deps: ImageJobDeps,
   row: ImageJobRow,
-  attemptId: string,
-  evidence: ImageJobEvidence,
+  attempt: AttemptView,
+  charge: ChargeEvidence | undefined,
 ): Promise<boolean> {
   return inJob(deps, row, 'the settlement', async ({ tx, fin }) => {
-    const settled = await settleImageJob(usageOf(deps), tx, fin, {
-      attemptId,
-      evidence,
-    });
-    return 'status' in settled && settled.status === 'settled';
+    const usage = usageOf(deps);
+    const settled = await settleImageJob(usage, tx, fin, attempt, charge);
+    return settled.status === 'settled';
   });
 }
 
@@ -159,12 +157,12 @@ export async function finishJob(
     await endJob(deps, row, {
       failure: 'failure' in found ? found.failure : 'no_attempt',
       ...(attempt && {
-        attempt: { id: attempt.attemptId, as: found.evidence },
+        attempt: { of: attempt, as: 'settle', charge: found.charge },
       }),
     });
     return;
   }
-  const failure = (await settle(deps, row, attempt.attemptId, found.evidence))
+  const failure = (await settle(deps, row, attempt, found.charge))
     ? await storeAndDeliver(deps, row, found.acquire, signal)
     : 'not_settled';
   // Anything but a delivered image closes the operation as failed; a settled cost stays settled.

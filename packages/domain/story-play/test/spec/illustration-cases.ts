@@ -67,11 +67,11 @@ export async function operationOf(h: DurableHarness, illustrationId: string) {
     attempt_state: string;
     cost: string | null;
     effect_id: string | null;
-    flags: string;
+    basis: string | null;
   }>(
     `select o.closed_at is not null as closed, o.outcome, a.state as attempt_state,
             a.cost_usd::text as cost, a.effect_id,
-            (select count(*) from usage_flag f where f.attempt_id = a.id and f.resolved_at is null)::text as flags
+            a.cost_basis as basis
        from story_illustration i
        join model_image_job j on j.id = i.job_id
        join usage_operation o on o.id = j.operation_id
@@ -81,6 +81,16 @@ export async function operationOf(h: DurableHarness, illustrationId: string) {
   );
   assert.ok(row !== undefined);
   return row;
+}
+
+/** MEX-40: a possibly submitted job costs its quote, estimated and final. */
+export function assertCostsQuote(
+  operation: Awaited<ReturnType<typeof operationOf>>,
+): void {
+  assert.equal(operation.attempt_state, 'settled');
+  assert.equal(Number(operation.cost), 0.04);
+  assert.equal(operation.basis, 'estimated');
+  assert.equal(operation.effect_id, null);
 }
 
 export async function jobOf(h: DurableHarness, illustrationId: string) {

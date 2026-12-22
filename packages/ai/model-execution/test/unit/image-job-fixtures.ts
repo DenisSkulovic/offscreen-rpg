@@ -153,7 +153,14 @@ export const attemptState = (usage: JobUsage) =>
 export const closedAs = (usage: JobUsage) =>
   usage.operation(OPERATION)?.outcome;
 
-/** The outcomes reported for the attempt, in order. */
+/** What a possibly submitted job costs when the provider states nothing: its quote, for good. */
+export const AT_QUOTE = {
+  costUsd: '0.040000000000',
+  basis: 'estimated',
+  effectId: null,
+} as const;
+
+/** The costs reported for the attempt, in order. */
 export const reportsOf = (usage: JobUsage) =>
   usage.inputsOf('settleAttempt').map(({ outcome }) => outcome);
 

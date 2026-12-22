@@ -1,12 +1,12 @@
 // Authorizing a job: reserve, then authorize under the consumer's lock (MEX-33, MEX-34).
-import { usageOf } from '@offscreen/usage/composition';
+import { usageOf, type AttemptView } from '@offscreen/usage/composition';
 import type { ImageGenerator } from '@offscreen/images';
 import {
   END,
   SUBMIT,
   attemptOf,
   generatorOf,
-  holdAndFail,
+  settleAndFail,
   inJob,
 } from './job.js';
 import { attemptKeyOf, executionOf, imageJobAllocation } from './policy.js';
@@ -66,13 +66,13 @@ async function reserve(
 async function authorize(
   deps: ImageJobDeps,
   row: ImageJobRow,
-  attemptId: string,
+  attempt: AttemptView,
 ): Promise<boolean> {
   return inJob(deps, row, 'the authorization', async (job) => {
     let refusal: ImageJobFailure | undefined = refusalOf(await job.admit());
     if (refusal === undefined) {
       const granted = await usageOf(deps).authorizeAttempt(job.tx, job.fin, {
-        attemptId,
+        attemptId: attempt.attemptId,
         execution: executionOf(row.id),
       });
       if (granted.status === 'authorized') {
@@ -82,7 +82,7 @@ async function authorize(
     }
     await job.fail({
       failure: refusal,
-      attempt: { id: attemptId, as: 'release' },
+      attempt: { of: attempt, as: 'release' },
     });
     return false;
   });
@@ -107,8 +107,8 @@ export async function authorizeStep(
     return SUBMIT;
   }
   if (attempt?.state !== 'reserved') {
-    // Neither reserved nor authorized: not provable unsent, so the hold stays and the job fails.
-    return holdAndFail(deps, row, 'no_attempt');
+    // Neither reserved nor authorized: not provable unsent, so the job costs its quote and fails.
+    return settleAndFail(deps, row, 'no_attempt');
   }
-  return (await authorize(deps, row, attempt.attemptId)) ? SUBMIT : END;
+  return (await authorize(deps, row, attempt)) ? SUBMIT : END;
 }

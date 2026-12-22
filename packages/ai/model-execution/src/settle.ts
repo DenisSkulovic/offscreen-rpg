@@ -17,17 +17,31 @@ import { committed, financeWhenFree, setState } from './store.js';
 import { noteUnresolved } from './telemetry.js';
 import type { Call, ModelCallDeps, ModelCallResult } from './types.js';
 
-/** MEX-18: an attempt whose send never reported is settled at what was reserved, as an estimate. */
+/** Settles an attempt; what Usage warns of is logged and holds nothing (MEX-13). */
+async function settleWarned(
+  usage: UsageOperations,
+  tx: Tx,
+  fin: FinanceLock,
+  settlement: { readonly attemptId: string; readonly outcome: Outcome },
+) {
+  const settled = await usage.settleAttempt(tx, fin, settlement);
+  if (settled.status === 'settled' && settled.warnings.length > 0) {
+    const { attemptId } = settlement;
+    console.warn(`usage attempt ${attemptId}: ${settled.warnings.join(', ')}`);
+  }
+  return settled;
+}
+
+/** What a possibly sent call or job costs when nothing states it: what was reserved, for good (MEX-18, MEX-40). */
 export function settleAtReservation(
   usage: UsageOperations,
   tx: Tx,
   fin: FinanceLock,
   attempt: { readonly attemptId: string; readonly amountMicrousd: bigint },
 ) {
-  return usage.settleAttempt(tx, fin, {
+  return settleWarned(usage, tx, fin, {
     attemptId: attempt.attemptId,
     outcome: {
-      kind: 'charged',
       costUsd: usdOf(attempt.amountMicrousd),
       basis: 'estimated',
       effectId: null,
@@ -36,11 +50,11 @@ export function settleAtReservation(
 }
 
 /**
- * The early report of the provider's effect id (MEX-12): each new id is reported to Usage as an
- * `unknown` outcome in a finance transaction of its own, started without delaying the stream. A
- * failure is logged without content and dropped; settlement waits for every report with `settled`.
+ * The early record of the provider's effect id (MEX-12): each new id is recorded with Usage in a
+ * finance transaction of its own, started without delaying the stream. A failure is logged without
+ * content and dropped; settlement waits for every record with `settled`.
  */
-export function earlyReports(
+export function earlyRecords(
   deps: Pick<ModelCallDeps, 'db' | 'usage'>,
   attemptId: string,
 ) {
@@ -48,7 +62,7 @@ export function earlyReports(
   const seen = new Set<string>();
   const pending: Promise<void>[] = [];
   const dropped = () => {
-    console.error('model call: the early provider id was not reported');
+    console.error('model call: the early provider id was not recorded');
   };
   return {
     onEffectId: (effectId: string): void => {
@@ -59,13 +73,13 @@ export function earlyReports(
       pending.push(
         usage
           .financeTransaction(deps.db, (tx, fin) =>
-            usage.settleAttempt(tx, fin, {
-              attemptId,
-              outcome: { kind: 'unknown', effectId },
-            }),
+            usage.recordEffect(tx, fin, { attemptId, effectId }),
           )
           .then((result) => {
-            if (result.status !== 'committed' || 'reason' in result.value) {
+            if (
+              result.status !== 'committed' ||
+              result.value.status !== 'recorded'
+            ) {
               dropped();
             }
           }, dropped),
@@ -107,12 +121,6 @@ function unusedResult(
   return { kind: 'failed', reason: late ? 'deadline' : 'model_failure' };
 }
 
-/** Why Usage did not clear the attempt (MEX-53). */
-function heldFor(usage: string): ModelCallResult {
-  noteUnresolved(usage);
-  return { kind: 'held' };
-}
-
 /** What the settlement transaction decided, as the call's result. */
 function resultAfter(
   done: string,
@@ -125,12 +133,9 @@ function resultAfter(
   },
 ): ModelCallResult | 'changed' {
   const { outcome, cancelled, callId, resultText } = sent;
-  if (
-    done === 'usage-refused' ||
-    done === 'usage-flagged' ||
-    done === 'usage-pending'
-  ) {
-    return heldFor(done);
+  if (done === 'usage-refused') {
+    noteUnresolved(done);
+    return { kind: 'held' };
   }
   if (done === 'changed') {
     return 'changed';
@@ -139,27 +144,6 @@ function resultAfter(
     return unusedResult(outcome, cancelled || done === 'stopped', sent.cutOff);
   }
   return { kind: 'accepted', callId, digest: done, resultText };
-}
-
-/** MEX-16: holds the call unless Usage reports its exact attempt clear, and says why. */
-async function holdUnlessClear(
-  tx: Tx,
-  fin: FinanceLock,
-  { deps, input, row }: Call,
-  evidence: object,
-) {
-  const clearance = await usageOf(deps).attemptClearance(tx, fin, {
-    operationId: input.operationId,
-    attemptKey: row.reservationKey,
-    binding: input.execution,
-  });
-  if (clearance.status === 'clear') {
-    return undefined;
-  }
-  await setState(tx, row, 'authorized', { state: 'held', evidence });
-  return clearance.status === 'flagged'
-    ? ('usage-flagged' as const)
-    : ('usage-pending' as const);
 }
 
 /**
@@ -193,7 +177,7 @@ async function closeRow(
   return moved ? prepared.digest : 'changed';
 }
 
-/** B: settle the sent call, and accept its result only when Usage reports that exact attempt clear (MEX-16). */
+/** B: settle the sent call and accept its result with the settlement; one Usage refuses leaves the call open (MEX-16). */
 export async function settle(
   call: Call,
   usageAttemptId: string,
@@ -216,17 +200,13 @@ export async function settle(
       // Read under the lock: an erasure and the consumer's cancellation commit under it too (MEX-15).
       const stopped =
         (await scopeErased(tx, input.scope.id)) || !(await input.admit(tx));
-      const reported = await usageOf(deps).settleAttempt(tx, fin, {
+      const settled = await settleWarned(usageOf(deps), tx, fin, {
         attemptId: usageAttemptId,
         outcome: charge,
       });
-      if ('reason' in reported) {
-        return 'usage-refused';
-      }
-      return (
-        (await holdUnlessClear(tx, fin, call, evidence)) ??
-        (await closeRow(tx, call, { evidence, stopped, prepared }))
-      );
+      return settled.status === 'settled'
+        ? closeRow(tx, call, { evidence, stopped, prepared })
+        : ('usage-refused' as const);
     }),
     'the settlement',
   );
@@ -239,43 +219,22 @@ export async function settle(
   });
 }
 
-const ZERO = /^0*(?:\.0*)?$/u;
-
-/** What an image job knows of its cost when it reports to Usage (MEX-36, MEX-40). */
-export type ImageJobEvidence =
-  | { readonly kind: 'unknown'; readonly requestId: string | null }
-  | {
-      readonly kind: 'charge';
-      readonly charge: ChargeEvidence;
-      /** A failed job whose exact cost is zero is not charged. */
-      readonly failed: boolean;
-    };
-
-/** MEX-40: the Usage outcome the evidence supports; it never invents a charge. */
-function imageJobOutcome(evidence: ImageJobEvidence): Outcome {
-  if (evidence.kind === 'unknown') {
-    return evidence.requestId === null
-      ? { kind: 'unknown' }
-      : { kind: 'unknown', effectId: evidence.requestId };
-  }
-  const { charge } = evidence;
-  if (charge.state === 'unresolved') {
-    return { kind: 'unknown', effectId: charge.effectId };
-  }
-  return evidence.failed && ZERO.test(charge.costUsd)
-    ? { kind: 'not_charged', effectId: charge.effectId }
-    : { kind: 'charged', costUsd: charge.costUsd, effectId: charge.effectId };
-}
-
-/** Reports an image job's evidence to Usage as the attempt's outcome (MEX-40). */
+/** MEX-40: an image job costs exactly what the provider states, zero included, or its reservation. */
 export function settleImageJob(
   usage: UsageOperations,
   tx: Tx,
   fin: FinanceLock,
-  report: { readonly attemptId: string; readonly evidence: ImageJobEvidence },
+  attempt: { readonly attemptId: string; readonly amountMicrousd: bigint },
+  charge?: ChargeEvidence,
 ) {
-  return usage.settleAttempt(tx, fin, {
-    attemptId: report.attemptId,
-    outcome: imageJobOutcome(report.evidence),
-  });
+  return charge?.state === 'exact'
+    ? settleWarned(usage, tx, fin, {
+        attemptId: attempt.attemptId,
+        outcome: {
+          costUsd: charge.costUsd,
+          basis: 'reported',
+          effectId: charge.effectId,
+        },
+      })
+    : settleAtReservation(usage, tx, fin, attempt);
 }

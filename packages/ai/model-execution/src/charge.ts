@@ -34,7 +34,7 @@ export function chargeFor(
   prices: UnitPrices,
   reservedMicrousd: bigint,
   outcome: StepOutcome,
-): Extract<Outcome, { kind: 'charged' }> {
+): Outcome {
   const { effectIds, usage, cost, status } = outcome.evidence ?? {
     effectIds: [],
     usage: {},
@@ -57,7 +57,6 @@ export function chargeFor(
         },
   );
   return {
-    kind: 'charged',
     costUsd,
     basis,
     effectId,

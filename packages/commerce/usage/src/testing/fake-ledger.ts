@@ -23,14 +23,11 @@ interface RouteCap extends Route {
   readonly capMicrousd: bigint;
 }
 
-export type HeldAttempt = Writable<Omit<AttemptView, 'flags'>> & {
-  flags: AttemptView['flags'][number][];
+export type HeldAttempt = Writable<AttemptView> & {
   costBasis: 'reported' | 'estimated';
   /** When it settled, and when its record is next to be read (USG-73). */
   endedAt: string | null;
   reconcileAfter: string | null;
-  /** Whether any outcome was reported for it (USG-21). */
-  reported: boolean;
 };
 
 type OperationFacts = Omit<
@@ -89,11 +86,9 @@ export const attemptOf = ({
     costBasis,
     endedAt: seed.state === 'settled' ? OPENED : null,
     reconcileAfter: null,
-    reported: seed.state === 'settled',
     ...seed,
     costUsd,
     costMicrousd: costUsd === null ? null : microusdCeil(parseDecimal(costUsd)),
-    flags: [...(seed.flags ?? [])],
   };
 };
 
@@ -183,14 +178,10 @@ export function viewOf(op: HeldOperation): OperationView {
     attempts: op.attempts.map(
       ({
         costBasis: _basis,
-        reported: _reported,
         endedAt: _endedAt,
         reconcileAfter: _reconcileAfter,
         ...attempt
-      }) => ({
-        ...attempt,
-        flags: [...attempt.flags],
-      }),
+      }) => attempt,
     ),
   };
 }

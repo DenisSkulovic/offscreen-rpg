@@ -8,8 +8,8 @@ import {
   ATTEMPT,
   RESULT_TEXT,
   callRow,
-  clearanceOf,
   field,
+  refusal,
   scenario,
   sentOutcome,
   unsentOutcome,
@@ -90,9 +90,14 @@ describe('the step adapter', () => {
       code: 'model_failure',
     });
     const held = await scenario({
-      world: { row: callRow({ state: 'held', usageAttemptId: ATTEMPT }) },
-      tell: (u) => {
-        u.answer('attemptClearance', clearanceOf('flagged'));
+      // Its result is gone from the store.
+      world: {
+        row: callRow({
+          state: 'accepted',
+          usageAttemptId: ATTEMPT,
+          resultTextId: RESULT_TEXT,
+          resultDigest: 'a'.repeat(64),
+        }),
       },
     });
     assert.deepEqual(await generateStep(held.deps, source(held))(request), {
@@ -144,7 +149,7 @@ describe('the step adapter', () => {
     const s = await scenario({
       world: { row: callRow({ state: 'recorded' }) },
       tell: (u) => {
-        u.answer('attemptClearance', clearanceOf('flagged'));
+        u.answer('settleAttempt', refusal('not_authorized'));
       },
     });
     const prepared: unknown[] = [];

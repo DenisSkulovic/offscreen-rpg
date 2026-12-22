@@ -32,13 +32,13 @@ fal's official client was tried first and replaced: its `queue.submit` hard-code
 
 Output files are private: every submission sets `initial_acl` default `forbid` with a one-hour expiry. A private file cannot be read with the key itself, so acquisition exchanges the key for a storage read token of five minutes (`POST https://rest.fal.ai/storage/auth/token?storage_type=fal-cdn-v3`) and sends only that token to the media host.
 
-A live job's charge evidence is always `unresolved`. fal publishes no per-request billed amount (its usage API aggregates by endpoint and time; requests-by-endpoint has no cost), so the caller settles a live job `unknown` with the request id and keeps its reservation held ([live illustrations](../../../work/backlog/live-illustrations/PROPOSAL.md)). A scripted job reports its scripted cost exactly.
+A live job's charge evidence is always `unresolved`. fal publishes no per-request billed amount (its usage API aggregates by endpoint and time; requests-by-endpoint has no cost), so the caller settles a live job at its quote, as a final estimate ([live illustrations](../../../work/backlog/live-illustrations/PROPOSAL.md)). A scripted job reports its scripted cost exactly.
 
 The scripted generator encodes the submission time and the size in its request id (`scripted-<ms>-<w>x<h>-<uuid>`), so a status read in another Worker process, after a restart, answers the same way. Its image is a grey PNG generated in memory and passed through the same validation as a downloaded one.
 
 ## Provider configuration
 
-Live generation is **disabled** until the owner grants provider-spend permission, a privacy review of sending passage text to fal is done, and the live settlement evidence of OD-3 is decided. Nothing in this package reads the environment; the Worker composition root reads it and passes a configuration.
+Live generation is **disabled** until the owner grants provider-spend permission and a privacy review of sending passage text to fal is done. Nothing in this package reads the environment; the Worker composition root reads it and passes a configuration.
 
 1. Create a fal API key for model calls. It is a secret: keep it in the Worker's secret store, never in a committed file, a log or the browser. An operator who resolves a held job looks it up with fal's [requests by endpoint](https://fal.ai/docs/platform-apis/v1/models/requests/by-endpoint.md) API (`models:requests:read`), and its spend in the [usage](https://fal.ai/docs/platform-apis/v1/models/usage.md) API (`billing:usage:read`); give those scopes to a separate operator key, not to the Worker's. The Worker's key also needs `models:requests:write` (`dispose`) and `assets:write`, which fal requires to delete a request's payloads and CDN files.
 2. The generator asks fal for private output that expires after one hour on every request (`X-Fal-Object-Lifecycle-Preference` with `initial_acl` default `forbid`), because fal's default keeps generated files forever and publicly readable. Whether fal honors the ACL on shared model endpoints is implied by its documentation, not stated; confirm it on the first authorized live run (a second, unauthenticated read of the image URL must be refused) before enabling live generation.
@@ -70,6 +70,6 @@ The tests are offline: the live generator gets a stub `fetch` that throws on any
 
 ## Known gaps
 
-- No per-request billed amount from fal (OD-3); live settlement stays held.
+- No per-request billed amount from fal: a live job's cost is its quote, never compared with the supplier's period totals yet.
 - No cancellation of a queued job at its deadline (`PUT …/cancel`).
 - Webhooks and streaming status are not used.

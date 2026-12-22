@@ -123,7 +123,7 @@ describe('a funded agent turn without a story', () => {
     );
     const charged = await fx.sql(
       `select count(*)::int as n from usage_settlement s join usage_attempt a on a.id = s.attempt_id
-        where a.operation_id = $1 and s.kind = 'charged'`,
+        where a.operation_id = $1`,
       [f.operationId],
     );
     assert.equal(charged[0]?.n, 2);
@@ -134,7 +134,7 @@ describe('a funded agent turn without a story', () => {
     assert.equal(provider.sends(), 2);
     const after = await fx.sql(
       `select count(*)::int as n from usage_settlement s join usage_attempt a on a.id = s.attempt_id
-        where a.operation_id = $1 and s.kind = 'charged'`,
+        where a.operation_id = $1`,
       [f.operationId],
     );
     assert.equal(after[0]?.n, 2);

@@ -7,13 +7,14 @@ import { ModelCallUnacknowledged } from '../../src/types.js';
 import {
   ATTEMPT,
   callRow,
-  clearanceOf,
+  captureLog,
   field,
   issued,
   PRICES,
   reported,
   refusal,
   scenario,
+  seededAttempt,
   sentOutcome,
   unstated,
 } from './harness.js';
@@ -39,7 +40,6 @@ describe('what the evidence reports to Usage', () => {
       {
         attemptId: ATTEMPT,
         outcome: {
-          kind: 'charged',
           costUsd: '0.000123',
           basis: 'reported',
           effectId: 'gen-1',
@@ -96,23 +96,32 @@ describe('what the evidence reports to Usage', () => {
     });
   });
 
-  it('MEX-27 a report Usage refuses leaves the call held without asking whether it is clear', async () => {
+  it('MEX-13 what Usage warns of is logged with the attempt’s id, and the result is used all the same', async (t) => {
+    const log = captureLog('warn');
+    t.after(log.restore);
     const s = await scenario({
-      world: { row: settlingRow() },
-      tell: (u) => {
-        u.answer('settleAttempt', {
-          status: 'denied',
-          reason: 'not_authorized',
-        });
+      world: {
+        row: settlingRow(),
+        attempts: [
+          seededAttempt({ state: 'reserved' }),
+          // Another call already holds the id this one will name.
+          seededAttempt({
+            attemptId: '00000000-0000-4000-8000-0000000000d2',
+            attemptKey: 'other',
+            state: 'settled',
+          }),
+        ],
       },
     });
-    assert.deepEqual(await runModelCall(s.deps, s.input), { kind: 'held' });
-    assert.deepEqual(s.usage.inputsOf('attemptClearance'), []);
+    assert.equal((await runModelCall(s.deps, s.input)).kind, 'accepted');
+    const [line, ...more] = log.lines();
+    assert.deepEqual(more, []);
+    assert.ok(line?.includes('effect_claimed') && line.includes(ATTEMPT), line);
   });
 });
 
 describe('which results are kept', () => {
-  it('MEX-15 MEX-16 an answer with confirmed cleanup is stored and returned once Usage reports the attempt clear', async () => {
+  it('MEX-15 MEX-16 an answer with confirmed cleanup is stored and returned with its settlement', async () => {
     const s = await scenario({ world: { row: settlingRow() } });
     const result = await runModelCall(s.deps, s.input);
     assert.equal(result.kind, 'accepted');
@@ -124,17 +133,16 @@ describe('which results are kept', () => {
     assert.equal(issued(s.statements, 'insert into "stored_text"').length, 1);
   });
 
-  it('MEX-15 MEX-16 a result is stored only when Usage reports the exact attempt clear; otherwise the call is held', async () => {
-    for (const status of ['pending', 'flagged'] as const) {
-      const s = await scenario({
-        world: { row: settlingRow() },
-        tell: (u) => {
-          u.answer('attemptClearance', clearanceOf(status));
-        },
-      });
-      assert.deepEqual(await runModelCall(s.deps, s.input), { kind: 'held' });
-      assert.equal(issued(s.statements, 'insert into "stored_text"').length, 0);
-    }
+  it('MEX-16 MEX-27 a settlement Usage refuses keeps no result, and the call stays open', async () => {
+    const s = await scenario({
+      world: { row: settlingRow() },
+      tell: (u) => {
+        u.answer('settleAttempt', refusal('not_authorized'));
+      },
+    });
+    assert.deepEqual(await runModelCall(s.deps, s.input), { kind: 'held' });
+    assert.equal(issued(s.statements, 'insert into "stored_text"').length, 0);
+    assert.equal(s.world.row?.state, 'authorized');
   });
 
   it('MEX-15 a sent call whose result is not usable is still settled, and fails as model_failure', async () => {

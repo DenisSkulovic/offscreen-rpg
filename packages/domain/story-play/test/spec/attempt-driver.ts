@@ -1,4 +1,3 @@
-import { sql } from 'drizzle-orm';
 // Drives one Story Play attempt, and one recovery pass, for the specification harness: the
 // scripted Storyteller over Models' scripted transport, the injected faults, and the story
 // helpers built on them (VERIFICATION.md, Harness: storyteller, runAttempt, recover, startedStory).
@@ -12,6 +11,7 @@ import { sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import type { Db } from '@offscreen/db';
 import type { StepInvoker } from '@offscreen/models/execution';
+import { usageOf, type UsageOperations } from '@offscreen/usage/composition';
 import {
   DEFAULT_PUBLISH_RETRY,
   runAttempt as runProductAttempt,
@@ -191,7 +191,7 @@ export function createDriver(env: DriverEnvironment) {
     invoker: Pick<StepInvoker, 'prepareWire' | 'invoke'>,
     mode: Mode,
   ): AttemptDeps => ({
-    config: env.config,
+    config: { ...env.config, usage },
     invoker,
     route: reservationRoute(env.workerRoutes[mode]),
     quote: () => 100_000n,
@@ -204,21 +204,19 @@ export function createDriver(env: DriverEnvironment) {
   });
   let bound: StorytellerState | undefined;
 
-  /** The scripted invoker with the fault of one run applied around its sends. */
-  /** Usage flags the call's attempt, so model execution holds it (MEX-16). */
-  async function flagHeld(
-    state: StorytellerState,
-    index: number,
-  ): Promise<void> {
-    const kind = state.steps[state.wires[index]?.step ?? 0]?.kind;
-    if (kind === 'unknown_outcome' || kind === 'different_committed_result') {
-      await env.config.db.execute(sql`
-        insert into usage_flag (attempt_id, kind)
-        select id, 'amount_conflict' from usage_attempt where state = 'authorized'
-        on conflict do nothing`);
-    }
-  }
+  let refusesSettlement = false;
+  /** Usage, refusing the settlement of a call whose outcome the script leaves unknown (MEX-16). */
+  const usage = {
+    ...usageOf(env.config),
+    settleAttempt: (
+      ...asked: Parameters<UsageOperations['settleAttempt']>
+    ): ReturnType<UsageOperations['settleAttempt']> =>
+      refusesSettlement
+        ? Promise.resolve({ status: 'denied', reason: 'not_authorized' })
+        : usageOf(env.config).settleAttempt(...asked),
+  };
 
+  /** The scripted invoker with the fault of one run applied around its sends. */
   function faulted(
     base: Pick<StepInvoker, 'prepareWire' | 'invoke'>,
     state: StorytellerState,
@@ -256,7 +254,9 @@ export function createDriver(env: DriverEnvironment) {
           return base.invoke(request, { ...ctx, consume: () => false });
         }
         const outcome = await base.invoke(request, ctx);
-        await flagHeld(state, index);
+        refusesSettlement =
+          state.steps[state.wires[index]?.step ?? 0]?.kind ===
+          'unknown_outcome';
         if (fault?.at === 'after_send' && fault.call === index + 1) {
           throw new FaultInjected(fault);
         }

@@ -2,7 +2,6 @@
 // image URL is used only where the image is acquired: it never reaches Workflow history or the
 // database.
 import type { ChargeEvidence, ImageGenerator } from '@offscreen/images';
-import type { ImageJobEvidence } from '../settle.js';
 import { generatorOf, untilOf } from './job.js';
 import { IMAGE_JOB_SIZE } from './policy.js';
 import type {
@@ -52,55 +51,37 @@ export async function cancelJob(
   }
 }
 
-/** What finishing found out: the cost to report, and either why the job fails or how to get the image. */
-export type Found =
-  | { readonly evidence: ImageJobEvidence; readonly failure: ImageJobFailure }
-  | {
-      readonly evidence: ImageJobEvidence;
-      readonly acquire: () => ReturnType<ImageGenerator['acquire']>;
-    };
-
-const chargeOf = (
-  charge: ChargeEvidence,
-  failed: boolean,
-): ImageJobEvidence => ({ kind: 'charge', charge, failed });
-
-const unknownOf = (row: ImageJobRow, failure: ImageJobFailure): Found => ({
-  evidence: { kind: 'unknown', requestId: row.requestId },
-  failure,
-});
+/** What finishing found out: the charge the provider stated, if any, and why the job fails or how to get the image. */
+export type Found = { readonly charge?: ChargeEvidence } & (
+  | { readonly failure: ImageJobFailure }
+  | { readonly acquire: () => ReturnType<ImageGenerator['acquire']> }
+);
 
 /** The provider's answer to a completed job. */
 async function resultOf(
-  row: ImageJobRow,
   generator: ImageGenerator | undefined,
   requestId: string,
   signal: AbortSignal,
 ): Promise<Found> {
   if (generator === undefined) {
-    return unknownOf(row, 'no_generator');
+    return { failure: 'no_generator' };
   }
   const result = await generator.result(requestId, { signal });
   switch (result.kind) {
-    case 'succeeded': {
-      const evidence = chargeOf(result.charge, false);
+    case 'succeeded':
       return result.flagged
-        ? { evidence, failure: 'image_flagged' }
+        ? { charge: result.charge, failure: 'image_flagged' }
         : {
-            evidence,
+            charge: result.charge,
             acquire: () =>
               generator.acquire(result.image, IMAGE_JOB_SIZE, { signal }),
           };
-    }
     case 'invalid':
-      return {
-        evidence: chargeOf(result.charge, false),
-        failure: 'image_invalid',
-      };
+      return { charge: result.charge, failure: 'image_invalid' };
     case 'expired':
-      return unknownOf(row, 'result_expired');
+      return { failure: 'result_expired' };
     case 'unavailable':
-      return unknownOf(row, 'result_unavailable');
+      return { failure: 'result_unavailable' };
   }
 }
 
@@ -113,20 +94,16 @@ export async function findOutcome(
 ): Promise<Found> {
   const { requestId } = row;
   if (requestId === null) {
-    return unknownOf(row, 'no_job');
+    return { failure: 'no_job' };
   }
   switch (end.kind) {
     case 'timeout':
-      return unknownOf(row, 'deadline');
+      return { failure: 'deadline' };
     case 'lost':
-      return unknownOf(row, 'job_lost');
+      return { failure: 'job_lost' };
     case 'failed':
-      // A failed job reports the charge evidence its status carried.
-      return {
-        evidence: chargeOf(end.charge, true),
-        failure: 'provider_failed',
-      };
+      return { charge: end.charge, failure: 'provider_failed' };
     case 'completed':
-      return resultOf(row, generator, requestId, signal);
+      return resultOf(generator, requestId, signal);
   }
 }

@@ -244,7 +244,6 @@ test("USG-7 a failed operation's settled cost counts against the account's limit
     settleAttempt(tx, fin, {
       attemptId: charged,
       outcome: {
-        kind: 'charged',
         costUsd: '0.0001',
         effectId: `e-${randomUUID()}`,
       },
@@ -280,7 +279,6 @@ test("USG-7 a failed operation's settled cost counts against the account's limit
     settleAttempt(tx, fin, {
       attemptId: pending,
       outcome: {
-        kind: 'charged',
         costUsd: '0.0001',
         effectId: `e-${randomUUID()}`,
       },
@@ -327,7 +325,6 @@ test('USG-8 lowering a limit refuses new operations but not the work of an open 
     settleAttempt(tx, fin, {
       attemptId,
       outcome: {
-        kind: 'charged',
         costUsd: '0.0003',
         effectId: `e-${randomUUID()}`,
       },

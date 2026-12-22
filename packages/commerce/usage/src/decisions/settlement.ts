@@ -5,15 +5,14 @@ import {
   microusdCeil,
   parseDecimal,
 } from '../money.js';
-import type { DenyReason } from '../transaction.js';
+import { denied, type DenyReason, type Refusal } from '../transaction.js';
 import type { AttemptState } from './attempts.js';
+import type { Decided } from './operations.js';
 
 /*
  * What one report about a provider call does to its attempt (USG-22 to USG-28, USG-68, USG-74),
  * decided from what was read. Nothing here reads or writes.
  */
-
-export type KnownOutcome = Exclude<Outcome, { kind: 'unknown' }>;
 
 export interface SettlingAttempt {
   readonly state: AttemptState;
@@ -24,24 +23,26 @@ export interface SettlingAttempt {
   readonly costBasis: 'reported' | 'estimated' | null;
 }
 
-export const costOf = (outcome: KnownOutcome): string =>
-  outcome.kind === 'charged'
-    ? canonicalDecimal(parseDecimal(outcome.costUsd))
-    : '0';
+export const costOf = (outcome: Outcome): string =>
+  canonicalDecimal(parseDecimal(outcome.costUsd));
 
-export const basisOf = (outcome: KnownOutcome) => outcome.basis ?? 'reported';
+export const basisOf = (outcome: Outcome) => outcome.basis ?? 'reported';
 
-/** USG-23, USG-28: why this report cannot settle the attempt, if it cannot. */
-function settleRefusal(
-  attempt: SettlingAttempt,
-  outcome: Outcome,
-): DenyReason | undefined {
-  if (attempt.state !== 'authorized' && attempt.state !== 'settled') {
-    return 'not_authorized';
+/**
+ * USG-24: whether an attempt takes the identity its provider named before the cost is known.
+ * `effectClaimed`: another attempt of the provider already holds it (USG-26).
+ */
+export function decideEffect(
+  attempt: Pick<SettlingAttempt, 'state'>,
+  effectClaimed: boolean,
+): Decided<{ readonly status: 'recorded' | 'claimed' } | Refusal> {
+  if (attempt.state !== 'authorized') {
+    return { answer: denied('not_authorized'), write: false };
   }
-  return outcome.kind === 'not_charged' && outcome.effectId === null
-    ? 'evidence_required'
-    : undefined;
+  return {
+    answer: { status: effectClaimed ? 'claimed' : 'recorded' },
+    write: !effectClaimed,
+  };
 }
 
 export type EstimatedAttempt = Pick<
@@ -90,47 +91,61 @@ export function decideCorrection(
       };
 }
 
+/** What an operator should know of a settlement; nothing waits for it (USG-25 to USG-27). */
+export type SettlementWarning =
+  /** The cost is above the reservation. */
+  | 'overrun'
+  /** Another attempt of the provider holds the identity the settlement named. */
+  | 'effect_claimed'
+  /** A reported cost that is not this attempt's, or not its first, changed nothing. */
+  | 'report_ignored';
+
+interface Warned {
+  readonly warnings: readonly SettlementWarning[];
+}
+
 export type SettlementDecision =
   | { readonly kind: 'refused'; readonly reason: DenyReason }
-  /** USG-24: the reservation stays held and flagged `unknown_outcome`. */
-  | {
-      readonly kind: 'held';
-      readonly outcome: Outcome;
-      /** The identity the attempt shows from now on; null keeps the one it has. */
-      readonly effectId: string | null;
-    }
-  /** The exact cost is booked and the unknown outcome is resolved. */
-  | {
+  /** The cost is booked and the rest of the reservation returned. */
+  | (Warned & {
       readonly kind: 'booked';
-      readonly outcome: KnownOutcome;
+      readonly outcome: Outcome;
       readonly effectId: string | null;
       readonly costUsd: string;
       readonly costMicrousd: bigint;
       readonly costBasis: 'reported' | 'estimated';
       /** USG-68: whether the provider's record is read again. */
       readonly readAgain: boolean;
-      /** USG-25: the cost is above the reservation. */
-      readonly overrun: boolean;
-    }
-  /** USG-27, USG-74: the report is the exact cost of an estimated attempt. */
-  | (Extract<CorrectionDecision, { kind: 'corrected' }> & {
-      readonly outcome: KnownOutcome;
-      readonly effectId: string | null;
     })
+  /** USG-27, USG-74: the report is the exact cost of an estimated attempt. */
+  | (Warned &
+      Extract<CorrectionDecision, { kind: 'corrected' }> & {
+        readonly outcome: Outcome;
+        readonly effectId: string | null;
+      })
   /** USG-27: the attempt was settled before; its cost stays. */
-  | {
+  | (Warned & {
       readonly kind: 'kept';
       /** The identity an estimated attempt learns, else null. */
       readonly learnedEffectId: string | null;
-      readonly recordReport: boolean;
-      /** The report contradicts a reported cost. */
-      readonly amountConflict: boolean;
-    };
+    });
+
+/** USG-25: a cost above the reservation is booked in full. */
+const overrunOf = (
+  attempt: SettlingAttempt,
+  costMicrousd: bigint,
+): SettlementWarning[] =>
+  costMicrousd > attempt.amountMicrousd ? ['overrun'] : [];
+
+const kept = (
+  learnedEffectId: string | null,
+  warnings: readonly SettlementWarning[] = [],
+): SettlementDecision => ({ kind: 'kept', learnedEffectId, warnings });
 
 /** USG-27: a reported result corrects the estimate and names the effect it lacks. */
 function decideReported(
   attempt: SettlingAttempt,
-  outcome: KnownOutcome,
+  outcome: Outcome,
 ): SettlementDecision {
   const decided = decideCorrection(attempt, costOf(outcome));
   if (decided.kind === 'refused') {
@@ -143,6 +158,7 @@ function decideReported(
     ...decided,
     outcome,
     effectId: attempt.effectId ?? outcome.effectId,
+    warnings: overrunOf(attempt, decided.costMicrousd),
   };
 }
 
@@ -151,59 +167,44 @@ function decideKept(
   outcome: Outcome,
   effectClaimed: boolean,
 ): SettlementDecision {
-  if (outcome.kind === 'unknown') {
-    return {
-      kind: 'kept',
-      learnedEffectId: null,
-      recordReport: false,
-      amountConflict: false,
-    };
-  }
   const unnamed = attempt.effectId === null;
   const otherEffect =
     outcome.effectId !== null && outcome.effectId !== attempt.effectId;
   const reported = basisOf(outcome) === 'reported';
   if (attempt.costBasis === 'estimated') {
     const learns = unnamed && !effectClaimed;
-    if (reported && (learns || !otherEffect)) {
-      return decideReported(attempt, outcome);
+    if (!reported) {
+      return kept(learns ? outcome.effectId : null);
     }
-    return {
-      kind: 'kept',
-      learnedEffectId: learns ? outcome.effectId : null,
-      // A cost of another effect is not this attempt's.
-      recordReport: reported,
-      amountConflict: false,
-    };
+    // A cost of another effect is not this attempt's.
+    return learns || !otherEffect
+      ? decideReported(attempt, outcome)
+      : kept(null, ['report_ignored']);
   }
   const contradicts =
     reported &&
     // An identity left out when the attempt settled is no other effect (USG-26).
     ((otherEffect && !(unnamed && effectClaimed)) ||
       decideCorrection(attempt, costOf(outcome)).kind === 'conflict');
-  return {
-    kind: 'kept',
-    learnedEffectId: null,
-    recordReport: contradicts,
-    amountConflict: contradicts,
-  };
+  return kept(null, contradicts ? ['report_ignored'] : []);
 }
 
 function decideBooked(
   attempt: SettlingAttempt,
-  outcome: KnownOutcome,
+  named: Outcome,
+  effectClaimed: boolean,
 ): SettlementDecision {
+  const outcome = effectClaimed ? { ...named, effectId: null } : named;
   const costUsd = costOf(outcome);
   const costMicrousd = microusdCeil(parseDecimal(costUsd));
   if (costMicrousd > MAX_BIGINT) {
     return { kind: 'refused', reason: 'invalid_input' };
   }
-  // A settlement that names no identity keeps the one already reported, unless it was
+  // A settlement that names no identity keeps the one already recorded, unless it was
   // contradicted (USG-22).
-  const effectId =
-    'contradictoryEffect' in outcome
-      ? null
-      : (outcome.effectId ?? attempt.effectId);
+  const effectId = outcome.contradictoryEffect
+    ? null
+    : (outcome.effectId ?? attempt.effectId);
   const costBasis = basisOf(outcome);
   return {
     kind: 'booked',
@@ -213,7 +214,10 @@ function decideBooked(
     costMicrousd,
     costBasis,
     readAgain: costBasis === 'estimated' && effectId !== null,
-    overrun: costMicrousd > attempt.amountMicrousd,
+    warnings: [
+      ...(effectClaimed ? (['effect_claimed'] as const) : []),
+      ...overrunOf(attempt, costMicrousd),
+    ],
   };
 }
 
@@ -226,15 +230,13 @@ export function decideSettlement(
   outcome: Outcome,
   effectClaimed: boolean,
 ): SettlementDecision {
-  const reason = settleRefusal(attempt, outcome);
-  if (reason !== undefined) {
-    return { kind: 'refused', reason };
+  switch (attempt.state) {
+    case 'authorized':
+      return decideBooked(attempt, outcome, effectClaimed);
+    case 'settled':
+      return decideKept(attempt, outcome, effectClaimed);
+    case 'reserved':
+    case 'released':
+      return { kind: 'refused', reason: 'not_authorized' };
   }
-  if (attempt.state === 'settled') {
-    return decideKept(attempt, outcome, effectClaimed);
-  }
-  const own = effectClaimed ? { ...outcome, effectId: null } : outcome;
-  return own.kind === 'unknown'
-    ? { kind: 'held', outcome: own, effectId: own.effectId ?? null }
-    : decideBooked(attempt, own);
 }

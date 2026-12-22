@@ -6,8 +6,7 @@ export {
   type FakeUsageOptions,
 } from './testing/fake-usage.js';
 export type { SeededAttempt, SeededOperation } from './testing/fake-ledger.js';
-// For integration tests, the operations that seed and resolve Usage state.
+// For integration tests, the operations that seed Usage state.
 export { createAccount } from './accounts.js';
 export { setFreeze } from './freeze.js';
 export { retireLimit, setLimit } from './limits.js';
-export { resolveAttempt } from './settlement.js';

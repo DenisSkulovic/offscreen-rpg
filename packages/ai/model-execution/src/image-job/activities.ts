@@ -75,7 +75,7 @@ export function createImageJob(deps: ImageJobDeps): ImageJobSteps {
       try {
         await cancelJob(deps, row, signal);
       } catch (error) {
-        // One attempt: the job's hold stays whatever the provider answered (MEX-39).
+        // One attempt: the job costs its quote whatever the provider answered (MEX-39).
         if (signal.aborted) {
           throw error;
         }

@@ -82,9 +82,9 @@ it('MEX-43: a subject that is gone is closed failed and finished with nothing', 
 it('MEX-43: a delivery that is not clear is closed failed and finished as failed, never delivered', async () => {
   const generator = generatorWith();
   const { db } = serverOf(RECORDED);
-  const deps = depsOf(db, generator, {
-    usage: jobUsage({ flags: ['overrun'] }),
-  });
+  const usage = jobUsage();
+  usage.answer('deliverability', { status: 'closed' });
+  const deps = depsOf(db, generator, { usage });
   await finishJob(
     deps,
     jobOf({ requestId: await requestIdOf(generator), submission: 'accepted' }),
