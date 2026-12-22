@@ -20,7 +20,7 @@ The Storyteller's work costs real money. Every provider charge must stay within 
 
 - One stable application task is one financial operation, whatever retries, replays, steps or physical sends happen inside it. A fresh attempt the participant explicitly consents to after a conclusively resolved failure is a new task with its own agreed maximum (the one shown to the participant) and its own limit check ([never charged twice](../product/policies/charges-and-spending.md#invariants)).
 - Before any provider send, the task's whole cap, split into one allocation per route it may use, is held against every applicable account and platform limit of every matching scope at once. If the account has no allowance, any limit lacks room, or any required fact is missing, stale or ambiguous, nothing is admitted and nothing is sent.
-- Paid admission checks the authenticated actor, the resource authorization, the payer, the approved route and the applicable allowance and limits. Permission to use a capability is not funding, and an available allowance is not permission to use one.
+- Paid admission checks the authenticated actor, the resource authorization, the payer, the approved route and the applicable allowance and limits. Permission to use a capability is not funding, and an allowance authorizes no action on any story or resource.
 - The amount held for a send is derived from the exact final request, the approved immutable price and conservative maxima, rounded up.
 
 **Dispatch.**

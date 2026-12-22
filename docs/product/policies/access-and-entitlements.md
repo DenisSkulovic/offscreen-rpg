@@ -31,7 +31,7 @@ The makers must be able to decide which accounts hold a product feature, and to 
 - **Own data is never restricted.** Whatever features an account holds or loses, its participant can still read what they have, export it and delete it ([privacy and data](privacy-and-data.md)).
 - **Losing a feature stops new work, not what is already under way.** A step the Storyteller has already sent when a feature is revoked finishes being accounted for as usual; nothing new starts from it.
 - **Only the targeted account changes.** A change to one account's features never changes another's.
-- **When in doubt, no.** If whether an account holds a feature cannot be established, the step is not taken.
+- **When in doubt, no.** Where a step asks for a feature and whether the account holds it cannot be established, the step is not taken.
 
 ## Not required
 
