@@ -37,6 +37,54 @@ const held = {
 const ask = { attemptId: ATTEMPT, execution: 'exec-1' };
 const refusal = { status: 'denied', reason: 'operation_closed' } as const;
 
+it('USG-73 USG-75 USG-72 the fake’s reads fall due, are claimed and end by the case’s own time, longest due first', async () => {
+  const at = { now: Date.parse('2026-06-01T01:00:00.000Z') };
+  const estimate = (attemptKey: string, reconcileAfter: string) => ({
+    attemptId: randomUUID(),
+    attemptKey,
+    state: 'settled' as const,
+    basis: 'estimated' as const,
+    effectId: attemptKey,
+    costUsd: '0.0001',
+    endedAt: '2026-06-01T00:00:00.000Z',
+    reconcileAfter,
+  });
+  const later = estimate('later', '2026-06-01T00:59:00.000Z');
+  const first = estimate('first', '2026-06-01T00:10:00.000Z');
+  const future = estimate('future', '2026-06-01T01:00:30.000Z');
+  const { operations } = fakeUsage({
+    operations: [{ operationId: OPERATION, attempts: [later, first, future] }],
+    now: () => new Date(at.now),
+  });
+  const claim = async (limit: number) => {
+    const claimed = await operations.financeTransaction(db, (tx, fin) =>
+      operations.claimReconciliations(tx, fin, { limit, claimSeconds: 60 }),
+    );
+    assert.ok(claimed.status === 'committed');
+    assert.ok(claimed.value.status === 'claimed');
+    return claimed.value.attempts.map((a) => a.effectId);
+  };
+  const postpone = (attemptId: string) =>
+    operations.financeTransaction(db, (tx, fin) =>
+      operations.postponeReconciliation(tx, fin, { attemptId }),
+    );
+  assert.deepEqual(await claim(1), ['first']);
+  at.now += 1_000;
+  assert.deepEqual(await claim(5), ['later']);
+  at.now += 60_000;
+  assert.deepEqual(await claim(5), ['future', 'first', 'later']);
+  assert.deepEqual(await postpone(first.attemptId), {
+    status: 'committed',
+    value: { status: 'postponed', readAfter: '2026-06-01T02:02:02.000Z' },
+  });
+  at.now = Date.parse('2026-06-02T00:00:00.000Z');
+  assert.deepEqual(await postpone(first.attemptId), {
+    status: 'committed',
+    value: { status: 'ended' },
+  });
+  assert.deepEqual((await claim(5)).sort(), ['future', 'later']);
+});
+
 it('USG-54 a consumer that was given no Usage calls the real one', () => {
   const { operations } = fakeUsage();
   assert.equal(usageOf({ usage: operations }), operations);

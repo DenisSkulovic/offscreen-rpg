@@ -243,6 +243,15 @@ test('USG-38 USG-39 USG-66 a clean database keeps costs, flags, settlements and 
       ),
       before.settlements,
     );
+    // Each settled attempt's record is its charge, the first entry of its ledger (USG-40).
+    assert.deepEqual(
+      await rows(
+        db,
+        `select a.id from usage_attempt a left join usage_settlement s on s.attempt_id = a.id
+         where a.state = 'settled' and (s.seq, s.delta_microusd, s.basis) is distinct from (1, a.cost_microusd, 'reported')`,
+      ),
+      [],
+    );
     assert.deepEqual(
       await rows(
         db,

@@ -153,6 +153,53 @@ class Case {
     );
   }
 
+  /** The claimed reads of these cases' attempts; other cases may have left some due. */
+  async claim(attemptIds: readonly string[], limit = 100, claimSeconds = 60) {
+    const claimed = await this.run((tx, fin) =>
+      this.subject.usage.claimReconciliations(tx, fin, { limit, claimSeconds }),
+    );
+    return claimed.status === 'claimed'
+      ? claimed.attempts.filter((a) => attemptIds.includes(a.attemptId))
+      : claimed;
+  }
+
+  correct(
+    attemptId: string,
+    costUsd: string,
+    measurements?: Record<string, number>,
+  ) {
+    return this.run((tx, fin) =>
+      this.subject.usage.correctAttempt(tx, fin, {
+        attemptId,
+        costUsd,
+        ...(measurements !== undefined && { measurements }),
+      }),
+    );
+  }
+
+  postpone(attemptId: string, otherIdentity?: true) {
+    return this.run((tx, fin) =>
+      this.subject.usage.postponeReconciliation(tx, fin, {
+        attemptId,
+        ...(otherIdentity !== undefined && { otherIdentity }),
+      }),
+    );
+  }
+
+  /** An attempt settled at an estimate of 0.00008 USD with its own identity. */
+  async estimated(operationId: string, attemptKey: string) {
+    const attemptId = await this.authorized(operationId, attemptKey);
+    const effectId = randomUUID();
+    await this.settle(attemptId, {
+      kind: 'charged',
+      costUsd: '0.00008',
+      effectId,
+      basis: 'estimated',
+      measurements: { input_tokens: 7 },
+    });
+    return { attemptId, effectId };
+  }
+
   close(
     operationId: string,
     outcome: 'delivered' | 'failed',
@@ -541,6 +588,131 @@ export function usageContract(provide: () => ContractSubject): void {
           ['0.0001', own],
         ],
       );
+    });
+  });
+
+  describe('reconciling an estimate', () => {
+    it('USG-68 USG-73 USG-72 an estimate with an identity is due at once, and a claim keeps it from the next', async () => {
+      const c = await start();
+      const operationId = await c.opened();
+      const { attemptId, effectId } = await c.estimated(operationId, 'k1');
+      const unnamed = await c.authorized(operationId, 'k2');
+      await c.settle(unnamed, charged('0.00008', null, { basis: 'estimated' }));
+      const reported = await c.authorized(operationId, 'k3');
+      await c.settle(reported, charged('0.00008', randomUUID()));
+      const all = [attemptId, unnamed, reported];
+      const claimed = await c.claim(all);
+      assert.ok(Array.isArray(claimed));
+      const [due] = claimed;
+      assert.ok(due && Number.isFinite(Date.parse(due.endedAt)));
+      assert.deepEqual(claimed, [
+        {
+          ...{ attemptId, effectId, ...ROUTE, host: null },
+          ...{ amountMicrousd: 100n, endedAt: due.endedAt },
+        },
+      ]);
+      assert.deepEqual(await c.claim(all), []);
+      assert.equal((await c.read(operationId))?.settledMicrousd, 240n);
+    });
+
+    it('USG-74 USG-72 a correction moves the cost up or down once, and gives an open operation its room', async () => {
+      const c = await start();
+      const operationId = await c.opened();
+      const down = await c.estimated(operationId, 'k1');
+      const up = await c.estimated(operationId, 'k2');
+      const moneyOf = async () => {
+        const view = await c.read(operationId);
+        return [view?.settledUsd, view?.settledMicrousd, view?.heldMicrousd];
+      };
+      assert.deepEqual(await moneyOf(), ['0.00016', 160n, 1_340n]);
+      assert.deepEqual(await c.correct(down.attemptId, '0.0000301'), {
+        status: 'corrected',
+        deltaMicrousd: -49n,
+      });
+      assert.deepEqual(await moneyOf(), ['0.0001101', 111n, 1_389n]);
+      // Above the 100 reserved: booked in full, and nothing is flagged.
+      assert.deepEqual(
+        await c.correct(up.attemptId, '0.00025', { input_tokens: 9 }),
+        { status: 'corrected', deltaMicrousd: 170n },
+      );
+      const after = ['0.0002801', 281n, 1_219n];
+      assert.deepEqual(await moneyOf(), after);
+      assert.deepEqual(await c.correct(up.attemptId, '0.000250'), {
+        status: 'existing',
+      });
+      assert.deepEqual(await c.correct(up.attemptId, '0.0001'), {
+        status: 'conflict',
+      });
+      assert.deepEqual(await moneyOf(), after);
+      const attempts = (await c.read(operationId))?.attempts;
+      assert.deepEqual(
+        attempts?.map((a) => [a.costMicrousd, a.effectId, a.measurements]),
+        [
+          [31n, down.effectId, { input_tokens: 7 }],
+          [250n, up.effectId, { input_tokens: 9 }],
+        ],
+      );
+      assert.deepEqual(
+        attempts.map((a) => a.flags),
+        [[], []],
+      );
+      assert.deepEqual(await c.deliverability(operationId), {
+        status: 'clear',
+      });
+      assert.deepEqual(await c.claim([down.attemptId, up.attemptId]), []);
+    });
+
+    it('USG-74 USG-27 USG-72 a closed operation is corrected under a freeze, and the repeated estimate stays without effect', async () => {
+      const c = await start();
+      const operationId = await c.opened();
+      const { attemptId, effectId } = await c.estimated(operationId, 'k1');
+      await c.close(operationId, 'delivered');
+      await c.subject.setFrozen(c.accountId, true);
+      assert.equal((await c.correct(attemptId, '0.00012')).status, 'corrected');
+      await c.subject.setFrozen(c.accountId, false);
+      assert.deepEqual(
+        await c.settle(
+          attemptId,
+          charged('0.00008', effectId, { basis: 'estimated' }),
+        ),
+        { status: 'settled', flags: [] },
+      );
+      const view = await c.read(operationId);
+      assert.deepEqual([view?.settledMicrousd, view?.heldMicrousd], [120n, 0n]);
+    });
+
+    it('USG-75 USG-74 USG-72 a read is postponed until it ends, and a late reported cost still corrects', async () => {
+      const c = await start();
+      const operationId = await c.opened();
+      const { attemptId } = await c.estimated(operationId, 'k1');
+      const postponed = await c.postpone(attemptId);
+      assert.ok(postponed.status === 'postponed', postponed.status);
+      assert.ok(Number.isFinite(Date.parse(postponed.readAfter)));
+      assert.deepEqual(await c.postpone(attemptId, true), { status: 'ended' });
+      assert.deepEqual(await c.claim([attemptId]), []);
+      assert.deepEqual(await c.postpone(attemptId), { status: 'ended' });
+      assert.equal((await c.correct(attemptId, '0.00001')).status, 'corrected');
+    });
+
+    it('USG-46 USG-73 USG-74 USG-75 USG-72 what is missing, not settled or out of bounds is refused', async () => {
+      const c = await start();
+      const held = await c.authorized(await c.opened(), 'k1');
+      assert.deepEqual(await c.correct(held, '0'), denied('not_settled'));
+      assert.deepEqual(await c.postpone(held), denied('not_settled'));
+      const missing = denied('attempt_missing');
+      assert.deepEqual(await c.correct(randomUUID(), '0'), missing);
+      assert.deepEqual(await c.postpone(randomUUID()), missing);
+      const invalid = denied('invalid_input');
+      assert.deepEqual(await c.correct(held, '-1'), invalid);
+      assert.deepEqual(await c.postpone('not an id'), invalid);
+      for (const [limit, seconds] of [
+        [0, 60],
+        [101, 60],
+        [1, 0],
+        [1, 3_601],
+      ] as const) {
+        assert.deepEqual(await c.claim([], limit, seconds), invalid);
+      }
     });
   });
 
