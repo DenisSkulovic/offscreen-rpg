@@ -15,5 +15,5 @@ The membership screen for `/account/billing`: shows the participant's own member
 ## Development
 
 ```bash
-pnpm test:unit @offscreen/billing-web
+pnpm test:unit --filter=@offscreen/billing-web
 ```

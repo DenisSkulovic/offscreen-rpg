@@ -75,6 +75,8 @@ jobs:
           task-cache: unit
       - name: Unit tests of every unit
         run: pnpm test:unit
+      - name: Unit tests of infra/, scripts/, work/ and .cursor/
+        run: pnpm test:unit:root
       # Each unit's unit tests wrote coverage/coverage-summary.json (replayed from the cache on a hit).
       # The floors and the refusals live in check-coverage.mjs; the target is main's last numbers.
       - name: Coverage floors
@@ -162,7 +164,7 @@ jobs:
         shell: bash # with pipefail, so a failed start fails the step
         run: scripts/test-services.sh start | sed 's/^export //' >> "$GITHUB_ENV"
       - name: Integration tests of infra/ and scripts/
-        run: pnpm test:integration root
+        run: pnpm test:integration:root
   # Browser tests, every story under axe in both schemes, and screenshot comparison.
   # Screenshots are only comparable in this pinned image: fonts render per machine.
   integration-components:
@@ -203,4 +205,4 @@ jobs:
         run: pnpm --filter @offscreen/web test:e2e
       - name: Local Admin journey
         if: ${{ !cancelled() }}
-        run: pnpm test:e2e root
+        run: pnpm test:e2e:root

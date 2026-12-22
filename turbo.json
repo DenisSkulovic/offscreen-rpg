@@ -41,6 +41,7 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/content/**",
         "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql",
+        "$TURBO_ROOT$/infra/platform/observability/dev/collector.yaml",
         "$TURBO_ROOT$/infra/development/scripted-route.json",
         "!*.md"
       ]
@@ -75,6 +76,7 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/content/**",
         "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql",
+        "$TURBO_ROOT$/infra/platform/observability/dev/collector.yaml",
         "!README.md"
       ]
     },
@@ -146,6 +148,7 @@
         "$TURBO_ROOT$/packages/platform/authn/src/**",
         "$TURBO_ROOT$/packages/foundation/temporal-payloads/test/integration/fixtures/harness.ts",
         "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql",
+        "$TURBO_ROOT$/infra/platform/observability/dev/collector.yaml",
         "!*.md"
       ]
     },
@@ -159,6 +162,7 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/content/**",
         "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql",
+        "$TURBO_ROOT$/infra/platform/observability/dev/collector.yaml",
         "!*.md"
       ]
     },
@@ -172,6 +176,7 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/content/**",
         "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql",
+        "$TURBO_ROOT$/infra/platform/observability/dev/collector.yaml",
         "!*.md"
       ]
     },

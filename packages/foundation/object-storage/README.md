@@ -38,8 +38,8 @@ Tests use `new MemoryObjectStorage()` from `@offscreen/object-storage/testing`; 
 
 ```bash
 pnpm --filter @offscreen/object-storage typecheck
-pnpm test:unit @offscreen/object-storage   # unit; no server needed
-OBJECT_STORAGE_TEST_ENDPOINT=http://127.0.0.1:<port> pnpm test:integration @offscreen/object-storage
+pnpm test:unit --filter=@offscreen/object-storage   # unit; no server needed
+OBJECT_STORAGE_TEST_ENDPOINT=http://127.0.0.1:<port> pnpm test:integration --filter=@offscreen/object-storage
 ```
 
 `test:integration` needs the S3 endpoint of a disposable loopback server that accepts the credentials in the environment, for example a throwaway container of the development image (the digest in [`compose.objects.yaml`](../../../compose.objects.yaml)) run as `server -dir=/data -s3` with its S3 port published on `127.0.0.1` only. Without an identity file SeaweedFS accepts any credentials. The suite refuses any host other than loopback, creates its own bucket and deletes it afterwards.

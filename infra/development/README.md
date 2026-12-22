@@ -65,7 +65,7 @@ Requirements: [development Grafana group](../platform/observability/dev/REQUIREM
 
 ## Source checks (no daemon contact)
 
-`node --test infra/development/compose.integration.mjs`, `node --test infra/development/config.integration.mjs infra/development/host-identity.integration.mjs infra/development/launcher.integration.mjs` (stubbed Docker, pnpm and Admin database; one test compares the Admin profile with the API's reader and is skipped until `@offscreen/admin` is built) and `bash -n infra/development/postgres-init.sh`. [`local-admin.e2e.mjs`](local-admin.e2e.mjs) (`pnpm test:e2e root`) is separate: it needs real Docker, a built API and a never-configured checkout. The test renders configuration from throwaway fixtures only and needs Docker Compose installed; without it the test fails explicitly.
+`node --test infra/development/compose.integration.mjs`, `node --test infra/development/config.integration.mjs infra/development/host-identity.integration.mjs infra/development/launcher.integration.mjs` (stubbed Docker, pnpm and Admin database; one test compares the Admin profile with the API's reader and is skipped until `@offscreen/admin` is built) and `bash -n infra/development/postgres-init.sh`. [`local-admin.e2e.mjs`](local-admin.e2e.mjs) (`pnpm test:e2e:root`) is separate: it needs real Docker, a built API and a never-configured checkout. The test renders configuration from throwaway fixtures only and needs Docker Compose installed; without it the test fails explicitly.
 
 ## Engine and bind-source identity
 

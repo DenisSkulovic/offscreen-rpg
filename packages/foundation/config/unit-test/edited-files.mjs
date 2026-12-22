@@ -2,12 +2,7 @@ import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { dirname, join } from 'node:path';
 
-const absent = (path) =>
-  Object.assign(new Error(`ENOENT: no such file or directory, '${path}'`), {
-    code: 'ENOENT',
-  });
-
-const statOf = ({ name, bytes, ino }) => ({
+const statOf = (name, bytes, ino) => ({
   name,
   dev: -1,
   ino,
@@ -17,30 +12,14 @@ const statOf = ({ name, bytes, ino }) => ({
   isSymbolicLink: () => false,
 });
 
-const handleOf = (file) => ({
-  stat: () => Promise.resolve(statOf(file)),
-  read: (buffer, offset, length, position) =>
-    Promise.resolve({
-      bytesRead: file.bytes.copy(buffer, offset, position, position + length),
-    }),
-  close: () => Promise.resolve(),
-});
-
-/** Every named path: a file with its `bytes`, a folder that holds one (no `bytes`), or `null` when removed. */
+/** Every named path: a file's bytes, `undefined` for a folder that only holds one, `null` when removed. */
 function entriesOf(root, edits) {
   const entries = new Map();
-  const add = (path, entry) =>
-    entries.set(path, entry && { ...entry, ino: entries.size });
   for (const [name, content] of Object.entries(edits)) {
     const path = join(root, name);
-    if (content === null) {
-      add(path, null);
-      continue;
-    }
-    add(path, { bytes: Buffer.from(content) });
-    for (let at = dirname(path); at.startsWith(root); at = dirname(at)) {
-      if (!fs.existsSync(at)) add(at, {});
-    }
+    entries.set(path, content === null ? null : Buffer.from(content));
+    for (let at = dirname(path); at.startsWith(root); at = dirname(at))
+      if (content !== null && !fs.existsSync(at)) entries.set(at, undefined);
   }
   return entries;
 }
@@ -52,56 +31,57 @@ function entriesOf(root, edits) {
  */
 export function editFiles(t, root, edits) {
   const entries = entriesOf(join(root, '.'), edits);
-  const { existsSync, readdirSync } = fs;
-  /** Answers a named path from its entry and everything else from the real function. */
+  const paths = [...entries.keys()];
+  /** Answers a named path from its bytes and everything else from the real function. */
   const answer = (target, method, edited) => {
     const original = target[method];
-    t.mock.method(target, method, (path, ...rest) => {
-      const entry = entries.get(path);
-      if (entry === undefined) return original.call(target, path, ...rest);
-      return edited(entry, path, ...rest);
-    });
-  };
-  const named = (edited) => (entry, path, options) => {
-    if (entry === null) throw absent(path);
-    return edited(entry, options);
-  };
-  const later = (edited) => async (entry, path) => named(edited)(entry, path);
-  answer(fs, 'existsSync', (entry) => entry !== null);
-  answer(fs, 'lstatSync', named(statOf));
-  answer(
-    fs,
-    'readFileSync',
-    named(({ bytes }, options) => {
-      const encoding = options?.encoding ?? options;
-      return typeof encoding === 'string'
-        ? bytes.toString(encoding)
-        : Buffer.from(bytes);
-    }),
-  );
-  answer(fs.promises, 'lstat', later(statOf));
-  answer(fs.promises, 'open', later(handleOf));
-  t.mock.method(fs, 'readdirSync', (path, options) => {
-    const folder = join(String(path), '.').replace(/(.)\/$/, '$1');
-    const inside = [...entries].filter(([at]) => dirname(at) === folder);
-    if (inside.length === 0) return readdirSync(path, options);
-    const listed = new Map(
-      existsSync(folder)
-        ? readdirSync(folder, { withFileTypes: true }).map((entry) => [
-            entry.name,
-            entry,
-          ])
-        : [],
+    t.mock.method(target, method, (path, ...rest) =>
+      entries.has(path)
+        ? edited(entries.get(path), path, ...rest)
+        : original.call(target, path, ...rest),
     );
-    for (const [at, entry] of inside) {
-      const name = at.slice(folder.length + 1);
-      if (entry === null) listed.delete(name);
-      else listed.set(name, statOf({ ...entry, name }));
-    }
-    const names = [...listed.keys()].sort();
-    return options?.withFileTypes
-      ? names.map((name) => listed.get(name))
-      : names;
+  };
+  const stat = (bytes, path) => {
+    if (bytes === null)
+      throw Object.assign(new Error(`ENOENT: no such file, '${path}'`), {
+        code: 'ENOENT',
+      });
+    return statOf(path, bytes, paths.indexOf(path));
+  };
+  answer(fs, 'existsSync', (bytes) => bytes !== null);
+  answer(fs, 'lstatSync', stat);
+  answer(fs, 'readFileSync', (bytes, path, options) => {
+    stat(bytes, path);
+    const encoding = options?.encoding ?? options;
+    return encoding ? bytes.toString(encoding) : Buffer.from(bytes);
+  });
+  answer(fs.promises, 'lstat', async (bytes, path) => stat(bytes, path));
+  answer(fs.promises, 'open', async (bytes, path) => {
+    const stats = stat(bytes, path);
+    return {
+      stat: async () => stats,
+      read: async (buffer, offset, length, position) => ({
+        bytesRead: bytes.copy(buffer, offset, position, position + length),
+      }),
+      close: () => Promise.resolve(),
+    };
+  });
+  const { readdirSync } = fs;
+  t.mock.method(fs, 'readdirSync', (path, options) => {
+    const folder = join(path, '.');
+    const inside = paths.filter((at) => dirname(at) === folder);
+    if (inside.length === 0) return readdirSync(path, options);
+    const real =
+      entries.has(folder) || !fs.existsSync(folder)
+        ? []
+        : readdirSync(folder, { withFileTypes: true });
+    const listed = [
+      ...real.filter(({ name }) => !inside.includes(join(folder, name))),
+      ...inside
+        .filter((at) => entries.get(at) !== null)
+        .map((at) => statOf(at.slice(folder.length + 1), entries.get(at))),
+    ].sort((a, b) => (a.name < b.name ? -1 : 1));
+    return options?.withFileTypes ? listed : listed.map(({ name }) => name);
   });
   syncBuiltinESMExports();
   t.after(() => {

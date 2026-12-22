@@ -52,9 +52,9 @@ Better Auth, its Drizzle adapter and CLI at 1.7.30:
 
 ```bash
 pnpm --filter @offscreen/authn build
-pnpm test:unit @offscreen/authn
+pnpm test:unit --filter=@offscreen/authn
 # native: one disposable PostgreSQL superuser URL on loopback only
-DB_TEST_ADMIN_URL=... pnpm test:integration @offscreen/authn
+DB_TEST_ADMIN_URL=... pnpm test:integration --filter=@offscreen/authn
 ```
 
 `test:integration` creates the `game_migrate` and `game_runtime` roles and one uniquely named database, refuses an instance that already has those roles, and drops only what it created. The API's own handling (mount, 503, sanitized 500, draining) is tested in [`tools/api-integration`](../../../tools/api-integration/test/README.md).

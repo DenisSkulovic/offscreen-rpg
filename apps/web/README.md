@@ -45,8 +45,8 @@ Routes, the screen each one mounts and the product page it realizes:
 pnpm --filter @offscreen/web dev        # via scripts/dev.sh web: role from .env.web, waits for the API over TLS
 pnpm --filter @offscreen/web build
 pnpm --filter @offscreen/web typecheck
-pnpm test:unit @offscreen/web
-pnpm test:integration @offscreen/web   # the egress guard, then the standalone server against a stub API (test/server)
+pnpm test:unit --filter=@offscreen/web
+pnpm test:integration --filter=@offscreen/web   # the egress guard, then the standalone server against a stub API (test/server)
 ```
 
 Developer inspection panels are off unless the root `.env.web` has `OFFSCREEN_DEV_WORKBENCH=1`, which only `next dev` reads; the API must also list you ([local opt-in](../../docs/guides/story-play.md#inspection-panels-optional)).

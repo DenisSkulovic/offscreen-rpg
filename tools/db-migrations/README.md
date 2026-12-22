@@ -37,7 +37,7 @@ Generate schema migrations from the explicit registry of server-owned schema dec
 | `pnpm generate` | Runs `check-history` first, then `drizzle-kit generate`. Refuses absent/invalid terminal metadata or broken history. |
 | `pnpm check:history` | Offline journal/SQL inventory, terminal snapshot and sparse lineage validation. Does not repair metadata or inspect a database. |
 | `pnpm check:schema` | Runs Kit check and unchanged-schema generation against a byte-identical scratch copy, then compares an independent fresh snapshot with the tracked terminal snapshot. |
-| `pnpm test:unit @offscreen/db-migrations` | Registry identity, history fixture, Writer regression and rolling guard tests (including real offline Kit generation). |
+| `pnpm test:unit --filter=@offscreen/db-migrations` | Registry identity, history fixture, Writer regression and rolling guard tests (including real offline Kit generation). |
 | `pnpm preflight:text-store before\|after` | Read-only reconciliation of the text store cutover; needs `TEXT_STORE_PREFLIGHT_URL`. Counts only; run it against a real database only when authorized. |
 | `pnpm review:change -- --base <ref> [--head <ref>] [--json]` | Read-only migration **change review** between two git refs: historical integrity inventory, conservative lexical risk hints, and a human checklist. No database access. |
 

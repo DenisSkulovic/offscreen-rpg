@@ -109,7 +109,7 @@ The release-owned data and summaries are deeply frozen once, before the release 
 ## Build and test
 
 ```bash
-pnpm test:unit @offscreen/content-packages
+pnpm test:unit --filter=@offscreen/content-packages
 ```
 
 This builds the package and runs its tests, including a read of the real `content/starter` release. Turbo's test inputs do not include `content/`, so a content-only edit can return a cached result.

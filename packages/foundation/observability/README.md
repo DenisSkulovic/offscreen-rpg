@@ -24,8 +24,8 @@ Shared application observability for Node processes: a Pino logger, one OpenTele
 
 ## Tests
 
-- `pnpm test:unit @offscreen/observability`: the specification tests, offline, over `dist/`. Each file runs in its own process because telemetry is process-global; export tests read the bytes a fake OTLP endpoint receives (`test/otlp-receivers.mjs`).
-- `pnpm test:integration @offscreen/observability`: needs one disposable PostgreSQL in `DB_TEST_ADMIN_URL`.
+- `pnpm test:unit --filter=@offscreen/observability`: the specification tests, offline, over `dist/`. Each file runs in its own process because telemetry is process-global; export tests read the bytes a fake OTLP endpoint receives (`test/otlp-receivers.mjs`).
+- `pnpm test:integration --filter=@offscreen/observability`: needs one disposable PostgreSQL in `DB_TEST_ADMIN_URL`.
 
 ## Known gaps
 

@@ -20,7 +20,7 @@ The Storyteller's workspace for a story, for designated developers: a full scree
 
 ## Development
 
-`pnpm test:unit @offscreen/story-workbench-web` runs the specification tests, titled by the `SWB` IDs they prove. `test/next-navigation.ts` stands in for Next's `useSearchParams`, which follows native `history.pushState`; the selected attempt and tab are written with `pushState`, so SWB-21 is proven only against that stand-in. The running, failed and held displays and the release absence are also covered by the `apps/web/e2e/workbench` journeys.
+`pnpm test:unit --filter=@offscreen/story-workbench-web` runs the specification tests, titled by the `SWB` IDs they prove. `test/next-navigation.ts` stands in for Next's `useSearchParams`, which follows native `history.pushState`; the selected attempt and tab are written with `pushState`, so SWB-21 is proven only against that stand-in. The running, failed and held displays and the release absence are also covered by the `apps/web/e2e/workbench` journeys.
 
 ## Known gaps
 

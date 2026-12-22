@@ -51,7 +51,7 @@ turbo build --concurrency=4
 turbo typecheck lint lint:root --concurrency=4
 # After them, not beside them: a loaded machine slows a case past its limit.
 turbo test:unit --concurrency=4
-pnpm -s test:unit root
+pnpm -s test:unit:root
 # Every unit's dependency rules, from the same cache: a unit is checked again only when its files or
 # a dependency's build changed. They run after the tests, which rewrite their own build/ folders.
 turbo lint:deps --concurrency=4

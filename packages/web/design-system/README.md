@@ -47,8 +47,8 @@ Usage notes: pass `Select` its `items` (value to label) so `SelectValue` shows t
 
 ```sh
 pnpm --filter @offscreen/design-system typecheck
-pnpm test:unit @offscreen/design-system               # unit tests (happy-dom)
-pnpm test:integration @offscreen/design-system       # browser tests and every story under axe, light and dark (Chromium)
+pnpm test:unit --filter=@offscreen/design-system               # unit tests (happy-dom)
+pnpm test:integration --filter=@offscreen/design-system       # browser tests and every story under axe, light and dark (Chromium)
 pnpm --filter @offscreen/design-system screenshots:update # remake those screenshots after an intended visual change
 ```
 

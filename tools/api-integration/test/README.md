@@ -1,7 +1,7 @@
 # Current API integration tests
 
 **First look:** two provider-free tests that run through the compiled package, and one native suite of the API's authentication handling against a disposable PostgreSQL. What the authn instance itself guarantees is tested in [its package](../../../packages/platform/authn/README.md). None is a connected Next/Temporal/Chromium suite. For pure React state use the web-local Vitest runner.
-**Start:** [integration safety guide](../README.md); run `pnpm test:integration @offscreen/api-integration` from the root.
+**Start:** [integration safety guide](../README.md); run `pnpm test:integration --filter=@offscreen/api-integration` from the root.
 
 ## Existing tests
 

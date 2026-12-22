@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test:integration": "node --test --test-concurrency=1 test/*.integration.ts",
+    "test:integration": "node --test --test-concurrency=1 'test/**/*.integration.{mjs,ts}'",
     "lint": "eslint . --max-warnings 0",
     "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.mjs"
   },

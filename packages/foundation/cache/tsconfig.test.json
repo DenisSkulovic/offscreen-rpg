@@ -1,7 +1,7 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "outDir": "build/cache-tests",
+    "outDir": "build",
     "declaration": false
   },
   "include": [

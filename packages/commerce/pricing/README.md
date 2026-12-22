@@ -15,5 +15,5 @@ Consumer: Billing.
 ## Development
 
 ```bash
-pnpm --filter @offscreen/pricing build && pnpm test:unit @offscreen/pricing
+pnpm --filter @offscreen/pricing build && pnpm test:unit --filter=@offscreen/pricing
 ```

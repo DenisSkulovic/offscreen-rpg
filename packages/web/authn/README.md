@@ -18,7 +18,7 @@ Browser sign-in and account screens, and the session owner scope that fences pri
 
 ## Development
 
-`pnpm test:unit @offscreen/authn-web` runs the specification tests, titled by the `AW` IDs they prove; expected failures mark `(not built)` statements.
+`pnpm test:unit --filter=@offscreen/authn-web` runs the specification tests, titled by the `AW` IDs they prove; expected failures mark `(not built)` statements.
 
 ## Known gaps
 

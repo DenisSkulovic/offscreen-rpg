@@ -63,7 +63,7 @@ Every live submission sends `X-Fal-No-Retry: 1`, `x-app-fal-disable-fallback: tr
 
 ```sh
 pnpm --filter @offscreen/images build
-pnpm test:unit @offscreen/images
+pnpm test:unit --filter=@offscreen/images
 ```
 
 The tests are offline: the live generator gets a stub `fetch` that throws on any unexpected request.

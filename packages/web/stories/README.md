@@ -22,7 +22,7 @@ Browser screens for a participant's stories: the stories home, the story list, n
 
 ## Development
 
-`pnpm test:unit @offscreen/stories-web` runs the specification tests, titled by the `STW` IDs they prove; `test/not-built.test.tsx` lists the `(not built)` statements as todos. The inspection opt-in, hold toggle and reference-edition tests carry no ID: no requirement set yet states those development and reference options for this screen.
+`pnpm test:unit --filter=@offscreen/stories-web` runs the specification tests, titled by the `STW` IDs they prove; `test/not-built.test.tsx` lists the `(not built)` statements as todos. The inspection opt-in, hold toggle and reference-edition tests carry no ID: no requirement set yet states those development and reference options for this screen.
 
 ## Known gaps
 

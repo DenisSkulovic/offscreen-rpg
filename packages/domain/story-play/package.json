@@ -31,8 +31,8 @@
   "scripts": {
     "build": "node node_modules/@offscreen/config/bin/tsc-build.mjs -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "test:unit": "rm -rf build/spec && tsc -p test/spec/tsconfig.json && c8 --reporter=json-summary --reporter=json --reporter=text-summary --report-dir coverage node node_modules/@offscreen/config/bin/unit-test.mjs build/spec/test/spec/unit/*.test.js",
-    "test:integration": "rm -rf build/spec && tsc -p test/spec/tsconfig.json && node --test --test-concurrency=4 build/spec/test/spec/integration/*.integration.js build/spec/test/spec/durable/*.integration.js",
+    "test:unit": "rm -rf build/spec && tsc -p test/spec/tsconfig.json && c8 --reporter=json-summary --reporter=json --reporter=text-summary --report-dir coverage node node_modules/@offscreen/config/bin/unit-test.mjs 'build/spec/**/*.test.js'",
+    "test:integration": "rm -rf build/spec && tsc -p test/spec/tsconfig.json && node --test --test-concurrency=4 'build/spec/**/*.integration.js'",
     "lint": "eslint . --max-warnings 0",
     "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.mjs"
   },

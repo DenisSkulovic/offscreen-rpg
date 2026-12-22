@@ -45,8 +45,8 @@ Mutable data commits to PostgreSQL first and then deletes the key. That does not
 
 ```bash
 pnpm --filter @offscreen/cache typecheck
-pnpm test:unit @offscreen/cache          # unit and public checks; no Redis needed
-CACHE_TEST_ADMIN_URL=redis://127.0.0.1:<port> pnpm test:integration @offscreen/cache   # without the URL, only the suites over the stub
+pnpm test:unit --filter=@offscreen/cache          # unit and public checks; no Redis needed
+CACHE_TEST_ADMIN_URL=redis://127.0.0.1:<port> pnpm test:integration --filter=@offscreen/cache   # without the URL, only the suites over the stub
 ```
 
 `test:integration` needs the administrator URL of a disposable loopback Redis (for example a throwaway `redis:8.2.11-bookworm` container published on `127.0.0.1` only). It creates its own ACL users with generated passwords, deletes them afterwards and refuses any host other than loopback.
