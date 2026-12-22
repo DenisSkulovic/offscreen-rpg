@@ -7,8 +7,17 @@ import {
 } from '@offscreen/agents/composition';
 import type { Db } from '@offscreen/db';
 import { storyAttempt } from '../db/tables/progression.js';
-import { proposalBeyondSpoilerLimit } from '../publication/publish-proposal.js';
-import { checkProposal, submitInputSchema } from '../schemas/proposal.js';
+import {
+  libraryProblems,
+  unstorableText,
+} from '../publication/proposal-problems.js';
+import { readProposalTexts } from '../publication/sealed-texts.js';
+import {
+  checkProposal,
+  PASSAGE_UNITS,
+  submitInputSchema,
+} from '../schemas/proposal.js';
+import { StoryErased } from '../text.js';
 import { liveFiles, normalize } from '../workspace/files.js';
 import type { AttemptContext } from './context.js';
 
@@ -19,12 +28,27 @@ type Proposal = Extract<
   { ok: true }
 >['proposal'];
 
+function passageProblems(passage: string): string[] {
+  if (passage.length === 0) {
+    return ['passage: the passage is empty'];
+  }
+  return passage.length > PASSAGE_UNITS
+    ? [
+        `passage: a passage is at most ${String(PASSAGE_UNITS)} characters, and this one is longer`,
+      ]
+    : [];
+}
+
 /** What is wrong with a proposal that passed its own rules: the workspace and the Library's state. */
 async function problemsOf(
   db: Db,
   context: AttemptContext,
   proposal: Proposal,
 ): Promise<string[]> {
+  const unstorable = unstorableText(proposal);
+  if (unstorable.length > 0) {
+    return unstorable;
+  }
   const files = new Set(
     (await liveFiles(db, context.stepId)).map((f) => f.path),
   );
@@ -32,23 +56,34 @@ async function problemsOf(
     ...('file' in proposal.passage ? [proposal.passage.file] : []),
     ...proposal.publish.map((p) => p.file),
   ];
-  const problems = named
+  const missing = named
     .filter((file) => !files.has(normalize(file)))
     .map((file) => `${file}: the workspace has no such file`);
-  if (
-    problems.length === 0 &&
-    (await proposalBeyondSpoilerLimit(
-      db,
-      context.storyId,
-      context.actorId,
-      proposal,
-    ))
-  ) {
-    problems.push(
-      'spoiler-limit: the Library holds too many spoiler documents',
-    );
+  if (missing.length > 0) {
+    return missing;
   }
-  return problems;
+  const step = { id: context.stepId, storyId: context.storyId };
+  const texts = await readProposalTexts(db, step, proposal);
+  return [
+    ...passageProblems(texts.passage),
+    ...(await libraryProblems(db, context, proposal, texts.files)),
+  ];
+}
+
+/** SP-204: an erased story's attempt has ended; nothing of it can be read or sealed. */
+async function problemsUnlessErased(
+  db: Db,
+  context: AttemptContext,
+  proposal: Proposal,
+): Promise<string[]> {
+  try {
+    return await problemsOf(db, context, proposal);
+  } catch (error) {
+    if (error instanceof StoryErased) {
+      throw new LocalToolRefusal('failed', 'attempt-ended');
+    }
+    throw error;
+  }
 }
 
 /** Stores the proposal and seals a running attempt that nobody asked to cancel; false if it ended. */
@@ -108,7 +143,11 @@ export function submitBinding(
           checked.problems.join('; '),
         );
       }
-      const problems = await problemsOf(db, context, checked.proposal);
+      const problems = await problemsUnlessErased(
+        db,
+        context,
+        checked.proposal,
+      );
       if (problems.length > 0) {
         observe({ kind: 'known-no-effect' });
         throw new LocalToolRefusal(

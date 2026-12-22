@@ -1,3 +1,4 @@
+import { DOCUMENT_LIMITS } from '@offscreen/document-collections/schemas';
 import { z } from 'zod';
 import { optionSchema, type Activity, type Option } from './shapes.js';
 
@@ -13,9 +14,10 @@ const MAX_OPTIONS = 5;
 const MAX_TITLE = 200;
 
 const pathSchema = z.string().min(1).max(MAX_PATH);
+/** A Library path's rule is Document Collections' own, checked before the seal (SP-62). */
+const libraryPathSchema = z.string().min(1);
 
-const LIBRARY_PATH_FORM =
-  'relative and slash-separated, with no leading or trailing slash, backslash or colon';
+const LIBRARY_PATH_FORM = `relative and slash-separated, with no leading or trailing slash, no empty, "." or ".." part, no backslash, colon or control character, at most ${String(DOCUMENT_LIMITS.pathUnits)} characters (${String(DOCUMENT_LIMITS.pathBytes)} bytes) and ${String(DOCUMENT_LIMITS.pathSegments)} parts, the last at most ${String(DOCUMENT_LIMITS.titleCharacters)} characters`;
 
 /** SP-223: what `submit` tells the model about each part of a proposal. */
 const ABOUT = {
@@ -27,12 +29,12 @@ const ABOUT = {
   publish:
     "Workspace files to put into the story's Library with this passage, as new or revised documents. Only what is listed here is kept for later passages. Empty to publish none.",
   publishFile: `The path of the workspace file you wrote, at most ${String(MAX_PATH)} characters.`,
-  publishPath: `The Library path to publish the file to, ${LIBRARY_PATH_FORM}, for example "characters/keeper.md"; its last part becomes the document's title. A new path creates a document; the path of an existing one revises it with the file's full text.`,
+  publishPath: `The Library path to publish the file to, ${LIBRARY_PATH_FORM}, for example "characters/keeper.md"; its last part becomes the document's title. No document may also be the folder of another. A new path creates a document; the path of an existing one revises it with the file's full text.`,
   spoiler:
     'For a new document only: false marks it ordinary, which the participant may see; true or omitted marks it spoiler-sensitive, which stays hidden from them. A revised document keeps its classification.',
   remove:
-    "Library paths of documents to remove from the story's Library. Empty to remove none.",
-  atHand: `Library paths of the documents whose full text you are given with the next passage, at most ${String(MAX_AT_HAND)}. It replaces the whole list each time, so name again every document that should stay.`,
+    "Library paths of existing documents to remove from the story's Library, each once and none of them also published. Empty to remove none.",
+  atHand: `Library paths of the documents whose full text you are given with the next passage, at most ${String(MAX_AT_HAND)}. It replaces the whole list each time, so name again every document that should stay. Each must be in the Library once this submission is published.`,
 } as const;
 
 /**
@@ -44,7 +46,7 @@ function proposalShape(bounded: boolean) {
   const text = z.string().min(1);
   const title = z.string().min(1);
   const options = z.array(optionSchema);
-  const atHand = z.array(pathSchema);
+  const atHand = z.array(libraryPathSchema);
   return z.strictObject({
     passage: z
       .union([
@@ -70,12 +72,12 @@ function proposalShape(bounded: boolean) {
       .array(
         z.strictObject({
           file: pathSchema.describe(ABOUT.publishFile),
-          path: pathSchema.describe(ABOUT.publishPath),
+          path: libraryPathSchema.describe(ABOUT.publishPath),
           spoiler: z.boolean().describe(ABOUT.spoiler).optional(),
         }),
       )
       .describe(ABOUT.publish),
-    remove: z.array(pathSchema).describe(ABOUT.remove),
+    remove: z.array(libraryPathSchema).describe(ABOUT.remove),
     atHand: (bounded ? atHand.max(MAX_AT_HAND) : atHand).describe(ABOUT.atHand),
   });
 }

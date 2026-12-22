@@ -6,7 +6,6 @@ import {
   prepareManagedEdition,
 } from '@offscreen/document-collections';
 import { readCaptureForAdmission } from '@offscreen/stories';
-import type { Db } from '@offscreen/db';
 import type { StoryPlayConfig, Tx } from '../commands/shared.js';
 import { putText } from '../text.js';
 import type { SealedTexts } from './sealed-texts.js';
@@ -20,12 +19,12 @@ import { captureSchema } from '../reads/stored.js';
 import { SPOILER_DOCUMENT_LIMIT, type Proposal } from '../schemas/proposal.js';
 import { MEDIA_TYPE, managerOf } from './library-manager.js';
 
-interface Live {
+export interface Live {
   readonly documentId: string;
   readonly versionId: string;
 }
 
-async function liveDocuments(
+export async function liveDocuments(
   tx: Tx,
   collectionId: string,
   edition: number,
@@ -49,7 +48,7 @@ async function liveDocuments(
   return live;
 }
 
-async function currentEdition(tx: Tx, storyId: string, actorId: string) {
+export async function currentEdition(tx: Tx, storyId: string, actorId: string) {
   const { libraryId } = await readCaptureForAdmission(tx, storyId);
   const current = await getManagedEdition(
     tx,
@@ -68,7 +67,7 @@ export interface StepRow {
 }
 
 /** The edition changes the proposal asks for, against the live documents. */
-function proposalChanges(
+export function proposalChanges(
   proposal: Proposal,
   live: Map<string, Live>,
   files: ReadonlyMap<string, string>,
@@ -109,7 +108,7 @@ function proposalChanges(
 }
 
 /** SP-96: whether a publication would take the Library past its lifetime spoiler bound. */
-async function beyondSpoilerLimit(
+export async function beyondSpoilerLimit(
   tx: Tx,
   library: string,
   proposal: Proposal,
@@ -128,20 +127,6 @@ async function beyondSpoilerLimit(
       ),
     );
   return (held?.n ?? 0) + added > SPOILER_DOCUMENT_LIMIT;
-}
-
-/** SP-96: the check `submit` makes so the Storyteller can correct a proposal before the seal. */
-export async function proposalBeyondSpoilerLimit(
-  db: Db,
-  storyId: string,
-  actorId: string,
-  proposal: Proposal,
-): Promise<boolean> {
-  return db.transaction(async (tx) => {
-    const { library, edition } = await currentEdition(tx, storyId, actorId);
-    const live = await liveDocuments(tx, library, edition);
-    return beyondSpoilerLimit(tx, library, proposal, live);
-  });
 }
 
 /** Commits the proposal's Library edition and classes the documents it created; returns the edition. */
