@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { COST_BASES } from './db/tables/columns.js';
 import { MODES, WINDOWS } from './db/tables/index.js';
 import { MAX_BIGINT, MoneyFormatError, parseDecimal } from './money.js';
 
@@ -226,7 +227,7 @@ export const releaseInput = attemptInput.extend({
 export type ReleaseInput = z.input<typeof releaseInput>;
 
 /** Whether the provider stated the cost or the caller worked it out (USG-68). */
-const costBasis = z.enum(['reported', 'estimated']);
+const costBasis = z.enum(COST_BASES);
 
 export const outcome = z.discriminatedUnion('kind', [
   z.strictObject({

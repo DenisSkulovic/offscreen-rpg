@@ -9,8 +9,8 @@ import type { DenyReason } from '../transaction.js';
 import type { AttemptState } from './attempts.js';
 
 /*
- * What one report about a provider call does to its attempt (USG-22 to USG-28, USG-68), decided
- * from what was read. Nothing here reads or writes.
+ * What one report about a provider call does to its attempt (USG-22 to USG-28, USG-68, USG-74),
+ * decided from what was read. Nothing here reads or writes.
  */
 
 export type KnownOutcome = Exclude<Outcome, { kind: 'unknown' }>;
@@ -20,6 +20,7 @@ export interface SettlingAttempt {
   readonly amountMicrousd: bigint;
   readonly effectId: string | null;
   readonly costUsd: string | null;
+  readonly costMicrousd: bigint | null;
   readonly costBasis: 'reported' | 'estimated' | null;
 }
 
@@ -41,6 +42,52 @@ function settleRefusal(
   return outcome.kind === 'not_charged' && outcome.effectId === null
     ? 'evidence_required'
     : undefined;
+}
+
+export type EstimatedAttempt = Pick<
+  SettlingAttempt,
+  'state' | 'costUsd' | 'costMicrousd' | 'costBasis'
+>;
+
+export type CorrectionDecision =
+  | { readonly kind: 'refused'; readonly reason: DenyReason }
+  /** The cost was reported before and stays: the same one, or another. */
+  | { readonly kind: 'existing' | 'conflict' }
+  | {
+      readonly kind: 'corrected';
+      readonly costUsd: string;
+      readonly costMicrousd: bigint;
+      /** What the totals move by; negative when the estimate was too high. */
+      readonly deltaMicrousd: bigint;
+    };
+
+/** USG-74: what the cost the provider reported does to the attempt. */
+export function decideCorrection(
+  attempt: EstimatedAttempt,
+  reportedUsd: string,
+): CorrectionDecision {
+  if (
+    attempt.state !== 'settled' ||
+    attempt.costUsd === null ||
+    attempt.costMicrousd === null
+  ) {
+    return { kind: 'refused', reason: 'not_settled' };
+  }
+  const reported = parseDecimal(reportedUsd);
+  const costUsd = canonicalDecimal(reported);
+  if (attempt.costBasis === 'reported') {
+    const same = costUsd === canonicalDecimal(parseDecimal(attempt.costUsd));
+    return { kind: same ? 'existing' : 'conflict' };
+  }
+  const costMicrousd = microusdCeil(reported);
+  return costMicrousd > MAX_BIGINT
+    ? { kind: 'refused', reason: 'invalid_input' }
+    : {
+        kind: 'corrected',
+        costUsd,
+        costMicrousd,
+        deltaMicrousd: costMicrousd - attempt.costMicrousd,
+      };
 }
 
 export type SettlementDecision =
@@ -65,6 +112,11 @@ export type SettlementDecision =
       /** USG-25: the cost is above the reservation. */
       readonly overrun: boolean;
     }
+  /** USG-27, USG-74: the report is the exact cost of an estimated attempt. */
+  | (Extract<CorrectionDecision, { kind: 'corrected' }> & {
+      readonly outcome: KnownOutcome;
+      readonly effectId: string | null;
+    })
   /** USG-27: the attempt was settled before; its cost stays. */
   | {
       readonly kind: 'kept';
@@ -74,6 +126,25 @@ export type SettlementDecision =
       /** The report contradicts a reported cost. */
       readonly amountConflict: boolean;
     };
+
+/** USG-27: a reported result corrects the estimate and names the effect it lacks. */
+function decideReported(
+  attempt: SettlingAttempt,
+  outcome: KnownOutcome,
+): SettlementDecision {
+  const decided = decideCorrection(attempt, costOf(outcome));
+  if (decided.kind === 'refused') {
+    return decided;
+  }
+  if (decided.kind !== 'corrected') {
+    throw new Error('the attempt is not an estimate');
+  }
+  return {
+    ...decided,
+    outcome,
+    effectId: attempt.effectId ?? outcome.effectId,
+  };
+}
 
 function decideKept(
   attempt: SettlingAttempt,
@@ -88,21 +159,34 @@ function decideKept(
       amountConflict: false,
     };
   }
-  const learns =
-    attempt.costBasis === 'estimated' &&
-    attempt.effectId === null &&
-    !effectClaimed;
-  const differs =
-    outcome.effectId !== attempt.effectId ||
-    attempt.costUsd === null ||
-    costOf(outcome) !== canonicalDecimal(parseDecimal(attempt.costUsd));
-  const recordReport = basisOf(outcome) === 'reported' && differs;
+  const learns = attempt.effectId === null && !effectClaimed;
+  const otherEffect =
+    outcome.effectId !== null && outcome.effectId !== attempt.effectId;
+  const reported = basisOf(outcome) === 'reported';
+  if (attempt.costBasis === 'estimated') {
+    if (reported && (attempt.effectId === null || !otherEffect)) {
+      return decideReported(
+        attempt,
+        effectClaimed ? { ...outcome, effectId: null } : outcome,
+      );
+    }
+    return {
+      kind: 'kept',
+      learnedEffectId: learns ? outcome.effectId : null,
+      // A cost of another effect is not this attempt's.
+      recordReport: reported,
+      amountConflict: false,
+    };
+  }
+  const contradicts =
+    reported &&
+    (otherEffect ||
+      decideCorrection(attempt, costOf(outcome)).kind === 'conflict');
   return {
     kind: 'kept',
-    learnedEffectId: learns ? outcome.effectId : null,
-    recordReport,
-    // A reported cost against an estimate is kept, not yet applied.
-    amountConflict: recordReport && attempt.costBasis === 'reported',
+    learnedEffectId: null,
+    recordReport: contradicts,
+    amountConflict: contradicts,
   };
 }
 

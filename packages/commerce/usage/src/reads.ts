@@ -1,4 +1,4 @@
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { Executor } from '@offscreen/db';
 import {
   usageAllocation,
@@ -91,8 +91,9 @@ async function attemptsOf(
         sql`${usageFlag.resolvedAt} is null`,
       ),
     );
-  const settlements = await db
-    .selectDistinctOn([usageSettlement.attemptId], {
+  // Who reported the charge, the first entry of an attempt's ledger (USG-40).
+  const charges = await db
+    .select({
       attemptId: usageSettlement.attemptId,
       reporter: usageSettlement.reporter,
     })
@@ -101,14 +102,8 @@ async function attemptsOf(
     .where(
       and(
         eq(usageAttempt.operationId, operationId),
-        eq(usageAttempt.state, 'settled'),
-        ne(usageSettlement.kind, 'unknown'),
+        eq(usageSettlement.seq, 1),
       ),
-    )
-    .orderBy(
-      usageSettlement.attemptId,
-      usageSettlement.recordedAt,
-      usageSettlement.id,
     );
   return attempts.map((a) => ({
     attemptId: a.id,
@@ -123,7 +118,7 @@ async function attemptsOf(
     costUsd: a.costUsd,
     costMicrousd: a.costMicrousd,
     measurements: a.measurements ?? null,
-    settledBy: settlements.find((x) => x.attemptId === a.id)?.reporter ?? null,
+    settledBy: charges.find((x) => x.attemptId === a.id)?.reporter ?? null,
     flags: flags.filter((f) => f.attemptId === a.id).map((f) => f.kind),
   }));
 }

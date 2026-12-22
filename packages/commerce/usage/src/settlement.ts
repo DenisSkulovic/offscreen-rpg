@@ -98,6 +98,46 @@ async function writeKept(
   return answer(tx, attempt.id, 'settled');
 }
 
+/**
+ * USG-74: replaces an estimated cost with the reported one and moves every total by the difference.
+ * The one way a settled cost changes, whether the figure comes from the provider's record or in a
+ * report (USG-27).
+ */
+export async function writeCorrection(
+  tx: Tx,
+  attempt: AttemptRow,
+  decided: Omit<Decided<'corrected'>, 'kind'>,
+  report: Omit<Report, 'outcome'>,
+): Promise<void> {
+  const { outcome, effectId, costUsd, costMicrousd, deltaMicrousd } = decided;
+  const op = await lockOperation(tx, attempt.operationId);
+  const allocation = await lockAllocation(tx, attempt.operationId, attempt);
+  if (op === undefined || allocation === undefined) {
+    throw new Error('an attempt without its operation or allocation');
+  }
+  await tx
+    .update(usageAttempt)
+    .set({
+      effectId,
+      costUsd,
+      costMicrousd,
+      costBasis: 'reported',
+      reconcileAfter: null,
+      ...(outcome.measurements && { measurements: outcome.measurements }),
+    })
+    .where(eq(usageAttempt.id, attempt.id));
+  await updateAllocation(tx, op, allocation, {
+    settledMicrousd: allocation.settledMicrousd + deltaMicrousd,
+  });
+  // A reported cost never changes, so an attempt has one correction, after its charge.
+  await recordReport(
+    tx,
+    attempt.id,
+    { ...report, outcome },
+    { seq: 2, deltaMicrousd },
+  );
+}
+
 /** USG-24: an unknown outcome keeps the whole reservation held and flags it. */
 async function writeHeld(
   tx: Tx,
@@ -196,6 +236,9 @@ async function settle(
       return denied(decided.reason);
     case 'kept':
       return writeKept(tx, attempt, decided, report);
+    case 'corrected':
+      await writeCorrection(tx, attempt, decided, report);
+      return answer(tx, attempt.id, 'settled');
     case 'held':
       return writeHeld(tx, attempt, decided, {
         ...report,

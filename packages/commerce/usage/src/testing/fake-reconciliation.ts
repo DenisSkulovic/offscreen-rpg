@@ -1,11 +1,9 @@
 import type { z } from 'zod';
-import {
-  decideCorrection,
-  decidePostponement,
-} from '../decisions/reconciliation.js';
+import { decidePostponement } from '../decisions/reconciliation.js';
+import { decideCorrection } from '../decisions/settlement.js';
 import { claimInput, correctInput, postponeInput } from '../inputs.js';
 import { conflict, denied } from '../transaction.js';
-import type { HeldAttempt } from './fake-ledger.js';
+import { correctHeld, type HeldAttempt } from './fake-ledger.js';
 import { parsed, type FakeRules, type Rules } from './fake-rules.js';
 
 /* Reconciling estimates over the ledger in memory, by the decisions the real operations make. */
@@ -64,13 +62,7 @@ function correct(
       ? conflict
       : ({ status: 'existing' } as const);
   }
-  Object.assign(attempt, {
-    costUsd: decided.costUsd,
-    costMicrousd: decided.costMicrousd,
-    costBasis: 'reported',
-    reconcileAfter: null,
-    measurements: measurements ?? attempt.measurements,
-  } satisfies Partial<HeldAttempt>);
+  correctHeld(attempt, decided, measurements);
   const { costMicrousd, deltaMicrousd } = decided;
   return { status: 'corrected', costMicrousd, deltaMicrousd } as const;
 }

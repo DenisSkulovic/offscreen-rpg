@@ -4,10 +4,10 @@ import { iso } from './calendar.js';
 import { clockTime } from './counting.js';
 import { usageAttempt } from './db/tables/index.js';
 import {
-  decideCorrection,
   decidePostponement,
   type Postponed,
 } from './decisions/reconciliation.js';
+import { decideCorrection } from './decisions/settlement.js';
 import {
   claimInput,
   correctInput,
@@ -16,13 +16,8 @@ import {
   type CorrectInput,
   type PostponeInput,
 } from './inputs.js';
-import {
-  lockAllocation,
-  lockAttempt,
-  lockOperation,
-  updateAllocation,
-} from './operations.js';
-import { recordReport } from './settlement-record.js';
+import { lockAttempt } from './operations.js';
+import { writeCorrection } from './settlement.js';
 import {
   assertActive,
   conflict,
@@ -90,8 +85,7 @@ export async function claimReconciliations(
       ),
     )
     .orderBy(asc(usageAttempt.reconcileAfter), asc(usageAttempt.id))
-    .limit(limit)
-    .for('update');
+    .limit(limit);
   if (attempts.length > 0) {
     await tx
       .update(usageAttempt)
@@ -141,39 +135,16 @@ export async function correctAttempt(
     return decided.kind === 'conflict' ? conflict : { status: 'existing' };
   }
   const { costUsd, costMicrousd, deltaMicrousd } = decided;
-  const op = await lockOperation(tx, attempt.operationId);
-  const allocation = await lockAllocation(tx, attempt.operationId, attempt);
-  if (op === undefined || allocation === undefined) {
-    throw new Error('an attempt without its operation or allocation');
-  }
-  await tx
-    .update(usageAttempt)
-    .set({
-      costUsd,
-      costMicrousd,
-      costBasis: 'reported',
-      reconcileAfter: null,
-      ...(measurements !== undefined && { measurements }),
-    })
-    .where(eq(usageAttempt.id, attemptId));
-  await updateAllocation(tx, op, allocation, {
-    settledMicrousd: allocation.settledMicrousd + deltaMicrousd,
-  });
-  await recordReport(
+  const { effectId } = attempt;
+  await writeCorrection(
     tx,
-    attemptId,
+    attempt,
     {
-      outcome: {
-        kind: 'charged',
-        costUsd,
-        effectId: attempt.effectId,
-        measurements,
-      },
-      reporter: 'runtime',
-      reason: null,
+      ...decided,
+      effectId,
+      outcome: { kind: 'charged', costUsd, effectId, measurements },
     },
-    // A reported cost never changes, so an attempt has one correction, after its charge.
-    { seq: 2, deltaMicrousd },
+    { reporter: 'runtime', reason: null },
   );
   return { status: 'corrected', costMicrousd, deltaMicrousd };
 }

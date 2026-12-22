@@ -21,6 +21,7 @@ import type { Flag } from '../settlement-record.js';
 import { denied, type Refusal } from '../transaction.js';
 import {
   attemptOf,
+  correctHeld,
   onRoute,
   spendingOf,
   type HeldAttempt,
@@ -156,6 +157,9 @@ function settleHeld(
     if (decided.amountConflict) {
       raise(attempt, 'amount_conflict');
     }
+  } else if (decided.kind === 'corrected') {
+    attempt.effectId = decided.effectId;
+    correctHeld(attempt, decided, decided.outcome.measurements);
   } else if (decided.kind === 'held') {
     attempt.effectId = decided.effectId ?? attempt.effectId;
     raise(attempt, 'unknown_outcome');

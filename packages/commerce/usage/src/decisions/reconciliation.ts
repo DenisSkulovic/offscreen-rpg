@@ -1,65 +1,11 @@
-import {
-  canonicalDecimal,
-  MAX_BIGINT,
-  microusdCeil,
-  parseDecimal,
-} from '../money.js';
-import { denied, type DenyReason, type Refusal } from '../transaction.js';
+import { denied, type Refusal } from '../transaction.js';
 import type { Decided } from './operations.js';
 import type { SettlingAttempt } from './settlement.js';
 
 /*
- * How the provider's figure replaces an estimate, and when its record is read again (USG-74,
- * USG-75), decided from what was read. Nothing here reads or writes.
+ * When the provider's record of an estimated attempt is read again (USG-75), decided from what was
+ * read. Nothing here reads or writes.
  */
-
-export interface EstimatedAttempt extends Pick<
-  SettlingAttempt,
-  'state' | 'costUsd' | 'costBasis'
-> {
-  readonly costMicrousd: bigint | null;
-}
-
-export type CorrectionDecision =
-  | { readonly kind: 'refused'; readonly reason: DenyReason }
-  /** The cost was reported before and stays: the same one, or another. */
-  | { readonly kind: 'existing' | 'conflict' }
-  | {
-      readonly kind: 'corrected';
-      readonly costUsd: string;
-      readonly costMicrousd: bigint;
-      /** What the totals move by; negative when the estimate was too high. */
-      readonly deltaMicrousd: bigint;
-    };
-
-/** USG-74: what the cost the provider reported does to the attempt. */
-export function decideCorrection(
-  attempt: EstimatedAttempt,
-  reportedUsd: string,
-): CorrectionDecision {
-  if (
-    attempt.state !== 'settled' ||
-    attempt.costUsd === null ||
-    attempt.costMicrousd === null
-  ) {
-    return { kind: 'refused', reason: 'not_settled' };
-  }
-  const reported = parseDecimal(reportedUsd);
-  const costUsd = canonicalDecimal(reported);
-  if (attempt.costBasis === 'reported') {
-    const same = costUsd === canonicalDecimal(parseDecimal(attempt.costUsd));
-    return { kind: same ? 'existing' : 'conflict' };
-  }
-  const costMicrousd = microusdCeil(reported);
-  return costMicrousd > MAX_BIGINT
-    ? { kind: 'refused', reason: 'invalid_input' }
-    : {
-        kind: 'corrected',
-        costUsd,
-        costMicrousd,
-        deltaMicrousd: costMicrousd - attempt.costMicrousd,
-      };
-}
 
 /** How long after an attempt ended its record is still read. */
 const READ_FOR_MS = 24 * 3_600_000;

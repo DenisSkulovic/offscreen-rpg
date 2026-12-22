@@ -125,8 +125,15 @@ function serverOf(ledger: Ledger) {
             : [
                 {
                   ...allocation,
-                  settled_microusd: String(statement.values[0]),
-                  reserved_microusd: String(statement.values[1]),
+                  settled_microusd: String(
+                    setTo(statement, 'settled_microusd'),
+                  ),
+                  // A correction leaves what is reserved.
+                  ...(statement.text.includes('"reserved_microusd" = $') && {
+                    reserved_microusd: String(
+                      setTo(statement, 'reserved_microusd'),
+                    ),
+                  }),
                 },
               ],
         )(statement),
