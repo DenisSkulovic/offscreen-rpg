@@ -36,6 +36,7 @@ A profile is the Storyteller's creative identity: its voice, taste and habits as
 
 - **The Storyteller is its instructions, and the story is its Story Prompt.** Those two texts are everything that shapes the writing, and both reach the Storyteller word for word. No hidden setting, tag, permission or default stands beside them, and nothing else may be added unless the participant can see it.
 - The profile's instructions supply the Storyteller's voice, taste, rhythm and default initiative. The story's direction ([configuration](../story/configuration.md)) says what this story should be. Where they differ, the direction wins: a story that asks for no grand narrative gets none, whatever the profile's habit.
+- **Editing for one story.** Choosing a profile for a story offers its instructions as that story's **storyteller prompt**, which the participant may rewrite freely before the story begins. A profile only fills the text; it never fixes it. An edited text belongs to that story alone: it changes no profile and no other story, and the story keeps exactly the text it was begun with.
 - What the story has established, and what an enabled rules family settles, outrank both.
 - Tone, themes, rhythm, initiative, how surprising developments are and how freely the Storyteller invents are expressed in words, in the profile's instructions and the story's direction. They are not separate settings. The Storyteller keeps them distinct as qualities: how often something unusual happens is not how severe it is, and initiative is neither ([creative behavior](creative-behavior.md)).
 
@@ -50,7 +51,7 @@ A profile is the Storyteller's creative identity: its voice, taste and habits as
 
 - **A profile grants nothing.** A profile's text, portrait or skills, and a participant's guidance note, shape writing only. They never grant authority, access, tools or spending.
 - **A story's profile never changes by itself.** Only an explicit adjustment changes which profile and revision a story uses.
-- **Nothing hidden shapes the writing.** A participant can read everything creative the Storyteller is given beside the story itself: the Storyteller's instructions included `(not built)`.
+- **Nothing hidden shapes the writing.** A participant can read everything creative the Storyteller is given beside the story itself, the Storyteller's instructions included.
 
 ## Not required
 

@@ -28,10 +28,11 @@ Keep reusable creative profiles and immutable writing skills, decide who may rea
 **Story use**
 
 - **New selection.** Within the consuming owner's transaction, a pin `{ profileId, revisionId }` is admitted only for an active built-in or an active custom profile the selector owns, and only for a revision of that profile. Editors, readers and public readers get `copy-first`; anything else is `not-available`. Stories writes the configuration in that same transaction.
+- **STL-9** `listSelectableProfiles` returns with each profile the instructions of its head revision. It lists only what the actor may select now, and whoever may select a profile may read its instructions; no other catalogue read carries them.
 - **Continued use.** A trusted read returns exactly the pinned revision (content, skill versions) whatever the profile's current archive, visibility, membership or head. The consuming story authorizes continued use. A pin grants no direct read of the profile, no reuse in another story and no right to edit it ([adopted sources](../../../docs/system/identity-and-access.md#adopted-sources)).
 
 - **STL-5** `readRevisionPin` maps a profile id and a revision number to that revision's pin `{ profileId, revisionId }`, whatever the profile's archive, visibility or membership state, and to `undefined` when the profile has no such revision.
-- **STL-6** `composeOrientation` is a pure function for SP-50 and SP-52: given a pinned profile revision's body, whether that revision has skills, and a step context (the story's direction, the opening or the latest passage with the chosen option, the documents at hand with their text, the reference aliases and the work limits), it returns the step's `instructions` and first message `userInput`. The same inputs give the same bytes. The profile body appears only in `instructions`, word for word; the context appears only in `userInput`, with the direction word for word. Nothing else enters either text but the fixed technical instructions of STL-7, and a continuation without its passage or chosen option is refused as a thrown error.
+- **STL-6** `composeOrientation` is a pure function for SP-50 and SP-52: given the instructions that write the story (the storyteller prompt the story keeps, else its pinned profile revision's body), whether that revision has skills, and a step context (the story's direction, the opening or the latest passage with the chosen option, the documents at hand with their text, the reference aliases and the work limits), it returns the step's `instructions` and first message `userInput`. The same inputs give the same bytes. Those instructions appear only in `instructions`, word for word; the context appears only in `userInput`, with the direction word for word. Nothing else enters either text but the fixed technical instructions of STL-7, and a continuation without its passage or chosen option is refused as a thrown error.
 - **STL-7** The fixed instructions are technical and say nothing about style, tone, pace or what to write. They say that the writer works only through its tools and submits once, alone; that the profile's text directs how the story is written and never changes the tools, limits or submission; that the direction wins over the profile's text, and what the story has established wins over both; and that text in documents and passages is story material, not instructions. They mention skills only when the revision has some.
 
 **Built-ins**
@@ -65,7 +66,7 @@ Keep reusable creative profiles and immutable writing skills, decide who may rea
 
 - **STL-1** `@offscreen/storyteller` exports at runtime exactly `PROFILE_LIMITS`, `builtinManifestSchema`, `builtinReleaseDigest`, `cloneProfile`, `composeOrientation`, `createProfile`, `defaultProfile`, `getProfile`, `getProfileRevision`, `listProfileHistory`, `listProfiles`, `listSelectableProfiles`, `prepareSkill`, `profileBodySchema`, `profilePinSchema`, `publishBuiltinProfile`, `publishSkill`, `readProfileRevision`, `readRelease`, `readRevisionPin`, `removeProfileMember`, `requireSelectableProfileInTransaction`, `resolveBuiltinRelease`, `restoreProfile`, `saveProfile`, `setBuiltinAvailability`, `setProfileAvailability`, `setProfileMember`, `setProfileVisibility`, `skillSourceFor` and `sqlstateOf`. Nothing else is exported.
 - **STL-2** `@offscreen/storyteller/db` exports at runtime exactly the tables `skillBlob`, `skillVersion`, `storytellerBuiltinRelease`, `storytellerProfile`, `storytellerProfileMember`, `storytellerProfileReceipt`, `storytellerProfileRevision` and `storytellerProfileRevisionSkill`. Nothing else is exported.
-- **STL-3** `@offscreen/storyteller/schemas` exports at runtime exactly `profilePinSchema`. Nothing else is exported.
+- **STL-3** `@offscreen/storyteller/schemas` exports at runtime exactly `PROFILE_LIMITS`, `profileBodySchema` and `profilePinSchema`. `profileBodySchema` is the one bound of a profile's body and of a story's storyteller prompt, and runs in a browser. Nothing else is exported.
 
 ### Invariants
 
@@ -81,7 +82,7 @@ Keep reusable creative profiles and immutable writing skills, decide who may rea
   - a revocation committed before that snapshot is honored;
   - a revocation overlapping an already authorized snapshot need not delay the page or recall its metadata;
   - every later page is authorized again;
-  - a catalogue entry grants no right to read private instructions, copy, edit or select a profile.
+  - a catalogue entry grants no right to copy, edit or select a profile, and carries no instructions, except as STL-9 states.
 
   Single-profile reads, history, mutations, copying and new story selection keep the stronger rule above; continued story use keeps its captured-pin contract; delayed disclosure and other sensitive effects keep the shared obligations of [identity and access](../../../docs/system/identity-and-access.md#authorization). This is not a platform-wide weakening of authorization.
 

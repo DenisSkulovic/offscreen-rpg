@@ -13,6 +13,7 @@ Beginning a story should take one step: play something ready-made, or say in you
 - Beginning a story needs one thing: a **Story Prompt**, from one word to several pages. A story preset can fill it with a ready-made prompt, which the participant then edits freely ([configuration](../story/configuration.md#beginning-a-story)).
 - Beginning never asks for a title, a character, a profession, a rules family, a Storyteller profile, a mode, a review or creative settings before the first passage. A participant who wants to choose a Storyteller profile or attach library collections can do so, but never has to.
 - Story presets and Storyteller profiles are each chosen in a window over the form, which lets the participant read about one before choosing it. Opening the window, looking around and closing it change nothing.
+- The form holds one text, the Story Prompt. The Storyteller's instructions are read and edited in the Storyteller window, and the form says when they were edited.
 - Library collections are attached and detached in a window over the form, each at once.
 - Choosing a preset replaces the text in the field. When that would replace the participant's own words, the window says so before they choose.
 - The form always shows which Storyteller will write the story and which collections are attached, and an attached collection can be removed there.
@@ -37,7 +38,7 @@ Beginning a story should take one step: play something ready-made, or say in you
 ## Invariants
 
 - **One start, one story.** No click, retry, reload or lost response creates a second story or a second charge for the same start.
-- **The prompt is kept.** A Story Prompt is never shortened, rewritten or lost on its way to the Storyteller.
+- **The prompts are kept.** A Story Prompt or an edited storyteller prompt is never shortened, rewritten or lost on its way to the Storyteller.
 
 ## Not required
 
