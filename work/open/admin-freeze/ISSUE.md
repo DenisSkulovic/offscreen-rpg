@@ -171,7 +171,7 @@ Landing order for a running checkout: stop `pnpm dev`, `pnpm dev:migrate`, `pnpm
 | `infra/development`                                 | DEV-18, DEV-20                                                                                                                    |
 
 - **Checks and verification points:** the touched units' tests, `pnpm check:structure`, both migrations on a disposable database. No provider call.
-- **Not assigned here:** the live journey; the browser Admin journey is NOT RUN until run.
+- **Not assigned here:** the live journey.
 
 ## Rejected alternatives
 
@@ -187,14 +187,14 @@ Actual lines are against the tip of `change/COST-01-settle-at-once`. Migration s
 
 | Lines         | Expected added | Expected removed | Actual added | Actual removed |
 | ------------- | -------------- | ---------------- | ------------ | -------------- |
-| Product code  | 700            | 80               | 1942         | 431            |
-| Tests         | 700            | 60               | 1460         | 188            |
-| Documentation | 90             | 20               | 306          | 69             |
+| Product code  | 700            | 80               | 2049         | 472            |
+| Tests         | 700            | 60               | 1778         | 207            |
+| Documentation | 90             | 20               | 316          | 75             |
 
 Product code is well over the estimate: the Usage account list, its screen and route were added after the estimate, and the shared change sequence of Admin was moved to its own file (removals).
 
 ## Progress
 
-Built and merged with the final `change/COST-01-settle-at-once` and `main`. Checks on the built head are in the handoff. NOT RUN: the story-play integration and durable suites (run by the coordinator), the launcher journey `local-admin.e2e.mjs`, the browser Admin journey.
+Built and merged with the final `change/COST-01-settle-at-once` and `main`. The review's findings are fixed. On the resulting code the Admin browser journey (`pnpm test:admin:e2e`) passes, 20 of 20: freezing an account in the browser, with real sessions and the real database logins; it does not freeze the platform or lift a freeze there. NOT RUN: the story-play integration and durable suites (run by the coordinator) and any live call.
 
 A running checkout updates by: stop `pnpm dev`, `pnpm dev:migrate`, `pnpm dev:admin setup <email>`, `pnpm dev`.
