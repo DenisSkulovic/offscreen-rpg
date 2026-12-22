@@ -410,6 +410,7 @@ test('USG-71 lists accounts by user identifier with their freeze, allowances and
       assert.deepEqual(mine.modes.scripted, {
         allowanceMicrousd: 5_000n,
         spentMicrousd: 0n,
+        provisionalMicrousd: 0n,
       });
       assert.ok(Date.parse(mine.createdAt) > 0);
     }

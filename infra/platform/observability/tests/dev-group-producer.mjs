@@ -206,7 +206,7 @@ if (options.service === 'game-worker') {
         inputTokens: 4,
         outputTokens: 3,
         costUsd: 0.000123,
-        costUnknownCalls: 0,
+        costEstimatedCalls: 0,
         toolCalls: 1,
         refusedCalls: 0,
       },

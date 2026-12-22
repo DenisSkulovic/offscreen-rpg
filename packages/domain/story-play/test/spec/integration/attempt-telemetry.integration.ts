@@ -289,7 +289,7 @@ describe('attempt telemetry', () => {
     assert.equal(report.modelCalls, 3);
     assert.equal(report.toolCalls, 4);
     assert.equal(report.refusedCalls, 2);
-    assert.equal(report.costUnknownCalls, 0);
+    assert.equal(report.costEstimatedCalls, 0);
     assert.ok((report.costUsd ?? 0) > 0);
     assert.ok((report.inputTokens ?? 0) > 0);
     assert.ok((report.outputTokens ?? 0) > 0);

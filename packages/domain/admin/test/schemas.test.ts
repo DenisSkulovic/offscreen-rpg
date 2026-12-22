@@ -192,6 +192,7 @@ const spent = {
 };
 const modeUsage = (limits: readonly object[]) => ({
   limits,
+  provisionalMicrousd: '0',
   spending: { scopes: [spent], next: null },
 });
 const usage = {

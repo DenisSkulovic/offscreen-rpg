@@ -294,7 +294,7 @@ export interface AttemptEndReport {
   readonly inputTokens?: number;
   readonly outputTokens?: number;
   readonly costUsd?: number;
-  readonly costUnknownCalls?: number;
+  readonly costEstimatedCalls?: number;
   readonly toolCalls?: number;
   readonly refusedCalls?: number;
 }

@@ -5,6 +5,10 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, afterEach, before, test } from 'node:test';
 import {
+  listUsageAccounts,
+  readAccountUsage,
+} from '../../src/account-administration.js';
+import {
   claimReconciliations,
   closeOperation,
   correctAttempt,
@@ -101,6 +105,59 @@ test('USG-73 two claims at once share the due reads, the longest due first, and 
     [due[0]],
   );
   assert.ok(held && held.seconds > 50 && held.seconds <= 60);
+});
+
+test('USG-36 USG-71 only the account’s estimates whose record is still to be read are provisional', async () => {
+  const { userId, accountId } = await fundedAccount(t);
+  const other = await fundedAccount(t);
+  const operationId = await openBound(t.db, accountId, {
+    cap: 2_000n,
+    maxAttempts: 6,
+  });
+  const provisional = async (): Promise<unknown> => {
+    const read = await readAccountUsage(t.db, { userId, mode: 'scripted' });
+    assert.ok(read.status === 'account');
+    const listed = (
+      await listUsageAccounts(t.db, { after: null, limit: 100 })
+    ).find((row) => row.userId === userId);
+    assert.equal(
+      listed?.modes.scripted.provisionalMicrousd,
+      read.provisionalMicrousd,
+    );
+    assert.equal(listed.modes.live.provisionalMicrousd, 0n);
+    return read.provisionalMicrousd;
+  };
+  const estimated = async (operation: string, effectId: string | null) => {
+    const attemptId = await authorized(t.db, operation, 300n);
+    await run(t.db, (tx, fin) =>
+      settleAttempt(tx, fin, {
+        attemptId,
+        outcome: { costUsd: '0.0002', effectId, basis: 'estimated' },
+      }),
+    );
+    return attemptId;
+  };
+  assert.equal(await provisional(), 0n);
+  const corrected = await estimated(operationId, randomUUID());
+  const ended = await estimated(operationId, randomUUID());
+  // It names no charge, so no record is ever read: this estimate stands.
+  await estimated(operationId, null);
+  // Another account's estimate, and a reported cost, are not counted.
+  await estimated(await openBound(t.db, other.accountId), randomUUID());
+  const reported = await authorized(t.db, operationId, 300n);
+  await run(t.db, (tx, fin) =>
+    settleAttempt(tx, fin, {
+      attemptId: reported,
+      outcome: { costUsd: '0.0001', effectId: randomUUID() },
+    }),
+  );
+  assert.equal(await provisional(), 400n);
+  await correct(corrected, '0.00015');
+  assert.equal(await provisional(), 200n);
+  await run(t.db, (tx, fin) =>
+    postponeReconciliation(tx, fin, { attemptId: ended, otherIdentity: true }),
+  );
+  assert.equal(await provisional(), 0n);
 });
 
 test('USG-74 USG-38 USG-64 a correction of an old, closed operation moves the day and window it was counted in, up and down', async () => {

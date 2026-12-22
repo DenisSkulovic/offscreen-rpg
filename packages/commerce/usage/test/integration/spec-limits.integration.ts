@@ -642,8 +642,9 @@ test('USG-71 an account is listed with neither a narrower limit nor a narrower s
         limit: 100,
       }),
     ).find((row) => row.userId === userId)?.modes;
-  const scripted = { allowanceMicrousd: 1_000_000n, spentMicrousd: 0n };
-  const none = { allowanceMicrousd: null, spentMicrousd: 0n };
+  const spent = { spentMicrousd: 0n, provisionalMicrousd: 0n };
+  const scripted = { allowanceMicrousd: 1_000_000n, ...spent };
+  const none = { allowanceMicrousd: null, ...spent };
   const narrower = [
     { window: 'month' },
     { scope: { source: 'llm' } },

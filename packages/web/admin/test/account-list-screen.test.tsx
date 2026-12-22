@@ -41,8 +41,16 @@ const usageRow = (userId: string, frozen = false) => ({
   createdAt: '2026-01-01T00:00:00.000Z',
   frozen,
   modes: {
-    scripted: { allowanceMicrousd: null, spentMicrousd: '0' },
-    live: { allowanceMicrousd: '10000000', spentMicrousd: '2500000' },
+    scripted: {
+      allowanceMicrousd: null,
+      spentMicrousd: '0',
+      provisionalMicrousd: '0',
+    },
+    live: {
+      allowanceMicrousd: '10000000',
+      spentMicrousd: '2500000',
+      provisionalMicrousd: '120000',
+    },
   },
 });
 
@@ -213,6 +221,11 @@ describe('Usage accounts', () => {
       'Scripted: allowance not set, spent $0.00',
     );
     expect(rows[0]).toHaveTextContent('Live: allowance $10.00, spent $2.50');
+    // Once in each row: only the live spending holds an estimate.
+    expect(within(list).getAllByText(/may still change/)).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent(
+      'spent $2.50. $0.12 of it is an estimate and may still change.',
+    );
     expect(rows[0]).not.toHaveTextContent('Frozen');
     expect(rows[1]).toHaveTextContent('Frozen');
     expect(rows[1]).not.toHaveTextContent('(you)');

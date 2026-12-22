@@ -41,6 +41,7 @@ const modeUsage = (accountVersion: string | null) => ({
     limit('platform', 'lifetime', '1'),
     limit('platform', 'day', '1'),
   ],
+  provisionalMicrousd: '0',
   spending: {
     scopes: [
       {
@@ -273,7 +274,11 @@ describe('reading an account', () => {
   it('ADW-8 shows a mode without limits as such', async () => {
     nextUsage = () => {
       const read = usage();
-      read.modes.live = { limits: [], spending: { scopes: [], next: null } };
+      read.modes.live = {
+        limits: [],
+        provisionalMicrousd: '0',
+        spending: { scopes: [], next: null },
+      };
       return read;
     };
     show();

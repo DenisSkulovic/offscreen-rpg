@@ -454,7 +454,7 @@ export function usageContract(provide: () => ContractSubject): void {
   describe('settling', () => {
     it('USG-22 USG-25 USG-35 USG-72 a charge is booked exactly, and one above the reservation is warned about', async () => {
       const c = await start();
-      const operationId = await c.opened();
+      const operationId = await c.opened({ maxAttempts: 4 });
       const effect = randomUUID();
       const first = await c.authorized(operationId, 'k1');
       assert.deepEqual(await c.settle(first, charged('0.0000501', effect)), {
@@ -466,6 +466,10 @@ export function usageContract(provide: () => ContractSubject): void {
         status: 'settled',
         warnings: ['overrun'],
       });
+      const third = await c.authorized(operationId, 'k3');
+      const estimate = charged('0', null, { basis: 'estimated' });
+      assert.equal((await c.settle(third, estimate)).status, 'settled');
+      await c.authorized(operationId, 'k4');
       const view = await c.read(operationId);
       assert.ok(view);
       assert.deepEqual(
@@ -475,11 +479,12 @@ export function usageContract(provide: () => ContractSubject): void {
           reserved: view.reservedMicrousd,
           unreserved: view.unreservedMicrousd,
           held: view.heldMicrousd,
-          attempts: view.attempts.map((a) => [
+          attempts: view.attempts.map((a): unknown[] => [
             a.attemptKey,
             a.state,
             a.costUsd,
             a.costMicrousd,
+            a.costBasis,
             a.effectId,
             a.settledBy,
           ]),
@@ -487,12 +492,14 @@ export function usageContract(provide: () => ContractSubject): void {
         {
           usd: '0.0002501',
           settled: 251n,
-          reserved: 0n,
-          unreserved: 1_249n,
+          reserved: 100n,
+          unreserved: 1_149n,
           held: 1_249n,
           attempts: [
-            ['k1', 'settled', '0.0000501', 51n, effect, 'runtime'],
-            ['k2', 'settled', '0.0002', 200n, null, 'runtime'],
+            ['k1', 'settled', '0.0000501', 51n, 'reported', effect, 'runtime'],
+            ['k2', 'settled', '0.0002', 200n, 'reported', null, 'runtime'],
+            ['k3', 'settled', '0', 0n, 'estimated', null, 'runtime'],
+            ['k4', 'authorized', null, null, null, null, null],
           ],
         },
       );

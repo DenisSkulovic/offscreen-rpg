@@ -379,9 +379,15 @@ describe('the report of an end', () => {
     }),
     usageCall({ attemptId: 'b', state: 'authorized' }),
     usageCall({ attemptId: 'c', state: 'released' }),
+    usageCall({
+      attemptId: 'd',
+      state: 'settled',
+      costUsd: '0.001',
+      basis: 'estimated',
+    }),
   ];
 
-  it('SP-224 SP-227 an ended attempt reports its totals, counting only calls possibly sent', async () => {
+  it('SP-224 SP-227 an ended attempt reports its totals, counting only calls possibly sent, and the estimated costs apart', async () => {
     const { config, reports } = reported({
       attempt: { state: 'failed' },
       calls,
@@ -399,11 +405,11 @@ describe('the report of an end', () => {
         mode: 'scripted',
         outcome: 'failed',
         reason: 'model_failure',
-        modelCalls: 2,
+        modelCalls: 3,
         inputTokens: 100,
         outputTokens: 20,
-        costUsd: 0.0015,
-        costUnknownCalls: 1,
+        costUsd: 0.0025,
+        costEstimatedCalls: 1,
         toolCalls: 5,
         refusedCalls: 1,
       },

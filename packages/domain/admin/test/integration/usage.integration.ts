@@ -161,6 +161,7 @@ test('a change sets one mode lifetime limit, replays, and refuses stale or forei
   assert.equal('enabled' in read.value, false);
   assert.deepEqual(read.value.modes.scripted, {
     limits: [],
+    provisionalMicrousd: '0',
     spending: { scopes: [], next: null },
   });
   assert.deepEqual(
@@ -475,6 +476,29 @@ test('freezing an account and the platform is recorded, replayed, refused when s
   );
 });
 
+test('the staff login reads which spending is an estimate that may still change', async () => {
+  const operationId = randomUUID();
+  await testDb.admin.query(
+    `insert into usage_operation (id, task_key, mode, account_id, cap_microusd, max_attempts, deadline, actor_id, purpose, opened_at, opened_day, attempt_count)
+     values ($1, 'task/estimate', 'live', $2, 100, 1, now(), 'player', 'test', now(), current_date, 1)`,
+    [operationId, accountId],
+  );
+  await testDb.admin.query(
+    `insert into usage_allocation (operation_id, source, provider, item, cap_microusd, settled_microusd, reserved_microusd)
+     values ($1, 's', 'p', 'i', 100, 40, 0)`,
+    [operationId],
+  );
+  await testDb.admin.query(
+    `insert into usage_attempt (id, operation_id, attempt_key, source, provider, item, amount_microusd, state, effect_id, cost_usd, cost_microusd, cost_basis, reconcile_after)
+     values ($1, $2, 'call', 's', 'p', 'i', 100, 'settled', 'effect', 0.00004, 40, 'estimated', now())`,
+    [randomUUID(), operationId],
+  );
+  const read = await operations().readUsage(callerWith(), 'player');
+  assert.ok(read.ok && read.value.status === 'account');
+  assert.equal(read.value.modes.live.provisionalMicrousd, '40');
+  assert.equal(read.value.modes.scripted.provisionalMicrousd, '0');
+});
+
 test('the account list reads Usage only, needs the every-account grant and audits each row', async () => {
   const caller = callerWith();
   assert.deepEqual(await operations().listUsageAccounts(caller, {}), {
@@ -494,5 +518,6 @@ test('the account list reads Usage only, needs the every-account grant and audit
     listed.value.accounts[1].modes.live.allowanceMicrousd,
     '6000000',
   );
+  assert.equal(listed.value.accounts[1].modes.live.provisionalMicrousd, '40');
   assert.equal(listed.value.next, null);
 });

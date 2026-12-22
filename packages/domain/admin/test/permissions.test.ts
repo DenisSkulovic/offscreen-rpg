@@ -40,7 +40,18 @@ test('the allowance login may set limits and read figures, and change nothing el
   ]) {
     assert.ok(expected.includes(`column public.${read} SELECT`), read);
   }
-  assert.ok(!expected.some((line) => /usage_(attempt|total)/.test(line)));
+  // Of operations and their attempts it reads only what tells which spending may still change.
+  assert.deepEqual(
+    expected.filter((line) => /usage_(attempt|operation|total)\b/.test(line)),
+    [
+      'column public.usage_operation.id SELECT',
+      'column public.usage_operation.mode SELECT',
+      'column public.usage_operation.account_id SELECT',
+      'column public.usage_attempt.operation_id SELECT',
+      'column public.usage_attempt.cost_microusd SELECT',
+      'column public.usage_attempt.reconcile_after SELECT',
+    ],
+  );
   assert.ok(expected.includes('database game CONNECT'));
   assert.ok(expected.includes('schema public USAGE'));
   // No write to operations, attempts, settlements, flags or totals; accounts and freezes are only added.

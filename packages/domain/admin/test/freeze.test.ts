@@ -104,6 +104,10 @@ function setup({
       },
       { statement: 'from "usage_limit" where' },
       { statement: 'from "usage_meter" where' },
+      {
+        statement: 'from "usage_attempt" inner join "usage_operation"',
+        answer: [{ accountId: 'account-1', mode: 'live', microusd: '40' }],
+      },
     ].map((statement) => ({ ...statement, optional: true })),
   );
   const operations = createAdminOperations({
@@ -196,6 +200,13 @@ test('the Usage account list is paged and audited per disclosed account', async 
   assert.ok(page.ok);
   assert.equal(page.value.accounts.length, 50);
   assert.equal(page.value.next, 'user-59');
+  assert.deepEqual(
+    page.value.accounts
+      .slice(0, 2)
+      .map((account): unknown => account.modes.live.provisionalMicrousd),
+    ['0', '40'],
+    'what of the spent money may still change',
+  );
   assert.equal(staff.audit.length, 1);
   assert.equal(
     staff.audit[0]?.filter((value) => value === 'subject').length,

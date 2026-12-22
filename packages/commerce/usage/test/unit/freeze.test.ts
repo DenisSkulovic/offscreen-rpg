@@ -116,7 +116,15 @@ function server({ accounts = [], replay = [], latest = [] }: Stored = {}) {
         }),
       ]),
     },
-    { statement: 'from usage_meter where', values: ['live', ACCOUNT] },
+    { statement: 'from usage_meter where', values: [ACCOUNT] },
+    {
+      statement: 'from "usage_attempt" inner join "usage_operation"',
+      values: [ACCOUNT],
+      answer: [{ accountId: ACCOUNT, mode: 'live', microusd: '40' }],
+    },
+    {
+      statement: /from "usage_attempt" inner join .* where \(false and/,
+    },
   ];
   return scriptedDatabase(
     expected.map((statement) => ({ ...statement, optional: true })),
@@ -241,7 +249,20 @@ test('USG-36 the account read returns the account’s own latest freeze change, 
   });
 });
 
-test('USG-71 a page lists each account with its freeze, allowance and settled money', async () => {
+test('USG-36 the account read returns what of the asked mode’s settled money is provisional', async () => {
+  const provisional = async (mode: 'live' | 'scripted'): Promise<unknown> => {
+    const { db } = server({
+      accounts: [row(usageAccount, { id: ACCOUNT, user_id: 'user-1' })],
+    });
+    const usage = await readAccountUsage(db, { userId: 'user-1', mode });
+    assert.ok(usage.status === 'account');
+    return usage.provisionalMicrousd;
+  };
+  assert.equal(await provisional('live'), 40n);
+  assert.equal(await provisional('scripted'), 0n);
+});
+
+test('USG-71 a page lists each account with its freeze, allowance, settled money and what of it is provisional', async () => {
   const stored = {
     accounts: [
       row(usageAccount, { id: ACCOUNT, user_id: 'user-1', created_at: AT }),
@@ -255,8 +276,16 @@ test('USG-71 a page lists each account with its freeze, allowance and settled mo
       createdAt: AT,
       frozen: true,
       modes: {
-        scripted: { allowanceMicrousd: null, spentMicrousd: 0n },
-        live: { allowanceMicrousd: 5_000_000n, spentMicrousd: 250n },
+        scripted: {
+          allowanceMicrousd: null,
+          spentMicrousd: 0n,
+          provisionalMicrousd: 0n,
+        },
+        live: {
+          allowanceMicrousd: 5_000_000n,
+          spentMicrousd: 250n,
+          provisionalMicrousd: 40n,
+        },
       },
     },
   ]);

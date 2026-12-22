@@ -46,8 +46,9 @@ const spendingEntry = (item: string) => ({
   settledMicrousd: '1000000',
   heldMicrousd: '0',
 });
-const mode = () => ({
+const mode = (provisionalMicrousd: string) => ({
   limits,
+  provisionalMicrousd,
   spending: {
     scopes: [spendingEntry('model-page-one')],
     next: { source: 'llm', provider: 'openrouter', item: 'model-page-one' },
@@ -55,7 +56,7 @@ const mode = () => ({
 });
 
 describe('ADW-6 the account page shows the metering figures', () => {
-  it('ADW-6 shows every active limit with scope, window, period end and amounts, and spending a page at a time', async () => {
+  it('ADW-6 shows every active limit with scope, window, period end and amounts, and spending a page at a time, with what of it may still change', async () => {
     server.use(
       http.get('*/api/admin/accounts/:userId', () =>
         HttpResponse.json({
@@ -72,7 +73,7 @@ describe('ADW-6 the account page shows the metering figures', () => {
           platformFreeze: null,
           accountId: '00000000-0000-4000-8000-000000000001',
           observedAt: OBSERVED,
-          modes: { scripted: mode(), live: mode() },
+          modes: { scripted: mode('0'), live: mode('120000') },
         }),
       ),
       http.get('*/api/admin/accounts/:userId/usage/spending', ({ request }) => {
@@ -121,6 +122,13 @@ describe('ADW-6 the account page shows the metering figures', () => {
       name: /openai\/gpt-4o/,
     });
     expect(itemRow).toHaveTextContent(/lifetime/i);
+
+    expect(
+      within(live).getByText(
+        '$0.12 of the spending is an estimate and may still change.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/may still change/)).toHaveLength(1);
 
     expect(within(live).getByText(/model-page-one/)).toBeInTheDocument();
     expect(within(live).queryByText(/model-page-two/)).not.toBeInTheDocument();
