@@ -13,7 +13,8 @@ export function renderScoped(
       ...(mutationMeta && { mutations: { meta: mutationMeta } }),
     },
   });
-  return render(
-    <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
-  );
+  return {
+    client,
+    ...render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>),
+  };
 }

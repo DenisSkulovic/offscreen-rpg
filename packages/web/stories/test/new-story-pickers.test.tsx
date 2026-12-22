@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { STORY_LIMITS } from '@offscreen/stories/schemas';
 import { NewStoryScreen } from '../src';
@@ -32,7 +32,10 @@ const profile = (n: number, name: string) => ({
 const profiles = (fallback: number | null) =>
   http.get('*/api/storyteller/profiles', () =>
     HttpResponse.json({
-      default: fallback && { profileId: id(fallback), revision: 1 },
+      default: fallback && {
+        profileId: id(fallback),
+        revisionId: id(fallback + 50),
+      },
       items: [profile(1, 'Novelist'), profile(2, 'Observer')],
     }),
   );
@@ -63,7 +66,7 @@ beforeEach(() => {
       HttpResponse.json({
         items:
           new URL(request.url).searchParams.get('scope') === 'shared'
-            ? []
+            ? [collection(21)]
             : [11, 12, 13, 14, 15].map(collection),
       }),
     ),
@@ -130,12 +133,59 @@ describe('Story presets', () => {
     expect(prompt()).toHaveValue('My own');
   });
 
-  it('STW-42 says when there are no presets or they cannot be read', async () => {
+  it('STW-42 a preset whose text the field already holds is disabled, whichever preset filled it', async () => {
+    server.use(
+      http.get('*/api/starter/templates', () =>
+        HttpResponse.json({
+          items: [template('a', 'One', 'Same.'), template('b', 'Two', 'Same.')],
+        }),
+      ),
+    );
+    const { user, dialog } = await open('Pick a story preset');
+    await user.click(await dialog.findByRole('button', { name: 'Select' }));
+    await closed();
+    await user.click(await button('Pick a story preset'));
+    const again = within(await screen.findByRole('dialog'));
+    await user.click(again.getByRole('button', { name: 'Two' }));
+    expect(again.getByRole('button', { name: 'Select' })).toBeDisabled();
+  });
+
+  it('STW-42 describes Select with the warning, and gives none for a preset that cannot be selected', async () => {
+    const { user, dialog } = await open('Pick a story preset');
+    await user.click(await dialog.findByRole('button', { name: 'Close' }));
+    await closed();
+    await user.type(prompt(), 'My own');
+    await user.click(await button('Pick a story preset'));
+    const again = within(await screen.findByRole('dialog'));
+    expect(
+      again.getByRole('button', { name: 'Select' }),
+    ).toHaveAccessibleDescription(/replaces what you have written/);
+    await user.click(again.getByRole('button', { name: 'Empty' }));
+    expect(again.queryByText(/replaces/)).toBeNull();
+  });
+
+  it('STW-42 STW-30 says politely that presets are loading, and that there are none', async () => {
+    server.use(
+      http.get('*/api/starter/templates', async () => {
+        await delay(150);
+        return HttpResponse.json({ items: [] });
+      }),
+    );
+    const { dialog } = await open('Pick a story preset');
+    expect(dialog.getByRole('status')).toHaveTextContent('Loading');
+    await waitFor(() => {
+      expect(dialog.getByRole('status')).toHaveTextContent(/no story presets/);
+    });
+  });
+
+  it('STW-42 STW-30 alerts when the presets cannot be read', async () => {
     server.use(
       http.get('*/api/starter/templates', () => refusal(404, 'not_available')),
     );
     const { dialog } = await open('Pick a story preset');
-    expect(await dialog.findByText(/could not be read/)).toBeVisible();
+    expect(await dialog.findByRole('alert')).toHaveTextContent(
+      /could not be read/,
+    );
     expect(dialog.queryByRole('button', { name: 'Select' })).toBeNull();
   });
 });
@@ -143,8 +193,8 @@ describe('Story presets', () => {
 describe('The Storyteller', () => {
   it('STW-43 names the default, views it first, and Select chooses another', async () => {
     const { user, dialog } = await open('Choose a storyteller');
-    expect(screen.getByText('Storyteller: Observer (default)')).toBeVisible();
     expect(await dialog.findByText('How Observer writes')).toBeVisible();
+    expect(screen.getByText('Storyteller: Observer (default)')).toBeVisible();
     await user.click(dialog.getByRole('button', { name: 'Novelist' }));
     expect(dialog.getByText('How Novelist writes')).toBeVisible();
     await user.click(dialog.getByRole('button', { name: 'Select' }));
@@ -154,6 +204,53 @@ describe('The Storyteller', () => {
     const again = within(await screen.findByRole('dialog'));
     expect(again.getByText('How Novelist writes')).toBeVisible();
     expect(again.getByRole('button', { name: 'Select' })).toBeDisabled();
+  });
+
+  it('STW-43 keeps and sends a chosen profile that a later read no longer lists', async () => {
+    let sent: unknown;
+    server.use(
+      http.post('*/api/stories', async ({ request }) => {
+        sent = await request.json();
+        return refusal(422, 'profile_unavailable');
+      }),
+    );
+    const user = userEvent.setup();
+    const { client } = renderScoped(
+      <NewStoryScreen ownerTag={OWNER_TAG} requestedExecutionMode="live" />,
+    );
+    await user.click(await button('Choose a storyteller'));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.click(await dialog.findByRole('button', { name: 'Novelist' }));
+    await user.click(dialog.getByRole('button', { name: 'Select' }));
+    await closed();
+    server.use(
+      http.get('*/api/storyteller/profiles', () =>
+        HttpResponse.json({
+          default: { profileId: id(2), revisionId: id(52) },
+          items: [profile(2, 'Observer')],
+        }),
+      ),
+    );
+    await client.refetchQueries();
+    expect(screen.getByText('Storyteller: Novelist')).toBeVisible();
+    await user.type(prompt(), 'Fish');
+    await user.click(await button('Begin'));
+    await waitFor(() => {
+      expect(sent).toMatchObject({ profile: { id: id(1), revision: 1 } });
+    });
+    expect(
+      await screen.findByText(
+        'That Storyteller is unavailable; choose another.',
+      ),
+    ).toBeVisible();
+  });
+
+  it('STW-45 viewing another Storyteller and closing changes nothing', async () => {
+    const { user, dialog } = await open('Choose a storyteller');
+    await user.click(await dialog.findByRole('button', { name: 'Novelist' }));
+    await user.keyboard('{Escape}');
+    await closed();
+    expect(screen.getByText('Storyteller: Observer (default)')).toBeVisible();
   });
 
   it('STW-43 with no default it says one must be chosen', async () => {
@@ -187,6 +284,18 @@ describe('Library collections', () => {
     );
     await user.click(attached.getByRole('button', { name: 'Remove Lore 11' }));
     expect(attached.queryByText('Lore 11')).toBeNull();
+    expect(await button('Add collections')).toHaveFocus();
     expect(attached.getByText('Lore 13')).toBeVisible();
+  });
+
+  it('STW-44 attaches a collection shared with the participant', async () => {
+    const { user, dialog } = await open('Add collections');
+    const shared = within(
+      dialog.getByRole('group', { name: 'Shared with you' }),
+    );
+    await user.click(await shared.findByRole('checkbox', { name: 'Lore 21' }));
+    await user.click(dialog.getByRole('button', { name: 'Done' }));
+    await closed();
+    expect(screen.getByText('Lore 21')).toBeVisible();
   });
 });
