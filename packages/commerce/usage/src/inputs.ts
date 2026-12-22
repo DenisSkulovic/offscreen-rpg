@@ -15,8 +15,10 @@ const text = (maxBytes = 256) =>
     .string()
     .refine(
       (value) =>
-        value.length > 0 && Buffer.byteLength(value, 'utf8') <= maxBytes,
-      `1 to ${String(maxBytes)} UTF-8 bytes`,
+        value.length > 0 &&
+        !value.includes('\0') &&
+        Buffer.byteLength(value, 'utf8') <= maxBytes,
+      `1 to ${String(maxBytes)} UTF-8 bytes without NUL`,
     );
 /** A scope part or route part: the scope key's separator U+001F never appears in one. */
 const routePart = text().refine(

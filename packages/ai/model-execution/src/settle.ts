@@ -284,13 +284,10 @@ export function settleImageJob(
   usage: UsageOperations,
   tx: Tx,
   fin: FinanceLock,
-  {
-    attemptId,
-    evidence,
-  }: { readonly attemptId: string; readonly evidence: ImageJobEvidence },
+  report: { readonly attemptId: string; readonly evidence: ImageJobEvidence },
 ) {
   return usage.settleAttempt(tx, fin, {
-    attemptId,
-    outcome: imageJobOutcome(evidence),
+    attemptId: report.attemptId,
+    outcome: imageJobOutcome(report.evidence),
   });
 }
