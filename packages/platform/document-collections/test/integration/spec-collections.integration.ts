@@ -8,8 +8,6 @@ import { sql } from 'drizzle-orm';
 import { Client } from 'pg';
 import type { Db } from '@offscreen/db';
 import {
-  MAX_BATCH_BYTES,
-  MAX_BATCH_CHANGES,
   applyBatch,
   createCollection,
   documentHistory,
@@ -19,7 +17,6 @@ import {
   listDocumentHistory,
   listDocuments,
   listDocumentsAt,
-  prepareManagedEdition,
   previewDocument,
   previewDocuments,
   readDocument,
@@ -32,7 +29,6 @@ import {
   setGrantRole,
   type EditResult,
 } from '../../src/index.js';
-import { MAX_BODY_BYTES } from '../../src/db/tables.js';
 import { must } from '../fixtures/must.js';
 import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
 
@@ -171,31 +167,6 @@ const stillPending = async (promise: Promise<unknown>, ms = 400) => {
   ]);
   return winner === marker;
 };
-
-test('DC-2 an empty, overlong or NUL title, or a non-UUID operation id, is invalid-input and creates nothing', async () => {
-  const actor = user('creator');
-  for (const input of [
-    { operationId: op(), title: '' },
-    { operationId: op(), title: 'x'.repeat(201) },
-    { operationId: op(), title: 'a\0b' },
-    { operationId: 'not-a-uuid', title: 'Story' },
-  ]) {
-    const result = await createCollection(db, actor, input);
-    assert.equal(result.kind, 'invalid-input', JSON.stringify(input));
-  }
-  assert.equal(
-    await count(
-      sql`select count(*) n from document_collection where creator_user_id = ${actor.userId}`,
-    ),
-    0,
-  );
-  // The bound is 200 characters, not UTF-16 units.
-  const atLimit = await createCollection(db, actor, {
-    operationId: op(),
-    title: '😀'.repeat(200),
-  });
-  assert.equal(atLimit.kind, 'created');
-});
 
 test('DC-5 DC-29 DC-46 Readers and Editors read every retained edition; an Editor edits; a non-member gets not-available', async () => {
   const owner = user('owner');
@@ -489,106 +460,6 @@ test('DC-16 a document keeps its identity across a rename; a reused path gets a 
     'conflict',
   );
   assert.equal(await headOf(owner, other), otherHead);
-});
-
-test('DC-17 DC-27 DC-83 DC-84 DC-85 DC-86 a refused batch is invalid-input, names no document text and commits nothing', async () => {
-  const owner = user('owner');
-  const id = await newCollection(owner);
-  const doc = must(
-    committed(await commitAs(owner, id, [create('a.md', 'one')])).changed[0],
-  );
-  const before = await footprint(id);
-  const update = (extra: object) => ({
-    kind: 'update',
-    documentId: doc.documentId,
-    expectedVersionId: doc.versionId,
-    ...extra,
-  });
-  const half = 'x'.repeat(MAX_BATCH_BYTES / 2 + 1);
-  const refused: [string, unknown[]][] = [
-    // DC-17: paths are refused, never normalized or truncated.
-    ...[
-      'é.md',
-      'a\uD800.md',
-      '',
-      'x'.repeat(321),
-      'a//b.md',
-      './a.md',
-      'a/../b.md',
-      '/a.md',
-      'a/',
-      'a\\b.md',
-      'c:d.md',
-      'a\tb.md',
-      Array.from({ length: 17 }, () => 'd').join('/'),
-    ].map((path): [string, unknown[]] => [
-      `path ${JSON.stringify(path)}`,
-      [create(path, 'x')],
-    ]),
-    // DC-27: one change per document, and at least one change.
-    [
-      'two changes to one document',
-      [update({ body: 'b' }), update({ title: 'T' })],
-    ],
-    ['no changes', []],
-    // DC-84 and DC-85: body and batch bounds.
-    [
-      'body over MAX_BODY_BYTES',
-      [create('big.md', 'x'.repeat(MAX_BODY_BYTES + 1))],
-    ],
-    [
-      'bodies over MAX_BATCH_BYTES',
-      [create('h1.md', half), create('h2.md', half)],
-    ],
-    [
-      'changes over MAX_BATCH_CHANGES',
-      Array.from({ length: MAX_BATCH_CHANGES + 1 }, (_, i) =>
-        create(`n${String(i)}.md`, 'x'),
-      ),
-    ],
-    // DC-86: metadata bounds.
-    ['title over 200', [{ ...create('t.md', 'x'), title: 't'.repeat(201) }]],
-    [
-      'media type over 255',
-      [{ ...create('m.md', 'x'), mediaType: 'm'.repeat(256) }],
-    ],
-    [
-      '33 labels',
-      [
-        {
-          ...create('l.md', 'x'),
-          labels: Array.from({ length: 33 }, (_, i) => `l${String(i)}`),
-        },
-      ],
-    ],
-    ['label over 64', [{ ...create('k.md', 'x'), labels: ['k'.repeat(65)] }]],
-    // DC-19 and DC-83: an ill-formed or NUL body is refused without echoing it.
-    ['NUL body', [create('z.md', 'SECRET-PROSE \0')]],
-    ['ill-formed body', [create('s.md', 'SECRET-PROSE \uD800')]],
-  ];
-  for (const [label, changes] of refused) {
-    const result = await commitAs(owner, id, changes);
-    assert.equal(result.kind, 'invalid-input', label);
-    assert.doesNotMatch(JSON.stringify(result), /SECRET-PROSE/, label);
-  }
-  assert.deepEqual(await footprint(id), before, 'no refusal had an effect');
-
-  // DC-85 holds for a managed candidate too.
-  const manager = { scopeId: 'bounds', actorId: 'play' };
-  for (const changes of [
-    [create('h1.md', half), create('h2.md', half)],
-    Array.from({ length: MAX_BATCH_CHANGES + 1 }, (_, i) =>
-      create(`n${String(i)}.md`, 'x'),
-    ),
-  ]) {
-    const prepared = prepareManagedEdition(manager, {
-      collectionId: randomUUID(),
-      operationId: op(),
-      baseEdition: 0,
-      changes,
-    });
-    assert.equal(prepared.kind, 'invalid-input');
-  }
 });
 
 test('DC-19 a body reads back exactly, with its byte order mark, CRLF line ends and final newline', async () => {

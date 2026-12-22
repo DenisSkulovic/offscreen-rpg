@@ -460,6 +460,7 @@ test(
   async () => {
     const owner = user('owner');
     const id = await newCollection(owner);
+    operation('copyCollection'); // before the seeding, which takes seconds
     // 20 batches of 251 changes: 5,020 documents, each batch within DC-85.
     for (let batch = 0; batch < 20; batch += 1) {
       committed(

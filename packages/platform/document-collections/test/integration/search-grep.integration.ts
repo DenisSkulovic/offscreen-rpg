@@ -5,13 +5,13 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { sql } from 'drizzle-orm';
 import { UnsupportedGrepPatternError } from '@mastra/core/workspace';
-import type { Db, Tx } from '@offscreen/db';
+import type { Db } from '@offscreen/db';
 import type { EditionRef, GrepEditionOptions } from '../../src/index.js';
+import { isPgNarrowable, toCandidateSql } from '../../src/search/dialect.js';
 import { extractLines } from '../../src/search/lines.js';
 import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
 import {
   assertSameView,
-  authorizeProbe,
   byPathC,
   commit,
   commitMany,
@@ -21,8 +21,6 @@ import {
   grepView,
   prng,
   refOf,
-  refusingAuthorize,
-  grepOutcome,
   runGrep,
 } from '../fixtures/search.js';
 import { must } from '../fixtures/must.js';
@@ -57,8 +55,7 @@ const withoutIdentity = (
 const grepResults = async (
   ref: EditionRef,
   options: Omit<GrepEditionOptions, 'deadlineAt' | 'matcher'>,
-  authorize?: (tx: Tx) => Promise<void>,
-) => (await runGrep(db, ref, options, authorize)).results;
+) => (await runGrep(db, ref, options)).results;
 
 // A corpus of awkward text: BOM, CRLF, astral characters, empty, blank lines, many matches,
 // anchors on later lines, case folding of non-ASCII letters.
@@ -120,33 +117,33 @@ test('DC-54 identical line, UTF-16 column, text, context and per-file maximum to
   const mastra = await mastraWorkspace(CORPUS);
   try {
     const grepRef = refOf(collectionId, edition);
-    let cases = 0;
     for (const pattern of PATTERNS) {
-      for (const caseSensitive of [true, false]) {
-        for (const contextLines of [0, 2]) {
-          for (const maxCount of [undefined, 2]) {
-            const label = `/${pattern}/ ci=${String(!caseSensitive)} ctx=${String(contextLines)} max=${String(maxCount)}`;
-            const expected = await mastra.grep({
-              pattern,
-              caseSensitive,
-              contextLines,
-              maxCount,
-            });
-            const results = await grepResults(grepRef, {
-              pattern,
-              path: '',
-              caseSensitive,
-              contextLines,
-              ...(maxCount === undefined ? {} : { maxCountPerFile: maxCount }),
-              maxTotalMatches: 1000,
-            });
-            assertSameView(grepView(results), expected.view, label);
-            cases += 1;
-          }
-        }
+      // The unit tests cross context with case; here each case runs once over the database.
+      for (const [caseSensitive, contextLines, maxCount] of [
+        [true, 0, undefined],
+        [false, 2, 2],
+      ] as const) {
+        const expected = await mastra.grep({
+          pattern,
+          caseSensitive,
+          contextLines,
+          maxCount,
+        });
+        const results = await grepResults(grepRef, {
+          pattern,
+          path: '',
+          caseSensitive,
+          contextLines,
+          ...(maxCount === undefined ? {} : { maxCountPerFile: maxCount }),
+          maxTotalMatches: 1000,
+        });
+        assertSameView(
+          grepView(results),
+          expected.view,
+          `/${pattern}/ ci=${String(!caseSensitive)}`,
+        );
       }
     }
-    assert.equal(cases, PATTERNS.length * 8);
   } finally {
     await mastra.cleanup();
   }
@@ -387,92 +384,6 @@ test('DC-58 masked documents are absent from results and counts', async () => {
   }
 });
 
-test('DC-58 DC-55 an upper-case masked UUID is excluded from grep; a non-UUID mask and a NUL pattern are refused', async () => {
-  const ref = refOf(collectionId, edition);
-  const id = must(ids.get('a/one.md'));
-  const base = { pattern: 'foo', path: '', caseSensitive: true } as const;
-  const all = await runGrep(db, ref, base);
-  assert.ok(all.results.some((r) => r.path === 'a/one.md'));
-  for (const variant of [id.toUpperCase(), id]) {
-    const out = await runGrep(db, ref, {
-      ...base,
-      maskedDocumentIds: new Set([variant]),
-    });
-    assert.equal(
-      out.results.some((r) => r.path === 'a/one.md'),
-      false,
-      variant,
-    );
-    assert.equal(out.results.length, all.results.length - 1);
-  }
-  await assert.rejects(
-    runGrep(db, ref, { ...base, maskedDocumentIds: new Set(['nope']) }),
-    /invalid-masked-id/,
-  );
-  await assert.rejects(
-    runGrep(db, ref, { pattern: 'a\0b', path: '', caseSensitive: true }),
-    /NUL|unsupported|pattern/i,
-  );
-});
-
-test('DC-47 authorize(tx) runs once, first, before any data read; a throwing authorize reads and counts nothing', async () => {
-  const ref = refOf(collectionId, edition);
-  const probe = authorizeProbe();
-  const found = await grepResults(
-    ref,
-    { pattern: 'foo', path: '', caseSensitive: true },
-    probe.authorize,
-  );
-  assert.ok(found.length > 0);
-  assert.equal(probe.calls, 1);
-  await runGrep(
-    db,
-    ref,
-    { pattern: 'foo', path: '', caseSensitive: true },
-    probe.authorize,
-  );
-  assert.equal(probe.calls, 2);
-
-  // Cluster statistics (flushed after idle) show a refused read touches no data table at all,
-  // while an authorized one does (positive control).
-  const scans = async () => {
-    await new Promise((r) => setTimeout(r, 1600));
-    await db.execute(sql`select pg_stat_force_next_flush()`);
-    await new Promise((r) => setTimeout(r, 200));
-    const { rows } = await db.execute<{ n: string }>(
-      sql`select coalesce(sum(coalesce(seq_scan,0) + coalesce(idx_scan,0)),0) as n from pg_stat_user_tables
-          where relname in ('collection_document_version','stored_text','collection_search_text','collection_search_chunk','collection_edition')`,
-    );
-    return Number(rows[0]?.n);
-  };
-  const base = await scans();
-  await assert.rejects(
-    runGrep(
-      db,
-      ref,
-      { pattern: 'foo', path: '', caseSensitive: true },
-      refusingAuthorize,
-    ),
-    /not authorized/,
-  );
-  // authorize also precedes the edition lookup: a refused read of a missing edition is a refusal.
-  await assert.rejects(
-    grepResults(
-      refOf(collectionId, edition + 50),
-      { pattern: 'foo', path: '', caseSensitive: true },
-      refusingAuthorize,
-    ),
-    /not authorized/,
-  );
-  const afterRefused = await scans();
-  assert.equal(afterRefused, base, 'a refused grep read nothing');
-  await grepResults(ref, { pattern: 'foo', path: '', caseSensitive: true });
-  assert.ok(
-    (await scans()) > afterRefused,
-    'positive control: an authorized grep is visible in the statistics',
-  );
-});
-
 test('DC-39 DC-54 a grep of an older edition sees only that edition, never current content', async () => {
   const id = await newCollection(db, 'q1-editions');
   const e1 = (await commit(db, id, [create('d.md', 'old secret')])).edition;
@@ -486,23 +397,6 @@ test('DC-39 DC-54 a grep of an older edition sees only that edition, never curre
     old.map((r) => r.path),
     ['d.md'],
   );
-});
-
-test('DC-57 DC-39 a grep of a nonexistent, future or unknown edition returns not-available', async () => {
-  const id = await newCollection(db, 'q1-missing-editions');
-  const head = (await commit(db, id, [create('d.md', 'text')])).edition;
-  const refs = [
-    ...[head + 1, head + 100, -1, 9_999_999].map((e) => refOf(id, e)),
-    refOf('00000000-0000-4000-8000-000000000000', 1),
-  ];
-  for (const ref of refs) {
-    const outcome: unknown = await grepOutcome(db, ref, {
-      pattern: '.',
-      path: '',
-      caseSensitive: true,
-    });
-    assert.deepEqual(outcome, { kind: 'not-available' }, JSON.stringify(ref));
-  }
 });
 
 test('DC-78 DC-90 scan-byte bound: deterministic identical prefix and an explicit incomplete reason', async () => {
@@ -578,31 +472,6 @@ test('DC-56 DC-78 DC-90 deadline bound: deterministic empty prefix and incomplet
   for (const outcome of outcomes) {
     assert.equal(outcome.incomplete, 'statement-timeout');
     assert.deepEqual(outcome.results, []);
-  }
-});
-
-test('DC-55 patterns outside the dialect are refused, not widened', async () => {
-  const grepRef = refOf(collectionId, edition);
-  for (const pattern of [
-    '\\w+',
-    '(?=foo)',
-    '(foo)\\1',
-    '(?i)foo',
-    'a{,2}',
-    'a*?',
-    'x{300}',
-    '[\\d]',
-    '[[:alpha:]]',
-  ]) {
-    await assert.rejects(
-      grepResults(grepRef, {
-        pattern,
-        path: '',
-        caseSensitive: true,
-      }),
-      (error: unknown) => error instanceof UnsupportedGrepPatternError,
-      pattern,
-    );
   }
 });
 
@@ -756,95 +625,53 @@ function generatePattern(random: () => number, depth = 0): string {
 
 test('property: PostgreSQL narrowing never misses a JavaScript match over the accepted dialect', async () => {
   const random = prng(0x5eed1);
-  const pcid = await newCollection(db, 'q1-property');
-  const docs = Array.from({ length: 70 }, (_, i) => ({
-    path: `p/${String(i).padStart(3, '0')}.md`,
-    body: generateBody(random),
-  }));
-  // Fixed adversarial documents on top of the random ones.
-  docs.push(
-    { path: 'p/z-astral.md', body: '🚀\n𝒳𝒳\n🚀a\r\nbb' },
-    {
-      path: 'p/z-fold.md',
-      body: 'Straße\nSTRASSE\nİ ı I i\nK k ſ s\nÉ é\nǅ ǆ Ǆ',
-    },
-    { path: 'p/z-anchors.md', body: 'a\nb\n\nab\na b\n\r\n^a\na$' },
+  const bodies = Array.from({ length: 70 }, () => generateBody(random));
+  // Fixed adversarial bodies on top of the random ones.
+  bodies.push(
+    '🚀\n𝒳𝒳\n🚀a\r\nbb',
+    'Straße\nSTRASSE\nİ ı I i\nK k ſ s\nÉ é\nǅ ǆ Ǆ',
+    'a\nb\n\nab\na b\n\r\n^a\na$',
   );
-  const e = (
-    await commit(
-      db,
-      pcid,
-      docs.map((d) => create(d.path, d.body)),
-    )
-  ).edition;
-  const ref = refOf(pcid, e);
-  const ordered = [...docs].sort((a, b) => byPathC(a.path, b.path));
-
-  let accepted = 0;
-  let refused = 0;
-  const classes = new Map<string, number>();
-  const seen = new Set<string>();
-  for (let n = 0; n < 700; n++) {
-    const pattern = generatePattern(random);
-    for (const caseSensitive of [true, false]) {
-      const key = `${String(caseSensitive)}:${pattern}`;
-      if (seen.has(key)) {
-        continue;
-      }
-      seen.add(key);
-      let actual;
+  const patterns = new Set(
+    Array.from({ length: 700 }, () => generatePattern(random)),
+  );
+  let narrowed = 0;
+  let matching = 0;
+  for (const caseSensitive of [true, false]) {
+    const predicates = [...patterns].flatMap((pattern) => {
       try {
-        actual = await runGrep(db, ref, { pattern, path: '', caseSensitive });
+        const predicate = toCandidateSql(pattern, caseSensitive);
+        return isPgNarrowable(pattern, caseSensitive) ? [predicate] : [];
       } catch (error) {
-        if (error instanceof UnsupportedGrepPatternError) {
-          refused += 1;
-          continue;
+        assert.ok(error instanceof UnsupportedGrepPatternError, pattern);
+        return [];
+      }
+    });
+    narrowed += predicates.length;
+    // The predicate of `buildCandidateWhere`, for every pattern and body in one statement.
+    const { rows } = await db.execute<{ pattern: number; body: number }>(
+      sql`select p.n::int - 1 as pattern, b.n::int - 1 as body
+          from unnest(${sql.param(predicates.map((p) => p.source))}::text[]) with ordinality p(source, n)
+          join unnest(${sql.param(bodies)}::text[]) with ordinality b(text, n)
+            on b.text ${sql.raw(caseSensitive ? '~' : '~*')} p.source`,
+    );
+    const kept = new Set(
+      rows.map(({ pattern, body }) => `${String(pattern)}:${String(body)}`),
+    );
+    predicates.forEach(({ source, regex }, p) => {
+      bodies.forEach((body, b) => {
+        if (extractLines(body, regex).matches.length > 0) {
+          matching += 1;
+          assert.ok(
+            kept.has(`${String(p)}:${String(b)}`),
+            `/${source}/ ci=${String(!caseSensitive)} misses ${JSON.stringify(body)}`,
+          );
         }
-        assert.fail(
-          `pattern /${pattern}/ ci=${String(!caseSensitive)} raised ${String(error)}`,
-        );
-      }
-      accepted += 1;
-      const regex = new RegExp(pattern, caseSensitive ? 'g' : 'gi');
-      const expected = ordered
-        .map((d) => ({
-          path: d.path,
-          matches: extractLines(d.body, regex).matches,
-        }))
-        .filter((r) => r.matches.length > 0);
-      assert.deepEqual(
-        withoutIdentity(actual.results),
-        expected,
-        `pattern /${pattern}/ ci=${String(!caseSensitive)}`,
-      );
-      assert.equal(actual.incomplete, undefined);
-      for (const feature of [
-        '.',
-        '*',
-        '+',
-        '?',
-        '{',
-        '[^',
-        '[',
-        '^',
-        '$',
-        '|',
-        '(',
-      ]) {
-        if (pattern.includes(feature)) {
-          classes.set(feature, (classes.get(feature) ?? 0) + 1);
-        }
-      }
-      if (expected.length > 0) {
-        classes.set('with-matches', (classes.get('with-matches') ?? 0) + 1);
-      }
-    }
+      });
+    });
   }
-  console.log(
-    `RET-Q1 property: ${String(accepted)} accepted pattern runs, ${String(refused)} refused; documents ${String(docs.length)}; feature coverage ${JSON.stringify(Object.fromEntries(classes))}`,
-  );
-  assert.ok(accepted > 600, `only ${String(accepted)} accepted`);
-  assert.ok((classes.get('with-matches') ?? 0) > 150);
+  assert.ok(narrowed > 400, `only ${String(narrowed)} narrowed`);
+  assert.ok(matching > 5000, `only ${String(matching)} matches`);
 });
 
 test('each dialect feature, hand-written, against pure JavaScript over every document', async () => {

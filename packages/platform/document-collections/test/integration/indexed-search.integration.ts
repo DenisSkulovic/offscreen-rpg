@@ -586,76 +586,6 @@ const bulkBody = (seed: string, bytes: number, tail = '') => {
   return head + tail;
 };
 
-test('DC-52 DC-78 DC-89 DC-90 an edition over 64 MiB of unindexed text is searched on demand and grep and search say incomplete', async () => {
-  await main();
-  const id = await newCollection(db, 'idx-ondemand');
-  const bodies: string[] = [];
-  const created: { documentId: string; versionId: string }[] = [];
-  for (let i = 1; i <= 9; i += 1) {
-    const body = bulkBody(
-      `doc${String(i)}`,
-      7.5 * MIB,
-      i === 1 ? '\nzyxhistorical\n' : '',
-    );
-    bodies.push(body);
-    created.push(
-      must(
-        (await commit(db, id, [create(`d${String(i)}.md`, body)])).changed[0],
-      ),
-    );
-  }
-  assert.equal(created.length, 9);
-  await commit(
-    db,
-    id,
-    created.map((c, i) =>
-      update(c.versionId, c.documentId, `tiny ${String(i + 1)}`),
-    ),
-  );
-  const before = await indexedDigests(id);
-  for (const body of bodies) {
-    assert.equal(before.has(digestOf(body)), false);
-  }
-
-  const adopted = await adopt(id, 9);
-  assert.equal(adopted.kind, 'ok');
-  assert.equal(await indexedMode(id, 9), 'on-demand');
-  assert.deepEqual(
-    await indexedDigests(id),
-    before,
-    'adoption of an on-demand edition indexes nothing',
-  );
-  assert.equal(
-    await count(
-      sql`select count(*) n from collection_search_text where collection_id = ${id} and text like '%zyxhistorical%'`,
-    ),
-    0,
-  );
-
-  // The historical-only term is still found through the on-demand paths (path d1.md is in the 64 MiB prefix).
-  const ranked = await search(id, 9, 'zyxhistorical', {
-    statementTimeoutMs: 120_000,
-  });
-  assert.ok(ranked.kind === 'ok');
-  assert.deepEqual(paths(ranked.items), ['d1.md']);
-  assert.equal(
-    ranked.incomplete,
-    true,
-    '9 x 7.5 MiB exceeds the 64 MiB working bound',
-  );
-  const grep = await runGrep(db, refOf(id, 9), {
-    pattern: 'zyxhistorical',
-    path: '',
-    caseSensitive: true,
-    deadlineAt: performance.now() + 120_000,
-  });
-  assert.deepEqual(
-    grep.results.map((r) => r.path),
-    ['d1.md'],
-  );
-  assert.equal(grep.incomplete, 'scan-bytes');
-});
-
 // ---------------------------------------------------------------- Retry and consistency
 
 test('DC-74 a grant revoked between the snapshot and the grant FOR SHARE fails 40001 once; the retry refuses', async () => {
@@ -930,7 +860,19 @@ test('DC-78 DC-89 ranked search over a historical edition of more than 500 docum
       )
     )[0],
   ).n;
-  await commit(db, id, [create('later.md', 'moves the head')]);
+  // Removing every document moves the head and prunes the bodies from the index.
+  const live = await rowsOf<{ documentId: string; expectedVersionId: string }>(
+    sql`select document_id as "documentId", version_id as "expectedVersionId"
+        from collection_document_version where collection_id = ${id}`,
+  );
+  for (let i = 0; i < live.length; i += 200) {
+    const batch = live.slice(i, i + 200);
+    await commit(
+      db,
+      id,
+      batch.map((version) => ({ kind: 'remove', ...version })),
+    );
+  }
   assert.equal(await indexedMode(id, edition), undefined);
   const result = await search(id, edition, 'needleword', { limit: 100 });
   assert.ok(result.kind === 'ok');
@@ -948,4 +890,12 @@ test('DC-78 DC-89 ranked search over a historical edition of more than 500 docum
   });
   assert.ok(next.kind === 'ok');
   assert.equal(next.incomplete, true);
+
+  // Adopting it indexes nothing, and it stays searchable on demand.
+  const before = await indexedDigests(id);
+  assert.equal((await adopt(id, edition)).kind, 'ok');
+  assert.equal(await indexedMode(id, edition), 'on-demand');
+  assert.deepEqual(await indexedDigests(id), before);
+  const adopted = await search(id, edition, 'needleword', { limit: 100 });
+  assert.deepEqual(adopted, result);
 });
