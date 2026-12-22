@@ -11,11 +11,21 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**", ".next/**", "!.next/cache/**", "!.next/dev/**"]
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**", "!.next/dev/**"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!*.md",
+        "!**/test/**",
+        "!**/tests/**",
+        "!**/e2e/**",
+        "!**/*.test.*",
+        "!**/*.spec.*"
+      ]
     },
     "typecheck": {
       "dependsOn": ["^build", "build"],
-      "outputs": []
+      "outputs": [],
+      "inputs": ["$TURBO_DEFAULT$", "!*.md"]
     },
     "test": {
       "dependsOn": ["build"],
@@ -26,7 +36,21 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/content/**",
-        "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql"
+        "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql",
+        "!*.md"
+      ]
+    },
+    "@offscreen/model-execution#test": {
+      "dependsOn": ["build"],
+      "outputs": [
+        "coverage/coverage-summary.json",
+        "coverage/coverage-final.json"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/content/**",
+        "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql",
+        "!README.md"
       ]
     },
     "lint": {
@@ -39,7 +63,8 @@
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/apps/*/package.json",
         "$TURBO_ROOT$/packages/*/*/package.json",
-        "$TURBO_ROOT$/tools/*/package.json"
+        "$TURBO_ROOT$/tools/*/package.json",
+        "!*.md"
       ],
       "outputs": []
     },
@@ -54,11 +79,21 @@
         "!.next/cache/**",
         "!.next/dev/**",
         "!.next/types/**"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!*.md",
+        "!**/test/**",
+        "!**/tests/**",
+        "!**/e2e/**",
+        "!**/*.test.*",
+        "!**/*.spec.*"
       ]
     },
     "@offscreen/web#typecheck": {
       "dependsOn": ["^build", "build"],
-      "outputs": [".next/types/**", "next-env.d.ts"]
+      "outputs": [".next/types/**", "next-env.d.ts"],
+      "inputs": ["$TURBO_DEFAULT$", "!*.md"]
     },
     "@offscreen/web#test": {
       "dependsOn": ["^build"],
@@ -69,7 +104,8 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/content/**",
-        "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql"
+        "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql",
+        "!*.md"
       ]
     },
     "@offscreen/authn-web#test": {
@@ -81,7 +117,8 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/content/**",
-        "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql"
+        "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql",
+        "!*.md"
       ]
     },
     "@offscreen/design-system#test": {
@@ -93,7 +130,8 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/content/**",
-        "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql"
+        "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql",
+        "!*.md"
       ]
     },
     "@offscreen/api-integration#test": {
@@ -105,7 +143,8 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/content/**",
-        "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql"
+        "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql",
+        "!*.md"
       ]
     },
     "@offscreen/api#serve": {
@@ -161,7 +200,8 @@
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/apps/*/package.json",
         "$TURBO_ROOT$/packages/*/*/package.json",
-        "$TURBO_ROOT$/tools/*/package.json"
+        "$TURBO_ROOT$/tools/*/package.json",
+        "!*.md"
       ],
       "outputs": []
     }

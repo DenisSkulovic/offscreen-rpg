@@ -7,10 +7,10 @@
     "storyteller-publish": "./dist/src/cli.js"
   },
   "scripts": {
-    "build": "node node_modules/@offscreen/config/bin/tsc-build.mjs",
+    "build": "node node_modules/@offscreen/config/bin/tsc-build.mjs -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "c8 --reporter=json-summary --reporter=json --reporter=text-summary --report-dir coverage pnpm -s test:run",
-    "test:run": "tsc && node --test dist/test/*.test.js",
+    "test:run": "rm -rf build && tsc -p tsconfig.test.json && node --test build/test/*.test.js",
     "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {
