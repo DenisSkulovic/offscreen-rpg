@@ -218,11 +218,22 @@ test('CFG-15 a Vitest case that passed only when tried again fails the run', () 
   assert.match(run.stderr, /a\.test\.mjs > flaky: passed only on another try/u);
 });
 
+test('CFG-16 Vitest writes its coverage under the guard', () => {
+  accepted(
+    runVitest(
+      "test('quick', () => {});",
+      CONFIG,
+      '--coverage.enabled',
+      '--coverage.reporter=json-summary',
+    ),
+  );
+});
+
 /** One case for each effect a unit test may not have, with the operation the refusal names. */
 const EFFECTS = {
   'createServer().listen(0).unref()': 'listen on a port (listen)',
   "connect(9, '127.0.0.1')": 'open a connection (connect)',
-  "fetch('http://127.0.0.1:9')": 'open a connection (connect)',
+  "fetch('http://127.0.0.1:4599')": 'open a connection (connect)',
   "createSocket('udp4').unref().send('x', 9, '127.0.0.1')":
     'open a socket (send)',
   "dns.lookup('localhost', () => {})": 'look up a name (lookup)',
@@ -232,8 +243,7 @@ const EFFECTS = {
   "spawn(process.execPath, ['-e', ''])": 'start a process (spawn)',
   "execFileSync(process.execPath, ['-e', ''])":
     'start a process (execFileSync)',
-  'new Worker(\'require("node:net").createServer().listen(0)\', { eval: true })':
-    'start a thread (Worker)',
+  "new Worker('', { eval: true })": 'start a thread from text (Worker)',
   "fs.writeFileSync('written', 'x')": 'write a file (writeFileSync)',
   "fs.promises.mkdtemp('made-')": 'write a file (mkdtemp)',
   "fs.utimesSync('a.test.mjs', 1, 1)": 'write a file (utimesSync)',
@@ -265,12 +275,30 @@ for (const [runner, run] of [
     );
     const { status, stdout, stderr } = run(IMPORTS + cases.join('\n'));
     assert.equal(status, 1, stdout + stderr);
-    assert.doesNotMatch(stdout, /not refused/u);
+    assert.doesNotMatch(stdout + stderr, /Error: not refused/u);
     for (const operation of new Set(Object.values(EFFECTS)))
       assert.ok(
         stderr.includes(`a.test.mjs: must not ${operation}`),
         `${operation}\n${stderr}`,
       );
+  });
+
+  test(`CFG-16 under ${runner} an effect in a worker thread is refused, whatever the thread is started with`, () => {
+    for (const options of ['{}', '{ env: {} }', '{ execArgv: [] }']) {
+      const { status, stdout, stderr } = run(
+        `${IMPORTS}test('threads', () => {
+  const code = 'import net from "node:net"; try { net.createServer().listen(0); } catch {}';
+  new Worker(new URL('data:text/javascript,' + encodeURIComponent(code)), ${options});
+  return wait(200);
+});`,
+      );
+      assert.equal(status, 1, stdout + stderr);
+      assert.match(
+        stderr,
+        /a\.test\.mjs: must not listen on a port \(listen\)/u,
+        options,
+      );
+    }
   });
 
   test(`CFG-16 under ${runner} an uncaught refusal fails its case`, () => {
