@@ -668,29 +668,47 @@ describe('The developer\u2019s scripted run', () => {
     expect(screen.queryByText(/something changed/i)).toBeNull();
   });
 
-  it('STW-48 a scripted record sent again stays scripted, ticks the box and shows its refusal', async () => {
-    const record = {
-      clientKey: id(9),
-      mode: 'scripted',
-      maximum: '700000',
-      prompt: 'Fish',
-    };
-    window.sessionStorage.setItem(KEY, JSON.stringify(record));
-    offers('1500000', '700000');
-    server.use(
-      http.post('*/api/stories', async ({ request }) => {
-        posts.push(await request.json());
-        return refusal(409, 'maximum_changed', { maximum: '2000000' });
-      }),
-    );
-    const user = userEvent.setup();
-    show();
-    expect(await screen.findByRole('checkbox', boxRole)).not.toBeChecked();
-    await user.click(
-      screen.getByRole('button', { name: 'Send the same start again' }),
-    );
-    expect(await screen.findByText(/something changed/i)).toBeVisible();
-    expect(posts).toEqual([record]);
-    expect(screen.getByRole('checkbox', boxRole)).toBeChecked();
-  });
+  it.each([
+    { recorded: 'scripted', ticked: false, next: 'live', maximum: '1500000' },
+    { recorded: 'live', ticked: true, next: 'scripted', maximum: '700000' },
+  ])(
+    'STW-48 a $recorded record sent again leaves the box, shows its refusal and lends no maximum to a $next start',
+    async ({ recorded, ticked, next, maximum }) => {
+      const record = {
+        clientKey: id(9),
+        mode: recorded,
+        maximum: '600000',
+        prompt: 'Fish',
+      };
+      window.sessionStorage.setItem(KEY, JSON.stringify(record));
+      offers('1500000', '700000');
+      server.use(
+        http.post('*/api/stories', async ({ request }) => {
+          posts.push(await request.json());
+          return posts.length === 1
+            ? refusal(409, 'maximum_changed', { maximum: '2000000' })
+            : HttpResponse.json(playable);
+        }),
+      );
+      const user = await filled();
+      const box = await screen.findByRole('checkbox', boxRole);
+      if (ticked) {
+        await user.click(box);
+      }
+      await user.click(
+        screen.getByRole('button', { name: 'Send the same start again' }),
+      );
+      expect(await screen.findByText(/something changed/i)).toBeVisible();
+      expect(posts).toEqual([record]);
+      expect(box).toHaveAttribute('aria-checked', String(ticked));
+      await waitFor(() => {
+        expect(begin()).toBeEnabled();
+      });
+      await user.click(begin());
+      await waitFor(() => {
+        expect(posts).toHaveLength(2);
+      });
+      expect(posts[1]).toMatchObject({ mode: next, maximum });
+    },
+  );
 });
