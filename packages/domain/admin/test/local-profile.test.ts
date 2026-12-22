@@ -1,38 +1,7 @@
 import assert from 'node:assert/strict';
-import {
-  chmodSync,
-  mkdtempSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { after, test } from 'node:test';
-import {
-  parseLocalAdminProfile,
-  readLocalAdminProfile,
-} from '../src/local-profile.js';
-
-const PROJECT = 'offscreen-0123456789abcdef';
-const ID = '3f0c6a52-8d1e-4b7a-9c53-1a2b3c4d5e6f';
-const PASSWORD = 'a'.repeat(43);
-const expected = {
-  environment: PROJECT,
-  cookiePrefix: PROJECT,
-  runtimeDatabaseUrl: `postgresql://game_runtime:${PASSWORD}@127.0.0.1:5433/game`,
-};
-const values = {
-  ADMIN_PROJECT: PROJECT,
-  ADMIN_USER_ID: 'owner-1',
-  ADMIN_DESIGNATION_ID: ID,
-  ADMIN_EXPIRES_AT: '2026-12-15T10:00:00.000Z',
-  ADMIN_DATABASE_URL: `postgresql://game_admin_allowance:${PASSWORD}@127.0.0.1:5433/game`,
-};
-const file = (changes: Record<string, string> = {}) =>
-  Object.entries({ ...values, ...changes })
-    .map(([key, value]) => `${key}=${value}\n`)
-    .join('');
+import { test } from 'node:test';
+import { parseLocalAdminProfile } from '../src/local-profile.js';
+import { expected, file, ID, PASSWORD, values } from './fixtures/profile.js';
 
 test('one designation expands into four grants on oneself only', () => {
   const profile = parseLocalAdminProfile(file(), expected);
@@ -100,33 +69,10 @@ test('anything that does not match this checkout is refused, without echoing it'
   );
 });
 
-const folder = mkdtempSync(join(tmpdir(), 'admin-profile-'));
-after(() => {
-  rmSync(folder, { recursive: true, force: true });
-});
-
-test('only a private regular file is read', () => {
-  const path = join(folder, '.env.admin');
-  writeFileSync(path, file(), { mode: 0o600 });
-  chmodSync(path, 0o600);
-  assert.equal(readLocalAdminProfile(path, expected).userId, 'owner-1');
-
-  const link = join(folder, 'link');
-  symlinkSync(path, link);
-  assert.throws(() => readLocalAdminProfile(link, expected));
-  assert.throws(() => readLocalAdminProfile(folder, expected));
-
-  chmodSync(path, 0o640);
-  assert.throws(() => readLocalAdminProfile(path, expected), /0600/);
-
-  chmodSync(path, 0o600);
-  writeFileSync(path, 'x'.repeat(64 * 1024 + 1));
-  assert.throws(() => readLocalAdminProfile(path, expected), /too large/);
-});
-
-test('The private profile is small and exact: a file with extra or missing keys is refused', () => {
-  const path = join(folder, '.env.admin-bad');
-  writeFileSync(path, 'ONLY=one\n', { mode: 0o600 });
-  chmodSync(path, 0o600);
-  assert.throws(() => readLocalAdminProfile(path, expected));
+test('The private profile is small and exact: a file that is too large, or has extra or missing keys, is refused', () => {
+  assert.throws(
+    () => parseLocalAdminProfile('x'.repeat(64 * 1024 + 1), expected),
+    /too large/,
+  );
+  assert.throws(() => parseLocalAdminProfile('ONLY=one\n', expected));
 });
