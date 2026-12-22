@@ -6,9 +6,7 @@ import type { readResult } from './classify.js';
 export interface StepShape {
   /** No tools were offered. */
   readonly finalOnly: boolean;
-  /** The names of the tools that were offered. */
-  readonly exposure: readonly string[];
-  readonly terminal: 'text' | 'object' | { readonly tool: string };
+  readonly terminal: 'text' | 'object';
 }
 
 function observedQuantity(q: unknown): q is number {
@@ -35,7 +33,7 @@ export interface LaneUsage {
   readonly outputTokens?: number;
 }
 
-/** Structural match of record section 3.2 `StepObservation`. */
+/** A step's validated output, or why it has none. */
 export type LaneStepObservation<Msg, Obj> =
   | {
       readonly kind: 'answer';
@@ -74,16 +72,6 @@ export interface LaneToolCall {
 export interface LanePart {
   readonly type: string;
   readonly text?: string;
-}
-
-export interface LaneNativeRequest<Msg, Tools, Spec> {
-  readonly instructions: string;
-  readonly messages: readonly Msg[];
-  /** `none` and no `tools` key for a final-only step. */
-  readonly toolChoice: 'auto' | 'none';
-  readonly tools?: Tools;
-  readonly output?: Spec;
-  readonly abortSignal: AbortSignal;
 }
 
 /** Provider-reported token counts. A count the provider did not report is absent, never zero. */
@@ -173,7 +161,7 @@ export function sanitizeCost(c: unknown): LaneCost {
   return { state: 'unresolved' };
 }
 
-/** What the lane made of one native result. `unknown` is an exposure the lane cannot classify. */
+/** What validation made of one native result. `unknown` is an exposure that cannot be classified. */
 export type LaneVerdict<Msg, Obj> =
   | {
       readonly kind: 'accepted';
@@ -187,7 +175,7 @@ export type LaneVerdict<Msg, Obj> =
   | { readonly kind: 'error'; readonly code: string }
   | { readonly kind: 'unknown'; readonly code: string };
 
-export type Obs<Msg, Obj> = LaneStepObservation<Msg, Obj>;
+type Obs<Msg, Obj> = LaneStepObservation<Msg, Obj>;
 export type Cause = 'caller-abort' | 'deadline-exhausted';
 export type Sent<Msg, Obj> =
   | { readonly threw: false; readonly native: LaneNativeResult<Msg, Obj> }
@@ -198,17 +186,17 @@ export const stepFailure = (
   code: string,
 ): { readonly kind: typeof kind; readonly code: string } => ({ kind, code });
 
-export type Read<Msg, Obj> = ReturnType<typeof readResult<Msg, Obj>>;
+type Read<Msg, Obj> = ReturnType<typeof readResult<Msg, Obj>>;
 
 /** MOD-18: why the reply's exposure cannot be classified, if it cannot. */
 function unknownCode<Msg, Obj>(
   { verdict, quantity, cleanup }: Read<Msg, Obj>,
-  uncounted: boolean,
+  complete: boolean,
 ): string | undefined {
   if (verdict.kind === 'unknown') {
     return verdict.code;
   }
-  if (quantity.state !== 'known' && !uncounted) {
+  if (quantity.state !== 'known' && !complete) {
     return 'quantity-invalid';
   }
   return cleanup === 'unconfirmed' ? 'cleanup-unconfirmed' : undefined;
@@ -217,12 +205,11 @@ function unknownCode<Msg, Obj>(
 export function outcomeOf<Msg, Obj>(
   read: Read<Msg, Obj>,
   cause: Cause | undefined,
-  /** Whether a complete, accepted reply stands without its token count (MOD-18). */
-  uncounted = false,
 ): Obs<Msg, Obj> {
   const { verdict } = read;
   const complete = verdict.kind === 'accepted' && cause === undefined;
-  const unclassified = unknownCode(read, complete && uncounted);
+  // A complete, accepted reply stands without its token count (MOD-18).
+  const unclassified = unknownCode(read, complete);
   if (unclassified !== undefined) {
     return stepFailure('unknown', unclassified);
   }

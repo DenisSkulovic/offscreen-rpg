@@ -56,16 +56,15 @@ const tools: ToolSet = {
     inputSchema: z.strictObject({ id: z.string() }),
   }),
 };
-const request = (over: object = {}): StepRequest =>
-  ({
-    instructions: 'Be brief.',
-    messages: [{ role: 'user', content: 'hello' }],
-    toolChoice: 'auto',
-    tools,
-    maxOutputTokens: 512,
-    abortSignal: new AbortController().signal,
-    ...over,
-  }) as StepRequest;
+const request = (over: object = {}): StepRequest => ({
+  instructions: 'Be brief.',
+  messages: [{ role: 'user', content: 'hello' }],
+  toolChoice: 'auto',
+  tools,
+  maxOutputTokens: 512,
+  abortSignal: new AbortController().signal,
+  ...over,
+});
 const withoutTools = (): StepRequest => {
   const { tools: _omitted, ...rest } = request({ toolChoice: 'none' });
   return rest;

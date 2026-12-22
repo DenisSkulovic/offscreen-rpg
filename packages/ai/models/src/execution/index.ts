@@ -29,24 +29,3 @@ export type { ChargedCall, ChargeRecord } from './read-charge.js';
 export type { Charge, SupplierReply } from './charge.js';
 export { openRouterRouting, quoteMicrousd } from './quote.js';
 export type { QuoteBounds, UnitPrices } from './quote.js';
-
-// Legacy, for Story Play's own step lane until it calls `invoke` (README, known gaps). Not part of the contract.
-export { stepOperation } from './execute-generation.js';
-export type {
-  LaneNativeRequest,
-  LaneNativeResult,
-  StepOperationPorts,
-} from './execute-generation.js';
-export { createPreviewHandoff } from './preview-handoff.js';
-export {
-  createLiveExchangeReceipt,
-  runtimeObservationAuthentic,
-} from './live-receipt.js';
-export type {
-  LiveExchangeBinding,
-  LiveExchangeReceipt,
-  LiveExchangeReceiptBuilder,
-  LiveReceiptMeasurement,
-  OpenRouterGenerationReceipt,
-} from './live-receipt.js';
-export { usdDecimalLexemesEqual } from './usd-decimal.js';

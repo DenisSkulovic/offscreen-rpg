@@ -1,7 +1,7 @@
 // The step invoker: `prepareWire` and `invoke` (CONTRACT, Wire and Invocation). One guarded physical send per step:
 // the AI SDK single-consumer stream runs over the guarded transport, the one `fullStream` reader feeds the preview
 // handoff and the early effect id, and the single completed step is mapped to a structural result. The SDK executes no
-// tool and never retries. `invokeNative` is the legacy unvalidated step the legacy lane uses.
+// tool and never retries.
 
 import { createHash } from 'node:crypto';
 import { context } from '@opentelemetry/api';
@@ -24,8 +24,13 @@ import type {
   OutputInterface,
   ToolSet,
 } from 'ai';
-import type { LaneNativeRequest, LaneNativeResult } from './result.js';
-import { invokeStep, type InvokeContext, type StepOutcome } from './invoke.js';
+import type { LaneNativeResult } from './result.js';
+import {
+  invokeStep,
+  type InvokeContext,
+  type InvokeDependencies,
+  type StepOutcome,
+} from './invoke.js';
 import {
   costFromMetadata,
   laneContent,
@@ -38,14 +43,17 @@ import { createStreamGuard } from './stream-guard.js';
 import type { StreamGuard, StreamGuardCaps } from './stream-guard.js';
 import type { SendContext, Transport } from './transport.js';
 
-export type StepRequest = LaneNativeRequest<
-  ModelMessage,
-  ToolSet,
-  OutputInterface
-> & {
+export interface StepRequest {
+  readonly instructions: string;
+  readonly messages: readonly ModelMessage[];
+  /** `none` and no `tools` key for a final-only step. */
+  readonly toolChoice: 'auto' | 'none';
+  readonly tools?: ToolSet;
+  readonly output?: OutputInterface;
+  readonly abortSignal: AbortSignal;
   /** The output cap the price quote was made for; sent to the provider so the quote binds it. */
   readonly maxOutputTokens: number;
-};
+}
 type StepResultMapped = LaneNativeResult<ModelMessage, unknown>;
 
 export interface StepInvokerConfig {
@@ -60,7 +68,7 @@ export interface StepInvokerConfig {
   /** Native SDK stream stall bounds in ms (`timeout.firstChunkMs` / `timeout.chunkMs`); unset means no stall bound. */
   readonly timeout?: StepTimeout;
 }
-/** The SDK's own streaming timeouts; the overall deadline stays with the lane's abort signal. */
+/** The SDK's own streaming timeouts; the overall deadline stays with the step's abort signal. */
 export interface StepTimeout {
   readonly firstChunkMs?: number;
   readonly chunkMs?: number;
@@ -84,11 +92,6 @@ export interface StepInvoker {
   prepareWire(request: StepRequest): Promise<PreparedWire>;
   /** One bounded, validated step with its exposure facts and the supplier's charge. */
   invoke(request: StepRequest, ctx: InvokeContext): Promise<StepOutcome>;
-  /** Legacy: the unvalidated native step, for the legacy lane only. */
-  invokeNative(
-    request: StepRequest,
-    ctx: StepContext,
-  ): Promise<StepResultMapped>;
 }
 
 /** An object failure keeps its usage; a retryable API failure is transient. */
@@ -284,30 +287,28 @@ async function runStep(
 /**
  * Spend safety (MOD-9): a funded step must never let the provider fall back to another route. Fallbacks must be
  * disabled, parameters required, data collection denied, zero data retention required and the provider allowlist
- * non-empty. Returns the first allowed provider, which the supplier's record must name.
+ * non-empty.
  */
-function strictRoutingProvider(
+function requireStrictRouting(
   routing: Readonly<Record<string, unknown>>,
-): string {
-  const [provider, ...others] = Array.isArray(routing.only)
-    ? (routing.only as unknown[])
-    : [];
+): void {
+  const only = Array.isArray(routing.only) ? (routing.only as unknown[]) : [];
   const strict =
     routing.allow_fallbacks === false &&
     routing.require_parameters === true &&
     routing.data_collection === 'deny' &&
     routing.zdr === true &&
-    [provider, ...others].every((p) => typeof p === 'string' && p !== '');
-  if (!strict || typeof provider !== 'string') {
+    only.length > 0 &&
+    only.every((p) => typeof p === 'string' && p !== '');
+  if (!strict) {
     throw new TypeError(
       'step invoker routing must set allow_fallbacks: false, require_parameters: true, data_collection: deny, zdr: true and a non-empty only list',
     );
   }
-  return provider;
 }
 
 export function createStepInvoker(config: StepInvokerConfig): StepInvoker {
-  const providerId = strictRoutingProvider(config.routing);
+  requireStrictRouting(config.routing);
   const { transport } = config;
   const cleanupMs = config.cleanupMs ?? CLEANUP_MS;
   const modelFor = (send: SendContext): LanguageModelV4 => {
@@ -324,7 +325,7 @@ export function createStepInvoker(config: StepInvokerConfig): StepInvoker {
     });
   };
 
-  const invokeNative: StepInvoker['invokeNative'] = (request, ctx) => {
+  const invokeNative: InvokeDependencies['invokeNative'] = (request, ctx) => {
     const guard = createStreamGuard(
       config.caps,
       effectIdReporter(ctx.onEffectId),
@@ -337,17 +338,10 @@ export function createStepInvoker(config: StepInvokerConfig): StepInvoker {
     });
     return runStep(base, guard, request, ctx, cleanupMs, config.timeout);
   };
-  const deps = {
-    transport,
-    model: config.model,
-    providerId,
-    cleanupMs,
-    invokeNative,
-  };
 
   return {
-    invokeNative,
-    invoke: (request, ctx) => invokeStep(deps, request, ctx),
+    invoke: (request, ctx) =>
+      invokeStep({ cleanupMs, invokeNative }, request, ctx),
     async prepareWire(request) {
       return context.with(suppressTracing(context.active()), async () => {
         const capture: { bytes?: Uint8Array } = {};

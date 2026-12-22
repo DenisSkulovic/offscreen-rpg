@@ -7,7 +7,6 @@ import { scriptedDatabase } from '@offscreen/db/testing';
 import {
   createStepInvoker,
   createTransport,
-  type StepRequest,
 } from '@offscreen/models/execution';
 import { skillSourceFor } from '@offscreen/storyteller';
 import { z } from 'zod';
@@ -121,7 +120,7 @@ async function sentTools({ withSkills = false } = {}): Promise<
     tools: composed.bindings.toolsFor(composed.bindings.names),
     maxOutputTokens: 512,
     abortSignal: new AbortController().signal,
-  } as StepRequest);
+  });
   const wire = sentRequest.parse(
     JSON.parse(Buffer.from(bytes).toString('utf8')),
   );

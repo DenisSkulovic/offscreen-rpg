@@ -216,7 +216,6 @@ function sentOutcome(
   const read = readResult(
     {
       finalOnly: request.tools === undefined,
-      exposure: Object.keys(request.tools ?? {}),
       terminal: request.output === undefined ? 'text' : 'object',
     },
     sent,
@@ -224,7 +223,7 @@ function sentOutcome(
   const native = sent !== 'hung' && !sent.threw ? sent.native : undefined;
   const tokens = native?.tokens ?? {};
   return {
-    result: withUsage(outcomeOf(read, step.cause, true), tokens),
+    result: withUsage(outcomeOf(read, step.cause), tokens),
     possiblySent: true,
     evidence: evidenceOf(exchange, read.cost, native, tokens),
     cleanup: read.cleanup,

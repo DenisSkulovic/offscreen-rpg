@@ -1,4 +1,4 @@
-// The shared native mapping helpers for `invokeNative` compositions (step invoker, fixtures, activities).
+// The native mapping helpers of the step invoker.
 // Pure and type-only against `ai`: no runtime SDK import, so the offline guard in an importing test
 // still runs before any SDK module loads.
 import type {
@@ -111,7 +111,7 @@ export function costFromMetadata(
   return { state: 'unresolved' };
 }
 
-/** Native tool calls to the lane's structural calls. Never reads a result, approval or output. */
+/** Native tool calls to the step's structural calls. Never reads a result, approval or output. */
 export function laneToolCalls(
   calls: StepResult<ToolSet, never>['toolCalls'],
 ): LaneToolCall[] {
@@ -124,7 +124,7 @@ export function laneToolCalls(
   }));
 }
 
-/** Native content parts to the lane's structural parts (type, text, and for tool calls the id and provider metadata). */
+/** Native content parts to the step's structural parts (type, text, and for tool calls the id and provider metadata). */
 export function laneContent(
   content: StepResult<ToolSet, never>['content'],
 ): LanePart[] {

@@ -163,8 +163,6 @@ test('MOD-35: the step module graph holds no financial port', () => {
   };
   walk('step-invoker.ts');
   assert.ok(seen.has('invoke.ts'));
-  assert.equal(seen.has('execute-generation.ts'), false);
-  assert.equal(seen.has('live-receipt.ts'), false);
 });
 
 test('MOD-36: the supplier facts are given whether the output is valid, invalid or refused', async () => {

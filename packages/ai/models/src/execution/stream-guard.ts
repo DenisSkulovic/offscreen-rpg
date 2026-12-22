@@ -68,7 +68,7 @@ const ALLOWED_PARTS: ReadonlySet<string> = new Set([
   'text-start',
   'text-delta',
   'text-end',
-  // Reasoning parts are admitted only so the step can settle with its measured usage; the lane then refuses the
+  // Reasoning parts are admitted only so the step can settle with its measured usage; validation then refuses the
   // continuation state. They count against the metadata cap and are never offered to a preview sink.
   'reasoning-start',
   'reasoning-delta',

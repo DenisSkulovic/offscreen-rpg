@@ -1,6 +1,6 @@
-// Validation of one native step result, shared by the invoker and the legacy lane. A result is accepted only when
-// it is a well-formed answer or set of proposals for the step that asked for it; a malformed, hung or thrown result
-// after a send is an unresolved exposure, never a rejected step.
+// Validation of one native step result. A result is accepted only when it is a well-formed answer or set of proposals
+// for the step that asked for it; a malformed, hung or thrown result after a send is an unresolved exposure, never a
+// rejected step.
 import {
   isLaneJson,
   sanitizeCost,
@@ -89,7 +89,7 @@ function classifyNative<Msg, Obj>(
   }
   return native.finishReason === 'stop'
     ? answerOf(request, native, replies)
-    : proposalsOf(request, native, replies);
+    : proposalsOf(native, replies);
 }
 
 function answerOf<Msg, Obj>(
@@ -148,7 +148,6 @@ function callProblem(
 }
 
 function proposalsOf<Msg, Obj>(
-  request: StepShape,
   native: NativeOk<Msg, Obj>,
   replies: readonly Reply[],
 ): LaneVerdict<Msg, Obj> {
