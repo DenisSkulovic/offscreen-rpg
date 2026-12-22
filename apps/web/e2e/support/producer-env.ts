@@ -1,5 +1,5 @@
-// Child environments are explicit allowlists built from nothing: no parent variable except PATH, HOME,
-// LANG and TMPDIR reaches a stack process.
+// Child environments are explicit allowlists built from nothing: of the parent only PATH, HOME, LANG,
+// TMPDIR and what pnpm needs to know its installation (CI, PNPM_HOME) reach a stack process.
 //
 // Names and formats follow `apps/api/src/config/env.schema.ts` (the story set is complete or absent) and
 // `apps/worker/src/config/env.schema.ts`.
