@@ -130,8 +130,8 @@ Written into the units only after the boundary review.
 
 - **Usage.** A settlement records an exact amount with its basis (`reported`, `estimated`), its quantities and, when rated, its price list; an estimate that may still be corrected is not final. A correction of a settled attempt appends an entry and moves every total by the difference; entries are never rewritten. Usage accepts an estimate without an effect identity. An effect identity already recorded elsewhere is not stored again and is reported to the caller as a warning; nothing is held. `recordEffect` notes an authorized attempt's effect identity, which then proves a send (USG-21). Clear and deliverable mean no attempt is reserved or authorized.
 - **Models.** `invoke` returns the result, effect ids, the provider's counts including cached input, the reported cost and, for a refusal, its status; it reads no record. `rate(prices, counts)` gives an exact decimal amount. `readCharge(effect, model, host)` makes one bounded read and answers the cost, not yet, or another identity.
-- **Model execution.** The end of a reply settles its cost by the table above in the transaction that stores the result; no call is held. A replay of a call left authorized settles it at its reservation and reports it failed. The sweep settles every authorized call five minutes past its deadline. An estimate with an effect id is queued and reconciled within the bounds above; after them it stands.
-- **Story Play.** No attempt is held: an ended execution without a seal fails the attempt once unapplied tool effects are removed. Its recovery schedule runs the sweep and the reconciliation beside attempt recovery, each within its own budget. Erasure closes the operation of every attempt it fails.
+- **Model execution.** The end of a reply settles its cost by the table above in the transaction that stores the result; no call is held. A replay of a call left authorized settles it at its reservation and reports it failed. Recovery's resolution and erasure settle the calls an ended execution left authorized; there is no timed sweep. An estimate with an effect id is queued and reconciled within the bounds above; after them it stands.
+- **Story Play.** No attempt is held: an ended execution without a seal fails the attempt once unapplied tool effects are removed. Its recovery schedule runs the reconciliation beside attempt recovery, within its own budget. Erasure closes the operation of every attempt it fails.
 
 ## Landable steps
 
@@ -139,6 +139,8 @@ Written into the units only after the boundary review.
 2. **Reconcile.** Corrections in Usage, the pass, the operator's estimated amount; the manual command goes.
 3. **No holds.** Usage flags, operator resolution, the image holds and the `held` call state go.
 4. **No held stories.** Story Play, API and web drop `held` and the resume.
+
+Landing step 1: stop the old Worker before applying migration 0038; it settles without a cost basis, which the new check refuses.
 
 The erasure defect is independent and can land first. Later, its own issue: a daily comparison of our totals with `GET /api/v1/activity` (last 30 completed UTC days, by model and endpoint; needs a management key we do not have) that reports drift to an operator and never blocks a story.
 

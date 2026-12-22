@@ -36,7 +36,7 @@ The Storyteller's work costs real money. Every provider charge must stay within 
 
 - A known charge is recorded once, at the exact supplier amount, matched by the supplier's durable identity for the effect.
 - A result is delivered or published only after Usage reports the operation financially clear. A financial record never reconstructs a missing result and never grants regeneration or publication.
-- An account's allowance bears every operation's expense, whether the operation published its result, failed or was cancelled, and the platform's ceilings count it too. A call that was never sent costs nothing. A model call's expense that the supplier's reply does not state is recorded at once against both as an estimate, marked as one, and is corrected when the supplier's figure is read; any other expense not yet known stays held until it is known ([failed attempts count](../product/policies/charges-and-spending.md#invariants)).
+- An account's allowance bears every operation's expense, whether the operation published its result, failed or was cancelled, and the platform's ceilings count it too. A call that was never sent costs nothing. A model call's expense that the supplier's reply does not state is recorded at once against both as an estimate, marked as one, and is corrected when the supplier's figure is read `(not built)`; any other expense not yet known stays held until it is known ([failed attempts count](../product/policies/charges-and-spending.md#invariants)).
 
 **Flags, refusals and recovery.**
 
