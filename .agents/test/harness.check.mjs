@@ -77,6 +77,24 @@ describe('Entry', () => {
     assert.ok(existsSync(path.join(ROOT, '.agents/rules/runtime-evidence.md')));
   });
 
+  test('AH-1 AGENTS.md states the service structure under its own heading and links its rule', () => {
+    const section = /^## Service structure[^\n]*\n([\s\S]*?)(?=^## )/m.exec(
+      source('AGENTS.md'),
+    );
+    assert.ok(section, 'AGENTS.md has no "## Service structure" heading');
+    assert.match(section[1], /\(\.agents\/rules\/service-structure\.md[)#]/);
+    assert.ok(
+      existsSync(path.join(ROOT, '.agents/rules/service-structure.md')),
+    );
+  });
+
+  test('AH-1 AGENTS.md states that the rules stand above existing code, under its own heading', () => {
+    assert.match(
+      source('AGENTS.md'),
+      /^## Rules stand above existing code[^\n]*\n\n\S/m,
+    );
+  });
+
   test('AH-2 every client receives AGENTS.md at session start', () => {
     assert.match(source('CLAUDE.md'), /^@AGENTS\.md$/m);
     assert.match(source('.github/copilot-instructions.md'), /AGENTS\.md/);
