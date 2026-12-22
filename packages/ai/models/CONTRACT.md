@@ -40,8 +40,9 @@ Turn one admitted generation step into either a validated result or a truthful a
 
 **Quote and routing.** Constrained by [the amount held for a send is derived from the exact final request, the approved immutable price and conservative maxima, rounded up](../../../docs/system/financial-integrity.md#required-behavior). The caller chooses the route, its prices and its bounds; Models only computes from them.
 
-- **MOD-39** `quoteMicrousd(prices, bounds)` returns, for a prepared wire, the micro-USD to reserve: the input bound (the caller's input-token ceiling, or the wire's byte length when there is none, since a token is never shorter than a byte) at the input price plus the output-token bound at the output price, each rounded up to a whole micro-USD. Prices are whole micro-USD per million tokens, written as decimal strings.
+- **MOD-39** `quoteMicrousd(prices, bounds)` returns, for a prepared wire, the micro-USD to reserve: the input bound (the smaller of the caller's input-token ceiling and the wire's byte length, since a token is never shorter than a byte; the byte length when there is no ceiling) at the input price plus the output-token bound at the output price, each rounded up to a whole micro-USD. Prices are whole micro-USD per million tokens, written as decimal strings.
 - **MOD-40** `openRouterRouting(providerId, maxPrice?)` returns OpenRouter's provider routing for one provider: only that provider, no fallbacks, required parameters, no data collection, zero data retention, and, when maximum prices are given (in the same form as MOD-39), those prices converted to USD per million tokens, with a per-request price of zero.
+- **MOD-42** `chargeOf(prices, reservedMicrousd, supplier)` states at once, from what a possibly sent step already has, its cost in exact decimal USD and the cost's basis; it reads nothing from the provider. A response status of 400, 401, 402, 403, 404, 413, 422 or 429 costs zero, `estimated` when an effect id was seen and `reported` otherwise. Else the supplier's stated cost is taken as `reported` when it is a USD decimal (no more than 64 characters), at most the reservation, and positive, or zero where the prices are zero. Else, with both token counts, the cost is `estimated` as the tokens at the prices, cached input at its own price (the input price when none is given) and never more cached than input. Else it is the whole reservation, `estimated`. The rated cost is returned beside a reported one when the token counts allow.
 
 **Supplier evidence.** Constrained by [a known charge is recorded once, at the exact supplier amount, matched by the supplier's durable identity](../../../docs/system/financial-integrity.md#required-behavior).
 
@@ -60,7 +61,7 @@ Turn one admitted generation step into either a validated result or a truthful a
 
 **Public surface.** The declared exports of `package.json`; a runtime name not listed here is not exported.
 
-- **MOD-33** `@offscreen/models/execution` exports at runtime exactly `TransportRefused`, `createLiveExchangeReceipt`, `createPreviewHandoff`, `createStepInvoker`, `createTransport`, `lookupOpenRouterGeneration`, `runtimeObservationAuthentic`, `stepOperation` and `usdDecimalLexemesEqual`.
+- **MOD-33** `@offscreen/models/execution` exports at runtime exactly `TransportRefused`, `chargeOf`, `createLiveExchangeReceipt`, `createPreviewHandoff`, `createStepInvoker`, `createTransport`, `lookupOpenRouterGeneration`, `runtimeObservationAuthentic`, `stepOperation` and `usdDecimalLexemesEqual`.
 - **MOD-34** `@offscreen/models/package.json` exposes the package manifest.
 
 ## Invariants
