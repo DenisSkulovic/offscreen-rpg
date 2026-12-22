@@ -1,36 +1,24 @@
 // SP-62: documents already in the Library stay as they are; a publication neither copies one nor
 // writes it again unchanged.
-import { readDocumentAt } from '@offscreen/document-collections';
-import type { Tx } from '@offscreen/db';
 import type { Proposal } from '../schemas/proposal.js';
 import type { Live } from './publish-proposal.js';
 
-interface Library {
-  readonly collectionId: string;
-  readonly edition: number;
-}
-
-async function textOf(tx: Tx, ref: Library, document: Live) {
-  const read = await readDocumentAt(tx, {
-    ref,
-    documentId: document.documentId,
-    versionId: document.versionId,
-    authorize: () => Promise.resolve(),
-  });
-  return read.kind === 'ok' ? read.text : undefined;
+/** The Library as it stands: its live documents, and how a document's text is read. */
+export interface HeldLibrary {
+  readonly live: ReadonlyMap<string, Live>;
+  readonly textOf: (document: Live) => Promise<string | undefined>;
 }
 
 /** The path of a document that holds exactly this text and would stay beside it. */
 async function holderOf(
-  tx: Tx,
-  library: Library & { readonly live: ReadonlyMap<string, Live> },
+  library: HeldLibrary,
   text: string,
   removed: ReadonlySet<string>,
 ): Promise<string | undefined> {
   const size = Buffer.byteLength(text);
   for (const [path, document] of library.live) {
     const candidate = document.utf8Bytes === size && !removed.has(path);
-    if (candidate && (await textOf(tx, library, document)) === text) {
+    if (candidate && (await library.textOf(document)) === text) {
       return path;
     }
   }
@@ -42,8 +30,7 @@ async function holderOf(
  * Library already has. A document the same proposal removes may be published elsewhere (a move).
  */
 export async function publishedAgain(
-  tx: Tx,
-  library: Library & { readonly live: ReadonlyMap<string, Live> },
+  library: HeldLibrary,
   proposal: Proposal,
   files: ReadonlyMap<string, string>,
 ): Promise<string[]> {
@@ -60,7 +47,7 @@ export async function publishedAgain(
       );
       continue;
     }
-    const holder = await holderOf(tx, library, text, removed);
+    const holder = await holderOf(library, text, removed);
     if (holder !== undefined) {
       problems.push(
         `publish.${String(i)}.path "${path}": this text is identical to the Library document ${holder}, which stays as it is; publish only new or changed documents`,
