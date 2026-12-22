@@ -34,7 +34,9 @@ The manuscript tells the story; the Library holds the world from which the story
 
 ### Writing skills and research assistants
 
-- A **writing skill** is versioned craft guidance, such as rhythm, tone examples or how to approach a kind of passage, that the Storyteller may load when useful.
+- A **writing skill** is versioned craft guidance, such as rhythm, tone examples or how to approach a kind of passage, that the Storyteller may load when useful. `(not built)`
+  - The Storyteller is told which skills it has, by name and purpose, and loads one when it judges it useful.
+  - A participant sees which skills a Storyteller has, reads them, and chooses which ones their own Storyteller uses. No skill is ever attached out of sight.
 - A **research assistant** is a bounded helper for one separable question ([memory and research](memory-and-research.md)). It returns evidence or a draft; it never publishes.
 
 ### What participants see

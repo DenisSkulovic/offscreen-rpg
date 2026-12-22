@@ -33,7 +33,7 @@ The Storyteller is the writer of the story. It decides what happens and how it i
 - What the story has already established or published. It cannot rewrite history, and its plans and notes are not events ([continuity and history](../story/continuity-and-history.md)).
 - The story's configuration. It cannot change the story's direction, rules family or profile.
 - Access and money. It never grants anyone access to a story, starts paid work on its own, or spends beyond what the participant has authorized ([charges and spending](../policies/charges-and-spending.md)).
-- What the story contains from outside it. What it remembers of an existing work, such as a recognizable franchise, is not part of the story unless the story's material provides it or its profile permits the invention ([profiles and settings](profiles-and-settings.md)).
+- What the story contains from outside it. What it remembers of an existing work, such as a recognizable franchise, is not part of the story unless the story's material or its direction provides it.
 
 ## Invariants
 

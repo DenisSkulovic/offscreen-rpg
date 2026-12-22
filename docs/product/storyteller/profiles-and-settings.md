@@ -1,6 +1,6 @@
 # Profiles and settings
 
-**Type:** Storyteller specification. **Owns:** Storyteller profiles and their lifecycle, how a profile combines with a story's direction, how freely the Storyteller may invent, and what a participant may adjust during a story. **Does not own:** how a story's configuration is composed and what stays fixed ([configuration](../story/configuration.md)), what the Storyteller may decide ([role and authority](role-and-authority.md)), the participant's personal preferences ([settings](../experience/settings.md)), or spending limits ([charges and spending](../policies/charges-and-spending.md)).
+**Type:** Storyteller specification. **Owns:** Storyteller profiles and their lifecycle, how a profile combines with a story's direction, and what a participant may adjust during a story. **Does not own:** how a story's configuration is composed and what stays fixed ([configuration](../story/configuration.md)), what the Storyteller may decide ([role and authority](role-and-authority.md)), the participant's personal preferences ([settings](../experience/settings.md)), or spending limits ([charges and spending](../policies/charges-and-spending.md)).
 
 ## Purpose
 
@@ -10,7 +10,7 @@ A profile is the Storyteller's creative identity: its voice, taste and habits as
 
 ### Profiles
 
-- A profile has a name, a description, creative instructions in words, selected writing skills ([library and workbench](library-and-workbench.md)) and an optional portrait `(not built)`. It exists independently of any story.
+- A profile has a name, a description, creative instructions in words, optional writing skills ([library and workbench](library-and-workbench.md#writing-skills-and-research-assistants)) `(not built)` and an optional portrait `(not built)`. It exists independently of any story.
 - **Built-in** profiles are published by the team and are read-only to everyone else. **Custom** profiles belong to the accounts that own them.
 
 | Journey             | Expected result                                                                                                                                                                                                                                                                                                              |
@@ -34,20 +34,10 @@ A profile is the Storyteller's creative identity: its voice, taste and habits as
 
 ### A profile and a story's direction
 
-- The profile supplies the Storyteller's voice, taste, rhythm and default initiative. The story's direction ([configuration](../story/configuration.md)) says what this story should be. Where they differ, the direction wins: a story that asks for no grand narrative gets none, whatever the profile's habit.
+- **The Storyteller is its instructions, and the story is its Story Prompt.** Those two texts are everything that shapes the writing, and both reach the Storyteller word for word. No hidden setting, tag, permission or default stands beside them, and anything else that would shape the writing is shown to the participant first.
+- The profile's instructions supply the Storyteller's voice, taste, rhythm and default initiative. The story's direction ([configuration](../story/configuration.md)) says what this story should be. Where they differ, the direction wins: a story that asks for no grand narrative gets none, whatever the profile's habit.
 - What the story has established, and what an enabled rules family settles, outrank both.
-- Tone, themes, rhythm, initiative and how surprising developments are, are expressed in words, in the profile's instructions and the story's direction. They are not separate settings. The Storyteller keeps them distinct as qualities: how often something unusual happens is not how severe it is, and initiative is neither ([creative behavior](creative-behavior.md)).
-
-### Invention
-
-- How freely the Storyteller may establish new material is a permission of the story, separate from its profile, tone or model. It covers five domains: characters and other beings; places and routes; groups and institutions; world elements such as species, artifacts, technology and magic; and history and cosmology.
-- In each domain the permission is one of:
-  - **Reference only:** use what the story's material and passages already provide; immediate sensory texture may be added, but no new reusable subject or world fact.
-  - **Compatible additions:** minor, local additions that fit the material, such as a passing traveller or a roadside camp, without answering open questions about the world or redefining it.
-  - **Broad invention:** substantial new material compatible with what the story has established.
-- A story takes its invention permission from its direction; where the direction says nothing, the Storyteller may invent broadly.
-- Something that falls into several domains must satisfy the permission of each.
-- No permission lets the Storyteller contradict what is established or present what it remembers of an existing work as the story's own material ([role and authority](role-and-authority.md)).
+- Tone, themes, rhythm, initiative, how surprising developments are and how freely the Storyteller invents are expressed in words, in the profile's instructions and the story's direction. They are not separate settings. The Storyteller keeps them distinct as qualities: how often something unusual happens is not how severe it is, and initiative is neither ([creative behavior](creative-behavior.md)).
 
 ### Adjusting a story
 
@@ -60,7 +50,7 @@ A profile is the Storyteller's creative identity: its voice, taste and habits as
 
 - **A profile grants nothing.** A profile's text, portrait or skills, and a participant's guidance note, shape writing only. They never grant authority, access, tools or spending.
 - **A story's profile never changes by itself.** Only an explicit adjustment changes which profile and revision a story uses.
-- **Invention never rewrites the story.** Changing an invention permission governs what may be established from then on, never what already is.
+- **Nothing hidden shapes the writing.** A participant can read everything creative the Storyteller is given beside the story itself.
 
 ## Not required
 

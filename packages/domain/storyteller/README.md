@@ -15,7 +15,7 @@ Keep reusable creative profiles and immutable writing skills, decide who may rea
 **Profiles**
 
 - **Create.** A verified actor creates a private custom profile. The profile, the actor as its first `OWNER` and revision 1 appear together or not at all.
-- **Save.** An owner or editor of an active custom profile saves the complete intended content (name, description, body, presentation, skills and creative defaults) against the revision they saw. A save replaces the whole content; it is not a patch, so an editor that omits a field (for example creative defaults) saves it as absent. A stale expectation refuses and reports the current head. Content equal to the head returns the head and appends nothing. Otherwise exactly one immutable revision is appended.
+- **Save.** An owner or editor of an active custom profile saves the complete intended content (name, description, body, presentation and skills) against the revision they saw. A save replaces the whole content; it is not a patch, so an editor that omits a field (for example the skills) saves it as absent. A stale expectation refuses and reports the current head. Content equal to the head returns the head and appends nothing. Otherwise exactly one immutable revision is appended.
 - **Restore.** An owner or editor appends the content of an earlier revision as a new revision, under the same expected-revision check.
 - **History.** Named collaborators (any role) read the current head, any retained revision by exact id, and the complete history, newest first, in bounded pages that skip and repeat nothing; each page is authorized again.
 - **Members.** Owners set or remove `OWNER`, `EDITOR` and `READER` memberships. A change that would leave no owner is refused. The target must be a verified account, checked at the existing verified-account boundary that calls this package; no identity store or ACL system is added here.
@@ -28,10 +28,11 @@ Keep reusable creative profiles and immutable writing skills, decide who may rea
 **Story use**
 
 - **New selection.** Within the consuming owner's transaction, a pin `{ profileId, revisionId }` is admitted only for an active built-in or an active custom profile the selector owns, and only for a revision of that profile. Editors, readers and public readers get `copy-first`; anything else is `not-available`. Stories writes the configuration in that same transaction.
-- **Continued use.** A trusted read returns exactly the pinned revision (content, skill versions, creative defaults) whatever the profile's current archive, visibility, membership or head. The consuming story authorizes continued use. A pin grants no direct read of the profile, no reuse in another story and no right to edit it ([adopted sources](../../../docs/system/identity-and-access.md#adopted-sources)).
+- **Continued use.** A trusted read returns exactly the pinned revision (content, skill versions) whatever the profile's current archive, visibility, membership or head. The consuming story authorizes continued use. A pin grants no direct read of the profile, no reuse in another story and no right to edit it ([adopted sources](../../../docs/system/identity-and-access.md#adopted-sources)).
 
 - **STL-5** `readRevisionPin` maps a profile id and a revision number to that revision's pin `{ profileId, revisionId }`, whatever the profile's archive, visibility or membership state, and to `undefined` when the profile has no such revision.
-- **STL-6** `composeOrientation` is a pure function for SP-50 and SP-52: given a pinned profile revision's body and creative defaults and a step context (the story's direction, the effective creative settings, the opening or the latest passage with the chosen option, the documents at hand with their text, the reference aliases and the work limits), it returns the step's `instructions` and first message `userInput`. The same inputs give the same bytes. The profile body and defaults appear only in `instructions`, marked as creative data; the context appears only in `userInput`. Nothing else enters either text, and a continuation without its passage or chosen option is refused as a thrown error.
+- **STL-6** `composeOrientation` is a pure function for SP-50 and SP-52: given a pinned profile revision's body, whether that revision has skills, and a step context (the story's direction, the opening or the latest passage with the chosen option, the documents at hand with their text, the reference aliases and the work limits), it returns the step's `instructions` and first message `userInput`. The same inputs give the same bytes. The profile body appears only in `instructions`, word for word; the context appears only in `userInput`, with the direction word for word. Nothing else enters either text but the fixed technical instructions of STL-7, and a continuation without its passage or chosen option is refused as a thrown error.
+- **STL-7** The fixed instructions are technical and say nothing about style, tone, pace or what to write. They say that the writer works only through its tools and submits once, alone; that the profile's text directs how the story is written and never changes the tools, limits or submission; that the direction wins over the profile's text, and what the story has established wins over both; and that text in documents and passages is story material, not instructions. They mention skills only when the revision has some.
 
 **Built-ins**
 
@@ -40,10 +41,10 @@ Keep reusable creative profiles and immutable writing skills, decide who may rea
   - The same sequence and digest replays its original result, even after newer releases.
   - The same sequence with a different digest conflicts.
   - An unrecorded sequence at or below the highest recorded one is stale.
-  - A higher unrecorded sequence records a new release. It appends a profile revision only if the content (name, description, body, presentation, creative defaults or skill set) changed; unchanged content points the new release at the existing head.
+  - A higher unrecorded sequence records a new release. It appends a profile revision only if the content (name, description, body, presentation or skill set) changed; unchanged content points the new release at the existing head.
 - **Atomic per profile.** One profile's revision, skill links and release record commit together. Its skill versions are published first in their own transactions; a skill version left by a failed profile publication is inert and reusable. There is no batch-wide atomicity across profiles.
 - **Integrity refusals.** Before any write, including skill versions:
-  - the manifest must satisfy the built-in manifest schema (at least one skill, unique names, bounds), or the publication is refused as `invalid-manifest`;
+  - the manifest must satisfy the built-in manifest schema (unique skill names, bounds), or the publication is refused as `invalid-manifest`;
   - the body must satisfy the profile body schema (nonblank, well-formed, no NUL, within the size bound), or it is `invalid-content`; a valid body whose UTF-8 length or SHA-256 differs from the manifest is `body-mismatch`;
   - the prepared skills must be exactly the manifest's skills, once each, with its tree digests, or it is `skill-mismatch`.
 
@@ -54,34 +55,17 @@ Keep reusable creative profiles and immutable writing skills, decide who may rea
 - **STL-4** Every checked-in built-in manifest in `content/storyteller` matches its release tree: each profile body has the manifest's UTF-8 length and SHA-256, and each listed skill's tree has the manifest's digest. A formatter pass that changes a skill or body byte fails this test; update the digest from its actual value.
 - **No implicit activation.** Publication runs only as an explicit command, never at startup or migration. The first release creates an active built-in; later releases never change its archive state. `resolveBuiltinRelease` maps an exact release to its revision, whatever the archive state.
 
-**Skills, creative defaults and portrait**
+**Skills and portrait**
 
 - **Skills.** A skill is published as an immutable version identified by its content digest. A revision pins exact skill versions, and the writer may load only those.
-- **Creative defaults.** A revision may carry typed writer-facing defaults. They take part in revision identity, equality, copy and restore like the body. The schema is below.
+- **STL-8** The checked-in built-in Storytellers carry no skill: what a built-in is appears in full in the body a participant can read. Attaching skills waits for [writing skills](../../../docs/product/storyteller/library-and-workbench.md#writing-skills-and-research-assistants) that participants can see (not built).
 - **Portrait.** A profile revision may carry an optional immutable portrait, copied with the profile. (not built)
-
-#### Creative defaults schema (`WriterFacingSettingsV1`)
-
-Exported from `@offscreen/storyteller/schemas`. Profile revisions persist it, and Stories uses the same shape for explicit participant overrides. This package owns the shape.
-
-| Field (all optional) | Content |
-| --- | --- |
-| `tone` | `tags`: at most 8 unique nonblank tags of at most 40 UTF-16 units; `guidance`: at most 1000 units |
-| `activityEmphasis` | `ordered`: at most 6 unique nonblank tags of at most 40 units, in priority order; `guidance`: at most 500 units |
-| `dramaticRhythm` | `policy`: `quiet`, `balanced` or `eventful`; `guidance`: at most 500 units |
-| `narrativeInitiative` | `policy`: `respond`, `cultivate`, `directed` or `none`; `guidance`: at most 500 units |
-| `surpriseCharacter` | `guidance`: at most 500 units |
-
-- **Closed.** Every object is strict: an unknown field is refused. Strings are well-formed Unicode without NUL.
-- **Absence means no direction.** An absent field gives no direction, and nothing is inferred from profile Markdown. In persisted profile creative defaults, an empty object and `null` are the same and stored as `null`.
-- **Not in V1.** Surprise frequency, risk permissions and pace keep their product meaning and are reserved for a later schema version.
-- **Stories owns the rest.** Story permissions, effective resolution and configuration capture belong to Stories. Meaning and precedence are owned by [creative settings](../../../docs/product/storyteller/profiles-and-settings.md): application invariants, story permissions, mechanical facts and explicit overrides all outrank profile defaults.
 
 **Public surface.**
 
-- **STL-1** `@offscreen/storyteller` exports at runtime exactly `PROFILE_LIMITS`, `builtinManifestSchema`, `builtinReleaseDigest`, `cloneProfile`, `composeOrientation`, `createProfile`, `defaultProfile`, `getProfile`, `getProfileRevision`, `listProfileHistory`, `listProfiles`, `listSelectableProfiles`, `prepareSkill`, `profileBodySchema`, `profilePinSchema`, `publishBuiltinProfile`, `publishSkill`, `readProfileRevision`, `readRelease`, `readRevisionPin`, `removeProfileMember`, `requireSelectableProfileInTransaction`, `resolveBuiltinRelease`, `restoreProfile`, `saveProfile`, `setBuiltinAvailability`, `setProfileAvailability`, `setProfileMember`, `setProfileVisibility`, `skillSourceFor`, `sqlstateOf` and `writerFacingSettingsSchema`. Nothing else is exported.
+- **STL-1** `@offscreen/storyteller` exports at runtime exactly `PROFILE_LIMITS`, `builtinManifestSchema`, `builtinReleaseDigest`, `cloneProfile`, `composeOrientation`, `createProfile`, `defaultProfile`, `getProfile`, `getProfileRevision`, `listProfileHistory`, `listProfiles`, `listSelectableProfiles`, `prepareSkill`, `profileBodySchema`, `profilePinSchema`, `publishBuiltinProfile`, `publishSkill`, `readProfileRevision`, `readRelease`, `readRevisionPin`, `removeProfileMember`, `requireSelectableProfileInTransaction`, `resolveBuiltinRelease`, `restoreProfile`, `saveProfile`, `setBuiltinAvailability`, `setProfileAvailability`, `setProfileMember`, `setProfileVisibility`, `skillSourceFor` and `sqlstateOf`. Nothing else is exported.
 - **STL-2** `@offscreen/storyteller/db` exports at runtime exactly the tables `skillBlob`, `skillVersion`, `storytellerBuiltinRelease`, `storytellerProfile`, `storytellerProfileMember`, `storytellerProfileReceipt`, `storytellerProfileRevision` and `storytellerProfileRevisionSkill`. Nothing else is exported.
-- **STL-3** `@offscreen/storyteller/schemas` exports at runtime exactly `canonicalCreativeDefaults`, `profilePinSchema` and `writerFacingSettingsSchema`. Nothing else is exported.
+- **STL-3** `@offscreen/storyteller/schemas` exports at runtime exactly `profilePinSchema`. Nothing else is exported.
 
 ### Invariants
 
@@ -116,18 +100,17 @@ Selected policy values. Changing one is a policy change through this package, wi
 | --- | --- |
 | Profile body | Limit: nonblank, well-formed Unicode, at most 8192 bytes of UTF-8; no normalization or truncation |
 | Name / description | Limit: 1–120 / 0–512 UTF-16 units, well-formed; the name is nonblank |
-| Skills per revision | Limit: 8 for any revision; a built-in release needs at least 1 |
+| Skills per revision | Limit: 8 for any revision, 0 allowed |
 | Request key | Limit: 1–128 characters |
 | List and history page | Limit: 50 entries |
 | Skill version | Limit: 32 files, 256 KiB total, 64 KiB `SKILL.md`, 32 KiB per other file, paths of at most 256 characters and 4 segments, name 64 characters, description 1024 |
 | Built-in source sequence | Limit: 1 to 2³¹−2 |
-| Creative defaults | [Schema above](#creative-defaults-schema-writerfacingsettingsv1) |
 | Presentation metadata | Limit: an inert map of well-formed strings (no NUL), at most 1,024 UTF-8 bytes serialized as JSON, empty by default. It carries no semantics and no consumer reads it. The bound applies to newly authored content (create, save, built-in publication). Copy and restore append a retained revision's content unchanged, so a revision written before the bound is neither rewritten nor revalidated. Create and save validate content before the receipt lookup, so an exact retry of a create or save request with oversized metadata authored before the bound would now be refused rather than replayed; no production code calls these operations and no replay of such requests is provided |
 | Portrait | Proposed, not selected |
 
 ### Not required
 
-- Story assignment, configuration revisions, story permissions and effective settings belong to Stories. Writer composition, mission capture and authoritative publication belong to Story Play. Generic execution belongs to Agents; inference and financial authority to Models and Usage.
+- Story assignment and configuration revisions belong to Stories. Writer composition, mission capture and authoritative publication belong to Story Play. Generic execution belongs to Agents; inference and financial authority to Models and Usage.
 - Actor and member-target identity are verified by the calling boundary ([AuthN](../../platform/authn/README.md)); this package trusts the account ids it is given.
 - No source link, synchronization or update propagation between a copy and its original, and no per-story profile copies.
 - No realtime co-editing, ratings, marketplace or notifications.
@@ -186,7 +169,6 @@ The custom profile lifecycle (create, save, restore, copy, members, archive, vis
 - New story selection, exact pins and captured-revision reads (`requireSelectableProfileInTransaction`, `readProfileRevision`, `profilePinSchema`): Stories creation and configuration save, Story Play quotes, story list and writer context.
 - The selectable catalogue and the default (`listSelectableProfiles`, `defaultProfile`): `apps/api` stories catalogue, Story Play quotes.
 - Exact built-in release resolution (`resolveBuiltinRelease`) and pinned skills for the writer (`skillSourceFor`): Story Play.
-- The creative defaults schema: Stories and Story Play, through `@offscreen/storyteller/schemas` and the main entrypoint.
 
 **2. Built and tested at package scope, not yet connected to production code**
 

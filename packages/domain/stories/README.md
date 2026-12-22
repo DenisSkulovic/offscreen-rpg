@@ -14,8 +14,7 @@ with frozen collection references, and idempotency receipts.
   `listMemberStories`), the participant checks and `lockStoryRoot`, the
   `AuthorityDenied` and `StoryCreationRefused` refusals, and their input, capture and
   result types.
-- `./schemas` exports the browser-safe definitions (Zod only): story limits, the
-  creative-settings input schema, limits, invention options and presets, and the list
+- `./schemas` exports the browser-safe definitions (Zod only): story limits and the list
   request and response shapes. Server code imports these from `./schemas` too.
 
 ## How the requirements are realized
@@ -74,7 +73,6 @@ with frozen collection references, and idempotency receipts.
 | Check a current participant | [`participant.ts`](src/participant.ts) |
 | Save a configuration revision | [`configuration/save-configuration.ts`](src/configuration/save-configuration.ts) |
 | Collection references and aliases | [`configuration/references.ts`](src/configuration/references.ts), [`configuration/alias.ts`](src/configuration/alias.ts) |
-| Creative settings: stored shape, validation, initial settings, effective resolution | [`configuration/creative-settings.ts`](src/configuration/creative-settings.ts); the browser-safe input schema and options in [`schemas.ts`](src/schemas.ts) |
 | Configuration capture for Play admission | [`configuration/capture.ts`](src/configuration/capture.ts) |
 | List a member's stories | [`stories/list.ts`](src/stories/list.ts) |
 | Tables and public exports | [`db/tables.ts`](src/db/tables.ts), [`index.ts`](src/index.ts), [`schemas.ts`](src/schemas.ts) |

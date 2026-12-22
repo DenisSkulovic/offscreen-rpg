@@ -2,7 +2,7 @@
 
 **State:** Exploring
 
-**Type:** design proposal. **Standing:** revised after design reviews 01 and 02 and the owner's decision of 2026-12-22; focused re-review next.
+**Type:** design proposal. **Standing:** revised after design reviews 01 and 02, accepted 2026-12-22, and the owner's decision of 2026-12-22.
 
 ## Owner decision
 
@@ -40,9 +40,18 @@ The opening task, the documents at hand and the work limits stay: they are techn
 
 **Built-in releases.** Each manifest gets a higher sequence, because the same sequence with new content is refused. The digest keeps its version 1 layout with the creative-defaults slot always null. A release may carry no skill, and the release-tree check accepts a missing skills folder.
 
-**Receipts.** A stored creation receipt that names creative settings keeps replaying: the comparison ignores them, proven with a literal earlier receipt. Save receipts compare the whole intent and would conflict; saving a configuration has no production caller, so this is accepted.
+**Receipts.** A database without stories holds no creation receipts, so issue 1 has none to replay. Issue 2 does, because stories survive it.
 
-**Cutover.** There is no release environment, and the development databases hold nothing of value, so issue 1 is a stopped cutover and not a rolling one: stop the applications, migrate, publish the built-in Storytellers, start. The migration refuses a database that holds any story, as `0035` does, because existing stories pin the revision with the guides and hold the removed settings. The stories of a development database are cleared first; accounts and usage stay. API and Web change together, because their schemas are strict. No attempt can be in flight.
+**Cutover.** There is no release environment, and the development databases hold nothing of value, so issue 1 is a stopped cutover and not a rolling one:
+
+1. Check that no attempt is running and every story operation in Usage is settled.
+2. Stop the applications, back up the database, and clear its stories (`truncate story cascade`). Accounts and usage stay.
+3. Migrate. The migration refuses a database that holds any story, as `0035` does. It also deletes the built-in revisions' links to the five guides, with the guides' stored versions and bytes, so that naming an old revision cannot bring them back. This is the one exception to the immutable history of profiles.
+4. Publish the built-in Storytellers and start.
+
+API and Web change together, because their schemas are strict.
+
+**Tests of the retained skill storage** use a fixture skill of their own, not the five guides.
 
 ## Invention
 

@@ -28,3 +28,4 @@ Deferred work items: worthwhile, but outside the current horizon. Each record st
 | [Operator back office](operator-back-office/PROPOSAL.md) | Proposed legacy admin specification; deferred by the owner 2026-12-10 |
 | [Large shared worlds](large-shared-worlds/PROPOSAL.md) | Legacy product vision; deferred by the owner 2026-12-10 |
 | [Rules family component](rules-family/PROPOSAL.md) | Legacy product rules; owner decision 2026-12-10 |
+| [Invention permission](invention-permission/PROPOSAL.md) | Owner idea of 2026-09-24; removed from the product 2026-12-22 |

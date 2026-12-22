@@ -42,4 +42,4 @@ Beginning a story should take one step: play something ready-made, or say in you
 ## Not required
 
 - A setup wizard, a generated preview the participant must approve, or a separate Start after the first passage is ready.
-- Creative settings chosen at the start: how freely the Storyteller invents follows the Story Prompt ([invention](../storyteller/profiles-and-settings.md#invention)).
+- Creative settings of any kind: what the participant wants, including how freely the Storyteller invents, is said in words ([a profile and a story's direction](../storyteller/profiles-and-settings.md#a-profile-and-a-storys-direction)).

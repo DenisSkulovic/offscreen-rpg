@@ -17,11 +17,11 @@ Prepare and validate the starter release deterministically, so that downstream o
 **Starter release.**
 
 - `readStarterRelease(dir)` reads a starter tree once and returns the release, or refuses the whole tree. There is no partial release. It refuses an invalid descriptor or body, an item with no inventory entry (`release-unrecorded`), an item whose computed digest differs from its inventory entry (`release-mismatch`), a listed inventory entry with no validated item of the same `(kind, key, version)` (`release-incomplete`; a delisted entry needs no files), and any read the [source boundary](#invariants) refuses.
-- The release lists only `listed` templates, each with `key`, `version`, `digest`, `title` and `summary`, and its optional suggested profile key.
+- The release lists only `listed` templates, each with `key`, `version`, `digest`, `title` and `summary`.
 - Each listed item has the identity `{key, version, digest}`. `getTemplate(key)` returns a listed template's text for display; a delisted or unknown key returns nothing. No operation resolves an identity to an item: no consumer selects a template by identity (maintainer note: prepared experiences and start-time template selection are retired).
 - An item is withdrawn only by recording `listed: false`. It is then hidden from the listing and `getTemplate`. The inventory keeps the two delisted entries of the retired prepared experience (`experience` kind) so that the append-only history below holds; they need no files and nothing reads them, because no start selects a prepared experience any more.
 
-**Templates.** A template is editable creative input for the participant's Story Prompt: key, version, title, summary, text and an optional suggested profile key. Its digest covers `[format, key, version, title, summary, bodyByteLength, bodySha256]`. The suggested profile key is a nonbinding hint outside the digest. The body is well-formed UTF-8, not blank and contains no NUL.
+**Templates.** A template is editable creative input for the participant's Story Prompt: key, version, title, summary and text. Its digest covers `[format, key, version, title, summary, bodyByteLength, bodySha256]`. The body is well-formed UTF-8, not blank and contains no NUL.
 
 Texts are UTF-8 with LF line endings, not blank and contain no NUL. The digest covers every authored field and byte.
 
@@ -76,7 +76,7 @@ Every read is limited to its own bound. A read allocates its file's opened size 
 These belong to other owners:
 
 - Durable document storage and editions: [Document Collections](../../platform/document-collections/README.md).
-- Story creation, configuration, provenance columns and effective creative settings: [Stories](../stories/REQUIREMENTS.md).
+- Story creation, configuration, and provenance columns: [Stories](../stories/REQUIREMENTS.md).
 - Resolving and checking a profile release: [Storyteller](../storyteller/README.md) (`resolveBuiltinRelease`).
 - Catalogue HTTP reads and the `STARTER_CONTENT_DIR` setting: the API. Shipping `content/starter` in the image: the deployment owner.
 - Actor authorization, funding and entitlement: Stories, Usage and Entitlements. This package has no actor.
