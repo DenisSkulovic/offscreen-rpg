@@ -5,10 +5,8 @@ import {
   foreignKey,
   index,
   integer,
-  jsonb,
   pgTable,
   primaryKey,
-  smallint,
   text,
   timestamp,
   unique,
@@ -19,7 +17,6 @@ import {
   documentCollection,
 } from '@offscreen/document-collections/db';
 import { storytellerProfileRevision } from '@offscreen/storyteller/db';
-import type { StoredCreativeSettings } from '../configuration/creative-settings.js';
 
 /*
  * Stories persistence (five relations, WVW-04 / CAM E1 §6, §9.2). Every foreign
@@ -121,10 +118,6 @@ export const storyConfiguration = pgTable(
     profileId: uuid('profile_id').notNull(),
     profileRevisionId: uuid('profile_revision_id').notNull(),
     direction: text('direction').notNull(),
-    creativeSettings: jsonb('creative_settings')
-      .$type<StoredCreativeSettings>()
-      .notNull(),
-    settingsSchemaVersion: smallint('settings_schema_version').notNull(),
     createdAt: ts('created_at').notNull().defaultNow(),
   },
   (t) => [
@@ -157,14 +150,6 @@ export const storyConfiguration = pgTable(
     check(
       'story_configuration_direction_check',
       sql`char_length(direction) between 2 and ${sql.raw(String(MAX_ENCODED_DIRECTION_CHARS))} and left(direction, 1) = '"' and right(direction, 1) = '"'`,
-    ),
-    check(
-      'story_configuration_creative_settings_check',
-      sql`jsonb_typeof(creative_settings) = 'object'`,
-    ),
-    check(
-      'story_configuration_settings_schema_version_check',
-      sql`settings_schema_version = 1`,
     ),
   ],
 );

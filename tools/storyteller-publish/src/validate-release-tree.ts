@@ -62,12 +62,24 @@ async function listProfileDirs(profilesDir: string): Promise<string[]> {
   return names;
 }
 
+/** A release tree whose built-ins carry no skill has no skills folder (STL-8). */
+async function entriesOrNone(dir: string) {
+  try {
+    return await readdir(dir, { withFileTypes: true });
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+      return [];
+    }
+    throw error;
+  }
+}
+
 async function prepareAllSkills(
   skillsDir: string,
 ): Promise<Map<string, PreparedSkill>> {
   const byName = new Map<string, PreparedSkill>();
   const skillSource = new LocalSkillSource({ basePath: skillsDir });
-  const skillDirs = (await readdir(skillsDir, { withFileTypes: true }))
+  const skillDirs = (await entriesOrNone(skillsDir))
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name);
   for (const skillDirName of skillDirs) {

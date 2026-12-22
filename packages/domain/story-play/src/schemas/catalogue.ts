@@ -1,7 +1,4 @@
-import {
-  profilePinSchema,
-  writerFacingSettingsSchema,
-} from '@offscreen/storyteller/schemas';
+import { profilePinSchema } from '@offscreen/storyteller/schemas';
 import { z } from 'zod';
 
 /* What the launch form offers: the catalogue reads of FSX §4. */
@@ -19,7 +16,6 @@ export const catalogueProfilesSchema = z.strictObject({
       name: z.string(),
       description: z.string().nullable(),
       presentation: z.record(z.string(), z.string()),
-      creativeDefaults: writerFacingSettingsSchema.nullable(),
     }),
   ),
   nextCursor: z.string().optional(),

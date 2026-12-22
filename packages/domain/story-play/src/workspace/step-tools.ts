@@ -48,9 +48,13 @@ export async function stepToolBindings(o: {
         eq(storyPassage.number, step.base),
       ),
     );
+  const { skillVersionIds } = capture.profile;
   return workspaceBindings({
     ...o,
-    skillSource: await skillSourceFor(db, capture.profile.skillVersionIds),
+    // Skill tools exist only when the captured revision has skills (SP-54).
+    ...(skillVersionIds.length === 0
+      ? {}
+      : { skillSource: await skillSourceFor(db, skillVersionIds) }),
     libraries: {
       own: { collectionId: capture.libraryId, edition: base?.edition ?? 0 },
       references: capture.references,

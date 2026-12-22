@@ -1,12 +1,11 @@
 import { z } from 'zod';
 import { SKILL_NAME_PATTERN } from '../skills/prepare.js';
 import {
-  creativeDefaultsSchema,
   PROFILE_LIMITS,
   profileDescriptionSchema,
   profileNameSchema,
+  wellFormed,
 } from '../profiles/schemas.js';
-import { wellFormed } from '../settings/writer-facing.js';
 const hex64 = /^[0-9a-f]{64}$/;
 
 const manifestSkillSchema = z.strictObject({
@@ -24,10 +23,8 @@ export const builtinManifestSchema = z.strictObject({
   profileFile: z.string().min(1).max(256).refine(wellFormed),
   profileByteLength: z.number().int().min(1).max(PROFILE_LIMITS.bodyBytes),
   profileBodySha256: z.string().regex(hex64),
-  creativeDefaults: creativeDefaultsSchema,
   skills: z
     .array(manifestSkillSchema)
-    .min(1)
     .max(PROFILE_LIMITS.skillsPerRevision)
     .refine(
       (skills) => new Set(skills.map((s) => s.name)).size === skills.length,

@@ -26,14 +26,6 @@ import {
   type Tx,
 } from './shared.js';
 
-const broad = {
-  characters: 'broad',
-  places: 'broad',
-  groups: 'broad',
-  worldElements: 'broad',
-  history: 'broad',
-} as const;
-
 /** The profile as the caller chose it: a named revision's pin, or `default` for Stories to resolve (SP-11, SP-12). */
 async function profileOf(
   tx: Tx,
@@ -105,12 +97,6 @@ async function body(
     profile,
     direction: input.prompt,
     references: input.references ?? [],
-    creativeSettings: {
-      overrides: {},
-      invention: broad,
-      inventionPreset: 'open-world',
-      inventionCeiling: broad,
-    },
   });
   if (created.kind !== 'created') {
     return valueRefusal(created.kind);

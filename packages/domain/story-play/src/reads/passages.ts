@@ -21,7 +21,7 @@ import { refuse } from '../commands/shared.js';
 import type { Illustration } from '../schemas/responses.js';
 import type { Option } from '../schemas/shapes.js';
 import { illustrationOf } from '../illustrations/read.js';
-import { captureSchema, optionsSchema, settingsSchema } from './stored.js';
+import { captureSchema, optionsSchema } from './stored.js';
 
 export type { ContentState };
 
@@ -33,7 +33,6 @@ export interface Passage {
   readonly options: readonly Option[];
   readonly chosen?: number;
   readonly profile: { readonly id: string; readonly revision: number };
-  readonly settings: Readonly<Record<string, unknown>>;
   readonly edition: number;
   readonly publishedAt: string;
   readonly illustration?: Illustration;
@@ -101,7 +100,6 @@ export async function passageOf(
     options: optionsSchema.parse(row.options),
     ...(chosen === undefined ? {} : { chosen }),
     profile: await profileOf(tx, row),
-    settings: settingsSchema.parse(row.settings),
     edition: row.libraryEdition ?? 0,
     publishedAt: new Date(row.publishedAt).toISOString(),
     ...(illustration && { illustration }),

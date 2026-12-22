@@ -148,7 +148,6 @@ export async function appendRevision(
     body: content.body,
     bodySha256: bodySha256(content.body),
     presentation: content.presentation,
-    creativeDefaults: content.creativeDefaults ?? null,
     createdBy,
   });
   if (content.skillVersionIds.length > 0) {

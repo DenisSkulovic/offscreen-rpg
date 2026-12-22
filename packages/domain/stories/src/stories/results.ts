@@ -1,5 +1,3 @@
-import type { SettingsIssue } from '../configuration/creative-settings.js';
-
 /** Business outcomes are values; only unexpected failures throw. */
 /** What a creation found unavailable (STY-5): the profile, or a reference by its request position. */
 export type NotAvailableSubject =
@@ -19,10 +17,6 @@ export interface OperationConflict {
 export interface InvalidInput {
   readonly kind: 'invalid-input';
   readonly issues: readonly string[];
-}
-export interface InvalidSettings {
-  readonly kind: 'invalid-settings';
-  readonly issues: readonly SettingsIssue[];
 }
 interface StaleRevision {
   readonly kind: 'stale-revision';
@@ -53,8 +47,7 @@ export type CreateStoryResult =
       readonly replayed: boolean;
     }
   | Refusal
-  | InvalidInput
-  | InvalidSettings;
+  | InvalidInput;
 
 export type SaveConfigurationResult =
   | {
@@ -65,8 +58,7 @@ export type SaveConfigurationResult =
     }
   | Refusal
   | StaleRevision
-  | InvalidInput
-  | InvalidSettings;
+  | InvalidInput;
 
 /**
  * Thrown by `createStoryInTransaction` for every refusal after a provisional write,

@@ -1,11 +1,6 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { canonicalDigest } from '../canonical.js';
-import {
-  canonicalCreativeDefaults,
-  wellFormed,
-  writerFacingSettingsSchema,
-} from '../settings/writer-facing.js';
 
 /** STO E1 §3 initial bounds; not lifted. Name/description count UTF-16 units. */
 export const PROFILE_LIMITS = Object.freeze({
@@ -17,6 +12,12 @@ export const PROFILE_LIMITS = Object.freeze({
   listMax: 50,
   presentationBytes: 1024,
 });
+
+const LONE_SURROGATE = /\p{Cs}/u;
+
+/** Stored text: no lone surrogates (not UTF-8 encodable) and no NUL (refused by PostgreSQL). */
+export const wellFormed = (value: string) =>
+  !LONE_SURROGATE.test(value) && !value.includes('\0');
 
 export const uuidSchema = z.uuid();
 export const requestKeySchema = z
@@ -49,17 +50,6 @@ export const profileBodySchema = z
       Buffer.byteLength(v, 'utf8') <= PROFILE_LIMITS.bodyBytes,
   );
 
-/** Absent or null is no direction, and so is an empty object. */
-export const creativeDefaultsSchema = z.preprocess(
-  (value) =>
-    typeof value === 'object' &&
-    value !== null &&
-    Object.keys(value).length === 0
-      ? null
-      : value,
-  writerFacingSettingsSchema.nullable().default(null),
-);
-
 export const profileContentSchema = z.strictObject({
   name: profileNameSchema,
   description: profileDescriptionSchema,
@@ -79,24 +69,15 @@ export const profileContentSchema = z.strictObject({
     .max(PROFILE_LIMITS.skillsPerRevision)
     .refine((ids) => new Set(ids).size === ids.length)
     .default([]),
-  creativeDefaults: creativeDefaultsSchema,
 });
 
-type ParsedProfileContent = z.infer<typeof profileContentSchema>;
-
-/** Callers may omit `creativeDefaults`; parse supplies null. */
-export type ProfileContent = Omit<ParsedProfileContent, 'creativeDefaults'> & {
-  creativeDefaults?: ParsedProfileContent['creativeDefaults'];
-};
+export type ProfileContent = z.infer<typeof profileContentSchema>;
 
 /** Order of selected skills is not meaningful; the digest sorts it. */
 export function normalizeContent(content: ProfileContent): ProfileContent {
   return {
     ...content,
     skillVersionIds: [...content.skillVersionIds].sort(),
-    creativeDefaults: canonicalCreativeDefaults(
-      content.creativeDefaults ?? null,
-    ),
   };
 }
 

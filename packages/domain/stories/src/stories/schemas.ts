@@ -1,6 +1,6 @@
 import { profilePinSchema } from '@offscreen/storyteller';
 import { z } from 'zod';
-import { creativeSettingsInputSchema, STORY_LIMITS } from '../schemas.js';
+import { STORY_LIMITS } from '../schemas.js';
 
 const LONE_SURROGATE = /\p{Cs}/u;
 const wellFormedScalar = (value: string): boolean =>
@@ -67,7 +67,6 @@ export const createStorySchema = z.strictObject({
   profile: profileChoiceSchema,
   direction: directionSchema,
   references: referenceIdsSchema,
-  creativeSettings: creativeSettingsInputSchema,
 });
 
 export const saveConfigurationSchema = z.strictObject({
@@ -77,10 +76,6 @@ export const saveConfigurationSchema = z.strictObject({
   profilePin: profilePinSchema.optional(),
   direction: directionSchema,
   references: referencesSchema,
-  // The ceiling is fixed at creation; supplying one is refused, not dropped.
-  creativeSettings: creativeSettingsInputSchema.omit({
-    inventionCeiling: true,
-  }),
 });
 export type SaveConfigurationInput = z.infer<typeof saveConfigurationSchema>;
 

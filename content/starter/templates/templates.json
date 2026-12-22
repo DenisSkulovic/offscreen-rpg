@@ -6,32 +6,28 @@
       "version": 1,
       "title": "The fish have unionized",
       "summary": "A coastal community faces an unexpected labor dispute. Earnest absurdity, negotiation and ordinary consequences.",
-      "file": "lagoon-union.md",
-      "suggestedProfileKey": "earnest-absurdist"
+      "file": "lagoon-union.md"
     },
     {
       "key": "apartment-1997",
       "version": 1,
       "title": "The building on a Tuesday",
       "summary": "A residential building in 1997, ordinary lives and subtle changes.",
-      "file": "apartment-1997.md",
-      "suggestedProfileKey": "observer"
+      "file": "apartment-1997.md"
     },
     {
       "key": "last-lighthouse",
       "version": 1,
       "title": "The last lighthouse keeper",
       "summary": "Intimate solitude, familiar rhythms and something uncertain at sea.",
-      "file": "last-lighthouse.md",
-      "suggestedProfileKey": "novelist"
+      "file": "last-lighthouse.md"
     },
     {
       "key": "seven-islands",
       "version": 1,
       "title": "The republic of seven islands",
       "summary": "An ensemble story about fragile political arrangements, trade and collective consequences.",
-      "file": "seven-islands.md",
-      "suggestedProfileKey": "chronicler"
+      "file": "seven-islands.md"
     },
     {
       "key": "microbial-colony",

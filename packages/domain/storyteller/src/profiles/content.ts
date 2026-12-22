@@ -6,25 +6,7 @@ import type { Tx } from '@offscreen/db';
 import { canonicalJson } from '../canonical.js';
 import { skillIdsOf, type RevisionRow } from '../db/queries.js';
 import { skillVersion } from '../db/tables/index.js';
-import {
-  canonicalCreativeDefaults,
-  writerFacingSettingsSchema,
-  type WriterFacingSettingsV1,
-} from '../settings/writer-facing.js';
 import { normalizeContent, type ProfileContent } from './schemas.js';
-
-export function creativeDefaultsOf(
-  stored: unknown,
-): WriterFacingSettingsV1 | null {
-  if (stored === null) {
-    return null;
-  }
-  const parsed = writerFacingSettingsSchema.safeParse(stored);
-  if (!parsed.success) {
-    throw new Error('profile revision creative defaults failed validation');
-  }
-  return canonicalCreativeDefaults(parsed.data);
-}
 
 const presentationSchema = z.record(z.string(), z.string());
 
@@ -43,7 +25,6 @@ export function contentOf(
     body: row.body,
     presentation: presentationOf(row.presentation),
     skillVersionIds,
-    creativeDefaults: creativeDefaultsOf(row.creativeDefaults),
   };
 }
 

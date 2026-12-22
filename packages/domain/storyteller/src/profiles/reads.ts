@@ -11,7 +11,6 @@ import {
   canReadHistory,
   type ProfileAccess,
 } from './sharing.js';
-import type { WriterFacingSettingsV1 } from '../settings/writer-facing.js';
 import {
   exactRevision,
   headRevision,
@@ -39,7 +38,6 @@ interface RevisionView {
   body: string;
   presentation: Record<string, string>;
   skillVersionIds: string[];
-  creativeDefaults: WriterFacingSettingsV1 | null;
   createdAt: string;
 }
 
@@ -68,7 +66,6 @@ function viewOf(row: RevisionRow, skillVersionIds: string[]): RevisionView {
     body: row.body,
     presentation: content.presentation,
     skillVersionIds,
-    creativeDefaults: content.creativeDefaults ?? null,
     createdAt: row.createdAt,
   };
 }

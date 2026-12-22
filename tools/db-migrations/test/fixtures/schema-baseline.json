@@ -1,6 +1,6 @@
 {
-  "id": "adc9f127-970a-485e-a233-85af0c5f8615",
-  "prevId": "f1352e3b-6ba5-4947-a582-f2dc549e685b",
+  "id": "56ccba05-65cf-46d4-aad8-8a82a3409a4d",
+  "prevId": "587dd392-0cd4-4b88-bdc2-4145e57e109d",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2980,12 +2980,6 @@
           "notNull": true,
           "default": "'{}'::jsonb"
         },
-        "creative_defaults": {
-          "name": "creative_defaults",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_by": {
           "name": "created_by",
           "type": "text",
@@ -3050,10 +3044,6 @@
         "storyteller_profile_revision_created_by_check": {
           "name": "storyteller_profile_revision_created_by_check",
           "value": "char_length(\"storyteller_profile_revision\".\"created_by\") between 1 and 256"
-        },
-        "storyteller_profile_revision_creative_defaults_check": {
-          "name": "storyteller_profile_revision_creative_defaults_check",
-          "value": "\"storyteller_profile_revision\".\"creative_defaults\" is null or jsonb_typeof(\"storyteller_profile_revision\".\"creative_defaults\") = 'object'"
         }
       },
       "isRLSEnabled": false
@@ -4083,18 +4073,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "creative_settings": {
-          "name": "creative_settings",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "settings_schema_version": {
-          "name": "settings_schema_version",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -4162,14 +4140,6 @@
         "story_configuration_direction_check": {
           "name": "story_configuration_direction_check",
           "value": "char_length(direction) between 2 and 144002 and left(direction, 1) = '\"' and right(direction, 1) = '\"'"
-        },
-        "story_configuration_creative_settings_check": {
-          "name": "story_configuration_creative_settings_check",
-          "value": "jsonb_typeof(creative_settings) = 'object'"
-        },
-        "story_configuration_settings_schema_version_check": {
-          "name": "story_configuration_settings_schema_version_check",
-          "value": "settings_schema_version = 1"
         }
       },
       "isRLSEnabled": false
@@ -5111,12 +5081,6 @@
         "profile_revision": {
           "name": "profile_revision",
           "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "settings": {
-          "name": "settings",
-          "type": "jsonb",
           "primaryKey": false,
           "notNull": true
         },

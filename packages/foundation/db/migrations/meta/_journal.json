@@ -253,6 +253,13 @@
       "when": 1797890290304,
       "tag": "0035_retire_prepared_passages",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797938536843,
+      "tag": "0036_storyteller_is_its_prompt",
+      "breakpoints": true
     }
   ]
 }

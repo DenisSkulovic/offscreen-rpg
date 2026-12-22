@@ -137,7 +137,7 @@ Selected policy values. Changing one is a policy change through this package, wi
 | --- | --- | --- |
 | `@offscreen/storyteller` | Profile operations and reads, selection, built-in publication, skills | `apps/api` stories catalogue (`listSelectableProfiles`, `defaultProfile`); Stories story creation and configuration save (`requireSelectableProfileInTransaction`, `readProfileRevision`); Story Play quotes, story list and writer context (`resolveBuiltinRelease`, `readProfileRevision`, `skillSourceFor`); `tools/storyteller-publish` |
 | `@offscreen/storyteller/db` | Drizzle tables | `tools/db-migrations`; read-only joins below |
-| `@offscreen/storyteller/schemas` | Browser-safe schemas: `profilePinSchema`, `writerFacingSettingsSchema` | Stories and Story Play schemas |
+| `@offscreen/storyteller/schemas` | Browser-safe schema: `profilePinSchema` | Stories and Story Play schemas |
 
 The custom profile lifecycle (create, save, restore, copy, members, archive, visibility, profile reads and history) has no caller in production code yet; only tests use it. `setBuiltinAvailability` is called by `storyteller-publish archive` and `restore`.
 

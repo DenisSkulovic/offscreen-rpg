@@ -2,7 +2,7 @@
 
 Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
-Operator CLI for validating and publishing built-in Storyteller profiles and craft skills from `content/storyteller/`.
+Operator CLI for validating and publishing built-in Storyteller profiles, and any skills they list, from `content/storyteller/`.
 
 ```bash
 pnpm --filter @offscreen/storyteller-publish build

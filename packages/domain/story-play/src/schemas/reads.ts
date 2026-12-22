@@ -54,7 +54,6 @@ export const inspectionStepsSchema = z.array(
       profile: z
         .strictObject({ id: z.string(), revision: z.number().int() })
         .nullable(),
-      settings: z.record(z.string(), z.unknown()),
     }),
     passage: z.number().int().nullable(),
     attempts: z.array(

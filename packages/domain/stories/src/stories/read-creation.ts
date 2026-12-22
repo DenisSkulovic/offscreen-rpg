@@ -2,7 +2,6 @@ import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Actor } from '@offscreen/document-collections';
 import type { Tx } from '@offscreen/db';
-import { creativeSettingsInputSchema } from '../schemas.js';
 import { storyMember } from '../db/tables.js';
 import { canonicalJson } from './identity.js';
 import { findReceipt } from './receipts.js';
@@ -14,7 +13,6 @@ export interface CreationRequest {
   readonly profile: unknown;
   readonly direction: string;
   readonly references: readonly string[];
-  readonly creativeSettings: unknown;
 }
 
 export type CreationRead =
@@ -29,7 +27,6 @@ const storedIntentSchema = z.object({
     profile: z.unknown(),
     direction: z.unknown(),
     references: z.unknown(),
-    creativeSettings: z.unknown(),
   }),
 });
 
@@ -37,12 +34,6 @@ const NONE: CreationRead = { kind: 'none' };
 
 const same = (given: unknown, kept: unknown): boolean =>
   canonicalJson(given) === canonicalJson(kept);
-
-/** The caller's settings, read as a creation reads them. */
-function sameSettings(given: unknown, kept: unknown): boolean {
-  const parsed = creativeSettingsInputSchema.safeParse(given);
-  return parsed.success && same(parsed.data, kept);
-}
 
 export function agrees(request: CreationRequest, intent: string): boolean {
   // An intent of another version never agrees.
@@ -55,8 +46,7 @@ export function agrees(request: CreationRequest, intent: string): boolean {
     same(request.title, stored.title) &&
     same(request.profile, stored.profile) &&
     same(request.direction, stored.direction) &&
-    same(request.references, stored.references) &&
-    sameSettings(request.creativeSettings, stored.creativeSettings)
+    same(request.references, stored.references)
   );
 }
 

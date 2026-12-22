@@ -3,7 +3,6 @@ import {
   storyConfiguration,
   storyConfigurationReference,
 } from '../db/tables.js';
-import type { StoredCreativeSettings } from './creative-settings.js';
 import type { ResolvedReference } from './references.js';
 
 /** Direction is stored as a JSON string literal: TEXT cannot hold NUL, JSON escapes it exactly. */
@@ -28,7 +27,6 @@ export async function writeConfiguration(
     profileRevisionId: string;
     direction: string;
     references: readonly ResolvedReference[];
-    creativeSettings: StoredCreativeSettings;
   },
 ): Promise<void> {
   await tx.insert(storyConfiguration).values({
@@ -37,8 +35,6 @@ export async function writeConfiguration(
     profileId: input.profileId,
     profileRevisionId: input.profileRevisionId,
     direction: encodeDirection(input.direction),
-    creativeSettings: input.creativeSettings,
-    settingsSchemaVersion: 1,
   });
   if (input.references.length === 0) {
     return;

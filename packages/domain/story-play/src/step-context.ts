@@ -13,10 +13,7 @@ export interface ContinuationInput {
  * configuration, the step's policy and the documents at hand. An opening has no continuation.
  */
 export function stepContext(input: {
-  readonly capture: Pick<
-    ConfigurationCapture,
-    'direction' | 'effectiveSettings' | 'references'
-  >;
+  readonly capture: Pick<ConfigurationCapture, 'direction' | 'references'>;
   readonly policy: StepPolicy;
   readonly continuation: ContinuationInput | null;
   readonly atHand: StepContext['atHand'];
@@ -24,7 +21,6 @@ export function stepContext(input: {
   const { capture, policy, continuation } = input;
   return {
     direction: capture.direction,
-    effectiveSettings: capture.effectiveSettings,
     task:
       continuation === null
         ? { kind: 'opening' }

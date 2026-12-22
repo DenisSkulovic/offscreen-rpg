@@ -61,7 +61,6 @@ export const storyPassage = pgTable(
     textId: uuid('text_id').notNull(),
     options: jsonb('options').notNull(),
     profileRevision: integer('profile_revision').notNull(),
-    settings: jsonb('settings').notNull(),
     libraryEdition: integer('library_edition'),
     atHand: jsonb('at_hand').notNull(),
     stepId: uuid('step_id').notNull(),

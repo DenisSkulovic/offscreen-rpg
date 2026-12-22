@@ -216,9 +216,6 @@ function Configuration({ step }: Readonly<{ step: Step }>) {
           ? 'Profile: not recorded'
           : `Profile ${configuration.profile.id} revision ${String(configuration.profile.revision)}`}
       </p>
-      <pre className="whitespace-pre-wrap">
-        {JSON.stringify(configuration.settings)}
-      </pre>
     </section>
   );
 }

@@ -5,7 +5,6 @@ import {
   type Actor,
 } from '@offscreen/document-collections';
 import type { Db, Tx } from '@offscreen/db';
-import { initialSettings } from '../configuration/creative-settings.js';
 import { writeConfiguration } from '../configuration/write-configuration.js';
 import { story, storyMember } from '../db/tables.js';
 import {
@@ -49,7 +48,7 @@ export async function createStory(
 
 /**
  * The single implementation of Story creation, composable in a caller-owned
- * transaction. Settings are validated from the input alone, before any query. Order:
+ * transaction. Order:
  *   1. receipt lookup by (actor, action, key): an identical intent replays the stored
  *      result after a current-membership check and never re-admits sources; a different
  *      intent is `operation-conflict`. Nothing is written yet;
@@ -60,8 +59,7 @@ export async function createStory(
  *      order: story, member, profile roots, collection roots), configuration revision 1
  *      and the receipt.
  * Contract: RETURNS only outcomes that occur before any provisional write (invalid
- * input, invalid settings, replay, operation-conflict, a removed member's replay) and the
- * success result.
+ * input, replay, operation-conflict, a removed member's replay) and the success result.
  * Every refusal after a provisional write THROWS `StoryCreationRefused` out of a savepoint that
  * covers steps 2-3, so a caller-owned transaction can never commit a partial collection,
  * story, member, configuration or receipt, even if the caller catches the error.
@@ -85,18 +83,12 @@ export async function createStoryInTransaction(
     profile,
     direction,
     references,
-    creativeSettings,
   } = parsed.data;
-  const initial = initialSettings(creativeSettings);
-  if (initial.kind !== 'ok') {
-    return initial;
-  }
   const intent = requestIntent('create-story', actor, {
     title,
     profile,
     direction,
     references,
-    creativeSettings,
   });
   const request = { intent, digest: intentDigest(intent) };
   const storyId = deriveStoryId(actor, key);
@@ -162,7 +154,6 @@ export async function createStoryInTransaction(
       profileRevisionId: pin.revisionId,
       direction,
       references: pinned,
-      creativeSettings: initial.settings,
     });
     if (
       !(await insertReceipt(
@@ -195,7 +186,6 @@ function creationRequest(
     profile: input.profile,
     direction: input.direction,
     references: input.references,
-    creativeSettings: input.creativeSettings,
   };
 }
 

@@ -175,7 +175,7 @@ export function orientationOf(
         ? []
         : await atHandOf(db, context, continuation.number);
     return composeOrientation(
-      profile,
+      { body: profile.body, hasSkills: profile.skillVersionIds.length > 0 },
       stepContext({
         capture,
         policy,

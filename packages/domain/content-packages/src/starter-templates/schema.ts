@@ -19,7 +19,6 @@ export const templateCatalogueSchema = z
             title: humanTextSchema(160),
             summary: humanTextSchema(512),
             file: z.string(),
-            suggestedProfileKey: starterKeySchema.optional(),
           })
           .refine((entry) => entry.file === `${entry.key}.md`, {
             error: 'Template file must be <key>.md',

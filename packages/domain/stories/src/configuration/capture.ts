@@ -1,15 +1,6 @@
 import { and, asc, eq } from 'drizzle-orm';
-import {
-  readProfileRevision,
-  type WriterFacingSettingsV1,
-} from '@offscreen/storyteller';
+import { readProfileRevision } from '@offscreen/storyteller';
 import type { Tx } from '@offscreen/db';
-import {
-  resolveEffectiveSettings,
-  storedCreativeSettingsSchema,
-  type EffectiveSettings,
-  type StoredCreativeSettings,
-} from './creative-settings.js';
 import { decodeDirection } from './write-configuration.js';
 import {
   story,
@@ -29,11 +20,7 @@ export interface ConfigurationCapture {
     readonly revision: number;
     /** Exactly the skill versions of the captured revision, as readProfileRevision exposes them. */
     readonly skillVersionIds: readonly string[];
-    readonly creativeDefaults: WriterFacingSettingsV1 | null;
   };
-  /** Exactly as stored on the captured revision. */
-  readonly creativeSettings: StoredCreativeSettings;
-  readonly effectiveSettings: EffectiveSettings;
   readonly references: readonly {
     readonly collectionId: string;
     readonly edition: number;
@@ -41,21 +28,6 @@ export interface ConfigurationCapture {
     /** Frozen adoption identity `<collection_id>@<edition>` (R1-9). */
     readonly adoptionId: string;
   }[];
-}
-
-/** Stored settings that no longer parse are an integrity failure, not a client outcome. */
-export function capturedSettings(
-  stored: unknown,
-  profileDefaults: WriterFacingSettingsV1 | null,
-): Pick<ConfigurationCapture, 'creativeSettings' | 'effectiveSettings'> {
-  const creativeSettings = storedCreativeSettingsSchema.parse(stored);
-  return {
-    creativeSettings,
-    effectiveSettings: resolveEffectiveSettings(
-      profileDefaults,
-      creativeSettings,
-    ),
-  };
 }
 
 /**
@@ -86,7 +58,6 @@ export async function readCaptureForAdmission(
       profileId: storyConfiguration.profileId,
       profileRevisionId: storyConfiguration.profileRevisionId,
       direction: storyConfiguration.direction,
-      creativeSettings: storyConfiguration.creativeSettings,
     })
     .from(storyConfiguration)
     .where(
@@ -126,9 +97,7 @@ export async function readCaptureForAdmission(
       revisionId: profile.revisionId,
       revision: profile.revision,
       skillVersionIds: profile.skillVersionIds,
-      creativeDefaults: profile.creativeDefaults,
     },
-    ...capturedSettings(config.creativeSettings, profile.creativeDefaults),
     references: refs.map((r) => ({
       ...r,
       adoptionId: `${r.collectionId}@${String(r.edition)}`,

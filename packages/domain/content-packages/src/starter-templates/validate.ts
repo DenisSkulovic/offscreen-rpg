@@ -9,7 +9,6 @@ export interface PreparedTemplate {
   readonly title: string;
   readonly summary: string;
   readonly text: string;
-  readonly suggestedProfileKey: string | null;
 }
 
 function templateDigest(entry: {
@@ -77,7 +76,6 @@ export function validateTemplates(
       title: entry.title,
       summary: entry.summary,
       text,
-      suggestedProfileKey: entry.suggestedProfileKey ?? null,
     };
   });
 }

@@ -83,7 +83,7 @@ with frozen collection references, and idempotency receipts.
   `removeMember` have no production caller or route; only tests (here and in
   Story Play) call them.
 - **Erasure does not reach Stories.** `story_configuration.direction` and
-  `story_receipt.intent` keep the premise, title and creative guidance verbatim.
+  `story_receipt.intent` keep the premise and title verbatim.
   Story Play's content erasure does not reach them, and the runtime privileges
   above prevent any in-place erasure ([requirements](REQUIREMENTS.md#invariants)).
   Whole-story deletion is not provided either.

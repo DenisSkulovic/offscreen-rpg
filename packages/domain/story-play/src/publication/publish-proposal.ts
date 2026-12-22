@@ -212,7 +212,7 @@ export async function publish(
     files: texts.files,
   });
   const number = step.base + 1;
-  const { profile, effectiveSettings } = captureSchema.parse(step.capture);
+  const { profile } = captureSchema.parse(step.capture);
   await tx.insert(storyPassage).values({
     storyId,
     number,
@@ -220,7 +220,6 @@ export async function publish(
     textId: await putText(tx, storyId, texts.passage),
     options: proposal.options,
     profileRevision: profile.revision,
-    settings: effectiveSettings,
     libraryEdition: edition,
     atHand: proposal.atHand,
     stepId: step.id,

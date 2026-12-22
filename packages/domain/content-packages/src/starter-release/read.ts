@@ -22,7 +22,6 @@ export interface TemplateSummary {
   readonly digest: string;
   readonly title: string;
   readonly summary: string;
-  readonly suggestedProfileKey: string | null;
 }
 
 export interface StarterRelease {
@@ -97,7 +96,6 @@ export async function readStarterRelease(
     digest: t.digest,
     title: t.title,
     summary: t.summary,
-    suggestedProfileKey: t.suggestedProfileKey,
   }));
   deepFreeze([listedTemplates, templateSummaries]);
 

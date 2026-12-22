@@ -101,7 +101,7 @@ export async function publishBuiltinProfile(
   context: { operator: string; sourceRef: string | null },
   prepared: PreparedBuiltinProfile,
 ): Promise<PublishBuiltinResult> {
-  // The ordinary manifest schema (at least one skill, unique names, bounds),
+  // The ordinary manifest schema (unique skill names, bounds),
   // so release identity and persistence use only a valid manifest.
   const parsedManifest = builtinManifestSchema.safeParse(prepared.manifest);
   if (!parsedManifest.success) {
@@ -126,7 +126,6 @@ export async function publishBuiltinProfile(
     body,
     presentation: {},
     skillVersionIds: manifest.skills.map((entry) => stored.get(entry.name)),
-    creativeDefaults: manifest.creativeDefaults,
   });
   if (!parsed.success) {
     return { status: 'refused', code: 'invalid-content' };

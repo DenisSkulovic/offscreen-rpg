@@ -9,8 +9,7 @@ import {
 } from '../db/tables/index.js';
 import { builtinRootId } from '../builtins/digest.js';
 import type { ProfilePin } from './selection.js';
-import type { WriterFacingSettingsV1 } from '../settings/writer-facing.js';
-import { creativeDefaultsOf, presentationOf } from './content.js';
+import { presentationOf } from './content.js';
 import {
   cataloguePage,
   decodeCatalogueCursor,
@@ -163,7 +162,6 @@ export interface SelectableProfileListItem {
   name: string;
   description: string;
   presentation: Record<string, string>;
-  creativeDefaults: WriterFacingSettingsV1 | null;
 }
 
 export interface SelectableProfilePage {
@@ -200,7 +198,6 @@ export async function listSelectableProfiles(
       name: r.name,
       description: r.description,
       presentation: r.presentation,
-      creativeDefaults: r.creativeDefaults,
     })
     .from(p)
     .leftJoin(m, actorMembership(actorId))
@@ -225,7 +222,6 @@ export async function listSelectableProfiles(
       name: row.name,
       description: row.description,
       presentation: presentationOf(row.presentation),
-      creativeDefaults: creativeDefaultsOf(row.creativeDefaults),
     })),
     ...(page.nextCursor === undefined ? {} : { nextCursor: page.nextCursor }),
   };
@@ -238,12 +234,7 @@ export type DefaultProfileResult =
       pin: ProfilePin;
     } & Pick<
       SelectableProfileListItem,
-      | 'kind'
-      | 'builtinKey'
-      | 'name'
-      | 'description'
-      | 'presentation'
-      | 'creativeDefaults'
+      'kind' | 'builtinKey' | 'name' | 'description' | 'presentation'
     >);
 
 /**
@@ -268,7 +259,6 @@ export async function defaultProfile(
       body: r.body,
       bodySha256: r.bodySha256,
       presentation: r.presentation,
-      creativeDefaults: r.creativeDefaults,
     })
     .from(p)
     .innerJoin(r, headRevisionJoin())
@@ -280,12 +270,6 @@ export async function defaultProfile(
   if (bodySha256(row.body) !== row.bodySha256) {
     return { status: 'unavailable' };
   }
-  let creativeDefaults: WriterFacingSettingsV1 | null;
-  try {
-    creativeDefaults = creativeDefaultsOf(row.creativeDefaults);
-  } catch {
-    return { status: 'unavailable' };
-  }
   return {
     status: 'available',
     pin: { profileId: row.profileId, revisionId: row.headRevisionId },
@@ -294,6 +278,5 @@ export async function defaultProfile(
     name: row.name,
     description: row.description,
     presentation: presentationOf(row.presentation),
-    creativeDefaults,
   };
 }

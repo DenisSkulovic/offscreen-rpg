@@ -1,45 +1,10 @@
 {
   "key": "chronicler",
-  "sourceSequence": 1,
+  "sourceSequence": 2,
   "name": "The Chronicler",
   "description": "Broad, causal storytelling. Ensembles, communities, institutions, changing worlds and consequences beyond a single life.",
   "profileFile": "PROFILE.md",
   "profileByteLength": 1753,
   "profileBodySha256": "1d59b1d4510fb5b033068745d4abcf35fcc0af4341f61efd18eb5475a1bccedd",
-  "skills": [
-    {
-      "name": "compose-passage",
-      "sourceVersion": "1",
-      "treeDigest": "e93c73562502c38687f82e5d9c34af3a23270eaa036afda1e185c64e16805cf7"
-    },
-    {
-      "name": "develop-corpus",
-      "sourceVersion": "1",
-      "treeDigest": "96e09d912babb7614135e25684a10ababe382ca98da8a882e3f53bf20159e45d"
-    },
-    {
-      "name": "interpret-premise",
-      "sourceVersion": "1",
-      "treeDigest": "4c1594beb22b2373e6cdcc14467a409085d9400776e2c864a6c1307fc1cc515a"
-    },
-    {
-      "name": "offer-intentions",
-      "sourceVersion": "1",
-      "treeDigest": "ade04ee4623b6c372ac376938eb905a7cbce15e8d52c18a768ed0cd945c8cd9f"
-    },
-    {
-      "name": "reconcile-continuity",
-      "sourceVersion": "1",
-      "treeDigest": "3b3e1a635e7c45a32c900182c5f994d29a89d264d05db699cf60d69043dd2d73"
-    }
-  ],
-  "creativeDefaults": {
-    "tone": {
-      "tags": ["causal"]
-    },
-    "narrativeInitiative": {
-      "policy": "cultivate",
-      "guidance": "Let developments arise from institutions, records and accumulated consequence; a local event may carry as much weight as a public one."
-    }
-  }
+  "skills": []
 }

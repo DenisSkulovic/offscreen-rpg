@@ -3,8 +3,7 @@ import { and, eq } from 'drizzle-orm';
 import { storytellerProfileRevision } from '../db/tables/index.js';
 import { exactRevision, lockRoot, roleOf, skillIdsOf } from '../db/queries.js';
 import { accessOf, decideSelection } from './sharing.js';
-import type { WriterFacingSettingsV1 } from '../settings/writer-facing.js';
-import { creativeDefaultsOf, presentationOf } from './content.js';
+import { presentationOf } from './content.js';
 import { bodySha256 } from './schemas.js';
 import { profilePinSchema, type ProfilePin } from '../schemas.js';
 
@@ -56,7 +55,6 @@ export interface ProfileRevisionCapture {
   presentation: Record<string, string>;
   /** Exactly the skill versions of this revision, sorted. */
   skillVersionIds: string[];
-  creativeDefaults: WriterFacingSettingsV1 | null;
 }
 
 /**
@@ -88,7 +86,6 @@ export async function readProfileRevision(
     bodySha256: row.bodySha256,
     presentation: presentationOf(row.presentation),
     skillVersionIds: await skillIdsOf(db, row.id),
-    creativeDefaults: creativeDefaultsOf(row.creativeDefaults),
   };
 }
 

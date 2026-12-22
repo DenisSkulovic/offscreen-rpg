@@ -56,8 +56,6 @@ export type {
 export { publishSkill } from './skills/persist.js';
 export type { PublishResult } from './skills/persist.js';
 export { skillSourceFor } from './skills/skill-source.js';
-export { writerFacingSettingsSchema } from './settings/writer-facing.js';
-export type { WriterFacingSettingsV1 } from './settings/writer-facing.js';
 export { composeOrientation } from './orientation/compose.js';
 export type {
   ProfileForOrientation,

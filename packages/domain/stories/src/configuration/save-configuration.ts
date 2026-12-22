@@ -29,10 +29,6 @@ import {
   saveConfigurationSchema,
   type SaveConfigurationInput,
 } from '../stories/schemas.js';
-import {
-  storedCreativeSettingsSchema,
-  validateSettings,
-} from './creative-settings.js';
 import { resolveReferences } from './references.js';
 import { writeConfiguration } from './write-configuration.js';
 
@@ -61,7 +57,6 @@ export async function saveConfiguration(
     profilePin: save.profilePin ?? null,
     direction: save.direction,
     references: save.references,
-    creativeSettings: save.creativeSettings,
   });
   const request = { intent, digest: intentDigest(intent) };
 
@@ -89,8 +84,7 @@ class SaveRefused extends Error {
  * Appends configuration revision N+1 after an exact-revision compare-and-set, in order:
  *   story root FOR NO KEY UPDATE; current authority (member row, `can_admin`); receipt lookup
  *   (an equal intent replays the stored result, a different one conflicts) before the CAS;
- *   CAS on the current revision; the settings against the carried ceiling; profile
- *   selection only when the pin changed; source admission only for new or changed references
+ *   CAS on the current revision; profile selection only when the pin changed; source admission only for new or changed references
  *   (sorted collection-root locks); the revision, the pointer and the receipt.
  * A missing story, a non-member and a non-admin are all `not-available`. Refusals before the
  * first write are returned. Two can come after it and throw `SaveRefused`:
@@ -104,15 +98,8 @@ async function appendRevision(
   save: SaveConfigurationInput,
   request: ReceiptIntent,
 ): Promise<SaveConfigurationResult> {
-  const {
-    storyId,
-    expectedRevision,
-    key,
-    profilePin,
-    direction,
-    references,
-    creativeSettings,
-  } = save;
+  const { storyId, expectedRevision, key, profilePin, direction, references } =
+    save;
   // Authority: the story root, then the actor's member row.
   const root = await lockStory(tx, storyId, 'no key update');
   if (!root) {
@@ -141,7 +128,7 @@ async function appendRevision(
     };
   }
 
-  // Compare-and-set, then settings within the ceiling fixed at creation.
+  // Compare-and-set.
   const current = root.currentConfigurationRevision;
   if (current !== expectedRevision) {
     return { kind: 'stale-revision', currentRevision: current };
@@ -151,7 +138,6 @@ async function appendRevision(
     .select({
       profileId: storyConfiguration.profileId,
       profileRevisionId: storyConfiguration.profileRevisionId,
-      creativeSettings: storyConfiguration.creativeSettings,
     })
     .from(storyConfiguration)
     .where(
@@ -162,11 +148,6 @@ async function appendRevision(
     );
   if (!config) {
     throw new Error('story has no current configuration');
-  }
-  const stored = storedCreativeSettingsSchema.parse(config.creativeSettings);
-  const checked = validateSettings(creativeSettings, stored.inventionCeiling);
-  if (checked.kind !== 'ok') {
-    return checked;
   }
 
   // Profile: keep the current pin unless a different one is named.
@@ -213,10 +194,6 @@ async function appendRevision(
     profileRevisionId: pin.revisionId,
     direction,
     references: resolved,
-    creativeSettings: {
-      ...creativeSettings,
-      inventionCeiling: stored.inventionCeiling,
-    },
   });
   await tx
     .update(story)

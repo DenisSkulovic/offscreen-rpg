@@ -1,24 +1,8 @@
-import { createHash } from 'node:crypto';
 import { canonicalDigest, canonicalJson } from '../canonical.js';
 import { PROFILE_ROOT_NAMESPACE, uuidV5 } from '../profiles/schemas.js';
-import { canonicalCreativeDefaults } from '../settings/writer-facing.js';
 import type { BuiltinManifest } from './manifest.js';
 
 const BUILTIN_RELEASE_DIGEST_FORMAT = 'offscreen-builtin-profile-v1' as const;
-
-function creativeDefaultsSha256OrNull(
-  manifest: BuiltinManifest,
-): string | null {
-  const canonical = canonicalCreativeDefaults(
-    manifest.creativeDefaults ?? null,
-  );
-  if (canonical === null) {
-    return null;
-  }
-  return createHash('sha256')
-    .update(canonicalJson(canonical), 'utf8')
-    .digest('hex');
-}
 
 function sortedSkillPairs(
   manifest: BuiltinManifest,
@@ -51,7 +35,7 @@ export function builtinReleaseDigest(manifest: BuiltinManifest): string {
     null,
     manifest.profileByteLength,
     manifest.profileBodySha256,
-    creativeDefaultsSha256OrNull(manifest),
+    null,
     sortedSkillPairs(manifest),
   ]);
 }
