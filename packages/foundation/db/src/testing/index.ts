@@ -5,4 +5,4 @@ export {
   type ScriptedDatabase,
   type Statement,
 } from './scripted-database';
-export { storedRow, storedRows, storedTable } from './stored-rows';
+export { storedRow, storedRows } from './stored-rows';
