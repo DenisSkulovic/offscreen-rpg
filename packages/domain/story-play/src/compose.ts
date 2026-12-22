@@ -257,6 +257,7 @@ export function composeAttemptDeps(input: {
       invoker,
       route: reservationRoute(found),
       quote: quoteOf(found),
+      prices: found.unitPrices,
       orientation,
       ...(input.preview && { preview: input.preview }),
     };

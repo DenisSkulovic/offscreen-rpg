@@ -13,7 +13,6 @@ import {
   GENERATION_ID,
   KEY,
   MODEL,
-  must,
   posts,
   reads,
   record,
@@ -87,9 +86,6 @@ const invoke = (
 const kind = (outcome: StepOutcome) => outcome.result.kind;
 const code = (outcome: StepOutcome) =>
   'code' in outcome.result ? outcome.result.code : undefined;
-/** Why the step's evidence did not qualify; undefined when it did or there is none. */
-const reasonOf = ({ evidence }: StepOutcome) =>
-  evidence !== undefined && !evidence.qualified ? evidence.reason : undefined;
 const notAccepted = (outcome: StepOutcome) => {
   assert.ok(
     kind(outcome) !== 'answer' && kind(outcome) !== 'proposals',
@@ -133,7 +129,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 test('MOD-6: the live credential is sent in the Authorization header only', async () => {
   answer(() => completion('hello'));
   await invoke();
-  assert.equal(exchanges.length, 2);
+  assert.equal(exchanges.length, 1);
   for (const exchange of exchanges) {
     assert.equal(exchange.headers.get('authorization'), `Bearer ${KEY}`);
     assert.equal(Buffer.from(exchange.body).toString().includes(KEY), false);
@@ -392,10 +388,10 @@ test('MOD-17: a refused permit is proven unsent; a send that failed is possibly 
 
 // ---- uncertain exposure and metering -------------------------------------------------------------------------------
 
-test('MOD-18 MOD-19: missing usage or a failed send is unknown with absent counts; an explicit zero is known', async () => {
+test('MOD-18 MOD-19: a failed send is unknown; a reply without usage is accepted with absent counts; an explicit zero is known', async () => {
   answer(() => completion('hello', { usage: null }));
   const missing = await invoke();
-  assert.equal(kind(missing), 'unknown');
+  assert.equal(kind(missing), 'answer');
   assert.deepEqual(missing.evidence?.usage, {});
 
   answer(() => new Response('{"error":{"message":"x"}}', { status: 500 }));
@@ -458,109 +454,33 @@ test('MOD-20: a port that never settles or throws does not change the step', asy
   }
 });
 
-test('MOD-21 MOD-26: a known charge is the exact supplier text and counts, read once with GET', async () => {
-  answer(
-    () => completion('hello'),
-    () => record({}, '0.000123000'),
-  );
+test('MOD-21 MOD-26: the evidence is what the reply stated, and no record is read', async () => {
+  answer(() => completion('hello'));
   const outcome = await invoke();
   assert.deepEqual(outcome.evidence, {
-    qualified: true,
-    amount: '0.000123000',
-    tokens: { input: 4, output: 3 },
+    cost: '0.000123',
     effectIds: [GENERATION_ID],
     usage: { input: 4, output: 3 },
     finishReason: 'stop',
   });
   assert.equal(posts().length, 1);
-  assert.equal(reads().length, 1);
-  assert.equal(
-    new URL(must(reads()[0], 'the generation read').url).searchParams.get('id'),
-    GENERATION_ID,
-  );
+  assert.equal(reads().length, 0);
 });
 
-test('MOD-22 MOD-24: a record that does not qualify is unresolved and read once', async () => {
-  const records: [string, Response][] = [
-    ['identity', record({ id: 'gen-other' })],
-    ['model', record({ model: 'other/model' })],
-    ['provider', record({ provider_name: 'Other' })],
-    ['byok', record({ is_byok: true })],
-    ['cancelled', record({ cancelled: true })],
-    ['negative cost', record({}, '-0.1')],
-    ['string cost', record({}, '"0.1"')],
-    ['malformed', new Response('{not json')],
-  ];
-  for (const [name, response] of records) {
-    answer(
-      () => completion('hello'),
-      () => response.clone(),
-    );
-    const outcome = await invoke();
-    assert.equal(outcome.evidence?.qualified, false, name);
-    assert.equal(reads().length, 1, name);
-  }
+test('MOD-21: a refused response states its status', async () => {
+  answer(() => new Response('{"error":{"message":"x"}}', { status: 429 }));
+  const { evidence } = await invoke();
+  assert.deepEqual(evidence, { status: 429, effectIds: [], usage: {} });
 });
 
-test('MOD-22: a second, different effect id leaves the charge unresolved as an identity conflict', async () => {
+test('MOD-21: a second, different effect id is listed and only the first is reported early', async () => {
   answer(() =>
     completion('hello', { headers: { 'x-generation-id': 'gen-header' } }),
   );
   const ids: string[] = [];
   const outcome = await invoke({}, { onEffectId: (id) => void ids.push(id) });
-  assert.equal(reasonOf(outcome), 'identity-conflict');
+  assert.deepEqual(outcome.evidence?.effectIds, ['gen-header', GENERATION_ID]);
   assert.deepEqual(ids, ['gen-header']);
-});
-
-test('MOD-23: a record that contradicts the stream is unresolved', async () => {
-  for (const response of [
-    record({ native_tokens_prompt: 5 }),
-    record({}, '0.000124'),
-  ]) {
-    answer(
-      () => completion('hello'),
-      () => response.clone(),
-    );
-    assert.equal(reasonOf(await invoke()), 'contradictory');
-  }
-});
-
-test('MOD-24: a transient miss is read again; a refused credential is not', async () => {
-  let n = 0;
-  answer(
-    () => completion('hello'),
-    () => ((n += 1), n === 1 ? new Response('', { status: 404 }) : record()),
-  );
-  assert.equal((await invoke()).evidence?.qualified, true);
-  assert.equal(reads().length, 2);
-
-  answer(
-    () => completion('hello'),
-    () => new Response('', { status: 401 }),
-  );
-  assert.equal((await invoke()).evidence?.qualified, false);
-  assert.equal(reads().length, 1);
-});
-
-test('MOD-26 MOD-31: without a supplier cost the charge stays unresolved, by the deadline, never the stream cost', async () => {
-  answer(
-    () => completion('hello'),
-    () => record({}, null),
-  );
-  const started = Date.now();
-  const outcome = await invoke({}, { deadlineAt: Date.now() + 1_000 });
-  assert.equal(outcome.evidence?.qualified, false);
-  assert.ok(Date.now() - started < 2_000);
-  assert.ok(reads().length >= 2);
-});
-
-test('MOD-31: a record larger than the record bound is not read', async () => {
-  answer(
-    () => completion('hello'),
-    () => record({ padding: 'x'.repeat(70 * 1024) }),
-  );
-  assert.equal((await invoke()).evidence?.qualified, false);
-  assert.equal(reads().length, 1);
 });
 
 test('MOD-27: an outcome is plain data without the credential', async () => {

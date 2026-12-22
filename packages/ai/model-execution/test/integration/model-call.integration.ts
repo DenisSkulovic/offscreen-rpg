@@ -11,9 +11,8 @@ import {
   financeTransaction,
   settleAttempt,
 } from '@offscreen/usage/composition';
-import { resolveAttempt } from '@offscreen/usage/testing';
 import { runModelCall } from '../../src/call.js';
-import { everyCallAccepted, resolveOpenCalls } from '../../src/recovery.js';
+import { everyCallAccepted, settleOpenCalls } from '../../src/recovery.js';
 import { ModelCallUnacknowledged } from '../../src/types.js';
 import {
   attemptsOf,
@@ -45,6 +44,14 @@ async function setup(steps: readonly Step[] = [ANSWER, ANSWER]) {
     provider: await scripted(steps),
   };
 }
+
+const costOf = async (operationId: string) => {
+  const [row] = await fx.sql(
+    'select cost_basis as basis, cost_microusd::text as cost from usage_attempt where operation_id = $1',
+    [operationId],
+  );
+  return { basis: row?.basis, cost: row?.cost };
+};
 
 describe('the call and its record', () => {
   it('MEX-1 MEX-5 MEX-8 MEX-13 MEX-16 a call is reserved, authorized, sent once and settled; its replay never sends or charges again (MEX-17)', async () => {
@@ -259,32 +266,6 @@ describe('release that Usage does not acknowledge, and the settled result', () =
     assert.ok(row);
     assert.equal(row.state, 'held');
     assert.equal(row.result_text_id, null);
-  });
-
-  it('MEX-14 a later charged report for the attempt does not clear an effect conflict', async () => {
-    const { f, scope, provider } = await setup([{ kind: 'conflicting_ids' }]);
-    const input = callInput(f, scope);
-    assert.deepEqual(await runModelCall(deps(fx, provider.invoker), input), {
-      kind: 'held',
-    });
-    const [attempt] = await fx.sql(
-      'select id from usage_attempt where operation_id = $1',
-      [f.operationId],
-    );
-    await financeTransaction(fx.runtime, (tx, fin) =>
-      settleAttempt(tx, fin, {
-        attemptId: String(attempt?.id),
-        outcome: {
-          kind: 'charged',
-          costUsd: '0.000123',
-          effectId: provider.effectIds()[0] ?? '',
-        },
-      }),
-    );
-    assert.deepEqual(await runModelCall(deps(fx, provider.invoker), input), {
-      kind: 'held',
-    });
-    assert.equal(provider.sends(), 1);
   });
 });
 
@@ -557,44 +538,37 @@ describe('provider identity and settlement', () => {
     );
   });
 
-  it('MEX-14 MEX-27 two different effect ids leave the charge unresolved and the call held, also on replay', async () => {
+  it('MEX-14 MEX-27 two different effect ids settle the reservation as an estimate and the reply is used', async () => {
     const { f, scope, provider } = await setup([{ kind: 'conflicting_ids' }]);
     const input = callInput(f, scope);
-    assert.deepEqual(await runModelCall(deps(fx, provider.invoker), input), {
-      kind: 'held',
-    });
-    assert.deepEqual(await runModelCall(deps(fx, provider.invoker), input), {
-      kind: 'held',
-    });
+    const first = await runModelCall(deps(fx, provider.invoker), input);
+    assert.equal(first.kind, 'accepted');
+    assert.deepEqual(
+      await runModelCall(deps(fx, provider.invoker), input),
+      first,
+    );
     assert.equal(provider.sends(), 1);
-    assert.notEqual((await attemptsOf(fx, f.operationId))[0]?.state, 'settled');
-    assert.equal((await rowOf(fx, f.operationId))?.state, 'held');
+    assert.deepEqual(await costOf(f.operationId), {
+      basis: 'estimated',
+      cost: '1000',
+    });
   });
 
-  it('MEX-27 an unknown outcome keeps the call held and is never resent', async () => {
-    const { f, scope, provider } = await setup([
-      { kind: 'unknown_outcome' },
-      ANSWER,
-    ]);
+  it('MEX-13 MEX-27 a complete reply that states nothing is used, settled at the reservation, and no record is read', async () => {
+    const { f, scope, provider } = await setup([{ kind: 'unknown_outcome' }]);
     const input = callInput(f, scope);
-    assert.deepEqual(await runModelCall(deps(fx, provider.invoker), input), {
-      kind: 'held',
-    });
-    assert.deepEqual(await runModelCall(deps(fx, provider.invoker), input), {
-      kind: 'held',
-    });
-    assert.equal(provider.sends(), 1);
-    assert.equal((await attemptsOf(fx, f.operationId))[0]?.state, 'authorized');
-    assert.equal(
-      (
-        await fx.sql(
-          `select 1 from usage_flag f join usage_attempt a on a.id = f.attempt_id
-            where a.operation_id = $1 and f.kind = 'unknown_outcome' and f.resolved_at is null`,
-          [f.operationId],
-        )
-      ).length,
-      1,
+    const first = await runModelCall(deps(fx, provider.invoker), input);
+    assert.equal(first.kind, 'accepted');
+    assert.deepEqual(
+      await runModelCall(deps(fx, provider.invoker), input),
+      first,
     );
+    assert.equal(provider.sends(), 1);
+    assert.equal(provider.reads(), 0);
+    assert.deepEqual(await costOf(f.operationId), {
+      basis: 'estimated',
+      cost: '1000',
+    });
   });
 
   it('MEX-10 MEX-12 an early-reported id makes a notSent release refuse: the call is held, not released', async () => {
@@ -721,29 +695,27 @@ describe('provider identity and settlement', () => {
 });
 
 describe('recovery', () => {
-  it('MEX-18 MEX-19 open calls are resolved from Usage and nothing is sent', async () => {
-    const { f, scope, provider } = await setup([{ kind: 'unknown_outcome' }]);
-    const input = callInput(f, scope);
-    await runModelCall(deps(fx, provider.invoker), input);
+  it('MEX-18 MEX-19 a call whose process died mid-call is freed by the next recovery pass', async () => {
+    const { f, scope, provider } = await setup();
+    const died = wrapped(provider.invoker, {
+      invoke: (_request, ctx) => {
+        ctx.consume(new Uint8Array());
+        return Promise.reject(new Error('the process died'));
+      },
+    });
+    await assert.rejects(
+      runModelCall(deps(fx, died), callInput(f, scope)),
+      /the process died/,
+    );
+    assert.equal((await rowOf(fx, f.operationId))?.state, 'authorized');
     const open = { operationId: f.operationId, execution: f.execution, scope };
-    assert.equal(await resolveOpenCalls(fx.runtime, open), false);
-    const [attempt] = await fx.sql(
-      'select id from usage_attempt where operation_id = $1',
-      [f.operationId],
-    );
-    const resolved = await financeTransaction(fx.owner, (tx, fin) =>
-      resolveAttempt(tx, fin, {
-        attemptId: String(attempt?.id),
-        outcome: { kind: 'charged', costUsd: '0.000123', effectId: 'late-1' },
-        operatorId: 'test',
-        reason: 'late evidence',
-      }),
-    );
-    assert.equal(resolved.status, 'committed');
-    assert.equal(await resolveOpenCalls(fx.runtime, open), true);
+    assert.equal(await settleOpenCalls(fx.runtime, open), true);
     assert.equal((await rowOf(fx, f.operationId))?.state, 'settled');
+    assert.deepEqual(await costOf(f.operationId), {
+      basis: 'estimated',
+      cost: '1000',
+    });
     assert.equal(await everyCallAccepted(fx.runtime, f.operationId), false);
-    assert.equal(provider.sends(), 1);
   });
 
   it('MEX-19 every call accepted is true once the calls hold their results', async () => {
@@ -757,7 +729,7 @@ describe('recovery', () => {
     await runModelCall(deps(fx, provider.invoker), callInput(f, scope));
     let locked = false;
     await assert.rejects(
-      resolveOpenCalls(fx.runtime, {
+      settleOpenCalls(fx.runtime, {
         operationId: f.operationId,
         execution: f.execution,
         scope: {

@@ -108,19 +108,12 @@ export function recordDispatch(span: Span) {
 const known = <T>(name: string, value: T | undefined) =>
   value === undefined ? {} : { [name]: value };
 
-/** The stream's counts, else the qualified record's; a count neither reports is left out. */
+/** The reply's counts; a count it does not report is left out. */
 function tokensOf(evidence: StepOutcome['evidence']): Attributes {
-  if (evidence === undefined) {
-    return {};
-  }
-  const { usage } = evidence;
-  const { input, output } = {
-    ...(evidence.qualified ? evidence.tokens : {}),
-    ...usage,
-  };
+  const usage = evidence?.usage ?? {};
   return {
-    ...known('gen_ai.usage.input_tokens', input),
-    ...known('gen_ai.usage.output_tokens', output),
+    ...known('gen_ai.usage.input_tokens', usage.input),
+    ...known('gen_ai.usage.output_tokens', usage.output),
     ...known('gen_ai.usage.cache_read.input_tokens', usage.cachedInput),
     ...known('gen_ai.usage.reasoning.output_tokens', usage.reasoning),
   };
@@ -155,19 +148,17 @@ export function recordUnsent(span: Span, outcome: StepOutcome) {
 /** The charge is reported only once Usage holds it: an unresolved one has no cost. */
 export function recordSettlement(
   span: Span,
-  outcome: StepOutcome,
+  costUsd: string,
   result: ModelCallResult,
 ) {
   if (result.kind === 'held') {
     return;
   }
   span.setAttribute('offscreen.model_call.settlement', 'settled');
-  if (outcome.evidence?.qualified === true) {
-    span.setAttributes({
-      'offscreen.usage.cost_known': true,
-      'offscreen.usage.cost_usd': Number(outcome.evidence.amount),
-    });
-  }
+  span.setAttributes({
+    'offscreen.usage.cost_known': true,
+    'offscreen.usage.cost_usd': Number(costUsd),
+  });
 }
 
 /** A call resolved after its run ended, with what Usage then holds (MEX-54). */

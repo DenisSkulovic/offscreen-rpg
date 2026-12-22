@@ -202,30 +202,31 @@ export const ANSWER_RESULT = {
   responseMessages: [],
 };
 
-export const qualified = (
+export const reported = (
   effectIds: readonly string[] = ['gen-1'],
 ): StepEvidence => ({
-  qualified: true,
-  amount: '0.000123',
-  tokens: { input: 4, output: 3 },
+  cost: '0.000123',
   effectIds,
   usage: { input: 4, output: 3 },
 });
 
-export const unqualified = (
-  effectIds: readonly string[] = [],
-): StepEvidence => ({
-  qualified: false,
-  reason: 'missing',
+/** A reply that stated neither a cost nor token counts. */
+export const unstated = (effectIds: readonly string[] = []): StepEvidence => ({
   effectIds,
   usage: {},
 });
+
+export const PRICES = {
+  inputMicrousdPerMillionTokens: '150000',
+  cachedInputMicrousdPerMillionTokens: '75000',
+  outputMicrousdPerMillionTokens: '600000',
+};
 
 export function sentOutcome(over: Partial<StepOutcome> = {}): StepOutcome {
   return {
     result: ANSWER_RESULT,
     possiblySent: true,
-    evidence: qualified(),
+    evidence: reported(),
     cleanup: 'confirmed',
     ...over,
   };
@@ -392,6 +393,7 @@ export function inputOf(
       abortSignal: new AbortController().signal,
     },
     quote: () => 1_000n,
+    prices: PRICES,
     ...over,
   };
 }
@@ -411,6 +413,7 @@ export const clear: composition.AttemptClearance = {
   status: 'clear',
   attemptId: ATTEMPT,
   state: 'settled',
+  amountMicrousd: 1_000n,
   settlement: { costMicrousd: 123n, effectId: 'gen-1' },
 };
 
@@ -430,6 +433,7 @@ export const clearanceOf = (
   status,
   attemptId: ATTEMPT,
   state: 'authorized',
+  amountMicrousd: 1_000n,
   settlement: null,
 });
 

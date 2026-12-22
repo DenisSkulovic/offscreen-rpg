@@ -34,38 +34,37 @@ Turn one admitted generation step into either a validated result or a truthful a
 - **MOD-15** The only provider continuation state a result may carry is the empty OpenRouter `reasoning_details` marker on a tool-call part, corroborated by the native content for the same call id. Any other provider options or metadata, nonempty reasoning details, or reasoning or file parts in the response messages fail the step.
 - **MOD-16** When the caller's signal aborts, the step ends as cancelled. When the request's deadline passes, it ends as failed. A deadline already passed when `invoke` is called refuses the step before the permit is asked. A result that completes after the abort or the deadline is never accepted.
 - **MOD-17** The outcome states whether the request was proven unsent: the permit port was never asked, or refused. Every other outcome is possibly sent.
-- **MOD-18** A possibly sent step whose provider token usage is missing or malformed, whose stream cleanup is unconfirmed, or whose native call threw, hung or returned a malformed result is unknown, whatever else happened: never an answer, proposals, a failure or a cancellation.
+- **MOD-18** A possibly sent step whose stream cleanup is unconfirmed, or whose native call threw, hung or returned a malformed result is unknown, whatever else happened: never an answer, proposals, a failure or a cancellation. A complete, valid reply is accepted whatever it states of its token counts and cost.
 - **MOD-19** The outcome reports the provider's input and output token counts only as the provider reported them. A count the provider did not report is absent, never zero, and none is estimated.
 - **MOD-20** The step reports the provider effect id to the caller's effect-id port once, as soon as it is seen: the first configured response header that carries one, or else the first response id in the stream. The outcome's evidence lists the same id, and a second, different id if the stream names one. A failing or slow port never delays or changes the step.
 
 **Quote and routing.** Constrained by [the amount held for a send is derived from the exact final request, the approved immutable price and conservative maxima, rounded up](../../../docs/system/financial-integrity.md#required-behavior). The caller chooses the route, its prices and its bounds; Models only computes from them.
 
-- **MOD-39** `quoteMicrousd(prices, bounds)` returns, for a prepared wire, the micro-USD to reserve: the input bound (the caller's input-token ceiling, or the wire's byte length when there is none, since a token is never shorter than a byte) at the input price plus the output-token bound at the output price, each rounded up to a whole micro-USD. Prices are whole micro-USD per million tokens, written as decimal strings.
+- **MOD-39** `quoteMicrousd(prices, bounds)` returns, for a prepared wire, the micro-USD to reserve: the input bound (the smaller of the caller's input-token ceiling and the wire's byte length, since a token is never shorter than a byte; the byte length when there is no ceiling) at the input price plus the output-token bound at the output price, each rounded up to a whole micro-USD. Prices are whole micro-USD per million tokens, written as decimal strings.
 - **MOD-40** `openRouterRouting(providerId, maxPrice?)` returns OpenRouter's provider routing for one provider: only that provider, no fallbacks, required parameters, no data collection, zero data retention, and, when maximum prices are given (in the same form as MOD-39), those prices converted to USD per million tokens, with a per-request price of zero.
+- **MOD-42** `chargeOf(prices, reservedMicrousd, supplier)` states at once, from what a possibly sent step already has, its cost in exact decimal USD and the cost's basis; it reads nothing from the provider. A response status of 400, 401, 402, 403, 404, 413, 422 or 429 costs zero, `estimated` when an effect id was seen and `reported` otherwise. Else the supplier's stated cost is taken as `reported` when it is a USD decimal (no more than 64 characters), at most the reservation, and positive, or zero where the prices are zero. Else, with both token counts, the cost is `estimated` as the tokens at the prices, cached input at its own price (the input price when none is given), never more cached than input and never more than the reservation. Else it is the whole reservation, `estimated`. The rated cost is returned beside a reported one when the token counts allow.
 
 **Supplier evidence.** Constrained by [a known charge is recorded once, at the exact supplier amount, matched by the supplier's durable identity](../../../docs/system/financial-integrity.md#required-behavior).
 
-- **MOD-21** After a possibly sent step with an effect id, the outcome's `evidence` carries the supplier's charge for that effect, read from the provider's generation record: the exact cost text the supplier wrote, and its input and output token counts. The read is a `GET`, never a generation request.
-- **MOD-22** The charge is known only when the record's id, model and provider match the step, the record is not bring-your-own-key and not cancelled, its finish reason is terminal, its cost is a nonnegative decimal number and its token counts are present. Otherwise the charge is unresolved with its reason, and a record for another identity is never known. If the stream names a second, different effect id, the charge is unresolved as an identity conflict.
-- **MOD-23** If the stream's reported token counts or cost disagree with the record, the charge is unresolved as contradictory.
-- **MOD-24** A transient read failure (network, timeout, HTTP 404, 408, 429 or 5xx, an incomplete record) is read again within the bound. An identity mismatch, a refused credential (401, 403), a malformed record and a caller abort are not.
-- **MOD-25** The charge is read through the step's transport, so a scripted step gets its charge from its script and never from the provider.
+- **MOD-21** After a possibly sent step, the outcome's `evidence` carries what the reply itself stated: the effect ids seen, the token counts, the finish reason, the supplier's cost text, and the HTTP status of a refused or failed response. A step reads nothing from the provider's record of it, so no step waits for the provider's price.
+- **MOD-22** A lookup of the provider's generation record takes it only when the record's id, model and provider match, it is not bring-your-own-key and not cancelled, its finish reason is terminal, its cost is a nonnegative decimal number and its token counts are present. Otherwise it is unresolved with its reason, and a record for another identity is never taken.
+- **MOD-24** In a record lookup, a transient read failure (network, timeout, HTTP 404, 408, 429 or 5xx, an incomplete record) is read again within the bound. An identity mismatch, a refused credential (401, 403), a malformed record and a caller abort are not.
 
 **Prepared native step.** Selected by the [generation-step design](https://github.com/DenisSkulovic/offscreen-rpg/blob/ec3f474089452d50f87eb65d5253837ffdcf5c98/work/archive/2026-12/story-play/2026-12-19--story-play-generation-step/PROPOSAL.md) for the Story Play renewal; Story Play composes the step's lifecycle around it ([SP-58, SP-65 to SP-69](../../domain/story-play/REQUIREMENTS.md#the-storytellers-step)).
 
 - **MOD-35** A prepared native step keeps the admitted request options, supports the answer, object and tool-call terminals, validates its result, and enforces the one-send, cutoff and cleanup bounds of MOD-11, MOD-16 and MOD-30, with no financial port.
-- **MOD-36** Supplier evidence is qualified independently of whether the output is valid, and qualifying it never creates financial authority.
+- **MOD-36** The supplier's facts are given whether or not the output is valid, and they never create financial authority.
 - **MOD-37** An answer or proposals observation carries the step's input and output token counts, as the provider reported them and only those it reported, so the agent turn can sum them (for AGT-36).
 - **MOD-41** Supplier evidence also carries, only where the provider reported them, the step's finish reason and its cached input and reasoning output token counts.
 
 **Public surface.** The declared exports of `package.json`; a runtime name not listed here is not exported.
 
-- **MOD-33** `@offscreen/models/execution` exports at runtime exactly `TransportRefused`, `createLiveExchangeReceipt`, `createPreviewHandoff`, `createStepInvoker`, `createTransport`, `lookupOpenRouterGeneration`, `runtimeObservationAuthentic`, `stepOperation` and `usdDecimalLexemesEqual`.
+- **MOD-33** `@offscreen/models/execution` exports at runtime exactly `TransportRefused`, `chargeOf`, `createLiveExchangeReceipt`, `createPreviewHandoff`, `createStepInvoker`, `createTransport`, `lookupOpenRouterGeneration`, `runtimeObservationAuthentic`, `stepOperation` and `usdDecimalLexemesEqual`.
 - **MOD-34** `@offscreen/models/package.json` exposes the package manifest.
 
 ## Invariants
 
-- **MOD-26** No amount is derived from a floating-point number: a known charge is the supplier's own text, and the stream's reported cost is used only to detect a contradiction. `(not built)`
+- **MOD-26** No amount is derived from a floating-point number: a reported cost is the supplier's own text. `(not built)`
 - **MOD-27** An outcome is plain data: it holds no provider client, function, stream or credential, so a consumer may store it ([durable execution never holds secrets or clients](../../../docs/system/security-boundaries.md#secrets-and-credentials)).
 - **MOD-28** The package reads no ambient configuration: the model, routing, endpoint and credential come only from the configuration a composition root passes. (inspection)
 
@@ -73,7 +72,7 @@ Turn one admitted generation step into either a validated result or a truthful a
 
 - **MOD-29** **Limit:** a step's stream is stopped, its source cancelled once and its result never accepted when it exceeds any of its caps: events, text UTF-16 code units, metadata bytes (non-text parts and response headers as UTF-8 JSON) or raw body bytes.
 - **MOD-30** **Limit:** once a step is stopped, `invoke` returns within the cleanup bound, whether or not the stream's source acknowledges its cancellation or the native call honours the abort. An unacknowledged cancellation leaves cleanup unconfirmed.
-- **MOD-31** **Limit:** the supplier read ends by the lookup bound or the step's deadline, whichever comes first, each request ends by the per-request bound, and a record larger than the record bound is not read.
+- **MOD-31** **Limit:** a record lookup ends by the lookup bound or the caller's deadline, whichever comes first, each request ends by the per-request bound, and a record larger than the record bound is not read.
 - **Policy:** the request, response and stream caps are chosen by the composition root ([Worker](../../../apps/worker/src/roles/story-play.ts)); the cleanup bound, the lookup bounds and the record bound are constants in [`src/execution/`](src/execution/).
 
 ## Best effort

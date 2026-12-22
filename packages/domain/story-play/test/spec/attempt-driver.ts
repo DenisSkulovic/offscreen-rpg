@@ -194,6 +194,10 @@ export function createDriver(env: DriverEnvironment) {
     invoker,
     route: reservationRoute(env.workerRoutes[mode]),
     quote: () => 100_000n,
+    prices: {
+      inputMicrousdPerMillionTokens: '150000',
+      outputMicrousdPerMillionTokens: '600000',
+    },
     orientation: orientationOf(env.config),
     preview: env.preview,
   });

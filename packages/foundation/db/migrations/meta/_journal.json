@@ -267,6 +267,13 @@
       "when": 1797940787279,
       "tag": "0037_storyteller_prompt",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797955713368,
+      "tag": "0038_cost_basis",
+      "breakpoints": true
     }
   ]
 }

@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
 import type { ChargeEvidence } from '@offscreen/images';
-import type { StepOutcome } from '@offscreen/models/execution';
+import { type StepOutcome } from '@offscreen/models/execution';
 import {
   attemptClearance,
   financeTransaction,
@@ -19,46 +19,27 @@ import { committed, setState } from './store.js';
 import { noteUnresolved } from './telemetry.js';
 import type { Call, ModelCallResult } from './types.js';
 
-/** What the supplier's evidence reports to Usage; it never invents a charge (MEX-13). */
-function outcomesOf(outcome: StepOutcome): Outcome[] {
-  const { evidence } = outcome;
-  const ids = evidence?.effectIds ?? [];
-  const [only] = ids;
-  if (evidence?.qualified === true && ids.length === 1 && only !== undefined) {
-    return [
-      {
-        kind: 'charged',
-        costUsd: evidence.amount,
-        effectId: only,
-        measurements: {
-          input_tokens: evidence.tokens.input,
-          output_tokens: evidence.tokens.output,
-        },
-      },
-    ];
-  }
-  return ids.length === 0
-    ? [{ kind: 'unknown' }]
-    : ids.map((effectId) => ({ kind: 'unknown', effectId }));
-}
+/** Micro-USD as exact decimal USD. */
+const usdOf = (micro: bigint) => {
+  const digits = micro.toString().padStart(7, '0');
+  return `${digits.slice(0, -6)}.${digits.slice(-6)}000000`;
+};
 
-/** Reports every outcome the evidence supports to Usage; false when Usage refuses one. */
-async function report(
-  tx: Tx,
+/** MEX-18: an attempt whose send never reported is settled at what was reserved, as an estimate. */
+export function settleAtReservation(
+  tx: Parameters<typeof settleAttempt>[0],
   fin: FinanceLock,
-  attemptId: string,
-  outcome: StepOutcome,
+  attempt: { readonly attemptId: string; readonly amountMicrousd: bigint },
 ) {
-  for (const reported of outcomesOf(outcome)) {
-    const settled = await settleAttempt(tx, fin, {
-      attemptId,
-      outcome: reported,
-    });
-    if ('reason' in settled) {
-      return false;
-    }
-  }
-  return true;
+  return settleAttempt(tx, fin, {
+    attemptId: attempt.attemptId,
+    outcome: {
+      kind: 'charged',
+      costUsd: usdOf(attempt.amountMicrousd),
+      basis: 'estimated',
+      effectId: null,
+    },
+  });
 }
 
 /**
@@ -101,13 +82,13 @@ export function earlyReports(db: Db, attemptId: string) {
 const acceptable = (outcome: StepOutcome, cancelled: boolean) =>
   (outcome.result.kind === 'answer' || outcome.result.kind === 'proposals') &&
   outcome.cleanup === 'confirmed' &&
-  outcome.evidence?.qualified === true &&
   !cancelled;
 
 /** A settled call whose result is not used ends the step as failed; a cancelled one hands its proposals back. */
 function unusedResult(
   outcome: StepOutcome,
   cancelled: boolean,
+  cutOff: boolean,
 ): ModelCallResult {
   if (cancelled && outcome.result.kind === 'proposals') {
     return {
@@ -118,13 +99,18 @@ function unusedResult(
       ),
     };
   }
-  return { kind: 'failed', reason: cancelled ? 'cancelled' : 'model_failure' };
+  if (cancelled) {
+    return { kind: 'failed', reason: 'cancelled' };
+  }
+  const late =
+    cutOff ||
+    ('code' in outcome.result && outcome.result.code === 'deadline-exhausted');
+  return { kind: 'failed', reason: late ? 'deadline' : 'model_failure' };
 }
 
-/** The supplier's own reason comes first: without it Usage has nothing to clear (MEX-53). */
-function heldFor(outcome: StepOutcome, usage: string): ModelCallResult {
-  const { evidence } = outcome;
-  noteUnresolved(evidence?.qualified === false ? evidence.reason : usage);
+/** Why Usage did not clear the attempt (MEX-53). */
+function heldFor(usage: string): ModelCallResult {
+  noteUnresolved(usage);
   return { kind: 'held' };
 }
 
@@ -134,6 +120,7 @@ function resultAfter(
   sent: {
     readonly outcome: StepOutcome;
     readonly cancelled: boolean;
+    readonly cutOff: boolean;
     readonly callId: string;
     readonly resultText: string;
   },
@@ -144,24 +131,49 @@ function resultAfter(
     done === 'usage-flagged' ||
     done === 'usage-pending'
   ) {
-    return heldFor(outcome, done);
+    return heldFor(done);
   }
   if (done === 'changed') {
     return 'changed';
   }
   if (done === 'settled' || done === 'stopped') {
-    return unusedResult(outcome, cancelled || done === 'stopped');
+    return unusedResult(outcome, cancelled || done === 'stopped', sent.cutOff);
   }
   return { kind: 'accepted', callId, digest: done, resultText };
+}
+
+/** MEX-16: holds the call unless Usage reports its exact attempt clear, and says why. */
+async function holdUnlessClear(
+  tx: Tx,
+  fin: FinanceLock,
+  { input, row }: Call,
+  evidence: object,
+) {
+  const clearance = await attemptClearance(tx, fin, {
+    operationId: input.operationId,
+    attemptKey: row.reservationKey,
+    binding: input.execution,
+  });
+  if (clearance.status === 'clear') {
+    return undefined;
+  }
+  await setState(tx, row, 'authorized', { state: 'held', evidence });
+  return clearance.status === 'flagged'
+    ? ('usage-flagged' as const)
+    : ('usage-pending' as const);
 }
 
 /** B: settle the sent call, and accept its result only when Usage reports that exact attempt clear (MEX-16). */
 export async function settle(
   call: Call,
   usageAttemptId: string,
-  outcome: StepOutcome,
-  cancelled: boolean,
+  sent: {
+    readonly outcome: StepOutcome;
+    readonly charge: Outcome;
+    readonly cancelled: boolean;
+  },
 ): Promise<ModelCallResult | 'changed'> {
+  const { outcome, charge, cancelled } = sent;
   const { deps, input, row } = call;
   const resultText = JSON.stringify(outcome.result);
   const prepared = acceptable(outcome, cancelled)
@@ -174,19 +186,16 @@ export async function settle(
       // Read under the lock: an erasure and the consumer's cancellation commit under it too (MEX-15).
       const stopped =
         (await scopeErased(tx, input.scope.id)) || !(await input.admit(tx));
-      if (!(await report(tx, fin, usageAttemptId, outcome))) {
+      const reported = await settleAttempt(tx, fin, {
+        attemptId: usageAttemptId,
+        outcome: charge,
+      });
+      if ('reason' in reported) {
         return 'usage-refused' as const;
       }
-      const clearance = await attemptClearance(tx, fin, {
-        operationId: input.operationId,
-        attemptKey: row.reservationKey,
-        binding: input.execution,
-      });
-      if (clearance.status !== 'clear') {
-        await setState(tx, row, 'authorized', { state: 'held', evidence });
-        return clearance.status === 'flagged'
-          ? ('usage-flagged' as const)
-          : ('usage-pending' as const);
+      const blocked = await holdUnlessClear(tx, fin, call, evidence);
+      if (blocked !== undefined) {
+        return blocked;
       }
       if (prepared === undefined || stopped) {
         await setState(tx, row, 'authorized', { state: 'settled', evidence });
@@ -210,6 +219,7 @@ export async function settle(
   return resultAfter(done, {
     outcome,
     cancelled,
+    cutOff: deps.clock().getTime() >= Date.parse(row.deadline),
     callId: row.id,
     resultText,
   });

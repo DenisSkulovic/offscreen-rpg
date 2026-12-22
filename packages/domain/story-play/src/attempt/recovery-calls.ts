@@ -1,5 +1,5 @@
 import { and, eq, notExists } from 'drizzle-orm';
-import { resolveOpenCalls } from '@offscreen/model-execution';
+import { settleOpenCalls } from '@offscreen/model-execution';
 import { lockStoryRoot } from '@offscreen/stories';
 import type { StoryPlayConfig } from '../commands/shared.js';
 import { storyToolCall, storyWorkspaceRevision } from '../db/tables/records.js';
@@ -7,7 +7,7 @@ import type { HoldReason } from './turn-result.js';
 
 /**
  * SP-112, SP-115: which outcome of an attempt is still unknown, if any: every model call of an attempt whose execution ended is settled or
- * released (`resolveOpenCalls` of model execution, which sends nothing) and every tool effect must
+ * released (`settleOpenCalls` of model execution, which sends nothing) and every tool effect must
  * be known. One still unknown keeps the attempt held. An `unknown` tool effect is resolved first: a
  * write commits its revisions in the same transaction as its call row, so a row no revision
  * references did not apply, and it is removed for the replay to apply once (SP-112).
@@ -26,7 +26,7 @@ export async function unknownOutcomeOf(
   if (await hasUnknownToolEffect(db, attempt.attemptId)) {
     return 'unknown_tool_effect';
   }
-  const resolved = await resolveOpenCalls(db, {
+  const resolved = await settleOpenCalls(db, {
     operationId: attempt.operationId,
     execution: attempt.executionRef,
     traceAttributes: {
