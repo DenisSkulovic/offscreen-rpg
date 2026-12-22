@@ -1,6 +1,5 @@
-// The local operator's Usage actions: scripted limits, live accounts and their allowance, and the
-// resolution of a held live attempt. Used by the `pnpm dev:play` provisioning and recovery
-// scripts, which log in as the migrator (the only login besides local Admin that may set
+// The local operator's Usage actions: scripted limits, live accounts and their allowance. Used by
+// the `pnpm dev:play` provisioning scripts, which log in as the migrator (the only login besides local Admin that may set
 // limits), and by the end-to-end stack. Each action takes the built
 // `@offscreen/usage/administration` module and a database, and writes in one Usage finance
 // transaction. Only an amount the operator names replaces a limit.
@@ -196,81 +195,5 @@ export async function provisionLive(usage, db, userId, amountMicrousd) {
       limitsSet += 1;
     }
     return { accountId, created: before.status !== 'account', limitsSet };
-  });
-}
-
-/** The one live OpenRouter attempt with this generation id as effect id, if it is held (authorized, unsettled). */
-export async function findHeldAttempt(usage, db, effectId) {
-  const { rows } = await db.$client.query(
-    `select id::text as "attemptId", operation_id::text as "operationId"
-     from usage_attempt where effect_id = $1`,
-    [effectId],
-  );
-  if (rows.length !== 1) {
-    throw new Error(
-      rows.length === 0
-        ? `no usage attempt has effect id ${effectId}`
-        : `several usage attempts have effect id ${effectId}; resolve them by hand`,
-    );
-  }
-  const operation = await usage.readOperation(db, {
-    operationId: rows[0].operationId,
-  });
-  const attempt = operation?.attempts.find(
-    (a) => a.attemptId === rows[0].attemptId,
-  );
-  if (attempt === undefined)
-    throw new Error('the usage attempt could not be read');
-  if (operation.mode !== 'live') throw new Error('that is not a live attempt');
-  if (attempt.provider !== 'openrouter') {
-    throw new Error(
-      `the attempt was billed by ${attempt.provider}, not openrouter`,
-    );
-  }
-  if (attempt.host === null) {
-    throw new Error(
-      'the attempt has no recorded execution host; the supplier record cannot be verified',
-    );
-  }
-  if (attempt.state !== 'authorized') {
-    throw new Error(`the attempt is ${attempt.state}, not held`);
-  }
-  return { operation, attempt };
-}
-
-/**
- * Settles a held attempt as charged with the supplier's authenticated record (USG-31): its
- * exact cost, its generation id and its token counts.
- */
-export async function resolveHeldAttempt(
-  usage,
-  db,
-  { attempt, receipt, operatorId },
-) {
-  if (receipt.generationId !== attempt.effectId) {
-    throw new Error('the supplier record does not match the attempt effect id');
-  }
-  const measurements = Object.fromEntries(
-    [
-      ['input_tokens', receipt.tokens.prompt],
-      ['output_tokens', receipt.tokens.completion],
-    ].filter(([, value]) => value !== undefined),
-  );
-  return inTransaction(usage, db, async (tx, fin) => {
-    const result = await usage.resolveAttempt(tx, fin, {
-      attemptId: attempt.attemptId,
-      outcome: {
-        kind: 'charged',
-        costUsd: receipt.totalCostLexeme,
-        effectId: receipt.generationId,
-        measurements,
-      },
-      operatorId,
-      reason:
-        'held live OpenRouter generation settled from the authenticated supplier record',
-    });
-    if (result.status === 'denied')
-      throw new Error(`Usage resolveAttempt: ${result.reason}`);
-    return result;
   });
 }

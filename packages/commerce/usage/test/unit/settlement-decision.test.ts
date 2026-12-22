@@ -191,12 +191,6 @@ test('USG-27 USG-74 a reported result for an estimated attempt is its correction
     ...corrected,
     outcome: unnamed,
   });
-  // Another attempt holds the identity: the cost is taken, the identity is not (USG-26).
-  assert.deepEqual(decide(settled('estimated', null), outcome, true), {
-    ...corrected,
-    outcome: unnamed,
-    effectId: null,
-  });
   const free = decide(settled('estimated', 'gen-1'), {
     kind: 'not_charged',
     effectId: 'gen-1',
@@ -205,7 +199,21 @@ test('USG-27 USG-74 a reported result for an estimated attempt is its correction
   assert.equal(free.deltaMicrousd, -200n);
 });
 
-test('USG-27 a reported result of another effect than the estimate’s is only recorded', () => {
+test('USG-27 USG-26 a reported result whose identity was left out repeats without effect', () => {
+  const held = settled('reported', null);
+  assert.deepEqual(decide(held, charged(), true), unchanged);
+  assert.deepEqual(decide(held, charged({ costUsd: '0.0009' }), true), {
+    ...unchanged,
+    recordReport: true,
+    amountConflict: true,
+  });
+});
+
+test('USG-27 a reported result of another effect than the estimate’s, or of one another attempt holds, is only recorded', () => {
+  assert.deepEqual(
+    decide(settled('estimated', null), charged({ costUsd: '0.0009' }), true),
+    { ...unchanged, recordReport: true },
+  );
   assert.deepEqual(
     decide(settled('estimated', 'gen-0'), charged({ costUsd: '0.0009' })),
     { ...unchanged, recordReport: true },

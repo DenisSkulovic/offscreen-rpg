@@ -89,7 +89,9 @@ async function correct(
     case 'existing':
       return 'unchanged';
     case 'denied':
-      throw new Error(answer.reason);
+      // Such as a cost larger than Usage holds: read again later, and never after a day (USG-75).
+      warn(due, 'the cost was refused');
+      return postpone(pass, due, false);
   }
 }
 
