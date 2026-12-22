@@ -34,17 +34,35 @@ const prose = (n, seed = 1) => {
 
 const has = (statement, fragment) => statement.text.includes(fragment);
 
-/** A scripted server for putTexts: the scope's erased flag and the live bases it reports. */
-function putServer({ erased = false, bases = [] } = {}) {
-  return scriptedDatabase((statement) => {
-    if (has(statement, 'select erased_at is not null')) {
-      return [{ erased }];
-    }
-    if (has(statement, 'from stored_text b')) {
-      return bases;
-    }
-    return [];
-  });
+/** The store's own statements for putTexts; `bases` are read only when a text names a base. */
+function putServer({ erased = false, bases, stores = true } = {}) {
+  return scriptedDatabase([
+    { statement: 'insert into text_scope', values: [scopeId] },
+    {
+      statement: 'select erased_at is not null',
+      values: [scopeId],
+      answer: [{ erased }],
+    },
+    ...(bases === undefined
+      ? []
+      : [
+          {
+            statement: 'from stored_text b',
+            values: [scopeId],
+            times: 1,
+            answer: bases,
+          },
+        ]),
+    ...(stores
+      ? [
+          {
+            statement: 'insert into "stored_text"',
+            values: [scopeId],
+            times: 1,
+          },
+        ]
+      : []),
+  ]);
 }
 
 async function put(server, prepared) {
@@ -96,11 +114,8 @@ test('TV-28 prepareText of a small edit keeps the delta alone, and of a large ed
 });
 
 test('TV-29 putTexts with nothing to store creates the scope, inserts no texts and returns no ids', async () => {
-  const server = putServer();
+  const server = putServer({ stores: false });
   assert.deepEqual(await put(server, []), { erased: false, ids: [] });
-  assert.equal(inserts(server).length, 0);
-  assert.ok(server.statements.some((s) => has(s, 'text_scope')));
-  await server.close();
 });
 
 test('TV-29 putTexts stores a text without a base as a full frame in one insert and returns the ids in input order', async () => {
@@ -110,17 +125,10 @@ test('TV-29 putTexts stores a text without a base as a full frame in one insert 
   assert.equal(result.erased, false);
   assert.equal(result.ids.length, 2);
   assert.notEqual(result.ids[0], result.ids[1]);
-  assert.equal(inserts(server).length, 1);
-  // No base was named, so the bases are not looked up.
-  assert.equal(
-    server.statements.filter((s) => has(s, 'from stored_text b')).length,
-    0,
-  );
   const insert = inserts(server)[0];
   assert.ok(insert.values.includes(result.ids[0]));
   assert.ok(insert.values.includes(result.ids[1]));
   assert.ok(insert.values.includes(digestOf('one')));
-  await server.close();
 });
 
 async function deltaPrepared(baseId) {
@@ -141,11 +149,6 @@ test('TV-29 putTexts keeps a prepared delta against a live base of the scope wit
       (v) => Buffer.isBuffer(v) && v.equals(prepared.base.delta.payload),
     ),
   );
-  assert.equal(
-    server.statements.filter((s) => has(s, 'from stored_text b')).length,
-    1,
-  );
-  await server.close();
 });
 
 test('TV-29 putTexts falls back to the full frame when the base is missing, erased or of another digest', async () => {
@@ -166,7 +169,6 @@ test('TV-29 putTexts falls back to the full frame when the base is missing, eras
       ),
       name,
     );
-    await server.close();
   }
 });
 
@@ -182,7 +184,6 @@ test('TV-29 putTexts falls back to the full frame at the depth limit, at the dep
     const server = putServer({ bases: [baseRow(baseId, base, override)] });
     await put(server, [prepared]);
     assert.ok(!inserts(server)[0].values.includes(baseId), name);
-    await server.close();
   }
   // One below each limit still keeps the delta.
   const server = putServer({
@@ -195,7 +196,6 @@ test('TV-29 putTexts falls back to the full frame at the depth limit, at the dep
   });
   await put(server, [prepared]);
   assert.ok(inserts(server)[0].values.includes(baseId));
-  await server.close();
 });
 
 test('TV-29 dependents added earlier in one batch count against the same base', async () => {
@@ -216,7 +216,6 @@ test('TV-29 dependents added earlier in one batch count against the same base', 
   assert.equal(inserts(server)[0].values.filter((v) => v === baseId).length, 1);
   assert.ok(payloads[0].equals(prepared.base.delta.payload));
   assert.ok(!payloads[1].equals(prepared.base.delta.payload));
-  await server.close();
 });
 
 test('TV-29 putTexts encodes the full frame itself when the prepared delta is refused and none was prepared', async () => {
@@ -231,13 +230,13 @@ test('TV-29 putTexts encodes the full frame itself when the prepared delta is re
       (v) => Buffer.isBuffer(v) && v.equals(full.payload),
     ),
   );
-  await server.close();
 });
 
 test('TV-30 TV-34 putTexts into an erased scope stores tombstones with no frame and no base, and reports the scope erased', async () => {
   const baseId = randomUUID();
-  const { base, prepared } = await deltaPrepared(baseId);
-  const server = putServer({ erased: true, bases: [baseRow(baseId, base)] });
+  const { prepared } = await deltaPrepared(baseId);
+  // The bases of an erased scope are not even read: such a statement would be refused.
+  const server = putServer({ erased: true });
   const result = await put(server, [prepared, await prepareText('plain')]);
   assert.equal(result.erased, true);
   assert.equal(result.ids.length, 2);
@@ -245,11 +244,6 @@ test('TV-30 TV-34 putTexts into an erased scope stores tombstones with no frame 
   assert.ok(!insert.values.some(Buffer.isBuffer), 'no frame is stored');
   assert.ok(!insert.values.includes(baseId), 'no base is kept');
   assert.ok(insert.values.includes(prepared.digest));
-  assert.equal(
-    server.statements.filter((s) => has(s, 'from stored_text b')).length,
-    0,
-  );
-  await server.close();
 });
 
 test('TV-30 a tombstone of a text prepared with neither frame keeps the raw encoding', async () => {
@@ -259,7 +253,6 @@ test('TV-30 a tombstone of a text prepared with neither frame keeps the raw enco
   ]);
   assert.equal(result.erased, true);
   assert.ok(inserts(server)[0].values.includes('raw'));
-  await server.close();
 });
 
 // readTexts
@@ -284,8 +277,16 @@ async function chainRows(texts, ids) {
 
 const withTarget = (target, rows) => rows.map((row) => ({ target, ...row }));
 
+/** One statement reads every chain, bounded to 33 rows each. */
 function readServer(rows) {
-  return scriptedDatabase(() => rows);
+  return scriptedDatabase([
+    {
+      statement: 'with recursive',
+      values: [scopeId, 32],
+      times: 1,
+      answer: rows,
+    },
+  ]);
 }
 
 test('TV-31 TV-32 readTexts decodes a chain root first and reads present texts, including the empty text', async () => {
@@ -311,15 +312,11 @@ test('TV-31 TV-32 readTexts decodes a chain root first and reads present texts, 
     { id: ids[2], state: 'present', text: texts[2] },
     { id: empty, state: 'present', text: '' },
   ]);
-  assert.equal(server.statements.length, 1);
-  await server.close();
 });
 
 test('TV-31 readTexts of no ids issues no statement', async () => {
-  const server = readServer([]);
-  assert.deepEqual(await readTexts(server.db, scopeId, []), []);
-  assert.equal(server.statements.length, 0);
-  await server.close();
+  const { db } = scriptedDatabase();
+  assert.deepEqual(await readTexts(db, scopeId, []), []);
 });
 
 test('TV-31 readTexts answers duplicate ids in input order and an unknown id as missing', async () => {
@@ -332,7 +329,6 @@ test('TV-31 readTexts answers duplicate ids in input order and an unknown id as 
     { id, state: 'present', text: 'abc' },
     { id, state: 'present', text: 'abc' },
   ]);
-  await server.close();
 });
 
 test('TV-31 readTexts reads a text whose chain does not end in it as missing', async () => {
@@ -343,7 +339,6 @@ test('TV-31 readTexts reads a text whose chain does not end in it as missing', a
   assert.deepEqual(await readTexts(server.db, scopeId, [id]), [
     { id, state: 'missing' },
   ]);
-  await server.close();
 });
 
 test('TV-31 readTexts reads an erased target as erased without decoding', async () => {
@@ -362,7 +357,6 @@ test('TV-31 readTexts reads an erased target as erased without decoding', async 
   assert.deepEqual(await readTexts(server.db, scopeId, [id]), [
     { id, state: 'erased' },
   ]);
-  await server.close();
 });
 
 test('TV-31 readTexts reads a text with a wrong digest, a broken chain or an erased base as corrupt, for that id only', async () => {
@@ -407,8 +401,6 @@ test('TV-31 readTexts reads a text with a wrong digest, a broken chain or an era
   );
   assert.equal(read[0].text, 'fine');
   assert.equal(read[1].text, undefined);
-  assert.equal(server.statements.length, 1);
-  await server.close();
 });
 
 test('TV-31 TV-42 a chain whose walk stopped at 33 rows and still names a base reads as corrupt', async () => {
@@ -420,7 +412,6 @@ test('TV-31 TV-42 a chain whose walk stopped at 33 rows and still names a base r
   assert.deepEqual(await readTexts(server.db, scopeId, [id]), [
     { id, state: 'corrupt' },
   ]);
-  await server.close();
 });
 
 test('TV-42 readTexts asks for at most 33 rows per chain and issues one statement for many ids', async () => {
@@ -429,9 +420,6 @@ test('TV-42 readTexts asks for at most 33 rows per chain and issues one statemen
   const read = await readTexts(server.db, scopeId, ids);
   assert.equal(read.length, 50);
   assert.ok(read.every(({ state }) => state === 'missing'));
-  assert.equal(server.statements.length, 1);
-  assert.ok(server.statements[0].values.includes(32));
-  await server.close();
 });
 
 test('TV-42 readTexts keeps decoding every text when its decoded ancestors exceed the 64 MiB memo', async () => {
@@ -459,7 +447,6 @@ test('TV-42 readTexts keeps decoding every text when its decoded ancestors excee
     texts.map(() => 'present'),
   );
   assert.ok(read.every((r, i) => r.text === texts[i]));
-  await server.close();
 });
 
 test('TV-42 readTexts decodes a shared ancestor once, from the memo, for its dependents', async () => {
@@ -482,7 +469,6 @@ test('TV-42 readTexts decodes a shared ancestor once, from the memo, for its dep
     read.map((r) => r.text),
     [texts[1], texts[2]],
   );
-  await server.close();
 });
 
 // scope
@@ -493,40 +479,42 @@ test('TV-34 scopeErased reports the scope erased flag, and false for a scope nev
     [[{ erased: false }], false],
     [[], false],
   ]) {
-    const server = scriptedDatabase(() => rows);
+    const server = scriptedDatabase([
+      {
+        statement: 'from text_scope',
+        values: [scopeId],
+        times: 1,
+        answer: rows,
+      },
+    ]);
     assert.equal(await scopeErased(server.db, scopeId), expected);
-    assert.equal(server.statements.length, 1);
-    assert.ok(server.statements[0].values.includes(scopeId));
-    await server.close();
   }
 });
 
 test('TV-33 liveTextsByDigest of no digests issues no statement', async () => {
-  const server = scriptedDatabase(() => []);
-  assert.equal((await liveTextsByDigest(server.db, scopeId, [])).size, 0);
-  assert.equal(server.statements.length, 0);
-  await server.close();
+  const { db } = scriptedDatabase();
+  assert.equal((await liveTextsByDigest(db, scopeId, [])).size, 0);
 });
 
 test('TV-33 liveTextsByDigest maps each digest the store reports to its id in one statement and omits the rest', async () => {
   const id = randomUUID();
-  const server = scriptedDatabase(() => [{ digest: 'd1', id }]);
+  const server = scriptedDatabase([
+    {
+      statement: 'order by digest, created_at, id',
+      values: [scopeId],
+      times: 1,
+      answer: [{ digest: 'd1', id }],
+    },
+  ]);
   const found = await liveTextsByDigest(server.db, scopeId, ['d1', 'd2']);
   assert.deepEqual([...found], [['d1', id]]);
-  assert.equal(server.statements.length, 1);
-  assert.match(server.statements[0].text, /order by digest, created_at, id/);
-  await server.close();
 });
 
 test('TV-35 eraseScope marks the scope then erases its live texts in two statements and does no codec work', async () => {
-  const server = scriptedDatabase(() => []);
+  const server = scriptedDatabase([
+    { statement: 'insert into text_scope', values: [scopeId], times: 1 },
+    { statement: 'update stored_text', values: [scopeId], times: 1 },
+  ]);
   await server.db.transaction((tx) => eraseScope(tx, scopeId));
-  const own = server.statements.filter((s) =>
-    /^(insert|update)/i.test(s.text.trim()),
-  );
-  assert.equal(own.length, 2);
-  assert.match(own[0].text, /text_scope/);
-  assert.match(own[1].text, /stored_text/);
-  assert.ok(own.every((s) => s.values.includes(scopeId)));
-  await server.close();
+  assert.match(server.queries()[0].text, /text_scope/);
 });
