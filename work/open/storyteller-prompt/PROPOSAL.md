@@ -52,10 +52,16 @@ From design review 01:
 - The request body limit is raised so a 24,000-character Story Prompt in any script is accepted; it is refused today above 64 KiB.
 - Rollout order: migration, Worker, API, Web.
 
-## Awaiting the owner
+## Decided by the owner, 2026-12-22
 
-- **Writing skills.** All four Storytellers carry the same five guides on how to write, which the writer may load and nobody sees. Agent Skills as a mechanism are recorded as an owner direction (2026-12-04); attaching these five to a Storyteller is not. Recommendation: remove the five guides and the attachment; keep the generic skill loader of the agent foundation.
-- **Rules, world and start packages** under `content/rules`, `content/worlds` and `content/starts`. No product code reads them. Recommendation: remove.
+- **The five hidden writing guides go.** Every built-in Storyteller carries the same five, and no participant is ever told. Writing guidance of this kind belongs in real skills: until those are built, the requirement stands in the product specification as `(not built)`, and nothing hidden stands in for it.
+- **The Morrowind trial content goes** (`content/worlds`, `content/starts`, `content/rules`). Reference material of that kind would later be a Library collection; that is not planned now.
+
+What removing the guides means:
+
+- The guides, and their attachment to the four built-in Storytellers, are deleted. A built-in release may then carry no skill; today it must carry at least one.
+- A step whose Storyteller has no skills gets no skill tools, and its instructions do not mention skills.
+- Storage, versioning and loading of skills already work and stay, as the base of the feature. What is missing is the participant's side: seeing a Storyteller's skills, reading them, and choosing them. The product specification will say that no skill is ever attached out of sight.
 
 ## Kept, as explicit owner ideas
 

@@ -20,7 +20,6 @@ RUN bash infra/images/release/prepare-runtime-tree.sh packages/domain/content-pa
 FROM ${NODE_IMAGE}
 WORKDIR /app
 COPY --from=builder --chown=node:node /runtime /app
-COPY --chown=node:node content/ content/
 USER node
 ENTRYPOINT ["node"]
 CMD ["-e", "console.error('legacy document-store fixture importer retired (HOR-D02)'); process.exit(1);"]
