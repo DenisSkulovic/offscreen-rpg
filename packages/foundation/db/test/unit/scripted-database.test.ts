@@ -10,6 +10,7 @@ import {
   scriptedDatabase,
   storedRow,
   storedRows,
+  storedTable,
   type ExpectedStatement,
   type ScriptedDatabase,
 } from '../../src/testing';
@@ -305,4 +306,39 @@ test('DB-48 DB-49 an optional answer need not be asked, and what is not scripted
   });
   assert.match(end ?? '', /no expected statement fits: select 3/);
   assert.doesNotMatch(end ?? '', /never asked/);
+});
+
+test('DB-51 a stored table answers every statement on it, and refuses one that names none of its rows', async () => {
+  const row = storedRow(items, { id: 3, name: 'c' });
+  const changed = { name: 'd' };
+  assert.equal(
+    await endOfCase([storedTable('items', [row], [3])], async ({ db }) => {
+      const mine = eq(items.id, 3);
+      assert.deepEqual(await db.select().from(items).where(mine), [row]);
+      assert.deepEqual(
+        await db.update(items).set(changed).where(mine).returning({
+          name: items.name,
+        }),
+        [{ name: 'c' }],
+      );
+      await db.delete(items).where(mine);
+      await db.insert(items).values({ id: 4, name: 'e' });
+    }),
+    undefined,
+  );
+  for (const lost of [
+    ({ db }: ScriptedDatabase) => db.select().from(items),
+    ({ db }: ScriptedDatabase) => db.update(items).set(changed),
+    ({ db }: ScriptedDatabase) => db.delete(items).where(eq(items.id, 9)),
+  ]) {
+    const end = await endOfCase(
+      [storedTable('items', [row], [3])],
+      (scripted) => assert.rejects(async () => lost(scripted)),
+    );
+    assert.match(end ?? '', /names none of the rows of "items"/);
+  }
+  const other = await endOfCase([storedTable('item', [], [3])], ({ db }) =>
+    assert.rejects(db.select().from(items).where(eq(items.id, 3))),
+  );
+  assert.match(other ?? '', /no expected statement fits/);
 });

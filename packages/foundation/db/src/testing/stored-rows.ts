@@ -1,6 +1,7 @@
 import { getTableColumns, getTableName, type Table } from 'drizzle-orm';
 import {
   plain,
+  type ExpectedStatement,
   type Row,
   type ScriptedAnswer,
   type Statement,
@@ -50,6 +51,35 @@ export function storedRows(rows: readonly Row[]) {
         }),
       ),
     );
+  };
+}
+
+/**
+ * Any statement on the table `name`, answered from `rows`. `keys` are the identities its rows
+ * are found by: a select, update or delete that carries none of them is refused.
+ */
+export function storedTable(
+  name: string,
+  rows: readonly Row[],
+  keys: readonly unknown[],
+): ExpectedStatement {
+  const answer = storedRows(rows);
+  return {
+    statement: new RegExp(
+      `^(select .*? from|update|insert into|delete from) "${name}"( |$)`,
+    ),
+    answer: (statement) => {
+      const { text, values } = statement;
+      if (
+        !/^\s*insert /i.test(text) &&
+        !keys.some((key) => values.includes(key))
+      ) {
+        throw new Error(
+          `names none of the rows of "${name}": ${plain(text)} ${JSON.stringify(values)}`,
+        );
+      }
+      return /^\s*select | returning /i.test(text) ? answer(statement) : [];
+    },
   };
 }
 
