@@ -21,9 +21,14 @@ export async function loadBuiltinContent(): Promise<PreparedBuiltinProfile[]> {
   return Promise.all(
     keys.map(async (key) => {
       const dir = join(CONTENT, 'profiles', key);
-      const manifest = builtinManifestSchema.parse(
-        JSON.parse(await readFile(join(dir, 'profile.json'), 'utf8')),
-      );
+      // The publication tests number their releases from 1, whatever the tree's
+      // checked-in sequence.
+      const manifest = {
+        ...builtinManifestSchema.parse(
+          JSON.parse(await readFile(join(dir, 'profile.json'), 'utf8')),
+        ),
+        sourceSequence: 1,
+      };
       const body = await readFile(join(dir, manifest.profileFile), 'utf8');
       return { manifest, body, skills: [] };
     }),
