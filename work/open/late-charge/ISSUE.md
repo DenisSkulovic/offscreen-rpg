@@ -39,7 +39,7 @@ Owner decision, 2026-12-22: the price is never awaited after a call. The shape i
 - A call left authorized when its execution ended is settled at its reservation by the resolution recovery already runs once the engine says the execution ended, and by erasure for the attempts it closes. There is no timed sweep.
 - Two different ids in one reply: the reservation, estimated, with a warning. The reply itself is used.
 - A valid reply is accepted and continues the turn whatever its basis. A reply that is not valid fails the step, and its cost is still settled.
-- The reported and the rated cost both go on the call's span, with a warning when they differ.
+- The call's span carries the cost alone. Its basis, measurements and price list are in Usage.
 
 ### The price list
 
