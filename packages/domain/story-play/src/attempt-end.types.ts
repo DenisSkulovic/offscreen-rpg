@@ -1,4 +1,4 @@
-import type { FailureReason } from './attempt/context.js';
+import type { FailureReason } from './schemas/shapes.js';
 import type { Mode, StepKind } from './story-play.types.js';
 
 /** The calls of the run that ended an attempt. */

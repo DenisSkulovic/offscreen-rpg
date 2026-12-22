@@ -4,8 +4,11 @@ import { lockStoryRoot } from '@offscreen/stories';
 import { eraseScope } from '@offscreen/text-versioning/store';
 import { usageOf } from '@offscreen/usage/composition';
 import { z } from 'zod';
-import { failAttemptIn, type Finance } from '../attempt/close.js';
-import { reportAttemptEnd } from '../attempt/reports.js';
+import {
+  createAttemptEndServices,
+  type AttemptEndServices,
+} from '../story-play.module.js';
+import type { FundedTransaction } from '../spending/spending.service.js';
 import type { StoryPlayConfig } from '../story-play-config.types.js';
 import { storyIllustration } from '../db/tables/illustrations.js';
 import { NON_FINAL_ATTEMPT_STATES } from '../db/tables/progression.js';
@@ -25,8 +28,8 @@ const endedAttempt = z.object({
  * transaction. Answers what to report once that has committed.
  */
 async function closeEnded(
-  finance: Finance,
-  config: StoryPlayConfig,
+  funding: FundedTransaction,
+  { failAttempt, reports }: AttemptEndServices,
   row: z.infer<typeof endedAttempt>,
 ): Promise<() => Promise<void>> {
   const attempt = {
@@ -34,10 +37,14 @@ async function closeEnded(
     operationId: row.operation_id,
     executionRef: row.execution_ref,
   };
-  const failed = await failAttemptIn(finance, config, attempt, 'cancelled');
+  const failed = await failAttempt.failInTransaction(
+    funding,
+    attempt,
+    'cancelled',
+  );
   return async () => {
     if (failed !== 'other') {
-      await reportAttemptEnd(config, row.id, {
+      await reports.reportEnd(row.id, {
         outcome: 'failed',
         reason: failed.reason,
       });
@@ -60,6 +67,7 @@ export async function eraseStory(
   config: StoryPlayConfig,
   storyId: string,
 ): Promise<void> {
+  const services = createAttemptEndServices(config);
   const erasure = await usageOf(config).financeTransaction(
     config.db,
     async (tx, fin) => {
@@ -86,7 +94,11 @@ export async function eraseStory(
       const reports = [];
       for (const row of rows) {
         reports.push(
-          await closeEnded({ tx, fin }, config, endedAttempt.parse(row)),
+          await closeEnded(
+            { tx, financeLock: fin },
+            services,
+            endedAttempt.parse(row),
+          ),
         );
       }
       return reports;

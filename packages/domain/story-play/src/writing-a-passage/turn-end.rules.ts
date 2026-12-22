@@ -1,17 +1,14 @@
 import type { TurnCode } from '@offscreen/agents/turn';
-import type { FailureReason } from './context.js';
+import type { FailureReason } from '../schemas/shapes.js';
 
-export type TurnResult =
+export type TurnEnd =
   | { readonly kind: 'sealed' }
   | { readonly kind: 'failed'; readonly reason: FailureReason };
 
-const failed = (reason: FailureReason): TurnResult => ({
-  kind: 'failed',
-  reason,
-});
+const failed = (reason: FailureReason): TurnEnd => ({ kind: 'failed', reason });
 
 /** Turn codes that are limits or failures, an unknown outcome included (SP-46, SP-172). */
-const RESULTS: Readonly<Record<TurnCode, TurnResult>> = {
+const ENDS: Readonly<Record<TurnCode, TurnEnd>> = {
   ok: { kind: 'sealed' },
   deadline: failed('deadline'),
   cancelled: failed('cancelled'),
@@ -31,25 +28,24 @@ const RESULTS: Readonly<Record<TurnCode, TurnResult>> = {
   'invalid-admission': failed('model_failure'),
 };
 
-export const resultOf = (code: TurnCode): TurnResult => RESULTS[code];
-
 /**
- * SP-46: the work ran out (a limit, or a final step that did not submit, AGT-9); that is an invalid
- * proposal only when the last submission was refused.
+ * How the turn ended for its attempt. A failed model call says why better than the turn's code does.
+ * Work that ran out (a limit, or a final step that did not submit, AGT-9) is an invalid proposal
+ * only when the last submission was refused (SP-46).
  */
-export function withRunOut(
-  result: TurnResult,
-  turnCode: TurnCode,
-  submissionRefused: boolean,
-): TurnResult {
+export function decideTurnEnd(facts: {
+  readonly turnCode: TurnCode;
+  readonly modelFailure: FailureReason | undefined;
+  readonly endedOnRefusedSubmission: boolean;
+}): TurnEnd {
+  const { turnCode, modelFailure, endedOnRefusedSubmission } = facts;
+  const end =
+    modelFailure === undefined ? ENDS[turnCode] : failed(modelFailure);
   const ranOut =
-    result.kind === 'failed' &&
-    (result.reason === 'work_limit' || turnCode === 'invalid-proposal');
+    end.kind === 'failed' &&
+    (end.reason === 'work_limit' || turnCode === 'invalid-proposal');
   if (!ranOut) {
-    return result;
+    return end;
   }
-  return {
-    kind: 'failed',
-    reason: submissionRefused ? 'invalid_proposal' : 'work_limit',
-  };
+  return failed(endedOnRefusedSubmission ? 'invalid_proposal' : 'work_limit');
 }

@@ -6,6 +6,23 @@ import { SpendingService } from './spending/spending.service.js';
 import { StartStoryService } from './starting-a-story/start-story.service.js';
 import { StoryOpeningRepository } from './starting-a-story/story-opening.repository.js';
 import type { StoryPlayConfig } from './story-play-config.types.js';
+import { orientationOf } from './compose.js';
+import type { PreviewSink } from './inspection/index.js';
+import { PublicationRepository } from './publishing-a-passage/publication.repository.js';
+import { PublishPassageService } from './publishing-a-passage/publish-passage.service.js';
+import { AttemptOperationService } from './spending/attempt-operation.service.js';
+import { StoryAccessService } from './story-access/story-access.service.js';
+import { AttemptPermissionService } from './writing-a-passage/attempt-permission.service.js';
+import { AttemptReportService } from './writing-a-passage/attempt-report.service.js';
+import { AttemptRunRepository } from './writing-a-passage/attempt-run.repository.js';
+import { BeginAttemptService } from './writing-a-passage/begin-attempt.service.js';
+import { FailAttemptService } from './writing-a-passage/fail-attempt.service.js';
+import { ModelAnswerService } from './writing-a-passage/model-answer.service.js';
+import { ModelStepService } from './writing-a-passage/model-step.service.js';
+import { StorytellerTurnService } from './writing-a-passage/storyteller-turn.service.js';
+import { TurnPreparationService } from './writing-a-passage/turn-preparation.service.js';
+import { WritePassageService } from './writing-a-passage/write-passage.service.js';
+import type { WriterModels } from './writing-a-passage/writer-model.rules.js';
 
 export interface StoryPlayServices {
   readonly startStory: StartStoryService;
@@ -15,7 +32,7 @@ export interface StoryPlayServices {
   readonly launcher: AttemptLaunchService;
 }
 
-/** Creates Story Play's services and connects them, once per process. */
+/** Creates the services that answer participants and connects them, once per process. */
 export function createStoryPlayServices(
   config: StoryPlayConfig,
 ): StoryPlayServices {
@@ -42,4 +59,73 @@ export function createStoryPlayServices(
     launcher,
   );
   return { startStory, spending, attempts, launcher };
+}
+
+type AttemptEndConfig = Pick<
+  StoryPlayConfig,
+  'db' | 'clock' | 'usage' | 'notify' | 'attemptEnded'
+>;
+
+/** What ends an attempt, whether its own run does or recovery or erasure. */
+export interface AttemptEndServices {
+  readonly operations: AttemptOperationService;
+  readonly attempts: AttemptRunRepository;
+  readonly reports: AttemptReportService;
+  readonly publishPassage: PublishPassageService;
+  readonly failAttempt: FailAttemptService;
+}
+
+export function createAttemptEndServices(
+  config: AttemptEndConfig,
+): AttemptEndServices {
+  const { db, clock } = config;
+  const operations = new AttemptOperationService(db, usageOf(config), clock);
+  const attempts = new AttemptRunRepository(db, clock);
+  const reports = new AttemptReportService(
+    attempts,
+    operations,
+    (storyId) => config.notify(storyId),
+    config.attemptEnded,
+  );
+  const publishPassage = new PublishPassageService(
+    operations,
+    new PublicationRepository(db, clock),
+    new StoryAccessService(),
+    reports,
+  );
+  const failAttempt = new FailAttemptService(operations, attempts, reports);
+  return { operations, attempts, reports, publishPassage, failAttempt };
+}
+
+/** Creates the service that writes passages, for the Worker: only it has models to write with. */
+export function createPassageWriter(
+  config: StoryPlayConfig,
+  models: WriterModels,
+  preview?: PreviewSink,
+): WritePassageService {
+  const { db, clock, policy } = config;
+  const { operations, attempts, publishPassage, failAttempt } =
+    createAttemptEndServices(config);
+  const permission = new AttemptPermissionService(
+    db,
+    attempts,
+    new StoryAccessService(),
+  );
+  const storyteller = new StorytellerTurnService(
+    new TurnPreparationService(db, policy, orientationOf(config)),
+    permission,
+    new ModelStepService(
+      operations,
+      models,
+      permission,
+      new ModelAnswerService(db, preview),
+    ),
+    clock,
+  );
+  return new WritePassageService(
+    new BeginAttemptService(db, operations, attempts, models),
+    storyteller,
+    publishPassage,
+    failAttempt,
+  );
 }

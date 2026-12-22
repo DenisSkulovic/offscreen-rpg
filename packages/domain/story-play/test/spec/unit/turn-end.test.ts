@@ -3,10 +3,14 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import type { TurnCode } from '@offscreen/agents/turn';
-import { resultOf, withRunOut } from '../../../src/attempt/turn-result.js';
+import { decideTurnEnd } from '../../../src/writing-a-passage/turn-end.rules.js';
 
 const endOf = (code: TurnCode, submissionRefused = false) =>
-  withRunOut(resultOf(code), code, submissionRefused);
+  decideTurnEnd({
+    turnCode: code,
+    modelFailure: undefined,
+    endedOnRefusedSubmission: submissionRefused,
+  });
 
 const failed = (reason: string) => ({ kind: 'failed', reason });
 

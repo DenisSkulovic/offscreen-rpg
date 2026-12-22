@@ -1,70 +1,19 @@
 import { desc, eq } from 'drizzle-orm';
 import type { Executor, Tx } from '@offscreen/db';
-import {
-  AuthorityDenied,
-  lockStoryRoot,
-  readCurrentParticipant,
-} from '@offscreen/stories';
 import { storyAttempt, storyPassage } from '../db/tables/progression.js';
-import { Refused } from '../story-play.errors.js';
+import { StoryAccessService } from '../story-access/story-access.service.js';
 import { StoryOpeningRepository } from '../starting-a-story/story-opening.repository.js';
 import type { Actor, Mode } from '../story-play.types.js';
 
-/** SP-99: a missing story, a non-member and a member without the capability answer alike. */
-export async function mayPlay(
-  tx: Tx,
-  actor: Actor,
-  storyId: string,
-): Promise<boolean> {
-  try {
-    for (const capability of ['read', 'play'] as const) {
-      await readCurrentParticipant(tx, {
-        storyId,
-        userId: actor.userId,
-        capability,
-      });
-    }
-    return true;
-  } catch (error) {
-    if (error instanceof AuthorityDenied) {
-      return false;
-    }
-    throw error;
-  }
-}
+const access = new StoryAccessService();
 
-/** SP-99: read authority alone; a missing story, a non-member and a removed member answer alike. */
-export async function mayRead(
-  tx: Tx,
-  actor: Actor,
-  storyId: string,
-): Promise<boolean> {
-  try {
-    await readCurrentParticipant(tx, {
-      storyId,
-      userId: actor.userId,
-      capability: 'read',
-    });
-    return true;
-  } catch (error) {
-    if (error instanceof AuthorityDenied) {
-      return false;
-    }
-    throw error;
-  }
-}
-
-/** Locks the story root, then requires play authority (SP-33); anything else is `not_found`. */
-export async function lockAndAuthorize(
-  tx: Tx,
-  actor: Actor,
-  storyId: string,
-): Promise<void> {
-  const root = await lockStoryRoot(tx, storyId);
-  if (root === undefined || !(await mayPlay(tx, actor, storyId))) {
-    throw new Refused({ refused: 'not_found' });
-  }
-}
+/** Until the operations that call these are services that receive the access service. */
+export const mayPlay = (tx: Tx, actor: Actor, storyId: string) =>
+  access.mayPlay(tx, actor, storyId);
+export const mayRead = (tx: Tx, actor: Actor, storyId: string) =>
+  access.mayRead(tx, actor, storyId);
+export const lockAndAuthorize = (tx: Tx, actor: Actor, storyId: string) =>
+  access.lockForPlay(tx, actor, storyId);
 
 const openings = new StoryOpeningRepository();
 

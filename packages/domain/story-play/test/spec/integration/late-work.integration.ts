@@ -9,7 +9,7 @@ import { z } from 'zod';
 import type { Tx } from '@offscreen/db';
 import { lockStoryRoot } from '@offscreen/stories';
 import { eraseScope } from '@offscreen/text-versioning/store';
-import { publishStep } from '../../../src/publication/publish-step.js';
+import { createAttemptEndServices } from '../../../src/story-play.module.js';
 import { commitChanges } from '../../../src/workspace/file-commit.js';
 import { stepToolBindings } from '../../../src/workspace/step-tools.js';
 import { createToolRuntime } from '../../../src/workspace/tool-runtime.js';
@@ -214,8 +214,7 @@ describe('late work after erasure', () => {
       await eraseInline(tx, storyId, false);
     });
     assert.deepEqual(
-      await publishStep(
-        h.internals.config,
+      await createAttemptEndServices(h.internals.config).publishPassage.publish(
         attemptId,
         `execution-${attemptId}`,
       ),

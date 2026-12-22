@@ -3,10 +3,10 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import {
-  closing,
-  delivery,
+  decideAfterClose,
+  decideDelivery,
   settledOutcome,
-} from '../../../src/publication/publish-decision.js';
+} from '../../../src/publishing-a-passage/publish-passage.rules.js';
 
 const mine = { state: 'sealed', executionRef: 'run-1' } as const;
 const open = { publishedPassage: null };
@@ -36,16 +36,19 @@ it('SP-82 a step that has its passage answers with it, whoever asks', () => {
 
 it('SP-80 publication needs the operation clear: closed it is cancelled, anything else is a defect and never waits', () => {
   assert.deepEqual(
-    [delivery('clear'), delivery('closed')],
+    [decideDelivery('clear'), decideDelivery('closed')],
     ['publish', 'cancel'],
   );
-  assert.throws(() => delivery('blocked'), /is blocked/);
-  assert.throws(() => delivery('absent'), /is absent/);
-  assert.throws(() => delivery('denied'), /is denied/);
+  assert.throws(() => decideDelivery('blocked'), /is blocked/);
+  assert.throws(() => decideDelivery('absent'), /is absent/);
+  assert.throws(() => decideDelivery('denied'), /is denied/);
 });
 
 it('SP-80 SP-81 a publication stands only on its own close: one that lost to another is cancelled, a refused one is a defect', () => {
-  assert.equal(closing('closed'), 'keep');
-  assert.equal(closing('conflict'), 'cancel');
-  assert.throws(() => closing('denied'), /delivered close refused: denied/);
+  assert.equal(decideAfterClose('closed'), 'keep');
+  assert.equal(decideAfterClose('conflict'), 'cancel');
+  assert.throws(
+    () => decideAfterClose('denied'),
+    /delivered close refused: denied/,
+  );
 });

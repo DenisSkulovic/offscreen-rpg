@@ -1,5 +1,5 @@
 // Specification: retrying a step (SP-40 to SP-46): what retry loads, locks and writes. What a retry
-// is, is decided in retry-decision.test, and why an attempt failed in turn-result.test.
+// is, is decided in retry-decision.test, and why an attempt failed in turn-end.test.
 // VERIFICATION.md, Integration. Each test makes its own participants and stories.
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';

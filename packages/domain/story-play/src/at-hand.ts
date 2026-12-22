@@ -7,7 +7,7 @@ import type { Db, Tx } from '@offscreen/db';
 import { readStoryLibraryId } from '@offscreen/stories';
 import type { StepContext } from '@offscreen/storyteller';
 import { z } from 'zod';
-import type { AttemptContext } from './attempt/context.js';
+import type { RunningAttempt } from './writing-a-passage/running-attempt.types.js';
 import { findPassage } from './reads/passages.js';
 import { allow, inSnapshot } from './workspace/library-scope.js';
 
@@ -48,7 +48,7 @@ async function atHandEntry(
  */
 export async function atHandOf(
   db: Db,
-  context: AttemptContext,
+  context: RunningAttempt,
   passage: number,
 ): Promise<AtHand[]> {
   return inSnapshot(db, async (tx) => {

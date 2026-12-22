@@ -4,9 +4,7 @@ import {
   NON_FINAL_ATTEMPT_STATES,
   storyAttempt,
 } from '../db/tables/progression.js';
-import { publishStep } from '../publication/publish-step.js';
-import { failAttempt } from './close.js';
-import { readAttempt } from './context.js';
+import { createAttemptEndServices } from '../story-play.module.js';
 import { settleAttemptCalls } from './recovery-calls.js';
 import {
   failureOf,
@@ -65,10 +63,13 @@ async function end(
 ) {
   const { config } = run;
   const { execution } = plan;
-  const found = await readAttempt(config, row.id);
+  const { attempts, operations, publishPassage, failAttempt } =
+    createAttemptEndServices(config);
+  const found = await attempts.find(row.id);
   if (found === undefined) {
     return;
   }
+  const { mode } = await operations.read(row.id, row.operationId);
   await settleAttemptCalls(config, {
     attemptId: row.id,
     storyId: found.step.storyId,
@@ -77,15 +78,14 @@ async function end(
   });
   if (plan.onceEnded === 'publish') {
     // The sealed proposal is all a publication needs.
-    await publishStep(config, row.id, execution);
+    await publishPassage.publish(row.id, execution);
     return;
   }
   const policy =
     config.policy[found.step.kind === 'opening' ? 'opening' : 'continuation'][
-      found.mode
+      mode
     ];
-  await failAttempt(
-    config,
+  await failAttempt.fail(
     {
       attemptId: row.id,
       operationId: row.operationId,
@@ -110,8 +110,7 @@ async function recoverOne(run: RecoveryRun, row: AttemptRow): Promise<void> {
     await end(run, row, plan);
     return;
   }
-  await failAttempt(
-    config,
+  await createAttemptEndServices(config).failAttempt.fail(
     { attemptId: row.id, operationId: row.operationId, executionRef: null },
     'deadline',
   );

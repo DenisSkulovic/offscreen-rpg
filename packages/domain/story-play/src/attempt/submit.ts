@@ -20,7 +20,7 @@ import { CALL_INPUT_BYTES } from '../limits.js';
 import { withStatedBound } from '../workspace/call-bound.js';
 import { StoryErased } from '../text.js';
 import { liveFiles } from '../workspace/files.js';
-import type { AttemptContext } from './context.js';
+import type { RunningAttempt } from '../writing-a-passage/running-attempt.types.js';
 import {
   everyProblem,
   heldFiles,
@@ -30,7 +30,7 @@ import {
 /** What is wrong with a proposal that passed its own rules: the workspace and the Library's state. */
 async function problemsOf(
   db: Db,
-  context: AttemptContext & { readonly nextPolicy: NextPolicy },
+  context: RunningAttempt & { readonly nextPolicy: NextPolicy },
   proposal: Proposal,
 ): Promise<string[]> {
   const unstorable = unstorableText(proposal);
@@ -54,7 +54,7 @@ async function problemsOf(
 /** SP-204: an erased story's attempt has ended; nothing of it can be read or sealed. */
 async function problemsUnlessErased(
   db: Db,
-  context: AttemptContext & { readonly nextPolicy: NextPolicy },
+  context: RunningAttempt & { readonly nextPolicy: NextPolicy },
   proposal: Proposal,
 ): Promise<string[]> {
   try {
@@ -70,7 +70,7 @@ async function problemsUnlessErased(
 /** Stores the proposal and seals a running attempt that nobody asked to cancel; false if it ended. */
 async function seal(
   db: Db,
-  context: AttemptContext,
+  context: RunningAttempt,
   proposal: Proposal,
 ): Promise<boolean> {
   const [sealed] = await db
@@ -101,7 +101,7 @@ async function seal(
  */
 export function submitBinding(
   db: Db,
-  context: AttemptContext,
+  context: RunningAttempt,
   nextPolicy: NextPolicy,
 ): LocalToolBinding {
   const submit = bindLocalTool(

@@ -7,12 +7,12 @@ import type {
   ToolOutcome,
   TurnCode,
 } from '@offscreen/agents/turn';
-import type { AttemptContext } from './context.js';
+import type { RunningAttempt } from '../writing-a-passage/running-attempt.types.js';
 
 const SCOPE = 'offscreen.story-play';
 
 /** What every span of an attempt is found by (SP-225). */
-export const attemptIdentity = (context: AttemptContext) => ({
+export const attemptIdentity = (context: RunningAttempt) => ({
   'offscreen.story.id': context.storyId,
   'offscreen.story.attempt.id': context.attemptId,
 });
@@ -46,7 +46,7 @@ const errored = (span: Span) => {
 };
 
 export function traceRun<T extends RunEnd>(
-  context: AttemptContext,
+  context: RunningAttempt,
   run: () => Promise<T>,
 ): Promise<T> {
   const attributes = {
@@ -82,7 +82,7 @@ export function traceRun<T extends RunEnd>(
 
 /** A call Agents refused without invoking it (SP-226). */
 export function traceRefused(
-  context: AttemptContext,
+  context: RunningAttempt,
   refused: { readonly ordinal: number; readonly code: string },
   name: string,
 ): void {
@@ -102,7 +102,7 @@ export function traceRefused(
 
 /** One tool call of the turn; a name the model made up is never written. */
 export function traceTool(
-  context: AttemptContext,
+  context: RunningAttempt,
   call: ToolInvocation,
   bound: boolean,
   invoke: () => Promise<ToolOutcome>,

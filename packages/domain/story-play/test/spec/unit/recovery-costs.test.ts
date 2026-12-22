@@ -102,10 +102,11 @@ it('SP-221 a host without a supplier reads and changes no cost', async () => {
 /** One pass over the jobs `one` and `two`, both pending; starting `one` ends as `first` says. */
 async function illustrationPass(
   limits: { rows: number } | undefined,
-  first: () => Promise<void>,
+  first: (worker: MockActivityEnvironment) => Promise<void>,
 ) {
   const rows = limits?.rows ?? DEFAULT_RECOVERY_LIMITS.rows;
   const started: string[] = [];
+  const worker = new MockActivityEnvironment();
   const { db } = scriptedDatabase([
     { statement: 'from "story_attempt" where' },
     {
@@ -121,7 +122,7 @@ async function illustrationPass(
   const { config } = configOver(db, {
     start: ({ illustrationId, jobId }) => {
       started.push(`${illustrationId} ${jobId}`);
-      return illustrationId === 'one' ? first() : Promise.resolve();
+      return illustrationId === 'one' ? first(worker) : Promise.resolve();
     },
   });
   const activities = createRecoveryActivities({
@@ -129,7 +130,7 @@ async function illustrationPass(
     lookupExecution: () => Promise.resolve('running'),
     ...(limits && { limits }),
   });
-  const outcome = await new MockActivityEnvironment()
+  const outcome = await worker
     .run(() => activities.recoveryPass())
     .then(
       () => 'done',
@@ -153,4 +154,12 @@ it('SP-221 an illustration that cannot be started fails the pass and holds back 
     outcome: 'failed',
     started: ['one job-one', 'two job-two'],
   });
+});
+
+it('SP-221 a recovery pass that is cancelled starts no further illustration', async () => {
+  const { started } = await illustrationPass(undefined, (worker) => {
+    worker.cancel();
+    return Promise.resolve();
+  });
+  assert.deepEqual(started, ['one job-one']);
 });

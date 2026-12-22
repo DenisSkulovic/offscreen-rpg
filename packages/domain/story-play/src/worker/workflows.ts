@@ -7,7 +7,7 @@ import {
   proxyActivities,
   sleep,
 } from '@temporalio/workflow';
-import type { AttemptActivities } from './activities.js';
+import type { AttemptActivities } from './attempt.activities.js';
 import type { IllustrationActivities } from '../illustrations/activities.js';
 import type { RecoveryActivities } from './recovery.js';
 

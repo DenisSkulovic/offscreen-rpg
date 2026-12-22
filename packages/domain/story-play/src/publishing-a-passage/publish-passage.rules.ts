@@ -1,10 +1,8 @@
-// SP-80, SP-82, SP-85, SP-204: what a publication does, decided from the locked rows and Usage's
-// answers. The reads and writes are in publish-step.
 import type {
   closeOperation,
   deliverability,
 } from '@offscreen/usage/composition';
-import type { StepRow } from './publish-proposal.js';
+import type { StepRow } from '../publication/publish-proposal.js';
 
 export type PublishOutcome =
   | { readonly state: 'published'; readonly passage: number }
@@ -36,7 +34,7 @@ export function settledOutcome(
  * SP-80: publish when Usage reports the operation clear. Every call is settled before a seal, so one that
  * is not clear is a defect.
  */
-export function delivery(
+export function decideDelivery(
   status: StatusOf<typeof deliverability>,
 ): 'publish' | 'cancel' {
   switch (status) {
@@ -53,7 +51,7 @@ export function delivery(
 }
 
 /** Whether the publication's own close stands; one that lost to another close undoes it all. */
-export function closing(
+export function decideAfterClose(
   status: StatusOf<typeof closeOperation>,
 ): 'keep' | 'cancel' {
   if (status === 'conflict') {
@@ -64,3 +62,11 @@ export function closing(
   }
   return 'keep';
 }
+
+/** Why a publication did not commit; an unknown commit is safe to repeat (SP-82). */
+export const describeUncommitted = (
+  status: 'commitUnknown' | 'conflict' | 'denied',
+): string =>
+  status === 'commitUnknown'
+    ? 'the publication outcome is unknown; publish again'
+    : `publication not committed: ${status}`;

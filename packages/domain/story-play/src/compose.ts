@@ -3,18 +3,14 @@ import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '@offscreen/db';
 import { createImageGenerator } from '@offscreen/images';
-import {
-  openRouterRouting,
-  quoteMicrousd,
-  type StepInvoker,
-} from '@offscreen/models/execution';
+import { openRouterRouting } from '@offscreen/models/execution';
 import { readCaptureForAdmission } from '@offscreen/stories';
 import {
   composeOrientation,
   readProfileRevision,
 } from '@offscreen/storyteller';
-import type { AttemptContext } from './attempt/context.js';
-import type { AttemptDeps } from './attempt/deps.js';
+import type { RunningAttempt } from './writing-a-passage/running-attempt.types.js';
+import type { Briefing } from './writing-a-passage/turn-preparation.service.js';
 import type { ExecutionPolicy, Mode, StepPolicy } from './story-play.types.js';
 import type { StoryPlayConfig } from './story-play-config.types.js';
 import { readTexts } from './text.js';
@@ -26,7 +22,6 @@ import {
 import { atHandOf } from './at-hand.js';
 import { chosenOptionText, stepContext } from './step-context.js';
 import {
-  usageRouteOf,
   type WriterRoute,
   type WriterRoutes,
 } from './schemas/writer-routes.js';
@@ -139,21 +134,11 @@ export function composeStoryPlayConfig(
   };
 }
 
-/** Microusd to reserve for one wire: the route's input ceiling and output bound at its unit prices (MOD-39). */
-function quoteOf(found: WriterRoute): AttemptDeps['quote'] {
-  return quoteMicrousd(found.unitPrices, {
-    ...(found.maxInputTokensPerStep !== undefined && {
-      maxInputTokens: found.maxInputTokensPerStep,
-    }),
-    maxOutputTokens: found.maxOutputTokensPerStep,
-  });
-}
-
 /** SP-53: the Storyteller's words for one step, from the story's captured configuration. */
 export function orientationOf(
   config: StoryPlayConfig,
-): AttemptDeps['orientation'] {
-  return async (context: AttemptContext) => {
+): (attempt: RunningAttempt) => Promise<Briefing> {
+  return async (context) => {
     const { db } = config;
     const [step] = await db
       .select({ revision: storyStep.configurationRevision })
@@ -226,40 +211,6 @@ async function continuationOf(db: Db, storyId: string) {
     number: latest.number,
     latestPassage: text.text,
     chosenOption: chosenOptionText(chosen),
-  };
-}
-
-/** The route a reservation names: the derived Usage route and its execution host (SP-202). */
-export function reservationRoute(found: WriterRoute): AttemptDeps['route'] {
-  const { usageRoute, host } = usageRouteOf(found);
-  return { ...usageRoute, host };
-}
-
-/** What the Worker gives one attempt: the mode's invoker, route and quote, and the Storyteller's words. */
-export function composeAttemptDeps(input: {
-  readonly config: StoryPlayConfig;
-  readonly routes: WriterRoutes;
-  readonly invokers: Partial<
-    Record<Mode, Pick<StepInvoker, 'prepareWire' | 'invoke'>>
-  >;
-  readonly preview?: AttemptDeps['preview'];
-}): (mode: Mode) => AttemptDeps {
-  const orientation = orientationOf(input.config);
-  return (mode) => {
-    const found = input.routes[mode];
-    const invoker = input.invokers[mode];
-    if (found === undefined || invoker === undefined) {
-      throw new Error(`this Worker has no ${mode} route`);
-    }
-    return {
-      config: input.config,
-      invoker,
-      route: reservationRoute(found),
-      quote: quoteOf(found),
-      prices: found.unitPrices,
-      orientation,
-      ...(input.preview && { preview: input.preview }),
-    };
   };
 }
 

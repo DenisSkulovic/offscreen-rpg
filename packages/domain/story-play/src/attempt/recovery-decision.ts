@@ -1,7 +1,7 @@
 // SP-110 to SP-113: what recovery does with an attempt, decided from its row, the clock and the
 // engine's answer. The reads and writes are in recovery.
 import type { storyAttempt } from '../db/tables/progression.js';
-import type { FailureReason } from './context.js';
+import type { FailureReason } from '../schemas/shapes.js';
 
 type AttemptRow = typeof storyAttempt.$inferSelect;
 

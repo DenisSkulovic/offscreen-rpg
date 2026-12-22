@@ -48,7 +48,7 @@ import { provision as provisionDatabase } from '../fixtures/postgres.js';
 import { REPO_ROOT } from '../fixtures/repo-root.js';
 import { createDriver } from './attempt-driver.js';
 import { seedLibrary, type SeededDocument } from './seed-library.js';
-import type { AttemptDeps } from '../../src/attempt/index.js';
+import type { WritePassageService } from '../../src/writing-a-passage/write-passage.service.js';
 import type { StoryPlayConfig } from '../../src/story-play-config.types.js';
 import {
   usageRouteOf,
@@ -181,7 +181,7 @@ export interface RecoverOptions {
 /** What the durable harness needs of the in-process one: the product's config and attempt deps. */
 export interface HarnessInternals {
   readonly config: StoryPlayConfig;
-  attemptDeps(mode: Mode): AttemptDeps;
+  passageWriter(): WritePassageService;
   bind(storyteller: ScriptedStoryteller): void;
 }
 
@@ -955,7 +955,7 @@ export async function provision(
     const harness: Harness = {
       internals: {
         config,
-        attemptDeps: (mode) => driver.attemptDeps(mode),
+        passageWriter: () => driver.passageWriter(),
         bind: (storyteller) => {
           driver.bind(storyteller);
         },

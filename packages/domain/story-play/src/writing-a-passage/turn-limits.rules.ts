@@ -1,7 +1,7 @@
 import { CALL_INPUT_BYTES, CALLS_PER_STEP, TEXT_REMINDERS } from '../limits.js';
 
 /** Admitted turn limits from the step policy; the rest are the Storyteller's fixed bounds. */
-export function turnLimits(
+export function calculateTurnLimits(
   policy: { steps: number; toolCalls: number; tokens: number },
   deadlineAt: number,
 ) {

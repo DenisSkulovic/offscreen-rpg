@@ -9,9 +9,10 @@ import {
   lookupExecutionWith,
   type AttemptActivities,
   type IllustrationActivities,
-  type AttemptActivityDeps,
   type RecoveryActivities,
+  type WritePassageService,
 } from '@offscreen/story-play/worker';
+import type { StoryPlayConfig } from '@offscreen/story-play';
 import type { Client } from '@temporalio/client';
 
 export interface StoryPlayWorkload {
@@ -22,19 +23,16 @@ export interface StoryPlayWorkload {
   readonly start: () => Promise<void>;
 }
 
-export function storyPlayWorkload(
-  deps: AttemptActivityDeps & {
-    readonly client: Pick<Client, 'schedule' | 'workflow'>;
-    readonly taskQueue: string;
-  },
-): StoryPlayWorkload {
+export function storyPlayWorkload(deps: {
+  readonly config: StoryPlayConfig;
+  readonly passages: Pick<WritePassageService, 'write'>;
+  readonly client: Pick<Client, 'schedule' | 'workflow'>;
+  readonly taskQueue: string;
+}): StoryPlayWorkload {
   return {
     workflowsPath: attemptWorkflowsPath,
     activities: {
-      ...createAttemptActivities({
-        config: deps.config,
-        depsFor: deps.depsFor,
-      }),
+      ...createAttemptActivities(deps.passages),
       ...illustrationActivities(deps.config),
       ...createRecoveryActivities({
         config: deps.config,
@@ -46,7 +44,7 @@ export function storyPlayWorkload(
 }
 
 /** Registered where illustrations are offered, with the notice the attempt path uses. */
-function illustrationActivities(config: AttemptActivityDeps['config']) {
+function illustrationActivities(config: StoryPlayConfig) {
   const { illustrations } = config;
   return illustrations
     ? createIllustrationActivities({

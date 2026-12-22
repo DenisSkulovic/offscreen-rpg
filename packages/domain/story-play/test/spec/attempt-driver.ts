@@ -2,8 +2,8 @@
 // scripted Storyteller over Models' scripted transport, the injected faults, and the story
 // helpers built on them (VERIFICATION.md, Harness: storyteller, runAttempt, recover, startedStory).
 //
-// The product carries no test hooks. This file builds the product's `AttemptDeps` (policy, route,
-// quote, the product's orientation) and calls its `runAttempt`; faults are the invoker wrapper (before
+// The product carries no test hooks. This file creates the product's passage writer over a scripted
+// model (its invoker, route, quote and prices) and calls it; faults are the invoker wrapper (before
 // and after a send, cancellation) and database triggers (a failed input record, a failed
 // publication, a tool call whose result cannot be recorded, which the turn reads as unknown).
 // An injected fault is a `FaultInjected` thrown from a port; the product lets it propagate (a
@@ -12,14 +12,22 @@ import { randomUUID } from 'node:crypto';
 import type { Db } from '@offscreen/db';
 import type { StepInvoker } from '@offscreen/models/execution';
 import { usageOf, type UsageOperations } from '@offscreen/usage/composition';
+import type { RecoveryRun } from '../../src/attempt/index.js';
+import type { PreviewSink } from '../../src/inspection/index.js';
 import {
-  runAttempt as runProductAttempt,
-  type AttemptDeps,
-  type AttemptEnd as ProductEnd,
-  type RecoveryRun,
-} from '../../src/attempt/index.js';
-import { begin } from '../../src/attempt/begin.js';
-import { orientationOf, reservationRoute } from '../../src/compose.js';
+  createAttemptEndServices,
+  createPassageWriter,
+} from '../../src/story-play.module.js';
+import { BeginAttemptService } from '../../src/writing-a-passage/begin-attempt.service.js';
+import type {
+  AttemptEnd as ProductEnd,
+  WritePassageService,
+} from '../../src/writing-a-passage/write-passage.service.js';
+import {
+  toReservationRoute,
+  type WriterModel,
+  type WriterModels,
+} from '../../src/writing-a-passage/writer-model.rules.js';
 import type { StoryPlayConfig } from '../../src/story-play-config.types.js';
 import type { WriterRoute } from '../../src/schemas/writer-routes.js';
 import {
@@ -119,7 +127,7 @@ export interface DriverEnvironment {
     storyId: string,
   ) => Promise<string>;
   readonly startAttempt: (attemptId: string) => Promise<void>;
-  readonly preview: NonNullable<AttemptDeps['preview']>;
+  readonly preview: PreviewSink;
   readonly sql: (
     text: string,
     params?: readonly unknown[],
@@ -186,21 +194,22 @@ export function createDriver(env: DriverEnvironment) {
     return invoker;
   };
 
-  /** The product's `AttemptDeps` over one invoker: policy route, quote, the product's orientation. */
-  const attemptDepsOf = (
-    invoker: Pick<StepInvoker, 'prepareWire' | 'invoke'>,
+  /** The scripted model of both modes over one invoker, each on its mode's route. */
+  const modelsOver = (invoker: WriterModel['invoker']): WriterModels => ({
+    live: modelOver(invoker, 'live'),
+    scripted: modelOver(invoker, 'scripted'),
+  });
+  const modelOver = (
+    invoker: WriterModel['invoker'],
     mode: Mode,
-  ): AttemptDeps => ({
-    config: { ...env.config, usage },
+  ): WriterModel => ({
     invoker,
-    route: reservationRoute(env.workerRoutes[mode]),
+    route: toReservationRoute(env.workerRoutes[mode]),
     quote: () => 100_000n,
     prices: {
       inputMicrousdPerMillionTokens: '150000',
       outputMicrousdPerMillionTokens: '600000',
     },
-    orientation: orientationOf(env.config),
-    preview: env.preview,
   });
   let bound: StorytellerState | undefined;
 
@@ -280,8 +289,8 @@ export function createDriver(env: DriverEnvironment) {
       bound = states.get(storyteller);
     },
 
-    /** Durable runs: deps whose model transport follows the bound, or the latest, script. */
-    attemptDeps(mode: Mode): AttemptDeps {
+    /** Durable runs: a writer whose model transport follows the bound, or the latest, script. */
+    passageWriter(): WritePassageService {
       const current = async () => {
         const state = bound ?? latest;
         if (state === undefined) {
@@ -289,14 +298,15 @@ export function createDriver(env: DriverEnvironment) {
         }
         return invokerOf(state);
       };
-      return attemptDepsOf(
-        {
+      return createPassageWriter(
+        { ...env.config, usage },
+        modelsOver({
           prepareWire: async (request) =>
             (await current()).prepareWire(request),
           invoke: async (request, ctx) =>
             (await current()).invoke(request, ctx),
-        },
-        mode,
+        }),
+        env.preview,
       );
     },
 
@@ -325,7 +335,13 @@ export function createDriver(env: DriverEnvironment) {
       const controller = new AbortController();
       if (options?.execution !== undefined) {
         // The attempt already runs under its own execution; the named one is another.
-        await begin(env.config, attemptId, `execution-${attemptId}`);
+        const { operations, attempts } = createAttemptEndServices(env.config);
+        await new BeginAttemptService(
+          env.db,
+          operations,
+          attempts,
+          modelsOver(await invokerOf(state)),
+        ).begin(attemptId, `execution-${attemptId}`);
       }
       if (!triggers) {
         await installFaultTriggers(env);
@@ -346,23 +362,18 @@ export function createDriver(env: DriverEnvironment) {
           [fault.at],
         );
       }
-      const [operation] = await env.sql(
-        `select o.mode from story_attempt a join usage_operation o on o.id = a.operation_id where a.id = $1`,
-        [attemptId],
+      const invoker = faulted(await invokerOf(state), state, fault, () => {
+        controller.abort();
+      });
+      const db =
+        fault?.at === 'seal_unacknowledged' ? losingTheSeal(env.db) : env.db;
+      const writer = createPassageWriter(
+        { ...env.config, usage, db },
+        modelsOver(invoker),
+        env.preview,
       );
-      const intact = attemptDepsOf(
-        faulted(await invokerOf(state), state, fault, () => {
-          controller.abort();
-        }),
-        operation?.mode === 'scripted' ? 'scripted' : 'live',
-      );
-      const { config } = intact;
-      const deps =
-        fault?.at === 'seal_unacknowledged'
-          ? { ...intact, config: { ...config, db: losingTheSeal(config.db) } }
-          : intact;
       try {
-        const end = await runProductAttempt(deps, {
+        const end = await writer.write({
           attemptId,
           executionRef: options?.execution ?? `execution-${attemptId}`,
           signal: controller.signal,

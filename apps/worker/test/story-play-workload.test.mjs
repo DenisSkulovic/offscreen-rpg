@@ -17,9 +17,7 @@ function setup(create) {
     client,
     taskQueue: 'story-play',
     config: { db: {} },
-    depsFor: () => {
-      throw new Error('not used');
-    },
+    passages: { write: () => Promise.reject(new Error('not used')) },
   });
   return { workload, created };
 }
@@ -50,9 +48,7 @@ test('WRK-62: illustration Activities are registered only where illustrations ar
     client: { schedule: {}, workflow: {} },
     taskQueue: 'q',
     config,
-    depsFor: () => {
-      throw new Error('unused');
-    },
+    passages: { write: () => Promise.reject(new Error('unused')) },
   });
   assert.equal(typeof workload.activities.imageJobAuthorize, 'function');
   assert.equal(typeof workload.activities.imageJobFinish, 'function');

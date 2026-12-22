@@ -1,20 +1,10 @@
 import { Context } from '@temporalio/activity';
-import { readAttempt } from '../attempt/context.js';
-import {
-  runAttempt,
-  type AttemptDeps,
-  type AttemptEnd,
-} from '../attempt/index.js';
-import type { Mode } from '../story-play.types.js';
-import type { StoryPlayConfig } from '../story-play-config.types.js';
+import type {
+  AttemptEnd,
+  WritePassageService,
+} from '../writing-a-passage/write-passage.service.js';
 
 const HEARTBEAT_MS = 5_000;
-
-export interface AttemptActivityDeps {
-  readonly config: StoryPlayConfig;
-  /** What one mode runs with: its invoker, route and quote, and the Storyteller's words. */
-  readonly depsFor: (mode: Mode) => AttemptDeps;
-}
 
 export interface AttemptActivities {
   /** One attempt: begin, the turn, its publication. A rerun publishes what an earlier run sealed. */
@@ -31,22 +21,18 @@ function executionRef(): string {
 }
 
 export function createAttemptActivities(
-  deps: AttemptActivityDeps,
+  passages: Pick<WritePassageService, 'write'>,
 ): AttemptActivities {
   return {
     async attemptRun({ attemptId }) {
       const context = Context.current();
       const ref = executionRef();
-      const found = await readAttempt(deps.config, attemptId);
-      if (found === undefined) {
-        return { state: 'left', reason: 'no attempt' };
-      }
       // Heartbeats carry the Workflow's cancellation to the signal below.
       const beat = setInterval(() => {
         context.heartbeat();
       }, HEARTBEAT_MS);
       try {
-        return await runAttempt(deps.depsFor(found.mode), {
+        return await passages.write({
           attemptId,
           executionRef: ref,
           signal: context.cancellationSignal,

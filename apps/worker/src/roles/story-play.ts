@@ -20,7 +20,8 @@ import {
 import { checkTransportSuppliers } from '@offscreen/story-play/schemas';
 import { publishPreviewsTo } from '@offscreen/story-play/inspection';
 import {
-  composeAttemptDeps,
+  createPassageWriter,
+  toWriterModels,
   providerRouting,
   startAttemptWith,
   startIllustrationWith,
@@ -263,12 +264,11 @@ export async function createStoryPlayRole(
         () => undefined,
       ),
   });
-  const depsFor = composeAttemptDeps({
-    config: storyPlay,
-    routes: config.writerRoutes,
-    invokers,
-    ...(previews && { preview: publishPreviewsTo(previews) }),
-  });
+  const passages = createPassageWriter(
+    storyPlay,
+    toWriterModels(config.writerRoutes, invokers),
+    previews && publishPreviewsTo(previews),
+  );
 
   return {
     dataConverter,
@@ -276,7 +276,7 @@ export async function createStoryPlayRole(
       client,
       taskQueue: config.TEMPORAL_TASK_QUEUE,
       config: storyPlay,
-      depsFor,
+      passages,
     }),
     checkReady: () => database.checkConnection(),
     async close(): Promise<void> {

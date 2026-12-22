@@ -105,10 +105,7 @@ export async function provisionDurable(
           clock: config.clock,
           notify: (storyId) => config.notify(storyId),
         })),
-    ...createAttemptActivities({
-      config,
-      depsFor: (mode) => h.internals.attemptDeps(mode),
-    }),
+    ...createAttemptActivities(h.internals.passageWriter()),
     async recoveryPass() {
       if (stalls) {
         const { cancellationSignal, heartbeat } = Context.current();

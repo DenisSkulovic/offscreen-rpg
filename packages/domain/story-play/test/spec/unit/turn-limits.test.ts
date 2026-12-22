@@ -2,11 +2,11 @@
 // admission (SP-197).
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { turnLimits } from '../../../src/attempt/turn-limits.js';
+import { calculateTurnLimits } from '../../../src/writing-a-passage/turn-limits.rules.js';
 
 it('SP-197: steps, tool calls, output tokens and the deadline are the admitted policy', () => {
   const deadlineAt = Date.parse('2026-12-20T10:05:00Z');
-  const limits = turnLimits(
+  const limits = calculateTurnLimits(
     { steps: 7, toolCalls: 11, tokens: 1_000 },
     deadlineAt,
   );

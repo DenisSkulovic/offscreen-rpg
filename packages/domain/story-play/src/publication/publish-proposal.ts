@@ -6,7 +6,6 @@ import {
   prepareManagedEdition,
 } from '@offscreen/document-collections';
 import { readCaptureForAdmission } from '@offscreen/stories';
-import type { StoryPlayConfig } from '../story-play-config.types.js';
 import type { Tx } from '@offscreen/db';
 import { putText } from '../text.js';
 import type { SealedTexts } from './sealed-texts.js';
@@ -185,7 +184,7 @@ async function commitLibrary(
 /** Publishes the sealed proposal: the Library edition, the classes and the passage, all in `tx`. */
 export async function publish(
   tx: Tx,
-  config: StoryPlayConfig,
+  clock: () => Date,
   row: StepRow,
   sealed: { readonly proposal: Proposal; readonly texts: SealedTexts },
 ): Promise<number> {
@@ -216,7 +215,7 @@ export async function publish(
     libraryEdition: edition,
     atHand: proposal.atHand,
     stepId: step.id,
-    publishedAt: config.clock().toISOString(),
+    publishedAt: clock().toISOString(),
   });
   await tx
     .update(storyStep)
@@ -224,7 +223,7 @@ export async function publish(
     .where(eq(storyStep.id, step.id));
   await tx
     .update(storyAttempt)
-    .set({ state: 'published', updatedAt: config.clock().toISOString() })
+    .set({ state: 'published', updatedAt: clock().toISOString() })
     .where(eq(storyAttempt.id, attempt.id));
   return number;
 }

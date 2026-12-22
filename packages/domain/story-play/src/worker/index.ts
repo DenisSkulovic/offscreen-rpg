@@ -1,8 +1,8 @@
 // What a Worker registers for the renewed attempt: the Workflow's file and the Activities.
 import { join } from 'node:path';
 
-export { createAttemptActivities } from './activities.js';
-export type { AttemptActivities, AttemptActivityDeps } from './activities.js';
+export { createAttemptActivities } from './attempt.activities.js';
+export type { AttemptActivities } from './attempt.activities.js';
 export {
   createRecoveryActivities,
   ensureRecoverySchedule,
@@ -24,8 +24,7 @@ export {
 /** The file the Worker bundles for the Workflow sandbox. */
 export const attemptWorkflowsPath = join(__dirname, 'workflows.js');
 
-export {
-  composeAttemptDeps,
-  providerRouting,
-  STEP_DEADLINE_MS,
-} from '../compose.js';
+export { providerRouting, STEP_DEADLINE_MS } from '../compose.js';
+export { createPassageWriter } from '../story-play.module.js';
+export type { WritePassageService } from '../writing-a-passage/write-passage.service.js';
+export { toWriterModels } from '../writing-a-passage/writer-model.rules.js';

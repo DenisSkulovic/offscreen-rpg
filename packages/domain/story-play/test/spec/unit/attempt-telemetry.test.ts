@@ -25,10 +25,9 @@ import {
   type SeededAttempt,
   type SeededOperation,
 } from '@offscreen/usage/testing';
-import { failAttempt } from '../../../src/attempt/close.js';
-import type { AttemptContext } from '../../../src/attempt/context.js';
+import { createAttemptEndServices } from '../../../src/story-play.module.js';
+import type { RunningAttempt } from '../../../src/writing-a-passage/running-attempt.types.js';
 import { settleAttemptCalls } from '../../../src/attempt/recovery-calls.js';
-import { reportAttemptEnd } from '../../../src/attempt/reports.js';
 import {
   traceRefused,
   traceRun,
@@ -51,7 +50,7 @@ const ATTEMPT = '00000000-0000-4000-8000-00000000000a';
 const OPERATION = '00000000-0000-4000-8000-000000000002';
 const STEP = '00000000-0000-4000-8000-000000000001';
 
-const attemptContext: AttemptContext = {
+const runningAttempt: RunningAttempt = {
   attemptId: ATTEMPT,
   storyId: STORY,
   stepId: STEP,
@@ -199,6 +198,7 @@ function configOf(world: World, ended?: (report: AttemptEndReport) => unknown) {
       db,
       usage: usageOf(world).operations,
       clock: () => new Date(NOW),
+      notify: () => undefined,
       ...(ended !== undefined && {
         attemptEnded: async (report: AttemptEndReport) => {
           await ended(report);
@@ -266,7 +266,7 @@ describe('the span of a run', () => {
       turnCode: 'step-limit',
     } as const;
     assert.equal(
-      await traceRun(attemptContext, () => Promise.resolve(end)),
+      await traceRun(runningAttempt, () => Promise.resolve(end)),
       end,
     );
 
@@ -286,7 +286,7 @@ describe('the span of a run', () => {
   });
 
   it('SP-223 a published run is no error and has no reason', async () => {
-    await traceRun(attemptContext, () =>
+    await traceRun(runningAttempt, () =>
       Promise.resolve({ outcome: 'published' as const }),
     );
     const { attributes, status } = onlySpan();
@@ -298,7 +298,7 @@ describe('the span of a run', () => {
   it('SP-223 a run that throws is interrupted, and the error passes unchanged and unwritten', async () => {
     const error = new Error('secret detail');
     await assert.rejects(
-      traceRun(attemptContext, () => Promise.reject(error)),
+      traceRun(runningAttempt, () => Promise.reject(error)),
       (thrown) => thrown === error,
     );
     const { attributes, status, events } = onlySpan();
@@ -310,7 +310,7 @@ describe('the span of a run', () => {
 
 describe('the span of a tool call', () => {
   it('SP-223 SP-225 carries the tool, its ordinal and a bounded refusal code, never its input or detail', async () => {
-    await traceTool(attemptContext, invocation, true, () =>
+    await traceTool(runningAttempt, invocation, true, () =>
       Promise.resolve({
         kind: 'recoverable',
         code: 'input-too-large',
@@ -331,7 +331,7 @@ describe('the span of a tool call', () => {
   });
 
   it('SP-223 a success is no error, and a tool the agent does not have is named unknown', async () => {
-    await traceTool(attemptContext, invocation, false, () =>
+    await traceTool(runningAttempt, invocation, false, () =>
       Promise.resolve({ kind: 'ok', output: 'secret' }),
     );
     const { name, attributes, status } = onlySpan();
@@ -342,7 +342,7 @@ describe('the span of a tool call', () => {
 
   it('SP-223 a tool that throws leaves an unknown outcome', async () => {
     await assert.rejects(
-      traceTool(attemptContext, invocation, true, () =>
+      traceTool(runningAttempt, invocation, true, () =>
         Promise.reject(new Error('lost')),
       ),
       /lost/,
@@ -352,7 +352,7 @@ describe('the span of a tool call', () => {
 
   it('SP-226 a call refused without being invoked is a span with its code', () => {
     traceRefused(
-      attemptContext,
+      runningAttempt,
       { ordinal: 4, code: 'submission-not-run' },
       'submit',
     );
@@ -392,7 +392,7 @@ describe('the report of an end', () => {
       attempt: { state: 'failed' },
       calls,
     });
-    await reportAttemptEnd(config, ATTEMPT, {
+    await createAttemptEndServices(config).reports.reportEnd(ATTEMPT, {
       outcome: 'failed',
       reason: 'model_failure',
       tally: { toolCalls: 5, refusedCalls: 1 },
@@ -420,16 +420,25 @@ describe('the report of an end', () => {
     const { config, reports } = reported({
       attempt: { state: 'running', cancelRequestedAt: new Date(NOW) },
     });
-    assert.deepEqual(await failAttempt(config, attemptContext, 'deadline'), {
-      reason: 'cancelled',
-    });
+    assert.deepEqual(
+      await createAttemptEndServices(config).failAttempt.fail(
+        runningAttempt,
+        'deadline',
+      ),
+      {
+        reason: 'cancelled',
+      },
+    );
     assert.deepEqual(
       reports.map(({ outcome, reason }) => [outcome, reason]),
       [['failed', 'cancelled']],
     );
 
     const plain = reported({ attempt: { state: 'running' } });
-    await failAttempt(plain.config, attemptContext, 'deadline');
+    await createAttemptEndServices(plain.config).failAttempt.fail(
+      runningAttempt,
+      'deadline',
+    );
     assert.deepEqual(
       plain.reports.map(({ reason }) => reason),
       ['deadline'],
@@ -440,7 +449,10 @@ describe('the report of an end', () => {
     const { config, reports, statements } = reported({
       attempt: { state: 'failed', failureReason: 'cancelled' },
     });
-    await failAttempt(config, attemptContext, 'deadline');
+    await createAttemptEndServices(config).failAttempt.fail(
+      runningAttempt,
+      'deadline',
+    );
     assert.deepEqual(
       reports.map(({ reason }) => reason),
       ['cancelled'],
@@ -453,7 +465,9 @@ describe('the report of an end', () => {
       attempt: { state: 'published' },
       kind: 'continuation',
     });
-    await reportAttemptEnd(config, ATTEMPT, { outcome: 'published' });
+    await createAttemptEndServices(config).reports.reportEnd(ATTEMPT, {
+      outcome: 'published',
+    });
     assert.deepEqual(
       reports.map(({ stepKind }) => stepKind),
       ['continuation'],
@@ -465,7 +479,10 @@ describe('the report of an end', () => {
     const attempt = { state: 'running' };
     const refused = reported({ attempt, operation: { execution: 'other' } });
     await assert.rejects(
-      failAttempt(refused.config, attemptContext, 'deadline'),
+      createAttemptEndServices(refused.config).failAttempt.fail(
+        runningAttempt,
+        'deadline',
+      ),
       /failed close refused: denied/,
     );
     const busy = reported({
@@ -478,7 +495,10 @@ describe('the report of an end', () => {
       },
     });
     await assert.rejects(
-      failAttempt(busy.config, attemptContext, 'deadline'),
+      createAttemptEndServices(busy.config).failAttempt.fail(
+        runningAttempt,
+        'deadline',
+      ),
       /the failure was not recorded: denied/,
     );
     assert.deepEqual([...refused.reports, ...busy.reports], []);
@@ -489,7 +509,9 @@ describe('the report of an end', () => {
       attempt: { state: 'published' },
       operation: null,
     });
-    await reportAttemptEnd(config, ATTEMPT, { outcome: 'published' });
+    await createAttemptEndServices(config).reports.reportEnd(ATTEMPT, {
+      outcome: 'published',
+    });
     assert.deepEqual(reports, []);
   });
 
@@ -497,7 +519,10 @@ describe('the report of an end', () => {
     for (const state of ['sealed', 'published', 'fenced']) {
       const { config, reports, statements } = reported({ attempt: { state } });
       assert.equal(
-        await failAttempt(config, attemptContext, 'deadline'),
+        await createAttemptEndServices(config).failAttempt.fail(
+          runningAttempt,
+          'deadline',
+        ),
         'other',
       );
       assert.deepEqual(reports, []);
@@ -507,16 +532,23 @@ describe('the report of an end', () => {
 
   it('SP-224 an attempt that is gone, or a host that wants no report, gets none', async () => {
     const { config, reports, statements } = reported({});
-    await reportAttemptEnd(config, ATTEMPT, { outcome: 'published' });
+    await createAttemptEndServices(config).reports.reportEnd(ATTEMPT, {
+      outcome: 'published',
+    });
     assert.equal(
-      await failAttempt(config, attemptContext, 'deadline'),
+      await createAttemptEndServices(config).failAttempt.fail(
+        runningAttempt,
+        'deadline',
+      ),
       'other',
     );
     assert.deepEqual(reports, []);
     assert.ok(!statements.some(({ text }) => text.startsWith('update')));
 
     const silent = configOf({ attempt: { state: 'published' } });
-    await reportAttemptEnd(silent.config, ATTEMPT, { outcome: 'published' });
+    await createAttemptEndServices(silent.config).reports.reportEnd(ATTEMPT, {
+      outcome: 'published',
+    });
     assert.deepEqual(silent.statements, []);
   });
 
@@ -524,9 +556,15 @@ describe('the report of an end', () => {
     const { config } = configOf({ attempt: { state: 'running' } }, () =>
       Promise.reject(new Error('sink down')),
     );
-    assert.deepEqual(await failAttempt(config, attemptContext, 'deadline'), {
-      reason: 'deadline',
-    });
+    assert.deepEqual(
+      await createAttemptEndServices(config).failAttempt.fail(
+        runningAttempt,
+        'deadline',
+      ),
+      {
+        reason: 'deadline',
+      },
+    );
   });
 
   it('SP-227 a report that never finishes is left behind after 5 seconds', async (t) => {
@@ -540,11 +578,13 @@ describe('the report of an end', () => {
       return new Promise(() => undefined);
     });
     let done = false;
-    const report = reportAttemptEnd(config, ATTEMPT, {
-      outcome: 'published',
-    }).then(() => {
-      done = true;
-    });
+    const report = createAttemptEndServices(config)
+      .reports.reportEnd(ATTEMPT, {
+        outcome: 'published',
+      })
+      .then(() => {
+        done = true;
+      });
     await sinkAsked;
     t.mock.timers.tick(4_999);
     await new Promise(setImmediate);
@@ -556,14 +596,14 @@ describe('the report of an end', () => {
 
 it('SP-115 SP-112 settling what an ended execution left open asks for its model calls and never for its tool effects', async () => {
   const { config, statements } = configOf({ attempt: {} });
-  await settleAttemptCalls(config, attemptContext);
+  await settleAttemptCalls(config, runningAttempt);
   assert.ok(!statements.some(({ text }) => text.includes('story_tool_call')));
 });
 
 it('SP-115 a model call Usage has no attempt for is an error', async () => {
   const { config } = configOf({ attempt: {}, openCall: true });
   await assert.rejects(
-    settleAttemptCalls(config, attemptContext),
+    settleAttemptCalls(config, runningAttempt),
     /was not settled/,
   );
 });
