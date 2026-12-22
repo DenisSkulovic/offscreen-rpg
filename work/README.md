@@ -45,7 +45,8 @@ Standing is summarized here; each record owns the detail.
 
 | Item | Standing |
 | --- | --- |
-| [COST-01 cost recorded at once](open/late-charge/ISSUE.md) | Step 1 is on `main`; reconciliation (step 2) and removal of `held` (steps 3 and 4) remain |
+| [Service structure](open/service-structure/EPIC.md) (epic) | Selected by the owner 2026-12-23; the rule is written; Story Play's two main operations are converted next, then read by the owner |
+| [COST-01 cost recorded at once](open/late-charge/ISSUE.md) | All four steps are on `main`; one real estimated price corrected by the supplier's record is still to be seen |
 | [FREEZE-01 admin freeze](open/admin-freeze/ISSUE.md) | Selected by the owner 2026-12-22; built on COST-01, awaiting review of the built result |
 | [Story Play renewal](open/story-play-renewal/PROPOSAL.md) | Approved 2026-12-18; [SPR-E1](open/story-play-renewal/implementation/EPIC.md) plan reviewed; SPR-01 and SPR-02 built on the integration branch, not joined |
 | [DC-CONF-01 Document Collections conformance](open/document-collections-conformance/PROPOSAL.md) | Decided 2026-12-10: retirement is built now; public reading, copy and fork wait for their product issue |

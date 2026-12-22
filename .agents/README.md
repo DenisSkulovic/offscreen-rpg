@@ -23,6 +23,7 @@ Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction; it state
 | Rule                                                       | Owns                                                                              |
 | ---------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | [architecture-boundaries](rules/architecture-boundaries.md) | Responsibility allocation and its gate, the laws for apps (`web`, `api`, `worker`) and package shape |
+| [service-structure](rules/service-structure.md) | The one structure of server-side logic: services with injected dependencies, the kinds of file, names, and what to do with code that does not comply |
 | [code-quality](rules/code-quality.md)                      | TypeScript, tests, dependencies, conventions and the structure gate               |
 | [stack-web](rules/stack-web.md), [stack-data](rules/stack-data.md), [stack-server](rules/stack-server.md) | Stack conventions by kind of work |
 | [design](rules/design.md)                                  | Requirements analysis, design, prototypes and design review                       |

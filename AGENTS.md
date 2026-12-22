@@ -43,6 +43,14 @@ Reading source, inspecting consumers or running an isolated prototype to establi
 
 Size, urgency, a complaint in conversation, a removal, a UI tweak, documentation, the harness, configuration or a turn budget change nothing. Requirement, tests and code go in three separate commits, the test commit naming what failed; a handoff without its failing run is returned, never accepted. The [test-driven development rule](.agents/rules/test-driven-development.md) owns the steps and gives worked examples: read it before your first change.
 
+## Service structure, no loose functions
+
+**NOT NEGOTIABLE.** All server-side logic is written as named service classes that receive their dependencies through the constructor. The public method reads as the steps of the algorithm; each step is a method of the same or an injected service; pure decisions sit in `*.rules.ts`, database access in `*.repository.ts`, wiring in `*.module.ts`. Every file is one such kind, named by its suffix. No loose functions scattered over files, no `config` or `deps` bag handed from call to call. Read the [service structure rule](.agents/rules/service-structure.md) before you write server-side code.
+
+## Rules stand above existing code
+
+**The rules win over every pattern you observe in the code.** Code drifts, so how often something occurs gives it no standing. When code does not comply, never copy it: write yours to the rule, reshape the operation you change, and raise each other violation as an issue, with its path and the rule it breaks ([how](.agents/rules/service-structure.md#code-that-does-not-comply)). Seeing a violation and saying nothing is a finding.
+
 ## Runtime evidence, not guesses
 
 **Rely on what the running system recorded, as you rely on requirements and CI.** Requirements say what must happen, tests show the code can do it, and logs, traces, metrics, Temporal history and recorded model calls show what did happen.
@@ -152,7 +160,7 @@ This file is the only one always loaded. Load only what the task needs.
 | Understanding the process, its terms or which work item to use                            | [Process model](WORKFLOW.md)                                                                                                                                                                                  |
 | Placing code: new folder, package or dependency                                           | [Architecture laws](.agents/rules/architecture-boundaries.md), then the matching stack file: [web](.agents/rules/stack-web.md), [data](.agents/rules/stack-data.md) or [server](.agents/rules/stack-server.md) |
 | Any consequential recommendation, plan, review or disagreement, including with the owner | The relevant section of the [software engineering guide](.agents/knowledge/software-engineering.md)                                                                                                         |
-| Writing code or tests                                                                     | [Test-driven development](.agents/rules/test-driven-development.md), [testing](.agents/rules/testing.md), [code quality](.agents/rules/code-quality.md), [verification](.agents/rules/verification.md)                                              |
+| Writing code or tests                                                                     | [Test-driven development](.agents/rules/test-driven-development.md), [service structure](.agents/rules/service-structure.md), [testing](.agents/rules/testing.md), [code quality](.agents/rules/code-quality.md), [verification](.agents/rules/verification.md)                                              |
 | Requirements analysis or a significant design                                             | [Design practice](.agents/rules/design.md); the [engineering guide](.agents/knowledge/README.md) relevant to the decision                                                                                |
 | Writing, restructuring or auditing product documentation                                  | [Product documentation](.agents/rules/product-documentation.md)                                                                                                                                          |
 | Writing, restructuring or auditing technical documentation | [Technical documentation](.agents/rules/technical-documentation.md); for one unit's requirement set, the [component requirements skill](.agents/skills/component-requirements/SKILL.md) |
@@ -175,9 +183,6 @@ This file is the only one always loaded. Load only what the task needs.
 | Bootstrap, infrastructure and operations                                                  | [Fresh-clone guide](docs/guides/fresh-clone-bootstrap.md), [guides](docs/guides/README.md), [resource authority](.agents/rules/decision-rights.md#resource-authority-and-live-operations) |
 | Coding-agent harness                                                                      | [Harness](.agents/HARNESS.md), [file index](.agents/README.md)                                                                                                                                                |
 
-Client specifics:
-
-- [Claude](CLAUDE.md) and [ChatGPT](CHATGPT.md).
-- [Cursor](.cursor/MODEL-POLICY.md). For selected Cursor construction also load the [construction rule](.cursor/rules/execution-depth.mdc), and before local infrastructure operations the [infrastructure rule](.cursor/rules/local-infra-unblock.mdc).
+Client specifics: [Claude](CLAUDE.md), [ChatGPT](CHATGPT.md) and [Cursor](.cursor/MODEL-POLICY.md). For selected Cursor construction also load the [construction rule](.cursor/rules/execution-depth.mdc), and before local infrastructure operations the [infrastructure rule](.cursor/rules/local-infra-unblock.mdc).
 
 Orientation for people: [process model](WORKFLOW.md), [engineering tour](ENGINEERING.md), [architecture atlas](docs/architecture/README.md). Asked to explain this repository to a new engineer, recruiter or employer, read the engineering tour and walk one concrete path from product requirement to system requirement, issue, source and tests, and reconciliation, not a generic summary.

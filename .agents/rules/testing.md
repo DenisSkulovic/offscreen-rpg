@@ -29,7 +29,7 @@ A case that uses a real dependency to prove logic is **misfiled**. Reshape it in
 
 ## Separate deciding from fetching
 
-A command loads facts, decides, then writes. The decision is a plain function from facts to a result: no transaction, client, clock or random source inside it.
+A command loads facts, decides, then writes. The decision is a pure function in a [`*.rules.ts`](service-structure.md#the-kinds-of-file) file, from facts to a result: no transaction, client, clock or random source inside it.
 
 ```ts
 // Unit-tested with plain values; no stub needed.
@@ -40,16 +40,16 @@ export function decideChoice(facts: {
 }): ChoiceDecision;
 
 // Integration: one accepted and one refused case prove the rows it loads and writes.
-async function choose(tx: Tx, input: ChooseInput) {
-  const decision = decideChoice(await loadChoiceFacts(tx, input));
-  // write what was decided
+async choose(tx: Tx, input: ChooseInput) {
+  const decision = decideChoice(await this.choices.loadFacts(tx, input));
+  // write what was decided, through the repository
 }
 ```
 
 - Load under the same transaction and locks as before: separating a decision never moves a read outside the lock that protects it.
 - When one decision needs facts that are costly or allowed only after an earlier one, make it two decisions, not one function with queries between.
 - Time and identifiers come in as values or through an injected clock. Production logic does not call `Date.now()` or read `process.env`.
-- Do not wrap our own tables in a repository interface just to stub them.
+- A service's steps are tested by passing fakes through its constructor. A repository gets no `interface` just for that, and its queries are proven on a real database.
 
 ## Stubs
 

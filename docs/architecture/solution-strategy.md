@@ -48,7 +48,7 @@ Authorization, idempotency, transactions, spending limits, isolation between acc
 
 ### P7. Durable work is admitted before it runs
 
-Work that outlives a request is first committed as a record by its owning package, then executed by a durable workflow that checks it is the exact execution bound to that record. Domain functions stay callable without the workflow engine; workflows coordinate, activities adapt ([durable execution](concepts/durable-execution.md)).
+Work that outlives a request is first committed as a record by its owning package, then executed by a durable workflow that checks it is the exact execution bound to that record. Domain services stay callable without the workflow engine; workflows coordinate, activities adapt ([durable execution](concepts/durable-execution.md)).
 
 **Check:** `workflow-deterministic` in `pnpm lint:deps`, with the Temporal bundler and replay tests as the authority on determinism; the admission-first order is review only.
 

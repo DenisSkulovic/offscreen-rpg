@@ -6,11 +6,11 @@ Stack: PostgreSQL, `pg`, and Drizzle 0.x (`drizzle-orm`, `drizzle-kit`); the exa
 
 ## Ownership
 
-- **(B)** A capability package owns its tables, queries and transactions (`src/db/tables.ts` → `src/db/tables/` when large; `src/db/queries.ts` or queries beside the operation). Apps never declare tables or write SQL. No other package writes a capability's tables; reads across capabilities go through the owner's exported function, or a read-only join the owner documents.
-- **(B)** No generic repository (`BaseRepository<T>`, `findById/findAll/save` for every table), no universal transaction/unit-of-work framework, no ORM-entity → domain-model → DTO mapper chain for rows that are already the shape needed. A query function returns a plain typed row or a named projection.
+- **(B)** A capability package owns its tables, queries and transactions (`*.table.ts` and `*.repository.ts`). Apps never declare tables or write SQL. No other package writes a capability's tables; reads across capabilities go through the owner's exported service, or a read-only join the owner documents.
+- **(B)** No generic repository (`BaseRepository<T>`, `findById/findAll/save` for every table), no universal transaction/unit-of-work framework, no ORM-entity → domain-model → DTO mapper chain for rows that are already the shape needed. A repository method returns a plain typed row or a named projection, and exists because a service needs it.
 - **(B)** The generic types `Db`, `Tx` and `Executor` come from `@offscreen/db`; a package declares no copy and re-exports none.
-- **(D)** A business operation is a plain typed function that receives the native `Db`, or an `Executor`/`Tx` when it runs on the caller's connection. No service class or database wrapper around it.
-- **(D)** Organize files by business responsibility, not by technical layer: [Storyteller profiles](../../packages/domain/storyteller/src/profiles) separates creation, revisions, members and availability. Extract a shared mutation procedure only when it holds a real shared invariant, such as the lock, authorize, receipt order in [`mutation.ts`](../../packages/domain/storyteller/src/profiles/mutation.ts).
+- **(B)** Queries and writes live in a `*.repository.ts` class of the owning feature, constructed with the native `Db`; the service that carries out the operation opens the transaction and passes `tx` (an `Executor`/`Tx`) as the first parameter ([service structure](service-structure.md)). No wrapper around the database client itself.
+- **(D)** Organize folders by business responsibility, not by technical layer; the kinds of file sit side by side inside a feature. Share a mutation procedure only when it holds a real shared invariant, such as the order of lock, authorize and receipt; it is then a method of an injected service.
 
 ## Naming (D)
 
@@ -38,7 +38,7 @@ Explicit column names (rather than Drizzle's `casing` option) keep declarations 
 
 ## Queries
 
-- **(D)** Query functions are named by meaning and scope: `findStoryForOwner`, `listStoriesForOwner`, `insertStoryRevision`, `reserveUsage`. No `getData`, `fetchAll`, `query1`.
+- **(D)** Repository methods are named by meaning and scope: `findStoryForOwner`, `listStoriesForOwner`, `insertStoryRevision`, `reserveUsage`. No `getData`, `fetchAll`, `query1`.
 - **(B)** Authorization scope is in the `WHERE` clause (`and(eq(story.id, id), eq(story.ownerId, ownerId))`), not a post-filter in TypeScript.
 - **(B)** Lists are bounded: every list query has a `limit` with a server maximum. Pagination is **keyset** on a unique ordered key (`created_at, id`), with an index matching the order; offset only for small admin lists. Ordering is always deterministic (ties broken by `id`).
 - **(D)** Select the columns the caller needs (`db.select({ id: story.id, title: story.title })`) for API reads; `select()` of the whole row is fine inside an operation that needs it.
