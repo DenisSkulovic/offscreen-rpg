@@ -9,6 +9,7 @@ import { createAuth, deriveOwnerTag } from '@offscreen/authn';
 import { createLogger } from '@offscreen/observability';
 import { createApp } from '../dist/src/app.js';
 import { createLocalInspection } from '../dist/src/bootstrap/local-inspection.js';
+import { inMemory, settle } from './fixtures/in-memory.mjs';
 
 const ORIGIN = 'http://localhost:3000';
 const IDS = [
@@ -130,8 +131,7 @@ async function observed(run, { signedIn = false, events } = {}) {
       },
     },
   });
-  await app.listen(0, '127.0.0.1');
-  const url = await app.getUrl();
+  const { fetch, url } = await inMemory(app);
   const call = async (method, path, { headers, body, signal } = {}) => {
     const response = await fetch(`${url}${path}`, {
       method,
@@ -150,6 +150,7 @@ async function observed(run, { signedIn = false, events } = {}) {
   try {
     await run({
       call,
+      fetch,
       url,
       terminal,
       owner: deriveOwnerTag(auth.ownerTagKey, user.id, 's-1'),
@@ -175,27 +176,26 @@ const total = (points) => points.reduce((sum, point) => sum + point.count, 0);
 
 const pathOf = (template, id) => template.replace(/:[A-Za-z]+/g, id);
 
-test('API-50 every listed route is reported by its template, whatever its parameters', async () => {
-  const { points, records, lines } = await observed(async ({ call }) => {
-    for (const id of IDS) {
+for (const id of IDS) {
+  test(`API-50 every listed route is reported by its template, not by its parameter ${id}`, async () => {
+    const { points, records, lines } = await observed(async ({ call }) => {
       for (const entry of TEMPLATES) {
         const [method, template] = entry.split(' ');
         await call(method, pathOf(template, id));
       }
+    });
+    const expected = new Set(TEMPLATES);
+    for (const reported of [points, records]) {
+      assert.deepEqual(
+        new Set(reported.map(({ method, route }) => `${method} ${route}`)),
+        expected,
+      );
     }
+    assert.equal(total(points), TEMPLATES.length);
+    assert.equal(records.length, TEMPLATES.length);
+    assert.ok(!JSON.stringify([points, lines]).includes(id));
   });
-  const expected = new Set(TEMPLATES);
-  for (const reported of [points, records]) {
-    assert.deepEqual(
-      new Set(reported.map(({ method, route }) => `${method} ${route}`)),
-      expected,
-    );
-  }
-  assert.equal(total(points), TEMPLATES.length * IDS.length);
-  assert.equal(records.length, TEMPLATES.length * IDS.length);
-  const text = JSON.stringify([points, lines]);
-  for (const id of IDS) assert.ok(!text.includes(id), id);
-});
+}
 
 test('API-50 a request without a trustworthy listed route is reported without one', async () => {
   const { points, records, lines } = await observed(async ({ call }) => {
@@ -271,23 +271,22 @@ for (const [name, status, openDevStream] of [
     let opened;
     const reached = new Promise((resolve) => (opened = resolve));
     const { points, records } = await observed(
-      async ({ url, owner, terminal }) => {
+      async ({ fetch, url, owner, terminal }) => {
         const leaving = new AbortController();
-        const request = fetch(
+        const answer = fetch(
           `${url}/api/dev/stories/${IDS[0]}/events?owner=${owner}`,
           {
             headers: { cookie: 'x.session_token=1' },
             signal: leaving.signal,
           },
-        ).then((response) => response.text());
-        await Promise.all([
-          reached,
-          status ? new Promise((resolve) => setTimeout(resolve, 100)) : null,
-        ]);
+        );
+        const request = answer.then((response) => response.text());
+        // An open stream has sent its headers.
+        await Promise.all([reached, status ? answer : null]);
         leaving.abort();
         await assert.rejects(request, { name: 'AbortError' });
         for (let i = 0; i < 100 && terminal().length === 0; i++) {
-          await new Promise((resolve) => setTimeout(resolve, 20));
+          await settle();
         }
       },
       {

@@ -6,7 +6,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.ts",
-    "test:integration": "node --test test/auth-email-disabled.test.ts test/bootstrap.test.ts",
+    "test:integration": "node --test test/auth-email-disabled.test.ts test/bootstrap.test.ts && pnpm -C ../../apps/api test:host",
     "test:native": "node --test --test-concurrency=1 test/auth-native.integration.ts",
     "lint": "eslint . --max-warnings 0",
     "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.mjs"

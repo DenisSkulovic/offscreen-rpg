@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { request as httpRequest } from 'node:http';
 import { test } from 'node:test';
 import express from 'express';
 import { createLogger } from '@offscreen/observability';
@@ -8,6 +7,7 @@ import { createApp } from '../dist/src/app.js';
 import { requestLogging } from '../dist/src/bootstrap/request-logging.js';
 import { assignRequestId } from '../dist/src/bootstrap/request-id.js';
 import { createAuth } from '@offscreen/authn';
+import { inMemory } from './fixtures/in-memory.mjs';
 
 const ORIGIN = 'http://localhost:3000';
 
@@ -37,8 +37,7 @@ test('API-48 API-62 completion logs carry only safe fields, for success, 404, re
     logger,
     onShutdown: async () => void flushed++,
   });
-  await app.listen(0, '127.0.0.1');
-  const url = await app.getUrl();
+  const { fetch, url } = await inMemory(app);
   await fetch(`${url}/healthz/live`);
   await fetch(`${url}/api/nothing-here?token=SECRET-QUERY`, {
     headers: { cookie: 'session=SECRET-COOKIE' },
@@ -117,14 +116,10 @@ async function recordsFor(handler, client) {
     handler(request, response);
     handled();
   });
-  const listening = server.listen(0, '127.0.0.1');
-  await once(listening, 'listening');
-  const outgoing = httpRequest({
-    port: listening.address().port,
-    host: '127.0.0.1',
+  const { request: send } = await inMemory(server);
+  const outgoing = send({
     path: '/things/SECRET-PATH?token=SECRET-QUERY',
     headers: { authorization: 'Bearer SECRET-BEARER' },
-    agent: false,
   });
   outgoing.on('error', () => {
     void 0;
@@ -132,8 +127,6 @@ async function recordsFor(handler, client) {
   outgoing.end();
   await client(outgoing, reached);
   await over;
-  listening.closeAllConnections();
-  listening.close();
   assert.ok(!JSON.stringify(lines).includes('SECRET'), 'no raw content');
   return lines;
 }

@@ -1,4 +1,4 @@
-import { setTimeout as delay } from 'node:timers/promises';
+import timers from 'node:timers/promises';
 import type { INestApplication } from '@nestjs/common';
 import type { Logger } from '@offscreen/observability';
 
@@ -17,7 +17,7 @@ export async function shutDownGracefully(
   try {
     return await Promise.race([
       app.close().then(() => 'drained' as const),
-      delay(deadlineMs, 'forced' as const, {
+      timers.setTimeout(deadlineMs, 'forced' as const, {
         signal: deadline.signal,
         ref: false,
       }),

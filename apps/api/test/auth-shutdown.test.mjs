@@ -3,6 +3,7 @@ import { mock, test } from 'node:test';
 import { createApp } from '../dist/src/app.js';
 import { createAuth } from '@offscreen/authn';
 import { AuthOperations } from '../dist/src/modules/auth/auth-operations.js';
+import { inMemory, settle } from './fixtures/in-memory.mjs';
 
 const ORIGIN = 'http://localhost:3000';
 
@@ -29,23 +30,16 @@ async function harness(configure) {
   });
   configure(auth, events);
   const app = await createApp(database, auth, ORIGIN);
-  await app.listen(0, '127.0.0.1');
-  return { app, events, url: await app.getUrl() };
+  return { app, events, ...(await inMemory(app)) };
 }
 
-const started = (events, name) =>
-  new Promise((resolve) => {
-    const timer = setInterval(() => {
-      if (events.includes(name)) {
-        clearInterval(timer);
-        resolve();
-      }
-    }, 5);
-  });
+async function started(events, name) {
+  while (!events.includes(name)) await settle();
+}
 
 test('API-58 close waits for a held auth handler even after the client disconnects', async () => {
   const held = gate();
-  const { app, events, url } = await harness((auth, events) => {
+  const { app, events, fetch, url } = await harness((auth, events) => {
     mock.method(auth, 'handler', async () => {
       events.push('handler.start');
       await held.promise;
@@ -62,7 +56,7 @@ test('API-58 close waits for a held auth handler even after the client disconnec
   controller.abort();
   assert.equal(await request, 'aborted');
   const closing = app.close();
-  await new Promise((resolve) => setTimeout(resolve, 100));
+  await settle();
   assert.ok(
     !events.includes('db.close'),
     'database must stay open under a live borrower',
@@ -74,7 +68,7 @@ test('API-58 close waits for a held auth handler even after the client disconnec
 
 test('API-58 close waits for a held session lookup behind the guard', async () => {
   const held = gate();
-  const { app, events, url } = await harness((auth, events) => {
+  const { app, events, fetch, url } = await harness((auth, events) => {
     mock.method(auth.api, 'getSession', async () => {
       events.push('session.start');
       await held.promise;
@@ -90,7 +84,7 @@ test('API-58 close waits for a held session lookup behind the guard', async () =
   controller.abort();
   await request;
   const closing = app.close();
-  await new Promise((resolve) => setTimeout(resolve, 100));
+  await settle();
   assert.ok(!events.includes('db.close'));
   held.release();
   await closing;
@@ -98,7 +92,7 @@ test('API-58 close waits for a held session lookup behind the guard', async () =
 });
 
 test('API-57 API-58 once admission closes, readiness and new auth work answer 503 and nothing is started', async () => {
-  const { app, events, url } = await harness((auth, events) => {
+  const { app, events, fetch, url } = await harness((auth, events) => {
     mock.method(auth, 'handler', async () => {
       events.push('handler.start');
       return new Response('ok');
@@ -123,7 +117,7 @@ test('API-57 API-58 once admission closes, readiness and new auth work answer 50
 });
 
 test('API-41 API-58 an auth handler failure is an error response, not a stuck operation', async () => {
-  const { app, events, url } = await harness((auth) => {
+  const { app, events, fetch, url } = await harness((auth) => {
     mock.method(auth, 'handler', async () => {
       throw new Error('boom');
     });

@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 import { createLocalInspection } from '../dist/src/bootstrap/local-inspection.js';
 import { readPreviewSubscriberUrl } from '../dist/src/config/env.schema.js';
+import { startReleaseApi } from '../dist/src/start-release-api.js';
 import { ID, withApp } from './fixtures/library-app.mjs';
 
-const { process, URL, TextDecoder } = globalThis;
+const { process, TextDecoder } = globalThis;
 
 const STEPS = `dev/stories/${ID}/steps`;
 const DEV_PATHS = ['dev/capabilities', STEPS];
@@ -40,41 +39,50 @@ test('API-3 the dev routes exist only with a development inspection', async () =
   });
 });
 
-test('API-2 the release entry refuses either inspection setting before connecting', () => {
-  // Reports any connection attempt, even one whose error startup would swallow.
-  const noConnections = `data:text/javascript,${encodeURIComponent(`
-    import net from 'node:net';
-    net.Socket.prototype.connect = () => {
-      process.stderr.write('SOCKET-CONNECT-SENTINEL');
-      throw new Error('SOCKET-CONNECT-SENTINEL');
-    };
-  `)}`;
-  const entry = fileURLToPath(new URL('../dist/src/main.js', import.meta.url));
-  for (const name of ['DEV_INSPECTORS', 'PREVIEW_SUBSCRIBER_REDIS_URL']) {
-    for (const value of ['', 'forged-value']) {
-      const child = spawnSync(
-        process.execPath,
-        ['--import', noConnections, entry],
-        {
-          env: {
-            OFFSCREEN_DEPLOYMENT: 'development-poc',
-            API_PORT: 'not-a-port',
-            DATABASE_URL: 'not-a-url',
-            [name]: value,
-          },
-          encoding: 'utf8',
-          timeout: 10_000,
-        },
-      );
-      assert.equal(child.signal, null);
-      assert.equal(child.status, 1);
-      assert.equal(
-        child.stderr,
-        'API release inspection configuration refused\n',
-      );
-      assert.equal(child.stdout, '');
+/** The release entry with a stand-in for all it would load: what that was started with. */
+async function releaseEntry(env) {
+  const starts = [];
+  await startReleaseApi(env, async () => ({
+    startApi: async (...args) => void starts.push(args),
+  }));
+  return starts;
+}
+
+test('API-2 the release entry refuses either inspection setting before connecting', async (t) => {
+  const written = t.mock.method(process.stderr, 'write', () => true);
+  try {
+    for (const name of ['DEV_INSPECTORS', 'PREVIEW_SUBSCRIBER_REDIS_URL']) {
+      for (const value of ['', 'forged-value']) {
+        process.exitCode = 0;
+        written.mock.resetCalls();
+        // Telemetry and every connection belong to the start, which is not even loaded.
+        const starts = await releaseEntry({
+          OFFSCREEN_DEPLOYMENT: 'development-poc',
+          API_PORT: 'not-a-port',
+          DATABASE_URL: 'not-a-url',
+          [name]: value,
+        });
+        assert.deepEqual(starts, []);
+        assert.equal(process.exitCode, 1);
+        assert.deepEqual(
+          written.mock.calls.map((call) => call.arguments),
+          [['API release inspection configuration refused\n']],
+        );
+      }
     }
+  } finally {
+    process.exitCode = 0;
   }
+});
+
+test('API-2 API-3 the release entry adds no inspection or staff routes whatever the environment says', async () => {
+  const env = {
+    NODE_ENV: 'production',
+    OFFSCREEN_DEPLOYMENT: 'development-poc',
+    ADMIN_DATABASE_URL: 'postgresql://game_admin_allowance:x@127.0.0.1/game',
+  };
+  // Only the local entries pass a second argument, which is what adds those routes.
+  assert.deepEqual(await releaseEntry(env), [[env]]);
 });
 
 test('API-3 API-5 the preview subscriber is a separate user of development-poc only', () => {

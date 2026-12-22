@@ -19,13 +19,20 @@ import { readHostTlsOptions } from './config/host-tls.js';
 import { readConfig } from './config/env.schema.js';
 import { createAuth, readAuthConfig } from '@offscreen/authn';
 
-export async function run(
-  level: string,
-  shutdownTelemetry: () => Promise<void>,
+/** What only the local development entries pass. */
+type LocalParts = Readonly<{
   /** Passed only by `admin-dev-main.ts`; without it no admin credential is read. */
-  openLocalAdmin?: OpenLocalAdmin,
-  /** Passed only by the local development entries. */
-  localInspection?: LocalInspectionRegistration,
+  openLocalAdmin?: OpenLocalAdmin | undefined;
+  localInspection?: LocalInspectionRegistration | undefined;
+}>;
+
+export async function run(
+  {
+    env,
+    level,
+  }: Readonly<{ env: Record<string, string | undefined>; level: string }>,
+  shutdownTelemetry: () => Promise<void>,
+  { openLocalAdmin, localInspection }: LocalParts = {},
 ): Promise<void> {
   const logger = createLogger({ serviceName: 'game-api', level });
   exitOnFatalError(logger);
@@ -35,19 +42,19 @@ export async function run(
   let admin: LocalAdmin | undefined;
   let redis: RedisClient | undefined;
   try {
-    const config = readConfig(process.env);
+    const config = readConfig(env);
     redis = openProcessRedis(config.redisUrl, logger);
-    const httpsOptions = readHostTlsOptions(process.env);
-    const authConfig = readAuthConfig(process.env);
+    const httpsOptions = readHostTlsOptions(env);
+    const authConfig = readAuthConfig(env);
     database = withPoolMetrics(
-      createDatabase(readDatabaseConfig(process.env, 'api'), () => {
+      createDatabase(readDatabaseConfig(env, 'api'), () => {
         logger.error('database connection error outside a request');
       }),
       'runtime',
     );
-    story = await createStoryRuntime(process.env, logger, redis, database.db);
+    story = await createStoryRuntime(env, logger, redis, database.db);
     admin = await openLocalAdmin?.({
-      env: process.env,
+      env,
       runtimeDb: database.db,
       cookiePrefix: authConfig.cookiePrefix,
       logger,

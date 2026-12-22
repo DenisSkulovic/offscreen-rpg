@@ -3,7 +3,7 @@
 // the export queue.
 // Own process (node --test runs each file separately): telemetry is process-global.
 import assert from 'node:assert/strict';
-import { after, test } from 'node:test';
+import { test } from 'node:test';
 import { startTelemetry } from '@offscreen/observability/startup';
 import {
   isApiSpan,
@@ -14,9 +14,10 @@ import {
   OPERATION_NAMES,
   traceOperation,
 } from '../dist/src/bootstrap/operation-tracing.js';
+import { inMemory, settle } from './fixtures/in-memory.mjs';
 
 const ended = [];
-const telemetry = startTelemetry({
+startTelemetry({
   serviceName: 'game-api',
   enabled: true,
   endpoint: 'http://127.0.0.1:9',
@@ -28,7 +29,7 @@ const telemetry = startTelemetry({
     return isApiSpan(span);
   },
 });
-after(() => telemetry.shutdown());
+// Never shut down: a flush would only wait for a Collector that no unit test has.
 
 // Imported after telemetry started, as `start-api.ts` does.
 const { context, ROOT_CONTEXT, SpanKind, SpanStatusCode, trace } =
@@ -58,7 +59,7 @@ const RETRY = [
 
 async function until(condition) {
   for (let i = 0; i < 200 && !condition(); i++) {
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await settle();
   }
   assert.ok(condition(), 'timed out');
 }
@@ -94,8 +95,7 @@ async function withApp(storyPlay, run) {
       },
     },
   });
-  await app.listen(0, '127.0.0.1');
-  const url = await app.getUrl();
+  const { fetch, url } = await inMemory(app);
   const owner = deriveOwnerTag(auth.ownerTagKey, USER.id, 's-1');
   const call = (method, path, body, signal) =>
     fetch(`${url}/api/${path}`, {

@@ -6,7 +6,8 @@ Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
 ## Source layout
 
-- **`src/main.ts`** — process entry: starts telemetry, loads and runs the host, shuts telemetry down and sets the exit status.
+- **`src/main.ts`** — process entry: `startWorker` on the process's environment.
+- **`src/start-worker.ts`** — starts telemetry, loads and runs the host, shuts telemetry down and sets the exit status.
 - **`src/host.ts`** — explicit role selection and lifecycle records. `WORKER_ROLE=story-play` is the only valid role. Unknown roles are refused by the configuration parser before any connection.
 - **`src/roles/story-play.ts`** — Story Play workload composition (database, Redis, object storage, models transport, Temporal Client, codec, activities, reconciliation schedule, funding policy, preview and hint publishing, cleanup).
 - **`src/transports/temporal.ts`** — native Temporal Worker hosting (connection, `Worker.create`, versioning, slots, bundle vs workflows path, health projection, `run`, cleanup).
@@ -33,15 +34,16 @@ stdout carries these fixed records, none holding an error's name, message, stack
 - per unit kind: `messaging.process.duration` by `offscreen.worker.outcome` (`completed`; `cancelled` only for a requested cancellation the Activity honoured; otherwise `retried` or `dead_lettered`, the last when the failure is non-retryable, its type is one the retry policy lists, its attempt is the last the policy allows, or the next attempt could not start before its schedule-to-close deadline; a drain, a reset or a pause counts as a retryable failure, as the SDK reports it), `offscreen.worker.unit.wait.duration`, `offscreen.worker.unit.active`, `offscreen.worker.drain.units_stopped`, and `offscreen.worker.unit.unstarted` for a unit the SDK could not run: an Activity whose input did not decode or whose handler is not registered, which the SDK fails as retryable and only its logger reports; and a failed Workflow task, for any reason including an input that did not decode, which Temporal retries until the Workflow's run timeout and which the host reads, by Workflow type, from Temporal Core's `workflow_task_execution_failed` metric, buffered and read once a second;
 - per source: `offscreen.worker.unit.limit` (the Activity slots), `offscreen.worker.source.state` (1 for the Temporal Worker's state), `offscreen.worker.source.connected` (1 while the Temporal frontend serves, asked at each export within the readiness bound) and `offscreen.worker.drain.duration`, from the shutdown signal until the source and its resources stopped.
 
-`main.ts` shuts telemetry down after the host settles, including when the host fails to load (reported on stderr as `Worker host could not start`), and only then exits 1 on a failure. The host owns SIGTERM and SIGINT and asks the Temporal Worker to drain; the SDK's own signal handling is off. The role also reports its database pool as `runtime`, and in `development` the process records its query durations ([database metrics](../../packages/foundation/observability/README.md)).
+`start-worker.ts` shuts telemetry down after the host settles, including when the host fails to load (reported on stderr as `Worker host could not start`), and only then exits 1 on a failure. The host owns SIGTERM and SIGINT and asks the Temporal Worker to drain; the SDK's own signal handling is off. The role also reports its database pool as `runtime`, and in `development` the process records its query durations ([database metrics](../../packages/foundation/observability/README.md)).
 
-Agent tracing to Phoenix is separate from that export and is not built (WRK-54, WRK-55): the Worker accepts `AGENT_TRACING_ENDPOINT` and `AGENT_TRACING_API_KEY`, which the [development launcher](../../docs/guides/agent-tracing.md) sets, and starts no tracer. `test/agent-tracing-lifecycle.test.mjs` describes that lifecycle and is skipped without `TEMPORAL_CLI`.
+Agent tracing to Phoenix is separate from that export and is not built (WRK-54, WRK-55): the Worker accepts `AGENT_TRACING_ENDPOINT` and `AGENT_TRACING_API_KEY`, which the [development launcher](../../docs/guides/agent-tracing.md) sets, and starts no tracer. `test/integration/agent-tracing-lifecycle.integration.mjs` describes that lifecycle and is skipped without `TEMPORAL_CLI`.
 
 Health listens on `HEALTH_HOST:HEALTH_PORT`: `/livez`, `/startupz`, `/readyz`.
 
 ```bash
 pnpm --filter @offscreen/worker typecheck
-pnpm exec turbo run test --filter=@offscreen/worker   # builds, then runs the offline tests
+pnpm exec turbo run test --filter=@offscreen/worker   # builds, then runs the unit tests, which open no socket
+pnpm --filter @offscreen/worker test:integration      # after a build: the real process, listener and (with TEMPORAL_CLI) Temporal; about 13 s, run by no hook or CI job
 ```
 
 No Worker image or Deployment exists.

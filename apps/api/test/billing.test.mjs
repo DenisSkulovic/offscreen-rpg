@@ -5,6 +5,8 @@ import { test } from 'node:test';
 import { createAuth, deriveOwnerTag } from '@offscreen/authn';
 import { createStripeClient } from '@offscreen/billing';
 import { createApp } from '../dist/src/app.js';
+import { readConfig } from '../dist/src/config/env.schema.js';
+import { inMemory } from './fixtures/in-memory.mjs';
 
 const ORIGIN = 'http://localhost:3000';
 const SECRET = 'whsec_api_test';
@@ -40,10 +42,9 @@ async function withApp(run, { billing = true, signedIn = false } = {}) {
   const app = await createApp(database, auth, ORIGIN, {
     billing: billing ? CONFIG : undefined,
   });
-  await app.listen(0, '127.0.0.1');
-  const url = await app.getUrl();
+  const { fetch, url } = await inMemory(app);
   try {
-    await run(url, deriveOwnerTag(auth.ownerTagKey, user.id, 's-1'));
+    await run({ fetch, url }, deriveOwnerTag(auth.ownerTagKey, user.id, 's-1'));
   } finally {
     await app.close();
   }
@@ -59,7 +60,7 @@ const event = (livemode) =>
     data: { object: { id: 'in_1' } },
   });
 
-async function webhook(url, body, signature) {
+async function webhook({ fetch, url }, body, signature) {
   const response = await fetch(`${url}/api/billing/webhook`, {
     method: 'POST',
     headers: {
@@ -73,7 +74,7 @@ async function webhook(url, body, signature) {
 
 // The database here is an empty object: any write would fail, so a 400 proves nothing was recorded.
 test('API-70 API-77 the webhook needs no session or Origin and verifies the exact raw bytes first', async () => {
-  await withApp(async (url) => {
+  await withApp(async (client) => {
     const body = event(true);
     // Whitespace that a JSON parser and re-serializer would lose is part of what is signed.
     const spaced = body.replace('{', '{ ');
@@ -81,33 +82,33 @@ test('API-70 API-77 the webhook needs no session or Origin and verifies the exac
       payload: spaced,
       secret: SECRET,
     });
-    const verified = await webhook(url, spaced, signature);
+    const verified = await webhook(client, spaced, signature);
     assert.equal(verified.status, 400);
     assert.equal(verified.body.code, 'livemode_refused');
-    const wrong = await webhook(url, body, signature);
+    const wrong = await webhook(client, body, signature);
     assert.equal(wrong.status, 400);
     assert.equal(wrong.body.code, 'invalid_signature');
-    const missing = await webhook(url, body, undefined);
+    const missing = await webhook(client, body, undefined);
     assert.equal(missing.body.code, 'invalid_signature');
   });
 });
 
 test('API-71 API-77 an event that cannot be stored is not acknowledged, so Stripe delivers it again', async () => {
-  await withApp(async (url) => {
+  await withApp(async (client) => {
     const body = event(false);
     const signature = stripe.webhooks.generateTestHeaderString({
       payload: body,
       secret: SECRET,
     });
-    const response = await webhook(url, body, signature);
+    const response = await webhook(client, body, signature);
     assert.equal(response.status, 500);
   });
 });
 
 test('API-77 a webhook body over 256 KiB is refused before it is read', async () => {
-  await withApp(async (url) => {
+  await withApp(async (client) => {
     const response = await webhook(
-      url,
+      client,
       `{"x":"${'a'.repeat(300 * 1024)}"}`,
       't=1,v1=x',
     );
@@ -117,7 +118,7 @@ test('API-77 a webhook body over 256 KiB is refused before it is read', async ()
 
 test('API-75 without billing settings the billing routes do not exist', async () => {
   await withApp(
-    async (url, owner) => {
+    async ({ fetch, url }, owner) => {
       for (const [method, path] of [
         ['GET', '/api/billing'],
         ['POST', '/api/billing/checkout'],
@@ -140,11 +141,11 @@ test('API-75 without billing settings the billing routes do not exist', async ()
 });
 
 test('API-76 the account routes require a session and the owner tag', async () => {
-  await withApp(async (url) => {
+  await withApp(async ({ fetch, url }) => {
     assert.equal((await fetch(`${url}/api/billing`)).status, 401);
   });
   await withApp(
-    async (url) => {
+    async ({ fetch, url }) => {
       const response = await fetch(`${url}/api/billing/checkout`, {
         method: 'POST',
         headers: { origin: ORIGIN },
@@ -155,8 +156,7 @@ test('API-76 the account routes require a session and the owner tag', async () =
   );
 });
 
-test('API-75 a partial billing set or a live key refuses startup, naming settings only', async () => {
-  const { readConfig } = await import('../dist/src/config/env.schema.js');
+test('API-75 a partial billing set or a live key refuses startup, naming settings only', () => {
   assert.equal(readConfig({}).billing, null);
   const full = {
     STRIPE_SECRET_KEY: 'sk_test_abc',
