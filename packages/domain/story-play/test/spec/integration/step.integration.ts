@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
+import { sql } from 'drizzle-orm';
 import {
   call,
   MODEL_FAILURE,
@@ -603,16 +604,15 @@ describe('the Storyteller step', () => {
     [
       'cancelled',
       (attemptId: string) =>
-        h.rows(
-          'update story_attempt set cancel_requested_at = now() where id = $1',
-          [attemptId],
+        h.db.execute(
+          sql`update story_attempt set cancel_requested_at = now() where id = ${attemptId}`,
         ),
     ],
     [
       'deadline',
       () => {
         h.clock.advance(h.policy.opening.scripted.deadlineMs + 1);
-        return Promise.resolve([]);
+        return Promise.resolve();
       },
     ],
   ] as const) {

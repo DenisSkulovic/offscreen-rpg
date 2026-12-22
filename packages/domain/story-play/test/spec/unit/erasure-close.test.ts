@@ -54,6 +54,7 @@ function eraseOver(
 ) {
   const attempt = rowOf(storyAttempt, {
     id: ATTEMPT,
+    story_id: STORY,
     state: 'failed',
     failure_reason: 'cancelled',
   });
