@@ -3,11 +3,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { runModelCall } from '../../src/call.js';
-import {
-  everyCallAccepted,
-  settleOpenCalls,
-  settleOpenCallsIn,
-} from '../../src/recovery.js';
+import { settleOpenCalls, settleOpenCallsIn } from '../../src/recovery.js';
 import {
   ModelCallUnacknowledged,
   ScopeMismatch,
@@ -234,19 +230,5 @@ describe('recovery', () => {
     });
     await assert.rejects(recover(s), ScopeMismatch);
     assert.deepEqual(s.events, []);
-  });
-
-  it('MEX-19 every call is accepted only when each call of the operation holds its accepted result', async () => {
-    const cases = [
-      [['accepted', 'accepted'], true],
-      [['accepted', 'authorized'], false],
-      [[], true],
-    ] as const;
-    for (const [states, expected] of cases) {
-      const s = await scenario({
-        world: { calls: states.map((state) => callRow({ state })) },
-      });
-      assert.equal(await everyCallAccepted(s.deps.db, OPERATION), expected);
-    }
   });
 });

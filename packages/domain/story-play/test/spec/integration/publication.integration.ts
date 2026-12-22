@@ -320,7 +320,7 @@ describe('publication', () => {
     });
   });
 
-  it('SP-80 SP-82 a sealed attempt whose financial clearance is pending does not publish, then publishes after it, without being regenerated', async () => {
+  it('SP-80 SP-82 a sealed attempt whose operation is not clear is an error that publishes nothing, and publishes once it is, without being regenerated', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);
     const storyteller = h.storyteller(submitting({ text: 'Cleared later.' }));
@@ -329,7 +329,7 @@ describe('publication', () => {
       'interrupted',
     );
     const hold = await h.holdClearance(attemptId);
-    await h.recover({ executionEnded: true });
+    await assert.rejects(h.recover({ executionEnded: true }));
     assert.equal(await passageCount(h, owner, storyId), 0);
     assert.equal(
       admitted(await h.play.readStory(owner, storyId)).passage,
@@ -343,6 +343,21 @@ describe('publication', () => {
     );
     assert.equal(storyteller.requests.length, 2, 'nothing was regenerated');
     assert.deepEqual(storyteller.sends, [1, 1]);
+  });
+
+  it('SP-110 SP-115 a call still open when a sealed attempt is recovered is settled before the passage is published', async () => {
+    const owner = await h.participant();
+    const { storyId, attemptId } = await begin(h, owner);
+    const storyteller = h.storyteller(submitting({ text: 'Paid in full.' }));
+    await h.runAttempt(attemptId, storyteller, { at: 'after_seal' });
+    await h.leaveCallOpen(attemptId);
+    await h.recover({ executionEnded: true });
+    assert.equal(
+      admitted(await h.play.readPassage(owner, storyId, 1)).text,
+      'Paid in full.',
+    );
+    assert.deepEqual(await h.openCalls(attemptId), []);
+    assert.deepEqual(storyteller.sends, [1, 1], 'recovery sent a model call');
   });
 
   it('SP-81 SP-171 SP-175 a publication that fails before its commit leaves nothing, and its retry commits everything together', async () => {

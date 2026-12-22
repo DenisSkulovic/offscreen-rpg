@@ -206,20 +206,20 @@ describe('attempt telemetry', () => {
     );
   });
 
-  it('SP-223 SP-224 shows an attempt held for an unknown model outcome', async () => {
+  it('SP-223 SP-224 shows an attempt whose model call was left open as failed', async () => {
     const { attemptId } = await opening(h);
     await h.runAttempt(attemptId, h.storyteller([UNKNOWN_OUTCOME]));
 
     const { attempt } = traceOf(attemptId);
-    assert.deepEqual(outcomeOf(attempt), ['held', 'unknown_model_outcome']);
+    assert.deepEqual(outcomeOf(attempt), ['failed', 'model_failure']);
     assert.equal(attempt.status.code, SpanStatusCode.ERROR);
     assert.deepEqual(
       reportsOf(h, attemptId).map((r) => [r.outcome, r.reason]),
-      [['held', 'unknown_model_outcome']],
+      [['failed', 'model_failure']],
     );
   });
 
-  it('SP-224 reports an attempt held for an unknown tool effect', async () => {
+  it('SP-224 reports an attempt with an unknown tool effect as failed', async () => {
     const { attemptId } = await opening(h);
     await h.runAttempt(attemptId, h.storyteller(submitting({})), {
       at: 'tool_unknown',
@@ -228,7 +228,7 @@ describe('attempt telemetry', () => {
 
     assert.deepEqual(
       reportsOf(h, attemptId).map((r) => [r.outcome, r.reason]),
-      [['held', 'unknown_tool_effect']],
+      [['failed', 'model_failure']],
     );
   });
 

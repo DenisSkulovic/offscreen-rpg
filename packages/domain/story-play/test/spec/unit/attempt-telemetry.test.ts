@@ -25,7 +25,7 @@ import {
   type SeededAttempt,
   type SeededOperation,
 } from '@offscreen/usage/testing';
-import { failAttempt, holdAttempt } from '../../../src/attempt/close.js';
+import { failAttempt } from '../../../src/attempt/close.js';
 import type { AttemptContext } from '../../../src/attempt/context.js';
 import { unknownOutcomeOf } from '../../../src/attempt/recovery-calls.js';
 import { reportAttemptEnd } from '../../../src/attempt/reports.js';
@@ -88,7 +88,6 @@ interface World {
   readonly attempt?: Values;
   readonly kind?: 'opening' | 'continuation';
   readonly calls?: readonly SeededAttempt[];
-  readonly unknownTool?: boolean;
   /** A model call possibly sent whose attempt Usage does not have. */
   readonly openCall?: boolean;
   /** Overrides of the closed Usage operation; null when it is missing. */
@@ -100,13 +99,6 @@ interface World {
 /** What the case holds beyond an ordinary attempt; each of it must be asked. */
 function factsOf(world: World): ExpectedStatement[] {
   const facts: ExpectedStatement[] = [];
-  if (world.unknownTool === true) {
-    facts.push({
-      statement: 'select "effect_key" from "story_tool_call"',
-      values: [ATTEMPT, 'unknown'],
-      answer: [{ effect_key: 'k' }],
-    });
-  }
   if (world.openCall === true) {
     const call = rowOf(modelCall, {
       operationId: OPERATION,
@@ -391,14 +383,15 @@ describe('the report of an end', () => {
     usageCall({ attemptId: 'c', state: 'released' }),
   ];
 
-  it('SP-224 SP-227 a held attempt reports its totals, counting only calls possibly sent', async () => {
+  it('SP-224 SP-227 an ended attempt reports its totals, counting only calls possibly sent', async () => {
     const { config, reports } = reported({
-      attempt: { state: 'running' },
+      attempt: { state: 'failed' },
       calls,
     });
-    await holdAttempt(config, ATTEMPT, 'unknown_model_outcome', {
-      toolCalls: 5,
-      refusedCalls: 1,
+    await reportAttemptEnd(config, ATTEMPT, {
+      outcome: 'failed',
+      reason: 'model_failure',
+      tally: { toolCalls: 5, refusedCalls: 1 },
     });
     assert.deepEqual(reports, [
       {
@@ -406,8 +399,8 @@ describe('the report of an end', () => {
         attemptId: ATTEMPT,
         stepKind: 'opening',
         mode: 'scripted',
-        outcome: 'held',
-        reason: 'unknown_model_outcome',
+        outcome: 'failed',
+        reason: 'model_failure',
         modelCalls: 2,
         inputTokens: 100,
         outputTokens: 20,
@@ -519,7 +512,9 @@ describe('the report of an end', () => {
     const { config } = configOf({ attempt: { state: 'running' } }, () =>
       Promise.reject(new Error('sink down')),
     );
-    await holdAttempt(config, ATTEMPT, 'unknown_tool_effect');
+    assert.deepEqual(await failAttempt(config, attemptContext, 'deadline'), {
+      reason: 'deadline',
+    });
   });
 
   it('SP-227 a report that never finishes is left behind after 5 seconds', async (t) => {
@@ -547,21 +542,13 @@ describe('the report of an end', () => {
   });
 });
 
-it('SP-112 SP-115 a tool effect still unknown after the unapplied ones are removed keeps the attempt held', async () => {
-  const { config, statements } = configOf({ attempt: {}, unknownTool: true });
-  assert.equal(
-    await unknownOutcomeOf(config, attemptContext),
-    'unknown_tool_effect',
-  );
-  assert.match(statements[0]?.text ?? '', /^delete from "story_tool_call"/);
+it('SP-115 SP-112 settling what an ended execution left open asks for its model calls and never for its tool effects', async () => {
+  const { config, statements } = configOf({ attempt: {} });
+  await unknownOutcomeOf(config, attemptContext);
+  assert.ok(!statements.some(({ text }) => text.includes('story_tool_call')));
 });
 
-it('SP-115 an attempt with no unknown effect and no open model call has no unknown outcome', async () => {
-  const { config } = configOf({ attempt: {} });
-  assert.equal(await unknownOutcomeOf(config, attemptContext), undefined);
-});
-
-it('SP-115 a model call Usage has no attempt for is an error, not an unknown outcome', async () => {
+it('SP-115 a model call Usage has no attempt for is an error', async () => {
   const { config } = configOf({ attempt: {}, openCall: true });
   await assert.rejects(
     unknownOutcomeOf(config, attemptContext),

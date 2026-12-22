@@ -318,6 +318,53 @@ test('the migrations copy every call, leave a held one authorized for recovery t
   await grants(target);
 });
 
+test('0045 leaves a held attempt to recovery: sealed when it carries a proposal, running otherwise, and refuses the state from then on', async () => {
+  const target = await clone('held_attempts');
+  const attempt = (state: string, proposal: string | null) => ({
+    id: randomUUID(),
+    story_id: randomUUID(),
+    step_id: randomUUID(),
+    number: 1,
+    state,
+    failure_reason: state === 'failed' ? 'deadline' : null,
+    actor_id: 'actor',
+    operation_id: randomUUID(),
+    cap_microusd: 1000,
+    start_deadline: DAY,
+    execution_ref: 'execution',
+    proposal,
+    updated_at: DAY,
+  });
+  const cases = [
+    [attempt('held', '{"options":[]}'), 'sealed'],
+    [attempt('held', null), 'running'],
+    [attempt('failed', null), 'failed'],
+    [attempt('published', '{"options":[]}'), 'published'],
+  ] as const;
+  await withClient(target.superUrl, async (client) => {
+    await client.query('SET session_replication_role = replica');
+    for (const [row] of cases) {
+      await insert(client, 'story_attempt', row);
+    }
+  });
+  const kept = `SELECT id, execution_ref, proposal, failure_reason, updated_at FROM story_attempt ORDER BY id`;
+  const before = await rowsOf(target.superUrl, kept);
+  await migrate(target, HISTORY);
+  assert.deepEqual(await rowsOf(target.superUrl, kept), before);
+  const states = new Map(
+    (await rowsOf(target.superUrl, 'SELECT id, state FROM story_attempt')).map(
+      (row) => [row.id, row.state],
+    ),
+  );
+  for (const [row, state] of cases) {
+    assert.equal(states.get(row.id), state);
+  }
+  await assert.rejects(
+    run(target.superUrl, [`UPDATE story_attempt SET state = 'held'`]),
+    /story_attempt_state_check/,
+  );
+});
+
 test('SP-163 the migration keeps stored tool calls in the order they were shown in, and later ones follow them', async () => {
   const target = await clone('tool_calls');
   const call = (effectKey: string, createdAt: string) => ({

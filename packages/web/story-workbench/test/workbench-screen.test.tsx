@@ -103,13 +103,13 @@ describe('WorkbenchScreen', () => {
         HttpResponse.json([
           {
             ...steps[0],
-            attempts: [{ ...steps[0]?.attempts[0], state: 'held' }],
+            attempts: [{ ...steps[0]?.attempts[0], state: 'failed' }],
           },
         ]),
       ),
     );
     open();
-    expect(await screen.findByText('held')).toBeVisible();
+    expect(await screen.findByText('failed')).toBeVisible();
   });
 
   it('SWB-19 keeps one heading outline', async () => {

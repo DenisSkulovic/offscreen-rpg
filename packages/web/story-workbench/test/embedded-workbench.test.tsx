@@ -389,24 +389,11 @@ describe('EmbeddedWorkbench', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('SWB-11 names the failure of a failed attempt and says a held attempt has no reason', async () => {
+  it('SWB-11 names the failure of a failed attempt', async () => {
     window.history.replaceState(null, '', `/?attempt=${OLDER}`);
     open(STORY);
     await click('Agent execution');
     expect(await text(/Failure: model_failure/)).toBeVisible();
-  });
-
-  it('SWB-11 a held attempt says no reason is recorded', async () => {
-    answer = () =>
-      HttpResponse.json([
-        {
-          ...steps('one')[0],
-          attempts: [attempt(LATEST, 'held', 'held-input')],
-        },
-      ]);
-    open(STORY);
-    await click('Agent execution');
-    expect(await text(/Held: no reason is recorded/)).toBeVisible();
   });
 
   it('SWB-12 names not applicable and erased text instead of showing them empty', async () => {

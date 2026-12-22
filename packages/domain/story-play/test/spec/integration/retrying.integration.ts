@@ -9,7 +9,6 @@ import {
   provision,
   submitting,
   tools,
-  UNKNOWN_OUTCOME,
   type Harness,
   type Participant,
 } from '../harness.js';
@@ -168,28 +167,6 @@ describe('retrying a step', () => {
     );
     assert.equal(new Set(results.map((r) => admitted(r).attemptId)).size, 1);
     assert.equal(results.filter((r) => !isRefusal(r) && !r.replayed).length, 1);
-  });
-
-  it('SP-42 while an attempt is held because an outcome is unknown a retry is outcome_uncertain', async () => {
-    const owner = await h.participant();
-    const { storyId, attemptId } = await chosenStory(h, owner);
-    assert.deepEqual(
-      await h.runAttempt(attemptId, h.storyteller([UNKNOWN_OUTCOME])),
-      { state: 'held' },
-    );
-    const view = admitted(await h.play.readStory(owner, storyId));
-    assert.equal(view.continuation?.state, 'held');
-    const attempts = h.started.length;
-    assert.deepEqual(
-      await h.play.retry(owner, {
-        storyId,
-        attemptId,
-        // A held step shows no next step, so the maximum is the policy's own (SP-32).
-        maximum: h.policy.continuation.scripted.cap,
-      }),
-      { refused: 'outcome_uncertain' },
-    );
-    assert.equal(h.started.length, attempts);
   });
 
   it('SP-44 nothing retries a failed step by itself and the story keeps its passage and options', async () => {

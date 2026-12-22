@@ -86,7 +86,7 @@ async function endOf(
   attemptId: string,
   end: ProductEnd,
 ): Promise<AttemptEnd> {
-  if (end.state === 'published' || end.state === 'held') {
+  if (end.state === 'published') {
     return end;
   }
   const [row] = await env.sql(
@@ -205,15 +205,18 @@ export function createDriver(env: DriverEnvironment) {
   let bound: StorytellerState | undefined;
 
   let refusesSettlement = false;
-  /** Usage, refusing the settlement of a call whose outcome the script leaves unknown (MEX-16). */
+  /** Usage, refusing once the settlement of a call whose outcome the script leaves unknown (MEX-16). */
   const usage = {
     ...usageOf(env.config),
     settleAttempt: (
       ...asked: Parameters<UsageOperations['settleAttempt']>
-    ): ReturnType<UsageOperations['settleAttempt']> =>
-      refusesSettlement
-        ? Promise.resolve({ status: 'denied', reason: 'not_authorized' })
-        : usageOf(env.config).settleAttempt(...asked),
+    ): ReturnType<UsageOperations['settleAttempt']> => {
+      if (refusesSettlement) {
+        refusesSettlement = false;
+        return Promise.resolve({ status: 'denied', reason: 'not_authorized' });
+      }
+      return usageOf(env.config).settleAttempt(...asked);
+    },
   };
 
   /** The scripted invoker with the fault of one run applied around its sends. */

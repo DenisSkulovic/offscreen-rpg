@@ -259,18 +259,6 @@ describe('Now', () => {
     });
   });
 
-  it('SPW-44 before passage 1 shows a held opening as an uncertain charge', async () => {
-    setup(() => view(null, { continuation: { state: 'held' } }));
-    renderNow();
-    expect(
-      (
-        await screen.findAllByText(
-          /not yet known whether this step was charged/,
-        )
-      ).length,
-    ).toBeGreaterThan(0);
-  });
-
   it('SPW-24 removes the prose when access is refused', async () => {
     server.use(http.get(API, () => problem(404, 'not_found')));
     renderNow();

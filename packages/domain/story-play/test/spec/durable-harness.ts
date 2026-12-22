@@ -167,9 +167,6 @@ export async function provisionDurable(
         if (row?.state === 'failed') {
           return { state: 'failed', reason: String(row.failure_reason) };
         }
-        if (row?.state === 'held') {
-          return { state: 'held' };
-        }
         if (row?.state === 'fenced') {
           return { state: 'fenced' };
         }

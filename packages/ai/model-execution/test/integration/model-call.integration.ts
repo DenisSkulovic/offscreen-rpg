@@ -9,7 +9,7 @@ import type { StepOutcome } from '@offscreen/models/execution';
 import { eraseScope, readTexts } from '@offscreen/text-versioning/store';
 import { financeTransaction } from '@offscreen/usage/composition';
 import { runModelCall } from '../../src/call.js';
-import { everyCallAccepted, settleOpenCalls } from '../../src/recovery.js';
+import { settleOpenCalls } from '../../src/recovery.js';
 import { ModelCallUnacknowledged } from '../../src/types.js';
 import {
   attemptsOf,
@@ -677,7 +677,7 @@ describe('provider identity and settlement', () => {
 });
 
 describe('recovery', () => {
-  it('MEX-18 MEX-19 a call whose process died mid-call is freed by the next recovery pass', async () => {
+  it('MEX-18 a call whose process died mid-call is freed by the next recovery pass', async () => {
     const { f, scope, provider } = await setup();
     const died = wrapped(provider.invoker, {
       invoke: (_request, ctx) => {
@@ -697,13 +697,6 @@ describe('recovery', () => {
       basis: 'estimated',
       cost: '1000',
     });
-    assert.equal(await everyCallAccepted(fx.runtime, f.operationId), false);
-  });
-
-  it('MEX-19 every call accepted is true once the calls hold their results', async () => {
-    const { f, scope, provider } = await setup();
-    await runModelCall(deps(fx, provider.invoker), callInput(f, scope));
-    assert.equal(await everyCallAccepted(fx.runtime, f.operationId), true);
   });
 
   it('MEX-3 resolving the calls of an operation under another scope throws before any lock', async () => {

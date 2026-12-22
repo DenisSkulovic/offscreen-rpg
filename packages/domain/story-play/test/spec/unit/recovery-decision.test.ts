@@ -35,22 +35,18 @@ it('SP-110 a sealed attempt is published under its own execution once that has e
   );
 });
 
-it('SP-112 a running or held attempt without a seal is settled once its execution has ended', () => {
-  for (const state of ['running', 'held'] as const) {
-    assert.deepEqual(planOf({ ...row, state }, after(0)), {
-      onceEnded: 'settle',
-      execution: 'run-1',
-    });
-  }
+it('SP-112 a running attempt is settled and failed once its execution has ended', () => {
+  assert.deepEqual(planOf(row, after(0)), {
+    onceEnded: 'settle',
+    execution: 'run-1',
+  });
 });
 
-it('SP-110 SP-112 a held attempt that carries a seal, and one bound to no execution, are left', () => {
-  for (const left of [
-    { ...row, state: 'held', proposal: {} },
-    { ...row, state: 'held', executionRef: null },
-    { ...row, state: 'sealed', executionRef: null, proposal: {} },
-  ] as const) {
-    assert.deepEqual(planOf(left, after(0)), { now: 'leave' });
+it('SP-110 an attempt bound to no execution is left', () => {
+  for (const state of ['running', 'sealed'] as const) {
+    assert.deepEqual(planOf({ ...row, state, executionRef: null }, after(0)), {
+      now: 'leave',
+    });
   }
 });
 
