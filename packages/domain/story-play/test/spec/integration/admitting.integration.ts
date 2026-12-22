@@ -289,10 +289,12 @@ describe('admitting a step', () => {
   });
 
   it('SP-45 SP-36 failing steps use up the allowance, and the next one is allowance_used_up', async () => {
-    // What failed steps spent counts, so an allowance one short of it plus a cap refuses the next.
+    // What failed steps spent counts like the published opening's cost: one short of all of it plus a
+    // cap refuses the next step, and exactly that much admits it.
     const cap = BigInt(h.policy.continuation.live.cap);
     const owner = await h.participant({ allowance: String(cap * 3n) });
     const { storyId } = await h.startedStory(owner, 1, 'live');
+    const opening = await h.operationOf(lastAttempt(h));
     const choose = () =>
       h.play.choose(owner, {
         storyId,
@@ -303,7 +305,8 @@ describe('admitting a step', () => {
     const maximum = h.policy.continuation.live.cap;
     await owner.setAllowance(String(cap * 3n));
     admitted(await choose());
-    let spent = 0n;
+    let spent = BigInt(opening?.charged ?? '0');
+    assert.ok(spent > 0n, 'the opening spends');
     let attemptId = lastAttempt(h);
     const retry = () => h.play.retry(owner, { storyId, attemptId, maximum });
     for (const next of [retry, undefined]) {
@@ -327,6 +330,8 @@ describe('admitting a step', () => {
     await owner.setAllowance(String(spent + cap - 1n));
     const refusal = await retry();
     assert.deepEqual(refusal, { refused: 'allowance_used_up' });
+    await owner.setAllowance(String(spent + cap));
+    admitted(await retry());
   });
 
   it('SP-39 a story the actor cannot read is answered exactly as a missing story, on every command', async () => {

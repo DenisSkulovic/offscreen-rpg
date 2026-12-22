@@ -119,7 +119,7 @@ Constrained by [reading and choosing](../../../docs/product/experience/reading-a
 
 - **SP-90** A participant with read capability can read the story view: the current passage in full (title, text and options) and the state of its continuation, one of: none; being written, with the Storyteller's current activity; failed, with its reason class (SP-46) and the retry that may be taken; held, with the charge uncertain.
 - **SP-89** Before passage 1 is published, the story view has no passage and reports the opening step's state under the same states (being written, failed with its retry, held).
-- **SP-91** Where a control would start a step, the story view carries that step's maximum (SP-32).
+- **SP-91** Where a control would start a step, the story view carries that step's maximum (SP-32). A defect, or a read that fails, fails the view.
 - **SP-92** The Storyteller's current activity is derived from the attempt's committed records (searching, reading, drafting, revising, submitting). Nothing is reported as happening that did not happen ([while the Storyteller works](../../../docs/product/experience/reading-and-choosing.md#while-the-storyteller-works)).
 - **SP-93** Pending, failed or uncertain work never replaces the latest published passage in any read.
 - **SP-94** A participant can read the story's passages newest first, in pages, each page giving a cursor for older ones. Each entry gives the passage's number, title, a preview, its options and when it was published.
