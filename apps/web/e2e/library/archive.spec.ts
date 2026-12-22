@@ -72,7 +72,8 @@ test('unauthenticated, unknown and unavailable stay distinct', async ({
   );
 
   // The first view is read on the server (LW-10), so an unavailable read is injected into a browser read.
-  await page.goto(archive);
+  // A click before the page is interactive loads the document on the server too, hence the wait.
+  await page.goto(archive, { waitUntil: 'networkidle' });
   await page.route(DOCUMENT, (r) => r.fulfill({ status: 503, body: '{}' }));
   await documents(page).first().click();
   await expect(page.getByText('This document could not be read')).toBeVisible();
