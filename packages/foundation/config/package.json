@@ -9,6 +9,8 @@
     "./tsc-build": "./bin/tsc-build.mjs",
     "./lint-deps": "./bin/lint-deps.mjs",
     "./unit-test": "./bin/unit-test.mjs",
+    "./unit-test/reporter": "./unit-test/node-reporter.mjs",
+    "./unit-test/guard": "./unit-test/stubbed-only.mjs",
     "./edited-files": {
       "types": "./unit-test/edited-files.d.mts",
       "default": "./unit-test/edited-files.mjs"

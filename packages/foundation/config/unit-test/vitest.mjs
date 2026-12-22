@@ -16,7 +16,10 @@ const measuredIn = (module) => {
   return [...cases, { file, name: 'outside its cases', ms: outside }];
 };
 
-/** Vitest `test` settings of a unit test run; spread them into the root `test` of its configuration. */
+/**
+ * Vitest `test` settings of a unit test run; spread them into the root `test` of its configuration.
+ * @public Only test configurations of other packages use it.
+ */
 export const unitTests = {
   testTimeout: LIMIT_MS,
   hookTimeout: LIMIT_MS,

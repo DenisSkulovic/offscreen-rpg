@@ -1,3 +1,4 @@
+/** @public Only test configurations of other packages use it. */
 export declare const unitTests: {
   testTimeout: number;
   hookTimeout: number;

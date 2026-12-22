@@ -10,8 +10,8 @@ import { LIMIT_MS } from '../unit-test/limit.mjs';
 
 const args = process.argv.slice(2);
 const has = (option) => args.some((arg) => arg.startsWith(option));
-const reporter = import.meta.resolve('../unit-test/node-reporter.mjs');
-const guard = import.meta.resolve('../unit-test/stubbed-only.mjs');
+const reporter = import.meta.resolve('@offscreen/config/unit-test/reporter');
+const guard = import.meta.resolve('@offscreen/config/unit-test/guard');
 const { status, error } = spawnSync(
   process.execPath,
   [

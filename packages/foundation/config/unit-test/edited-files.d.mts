@@ -1,6 +1,9 @@
 import type { TestContext } from 'node:test';
 
-/** Replaces files under `root`, by relative path, for the reads of one test; `null` removes one. */
+/**
+ * Replaces files under `root`, by relative path, for the reads of one test; `null` removes one.
+ * @public Only tests of other packages use it.
+ */
 export declare function editFiles(
   t: TestContext,
   root: string,

@@ -48,6 +48,7 @@ function entriesOf(root, edits) {
 /**
  * Replaces files under `root` for the reads of one test, in memory (CFG-17); `null` removes one.
  * What is not named is read as it is.
+ * @public Only tests of other packages use it.
  */
 export function editFiles(t, root, edits) {
   const entries = entriesOf(join(root, '.'), edits);

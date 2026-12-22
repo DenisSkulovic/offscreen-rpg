@@ -3,7 +3,10 @@ import process from 'node:process';
 
 import { overLimit } from './limit.mjs';
 
-/** A `node --test` reporter that names the cases over the limit and fails the run for them. */
+/**
+ * A `node --test` reporter that names the cases over the limit and fails the run for them.
+ * @public node loads it by address.
+ */
 // eslint-disable-next-line import-x/no-default-export -- node loads a reporter from its default export
 export default async function* unitTestLimit(events) {
   const measured = [];
