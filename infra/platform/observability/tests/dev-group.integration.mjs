@@ -176,7 +176,7 @@ before(
       `GF_SECURITY_ADMIN_USER=admin\nGF_SECURITY_ADMIN_PASSWORD=${PASSWORD}\n`,
       { mode: 0o600 },
     );
-    await compose('up', '--detach', '--pull', 'never');
+    await compose('up', '--detach', '--pull', 'missing');
     await waitUntilReady({
       port: ports.grafana,
       password: PASSWORD,
