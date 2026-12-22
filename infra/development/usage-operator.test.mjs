@@ -41,9 +41,7 @@ function fakeUsage({
   const db = {
     async execute(text) {
       if (/from usage_account/i.test(text)) {
-        return rows(
-          state.accounts.filter((a) => a.enabled).map(({ id }) => ({ id })),
-        );
+        return rows(state.accounts.map(({ id }) => ({ id })));
       }
       throw new Error(`unexpected query: ${text}`);
     },
@@ -86,18 +84,10 @@ function fakeUsage({
     async createAccount(_tx, _fin, userId) {
       let account = state.accounts.find((a) => a.userId === userId);
       if (!account) {
-        account = { id: randomUUID(), userId, enabled: true };
+        account = { id: randomUUID(), userId };
         state.accounts.push(account);
       }
-      return {
-        status: 'account',
-        accountId: account.id,
-        enabled: account.enabled,
-      };
-    },
-    async setAccountEnabled(_tx, _fin, { accountId, enabled }) {
-      state.accounts.find((a) => a.id === accountId).enabled = enabled;
-      return { status: 'updated' };
+      return { status: 'account', accountId: account.id };
     },
     async setLimit(_tx, _fin, input) {
       assert.match(input.changeId, /^[0-9a-f-]{36}$/);
@@ -149,7 +139,6 @@ function fakeUsage({
       return {
         status: 'account',
         accountId: account.id,
-        enabled: account.enabled,
         mode,
         limits,
       };
@@ -165,29 +154,25 @@ function fakeUsage({
   return { usage, db, state, key };
 }
 
-test('provision-scripted sets the scripted platform limits and every enabled account its allowance, once', async () => {
+test('DEV-21 provision-scripted sets the scripted platform limits and every account its allowance, once', async () => {
   const f = fakeUsage({
     accounts: [
-      { id: 'a1', userId: 'u1', enabled: true },
-      { id: 'a2', userId: 'u2', enabled: false },
+      { id: 'a1', userId: 'u1' },
+      { id: 'a2', userId: 'u2' },
     ],
     limits: { 'live:platform:lifetime': 7n },
   });
-  assert.equal(await provisionScripted(f.usage, f.db), 3);
+  assert.equal(await provisionScripted(f.usage, f.db), 4);
   assert.equal(f.state.limits.get('scripted:platform:lifetime'), 1000n * USD);
   assert.equal(f.state.limits.get('scripted:platform:day'), 1000n * USD);
   assert.equal(f.state.limits.get('scripted:a1:lifetime'), 20n * USD);
-  assert.equal(
-    f.state.limits.has('scripted:a2:lifetime'),
-    false,
-    'a disabled account gets nothing',
-  );
+  assert.equal(f.state.limits.get('scripted:a2:lifetime'), 20n * USD);
   assert.equal(
     f.state.limits.get('live:platform:lifetime'),
     7n,
     'live is never touched',
   );
-  assert.equal(f.state.limits.size, 4);
+  assert.equal(f.state.limits.size, 5);
 
   f.state.limits.set('scripted:a1:lifetime', 5n);
   assert.equal(
@@ -202,12 +187,10 @@ test('provision-scripted sets the scripted platform limits and every enabled acc
   );
 });
 
-test('the end-to-end harness funds a fresh user with an enabled account and a scripted allowance', async () => {
+test('the end-to-end harness funds a fresh user with an account and a scripted allowance', async () => {
   const f = fakeUsage();
   const accountId = await fundScriptedAccount(f.usage, f.db, 'u1');
-  assert.deepEqual(f.state.accounts, [
-    { id: accountId, userId: 'u1', enabled: true },
-  ]);
+  assert.deepEqual(f.state.accounts, [{ id: accountId, userId: 'u1' }]);
   assert.equal(f.state.limits.get(`scripted:${accountId}:lifetime`), 20n * USD);
   assert.equal(f.state.limits.size, 1);
 });
@@ -221,13 +204,12 @@ test('DEV-18 provision-live creates an absent account and sets no live limit', a
     created: true,
     limitsSet: 0,
   });
-  assert.equal(account.enabled, true);
   assert.equal(f.state.limits.size, 0);
 });
 
 test('DEV-18 provision-live sets the live allowance to a given amount, replacing an earlier one', async () => {
   const f = fakeUsage({
-    accounts: [{ id: 'a1', userId: 'u1', enabled: true }],
+    accounts: [{ id: 'a1', userId: 'u1' }],
     limits: { 'live:a1:lifetime': 0n },
   });
   await provisionLive(f.usage, f.db, 'u1', parseUsd('2.5'));
@@ -250,7 +232,7 @@ test('provision-live also gives the account its scripted allowance once scripted
 
 test('provision-live reuses an existing account and limits and never replaces them', async () => {
   const f = fakeUsage({
-    accounts: [{ id: 'a1', userId: 'u1', enabled: true }],
+    accounts: [{ id: 'a1', userId: 'u1' }],
     limits: { 'live:a1:lifetime': 3n },
   });
   assert.deepEqual(await provisionLive(f.usage, f.db, 'u1'), {
@@ -264,19 +246,11 @@ test('provision-live reuses an existing account and limits and never replaces th
 
 test('DEV-18 provision-live sets an allowance again after it was retired', async () => {
   const f = fakeUsage({
-    accounts: [{ id: 'a1', userId: 'u1', enabled: true }],
+    accounts: [{ id: 'a1', userId: 'u1' }],
     retired: { 'live:a1:lifetime': 2 },
   });
   await provisionLive(f.usage, f.db, 'u1', USD);
   assert.equal(f.state.limits.get('live:a1:lifetime'), USD);
-});
-
-test('DEV-18 provision-live enables a disabled account', async () => {
-  const f = fakeUsage({
-    accounts: [{ id: 'a1', userId: 'u1', enabled: false }],
-  });
-  await provisionLive(f.usage, f.db, 'u1');
-  assert.equal(f.state.accounts[0].enabled, true);
 });
 
 test('DEV-18 DEV-19 the operator has no activation step and asks for nothing to be typed', () => {
