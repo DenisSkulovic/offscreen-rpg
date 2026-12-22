@@ -47,8 +47,8 @@ Turn one admitted generation step into either a validated result or a truthful a
 **Supplier evidence.** Constrained by [a known charge is recorded once, at the exact supplier amount, matched by the supplier's durable identity](../../../docs/system/financial-integrity.md#required-behavior).
 
 - **MOD-21** After a possibly sent step, the outcome's `evidence` carries what the reply itself stated: the effect ids seen, the token counts, the finish reason, the supplier's cost text, and the HTTP status of a refused or failed response. A step reads nothing from the provider's record of it, so no step waits for the provider's price.
-- **MOD-22** A lookup of the provider's generation record takes it only when the record's id, model and provider match, it is not bring-your-own-key and not cancelled, its finish reason is terminal, its cost is a nonnegative decimal number and its token counts are present. Otherwise it is unresolved with its reason, and a record for another identity is never taken.
-- **MOD-24** In a record lookup, a transient read failure (network, timeout, HTTP 404, 408, 429 or 5xx, an incomplete record) is read again within the bound. An identity mismatch, a refused credential (401, 403), a malformed record and a caller abort are not.
+- **MOD-22** `readCharge(transport, call)` reads the provider's record of one earlier call and answers its cost, exactly as the provider wrote it, when the record has the call's effect id, model and execution host, is not bring-your-own-key and states a nonnegative USD decimal (no more than 64 characters). A cancelled call, a finish reason that is not terminal and missing token counts do not matter. A record that names another model or host answers `other_identity`, and its cost is never taken; for a call whose host was not recorded, any host is another. Everything else answers `unavailable` with a fixed reason: no record, a failed or refused read, a record of another id, one that is incomplete or malformed, bring-your-own-key, or a transport with no provider to ask.
+- **MOD-24** `readCharge` sends at most one request and never throws. It does not read again: the caller decides when.
 
 **Prepared native step.** Selected by the [generation-step design](https://github.com/DenisSkulovic/offscreen-rpg/blob/ec3f474089452d50f87eb65d5253837ffdcf5c98/work/archive/2026-12/story-play/2026-12-19--story-play-generation-step/PROPOSAL.md) for the Story Play renewal; Story Play composes the step's lifecycle around it ([SP-58, SP-65 to SP-69](../../domain/story-play/REQUIREMENTS.md#the-storytellers-step)).
 
@@ -59,7 +59,7 @@ Turn one admitted generation step into either a validated result or a truthful a
 
 **Public surface.** The declared exports of `package.json`; a runtime name not listed here is not exported.
 
-- **MOD-33** `@offscreen/models/execution` exports at runtime exactly `TransportRefused`, `chargeOf`, `createLiveExchangeReceipt`, `createPreviewHandoff`, `createStepInvoker`, `createTransport`, `lookupOpenRouterGeneration`, `runtimeObservationAuthentic`, `stepOperation` and `usdDecimalLexemesEqual`.
+- **MOD-33** `@offscreen/models/execution` exports at runtime exactly `TransportRefused`, `chargeOf`, `createLiveExchangeReceipt`, `createPreviewHandoff`, `createStepInvoker`, `createTransport`, `readCharge`, `runtimeObservationAuthentic`, `stepOperation` and `usdDecimalLexemesEqual`.
 - **MOD-34** `@offscreen/models/package.json` exposes the package manifest.
 
 ## Invariants
@@ -72,8 +72,8 @@ Turn one admitted generation step into either a validated result or a truthful a
 
 - **MOD-29** **Limit:** a step's stream is stopped, its source cancelled once and its result never accepted when it exceeds any of its caps: events, text UTF-16 code units, metadata bytes (non-text parts and response headers as UTF-8 JSON) or raw body bytes.
 - **MOD-30** **Limit:** once a step is stopped, `invoke` returns within the cleanup bound, whether or not the stream's source acknowledges its cancellation or the native call honours the abort. An unacknowledged cancellation leaves cleanup unconfirmed.
-- **MOD-31** **Limit:** a record lookup ends by the lookup bound or the caller's deadline, whichever comes first, each request ends by the per-request bound, and a record larger than the record bound is not read.
-- **Policy:** the request, response and stream caps are chosen by the composition root ([Worker](../../../apps/worker/src/roles/story-play.ts)); the cleanup bound, the lookup bounds and the record bound are constants in [`src/execution/`](src/execution/).
+- **MOD-31** **Limit:** a record read ends by the request bound or the caller's abort, whichever comes first, and a record larger than the record bound is not read.
+- **Policy:** the request, response and stream caps are chosen by the composition root ([Worker](../../../apps/worker/src/roles/story-play.ts)); the cleanup bound, the record's request bound and the record bound are constants in [`src/execution/`](src/execution/).
 
 ## Best effort
 

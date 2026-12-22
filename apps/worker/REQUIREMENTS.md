@@ -102,7 +102,7 @@ How each hosted transport meets the host statements. A source is written here wi
 
 **Story Play.** Runs Story Play's Workflows and Activities on Temporal. Constrained by the [Story Play requirements](../../packages/domain/story-play/REQUIREMENTS.md) and [Redis progress hints](../../docs/decisions/0009-redis-progress-hints.md).
 
-- **WRK-50** A scripted writer route is accepted only in the `development-poc` deployment, and only with a `MODELS_SCRIPT_MODULE` that exports `script` and `generation`: the scripted provider's answer to a request, and its record of each generation, which Models reads to qualify a scripted step's charge as it reads a supplier's (MOD-37) ([scripted mode is development-only](../../packages/domain/story-play/REQUIREMENTS.md#execution-modes)).
+- **WRK-50** A scripted writer route is accepted only in the `development-poc` deployment, and only with a `MODELS_SCRIPT_MODULE` that exports `script` and `generation`: the scripted provider's answer to a request, and its record of each generation, which Models reads for an estimated scripted cost as it reads a supplier's (MOD-22) ([scripted mode is development-only](../../packages/domain/story-play/REQUIREMENTS.md#execution-modes)).
 - **WRK-51** No writer route has a default, and a live route is accepted only with a provider key.
 - **WRK-52** A preview channel is accepted only in the `development-poc` deployment, and only with a Redis user other than the cache's ([0009](../../docs/decisions/0009-redis-progress-hints.md)).
 - **WRK-53** Development inspectors are accepted only in the `development-poc` deployment ([development inspection](../../packages/domain/story-play/REQUIREMENTS.md#development-inspection)).
@@ -110,6 +110,7 @@ How each hosted transport meets the host statements. A source is written here wi
 - **WRK-55** When tracing is on, each Activity of the role reaches the tracer, and tracing is shut down after the rest of the role's resources are closed. (not built)
 - **WRK-60** The role registers the attempt Workflow and Activities and the recovery Workflow and Activity, and at start ensures Story Play's recovery schedule on its task queue ([SP-110](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior)); the Workers of a deployment may all do so. A schedule that cannot be ensured fails startup.
 - **WRK-62** Where illustrations are offered, the role also registers Story Play's illustration Activities, with the change notice the attempt path uses, so a story's readers hear when an illustration is shown or failed. The illustration Workflow is in the same Workflows file; it never runs against a Worker without its Activities, because the API starts it only where illustrations are offered.
+- **WRK-65** The role gives Story Play's recovery the transport of each of its writer routes, so that estimated costs are corrected from their suppliers' records ([MEX-55](../../packages/ai/model-execution/REQUIREMENTS.md#required-behavior)). A Worker with no route, and so no provider key, has none and reads none. (inspection)
 
 ## Invariants
 
