@@ -54,6 +54,8 @@ const runNode = (body, ...options) =>
     'a.test.mjs',
   ]);
 const CONFIG = "export default { test: { include: ['*.test.mjs'] } };\n";
+const PROJECTS =
+  "export default { test: { projects: [{ test: { include: ['*.test.mjs'] } }] } };\n";
 const runVitest = (body, config = CONFIG, ...options) =>
   spawnNode(
     files({
@@ -228,6 +230,8 @@ import { connect, createServer } from 'node:net';
 for (const [runner, run] of [
   ['node:test', runNode],
   ['Vitest', runVitest],
+  // A project does not take the options of the command line that start its processes.
+  ['Vitest with projects', (body) => runVitest(body, PROJECTS)],
 ]) {
   test(`CFG-16 under ${runner} every effect outside the process is refused, and named even when caught`, () => {
     const cases = Object.keys(EFFECTS).map(
@@ -261,7 +265,7 @@ for (const [runner, run] of [
 
   test(`CFG-16 under ${runner} a stub in place of the effect, and reading a file, are accepted`, () => {
     const stub =
-      runner === 'Vitest'
+      runner !== 'node:test'
         ? "vi.spyOn(childProcess, 'execFileSync').mockReturnValue('stub')"
         : "t.mock.method(childProcess, 'execFileSync', () => 'stub')";
     accepted(
