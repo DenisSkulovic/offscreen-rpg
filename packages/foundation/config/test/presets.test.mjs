@@ -59,7 +59,7 @@ test('CFG-4 the web preset uses the DOM, bundler resolution and no emit', async 
   assert.equal(compilerOptions.noEmit, true);
 });
 
-test('CFG-5 the package exports exactly the three presets, the build command and the dependency rules command', async () => {
+test('CFG-5 the package exports exactly the presets, the commands and the Vitest settings', async () => {
   const { exports } = JSON.parse(
     await readFile(new URL('../package.json', import.meta.url), 'utf8'),
   );
@@ -69,11 +69,15 @@ test('CFG-5 the package exports exactly the three presets, the build command and
     './typescript/base',
     './typescript/node',
     './typescript/web',
+    './unit-test',
+    './vitest',
   ]);
-  for (const [entry, target] of Object.entries(exports)) {
-    if (entry === './tsc-build') assert.equal(target, './bin/tsc-build.mjs');
-    else if (entry === './lint-deps')
-      assert.equal(target, './bin/lint-deps.mjs');
-    else assert.match(target, /\.json$/);
-  }
+  for (const name of ['tsc-build', 'lint-deps', 'unit-test'])
+    assert.equal(exports[`./${name}`], `./bin/${name}.mjs`);
+  for (const name of ['base', 'node', 'web'])
+    assert.match(exports[`./typescript/${name}`], /\.json$/);
+  const { unitTests } = await import(
+    import.meta.resolve('@offscreen/config/vitest')
+  );
+  assert.equal(unitTests.retry, 0);
 });

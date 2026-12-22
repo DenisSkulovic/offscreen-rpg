@@ -8,7 +8,9 @@ import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const command = fileURLToPath(new URL('../bin/lint-deps.mjs', import.meta.url));
+const command = fileURLToPath(
+  new URL('../../bin/lint-deps.mjs', import.meta.url),
+);
 const roots = [];
 after(() => {
   for (const root of roots) rmSync(root, { recursive: true, force: true });

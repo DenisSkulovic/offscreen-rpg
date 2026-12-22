@@ -18,7 +18,9 @@ import process from 'node:process';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const command = fileURLToPath(new URL('../bin/tsc-build.mjs', import.meta.url));
+const command = fileURLToPath(
+  new URL('../../bin/tsc-build.mjs', import.meta.url),
+);
 const compiler = join(
   dirname(createRequire(import.meta.url).resolve('typescript/package.json')),
   'bin/tsc',
