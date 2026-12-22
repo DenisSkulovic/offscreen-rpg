@@ -102,10 +102,7 @@ function containerPsql(root) {
       ],
       { input, stdio: ['pipe', 'ignore', 'inherit'] },
     );
-    if (result.status !== 0)
-      throw new Error(
-        `creating the ${ROLE} role failed and may be half done; ${SEE_README}`,
-      );
+    if (result.status !== 0) throw new Error('psql failed');
   };
 }
 
@@ -157,6 +154,14 @@ export function localDatabase(root, io = {}) {
       await database.close();
     }
   };
+  /** psql has already printed its error code; a failure is reported as `failure`. */
+  const asSuperuser = (failure, work) => {
+    try {
+      work();
+    } catch {
+      throw new Error(`${failure}; ${SEE_README}`);
+    }
+  };
   const asRuntime = (work) =>
     withDatabase(readRole(root, 'api').DATABASE_URL, work);
 
@@ -185,24 +190,32 @@ export function localDatabase(root, io = {}) {
       const grants = grantSql();
       // Refuses a grant file the login check could not verify, before anything is created.
       (await packages()).admin.expectedAllowanceRights(grants);
-      psql(
-        [],
-        `BEGIN;
+      asSuperuser(
+        `creating the ${ROLE} role failed and may be half done`,
+        () => {
+          psql(
+            [],
+            `BEGIN;
 CREATE ROLE ${ROLE} NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 2;
 ${grants}
 COMMIT;
 `,
+          );
+          // psql hashes the password before sending it; it arrives on stdin, never in argv.
+          psql(['-c', `\\password ${ROLE}`], `${password}\n${password}\n`);
+          psql([], `ALTER ROLE ${ROLE} LOGIN;\n`);
+        },
       );
-      // psql hashes the password before sending it; it arrives on stdin, never in argv.
-      psql(['-c', `\\password ${ROLE}`], `${password}\n${password}\n`);
-      psql([], `ALTER ROLE ${ROLE} LOGIN;\n`);
     },
 
     /** Gives the existing login the rights the grant file has gained since it was created. */
     async applyAdminGrants() {
       const grants = grantSql();
       (await packages()).admin.expectedAllowanceRights(grants);
-      psql([], `BEGIN;\n${grants}\nCOMMIT;\n`);
+      asSuperuser(
+        `applying the grant file to the existing ${ROLE} role failed; its rights are as they were`,
+        () => psql([], `BEGIN;\n${grants}\nCOMMIT;\n`),
+      );
     },
 
     /** Logs in with the stored password and requires exactly the expected rights. */
