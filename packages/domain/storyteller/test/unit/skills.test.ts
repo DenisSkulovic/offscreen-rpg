@@ -3,8 +3,9 @@ import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { InMemoryBlobStore } from '@mastra/core/storage';
 import { CompositeVersionedSkillSource } from '@mastra/core/workspace';
-import { scriptedDatabase } from '@offscreen/db/testing';
+import { scriptedDatabase, storedRow, storedRows } from '@offscreen/db/testing';
 import { canonicalDigest } from '../../src/canonical.js';
+import { skillBlob } from '../../src/db/tables/index.js';
 import { persistPreparedSkill } from '../../src/skills/persist.js';
 import { prepareSkill, SKILL_LIMITS } from '../../src/skills/prepare.js';
 import {
@@ -100,6 +101,54 @@ test('verifySkillTreeBlobs accepts an intact tree and refuses a tampered blob or
   );
 });
 
+test('a new skill version takes the next number of its name, and none is recorded over altered stored bytes', async () => {
+  const skill = await prepared(bundle());
+  const persist = (alter: (content: string) => string, recorded: boolean) =>
+    persistPreparedSkill(
+      scriptedDatabase([
+        { statement: 'pg_advisory_xact_lock' },
+        { statement: 'from "skill_version"', values: [skill.digest] },
+        { statement: 'insert into "skill_blob"' },
+        {
+          statement: 'from "skill_blob"',
+          answer: storedRows(
+            skill.blobs.map((blob) =>
+              storedRow(skillBlob, {
+                hash: blob.hash,
+                content: alter(blob.content),
+                size: blob.size,
+                mime_type: 'text/markdown',
+                created_at: '2026-12-09 10:00:00+00',
+              }),
+            ),
+          ),
+        },
+        ...(recorded
+          ? [
+              {
+                statement: 'from "skill_version"',
+                values: [skill.name],
+                answer: [{ version: 2 }],
+              },
+              {
+                statement: 'insert into "skill_version"',
+                values: [skill.name, 3, skill.digest],
+              },
+            ]
+          : []),
+      ]).db,
+      skill,
+    );
+  const result = await persist((content) => content, true);
+  assert.ok(result.status === 'published' && result.created);
+  assert.equal(result.version, 3);
+  // The same length, so only the bytes themselves tell.
+  assert.deepEqual(
+    await persist((content) => content.replace(/e/g, 'a'), false),
+    { status: 'refused', code: 'integrity-mismatch' },
+  );
+});
+
 test('persistPreparedSkill refuses reuse when the stored tree fails verification', async () => {
   const skill = await prepared(bundle());
   const existing = {
@@ -185,6 +234,12 @@ test('PostgresBlobStore has no deletion path', async () => {
   await assert.rejects(store.dangerouslyClearAll(), /never cleared/);
 });
 
+test('storing or reading no blob asks the database nothing', async () => {
+  const store = new PostgresBlobStore(scriptedDatabase().db);
+  await store.putMany([]);
+  assert.equal((await store.getMany([])).size, 0);
+});
+
 async function refusal(files: Record<string, string>) {
   const result = await prepareSkill(memorySource(files), 'pacing');
   assert.equal(result.status, 'refused');
@@ -241,6 +296,17 @@ test('a missing SKILL.md, a bad name and a binary file are refused', async () =>
   );
   const png = await refusal(bundle({ 'pacing/assets/pic.png': 'x' }));
   assert.ok(['binary-file', 'script-or-unsupported-file'].includes(png.code));
+});
+
+test('a skill whose files cannot be read is refused as unreadable, not as missing', async () => {
+  const source = {
+    ...memorySource(bundle()),
+    readFile: () => Promise.reject(new Error('EACCES')),
+  };
+  assert.deepEqual(await prepareSkill(source, 'pacing'), {
+    status: 'refused',
+    code: 'unreadable-skill',
+  });
 });
 
 test('Bounds, skill version: paths of at most 256 characters and 4 segments, safe segments only', async () => {

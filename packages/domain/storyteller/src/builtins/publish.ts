@@ -85,7 +85,6 @@ function correspondenceRefusal(
   }
   const digests = new Map(skills.map((skill) => [skill.name, skill.digest]));
   if (
-    digests.size !== skills.length ||
     skills.length !== manifest.skills.length ||
     manifest.skills.some(
       (entry) => digests.get(entry.name) !== entry.treeDigest,

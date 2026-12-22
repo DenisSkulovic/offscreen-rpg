@@ -1,10 +1,18 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { scriptedDatabase } from '@offscreen/db/testing';
+import { TransactionRollbackError } from 'drizzle-orm';
+import { scriptedDatabase, storedRow, storedRows } from '@offscreen/db/testing';
 import {
   publishBuiltinProfile,
   type PreparedBuiltinProfile,
 } from '../../src/builtins/publish.js';
+import {
+  skillBlob,
+  skillVersion,
+  storytellerBuiltinRelease,
+  storytellerProfile,
+  storytellerProfileRevision,
+} from '../../src/db/tables/index.js';
 import { prepareSkill } from '../../src/skills/prepare.js';
 import { release, withFixtureSkills } from '../fixtures/builtin-content.js';
 import { must } from '../fixtures/must.js';
@@ -14,6 +22,7 @@ import {
   builtinReleaseDigest,
   builtinRootId,
 } from '../../src/builtins/digest.js';
+import { transactionFailure } from '../../src/builtins/transaction-outcome.js';
 import { canonicalDigest, canonicalJson } from '../../src/canonical.js';
 import {
   PROFILE_ROOT_NAMESPACE,
@@ -224,4 +233,230 @@ test('publication integrity: an invalid body, or a body or skill set that does n
       label,
     );
   }
+});
+
+const second = release(
+  {
+    manifest: parseManifest({ skills: [] }),
+    body: 'Narrate plainly.\n',
+    skills: [],
+  },
+  2,
+);
+const novelistId = builtinRootId('novelist');
+const headId = '00000000-0000-4000-8000-000000000002';
+const operator = { operator: 'op', sourceRef: null };
+const rootHolding = (key: string) => [
+  { statement: 'insert into "storyteller_profile"', values: [novelistId] },
+  {
+    statement: 'from "storyteller_profile" where',
+    values: [novelistId],
+    answer: storedRows([
+      storedRow(storytellerProfile, {
+        id: novelistId,
+        kind: 'builtin',
+        builtin_key: key,
+      }),
+    ]),
+  },
+];
+const highestRecorded = (max: number) => ({
+  statement: 'coalesce(max(',
+  values: [novelistId],
+  answer: [{ max }],
+});
+
+test('a recorded release replays, other content under its sequence conflicts, and an older sequence is stale', async () => {
+  const recorded = (digest: string) => ({
+    statement: 'from "storyteller_builtin_release"',
+    values: [novelistId, 2],
+    answer: storedRows([
+      storedRow(storytellerBuiltinRelease, {
+        manifest_digest: digest,
+        revision_id: headId,
+      }),
+    ]),
+  });
+  const unrecorded = {
+    statement: 'from "storyteller_builtin_release"',
+    values: [novelistId, 2],
+  };
+  const manifestDigest = builtinReleaseDigest(second.manifest);
+  const publish = (...facts: Parameters<typeof scriptedDatabase>[0] & {}) =>
+    publishBuiltinProfile(scriptedDatabase(facts).db, operator, second);
+  assert.deepEqual(
+    await publish(...rootHolding('novelist'), recorded(manifestDigest)),
+    {
+      status: 'replayed',
+      profileId: novelistId,
+      revisionId: headId,
+      sourceSequence: 2,
+      manifestDigest,
+    },
+  );
+  assert.deepEqual(
+    await publish(...rootHolding('novelist'), recorded('f'.repeat(64))),
+    { status: 'refused', code: 'conflict' },
+  );
+  assert.deepEqual(
+    await publish(...rootHolding('novelist'), highestRecorded(3), unrecorded),
+    { status: 'refused', code: 'stale' },
+  );
+  assert.deepEqual(await publish(...rootHolding('other')), {
+    status: 'refused',
+    code: 'integrity',
+  });
+});
+
+test('a new release of unchanged content records the head revision; a lost COMMIT answer is unknown, not refused', async () => {
+  const publish = (commit?: Error) =>
+    publishBuiltinProfile(
+      scriptedDatabase([
+        ...rootHolding('novelist'),
+        highestRecorded(1),
+        {
+          statement: 'from "storyteller_builtin_release"',
+          values: [novelistId, 2],
+        },
+        {
+          statement: 'from "storyteller_profile_revision" where',
+          values: [novelistId],
+          answer: storedRows([
+            storedRow(storytellerProfileRevision, {
+              id: headId,
+              revision: 1,
+              name: second.manifest.name,
+              description: second.manifest.description,
+              body: second.body,
+              presentation: {},
+            }),
+          ]),
+        },
+        { statement: 'from "storyteller_profile_revision_skill"' },
+        {
+          statement: 'insert into "storyteller_builtin_release"',
+          values: [novelistId, 2, headId, 'op'],
+        },
+        ...(commit ? [{ statement: /^commit/i, answer: commit }] : []),
+      ]).db,
+      operator,
+      second,
+    );
+  const published = await publish();
+  assert.ok(published.status === 'published');
+  assert.equal(published.revisionId, headId);
+  assert.deepEqual(
+    await publish(Object.assign(new Error('lost'), { code: '08006' })),
+    {
+      status: 'unknown',
+      failure: { operation: 'profile', phase: 'commit', sqlstate: '08006' },
+    },
+  );
+});
+
+test('a skill that cannot be stored ends the publication before the profile, naming the skill', async () => {
+  const withSkill = await withFixtureSkills(second, ['scene-beats']);
+  const { db } = scriptedDatabase([
+    {
+      statement: 'pg_advisory_xact_lock',
+      answer: Object.assign(new Error('lock timeout'), { code: '55P03' }),
+    },
+  ]);
+  assert.deepEqual(await publishBuiltinProfile(db, operator, withSkill), {
+    status: 'not-published',
+    failure: { operation: 'skill', skill: 'scene-beats', sqlstate: '55P03' },
+  });
+});
+
+test('the first release of a profile appends revision 1 with its stored skill; a failure before COMMIT publishes nothing', async () => {
+  const withSkill = await withFixtureSkills(second, ['scene-beats']);
+  const skill = must(withSkill.skills[0]);
+  const skillVersionId = '00000000-0000-4000-8000-000000000007';
+  const stored = [
+    { statement: 'pg_advisory_xact_lock' },
+    {
+      statement: 'from "skill_version"',
+      values: [skill.digest],
+      answer: storedRows([
+        storedRow(skillVersion, {
+          id: skillVersionId,
+          name: skill.name,
+          version: 1,
+          digest: skill.digest,
+          tree: skill.tree,
+        }),
+      ]),
+    },
+    {
+      statement: 'from "skill_blob"',
+      answer: storedRows(
+        skill.blobs.map(({ hash, content, size }) =>
+          storedRow(skillBlob, {
+            hash,
+            content,
+            size,
+            created_at: '2026-12-09 10:00:00+00',
+          }),
+        ),
+      ),
+    },
+    {
+      statement: 'from "skill_version"',
+      values: [skillVersionId],
+      answer: [{ name: skill.name }],
+    },
+  ];
+  const { db } = scriptedDatabase([
+    ...stored,
+    ...rootHolding('novelist'),
+    highestRecorded(0),
+    { statement: 'from "storyteller_builtin_release"' },
+    { statement: 'from "storyteller_profile_revision" where' },
+    {
+      statement: 'insert into "storyteller_profile_revision" ',
+      values: [novelistId, 1, second.body, 'builtin:op'],
+    },
+    {
+      statement: 'insert into "storyteller_profile_revision_skill"',
+      values: [skillVersionId],
+    },
+    { statement: 'insert into "storyteller_builtin_release"' },
+  ]);
+  const result = await publishBuiltinProfile(db, operator, withSkill);
+  assert.equal(result.status, 'published');
+  const failing = scriptedDatabase([
+    ...stored,
+    {
+      statement: 'insert into "storyteller_profile"',
+      answer: new Error('connection lost'),
+    },
+  ]);
+  assert.deepEqual(
+    await publishBuiltinProfile(failing.db, operator, withSkill),
+    {
+      status: 'not-published',
+      failure: { operation: 'profile', phase: 'before-commit' },
+    },
+  );
+});
+
+test('stored skill bytes that are not the skill refuse the publication before the profile', async () => {
+  const withSkill = await withFixtureSkills(second, ['scene-beats']);
+  const { db } = scriptedDatabase([
+    { statement: 'pg_advisory_xact_lock' },
+    { statement: 'from "skill_version"' },
+    { statement: 'insert into "skill_blob"' },
+    { statement: 'from "skill_blob"' },
+  ]);
+  assert.deepEqual(await publishBuiltinProfile(db, operator, withSkill), {
+    status: 'refused',
+    code: 'integrity-mismatch',
+  });
+});
+
+test('a COMMIT the server answers with a rollback is settled: nothing was published', () => {
+  assert.deepEqual(transactionFailure(new TransactionRollbackError(), true), {
+    settled: true,
+    failure: { phase: 'rolled-back' },
+  });
 });

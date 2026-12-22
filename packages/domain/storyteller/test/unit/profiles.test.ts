@@ -124,6 +124,8 @@ test('digest canonicalization ignores key order and skill order, binds scope', (
   );
   assert.match(bodySha256('x'), /^[0-9a-f]{64}$/);
   assert.throws(() => canonicalDigest({ n: 1.5 }));
+  // A value without one canonical text has no identity.
+  assert.throws(() => canonicalDigest({ at: new Date(0) }), /not canonical/);
 });
 
 test('a profile has no setting beside its text: creative defaults are refused', () => {

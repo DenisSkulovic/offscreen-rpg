@@ -8,12 +8,7 @@ function sortedSkillPairs(
   manifest: BuiltinManifest,
 ): [string, string, string][] {
   return [...manifest.skills]
-    .sort((a, b) => {
-      if (a.name === b.name) {
-        return 0;
-      }
-      return a.name < b.name ? -1 : 1;
-    })
+    .sort((a, b) => (a.name < b.name ? -1 : 1))
     .map(
       (skill) =>
         [skill.name, skill.sourceVersion, skill.treeDigest] as [
