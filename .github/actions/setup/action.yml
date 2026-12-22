@@ -5,8 +5,8 @@ inputs:
     description: Optional pnpm install filter (empty installs the whole workspace).
     default: ''
   task-cache:
-    description: Restore the Turbo task cache (jobs that run no Turbo task skip it).
-    default: 'true'
+    description: Whose Turbo task cache to restore, static or unit (each of those jobs saves its own); false restores none.
+    default: 'static'
 runs:
   using: composite
   steps:
@@ -19,9 +19,9 @@ runs:
       shell: bash
       run: pnpm install --frozen-lockfile ${{ inputs.filter && format('--filter "{0}"', inputs.filter) || '' }}
     # A hit is a result Turbo already produced for the same input hash; it is never a guess.
-    - if: ${{ inputs.task-cache == 'true' }}
+    - if: ${{ inputs.task-cache != 'false' }}
       uses: actions/cache/restore@v4
       with:
         path: .turbo/cache
-        key: turbo-${{ runner.os }}-${{ github.sha }}
-        restore-keys: turbo-${{ runner.os }}-
+        key: turbo-${{ inputs.task-cache }}-${{ runner.os }}-${{ github.sha }}
+        restore-keys: turbo-${{ inputs.task-cache }}-${{ runner.os }}-

@@ -11,8 +11,10 @@ permissions:
 concurrency:
   group: code-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+# Each job runs static checks or one kind of test, never a mix (.agents/rules/testing.md); its name says which.
 jobs:
-  code:
+  static:
+    name: Static checks
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -22,9 +24,58 @@ jobs:
       - uses: ./.github/actions/setup
       # Every task, selected by its input hash rather than by Turbo's affected graph: the hash also
       # covers the root files a task declares, and replays an unchanged task from the cache.
-      - name: Build, typecheck, lint and unit tests
-        run: pnpm check
-      # Each unit's test run wrote coverage/coverage-summary.json (replayed from the cache on a hit).
+      - name: Build, typecheck and lint
+        run: pnpm exec turbo run build typecheck lint lint:root --continue=dependencies-successful --concurrency=4
+      - name: Build the design system workshop
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @offscreen/design-system storybook:build
+      # Every workspace in one run, as a cross-check of the per-unit cached checks the admission runs.
+      # The rules follow runtime edges into each dependency's emitted dist.
+      - name: Dependency rules
+        if: ${{ !cancelled() }}
+        run: pnpm -s lint:deps
+      # Entries created over a week ago are dropped so the cache does not grow without bound; a
+      # package unchanged for a week is rebuilt once.
+      - name: Drop cache entries older than a week
+        if: ${{ !cancelled() }}
+        run: find .turbo/cache -type f -mtime +7 -delete 2>/dev/null || true
+      - if: ${{ !cancelled() }}
+        uses: actions/cache/save@v4
+        with:
+          path: .turbo/cache
+          key: turbo-static-${{ runner.os }}-${{ github.sha }}
+  format:
+    name: Static checks (formatting)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          task-cache: 'false'
+      - uses: actions/cache@v4
+        with:
+          path: node_modules/.cache/prettier
+          key: prettier-${{ github.sha }}
+          restore-keys: prettier-
+      - name: Check formatting
+        run: pnpm format:check
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          task-cache: unit
+      - name: Unit tests of every unit
+        run: pnpm test:unit
+      # Each unit's unit tests wrote coverage/coverage-summary.json (replayed from the cache on a hit).
       # The floors and the refusals live in check-coverage.mjs; the target is main's last numbers.
       - name: Coverage floors
         uses: actions/cache/restore@v4
@@ -52,45 +103,37 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: .turbo/cache
-          key: turbo-${{ runner.os }}-${{ github.sha }}
-  format:
+          key: turbo-unit-${{ runner.os }}-${{ github.sha }}
+  # Suites on one server run one after the other, because they create server-wide roles.
+  integration:
+    name: Integration tests (services)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-        with:
-          task-cache: 'false'
-      - uses: actions/cache@v4
-        with:
-          path: node_modules/.cache/prettier
-          key: prettier-${{ github.sha }}
-          restore-keys: prettier-
-      - name: Check formatting
-        run: pnpm format:check
-  dependency-rules:
+      - name: Start PostgreSQL, Redis and object storage, and get the Temporal CLI
+        run: scripts/test-services.sh start | sed 's/^export //' >> "$GITHUB_ENV"
+      # The Temporal Payloads suite runs in a network namespace of its own, which Ubuntu refuses an
+      # ordinary user, and the Web server suite opens a browser.
+      - name: Allow user namespaces and install Chromium
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          pnpm --filter @offscreen/web exec playwright install --with-deps chromium
+      - name: Integration tests of every unit but the design system
+        run: pnpm test:integration --filter='!@offscreen/design-system'
+  integration-infrastructure:
+    name: Integration tests (infrastructure and tools)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup
-      # The rules follow runtime edges into each dependency's emitted dist.
-      - name: Build
-        run: pnpm exec turbo run build --concurrency=100%
-      # Every workspace in one run, as a cross-check of the per-unit cached checks the admission runs.
-      - name: Dependency rules
-        run: pnpm -s lint:deps
-  infrastructure:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
+          # The work record tests resolve commits of earlier history.
+          fetch-depth: 0
       - uses: ./.github/actions/setup
       - uses: azure/setup-helm@v4
         with:
@@ -102,40 +145,14 @@ jobs:
           mkdir -p "$HOME/.local/bin"
           tar -xzf /tmp/helmfile.tgz -C "$HOME/.local/bin" helmfile
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      # The live route check loads Story Play's compiled schemas.
-      - name: Build Story Play
-        run: pnpm exec turbo run build --filter=@offscreen/story-play
-      - name: Development Compose, host launcher and image source contracts
-        run: node --test infra/development/*.test.mjs infra/images/tests/native-artifacts.test.mjs
-      - name: Release definition and Kind cluster
-        if: ${{ !cancelled() }}
-        run: pnpm release:check
-  database:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    services:
-      postgres:
-        image: postgres:17.11-bookworm
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: local-test-only
-          POSTGRES_DB: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d postgres"
-          --health-interval 5s --health-timeout 5s --health-retries 12
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-      - run: pnpm test:db
-        env:
-          DB_TEST_ADMIN_URL: postgresql://postgres:local-test-only@127.0.0.1:5432/postgres
+      - name: Start PostgreSQL, Redis and object storage, and get the Temporal CLI
+        run: scripts/test-services.sh start | sed 's/^export //' >> "$GITHUB_ENV"
+      - name: Integration tests of infra/ and scripts/
+        run: pnpm test:integration root
   # Browser tests, every story under axe in both schemes, and screenshot comparison.
   # Screenshots are only comparable in this pinned image: fonts render per machine.
-  design-system-browser:
+  integration-components:
+    name: Integration tests (components)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     container:
@@ -149,22 +166,26 @@ jobs:
         with:
           filter: '@offscreen/design-system...'
           task-cache: 'false'
-      - name: Design system browser, story and screenshot tests
-        run: pnpm --filter @offscreen/design-system test:browser
+      - name: Design system component, story and screenshot tests
+        run: pnpm --filter @offscreen/design-system test:integration
         env:
           DS_VISUAL: '1'
-      - name: Build design-system workshop
-        if: ${{ !cancelled() }}
-        run: pnpm --filter @offscreen/design-system storybook:build
-  identity:
+  e2e:
+    name: End-to-end tests
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - name: Identity checks (provider-free)
-        run: pnpm test:auth
-      - if: failure()
-        run: echo "Identity lane failed; see step log above."
+      - name: Start PostgreSQL, Redis and object storage, and get the Temporal CLI
+        run: scripts/test-services.sh start | sed 's/^export //' >> "$GITHUB_ENV"
+      - name: Install Chromium
+        run: pnpm --filter @offscreen/web exec playwright install --with-deps chromium
+      # The global setup starts the whole application with a scripted model; no provider is called.
+      - name: Participant journeys
+        run: pnpm --filter @offscreen/web test:e2e
+      - name: Local Admin journey
+        if: ${{ !cancelled() }}
+        run: pnpm test:e2e root
