@@ -156,7 +156,7 @@ export async function createStoryInTransaction(
       profileId: pin.profileId,
       profileRevisionId: pin.revisionId,
       direction,
-      storytellerPrompt,
+      storytellerPrompt: storytellerPrompt ?? null,
       references: pinned,
     });
     if (

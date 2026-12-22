@@ -117,6 +117,24 @@ function draftOf(
     : { profile, prompt: profile.instructions };
 }
 
+/**
+ * The listed Storytellers, and any with an edited text that a later read no longer lists, so that
+ * Select never takes another by accident (STW-46).
+ */
+function shownProfiles(
+  listed: readonly StorytellerProfile[],
+  drafts: Drafts,
+  value: StorytellerChoice | undefined,
+): readonly StorytellerProfile[] {
+  const shown = new Map(listed.map((profile) => [profile.profileId, profile]));
+  for (const held of [value, ...Object.values(drafts)]) {
+    if (held && isEdited(held) && !shown.has(held.profile.profileId)) {
+      shown.set(held.profile.profileId, held.profile);
+    }
+  }
+  return [...shown.values()];
+}
+
 /** One Storyteller of the dialog: what is read about it, and whether Select takes it. */
 function itemOf(
   profile: StorytellerProfile,
@@ -164,14 +182,14 @@ export function StorytellerPicker({
 }>) {
   /** Edits of the open dialog, by profile. */
   const [drafts, setDrafts] = useState<Drafts>({});
-  const listed = profiles?.items ?? [];
+  const shown = shownProfiles(profiles?.items ?? [], drafts, value);
   return (
     <div className="space-y-2">
       <p>{writerText(profiles, failed, value)}</p>
       <PickerDialog
         trigger="Choose a storyteller"
         title="Storytellers"
-        items={listed.map((profile) =>
+        items={shown.map((profile) =>
           itemOf(profile, draftOf(drafts, value, profile), value, (draft) => {
             setDrafts({ ...drafts, [profile.profileId]: draft });
           }),
@@ -187,7 +205,7 @@ export function StorytellerPicker({
           setDrafts({});
         }}
         onSelect={(id) => {
-          const profile = listed.find((p) => p.profileId === id);
+          const profile = shown.find((p) => p.profileId === id);
           if (profile) {
             onChange(draftOf(drafts, value, profile));
           }

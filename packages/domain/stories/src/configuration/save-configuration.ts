@@ -194,7 +194,7 @@ async function appendRevision(
     profileId: pin.profileId,
     profileRevisionId: pin.revisionId,
     direction,
-    storytellerPrompt: carriedPrompt(config, pin.revisionId),
+    storytellerPrompt: carriedPrompt(config, pin.profileId),
     references: resolved,
   });
   await tx
@@ -222,15 +222,12 @@ async function appendRevision(
   };
 }
 
-/** STY-10: the storyteller prompt belongs to the profile revision it was written for. */
+/** STY-10: the storyteller prompt stays while the profile stays the same, at any revision. */
 const carriedPrompt = (
-  previous: {
-    profileRevisionId: string;
-    storytellerPrompt: string | null;
-  },
-  revisionId: string,
+  previous: { profileId: string; storytellerPrompt: string | null },
+  profileId: string,
 ): string | null =>
-  previous.profileRevisionId === revisionId ? previous.storytellerPrompt : null;
+  previous.profileId === profileId ? previous.storytellerPrompt : null;
 
 async function carriedReferences(
   tx: Tx,

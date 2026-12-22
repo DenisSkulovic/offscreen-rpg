@@ -215,6 +215,9 @@ function Configuration({ step }: Readonly<{ step: Step }>) {
         {configuration.profile === null
           ? 'Profile: not recorded'
           : `Profile ${configuration.profile.id} revision ${String(configuration.profile.revision)}`}
+        {configuration.ownStorytellerPrompt
+          ? ', with the story’s own storyteller prompt'
+          : ''}
       </p>
     </section>
   );

@@ -37,6 +37,58 @@ function requireSessionCookie(logger: Logger | undefined) {
   };
 }
 
+/**
+ * API-12: a JSON route takes an `application/json` body or none; the parsers refuse an encoded one.
+ * `Content-Length: 0` is what a browser sends for no body.
+ */
+function requireJsonBody(logger: Logger | undefined) {
+  return (request: Request, response: Response, next: NextFunction) => {
+    const sent =
+      request.headers['transfer-encoding'] !== undefined ||
+      Number(request.headers['content-length'] ?? 0) > 0;
+    if (!sent || request.is('application/json') === 'application/json') {
+      next();
+      return;
+    }
+    sendProblem(
+      new RefusalError('unsupported_media_type'),
+      request,
+      response,
+      logger,
+    );
+  };
+}
+
+/** The JSON parsers of every route the auth mount and the raw webhook do not serve. */
+function mountJsonParsers(
+  app: NestExpressApplication,
+  logger: Logger | undefined,
+): void {
+  const server: Application = app.getHttpAdapter().getInstance();
+  // The longest Story Prompt and storyteller prompt fit on the story start only.
+  server.post(
+    '/api/stories',
+    requireSessionCookie(logger),
+    express.json({ limit: '256kb', inflate: false }),
+  );
+  const jsonBody = requireJsonBody(logger);
+  server.use(
+    '/api',
+    (request: Request, response: Response, next: NextFunction) => {
+      // The auth routes and the raw webhook keep their own parsers.
+      if (
+        request.path.startsWith('/auth/') ||
+        request.path === BILLING_WEBHOOK_PATH
+      ) {
+        next();
+        return;
+      }
+      jsonBody(request, response, next);
+    },
+  );
+  app.useBodyParser('json', { limit: '64kb', inflate: false });
+}
+
 export function configureHttp(
   app: NestExpressApplication,
   input: ConfigureHttpInput,
@@ -83,13 +135,7 @@ export function configureHttp(
     limit: limitAuthRoute(app.get(ThrottlerStorage), input.logger),
     logger: input.logger,
   });
-  // The longest Story Prompt and storyteller prompt fit on the story start only.
-  server.post(
-    '/api/stories',
-    requireSessionCookie(input.logger),
-    express.json({ limit: '256kb' }),
-  );
-  app.useBodyParser('json', { limit: '64kb' });
+  mountJsonParsers(app, input.logger);
   app.useGlobalFilters(
     new ProblemDetailsFilter(app.getHttpAdapter(), input.logger),
   );
