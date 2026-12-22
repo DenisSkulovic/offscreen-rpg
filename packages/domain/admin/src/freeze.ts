@@ -151,6 +151,26 @@ export async function readPlatformFreeze(
   return refusal ? refused(refusal) : succeeded(response);
 }
 
+type UsageRows = Awaited<ReturnType<typeof listAccountsOfUsage>>;
+
+/** Usage was asked for one row more than the page, so `next` is set only when more exist. */
+function pageOf(rows: UsageRows, observedAt: string): UsageAccounts {
+  const shown = rows.slice(0, PAGE_SIZE);
+  return usageAccountsSchema.parse({
+    accounts: shown.map((account) => ({
+      userId: account.userId,
+      createdAt: new Date(account.createdAt).toISOString(),
+      frozen: account.frozen,
+      modes: {
+        scripted: totalsOf(account.modes.scripted),
+        live: totalsOf(account.modes.live),
+      },
+    })),
+    next: rows.length > PAGE_SIZE ? (shown.at(-1)?.userId ?? null) : null,
+    observedAt,
+  });
+}
+
 /** Usage's own account records only: no name, email or other identity is read. */
 export async function listUsageAccounts(
   dependencies: AdminDependencies,
@@ -179,21 +199,7 @@ export async function listUsageAccounts(
   if (!read.ok) {
     return read;
   }
-  const rows = read.value;
-  const shown = rows.slice(0, PAGE_SIZE);
-  const response = usageAccountsSchema.parse({
-    accounts: shown.map((account) => ({
-      userId: account.userId,
-      createdAt: new Date(account.createdAt).toISOString(),
-      frozen: account.frozen,
-      modes: {
-        scripted: totalsOf(account.modes.scripted),
-        live: totalsOf(account.modes.live),
-      },
-    })),
-    next: rows.length > PAGE_SIZE ? (shown.at(-1)?.userId ?? null) : null,
-    observedAt: now().toISOString(),
-  });
+  const response = pageOf(read.value, now().toISOString());
   const correlationId = randomUUID();
   const row = {
     actorUserId: caller.actorId,
