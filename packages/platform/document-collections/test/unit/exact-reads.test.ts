@@ -5,6 +5,7 @@ import type { ScriptedAnswer } from '@offscreen/db/testing';
 import { queriesOf, queuedDatabase } from '../fixtures/queued-database.js';
 import { CorruptContentError, digestOf } from '@offscreen/text-versioning';
 import {
+  listDocuments,
   listDocumentsAt,
   readDocumentAt,
   readVersionMetadata,
@@ -120,6 +121,31 @@ test('DC-40 a list page ends at its limit and continues after its last path', as
     ['a', 'b'],
   );
   assert.equal(page.nextAfterPath, 'b');
+});
+
+test('DC-47 the listing for consumers names each text digest and the one for members leaves it out', async () => {
+  const summary = {
+    documentId: 'doc-1',
+    versionId: 'ver-1',
+    path: 'notes/a.md',
+    title: 'A',
+    mediaType: 'text/markdown',
+    labels: [],
+    utf8Bytes: 1,
+  };
+  const listed = { ...summary, digest: digestOf('a') };
+  const consumer = await fakeTx([[{ edition: 2 }], [listed]]).within((tx) =>
+    listDocumentsAt(tx, { ref, authorize: allow }),
+  );
+  assert.deepEqual(consumer, { kind: 'ok', documents: [listed] });
+
+  const members = await fakeTx([
+    [{ mode: 'ordinary', retiredAt: null }],
+    [{ role: 'reader' }],
+    [{ edition: 2 }],
+    [listed],
+  ]).within((tx) => listDocuments(tx, { userId: 'u-1' }, { ref }));
+  assert.deepEqual(members, { kind: 'ok', documents: [summary] });
 });
 
 test('DC-41 a range read is exact, and an out-of-bounds or pair-splitting range is invalid-range', async () => {
