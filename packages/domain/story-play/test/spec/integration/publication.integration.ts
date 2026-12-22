@@ -769,6 +769,15 @@ describe('a proposal that could not publish', () => {
     });
   }
 
+  it('SP-62 the passage file is not published as a document, and the refusal is correctable', async () => {
+    const { end, storyteller } = await correcting({
+      passage: { file: 'passage.md' },
+      publish: [{ file: 'passage.md', path: 'world/p.md', spoiler: false }],
+    });
+    assert.match(textOf(storyteller, 2), /passage is kept by itself/);
+    assert.deepEqual(end, { state: 'published', passage: 2 });
+  });
+
   it('SP-61 a workspace file named with a leading slash is that file, and publishes', async () => {
     const { end, owner, storyId } = await correcting({
       passage: { file: '/passage.md' },

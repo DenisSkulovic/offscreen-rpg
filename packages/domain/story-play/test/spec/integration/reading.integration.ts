@@ -552,6 +552,10 @@ describe('reading the Library as of a passage', () => {
       state: 'failed',
       reason: 'invalid_proposal',
     });
+    assert.match(
+      JSON.stringify(stubborn.requests.at(-1)?.messages),
+      /spoiler-limit: .*publish new ones with spoiler: false/,
+    );
     const view = await viewOf(owner, storyId);
     assert.equal(view.passage?.number, 1, 'no passage was published');
   });

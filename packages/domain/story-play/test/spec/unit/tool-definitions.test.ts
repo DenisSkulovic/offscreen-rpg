@@ -203,6 +203,11 @@ describe('the tool definitions the model receives', () => {
     );
   });
 
+  it('SP-229 publish says the passage is not published', async () => {
+    const schema = JSON.stringify((await sentTools()).get('submit'));
+    assert.match(schema, /passage is kept by itself and is not published/);
+  });
+
   it('SP-231 submit states what the passage and the documents at hand may take together', async () => {
     const schema = JSON.stringify((await sentTools()).get('submit'));
     assert.equal(schema.match(/98304/g)?.length, 2);
