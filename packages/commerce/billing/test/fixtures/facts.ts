@@ -1,15 +1,9 @@
-// What the database answers in Billing's unit tests: whole rows of its tables, and a script for
-// the shared scripted database that refuses a statement the case did not expect and an answer
-// nobody asked for. The script has the shape of the one change/TESTING-01 gives the shared stub.
-import assert from 'node:assert/strict';
-import { after } from 'node:test';
-import { inspect } from 'node:util';
+// What the database answers in Billing's unit tests: whole rows of its tables.
 import { getTableColumns, type Table } from 'drizzle-orm';
 import { readMembershipOffer } from '@offscreen/pricing';
 import {
   scriptedDatabase,
-  type ScriptedAnswer,
-  type Statement,
+  type ExpectedStatement,
 } from '@offscreen/db/testing';
 import {
   billingEvent,
@@ -26,46 +20,14 @@ export const RETURN_URL = 'https://storyhand.test/account/billing';
 export const USER = 'user_1';
 export const CUSTOMER = 'cus_1';
 
-interface Expected {
-  readonly statement: RegExp;
-  /** Parameters the statement must carry: name those a filter or a decision depends on. */
-  readonly values?: readonly unknown[];
-  readonly answer?: ScriptedAnswer;
-  readonly times?: number;
-}
-
-const CONTROL = /^(begin|commit|rollback)\b/i;
-
-/** Billing over scripted facts and the fake Stripe. */
+/** Billing over scripted facts, each asked once unless it says otherwise, and the fake Stripe. */
 export function billing(
-  expected: readonly Expected[],
+  expected: readonly ExpectedStatement[],
   fake = new FakeStripe(),
 ) {
-  const left = expected.map((entry) => ({ entry, times: entry.times ?? 1 }));
-  const answer = ({ text, values }: Statement): ScriptedAnswer => {
-    if (CONTROL.test(text)) {
-      return [];
-    }
-    const next = left.find(
-      ({ entry, times }) =>
-        times > 0 &&
-        entry.statement.test(text) &&
-        (entry.values ?? []).every((value) => values.includes(value)),
-    );
-    if (!next) {
-      return new Error(`unexpected: ${text} ${inspect(values)}`);
-    }
-    next.times -= 1;
-    return next.entry.answer ?? [];
-  };
-  after(() => {
-    assert.deepEqual(
-      left.filter(({ times }) => times > 0).map(({ entry }) => entry),
-      [],
-      'answers nobody asked for',
-    );
-  });
-  const { db, statements } = scriptedDatabase(answer);
+  const { db, statements } = scriptedDatabase(
+    expected.map((statement) => ({ times: 1, ...statement })),
+  );
   const deps: BillingDeps = {
     db,
     stripe: fake.client(),

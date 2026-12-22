@@ -253,11 +253,14 @@ test('the command answers code 1 on a connection failure, never prints the url, 
     'before',
     'postgres://user:hunter2@127.0.0.1:1/db',
     () => ({
-      db: scriptedDatabase(() => {
-        throw new Error(
-          'connect ECONNREFUSED postgres://user:hunter2@127.0.0.1',
-        );
-      }).db,
+      db: scriptedDatabase([
+        {
+          statement: /./,
+          answer: new Error(
+            'connect ECONNREFUSED postgres://user:hunter2@127.0.0.1',
+          ),
+        },
+      ]).db,
       close: () => {
         closed += 1;
         return Promise.resolve();
