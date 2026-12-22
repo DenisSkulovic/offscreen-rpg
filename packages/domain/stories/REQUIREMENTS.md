@@ -110,16 +110,15 @@ Stored receipts must keep replaying, or keep conflicting, exactly as they did un
 
 All are **limits**: a request beyond one is refused, never truncated.
 
-| Bound                           | Value                                                                                               | Standing                                                                                   |
-| ------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Direction                       | 24,000 UTF-16 code units, NUL allowed                                                               | Product requirement ([configuration](../../../docs/product/story/configuration.md#bounds)) |
-| Title                           | 1–200 code points, no NUL                                                                           | Policy                                                                                     |
-| Client key                      | 1–128 characters, no NUL                                                                            | Policy                                                                                     |
-| References per revision         | 4                                                                                                   | Policy                                                                                     |
-| Alias                           | 1–48 of `[a-z0-9-]`                                                                                 | Policy, persisted                                                                          |
-| Actor user id                   | 1–256 characters                                                                                    | Policy                                                                                     |
-| Story list page                 | default 20, maximum 50; cursor at most 512 characters                                               | Policy                                                                                     |
-| Writer-facing guidance and tags | owned by Storyteller's writer-facing schema; Stories publishes the same numbers for option listings | Storyteller policy                                                                         |
+| Bound                   | Value                                                 | Standing                                                                                   |
+| ----------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Direction               | 24,000 UTF-16 code units, NUL allowed                 | Product requirement ([configuration](../../../docs/product/story/configuration.md#bounds)) |
+| Title                   | 1–200 code points, no NUL                             | Policy                                                                                     |
+| Client key              | 1–128 characters, no NUL                              | Policy                                                                                     |
+| References per revision | 4                                                     | Policy                                                                                     |
+| Alias                   | 1–48 of `[a-z0-9-]`                                   | Policy, persisted                                                                          |
+| Actor user id           | 1–256 characters                                      | Policy                                                                                     |
+| Story list page         | default 20, maximum 50; cursor at most 512 characters | Policy                                                                                     |
 
 No objective is selected, and none is invented for discovery capacity.
 

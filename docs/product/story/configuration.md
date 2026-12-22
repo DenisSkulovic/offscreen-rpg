@@ -1,6 +1,6 @@
 # Configuration
 
-**Type:** story specification. **Owns:** how a story begins (a Story Prompt), what a story's configuration consists of, how its parts combine, and what holds when it changes during the story. **Does not own:** the Storyteller profiles and what each guidance setting means ([profiles and settings](../storyteller/profiles-and-settings.md)), the rules a rules family applies ([mechanics](mechanics.md)), or the screens for creating a story ([story creation](../experience/story-creation.md)).
+**Type:** story specification. **Owns:** how a story begins (a Story Prompt), what a story's configuration consists of, how its parts combine, and what holds when it changes during the story. **Does not own:** the Storyteller profiles ([profiles and settings](../storyteller/profiles-and-settings.md)), the rules a rules family applies ([mechanics](mechanics.md)), or the screens for creating a story ([story creation](../experience/story-creation.md)).
 
 ## Purpose
 

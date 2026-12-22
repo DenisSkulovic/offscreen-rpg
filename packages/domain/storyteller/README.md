@@ -58,7 +58,7 @@ Keep reusable creative profiles and immutable writing skills, decide who may rea
 **Skills and portrait**
 
 - **Skills.** A skill is published as an immutable version identified by its content digest. A revision pins exact skill versions, and the writer may load only those.
-- **STL-8** The checked-in built-in Storytellers carry no skill: what a built-in is appears in full in the body a participant can read. Attaching skills waits for [writing skills](../../../docs/product/storyteller/library-and-workbench.md#writing-skills-and-research-assistants) that participants can see (not built).
+- **STL-8** The checked-in built-in Storytellers carry no skill: what a built-in is stands in full in its body. Attaching skills waits for [writing skills](../../../docs/product/storyteller/library-and-workbench.md#writing-skills-and-research-assistants) that participants can see (not built).
 - **Portrait.** A profile revision may carry an optional immutable portrait, copied with the profile. (not built)
 
 **Public surface.**
@@ -101,7 +101,7 @@ Selected policy values. Changing one is a policy change through this package, wi
 | Profile body | Limit: nonblank, well-formed Unicode, at most 8192 bytes of UTF-8; no normalization or truncation |
 | Name / description | Limit: 1–120 / 0–512 UTF-16 units, well-formed; the name is nonblank |
 | Skills per revision | Limit: 8 for any revision, 0 allowed |
-| Request key | Limit: 1–128 characters |
+| Request key | Limit: 1–128 characters. A create or save request recorded before creative defaults were removed (migration 0036) conflicts when it is retried, instead of replaying; no production code calls these operations |
 | List and history page | Limit: 50 entries |
 | Skill version | Limit: 32 files, 256 KiB total, 64 KiB `SKILL.md`, 32 KiB per other file, paths of at most 256 characters and 4 segments, name 64 characters, description 1024 |
 | Built-in source sequence | Limit: 1 to 2³¹−2 |

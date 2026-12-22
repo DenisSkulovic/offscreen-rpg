@@ -16,7 +16,7 @@ What Storyhand must do, for whom and why. Each document answers one question; re
 | [Configuration](story/configuration.md) | Story specification | How does a story begin, and what can change once it has? |
 | [Role and authority](storyteller/role-and-authority.md) | Storyteller specification | What does the Storyteller decide, and what never? |
 | [Creative behavior](storyteller/creative-behavior.md) | Storyteller specification | What is the Storyteller free to do, and what makes its writing good? |
-| [Profiles and settings](storyteller/profiles-and-settings.md) | Storyteller specification | What is a profile, how freely may the Storyteller invent, and what can be adjusted? |
+| [Profiles and settings](storyteller/profiles-and-settings.md) | Storyteller specification | What is a profile, how does it combine with the Story Prompt, and what can be adjusted? |
 | [Memory and research](storyteller/memory-and-research.md) | Storyteller specification | How does the Storyteller research and remember? |
 | [Library and workbench](storyteller/library-and-workbench.md) | Storyteller specification | What does a story's Library hold, and how does work become part of the story? |
 | [First contact](experience/first-contact.md) | Experience specification | What does a visitor see before having a story? |

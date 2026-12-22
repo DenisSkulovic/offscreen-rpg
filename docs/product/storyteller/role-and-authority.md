@@ -13,7 +13,7 @@ The Storyteller is the writer of the story. It decides what happens and how it i
 - It writes every passage: what happens, whom the passage follows, how it is told, and how much story time passes or whether the narration moves to another time ([vision](../foundations/vision.md#narration-belongs-to-the-writer)).
 - It decides whether to offer options after a passage, which ones, and the stance of each ([options and choices](../story/options-and-choices.md), [participation](../story/participation.md)).
 - It interprets the story's direction and decides whatever the direction and the participants leave open ([configuration](../story/configuration.md)).
-- It decides what the story's world contains as the story needs it ([worlds and entities](../story/worlds-and-entities.md)), within what its profile permits it to invent ([profiles and settings](profiles-and-settings.md)).
+- It decides what the story's world contains as the story needs it ([worlds and entities](../story/worlds-and-entities.md)), within what the story's direction leaves open ([a profile and a story's direction](profiles-and-settings.md#a-profile-and-a-storys-direction)).
 
 ### Honoring the direction
 
