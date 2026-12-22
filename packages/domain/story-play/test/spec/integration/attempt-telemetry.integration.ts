@@ -120,7 +120,7 @@ describe('attempt telemetry', () => {
     await h.cleanup();
   });
 
-  it('SP-223 SP-224 traces a published attempt with its model and tool calls and reports its end, content-free', async () => {
+  it('SP-223 SP-224 SP-225 traces a published attempt with its model and tool calls and reports its end, content-free', async () => {
     const { storyId, attemptId } = await opening(h);
     await h.runAttempt(
       attemptId,
