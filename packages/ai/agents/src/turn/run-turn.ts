@@ -232,14 +232,6 @@ class Turn {
   }
 
   private async reserveAndRun(calls: readonly ProposedCall[]): Promise<Ran> {
-    const first = this.budget.reserve(calls.length);
-    if (this.mixed(calls)) {
-      this.effects.skip(first, calls.length);
-      return refuseEach(this.ports, calls, {
-        first,
-        code: 'submission-not-alone',
-      });
-    }
     return runCalls(
       {
         ports: this.ports,
@@ -248,7 +240,7 @@ class Turn {
         submission: this.submission,
       },
       calls,
-      first,
+      this.budget.reserve(calls.length),
     );
   }
 
@@ -265,13 +257,6 @@ class Turn {
       seenCallIds: this.seenCallIds,
       attemptsLeft: this.budget.attemptsLeft(step.final),
     });
-  }
-
-  private mixed(calls: readonly ProposedCall[]): boolean {
-    return (
-      calls.length > 1 &&
-      calls.some((call) => call.toolName === this.submission)
-    );
   }
 }
 

@@ -5,7 +5,7 @@ import type { ProposedCall, ToolOutcome, TurnPorts } from './ports.js';
 type Refused = Extract<ToolOutcome, { kind: 'recoverable' }>;
 
 /**
- * AGT-29, AGT-80, AGT-82: the results of a batch none of whose calls runs, each told to the consumer
+ * AGT-29, AGT-80, AGT-82: the results of calls that do not run, each told to the consumer
  * first. Its report never changes the turn.
  */
 export function refuseEach(
@@ -14,7 +14,11 @@ export function refuseEach(
   refusal: Readonly<{
     /** The ordinal of the first call. */
     first: number;
-    code: 'submission-not-alone' | 'too-many-calls' | 'tool-limit';
+    code:
+      | 'submission-not-run'
+      | 'several-submissions'
+      | 'too-many-calls'
+      | 'tool-limit';
     detail?: string | undefined;
   }>,
 ): Refused[] {
@@ -36,6 +40,14 @@ export function refuseEach(
     };
   });
 }
+
+/** AGT-29: what the result of each of several submissions says. */
+export const severalSubmissions = (count: number): string =>
+  `one reply may hold one submission, and this one held ${String(count)}; send one`;
+
+/** AGT-29: what a submission held back by other calls of its reply says. */
+export const heldBack = (failed: readonly string[]): string =>
+  `not run, because these calls of the same reply did not succeed: ${failed.join(', ')}. Correct them, then submit again`;
 
 /** AGT-82: what the results of a batch over the per-step limit say. */
 export const tooManyCalls = (proposed: number, limit: number): string =>

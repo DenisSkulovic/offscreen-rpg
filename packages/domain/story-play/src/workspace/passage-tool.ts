@@ -1,11 +1,11 @@
 import { z } from 'zod';
 import {
   bindLocalTool,
-  LocalToolRefusal,
   type LocalToolBinding,
 } from '@offscreen/agents/composition';
 import type { Db } from '@offscreen/db';
 import { readTexts } from '../text.js';
+import { refuse } from './library-scope.js';
 import { findPassage } from '../reads/passages.js';
 import { MAX_PAGE_BYTES, offsetArgument, PAGED, pageOf } from './page.js';
 
@@ -48,7 +48,7 @@ export function passageReadBinding(o: {
         return { row: found, text: read };
       });
       if (row === undefined || text?.state !== 'present') {
-        throw new LocalToolRefusal('recoverable', 'not-found');
+        return refuse('not-found');
       }
       return {
         number: row.number,

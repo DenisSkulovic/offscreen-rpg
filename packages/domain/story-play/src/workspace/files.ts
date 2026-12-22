@@ -17,6 +17,17 @@ export class WorkspaceRefusal extends Error {
   }
 }
 
+/** SP-57: what to do about each refusal of the workspace. */
+const WHAT_TO_DO = {
+  'workspace-closed': undefined,
+  'too-many-files':
+    'The workspace holds no more files; change or delete one instead of adding one.',
+  'file-too-large':
+    'The file would be too large; keep less in it, or split it into several files.',
+  unsupported:
+    'The workspace has no such operation; use write_file, edit_file, move or delete.',
+} as const;
+
 /** The host's refusals of this filesystem, for `workspaceToolBindings`' `refusalOf`. */
 export function workspaceRefusalOf(
   error: unknown,
@@ -27,6 +38,7 @@ export function workspaceRefusalOf(
   return new LocalToolRefusal(
     error.code === 'workspace-closed' ? 'failed' : 'recoverable',
     error.code,
+    WHAT_TO_DO[error.code],
   );
 }
 

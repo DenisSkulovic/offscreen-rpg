@@ -16,7 +16,7 @@ const STOPPING = {
 export class Effects {
   private readonly applied: string[] = [];
   private readonly unresolved: string[] = [];
-  private readonly notInvoked: string[] = [];
+  private readonly notInvoked: number[] = [];
   private resultBytes = 0;
 
   constructor(
@@ -32,7 +32,7 @@ export class Effects {
   /** Records `count` calls from `first` as never invoked. */
   skip(first: number, count: number): void {
     for (let ordinal = first; ordinal < first + count; ordinal += 1) {
-      this.notInvoked.push(this.key(ordinal));
+      this.notInvoked.push(ordinal);
     }
   }
 
@@ -77,7 +77,9 @@ export class Effects {
 
   record(): Pick<TurnOutcome, 'notInvoked' | 'effects'> {
     return {
-      notInvoked: this.notInvoked,
+      notInvoked: this.notInvoked
+        .toSorted((a, b) => a - b)
+        .map((ordinal) => this.key(ordinal)),
       effects: { applied: this.applied, unresolved: this.unresolved },
     };
   }
