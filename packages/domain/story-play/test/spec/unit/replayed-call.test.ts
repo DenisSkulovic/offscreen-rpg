@@ -15,6 +15,7 @@ const row = (state: 'applied' | 'not_invoked' | 'unknown') => ({
   state,
   resultTextId: null,
   createdAt: '2026-12-01T00:00:00Z',
+  sequence: 1,
 });
 
 it('SP-57: a call with no stored result is answered by its state alone', async () => {

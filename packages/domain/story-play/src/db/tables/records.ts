@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   check,
   foreignKey,
@@ -31,6 +32,10 @@ export const storyToolCall = pgTable(
     state: text('state').notNull(),
     resultTextId: uuid('result_text_id'),
     createdAt: ts('created_at').notNull().defaultNow(),
+    /** The order the calls were recorded in (SP-163); `created_at` follows the clock, which can step back. */
+    sequence: bigint('sequence', { mode: 'number' })
+      .notNull()
+      .generatedByDefaultAsIdentity(),
   },
   (t) => [
     primaryKey({

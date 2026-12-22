@@ -31,7 +31,7 @@ async function recordedCalls(tx: Tx, attemptId: string): Promise<string[]> {
         ne(storyToolCall.state, 'not_invoked'),
       ),
     )
-    .orderBy(asc(storyToolCall.createdAt));
+    .orderBy(asc(storyToolCall.sequence));
   return rows.map((r) => r.tool);
 }
 

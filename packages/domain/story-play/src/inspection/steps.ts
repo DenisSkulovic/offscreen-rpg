@@ -151,7 +151,7 @@ async function loadRecords(db: Executor, storyId: string) {
     .select()
     .from(storyToolCall)
     .where(inArray(storyToolCall.attemptId, attemptIds))
-    .orderBy(asc(storyToolCall.createdAt), asc(storyToolCall.effectKey));
+    .orderBy(asc(storyToolCall.sequence));
   const revisions = await db
     .select()
     .from(storyWorkspaceRevision)
