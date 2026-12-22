@@ -187,6 +187,23 @@ function portsFor(ctx: InvokeContext, exchange: Exchange) {
   };
 }
 
+/** What the reply stated, for the step's evidence (MOD-21). */
+function evidenceOf(
+  { effectIds }: Exchange,
+  cost: ReturnType<typeof readResult>['cost'],
+  native: LaneNativeResult<ModelMessage, unknown> | undefined,
+  usage: StepTokens,
+): StepEvidence {
+  return {
+    effectIds,
+    usage,
+    ...(cost.state === 'known' && { cost: cost.value }),
+    ...(native?.kind === 'error' &&
+      native.status !== undefined && { status: native.status }),
+    ...(native?.kind === 'ok' && { finishReason: native.finishReason }),
+  };
+}
+
 function sentOutcome(
   request: StepRequest,
   step: {
@@ -209,14 +226,7 @@ function sentOutcome(
   return {
     result: withUsage(outcomeOf(read, step.cause), tokens),
     possiblySent: true,
-    evidence: {
-      effectIds: exchange.effectIds,
-      usage: tokens,
-      ...(read.cost.state === 'known' && { cost: read.cost.value }),
-      ...(native?.kind === 'error' &&
-        native.status !== undefined && { status: native.status }),
-      ...(native?.kind === 'ok' && { finishReason: native.finishReason }),
-    },
+    evidence: evidenceOf(exchange, read.cost, native, tokens),
     cleanup: read.cleanup,
   };
 }

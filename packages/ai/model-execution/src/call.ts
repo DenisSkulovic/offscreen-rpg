@@ -4,7 +4,8 @@ import type { Span } from '@opentelemetry/api';
 import type { PreparedWire } from '@offscreen/models/execution';
 import { modelCall } from './db/tables.js';
 import { settleOpenCall } from './recovery.js';
-import { chargeFor, earlyReports, resolveAccepted, settle } from './settle.js';
+import { chargeFor } from './charge.js';
+import { earlyReports, resolveAccepted, settle } from './settle.js';
 import { assertScope, loadRow, record } from './store.js';
 import {
   noteRefusal,
@@ -117,13 +118,11 @@ async function send(
   }
   recordSent(call.span, outcome);
   const charge = chargeFor(input.prices, input.quote(wire), outcome);
-  const settled = await settle(
-    call,
-    usageAttemptId,
+  const settled = await settle(call, usageAttemptId, {
     outcome,
     charge,
-    input.request.abortSignal.aborted,
-  );
+    cancelled: input.request.abortSignal.aborted,
+  });
   const result = settled === 'changed' ? await recover(deps, input) : settled;
   recordSettlement(call.span, charge.costUsd, result);
   return result;

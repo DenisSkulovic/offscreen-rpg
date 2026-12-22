@@ -1,12 +1,7 @@
 import { sql } from 'drizzle-orm';
-import type { Db } from '@offscreen/db';
+import type { Db, Tx } from '@offscreen/db';
 import type { ChargeEvidence } from '@offscreen/images';
-import {
-  chargeOf,
-  type StepOutcome,
-  type StepTokens,
-  type UnitPrices,
-} from '@offscreen/models/execution';
+import { type StepOutcome } from '@offscreen/models/execution';
 import {
   attemptClearance,
   financeTransaction,
@@ -23,57 +18,6 @@ import {
 import { committed, setState } from './store.js';
 import { noteUnresolved } from './telemetry.js';
 import type { Call, ModelCallResult } from './types.js';
-
-/** The single provider identity of the reply, or none. */
-const identityOf = (ids: readonly string[]) =>
-  ids.length === 1 ? (ids[0] ?? null) : null;
-
-const priceList = (prices: UnitPrices): Record<string, number> =>
-  Object.fromEntries(
-    Object.entries(prices).map(([name, price]) => [name, Number(price)]),
-  );
-
-const measured = ({ input, output }: StepTokens) =>
-  input === undefined || output === undefined
-    ? {}
-    : { measurements: { input_tokens: input, output_tokens: output } };
-
-/** MEX-13, MEX-14: what the sent call cost, from its reply and the reservation; never a read. */
-export function chargeFor(
-  prices: UnitPrices,
-  reservedMicrousd: bigint,
-  outcome: StepOutcome,
-): Extract<Outcome, { kind: 'charged' }> {
-  const { effectIds, usage, cost, status } = outcome.evidence ?? {
-    effectIds: [],
-    usage: {},
-  };
-  const conflicting = effectIds.length > 1;
-  if (conflicting) {
-    console.warn('model call: the reply named two provider ids');
-  }
-  const effectId = identityOf(effectIds);
-  const { costUsd, basis } = chargeOf(
-    prices,
-    reservedMicrousd,
-    conflicting
-      ? { usage: {} }
-      : {
-          usage,
-          ...(cost !== undefined && { cost }),
-          ...(status !== undefined && { status }),
-          ...(effectId !== null && { effectId }),
-        },
-  );
-  return {
-    kind: 'charged',
-    costUsd,
-    basis,
-    effectId,
-    ...measured(usage),
-    priceList: priceList(prices),
-  };
-}
 
 /** Micro-USD as exact decimal USD. */
 const usdOf = (micro: bigint) => {
@@ -190,14 +134,38 @@ function resultAfter(
   return { kind: 'accepted', callId, digest: done, resultText };
 }
 
+/** MEX-16: holds the call unless Usage reports its exact attempt clear, and says why. */
+async function holdUnlessClear(
+  tx: Tx,
+  fin: FinanceLock,
+  { input, row }: Call,
+  evidence: object,
+) {
+  const clearance = await attemptClearance(tx, fin, {
+    operationId: input.operationId,
+    attemptKey: row.reservationKey,
+    binding: input.execution,
+  });
+  if (clearance.status === 'clear') {
+    return undefined;
+  }
+  await setState(tx, row, 'authorized', { state: 'held', evidence });
+  return clearance.status === 'flagged'
+    ? ('usage-flagged' as const)
+    : ('usage-pending' as const);
+}
+
 /** B: settle the sent call, and accept its result only when Usage reports that exact attempt clear (MEX-16). */
 export async function settle(
   call: Call,
   usageAttemptId: string,
-  outcome: StepOutcome,
-  charge: Outcome,
-  cancelled: boolean,
+  sent: {
+    readonly outcome: StepOutcome;
+    readonly charge: Outcome;
+    readonly cancelled: boolean;
+  },
 ): Promise<ModelCallResult | 'changed'> {
+  const { outcome, charge, cancelled } = sent;
   const { deps, input, row } = call;
   const resultText = JSON.stringify(outcome.result);
   const prepared = acceptable(outcome, cancelled)
@@ -217,16 +185,9 @@ export async function settle(
       if ('reason' in reported) {
         return 'usage-refused' as const;
       }
-      const clearance = await attemptClearance(tx, fin, {
-        operationId: input.operationId,
-        attemptKey: row.reservationKey,
-        binding: input.execution,
-      });
-      if (clearance.status !== 'clear') {
-        await setState(tx, row, 'authorized', { state: 'held', evidence });
-        return clearance.status === 'flagged'
-          ? ('usage-flagged' as const)
-          : ('usage-pending' as const);
+      const blocked = await holdUnlessClear(tx, fin, call, evidence);
+      if (blocked !== undefined) {
+        return blocked;
       }
       if (prepared === undefined || stopped) {
         await setState(tx, row, 'authorized', { state: 'settled', evidence });
