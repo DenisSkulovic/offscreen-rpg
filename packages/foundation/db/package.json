@@ -12,8 +12,8 @@
       "default": "./dist/src/migrations/migrate.js"
     },
     "./testing": {
-      "types": "./dist/src/testing/scripted-database.d.ts",
-      "default": "./dist/src/testing/scripted-database.js"
+      "types": "./dist/src/testing/index.d.ts",
+      "default": "./dist/src/testing/index.js"
     }
   },
   "scripts": {

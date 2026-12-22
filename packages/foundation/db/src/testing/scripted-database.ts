@@ -1,3 +1,5 @@
+import { after } from 'node:test';
+import { inspect, isDeepStrictEqual } from 'node:util';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Client, Pool, type FieldDef, type QueryResult } from 'pg';
 import type { Db } from '../database';
@@ -8,30 +10,131 @@ export interface Statement {
   readonly values: readonly unknown[];
 }
 
-type Row = Readonly<Record<string, unknown>>;
+export type Row = Readonly<Record<string, unknown>>;
 
 /**
  * What the scripted server answers: rows, rows with a row count, or an Error that the
  * driver call rejects with (give it a `code` for 55P03 or 08006). Rows are plain objects;
  * for a query-builder select or returning, the key order of the first row is the select
- * column order, because Drizzle reads rows by position.
+ * column order, because Drizzle reads rows by position (`storedRows` puts them in order).
  */
 export type ScriptedAnswer =
   | readonly Row[]
   | { readonly rows: readonly Row[]; readonly rowCount?: number }
   | Error;
 
-/** The handler may answer later (a Promise) to hold a statement open, as a slow server would. */
-export type ScriptedHandler = (
-  statement: Statement,
-) => ScriptedAnswer | Promise<ScriptedAnswer>;
+/** A statement the case expects, and its answer. Every one must be asked before the case ends. */
+export interface ExpectedStatement {
+  /** Part of its text, or a pattern of it; runs of white space count as one space. */
+  readonly statement: string | RegExp;
+  /**
+   * Parameters the statement must carry, in any order. Name those a filter depends on:
+   * without them, a query that lost its filter still gets this answer.
+   */
+  readonly values?: readonly unknown[];
+  /** No rows when left out. A function may answer later, to hold the statement open. */
+  readonly answer?:
+    | ScriptedAnswer
+    | ((statement: Statement) => ScriptedAnswer | Promise<ScriptedAnswer>);
+  /** Exactly how often it answers; then the next that fits does. Without it, once or more. */
+  readonly times?: number;
+}
 
 export interface ScriptedDatabase {
   /** The real native Drizzle client over a scripted pg driver; nothing connects anywhere. */
   readonly db: Db;
   /** Every statement in order, including BEGIN, COMMIT, ROLLBACK and SAVEPOINT. */
   readonly statements: readonly Statement[];
-  close(): Promise<void>;
+  /** The statements so far without transaction control. */
+  readonly queries: readonly Statement[];
+}
+
+const TRANSACTION_CONTROL =
+  /^(begin|commit|rollback|savepoint|release savepoint)\b/i;
+
+/** Runs of white space count as one space. */
+export const plain = (text: string) => text.trim().replace(/\s+/g, ' ');
+
+const isTransactionControl = ({ text }: Statement) =>
+  TRANSACTION_CONTROL.test(plain(text));
+
+const described = (text: string | RegExp, values: readonly unknown[] = []) =>
+  `${typeof text === 'string' ? plain(text) : String(text)}${values.length > 0 ? ` ${inspect(values, { breakLength: Infinity })}` : ''}`;
+
+function fits(expected: ExpectedStatement, statement: Statement): boolean {
+  const text = plain(statement.text);
+  return (
+    (typeof expected.statement === 'string'
+      ? text.includes(plain(expected.statement))
+      : text.search(expected.statement) >= 0) &&
+    (expected.values ?? []).every((wanted) =>
+      statement.values.some((value) => isDeepStrictEqual(value, wanted)),
+    )
+  );
+}
+
+/** The expected statements of one case, what was asked, and what was wrong. */
+class Script {
+  readonly statements: Statement[] = [];
+  private readonly refused: string[] = [];
+  private readonly asked = new Map<ExpectedStatement, number>();
+
+  constructor(private readonly expected: readonly ExpectedStatement[]) {}
+
+  async answer(statement: Statement): Promise<ScriptedAnswer> {
+    this.statements.push(statement);
+    const found = this.expected.find(
+      (e) =>
+        (this.asked.get(e) ?? 0) < (e.times ?? Infinity) && fits(e, statement),
+    );
+    if (found === undefined) {
+      if (isTransactionControl(statement)) {
+        return [];
+      }
+      return this.refuse(
+        new Error(
+          `no expected statement fits: ${described(statement.text, statement.values)}`,
+        ),
+      );
+    }
+    this.asked.set(found, (this.asked.get(found) ?? 0) + 1);
+    const { answer = [] } = found;
+    if (typeof answer !== 'function') {
+      return answer;
+    }
+    try {
+      return await answer(statement);
+    } catch (error) {
+      return this.refuse(
+        error instanceof Error ? error : new Error(String(error)),
+      );
+    }
+  }
+
+  /** The code under test may catch the error, so the case is told again when it ends. */
+  private refuse(error: Error): Error {
+    this.refused.push(error.message);
+    return error;
+  }
+
+  /** Fails the case that asked for something else than it expected. */
+  verify(): void {
+    const missed = this.expected.flatMap((e) => {
+      const asked = this.asked.get(e) ?? 0;
+      if (asked === (e.times ?? Math.max(asked, 1))) {
+        return [];
+      }
+      const count =
+        asked === 0
+          ? 'never asked'
+          : `asked ${String(asked)} of ${String(e.times)} times`;
+      return [`${count}: ${described(e.statement, e.values)}`];
+    });
+    const problems = [...this.refused, ...missed];
+    if (problems.length > 0) {
+      throw new Error(`scripted database:\n  ${problems.join('\n  ')}`);
+    }
+  }
 }
 
 /** Row-returning commands report their row count; others report what the handler said. */
@@ -97,15 +200,12 @@ function readQuery(
 }
 
 async function scriptedQuery(
-  statements: Statement[],
-  handler: ScriptedHandler,
+  script: Script,
   config: unknown,
   values: unknown,
 ): Promise<QueryResult> {
   const { text, values: list, arrayMode } = readQuery(config, values);
-  const statement = { text, values: list };
-  statements.push(statement);
-  const answer = await handler(statement);
+  const answer = await script.answer({ text, values: list });
   if (answer instanceof Error) {
     throw answer;
   }
@@ -114,15 +214,12 @@ async function scriptedQuery(
 
 /** A pg client that never connects: every query is answered by the script. */
 class ScriptedClient extends Client {
-  constructor(
-    private readonly statements: Statement[],
-    private readonly handler: ScriptedHandler,
-  ) {
+  constructor(private readonly script: Script) {
     super();
   }
 
   override query(config: unknown, values?: unknown): Promise<QueryResult> {
-    return scriptedQuery(this.statements, this.handler, config, values);
+    return scriptedQuery(this.script, config, values);
   }
 
   release(): void {
@@ -132,36 +229,41 @@ class ScriptedClient extends Client {
 
 /** A pg Pool whose connections are scripted. `new Pool()` is lazy, so no handle is opened. */
 class ScriptedPool extends Pool {
-  constructor(
-    private readonly statements: Statement[],
-    private readonly handler: ScriptedHandler,
-  ) {
+  constructor(private readonly script: Script) {
     super();
   }
 
   override query(config: unknown, values?: unknown): Promise<QueryResult> {
-    return scriptedQuery(this.statements, this.handler, config, values);
+    return scriptedQuery(this.script, config, values);
   }
 
   override connect(): Promise<ScriptedClient> {
-    return Promise.resolve(new ScriptedClient(this.statements, this.handler));
+    return Promise.resolve(new ScriptedClient(this.script));
   }
 }
 
 /**
  * A real Drizzle `Db` (same classes, same SQL generation, same transaction code as
- * production) over a scripted node-postgres driver, for unit tests. BEGIN, COMMIT,
- * ROLLBACK and SAVEPOINT reach the handler like any statement and default to an empty
- * success; answer with an Error (Drizzle rethrows it as a query error whose `cause` is that
- * Error) to simulate a lost COMMIT, a lock timeout or a lost
- * connection. A non-Error answer to anything else is the statement's result.
+ * production) over a scripted node-postgres driver, for unit tests. Each statement takes the
+ * first expected statement that fits its text and parameters; one that nothing fits is refused,
+ * and one that was expected and never asked fails the case when it ends. BEGIN, COMMIT,
+ * ROLLBACK and SAVEPOINT succeed unless scripted; answer with an Error (Drizzle rethrows it as
+ * a query error whose `cause` is that Error) to simulate a lost COMMIT, a lock timeout or a
+ * lost connection.
  */
-export function scriptedDatabase(handler: ScriptedHandler): ScriptedDatabase {
-  const statements: Statement[] = [];
-  const pool = new ScriptedPool(statements, handler);
+export function scriptedDatabase(
+  expected: readonly ExpectedStatement[] = [],
+): ScriptedDatabase {
+  const script = new Script(expected);
+  // Inside a test this is that test's own hook; at the top of a file, the file's.
+  after(() => {
+    script.verify();
+  });
   return {
-    db: drizzle(pool, { logger: false }),
-    statements,
-    close: () => pool.end(),
+    db: drizzle(new ScriptedPool(script), { logger: false }),
+    statements: script.statements,
+    get queries() {
+      return script.statements.filter((s) => !isTransactionControl(s));
+    },
   };
 }
