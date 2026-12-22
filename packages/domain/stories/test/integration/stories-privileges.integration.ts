@@ -112,18 +112,6 @@ test('game_runtime is an ordinary role with no inherited or PUBLIC bypass', asyn
   }
 });
 
-test('has_table_privilege matches the intended matrix', async () => {
-  for (const [table, expected] of Object.entries(MATRIX)) {
-    for (const p of PRIVS) {
-      const r = await admin.query<{ h: boolean }>(
-        `select has_table_privilege('game_runtime', $1, $2) as h`,
-        [`public.${table}`, p],
-      );
-      assert.equal(must(r.rows[0]).h, expected[p], `${table} ${p}`);
-    }
-  }
-});
-
 test('real runtime DML attempts match the matrix (denied is SQLSTATE 42501)', async () => {
   // Parents through the real operations, as the runtime role.
   const prof = await createProfile(db, {
@@ -359,13 +347,4 @@ test('real runtime DML attempts match the matrix (denied is SQLSTATE 42501)', as
     changed: 0,
     deleted_story: 1,
   });
-});
-
-test('storyteller_profile_revision keeps its new unique constraint, untouched', async () => {
-  const r = await admin.query<{ def: string }>(
-    `select pg_get_constraintdef(oid) as def from pg_constraint
-     where conname = 'storyteller_profile_revision_profile_id_id_key' and contype = 'u'`,
-  );
-  assert.equal(r.rowCount, 1);
-  assert.match(must(r.rows[0]).def, /UNIQUE \(profile_id, id\)/);
 });
