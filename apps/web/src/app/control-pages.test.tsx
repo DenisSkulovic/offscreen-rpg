@@ -52,6 +52,37 @@ const routes = [
   ],
 ] as const;
 
+describe('Control account page', () => {
+  beforeEach(() => {
+    requested = [];
+    vi.stubEnv('API_INTERNAL_URL', 'http://game-api:3001');
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ['u1', true],
+    ['u2', false],
+  ])(
+    'ADW-5 the summary of %s is asked for only when it is the operator’s own account',
+    async (userId, canReadSummary) => {
+      adminAnswers(200, {
+        environment: 'offscreen-0123456789abcdef',
+        actions: ['control.enter', 'account.summary.read'],
+      });
+      const page = await ControlAccountPage({
+        params: Promise.resolve({ userId }),
+        searchParams: Promise.resolve({}),
+      });
+      expect(page.props).toMatchObject({
+        children: { props: { targetUserId: userId, canReadSummary } },
+      });
+    },
+  );
+});
+
 describe.each(routes)('Control %s', (_name, render) => {
   beforeEach(() => {
     requested = [];
