@@ -12,6 +12,7 @@ Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 | --- | --- | --- |
 | Disabled email routes | `auth-email-disabled` | Ephemeral listener and admission |
 | API startup | `bootstrap` | Ephemeral HTTP, health, removed routes, error redaction |
+| API host | [`apps/api/test/host`](../../apps/api/test/host), run by the same script | The real process, its listener, TLS pair and local Admin files |
 
 Run from the repository root with `pnpm test:auth`. No live OAuth, SQL/reset or Storyteller execution. Only when necessary, run standalone `pnpm exec turbo run build --filter=@offscreen/api-integration^...` (the workspace dependencies) and then the package `test:integration` script; the tests run as `.ts` directly and the package has no build output. Keep narrow local Vitest guidance: for a pure React component use web-local Vitest.
 

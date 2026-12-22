@@ -37,6 +37,13 @@ const THIS_CHECKOUT = fileURLToPath(
   new URL('../../../../../', import.meta.url),
 );
 
+/** The checkout's files this startup reads. */
+const checkoutFiles = {
+  realPath: (path: string) => realpathSync(path),
+  readProfile: readLocalAdminProfile,
+  readGrants: (path: string) => readFileSync(path, 'utf8'),
+};
+
 /**
  * Checks that this is a local development process of this checkout and that both
  * database logins are what they should be. Opens the dedicated allowance pool; throws,
@@ -46,7 +53,11 @@ export async function openLocalAdmin(
   argv: string[],
   { env, runtimeDb, cookiePrefix, logger }: AdminHost,
   /** Replaced only by tests. */
-  { checkout = THIS_CHECKOUT, openDatabase = createDatabase } = {},
+  {
+    checkout = THIS_CHECKOUT,
+    openDatabase = createDatabase,
+    files = checkoutFiles,
+  } = {},
 ): Promise<LocalAdmin> {
   // The reasons are fixed text: no file value, URL or driver message is logged.
   const refuse = (reason: string): never => {
@@ -64,7 +75,7 @@ export async function openLocalAdmin(
     refuse('the API must listen on 127.0.0.1');
   }
 
-  const root = realpathSync(checkout);
+  const root = files.realPath(checkout);
   // The same name as `projectName` in infra/development/config.mjs.
   const environment = `offscreen-${createHash('sha256').update(root).digest('hex').slice(0, 16)}`;
   const { values } = parseArgs({
@@ -78,7 +89,7 @@ export async function openLocalAdmin(
 
   let profile;
   try {
-    profile = readLocalAdminProfile(profilePath, {
+    profile = files.readProfile(profilePath, {
       environment,
       cookiePrefix: cookiePrefix ?? '',
       runtimeDatabaseUrl: env.DATABASE_URL ?? '',
@@ -125,9 +136,8 @@ export async function openLocalAdmin(
   try {
     const { unexpected, missing } = await checkAllowanceDatabaseRole(
       pool.db,
-      readFileSync(
+      files.readGrants(
         join(root, 'infra/development/admin-allowance-grants.sql'),
-        'utf8',
       ),
     ).catch(checkFailed);
     if (unexpected.length > 0 || missing.length > 0) {

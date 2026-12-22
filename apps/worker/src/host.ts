@@ -25,15 +25,25 @@ const roles = {
   'story-play': createStoryPlayRole,
 } as const;
 
-async function runRole(
-  log: RoleLog,
-  reportActivity: ReportUnit,
-  attemptEnded: AttemptEnded,
-): Promise<void> {
-  const config = readWorkerConfig(process.env);
-  const role = await roles[config.WORKER_ROLE](config, log, attemptEnded);
-  await runTemporalWorker(config, role, undefined, reportActivity);
-}
+type Environment = Record<string, string | undefined>;
+
+/** The work of the role `env` names, composed from its settings alone. */
+export const roleWork =
+  (env: Environment) =>
+  async (
+    log: RoleLog,
+    reportActivity: ReportUnit,
+    attemptEnded: AttemptEnded,
+  ): Promise<void> => {
+    const config = readWorkerConfig(env);
+    const role = await roles[config.WORKER_ROLE](
+      env,
+      config,
+      log,
+      attemptEnded,
+    );
+    await runTemporalWorker(config, role, undefined, reportActivity);
+  };
 
 /**
  * Resolves to whether the workload succeeded. Log records are exported, so they hold only
@@ -91,7 +101,7 @@ export async function hostWorker(
   }
 }
 
-export function run(level: string): Promise<boolean> {
+export function run(level: string, env: Environment): Promise<boolean> {
   const logger = createLogger({ serviceName: 'game-worker', level });
-  return hostWorker(logger, runRole);
+  return hostWorker(logger, roleWork(env));
 }

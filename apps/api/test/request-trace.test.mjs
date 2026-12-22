@@ -3,12 +3,13 @@
 // read where the application hands them to the export queue.
 // Own process (node --test runs each file separately): telemetry is process-global.
 import assert from 'node:assert/strict';
-import { after, test } from 'node:test';
+import { test } from 'node:test';
 import { startTelemetry } from '@offscreen/observability/startup';
 import { isRequestSpan } from '../dist/src/bootstrap/request-span-admission.js';
+import { inMemory, settle } from './fixtures/in-memory.mjs';
 
 const ended = [];
-const telemetry = startTelemetry({
+startTelemetry({
   serviceName: 'game-api',
   enabled: true,
   endpoint: 'http://127.0.0.1:9',
@@ -20,7 +21,7 @@ const telemetry = startTelemetry({
     return isRequestSpan(span);
   },
 });
-after(() => telemetry.shutdown());
+// Never shut down: a flush would only wait for a Collector that no unit test has.
 
 // Imported after telemetry started, as `start-api.ts` does.
 const { context, metrics, ROOT_CONTEXT, SpanKind, SpanStatusCode, trace } =
@@ -64,7 +65,7 @@ const requestSpans = () => ended.filter(isRequestSpan);
 
 async function until(condition) {
   for (let i = 0; i < 200 && !condition(); i++) {
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await settle();
   }
 }
 
@@ -125,8 +126,7 @@ test('API-49 API-51 API-52 each request is one new server span, one observation 
     localInspection: createLocalInspection(),
     story: { dev: { inspectors: [], inspection: { events } } },
   });
-  await app.listen(0, '127.0.0.1');
-  const url = await app.getUrl();
+  const { fetch, url } = await inMemory(app);
   const owner = deriveOwnerTag(auth.ownerTagKey, user.id, 's-1');
   const cookie = 'x.session_token=SECRET-COOKIE';
   const call = async (method, path, { headers, body } = {}) => {
@@ -260,19 +260,13 @@ test('API-51 a request span joins the W3C trace context the request carries', as
   const server = express();
   server.use(requestMetricsAndSpan());
   server.get('/api/me', (_request, response) => response.end());
-  const listener = server.listen(0, '127.0.0.1');
-  await new Promise((resolve) => listener.once('listening', resolve));
+  const { fetch, url } = await inMemory(server);
   const before = ended.length;
-  try {
-    const { port } = listener.address();
-    const response = await fetch(`http://127.0.0.1:${port}/api/me`, {
-      headers: { traceparent: HOSTILE.traceparent },
-    });
-    await response.arrayBuffer();
-    await until(() => ended.length > before);
-  } finally {
-    listener.close();
-  }
+  const response = await fetch(`${url}/api/me`, {
+    headers: { traceparent: HOSTILE.traceparent },
+  });
+  await response.arrayBuffer();
+  await until(() => ended.length > before);
   const span = ended
     .slice(before)
     .find((item) => item.kind === SpanKind.SERVER);
@@ -307,20 +301,14 @@ test("API-69 a durable execution started in a request carries that request's tra
       response.end();
     });
   });
-  const listener = server.listen(0, '127.0.0.1');
-  await new Promise((resolve) => listener.once('listening', resolve));
+  const { fetch, url } = await inMemory(server);
   const before = ended.length;
-  try {
-    const { port } = listener.address();
-    const response = await fetch(
-      `http://127.0.0.1:${port}/api/stories/launches`,
-      { method: 'POST', headers: { traceparent: HOSTILE.traceparent } },
-    );
-    await response.arrayBuffer();
-    await until(() => ended.length > before);
-  } finally {
-    listener.close();
-  }
+  const response = await fetch(`${url}/api/stories/launches`, {
+    method: 'POST',
+    headers: { traceparent: HOSTILE.traceparent },
+  });
+  await response.arrayBuffer();
+  await until(() => ended.length > before);
   const span = ended
     .slice(before)
     .find((item) => item.kind === SpanKind.SERVER);
@@ -368,9 +356,7 @@ test('API-52 a response ended or abandoned amid another request keeps its own ID
     // The second request ends the first one's response from inside its own context.
     if (name === 'second') held.first.end();
   });
-  const listening = server.listen(0, '127.0.0.1');
-  await new Promise((resolve) => listening.once('listening', resolve));
-  const url = `http://127.0.0.1:${listening.address().port}`;
+  const { fetch, url } = await inMemory(server);
 
   const first = fetch(`${url}/first`).then((answer) => answer.text());
   await until(() => held.first);
@@ -380,8 +366,6 @@ test('API-52 a response ended or abandoned amid another request keeps its own ID
   leaving.abort();
   await assert.rejects(second, { name: 'AbortError' });
   await until(() => lines.length === 3);
-  listening.closeAllConnections();
-  listening.close();
 
   assert.notEqual(own.first, own.second);
   assert.deepEqual(

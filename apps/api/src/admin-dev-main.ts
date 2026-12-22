@@ -5,7 +5,7 @@
  */
 import { startApi } from './start-api.js';
 
-await startApi({
+await startApi(process.env, {
   openLocalAdmin: async (host) => {
     // Loaded here so that telemetry has started before the database driver is imported.
     const { openLocalAdmin } = await import('./bootstrap/local-admin.js');

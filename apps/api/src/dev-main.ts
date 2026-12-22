@@ -4,7 +4,7 @@
  */
 import { startApi } from './start-api.js';
 
-await startApi({
+await startApi(process.env, {
   loadLocalInspection: async () => {
     const { createLocalInspection } =
       await import('./bootstrap/local-inspection.js');

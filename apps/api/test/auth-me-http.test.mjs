@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
 import { createApp } from '../dist/src/app.js';
 import { APIError, createAuth, deriveOwnerTag } from '@offscreen/authn';
+import { inMemory } from './fixtures/in-memory.mjs';
 
 const ORIGIN = 'http://localhost:3000';
 const SECRET = 'auth-me-http-only-placeholder-secret-12';
@@ -22,20 +23,19 @@ function testAuth() {
   });
 }
 
-async function withListeningApp(run) {
+async function withServedApp(run) {
   const auth = testAuth();
   const app = await createApp(database, auth, ORIGIN);
-  await app.listen(0, '127.0.0.1');
+  const { fetch, url: origin } = await inMemory(app);
   try {
-    return await run(app, auth);
+    return await run({ fetch, origin });
   } finally {
     await app.close();
   }
 }
 
 test('API-18 anonymous GET /api/me returns 401', async () => {
-  await withListeningApp(async (app) => {
-    const origin = await app.getUrl();
+  await withServedApp(async ({ fetch, origin }) => {
     const response = await fetch(`${origin}/api/me`);
     assert.equal(response.status, 401);
   });
@@ -52,9 +52,8 @@ test('API-22 valid session returns safe user DTO', async () => {
     session: { id: 'session-1' },
   }));
   const app = await createApp(database, auth, ORIGIN);
-  await app.listen(0, '127.0.0.1');
+  const { fetch, url: origin } = await inMemory(app);
   try {
-    const origin = await app.getUrl();
     const response = await fetch(`${origin}/api/me`, {
       headers: {
         cookie: 'session=valid',
@@ -84,9 +83,8 @@ test('API-18 API-43 known storage failure produces sanitized 503 and an unexpect
     });
   });
   const app = await createApp(database, auth, ORIGIN);
-  await app.listen(0, '127.0.0.1');
+  const { fetch, url: origin } = await inMemory(app);
   try {
-    const origin = await app.getUrl();
     const response = await fetch(`${origin}/api/me`, {
       headers: { cookie: 'session=1' },
     });
@@ -106,9 +104,9 @@ test('API-18 API-43 an unexpected session failure is a sanitized 500', async () 
     throw new Error('postgres://leaked credential');
   });
   const app = await createApp(database, auth, ORIGIN);
-  await app.listen(0, '127.0.0.1');
+  const { fetch, url: origin } = await inMemory(app);
   try {
-    const response = await fetch(`${await app.getUrl()}/api/me`, {
+    const response = await fetch(`${origin}/api/me`, {
       headers: { cookie: 'session=1' },
     });
     assert.equal(response.status, 500);
@@ -120,8 +118,7 @@ test('API-18 API-43 an unexpected session failure is a sanitized 500', async () 
 });
 
 test('API-10 retired protocol routes cannot execute', async () => {
-  await withListeningApp(async (app) => {
-    const origin = await app.getUrl();
+  await withServedApp(async ({ fetch, origin }) => {
     for (const path of [
       '/api/web/v1/player/me',
       '/api/session/renew',
@@ -136,8 +133,7 @@ test('API-10 retired protocol routes cannot execute', async () => {
 });
 
 test('API-11 mutations from invalid origins are refused', async () => {
-  await withListeningApp(async (app) => {
-    const origin = await app.getUrl();
+  await withServedApp(async ({ fetch, origin }) => {
     const response = await fetch(`${origin}/api/me`, {
       method: 'POST',
       headers: {
@@ -153,8 +149,7 @@ test('API-11 mutations from invalid origins are refused', async () => {
 });
 
 test('API-10 API-17 only the three admitted native operations reach Better Auth', async () => {
-  await withListeningApp(async (app) => {
-    const origin = await app.getUrl();
+  await withServedApp(async ({ fetch, origin }) => {
     const sameOrigin = { origin: ORIGIN, 'content-type': 'application/json' };
     for (const [method, path, headers, body] of [
       ['POST', '/api/auth/sign-in/social', sameOrigin, '{"provider":"github"}'],
@@ -189,8 +184,7 @@ test('API-10 API-17 only the three admitted native operations reach Better Auth'
 });
 
 test('API-12 oversized sign-in body is refused before the SDK', async () => {
-  await withListeningApp(async (app) => {
-    const origin = await app.getUrl();
+  await withServedApp(async ({ fetch, origin }) => {
     const response = await fetch(`${origin}/api/auth/sign-in/social`, {
       method: 'POST',
       headers: { origin: ORIGIN, 'content-type': 'application/json' },

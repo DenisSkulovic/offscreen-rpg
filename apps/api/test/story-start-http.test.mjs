@@ -173,18 +173,20 @@ test('API-12 every other route keeps the 64 KiB limit', async () => {
 });
 
 test('API-13 a story start without a session cookie is refused before its body is read', async () => {
-  await withApp({ story: { storyPlay } }, async (_get, owner, raw) => {
-    const { url } = await raw('stories/start-offer?mode=live');
-    // Over the limit: a body that were read would be refused as too large instead.
-    const anonymous = await globalThis.fetch(
-      new URL('/api/stories', url),
-      post('x'.repeat(300 * 1024), {
-        origin: 'http://localhost:3000',
-        'x-offscreen-owner': owner,
-      }),
-    );
-    assert.equal(anonymous.status, 401);
-  });
+  await withApp(
+    { story: { storyPlay } },
+    async (_get, owner, _raw, { fetch, url }) => {
+      // Over the limit: a body that were read would be refused as too large instead.
+      const anonymous = await fetch(
+        `${url}/api/stories`,
+        post('x'.repeat(300 * 1024), {
+          origin: 'http://localhost:3000',
+          'x-offscreen-owner': owner,
+        }),
+      );
+      assert.equal(anonymous.status, 401);
+    },
+  );
 });
 
 test('API-12 a JSON route refuses a body that is not application/json or is content-encoded', async () => {

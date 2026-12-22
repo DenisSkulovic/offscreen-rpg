@@ -4,8 +4,8 @@ import { createAdminOperations } from '@offscreen/admin';
 import { createAuth, deriveOwnerTag } from '@offscreen/authn';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createApp } from '../dist/src/app.js';
+import { inMemory, settle } from './fixtures/in-memory.mjs';
 
-const { fetch, setTimeout } = globalThis;
 const ORIGIN = 'http://localhost:3000';
 const ENVIRONMENT = 'offscreen-0123456789abcdef';
 const ID = '11111111-1111-4111-8111-111111111111';
@@ -71,8 +71,7 @@ async function withApp({ admin, events = [] }, run) {
     admin,
     onShutdown: async () => void events.push('telemetry flushed'),
   });
-  await app.listen(0, '127.0.0.1');
-  const url = await app.getUrl();
+  const { fetch, url } = await inMemory(app);
   const owner = deriveOwnerTag(auth.ownerTagKey, 'user-1', 's-1');
   const call = async (method, path, { body, headers } = {}) => {
     const response = await fetch(`${url}/api/admin/${path}`, {
@@ -339,9 +338,9 @@ test('API-58 shutdown waits for admitted staff work, then closes both pools and 
   const admin = realAdmin({ events, lookup });
   await withApp({ admin, events }, async ({ app, call }) => {
     const response = call('GET', 'accounts/user-1');
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await settle();
     const closing = app.close();
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await settle();
     assert.deepEqual(events, []);
     release();
     // Session lookups are already closed, so the account is withheld.

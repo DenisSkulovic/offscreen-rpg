@@ -24,23 +24,24 @@ export interface TemporalWorkload {
   close: () => Promise<void>;
 }
 
-/** The SDK entry points the host uses; tests pass a stand-in. */
-const temporalSdk = {
+/** What reaches outside the process: the SDK and the health listener. Tests pass stand-ins. */
+const hostParts = {
   runtime: Runtime,
   nativeConnection: NativeConnection,
   worker: Worker,
+  listenHealth,
 };
 
 const SHUTDOWN_SIGNALS = ['SIGTERM', 'SIGINT'] as const;
 
 /** The source's native options: its queue, build, caps and shutdown bounds. */
 function createWorker(
-  sdk: typeof temporalSdk,
+  parts: typeof hostParts,
   connection: NativeConnection,
   config: WorkerConfig,
   { role, report }: { role: TemporalWorkload; report: ReportUnit },
 ) {
-  return sdk.worker.create({
+  return parts.worker.create({
     connection,
     namespace: config.TEMPORAL_NAMESPACE,
     taskQueue: config.TEMPORAL_TASK_QUEUE,
@@ -158,14 +159,17 @@ async function release(
 export async function runTemporalWorker(
   config: WorkerConfig,
   role: TemporalWorkload,
-  sdk: typeof temporalSdk = temporalSdk,
+  parts: typeof hostParts = hostParts,
   report: ReportUnit = () => undefined,
 ): Promise<void> {
-  sdk.runtime.install({ shutdownSignals: [], ...sdkTelemetry(config) });
-  const connection = await sdk.nativeConnection.connect({
+  parts.runtime.install({ shutdownSignals: [], ...sdkTelemetry(config) });
+  const connection = await parts.nativeConnection.connect({
     address: config.TEMPORAL_ADDRESS,
   });
-  const worker = await createWorker(sdk, connection, config, { role, report });
+  const worker = await createWorker(parts, connection, config, {
+    role,
+    report,
+  });
   const stop = stopControl(
     worker,
     config.WORKER_SHUTDOWN_GRACE_MS + config.WORKER_SHUTDOWN_CANCEL_MS,
@@ -175,7 +179,7 @@ export async function runTemporalWorker(
   let ran = false;
   let health: Awaited<ReturnType<typeof listenHealth>> | undefined;
   try {
-    health = await listenHealth(
+    health = await parts.listenHealth(
       {
         live: () => worker.getState() !== 'FAILED',
         started: () => started,

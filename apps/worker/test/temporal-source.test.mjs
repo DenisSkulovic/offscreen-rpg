@@ -2,14 +2,13 @@
 // and run the test controls, so the host's handling of it runs unchanged and offline.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import http from 'node:http';
 import { createRequire } from 'node:module';
-import { createServer } from 'node:net';
 import { test } from 'node:test';
 import { metrics } from '@opentelemetry/api';
 import { MeterProvider, MetricReader } from '@opentelemetry/sdk-metrics';
-import { listenHealth } from '../dist/health.js';
+import { healthServer } from '../dist/health.js';
 import { runTemporalWorker } from '../dist/transports/temporal.js';
+import { status } from './fixtures/in-memory.mjs';
 
 class Reader extends MetricReader {
   onForceFlush() {
@@ -33,40 +32,38 @@ async function points(name) {
   );
 }
 
-const freePort = () =>
-  new Promise((resolve) => {
-    const server = createServer().listen(0, '127.0.0.1', () => {
-      const { port } = server.address();
-      server.close(() => resolve(port));
-    });
-  });
+const nextTurn = () => new Promise((resolve) => setImmediate(resolve));
 
-/** One request on its own connection, so a closed server refuses it. */
-const status = (port, path) =>
-  new Promise((resolve) => {
-    http
-      .get({ host: '127.0.0.1', port, path, agent: false }, (response) => {
-        response.resume();
-        resolve(response.statusCode);
-      })
-      .on('error', () => resolve('refused'));
-  });
-
-const eventually = async (check, limit = 100) => {
+const eventually = async (check) => {
   for (let tries = 0; ; tries += 1) {
     if (await check()) return;
-    if (tries === limit) assert.fail('condition not reached');
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    if (tries === 100) assert.fail('condition not reached');
+    await nextTurn();
   }
 };
+
+/** Whether `promise` has settled once everything already due has run. */
+async function settled(promise) {
+  let done = false;
+  const mark = () => {
+    done = true;
+  };
+  promise.then(mark, mark);
+  await nextTurn();
+  return done;
+}
 
 /** A fake SDK worker and a role, both recording what happens to them. */
 async function host({
   ready = async () => undefined,
   close = async () => undefined,
 } = {}) {
-  const port = await freePort();
   const events = [];
+  // The health surface: its own server, answered in memory while it is open.
+  let health;
+  let listening;
+  const probe = (path) =>
+    health === undefined ? 'refused' : status(health, path);
   let state = 'INITIALIZED';
   let created;
   let finish;
@@ -81,6 +78,15 @@ async function host({
     finish.resolve();
   };
   const sdk = {
+    listenHealth: async (probes, address, port, readyTimeoutMs) => {
+      listening = { address, port };
+      health = healthServer(probes, readyTimeoutMs);
+      return {
+        close: () => {
+          health = undefined;
+        },
+      };
+    },
     runtime: {
       install: (options) => {
         installed = options;
@@ -139,7 +145,7 @@ async function host({
     WORKER_SHUTDOWN_CANCEL_MS: 100,
     HEALTH_HOST: '127.0.0.1',
     HEALTH_READY_TIMEOUT_MS: 1000,
-    HEALTH_PORT: port,
+    HEALTH_PORT: 8081,
   };
   const role = {
     activities: {},
@@ -151,7 +157,7 @@ async function host({
     },
     checkReady: ready,
     close: async () => {
-      events.push(`role closed, health ${await status(port, '/livez')}`);
+      events.push(`role closed, health ${await probe('/livez')}`);
       await close();
     },
   };
@@ -161,7 +167,8 @@ async function host({
     config,
     role,
     release,
-    probe: (path) => status(port, path),
+    probe,
+    listening: () => listening,
     options: () => created,
     installed: () => installed,
     deadlines,
@@ -196,6 +203,7 @@ test('WRK-16 WRK-17 WRK-28: started and ready only once the role has started and
   const h = await host();
   const running = runTemporalWorker(h.config, h.role, h.sdk);
   await eventually(async () => (await h.probe('/livez')) === 200);
+  assert.deepEqual(h.listening(), { address: '127.0.0.1', port: 8081 });
   assert.equal(await h.probe('/startupz'), 503);
   assert.equal(await h.probe('/readyz'), 503);
   h.release();
@@ -326,7 +334,9 @@ test('WRK-18 WRK-19: a shutdown signal makes the host unready at once and asks t
   }
 });
 
-test('WRK-39 WRK-40: the source reports its cap, its state and how long its drain took', async () => {
+test('WRK-39 WRK-40: the source reports its cap, its state and how long its drain took', async (t) => {
+  let now = 0;
+  t.mock.method(performance, 'now', () => now);
   // Its own queue, so that no other test's host reports under these labels.
   const labels = {
     'messaging.system': 'temporal',
@@ -359,14 +369,14 @@ test('WRK-39 WRK-40: the source reports its cap, its state and how long its drai
   assert.deepEqual([limit.attributes, limit.value], [labels, 7]);
   assert.deepEqual(await state(), [['RUNNING', 1]]);
   h.signal();
-  await new Promise((resolve) => setTimeout(resolve, 50));
+  now += 50;
   h.end();
   await running;
   assert.ok((await state()).some(([name]) => name === 'STOPPED'));
   const [drain] = await mine('offscreen.worker.drain.duration');
   assert.deepEqual(drain.attributes, labels);
   assert.equal(drain.value.count, 1);
-  assert.ok(drain.value.min >= 0.045);
+  assert.equal(drain.value.min, 0.05);
 });
 
 test('WRK-40: the source reports whether the Temporal frontend serves it, asked within the readiness bound', async () => {
@@ -443,7 +453,9 @@ test('WRK-13: a unit the SDK could not run is counted by source, role and unit k
   await running;
 });
 
-test('WRK-13: a failed Workflow task, as Temporal Core counts it, is counted by source, role and Workflow type', async () => {
+test('WRK-13: a failed Workflow task, as Temporal Core counts it, is counted by source, role and Workflow type', async (t) => {
+  // Core's buffer is read once a second, on this clock.
+  t.mock.timers.enable({ apis: ['setInterval'] });
   const unstarted = async () =>
     (await points('offscreen.worker.unit.unstarted'))
       .filter(
@@ -491,16 +503,13 @@ test('WRK-13: a failed Workflow task, as Temporal Core counts it, is counted by 
     updates = [];
     return drained.values();
   };
-  await eventually(
-    async () =>
-      JSON.stringify(await unstarted()) ===
-      JSON.stringify([
-        ['attemptWorkflow', 2],
-        ['unknown', 1],
-      ]),
-    // Core's buffer is read once a second.
-    300,
-  );
+  t.mock.timers.tick(999);
+  assert.deepEqual(await unstarted(), []);
+  t.mock.timers.tick(1);
+  assert.deepEqual(await unstarted(), [
+    ['attemptWorkflow', 2],
+    ['unknown', 1],
+  ]);
   h.signal();
   h.end();
   await running;
@@ -550,24 +559,32 @@ test('WRK-19 WRK-23: a signal during startup still drains and exits cleanly', as
   ]);
 });
 
-test('WRK-21 WRK-24: a stop that outlives its bound fails the host without waiting on held resources', async () => {
+test('WRK-21 WRK-24: a stop that outlives its bound fails the host without waiting on held resources', async (t) => {
   const h = await host();
   h.onShutdown(() => undefined);
   const running = runTemporalWorker(h.config, h.role, h.sdk);
   h.release();
   await eventually(async () => (await h.probe('/readyz')) === 200);
-  const signalled = Date.now();
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   h.signal();
+  t.mock.timers.tick(1234 + 100 - 1);
+  assert.equal(await settled(running), false);
+  t.mock.timers.tick(1);
+  assert.equal(await settled(running), true);
   await assert.rejects(running, /did not stop in time/);
-  assert.ok(Date.now() - signalled >= 1234 + 100);
   assert.deepEqual(h.events, ['role started', 'shutdown requested']);
 });
 
-test('WRK-21 WRK-24: a signal while the role is still starting is bounded too', async () => {
+test('WRK-21 WRK-24: a signal while the role is still starting is bounded too', async (t) => {
   const h = await host();
   const running = runTemporalWorker(h.config, h.role, h.sdk);
   await eventually(async () => (await h.probe('/livez')) === 200);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   h.signal();
+  t.mock.timers.tick(1234 + 100 - 1);
+  assert.equal(await settled(running), false);
+  t.mock.timers.tick(1);
+  assert.equal(await settled(running), true);
   await assert.rejects(running, /did not stop in time/);
   assert.deepEqual(h.events, []);
 });
@@ -586,22 +603,20 @@ test('WRK-14: readiness is false while the Temporal frontend is not serving', as
   await running;
 });
 
-test('WRK-30: a readiness check that does not finish in time answers 503', async () => {
-  const server = await listenHealth(
+test('WRK-30: a readiness check that does not finish in time answers 503', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const server = healthServer(
     {
       live: () => true,
       started: () => true,
       ready: () => new Promise(() => undefined),
     },
-    '127.0.0.1',
-    0,
     200,
   );
-  try {
-    const started = Date.now();
-    assert.equal(await status(server.address().port, '/readyz'), 503);
-    assert.ok(Date.now() - started < 2_000);
-  } finally {
-    server.close();
-  }
+  const answer = status(server, '/readyz');
+  for (let turns = 0; turns < 10; turns += 1) await nextTurn();
+  t.mock.timers.tick(199);
+  assert.equal(await settled(answer), false);
+  t.mock.timers.tick(1);
+  assert.equal(await answer, 503);
 });

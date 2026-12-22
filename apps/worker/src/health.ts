@@ -20,12 +20,8 @@ async function withinTime(check: Promise<boolean>, ms: number) {
   }
 }
 
-export async function listenHealth(
-  probes: HealthProbes,
-  host: string,
-  port: number,
-  readyTimeoutMs: number,
-) {
+/** The health surface, not yet listening. */
+export function healthServer(probes: HealthProbes, readyTimeoutMs: number) {
   const checks: Record<string, () => boolean | Promise<boolean>> = {
     '/livez': () => probes.live(),
     '/startupz': () => probes.started(),
@@ -51,7 +47,7 @@ export async function listenHealth(
       terminate();
     }
   };
-  const server = createServer((request, response) => {
+  return createServer((request, response) => {
     const check = checks[request.url ?? ''];
     void (async () => {
       let status = 404;
@@ -67,6 +63,15 @@ export async function listenHealth(
       finish(response, 503);
     });
   });
+}
+
+export async function listenHealth(
+  probes: HealthProbes,
+  host: string,
+  port: number,
+  readyTimeoutMs: number,
+) {
+  const server = healthServer(probes, readyTimeoutMs);
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
     server.listen(port, host, resolve);

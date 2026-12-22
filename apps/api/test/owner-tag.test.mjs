@@ -7,6 +7,7 @@ import { deriveOwnerTag, deriveOwnerTagKey } from '@offscreen/authn';
 import { AuthGuard, AUTH } from '../dist/src/modules/auth/auth.guard.js';
 import { AuthOperations } from '../dist/src/modules/auth/auth-operations.js';
 import { OwnerTagGuard } from '../dist/src/modules/auth/owner-tag.guard.js';
+import { inMemory } from './fixtures/in-memory.mjs';
 
 const KEY = deriveOwnerTagKey('owner-tag-placeholder-secret-1234567890ab');
 const USER = { id: 'user-1', name: 'Ada', email: 'ada@example.com' };
@@ -52,7 +53,6 @@ async function startApp() {
     TestModule,
   );
   const app = await NestFactory.create(TestModule, { logger: false });
-  await app.listen(0, '127.0.0.1');
   return app;
 }
 
@@ -61,7 +61,8 @@ const tag = (id) => deriveOwnerTag(KEY, USER.id, id);
 test('API-23 guard outcomes: missing 428, malformed and duplicate 400, unequal 409, equal 200', async () => {
   const app = await startApp();
   try {
-    const url = `${await app.getUrl()}/t/spy`;
+    const { fetch, request, url: origin } = await inMemory(app);
+    const url = `${origin}/t/spy`;
     const good = tag('session-1');
     const get = (headers) =>
       fetch(url, { headers: { cookie: 's=1', ...headers } });
@@ -89,18 +90,16 @@ test('API-23 guard outcomes: missing 428, malformed and duplicate 400, unequal 4
     assert.equal(calls, 0, 'the controller never ran for a refusal');
     // Two separate header lines are a duplicate even when equal.
     const dup = await new Promise((resolve, reject) => {
-      import('node:http').then(({ request }) => {
-        const r = request(
-          url,
-          { headers: { cookie: 's=1', 'x-offscreen-owner': [good, good] } },
-          (res) => {
-            res.resume();
-            resolve(res.statusCode);
-          },
-        );
-        r.on('error', reject);
-        r.end();
+      const r = request({
+        path: '/t/spy',
+        headers: { cookie: 's=1', 'x-offscreen-owner': [good, good] },
       });
+      r.on('response', (res) => {
+        res.resume();
+        resolve(res.statusCode);
+      });
+      r.on('error', reject);
+      r.end();
     });
     assert.equal(dup, 400);
     assert.equal(calls, 0);

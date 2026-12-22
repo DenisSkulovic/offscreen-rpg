@@ -170,9 +170,9 @@ function invokersFor(
 }
 
 /** The database package's refusal names variables only, so it is safe to print. */
-function databaseSettings() {
+function databaseSettings(env: Record<string, string | undefined>) {
   try {
-    return readDatabaseConfig(process.env, 'worker-story-play');
+    return readDatabaseConfig(env, 'worker-story-play');
   } catch (error) {
     throw new ConfigurationError(
       error instanceof Error ? error.message : String(error),
@@ -208,11 +208,12 @@ function openRedis(
 }
 
 export async function createStoryPlayRole(
+  env: Record<string, string | undefined>,
   config: WorkerConfig,
   log: (message: string, error?: unknown) => void,
   attemptEnded: NonNullable<StoryPlayConfig['attemptEnded']>,
 ) {
-  const databaseConfig = databaseSettings();
+  const databaseConfig = databaseSettings(env);
   const invokers = invokersFor(await transportsFor(config), config);
   const objects = createObjectStorage(config.objectStorage);
   const dataConverter = createDataConverter({
