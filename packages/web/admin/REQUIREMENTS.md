@@ -1,10 +1,10 @@
 # Admin Web requirements
 
-Component requirements of `@offscreen/admin-web`, ID prefix `ADW`. **Owns:** the operator screens of Offscreen Control: the account list, an account's figures, and the forms that change an account's limit and features, with what each shows and refuses to show. **Does not own:** authorization, concealment, audit, financial validity and the outcome codes ([Admin](../../domain/admin/REQUIREMENTS.md), [Usage](../../commerce/usage/REQUIREMENTS.md)); admission to the area before anything renders ([WEB-16 to WEB-18](../../../apps/web/REQUIREMENTS.md)); the session fence ([AW-15 to AW-21](../authn/REQUIREMENTS.md)). The source map and known gaps are in the [README](README.md).
+Component requirements of `@offscreen/admin-web`, ID prefix `ADW`. **Owns:** the operator screens of Offscreen Control: the account lists, an account's figures, and the forms that change an account's limit and features and freeze or unfreeze spending, with what each shows and refuses to show. **Does not own:** authorization, concealment, audit, financial validity and the outcome codes ([Admin](../../domain/admin/REQUIREMENTS.md), [Usage](../../commerce/usage/REQUIREMENTS.md)); admission to the area before anything renders ([WEB-16 to WEB-18](../../../apps/web/REQUIREMENTS.md)); the session fence ([AW-15 to AW-21](../authn/REQUIREMENTS.md)). The source map and known gaps are in the [README](README.md).
 
 ## Purpose
 
-Give a designated operator an honest view of the accounts they were granted and a safe way to change one account's spending limit and features, so they can answer "why can't this participant continue?" ([accounts and spending](../../../docs/product/experience/operator-accounts-and-spending.md#purpose)). Consumer: the `/control` routes of `apps/web`.
+Give a designated operator an honest view of the accounts they were granted and a safe way to change one account's spending limit and features and to stop spending, so they can answer "why can't this participant continue?" ([accounts and spending](../../../docs/product/experience/operator-accounts-and-spending.md#purpose)). Consumer: the `/control` routes of `apps/web`.
 
 ## Required behavior
 
@@ -23,7 +23,7 @@ Give a designated operator an honest view of the accounts they were granted and 
 
 - **ADW-6** The account page shows the scripted and the live mode separately: for each, every active limit of the account and of the platform with what it covers (all spending, a kind of usage, a supplier or a model), its window and version, the current period's end when it has one, and the settled, held, counted and remaining amounts; and the account's spending by scope one page at a time, with a control for the next page; scripted amounts are labelled as never real money.
 - **ADW-7** Amounts are shown exactly from their integer microdollar text, signed, without rounding; negative headroom stays negative ([exact amounts](../../../docs/system/financial-integrity.md#invariants)).
-- **ADW-8** A limit that is not set reads "not set", never zero; a mode without limits and a missing account are each shown as what they are, and a missing account shows no figure and no change form.
+- **ADW-8** A limit that is not set reads "not set", never zero; a mode without limits and a missing account are each shown as what they are; a missing account shows no figure and still offers the change form, whose change creates the account.
 - **ADW-9** While a read is loading, the screen says so; if it fails, it says the figures are unavailable and offers a retry; it never shows a failed or unread figure as zero.
 - **ADW-10** Figures kept after a failed refresh are labelled with the time they were read, in the operator's local date and time.
 
@@ -36,13 +36,19 @@ Give a designated operator an honest view of the accounts they were granted and 
 - **ADW-15** A limit below what the mode already counts (settled plus held) needs explicit confirmation that those amounts remain owed.
 - **ADW-16** A preview of remaining headroom is computed from the figures on screen and labelled as a preview, not a reservation.
 - **ADW-17** While a read is running or has failed, no new change can be submitted.
-- **ADW-18** A new change gets a new command identity and the account, mode and limit version just read.
+- **ADW-18** A new change gets a new command identity and the account (or that there is none), mode and limit version just read.
 - **ADW-19** A change is shown as saved only from an acknowledged receipt (`applied` or `sameCommand`), and the figures are then read again.
 - **ADW-20** A definite refusal named by Admin's outcomes (`invalid_request`, `allowance_revision_mismatch`, `allowance_command_conflict`, `allowance_unavailable`, `not_available`, `unavailable`) is shown as not saved, followed by a fresh read.
 - **ADW-21** Every other failure (`outcome_unknown`, a lost response, an unreadable or unexpected success) is shown as not confirmed, locks the form, and offers a retry that sends the identical command: the same identity and the same body.
-- **ADW-22** A change belongs to one account: a refresh that shows another account, or none, discards the draft, its confirmation, its outcome and its retry. Within the account, a refresh that shows another version of the chosen mode's limit empties the draft and its confirmation; an unconfirmed change survives every refresh.
+- **ADW-22** A change belongs to one account: a refresh that shows another account, or none where there was one, discards the draft, its confirmation, its outcome and its retry; an account appearing where there was none empties the draft and keeps the outcome and the retry. Within the account, a refresh that shows another version of the chosen mode's limit empties the draft and its confirmation; an unconfirmed change survives every refresh.
 - **ADW-23** While a change is sending or unconfirmed, leaving the page asks for confirmation.
 - **ADW-24** After the operator submits a change, focus moves to its outcome when the outcome arrives, and the outcome is announced.
+
+**Usage accounts and freezing.** Constrained by [finding an account](../../../docs/product/experience/operator-accounts-and-spending.md#finding-an-account) and the Admin [freeze and usage accounts](../../domain/admin/REQUIREMENTS.md#required-behavior).
+
+- **ADW-34** The list page also lists Usage's account records one page at a time, with a control for the next page and one back to the first: each by its user ID, linking to that account's page, with when it was created, whether it is frozen, and each mode's allowance ("not set" when there is none) and spent money. The operator's own is marked; no name or email is shown; a refused read says the list is not available.
+- **ADW-35** The account page shows whether that account's spending is frozen and whether the whole platform's is, each with its last change (who, when and why) or that there was none. An operator holding the allowance grant can freeze or unfreeze the account there, and one holding the platform freeze grant sees the platform's state on the list page and can freeze or unfreeze it: one button opening an ordinary dialog that requires a reason, and nothing more.
+- **ADW-36** A freeze change gets a new command identity and the freeze version just read, names what it changes in its outcome, and follows ADW-17, ADW-19, ADW-21, ADW-23 and ADW-24; `freeze_revision_mismatch`, `freeze_command_conflict`, `invalid_request`, `not_available` and `unavailable` are shown as not saved, followed by a fresh read.
 
 **Features.** Constrained by [features](../../../docs/product/experience/operator-accounts-and-spending.md#features).
 
