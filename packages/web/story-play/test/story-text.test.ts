@@ -44,7 +44,7 @@ describe('story text', () => {
         retry: { attemptId: 'a', maximum: '1' },
       }),
     ).toBe(
-      'Writing did not finish, and the story is unchanged. Writing is paused for now. Anything it used counts against your allowance.',
+      'Writing did not finish, and the story is unchanged. Writing was paused. Anything it used counts against your allowance.',
     );
     expect(noticeText({ code: 'writingPaused' }, 'Try again')).toBe(
       'Writing is paused for now. Nothing was started.',
