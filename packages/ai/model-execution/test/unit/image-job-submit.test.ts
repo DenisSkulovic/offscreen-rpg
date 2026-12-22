@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import type { ImageGenerator } from '@offscreen/images';
+import { usageAccount, usageFreezeChange } from '@offscreen/usage/db';
 import { authorizeStep } from '../../src/image-job/authorize.js';
 import { END, SUBMIT, holdAndFail, untilOf } from '../../src/image-job/job.js';
 import { pollMsOf } from '../../src/image-job/policy.js';
@@ -10,9 +11,11 @@ import { submitStep } from '../../src/image-job/send.js';
 import type { ImageJobRow } from '../../src/image-job/types.js';
 import {
   NOW,
+  PAYER,
   depsOf,
   generatorWith,
   jobOf,
+  rowOf,
   serverOf,
   setOf,
   failedWrite,
@@ -124,6 +127,70 @@ it('MEX-34: a subject that stopped or is gone is refused at the authorization: t
       0,
     );
   }
+});
+
+/** The authorization step of a job whose payer has an account, with that account's freeze. */
+async function authorizeWith(frozen: boolean, stage: 'opened' | 'reserved') {
+  const base = usageTables('reserved');
+  const payerOf = (rows: Tables[string] | undefined, values: object) =>
+    (rows ?? []).map((row) => ({ ...row, account_id: PAYER, ...values }));
+  const opened = stage === 'opened';
+  const { db, statements } = serverOf({
+    ...base,
+    usage_account: [rowOf(usageAccount, { id: PAYER })],
+    usage_freeze_change: [rowOf(usageFreezeChange, { version: 1, frozen })],
+    usage_operation: payerOf(base.usage_operation, {
+      attempt_count: opened ? 0 : 1,
+    }),
+    usage_attempt: opened ? [] : payerOf(base.usage_attempt, {}),
+    usage_allocation: payerOf(
+      base.usage_allocation,
+      opened ? { reserved_microusd: '0' } : {},
+    ),
+  });
+  const generator = generatorWith();
+  let sent = 0;
+  const deps = depsOf(db, {
+    ...generator,
+    submit: (...args) => {
+      sent += 1;
+      return generator.submit(...args);
+    },
+  });
+  const next = await authorizeStep(deps, jobOf());
+  return {
+    next,
+    failure: setOf(failedWrite(statements)).failure,
+    reserved: writes(statements, 'insert into', 'usage_attempt').length,
+    released: attemptsWritten(statements, 'released').length,
+    authorized: attemptsWritten(statements, 'authorized').length,
+    sent,
+  };
+}
+
+it('MEX-33: a job frozen before its reservation ends with nothing reserved or sent', async () => {
+  assert.deepEqual(await authorizeWith(true, 'opened'), {
+    next: END,
+    failure: 'not_reserved',
+    reserved: 0,
+    released: 0,
+    authorized: 0,
+    sent: 0,
+  });
+  assert.equal((await authorizeWith(false, 'opened')).reserved, 1);
+});
+
+it('MEX-34: a job frozen between its reservation and its authorization is released unsent', async () => {
+  assert.deepEqual(await authorizeWith(true, 'reserved'), {
+    next: END,
+    failure: 'not_authorized',
+    reserved: 0,
+    released: 1,
+    authorized: 0,
+    sent: 0,
+  });
+  const unfrozen = await authorizeWith(false, 'reserved');
+  assert.deepEqual([unfrozen.next, unfrozen.authorized], [SUBMIT, 1]);
 });
 
 it('MEX-36, MEX-43: a held job fails keeping its request id, and a gone subject is finished with nothing but its disposal is queued', async () => {
@@ -337,11 +404,13 @@ it('MEX-36: a job whose attempt is neither reserved nor authorized is not provab
 
 it('MEX-35, MEX-47: a job that ended while it was sent records its request id and queues the provider job for disposal', async () => {
   const { statements, sent } = await step({
-    extra: (s) =>
-      s.text.startsWith('update "model_image_job" set "submission"') &&
-      s.values[0] === 'accepted'
-        ? []
-        : undefined,
+    // The job is no longer pending, so recording the acceptance moves no row.
+    extra: [
+      {
+        statement: 'update "model_image_job" set "submission"',
+        values: ['accepted', 'pending'],
+      },
+    ],
   });
   assert.equal(sent, 1);
   const recorded = statements.find(

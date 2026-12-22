@@ -135,7 +135,7 @@ test('defaultProfile targets only the novelist built-in root id', () => {
   assert.equal(DEFAULT_BUILTIN_KEY, 'novelist');
   const p = storytellerProfile;
   const r = storytellerProfileRevision;
-  const { db } = scriptedDatabase(() => []);
+  const { db } = scriptedDatabase();
   const { sql: compiled, params } = db
     .select({ profileId: p.id })
     .from(p)
@@ -191,7 +191,14 @@ test('STL-9 a selectable entry carries the instructions of its head revision', a
     instructions: 'Narrate plainly.',
     presentation: {},
   };
-  const { db } = scriptedDatabase(() => [row, row]);
+  const { db } = scriptedDatabase([
+    {
+      statement: 'from "storyteller_profile"',
+      values: ['alice', 'builtin', 'OWNER', false],
+      times: 2,
+      answer: [row, row],
+    },
+  ]);
   const page = await listSelectableProfiles(db, 'alice', { limit: 1 });
   assert.ok('items' in page && page.nextCursor !== undefined);
   assert.equal(page.items[0]?.instructions, 'Narrate plainly.');

@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, afterEach, before, test } from 'node:test';
-import { setAccountEnabled } from '../../src/account-administration.js';
+import { freeze } from '../fixtures/freeze.js';
 import {
   closeOperation,
   financeTransaction,
@@ -365,12 +365,10 @@ test('USG-17 a reservation is refused past its own allocation, which no other al
   );
 
   const disabled = await openBoundTo(t.db, accountId, [alloc(ROUTE_A, 300n)]);
-  await run(t.db, (tx, fin) =>
-    setAccountEnabled(tx, fin, { accountId, enabled: false }),
-  );
+  await freeze(t, accountId);
   assert.deepEqual(
     await reserveRoute(t.db, disabled, ROUTE_A, 1n),
-    refused('payer_disabled'),
+    refused('frozen'),
   );
   assert.equal(
     await count(t.admin, 'from usage_attempt where operation_id = $1', [

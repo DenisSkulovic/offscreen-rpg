@@ -30,7 +30,12 @@ import {
   publishBuiltinProfile,
   publishSkill,
 } from '@offscreen/storyteller';
-import { createAccount, retireLimit, setLimit } from '@offscreen/usage/testing';
+import {
+  createAccount,
+  retireLimit,
+  setLimit,
+  setFreeze,
+} from '@offscreen/usage/testing';
 import {
   bindExecution,
   closeOperation,
@@ -76,6 +81,8 @@ export interface Participant extends Actor {
   setAllowance(amount: Microusd): Promise<void>;
   /** Retires the account's live allowance, leaving it none. */
   retireAllowance(): Promise<void>;
+  /** The operator's freeze of this account's spending (USG-70). */
+  freeze(frozen: boolean): Promise<void>;
   /** Completes `count` live operations of the user's account elsewhere, as earlier delivered steps. */
   completeLiveSteps(count: number): Promise<void>;
 }
@@ -573,6 +580,25 @@ async function newParticipant(
   return {
     userId,
     setAllowance,
+    async freeze(frozen) {
+      const [current] = await money.sql<{ version: number | null }>(
+        'select max(version) as version from usage_freeze_change where account_id = $1',
+        [accountId],
+      );
+      const result = await run(money.owner, (tx, fin) =>
+        setFreeze(tx, fin, {
+          changeId: randomUUID(),
+          accountId,
+          frozen,
+          expectedVersion: current?.version ?? null,
+          operatorId: 'harness',
+          reason: 'harness',
+        }),
+      );
+      if (result.status !== 'set') {
+        throw new Error(`harness freeze: ${JSON.stringify(result)}`);
+      }
+    },
     async retireAllowance() {
       const [current] = await money.sql<{ version: number }>(
         `select version from usage_limit where mode = 'live' and account_id = $1 and "window" = 'lifetime'`,

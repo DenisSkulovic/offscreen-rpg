@@ -29,6 +29,7 @@ export const accessAudit = adminSchema.table(
         'account.summary.read',
         'account.usage.read',
         'account.allowance.set',
+        'platform.freeze.set',
       ],
     }).notNull(),
     purpose: text('purpose', {
@@ -41,7 +42,7 @@ export const accessAudit = adminSchema.table(
     subjectUserId: text('subject_user_id'),
     correlationId: uuid('correlation_id').notNull(),
     coverage: text('coverage', {
-      enum: ['subject', 'empty-list', 'denial'],
+      enum: ['subject', 'empty-list', 'denial', 'platform'],
     }).notNull(),
   },
   (t) => [
@@ -63,7 +64,7 @@ export const accessAudit = adminSchema.table(
     ),
     check(
       'access_audit_action_check',
-      sql`${t.action} in ('account.summary.read', 'account.usage.read', 'account.allowance.set')`,
+      sql`${t.action} in ('account.summary.read', 'account.usage.read', 'account.allowance.set', 'platform.freeze.set')`,
     ),
     /* Also closes the outcome and coverage values. */
     check(
@@ -72,7 +73,9 @@ export const accessAudit = adminSchema.table(
           and ${t.subjectUserId} is not null
           and ${t.action} in ('account.summary.read', 'account.usage.read'))
         or (${t.outcome} = 'disclosure-authorized' and ${t.coverage} = 'empty-list'
-          and ${t.subjectUserId} is null and ${t.action} = 'account.summary.read')
+          and ${t.subjectUserId} is null and ${t.action} in ('account.summary.read', 'account.usage.read'))
+        or (${t.outcome} = 'mutation-authorized' and ${t.coverage} = 'platform'
+          and ${t.subjectUserId} is null and ${t.action} = 'platform.freeze.set')
         or (${t.outcome} = 'mutation-authorized' and ${t.coverage} = 'subject'
           and ${t.subjectUserId} is not null and ${t.action} = 'account.allowance.set')
         or (${t.outcome} = 'denied' and ${t.coverage} = 'denial'

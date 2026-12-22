@@ -21,6 +21,8 @@ export const REFUSAL_STATUS = {
   allowance_revision_mismatch: 409,
   allowance_command_conflict: 409,
   allowance_unavailable: 409,
+  freeze_revision_mismatch: 409,
+  freeze_command_conflict: 409,
   // Story Play's refusals (E1 HTTP contract); `not_found` is the story's one concealed absence.
   invalid_input: 400,
   allowance_used_up: 402,
@@ -36,6 +38,7 @@ export const REFUSAL_STATUS = {
   inspection_unavailable: 422,
   not_offered: 422,
   writing_unavailable: 503,
+  writing_paused: 503,
   web_owner_changed: 409,
   body_too_large: 413,
   unsupported_media_type: 415,

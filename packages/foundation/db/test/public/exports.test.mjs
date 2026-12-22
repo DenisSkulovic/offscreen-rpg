@@ -22,6 +22,10 @@ test('DB-45 ./migrate exposes exactly the runner and its two errors', () => {
   ]);
 });
 
-test('DB-45 ./testing exposes exactly scriptedDatabase', () => {
-  assert.deepEqual(Object.keys(testing).sort(), ['scriptedDatabase']);
+test('DB-45 ./testing exposes exactly the database stub and its stored rows', () => {
+  assert.deepEqual(Object.keys(testing).sort(), [
+    'scriptedDatabase',
+    'storedRow',
+    'storedRows',
+  ]);
 });

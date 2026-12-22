@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import { usageAccount } from './db/tables/index.js';
-import { accountIdInput, userInput } from './inputs.js';
+import { userInput } from './inputs.js';
 import {
   assertActive,
   denied,
@@ -10,14 +10,14 @@ import {
   type Refusal,
 } from './transaction.js';
 
-/* Paying accounts (USG-1, USG-2): one per user, created enabled. */
+/* Paying accounts (USG-1, USG-2): one per user. */
 
 export interface Payer {
   readonly status: 'payer';
   readonly accountId: string;
 }
 
-/** USG-1: the user's enabled account, locked for the rest of the transaction. */
+/** USG-1: the user's account, locked for the rest of the transaction. */
 export async function lockPayer(
   tx: Tx,
   fin: FinanceLock,
@@ -35,12 +35,10 @@ export async function lockPayer(
   if (account === undefined) {
     return denied('payer_missing');
   }
-  return account.enabled
-    ? { status: 'payer', accountId: account.id }
-    : denied('payer_disabled');
+  return { status: 'payer', accountId: account.id };
 }
 
-/** USG-2: the user's account, created enabled when there is none. */
+/** USG-2: the user's account, created when there is none. */
 export async function createAccount(
   tx: Tx,
   fin: FinanceLock,
@@ -49,7 +47,6 @@ export async function createAccount(
   | {
       readonly status: 'account';
       readonly accountId: string;
-      readonly enabled: boolean;
     }
   | Refusal
 > {
@@ -59,7 +56,7 @@ export async function createAccount(
   }
   await tx
     .insert(usageAccount)
-    .values({ id: randomUUID(), userId, enabled: true })
+    .values({ id: randomUUID(), userId })
     .onConflictDoNothing({ target: usageAccount.userId });
   const [account] = await tx
     .select()
@@ -68,25 +65,5 @@ export async function createAccount(
   if (account === undefined) {
     throw new Error('the account was neither inserted nor found');
   }
-  return { status: 'account', accountId: account.id, enabled: account.enabled };
-}
-
-/** USG-2: enables or disables an account. */
-export async function setAccountEnabled(
-  tx: Tx,
-  fin: FinanceLock,
-  input: { readonly accountId: string; readonly enabled: boolean },
-): Promise<{ readonly status: 'updated' } | Refusal> {
-  assertActive(fin, tx);
-  if (!accountIdInput.safeParse(input.accountId).success) {
-    return denied('invalid_input');
-  }
-  const updated = await tx
-    .update(usageAccount)
-    .set({ enabled: input.enabled })
-    .where(eq(usageAccount.id, input.accountId))
-    .returning({ id: usageAccount.id });
-  return updated.length === 1
-    ? { status: 'updated' }
-    : denied('account_missing');
+  return { status: 'account', accountId: account.id };
 }

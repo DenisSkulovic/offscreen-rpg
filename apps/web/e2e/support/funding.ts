@@ -1,5 +1,5 @@
 // Test-only Usage funding through the local operator's actions, as the provisioning scripts
-// do: scripted platform limits once per stack database, and a fresh enabled account with a
+// do: scripted platform limits once per stack database, and a fresh account with a
 // scripted allowance for each signed-in test user. Scripted mode only; live is never set.
 import {
   fundScriptedAccount,
@@ -37,7 +37,7 @@ export async function provisionScriptedLimits(
   await withUsage(migratorUrl, provisionScripted);
 }
 
-/** Gives a signed-in test user an enabled account with a scripted allowance; returns its id. */
+/** Gives a signed-in test user an account with a scripted allowance; returns its id. */
 export function fundUser(state: FundingState, userId: string): Promise<string> {
   return withUsage(state.migratorUrl, (usage, db) =>
     fundScriptedAccount(usage, db, userId),

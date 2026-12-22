@@ -33,7 +33,7 @@ const invoker = {
 };
 
 function depsFor(preview?: (attemptId: string, text: string) => void) {
-  const { config } = configOver(scriptedDatabase(() => []).db);
+  const { config } = configOver(scriptedDatabase().db);
   return composeAttemptDeps({
     config,
     routes,
@@ -56,7 +56,7 @@ it('SP-202: an attempt reserves under the route of its mode and rates with that 
 });
 
 it('SP-202: a mode this Worker has no route for is refused', () => {
-  const { config } = configOver(scriptedDatabase(() => []).db);
+  const { config } = configOver(scriptedDatabase().db);
   const none = composeAttemptDeps({ config, routes, invokers: {} });
   assert.throws(() => none('scripted'), /no scripted route/);
 });

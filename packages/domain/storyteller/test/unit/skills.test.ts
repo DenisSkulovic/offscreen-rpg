@@ -116,16 +116,24 @@ test('persistPreparedSkill refuses reuse when the stored tree fails verification
     },
     createdAt: new Date().toISOString(),
   };
-  // The stored tree names a blob the store does not hold, so verification fails.
-  const { db } = scriptedDatabase(({ text }) =>
-    text.includes('from "skill_version"') ? [existing] : [],
-  );
+  // The stored tree is not the one its digest names, so it is refused before any blob is read.
+  const { db } = scriptedDatabase([
+    {
+      statement: 'pg_advisory_xact_lock',
+      values: [`skill_version:${skill.name}`],
+    },
+    {
+      statement: 'from "skill_version"',
+      values: [skill.digest],
+      answer: [existing],
+    },
+  ]);
   const result = await persistPreparedSkill(db, skill);
   assert.deepEqual(result, { status: 'refused', code: 'integrity-mismatch' });
 });
 
 test('PostgresBlobStore has no deletion path', async () => {
-  const store = new PostgresBlobStore(scriptedDatabase(() => []).db);
+  const store = new PostgresBlobStore(scriptedDatabase().db);
   await assert.rejects(store.delete(), /never deleted/);
   await assert.rejects(store.dangerouslyClearAll(), /never cleared/);
 });

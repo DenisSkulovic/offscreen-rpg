@@ -1,19 +1,17 @@
+// SP-62: what a proposal names wrongly, decided from the Library as it was read.
 import { DOCUMENT_LIMITS } from '@offscreen/document-collections/schemas';
 import {
   pathSetCollision,
   pathViolation,
   prepareManagedEdition,
 } from '@offscreen/document-collections';
-import type { Db } from '@offscreen/db';
 import type { Proposal } from '../schemas/proposal.js';
 import { publishedAgain } from './unchanged.js';
-import { nextInputProblems, type NextPolicy } from './next-input.js';
 import { managerOf } from './library-manager.js';
 import {
-  beyondSpoilerLimit,
-  currentEdition,
-  liveDocuments,
+  pastSpoilerLimit,
   proposalChanges,
+  type Live,
 } from './publish-proposal.js';
 
 /** SP-62: the fields whose text the story cannot store, the sealed proposal included. */
@@ -162,53 +160,53 @@ const inProposalTerms = (issue: string): string =>
     },
   );
 
+/** The story's Library as it stands, and who would change it. */
+export interface LibraryState {
+  readonly storyId: string;
+  readonly actorId: string;
+  readonly attemptId: string;
+  readonly library: string;
+  readonly edition: number;
+  readonly live: ReadonlyMap<string, Live>;
+}
+
 /**
- * SP-62: what the story's Library would refuse in a proposal, found before the seal by Document
- * Collections' own rules over the Library as it stands.
+ * SP-62: what the Library would refuse in the changes: names that contradict it or copy it, else
+ * what Document Collections' own rules refuse in the edition they make.
  */
-export async function libraryProblems(
-  db: Db,
-  attempt: {
-    readonly storyId: string;
-    readonly actorId: string;
-    readonly attemptId: string;
-    readonly nextPolicy: NextPolicy;
-  },
+export function editionProblems(
+  state: LibraryState,
   proposal: Proposal,
   texts: {
     readonly passage: string;
     readonly files: ReadonlyMap<string, string>;
   },
-): Promise<string[]> {
-  const { files } = texts;
-  return db.transaction(async (tx) => {
-    const { storyId, actorId, attemptId, nextPolicy } = attempt;
-    const { library, edition } = await currentEdition(tx, storyId, actorId);
-    const live = await liveDocuments(tx, library, edition);
-    const found = [
-      ...changeProblems(proposal, live),
-      ...publishedAgain(live, proposal, texts),
-    ];
-    const next = await nextInputProblems(
-      tx,
-      { storyId, collectionId: library, edition, nextPolicy },
-      proposal,
-      texts,
-    );
-    // The edition's own rules need changes that are otherwise sound.
-    if (found.length > 0) {
-      return [...found, ...next];
-    }
-    const prepared = prepareManagedEdition(managerOf(storyId, actorId), {
-      collectionId: library,
-      operationId: attemptId,
-      baseEdition: edition,
-      changes: proposalChanges(proposal, live, files),
-    });
-    if (prepared.kind !== 'ok') {
-      return [...prepared.issues.map(inProposalTerms), ...next];
-    }
-    const tooMany = await beyondSpoilerLimit(tx, library, proposal, live);
-    return [...(tooMany ? [SPOILER_LIMIT_PROBLEM] : []), ...next];
-  });
+): string[] {
+  const { live } = state;
+  const found = [
+    ...changeProblems(proposal, live),
+    ...publishedAgain(live, proposal, texts),
+  ];
+  // The edition's own rules need changes that are otherwise sound.
+  if (found.length > 0) {
+    return found;
+  }
+  const prepared = prepareManagedEdition(
+    managerOf(state.storyId, state.actorId),
+    {
+      collectionId: state.library,
+      operationId: state.attemptId,
+      baseEdition: state.edition,
+      changes: proposalChanges(proposal, live, texts.files),
+    },
+  );
+  return prepared.kind === 'ok' ? [] : prepared.issues.map(inProposalTerms);
 }
+
+/** SP-96: a publication that would take the Library past its lifetime spoiler bound. */
+export const spoilerProblems = (
+  held: number,
+  proposal: Proposal,
+  live: ReadonlyMap<string, Live>,
+): string[] =>
+  pastSpoilerLimit(held, proposal, live) ? [SPOILER_LIMIT_PROBLEM] : [];

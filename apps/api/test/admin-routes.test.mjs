@@ -48,7 +48,7 @@ const GRANTS = [
 /** The real app and guards; `sessions` replaces the signed-in session lookup by lookup. */
 async function withApp({ admin, events = [] }, run) {
   const database = {
-    db: scriptedDatabase(() => []).db,
+    db: scriptedDatabase().db,
     close: async () => void events.push('runtime pool closed'),
   };
   const auth = createAuth(database.db, {
@@ -120,23 +120,26 @@ const fakeAdmin = (operations) => ({
  * Usage wrote are proven in packages/domain/admin/test/integration.
  */
 function realAdmin({ events = [], auditFails = false, lookup } = {}) {
-  const db = scriptedDatabase((statement) => {
-    if (/^select/i.test(statement.text)) {
-      return [{ id: 'user-1', name: 'Ada', createdAt: new Date(0) }];
-    }
-    if (/^insert/i.test(statement.text)) {
-      if (auditFails) return new Error('postgres://leaked');
-      events.push('audit saved');
-    }
-    return [];
-  }).db;
-  // The scripted driver answers at once; the account lookup waits for `lookup`.
-  const pool = db.$client;
-  const query = pool.query.bind(pool);
-  pool.query = async (...args) => {
-    if (/^select/i.test(args[0]?.text ?? args[0])) await lookup;
-    return query(...args);
-  };
+  const { db } = scriptedDatabase([
+    {
+      statement: 'from "user"',
+      values: ['user-1'],
+      optional: lookup === undefined,
+      answer: async () => {
+        await lookup;
+        return [{ id: 'user-1', name: 'Ada', createdAt: new Date(0) }];
+      },
+    },
+    {
+      statement: 'insert into "admin"."access_audit"',
+      optional: !auditFails,
+      answer: () => {
+        if (auditFails) return new Error('postgres://leaked');
+        events.push('audit saved');
+        return [];
+      },
+    },
+  ]);
   const usageDb = new Proxy(
     {},
     {

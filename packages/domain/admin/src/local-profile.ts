@@ -53,7 +53,7 @@ type LocalAdminProfile = Readonly<{
   designationId: string;
   expiresAt: string;
   databaseUrl: string;
-  /** Enter Control, plus read summary, read Usage and set allowance on oneself. */
+  /** Enter Control, read one's own summary, every account's Usage and allowance, and freeze. */
   grants: readonly AdminGrant[];
 }>;
 
@@ -166,8 +166,10 @@ export function parseLocalAdminProfile(
   const grants = adminGrantsSchema.safeParse([
     grant('control.enter', null),
     grant('account.summary.read', userId),
-    grant('account.usage.read', userId),
-    grant('account.allowance.set', userId),
+    // Every account of this checkout, and the platform's freeze.
+    grant('account.usage.read', null),
+    grant('account.allowance.set', null),
+    grant('platform.freeze.set', null),
   ]);
   // Every field is already checked; this only keeps Zod's text out of the error.
   if (!grants.success) {

@@ -72,7 +72,7 @@ export interface StepRow {
 /** The edition changes the proposal asks for, against the live documents. */
 export function proposalChanges(
   proposal: Proposal,
-  live: Map<string, Live>,
+  live: ReadonlyMap<string, Live>,
   files: ReadonlyMap<string, string>,
 ): unknown[] {
   const changes: unknown[] = [];
@@ -110,16 +110,8 @@ export function proposalChanges(
   return changes;
 }
 
-/** SP-96: whether a publication would take the Library past its lifetime spoiler bound. */
-export async function beyondSpoilerLimit(
-  tx: Tx,
-  library: string,
-  proposal: Proposal,
-  live: Map<string, Live>,
-): Promise<boolean> {
-  const added = proposal.publish.filter(
-    (p) => p.spoiler && !live.has(p.path),
-  ).length;
+/** How many spoiler-sensitive documents the Library has had over its lifetime. */
+export async function spoilersHeld(tx: Tx, library: string): Promise<number> {
   const [held] = await tx
     .select({ n: count() })
     .from(storyDocumentClass)
@@ -129,7 +121,19 @@ export async function beyondSpoilerLimit(
         eq(storyDocumentClass.class, 'spoiler_sensitive'),
       ),
     );
-  return (held?.n ?? 0) + added > SPOILER_DOCUMENT_LIMIT;
+  return held?.n ?? 0;
+}
+
+/** SP-96: whether a publication would take the Library past its lifetime spoiler bound. */
+export function pastSpoilerLimit(
+  held: number,
+  proposal: Proposal,
+  live: ReadonlyMap<string, Live>,
+): boolean {
+  const added = proposal.publish.filter(
+    (p) => p.spoiler && !live.has(p.path),
+  ).length;
+  return held + added > SPOILER_DOCUMENT_LIMIT;
 }
 
 /** Commits the proposal's Library edition and classes the documents it created; returns the edition. */
@@ -190,7 +194,7 @@ export async function publish(
   const current = await currentEdition(tx, storyId, attempt.actorId);
   const { library, edition: base } = current;
   const live = await liveDocuments(tx, library, base);
-  if (await beyondSpoilerLimit(tx, library, proposal, live)) {
+  if (pastSpoilerLimit(await spoilersHeld(tx, library), proposal, live)) {
     throw new Error('invalid proposal: spoiler-limit');
   }
   const edition = await commitLibrary(tx, row, proposal, {

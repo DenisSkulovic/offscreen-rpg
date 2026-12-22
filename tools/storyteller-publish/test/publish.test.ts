@@ -220,12 +220,8 @@ function must<T>(value: T | null | undefined, what = 'value'): T {
   return value;
 }
 
-/** The recovery tests inject every database step, so the database is never touched; the double only has to type as a Db. */
-function fakeDb(): Db {
-  return scriptedDatabase((statement) => {
-    throw new Error(`the database was touched: ${statement.text}`);
-  }).db;
-}
+/** The recovery tests inject every database step, so any statement is refused. */
+const fakeDb = (): Db => scriptedDatabase().db;
 
 test('the publish recovery path: an unknown outcome settles only on the exact release', async () => {
   const validated = await validateReleaseTree(contentRoot);

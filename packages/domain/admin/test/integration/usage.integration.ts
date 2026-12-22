@@ -360,3 +360,139 @@ test('the startup check reports a runtime login that may delete from a new Usage
     await testDb.admin.query('revoke delete on usage_meter from game_runtime');
   }
 });
+
+const everyAccount = () => [
+  grant('control.enter', null),
+  grant('platform.freeze.set', null),
+  grant('account.usage.read', null),
+  grant('account.allowance.set', null),
+];
+
+test('a first allowance creates the account once, and a refused one creates nothing', async () => {
+  await testDb.admin.query(
+    `insert into "user" (id, name, email) values ('newcomer', 'New', 'new@example.test')`,
+  );
+  const ops = operations({ grants: everyAccount() });
+  const caller = callerWith();
+  const first = change({ targetUserId: 'newcomer', accountId: null });
+  assert.deepEqual(await ops.setAllowance(caller, first), {
+    ok: true,
+    value: { status: 'applied', version: '1' },
+  });
+  assert.deepEqual(await ops.setAllowance(caller, first), {
+    ok: true,
+    value: { status: 'sameCommand', version: '1' },
+  });
+  assert.deepEqual(
+    await ops.setAllowance(
+      caller,
+      change({ targetUserId: 'newcomer', accountId: null }),
+    ),
+    { ok: false, code: 'allowance_revision_mismatch' },
+  );
+  assert.deepEqual(
+    await ops.setAllowance(
+      caller,
+      change({ accountId: null, expectedVersion: '1' }),
+    ),
+    { ok: false, code: 'invalid_request' },
+  );
+});
+
+test('a first allowance under a command ID already spent elsewhere conflicts and leaves no account', async () => {
+  await testDb.admin.query(
+    `insert into "user" (id, name, email) values ('late', 'Late', 'late@example.test')`,
+  );
+  const {
+    rows: [spent],
+  } = await testDb.admin.query<{ id: string }>(
+    `select c.change_id as id from usage_limit_change c
+       join usage_limit l on l.id = c.limit_id where l.account_id = $1 limit 1`,
+    [accountId],
+  );
+  assert.ok(spent);
+  const ops = operations({ grants: everyAccount() });
+  assert.deepEqual(
+    await ops.setAllowance(
+      callerWith(),
+      change({ targetUserId: 'late', accountId: null, commandId: spent.id }),
+    ),
+    { ok: false, code: 'allowance_command_conflict' },
+  );
+  const accounts = await testDb.admin.query(
+    `select id from usage_account where user_id = 'late'`,
+  );
+  assert.equal(accounts.rowCount, 0);
+});
+
+test('freezing an account and the platform is recorded, replayed, refused when stale and audited', async () => {
+  const ops = operations({ grants: everyAccount() });
+  const caller = callerWith();
+  const command = {
+    targetUserId: 'player',
+    commandId: randomUUID(),
+    accountId,
+    frozen: true,
+    expectedVersion: null,
+    reason: 'runaway',
+  };
+  const applied = { ok: true, value: { status: 'applied', version: '1' } };
+  assert.deepEqual(await ops.setFreeze(caller, command), applied);
+  assert.deepEqual(await ops.setFreeze(caller, command), {
+    ok: true,
+    value: { status: 'sameCommand', version: '1' },
+  });
+  assert.deepEqual(
+    await ops.setFreeze(caller, { ...command, commandId: randomUUID() }),
+    { ok: false, code: 'freeze_revision_mismatch' },
+  );
+  assert.deepEqual(await ops.setFreeze(caller, { ...command, frozen: false }), {
+    ok: false,
+    code: 'freeze_command_conflict',
+  });
+  const platform = {
+    commandId: randomUUID(),
+    frozen: true,
+    expectedVersion: null,
+    reason: 'stop all',
+  };
+  assert.deepEqual(await ops.setPlatformFreeze(caller, platform), applied);
+  const state = await ops.readPlatformFreeze(caller);
+  assert.ok(state.ok);
+  assert.equal(state.value.freeze?.frozen, true);
+  assert.equal(state.value.freeze.operatorId, 'staff');
+  const read = await ops.readUsage(caller, 'player');
+  assert.ok(read.ok && read.value.status === 'account');
+  assert.equal(read.value.accountFreeze?.frozen, true);
+  assert.equal(read.value.platformFreeze?.reason, 'stop all');
+  const audit = await testDb.admin.query<{ coverage: string }>(
+    `select coverage from admin.access_audit where action = 'platform.freeze.set'`,
+  );
+  assert.deepEqual(audit.rows, [{ coverage: 'platform' }]);
+  assert.deepEqual(
+    await operations().setPlatformFreeze(callerWith(), platform),
+    { ok: false, code: 'not_available' },
+  );
+});
+
+test('the account list reads Usage only, needs the every-account grant and audits each row', async () => {
+  const caller = callerWith();
+  assert.deepEqual(await operations().listUsageAccounts(caller, {}), {
+    ok: false,
+    code: 'not_available',
+  });
+  const listed = await operations({
+    grants: everyAccount(),
+  }).listUsageAccounts(caller, {});
+  assert.ok(listed.ok);
+  assert.deepEqual(
+    listed.value.accounts.map((account) => account.userId),
+    ['newcomer', 'player'],
+  );
+  assert.equal(listed.value.accounts[1]?.frozen, true);
+  assert.equal(
+    listed.value.accounts[1].modes.live.allowanceMicrousd,
+    '6000000',
+  );
+  assert.equal(listed.value.next, null);
+});

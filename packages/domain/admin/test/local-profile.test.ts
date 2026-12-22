@@ -3,15 +3,16 @@ import { test } from 'node:test';
 import { parseLocalAdminProfile } from '../src/local-profile.js';
 import { expected, file, ID, PASSWORD, values } from './fixtures/profile.js';
 
-test('one designation expands into four grants on oneself only', () => {
+test('one designation expands into its grants: reading oneself, the Usage and allowance of every account and the platform freeze', () => {
   const profile = parseLocalAdminProfile(file(), expected);
   assert.deepEqual(
     profile.grants.map((grant) => [grant.action, grant.resourceUserId]),
     [
       ['control.enter', null],
       ['account.summary.read', 'owner-1'],
-      ['account.usage.read', 'owner-1'],
-      ['account.allowance.set', 'owner-1'],
+      ['account.usage.read', null],
+      ['account.allowance.set', null],
+      ['platform.freeze.set', null],
     ],
   );
   assert.ok(Object.isFrozen(profile.grants));

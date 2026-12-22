@@ -1,6 +1,6 @@
 {
-  "id": "8ae0d760-80f6-40ce-bb36-de97e4478685",
-  "prevId": "6dc1bcfc-980c-40e8-8036-01e3ddd647fb",
+  "id": "60faeda4-9020-46d9-8ed9-62a74d4b3080",
+  "prevId": "4e4741c0-e467-4fb5-b977-e891095fd8cf",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -427,12 +427,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "enabled": {
-          "name": "enabled",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -847,6 +841,91 @@
         "usage_flag_resolution_check": {
           "name": "usage_flag_resolution_check",
           "value": "(\"usage_flag\".\"resolved_at\" is null) = (\"usage_flag\".\"resolved_by\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.usage_freeze_change": {
+      "name": "usage_freeze_change",
+      "schema": "",
+      "columns": {
+        "change_id": {
+          "name": "change_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "frozen": {
+          "name": "frozen",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "operator_id": {
+          "name": "operator_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "changed_at": {
+          "name": "changed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "usage_freeze_change_account_id_usage_account_id_fk": {
+          "name": "usage_freeze_change_account_id_usage_account_id_fk",
+          "tableFrom": "usage_freeze_change",
+          "tableTo": "usage_account",
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "usage_freeze_change_version_unique": {
+          "name": "usage_freeze_change_version_unique",
+          "nullsNotDistinct": true,
+          "columns": ["account_id", "version"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "usage_freeze_change_version_check": {
+          "name": "usage_freeze_change_version_check",
+          "value": "\"usage_freeze_change\".\"version\" > 0"
+        },
+        "usage_freeze_change_operator_check": {
+          "name": "usage_freeze_change_operator_check",
+          "value": "octet_length(\"operator_id\") between 1 and 256"
+        },
+        "usage_freeze_change_reason_check": {
+          "name": "usage_freeze_change_reason_check",
+          "value": "octet_length(\"reason\") between 1 and 1024"
         }
       },
       "isRLSEnabled": false
@@ -4738,7 +4817,7 @@
         },
         "story_attempt_failure_reason_value_check": {
           "name": "story_attempt_failure_reason_value_check",
-          "value": "failure_reason is null or failure_reason in ('work_limit', 'deadline', 'invalid_proposal', 'model_failure', 'cancelled')"
+          "value": "failure_reason is null or failure_reason in ('work_limit', 'deadline', 'invalid_proposal', 'model_failure', 'cancelled', 'paused')"
         }
       },
       "isRLSEnabled": false
@@ -5781,11 +5860,11 @@
         },
         "access_audit_action_check": {
           "name": "access_audit_action_check",
-          "value": "\"admin\".\"access_audit\".\"action\" in ('account.summary.read', 'account.usage.read', 'account.allowance.set')"
+          "value": "\"admin\".\"access_audit\".\"action\" in ('account.summary.read', 'account.usage.read', 'account.allowance.set', 'platform.freeze.set')"
         },
         "access_audit_shape_check": {
           "name": "access_audit_shape_check",
-          "value": "(\"admin\".\"access_audit\".\"outcome\" = 'disclosure-authorized' and \"admin\".\"access_audit\".\"coverage\" = 'subject'\n          and \"admin\".\"access_audit\".\"subject_user_id\" is not null\n          and \"admin\".\"access_audit\".\"action\" in ('account.summary.read', 'account.usage.read'))\n        or (\"admin\".\"access_audit\".\"outcome\" = 'disclosure-authorized' and \"admin\".\"access_audit\".\"coverage\" = 'empty-list'\n          and \"admin\".\"access_audit\".\"subject_user_id\" is null and \"admin\".\"access_audit\".\"action\" = 'account.summary.read')\n        or (\"admin\".\"access_audit\".\"outcome\" = 'mutation-authorized' and \"admin\".\"access_audit\".\"coverage\" = 'subject'\n          and \"admin\".\"access_audit\".\"subject_user_id\" is not null and \"admin\".\"access_audit\".\"action\" = 'account.allowance.set')\n        or (\"admin\".\"access_audit\".\"outcome\" = 'denied' and \"admin\".\"access_audit\".\"coverage\" = 'denial'\n          and \"admin\".\"access_audit\".\"subject_user_id\" is null)"
+          "value": "(\"admin\".\"access_audit\".\"outcome\" = 'disclosure-authorized' and \"admin\".\"access_audit\".\"coverage\" = 'subject'\n          and \"admin\".\"access_audit\".\"subject_user_id\" is not null\n          and \"admin\".\"access_audit\".\"action\" in ('account.summary.read', 'account.usage.read'))\n        or (\"admin\".\"access_audit\".\"outcome\" = 'disclosure-authorized' and \"admin\".\"access_audit\".\"coverage\" = 'empty-list'\n          and \"admin\".\"access_audit\".\"subject_user_id\" is null and \"admin\".\"access_audit\".\"action\" in ('account.summary.read', 'account.usage.read'))\n        or (\"admin\".\"access_audit\".\"outcome\" = 'mutation-authorized' and \"admin\".\"access_audit\".\"coverage\" = 'platform'\n          and \"admin\".\"access_audit\".\"subject_user_id\" is null and \"admin\".\"access_audit\".\"action\" = 'platform.freeze.set')\n        or (\"admin\".\"access_audit\".\"outcome\" = 'mutation-authorized' and \"admin\".\"access_audit\".\"coverage\" = 'subject'\n          and \"admin\".\"access_audit\".\"subject_user_id\" is not null and \"admin\".\"access_audit\".\"action\" = 'account.allowance.set')\n        or (\"admin\".\"access_audit\".\"outcome\" = 'denied' and \"admin\".\"access_audit\".\"coverage\" = 'denial'\n          and \"admin\".\"access_audit\".\"subject_user_id\" is null)"
         }
       },
       "isRLSEnabled": false

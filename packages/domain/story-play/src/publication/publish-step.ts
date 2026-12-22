@@ -12,15 +12,14 @@ import { mayPlay } from '../commands/story.js';
 import type { CallTally, StoryPlayConfig, Tx } from '../commands/shared.js';
 import { storyAttempt, storyStep } from '../db/tables/progression.js';
 import { checkProposal } from '../schemas/proposal.js';
+import {
+  closing,
+  delivery,
+  settledOutcome,
+  type PublishOutcome,
+} from './publish-decision.js';
 import { publish, type StepRow } from './publish-proposal.js';
 import { readSealedTexts, type SealedTexts } from './sealed-texts.js';
-
-export type PublishOutcome =
-  | { readonly state: 'published'; readonly passage: number }
-  | { readonly state: 'fenced' }
-  | { readonly state: 'cancelled' }
-  | { readonly state: 'pending' }
-  | { readonly state: 'refused' };
 
 class Cancelled extends Error {
   constructor() {
@@ -104,15 +103,12 @@ async function deliver(run: Run, row: StepRow): Promise<PublishOutcome> {
   const ready = await deliverability(tx, fin, {
     operationId: attempt.operationId,
   });
-  if (ready.status === 'blocked') {
+  const next = delivery(ready.status);
+  if (next === 'wait') {
     return { state: 'pending' };
   }
-  if (ready.status === 'closed') {
-    // Closed under the sealed attempt (for example failed by its deadline): nothing is written.
+  if (next === 'cancel') {
     throw new Cancelled();
-  }
-  if (ready.status !== 'clear') {
-    throw new Error(`the operation of a sealed step is ${ready.status}`);
   }
   const parsed = checkProposal(attempt.proposal);
   if (!parsed.ok || texts === undefined) {
@@ -127,11 +123,8 @@ async function deliver(run: Run, row: StepRow): Promise<PublishOutcome> {
     execution,
     outcome: 'delivered',
   });
-  if (closed.status === 'conflict') {
+  if (closing(closed.status) === 'cancel') {
     throw new Cancelled();
-  }
-  if (closed.status !== 'closed') {
-    throw new Error(`delivered close refused: ${closed.status}`);
   }
   return { state: 'published', passage: number };
 }
@@ -149,10 +142,9 @@ async function publishInTransaction(
     return;
   }
   const { attempt, step } = row;
-  if (step.publishedPassage !== null) {
-    progress.value = { state: 'published', passage: step.publishedPassage };
-  } else if (attempt.state !== 'sealed' || attempt.executionRef !== execution) {
-    progress.value = { state: 'refused' };
+  const settled = settledOutcome(attempt, step, execution);
+  if (settled !== undefined) {
+    progress.value = settled;
   } else if (!(await mayPlay(tx, { userId: attempt.actorId }, step.storyId))) {
     await fence(run, row);
     progress.value = { state: 'fenced' };

@@ -6,6 +6,7 @@ import {
   usageAttempt,
   usageOperation,
 } from './db/tables/index.js';
+import { isFrozen } from './freeze.js';
 import {
   bindInput,
   closeInput,
@@ -131,13 +132,13 @@ export async function payerRefusal(
   accountId: string,
 ): Promise<DenyReason | undefined> {
   const [account] = await tx
-    .select({ enabled: usageAccount.enabled })
+    .select({ id: usageAccount.id })
     .from(usageAccount)
     .where(eq(usageAccount.id, accountId));
   if (account === undefined) {
     return 'payer_missing';
   }
-  return account.enabled ? undefined : 'payer_disabled';
+  return (await isFrozen(tx, accountId)) ? 'frozen' : undefined;
 }
 
 /** USG-14: binds an open operation to one execution, once. */

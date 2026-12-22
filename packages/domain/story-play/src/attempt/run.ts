@@ -1,7 +1,5 @@
-import {
-  publishStep,
-  type PublishOutcome,
-} from '../publication/publish-step.js';
+import { publishStep } from '../publication/publish-step.js';
+import type { PublishOutcome } from '../publication/publish-decision.js';
 import { eq } from 'drizzle-orm';
 import { readCaptureForAdmission } from '@offscreen/stories';
 import { storyStep } from '../db/tables/progression.js';

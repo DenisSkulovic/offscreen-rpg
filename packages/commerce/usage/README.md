@@ -1,8 +1,8 @@
 # @offscreen/usage
 
-**Requirements: [REQUIREMENTS.md](REQUIREMENTS.md)** (USG-1..USG-67). Cross-package spending obligations: [financial integrity](../../../docs/system/financial-integrity.md). This README is the source map, consumer list, known gaps and verification notes.
+**Requirements: [REQUIREMENTS.md](REQUIREMENTS.md)** (USG-1..USG-71). Cross-package spending obligations: [financial integrity](../../../docs/system/financial-integrity.md). This README is the source map, consumer list, known gaps and verification notes.
 
-The provider-expense ledger: paying accounts, limits per mode, scope and window, operations that hold a task's cap, attempts reserved, authorized once and settled at exact cost, flags, and the reads over them. Source-agnostic: a call is described by its source, provider and item. Native PostgreSQL/Drizzle under one advisory lock. Private workspace (`private: true`).
+The provider-expense ledger: paying accounts, limits per mode, scope and window, operations that hold a task's cap, attempts reserved, authorized once and settled at exact cost, the freeze of an account or the platform, flags, and the reads over them. Source-agnostic: a call is described by its source, provider and item. Native PostgreSQL/Drizzle under one advisory lock. Private workspace (`private: true`).
 
 ## Exports and consumers
 
@@ -10,9 +10,9 @@ The provider-expense ledger: paying accounts, limits per mode, scope and window,
 | --- | --- | --- |
 | `@offscreen/usage` | `clearance`, `readOperation` and the shared types (`Mode`, `Outcome`, `DenyReason`, the result shapes) | Story Play (refusal-code types, reads) |
 | `@offscreen/usage/composition` | `financeTransaction`, `lockPayer`, `openOperation`, `checkHeadroom`, `bindExecution`, `reserveAttempt`, `authorizeAttempt`, `releaseAttempt`, `settleAttempt`, `closeOperation`, `clearance`, `deliverability`, `attemptClearance`, `readOperation` | Story Play only; dependency-cruiser (`usage-composition-importers`) restricts importers |
-| `@offscreen/usage/administration` | `financeTransaction`, `createAccount`, `setAccountEnabled`, `setLimit`, `retireLimit`, `resolveAttempt`, `acknowledgeFlag`, `readAccountUsage`, `readAccountSpending`, `readPlatformLimits`, `readOperation` | `@offscreen/admin` (account reads and lifetime limits); the local scripts in `infra/development/` load the built file |
-| `@offscreen/usage/db` | The twelve Drizzle tables and the constants `ATTEMPT_STATES`, `FLAGS`, `MODES`, `SETTLEMENT_KINDS`, `WINDOWS` | `tools/db-migrations` schema registry and its identity test |
-| `@offscreen/usage/testing` | `createAccount`, `setAccountEnabled`, `setLimit`, `retireLimit`, `resolveAttempt` | Consumers' test files only (`testing-subpath-test-only`) |
+| `@offscreen/usage/administration` | `financeTransaction`, `createAccount`, `setFreeze`, `readPlatformFreeze`, `listUsageAccounts`, `setLimit`, `retireLimit`, `resolveAttempt`, `acknowledgeFlag`, `readAccountUsage`, `readAccountSpending`, `readPlatformLimits`, `readOperation` | `@offscreen/admin` (account reads, lifetime limits and freezes); the local scripts in `infra/development/` load the built file |
+| `@offscreen/usage/db` | The thirteen Drizzle tables and the constants `ATTEMPT_STATES`, `FLAGS`, `MODES`, `SETTLEMENT_KINDS`, `WINDOWS` | `tools/db-migrations` schema registry and its identity test |
+| `@offscreen/usage/testing` | `createAccount`, `setFreeze`, `setLimit`, `retireLimit`, `resolveAttempt` | Consumers' test files only (`testing-subpath-test-only`) |
 
 Other consumers:
 
@@ -28,6 +28,8 @@ Other consumers:
 | `src/transaction.ts` | `financeTransaction`: the lock, `busy`, `transaction_failed` and `commitUnknown`; the closed `DenyReason` list |
 | `src/inputs.ts` | Every input's bounds (USG-46, USG-47) |
 | `src/accounts.ts` | Accounts and `lockPayer` |
+| `src/freeze.ts` | The versioned freeze changes of an account or the platform, and whether spending is frozen (USG-69) |
+| `src/account-list.ts` | The paged list of accounts with their totals (USG-71) |
 | `src/counting.ts` | What each limit counts at one admission time: its meter, calendar sums and current elapsed window |
 | `src/admission.ts` | Opening and the headroom check (USG-9 to USG-13) |
 | `src/windows.ts` | Records the elapsed windows an admission counts in (USG-64) |

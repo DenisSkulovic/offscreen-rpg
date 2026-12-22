@@ -1,26 +1,19 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { ScriptedAnswer } from '@offscreen/db/testing';
+import {
+  scriptedDatabase,
+  type ExpectedStatement,
+} from '@offscreen/db/testing';
 import {
   beginsOf,
-  queriesOf,
-  queuedDatabase,
-} from '../fixtures/queued-database.js';
+  editionCheck,
+  indexedTexts,
+  liveDocuments,
+  storedChains,
+} from '../fixtures/statements.js';
 import { FileNotFoundError, PermissionError } from '@mastra/core/workspace';
 import { CorruptContentError, digestOf } from '@offscreen/text-versioning';
 import { editionFilesystem } from '../../src/index.js';
-
-/** A scripted database: every query takes the next canned answer; each transaction is recorded. */
-function fakeDb(rows: ScriptedAnswer[] = []) {
-  const { db, statements, reset } = queuedDatabase(rows);
-  return {
-    db,
-    statements,
-    queries: () => queriesOf(statements),
-    begins: () => beginsOf(statements),
-    reset,
-  };
-}
 
 const ref = {
   collectionId: '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c',
@@ -28,7 +21,7 @@ const ref = {
 };
 
 test('DC-47 a throwing authorize refuses every read with no data query', async () => {
-  const fake = fakeDb();
+  const fake = scriptedDatabase();
   const fs = editionFilesystem({
     db: fake.db,
     edition: ref,
@@ -46,25 +39,33 @@ test('DC-47 a throwing authorize refuses every read with no data query', async (
     await assert.rejects(async () => read(), /denied/);
   }
   assert.deepEqual(fake.queries(), []);
-  assert.equal(fake.begins().length, 5);
+  assert.equal(beginsOf(fake).length, 5);
 });
 
-/** Canned answers for one readFile of `text` stored at a document of the edition. */
-const fileRead = (text: string, indexed = text): ScriptedAnswer[] => [
-  [{ edition: 2 }],
-  [
-    {
-      documentId: 'doc-1',
-      textId: 'text-1',
-      utf8Bytes: Buffer.byteLength(text),
-      modifiedAt: '2026-01-01T00:00:00Z',
-    },
-  ],
-  { rows: [{ text_id: 'text-1', digest: digestOf(text), text: indexed }] },
+/** The three reads of one readFile of `text` stored at a document of the edition. */
+const fileRead = (text: string, indexed = text): ExpectedStatement[] => [
+  editionCheck(ref),
+  liveDocuments(
+    ref,
+    [
+      {
+        documentId: 'doc-1',
+        textId: 'text-1',
+        utf8Bytes: Buffer.byteLength(text),
+        modifiedAt: '2026-01-01T00:00:00Z',
+      },
+    ],
+    'a.md',
+  ),
+  indexedTexts(
+    ref.collectionId,
+    ['text-1'],
+    [{ text_id: 'text-1', digest: digestOf(text), text: indexed }],
+  ),
 ];
 
 test('DC-47 DC-60 DC-77 authorize runs first in the one repeatable-read transaction that reads the whole file', async () => {
-  const fake = fakeDb(fileRead('hello'));
+  const fake = scriptedDatabase(fileRead('hello'));
   let authorizations = 0;
   const fs = editionFilesystem({
     db: fake.db,
@@ -77,15 +78,15 @@ test('DC-47 DC-60 DC-77 authorize runs first in the one repeatable-read transact
   });
   assert.equal(await fs.readFile('/a.md'), 'hello');
   assert.equal(authorizations, 1);
-  assert.equal(fake.begins().length, 1);
+  assert.equal(beginsOf(fake).length, 1);
   assert.match(
-    fake.begins()[0]?.text ?? '',
+    beginsOf(fake)[0]?.text ?? '',
     /isolation level repeatable read/i,
   );
 });
 
 test('DC-62 the view reports the document id of the body a read returned', async () => {
-  const fake = fakeDb(fileRead('hello'));
+  const fake = scriptedDatabase(fileRead('hello'));
   const reads: unknown[] = [];
   const fs = editionFilesystem({
     db: fake.db,
@@ -100,7 +101,10 @@ test('DC-62 the view reports the document id of the body a read returned', async
 test('DC-67 DC-76 indexed text that does not match its digest is never returned; with no committed body the file read fails', async () => {
   const fs = editionFilesystem({
     // No stored text answers the fallback decode.
-    db: fakeDb([...fileRead('original', 'tampered'), { rows: [] }]).db,
+    db: scriptedDatabase([
+      ...fileRead('original', 'tampered'),
+      storedChains(ref.collectionId, ['text-1'], []),
+    ]).db,
     edition: ref,
     authorize: () => Promise.resolve(),
   });
@@ -108,7 +112,7 @@ test('DC-67 DC-76 indexed text that does not match its digest is never returned;
 });
 
 test('DC-61 writes refuse with PermissionError and no transaction opens', async () => {
-  const fake = fakeDb();
+  const fake = scriptedDatabase();
   const fs = editionFilesystem({
     db: fake.db,
     edition: ref,
@@ -130,7 +134,7 @@ test('DC-61 writes refuse with PermissionError and no transaction opens', async 
 });
 
 test('DC-61 there is no resolveAbsolutePath or host path surface', async () => {
-  const fake = fakeDb([[{ edition: 2 }]]);
+  const fake = scriptedDatabase([editionCheck(ref)]);
   const fs = editionFilesystem({
     db: fake.db,
     edition: ref,
@@ -145,13 +149,13 @@ test('DC-61 there is no resolveAbsolutePath or host path surface', async () => {
 
 test('DC-60 readdir derives immediate children and directories from document paths', async () => {
   const stamp = '2026-01-01T00:00:00Z';
-  const fake = fakeDb([
-    [{ edition: 2 }],
-    [
+  const fake = scriptedDatabase([
+    editionCheck(ref),
+    liveDocuments(ref, [
       { path: 'a.md', utf8Bytes: 1, modifiedAt: stamp },
       { path: 'notes/b.md', utf8Bytes: 2, modifiedAt: stamp },
       { path: 'notes/deep/c.md', utf8Bytes: 3, modifiedAt: stamp },
-    ],
+    ]),
   ]);
   const fs = editionFilesystem({
     db: fake.db,
@@ -166,7 +170,8 @@ test('DC-60 readdir derives immediate children and directories from document pat
 
 test('DC-61 a path that is not a valid document path is not found, never resolved', async () => {
   for (const bad of ['../etc/passwd', '/a/../b', 'a\\b', 'C:\\x', 'a\0b']) {
-    const fake = fakeDb([[{ edition: 2 }], [{ edition: 2 }]]);
+    // Only the edition check runs: looking a document up by that path would be refused.
+    const fake = scriptedDatabase([editionCheck(ref)]);
     const fs = editionFilesystem({
       db: fake.db,
       edition: ref,
@@ -174,8 +179,6 @@ test('DC-61 a path that is not a valid document path is not found, never resolve
     });
     await assert.rejects(fs.readFile(bad), FileNotFoundError, bad);
     assert.equal(await fs.exists(bad), false, bad);
-    // Only the edition check ran: no document was looked up by that path.
-    assert.equal(fake.queries().length, 2, bad);
   }
 });
 
@@ -187,18 +190,24 @@ test('DC-60 exists and stat answer for a file and for a directory derived from p
     utf8Bytes: 5,
     modifiedAt: stamp,
   };
-  const fs = (rows: ScriptedAnswer[]) =>
+  const fs = (...reads: ExpectedStatement[]) =>
     editionFilesystem({
-      db: fakeDb(rows).db,
+      db: scriptedDatabase([editionCheck(ref), ...reads]).db,
       edition: ref,
       authorize: () => Promise.resolve(),
     });
-  const stat = await fs([[{ edition: 2 }], [file]]).stat('/notes/a.md');
+  const under = (folder: string, rows: Record<string, unknown>[]) => [
+    liveDocuments(ref, rows, `${folder}/`),
+    liveDocuments(ref, [], folder),
+  ];
+  const stat = await fs(liveDocuments(ref, [file], 'notes/a.md')).stat(
+    '/notes/a.md',
+  );
   assert.equal(stat.type, 'file');
   assert.equal(stat.size, 5);
   assert.equal(
-    await fs([[{ edition: 2 }], [], [{ path: 'notes/a.md' }]]).exists('/notes'),
+    await fs(...under('notes', [{ path: 'notes/a.md' }])).exists('/notes'),
     true,
   );
-  assert.equal(await fs([[{ edition: 2 }], [], []]).exists('/missing'), false);
+  assert.equal(await fs(...under('missing', [])).exists('/missing'), false);
 });

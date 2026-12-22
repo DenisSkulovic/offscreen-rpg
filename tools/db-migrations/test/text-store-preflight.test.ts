@@ -19,49 +19,58 @@ interface FakeOptions {
   readonly chains?: readonly Row[];
 }
 
-type Kind = 'control' | 'show' | 'exists' | 'page' | 'chain' | 'check';
+/** The preflight's own queries beside its numbered checks. */
+const STATEMENTS = {
+  show: /^show transaction_read_only$/i,
+  exists: /to_regclass/i,
+  page: /AS is_story/,
+  chain: /^with recursive/,
+};
 
-function kindOf(text: string): Kind {
-  if (/^\s*(begin|commit|rollback)\b/i.test(text)) {
-    return 'control';
-  }
-  if (text.includes('transaction_read_only')) {
-    return 'show';
-  }
-  if (text.includes('to_regclass')) {
-    return 'exists';
-  }
-  if (text.includes('is_story')) {
-    return 'page';
-  }
-  return text.includes('with recursive') ? 'chain' : 'check';
-}
+const kindOf = (text: string) =>
+  Object.entries(STATEMENTS).find(([, pattern]) =>
+    pattern.test(text.trim()),
+  )?.[0] ?? 'check';
 
-/** The real Drizzle database over a scripted pg driver that answers as the preflight's queries expect. */
+/** The database as the preflight's own queries find it. */
 function fake(options: FakeOptions = {}) {
-  let checkIndex = 0;
   let pageIndex = 0;
-  const { db, statements } = scriptedDatabase((statement) => {
-    switch (kindOf(statement.text)) {
-      case 'control':
-        return [];
-      case 'show':
-        return [{ transaction_read_only: options.readOnly ?? 'on' }];
-      case 'exists':
-        return [{ found: options.legacyTables ?? false }];
-      case 'page':
-        return options.pages?.[pageIndex++] ?? [];
-      case 'chain':
-        return options.chains ?? [];
-      case 'check':
-        return [{ n: String(options.counts?.[checkIndex++] ?? 0) }];
-    }
-  });
+  const {
+    readOnly = 'on',
+    legacyTables = false,
+    counts = [],
+    pages = [],
+    chains,
+  } = options;
+  const { db, statements, queries } = scriptedDatabase([
+    {
+      statement: STATEMENTS.show,
+      answer: [{ transaction_read_only: readOnly }],
+    },
+    {
+      statement: STATEMENTS.exists,
+      optional: readOnly !== 'on',
+      answer: [{ found: legacyTables }],
+    },
+    {
+      statement: STATEMENTS.page,
+      optional: options.pages === undefined,
+      answer: () => pages[pageIndex++] ?? [],
+    },
+    ...(chains === undefined
+      ? []
+      : [{ statement: STATEMENTS.chain, values: [SCOPE], answer: chains }]),
+    ...BEFORE_CHECKS.map(([, query], index) => ({
+      statement: query,
+      times: 1,
+      optional: options.counts === undefined,
+      answer: [{ n: String(counts[index] ?? 0) }],
+    })),
+  ]);
   return {
     db,
     begins: () => statements.filter((s) => /^\s*begin\b/i.test(s.text)),
-    queries: () =>
-      statements.map((s) => kindOf(s.text)).filter((k) => k !== 'control'),
+    queries: () => queries().map((s) => kindOf(s.text)),
   };
 }
 

@@ -16,9 +16,11 @@ const grantFile = readFileSync(
   'utf8',
 );
 
-/** A connection whose catalog query answers with these rows. */
+/** A connection whose one catalog query answers with these rows. */
 const answering = (rows: Record<string, unknown>[]): Db =>
-  scriptedDatabase(() => rows).db;
+  scriptedDatabase([
+    { statement: 'WITH me AS (SELECT * FROM pg_roles', times: 1, answer: rows },
+  ]).db;
 
 test('the allowance login may set limits and read figures, and change nothing else', () => {
   const expected = expectedAllowanceRights(grantFile);
@@ -41,11 +43,14 @@ test('the allowance login may set limits and read figures, and change nothing el
   assert.ok(!expected.some((line) => /usage_(attempt|total)/.test(line)));
   assert.ok(expected.includes('database game CONNECT'));
   assert.ok(expected.includes('schema public USAGE'));
-  // No write to operations, attempts, settlements, flags, totals or accounts.
+  // No write to operations, attempts, settlements, flags or totals; accounts and freezes are only added.
   const writes = expected.filter((line) => / (INSERT|UPDATE)$/.test(line));
   assert.ok(
-    writes.every((line) =>
-      /^column public\.(usage_limit|usage_limit_change)\./.test(line),
+    writes.every(
+      (line) =>
+        /^column public\.(usage_limit|usage_limit_change|usage_freeze_change)\./.test(
+          line,
+        ) || /^column public\.usage_account\.\w+ INSERT$/.test(line),
     ),
     writes.join('; '),
   );

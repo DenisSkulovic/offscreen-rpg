@@ -8,11 +8,7 @@ import {
   openOperation,
   type FinanceLock,
 } from '@offscreen/usage/composition';
-import {
-  createAccount,
-  setAccountEnabled,
-  setLimit,
-} from '@offscreen/usage/testing';
+import { createAccount, setLimit } from '@offscreen/usage/testing';
 import type { Fixture } from './postgres.js';
 
 async function run<T>(
@@ -70,9 +66,6 @@ export async function funded(
     throw new Error(`account: ${JSON.stringify(account)}`);
   }
   const { accountId } = account;
-  await run(fx.runtime, (tx, fin) =>
-    setAccountEnabled(tx, fin, { accountId, enabled: true }),
-  );
   await limit(fx, 'lifetime', null, 1_000_000_000n);
   await limit(fx, 'day', null, 1_000_000_000n);
   await limit(fx, 'lifetime', accountId, 1_000_000_000n);
@@ -105,4 +98,17 @@ export async function funded(
     bindExecution(tx, fin, { operationId, execution }),
   );
   return { operationId, execution };
+}
+
+/** Freezes the platform's spending, inside no transaction of the code under test (USG-70). */
+export async function setPlatformFrozen(
+  fx: Fixture,
+  frozen: boolean,
+): Promise<void> {
+  await fx.sql(
+    `insert into usage_freeze_change (change_id, account_id, version, frozen, operator_id, reason)
+     select $1, null, coalesce(max(version), 0) + 1, $2, 'test', 'test'
+       from usage_freeze_change where account_id is null`,
+    [randomUUID(), frozen],
+  );
 }

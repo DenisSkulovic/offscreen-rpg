@@ -51,9 +51,7 @@ async function sentTools({ withSkills = false } = {}): Promise<
   Map<string, z.infer<typeof sentTool>>
 > {
   // Building the definitions reads nothing: any statement would be a defect.
-  const scripted = scriptedDatabase(
-    () => new Error('a tool definition read the database'),
-  );
+  const scripted = scriptedDatabase();
   const bindings = [
     ...(await workspaceBindings({
       db: scripted.db,
@@ -84,7 +82,6 @@ async function sentTools({ withSkills = false } = {}): Promise<
     ),
   ];
   assert.equal(scripted.statements.length, 0);
-  await scripted.close();
   const composed = composeAgent({
     tools: bindings.map((binding) => ({ binding, version: '1' })),
     terminal: { tool: 'submit' },

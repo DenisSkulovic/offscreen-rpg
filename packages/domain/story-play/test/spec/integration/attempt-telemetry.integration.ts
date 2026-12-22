@@ -55,7 +55,10 @@ async function opening(h: Harness) {
   return { owner, storyId, attemptId };
 }
 
-/** The attempt's span and, in start order, its direct children. */
+/**
+ * The attempt's span and its direct children as they finished: they run one after another, and
+ * their start times come from a clock that may step back.
+ */
 function traceOf(attemptId: string) {
   const spans = exporter.getFinishedSpans();
   const [attempt, ...rest] = spans.filter(
@@ -65,14 +68,9 @@ function traceOf(attemptId: string) {
   );
   assert.ok(attempt !== undefined, 'no attempt span');
   assert.equal(rest.length, 0);
-  const children = spans
-    .filter(
-      (span) => span.parentSpanContext?.spanId === attempt.spanContext().spanId,
-    )
-    .sort(
-      (a, b) =>
-        a.startTime[0] - b.startTime[0] || a.startTime[1] - b.startTime[1],
-    );
+  const children = spans.filter(
+    (span) => span.parentSpanContext?.spanId === attempt.spanContext().spanId,
+  );
   return { attempt, children };
 }
 

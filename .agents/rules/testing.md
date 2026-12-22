@@ -25,7 +25,7 @@ Ask what would have to be wrong for the case to fail.
 3. **Both:** two cases. The decision's variants are unit tests; one or two integration cases prove that the command loads the right facts, including each authorization filter, and writes the result.
 4. **A journey across screens and services:** end-to-end. Never use one to prove a rule a unit test can prove.
 
-A case that uses a real dependency to prove logic is **misfiled**. Reshape it into a unit test; moving it to integration is not the fix. Never prove the same behavior at two levels. Reshaping loses no assertion: every statement keeps its proof, and a race, lock or money reconciliation case stays on the real database.
+A case that uses a real dependency to prove logic is **misfiled**. Reshape it into a unit test; moving it to integration is not the fix. Never prove the same variant at two levels. Reshaping loses no assertion: every statement keeps its proof, and a race, lock or money reconciliation case stays on the real database.
 
 ## Separate deciding from fetching
 

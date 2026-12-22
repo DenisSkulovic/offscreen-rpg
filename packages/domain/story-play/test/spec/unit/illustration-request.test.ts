@@ -2,36 +2,41 @@
 // story and a published passage, the live record that is replayed, the quote the participant
 // confirmed, and the start that never turns a committed request into a refusal (SP-208 to SP-213).
 import { getTableConfig } from 'drizzle-orm/pg-core';
+import { storedRows } from '@offscreen/db/testing';
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import type { IllustrationJob } from '../../../src/commands/shared.js';
-import { usageAccount, usageLimit, usageOperation } from '@offscreen/usage/db';
+import { usageAccount, usageLimit } from '@offscreen/usage/db';
 import { storyIllustration } from '../../../src/db/tables/illustrations.js';
 import { requestIllustration } from '../../../src/illustrations/request.js';
 import { configOver, QUOTE } from './illustration-config.js';
 import {
+  ACCOUNT,
   ILLUSTRATION,
+  JOB,
   NOW,
+  OPERATION,
+  PASSAGE,
   STORY,
   USER,
+  erasedScope,
+  memberRow,
+  operationRow,
   rowOf,
   serverOf,
+  settingRow,
+  storyRow,
   writes,
   type Extra,
   type Tables,
 } from './illustration-fixtures.js';
 
-const account = (enabled: boolean) =>
-  rowOf(usageAccount, { id: 'account-1', user_id: USER, enabled });
-
 const base = (): Tables => ({
-  usage_account: [account(true)],
-  story: [{ id: STORY }],
-  story_member: [
-    { id: 'member-1', can_admin: false, can_read: true, can_play: true },
-  ],
-  story_passage: [{ number: 1 }],
-  story_setting: [{ story_id: STORY, mode: 'scripted', inspect: false }],
+  usage_account: [rowOf(usageAccount, { id: ACCOUNT, user_id: USER })],
+  story: [storyRow()],
+  story_member: [memberRow(true)],
+  story_passage: [{ number: PASSAGE }],
+  story_setting: [settingRow()],
   story_illustration: [],
 });
 
@@ -43,13 +48,12 @@ async function requestOver(
     start?: () => Promise<void>;
     notify?: () => Promise<void>;
   } = {},
-  input: unknown = { storyId: STORY, passage: 1, maximum: QUOTE },
+  input: unknown = { storyId: STORY, passage: PASSAGE, maximum: QUOTE },
 ) {
-  const extra: Extra = (s) =>
-    options.erased && s.text.includes('from text_scope')
-      ? [{ erased: true }]
-      : undefined;
-  const { db, statements } = serverOf(change(base()), extra);
+  const { db, statements } = serverOf(
+    change(base()),
+    options.erased ? [erasedScope] : [],
+  );
   const started: string[] = [];
   const { config } = configOver(db, {
     ...(options.deployment && { deployment: options.deployment }),
@@ -74,9 +78,9 @@ const nothingOpened = (statements: Parameters<typeof writes>[0]) => {
 it('SP-208: an input that is not a story, a passage and a maximum is invalid_input and touches nothing', async () => {
   for (const input of [
     {},
-    { storyId: 'x', passage: 1, maximum: QUOTE },
+    { storyId: 'x', passage: PASSAGE, maximum: QUOTE },
     { storyId: STORY, passage: 0, maximum: QUOTE },
-    { storyId: STORY, passage: 1, maximum: QUOTE, extra: true },
+    { storyId: STORY, passage: PASSAGE, maximum: QUOTE, extra: true },
   ]) {
     const { result, statements } = await requestOver(undefined, {}, input);
     assert.deepEqual(result, { refused: 'invalid_input' });
@@ -84,15 +88,13 @@ it('SP-208: an input that is not a story, a passage and a maximum is invalid_inp
   }
 });
 
-it('SP-208, SP-36: a payer Usage does not know or has disabled is writing_unavailable and opens nothing', async () => {
-  for (const accounts of [[], [account(false)]]) {
-    const { result, statements } = await requestOver((t) => ({
-      ...t,
-      usage_account: accounts,
-    }));
-    assert.deepEqual(result, { refused: 'writing_unavailable' });
-    nothingOpened(statements);
-  }
+it('SP-208, SP-36: a payer Usage does not know is writing_unavailable and opens nothing', async () => {
+  const { result, statements } = await requestOver((t) => ({
+    ...t,
+    usage_account: [],
+  }));
+  assert.deepEqual(result, { refused: 'writing_unavailable' });
+  nothingOpened(statements);
 });
 
 it('SP-208, SP-99: a missing story, a member who cannot play, an erased story and an unpublished passage all answer not_found', async () => {
@@ -102,9 +104,7 @@ it('SP-208, SP-99: a missing story, a member who cannot play, an erased story an
     [
       (t) => ({
         ...t,
-        story_member: [
-          { id: 'm', can_admin: false, can_read: true, can_play: false },
-        ],
+        story_member: [memberRow(false)],
       }),
       false,
     ],
@@ -125,8 +125,8 @@ it('SP-210: a passage that already has a live illustration is answered with it, 
       rowOf(storyIllustration, {
         id: ILLUSTRATION,
         story_id: STORY,
-        passage_number: 1,
-        job_id: 'job-1',
+        passage_number: PASSAGE,
+        job_id: JOB,
         state: 'pending',
       }),
     ],
@@ -147,7 +147,7 @@ it('SP-211: a mode without a generator offers no illustration: writing_unavailab
 it('SP-209: a maximum other than the current quote is refused with the quote, and nothing is opened', async () => {
   const { result, statements } = await requestOver(undefined, undefined, {
     storyId: STORY,
-    passage: 1,
+    passage: PASSAGE,
     maximum: '39999',
   });
   assert.deepEqual(result, { refused: 'maximum_changed', maximum: QUOTE });
@@ -160,8 +160,6 @@ it('SP-36, SP-37: a story without a recorded setting is a defect, not a refusal'
     /has no setting/u,
   );
 });
-
-const ACCOUNT = '00000000-0000-4000-8000-000000000008';
 
 const limit = (
   id: string,
@@ -177,31 +175,44 @@ const limit = (
     version: 1,
   });
 
+const DAY = '2026-06-01';
+const DAY_START = '2026-05-31T21:00:00.000000Z';
+
 /** The statements Usage's admission reads by raw SQL, answered as its database would. */
-const usageReads: Extra = (s) => {
-  if (s.text.includes('clock_timestamp')) {
-    return [{ at: NOW.toISOString().replace('Z', '000Z') }];
-  }
-  if (s.text.includes("date_trunc('week'")) {
-    return [
+const usageReads: Extra = [
+  {
+    statement: 'clock_timestamp()',
+    answer: [{ at: NOW.toISOString().replace('Z', '000Z') }],
+  },
+  {
+    statement: "date_trunc('week'",
+    values: ['Europe/Vilnius'],
+    optional: true,
+    answer: [
       {
-        day: '2026-06-01',
-        week_start: '2026-06-01',
-        month_start: '2026-06-01',
-        day_start: '2026-05-31T21:00:00.000000Z',
+        day: DAY,
+        week_start: DAY,
+        month_start: DAY,
+        day_start: DAY_START,
         day_end: '2026-06-01T21:00:00.000000Z',
-        week_begin: '2026-05-31T21:00:00.000000Z',
+        week_begin: DAY_START,
         week_end: '2026-06-07T21:00:00.000000Z',
-        month_begin: '2026-05-31T21:00:00.000000Z',
+        month_begin: DAY_START,
         month_end: '2026-06-30T21:00:00.000000Z',
       },
-    ];
-  }
-  if (s.text.startsWith('select') && s.text.includes('"usage_operation"')) {
-    return [];
-  }
-  return undefined;
-};
+    ],
+  },
+  // No operation was opened for this task before.
+  { statement: 'from "usage_operation" where "usage_operation"."task_key" =' },
+  {
+    statement: 'insert into "usage_operation"',
+    values: ['scripted', ACCOUNT, USER],
+    optional: true,
+    answer: storedRows([operationRow({ id: OPERATION })]),
+  },
+  // The meters are Usage's own; no case here is about them.
+  { statement: 'usage_meter', optional: true },
+];
 
 async function admitted(
   options: {
@@ -212,16 +223,11 @@ async function admitted(
 ) {
   const tables: Tables = {
     ...base(),
-    usage_account: [
-      rowOf(usageAccount, { id: ACCOUNT, user_id: USER, enabled: true }),
-    ],
+    usage_account: [rowOf(usageAccount, { id: ACCOUNT, user_id: USER })],
     usage_limit: options.limits ?? [
       limit('l1', ACCOUNT, 'lifetime'),
       limit('l2', null, 'lifetime'),
       limit('l3', null, 'day'),
-    ],
-    usage_operation: [
-      rowOf(usageOperation, { id: '00000000-0000-4000-8000-0000000000c1' }),
     ],
   };
   const { db, statements } = serverOf(tables, usageReads);
@@ -242,7 +248,7 @@ async function admitted(
     { userId: USER },
     {
       storyId: STORY,
-      passage: 1,
+      passage: PASSAGE,
       maximum: QUOTE,
     },
   );
@@ -313,4 +319,35 @@ it('SP-210, SP-212: the illustration table allows one live record per passage an
     config.checks.map((c) => c.name),
     ['story_illustration_state_check'],
   );
+});
+
+it('SP-36: any other answer of Usage to an illustration is a defect, never a refusal', async () => {
+  const opened: Extra = [
+    {
+      statement: 'from "usage_operation" where "usage_operation"."task_key" =',
+      answer: storedRows([operationRow({ id: OPERATION })]),
+    },
+  ];
+  const reads = usageReads.map((read) => ({ ...read, optional: true }));
+  // An account Usage cannot take for one, and an operation already open for this task.
+  for (const [accountId, extra] of [
+    ['', reads],
+    [ACCOUNT, [...opened, ...reads]],
+  ] as const) {
+    const { db } = serverOf(
+      {
+        ...base(),
+        usage_account: [rowOf(usageAccount, { id: accountId, user_id: USER })],
+      },
+      extra,
+    );
+    await assert.rejects(
+      requestIllustration(
+        configOver(db).config,
+        { userId: USER },
+        { storyId: STORY, passage: PASSAGE, maximum: QUOTE },
+      ),
+      /^Error: (Usage refused|unexpected operation)/,
+    );
+  }
 });

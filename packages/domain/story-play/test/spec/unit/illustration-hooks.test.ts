@@ -9,12 +9,14 @@ import { illustrationHooks } from '../../../src/illustrations/hooks.js';
 import {
   ILLUSTRATION,
   NOW,
+  PASSAGE,
   STORY,
+  USER,
+  erasedScope,
   passageOf,
   rowOf,
   serverOf,
   writes,
-  type Extra,
   type Tables,
 } from './illustration-fixtures.js';
 
@@ -23,8 +25,8 @@ const record = () => ({
     rowOf(storyIllustration, {
       id: ILLUSTRATION,
       story_id: STORY,
-      passage_number: 1,
-      actor_id: 'user-1',
+      passage_number: PASSAGE,
+      actor_id: USER,
     }),
   ],
 });
@@ -46,11 +48,10 @@ async function hooksOver(
     ...tables,
     ...(options.noRecord ? { story_illustration: [] } : record()),
   });
-  const answer: Extra = (s) =>
-    options.erased && s.text.includes('from text_scope')
-      ? [{ erased: true }]
-      : extra(s);
-  const { db, statements } = serverOf(all, answer);
+  const { db, statements } = serverOf(
+    all,
+    options.erased ? [erasedScope, ...extra] : extra,
+  );
   const hooks = illustrationHooks({
     db,
     clock: () => NOW,

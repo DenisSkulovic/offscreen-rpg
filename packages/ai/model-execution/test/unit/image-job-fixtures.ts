@@ -1,8 +1,14 @@
-// Shared fixtures of the illustration unit tests: a scripted database that answers each statement
-// from per-table rows (as the Usage and Story Play tables would hold them), the job's record and
+// Shared fixtures of the image job unit tests: a scripted database that answers each statement
+// from per-table rows (as the Usage and image job tables would hold them), the job's record and
 // its dependencies. Statements are asserted by what they write, never by their exact text.
-import { getTableColumns, type Table } from 'drizzle-orm';
-import { scriptedDatabase, type Statement } from '@offscreen/db/testing';
+import type { Table } from 'drizzle-orm';
+import {
+  scriptedDatabase,
+  storedRow,
+  storedRows,
+  type ExpectedStatement,
+  type Statement,
+} from '@offscreen/db/testing';
 import {
   usageAllocation,
   usageAttempt,
@@ -23,93 +29,202 @@ export const SUBJECT = '00000000-0000-4000-8000-000000000001';
 export const JOB = '00000000-0000-4000-8000-000000000002';
 export const OPERATION = '00000000-0000-4000-8000-000000000003';
 export const ATTEMPT = '00000000-0000-4000-8000-000000000004';
+export const PAYER = '00000000-0000-4000-8000-000000000009';
 export const NOW = new Date('2026-06-01T12:00:00.000Z');
 
 export type Tables = Record<string, readonly Record<string, unknown>[]>;
-export type Extra = (
-  statement: Statement,
-) => readonly Record<string, unknown>[] | undefined;
+/** A statement answered from `rows` only when it carries the values that find them. */
+const on = (
+  statement: ExpectedStatement['statement'],
+  values: readonly unknown[],
+  rows: Tables[string] = [],
+): ExpectedStatement => ({ statement, values, answer: storedRows(rows) });
 
-/** The database column names a statement's select or returning list asks for, in order. */
-function columnsOf(list: string): string[] {
-  return list
-    .split(', ')
-    .map((item) =>
-      item.includes('<= now()')
-        ? 'expired'
-        : ([...item.matchAll(/"([^"]+)"/gu)].at(-1)?.[1] ?? ''),
-    );
-}
-
-function listOf(text: string): string | undefined {
-  const returning = / returning (.+)$/u.exec(text);
-  if (returning?.[1] !== undefined) {
-    return returning[1];
-  }
-  return /^select (?:distinct )?(.+?) from /u.exec(text)?.[1];
-}
-
-function tableOf(text: string): string | undefined {
-  return /^(?:select .*? from|update|insert into|delete from) "([a-z_]+)"/u.exec(
-    text,
-  )?.[1];
-}
-
-/** Rows come back in the order of the statement's column list, as the driver would give them. */
-function answer(tables: Tables, text: string) {
-  const name = tableOf(text);
-  const list = listOf(text);
-  if (name === undefined || list === undefined) {
-    return [];
-  }
-  const columns = columnsOf(list);
-  return (tables[name] ?? []).map((row) =>
-    Object.fromEntries(
-      columns.map((column, i) => [`${String(i)}:${column}`, row[column]]),
+/** Usage's reads and writes for one job: each names its operation, attempt, route or payer. */
+function usageStatements(tables: Tables): ExpectedStatement[] {
+  const attempts = tables.usage_attempt;
+  const route = ['image', 'scripted', 'fal-ai/scripted-image'];
+  return [
+    { statement: 'lock_timeout', answer: [{ previous: '0' }] },
+    { statement: 'pg_advisory_xact_lock' },
+    {
+      statement: 'select coalesce(sum(',
+      values: [OPERATION],
+      answer: [{ total: '0' }],
+    },
+    on(
+      'from "usage_operation" where "usage_operation"."id" = $1',
+      [OPERATION],
+      tables.usage_operation,
     ),
-  );
+    on(
+      /^update "usage_operation" set .* where "usage_operation"."id" = \$/,
+      [OPERATION],
+      tables.usage_operation,
+    ),
+    // No other attempt has the provider's identity.
+    on('from "usage_attempt" where ("usage_attempt"."provider" = $1 and', [
+      'scripted',
+      ATTEMPT,
+    ]),
+    on(
+      'from "usage_attempt" where "usage_attempt"."id" = $1',
+      [ATTEMPT],
+      attempts,
+    ),
+    on(
+      'from "usage_attempt" where "usage_attempt"."operation_id" = $1',
+      [OPERATION],
+      attempts,
+    ),
+    on(
+      'from "usage_attempt" where ("usage_attempt"."operation_id" = $1 and "usage_attempt"."attempt_key" = $2)',
+      [OPERATION, `image-job:${JOB}`],
+      attempts,
+    ),
+    on('insert into "usage_attempt"', [OPERATION], attempts),
+    {
+      // A moved attempt is read in its new state afterwards.
+      statement:
+        /^update "usage_attempt" set .* where "usage_attempt"."id" = \$/,
+      values: [ATTEMPT],
+      answer: (statement) => {
+        if (statement.text.startsWith('update "usage_attempt" set "state"')) {
+          for (const attempt of attempts ?? []) {
+            Object.assign(attempt, { state: statement.values[0] });
+          }
+        }
+        return storedRows(attempts ?? [])(statement);
+      },
+    },
+    {
+      // Closing releases what is only reserved, and nothing else.
+      statement:
+        /^update "usage_attempt" set .* where \("usage_attempt"."operation_id" = \$\d+ and "usage_attempt"."state" = \$/,
+      values: [OPERATION, 'reserved'],
+      answer: (statement) =>
+        storedRows(
+          (attempts ?? []).filter((attempt) => attempt.state === 'reserved'),
+        )(statement),
+    },
+    on(
+      'from "usage_allocation" where "usage_allocation"."operation_id" = $1',
+      [OPERATION],
+      tables.usage_allocation,
+    ),
+    on(
+      'from "usage_allocation" where ("usage_allocation"."operation_id" = $1 and',
+      [OPERATION, ...route],
+      tables.usage_allocation,
+    ),
+    on(
+      /^update "usage_allocation" set .* where \("usage_allocation"."operation_id" = \$/,
+      [OPERATION, ...route],
+      tables.usage_allocation,
+    ),
+    on(
+      'from "usage_flag" where ("usage_flag"."attempt_id" = $1',
+      [ATTEMPT],
+      tables.usage_flag,
+    ),
+    on(
+      'from "usage_flag" inner join "usage_attempt"',
+      [OPERATION],
+      tables.usage_flag,
+    ),
+    on('insert into "usage_flag"', [ATTEMPT]),
+    on(/^update "usage_flag" set .*"usage_flag"."attempt_id" = \$/, [ATTEMPT]),
+    on('from "usage_settlement" inner join "usage_attempt"', [OPERATION]),
+    on('from "usage_settlement" where "usage_settlement"."attempt_id" = $1', [
+      ATTEMPT,
+    ]),
+    on('insert into "usage_settlement"', [ATTEMPT]),
+    on(
+      'from "usage_account" where "usage_account"."id" = $1',
+      [PAYER],
+      tables.usage_account,
+    ),
+    on(
+      'from "usage_freeze_change" where "usage_freeze_change"."account_id" is null order by',
+      [],
+    ),
+    on(
+      'from "usage_freeze_change" where "usage_freeze_change"."account_id" = $1 order by',
+      [PAYER],
+      tables.usage_freeze_change,
+    ),
+  ];
 }
 
-/** A scripted database over the given table rows; `extra` answers statements the tables cannot. */
-export function serverOf(tables: Tables, extra: Extra = () => undefined) {
-  return scriptedDatabase((statement) => {
-    if (statement.text.includes('lock_timeout')) {
-      return [{ previous: '0' }];
-    }
-    const answered = extra(statement);
-    if (answered !== undefined) {
-      return answered;
-    }
-    if (statement.text.includes('coalesce(sum(')) {
-      return [{ total: '0' }];
-    }
-    if (
-      statement.text.includes(
-        '("usage_attempt"."provider" = $1 and "usage_attempt"."effect_id"',
-      )
-    ) {
-      return [];
-    }
-    if (statement.text.startsWith('update "usage_attempt" set "state"')) {
-      // A moved attempt is read in its new state afterwards, as Usage's own reads would.
-      for (const attempt of tables.usage_attempt ?? []) {
-        Object.assign(attempt, { state: statement.values[0] });
-      }
-    }
-    return answer(tables, statement.text);
-  });
+/** The job's own reads and writes: each names the job, and a move also the state it leaves. */
+function jobStatements(tables: Tables): ExpectedStatement[] {
+  const jobs = tables.model_image_job;
+  const disposal = 'where "model_image_job_disposal"."id" = $';
+  return [
+    on('from "model_image_job" where "model_image_job"."id" = $1', [JOB], jobs),
+    on('insert into "model_image_job"', [OPERATION]),
+    // The one move that sends: only a job nobody sent before.
+    on(
+      /^update "model_image_job" set "submission" = \$1, "updated_at"/,
+      [JOB, 'pending', 'unsent'],
+      jobs,
+    ),
+    on(
+      /^update "model_image_job" set (?:"state"|"submission" = \$1, "request_id").*"model_image_job"."state" = \$/,
+      [JOB, 'pending'],
+      jobs,
+    ),
+    on(/^update "model_image_job" set "request_id" .*"request_id" is null/, [
+      JOB,
+    ]),
+    on('insert into "model_image_job_disposal"', ['scripted']),
+    on(
+      `update "model_image_job_disposal" set "attempted_at" = clock_timestamp() ${disposal}1`,
+      [JOB],
+      tables.model_image_job_disposal,
+    ),
+    on(
+      `update "model_image_job_disposal" set "attempted_at" = $1 ${disposal}2`,
+      [JOB],
+    ),
+    on(
+      'delete from "model_image_job_disposal" where ("model_image_job_disposal"."id" = $1 and',
+      [JOB],
+    ),
+  ];
+}
+
+/**
+ * A scripted database over the given table rows; a table not given is empty. `extra` answers
+ * first. What a job reaches differs by case, so these statements are optional; one that lost the
+ * identity that finds its rows, or is not here, is refused.
+ */
+export function serverOf(
+  tables: Tables,
+  extra: readonly ExpectedStatement[] = [],
+) {
+  const shared = [...usageStatements(tables), ...jobStatements(tables)];
+  return scriptedDatabase([
+    ...extra,
+    ...shared.map((statement) => ({ ...statement, optional: true })),
+  ]);
 }
 
 type Values = Record<string, unknown>;
 
+/** Usage's own computed column of an operation: whether its deadline passed. */
+const EXPIRED = '"deadline" <= now()';
+
+/** A statement that reads the rows of a table by something else than their identity. */
+export const listing = (
+  statement: string,
+  values: readonly unknown[],
+  rows: readonly Values[],
+): ExpectedStatement => ({ statement, values, answer: storedRows(rows) });
+
 /** A full table row keyed by database column name; columns not given are null. */
-export function rowOf(table: Table, values: Values): Values {
-  const row: Values = { expired: values.expired ?? false };
-  for (const column of Object.values(getTableColumns(table))) {
-    row[column.name] = values[column.name] ?? null;
-  }
-  return row;
-}
+export const rowOf = (table: Table, values: Values): Values =>
+  storedRow(table, values);
 
 /** One job's Usage state: an operation with one attempt in `state`, under one allocation. */
 export function usageTables(
@@ -119,18 +234,20 @@ export function usageTables(
   const model = generator?.model ?? 'fal-ai/scripted-image';
   return {
     usage_operation: [
-      rowOf(usageOperation, {
-        expired: false,
-        id: OPERATION,
-        execution: `image-job/${JOB}`,
-        mode: 'scripted',
-        cap_microusd: '40000',
-        max_attempts: 1,
-        attempt_count: 1,
-        deadline: '2030-01-01T00:00:00Z',
-        opened_at: '2026-01-01T00:00:00Z',
-        opened_day: '2026-01-01',
-      }),
+      {
+        [EXPIRED]: false,
+        ...rowOf(usageOperation, {
+          id: OPERATION,
+          execution: `image-job/${JOB}`,
+          mode: 'scripted',
+          cap_microusd: '40000',
+          max_attempts: 1,
+          attempt_count: 1,
+          deadline: '2030-01-01T00:00:00Z',
+          opened_at: '2026-01-01T00:00:00Z',
+          opened_day: '2026-01-01',
+        }),
+      },
     ],
     usage_attempt: [
       rowOf(usageAttempt, {

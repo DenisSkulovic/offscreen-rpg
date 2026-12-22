@@ -786,6 +786,7 @@ describe('test mode grants nothing live', () => {
   test('BIL-34 a membership changes no Usage or Entitlements row', async () => {
     const tables = [
       'usage_account',
+      'usage_freeze_change',
       'usage_limit',
       'usage_operation',
       'entitlement_feature',

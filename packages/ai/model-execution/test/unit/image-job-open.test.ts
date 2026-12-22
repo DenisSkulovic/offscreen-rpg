@@ -18,6 +18,7 @@ import {
   SUBJECT,
   depsOf,
   generatorWith,
+  listing,
   rowOf,
   serverOf,
   signal,
@@ -61,9 +62,13 @@ it('MEX-28, MEX-29: the allocation of a job is the generator, its price for one 
 });
 
 it('MEX-50: the jobs not yet ended are listed oldest first, up to the limit', async () => {
-  const { db, statements } = serverOf({
-    model_image_job: [rowOf(modelImageJob, { id: JOB, subject: SUBJECT })],
-  });
+  const { db, statements } = serverOf({}, [
+    listing(
+      'from "model_image_job"',
+      ['tests', 'pending', 7],
+      [rowOf(modelImageJob, { id: JOB, subject: SUBJECT })],
+    ),
+  ]);
   assert.deepEqual(await pendingImageJobs(db, 'tests', 7), [
     { jobId: JOB, subject: SUBJECT },
   ]);

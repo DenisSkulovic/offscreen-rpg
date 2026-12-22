@@ -98,6 +98,7 @@ export const FAILURE_REASONS = [
   'invalid_proposal',
   'model_failure',
   'cancelled',
+  'paused',
 ] as const;
 export type FailureReason = (typeof FAILURE_REASONS)[number];
 

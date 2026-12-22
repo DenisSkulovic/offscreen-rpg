@@ -3,7 +3,7 @@
 // (SP-116). The database is scripted; the order across passes is proved in recovery-order.integration.
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { scriptedDatabase, type Statement } from '@offscreen/db/testing';
+import { scriptedDatabase } from '@offscreen/db/testing';
 import { recoverAttempts } from '../../../src/attempt/index.js';
 import { composeStoryPlayConfig } from '../../../src/compose.js';
 import { writerRoutesSchema } from '../../../src/schemas/writer-routes.js';
@@ -55,13 +55,21 @@ function pass(
   signal?: AbortSignal,
 ) {
   const events: string[] = [];
-  const { db, statements } = scriptedDatabase((statement: Statement) => {
-    if (statement.text.startsWith('update')) {
-      events.push(`mark ${String(statement.values.at(-1))}`);
-      return { rows: [], rowCount: 1 };
-    }
-    return [attempt(A), attempt(B)];
-  });
+  const { db, statements } = scriptedDatabase([
+    {
+      statement: 'update "story_attempt" set "recovery_examined_at" = now()',
+      optional: true,
+      answer: ({ values }) => {
+        events.push(`mark ${String(values.at(-1))}`);
+        return { rows: [], rowCount: 1 };
+      },
+    },
+    {
+      statement: 'from "story_attempt" where "story_attempt"."state" in',
+      values: ['admitted', 'running', 'sealed', 'held'],
+      answer: [attempt(A), attempt(B)],
+    },
+  ]);
   const config = composeStoryPlayConfig({
     db,
     routes,

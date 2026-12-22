@@ -13,7 +13,11 @@ const ALLOWANCE_ROLE = 'game_admin_allowance';
 const DATABASE = 'game';
 
 /* Limits are changed only by the allowance login; the runtime login must not write them. */
-const LIMIT_TABLES = ['public.usage_limit', 'public.usage_limit_change'];
+const LIMIT_TABLES = [
+  'public.usage_limit',
+  'public.usage_limit_change',
+  'public.usage_freeze_change',
+];
 /* Usage's other ledger tables: the runtime login writes them but never deletes, empties or triggers. */
 const LEDGER_TABLES = [
   'public.usage_allocation',

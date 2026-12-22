@@ -700,6 +700,60 @@ test('7 the last admin cannot be removed or demoted', async () => {
   );
 });
 
+test('7 changing or removing one member leaves every other member of this and other stories as they were', async () => {
+  const pin = await newProfile('alice');
+  const s = await made(alice, input(pin));
+  const other = await made(alice, input(pin));
+  for (const { storyId } of [s, other]) {
+    await addMember(storyId, 'bob', [false, true, true]);
+    await addMember(storyId, 'carol', [false, true, true]);
+  }
+  const members = async () =>
+    (
+      await admin.query<{ member: string }>(
+        `select concat_ws(' ', case story_id when $1 then 'this' else 'other' end, user_id,
+           can_admin, can_read, can_play) as member
+         from story_member where story_id in ($1, $2) order by 1`,
+        [s.storyId, other.storyId],
+      )
+    ).rows.map((row) => row.member);
+  const untouched = [
+    'other alice t t t',
+    'other bob f t t',
+    'other carol f t t',
+    'this alice t t t',
+  ];
+  assert.deepEqual(
+    await setCapabilities(db, alice, {
+      storyId: s.storyId,
+      userId: 'bob',
+      canAdmin: false,
+      canRead: true,
+      canPlay: false,
+    }),
+    { kind: 'updated' },
+  );
+  assert.deepEqual(await members(), [
+    ...untouched,
+    'this bob f t f',
+    'this carol f t t',
+  ]);
+  assert.deepEqual(
+    await removeMember(db, alice, { storyId: s.storyId, userId: 'bob' }),
+    { kind: 'removed' },
+  );
+  assert.deepEqual(await members(), [...untouched, 'this carol f t t']);
+});
+
+test('7 a member who is no administrator does not make the last administrator removable', async () => {
+  const s = await made(alice, input(await newProfile('alice')));
+  await addMember(s.storyId, 'bob', [false, true, true]);
+  assert.deepEqual(
+    await removeMember(db, alice, { storyId: s.storyId, userId: 'alice' }),
+    { kind: 'last-admin' },
+  );
+});
+
 test('8 readCaptureForAdmission returns skill ids and collection@edition after several saves', async () => {
   const files: Record<string, string> = {
     'craft/SKILL.md':

@@ -105,7 +105,7 @@ test('USG-36 readAccountUsage reports each limit of the account and the platform
   const usage = await readAccountUsage(t.db, { userId, mode: 'scripted' });
   assert.equal(usage.status, 'account');
   assert.equal(usage.accountId, accountId);
-  assert.equal(usage.enabled, true);
+  assert.equal(usage.freeze, null);
   const { rows: bySource } = await t.admin.query<{
     source: string;
     settled: string;
@@ -150,10 +150,10 @@ test('USG-36 readAccountUsage reports each limit of the account and the platform
 test('USG-37 the schema keeps one account per user and one attempt per key in an operation', async () => {
   const { userId, accountId } = await fundedAccount(t);
   await assert.rejects(
-    t.admin.query(
-      'insert into usage_account (id, user_id, enabled) values ($1, $2, true)',
-      [randomUUID(), userId],
-    ),
+    t.admin.query('insert into usage_account (id, user_id) values ($1, $2)', [
+      randomUUID(),
+      userId,
+    ]),
     /usage_account_user_unique/,
   );
   const operationId = await openBound(t.db, accountId);

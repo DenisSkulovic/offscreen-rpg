@@ -8,6 +8,10 @@ import { stubbedCheckout } from './fixtures/local-checkout.mjs';
 
 const { ARGV, ENV, PROJECT, PROFILE, RIGHTS, files } = stubbedCheckout();
 
+// How the two login checks of the admin package begin.
+const ALLOWANCE_CHECK = 'user_schemas AS (';
+const RUNTIME_CHECK = 'audit AS (';
+
 /** Opens with a stand-in pool that answers the login check. */
 async function open({
   argv = ARGV,
@@ -21,7 +25,12 @@ async function open({
   const openDatabase = (config) => {
     pool.configs.push(config);
     return {
-      db: scriptedDatabase(() => rights.map((line) => ({ line }))).db,
+      db: scriptedDatabase([
+        {
+          statement: ALLOWANCE_CHECK,
+          answer: rights.map((line) => ({ line })),
+        },
+      ]).db,
       close: async () => void (pool.closed = true),
     };
   };
@@ -31,9 +40,13 @@ async function open({
       argv,
       {
         env,
-        runtimeDb: scriptedDatabase(() =>
-          runtimeProblems.map((problem) => ({ problem })),
-        ).db,
+        runtimeDb: scriptedDatabase([
+          {
+            statement: RUNTIME_CHECK,
+            optional: runtimeProblems.length === 0,
+            answer: runtimeProblems.map((problem) => ({ problem })),
+          },
+        ]).db,
         cookiePrefix,
         logger: { error: log, warn: log },
       },
@@ -116,6 +129,11 @@ test('API-67 an ordinary login that is not as expected stops startup before the 
   });
   assert.match(pool.error.message, /API database login is not as expected/);
   assert.deepEqual(pool.configs, []);
+});
+
+test('DEV-20 a login with other rights is refused naming the command that applies them', async () => {
+  const pool = await open({ rights: RIGHTS.slice(1) });
+  assert.match(pool.error.message, /pnpm dev:admin setup <email>/);
 });
 
 test('API-67 a login that can do less or more than the grant file is refused and closed', async () => {

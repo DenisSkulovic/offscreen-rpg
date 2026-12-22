@@ -21,7 +21,7 @@ export const DENY_REASONS = [
   'busy',
   'transaction_failed',
   'payer_missing',
-  'payer_disabled',
+  'frozen',
   'account_missing',
   'version_mismatch',
   'limit_bound',

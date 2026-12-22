@@ -175,11 +175,22 @@ describe('publication', () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);
     const storyteller = h.storyteller([
-      tools(call('write_file', { path: 'passage.md', content: 'Corrected.' })),
+      tools(
+        call('write_file', { path: 'passage.md', content: 'Corrected.' }),
+        call('write_file', { path: 'empty.md', content: '' }),
+        call('write_file', { path: 'nul.md', content: 'A\u0000note.' }),
+      ),
       submission({ title: 'WRONG-ONE', options: [{ label: 'Only' }] }),
       submission({
         title: 'WRONG-TWO',
+        options: [{ label: 'Only' }],
+        passage: { file: 'empty.md' },
         publish: [{ file: 'missing.md', path: 'world/missing.md' }],
+        remove: ['world/gone.md'],
+      }),
+      submission({
+        title: 'WRONG-THREE',
+        publish: [{ file: 'nul.md', path: 'world/nul.md' }],
       }),
       submission({ title: 'Right' }),
     ]);
@@ -189,8 +200,18 @@ describe('publication', () => {
     });
     assert.equal(
       storyteller.requests.length,
-      4,
+      5,
       'the Storyteller saw each refusal and sent a new proposal',
+    );
+    // One refusal names what each source shows: its form, the workspace, its texts and the Library.
+    const told = refusalOf(storyteller, 3);
+    assert.match(told, /options: /);
+    assert.match(told, /passage: the passage is empty/);
+    assert.match(told, /missing\.md: the workspace has no such file/);
+    assert.match(told, /remove\.0: there is no document at world\/gone\.md/);
+    assert.match(
+      refusalOf(storyteller, 4),
+      /publish\.0\.file: holds a NUL character; write the file again/,
     );
     const passage = admitted(await h.play.readPassage(owner, storyId, 1));
     assert.equal(passage.title, 'Right');
@@ -554,6 +575,10 @@ function textOf(storyteller: ScriptedStoryteller, index: number): string {
   return [request.system, ...request.messages.map((m) => m.content)].join('\n');
 }
 
+/** What the last call before a request was told, without the refusals before it. */
+const refusalOf = (storyteller: ScriptedStoryteller, index: number) =>
+  storyteller.requests[index]?.messages.at(-1)?.content ?? '';
+
 const SECRET = 'SPOILER-MARKER the keeper drowned the bell.';
 
 /** A published story whose Library holds `world/a.md` and `world/secret.md`, both at hand. */
@@ -628,165 +653,6 @@ describe("the Storyteller's own Library", () => {
     assert.match(result(1), /world\/secret\.md/);
     assert.match(result(2), /world\/secret\.md/);
     assert.ok(result(3).includes(SECRET));
-  });
-});
-
-/** A proposal that could not publish, and what its refusal must name. */
-const UNPUBLISHABLE: readonly [string, Partial<Proposal>, RegExp][] = [
-  [
-    'a leading slash',
-    published('/characters/x.md'),
-    /publish\.0\.path .*?: must not start or end with/,
-  ],
-  [
-    'a colon',
-    published('a:b.md'),
-    /publish\.0\.path .*?: must not contain a control character/,
-  ],
-  [
-    'a dot segment',
-    published('a/../b.md'),
-    /publish\.0\.path .*?: must not contain a \\?"\./,
-  ],
-  [
-    'a path over 320 characters',
-    published(`${'a'.repeat(150)}/${'b'.repeat(170)}`),
-    /publish\.0\.path .*?: is too long/,
-  ],
-  [
-    'a title over 200 characters',
-    published(`${'t'.repeat(198)}.md`),
-    /publish\.0\.path: [^"]*title/,
-  ],
-  [
-    'an invalid removed path',
-    { remove: ['/x.md'] },
-    /remove\.0 .*?: must not start or end with/,
-  ],
-  [
-    'an invalid at-hand path',
-    { atHand: ['a\\b'] },
-    /atHand\.0 .*?: must not contain a control character/,
-  ],
-  [
-    'one path published twice',
-    {
-      publish: [
-        { file: 'n.md', path: 'world/new.md', spoiler: false },
-        { file: 'n.md', path: 'world/new.md', spoiler: false },
-      ],
-    },
-    /publish\.1\.path: [^"]*twice/,
-  ],
-  [
-    'one document removed twice',
-    { remove: ['world/a.md', 'world/a.md'] },
-    /remove\.1: [^"]*twice/,
-  ],
-  [
-    'a path published and removed',
-    { ...published('world/a.md'), remove: ['world/a.md'] },
-    /remove\.0: [^"]*also published/,
-  ],
-  [
-    'an unknown removal',
-    { remove: ['none.md'] },
-    /remove\.0: [^"]*no document/,
-  ],
-  [
-    'an unknown document at hand',
-    { atHand: ['none.md'] },
-    /atHand\.0: [^"]*no document/,
-  ],
-  [
-    'a removed document at hand',
-    { remove: ['world/a.md'], atHand: ['world/a.md'] },
-    /atHand\.0: [^"]*no document/,
-  ],
-  [
-    'a path inside a document',
-    published('world/a.md/child.md'),
-    /world\/a\.md[^"]*folder/,
-  ],
-  [
-    'an empty passage file',
-    { passage: { file: 'empty.md' } },
-    /passage: [^"]*empty/,
-  ],
-  [
-    'a published file with a NUL',
-    { publish: [{ file: 'nul.md', path: 'world/n.md', spoiler: false }] },
-    /publish\.0\.file: [^"]*NUL[^"]*write the file again/,
-  ],
-  ['a NUL in the title', { title: 'Night\u0000' }, /title: [^"]*NUL/],
-  [
-    'a NUL in the passage text',
-    { passage: { text: 'The tide\u0000 turns.' } },
-    /passage\.text: [^"]*NUL/,
-  ],
-];
-
-function published(path: string): Partial<Proposal> {
-  return { publish: [{ file: 'n.md', path, spoiler: false }] };
-}
-
-describe('a proposal that could not publish', () => {
-  let h: Harness;
-  before(async () => {
-    h = await provision({ deployment: 'development' });
-  });
-  after(async () => {
-    await h.cleanup();
-  });
-
-  /** A continuation that submits `bad`, then a sound proposal; returns what it was told. */
-  async function correcting(bad: Partial<Proposal>) {
-    const owner = await h.participant();
-    const storyId = await storyWithLibrary(h, owner);
-    const storyteller = h.storyteller([
-      tools(
-        call('write_file', { path: 'passage.md', content: 'The tide turns.' }),
-        call('write_file', { path: 'n.md', content: 'A note.' }),
-        call('write_file', { path: 'empty.md', content: '' }),
-        call('write_file', { path: 'nul.md', content: 'A\u0000note.' }),
-      ),
-      submission(bad),
-      submission({}),
-    ]);
-    const end = await h.runAttempt(
-      await choose(h, owner, storyId, 1),
-      storyteller,
-    );
-    return { end, storyteller, owner, storyId };
-  }
-
-  for (const [name, bad, told] of UNPUBLISHABLE) {
-    it(`SP-62 ${name} is refused, named and correctable`, async () => {
-      const { end, storyteller } = await correcting(bad);
-      assert.equal(storyteller.requests.length, 3, 'the refusal was answered');
-      assert.match(textOf(storyteller, 2), told);
-      assert.deepEqual(end, { state: 'published', passage: 2 });
-    });
-  }
-
-  it('SP-62 the passage file is not published as a document, and the refusal is correctable', async () => {
-    const { end, storyteller } = await correcting({
-      passage: { file: 'passage.md' },
-      publish: [{ file: 'passage.md', path: 'world/p.md', spoiler: false }],
-    });
-    assert.match(textOf(storyteller, 2), /passage is kept by itself/);
-    assert.deepEqual(end, { state: 'published', passage: 2 });
-  });
-
-  it('SP-61 a workspace file named with a leading slash is that file, and publishes', async () => {
-    const { end, owner, storyId } = await correcting({
-      passage: { file: '/passage.md' },
-      publish: [{ file: './n.md', path: 'world/n.md', spoiler: false }],
-    });
-    assert.deepEqual(end, { state: 'published', passage: 2 });
-    assert.ok(
-      (await libraryPaths(h, owner, storyId, 2)).includes('world/n.md'),
-    );
   });
 });
 
@@ -968,34 +834,15 @@ describe('the turn rules and what a step can read', () => {
     assert.equal((await libraryPaths(h, owner, storyId, 1)).length, 1);
   });
 
-  it('SP-62 every problem is named in one refusal, in words', async () => {
-    const { storyteller } = await run([
-      submission({
-        passage: { text: 'Fog.' },
-        options: [{ label: 'Wait.' }],
-        publish: [{ file: 'none.md', path: '/x.md', spoiler: false }],
-        remove: ['gone.md'],
-      }),
-      ...submitting({}),
-    ]);
-    const refusal = textOf(storyteller, 1);
-    assert.match(refusal, /options: /);
-    assert.match(refusal, /none\.md: the workspace has no such file/);
-    assert.match(refusal, /publish\.0\.path .*?: must not start or end with/);
-    assert.match(refusal, /remove\.0: there is no document at gone\.md/);
-  });
-
-  it('SP-231 SP-232 a passage too large for the next step is refused, and a long one is read in pages', async () => {
+  it('SP-232 a long passage and a long document are read in pages', async () => {
     const long = 'p'.repeat(25_000);
     const first = await run([
-      submission({ passage: { text: 'x'.repeat(98_304) } }),
       tools(write('a.md', 25_000)),
       submission({
         passage: { text: long },
         publish: [{ file: 'a.md', path: 'a.md', spoiler: false }],
       }),
     ]);
-    assert.match(textOf(first.storyteller, 1), /passage: [^"]*98304/);
     assert.deepEqual(first.end, { state: 'published', passage: 1 });
     const next = await run(
       [
@@ -1141,17 +988,6 @@ describe('documents already in the Library are not published again', () => {
       ]),
     );
     assert.deepEqual(end, { state: 'failed', reason: 'work_limit' });
-  });
-
-  it('SP-62 a missing file for a Library document says the document is already there', async () => {
-    const { storyteller } = await second([
-      copy('world/a.md', 'world/a.md'),
-      submission({ passage: { text: 'Fog.' } }),
-    ]);
-    assert.match(
-      textOf(storyteller, 1),
-      /world\/a\.md: the workspace has no such file; the Library already holds world\/a\.md/,
-    );
   });
 
   it('SP-62 a document may be moved', async () => {

@@ -1,10 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, afterEach, before, test } from 'node:test';
-import {
-  acknowledgeFlag,
-  setAccountEnabled,
-} from '../../src/account-administration.js';
+import { acknowledgeFlag } from '../../src/account-administration.js';
 import {
   attemptClearance,
   authorizeAttempt,
@@ -18,6 +15,7 @@ import {
   type Outcome,
 } from '../../src/composition/index.js';
 import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
+import { freeze } from '../fixtures/freeze.js';
 import { assertReconciled } from '../fixtures/reconcile.js';
 import { must } from '../fixtures/must.js';
 import {
@@ -153,9 +151,7 @@ test('USG-56 it does not require a closed operation or current spending eligibil
   });
   const key = await attemptKeyOf(operationId, attemptId);
   assert.equal((await clearanceOf(operationId, key)).status, 'clear');
-  await run(t.db, (tx, fin) =>
-    setAccountEnabled(tx, fin, { accountId, enabled: false }),
-  );
+  await freeze(t, accountId);
   assert.equal((await clearanceOf(operationId, key)).status, 'clear');
   await t.admin.query(
     "update usage_operation set deadline = now() - interval '1 second' where id = $1",
