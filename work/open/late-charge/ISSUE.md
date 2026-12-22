@@ -39,7 +39,7 @@ Owner decision, 2026-12-22: the price is never awaited after a call. The shape i
 - A call left authorized when its execution ended is settled at its reservation by the resolution recovery already runs once the engine says the execution ended, and by erasure for the attempts it closes. There is no timed sweep.
 - Two different ids in one reply: the reservation, estimated, with a warning. The reply itself is used.
 - A valid reply is accepted and continues the turn whatever its basis. A reply that is not valid fails the step, and its cost is still settled.
-- The reported and the rated cost both go on the call's span, with a warning when they differ.
+- The call's span carries the cost alone. Its basis, measurements and price list are in Usage.
 
 ### The price list
 
@@ -142,6 +142,8 @@ Written into the units only after the boundary review.
 
 Landing step 1: stop the old Worker before applying migration 0038; it settles without a cost basis, which the new check refuses.
 
+Landing step 2: stop every process that settles a call (Worker, API, operator commands) before applying migration 0043; code from before it writes a settlement record without its basis, which the new check refuses, so every charge would be rejected.
+
 The erasure defect is independent and can land first. Later, its own issue: a daily comparison of our totals with `GET /api/v1/activity` (last 30 completed UTC days, by model and endpoint; needs a management key we do not have) that reports drift to an operator and never blocks a story.
 
 ## Verification plan
@@ -173,4 +175,6 @@ Usage, Models, model-execution, Story Play, API, web, worker, the migration hist
 
 Step 1 is on `main`. A model call settles at once on every path (send, replay, recovery, erasure), from the supplier's stated cost or an estimate; no step reads the provider's record; a complete reply is accepted whatever it states of its cost; the span states the cost evidence; the scripted writer can omit a cost.
 
-The issue stays open. Remaining, in the later steps: corrections of estimates (step 2); the holds that are left, namely image jobs, a call Usage flags, an unresolved tool effect (step 3); the `held` story state, its participant texts and its API and web shapes (step 4). The earlier "read longer" commits stay on `change/LATECHARGE-01-late-price` and are not landed.
+Step 2 is built except for the operator's figure of what may still change: Usage keeps and applies corrections, and Story Play's recovery pass reads each due record once and corrects, postpones or ends it. The command that settled a held generation by hand is gone.
+
+Remaining for the later steps: that figure (step 2); the holds that are left, namely image jobs, a call Usage flags, an unresolved tool effect (step 3); the `held` story state, its participant texts and its API and web shapes (step 4). The earlier "read longer" commits stay on `change/LATECHARGE-01-late-price` and are not landed.
