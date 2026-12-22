@@ -26,7 +26,7 @@ export function granted<T>(result: Result<T>): T {
   return result;
 }
 
-/** Runs one case on its own durable harness (the database roles are cluster-wide, so one at a time). */
+/** Runs one case on its own durable harness. */
 export async function withCase(
   script: Partial<ScriptedImageScript>,
   body: (c: Awaited<ReturnType<typeof requested>>) => Promise<void>,

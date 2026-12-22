@@ -3,10 +3,13 @@
 // real instance. Each caller gets its own database, copied from a template that holds the real
 // migration history, so test files run side by side. The exact `game_migrate` / `game_runtime`
 // roles (migration 0001 asserts those names) and the template are shared by the callers on one
-// instance: the first creates them, the last drops them. Roles this fixture did not mark are refused.
+// instance: the first creates them, the last drops them, with what a killed run left behind. Roles
+// this fixture did not mark are refused and never dropped. Every caller's URL names one database,
+// since the lock that orders them is held there.
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
-import { resolve } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { Client } from 'pg';
 import {
   createDatabase,
@@ -89,17 +92,23 @@ async function exclusively<T>(
   }
 }
 
-async function ensureRoles(admin: Client): Promise<void> {
+/** The marks of the two roles that exist; undefined marks a role this fixture did not create. */
+async function roleMarks(admin: Client): Promise<(string | undefined)[]> {
   const { rows } = await admin.query<{ mark: string | null }>(
     `SELECT shobj_description(oid, 'pg_authid') AS mark
        FROM pg_roles WHERE rolname = ANY($1)`,
     [[MIGRATOR, RUNTIME]],
   );
-  if (rows.length === 2 && rows.every(({ mark }) => mark === MARK)) {
+  return rows.map(({ mark }) => mark ?? undefined);
+}
+
+async function ensureRoles(admin: Client): Promise<void> {
+  const marks = await roleMarks(admin);
+  if (marks.length === 2 && marks.every((mark) => mark === MARK)) {
     return;
   }
   assert.equal(
-    rows.length,
+    marks.length,
     0,
     'refusing preexisting game_migrate/game_runtime',
   );
@@ -138,10 +147,17 @@ async function prepareSchema(instance: Instance, db: string): Promise<void> {
   }
 }
 
-const templateOf = (history: string): string =>
-  `sptemplate_${createHash('sha256').update(history).digest('hex').slice(0, 8)}`;
+/** Named by the content of the history, so an edited migration never meets an old template. */
+function templateOf(history: string): string {
+  const hash = createHash('sha256');
+  const files = readdirSync(history, { recursive: true, encoding: 'utf8' });
+  for (const file of files.filter((f) => /\.(sql|json)$/.test(f)).sort()) {
+    hash.update(file).update(readFileSync(join(history, file)));
+  }
+  return `sptemplate_${hash.digest('hex').slice(0, 8)}`;
+}
 
-/** The migrated database every caller copies; a half-made one is never left behind. */
+/** The migrated database every caller copies. Its mark is written last: without it, it is remade. */
 async function ensureTemplate(
   instance: Instance,
   history: string,
@@ -149,47 +165,48 @@ async function ensureTemplate(
   const { admin, url } = instance;
   const template = templateOf(history);
   const { rowCount } = await admin.query(
-    'SELECT 1 FROM pg_database WHERE datname = $1',
-    [template],
+    `SELECT 1 FROM pg_database
+      WHERE datname = $1 AND shobj_description(oid, 'pg_database') = $2`,
+    [template, MARK],
   );
   if (rowCount === 1) {
     return template;
   }
+  await admin.query(`DROP DATABASE IF EXISTS ${template} WITH (FORCE)`);
   await admin.query(`CREATE DATABASE ${template}`);
-  try {
-    await grantDatabase(admin, template);
-    await prepareSchema(instance, template);
-    const target: MigrationTarget = {
-      connectionString: urlFor(url, MIGRATOR, PASSWORD, template),
-      expectedDatabase: template,
-      expectedRole: MIGRATOR,
-    };
-    await applyMigrations(target, history);
-  } catch (error) {
-    await admin.query(`DROP DATABASE ${template} WITH (FORCE)`);
-    throw error;
-  }
+  await grantDatabase(admin, template);
+  await prepareSchema(instance, template);
+  const target: MigrationTarget = {
+    connectionString: urlFor(url, MIGRATOR, PASSWORD, template),
+    expectedDatabase: template,
+    expectedRole: MIGRATOR,
+  };
+  await applyMigrations(target, history);
+  await admin.query(`COMMENT ON DATABASE ${template} IS '${MARK}'`);
   return template;
 }
 
-/** Drops this caller's database, and with the last one also the templates and the roles. */
-async function release(admin: Client, db: string | undefined): Promise<void> {
-  await exclusively(admin, async () => {
-    if (db !== undefined) {
-      await admin.query(`DROP DATABASE IF EXISTS ${db} WITH (FORCE)`);
+/**
+ * Drops this caller's database and any whose caller is gone: a caller's own connection carries its
+ * database's name. With the last caller the templates and the marked roles go too.
+ */
+async function release(admin: Client): Promise<void> {
+  await admin.query(`SET application_name = 'story-play tests'`);
+  const { rows } = await admin.query<{ datname: string; live: boolean }>(
+    `SELECT d.datname, EXISTS (SELECT 1 FROM pg_stat_activity a
+                                WHERE a.application_name = d.datname) AS live
+       FROM pg_database d WHERE d.datname ~ '^(sp|sptemplate)_[0-9a-f]{8}$'`,
+  );
+  const last = !rows.some(({ live }) => live);
+  for (const { datname, live } of rows) {
+    if (!live && (last || datname.startsWith(PREFIX))) {
+      await admin.query(`DROP DATABASE ${datname} WITH (FORCE)`);
     }
-    const { rows } = await admin.query<{ datname: string }>(
-      `SELECT datname FROM pg_database WHERE datname ~ '^(sp|sptemplate)_[0-9a-f]{8}$'`,
-    );
-    const names = rows.map(({ datname }) => datname);
-    if (names.some((name) => name.startsWith(PREFIX))) {
-      return;
-    }
-    for (const template of names) {
-      await admin.query(`DROP DATABASE ${template} WITH (FORCE)`);
-    }
-    await admin.query(`DROP ROLE IF EXISTS ${RUNTIME}, ${MIGRATOR}`);
-  });
+  }
+  const marks = await roleMarks(admin);
+  if (last && marks.length > 0 && marks.every((mark) => mark === MARK)) {
+    await admin.query(`DROP ROLE ${RUNTIME}, ${MIGRATOR}`);
+  }
 }
 
 export async function provision(
@@ -197,20 +214,22 @@ export async function provision(
 ): Promise<StoryPlayFixture> {
   const instance = await connectInstance();
   const { admin, url } = instance;
-  let created: string | undefined;
+  const db = `${PREFIX}${randomBytes(4).toString('hex')}`;
   let runtimeDb: Database | undefined;
   const cleanup = async () => {
     await runtimeDb?.close().catch(() => undefined);
-    await release(admin, created);
-    await admin.end();
+    try {
+      await exclusively(admin, () => release(admin));
+    } finally {
+      await admin.end();
+    }
   };
   try {
-    const db = `${PREFIX}${randomBytes(4).toString('hex')}`;
     await exclusively(admin, async () => {
       await ensureRoles(admin);
+      await admin.query(`SET application_name = '${db}'`);
       const template = await ensureTemplate(instance, history);
       await admin.query(`CREATE DATABASE ${db} TEMPLATE ${template}`);
-      created = db;
       await grantDatabase(admin, db);
     });
     const runtimeUrl = urlFor(url, RUNTIME, PASSWORD, db);
@@ -225,7 +244,8 @@ export async function provision(
       cleanup,
     };
   } catch (error) {
-    await cleanup();
+    // The first failure is the one to report.
+    await cleanup().catch(() => undefined);
     throw error;
   }
 }
