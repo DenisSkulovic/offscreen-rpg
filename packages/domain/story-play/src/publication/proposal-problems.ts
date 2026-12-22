@@ -13,7 +13,6 @@ import {
   currentEdition,
   liveDocuments,
   proposalChanges,
-  type Live,
 } from './publish-proposal.js';
 
 /** SP-62: the fields whose text the story cannot store, the sealed proposal included. */
@@ -62,8 +61,8 @@ function invalidPaths(
 
 /** Changes that contradict each other or name a document that is not, or would not be, there. */
 function conflictingChanges(
-  proposal: Proposal,
-  live: ReadonlyMap<string, Live>,
+  proposal: Pick<Proposal, 'publish' | 'remove' | 'atHand'>,
+  live: ReadonlyMap<string, unknown>,
 ): string[] {
   const published = proposal.publish.map((p) => p.path);
   const removed = new Set(proposal.remove);
@@ -101,8 +100,8 @@ function conflictingChanges(
 
 /** A path that would be both a document and the folder of another. */
 function folderCollisions(
-  proposal: Proposal,
-  live: ReadonlyMap<string, Live>,
+  proposal: Pick<Proposal, 'publish' | 'remove'>,
+  live: ReadonlyMap<string, unknown>,
 ): string[] {
   const removed = new Set(proposal.remove);
   const paths = new Set([
@@ -115,6 +114,26 @@ function folderCollisions(
     : [
         `publish: ${collision.other} is a document, so it cannot also be the folder of ${collision.path}`,
       ];
+}
+
+/** Every change the proposal names wrongly, against the paths the Library holds (SP-62). */
+export function changeProblems(
+  proposal: Pick<Proposal, 'publish' | 'remove' | 'atHand'>,
+  live: ReadonlyMap<string, unknown>,
+): string[] {
+  const invalid = [
+    ...invalidPaths(
+      (i) => `publish.${String(i)}.path`,
+      proposal.publish.map((p) => p.path),
+    ),
+    ...invalidPaths((i) => `remove.${String(i)}`, proposal.remove),
+    ...invalidPaths((i) => `atHand.${String(i)}`, proposal.atHand),
+  ];
+  return [
+    ...invalid,
+    ...conflictingChanges(proposal, live),
+    ...(invalid.length > 0 ? [] : folderCollisions(proposal, live)),
+  ];
 }
 
 /** A refusal of the edition's own rules, named by the proposal field it came from. */
@@ -150,23 +169,11 @@ export async function libraryProblems(
   },
 ): Promise<string[]> {
   const { files } = texts;
-  const invalid = [
-    ...invalidPaths(
-      (i) => `publish.${String(i)}.path`,
-      proposal.publish.map((p) => p.path),
-    ),
-    ...invalidPaths((i) => `remove.${String(i)}`, proposal.remove),
-    ...invalidPaths((i) => `atHand.${String(i)}`, proposal.atHand),
-  ];
   return db.transaction(async (tx) => {
     const { storyId, actorId, attemptId, nextPolicy } = attempt;
     const { library, edition } = await currentEdition(tx, storyId, actorId);
     const live = await liveDocuments(tx, library, edition);
-    const found = [
-      ...invalid,
-      ...conflictingChanges(proposal, live),
-      ...(invalid.length > 0 ? [] : folderCollisions(proposal, live)),
-    ];
+    const found = changeProblems(proposal, live);
     const next = await nextInputProblems(
       tx,
       { storyId, collectionId: library, edition, nextPolicy },

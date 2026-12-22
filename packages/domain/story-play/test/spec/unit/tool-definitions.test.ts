@@ -9,6 +9,7 @@ import {
   createTransport,
   type StepRequest,
 } from '@offscreen/models/execution';
+import { skillSourceFor } from '@offscreen/storyteller';
 import { z } from 'zod';
 import { submitBinding } from '../../../src/attempt/submit.js';
 import { workspaceBindings } from '../../../src/workspace/bindings.js';
@@ -46,7 +47,9 @@ const sentRequest = z.object({
 });
 
 /** The tool definitions inside the prepared request, as the provider receives them. */
-async function sentTools(): Promise<Map<string, z.infer<typeof sentTool>>> {
+async function sentTools({ withSkills = false } = {}): Promise<
+  Map<string, z.infer<typeof sentTool>>
+> {
   // Building the definitions reads nothing: any statement would be a defect.
   const scripted = scriptedDatabase(
     () => new Error('a tool definition read the database'),
@@ -61,6 +64,7 @@ async function sentTools(): Promise<Map<string, z.infer<typeof sentTool>>> {
         own: { collectionId: 'library', edition: 0 },
         references: [],
       },
+      ...(withSkills && { skillSource: await skillSourceFor(scripted.db, []) }),
     })),
     submitBinding(
       scripted.db,
@@ -162,6 +166,14 @@ describe('the tool definitions the model receives', () => {
       ]),
       [],
     );
+  });
+
+  it('SP-54 offers the skill tools only to a profile with skills', async () => {
+    const plain = await sentTools();
+    const skilled = await sentTools({ withSkills: true });
+    const added = [...skilled.keys()].filter((name) => !plain.has(name));
+    assert.ok(added.includes('skill') && added.includes('skill_read'));
+    assert.ok(added.every((name) => name.startsWith('skill')));
   });
 
   it('SP-229 says what publish, spoiler, remove and atHand do', async () => {
