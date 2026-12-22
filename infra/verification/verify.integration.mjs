@@ -245,13 +245,13 @@ test('expandTestGlob returns sorted filenames without shell expansion', () => {
   const root = mkdtempSync(join(tmpdir(), 'verify-glob-'));
   const rel = 'infra/example/test';
   mkdirSync(join(root, rel), { recursive: true });
-  const names = ['z-last.test.mjs', 'a-first.test.mjs', 'ignore.mjs'];
+  const names = ['z-last.integration.mjs', 'a-first.test.mjs', 'ignore.mjs'];
   for (const name of names) {
     writeFileSync(join(root, rel, name), '');
   }
   assert.deepEqual(expandTestGlob(root, rel), [
     `${rel}/a-first.test.mjs`,
-    `${rel}/z-last.test.mjs`,
+    `${rel}/z-last.integration.mjs`,
   ]);
   const definition = SOURCE_SUITE_DEFINITIONS.find(
     (item) => item.id === 'workloads',
@@ -314,7 +314,9 @@ test('retired generic ensure rows stay untiered while PL-03 maps to platform-pla
 
 test('every sourced suite file exists on disk', () => {
   for (const definition of SOURCE_SUITE_DEFINITIONS) {
-    for (const file of definition.files) {
+    const files = resolveSuiteFiles('.', definition);
+    assert.ok(files.length > 0, definition.id);
+    for (const file of files) {
       assert.equal(existsSync(file), true, file);
     }
   }

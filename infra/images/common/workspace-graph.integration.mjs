@@ -93,7 +93,11 @@ test('selectWorkspaceImages uses workspace prefixes only', () => {
   const graph = workspaceGraph(repoRoot, 'build');
   assert.deepEqual(
     selectWorkspaceImages(['packages/foundation/db/src/index.ts'], graph),
-    ['api'],
+    ['web', 'api'],
+  );
+  assert.deepEqual(
+    selectWorkspaceImages(['packages/web/library/src/index.ts'], graph),
+    ['web'],
   );
   assert.deepEqual(
     selectWorkspaceImages(['apps/worker/src/main.ts'], graph),

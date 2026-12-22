@@ -334,7 +334,10 @@ export function expandTestGlob(repoRoot, relativeDir) {
     return [];
   }
   return entries
-    .filter((entry) => entry.isFile() && entry.name.endsWith('.test.mjs'))
+    .filter(
+      (entry) =>
+        entry.isFile() && /\.(?:test|integration)\.mjs$/u.test(entry.name),
+    )
     .map((entry) => join(relativeDir, entry.name).replace(/\\/g, '/'))
     .sort((left, right) => left.localeCompare(right));
 }

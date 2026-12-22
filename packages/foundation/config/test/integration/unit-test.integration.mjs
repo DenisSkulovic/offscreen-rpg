@@ -176,6 +176,9 @@ test('CFG-13 a Vitest case, hook, file or option does not raise the limit', () =
 test('CFG-15 a Vitest case that waits is stopped at the limit and is not retried', () => {
   const run = runVitest(
     "test('waits', () => { console.log('attempt'); return wait(60_000); });",
+    CONFIG,
+    // Vitest passes a worker's console on in batches, and can end before the last one.
+    '--disableConsoleIntercept',
   );
   refused(run, 'waits');
   assert.equal(run.stdout.match(/^attempt$/gmu)?.length, 1);

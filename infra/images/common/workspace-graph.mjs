@@ -9,7 +9,8 @@ export const IMAGE_APP = Object.freeze({
   api: 'apps/api',
 });
 
-const WORKSPACE_ROOTS = ['apps', 'packages', 'tools'];
+// The parents of every workspace pattern in pnpm-workspace.yaml.
+const WORKSPACE_ROOTS = ['apps', 'packages', 'tools', 'infra'];
 const PACKAGE_FAMILIES = [
   'domain',
   'ai',
@@ -58,7 +59,9 @@ export function isNonRuntimePath(file) {
     return true;
   }
   if (normalized.endsWith('.md')) return true;
-  return /\.(test|spec)\.(ts|tsx|js|mjs|cjs)$/.test(normalized);
+  return /\.(test|integration|e2e|spec|check)\.(ts|tsx|js|mjs|cjs)$/.test(
+    normalized,
+  );
 }
 
 function dependencyFields(mode) {

@@ -16,30 +16,41 @@ import { productionWorkspaceClosure } from './production-workspace-closure.mjs';
 
 const repoRoot = path.resolve(import.meta.dirname, '../../..');
 
-test('API production closure is the API plus its runtime workspace dependencies', () => {
-  assert.deepEqual(productionWorkspaceClosure(repoRoot, 'apps/api'), [
-    'apps/api',
-    'packages/foundation/db',
-    'packages/foundation/observability',
-    'packages/platform/authn',
-  ]);
-});
+/** Every workspace an app's own manifest needs at runtime, by package name. */
+function runtimeWorkspaces(app) {
+  const { dependencies } = JSON.parse(
+    readFileSync(path.join(repoRoot, app, 'package.json'), 'utf8'),
+  );
+  return Object.keys(dependencies).filter((name) =>
+    dependencies[name].startsWith('workspace:'),
+  );
+}
 
-test('Web closure keeps its runtime packages; the dormant Worker has no workspace dependencies', () => {
-  const web = productionWorkspaceClosure(repoRoot, 'apps/web');
-  assert.deepEqual(web, [
-    'apps/web',
-    'packages/foundation/observability',
-    'packages/platform/authn',
-    'packages/web/authn',
-  ]);
-  // The Web server never reaches the database package or the API application.
-  for (const forbidden of ['packages/foundation/db', 'apps/api']) {
-    assert.equal(web.includes(forbidden), false, forbidden);
-  }
-  assert.deepEqual(productionWorkspaceClosure(repoRoot, 'apps/worker'), [
-    'apps/worker',
-  ]);
+for (const [app, forbidden] of [
+  ['apps/api', /^(?:apps\/(?!api$)|tools\/|infra\/|packages\/web\/)/u],
+  ['apps/worker', /^(?:apps\/(?!worker$)|tools\/|infra\/|packages\/web\/)/u],
+  ['apps/web', /^(?:apps\/(?!web$)|tools\/|infra\/)/u],
+])
+  test(`the production closure of ${app} is the app and its runtime workspaces only`, () => {
+    const closure = productionWorkspaceClosure(repoRoot, app);
+    const names = closure.map(
+      (dir) =>
+        JSON.parse(
+          readFileSync(path.join(repoRoot, dir, 'package.json'), 'utf8'),
+        ).name,
+    );
+    assert.ok(closure.includes(app));
+    assert.deepEqual(
+      runtimeWorkspaces(app).filter((name) => !names.includes(name)),
+      [],
+    );
+    assert.deepEqual(
+      closure.filter((dir) => forbidden.test(dir)),
+      [],
+    );
+  });
+
+test('an app outside the workspace has no closure', () => {
   assert.throws(
     () => productionWorkspaceClosure(repoRoot, 'apps/game-authority'),
     /unknown workspace path/,

@@ -550,15 +550,15 @@ test('wrong context refuses before mutation', () => {
 
 test('ensure without OFFSCREEN_REDIS_ENSURE refuses and does not lock-write', async () => {
   const stateRoot = mkdtempSync(join(tmpdir(), 'redis-install-noauth-'));
+  const { deps, mutations } = buildMutationDeps(stateRoot, {});
   const prior = process.env.OFFSCREEN_REDIS_ENSURE;
   delete process.env.OFFSCREEN_REDIS_ENSURE;
   try {
-    const receipt = await ensureRedisInstall('release', CONTEXT, {
-      stateRoot,
-    });
+    const receipt = await ensureRedisInstall('release', CONTEXT, deps);
     assert.equal(receipt.ok, false);
     assert.equal(receipt.mutated, false);
     assert.equal(receipt.detail, 'ensure-not-authorized');
+    assert.equal(mutations.length, 0);
     assert.equal(existsSync(pendingPath(stateRoot)), false);
   } finally {
     if (prior === undefined) {
@@ -1383,9 +1383,10 @@ test('pending directory untouched when ensure unauthorized', async () => {
   const stateRoot = mkdtempSync(join(tmpdir(), 'redis-install-lock-'));
   mkdirSync(join(stateRoot, 'platform-locks'), { recursive: true });
   const lock = join(stateRoot, 'platform-locks', `${CONTEXT}-redis.lock`);
+  const { deps } = buildMutationDeps(stateRoot, {});
   delete process.env.OFFSCREEN_REDIS_ENSURE;
   try {
-    await ensureRedisInstall('release', CONTEXT, { stateRoot });
+    await ensureRedisInstall('release', CONTEXT, deps);
     assert.equal(existsSync(lock), false);
     assert.equal(existsSync(pendingPath(stateRoot)), false);
   } finally {
