@@ -6,15 +6,16 @@ A thin layer over the official `redis` SDK (node-redis) for every process that u
 
 ## Source map
 
-| Path                          | Holds                                                                                                              |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `src/config.ts`               | `readRedisConfig`                                                                                                  |
-| `src/client.ts`               | `createRedisClient`, `RedisClient` and the policy constants (deadline, queue limit, timeouts, reconnect, heartbeat) |
-| `src/subscriber.ts`           | `createSubscriber`, `RedisSubscriber`, `SubscriberListener`                                                        |
-| `test/unit/`                  | Specification tests; client and subscriber run the real SDK against `test/fixtures/stub-redis.ts`, a loopback RESP stub |
-| `test/integration/redis.test.ts` | The client and subscriber statements against a real Redis                                                       |
-| `test/integration/acl.test.ts`   | ACL isolation of the hint, preview and cache users (see known gaps)                                             |
-| `test/public/`                | Post-build checks of the export map and public declarations                                                       |
+| Path                             | Holds                                                                                                                   |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `src/config.ts`                  | `readRedisConfig`                                                                                                       |
+| `src/client.ts`                  | `createRedisClient`, `RedisClient` and the policy constants (deadline, queue limit, timeouts, reconnect, heartbeat)     |
+| `src/subscriber.ts`              | `createSubscriber`, `RedisSubscriber`, `SubscriberListener`                                                             |
+| `test/unit/` | Specification tests of this package's logic, with the SDK connection stubbed |
+| `test/local/` | The client and subscriber statements with the real SDK over a loopback RESP stub, `test/fixtures/stub-redis.ts` |
+| `test/integration/redis.test.ts` | The client and subscriber statements against a real Redis                                                               |
+| `test/integration/acl.test.ts`   | ACL isolation of the hint, preview and cache users (see known gaps)                                                     |
+| `test/public/`                   | Post-build checks of the export map and public declarations                                                             |
 
 ## Using it
 
@@ -26,7 +27,10 @@ Every command already has the deadline; a timed-out command may still have run o
 const key = `library:document:v1:${tenantId}:${documentId}:${revisionId}`; // at most 256 bytes
 await authorize(actor, documentId); // before any lookup
 const hit = await redis.get(key).catch(() => null); // a failure is a miss
-const parsed = hit === null || hit.length > 65_536 ? undefined : schema.safeParse(JSON.parse(hit));
+const parsed =
+  hit === null || hit.length > 65_536
+    ? undefined
+    : schema.safeParse(JSON.parse(hit));
 if (parsed?.success) return parsed.data;
 const fresh = await loadFromPostgres(documentId, revisionId); // an origin failure propagates
 await redis
@@ -42,6 +46,7 @@ Mutable data commits to PostgreSQL first and then deletes the key. That does not
 ```bash
 pnpm --filter @offscreen/cache typecheck
 pnpm exec turbo run test --filter=@offscreen/cache          # unit and public checks; no Redis needed
+pnpm --filter @offscreen/cache test:local                  # the real SDK over a loopback stub; no Redis needed
 CACHE_TEST_ADMIN_URL=redis://127.0.0.1:<port> pnpm --filter @offscreen/cache test:integration
 ```
 

@@ -1,176 +1,58 @@
+// What this package decides about the client, without a connection: its options and its error
+// handling. What the SDK then does on a connection is in test/local and test/integration.
 import assert from 'node:assert/strict';
-import { after, before, test } from 'node:test';
-import { createRedisClient, type RedisClient } from '../../src/client.js';
-import {
-  startStubRedis,
-  until,
-  type StubRedis,
-} from '../fixtures/stub-redis.js';
+import { test } from 'node:test';
+import { createRedisClient } from '../../src/client.js';
+import { must } from '../fixtures/must.js';
 
-let stub: StubRedis;
-const clients: RedisClient[] = [];
+const URL = 'redis://cache:pw@redis.test:6379';
+const create = (report: () => undefined = () => undefined) =>
+  createRedisClient(URL, report);
 
-before(async () => {
-  stub = await startStubRedis();
+test('CA-5 creating a client opens no connection', () => {
+  const client = create();
+  assert.equal(client.isOpen, false);
+  assert.equal(client.isReady, false);
 });
 
-after(async () => {
-  for (const client of clients) {
-    if (client.isOpen) {
-      client.destroy();
-    }
-  }
-  await stub.close();
-});
-
-function client(report: () => undefined = () => undefined): RedisClient {
-  const created = createRedisClient(stub.url, report);
-  clients.push(created);
-  return created;
-}
-
-async function connected(report?: () => undefined): Promise<RedisClient> {
-  const created = client(report);
-  await created.connect();
-  return created;
-}
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-/** Rejects with `stalled` when `promise` has not settled within `ms`. */
-function within<T>(promise: Promise<T>, ms: number): Promise<T> {
-  return Promise.race([
-    promise,
-    sleep(ms).then(() => Promise.reject(new Error('stalled'))),
-  ]);
-}
-
-const notStalled = (error: unknown) =>
-  !(error instanceof Error) || error.message !== 'stalled';
-
-const sent = (key: string) =>
-  stub.commands.filter((c) => c.args[0] === 'GET' && c.args[1] === key).length;
-
-test('CA-5 creating a client opens no connection', async () => {
-  const before = stub.accepted();
-  const created = client();
-  await sleep(50);
-  assert.equal(stub.accepted(), before);
-  assert.equal(created.isOpen, false);
-});
-
-test('CA-6 a command while not connected is rejected at once and never sent', async () => {
-  const fresh = client();
-  await assert.rejects(within(fresh.get('ca6-before'), 50), notStalled);
-
-  const open = await connected();
-  stub.refuse.set('AUTH', 'WRONGPASS stub is refusing');
-  stub.dropConnections();
-  await until(() => !open.isReady);
-  try {
-    await assert.rejects(within(open.get('ca6-reconnecting'), 50), notStalled);
-  } finally {
-    stub.refuse.delete('AUTH');
-  }
-  await until(() => open.isReady);
-  await open.ping();
-
-  open.destroy();
-  await assert.rejects(within(open.get('ca6-destroyed'), 50), notStalled);
-  assert.equal(
-    sent('ca6-before') + sent('ca6-reconnecting') + sent('ca6-destroyed'),
-    0,
-  );
-});
-
-test('CA-7 a command without a reply within the deadline rejects, and its late reply reaches no one', async () => {
-  const open = await connected();
-  await open.set('ca7', 'own');
-  stub.freeze();
-  try {
-    await assert.rejects(within(open.get('ca7-late'), 1000), notStalled);
-    assert.equal(sent('ca7-late'), 1, 'the command was sent');
-  } finally {
-    stub.thaw();
-  }
-  assert.equal(await within(open.get('ca7'), 1000), 'own');
-  assert.equal(await within(open.ping(), 1000), 'PONG');
-});
-
-test('CA-8 a dropped connection rejects its waiting commands, sends none again and reconnects', async () => {
-  const open = await connected();
-  const accepted = stub.accepted();
-  stub.freeze();
-  const waiting = open.get('ca8');
-  await until(() => sent('ca8') === 1);
-  stub.dropConnections();
-  stub.thaw();
-  await assert.rejects(within(waiting, 1000), notStalled);
-  await until(() => open.isReady && stub.accepted() > accepted);
-  assert.equal(await open.ping(), 'PONG');
-  await sleep(50);
-  assert.equal(sent('ca8'), 1);
-});
-
-test('CA-9 an error event calls the reporter with no arguments', async () => {
-  const calls: unknown[][] = [];
-  const open = await connected((...args: unknown[]) => {
-    calls.push(args);
-    return undefined;
+test('CA-6 CA-7 CA-20 a command has a deadline also once sent, and nothing queues offline or without bound', () => {
+  const options = must(create().options);
+  assert.equal(options.disableOfflineQueue, true);
+  assert.deepEqual(options.commandOptions, {
+    timeout: 100,
+    rejectInFlight: true,
   });
-  stub.dropConnections();
-  await until(() => calls.length > 0);
-  open.emit('error', new Error('SDK-SECRET redis://u:p@h'));
-  assert.ok(calls.length > 1);
-  assert.ok(calls.every((args) => args.length === 0));
+  assert.equal(options.commandsQueueMaxLength, 256);
 });
 
-test('CA-9 a throwing reporter is discarded and the client keeps running', async () => {
-  let reports = 0;
-  const open = await connected(() => {
-    reports += 1;
+test('CA-22 the reconnection delay grows with each attempt, with jitter, to a cap', () => {
+  const strategy = create().options.socket?.reconnectStrategy;
+  assert.ok(typeof strategy === 'function');
+  const delay = (retries: number) =>
+    Number(strategy(retries, new Error('dropped')));
+  for (const [retries, base] of [
+    [0, 50],
+    [1, 100],
+    [5, 1600],
+    [6, 2000],
+    [1000, 2000],
+  ] as const) {
+    const waited = delay(retries);
+    assert.ok(
+      waited >= base && waited < base + 200,
+      `retry ${String(retries)}`,
+    );
+  }
+});
+
+test('CA-9 an error event calls the reporter with no arguments, and a throwing reporter is discarded', () => {
+  const calls: unknown[][] = [];
+  const client = create((...args: unknown[]) => {
+    calls.push(args);
     throw new Error('reporter failure');
   });
-  assert.doesNotThrow(() => open.emit('error', new Error('x')));
-  stub.dropConnections();
-  await until(() => reports > 1 && open.isReady);
-  assert.equal(await open.ping(), 'PONG');
-});
-
-test('CA-9 the reporter is synchronous: an async function does not type-check', () => {
-  const never = false as boolean;
-  if (never) {
-    // @ts-expect-error async reporters violate the synchronous reporter contract
-    createRedisClient(stub.url, () => Promise.resolve(undefined));
-  }
-});
-
-test('CA-20 a full queue rejects a further command at once', async () => {
-  const open = await connected();
-  stub.freeze();
-  const pending: Promise<unknown>[] = [];
-  let refused: Error | undefined;
-  try {
-    for (let i = 0; i < 10_000 && refused === undefined; i += 1) {
-      const command = open.get(`ca20-${String(i)}`);
-      pending.push(command.catch(() => undefined));
-      // A refusal is already settled; a queued command is not.
-      refused = await Promise.race([
-        command.then(
-          () => undefined,
-          (error: unknown) => (error instanceof Error ? error : undefined),
-        ),
-        new Promise<undefined>((resolve) =>
-          setImmediate(() => {
-            resolve(undefined);
-          }),
-        ),
-      ]);
-    }
-  } finally {
-    stub.thaw();
-  }
-  assert.ok(refused, 'the queue has a limit');
-  assert.match(refused.message, /queue is full/);
-  await Promise.all(pending);
+  assert.doesNotThrow(() =>
+    client.emit('error', new Error('SDK-SECRET redis://u:p@h')),
+  );
+  assert.deepEqual(calls, [[]]);
 });

@@ -8,6 +8,7 @@
     "src/**/*.ts",
     "test/fixtures/**/*.ts",
     "test/unit/**/*.ts",
+    "test/local/**/*.ts",
     "test/integration/**/*.ts"
   ]
 }
