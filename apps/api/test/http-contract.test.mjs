@@ -5,6 +5,7 @@ import { Controller, Get, Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { createAuth, deriveOwnerTag } from '@offscreen/authn';
 import { spawnSync } from 'node:child_process';
+import { connect } from 'node:net';
 import process from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
 import { SubscriptionLimitReached } from '@offscreen/story-play';
@@ -404,6 +405,70 @@ test('API-65 work still running at the drain deadline is abandoned and reported 
   client.abort();
   await pending;
   app.getHttpServer().closeAllConnections();
+});
+
+// A raw HTTP/1.1 connection, so the test decides what each connection carries and when.
+async function rawConnection(port) {
+  const socket = connect(port, '127.0.0.1');
+  await new Promise((resolve) => socket.once('connect', resolve));
+  let received = '';
+  socket.setEncoding('utf8');
+  socket.on('data', (chunk) => (received += chunk));
+  const closed = new Promise((resolve) => socket.once('close', resolve));
+  return {
+    send: (path) =>
+      socket.write(
+        `GET ${path} HTTP/1.1\r\nhost: 127.0.0.1\r\ncookie: ${COOKIE}\r\nconnection: keep-alive\r\n\r\n`,
+      ),
+    received: () => received,
+    closed,
+    destroy: () => socket.destroy(),
+  };
+}
+
+test('API-65 API-58 a kept-alive, an unused and a busy connection do not hold the drain past its deadline', async () => {
+  const { database, auth } = testAuth();
+  let lookups = 0;
+  let reached;
+  let release;
+  const held = new Promise((resolve) => (reached = resolve));
+  const released = new Promise((resolve) => (release = resolve));
+  auth.api.getSession = async () => {
+    lookups += 1;
+    if (lookups === 2) {
+      reached();
+      await released;
+    }
+    return { user: USER, session: { id: 's-1' } };
+  };
+  const app = await createApp(database, auth, ORIGIN);
+  await app.listen(0, '127.0.0.1');
+  const { port } = app.getHttpServer().address();
+  const idle = await rawConnection(port);
+  idle.send('/api/me');
+  while (!/\r\n\r\n[\s\S]*\}/u.test(idle.received())) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  const busy = await rawConnection(port);
+  busy.send('/api/me');
+  await held;
+  const unused = await rawConnection(port);
+
+  try {
+    const draining = shutDownGracefully(app, 2_000);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    release();
+    assert.equal(await draining, 'drained');
+    // The admitted request still completes, and its client is told not to reuse the connection.
+    await busy.closed;
+    assert.match(busy.received(), /^HTTP\/1\.1 200 /u);
+    assert.match(busy.received(), /\r\nconnection: close\r\n/iu);
+    await Promise.all([idle.closed, unused.closed]);
+  } finally {
+    // Only a failed run gets here with connections still open.
+    for (const connection of [idle, busy, unused]) connection.destroy();
+    app.getHttpServer().closeAllConnections();
+  }
 });
 
 test("API-66 API-45 a stream refused at Story Play's stream limit is a 429 with Retry-After", async () => {
