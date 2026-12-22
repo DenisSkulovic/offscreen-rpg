@@ -17,7 +17,7 @@ Owner decision, 2026-12-22: the usage allowance is the only automatic limit on r
 ## Behaviour
 
 - **Frozen** (the account or the platform): no operation opens and no further call is reserved or authorized; one already authorized may still be sent. It finishes, is settled and counted. Settling, releasing, closing, publishing, reconciling and reading go on.
-- **A running step** stops at its next call and ends failed with reason `paused`. A step whose last call was already authorized may still publish. The participant reads "Writing is paused for now." and can retry after the unfreeze.
+- **A running step** stops at its next call and ends failed with reason `paused`. A step whose last call was already authorized may still publish. The participant reads "Writing was paused." and can retry after the unfreeze.
 - **Both modes.** Decided: the freeze stops scripted mode too. It is one rule with no mode branch, it can be tried at no cost, and scripted mode exists only in development (SP-122). It is also what the replaced `enabled` flag did.
 - **Images** use the same opening, reservation and authorization, so they stop with no rule of their own. A new request answers `writing_paused`. A job caught between request and send fails with its existing generic reason; asking again answers `writing_paused`.
 - **`enabled` goes.** It is set `true` at creation; only tests and provisioning (which sets it back to `true`) write it. The freeze carries the one concept. Creating an account writes no freeze record, so provisioning cannot unfreeze.
@@ -79,7 +79,7 @@ Owner decision, 2026-12-22: the usage allowance is the only automatic limit on r
 
 - **SP-36** adds: Usage's `frozen` refusal becomes `writing_paused`.
 - **SP-46** adds `paused` to the reasons: a further call was refused because spending is frozen. What the attempt spent stays counted, and it may be retried.
-- **SPW-49** (new) The refusal `writing_paused` reads "Writing is paused for now. Nothing was started." A step failed as `paused` reads "Writing did not finish, and the story is unchanged. Writing is paused for now."
+- **SPW-49** (new) The refusal `writing_paused` reads "Writing is paused for now. Nothing was started." A step failed as `paused` reads "Writing did not finish, and the story is unchanged. Writing was paused."
 - **STW-14** adds "writing paused" to the named reasons.
 - **API:** `writing_paused` 503; `freeze_revision_mismatch` and `freeze_command_conflict` 409, in the refusal table (API-41). No statement changes.
 
