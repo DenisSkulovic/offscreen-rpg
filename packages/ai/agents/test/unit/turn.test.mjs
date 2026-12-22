@@ -295,7 +295,6 @@ test('AGT-9 AGT-67 a call to a tool not offered in the step refuses the batch an
 test('AGT-10 a structurally invalid batch ends with invalid-proposal and runs no call', async () => {
   const batches = [
     [],
-    [read('c1'), read('c2'), read('c3')], // over maxCallsPerStep 2
     [read('')],
     [read('x'.repeat(129))],
     [{ toolCallId: 'c1', toolName: 7, input: {} }],
@@ -956,4 +955,44 @@ test('AGT-68 the same inputs and port results give the same port calls and outco
     Date.now = realNow;
     Math.random = realRandom;
   }
+});
+
+test('AGT-74 a batch over the per-step limit runs nothing, names the limit and the turn goes on', async () => {
+  const r = await run({
+    generate: [
+      proposals([read('c1'), read('c2'), read('c3')]),
+      answer('Done.'),
+    ],
+  });
+  assert.equal(r.outcome.code, 'ok');
+  assert.equal(r.log.invoke.length, 0);
+  assert.equal(r.outcome.usage.toolAttempts, 0);
+  assert.match(
+    JSON.stringify(r.log.generate[1].messages.at(-1)),
+    /too-many-calls.*at most 2 .*3/,
+  );
+});
+
+test('AGT-75 a text answer under a tool terminal is reminded, within the textReminders limit', async () => {
+  const r = await run({
+    tools: SUBMIT_TOOLS,
+    terminal: { tool: 'submit' },
+    admitted: { limits: { submissionAttempts: 1, textReminders: 1 } },
+    generate: [
+      answer('Thinking.'),
+      answer('Still thinking.'),
+      proposals([call('c1', 'submit', { text: 'p' })]),
+    ],
+    invoke: [ok({ proposal: 'p1' })],
+  });
+  assert.equal(r.outcome.code, 'ok');
+  const [first, second, third] = r.log.generate;
+  assert.equal(first.finalOnly, false);
+  assert.equal(second.finalOnly, false);
+  assert.match(
+    JSON.stringify(second.messages.at(-1)),
+    /must call a tool.*submit/,
+  );
+  assert.equal(second.messages.at(-1).role, 'user');
+  assert.equal(third.finalOnly, true);
 });
