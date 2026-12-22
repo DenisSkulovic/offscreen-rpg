@@ -1,0 +1,181 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  scriptedDatabase,
+  storedRow,
+  storedRows,
+  type ExpectedStatement,
+} from '@offscreen/db/testing';
+import {
+  removeProfileMember,
+  saveProfile,
+  setProfileMember,
+  setProfileVisibility,
+} from '../../src/index.js';
+import {
+  storytellerProfile,
+  storytellerProfileMember,
+  storytellerProfileReceipt,
+  storytellerProfileRevision,
+  type MemberRole,
+} from '../../src/db/tables/index.js';
+import {
+  normalizeContent,
+  profileContentSchema,
+  requestDigest,
+} from '../../src/profiles/schemas.js';
+
+const id = (n: number) =>
+  `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const profileId = id(1);
+const scope = { actorId: 'alice', profileId, requestKey: 'k' };
+
+const root: ExpectedStatement = {
+  statement: 'from "storyteller_profile" where',
+  values: [profileId],
+  answer: storedRows([
+    storedRow(storytellerProfile, {
+      id: profileId,
+      kind: 'custom',
+      is_public: false,
+      is_archived: false,
+    }),
+  ]),
+};
+const roleOf = (userId: string, role?: MemberRole): ExpectedStatement => ({
+  statement: 'select "role" from "storyteller_profile_member"',
+  values: [profileId, userId],
+  answer: storedRows(
+    role === undefined ? [] : [storedRow(storytellerProfileMember, { role })],
+  ),
+});
+const receipt = (action: string, digest?: string): ExpectedStatement => ({
+  statement: 'from "storyteller_profile_receipt"',
+  values: ['alice', profileId, action, 'k'],
+  answer: storedRows(
+    digest === undefined
+      ? []
+      : [
+          storedRow(storytellerProfileReceipt, {
+            request_digest: digest,
+            result_profile_id: profileId,
+            result_revision_id: id(3),
+          }),
+        ],
+  ),
+});
+
+const content = profileContentSchema.parse({
+  name: 'Dry wit',
+  description: '',
+  body: 'Narrate plainly.',
+});
+const save = { ...scope, expectedRevisionId: id(2), content };
+const digest = requestDigest('save', {
+  profileId,
+  expectedRevisionId: id(2),
+  content: normalizeContent(content),
+});
+
+test('a retried save returns its stored result without looking at the head; other input under the key conflicts', async () => {
+  const retried = (stored: string) =>
+    saveProfile(
+      scriptedDatabase([
+        root,
+        roleOf('alice', 'EDITOR'),
+        receipt('save', stored),
+      ]).db,
+      save,
+    );
+  assert.deepEqual(await retried(digest), {
+    status: 'applied',
+    profileId,
+    revisionId: id(3),
+    replayed: true,
+  });
+  assert.deepEqual(await retried('f'.repeat(64)), {
+    status: 'operation-conflict',
+  });
+});
+
+test('a save by someone who may no longer edit is not-available before any receipt is read', async () => {
+  for (const role of [undefined, 'READER'] as const) {
+    const { db } = scriptedDatabase([root, roleOf('alice', role)]);
+    assert.deepEqual(await saveProfile(db, save), { status: 'not-available' });
+  }
+});
+
+test('a new save from a revision that is no longer the head is stale', async () => {
+  const { db } = scriptedDatabase([
+    root,
+    roleOf('alice', 'EDITOR'),
+    receipt('save'),
+    {
+      statement: 'from "storyteller_profile_revision"',
+      values: [profileId],
+      answer: storedRows([
+        storedRow(storytellerProfileRevision, { id: id(3), revision: 2 }),
+      ]),
+    },
+  ]);
+  assert.deepEqual(await saveProfile(db, save), {
+    status: 'stale-revision',
+    headRevisionId: id(3),
+  });
+});
+
+test('the last owner is neither demoted nor removed; with another owner both apply', async () => {
+  const change = async (
+    action: 'set-member' | 'remove-member',
+    others: string[],
+  ) => {
+    const { db } = scriptedDatabase([
+      root,
+      roleOf('alice', 'OWNER'),
+      receipt(action),
+      {
+        statement: 'select "user_id" from "storyteller_profile_member"',
+        values: [profileId, 'OWNER', 'alice'],
+        answer: others.map((user) => ({ user_id: user })),
+      },
+      ...(others.length === 0
+        ? []
+        : [
+            {
+              statement:
+                /^(insert into|delete from) "storyteller_profile_member"/,
+              values: [profileId, 'alice'],
+            },
+            {
+              statement: 'insert into "storyteller_profile_receipt"',
+              answer: [{ id: id(9) }],
+            },
+          ]),
+    ]);
+    const target = { ...scope, targetUserId: 'alice' };
+    const result = await (action === 'set-member'
+      ? setProfileMember(db, { ...target, role: 'EDITOR' })
+      : removeProfileMember(db, target));
+    return result.status;
+  };
+  for (const action of ['set-member', 'remove-member'] as const) {
+    assert.equal(await change(action, []), 'last-owner', action);
+    assert.equal(await change(action, ['bob']), 'applied', action);
+  }
+});
+
+test('visibility: enabling names the expected head and disabling names none, or the input is refused before any query', async () => {
+  for (const change of [
+    { isPublic: true },
+    { isPublic: false, expectedRevisionId: id(2) },
+  ]) {
+    await assert.rejects(
+      Promise.resolve(
+        Reflect.apply(setProfileVisibility, undefined, [
+          scriptedDatabase().db,
+          { ...scope, ...change },
+        ]),
+      ),
+    );
+  }
+});

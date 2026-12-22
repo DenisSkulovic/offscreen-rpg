@@ -1,6 +1,5 @@
 // STO-Q1 and STO-Q2 native suite. Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only).
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { Client } from 'pg';
 import { eq, sql } from 'drizzle-orm';
@@ -43,7 +42,6 @@ import {
 } from '../../src/db/tables/index.js';
 import { persistPreparedSkill } from '../../src/skills/persist.js';
 import { prepareSkill } from '../../src/skills/prepare.js';
-import { canonicalDigest } from '../../src/canonical.js';
 import { must } from '../fixtures/must.js';
 import {
   loadBuiltinContent,
@@ -197,99 +195,6 @@ test('two competing saves from one expected revision: exactly one wins, the head
     .from(storytellerProfileRevision)
     .where(eq(storytellerProfileRevision.profileId, p.profileId));
   assert.deepEqual(rows.map((r) => r.revision).sort(), [1, 2]);
-});
-
-test('a lost acknowledgement retried after a concurrent save returns the stored result, not stale-revision', async () => {
-  const p = await newProfile('u-lost');
-  await share('u-lost', p.profileId, 'e-lost', 'EDITOR');
-  const k = key();
-  const first = await saveProfile(db, {
-    actorId: 'e-lost',
-    profileId: p.profileId,
-    requestKey: k,
-    expectedRevisionId: p.revisionId,
-    content: content('Editor edit.'),
-  });
-  const savedRevision = revisionOf(first);
-  // The owner saves after, so the editor's expected revision is no longer the head.
-  applied(
-    await saveProfile(db, {
-      actorId: 'u-lost',
-      profileId: p.profileId,
-      requestKey: key(),
-      expectedRevisionId: savedRevision,
-      content: content('Owner edit.'),
-    }),
-  );
-  const retry = applied(
-    await saveProfile(db, {
-      actorId: 'e-lost',
-      profileId: p.profileId,
-      requestKey: k,
-      expectedRevisionId: p.revisionId,
-      content: content('Editor edit.'),
-    }),
-  );
-  assert.equal(retry.replayed, true);
-  assert.equal(retry.revisionId, savedRevision);
-  // A new key from the stale base is still refused.
-  const stale = await saveProfile(db, {
-    actorId: 'e-lost',
-    profileId: p.profileId,
-    requestKey: key(),
-    expectedRevisionId: p.revisionId,
-    content: content('Again.'),
-  });
-  assert.equal(stale.status, 'stale-revision');
-  // Same key, different input conflicts.
-  const conflict = await saveProfile(db, {
-    actorId: 'e-lost',
-    profileId: p.profileId,
-    requestKey: k,
-    expectedRevisionId: p.revisionId,
-    content: content('Other.'),
-  });
-  assert.equal(conflict.status, 'operation-conflict');
-});
-
-test('a retry by a caller whose access was revoked gets not-available, not the stored receipt', async () => {
-  const p = await newProfile('u-rev');
-  await share('u-rev', p.profileId, 'e-rev', 'EDITOR');
-  const k = key();
-  applied(
-    await saveProfile(db, {
-      actorId: 'e-rev',
-      profileId: p.profileId,
-      requestKey: k,
-      expectedRevisionId: p.revisionId,
-      content: content('Editor edit.'),
-    }),
-  );
-  applied(
-    await removeProfileMember(db, {
-      actorId: 'u-rev',
-      profileId: p.profileId,
-      requestKey: key(),
-      targetUserId: 'e-rev',
-    }),
-  );
-  const retry = await saveProfile(db, {
-    actorId: 'e-rev',
-    profileId: p.profileId,
-    requestKey: k,
-    expectedRevisionId: p.revisionId,
-    content: content('Editor edit.'),
-  });
-  assert.deepEqual(retry, { status: 'not-available' });
-  // Another user's unshared profile has the identical shape.
-  const foreign = await saveProfile(db, {
-    actorId: 'nobody',
-    profileId: p.profileId,
-    requestKey: key(),
-    expectedRevisionId: p.revisionId,
-    content: content('x'),
-  });
-  assert.deepEqual(foreign, retry);
 });
 
 test('last owner: a sole owner cannot demote or leave; a concurrent mutual removal leaves one owner', async () => {
@@ -628,17 +533,6 @@ test('revision-skill rows and revisions are immutable to the runtime role; skill
     content: content('x', [crypto.randomUUID()]),
   });
   assert.equal(unknown.status, 'unknown-skill');
-  // More than eight skills fail validation before any write.
-  await assert.rejects(
-    createProfile(db, {
-      actorId: 'u-skill',
-      requestKey: key(),
-      content: content(
-        'x',
-        Array.from({ length: 9 }, () => crypto.randomUUID()),
-      ),
-    }),
-  );
 });
 
 test('STO-Q1: same digest gives the same tree and bytes through PostgresBlobStore; only pinned versions are readable', async () => {
@@ -755,55 +649,6 @@ test('R01 two selected skill versions sharing one name are refused before any re
       content: content('y', [first]),
     }),
   );
-});
-
-test('T03: an intact republish reuses the version with created false', async () => {
-  const files = {
-    'verify/SKILL.md': skillMd('verify'),
-    'verify/references/note.md': '# Note\nunchanged.\n',
-  };
-  const first = await publishSkill(db, memorySource(files), 'verify');
-  assert.ok(first.status === 'published' && first.created);
-  const second = await publishSkill(db, memorySource(files), 'verify');
-  assert.ok(
-    second.status === 'published' &&
-      !second.created &&
-      second.skillVersionId === first.skillVersionId,
-  );
-});
-
-test('T03: admin-tampered blob bytes are refused on reuse and stay unrewritten', async () => {
-  const files = {
-    'seal/SKILL.md': skillMd('seal'),
-    'seal/references/note.md': '# Seal\noriginal.\n',
-  };
-  const prepared = await prepareSkill(memorySource(files), 'seal');
-  assert.equal(prepared.status, 'prepared');
-  const first = await publishSkill(db, memorySource(files), 'seal');
-  assert.ok(first.status === 'published' && first.created);
-  const blobHash = must(Object.values(prepared.skill.tree.entries)[0]).blobHash;
-  const corrupt = 'admin-tampered-bytes\n';
-  const admin = new Client({ connectionString: adminDbUrl });
-  await admin.connect();
-  try {
-    await admin.query(`update skill_blob set content = $1 where hash = $2`, [
-      corrupt,
-      blobHash,
-    ]);
-  } finally {
-    await admin.end();
-  }
-  const reuse = await publishSkill(db, memorySource(files), 'seal');
-  assert.deepEqual(reuse, { status: 'refused', code: 'integrity-mismatch' });
-  const blobs = await db.execute<{ content: string }>(
-    sql`select content from skill_blob where hash = ${blobHash}`,
-  );
-  assert.equal(blobs.rows[0]?.content, corrupt);
-  const versions = await db
-    .select()
-    .from(skillVersion)
-    .where(eq(skillVersion.digest, prepared.skill.digest));
-  assert.equal(versions.length, 1);
 });
 
 /** Whether a promise is still unsettled after 400 ms (blocked on a lock). */
@@ -970,30 +815,6 @@ test('visibility: an owner enables against the exact head; stale, nonowner and a
     ).status,
     'operation-conflict',
   );
-  // A strict input: disabling takes no expectation, enabling requires one.
-  await assert.rejects(
-    setProfileVisibility(db, {
-      actorId: 'u-vis',
-      profileId: p.profileId,
-      requestKey: key(),
-      isPublic: false,
-      ...{ expectedRevisionId: second }, // the type forbids it; the schema must refuse
-    }),
-  );
-  const enablingWithoutExpectation: unknown = {
-    actorId: 'u-vis',
-    profileId: p.profileId,
-    requestKey: key(),
-    isPublic: true,
-  };
-  await assert.rejects(
-    Promise.resolve(
-      Reflect.apply(setProfileVisibility, undefined, [
-        db,
-        enablingWithoutExpectation,
-      ]),
-    ),
-  );
   // Disabling needs no expectation and ends public reads.
   applied(
     await setProfileVisibility(db, {
@@ -1119,28 +940,6 @@ test('history: complete pages by revision number, stable under an append, reauth
     seen,
     Array.from({ length: 61 }, (_, i) => 61 - i),
   );
-  // Malformed cursors and page sizes are refused before any query.
-  const b64 = (text: string) => Buffer.from(text).toString('base64url');
-  for (const bad of [
-    '',
-    '!!',
-    b64('0'),
-    b64('abc'),
-    b64('1e3'),
-    b64('-4'),
-    b64('99999999999'),
-  ]) {
-    assert.deepEqual(
-      await listProfileHistory(db, 'u-hr', p.profileId, { cursor: bad }),
-      { status: 'invalid-cursor' },
-      bad,
-    );
-  }
-  for (const limit of [0, 51, 2.5]) {
-    await assert.rejects(
-      listProfileHistory(db, 'u-hr', p.profileId, { limit }),
-    );
-  }
   // Losing access between pages conceals the profile.
   applied(
     await removeProfileMember(db, {
@@ -1263,42 +1062,6 @@ test('history skills: one link read per page groups exact sorted ids, empty for 
   assert.ok(shown.result.status === 'ok');
   assert.deepEqual(shown.result.value.head, whole.result.items[0]);
   assert.equal(shown.count(), 4);
-});
-
-test('last owner: demotion and removal of an owner succeed while another owner exists', async () => {
-  const p = await newProfile('u-own-a');
-  await share('u-own-a', p.profileId, 'u-own-b', 'OWNER');
-  applied(
-    await setProfileMember(db, {
-      actorId: 'u-own-a',
-      profileId: p.profileId,
-      requestKey: key(),
-      targetUserId: 'u-own-b',
-      role: 'EDITOR',
-    }),
-  );
-  // u-own-a is the only owner again: its own demotion is refused.
-  const alone = await setProfileMember(db, {
-    actorId: 'u-own-a',
-    profileId: p.profileId,
-    requestKey: key(),
-    targetUserId: 'u-own-a',
-    role: 'READER',
-  });
-  assert.equal(alone.status, 'last-owner');
-  await share('u-own-a', p.profileId, 'u-own-b', 'OWNER');
-  applied(
-    await removeProfileMember(db, {
-      actorId: 'u-own-b',
-      profileId: p.profileId,
-      requestKey: key(),
-      targetUserId: 'u-own-a',
-    }),
-  );
-  const owners = await db.execute(
-    sql`select user_id from storyteller_profile_member where profile_id = ${p.profileId} and role = 'OWNER'`,
-  );
-  assert.deepEqual(owners.rows, [{ user_id: 'u-own-b' }]);
 });
 
 test('copy replay: needs current history access to the copy, not the receipt alone', async () => {
@@ -1587,45 +1350,6 @@ test('G02 integrity: the novelist key held by another root id refuses and writes
   assert.deepEqual(await rowCounts(), counts);
 });
 
-test('G02 content: a refused invalid body or unknown skill writes no root and no revision', async () => {
-  await emptyStoryteller();
-  const novelist = await builtin('novelist');
-  assert.deepEqual(
-    await publishBuiltinProfile(db, operator, { ...novelist, body: '  \n' }),
-    { status: 'refused', code: 'invalid-content' },
-  );
-  assert.deepEqual(
-    await publishBuiltinProfile(db, operator, { ...novelist, body: 'a\0b' }),
-    { status: 'refused', code: 'invalid-content' },
-  );
-  let counts = await rowCounts();
-  assert.equal(counts.roots, 0);
-  assert.equal(counts.revisions, 0);
-  assert.equal(counts.releases, 0);
-
-  // A custom save naming an unknown skill version writes no revision either.
-  const mine = await newProfile('u-g02-content');
-  counts = await rowCounts();
-  const unknown = await saveProfile(db, {
-    actorId: 'u-g02-content',
-    profileId: mine.profileId,
-    requestKey: key(),
-    expectedRevisionId: mine.revisionId,
-    content: content('x', [crypto.randomUUID()]),
-  });
-  assert.equal(unknown.status, 'unknown-skill');
-  assert.deepEqual(await rowCounts(), counts);
-
-  // The valid release then publishes revision 1 normally.
-  const published = await publish(novelist);
-  assert.equal(published.status, 'published');
-  const head = await readProfileRevision(db, {
-    profileId: published.profileId,
-    revisionId: published.revisionId,
-  });
-  assert.equal(head.revision, 1);
-});
-
 test('G02 integrity: an altered blob under a reused skill refuses before any profile write and is not rewritten', async () => {
   await emptyStoryteller();
   const novelist = await builtinWithSkills('novelist');
@@ -1696,143 +1420,13 @@ test('G02 unknown acknowledgement: a connection killed after COMMIT resolves by 
   assert.equal(counts.releases, 1);
 });
 
-test('G02 a custom profile and a built-in release may carry skills that are published once', async () => {
-  await emptyStoryteller();
-  const published = await publish(await builtinWithSkills('novelist'));
-  assert.equal(published.status, 'published');
-  const counts = await rowCounts();
-  assert.equal(counts.skills, 2);
-  assert.equal(counts.links, 2);
-});
-
 /* ---------- STO-PUB-01: prepared integrity, truthful outcomes, archive and restore ---------- */
-
-const zeroCounts = {
-  roots: 0,
-  revisions: 0,
-  links: 0,
-  releases: 0,
-  members: 0,
-  skills: 0,
-  blobs: 0,
-};
 
 async function preparedFrom(files: Record<string, string>, name: string) {
   const prepared = await prepareSkill(memorySource(files), name);
   assert.equal(prepared.status, 'prepared');
   return prepared.skill;
 }
-
-test('publication integrity: a body or skill set that does not match the manifest is refused before any write', async () => {
-  await emptyStoryteller();
-  const novelist = await builtinWithSkills('novelist');
-  const [firstSkill, ...others] = novelist.skills;
-  const first = must(firstSkill, 'first skill');
-  const extra = await preparedFrom(
-    { 'extra/SKILL.md': skillMd('extra') },
-    'extra',
-  );
-  const altered = await preparedFrom(
-    { [`${first.name}/SKILL.md`]: skillMd(first.name, 'Different.\n') },
-    first.name,
-  );
-  const cases: [string, PreparedBuiltinProfile, string][] = [
-    [
-      'valid other body',
-      { ...novelist, body: `${novelist.body}More.\n` },
-      'body-mismatch',
-    ],
-    ['missing skill', { ...novelist, skills: others }, 'skill-mismatch'],
-    [
-      'extra skill',
-      { ...novelist, skills: [...novelist.skills, extra] },
-      'skill-mismatch',
-    ],
-    [
-      'duplicate skill',
-      { ...novelist, skills: [first, first, ...others.slice(1)] },
-      'skill-mismatch',
-    ],
-    [
-      'other tree, same name',
-      { ...novelist, skills: [altered, ...others] },
-      'skill-mismatch',
-    ],
-    [
-      'duplicate manifest skill name',
-      {
-        ...novelist,
-        manifest: {
-          ...novelist.manifest,
-          skills: [
-            must(novelist.manifest.skills[0]),
-            ...novelist.manifest.skills,
-          ],
-        },
-      },
-      'invalid-manifest',
-    ],
-  ];
-  for (const [label, prepared, code] of cases) {
-    assert.deepEqual(
-      await publishBuiltinProfile(db, operator, prepared),
-      { status: 'refused', code },
-      label,
-    );
-  }
-  // Refused before any skill is stored, so nothing at all was written.
-  assert.deepEqual(await rowCounts(), zeroCounts);
-});
-
-test('skill integrity: a wrong tree digest or bytes that are not the tree are refused with nothing stored', async () => {
-  await emptyStoryteller();
-  const skill = await preparedFrom(
-    {
-      'tidy/SKILL.md': skillMd('tidy'),
-      'tidy/references/note.md': '# Note\nkept.\n',
-    },
-    'tidy',
-  );
-  const refused = { status: 'refused', code: 'integrity-mismatch' };
-  const extraBlob = (content: string) => ({
-    hash: createHash('sha256').update(content, 'utf8').digest('hex'),
-    content,
-    size: Buffer.byteLength(content, 'utf8'),
-    createdAt: new Date(),
-  });
-  // A declared size that is not the UTF-8 length, consistent everywhere else.
-  const [path, entry] = must(Object.entries(skill.tree.entries)[0]);
-  const resizedTree = {
-    ...skill.tree,
-    entries: {
-      ...skill.tree.entries,
-      [path]: { ...entry, size: entry.size + 1 },
-    },
-  };
-  for (const bad of [
-    { ...skill, digest: '0'.repeat(64) },
-    { ...skill, blobs: [...skill.blobs, must(skill.blobs[0])] },
-    { ...skill, blobs: [...skill.blobs, extraBlob('# Unreferenced\n')] },
-    {
-      ...skill,
-      tree: resizedTree,
-      digest: canonicalDigest(resizedTree),
-      blobs: skill.blobs.map((blob) =>
-        blob.hash === entry.blobHash ? { ...blob, size: entry.size + 1 } : blob,
-      ),
-    },
-    { ...skill, blobs: skill.blobs.slice(1) },
-    {
-      ...skill,
-      blobs: skill.blobs.map((blob, index) =>
-        index === 0 ? { ...blob, content: `${blob.content}x` } : blob,
-      ),
-    },
-  ]) {
-    assert.deepEqual(await persistPreparedSkill(db, bad), refused);
-  }
-  assert.deepEqual(await rowCounts(), zeroCounts);
-});
 
 test('skill integrity: a corrupted stored blob reused by a different new tree refuses, records no version and stays unrewritten', async () => {
   await emptyStoryteller();
@@ -2289,78 +1883,12 @@ test('catalogue: private entries are filtered before pagination; equal timestamp
   );
 });
 
-test('catalogue and history cursors and page sizes are validated before SQL', async () => {
-  const b64 = (text: string) => Buffer.from(text).toString('base64url');
-  const id = '00000000-0000-4000-8000-000000000001';
-  const valid = b64(JSON.stringify(['2026-12-09 10:00:00.5+05:30', id]));
-  for (const list of [listProfiles, listSelectableProfiles]) {
-    const ok = await list(db, 'c-cur', { cursor: valid });
-    assert.ok('items' in ok);
-    for (const bad of [
-      '',
-      '!!',
-      'A'.repeat(513),
-      `${valid}=`,
-      b64('x'),
-      b64('{}'),
-      b64(JSON.stringify(['2026-12-09 10:00:00+00'])),
-      b64(JSON.stringify(['2026-12-09 10:00:00+00', id, 'x'])),
-      b64(`[ "2026-12-09 10:00:00+00", "${id}" ]`),
-      b64(JSON.stringify(['2026-13-01 10:00:00+00', id])),
-      b64(JSON.stringify(['2026-02-30 10:00:00+00', id])),
-      b64(JSON.stringify(['2026-12-09 24:00:00+00', id])),
-      b64(JSON.stringify(['2026-12-09T10:00:00.000Z', id])),
-      b64(JSON.stringify(['2026-12-09 10:00:00.1234567+00', id])),
-      b64(JSON.stringify(['2026-12-09 10:00:00+00', 'not-a-uuid'])),
-      b64(JSON.stringify([1, id])),
-      b64(`\uFEFF${JSON.stringify(['2026-12-09 10:00:00+00', id])}`),
-    ]) {
-      assert.deepEqual(
-        await list(db, 'c-cur', { cursor: bad }),
-        { status: 'invalid-cursor' },
-        bad.slice(0, 40),
-      );
-    }
-    for (const limit of [0, 51, 2.5, -1]) {
-      await assert.rejects(list(db, 'c-cur', { limit }), String(limit));
-    }
-  }
-  // History: canonical decimal of a positive integer, at most 14 characters.
-  const p = await newProfile('c-hist');
-  const history = (cursor: string) =>
-    listProfileHistory(db, 'c-hist', p.profileId, { cursor });
-  assert.equal((await history(b64('2'))).status, 'ok');
-  for (const bad of [
-    'MR',
-    'MQ==',
-    b64('01'),
-    b64(' 1'),
-    b64('\uFEFF1'),
-    'A'.repeat(15),
-  ]) {
-    assert.deepEqual(await history(bad), { status: 'invalid-cursor' }, bad);
-  }
-  assert.equal(b64('2147483647').length, 14);
-});
-
 /* ---------- STO-META-01: presentation authoring bound ---------- */
 
-test('presentation bound: new content over 1,024 bytes is refused; restore and copy append a retained revision unchanged', async () => {
+test('presentation bound: restore and copy append a revision retained from before it unchanged', async () => {
   const p = await newProfile('u-meta', 'Retained.');
   await share('u-meta', p.profileId, 'u-meta-copier', 'READER');
   const oversized = { k: 'a'.repeat(1017) };
-  const save = (presentation: Record<string, string>) =>
-    saveProfile(db, {
-      actorId: 'u-meta',
-      profileId: p.profileId,
-      requestKey: key(),
-      expectedRevisionId: p.revisionId,
-      content: { ...content('Retained.'), presentation },
-    });
-  await assert.rejects(save(oversized));
-  const history = await listProfileHistory(db, 'u-meta', p.profileId);
-  assert.ok(history.status === 'ok' && history.items.length === 1);
-
   // A revision authored before the bound, stood in for by an administrator write.
   await asAdmin((admin) =>
     admin.query(

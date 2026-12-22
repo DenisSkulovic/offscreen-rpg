@@ -1,5 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { scriptedDatabase } from '@offscreen/db/testing';
+import {
+  publishBuiltinProfile,
+  type PreparedBuiltinProfile,
+} from '../../src/builtins/publish.js';
+import { prepareSkill } from '../../src/skills/prepare.js';
+import { release, withFixtureSkills } from '../fixtures/builtin-content.js';
+import { must } from '../fixtures/must.js';
+import { memorySource, skillMd } from '../fixtures/skills/memory-source.js';
 import { builtinManifestSchema } from '../../src/builtins/manifest.js';
 import {
   builtinReleaseDigest,
@@ -134,5 +143,85 @@ test('manifest and custom content share name and description rules', () => {
   ]) {
     assert.equal(manifest(patch).success, false, JSON.stringify(patch));
     assert.equal(custom(patch).success, false, JSON.stringify(patch));
+  }
+});
+
+async function preparedFrom(files: Record<string, string>, name: string) {
+  const prepared = await prepareSkill(memorySource(files), name);
+  assert.equal(prepared.status, 'prepared');
+  return prepared.skill;
+}
+
+test('publication integrity: an invalid body, or a body or skill set that does not match the manifest, is refused before any query', async () => {
+  const novelist = await withFixtureSkills(
+    release(
+      {
+        manifest: parseManifest({ skills: [] }),
+        body: 'Narrate plainly.\n',
+        skills: [],
+      },
+      1,
+    ),
+    ['scene-beats', 'voice-tags'],
+  );
+  const [firstSkill, ...others] = novelist.skills;
+  const first = must(firstSkill, 'first skill');
+  const extra = await preparedFrom(
+    { 'extra/SKILL.md': skillMd('extra') },
+    'extra',
+  );
+  const altered = await preparedFrom(
+    { [`${first.name}/SKILL.md`]: skillMd(first.name, 'Different.\n') },
+    first.name,
+  );
+  const cases: [string, PreparedBuiltinProfile, string][] = [
+    [
+      'valid other body',
+      { ...novelist, body: `${novelist.body}More.\n` },
+      'body-mismatch',
+    ],
+    ['blank body', { ...novelist, body: '  \n' }, 'invalid-content'],
+    ['NUL in the body', { ...novelist, body: 'a\0b' }, 'invalid-content'],
+    ['missing skill', { ...novelist, skills: others }, 'skill-mismatch'],
+    [
+      'extra skill',
+      { ...novelist, skills: [...novelist.skills, extra] },
+      'skill-mismatch',
+    ],
+    [
+      'duplicate skill',
+      { ...novelist, skills: [first, first, ...others.slice(1)] },
+      'skill-mismatch',
+    ],
+    [
+      'other tree, same name',
+      { ...novelist, skills: [altered, ...others] },
+      'skill-mismatch',
+    ],
+    [
+      'duplicate manifest skill name',
+      {
+        ...novelist,
+        manifest: {
+          ...novelist.manifest,
+          skills: [
+            must(novelist.manifest.skills[0]),
+            ...novelist.manifest.skills,
+          ],
+        },
+      },
+      'invalid-manifest',
+    ],
+  ];
+  for (const [label, prepared, code] of cases) {
+    assert.deepEqual(
+      await publishBuiltinProfile(
+        scriptedDatabase().db,
+        { operator: 'op', sourceRef: null },
+        prepared,
+      ),
+      { status: 'refused', code },
+      label,
+    );
   }
 });

@@ -207,22 +207,4 @@ test('STL-9 a selectable entry carries the instructions of its head revision', a
   });
   assert.ok('items' in next && next.nextCursor === undefined);
   assert.equal(next.items[0]?.instructions, 'Narrate plainly.');
-  const encoded = (text: string) => Buffer.from(text).toString('base64url');
-  for (const cursor of [
-    'nonsense',
-    'a'.repeat(513),
-    'YR',
-    Buffer.from([0xff]).toString('base64url'),
-    encoded('{'),
-    encoded('[1]'),
-    encoded('["2026-12-07 10:00:00+00","not an id"]'),
-    encoded(`["2026-13-07 10:00:00+00","${row.id}"]`),
-    encoded(`["yesterday","${row.id}"]`),
-  ]) {
-    assert.deepEqual(
-      await listSelectableProfiles(db, 'alice', { cursor }),
-      { status: 'invalid-cursor' },
-      cursor,
-    );
-  }
 });

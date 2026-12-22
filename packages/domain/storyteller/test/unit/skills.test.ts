@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { InMemoryBlobStore } from '@mastra/core/storage';
 import { CompositeVersionedSkillSource } from '@mastra/core/workspace';
 import { scriptedDatabase } from '@offscreen/db/testing';
+import { canonicalDigest } from '../../src/canonical.js';
 import { persistPreparedSkill } from '../../src/skills/persist.js';
 import { prepareSkill, SKILL_LIMITS } from '../../src/skills/prepare.js';
 import {
@@ -130,6 +132,51 @@ test('persistPreparedSkill refuses reuse when the stored tree fails verification
   ]);
   const result = await persistPreparedSkill(db, skill);
   assert.deepEqual(result, { status: 'refused', code: 'integrity-mismatch' });
+});
+
+test('skill integrity: a wrong tree digest or bytes that are not the tree are refused before any query', async () => {
+  const skill = await prepared(bundle());
+  const refused = { status: 'refused', code: 'integrity-mismatch' };
+  const extraBlob = (content: string) => ({
+    hash: createHash('sha256').update(content, 'utf8').digest('hex'),
+    content,
+    size: Buffer.byteLength(content, 'utf8'),
+    createdAt: new Date(),
+  });
+  // A declared size that is not the UTF-8 length, consistent everywhere else.
+  const [path, entry] = must(Object.entries(skill.tree.entries)[0]);
+  const resizedTree = {
+    ...skill.tree,
+    entries: {
+      ...skill.tree.entries,
+      [path]: { ...entry, size: entry.size + 1 },
+    },
+  };
+  for (const bad of [
+    { ...skill, digest: '0'.repeat(64) },
+    { ...skill, blobs: [...skill.blobs, must(skill.blobs[0])] },
+    { ...skill, blobs: [...skill.blobs, extraBlob('# Unreferenced\n')] },
+    {
+      ...skill,
+      tree: resizedTree,
+      digest: canonicalDigest(resizedTree),
+      blobs: skill.blobs.map((blob) =>
+        blob.hash === entry.blobHash ? { ...blob, size: entry.size + 1 } : blob,
+      ),
+    },
+    { ...skill, blobs: skill.blobs.slice(1) },
+    {
+      ...skill,
+      blobs: skill.blobs.map((blob, index) =>
+        index === 0 ? { ...blob, content: `${blob.content}x` } : blob,
+      ),
+    },
+  ]) {
+    assert.deepEqual(
+      await persistPreparedSkill(scriptedDatabase().db, bad),
+      refused,
+    );
+  }
 });
 
 test('PostgresBlobStore has no deletion path', async () => {
