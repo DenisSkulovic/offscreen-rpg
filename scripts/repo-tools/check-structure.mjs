@@ -104,9 +104,14 @@ const read = (revision, path) => {
 
 process.chdir(git('rev-parse', '--show-toplevel'));
 const base = git('merge-base', target, 'HEAD');
+// NUL-separated: Git quotes unusual names in its line output.
+const names = (...a) =>
+  git(...a)
+    .split('\0')
+    .filter(Boolean);
 const changedSince = (revision, ...paths) => [
-  ...lines(git('diff', '--name-only', revision, '--', ...paths)),
-  ...lines(git('ls-files', '--others', '--exclude-standard', '--', ...paths)),
+  ...names('diff', '--name-only', '-z', revision, '--', ...paths),
+  ...names('ls-files', '--others', '--exclude-standard', '-z', '--', ...paths),
 ];
 
 // 1. Quality controls. Without authorization they must match the base. With it, they must
