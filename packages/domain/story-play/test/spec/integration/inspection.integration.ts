@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
+import { sql } from 'drizzle-orm';
 import {
   call,
   MODEL_FAILURE,
@@ -133,6 +134,41 @@ describe('development inspection', () => {
       ['First draft.', 'Second draft.'],
     );
     assert.ok((drafts[1]?.revision ?? 0) > (drafts[0]?.revision ?? 0));
+  });
+
+  it('SP-163 SP-140 SP-92 tool calls keep the order they were recorded in when the clock stepped back between them', async () => {
+    const owner = await h.participant();
+    const { storyId, attemptId } = await inspectedOpening(h, owner);
+    const end = await h.runAttempt(
+      attemptId,
+      h.storyteller([
+        tools(call('library_list', {})),
+        tools(call('write_file', { path: 'a.md', content: 'A draft.' })),
+        tools(call('read_file', { path: 'a.md' })),
+        ...submitting({}),
+      ]),
+      { at: 'before_send', call: 4 },
+    );
+    assert.equal(end.state, 'interrupted');
+    // Each later call as a machine would stamp it whose clock steps back a second between calls.
+    await h.db.execute(sql`
+      update story_tool_call set created_at = timestamptz '2026-06-01 12:00:00Z' - case tool
+        when 'library_list' then interval '0' when 'write_file' then interval '1 second'
+        else interval '2 seconds' end
+       where attempt_id = ${attemptId}`);
+
+    const [step] = granted(
+      await inspectionOf(h, owner).listSteps(owner, storyId),
+    );
+    assert.deepEqual(
+      step?.attempts[0]?.toolCalls.map(({ name }) => name),
+      ['library_list', 'write_file', 'read_file'],
+    );
+    const view = granted(await h.play.readStory(owner, storyId));
+    assert.deepEqual(view.continuation, {
+      state: 'writing',
+      activity: 'reading',
+    });
   });
 
   it('SP-146 says that a story has its own storyteller prompt, and never its text', async () => {

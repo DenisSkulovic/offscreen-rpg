@@ -313,6 +313,38 @@ test('the migration copies every call unchanged, keeps Usage rows and erased tex
   await grants(target);
 });
 
+test('SP-163 the migration keeps stored tool calls in the order they were shown in, and later ones follow them', async () => {
+  const target = await clone('tool_calls');
+  const call = (effectKey: string, createdAt: string) => ({
+    story_id: randomUUID(),
+    attempt_id: randomUUID(),
+    effect_key: effectKey,
+    tool: 'write_file',
+    input_digest: digestOf('input'),
+    state: 'applied',
+    created_at: createdAt,
+  });
+  await withClient(target.superUrl, async (client) => {
+    await client.query('SET session_replication_role = replica');
+    await insert(client, 'story_tool_call', call('c', '2026-03-04T05:06:09Z'));
+    await insert(client, 'story_tool_call', call('b', '2026-03-04T05:06:08Z'));
+    await insert(client, 'story_tool_call', call('a', '2026-03-04T05:06:08Z'));
+  });
+  await migrate(target, HISTORY);
+  await withClient(target.superUrl, async (client) => {
+    await client.query('SET session_replication_role = replica');
+    await insert(client, 'story_tool_call', call('d', '2026-03-04T05:06:07Z'));
+  });
+  const rows = await rowsOf(
+    target.superUrl,
+    'SELECT effect_key FROM story_tool_call ORDER BY sequence',
+  );
+  assert.deepEqual(
+    rows.map((row) => row.effect_key),
+    ['a', 'b', 'c', 'd'],
+  );
+});
+
 /** The runtime role reads, inserts and updates model_call but never deletes from it. */
 async function grants(target: Clone) {
   await withClient(target.runtimeUrl, async (client) => {
