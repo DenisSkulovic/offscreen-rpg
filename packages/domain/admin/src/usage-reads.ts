@@ -18,6 +18,7 @@ import {
   type AdminCaller,
   type AdminDependencies,
   type AdminResult,
+  type Permission,
 } from './authorization.js';
 import { writeAccessAudit } from './db/queries.js';
 import { inStep } from './failures.js';
@@ -146,6 +147,28 @@ async function readBothModes(
   };
 }
 
+/**
+ * One read of Usage with the grants checked by the database clock before reading and again
+ * before anything is released or audited.
+ */
+export async function readWhileGranted<T>(
+  { usageDb, access }: AdminDependencies,
+  caller: AdminCaller,
+  permission: Permission,
+  read: () => Promise<T>,
+): Promise<AdminResult<T>> {
+  const current = () =>
+    inStep(
+      'grant-check',
+      access.currentAtDatabase(usageDb, caller.actorId, permission),
+    );
+  if (!(await current())) {
+    return refused('not_available');
+  }
+  const value = await inStep('usage-read', read());
+  return (await current()) ? succeeded(value) : refused('not_available');
+}
+
 /** What one disclosure reads, and the shape it must have before it is released. */
 interface UsageRead<T> {
   schema: { parse(value: unknown): T };
@@ -153,8 +176,8 @@ interface UsageRead<T> {
 }
 
 /**
- * A disclosure from Usage: the grant checked by the database clock before and after the
- * read, the audit row, then the session and grants again. A failed read or an out-of-range
+ * A disclosure from Usage: the read under a current grant, the audit row, then the session
+ * and grants again. A failed read or an out-of-range
  * figure throws: the answer is `unavailable`, never partial totals.
  */
 async function readFromUsage<T>(
@@ -163,7 +186,7 @@ async function readFromUsage<T>(
   targetUserId: string,
   { schema, read }: UsageRead<T>,
 ): Promise<AdminResult<T>> {
-  const { db, usageDb, environment, access, now } = dependencies;
+  const { db, environment, access, now } = dependencies;
   const action = 'account.usage.read';
   const allowed = await checkTarget(dependencies, caller, action, targetUserId);
   if (!allowed.ok) {
@@ -174,18 +197,16 @@ async function readFromUsage<T>(
   ) {
     return refuseTarget(dependencies, caller, action, allowed.shell);
   }
-  // The grants by the database clock, before reading and again before releasing.
-  const current = () =>
-    access.currentAtDatabase(usageDb, caller.actorId, allowed.permission);
-  if (!(await inStep('grant-check', current()))) {
-    return refused('not_available');
-  }
-  const response = schema.parse(
-    await inStep('usage-read', read(now().toISOString())),
+  const figures = await readWhileGranted(
+    dependencies,
+    caller,
+    allowed.permission,
+    () => read(now().toISOString()),
   );
-  if (!(await inStep('grant-check', current()))) {
-    return refused('not_available');
+  if (!figures.ok) {
+    return figures;
   }
+  const response = schema.parse(figures.value);
   await writeAccessAudit(db, environment, [
     disclosureOf(allowed.grant, action, targetUserId, randomUUID()),
   ]);

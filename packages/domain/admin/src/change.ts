@@ -1,10 +1,12 @@
 import {
   financeTransaction,
+  readAccountUsage,
   type FinanceLock,
   type FinanceResult,
 } from '@offscreen/usage/administration';
 import {
   checkTarget,
+  checkUntargeted,
   ENTER_CONTROL,
   refused,
   refuseTarget,
@@ -47,6 +49,8 @@ interface Receipt {
 export interface UsageChange {
   /** The user whose account changes, or none for the platform. */
   readonly targetUserId: string | null;
+  /** The account the command names; none for the platform or a user who has none yet. */
+  readonly accountId: string | null;
   readonly action: Exclude<AdminAction, 'control.enter'>;
   readonly commandId: string;
   /** The failing step's name in the log. */
@@ -54,8 +58,6 @@ export interface UsageChange {
   /** What each Usage refusal means to the operator; Usage wrote nothing for any of them. */
   readonly refusals: ReadonlyMap<string, AdminRefusalCode>;
   readonly conflictCode: AdminRefusalCode;
-  /** Checked before Usage is called; a refusal saved nothing. */
-  readonly precheck?: () => Promise<AdminRefusalCode | undefined>;
   readonly write: (tx: Tx, fin: FinanceLock) => Promise<UsageAnswer>;
 }
 
@@ -76,17 +78,9 @@ async function permit(
   caller: AdminCaller,
   { targetUserId, action }: UsageChange,
 ) {
-  const { db, access } = dependencies;
+  const { db } = dependencies;
   if (targetUserId === null) {
-    const shell = access.findGrant(caller.actorId, ENTER_CONTROL);
-    const permission: Permission = { action, resourceUserId: null };
-    const grant = access.findGrant(caller.actorId, permission);
-    if (!shell) {
-      return refused('forbidden');
-    }
-    return grant
-      ? { ok: true as const, grant, permission }
-      : refused('not_available');
+    return checkUntargeted(dependencies, caller, action);
   }
   const allowed = await checkTarget(dependencies, caller, action, targetUserId);
   if (!allowed.ok) {
@@ -196,6 +190,21 @@ function answerOf(
   }
 }
 
+/** A named account must be the target user's own: accounts are never deleted or moved. */
+async function namesTheirAccount(
+  { usageDb }: AdminDependencies,
+  { targetUserId, accountId }: UsageChange,
+): Promise<boolean> {
+  if (targetUserId === null || accountId === null) {
+    return true;
+  }
+  const usage = await inStep(
+    'account-lookup',
+    readAccountUsage(usageDb, { userId: targetUserId, mode: 'live' }),
+  );
+  return usage.status === 'account' && usage.accountId === accountId;
+}
+
 /** One change being made: who asks for what, over which dependencies. */
 interface ChangeRun {
   readonly dependencies: AdminDependencies;
@@ -246,9 +255,8 @@ export async function runChange(
     return admitted;
   }
   // Still before Usage is called: a refusal or failure here saved nothing.
-  const refusal = await change.precheck?.();
-  if (refusal) {
-    return refused(refusal);
+  if (!(await namesTheirAccount(dependencies, change))) {
+    return answerOf(change, { status: 'denied', reason: 'account_missing' });
   }
   try {
     const run = { dependencies, caller, change, reportFailure };

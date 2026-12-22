@@ -1,8 +1,4 @@
-import {
-  createAccount,
-  readAccountUsage,
-  setLimit,
-} from '@offscreen/usage/administration';
+import { createAccount, setLimit } from '@offscreen/usage/administration';
 import {
   refused,
   type AdminCaller,
@@ -11,7 +7,7 @@ import {
   type AdminResult,
 } from './authorization.js';
 import { runChange, type UsageChange } from './change.js';
-import { inStep, type ReportFailure } from './failures.js';
+import type { ReportFailure } from './failures.js';
 import {
   lowercaseUuidSchema,
   setAllowanceSchema,
@@ -33,24 +29,6 @@ const REFUSALS = new Map<string, AdminRefusalCode>([
   ['busy', 'unavailable'],
   ['transaction_failed', 'unavailable'],
 ]);
-
-/** A named account ID must be the target user's: accounts are never deleted or moved. */
-async function notTheirs(
-  { usageDb }: AdminDependencies,
-  userId: string,
-  { accountId, mode }: SetAllowance,
-): Promise<AdminRefusalCode | undefined> {
-  if (accountId === null) {
-    return undefined;
-  }
-  const usage = await inStep(
-    'account-lookup',
-    readAccountUsage(usageDb, { userId, mode }),
-  );
-  return usage.status === 'account' && usage.accountId === accountId
-    ? undefined
-    : 'allowance_unavailable';
-}
 
 /** The account, created in this transaction when the command names none, then its limit. */
 const writeLimit =
@@ -96,12 +74,12 @@ export function setAllowance(
     caller,
     {
       targetUserId,
+      accountId: body.data.accountId,
       action: 'account.allowance.set',
       commandId,
       step: 'allowance-write',
       refusals: REFUSALS,
       conflictCode: 'allowance_command_conflict',
-      precheck: () => notTheirs(dependencies, targetUserId, body.data),
       write: writeLimit(caller.actorId, {
         ...body.data,
         targetUserId,

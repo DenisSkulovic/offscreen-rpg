@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import {
   listUsageAccounts as listAccountsOfUsage,
-  readAccountUsage,
   readPlatformFreeze as readFreezeOfPlatform,
   setFreeze as setUsageFreeze,
 } from '@offscreen/usage/administration';
 import {
+  checkUntargeted,
   ENTER_CONTROL,
   refused,
   succeeded,
@@ -13,11 +13,10 @@ import {
   type AdminDependencies,
   type AdminRefusalCode,
   type AdminResult,
-  type Permission,
 } from './authorization.js';
 import { runChange } from './change.js';
 import { writeAccessAudit } from './db/queries.js';
-import { inStep, type ReportFailure } from './failures.js';
+import type { ReportFailure } from './failures.js';
 import {
   lowercaseUuidSchema,
   platformFreezeSchema,
@@ -32,7 +31,7 @@ import {
   type UsageAccounts,
   type UsageAccountsQuery,
 } from './schemas.js';
-import { freezeOf } from './usage-reads.js';
+import { freezeOf, readWhileGranted } from './usage-reads.js';
 
 /* The operator's freeze of one account or the platform, and the list of Usage's accounts. */
 
@@ -68,27 +67,12 @@ function change(
     caller,
     {
       targetUserId: target?.userId ?? null,
+      accountId: target?.accountId ?? null,
       action: target ? 'account.allowance.set' : 'platform.freeze.set',
       commandId,
       step: 'freeze-write',
       refusals: REFUSALS,
       conflictCode: 'freeze_command_conflict',
-      precheck: async () => {
-        if (!target) {
-          return undefined;
-        }
-        const usage = await inStep(
-          'account-lookup',
-          readAccountUsage(dependencies.usageDb, {
-            userId: target.userId,
-            mode: 'live',
-          }),
-        );
-        return usage.status === 'account' &&
-          usage.accountId === target.accountId
-          ? undefined
-          : 'not_available';
-      },
       write: (tx, fin) =>
         setUsageFreeze(tx, fin, {
           changeId: commandId,
@@ -138,34 +122,26 @@ export function setPlatformFreeze(
   return change(dependencies, caller, input, reportFailure);
 }
 
-/** The control shell and one grant with no target, or the refusal. */
-function held(
-  { access }: AdminDependencies,
-  caller: AdminCaller,
-  action: Permission['action'],
-) {
-  if (!access.findGrant(caller.actorId, ENTER_CONTROL)) {
-    return refused('forbidden');
-  }
-  const permission: Permission = { action, resourceUserId: null };
-  const grant = access.findGrant(caller.actorId, permission);
-  return grant
-    ? { ok: true as const, grant, permission }
-    : refused('not_available');
-}
-
 export async function readPlatformFreeze(
   dependencies: AdminDependencies,
   caller: AdminCaller,
 ): Promise<AdminResult<PlatformFreeze>> {
-  const allowed = held(dependencies, caller, 'platform.freeze.set');
+  const allowed = checkUntargeted(dependencies, caller, 'platform.freeze.set');
   if (!allowed.ok) {
     return allowed;
   }
   const { usageDb, access, now } = dependencies;
-  const state = await inStep('usage-read', readFreezeOfPlatform(usageDb));
+  const state = await readWhileGranted(
+    dependencies,
+    caller,
+    allowed.permission,
+    () => readFreezeOfPlatform(usageDb),
+  );
+  if (!state.ok) {
+    return state;
+  }
   const response = platformFreezeSchema.parse({
-    freeze: freezeOf(state),
+    freeze: freezeOf(state.value),
     observedAt: now().toISOString(),
   });
   const refusal = await access.whyNoLongerAllowed(caller, [
@@ -181,7 +157,7 @@ export async function listUsageAccounts(
   caller: AdminCaller,
   query: UsageAccountsQuery,
 ): Promise<AdminResult<UsageAccounts>> {
-  const allowed = held(dependencies, caller, 'account.usage.read');
+  const allowed = checkUntargeted(dependencies, caller, 'account.usage.read');
   if (!allowed.ok) {
     return allowed;
   }
@@ -190,13 +166,20 @@ export async function listUsageAccounts(
     return refused('invalid_request');
   }
   const { db, usageDb, environment, access, now } = dependencies;
-  const rows = await inStep(
-    'usage-read',
-    listAccountsOfUsage(usageDb, {
-      after: parsed.data.after ?? null,
-      limit: PAGE_SIZE + 1,
-    }),
+  const read = await readWhileGranted(
+    dependencies,
+    caller,
+    allowed.permission,
+    () =>
+      listAccountsOfUsage(usageDb, {
+        after: parsed.data.after ?? null,
+        limit: PAGE_SIZE + 1,
+      }),
   );
+  if (!read.ok) {
+    return read;
+  }
+  const rows = read.value;
   const shown = rows.slice(0, PAGE_SIZE);
   const response = usageAccountsSchema.parse({
     accounts: shown.map((account) => ({
