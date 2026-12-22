@@ -1,10 +1,10 @@
 # Financial integrity
 
-**Type:** system requirements. **Owns:** the guarantees every unit must keep about provider spending: who pays, admission before a send, one send per authorization, exact settlement, uncertain expense and liability. **Does not own:** Usage's own accounting, windows, flags and administration ([Usage requirements](../../packages/commerce/usage/REQUIREMENTS.md)), what participants are promised ([charges and spending](../product/policies/charges-and-spending.md)), or resource authorization ([identity and access](identity-and-access.md)).
+**Type:** system requirements. **Owns:** the guarantees every unit must keep about provider spending: who pays, admission before a send, one send per authorization, exact settlement, estimated expense and liability. **Does not own:** Usage's own accounting, windows and administration ([Usage requirements](../../packages/commerce/usage/REQUIREMENTS.md)), what participants are promised ([charges and spending](../product/policies/charges-and-spending.md)), or resource authorization ([identity and access](identity-and-access.md)).
 
 ## Purpose
 
-The Storyteller's work costs real money. Every provider charge must stay within what the paying account and the platform allow, be counted exactly once, and be known, recorded at once as an estimate, or held until known. Usage is the sole authority over provider expense; these guarantees bind the units around it that compose, execute and report funded work. [Cost control](../architecture/concepts/cost-control.md) shows how they are met.
+The Storyteller's work costs real money. Every provider charge must stay within what the paying account and the platform allow, be counted exactly once, and be recorded as soon as its call ends: as the supplier states it, or as an estimate marked as one until the supplier's figure corrects it. Usage is the sole authority over provider expense; these guarantees bind the units around it that compose, execute and report funded work. [Cost control](../architecture/concepts/cost-control.md) shows how they are met.
 
 ## Required behavior
 
@@ -35,14 +35,14 @@ The Storyteller's work costs real money. Every provider charge must stay within 
 
 **Settlement and delivery.**
 
-- A known charge is recorded once, at the exact supplier amount, matched by the supplier's durable identity for the effect.
-- A result is delivered or published only after Usage reports the operation financially clear. A financial record never reconstructs a missing result and never grants regeneration or publication.
-- An account's allowance bears every operation's expense, whether the operation published its result, failed or was cancelled, and the platform's ceilings count it too. A call that was never sent costs nothing. A model call's expense that the supplier's reply does not state is recorded at once against both as an estimate, marked as one, and is corrected when the supplier's figure is read; any other expense not yet known stays held until it is known ([failed attempts count](../product/policies/charges-and-spending.md#invariants)).
+- A known charge is recorded once, at the exact supplier amount, matched by the supplier's durable identity for the effect where it gives one.
+- A result is delivered or published only after Usage reports the operation financially clear: none of its calls is still reserved or authorized. An estimate that may still be corrected does not hold a result back. A financial record never reconstructs a missing result and never grants regeneration or publication.
+- An account's allowance bears every operation's expense, whether the operation published its result, failed or was cancelled, and the platform's ceilings count it too. A call that was never sent costs nothing. An expense the supplier's answer does not state is recorded at once against both as an estimate, marked as one, and is corrected when the supplier's figure is read; where the supplier gives no such figure, the estimate is final ([failed attempts count](../product/policies/charges-and-spending.md#invariants)).
 
-**Flags, refusals and recovery.**
+**Refusals and recovery.**
 
-- Recovery of uncertain expense is explicit, protected and based on evidence. It never resends, delivers a result, debits money or resets a limit. Correcting a supplier invoice needs a separately approved adjustment; there are no refunds.
-- A financial flag restricts only its own attempt; no other attempt, operation, account or mode is refused because of it ([USG-30](../../packages/commerce/usage/REQUIREMENTS.md#required-behavior)). Independent tasks spend concurrently in either mode, within their limits.
+- A call whose execution ended without stating its cost is settled at the amount held for it, as an estimate. Recovery never resends, delivers a result or resets a limit. Correcting a supplier invoice needs a separately approved adjustment; there are no refunds.
+- A cost that is unusual (above its held amount, contradicting a recorded one, or naming another call's identity) is logged as a warning for an operator and holds back no attempt, operation, account or mode. Independent tasks spend concurrently in either mode, within their limits.
 - A refusal of funded work, for an allowance or a limit, is typed, is never a reason to resend, and never promises an automatic resumption.
 - Live spending is possible exactly when the deployment has a live route, the paying account has live allowance left, and neither that account nor the platform is frozen; no other approval, activation or feature permits or refuses it. Automated tests and CI never call a paid provider, and a test result is not a price, a charge or a receipt.
 
@@ -60,16 +60,16 @@ The Storyteller's work costs real money. Every provider charge must stay within 
 ## Invariants
 
 - **Never beyond the limit.** Concurrent admissions, however they interleave, never together allocate more than any account or platform limit allows ([never beyond the limit](../product/policies/charges-and-spending.md#invariants)).
-- **Unknown is never zero.** An unknown amount, effect identity or finality holds the original conservative exposure until resolved by evidence, or, for a model call, is recorded as an estimate marked as one and never presented as the supplier's figure. Absent, not found, expired or missing metering is not zero. Nothing is charged or refunded blindly, and an uncertain expense never becomes a safe retry without reconciliation ([uncertain stays uncertain](../product/policies/charges-and-spending.md#invariants), [unknown outcomes](durability-and-recovery.md#required-behavior)).
+- **Unknown is never zero.** An unknown amount is recorded as an estimate at the known quantities or the original conservative exposure, marked as one and never presented as the supplier's figure. Absent, not found, expired or missing metering is not zero. Nothing is charged or refunded blindly, and an uncertain expense never becomes a safe retry without reconciliation ([uncertain stays uncertain](../product/policies/charges-and-spending.md#invariants), [unknown outcomes](durability-and-recovery.md#required-behavior)).
 - **Exact amounts.** Money is exact decimal, never floating point and never clipped; each charge is rounded up individually to the accounting unit.
-- **Counted once.** Each supplier charge, and each conservative amount held for an outstanding attempt, is counted exactly once against every applicable limit. A charge above its held amount is booked in full and held for review. The scope and window a charge was counted under, including the recurring period it was admitted in, stay attributed to it across later limit changes, retirement and reactivation. A period ending never releases a held amount, and retiring and reactivating a limit never resets a period that has not ended.
-- **Expense is independent of the result.** A known charge stays a charge when the result is invalid, cancelled or abandoned, or the participant logs out or loses access. Evidence that conflicts with recorded facts never refunds; it keeps the original charge and raises a hold.
+- **Counted once.** Each supplier charge, and each conservative amount held for an outstanding attempt, is counted exactly once against every applicable limit. A charge above its held amount is booked in full. The scope and window a charge was counted under, including the recurring period it was admitted in, stay attributed to it across later limit changes, retirement and reactivation. A period ending never releases a held amount, and retiring and reactivating a limit never resets a period that has not ended.
+- **Expense is independent of the result.** A known charge stays a charge when the result is invalid, cancelled or abandoned, or the participant logs out or loses access. A figure that conflicts with one the supplier already reported never refunds; the first stays and the conflict is logged.
 - **Liabilities survive.** Charges, holds and liabilities survive cancellation, failure, revocation, loss of access, story erasure, limit changes and retirement of the code that incurred them. Settling after access is lost grants no reads, retry, task ownership or publication. Records of an earlier implementation are never imported by guess, replayed, reset or deleted, and funded execution is not enabled while any of its liabilities is unaccounted for.
 - **Distinct quantities.** Supplier expense, the participant's allowance and any customer valuation are separate quantities. A cost estimate from telemetry is diagnostic, never a charge ([derived data is never authority](data-integrity.md#invariants)). A story's fictional resources never represent or draw on real spending.
 
 ## Bounds
 
-- **Limit:** a task never spends beyond its admitted cap, except a supplier overrun, which is booked in full and held.
+- **Limit:** a task never spends beyond its admitted cap, except a supplier overrun, which is booked in full.
 - **Limit:** cumulative input and output tokens for a writing task, and the reserve kept for its final step, come from one admitted allowance. A monetary limit never replaces these work limits. Agents enforces the allowance by summing the usage each step reports; an unreported count is charged as everything the step was offered ([Agents bounds](../../packages/ai/agents/REQUIREMENTS.md#bounds)).
 
 ## Not required
@@ -78,4 +78,4 @@ The Storyteller's work costs real money. Every provider charge must stay within 
 - Tiers, top-ups, credit purchases or refunds ([membership and payments](../product/policies/membership-and-payments.md#not-required)).
 - Continuing automatically once an allowance is replenished: backlog.
 - The mechanism of admission, dispatch authorization and settlement (locks, transaction composition, roles, tables): Usage's design and [cost control](../architecture/concepts/cost-control.md).
-- Usage's windows, arithmetic, flags, recovery functions and administration: [Usage requirements](../../packages/commerce/usage/REQUIREMENTS.md).
+- Usage's windows, arithmetic and administration: [Usage requirements](../../packages/commerce/usage/REQUIREMENTS.md).
