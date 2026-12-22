@@ -13,6 +13,7 @@ import {
   type Harness,
   type Participant,
 } from '../harness.js';
+import { snapshot } from './stored-data.js';
 import { isRefusal, type Result, type StepState } from '../target.js';
 
 const ALLOWANCE = '50000000';
@@ -135,6 +136,25 @@ describe('retrying a step', () => {
         refused: 'not_found',
       },
     );
+  });
+
+  it('SP-40 SP-33 a failed attempt of a story the actor may not play is not found through one they may, also once it was retried', async () => {
+    const [owner, other] = [await h.participant(), await h.participant()];
+    const mine = await h.startedStory(owner, 1);
+    const theirs = await chosenStory(h, other);
+    await h.runAttempt(theirs.attemptId, h.storyteller([MODEL_FAILURE]));
+    const { maximum } = (await retryOffered(h, other, theirs.storyId)).retry;
+    const input = { attemptId: theirs.attemptId, maximum };
+    const through = () =>
+      h.play.retry(owner, { ...input, storyId: mine.storyId });
+    const refusedUnchanged = async () => {
+      const before = await snapshot(h);
+      assert.deepEqual(await through(), { refused: 'not_found' });
+      assert.deepEqual(await snapshot(h), before);
+    };
+    await refusedUnchanged();
+    admitted(await h.play.retry(other, { ...input, storyId: theirs.storyId }));
+    await refusedUnchanged();
   });
 
   it('SP-41 concurrent identical retries admit one new attempt', async () => {

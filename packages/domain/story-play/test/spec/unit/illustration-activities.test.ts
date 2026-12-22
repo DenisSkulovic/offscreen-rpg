@@ -6,21 +6,35 @@ import { it } from 'node:test';
 import { MockActivityEnvironment } from '@temporalio/testing';
 import { createIllustrationActivities } from '../../../src/illustrations/activities.js';
 import { configOver } from './illustration-config.js';
-import type { Statement } from '@offscreen/db/testing';
-import { JOB, NOW, serverOf } from './illustration-fixtures.js';
+import { storedRows, type Statement } from '@offscreen/db/testing';
+import type { FakeUsage } from '@offscreen/usage/testing';
+import { modelImageJob } from '@offscreen/model-execution/db';
+import {
+  ILLUSTRATION,
+  JOB,
+  NOW,
+  OPERATION,
+  rowOf,
+  serverOf,
+  storyUsage,
+  type Extra,
+  type Tables,
+} from './illustration-fixtures.js';
 
-function activities() {
-  const { db, statements } = serverOf({});
-  const { config } = configOver(db);
+function activities(
+  tables: Tables = {},
+  { extra, usage }: { extra?: Extra; usage?: FakeUsage } = {},
+) {
+  const { db, statements } = serverOf(tables, extra);
+  const { config } = configOver(db, usage && { usage });
   assert.ok(config.illustrations !== undefined);
-  return {
-    statements,
-    activities: createIllustrationActivities({
-      db,
-      illustrations: config.illustrations,
-      clock: () => NOW,
-    }),
+  const deps = {
+    db,
+    usage: config.usage,
+    illustrations: config.illustrations,
+    clock: () => NOW,
   };
+  return { statements, activities: createIllustrationActivities(deps) };
 }
 
 const lookups = (statements: readonly Statement[]) =>
@@ -65,5 +79,50 @@ it('SP-212: the status, cancel and finish of a job that is gone read it once and
   assert.equal(
     statements.filter((s) => /^(insert|update|delete)/u.test(s.text)).length,
     0,
+  );
+});
+
+it('SP-212 SP-218: authorizing the job of an illustration that is gone ends it, and what Usage reserved for it is released', async () => {
+  const usage = storyUsage({
+    allocations: [
+      {
+        source: 'image',
+        provider: 'scripted',
+        item: 'scripted/image',
+        capMicrousd: 40_000n,
+      },
+    ],
+  });
+  const job = rowOf(modelImageJob, {
+    id: JOB,
+    subject: ILLUSTRATION,
+    route: 'scripted',
+    operation_id: OPERATION,
+    state: 'pending',
+    submission: 'unsent',
+  });
+  const { activities: a } = activities(
+    { model_image_job: [job] },
+    {
+      usage,
+      extra: [
+        {
+          statement: 'update "model_image_job" set',
+          values: ['failed', 'gone', JOB],
+          answer: storedRows([job]),
+        },
+      ],
+    },
+  );
+  const result = await new MockActivityEnvironment().run(
+    (input: { jobId: string }) => a.imageJobAuthorize(input),
+    { jobId: JOB },
+  );
+  assert.deepEqual(result, { next: 'end' });
+  const held = usage.operation(OPERATION);
+  assert.equal(held?.outcome, 'failed');
+  assert.deepEqual(
+    held.attempts.map(({ state }) => state),
+    ['released'],
   );
 });
