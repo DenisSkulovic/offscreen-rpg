@@ -1,7 +1,8 @@
 // `node node_modules/@offscreen/config/bin/unit-test.mjs [node --test options] <files>`: runs unit
-// tests with `node --test` under the shared limit (CFG-12 to CFG-14). node's own timeout stops a case
+// tests with `node --test` under the shared limit (CFG-12 to CFG-14, CFG-16). node's own timeout stops a case
 // that waits; it cannot stop one that blocks the process, and a case can raise it, so a second
-// reporter judges the time each case took and sets the exit status.
+// reporter judges the time each case took and sets the exit status. The guard refuses what only an
+// integration test may do (CFG-16).
 import { spawnSync } from 'node:child_process';
 import process from 'node:process';
 
@@ -10,9 +11,11 @@ import { LIMIT_MS } from '../unit-test/limit.mjs';
 const args = process.argv.slice(2);
 const has = (option) => args.some((arg) => arg.startsWith(option));
 const reporter = import.meta.resolve('../unit-test/node-reporter.mjs');
+const guard = import.meta.resolve('../unit-test/stubbed-only.mjs');
 const { status, error } = spawnSync(
   process.execPath,
   [
+    `--import=${guard}`,
     '--test',
     `--test-timeout=${LIMIT_MS}`,
     // node pairs reporters with destinations by order, and needs one for each when there are two.
