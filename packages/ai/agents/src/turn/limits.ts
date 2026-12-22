@@ -52,6 +52,15 @@ const integer = (
   value >= min &&
   value <= max;
 
+/** The limits only a tool terminal has. */
+function wellFormedSubmission(raw: (key: string) => unknown): boolean {
+  const reminders = raw('textReminders');
+  return (
+    integer(raw('submissionAttempts'), 1, 3) &&
+    (reminders === undefined || integer(reminders, 0))
+  );
+}
+
 /** Whether `value` holds exactly the expected keys, each in range. */
 function wellFormed(
   value: unknown,
@@ -70,10 +79,7 @@ function wellFormed(
     Object.keys(value).every((key) => keys.includes(key)) &&
     NON_NEGATIVE.every((key) => integer(raw(key), 0)) &&
     POSITIVE.every((key) => integer(raw(key), 1)) &&
-    (!toolTerminal ||
-      (integer(raw('submissionAttempts'), 1, 3) &&
-        (raw('textReminders') === undefined ||
-          integer(raw('textReminders'), 0))))
+    (!toolTerminal || wellFormedSubmission(raw))
   );
 }
 

@@ -1,5 +1,4 @@
-// The agent turn (AGT-5 to AGT-38, AGT-67, AGT-68): deterministic async code over injected ports,
-// safe to run as Workflow code. It never retries and never calls a provider.
+// The agent turn (AGT-5 to AGT-38, AGT-67, AGT-68): deterministic, Workflow-safe code over ports.
 import type { ModelMessage } from 'ai';
 import { serializedBytes } from '../context/model-context.js';
 import {
@@ -29,6 +28,8 @@ import {
   rejected,
   unsuccessful,
 } from './step-rules.js';
+import { notAlone, tooManyCalls, toolReminder } from './corrections.js';
+import { invokeThroughPort } from './port-call.js';
 
 type Answer = Extract<StepObservation, { kind: 'answer' }>;
 type Proposals = Extract<StepObservation, { kind: 'proposals' }>;
@@ -181,8 +182,7 @@ class Turn {
       return this.join(said);
     }
     this.reminded += 1;
-    const reminder = `Every reply must call a tool. To finish, call ${String(this.submission)}.`;
-    return this.join([...said, { role: 'user', content: reminder }]);
+    return this.join([...said, toolReminder(String(this.submission))]);
   }
 
   /** AGT-9 to AGT-13, AGT-22, AGT-29: admit the batch and its response whole, then run it. */
@@ -202,7 +202,7 @@ class Turn {
     calls.forEach((call) => this.seenCallIds.add(call.toolCallId));
     const results =
       refusal === 'too-many-calls'
-        ? this.refuseOversized(calls)
+        ? tooManyCalls(calls, this.admission.limits.maxCallsPerStep)
         : await this.reserveAndRun(calls);
     if (!Array.isArray(results)) {
       return results;
@@ -217,19 +217,11 @@ class Turn {
 
   private reserveAndRun(calls: readonly ProposedCall[]) {
     const first = this.budget.reserve(calls.length);
-    return this.mixed(calls)
-      ? this.refuseMixed(calls, first)
-      : this.invokeAll(calls, first);
-  }
-
-  /** AGT-74: no call of the batch runs or is reserved; each result names the limit. */
-  private refuseOversized(calls: readonly ProposedCall[]): Continuing[] {
-    const detail = `one reply may propose at most ${String(this.admission.limits.maxCallsPerStep)} tool calls, and this one proposed ${String(calls.length)}; none ran`;
-    return calls.map(() => ({
-      kind: 'recoverable',
-      code: 'too-many-calls',
-      detail,
-    }));
+    if (this.mixed(calls)) {
+      this.effects.skip(first, calls.length);
+      return notAlone(calls);
+    }
+    return this.invokeAll(calls, first);
   }
 
   private admitBatch(calls: unknown, step: Planned) {
@@ -254,18 +246,6 @@ class Turn {
     );
   }
 
-  /** AGT-29: a submission must be alone; no call of the batch runs. */
-  private refuseMixed(
-    calls: readonly ProposedCall[],
-    first: number,
-  ): Continuing[] {
-    this.effects.skip(first, calls.length);
-    return calls.map(() => ({
-      kind: 'recoverable',
-      code: 'submission-not-alone',
-    }));
-  }
-
   /** AGT-14 to AGT-20, AGT-28, AGT-32: run the calls serially; stop at the first stopping outcome. */
   private async invokeAll(
     calls: readonly ProposedCall[],
@@ -273,7 +253,14 @@ class Turn {
   ): Promise<Continuing[] | TurnOutcome> {
     const results: Continuing[] = [];
     for (const [i, call] of calls.entries()) {
-      const outcome = this.halted() ?? (await this.invoke(call, first + i));
+      const outcome =
+        this.halted() ??
+        (await invokeThroughPort(
+          this.ports,
+          call,
+          first + i,
+          this.effects.key(first + i),
+        ));
       if (typeof outcome === 'string') {
         this.effects.skip(first + i, calls.length - i);
         return this.finish(outcome);
@@ -292,25 +279,6 @@ class Turn {
       results.push(outcome);
     }
     return results;
-  }
-
-  /** One call through the port; a throw is an unknown effect (AGT-18). */
-  private async invoke(
-    call: ProposedCall,
-    ordinal: number,
-  ): Promise<ToolOutcome> {
-    const effectKey = this.effects.key(ordinal);
-    try {
-      return await this.ports.invokeTool({
-        ordinal,
-        effectKey,
-        toolName: call.toolName,
-        toolCallId: call.toolCallId,
-        input: call.input,
-      });
-    } catch {
-      return { kind: 'unknown', recoveryRef: `recover:${effectKey}` };
-    }
   }
 }
 

@@ -957,7 +957,7 @@ test('AGT-68 the same inputs and port results give the same port calls and outco
   }
 });
 
-test('AGT-74 a batch over the per-step limit runs nothing, names the limit and the turn goes on', async () => {
+test('AGT-80 a batch over the per-step limit runs nothing, names the limit and the turn goes on', async () => {
   const r = await run({
     generate: [
       proposals([read('c1'), read('c2'), read('c3')]),
@@ -973,7 +973,7 @@ test('AGT-74 a batch over the per-step limit runs nothing, names the limit and t
   );
 });
 
-test('AGT-75 a text answer under a tool terminal is reminded, within the textReminders limit', async () => {
+test('AGT-81 a text answer under a tool terminal is reminded, within the textReminders limit', async () => {
   const r = await run({
     tools: SUBMIT_TOOLS,
     terminal: { tool: 'submit' },

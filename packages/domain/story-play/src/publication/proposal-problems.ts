@@ -139,13 +139,15 @@ const inProposalTerms = (issue: string): string =>
 async function textAfter(
   tx: Tx,
   library: { readonly collectionId: string; readonly edition: number },
-  proposal: Proposal,
-  files: ReadonlyMap<string, string>,
+  publication: {
+    readonly proposal: Proposal;
+    readonly files: ReadonlyMap<string, string>;
+  },
   path: string,
 ): Promise<string> {
-  const published = proposal.publish.find((p) => p.path === path);
+  const published = publication.proposal.publish.find((p) => p.path === path);
   if (published !== undefined) {
-    return files.get(published.file) ?? '';
+    return publication.files.get(published.file) ?? '';
   }
   const authorize = () => Promise.resolve();
   const listed = await listDocumentsByPathAt(tx, {
@@ -174,18 +176,27 @@ async function textAfter(
  */
 async function nextInputProblems(
   tx: Tx,
-  storyId: string,
+  library: {
+    readonly storyId: string;
+    readonly collectionId: string;
+    readonly edition: number;
+  },
   proposal: Proposal,
   texts: {
     readonly passage: string;
     readonly files: ReadonlyMap<string, string>;
   },
-  library: { readonly collectionId: string; readonly edition: number },
 ): Promise<string[]> {
+  const { storyId } = library;
   const capture = await readCaptureForAdmission(tx, storyId);
   const atHand = [];
   for (const path of new Set(proposal.atHand)) {
-    const text = await textAfter(tx, library, proposal, texts.files, path);
+    const text = await textAfter(
+      tx,
+      library,
+      { proposal, files: texts.files },
+      path,
+    );
     atHand.push({ path, title: path, versionId: storyId, text });
   }
   const longest = proposal.options
@@ -254,10 +265,12 @@ export async function libraryProblems(
       ...conflictingChanges(proposal, live),
       ...(invalid.length > 0 ? [] : folderCollisions(proposal, live)),
     ];
-    const next = await nextInputProblems(tx, storyId, proposal, texts, {
-      collectionId: library,
-      edition,
-    });
+    const next = await nextInputProblems(
+      tx,
+      { storyId, collectionId: library, edition },
+      proposal,
+      texts,
+    );
     // The edition's own rules need changes that are otherwise sound.
     const complete = proposal.publish.every((p) => files.has(p.file));
     if (found.length > 0 || !complete) {
