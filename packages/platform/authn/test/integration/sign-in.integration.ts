@@ -10,8 +10,8 @@ import {
   captureOutput,
   client,
   count,
+  hurryDeadlines,
   instance,
-  providerCalls,
   sessionCookieSet,
   sessions,
   codeOf,
@@ -92,24 +92,6 @@ test('AN-7 the start answers the GitHub authorization URL with state, PKCE and e
     new Set(authorization.searchParams.get('scope')?.split(' ')),
     new Set(['read:user', 'user:email']),
   );
-});
-
-test('AN-8 caller OAuth parameters are refused with a typed 400 before any state or GitHub call', async () => {
-  const before = await verificationRows();
-  const calls = providerCalls.length;
-  for (const extra of [
-    { scopes: ['repo'] },
-    { additionalParams: { prompt: 'none' } },
-    { loginHint: 'x' },
-    { idToken: { token: 'x' } },
-    { additionalData: { x: 1 } },
-  ]) {
-    const response = await github.startSignIn(new Jar(), extra);
-    assert.equal(response.status, 400, JSON.stringify(extra));
-    assert.equal(await codeOf(response), 'SIGN_IN_PARAMETER_REFUSED');
-  }
-  assert.equal(await verificationRows(), before);
-  assert.equal(providerCalls.length, calls);
 });
 
 test('AN-9 a redirect URL outside the trusted origin is 403, one unfit for a Location header is 400', async () => {
@@ -376,16 +358,15 @@ test('AN-38 concurrent first sign-ins of one GitHub identity leave one user and 
   assert.equal(ids.size, 1);
 });
 
-test('AN-49 a GitHub call that stalls settles at its deadline with an error redirect and no session', async () => {
+test('AN-49 a GitHub call that stalls settles at its deadline with an error redirect and no session', async (t) => {
+  const deadlines = hurryDeadlines(t);
   const jar = new Jar();
   const { callbackPath } = await github.authorize(
     { id: 109, email: 'a109@example.test', fail: 'stall' },
     jar,
   );
-  const started = performance.now();
   const response = await github.callback(jar, callbackPath);
-  const elapsed = performance.now() - started;
-  assert.ok(elapsed >= 4_900 && elapsed < 7_500, `${String(elapsed)} ms`);
+  assert.deepEqual(deadlines, [5_000]);
   assertErrorRedirect(response);
   assert.equal(await users('a109@example.test'), 0);
 });

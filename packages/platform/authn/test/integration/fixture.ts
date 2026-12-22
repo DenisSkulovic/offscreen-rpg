@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { after, before } from 'node:test';
+import { after, before, type TestContext } from 'node:test';
 import type { Server } from 'node:http';
 import { z } from 'zod';
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
@@ -123,6 +123,17 @@ function github(url: URL, init: RequestInit | undefined): Promise<Response> {
         })
       : json([{ email: identity.email, primary: true, verified: true }]),
   );
+}
+
+/** Makes the deadlines a call asks for pass fifty times sooner; returns those asked for, in ms. */
+export function hurryDeadlines(t: TestContext): number[] {
+  const asked: number[] = [];
+  const timeout = AbortSignal.timeout.bind(AbortSignal);
+  t.mock.method(AbortSignal, 'timeout', (ms: number) => {
+    asked.push(ms);
+    return timeout(ms / 50);
+  });
+  return asked;
 }
 
 // ---- Requests through the instance's own handler ----------------------------------------------
