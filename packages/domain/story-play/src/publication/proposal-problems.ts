@@ -17,9 +17,7 @@ import {
 /** SP-62: the fields whose text the story cannot store, the sealed proposal included. */
 export function unstorableText(value: unknown, at = ''): string[] {
   if (typeof value === 'string') {
-    return value.includes('\0') || /\p{Surrogate}/u.test(value)
-      ? [`${at}: holds a NUL character or ill-formed Unicode`]
-      : [];
+    return value.includes('\0') ? [`${at}: holds a NUL character`] : [];
   }
   if (typeof value !== 'object' || value === null) {
     return [];
