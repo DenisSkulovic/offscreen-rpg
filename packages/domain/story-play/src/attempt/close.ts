@@ -7,8 +7,11 @@ import { FAILURE_REASONS, storyAttempt } from '../db/tables/progression.js';
 import { reportAttemptEnd } from './reports.js';
 import type { AttemptContext, FailureReason } from './context.js';
 
-/** The states an executor or recovery may still end; erasure marks `failed` before the attempt notices. */
-const ENDABLE = new Set(['admitted', 'running', 'sealed', 'failed']);
+/**
+ * The states a failure may end. A sealed attempt is published, never failed (SP-82); erasure marks
+ * the rows it ends `failed` before it closes them.
+ */
+const ENDABLE = new Set(['admitted', 'running', 'failed']);
 
 /** What closing an attempt needs: its operation and the execution it is bound to (null: never bound). */
 export type ClosingAttempt = Pick<

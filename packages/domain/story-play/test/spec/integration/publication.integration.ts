@@ -1,7 +1,7 @@
 // Specification: the proposal and the publication of a passage
 // (SP-61 to SP-63, SP-80 to SP-85, SP-170, SP-171, SP-175).
 // VERIFICATION.md, Integration. Each test makes its own participants and stories.
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { storyToolCall } from '../../../src/db/tables/records.js';
 import { answerOf } from '../../../src/workspace/tool-results.js';
 import assert from 'node:assert/strict';
@@ -374,13 +374,10 @@ describe('publication', () => {
       assert.equal(await passageCount(h, owner, storyId), 1);
       assert.deepEqual(storyteller.sends, [1, 1]);
       assert.equal((await h.operationOf(attemptId))?.state, 'delivered');
-      const inspection = h.inspection(owner);
-      assert.ok(inspection !== null);
-      const [step] = admitted(await inspection.listSteps(owner, storyId));
-      assert.deepEqual(
-        step?.attempts[0]?.toolCalls.filter((c) => c.name === 'submit'),
-        submitted,
+      const { rows } = await h.db.execute(
+        sql`select tool as name, state from story_tool_call where attempt_id = ${attemptId} and tool = 'submit'`,
       );
+      assert.deepEqual(rows, submitted);
     });
   }
 

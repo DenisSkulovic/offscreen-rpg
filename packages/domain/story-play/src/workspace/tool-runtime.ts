@@ -20,8 +20,8 @@ export const digestOf = (tool: string, input: unknown): string =>
 /**
  * The tool runtime of one attempt (SP-57): a call is identified by its effect key. A redelivered
  * call answers its recorded result and never runs again; a write whose commit is recorded but
- * whose result was not stored answers a success; a call whose acknowledgement was lost stays
- * `unknown` until recovery reads its row. Every call, reads included, ends with a row.
+ * whose result was not stored answers a success; a call whose acknowledgement was lost and
+ * that left no row is recorded `unknown`, for good. Every call, reads included, ends with a row.
  */
 export function createToolRuntime(options: ToolRuntimeOptions) {
   const { db, storyId, attemptId, signal } = options;

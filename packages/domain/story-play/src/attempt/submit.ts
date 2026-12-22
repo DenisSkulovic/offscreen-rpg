@@ -114,7 +114,8 @@ export function submitBinding(
       outputSchema: z.strictObject({ sealed: z.literal(true) }),
       maxInputBytes: CALL_INPUT_BYTES,
     },
-    // SP-57: the seal is the effect; a refusal is known to have none, so the call is never unknown.
+    // SP-57: the seal is the effect. A refusal is known to have none; a seal whose acknowledgement is
+    // lost leaves the call unknown, and the attempt's row then says whether it is sealed (SP-82).
     async (input, _signal, observe) => {
       const checked = checkProposal(input);
       const proposal = checked.ok ? checked.proposal : checked.draft;

@@ -22,16 +22,10 @@ type UnusedCall = NonNullable<
   Extract<ModelCallResult, { kind: 'failed' }>['unusedCalls']
 >[number];
 
-/**
- * The end of the turn a call's result implies; an accepted or released call ends nothing. One left
- * open fails the attempt, which settles it (SP-45).
- */
+/** The end of the turn a failed call implies; what a call left open means is the turn code's to say. */
 function stopOf(result: ModelCallResult): TurnResult | undefined {
-  if (result.kind === 'failed') {
-    return { kind: 'failed', reason: result.reason };
-  }
-  return result.kind === 'held'
-    ? { kind: 'failed', reason: 'model_failure' }
+  return result.kind === 'failed'
+    ? { kind: 'failed', reason: result.reason }
     : undefined;
 }
 

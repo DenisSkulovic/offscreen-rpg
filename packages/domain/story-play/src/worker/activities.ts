@@ -1,6 +1,4 @@
 import { Context } from '@temporalio/activity';
-import { publishStep } from '../publication/publish-step.js';
-import type { PublishOutcome } from '../publication/publish-decision.js';
 import { readAttempt } from '../attempt/context.js';
 import {
   runAttempt,
@@ -18,10 +16,8 @@ export interface AttemptActivityDeps {
 }
 
 export interface AttemptActivities {
-  /** One attempt, run once: begin, the turn, one publication try. */
+  /** One attempt: begin, the turn, its publication. A rerun publishes what an earlier run sealed. */
   attemptRun(input: { attemptId: string }): Promise<AttemptEnd>;
-  /** One publication try of a sealed attempt of this execution. */
-  attemptPublish(input: { attemptId: string }): Promise<PublishOutcome>;
 }
 
 /** The execution an attempt is bound to: this Workflow run, the same on every retry of it. */
@@ -57,9 +53,6 @@ export function createAttemptActivities(
       } finally {
         clearInterval(beat);
       }
-    },
-    attemptPublish({ attemptId }) {
-      return publishStep(deps.config, attemptId, executionRef());
     },
   };
 }

@@ -39,17 +39,30 @@ const leftEnd = (end: AttemptEnd & { state: 'left' }): TracedEnd => ({
   reason: end.reason,
 });
 
+type Closing = AttemptContext & Pick<ClosingAttempt, 'tally'>;
+
+async function publishedEnd(
+  config: AttemptDeps['config'],
+  { attemptId, executionRef, tally }: Closing,
+): Promise<TracedEnd> {
+  const end = publicationEnd(
+    await publishStep(config, attemptId, executionRef, tally),
+  );
+  return end.state === 'left' ? leftEnd(end) : { end, outcome: 'published' };
+}
+
 /**
- * A failure closes the attempt and its operation, unless another execution ended the attempt first.
+ * A failure closes the attempt and its operation. One that is sealed after all, because only the
+ * seal's acknowledgement was lost, is published (SP-82); one another execution ended is left.
  */
 async function failedEnd(
   config: AttemptDeps['config'],
-  context: AttemptContext & Pick<ClosingAttempt, 'tally'>,
+  context: Closing,
   reason: FailureReason,
 ): Promise<TracedEnd> {
   const ended = await failAttempt(config, context, reason);
   return ended === 'other'
-    ? leftEnd({ state: 'left', reason: 'ended elsewhere' })
+    ? publishedEnd(config, context)
     : { end: { state: 'failed' }, outcome: 'failed', reason: ended.reason };
 }
 
@@ -60,7 +73,6 @@ async function runBegun(
   context: AttemptContext,
 ): Promise<TracedEnd> {
   const { config } = deps;
-  const { attemptId } = options;
   const policy = config.policy[context.kind][context.mode];
   const deadlineAt = context.startedAt.getTime() + policy.deadlineMs;
   if (!(await runsCapturedConfiguration(config.db, context))) {
@@ -68,16 +80,12 @@ async function runBegun(
   }
   const turn = await runStoryteller(deps, context, deadlineAt, options.signal);
   const { turnCode, tally } = turn;
-  if (turn.kind === 'failed') {
-    const closing = { ...context, tally };
-    return { ...(await failedEnd(config, closing, turn.reason)), turnCode };
-  }
-  const end = publicationEnd(
-    await publishStep(config, attemptId, options.executionRef, tally),
-  );
-  return end.state === 'left'
-    ? { ...leftEnd(end), turnCode }
-    : { end, outcome: 'published', turnCode };
+  const closing = { ...context, tally };
+  const end =
+    turn.kind === 'failed'
+      ? await failedEnd(config, closing, turn.reason)
+      : await publishedEnd(config, closing);
+  return { ...end, turnCode };
 }
 
 /**

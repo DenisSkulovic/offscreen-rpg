@@ -15,13 +15,8 @@ import type { RecoveryActivities } from './recovery.js';
 const RUN_TIMEOUT = '30 minutes';
 const HEARTBEAT_TIMEOUT = '30 seconds';
 
-/** SP-82: a publication that did not commit is tried again with backoff until this run timeout. */
-const PUBLISH_FIRST_DELAY_MS = 1_000;
-const PUBLISH_MAX_DELAY_MS = 30_000;
-const PUBLISH_RUN_TIMEOUT_MS = 10 * 60_000;
-
-// One try: a rerun replays from the recorded calls and tool rows, and recovery decides what
-// an unknown outcome was. Cancelling the Workflow reaches the activity's signal.
+// A rerun replays from the recorded calls and tool rows, and publishes what an earlier try sealed
+// (SP-82). Cancelling the Workflow reaches the activity's signal.
 const paid = proxyActivities<AttemptActivities>({
   startToCloseTimeout: RUN_TIMEOUT,
   heartbeatTimeout: HEARTBEAT_TIMEOUT,
@@ -30,39 +25,15 @@ const paid = proxyActivities<AttemptActivities>({
   retry: { maximumAttempts: 3, initialInterval: '5 seconds' },
   cancellationType: ActivityCancellationType.WAIT_CANCELLATION_COMPLETED,
 });
-const publication = proxyActivities<AttemptActivities>({
-  startToCloseTimeout: '2 minutes',
-  retry: { maximumAttempts: 1 },
-});
 
-/** Runs one attempt: begin, the turn and a first publication, then publication with backoff. */
+/** Runs one attempt: begin, the turn and its publication, in one Activity. */
 export async function storyAttemptWorkflow({
   attemptId,
 }: {
   readonly attemptId: string;
 }): Promise<void> {
   try {
-    const end = await paid.attemptRun({ attemptId });
-    if (end.state !== 'left') {
-      return;
-    }
-    const until = Date.now() + PUBLISH_RUN_TIMEOUT_MS;
-    let delay = PUBLISH_FIRST_DELAY_MS;
-    while (Date.now() < until) {
-      await sleep(delay);
-      delay = Math.min(delay * 2, PUBLISH_MAX_DELAY_MS);
-      const outcome = await publication
-        .attemptPublish({ attemptId })
-        .catch((error: unknown) => {
-          if (isCancellation(error)) {
-            throw error;
-          }
-          return undefined;
-        });
-      if (outcome !== undefined) {
-        return;
-      }
-    }
+    await paid.attemptRun({ attemptId });
   } catch (error) {
     // Any other end is left to recovery, which reads the database.
     if (isCancellation(error)) {
