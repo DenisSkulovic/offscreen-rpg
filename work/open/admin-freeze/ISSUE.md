@@ -1,8 +1,8 @@
 # FREEZE-01 | an operator can stop and resume spending, for one account or the platform
 
 **Type:** Feature
-**State:** Proposed
-**Blocked:** the allocation below awaits its independent review
+**State:** In progress
+**Blocked:** no
 **Parent:** none
 **Target branch:** `main`
 **Branch:** `change/FREEZE-01-admin-freeze`
@@ -16,12 +16,13 @@ Owner decision, 2026-12-22: the usage allowance is the only automatic limit on r
 
 ## Behaviour
 
-- **Frozen** (the account or the platform): no operation opens, no provider call is reserved or authorized. A call already authorized finishes, is settled and counted. Settling, releasing, closing, publishing, reconciling and reading go on.
+- **Frozen** (the account or the platform): no operation opens and no further call is reserved or authorized; one already authorized may still be sent. It finishes, is settled and counted. Settling, releasing, closing, publishing, reconciling and reading go on.
 - **A running step** stops at its next call and ends failed with reason `paused`. A step whose last call was already sent may still publish. The participant reads "Writing is paused for now." and can retry after the unfreeze.
 - **Both modes.** Decided: the freeze stops scripted mode too. It is one rule with no mode branch, it can be tried at no cost, and scripted mode exists only in development (SP-122). It is also what the replaced `enabled` flag did.
 - **Images** use the same opening, reservation and authorization, so they stop with no rule of their own. A new request answers `writing_paused`. A job caught between request and send fails with its existing generic reason; asking again answers `writing_paused`.
 - **`enabled` goes.** It is set `true` at creation; only tests and provisioning (which sets it back to `true`) write it. The freeze carries the one concept. Creating an account writes no freeze record, so provisioning cannot unfreeze.
-- **Creating an account.** Today only `pnpm dev:play provision-live` creates one, and the Admin form needs one. Setting an allowance for a user without an account now creates it in the same transaction.
+- **Creating an account.** Today only `pnpm dev:play provision-live` creates one, and the Admin form needs one. Setting an allowance for a user without an account now creates it in the same transaction; any answer other than `set` or `existing` rolls all of it back, so an account never appears without the allowance that asked for it.
+- **Every account of the checkout.** The local operator holds `account.usage.read` (needed to read the version a change names) and `account.allowance.set` (which covers freeze and unfreeze) for every account, from the local profile only, audited per account. The account summary and the account list stay as they are; another account is opened by its reference from the list screen.
 
 ## Requirements
 
@@ -83,11 +84,12 @@ Owner decision, 2026-12-22: the usage allowance is the only automatic limit on r
 ### Admin
 
 - **Purpose** adds: freeze and unfreeze spending for one granted account or the platform; an allowance for a user without an account creates it.
-- **Five actions.** Adds `platform.freeze.set` (no target), issued by the local profile with the others. `account.allowance.set` also covers freezing and unfreezing that account.
+- **Five actions.** Adds `platform.freeze.set` (no target). `account.allowance.set` also covers freezing and unfreezing that account.
+- **Exact grants**, one exception: the local profile's `account.usage.read` and `account.allowance.set` have no target and cover every account of its own environment. No other action, and no other source of grants, may. Audit rows still name the one account.
 - **Usage read.** No enablement. Both answers (`account`, `missingAccount`) carry the platform's freeze; `account` also the account's.
-- **Allowance change** adds: the command names the account ID, or none for a user with no account, with no expected version; then the account is created and its limit set in one transaction. Replay and outcomes are unchanged.
-- **Freeze** (new). `PUT /api/admin/accounts/:userId/usage/freeze/:commandId` (`accountId`, `frozen`, `expectedVersion`, `reason`) and, under `platform.freeze.set`, `GET /api/admin/freeze` and `PUT /api/admin/freeze/:commandId` (the same without `accountId`). Admission, audit, database-time grant checks, replay and outcomes are those of the allowance change, with `freeze_revision_mismatch` and `freeze_command_conflict`.
-- **Audit content** adds: a platform read or change records coverage `platform` and no subject.
+- **Allowance change** adds: the command names the account ID, or none for a user with no account, with no expected version; then the account is created and its limit set in one transaction, which is rolled back on any answer other than `set` or `existing`. An account with a limit there already answers `allowance_revision_mismatch`. A replay returns the receipt.
+- **Freeze** (new). `PUT /api/admin/accounts/:userId/usage/freeze/:commandId` (`accountId`, `frozen`, `expectedVersion`, `reason`) and, under `platform.freeze.set`, `GET /api/admin/freeze` and `PUT /api/admin/freeze/:commandId` (the same without `accountId`). Admission, audit of changes, database-time grant checks, replay and outcomes are those of the allowance change, with `freeze_revision_mismatch` and `freeze_command_conflict`.
+- **Audit content** adds: a platform change records coverage `platform` and no subject. Reading the platform's freeze writes no row.
 - **Financial scope:** "An allowance change never freezes or unfreezes; a freeze never changes a limit, a cost or a hold" replaces "never enables an account".
 - **Credential isolation:** "limit, limit-change or freeze tables".
 - **AD-2** adds `freezeReceiptSchema`, `platformFreezeSchema`, `setFreezeSchema`, `setPlatformFreezeSchema`.
@@ -98,13 +100,15 @@ Owner decision, 2026-12-22: the usage allowance is the only automatic limit on r
 - **ADW-8**: a frozen account and a frozen platform are shown as what they are; a missing account shows no figure and offers the allowance form, which creates the account.
 - **ADW-18**: "the account (or none), mode and limit version just read".
 - **ADW-22** adds: an account appearing where there was none keeps the change's outcome and empties the draft.
+- **SPW-47** adds the `writing_paused` wording to a refused illustration (with SPW-49).
 - **ADW-34** (new) The account page shows the account's and the platform's freeze, each with who changed it last, when and why, or that it never was. A holder of the grant has a button to freeze or unfreeze, which opens an ordinary dialog asking for a reason. The account list shows the platform's state and its button to a holder of `platform.freeze.set`.
 - **ADW-35** (new) A freeze change follows ADW-17 to ADW-24: new identity and the version just read, saved only from a receipt, refused and unconfirmed shown as such, an unconfirmed one retried unchanged.
 
 ### Development environment
 
 - **DEV-18**: "creates the signed-up user's Usage account when it is absent" (nothing about enabling; it never unfreezes).
-- **DEV-20** (new) `pnpm dev:admin setup` run again for the same user applies the grant file to the existing Admin login before checking it, so a new right needs no manual repair.
+- **DEV-20** (new) `pnpm dev:admin setup` run again for the same user applies the grant file to the existing Admin login before checking it, so a new right needs no manual repair. The API's refusal of a login with other rights names that command.
+- **DEV-21** (new) `provision-scripted` gives every account its scripted allowance.
 
 ## Data
 
@@ -122,8 +126,8 @@ usage_freeze_change            append-only; the latest version per subject is th
 
 Migrations take the next free numbers when built (after COST-01's).
 
-1. Create the table; revoke insert, update, delete and truncate from `PUBLIC` and `game_runtime`; insert a freeze for every account with `enabled = false` (operator `migration`); drop `usage_account.enabled`. Add `paused` to `story_attempt_failure_reason_value_check`.
-2. `admin.access_audit`: action `platform.freeze.set` and coverage `platform` (no subject, outcome disclosure- or mutation-authorized).
+1. Create the table; revoke insert, update, delete and truncate from `PUBLIC` and `game_runtime`; drop `usage_account.enabled`. Add `paused` to `story_attempt_failure_reason_value_check`.
+2. `admin.access_audit`: action `platform.freeze.set` and coverage `platform` (no subject, outcome mutation-authorized).
 
 Grant file: `usage_account` select without `enabled` and insert of `(id, user_id, created_at)`; select and insert on `usage_freeze_change`. Admin's runtime-login check lists the freeze table beside the limit tables.
 
@@ -135,21 +139,23 @@ Grant file: `usage_account` select without `enabled` and insert of `(id, user_id
 
 ## Specification impact
 
-| Specification                               | Disposition | Evidence or decision                                                                                                                                                                                                                                                          |
-| ------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Product `charges-and-spending.md`           | changed     | "Who pays": an operator can freeze one account or everyone; paid work then neither starts nor asks a provider again, what was asked is finished and counted, the participant is told writing is paused. "The allowance is all that permits" gains "unless spending is frozen" |
-| Product `operator-accounts-and-spending.md` | changed     | Owns adds the freeze; new "Freezing spending" (one account or platform, recorded with reason, state and last change shown); an allowance can be given to a user who has never spent                                                                                           |
-| Product `reading-and-choosing.md`           | changed     | States gains "Writing paused"; the illustration refusals gain it                                                                                                                                                                                                              |
-| System `financial-integrity.md`             | changed     | "Who pays": "or a disabled one" goes. Admission: while frozen nothing is admitted, reserved or sent; an authorized send finishes. "Live spending is possible exactly when ..." gains "and spending is not frozen"                                                             |
-| Component                                   | changed     | Usage, model-execution, Story Play, web story-play and stories, Admin, Admin Web, development environment, as above                                                                                                                                                           |
-| Related pages                               | changed     | `docs/architecture/concepts/cost-control.md`; `docs/guides/local-admin.md`; READMEs of Usage, Admin, Admin Web, `infra/development`                                                                                                                                           |
+| Specification                               | Disposition | Evidence or decision                                                                                                                                                                                                                                                              |
+| ------------------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Product `charges-and-spending.md`           | changed     | "Who pays": an operator can freeze one account or everyone; paid work then neither starts nor asks a provider again, what was asked is finished and counted, the participant is told writing is paused. "The allowance is all that permits" gains "unless spending is frozen"     |
+| Product `operator-accounts-and-spending.md` | changed     | Owns adds the freeze; new "Freezing spending" (one account or platform, recorded with reason, state and last change shown); an allowance can be given to a user who has never spent                                                                                               |
+| Product `reading-and-choosing.md`           | changed     | States gains "Writing paused"; the illustration refusals gain it                                                                                                                                                                                                                  |
+| System `financial-integrity.md`             | changed     | "Who pays": "or a disabled one" goes. Admission: while frozen nothing is admitted, reserved or sent; an authorized send finishes. "Live spending is possible exactly when ..." gains "and spending is not frozen"                                                                 |
+| Component                                   | changed     | Usage, model-execution, Story Play, web story-play and stories, Admin, Admin Web, development environment, as above                                                                                                                                                               |
+| Related pages                               | changed     | `docs/architecture/concepts/cost-control.md`; `docs/guides/local-admin.md`, `story-play.md`, `docs/architecture/information.md`; `work/open/entitlements/PROPOSAL.md` (its other replacement of `enabled` is reconciled); READMEs of Usage, Admin, Admin Web, `infra/development` |
 
 ## Plan
 
 Each step: statements, failing tests, code.
 
-1. **The stop.** Usage freeze and removal of `enabled` (with provisioning, the Admin read and grant file), `paused` in model-execution and Story Play, `writing_paused` and the participant words, the product and system texts for them.
-2. **The buttons.** Admin grant, commands and account creation, audit, API routes, Admin Web, grant re-application.
+Landing order for a running checkout: stop `pnpm dev`, `pnpm dev:migrate`, `pnpm dev:admin setup <email>`, start.
+
+1. **The stop.** Usage freeze and removal of `enabled` (with provisioning, the Admin read and grant file, DEV-20), `paused` in model-execution and Story Play, `writing_paused` and the participant words, the product and system texts for them.
+2. **The buttons.** Admin grant, commands and account creation, audit, API routes, Admin Web.
 
 ## Verification plan
 
@@ -187,4 +193,4 @@ Each step: statements, failing tests, code.
 
 ## Progress
 
-Design and allocation written. Next: independent review of the allocation, then step 1 on top of COST-01's step 1. No test or code exists.
+Review done; its changes are in this record. Building on `change/COST-01-settle-at-once` in the order: Usage and migration; model-execution and Story Play; Admin domain and API; Admin screen; texts.
