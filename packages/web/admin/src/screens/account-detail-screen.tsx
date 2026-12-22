@@ -21,14 +21,20 @@ export interface AccountDetailScreenProps {
   targetUserId: string;
   /** The operator holds an allowance grant, which also freezes; the server checks for which. */
   canSetAllowance: boolean;
+  /** The operator holds the summary grant for this account; without it the summary is not asked for. */
+  canReadSummary: boolean;
 }
 
 export function AccountDetailScreen({
   ownerTag,
   targetUserId,
   canSetAllowance,
+  canReadSummary,
 }: AccountDetailScreenProps) {
-  const account = useQuery(accountOptions(ownerTag, targetUserId));
+  const account = useQuery({
+    ...accountOptions(ownerTag, targetUserId),
+    enabled: canReadSummary,
+  });
   const usage = useQuery(accountUsageOptions(ownerTag, targetUserId));
 
   return (
@@ -44,7 +50,7 @@ export function AccountDetailScreen({
           Account
         </h1>
         <p className="text-sm break-all">Reference: {targetUserId}</p>
-        <AccountSummary account={account} />
+        <AccountSummary account={account} granted={canReadSummary} />
       </section>
 
       <section aria-labelledby="usage-heading" className="space-y-3">
@@ -77,10 +83,12 @@ export function AccountDetailScreen({
 
 function AccountSummary({
   account,
+  granted,
 }: {
   account: UseQueryResult<AdminAccount>;
+  granted: boolean;
 }) {
-  if (isNotAvailable(account.error)) {
+  if (!granted || isNotAvailable(account.error)) {
     return <p role="status">The account summary is not available.</p>;
   }
   if (account.isError) {
@@ -104,7 +112,9 @@ function UsageFigures({
   ownerTag,
   targetUserId,
   canSetAllowance,
-}: AccountDetailScreenProps & { usage: UseQueryResult<AccountUsage> }) {
+}: Omit<AccountDetailScreenProps, 'canReadSummary'> & {
+  usage: UseQueryResult<AccountUsage>;
+}) {
   const account = useAccountGeneration(
     usage.data?.status === 'account' ? usage.data.accountId : null,
   );
@@ -200,6 +210,11 @@ function AccountFreeze({
               userId={targetUserId}
               accountId={usage.accountId}
               state={usage.accountFreeze}
+              unfreezeEffect={
+                usage.platformFreeze?.frozen
+                  ? 'This account is no longer frozen, but the whole platform is: no new provider call is authorized until that is unfrozen too.'
+                  : 'New provider calls are allowed again, within the allowance.'
+              }
               readKey={accountUsageOptions(ownerTag, targetUserId).queryKey}
               stateIsCurrent={figuresAreCurrent}
             />

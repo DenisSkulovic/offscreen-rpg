@@ -62,6 +62,8 @@ export interface FreezeChangeProps {
   accountId: string | null;
   /** The state just read, which the change replaces. */
   state: FreezeState | null;
+  /** What an unfreeze does, given what else may still be frozen. */
+  unfreezeEffect: string;
   /** The read that shows that state, read again once nothing is in doubt. */
   readKey: QueryKey;
   /** False while a read is running or has failed: no new change may start then. */
@@ -93,6 +95,7 @@ export function FreezeChange({
   userId,
   accountId,
   state,
+  unfreezeEffect,
   readKey,
   stateIsCurrent,
 }: FreezeChangeProps) {
@@ -120,6 +123,11 @@ export function FreezeChange({
     <>
       <FreezeDialog
         action={action}
+        effect={
+          state?.frozen
+            ? unfreezeEffect
+            : 'No new provider call is authorized until it is unfrozen; one already authorized may still be sent.'
+        }
         disabled={locked || !stateIsCurrent}
         open={open}
         onOpenChange={setOpen}
@@ -139,12 +147,14 @@ export function FreezeChange({
 /** The button and the ordinary dialog that asks for the reason. */
 function FreezeDialog({
   action,
+  effect,
   disabled,
   open,
   onOpenChange,
   onConfirm,
 }: {
   action: 'Freeze' | 'Unfreeze';
+  effect: string;
   disabled: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -159,11 +169,7 @@ function FreezeDialog({
       </DialogTrigger>
       <DialogContent>
         <DialogTitle>{action} spending</DialogTitle>
-        <DialogDescription>
-          {action === 'Unfreeze'
-            ? 'New provider calls are allowed again, within the allowance.'
-            : 'No new provider call is authorized until it is unfrozen; one already authorized may still be sent.'}
-        </DialogDescription>
+        <DialogDescription>{effect}</DialogDescription>
         <ReasonForm action={action} onConfirm={onConfirm} />
       </DialogContent>
     </Dialog>

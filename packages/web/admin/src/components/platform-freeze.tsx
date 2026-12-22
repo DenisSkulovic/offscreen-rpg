@@ -41,6 +41,7 @@ function PlatformFreezeState({ ownerTag }: { ownerTag: string }) {
         userId={null}
         accountId={null}
         state={read.data.freeze}
+        unfreezeEffect="New provider calls are allowed again, within each allowance, except for accounts that are frozen themselves."
         readKey={options.queryKey}
         stateIsCurrent={!read.isError && !read.isFetching}
       />

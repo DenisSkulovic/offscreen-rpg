@@ -12,7 +12,7 @@ export default async function ControlAccountPage({
   params,
 }: PageProps<'/control/[userId]'>) {
   const { userId } = await params;
-  const { ownerTag } = await requireUser();
+  const { id, ownerTag } = await requireUser();
   const entry = await loadAdminEntry({ ...(await apiRequest()), ownerTag });
   if (entry.status === 'denied') {
     notFound();
@@ -27,6 +27,10 @@ export default async function ControlAccountPage({
         ownerTag={ownerTag}
         targetUserId={userId}
         canSetAllowance={entry.me.actions.includes('account.allowance.set')}
+        // The local profile grants the summary of the operator's own account only.
+        canReadSummary={
+          userId === id && entry.me.actions.includes('account.summary.read')
+        }
       />
     </PageIdentity>
   );
