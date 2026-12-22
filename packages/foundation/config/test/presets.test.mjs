@@ -71,6 +71,8 @@ test('CFG-5 the package exports exactly the presets, the commands and the Vitest
     './typescript/node',
     './typescript/web',
     './unit-test',
+    './unit-test/guard',
+    './unit-test/reporter',
     './vitest',
   ]);
   for (const name of ['tsc-build', 'lint-deps', 'unit-test'])
