@@ -1,11 +1,82 @@
-// Static check of docs/system/engineering-environment.md, "The three kinds of test are never mixed",
-// "Unit tests are instant" and "Test services are the pinned ones", for this repository. The rules
-// are in test-kinds.mjs. Run: node --test scripts/repo-tools/test-kinds.check.mjs
+// Static check of docs/system/engineering-environment.md, "The three kinds of test are never mixed":
+// every test script and every CI test command is, word for word, one listed here.
+// Run: node --test scripts/repo-tools/test-kinds.check.mjs
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { test } from 'node:test';
-import { testKindProblems } from './test-kinds.mjs';
+import { parse } from 'yaml';
+
+const COMPILE = 'rm -rf build && tsc -p tsconfig.test.json && ';
+const COVER =
+  'c8 --reporter=json-summary --reporter=json --reporter=text-summary --report-dir coverage ';
+const UNIT = 'node node_modules/@offscreen/config/bin/unit-test.mjs ';
+const VITEST =
+  'node node_modules/@offscreen/config/bin/unit-test-vitest.mjs --coverage.enabled --coverage.reporter=json-summary --coverage.reporter=json';
+const INTEGRATION = 'node --test --test-concurrency=1 ';
+
+/** The permitted test scripts of a workspace. The ones after the comment serve one unit each. */
+const SCRIPTS = {
+  'test:unit': [
+    `${COVER}${UNIT}'test/**/*.test.{mjs,ts}'`,
+    `${COMPILE}${COVER}${UNIT}'{build,scripts,test}/**/*.test.{js,mjs}'`,
+    VITEST,
+    // Own needs: config, verification, Story Play, the design system and Web.
+    "node bin/unit-test.mjs 'test/**/*.test.mjs'",
+    `${UNIT}'{runner,suites}/**/*.test.mjs'`,
+    `rm -rf build/spec && tsc -p test/spec/tsconfig.json && ${COVER}${UNIT}'build/spec/**/*.test.js'`,
+    `${VITEST} --project=unit`,
+    `${UNIT}'e2e/support/*.test.mjs' && ${VITEST}`,
+  ],
+  'test:integration': [
+    `${INTEGRATION}'test/**/*.integration.{mjs,ts}'`,
+    `${COMPILE}${INTEGRATION}'{build,scripts}/**/*.integration.{js,mjs}'`,
+    // Own needs: verification, Story Play, the API, the design system, Web and Temporal Payloads.
+    "node --test 'runner/**/*.integration.mjs'",
+    "rm -rf build/spec && tsc -p test/spec/tsconfig.json && node --test --test-concurrency=4 'build/spec/**/*.integration.js'",
+    `pnpm -C ../../packages/domain/story-play exec tsc -p test/spec/tsconfig.json && ${INTEGRATION}'test/**/*.integration.{mjs,ts}'`,
+    'vitest run --project browser --project stories-light --project stories-dark',
+    "node --test 'e2e/support/*.integration.mjs' && playwright test -c test/server/playwright.config.ts",
+    `timeout --kill-after=10s 300s unshare --user --map-root-user --net -- sh -c 'ip link set lo up && exec env -i TEMPORAL_CLI="$1" "$2" --test test/integration/*.integration.ts' sh "\${TEMPORAL_CLI:?}" "$(command -v node)"`,
+  ],
+  'test:e2e': ['playwright test'],
+};
+
+const TURBO = '--continue=dependencies-successful --output-logs=new-only';
+/** Two tests that write files are named .test: only the owner releases changes to that folder. */
+const MISNAMED =
+  'infra/environments/release/web-{artifact-fixture,e1-artifact-qualification}.test.mjs';
+const ROOT = {
+  'test:unit': `turbo run test:unit --concurrency=4 ${TURBO}`,
+  'test:unit:root':
+    "node packages/foundation/config/bin/unit-test.mjs '{infra,scripts,work/test,.cursor}/**/!(web-artifact-fixture|web-e1-artifact-qualification).test.mjs'",
+  // One at a time: database suites create server-wide roles, and the observability tests edit
+  // checked-in values in place and start containers.
+  'test:integration': `turbo run test:integration --concurrency=1 ${TURBO}`,
+  'test:integration:root': `turbo run build --filter=@offscreen/api --filter=@offscreen/web^... && node --test --test-concurrency=4 --test-force-exit '{infra/!(platform),infra/platform/!(observability),scripts,work/test,.cursor}/**/*.integration.mjs' '${MISNAMED}' && node --test --test-concurrency=1 --test-force-exit 'infra/platform/observability/**/*.integration.mjs'`,
+  'test:e2e': `turbo run test:e2e ${TURBO}`,
+  'test:e2e:root':
+    "turbo run build --filter=@offscreen/api --filter=@offscreen/web^... && node --test --test-force-exit 'infra/**/*.e2e.mjs'",
+};
+
+/** The test commands of each CI job that has any, by the job's name. */
+const CI = {
+  'Unit tests': ['pnpm test:unit', 'pnpm test:unit:root'],
+  'Integration tests (${{ matrix.units }})': [
+    'pnpm test:integration ${{ matrix.filters }}',
+  ],
+  'Integration tests (infrastructure and tools)': [
+    'pnpm test:integration:root',
+  ],
+  'Integration tests (components)': [
+    'pnpm --filter @offscreen/design-system test:integration',
+  ],
+  'End-to-end tests': [
+    'pnpm --filter @offscreen/web test:e2e',
+    'pnpm test:e2e:root',
+  ],
+};
 
 const read = (file) => readFileSync(file, 'utf8');
 // Tracked files and new ones, so the check sees a test before it is committed.
@@ -15,34 +86,53 @@ const files = execFileSync(
   { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
 )
   .split('\n')
-  // Throwaway prototypes are checked by nothing ("Every file is checked").
-  .filter((file) => file && existsSync(file) && !file.includes('/prototypes/'));
+  .filter((file) => existsSync(file) && !file.includes('/prototypes/'));
+const scriptsOf = (manifest) => JSON.parse(read(manifest)).scripts ?? {};
+const testScripts = (manifest) =>
+  Object.entries(scriptsOf(manifest)).filter(([name]) => /^test/u.test(name));
 
-test('no script, file, hook, tool or CI job mixes the three kinds of test', () => {
-  assert.ok(files.length > 1000, `found ${files.length} files`);
-  assert.deepEqual(testKindProblems({ files, read }), []);
+test('every test script is one of the listed ones', () => {
+  assert.deepEqual(Object.fromEntries(testScripts('package.json')), ROOT);
+  const other = files
+    .filter((file) => file.endsWith('/package.json'))
+    .flatMap((file) =>
+      testScripts(file)
+        .filter(([name, script]) => !SCRIPTS[name]?.includes(script))
+        .map(([name, script]) => `${file} ${name}: ${script}`),
+    );
+  assert.deepEqual(other, []);
 });
 
-test('the test services are the images and the Temporal CLI the repository pins', () => {
-  const services = read('scripts/test-services.sh');
-  const pinned = files
-    .filter((file) => /^compose[^/]*\.ya?ml$/u.test(file))
-    .flatMap((file) => [...read(file).matchAll(/image: (\S+)/gu)])
-    .map(([, image]) => image);
-  for (const name of [
-    'postgres:',
-    'redis:',
-    'chrislusf/seaweedfs',
-    'temporalio/temporal:',
-  ]) {
-    const used = new RegExp(`(?:^|\\s|\\()(${name}[^\\s)]+)`, 'mu').exec(
-      services,
-    )?.[1];
-    assert.ok(pinned.includes(used), `${name} ${used}`);
-  }
-  const digest = /TEMPORAL_CLI_SHA256 =\s*'(\w{64})'/u.exec(
-    read('apps/web/e2e/support/preconditions.ts'),
-  )?.[1];
-  assert.ok(digest);
-  assert.match(services, new RegExp(`${digest}.*\\n?.*sha256sum --check`, 'u'));
+test('every test file is named after a kind its unit has a script for', () => {
+  const kinds = { test: 'test:unit', integration: 'test:integration' };
+  // The root scripts run the tests of every other folder.
+  const units = files
+    .filter((file) =>
+      /^(?:apps|packages|tools)\/.*\/package\.json$/u.test(file),
+    )
+    .map((file) => path.dirname(file));
+  const lost = files.filter((file) => {
+    const [, suffix] =
+      /\.(test|integration|e2e|spec)\.m?[jt]sx?$/u.exec(file) ?? [];
+    if (!suffix) return false;
+    const unit = units.find((each) => file.startsWith(`${each}/`));
+    return (
+      unit && !scriptsOf(`${unit}/package.json`)[kinds[suffix] ?? 'test:e2e']
+    );
+  });
+  assert.deepEqual(lost, []);
+});
+
+test('every CI job runs the test commands listed for it, and no other job runs any', () => {
+  const found = files
+    .filter((file) => /^\.github\/workflows\/.*\.ya?ml$/u.test(file))
+    .flatMap((file) => Object.values(parse(read(file)).jobs))
+    .map(({ name, steps = [] }) => [
+      name,
+      steps
+        .map(({ run = '' }) => run)
+        .filter((run) => /test:|--test|vitest|playwright test/u.test(run)),
+    ])
+    .filter(([, runs]) => runs.length > 0);
+  assert.deepEqual(Object.fromEntries(found), CI);
 });

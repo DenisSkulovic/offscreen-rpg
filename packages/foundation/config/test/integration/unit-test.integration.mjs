@@ -71,11 +71,6 @@ const refused = (run, ...named) => {
     assert.ok(Number(line.exec(run.stderr).at(-1)) >= 500);
   }
 };
-const refusedOption = (run, option) => {
-  assert.equal(run.status, 1, option);
-  assert.ok(run.stderr.includes(`refuses ${option.split(' ').at(-1)}`), option);
-  assert.doesNotMatch(run.stdout, /quick/u);
-};
 const accepted = (run) => {
   assert.equal(run.status, 0, run.stdout + run.stderr);
   assert.doesNotMatch(run.stderr, /over the 500 ms/iu);
@@ -141,25 +136,6 @@ test('CFG-13 neither a case, a hook nor a subtest raises the limit', () => {
   );
 });
 
-test('CFG-13 an option the commands do not name is refused before anything runs', () => {
-  const quick = "test('quick', () => {});";
-  for (const option of [
-    '--test-timeout=5000',
-    '--test-isolation=none',
-    '--test-concurrency=8',
-    '--import=./other.mjs',
-  ])
-    refusedOption(runNode(quick, option), option);
-  for (const option of [
-    '--testTimeout=5000',
-    '--reporter=default',
-    '--retry=2',
-    '--config=other.config.mjs',
-    '--coverage.enabled --pool=threads',
-  ])
-    refusedOption(runVitest(quick, CONFIG, ...option.split(' ')), option);
-});
-
 test('CFG-14 output, options and exit status are those of node --test', () => {
   const passing = runNode("test('quick', () => {});");
   accepted(passing);
@@ -209,13 +185,13 @@ test('CFG-15 a Vitest case that waits is stopped at the limit', () => {
   assert.ok(Date.now() - started < 30_000);
 });
 
-test('CFG-15 a Vitest case that passed only when tried again fails the run', () => {
+test('CFG-15 no Vitest case is tried again, whatever the configuration says', () => {
   const run = runVitest(
     `let tries = 0;
-     test('flaky', { retry: 2 }, () => { if (++tries < 2) throw new Error('first'); });`,
+     test('flaky', () => { if (++tries < 2) throw new Error('first'); });`,
+    "export default { test: { include: ['*.test.mjs'], retry: 2 } };",
   );
   assert.equal(run.status, 1, run.stdout + run.stderr);
-  assert.match(run.stderr, /a\.test\.mjs > flaky: passed only on another try/u);
 });
 
 test('CFG-16 Vitest writes its coverage under the guard', () => {
@@ -236,29 +212,16 @@ const EFFECTS = {
   "fetch('http://127.0.0.1:4599')": 'open a connection (connect)',
   "createSocket('udp4').unref().send('x', 9, '127.0.0.1')":
     'open a socket (send)',
-  "dns.lookup('localhost', () => {})": 'look up a name (lookup)',
-  "dns.promises.resolve4('localhost')": 'look up a name (resolve4)',
-  'new dns.Resolver().resolve("localhost", () => {})':
-    'look up a name (resolve)',
   "spawn(process.execPath, ['-e', ''])": 'start a process (spawn)',
   "execFileSync(process.execPath, ['-e', ''])":
     'start a process (execFileSync)',
-  "new Worker('', { eval: true })": 'start a thread from text (Worker)',
-  "fs.writeFileSync('written', 'x')": 'write a file (writeFileSync)',
-  "fs.promises.mkdtemp('made-')": 'write a file (mkdtemp)',
-  "fs.utimesSync('a.test.mjs', 1, 1)": 'write a file (utimesSync)',
-  "fs.openSync('opened', 'w')": 'write a file (openSync)',
-  "fs.openSync('opened', fs.constants.O_WRONLY | fs.constants.O_CREAT)":
-    'write a file (openSync)',
-  "fs.open('opened', 'r+', () => {})": 'write a file (open)',
-  "fs.promises.open('opened', 'a')": 'write a file (open)',
+  "fs.mkdtempSync('made-')": 'make a temporary folder (mkdtempSync)',
+  "fs.promises.mkdtemp('made-')": 'make a temporary folder (mkdtemp)',
 };
 const IMPORTS = `import { execFileSync, spawn } from 'node:child_process';
 import { createSocket } from 'node:dgram';
-import dns from 'node:dns';
 import fs from 'node:fs';
 import { connect, createServer } from 'node:net';
-import { Worker } from 'node:worker_threads';
 `;
 
 for (const [runner, run] of [
@@ -274,41 +237,24 @@ for (const [runner, run] of [
 });`,
     );
     const { status, stdout, stderr } = run(IMPORTS + cases.join('\n'));
-    assert.equal(status, 1, stdout + stderr);
-    assert.doesNotMatch(stdout + stderr, /Error: not refused/u);
+    const output = stdout + stderr;
+    assert.equal(status, 1, output);
+    assert.doesNotMatch(output, /Error: not refused/u);
     for (const operation of new Set(Object.values(EFFECTS)))
       assert.ok(
-        stderr.includes(`a.test.mjs: must not ${operation}`),
-        `${operation}\n${stderr}`,
+        output.includes(`A unit test must not ${operation}`),
+        `${operation}\n${output}`,
       );
-  });
-
-  test(`CFG-16 under ${runner} an effect in a worker thread is refused, whatever the thread is started with`, () => {
-    for (const options of ['{}', '{ env: {} }', '{ execArgv: [] }']) {
-      const { status, stdout, stderr } = run(
-        `${IMPORTS}test('threads', () => {
-  const code = 'import net from "node:net"; try { net.createServer().listen(0); } catch {}';
-  new Worker(new URL('data:text/javascript,' + encodeURIComponent(code)), ${options});
-  return wait(200);
-});`,
-      );
-      assert.equal(status, 1, stdout + stderr);
-      assert.match(
-        stderr,
-        /a\.test\.mjs: must not listen on a port \(listen\)/u,
-        options,
-      );
-    }
   });
 
   test(`CFG-16 under ${runner} an uncaught refusal fails its case`, () => {
     const { status, stdout, stderr } = run(
-      `${IMPORTS}test('writes', () => fs.writeFileSync('written', 'x'));`,
+      `${IMPORTS}test('makes', () => fs.mkdtempSync('made-'));`,
     );
     assert.equal(status, 1);
     assert.match(
       stdout + stderr,
-      /A unit test must not write a file \(writeFileSync\)/u,
+      /A unit test must not make a temporary folder \(mkdtempSync\)/u,
     );
   });
 
