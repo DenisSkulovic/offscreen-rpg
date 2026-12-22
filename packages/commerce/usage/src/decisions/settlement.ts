@@ -238,3 +238,11 @@ export function decideSettlement(
     ? { kind: 'held', outcome: own, effectId: own.effectId ?? null }
     : decideBooked(attempt, own);
 }
+
+/** USG-24: not built. */
+export function decideEffect(
+  _attempt: Pick<SettlingAttempt, 'state'>,
+  _effectClaimed: boolean,
+): { readonly answer: object; readonly write: boolean } {
+  throw new Error('not built');
+}

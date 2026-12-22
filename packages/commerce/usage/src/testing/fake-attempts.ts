@@ -207,10 +207,17 @@ function settle(
 export const attemptRules = (
   rules: FakeRules,
 ): Rules<
-  'authorizeAttempt' | 'releaseAttempt' | 'reserveAttempt' | 'settleAttempt'
+  | 'authorizeAttempt'
+  | 'recordEffect'
+  | 'releaseAttempt'
+  | 'reserveAttempt'
+  | 'settleAttempt'
 > => ({
   reserveAttempt: parsed(reserveInput, (call) => reserve(rules, call)),
   authorizeAttempt: parsed(attemptInput, (asked) => authorize(rules, asked)),
   releaseAttempt: parsed(releaseInput, (asked) => release(rules, asked)),
+  recordEffect: () => {
+    throw new Error('not built');
+  },
   settleAttempt: parsed(settleInput, (asked) => settle(rules, asked)),
 });

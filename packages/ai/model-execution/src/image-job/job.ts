@@ -149,3 +149,5 @@ export async function holdAndFail(
     }),
   });
 }
+
+export const settleAndFail = holdAndFail;

@@ -1,6 +1,6 @@
 // The metering migration (0028) on a seeded pre-metering database (USG-66, USG-38, USG-39):
 // each precondition refuses and leaves the database as it was, and a clean database carries
-// costs, flags, settlements and limit history, maps provider and host, and gets meters equal to
+// costs, settlements and limit history, maps provider and host, and gets meters equal to
 // the old running totals. Needs USAGE_TEST_ADMIN_URL (a disposable PostgreSQL only).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -154,7 +154,7 @@ test('USG-66 the migration lists the unmapped attempt ids in its error', async (
   }
 });
 
-test('USG-38 USG-39 USG-66 a clean database keeps costs, flags, settlements and limit history, maps provider and host, and gets meters equal to the old totals', async () => {
+test('USG-38 USG-39 USG-66 a clean database keeps costs, settlements and limit history, maps provider and host, and gets meters equal to the old totals', async () => {
   const old = await createTestDatabase(BEFORE);
   try {
     const db = old.admin;
@@ -205,13 +205,9 @@ test('USG-38 USG-39 USG-66 a clean database keeps costs, flags, settlements and 
       );
     const before = {
       costs: await costs(),
-      flags: await rows(
-        db,
-        'select attempt_id, kind from usage_flag order by 1, 2',
-      ),
       settlements: await rows(
         db,
-        'select id, attempt_id, kind, effect_id, cost_usd::text, reporter from usage_settlement order by id',
+        'select id, attempt_id, effect_id, cost_usd::text, reporter from usage_settlement order by id',
       ),
       limits: await rows(
         db,
@@ -233,13 +229,9 @@ test('USG-38 USG-39 USG-66 a clean database keeps costs, flags, settlements and 
     const after = await costs();
     assert.deepEqual(after, before.costs);
     assert.deepEqual(
-      await rows(db, 'select attempt_id, kind from usage_flag order by 1, 2'),
-      before.flags,
-    );
-    assert.deepEqual(
       await rows(
         db,
-        'select id, attempt_id, kind, effect_id, cost_usd::text, reporter from usage_settlement order by id',
+        'select id, attempt_id, effect_id, cost_usd::text, reporter from usage_settlement order by id',
       ),
       before.settlements,
     );
@@ -363,6 +355,11 @@ test('USG-38 USG-39 USG-66 a clean database keeps costs, flags, settlements and 
     // The old projection and the operation's money columns are gone.
     assert.deepEqual(
       await rows(db, `select to_regclass('usage_total') is null as gone`),
+      [{ gone: true }],
+    );
+    // So are the flags; every record a flag came from is kept above (0044).
+    assert.deepEqual(
+      await rows(db, `select to_regclass('usage_flag') is null as gone`),
       [{ gone: true }],
     );
     assert.deepEqual(

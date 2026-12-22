@@ -3,23 +3,16 @@ import { randomUUID } from 'node:crypto';
 import { after, afterEach, before, test } from 'node:test';
 import { Client } from 'pg';
 import {
-  clearance,
-  closeOperation,
   financeTransaction,
   openOperation,
-  settleAttempt,
   type OpenInput,
 } from '../../src/composition/index.js';
-import { acknowledgeFlag } from '../../src/account-administration.js';
 import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
 import { assertReconciled } from '../fixtures/reconcile.js';
 import { must } from '../fixtures/must.js';
 import {
-  authorized,
   defaultAllocations,
   fundedAccount,
-  openBound,
-  reserved,
   run,
   show,
   tomorrow,
@@ -85,60 +78,6 @@ test('USG-11 the same task key returns the operation, or conflict when an input 
     );
   }
   assert.equal(await held(accountId), '1000');
-});
-
-test('USG-34 clearance names every reason until the operation is closed and settled with no open flag', async () => {
-  const { accountId } = await fundedAccount(t);
-  const operationId = await openBound(t.db, accountId, {
-    cap: 1_000n,
-    maxAttempts: 3,
-  });
-  const sent = await authorized(t.db, operationId, 100n);
-  await reserved(t.db, operationId, 100n);
-  const cleared = () => clearance(t.db, operationId);
-  assert.deepEqual(await cleared(), {
-    status: 'blocked',
-    reasons: ['operation_open', 'attempt_reserved', 'attempt_authorized'],
-  });
-  await run(t.db, (tx, fin) =>
-    closeOperation(tx, fin, {
-      operationId,
-      execution: 'exec-1',
-      outcome: 'delivered',
-    }),
-  );
-  assert.deepEqual(await cleared(), {
-    status: 'blocked',
-    reasons: ['attempt_authorized'],
-  });
-  await run(t.db, (tx, fin) =>
-    settleAttempt(tx, fin, {
-      attemptId: sent,
-      outcome: {
-        kind: 'charged',
-        costUsd: '0.0002',
-        effectId: `e-${randomUUID()}`,
-      },
-    }),
-  );
-  assert.deepEqual(
-    await cleared(),
-    { status: 'blocked', reasons: ['flag_unresolved'] },
-    'overrun',
-  );
-  await run(t.db, (tx, fin) =>
-    acknowledgeFlag(tx, fin, {
-      attemptId: sent,
-      flag: 'overrun',
-      operatorId: 'op',
-      reason: 'checked',
-    }),
-  );
-  assert.deepEqual(await cleared(), { status: 'clear' });
-  assert.deepEqual(await clearance(t.db, randomUUID()), {
-    status: 'blocked',
-    reasons: ['operation_missing'],
-  });
 });
 
 test('USG-43 concurrent openings never exceed a limit', async () => {

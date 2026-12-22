@@ -265,7 +265,7 @@ async function rowsOf(url: string, query: string): Promise<Row[]> {
 const count = async (url: string, table: string) =>
   Number((await rowsOf(url, `SELECT count(*) AS n FROM ${table}`))[0]?.n);
 
-test('the migration copies every call unchanged, keeps Usage rows and erased texts, and drops story_model_call', async () => {
+test('the migrations copy every call, leave a held one authorized for recovery to settle (0044), keep Usage rows and erased texts, and drop story_model_call', async () => {
   const target = await clone('copy');
   const before = await rowsOf(target.superUrl, OLD_ROWS);
   const usageBefore = await rowsOf(
@@ -287,7 +287,12 @@ test('the migration copies every call unchanged, keeps Usage rows and erased tex
     'a released-and-retried key is seeded',
   );
   await migrate(target, HISTORY);
-  assert.deepEqual(await rowsOf(target.superUrl, NEW_ROWS), before);
+  assert.deepEqual(
+    await rowsOf(target.superUrl, NEW_ROWS),
+    before.map((row) =>
+      row.state === 'held' ? { ...row, state: 'authorized' } : row,
+    ),
+  );
   // Later migrations add columns to usage_attempt; the rows keep every value they had.
   const kept = Object.keys(usageBefore[0] ?? {}).join(', ');
   assert.deepEqual(

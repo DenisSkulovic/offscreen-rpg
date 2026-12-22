@@ -98,16 +98,17 @@ export async function attemptsOf(
   }));
 }
 
-export async function settlementKinds(
+/** The basis of each cost in the ledger of the operation's attempts, in order. */
+export async function ledgerOf(
   fx: Fixture,
   operationId: string,
 ): Promise<string[]> {
   const rows = await fx.sql(
-    `select s.kind from usage_settlement s join usage_attempt a on a.id = s.attempt_id
+    `select s.basis from usage_settlement s join usage_attempt a on a.id = s.attempt_id
       where a.operation_id = $1 order by s.recorded_at, s.id`,
     [operationId],
   );
-  return rows.map((row) => String(row.kind));
+  return rows.map((row) => String(row.basis));
 }
 
 export async function rowOf(fx: Fixture, operationId: string, ordinal = 1) {

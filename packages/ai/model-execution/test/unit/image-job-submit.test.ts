@@ -1,10 +1,15 @@
 // Specification: a job is authorized under the consumer's lock, then submitted at most once after a
-// fresh check; whatever is not provably unsent keeps its hold (MEX-33 to MEX-37, MEX-29).
+// fresh check; whatever is not provably unsent costs its quote (MEX-33 to MEX-37, MEX-29).
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import type { ImageGenerator } from '@offscreen/images';
 import { authorizeStep } from '../../src/image-job/authorize.js';
-import { END, SUBMIT, holdAndFail, untilOf } from '../../src/image-job/job.js';
+import {
+  END,
+  SUBMIT,
+  settleAndFail,
+  untilOf,
+} from '../../src/image-job/job.js';
 import { pollMsOf } from '../../src/image-job/policy.js';
 import { submitStep } from '../../src/image-job/send.js';
 import type { ImageJobRow } from '../../src/image-job/types.js';
@@ -17,6 +22,7 @@ import {
   failedWrite,
   signal,
   ATTEMPT,
+  AT_QUOTE,
   RECORDED,
   attemptState,
   jobUsage,
@@ -169,17 +175,15 @@ it('MEX-34: a job frozen between its reservation and its authorization is releas
   assert.deepEqual([unfrozen.next, unfrozen.attempt], [SUBMIT, 'authorized']);
 });
 
-it('MEX-36, MEX-43: a held job fails keeping its request id, and a gone subject is finished with nothing but its disposal is queued', async () => {
+it('MEX-36, MEX-43: a job of unknown outcome fails at its quote, keeping its request id, and a gone subject is finished with nothing but its disposal is queued', async () => {
   const { db, statements } = serverOf(RECORDED);
   const deps = depsOf(db, generatorWith(), { admit: ['gone'] });
-  const next = await holdAndFail(
+  const next = await settleAndFail(
     deps,
     jobOf({ submission: 'accepted', requestId: 'req-1' }),
   );
   assert.deepEqual(next, END);
-  assert.deepEqual(reportsOf(deps.funded), [
-    { kind: 'unknown', effectId: 'req-1' },
-  ]);
+  assert.deepEqual(reportsOf(deps.funded), [AT_QUOTE]);
   assert.equal(setOf(failedWrite(statements)).failure, 'submission_unknown');
   assert.deepEqual(deps.calls.outcomes, []);
   assert.equal(deps.calls.notified.length, 0);
@@ -202,9 +206,7 @@ it('MEX-35: the job is sent once after the transition to sending is committed, a
   assert.equal(submissionsSet(statements, 'sending').length, 1);
   const accepted = submissionsSet(statements, 'accepted')[0];
   assert.match(String(accepted?.values[1]), /^scripted-/u);
-  assert.deepEqual(reports, [
-    { kind: 'unknown', effectId: accepted?.values[1] },
-  ]);
+  assert.deepEqual(reports, []);
   const sendingAt = statements.findIndex((s) => s.values[0] === 'sending');
   const acceptedAt = statements.findIndex((s) => s.values[0] === 'accepted');
   assert.ok(sendingAt >= 0 && sendingAt < acceptedAt);
@@ -227,7 +229,7 @@ it('MEX-35: a restarted job never submits a second job: an accepted job is only 
   assert.equal(writes(statements, 'update', 'model_image_job').length, 0);
 });
 
-it('MEX-36: a submission already begun or unknown is never sent again: the hold stays and the job fails', async () => {
+it('MEX-36: a submission already begun or unknown is never sent again: the job costs its quote and fails', async () => {
   for (const submission of ['sending', 'unknown'] as const) {
     const { next, sent, failure, attempt, reports } = await step({
       row: { submission },
@@ -235,8 +237,8 @@ it('MEX-36: a submission already begun or unknown is never sent again: the hold 
     assert.equal(sent, 0);
     assert.equal(next.next, 'end');
     assert.equal(failure, 'submission_unknown');
-    assert.deepEqual(reports, [{ kind: 'unknown' }]);
-    assert.equal(attempt, 'authorized');
+    assert.deepEqual(reports, [AT_QUOTE]);
+    assert.equal(attempt, 'settled');
   }
 });
 
@@ -248,19 +250,17 @@ it('MEX-36: a transition another run already made is not sent again', async () =
   assert.equal(failure, 'submission_unknown');
 });
 
-it('MEX-36: a submission with an unknown outcome keeps the hold and fails, with the request id when it is known', async () => {
+it('MEX-36: a submission with an unknown outcome costs its quote and fails, recording the request id when it is known', async () => {
   const lost = await step({ script: { submit: 'lost' } });
   assert.equal(lost.sent, 1);
   assert.equal(lost.failure, 'submission_unknown');
   assert.equal(setOf(lost.failed).submission, 'unknown');
-  assert.deepEqual(lost.reports, [{ kind: 'unknown' }]);
-  assert.equal(lost.attempt, 'authorized');
+  assert.deepEqual(lost.reports, [AT_QUOTE]);
+  assert.equal(lost.attempt, 'settled');
 
   const withId = await step({ script: { submit: 'lost_with_id' } });
   assert.match(String(setOf(withId.failed).request_id), /^scripted-/u);
-  assert.deepEqual(withId.reports, [
-    { kind: 'unknown', effectId: setOf(withId.failed).request_id },
-  ]);
+  assert.deepEqual(withId.reports, [AT_QUOTE]);
 });
 
 it('MEX-36: a job proven unsent is released and fails', async () => {
@@ -283,7 +283,7 @@ it('MEX-36: a job proven unsent is released and fails', async () => {
   assert.deepEqual(reports, []);
 });
 
-it('MEX-36: a job with no authorized attempt is not sent and fails holding what is held', async () => {
+it('MEX-36: a job with no authorized attempt is not sent and fails', async () => {
   const { sent, failure, released } = await step({
     usage: jobUsage({ state: 'reserved' }),
   });
@@ -376,7 +376,7 @@ it('MEX-33: a route with no generator fails the job with nothing reserved', asyn
   assert.equal(setOf(failedWrite(statements)).failure, 'no_generator');
 });
 
-it('MEX-36: a job whose attempt is neither reserved nor authorized is not provably unsent: the hold stays and it fails', async () => {
+it('MEX-36: a job whose attempt is neither reserved nor authorized is not provably unsent, and it fails', async () => {
   const server = serverOf(RECORDED);
   const deps = depsOf(server.db, generatorWith(), {
     usage: jobUsage({ state: 'settled' }),

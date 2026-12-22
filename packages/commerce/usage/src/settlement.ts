@@ -286,3 +286,12 @@ export async function resolveAttempt(
 }
 
 export { acknowledgeFlag } from './settlement-record.js';
+
+/** USG-24: not built. */
+export function recordEffect(
+  _tx: Tx,
+  _fin: FinanceLock,
+  _input: { readonly attemptId: string; readonly effectId: string },
+): Promise<{ readonly status: 'recorded' | 'claimed' } | Refusal> {
+  return Promise.reject(new Error('not built'));
+}

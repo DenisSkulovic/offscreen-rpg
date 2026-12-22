@@ -304,10 +304,6 @@ function answer(
     case 'conflicting_effect_ids':
       KIND_OF_EFFECT.set(effect, { kind: step.kind, cost: COST });
       return completion(effect, [], { headerId: `${effect}-other` });
-    case 'different_committed_result':
-      // The supplier's record charges differently from what the stream reported.
-      KIND_OF_EFFECT.set(effect, { kind: step.kind, cost: '0.5' });
-      return completion(effect, []);
     case 'advance_clock':
       return new Response('upstream error', { status: 500 });
     default:

@@ -24,7 +24,7 @@ export {
   releaseAttempt,
   reserveAttempt,
 } from '../attempts.js';
-export { settleAttempt, type Settled } from '../settlement.js';
+export { recordEffect, settleAttempt, type Settled } from '../settlement.js';
 export {
   claimReconciliations,
   correctAttempt,

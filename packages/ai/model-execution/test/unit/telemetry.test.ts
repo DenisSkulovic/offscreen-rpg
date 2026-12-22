@@ -16,7 +16,6 @@ import { settleOpenCalls } from '../../src/recovery.js';
 import {
   ATTEMPT,
   callRow,
-  clearanceOf,
   reported,
   refusal,
   scenario,
@@ -180,10 +179,10 @@ describe('the span of one model call', () => {
     assert.equal(attributes['gen_ai.usage.reasoning.output_tokens'], 1);
   });
 
-  it('MEX-53 a charge Usage has not cleared says so and claims no known cost', async () => {
+  it('MEX-53 a charge Usage refuses says so and claims no known cost', async () => {
     const s = await scenario({
       tell: (u) => {
-        u.answer('attemptClearance', clearanceOf('flagged'));
+        u.answer('settleAttempt', refusal('not_authorized'));
       },
     });
     await runModelCall(s.deps, s.input);
@@ -191,9 +190,9 @@ describe('the span of one model call', () => {
     const { attributes } = onlySpan();
     assert.equal(
       attributes['offscreen.model_call.settlement_reason'],
-      'usage-flagged',
+      'usage-refused',
     );
-    assert.equal(attributes['error.type'], 'usage-flagged');
+    assert.equal(attributes['error.type'], 'usage-refused');
     assert.equal(attributes['offscreen.usage.cost_known'], false);
   });
 
@@ -232,7 +231,7 @@ describe('the span of one model call', () => {
   it('MEX-54 a call resolved later reports its final cost', async () => {
     const s = await scenario({
       world: {
-        calls: [callRow({ state: 'held', usageAttemptId: ATTEMPT })],
+        calls: [callRow({ state: 'authorized', usageAttemptId: ATTEMPT })],
         attempts: [
           seededAttempt({
             state: 'settled',

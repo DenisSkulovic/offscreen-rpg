@@ -11,7 +11,6 @@ const attemptId = '00000000-0000-4000-8000-000000000001';
 const settle = (outcome: unknown) =>
   settleInput.safeParse({ attemptId, outcome }).success;
 const charged = (extra: Record<string, unknown> = {}) => ({
-  kind: 'charged',
   costUsd: '0.01',
   effectId: 'effect-1',
   ...extra,
@@ -24,14 +23,6 @@ const measurementsOf = (count: number) =>
 test('USG-47 a settlement carries at most 20 measurements', () => {
   assert.equal(settle(charged({ measurements: measurementsOf(20) })), true);
   assert.equal(settle(charged({ measurements: measurementsOf(21) })), false);
-  assert.equal(
-    settle({
-      kind: 'not_charged',
-      effectId: null,
-      measurements: measurementsOf(21),
-    }),
-    false,
-  );
 });
 
 test('USG-47 a cost is at most 64 characters and an exact decimal', () => {
@@ -39,6 +30,14 @@ test('USG-47 a cost is at most 64 characters and an exact decimal', () => {
   assert.equal(settle(charged({ costUsd: `1e${'0'.repeat(63)}` })), false);
   assert.equal(settle(charged({ costUsd: 'abc' })), false);
   assert.equal(settle(charged({ costUsd: '1e' })), false);
+});
+
+test('USG-22 a settlement always states a cost', () => {
+  assert.equal(settle(charged({ effectId: null })), true);
+  assert.equal(settle(charged({ costUsd: undefined })), false);
+  for (const kind of ['charged', 'not_charged', 'unknown']) {
+    assert.equal(settle(charged({ kind })), false);
+  }
 });
 
 test('USG-57 a reservation may name only the expected existing attempt', () => {
