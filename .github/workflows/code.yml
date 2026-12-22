@@ -9,11 +9,13 @@ concurrency:
   group: code-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  # Which jobs the change can reach. Units come from Turbo's affected graph, the same one the
-  # pre-push hook uses: a changed unit and every unit that depends on it. That graph does not see a
-  # file outside every unit (root configuration, content, scripts), so such a change runs every job,
-  # as does a push to main, a branch with no merge base on main and a change to the workflows. A
-  # job skipped here passes as a required check, so each job also runs when this job did not succeed.
+  # Which jobs the change can reach. A unit is affected when the input hash of one of its tasks
+  # differs from the merge base's: Turbo's dry run hashes each task's declared inputs and its
+  # dependencies' hashes without running anything, so a file no task reads affects no unit and a
+  # change reaches every unit that depends on it. Hashes do not see a file outside every unit (root
+  # configuration, content, scripts), so such a change runs every job, as does a push to main, a
+  # branch with no merge base on main and a change to the workflows. A job skipped here passes as a
+  # required check, so each job also runs when this job did not succeed.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -41,7 +43,12 @@ jobs:
             base=
             for job in infrastructure database identity design-system dependency-rules; do echo "$job=true" >> "$GITHUB_OUTPUT"; done
           else
-            units=" $(TURBO_PRINT_VERSION_DISABLED=1 TURBO_SCM_BASE=$base pnpm -s exec turbo ls --affected --output=json | jq -r '[.packages.items[].name] | join(" ")') "
+            set -o pipefail
+            hashes() { TURBO_PRINT_VERSION_DISABLED=1 pnpm -s exec turbo run build typecheck lint test --dry=json --cwd "$1" | jq -r '.tasks[] | select(.command != "<NONEXISTENT>") | "\(.taskId) \(.hash)"' | sort; }
+            git worktree add -q --detach "$RUNNER_TEMP/base" "$base"
+            before=$(hashes "$RUNNER_TEMP/base")
+            after=$(hashes .)
+            units=" $(comm -13 <(echo "$before") <(echo "$after") | cut -d'#' -f1 | sort -u | tr '\n' ' ')"
             has() { for unit; do [[ "$units" == *" $unit "* ]] && return 0; done; return 1; }
             reach() { if "$@"; then echo true; else echo false; fi; }
             {
