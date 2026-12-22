@@ -195,6 +195,14 @@ describe('the tool definitions the model receives', () => {
     );
   });
 
+  it('SP-229 the passage is said to be exactly what the participant reads', async () => {
+    const schema = JSON.stringify((await sentTools()).get('submit'));
+    assert.match(
+      schema,
+      /exactly what the participant reads.*without a label or a heading/,
+    );
+  });
+
   it('SP-231 submit states what the passage and the documents at hand may take together', async () => {
     const schema = JSON.stringify((await sentTools()).get('submit'));
     assert.equal(schema.match(/98304/g)?.length, 2);
