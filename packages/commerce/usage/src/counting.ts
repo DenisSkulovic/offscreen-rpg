@@ -45,7 +45,7 @@ export interface CountedLimit {
   readonly newestWindow: (CurrentWindow & { readonly current: boolean }) | null;
 }
 
-interface MeterMoney {
+export interface MeterMoney {
   readonly id: string;
   readonly settled: bigint;
   readonly held: bigint;
@@ -150,7 +150,7 @@ export async function activeLimits(
 }
 
 /** Everything the counts of one admission time are read from. */
-interface Basis {
+export interface Basis {
   readonly meters: Map<string, MeterMoney>;
   readonly calendar: Calendar | undefined;
   readonly sums: Map<string, Record<'day' | 'week' | 'month', bigint>>;
@@ -203,7 +203,8 @@ function inWindow(
   return calendarIn(limit.window, meter, basis);
 }
 
-function countOne(limit: LimitRow, basis: Basis): CountedLimit {
+/** What one limit counts, decided from what was read; the reads are `countLimits`’s. */
+export function countOne(limit: LimitRow, basis: Basis): CountedLimit {
   const meter = basis.meters.get(meterOf(limit.accountId, scopeKeyOf(limit)));
   const held = meter?.held ?? 0n;
   const { settled, period } = inWindow(limit, meter, basis);
