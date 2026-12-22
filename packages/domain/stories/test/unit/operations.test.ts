@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
-import { scriptedDatabase } from '@offscreen/db/testing';
+import { scriptedDatabase, type Statement } from '@offscreen/db/testing';
 import { AuthorityDenied, requireCurrentParticipant } from '../../src/index.js';
 import { deriveAlias, slugify } from '../../src/configuration/alias.js';
 import {
@@ -219,7 +219,7 @@ test('AuthorityDenied shape', () => {
 });
 
 test('requireCurrentParticipant validates its input before any query', async () => {
-  const { db } = scriptedDatabase(() => []);
+  const { db } = scriptedDatabase();
   await db.transaction(async (tx) => {
     await assert.rejects(() =>
       requireCurrentParticipant(tx, {
@@ -276,7 +276,7 @@ const otherCreativeFields = [
 ];
 
 test('STY-8 a creation or save that carries any other creative field is refused before any query', async () => {
-  const { db, statements } = scriptedDatabase(() => []);
+  const { db } = scriptedDatabase();
   const save = {
     storyId: uuid(3),
     expectedRevision: 1,
@@ -298,15 +298,26 @@ test('STY-8 a creation or save that carries any other creative field is refused 
     );
     assert.equal(saved.kind, 'invalid-input', JSON.stringify(extra));
   }
-  assert.ok(
-    !statements.some(({ text }) =>
-      /^(select|insert|update|delete)/i.test(text),
-    ),
-  );
 });
 
 test('STY-9 a configuration revision is written with its storyteller prompt exactly, or with none', async () => {
-  const { db, statements } = scriptedDatabase(() => []);
+  const written: Statement[] = [];
+  const { db } = scriptedDatabase([
+    {
+      statement: 'insert into "story_configuration" ',
+      values: [uuid(3), '"go"'],
+      times: 2,
+      answer: (statement) => {
+        written.push(statement);
+        return [];
+      },
+    },
+    {
+      statement: 'insert into "story_configuration_reference"',
+      values: [uuid(11), 'lore'],
+      times: 1,
+    },
+  ]);
   const revision = {
     storyId: uuid(3),
     revision: 1,
@@ -326,10 +337,6 @@ test('STY-9 a configuration revision is written with its storyteller prompt exac
       references: [],
     });
   });
-  const written = statements.filter((s) =>
-    s.text.startsWith('insert into "story_configuration" '),
-  );
-  assert.equal(written.length, 2);
   assert.ok(written[0]?.values.includes(' Speak like a pirate.\n'));
   assert.ok(!written[1]?.values.includes(' Speak like a pirate.\n'));
 });
