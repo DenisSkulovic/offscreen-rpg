@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { getTableColumns, type Table } from 'drizzle-orm';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { listUsageAccounts } from '../../src/account-list.js';
+import { readAccountUsage } from '../../src/account-usage.js';
 import { createAccount, lockPayer } from '../../src/accounts.js';
 import {
   usageAccount,
@@ -44,7 +45,7 @@ interface Stored {
   accounts?: Rows;
   /** What a lookup by change identity finds. */
   replay?: Rows;
-  /** The latest change of the account or platform. */
+  /** The latest changes, of the account and of the platform. */
   latest?: Rows;
 }
 
@@ -53,17 +54,20 @@ function server({ accounts = [], replay = [], latest = [] }: Stored = {}) {
     if (text.includes("current_setting('lock_timeout')")) {
       return [{ previous: '0' }];
     }
+    if (text.includes('clock_timestamp()')) {
+      return [{ at: AT }];
+    }
     if (!text.startsWith('select')) {
       return [];
     }
     if (text.includes('"usage_freeze_change"."change_id" = $')) {
       return [...replay];
     }
-    if (text.includes('distinct on')) {
-      return latest.length > 0 ? [{ frozen: true }] : [];
-    }
     if (text.includes('from "usage_freeze_change"')) {
-      return [...latest];
+      const platform = text.includes('"account_id" is null');
+      return latest.filter(
+        (change) => (change.accountId === null) === platform,
+      );
     }
     if (text.includes('from "usage_account"')) {
       return text.includes('select "id" from')
@@ -75,6 +79,7 @@ function server({ accounts = [], replay = [], latest = [] }: Stored = {}) {
         row(usageLimit, {
           accountId: ACCOUNT,
           mode: 'live',
+          window: 'lifetime',
           amountMicrousd: '5000000',
         }),
       ];
@@ -160,14 +165,23 @@ test('USG-69 a missing account, a stale version and an invalid input write nothi
 });
 
 test('USG-69, USG-70 with no record spending is not frozen; a latest frozen change says it is', async () => {
-  assert.equal(await isFrozen(server().db, ACCOUNT), false);
-  assert.equal(
-    await isFrozen(server({ latest: [recorded()] }).db, ACCOUNT),
-    true,
-  );
+  const lifted = { version: 2, frozen: false };
+  const cases: [Rows, boolean][] = [
+    [[], false],
+    [[recorded()], true],
+    [[recorded({ accountId: null })], true],
+    [[recorded(lifted), recorded({ accountId: null })], true],
+    [[recorded(), recorded({ ...lifted, accountId: null })], true],
+    [[recorded(lifted), recorded({ ...lifted, accountId: null })], false],
+  ];
+  for (const [latest, expected] of cases) {
+    assert.equal(await isFrozen(server({ latest }).db, ACCOUNT), expected);
+  }
   assert.equal(await readPlatformFreeze(server().db), null);
   assert.deepEqual(
-    await readPlatformFreeze(server({ latest: [recorded()] }).db),
+    await readPlatformFreeze(
+      server({ latest: [recorded({ accountId: null })] }).db,
+    ),
     {
       frozen: true,
       version: 1,
@@ -176,6 +190,29 @@ test('USG-69, USG-70 with no record spending is not frozen; a latest frozen chan
       changedAt: AT,
     },
   );
+});
+
+test('USG-36 the account read returns the account’s own latest freeze change, not the platform’s', async () => {
+  const read = async (latest: Rows) => {
+    const usage = await readAccountUsage(
+      server({
+        accounts: [row(usageAccount, { id: ACCOUNT, userId: 'user-1' })],
+        latest,
+      }).db,
+      { userId: 'user-1', mode: 'live' },
+    );
+    assert.ok(usage.status === 'account');
+    return usage.freeze;
+  };
+  const platform = recorded({ accountId: null, version: 7 });
+  assert.equal(await read([platform]), null);
+  assert.deepEqual(await read([platform, recorded()]), {
+    frozen: true,
+    version: 1,
+    operatorId: 'operator',
+    reason: 'why',
+    changedAt: AT,
+  });
 });
 
 test('USG-71 a page lists each account with its freeze, allowance and settled money', async () => {

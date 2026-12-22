@@ -100,10 +100,8 @@ test('USG-2 createAccount creates one account per user and never unfreezes it', 
   await freeze(t, first.accountId);
   const again = await run(t.db, (tx, fin) => createAccount(tx, fin, userId));
   assert.deepEqual(again, first);
-  assert.equal(
-    (await accountLimit(first.accountId, 'live')).freeze.account?.frozen,
-    true,
-  );
+  const { freeze: state } = await accountLimit(first.accountId, 'live');
+  assert.partialDeepStrictEqual(state, { frozen: true });
 });
 
 test('USG-69 setFreeze versions and records each change, replays by identity and refuses a stale version', async () => {
@@ -134,10 +132,11 @@ test('USG-69 setFreeze versions and records each change, replays by identity and
   await freeze(t, accountId, false);
   const usage = await readAccountUsage(t.db, { userId, mode: 'live' });
   assert.ok(usage.status === 'account');
-  assert.equal(usage.freeze.platform, null);
-  assert.equal(usage.freeze.account?.version, 2);
-  assert.equal(usage.freeze.account.frozen, false);
-  assert.equal(usage.freeze.account.operatorId, 'operator');
+  assert.partialDeepStrictEqual(usage.freeze, {
+    version: 2,
+    frozen: false,
+    operatorId: 'operator',
+  });
 });
 
 test('USG-70 a frozen account or platform opens nothing, in either mode, and leaves the others alone', async () => {
