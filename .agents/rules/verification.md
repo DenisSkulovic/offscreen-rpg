@@ -89,12 +89,12 @@ Choose integration cadence and evidence by repository lifecycle, supported behav
 Four decisions are distinct: source integration, release to a particular dependent, final increment acceptance and operational exposure. A **main checkpoint** requires:
 
 1. a coherent reviewed increment consistent with the settled architecture;
-2. a green commit: every required check succeeded on it;
+2. a green commit: the local admission checks admitted it;
 3. compatible interfaces, dependency wiring, migration history and supported build and runtime paths;
 4. no credible unresolved Critical or High defect or material uncertainty affecting the checkpoint or its consumers;
 5. safe containment of all unqualified functionality.
 
-A red required check blocks a checkpoint: `main` takes only [green](../../docs/system/engineering-environment.md#engineering-system) commits. A test that is red because its expectation is obsolete is reconciled with its requirement first and then changed; one that tests nothing required is deleted with its reason. A test that cannot yet pass because its statement is not built is an expected failure (`todo`, `it.fails`), not a red test. Never weaken assertions, change accepted behavior to appease tests, or treat a diagnosis as verification.
+A red admission check blocks a checkpoint: `main` takes only [green](../../docs/system/engineering-environment.md#engineering-system) commits, and a red CI run on `main` is fixed forward before anything else lands. A test that is red because its expectation is obsolete is reconciled with its requirement first and then changed; one that tests nothing required is deleted with its reason. A test that cannot yet pass because its statement is not built is an expected failure (`todo`, `it.fails`), not a red test. Never weaken assertions, change accepted behavior to appease tests, or treat a diagnosis as verification.
 
 The tech lead and coordinator identify the smallest coherent increment and the downstream contracts it releases, and release eligible selected dependents as soon as their real prerequisites hold. Record the integrated and tested revisions, PASS/FAIL/NOT RUN, residual findings with their receiving owner and the final verification point in the epic plan. Final functional, safety, operational and performance verification remains required before final acceptance and exposure. A checkpoint changes scheduling, not scope, guarantees, live permissions or spending authority. [Git lifecycle](git-lifecycle.md#epic-integration-to-main) owns checkpoint custody.
 

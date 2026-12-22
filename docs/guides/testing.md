@@ -27,9 +27,9 @@ Which proof a change needs is decided by the [verification rule](../../.agents/r
 
 3. Hand off by pushing. The hooks run the checks your change needs; `pnpm install` installs them:
    - **pre-commit:** formatting and lint of the staged files;
-   - **pre-push:** the structure gate, and the build, typecheck, lint and tests of the units your commits affect.
+   - **pre-push:** the local admission checks: the structure gate, the documentation checks, the lockfile, formatting, every unit's build, typecheck, lint and tests, the dependency rules and coverage.
 
-   Every task is cached by its input hash in a cache all your worktrees share, so a unit whose inputs did not change replays its earlier result in a second or so. Never bypass the hooks; `main` accepts only commits on which every required CI check succeeded.
+   Every task is cached by its input hash in a cache all your worktrees share, so a unit whose inputs did not change replays its earlier result in a second or so. Never bypass the hooks: the push hook is what admits a commit to `main`. CI runs on `main` afterwards as detection, and nobody waits for it.
 
    The whole-repository commands are for diagnosing what CI reports, not for each handoff: `pnpm check` (build, typecheck, lint and unit tests of every unit, as CI's `code` job runs them), `pnpm format:check`, `pnpm lint:deps` and `pnpm docs:check`. None needs PostgreSQL, Docker or a model provider.
 
