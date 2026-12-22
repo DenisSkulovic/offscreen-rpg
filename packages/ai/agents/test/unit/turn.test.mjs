@@ -973,6 +973,26 @@ test('AGT-82 a batch over the per-step limit runs nothing, names the limit and t
   );
 });
 
+test('AGT-80 AGT-82 each call of an oversized batch is told to the port', async () => {
+  const told = [];
+  const scripted = createScriptedPorts({
+    generate: [
+      proposals([read('c1'), read('c2'), read('c3')]),
+      answer('Done.'),
+    ],
+  });
+  await runTurn(createDefinition(), createAdmitted(), {
+    ...scripted.ports,
+    callRefused: (refused) => {
+      told.push([refused.ordinal, refused.toolName, refused.code]);
+    },
+  });
+  assert.deepEqual(
+    told,
+    [0, 1, 2].map((ordinal) => [ordinal, 'read_doc', 'too-many-calls']),
+  );
+});
+
 test('AGT-81 a text answer under a tool terminal is reminded, within the textReminders limit', async () => {
   const r = await run({
     tools: SUBMIT_TOOLS,
