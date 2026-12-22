@@ -80,7 +80,11 @@ test('USG-73 two claims at once share the due reads, the longest due first, and 
   }
   const claim = async (limit: number) => {
     const claimed = await run(t.db, (tx, fin) =>
-      claimReconciliations(tx, fin, { limit, claimSeconds: 60 }),
+      claimReconciliations(tx, fin, {
+        provider: 'openrouter',
+        limit,
+        claimSeconds: 60,
+      }),
     );
     assert.ok(claimed.status === 'claimed');
     return claimed.attempts.map((a) => a.attemptId);

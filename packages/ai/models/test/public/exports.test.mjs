@@ -13,7 +13,7 @@ test('MOD-33 ./execution exposes exactly the declared runtime names', async () =
     'createPreviewHandoff',
     'createStepInvoker',
     'createTransport',
-    'lookupOpenRouterGeneration',
+    'readCharge',
     'openRouterRouting',
     'quoteMicrousd',
     'runtimeObservationAuthentic',

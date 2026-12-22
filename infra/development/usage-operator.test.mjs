@@ -1,7 +1,7 @@
 // The local operator's Usage actions against an in-memory stand-in for the built
 // `@offscreen/usage/administration` module, and once against a disposable PostgreSQL.
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { join, dirname } from 'node:path';
 import { test } from 'node:test';
@@ -15,6 +15,7 @@ import {
 } from './usage-operator.mjs';
 import * as operator from './usage-operator.mjs';
 
+const REPO = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const USD = 1_000_000n;
 const parseUsd = (text) => operator.parseUsd(text);
 
@@ -253,10 +254,17 @@ test('DEV-18 provision-live sets an allowance again after it was retired', async
   assert.equal(f.state.limits.get('live:a1:lifetime'), USD);
 });
 
-test('DEV-18 DEV-19 the operator has no activation step and asks for nothing to be typed', () => {
+test('DEV-18 the operator has no activation step and asks for nothing to be typed', () => {
   for (const name of ['activateLive', 'activationDigest', 'confirmTyped']) {
     assert.equal(name in operator, false, name);
   }
+});
+
+test('no command settles a held generation by hand: the Worker corrects costs from the records', () => {
+  const actions = readFileSync(join(REPO, 'scripts/dev-actions.sh'), 'utf8');
+  assert.doesNotMatch(actions, /reconcile-held/);
+  const script = 'infra/development/reconcile-held-openrouter-generation.mjs';
+  assert.equal(existsSync(join(REPO, script)), false);
 });
 
 const heldAttempt = (overrides = {}) => ({
@@ -359,7 +367,6 @@ test('reconcile writes nothing when the supplier record is for another generatio
   );
 });
 
-const REPO = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const USAGE = join(REPO, 'packages/commerce/usage');
 
 test(

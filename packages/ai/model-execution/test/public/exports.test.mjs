@@ -11,6 +11,7 @@ test('MEX-22 the main entry exports the step adapter, recovery and the image job
   assert.deepEqual(Object.keys(main).sort(), [
     'DISPOSAL_BUDGET_MS',
     'IMAGE_JOB_LIFETIME_MS',
+    'RECONCILIATION_BUDGET_MS',
     'createImageJob',
     'disposeImageJobs',
     'drainImageDisposals',
@@ -21,6 +22,7 @@ test('MEX-22 the main entry exports the step adapter, recovery and the image job
     'openImageJob',
     'pendingImageJobs',
     'readJobImage',
+    'reconcileCosts',
     'settleOpenCalls',
     'settleOpenCallsIn',
   ]);

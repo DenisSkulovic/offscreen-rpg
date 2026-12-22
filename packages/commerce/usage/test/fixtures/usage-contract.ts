@@ -154,9 +154,18 @@ class Case {
   }
 
   /** The claimed reads of these cases' attempts; other cases may have left some due. */
-  async claim(attemptIds: readonly string[], limit = 100, claimSeconds = 60) {
+  async claim(
+    attemptIds: readonly string[],
+    limit = 100,
+    claimSeconds = 60,
+    provider = ROUTE.provider,
+  ) {
     const claimed = await this.run((tx, fin) =>
-      this.subject.usage.claimReconciliations(tx, fin, { limit, claimSeconds }),
+      this.subject.usage.claimReconciliations(tx, fin, {
+        provider,
+        limit,
+        claimSeconds,
+      }),
     );
     return claimed.status === 'claimed'
       ? claimed.attempts.filter((a) => attemptIds.includes(a.attemptId))
@@ -601,6 +610,7 @@ export function usageContract(provide: () => ContractSubject): void {
       const reported = await c.authorized(operationId, 'k3');
       await c.settle(reported, charged('0.00008', randomUUID()));
       const all = [attemptId, unnamed, reported];
+      assert.deepEqual(await c.claim(all, 100, 60, IMAGE.provider), []);
       const claimed = await c.claim(all);
       assert.ok(Array.isArray(claimed));
       const [due] = claimed;
@@ -627,13 +637,14 @@ export function usageContract(provide: () => ContractSubject): void {
       assert.deepEqual(await moneyOf(), ['0.00016', 160n, 1_340n]);
       assert.deepEqual(await c.correct(down.attemptId, '0.0000301'), {
         status: 'corrected',
+        costMicrousd: 31n,
         deltaMicrousd: -49n,
       });
       assert.deepEqual(await moneyOf(), ['0.0001101', 111n, 1_389n]);
       // Above the 100 reserved: booked in full, and nothing is flagged.
       assert.deepEqual(
         await c.correct(up.attemptId, '0.00025', { input_tokens: 9 }),
-        { status: 'corrected', deltaMicrousd: 170n },
+        { status: 'corrected', costMicrousd: 250n, deltaMicrousd: 170n },
       );
       const after = ['0.0002801', 281n, 1_219n];
       assert.deepEqual(await moneyOf(), after);

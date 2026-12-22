@@ -58,7 +58,11 @@ it('USG-73 USG-75 USG-72 the fake’s reads fall due, are claimed and end by the
   });
   const claim = async (limit: number) => {
     const claimed = await operations.financeTransaction(db, (tx, fin) =>
-      operations.claimReconciliations(tx, fin, { limit, claimSeconds: 60 }),
+      operations.claimReconciliations(tx, fin, {
+        provider: 'provider',
+        limit,
+        claimSeconds: 60,
+      }),
     );
     assert.ok(claimed.status === 'committed');
     assert.ok(claimed.value.status === 'claimed');
