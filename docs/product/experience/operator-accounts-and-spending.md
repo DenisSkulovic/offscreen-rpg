@@ -15,7 +15,7 @@ An operator must be able to answer "why can't this participant continue?" and co
 
 ### Reading spending
 
-- For an account, the operator sees its allowance, what has been spent, what is still uncertain, and each of its spending limits: what it covers (all spending, a kind of usage, a supplier or a model), its period, what is spent and uncertain in the current period, what remains, and when the period ends.
+- For an account, the operator sees its allowance, what has been spent, how much of that is an estimate that may still change, what is still uncertain, and each of its spending limits: what it covers (all spending, a kind of usage, a supplier or a model), its period, what is spent and uncertain in the current period, what remains, and when the period ends.
 - The operator sees the account's spending by kind of usage, supplier and model, a page at a time.
 - An account's ordinary stories and its scripted test play have separate allowances and spending. The operator always sees which one they are reading and changing. Scripted test play never spends real money.
 - Delayed or unavailable figures are shown as delayed or unknown, never as zero.
