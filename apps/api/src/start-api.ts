@@ -32,19 +32,17 @@ export function apiTelemetryOptions(
 }
 
 /** The one startup of every entry file (`main.ts`, `dev-main.ts`, `admin-dev-main.ts`). */
-export async function startApi({
-  openLocalAdmin,
-  loadLocalInspection,
-}: LocalStartup = {}): Promise<void> {
+export async function startApi(
+  env: Record<string, string | undefined>,
+  { openLocalAdmin, loadLocalInspection }: LocalStartup = {},
+): Promise<void> {
   // Telemetry starts before anything that imports Pino or a framework, so its hooks see them.
-  const config = readTelemetryConfig(process.env);
+  const config = readTelemetryConfig(env);
   const telemetry = startTelemetry(apiTelemetryOptions(config));
 
   const { run } = await import('./server.js');
-  await run(
-    config.level,
-    telemetry.shutdown,
+  await run({ env, level: config.level }, telemetry.shutdown, {
     openLocalAdmin,
-    await loadLocalInspection?.(),
-  );
+    localInspection: await loadLocalInspection?.(),
+  });
 }
