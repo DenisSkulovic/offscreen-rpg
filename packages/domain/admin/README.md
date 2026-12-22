@@ -52,7 +52,6 @@ The unit tests cover everything before Usage is called. The integration tests (`
 - **Low:** a change in flight at shutdown is saved but answered `outcome_unknown`, because the shared auth drain refuses the final session check. Resending the same command returns the receipt.
 - **Low:** a timeout between two statements is logged with code `unknown`.
 - **Low:** a target refused by the database-time grant check after the process-clock check passed answers 404 without a denial audit row.
-- **Shutdown with a change in flight does not finish.** After SIGTERM the API stays in the HTTP server's close (Express on a Node HTTPS server, keep-alive 65 s) and never reaches the hook that settles Admin's operations and closes its pool; `local-admin.e2e.mjs` "shutdown waits for the change in flight" fails on it. The API's drain (API-65) owns the fix.
 - `allowance.ts` maps a `retired` receipt that `setLimit` never returns, because Usage's `setLimit` and `retireLimit` share a result type.
 - Only unit or source tests cover an unacknowledged audit insert, cleanup after a failed startup, symlinked or malformed profile files and two payer accounts in the browser.
 - Unexpected failures answer `unavailable` or `outcome_unknown`. The API log names the step (`session-check`, `account-lookup`, `grant-check`, `audit`, `usage-read`, `allowance-write` or the operation) and an error code such as a SQLSTATE, never the message, SQL or values.
