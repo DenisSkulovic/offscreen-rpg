@@ -288,3 +288,21 @@ test('DB-50 a column a stored row does not hold is an error, not an empty value'
   );
   assert.match(end ?? '', /name/);
 });
+
+test('DB-48 DB-49 an optional answer need not be asked, and what is not scripted is still refused', async () => {
+  const expected = [
+    { statement: 'select 1', optional: true },
+    { statement: 'select 2', optional: true, answer: [{ n: 2 }] },
+  ];
+  assert.equal(
+    await endOfCase(expected, async ({ db }) => {
+      assert.deepEqual((await db.execute(sql`select 2`)).rows, [{ n: 2 }]);
+    }),
+    undefined,
+  );
+  const end = await endOfCase(expected, async ({ db }) => {
+    await assert.rejects(db.execute(sql`select 3`));
+  });
+  assert.match(end ?? '', /no expected statement fits: select 3/);
+  assert.doesNotMatch(end ?? '', /never asked/);
+});
