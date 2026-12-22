@@ -111,7 +111,11 @@ function fixture({ migrated = true } = {}) {
     const run = spawnSync('node', [GATE, '--target', 'main', ...args], {
       cwd: dir,
       encoding: 'utf8',
-      env: knipReport ? { ...env, KNIP_JSON: knipReport } : env,
+      env: {
+        ...env,
+        ...(knipReport && { KNIP_JSON: knipReport }),
+        ...(gate.trace && { GIT_TRACE: gate.trace }),
+      },
     });
     return `${run.stdout}${run.stderr}`;
   };
@@ -480,4 +484,48 @@ test('prunes only what a valid Knip report shows clean, and nothing on a bad rep
   assert.equal(g.read('knip-inherited.json'), '["pkg/a","pkg/b"]\n');
   g.gate('--prune');
   assert.deepEqual(JSON.parse(g.read('knip-inherited.json')), ['pkg/a']);
+});
+
+// Code a rule reached later: `scripts/` holds one violation per function with two parameters.
+function laterRule() {
+  const f = fixture();
+  f.write(
+    'eslint.quality.config.mjs',
+    "export default [{ files: ['scripts/**/*.mjs'], rules: { 'max-params': ['error', 1] } }];\n",
+  );
+  f.write('scripts/old.mjs', 'export function old(a, b) {\n  a(b);\n}\n');
+  f.write('scripts/edited.mjs', 'export function one(a, b) {\n  a(b);\n}\n');
+  f.git('add', '-A');
+  f.git('commit', '-qm', 'later rule');
+  return f;
+}
+const ADDED = /New structural violations in tools, scripts, infra/;
+
+test('refuses an added violation of a later rule and only reports the existing ones', () => {
+  const f = laterRule();
+  f.write('scripts/edited.mjs', `// edited\n${f.read('scripts/edited.mjs')}`);
+  const same = f.gate();
+  assert.match(same, /later rules, reported not blocking: 2 /);
+  assert.doesNotMatch(same, ADDED);
+  f.write(
+    'scripts/edited.mjs',
+    `${f.read('scripts/edited.mjs')}export function two(a, b) {\n  a(b);\n}\n`,
+  );
+  f.write('scripts/new.mjs', f.read('scripts/old.mjs'));
+  const more = f.gate();
+  assert.match(more, ADDED);
+  assert.match(more, /scripts\/edited\.mjs max-params: 1 -> 2/);
+  assert.match(more, /scripts\/new\.mjs max-params: 0 -> 1/);
+  assert.doesNotMatch(more, /scripts\/old\.mjs max-params/);
+});
+
+test("compares only changed files with the target's version", () => {
+  const f = laterRule();
+  f.write('scripts/edited.mjs', `// edited\n${f.read('scripts/edited.mjs')}`);
+  const trace = join(mkdtempSync(join(tmpdir(), 'gate-trace-')), 'git');
+  f.gate.trace = trace;
+  f.gate();
+  const read = readFileSync(trace, 'utf8');
+  assert.match(read, /show [0-9a-f]+:scripts\/edited\.mjs/);
+  assert.doesNotMatch(read, /show [0-9a-f]+:scripts\/old\.mjs/);
 });
