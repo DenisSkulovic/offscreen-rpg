@@ -4,6 +4,13 @@ import { startTelemetry } from '@offscreen/observability/startup';
 // Loads only the OpenTelemetry API; its instruments are made after telemetry has started.
 import { WORKER_SCOPE } from './units.js';
 
+/** The host's unit spans and the content-free ones the role's packages declare (WRK-63). */
+const EXPORTED_SCOPES: ReadonlySet<string> = new Set([
+  WORKER_SCOPE,
+  'offscreen.story-play',
+  'offscreen.model-execution',
+]);
+
 /** Both refusals precede the logger, so they are printed locally. */
 function startup() {
   let config: ReturnType<typeof readTelemetryConfig>;
@@ -20,9 +27,9 @@ function startup() {
       enabled: config.enabled,
       endpoint: config.endpoint,
       deployment: config.deployment,
-      // Only the host's unit spans leave the process: other libraries' spans may carry content.
+      // Only declared scopes leave the process: other libraries' spans may carry content.
       traces: true,
-      admitSpan: (span) => span.instrumentationScope.name === WORKER_SCOPE,
+      admitSpan: (span) => EXPORTED_SCOPES.has(span.instrumentationScope.name),
       postgres: config.deployment === 'development',
     });
     return { level: config.level, telemetry };

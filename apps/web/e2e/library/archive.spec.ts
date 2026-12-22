@@ -1,19 +1,14 @@
 // W6-11 T04 cases 3 to 5. NOT RUN.
 import type { Page } from '@playwright/test';
 import { z } from 'zod';
-import {
-  DOCUMENTS_PREMISE,
-  FUNDING,
-  writePrompt,
-  startAndOpen,
-} from '../fixtures/first-story';
+import { FUNDING, writePrompt, startAndOpen } from '../fixtures/first-story';
 import { fundUser } from '../support/funding';
 import { expect, test } from '../fixtures/test';
 
 const DOCUMENT = '**/api/stories/*/passages/*/library/*';
 
 async function openArchive(page: Page): Promise<string> {
-  await writePrompt(page, DOCUMENTS_PREMISE);
+  await writePrompt(page);
   await startAndOpen(page);
   await page.getByRole('link', { name: 'Archive' }).click();
   await expect(documents(page).first()).toBeVisible();

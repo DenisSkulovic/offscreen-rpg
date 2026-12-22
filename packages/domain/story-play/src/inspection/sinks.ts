@@ -1,18 +1,8 @@
 /*
- * The two best-effort reports of an attempt (SP-181, SP-182). They are the host's to supply and
- * the attempt's to call through `bestEffort`: a sink that fails or is absent changes nothing.
+ * The best-effort reports of an attempt (SP-181, SP-224). They are the host's to supply and the
+ * attempt's to call through `bestEffort`: a sink that fails or is absent changes nothing.
  */
 
-/** One start or end of a durable activity; metadata only, never content. */
-export interface ActivityDiagnostic {
-  readonly activity: string;
-  readonly phase: 'start' | 'end';
-  readonly attemptId: string;
-}
-
-export type DiagnosticSink = (
-  diagnostic: ActivityDiagnostic,
-) => void | Promise<void>;
 /** A piece of model output, as it arrives. */
 export type PreviewSink = (
   attemptId: string,

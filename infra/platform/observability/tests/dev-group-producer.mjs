@@ -105,6 +105,134 @@ if (options.service === 'game-web') {
   }
 }
 
+// The Worker's Storyteller signals (OBG-37): a unit span, the attempt, tool call and model call
+// spans inside it, and the unit and attempt-end records.
+if (options.service === 'game-worker') {
+  const { context, trace } = api;
+  const identity = {
+    'offscreen.story.id': markers.declared,
+    'offscreen.story.attempt.id': markers.declared,
+  };
+  const unit = trace.getTracer('offscreen.worker').startSpan('process probe', {
+    attributes: {
+      'messaging.system': 'temporal',
+      'messaging.destination.name': 'probe',
+      'messaging.operation.type': 'process',
+      'messaging.message.id': 'probe',
+      'offscreen.worker.role': 'story-play',
+      'offscreen.worker.unit.kind': 'attemptRun',
+      'offscreen.worker.unit.attempt': 1,
+      'offscreen.worker.outcome': 'completed',
+    },
+  });
+  const inUnit = trace.setSpan(context.active(), unit);
+  const attempt = trace.getTracer('offscreen.story-play').startSpan(
+    'invoke_agent storyteller',
+    {
+      attributes: {
+        ...identity,
+        'gen_ai.operation.name': 'invoke_agent',
+        'gen_ai.agent.name': 'storyteller',
+        'offscreen.story.step.kind': 'opening',
+        'offscreen.story.mode': 'scripted',
+        'offscreen.story.attempt.outcome': 'failed',
+        'offscreen.story.attempt.reason': 'model_failure',
+        'offscreen.story.turn.code': 'generation-failed',
+      },
+    },
+    inUnit,
+  );
+  const inAttempt = trace.setSpan(inUnit, attempt);
+  trace
+    .getTracer('offscreen.story-play')
+    .startSpan(
+      'execute_tool read_file',
+      {
+        attributes: {
+          'gen_ai.operation.name': 'execute_tool',
+          'gen_ai.tool.name': 'read_file',
+          'offscreen.tool.ordinal': 0,
+          'offscreen.tool.outcome': 'recoverable',
+          'error.type': 'file-not-found',
+        },
+      },
+      inAttempt,
+    )
+    .end();
+  trace
+    .getTracer('offscreen.model-execution')
+    .startSpan(
+      'chat probe-model',
+      {
+        attributes: {
+          'gen_ai.operation.name': 'chat',
+          'gen_ai.response.id': 'gen-probe',
+          'gen_ai.response.finish_reasons': ['stop'],
+          'gen_ai.usage.cache_read.input_tokens': 2,
+          'gen_ai.usage.reasoning.output_tokens': 1,
+          'offscreen.model_call.settlement_reason': 'usage-pending',
+          'offscreen.model_call.proposed_calls': 1,
+          'offscreen.story.id': 'probe-story',
+          'offscreen.story.attempt.id': 'probe-attempt',
+          'gen_ai.provider.name': 'probe',
+          'gen_ai.request.model': 'probe-model',
+          'gen_ai.usage.input_tokens': 4,
+          'gen_ai.usage.output_tokens': 3,
+          'offscreen.model_call.step': 1,
+          'offscreen.model_call.try': 1,
+          'offscreen.model_call.dispatch': 'sent',
+          'offscreen.model_call.outcome': 'held',
+          'offscreen.model_call.result': 'unknown',
+          'offscreen.model_call.result_code': 'cleanup-unconfirmed',
+          'offscreen.model_call.settlement': 'unresolved',
+          'offscreen.usage.cost_known': true,
+          'offscreen.usage.cost_usd': 0.0001,
+          'error.type': 'held',
+        },
+      },
+      inAttempt,
+    )
+    .end();
+  context.with(inAttempt, () => {
+    log.warn(
+      {
+        storyId: markers.declared,
+        attemptId: markers.declared,
+        stepKind: 'opening',
+        mode: 'scripted',
+        outcome: 'failed',
+        reason: 'model_failure',
+        modelCalls: 2,
+        inputTokens: 4,
+        outputTokens: 3,
+        costUsd: 0.000123,
+        costUnknownCalls: 0,
+        toolCalls: 1,
+        refusedCalls: 0,
+      },
+      'story attempt ended',
+    );
+    log.info(
+      {
+        activity: 'attemptRun',
+        role: 'story-play',
+        system: 'temporal',
+        source: 'probe',
+        unitId: markers.declared,
+        attempt: 1,
+        durationMs: 3,
+      },
+      'activity completed',
+    );
+    log.info(
+      { storyId: markers.extraKey, undeclaredField: 'x' },
+      'story attempt ended',
+    );
+  });
+  attempt.end();
+  unit.end();
+}
+
 // Declared: a request span with its request record inside it, and its duration point. The meter's
 // version is one no producer uses (OBG-5).
 api.trace

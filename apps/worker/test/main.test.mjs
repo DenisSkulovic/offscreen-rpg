@@ -24,3 +24,24 @@ for (const [host, status, stderr] of [
     assert.equal(result.stdout, '');
     assert.equal(result.stderr, stderr);
   });
+
+test('WRK-63: the process exports the unit, Storyteller attempt and model-call scopes, and no other', () => {
+  const result = spawnSync(execPath, ['--import', fixture, main], {
+    encoding: 'utf8',
+    timeout: 30_000,
+    env: {
+      FAKE_HOST: 'succeeds',
+      PRINT_SCOPES: [
+        'offscreen.worker',
+        'offscreen.story-play',
+        'offscreen.model-execution',
+        '@opentelemetry/instrumentation-pg',
+        'ai',
+      ].join(','),
+    },
+  });
+  assert.equal(
+    result.stdout,
+    'offscreen.worker,offscreen.story-play,offscreen.model-execution',
+  );
+});

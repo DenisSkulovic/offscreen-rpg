@@ -115,7 +115,7 @@ export function StartControl({
   );
 }
 
-/** A developer option the server reports as a capability. */
+/** A developer option, offered only where the server offers it. */
 export function DeveloperOption({
   id,
   label,

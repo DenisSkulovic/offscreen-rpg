@@ -1,14 +1,39 @@
-// What a turn answers when a reply broke a turn rule it can correct (AGT-29, AGT-80, AGT-81).
+// What a turn answers when a reply broke a turn rule it can correct (AGT-29, AGT-81, AGT-82).
 import type { ModelMessage } from 'ai';
-import type { ProposedCall, ToolOutcome } from './ports.js';
+import type { ProposedCall, ToolOutcome, TurnPorts } from './ports.js';
 
 type Refused = Extract<ToolOutcome, { kind: 'recoverable' }>;
 
-/** AGT-29: a submission in a batch with other calls; none of them runs. */
-export const notAlone = (calls: readonly ProposedCall[]): Refused[] =>
-  calls.map(() => ({ kind: 'recoverable', code: 'submission-not-alone' }));
+/**
+ * AGT-29, AGT-80, AGT-82: the results of a batch none of whose calls runs, each told to the consumer
+ * first. Its report never changes the turn.
+ */
+export function refuseEach(
+  ports: Pick<TurnPorts, 'callRefused'>,
+  calls: readonly ProposedCall[],
+  first: number,
+  code: 'submission-not-alone' | 'too-many-calls',
+  detail?: string,
+): Refused[] {
+  return calls.map((call, i) => {
+    try {
+      ports.callRefused?.({
+        ordinal: first + i,
+        toolName: call.toolName,
+        code,
+      });
+    } catch {
+      // A consumer's failure is its own.
+    }
+    return {
+      kind: 'recoverable',
+      code,
+      ...(detail !== undefined && { detail }),
+    };
+  });
+}
 
-/** AGT-80: a batch over the per-step limit; each result names the limit. */
+/** AGT-82: a batch over the per-step limit; each result names the limit. */
 export function tooManyCalls(
   calls: readonly ProposedCall[],
   maxCallsPerStep: number,

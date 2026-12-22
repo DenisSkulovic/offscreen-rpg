@@ -8,7 +8,7 @@ import {
   type Headers,
 } from '@temporalio/common';
 import type { ActivityInterceptorsFactory } from '@temporalio/worker';
-import { unitObserver, type UnitEnd } from '../units.js';
+import { unitObserver, type ReportUnit, type UnitEnd } from '../units.js';
 
 type ActivityContext = Parameters<ActivityInterceptorsFactory>[0];
 type ActivityInfo = ActivityContext['info'];
@@ -144,8 +144,9 @@ function endOf(error: unknown, ctx: ActivityContext): UnitEnd {
 export function activityUnits(
   role: string,
   taskQueue: string,
+  report: ReportUnit = () => undefined,
 ): ActivityInterceptorsFactory {
-  const observe = unitObserver();
+  const observe = unitObserver(report);
   return (ctx) => ({
     inbound: {
       execute: (input, next) =>

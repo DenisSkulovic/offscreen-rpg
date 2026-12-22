@@ -21,7 +21,7 @@ export interface LibraryToolsOptions {
   readonly references: readonly LibraryScope[];
 }
 
-/** SP-223: the arguments the Library tools share. */
+/** SP-229: the arguments the Library tools share. */
 export const libraryArgument = z
   .string()
   .max(200)

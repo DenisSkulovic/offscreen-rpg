@@ -28,7 +28,7 @@ import {
   rejected,
   unsuccessful,
 } from './step-rules.js';
-import { notAlone, tooManyCalls, toolReminder } from './corrections.js';
+import { refuseEach, tooManyCalls, toolReminder } from './corrections.js';
 import { invokeThroughPort } from './port-call.js';
 
 type Answer = Extract<StepObservation, { kind: 'answer' }>;
@@ -170,7 +170,7 @@ class Turn {
       : this.finish('invalid-answer');
   }
 
-  /** AGT-28, AGT-75: a text answer is reminded while the limit allows, else the turn finishes. */
+  /** AGT-28, AGT-81: a text answer is reminded while the limit allows, else the turn finishes. */
   private continueAfterText(observed: Answer): Next {
     const { caps, limits } = this.admission;
     const said = acceptResponse(observed.responseMessages, [], caps);
@@ -219,7 +219,7 @@ class Turn {
     const first = this.budget.reserve(calls.length);
     if (this.mixed(calls)) {
       this.effects.skip(first, calls.length);
-      return notAlone(calls);
+      return refuseEach(this.ports, calls, first, 'submission-not-alone');
     }
     return this.invokeAll(calls, first);
   }

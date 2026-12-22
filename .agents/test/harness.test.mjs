@@ -68,6 +68,15 @@ describe('Entry', () => {
     );
   });
 
+  test('AH-1 AGENTS.md states reliance on runtime evidence under its own heading and links its rule', () => {
+    const section = /^## Runtime evidence[^\n]*\n([\s\S]*?)(?=^## )/m.exec(
+      source('AGENTS.md'),
+    );
+    assert.ok(section, 'AGENTS.md has no "## Runtime evidence" heading');
+    assert.match(section[1], /\(\.agents\/rules\/runtime-evidence\.md[)#]/);
+    assert.ok(existsSync(path.join(ROOT, '.agents/rules/runtime-evidence.md')));
+  });
+
   test('AH-2 every client receives AGENTS.md at session start', () => {
     assert.match(source('CLAUDE.md'), /^@AGENTS\.md$/m);
     assert.match(source('.github/copilot-instructions.md'), /AGENTS\.md/);

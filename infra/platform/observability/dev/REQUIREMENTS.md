@@ -22,6 +22,8 @@ Let a developer see what the API, Web and Worker running from this checkout are 
 - **OBG-7** Every dropped log record, metric point and span is counted per signal, and the Telemetry dashboard shows the counts.
 - **OBG-30** `game-web` declares its request duration metric, its browser Core Web Vitals metrics, its request failure and browser error log records, and the spans of its server requests and of its calls to the API, so that the Web's diagnostics ([WEB-40 to WEB-42, WEB-54](../../../../apps/web/REQUIREMENTS.md)) are admitted.
 
+- **OBG-37** `game-worker` declares the log records of its units ([WRK-37](../../../../apps/worker/REQUIREMENTS.md#required-behavior)) and of ended Storyteller attempts ([WRK-64](../../../../apps/worker/REQUIREMENTS.md#required-behavior)), and the spans of its units, of Storyteller attempts and tool calls ([SP-223](../../../../packages/domain/story-play/REQUIREMENTS.md#attempt-telemetry)) and of model calls ([MEX-53](../../../../packages/ai/model-execution/REQUIREMENTS.md#best-effort)), so that a Storyteller attempt's trace and end record are admitted. Story and attempt ids are span attributes and log fields only, never metric attributes or Loki index labels.
+
 **Storage.** Constrained by [bounded vocabularies](../../../../docs/system/observability-and-operability.md#invariants).
 
 - **OBG-8** Admitted metrics are stored in Prometheus, logs in Loki and spans in Tempo. Loki indexes logs only by service and deployment; trace and request ids are structured metadata, never index labels.
@@ -48,6 +50,10 @@ Let a developer see what the API, Web and Worker running from this checkout are 
 - **OBG-21** If Docker's free disk is below the activation threshold, `up` refuses before it creates or starts anything ([telemetry cannot exhaust resources](../../../../docs/system/performance-and-capacity.md#invariants)). (not built)
 - **OBG-22** `ps` and `logs` only read. `stop` stops the members and keeps their data. `restart` restarts every member, and the restarted group uses the configuration and dashboard files currently in the checkout.
 - **OBG-23** No command removes a container or volume, prunes, or pulls an image. (inspection)
+
+**Query.** Constrained by [navigable operator view](../../../../docs/system/observability-and-operability.md#telemetry); for a developer or coding agent that reads no Grafana credential.
+
+- **OBG-38** `query <logs|traces|trace|metrics> <expression>` reads this checkout's running group from inside it and prints the backend's JSON answer: for `logs` a LogQL query over the last 24 hours, newest first, at most 200 lines; for `traces` a TraceQL search over the last 24 hours, at most 50 traces; for `trace` the trace with that 32-hex-digit id; for `metrics` a PromQL instant query. An answer over 2 MB is refused with a request to narrow the query, never cut, and a query the backend rejects as malformed is reported as such. It only reads, uses no credential and publishes no port (OBG-1). Another kind, an empty expression, a malformed trace id or extra arguments are refused before any Docker call, and a group created elsewhere is refused (OBG-19).
 
 **Activation.** Constrained by [optional activation](../../../../docs/system/observability-and-operability.md#telemetry).
 

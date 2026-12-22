@@ -43,6 +43,16 @@ Reading source, inspecting consumers or running an isolated prototype to establi
 
 Size, urgency, a complaint in conversation, a removal, a UI tweak, documentation, the harness, configuration or a turn budget change nothing. Requirement, tests and code go in three separate commits, the test commit naming what failed; a handoff without its failing run is returned, never accepted. The [test-driven development rule](.agents/rules/test-driven-development.md) owns the steps and gives worked examples: read it before your first change.
 
+## Runtime evidence, not guesses
+
+**Rely on what the running system recorded, as you rely on requirements and CI.** Requirements say what must happen, tests show the code can do it, and logs, traces, metrics, Temporal history and recorded model calls show what did happen.
+
+- Before you explain a failure, a slow path or a surprising result, look up the actual run. A cause read only from the code is a hypothesis; call it one.
+- After you change behavior that crosses a process, run the journey once, scripted unless a live call is already authorized, and read its trail. When you run the applications, start this checkout's observability group first if resources allow.
+- When the evidence you need is not there, that is a defect to fix in the unit that should emit it, not a licence to guess.
+
+The [runtime evidence rule](.agents/rules/runtime-evidence.md) says which source answers which question and how to query it.
+
 ## Start
 
 1. Check the actual repository, branch, HEAD, assignment and any uncommitted work.
@@ -156,6 +166,7 @@ This file is the only one always loaded. Load only what the task needs.
 | Developer on one assigned subtask                                                         | The subtask, its named anchors, and [planning: subtasks](.agents/references/planning.md#subtasks)                                                                                                             |
 | Plan review before selection                                                              | [Plan review](.agents/rules/review-policy.md#plan-review)                                                                                                                                                     |
 | Review of a design or built result                                                        | [Review policy](.agents/rules/review-policy.md); for designs, [design review](.agents/rules/design.md#independent-design-review)                                                                               |
+| Debugging, explaining runtime behavior, or checking a change in the running system | [Runtime evidence](.agents/rules/runtime-evidence.md), [observe the local system](docs/guides/development-observability.md) |
 | Verification runs or acceptance                                                           | [Verification](.agents/rules/verification.md), the target runbook                                                                                                                                             |
 | Selecting work, or unclear authority                                                      | [Decision rights](.agents/rules/decision-rights.md), [QUEUE](work/QUEUE.md), [roadmap](ROADMAP.md), [open work](work/README.md), [STATUS](STATUS.md)                                                                   |
 | An operation issue (run, migration application, experiment)                               | [Issue workflow](.agents/skills/issue-workflow/SKILL.md)                                                                                                                                                      |

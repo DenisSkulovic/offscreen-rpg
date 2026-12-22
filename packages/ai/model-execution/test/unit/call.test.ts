@@ -186,11 +186,12 @@ describe('dispatch', () => {
     }
   });
 
-  it('MEX-5 an exhausted work limit fails as work_limit and any other refusal as deadline, both unsent', async (t) => {
+  it('MEX-5 an exhausted work limit fails as work_limit an expired operation as deadline and any other refusal as model_failure, all unsent', async (t) => {
     const reasons = [
       ['attempts_exhausted', 'work_limit'],
       ['envelope_exceeded', 'work_limit'],
       ['operation_expired', 'deadline'],
+      ['account_limit_exceeded', 'model_failure'],
     ] as const;
     for (const [reason, expected] of reasons) {
       const s = await scenario(t, {

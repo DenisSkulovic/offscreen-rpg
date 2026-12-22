@@ -34,6 +34,8 @@ export interface ModelCallInput {
     /** The upstream execution host, recorded as evidence (SP-202). */
     readonly host: string;
   };
+  /** The consumer's identifiers for the call's span; never content (MEX-53). */
+  readonly traceAttributes?: Readonly<Record<string, string>>;
   /** The exact input to record before it is sent. */
   readonly inputText: string;
   /** The cutoff; only the first run of a call fixes it, a replay keeps the stored one (MEX-2). */

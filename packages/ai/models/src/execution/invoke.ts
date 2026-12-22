@@ -31,6 +31,8 @@ export interface InvokeContext {
 export interface StepTokens {
   readonly input?: number;
   readonly output?: number;
+  readonly cachedInput?: number;
+  readonly reasoning?: number;
 }
 
 /**
@@ -41,6 +43,8 @@ export interface StepTokens {
 export type StepEvidence = SupplierCharge & {
   readonly effectIds: readonly string[];
   readonly usage: StepTokens;
+  /** Why the provider stopped, as it named it (MOD-41). */
+  readonly finishReason?: string;
 };
 
 export interface StepOutcome {
@@ -204,8 +208,8 @@ async function sentOutcome(
     },
     sent,
   );
-  const tokens =
-    sent !== 'hung' && !sent.threw ? (sent.native.tokens ?? {}) : {};
+  const native = sent !== 'hung' && !sent.threw ? sent.native : undefined;
+  const tokens = native?.tokens ?? {};
   return {
     result: withUsage(outcomeOf(read, step.cause), tokens),
     possiblySent: true,
@@ -219,6 +223,7 @@ async function sentOutcome(
       })),
       effectIds: exchange.effectIds,
       usage: tokens,
+      ...(native?.kind === 'ok' && { finishReason: native.finishReason }),
     },
     cleanup: read.cleanup,
   };

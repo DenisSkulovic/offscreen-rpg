@@ -3,7 +3,7 @@ import { CALL_INPUT_BYTES } from '../limits.js';
 
 const BOUND = `One call takes at most ${String(CALL_INPUT_BYTES)} bytes of input, path and text included.`;
 
-/** SP-224: the tool states the input bound in its description and in the refusal of a call over it. */
+/** SP-230: the tool states the input bound in its description and in the refusal of a call over it. */
 export function withStatedBound(binding: LocalToolBinding): LocalToolBinding {
   const { definition } = binding;
   const stated =

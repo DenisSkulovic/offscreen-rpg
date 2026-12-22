@@ -20,10 +20,10 @@ const libraryPathSchema = z.string().min(1);
 
 const LIBRARY_PATH_FORM = `relative and slash-separated, with no leading or trailing slash, no empty, "." or ".." part, no backslash, colon or control character, at most ${String(DOCUMENT_LIMITS.pathUnits)} characters (${String(DOCUMENT_LIMITS.pathBytes)} bytes) and ${String(DOCUMENT_LIMITS.pathSegments)} parts, the last at most ${String(DOCUMENT_LIMITS.titleCharacters)} characters`;
 
-/** SP-225: said of both parts that count toward it. */
+/** SP-231: said of both parts that count toward it. */
 const NEXT_INPUT = `The premise, this passage and the documents at hand together must fit ${String(CONTEXT_CAPS.missionInputBytes)} bytes, or the submission is refused.`;
 
-/** SP-223: what `submit` tells the model about each part of a proposal. */
+/** SP-229: what `submit` tells the model about each part of a proposal. */
 const ABOUT = {
   passage: `The passage the participant reads, in Markdown, at most ${String(PASSAGE_UNITS)} characters: either its text, or the workspace file that holds it. ${NEXT_INPUT}`,
   passageFile: `The path of a workspace file you wrote that holds the passage, at most ${String(MAX_PATH)} characters.`,

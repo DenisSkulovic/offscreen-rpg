@@ -801,7 +801,7 @@ describe("the size of the Storyteller's work", () => {
     return { end, storyteller, owner, storyId };
   }
 
-  it('SP-224 a step writes six documents of several KB in one go, and edits one', async () => {
+  it('SP-230 a step writes six documents of several KB in one go, and edits one', async () => {
     const names = ['a', 'b', 'c', 'd', 'e', 'f'];
     const { end, owner, storyId } = await run([
       tools(...names.map((n) => write(`${n}.md`, 8000))),
@@ -826,7 +826,7 @@ describe("the size of the Storyteller's work", () => {
     assert.equal((await libraryPaths(h, owner, storyId, 1)).length, 6);
   });
 
-  it('SP-224 a write over the bound is refused, names the bound, and can be corrected', async () => {
+  it('SP-230 a write over the bound is refused, names the bound, and can be corrected', async () => {
     const { end, storyteller } = await run([
       tools(write('big.md', CALL_BYTES)),
       ...submitting({}),
@@ -835,12 +835,12 @@ describe("the size of the Storyteller's work", () => {
     assert.deepEqual(end, { state: 'published', passage: 1 });
   });
 
-  it('SP-224 the Storyteller is told how many calls a step may propose', async () => {
+  it('SP-230 the Storyteller is told how many calls a step may propose', async () => {
     const { storyteller } = await run(submitting({}));
     assert.match(textOf(storyteller, 0), /"callsPerStep":16/);
   });
 
-  it('SP-225 documents at hand that the next step could not carry are refused and correctable', async () => {
+  it('SP-231 documents at hand that the next step could not carry are refused and correctable', async () => {
     const atHand = ['world/a.md', 'world/b.md'];
     const publish = [
       { file: 'a.md', path: 'world/a.md', spoiler: false },
@@ -908,7 +908,7 @@ describe('the turn rules and what a step can read', () => {
     return { end, storyteller, owner: who, storyId: begun?.storyId ?? '' };
   }
 
-  it('SP-224 a reply with more calls than a step takes runs none, says the limit and the turn goes on', async () => {
+  it('SP-230 a reply with more calls than a step takes runs none, says the limit and the turn goes on', async () => {
     const many = Array.from({ length: 17 }, (_, i) =>
       write(`${String(i)}.md`, 10),
     );
@@ -917,7 +917,7 @@ describe('the turn rules and what a step can read', () => {
     assert.deepEqual(end, { state: 'published', passage: 1 });
   });
 
-  it('SP-224 a reply without a tool call is reminded and the preparation goes on', async () => {
+  it('SP-230 a reply without a tool call is reminded and the preparation goes on', async () => {
     const { end, storyteller, owner, storyId } = await run([
       tools(),
       tools(write('a.md', 100)),
@@ -948,7 +948,7 @@ describe('the turn rules and what a step can read', () => {
     assert.match(refusal, /remove\.0: there is no document at gone\.md/);
   });
 
-  it('SP-225 SP-226 a passage too large for the next step is refused, and a long one is read in pages', async () => {
+  it('SP-231 SP-232 a passage too large for the next step is refused, and a long one is read in pages', async () => {
     const long = 'p'.repeat(25_000);
     const first = await run([
       submission({ passage: { text: 'x'.repeat(98_304) } }),

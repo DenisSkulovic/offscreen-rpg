@@ -957,7 +957,7 @@ test('AGT-68 the same inputs and port results give the same port calls and outco
   }
 });
 
-test('AGT-80 a batch over the per-step limit runs nothing, names the limit and the turn goes on', async () => {
+test('AGT-82 a batch over the per-step limit runs nothing, names the limit and the turn goes on', async () => {
   const r = await run({
     generate: [
       proposals([read('c1'), read('c2'), read('c3')]),
@@ -995,4 +995,31 @@ test('AGT-81 a text answer under a tool terminal is reminded, within the textRem
   );
   assert.equal(second.messages.at(-1).role, 'user');
   assert.equal(third.finalOnly, true);
+});
+
+test('AGT-80 each call refused without being invoked is told to the port, whose throw changes nothing', async () => {
+  const told = [];
+  const scripted = createScriptedPorts({
+    generate: [
+      proposals([read('c1'), call('c2', 'submit')]),
+      proposals([call('c3', 'submit')]),
+    ],
+    invoke: [ok({ proposal: 'p1' })],
+  });
+  const outcome = await runTurn(
+    createDefinition({ tools: SUBMIT_TOOLS, terminal: { tool: 'submit' } }),
+    createAdmitted({ limits: { submissionAttempts: 1 } }),
+    {
+      ...scripted.ports,
+      callRefused: (refused) => {
+        told.push([refused.ordinal, refused.toolName, refused.code]);
+        throw new Error('consumer failure');
+      },
+    },
+  );
+  assert.equal(outcome.code, 'ok');
+  assert.deepEqual(told, [
+    [0, 'read_doc', 'submission-not-alone'],
+    [1, 'submit', 'submission-not-alone'],
+  ]);
 });

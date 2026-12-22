@@ -9,9 +9,10 @@ import { recordNotInvoked } from '../workspace/tool-calls.js';
 import { digestOf } from '../workspace/tool-runtime.js';
 import { attemptAdmitted } from './cancellation.js';
 import type { AttemptContext } from './context.js';
-import { reportActivity, reportPreview } from './reports.js';
+import { reportPreview } from './reports.js';
 import type { AttemptDeps } from './deps.js';
 import type { TurnResult } from './turn-result.js';
+import { attemptIdentity } from './telemetry.js';
 
 type Tools = NonNullable<ModelRequest['tools']>;
 type ModelCallResult = Parameters<
@@ -26,7 +27,9 @@ function stopOf(result: ModelCallResult): TurnResult | undefined {
   if (result.kind === 'failed') {
     return { kind: 'failed', reason: result.reason };
   }
-  return result.kind === 'held' ? { kind: 'held' } : undefined;
+  return result.kind === 'held'
+    ? { kind: 'held', reason: 'unknown_model_outcome' }
+    : undefined;
 }
 
 /** SP-69: the tool calls of an unused result are recorded as never invoked. */
@@ -75,6 +78,7 @@ function fundedCalls(
       },
       admit: (tx) => attemptAdmitted(tx, context),
       route: deps.route,
+      traceAttributes: attemptIdentity(context),
       quote: deps.quote,
       toolsFor: options.toolsFor,
       signal: options.signal,
@@ -86,8 +90,8 @@ function fundedCalls(
 /**
  * The turn's model port (SP-58, SP-60): each step is a funded call of `@offscreen/model-execution`
  * whose outcome is read from the database. A failed or held call ends the turn; `stopped` says how.
- * What stays here is Story Play's own: the story as text scope, its lock and `admit`, the activity
- * and preview reports, and SP-69's record of proposals a cancelled call never ran.
+ * What stays here is Story Play's own: the story as text scope, its lock and `admit`, the preview
+ * report, and SP-69's record of proposals a cancelled call never ran.
  */
 export function stepGenerator(
   deps: AttemptDeps,
@@ -102,7 +106,6 @@ export function stepGenerator(
   let stopped: TurnResult | undefined;
   let crashed: { readonly error: unknown } | undefined;
   let ordinal = 0;
-  const event = { activity: 'model_call', attemptId } as const;
 
   const funded = fundedCalls(deps, context, options, async (result) => {
     if (result.kind === 'accepted') {
@@ -119,7 +122,6 @@ export function stepGenerator(
   ): Promise<StepObservation> {
     await options.refresh();
     ordinal = ordinalOf(request.stepId);
-    await reportActivity(deps, { ...event, phase: 'start' });
     try {
       return await funded(request);
     } catch (error) {
@@ -127,8 +129,6 @@ export function stepGenerator(
       // leaves the call's outcome unknown, so it is rethrown after the turn (`crash`).
       crashed = { error };
       throw error;
-    } finally {
-      await reportActivity(deps, { ...event, phase: 'end' });
     }
   }
 

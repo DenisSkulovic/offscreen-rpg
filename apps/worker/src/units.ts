@@ -8,7 +8,9 @@ import {
   SpanKind,
   SpanStatusCode,
   trace,
+  type Attributes,
   type Context,
+  type Tracer,
 } from '@opentelemetry/api';
 
 /** Where a unit came from and what it is. */
@@ -31,6 +33,18 @@ export interface UnitEnd {
   /** Stopped because the process was draining. */
   readonly drainStopped: boolean;
 }
+
+/** The start or the end of one unit, as the host records it (WRK-37). */
+export interface UnitRecord {
+  readonly event: 'started' | 'completed' | 'cancelled' | 'failed';
+  /** The unit kind. */
+  readonly activity: string;
+  readonly durationMs?: number;
+}
+export type ReportUnit = (record: UnitRecord) => void;
+
+const endEvent = (outcome: UnitOutcome): UnitRecord['event'] =>
+  outcome === 'completed' || outcome === 'cancelled' ? outcome : 'failed';
 
 export interface Unit<T> {
   readonly identity: UnitIdentity;
@@ -90,8 +104,26 @@ function unitInstruments() {
   return { duration, wait, active, stopped };
 }
 
+/** The unit's one span, continuing the trace the unit carries. */
+function unitSpan<T>(tracer: Tracer, unit: Unit<T>, labels: Attributes) {
+  const { identity } = unit;
+  return tracer.startSpan(
+    `process ${identity.source}`,
+    {
+      kind: SpanKind.CONSUMER,
+      attributes: {
+        ...labels,
+        'messaging.operation.type': 'process',
+        'messaging.message.id': identity.unitId,
+        'offscreen.worker.unit.attempt': identity.attempt,
+      },
+    },
+    unit.parent,
+  );
+}
+
 /** Creates the unit instruments once per source. */
-export function unitObserver() {
+export function unitObserver(report: ReportUnit) {
   const { duration, wait, active, stopped } = unitInstruments();
   const tracer = trace.getTracer(WORKER_SCOPE);
 
@@ -105,26 +137,19 @@ export function unitObserver() {
     if (unit.waitedMs !== undefined) {
       wait.record(Math.max(0, unit.waitedMs) / 1000, labels);
     }
-    const span = tracer.startSpan(
-      `process ${identity.source}`,
-      {
-        kind: SpanKind.CONSUMER,
-        attributes: {
-          ...labels,
-          'messaging.operation.type': 'process',
-          'messaging.message.id': identity.unitId,
-          'offscreen.worker.unit.attempt': identity.attempt,
-        },
-      },
-      unit.parent,
-    );
+    const span = unitSpan(tracer, unit, labels);
     active.add(1, labels);
     const startedAt = performance.now();
     let outcome: UnitOutcome = 'completed';
-    try {
-      return await context.with(trace.setSpan(unit.parent, span), () =>
-        current.run(identity, unit.run),
+    const inUnit = <R>(run: () => R): R =>
+      context.with(trace.setSpan(unit.parent, span), () =>
+        current.run(identity, run),
       );
+    inUnit(() => {
+      report({ event: 'started', activity: identity.unitKind });
+    });
+    try {
+      return await inUnit(unit.run);
     } catch (error) {
       const end = unit.classify(error);
       outcome = end.outcome;
@@ -134,7 +159,8 @@ export function unitObserver() {
       throw error;
     } finally {
       active.add(-1, labels);
-      duration.record((performance.now() - startedAt) / 1000, {
+      const tookMs = performance.now() - startedAt;
+      duration.record(tookMs / 1000, {
         ...labels,
         'offscreen.worker.outcome': outcome,
       });
@@ -143,6 +169,13 @@ export function unitObserver() {
         // No message: an error's text may carry content.
         span.setStatus({ code: SpanStatusCode.ERROR });
       }
+      inUnit(() => {
+        report({
+          event: endEvent(outcome),
+          activity: identity.unitKind,
+          durationMs: Math.round(tookMs),
+        });
+      });
       span.end();
     }
   };

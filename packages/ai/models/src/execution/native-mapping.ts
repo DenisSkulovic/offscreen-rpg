@@ -59,20 +59,35 @@ export function quantityFromUsage(
 export function tokensFromUsage(
   usage: Pick<LanguageModelUsage, 'raw'> | undefined,
 ): LaneTokens {
-  const count = (key: string): number | undefined => {
-    const value = usage?.raw?.[key];
-    return typeof value === 'number' &&
-      Number.isSafeInteger(value) &&
-      value >= 0
-      ? value
-      : undefined;
-  };
-  const input = count('prompt_tokens');
-  const output = count('completion_tokens');
+  const raw: unknown = usage?.raw;
+  const input = countAt(raw, 'prompt_tokens');
+  const output = countAt(raw, 'completion_tokens');
+  const cachedInput = countAt(
+    fieldOf(raw, 'prompt_tokens_details'),
+    'cached_tokens',
+  );
+  const reasoning = countAt(
+    fieldOf(raw, 'completion_tokens_details'),
+    'reasoning_tokens',
+  );
   return {
     ...(input === undefined ? {} : { input }),
     ...(output === undefined ? {} : { output }),
+    ...(cachedInput === undefined ? {} : { cachedInput }),
+    ...(reasoning === undefined ? {} : { reasoning }),
   };
+}
+
+const fieldOf = (source: unknown, key: string): unknown =>
+  typeof source === 'object' && source !== null
+    ? Object.entries(source).find(([name]) => name === key)?.[1]
+    : undefined;
+
+function countAt(source: unknown, key: string): number | undefined {
+  const value = fieldOf(source, key);
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+    ? value
+    : undefined;
 }
 
 /**

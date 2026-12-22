@@ -76,9 +76,6 @@ test('WRK-36: declared role messages keep their text and others become worker di
     'database connection error',
     'redis error',
     'redis connection error',
-    'story play opening start failed; left to the reconciler',
-    'story play reconciliation of a row failed',
-    'story play attempt start failed; left to the reconciler',
     'agent_tracing_config_invalid',
     'agent_tracing_span_rejected',
     'agent_tracing_shutdown_failed',
@@ -148,5 +145,36 @@ test('WRK-37: a unit that returned is recorded at info whatever its outcome fiel
   assert.deepEqual(written, [
     { level: 'info', msg: 'activity completed', ...held },
     { level: 'info', msg: 'activity completed', ...pass },
+  ]);
+});
+
+test('WRK-64: each attempt-end report is one record with exactly its fields, warn unless published', async (t) => {
+  const identity = {
+    storyId: '6f1b3c1e-1111-4222-8333-444455556666',
+    attemptId: '6f1b3c1e-7777-4222-8333-444455556666',
+    stepKind: 'opening',
+    mode: 'scripted',
+  };
+  const { records } = await host(t, async (_log, _reportActivity, ended) => {
+    ended({ ...identity, outcome: 'published' });
+    ended({ ...identity, outcome: 'failed', reason: 'model_failure' });
+    ended({ ...identity, outcome: 'held', reason: 'unknown_model_outcome' });
+  });
+  const written = records.slice(1, -1).map((record) => {
+    const kept = { ...record };
+    delete kept.service;
+    delete kept.time;
+    return kept;
+  });
+  const record = (level, fields) => ({
+    level,
+    msg: 'story attempt ended',
+    ...identity,
+    ...fields,
+  });
+  assert.deepEqual(written, [
+    record('info', { outcome: 'published' }),
+    record('warn', { outcome: 'failed', reason: 'model_failure' }),
+    record('warn', { outcome: 'held', reason: 'unknown_model_outcome' }),
   ]);
 });

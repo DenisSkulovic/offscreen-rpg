@@ -12,9 +12,6 @@ export const FUNDING = '[BLOCKED: test-owned funding seam]';
 export const modelCalls = (modelLog: string) =>
   readFileSync(modelLog, 'utf8').split('\n').filter(Boolean).length;
 
-const newStoryPath = (scripted: boolean) =>
-  scripted ? '/stories/new?scripted=true' : '/stories/new';
-
 export const premiseBox = (page: Page) =>
   page.getByRole('textbox', { name: 'What is your story about?' });
 /** The start control. */
@@ -33,9 +30,11 @@ async function offerReady(page: Page): Promise<void> {
 export async function writePrompt(
   page: Page,
   prompt = 'A lighthouse keeper hears a second bell.',
-  scripted = true,
 ): Promise<void> {
-  await page.goto(newStoryPath(scripted));
+  await page.goto('/stories/new');
+  await page
+    .getByRole('checkbox', { name: 'Scripted run (developer)' })
+    .check();
   await premiseBox(page).fill(prompt);
   await offerReady(page);
 }
@@ -48,16 +47,14 @@ export async function passageText(passage: Locator): Promise<string> {
 }
 
 /** One Journal entry: the list item headed by that passage's heading (SPW-28). */
-export const journalEntry = (page: Page, heading: string) =>
+export const journalEntry = (page: Page, heading: string | RegExp) =>
   page
     .getByRole('listitem')
     .filter({ has: page.getByRole('heading', { level: 2, name: heading }) });
 
-/** The premise for which the scripted writer writes two documents (`infra/development/scripted-model.mjs`). */
-export const DOCUMENTS_PREMISE = 'The keeper keeps two notebooks.';
-
-/** The scripted writer's opening passage heading. */
-export const OPENING_TITLE = 'Passage 1';
+/** The scripted writer's passage headings (`infra/development/scripted-model.mjs`). */
+export const OPENING_TITLE = 'Lorem ipsum';
+export const CONTINUATION_TITLE = /^Dolor sit amet \d+$/;
 
 /** Starts the story the form describes and waits for its opening passage. */
 export async function startAndOpen(page: Page): Promise<void> {

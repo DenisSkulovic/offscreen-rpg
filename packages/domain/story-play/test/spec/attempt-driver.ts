@@ -118,7 +118,6 @@ export interface DriverEnvironment {
     storyId: string,
   ) => Promise<string>;
   readonly startAttempt: (attemptId: string) => Promise<void>;
-  readonly diagnostics: NonNullable<AttemptDeps['diagnostics']>;
   readonly preview: NonNullable<AttemptDeps['preview']>;
   readonly sql: (
     text: string,
@@ -196,7 +195,6 @@ export function createDriver(env: DriverEnvironment) {
     route: reservationRoute(env.workerRoutes[mode]),
     quote: () => 100_000n,
     orientation: orientationOf(env.config),
-    diagnostics: env.diagnostics,
     preview: env.preview,
   });
   let bound: StorytellerState | undefined;

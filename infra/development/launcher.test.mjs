@@ -87,6 +87,7 @@ before(async () => {
     'infra/development/admin-setup.mjs',
     'infra/development/config.mjs',
     'infra/development/scripted-route.json',
+    'infra/development/observability-query.mjs',
     'infra/development/host-identity.mjs',
     'infra/development/docker-identity.mjs',
     'compose.phoenix.yaml',
@@ -2122,6 +2123,61 @@ test('OBG-23 no observability action removes, prunes or pulls', async () => {
       );
     }
   }
+});
+
+test('OBG-38 query reads through the group itself, only after its ownership is confirmed', async () => {
+  const running = [obsAnswer(all('running'))];
+  for (const [kind, expression, path] of [
+    [
+      'logs',
+      '{service_name="game-worker"}',
+      'http://loki:3100/loki/api/v1/query_range?',
+    ],
+    ['traces', '{ name = "x" }', 'http://tempo:3200/api/search?'],
+    ['trace', 'a'.repeat(32), `http://tempo:3200/api/traces/${'a'.repeat(32)}`],
+    ['metrics', 'up', 'http://localhost:9090/api/v1/query?query=up'],
+  ]) {
+    writeFileSync(join(bin, 'members.json'), JSON.stringify(running));
+    const result = await run([
+      'service',
+      'observability',
+      'query',
+      kind,
+      expression,
+    ]);
+    assert.equal(result.status, 0, `${kind}: ${result.stderr}`);
+    const calls = composeCalls(result.log).map(
+      (line) => line.split('/compose.observability.yaml ')[1],
+    );
+    assert.equal(calls.length, 1, kind);
+    assert.ok(
+      calls[0].startsWith(`exec -T prometheus wget -qO- ${path}`),
+      `${kind}: ${calls[0]}`,
+    );
+  }
+  for (const rest of [
+    [],
+    ['logs'],
+    ['logs', ''],
+    ['users', 'x'],
+    ['trace', 'not-an-id'],
+    ['logs', 'x', 'y'],
+  ]) {
+    const result = await run(['service', 'observability', 'query', ...rest]);
+    assert.notEqual(result.status, 0, rest.join(' '));
+    assert.match(result.stderr, /query <logs\|traces\|trace\|metrics>/);
+    assert.equal(result.log, '', rest.join(' '));
+  }
+  writeFileSync(join(bin, 'members.json'), JSON.stringify([null]));
+  const foreign = await run([
+    'service',
+    'observability',
+    'query',
+    'metrics',
+    'up',
+  ]);
+  assert.notEqual(foreign.status, 0);
+  assert.deepEqual(composeCalls(foreign.log), []);
 });
 
 // Export activation in `pnpm dev` (OBG-24, OBG-25). The stand-in above and the setup are reused.

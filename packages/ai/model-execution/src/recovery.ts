@@ -6,6 +6,7 @@ import {
 } from '@offscreen/usage/composition';
 import { modelCall } from './db/tables.js';
 import { committed } from './store.js';
+import { traceResolved } from './telemetry.js';
 import { ScopeMismatch, type CallScope } from './types.js';
 
 /** The calls a row can be in when its execution ended: `authorized` and `held` are open. */
@@ -33,6 +34,8 @@ export async function resolveOpenCalls(
     readonly operationId: string;
     readonly execution: string;
     readonly scope: CallScope;
+    /** The consumer's identifiers for the spans of resolved calls (MEX-54). */
+    readonly traceAttributes?: Readonly<Record<string, string>>;
   },
 ): Promise<boolean> {
   const calls = await db
@@ -56,11 +59,11 @@ export async function resolveOpenCalls(
           binding: input.execution,
         });
         if (found.status === 'absent' || !('state' in found)) {
-          return false;
+          return undefined;
         }
         const next = resolvedState(found);
         if (next === undefined) {
-          return false;
+          return undefined;
         }
         await tx
           .update(modelCall)
@@ -68,11 +71,19 @@ export async function resolveOpenCalls(
           .where(
             and(eq(modelCall.id, call.id), eq(modelCall.state, call.state)),
           );
-        return true;
+        return { next, settlement: found.settlement };
       }),
       'the recovery',
     );
-    known = resolved && known;
+    if (resolved !== undefined) {
+      traceResolved({
+        attributes: input.traceAttributes,
+        ordinal: call.ordinal,
+        state: resolved.next,
+        settlement: resolved.settlement,
+      });
+    }
+    known = resolved !== undefined && known;
   }
   return known;
 }

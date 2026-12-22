@@ -12,8 +12,14 @@ const moduleOf = (source) => ({
 const telemetry = `
   import process from 'node:process';
   import { setTimeout } from 'node:timers/promises';
-  export const startTelemetry = () => ({
+  export const startTelemetry = ({ admitSpan }) => ({
     async shutdown() {
+      if (process.env.PRINT_SCOPES) {
+        const admitted = process.env.PRINT_SCOPES.split(',').filter((name) =>
+          admitSpan({ instrumentationScope: { name } }),
+        );
+        process.stdout.write(admitted.join(','));
+      }
       await setTimeout(100);
       process.stderr.write('telemetry shut down\\n');
     },

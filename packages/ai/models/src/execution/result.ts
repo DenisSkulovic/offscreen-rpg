@@ -90,6 +90,9 @@ export interface LaneNativeRequest<Msg, Tools, Spec> {
 export interface LaneTokens {
   readonly input?: number;
   readonly output?: number;
+  /** Input answered from the provider's cache, and output spent reasoning (MOD-41). */
+  readonly cachedInput?: number;
+  readonly reasoning?: number;
 }
 interface LaneNativeBase {
   readonly tokens?: LaneTokens;

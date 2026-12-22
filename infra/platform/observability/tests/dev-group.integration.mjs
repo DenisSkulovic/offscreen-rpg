@@ -30,6 +30,9 @@ const PRODUCER = fileURLToPath(
 const GROUP = fileURLToPath(
   new URL('../../../development/observability-group.mjs', import.meta.url),
 );
+const QUERY = fileURLToPath(
+  new URL('../../../development/observability-query.mjs', import.meta.url),
+);
 const PROJECT = `obs-spec-${randomBytes(4).toString('hex')}`;
 const PASSWORD = randomBytes(18).toString('base64url');
 const markers = {
@@ -39,6 +42,7 @@ const markers = {
   resource: `leak-host-${randomBytes(4).toString('hex')}`,
   foreign: randomUUID(),
   web: randomUUID(),
+  worker: randomUUID(),
   staging: randomUUID(),
 };
 
@@ -181,6 +185,10 @@ before(
     await produce('game-api', 'development');
     await produce('game-web', 'development', {
       declared: markers.web,
+      resource: undefined,
+    });
+    await produce('game-worker', 'development', {
+      declared: markers.worker,
       resource: undefined,
     });
     await produce('game-unknown', 'development', {
@@ -726,4 +734,68 @@ test('OBG-31 the Overview dashboard shows Web Vitals at p75 by route template', 
       `no p75 by route for ${metric}`,
     );
   }
+});
+
+test('OBG-37 OBG-38 a Storyteller attempt is admitted whole, and the query command reads it from inside the group', async () => {
+  const query = async (kind, expression) => {
+    const { stdout: url } = await run(process.execPath, [
+      QUERY,
+      'url',
+      kind,
+      expression,
+    ]);
+    const { stdout } = await compose(
+      'exec',
+      '-T',
+      'prometheus',
+      'wget',
+      '-qO-',
+      url.trim(),
+    );
+    return JSON.parse(stdout);
+  };
+  const ended = await eventually(async () => {
+    const found = await query(
+      'logs',
+      `{service_name="game-worker"} |= "story attempt ended" | storyId="${markers.worker}"`,
+    );
+    return found.data.result.length > 0 ? found.data.result : undefined;
+  });
+  assert.ok(ended, 'the attempt-end record never arrived');
+  assert.equal(ended[0].stream.outcome, 'failed');
+  assert.equal(ended[0].stream.reason, 'model_failure');
+  const traceId = ended[0].stream.trace_id;
+  const spans = await eventually(async () => {
+    const found = await query(
+      'traces',
+      `{ span.offscreen.story.id = "${markers.worker}" }`,
+    );
+    if (!found.traces?.length) return undefined;
+    const text = JSON.stringify(await query('trace', traceId));
+    return [
+      'process probe',
+      'invoke_agent storyteller',
+      'execute_tool read_file',
+      'chat probe-model',
+    ].every((name) => text.includes(name))
+      ? text
+      : undefined;
+  });
+  assert.ok(spans, 'Tempo does not hold the whole attempt trace');
+  const units = await query(
+    'logs',
+    `{service_name="game-worker"} |= "activity completed" | unitId="${markers.worker}"`,
+  );
+  assert.equal(units.data.result.length, 1);
+  assert.equal(
+    (
+      await query(
+        'logs',
+        `{service_name="game-worker"} | storyId="${markers.extraKey}"`,
+      )
+    ).data.result.length,
+    0,
+  );
+  const up = await query('metrics', 'up{job="collector"}');
+  assert.equal(up.data.result[0].value[1], '1');
 });

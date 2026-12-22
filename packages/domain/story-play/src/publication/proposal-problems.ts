@@ -170,7 +170,7 @@ async function textAfter(
 }
 
 /**
- * SP-225: whether the next step could carry this passage with these documents at hand. The input
+ * SP-231: whether the next step could carry this passage with these documents at hand. The input
  * is composed as the Storyteller composes it and judged by Agents' own context rule; the longest
  * option stands for the one the participant may choose.
  */

@@ -13,8 +13,4 @@ export type { PreviewBatch, PreviewHub } from './preview-hub.js';
 export { publishPreviewsTo, receivePreviews } from './preview-channel.js';
 export type { PreviewPublisher, PreviewSource } from './preview-channel.js';
 export { bestEffort } from './sinks.js';
-export type {
-  ActivityDiagnostic,
-  DiagnosticSink,
-  PreviewSink,
-} from './sinks.js';
+export type { PreviewSink } from './sinks.js';

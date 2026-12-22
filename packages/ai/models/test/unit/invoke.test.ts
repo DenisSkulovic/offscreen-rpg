@@ -2,6 +2,7 @@
 // against the synthetic provider. Nothing here reaches a network.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { tokensFromUsage } from '../../dist/execution/native-mapping.js';
 import {
   answer,
   BOUNDS,
@@ -469,6 +470,7 @@ test('MOD-21 MOD-26: a known charge is the exact supplier text and counts, read 
     tokens: { input: 4, output: 3 },
     effectIds: [GENERATION_ID],
     usage: { input: 4, output: 3 },
+    finishReason: 'stop',
   });
   assert.equal(posts().length, 1);
   assert.equal(reads().length, 1);
@@ -669,4 +671,22 @@ test('MOD-32: preview gets the text, never reasoning, and a stalled or failing p
     answer(reasoningThenText);
     assert.deepEqual(await invoke({}, { preview }), reference);
   }
+});
+
+test('MOD-41: cached input and reasoning output are counted only where the provider reported them', () => {
+  assert.deepEqual(
+    tokensFromUsage({
+      raw: {
+        prompt_tokens: 10,
+        completion_tokens: 5,
+        prompt_tokens_details: { cached_tokens: 8 },
+        completion_tokens_details: { reasoning_tokens: 2 },
+      },
+    }),
+    { input: 10, output: 5, cachedInput: 8, reasoning: 2 },
+  );
+  assert.deepEqual(
+    tokensFromUsage({ raw: { prompt_tokens: 10, completion_tokens: 5 } }),
+    { input: 10, output: 5 },
+  );
 });

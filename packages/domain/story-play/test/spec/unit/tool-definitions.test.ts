@@ -1,4 +1,4 @@
-// Specification: what the model is told about its tools (SP-223), read from the bytes of the
+// Specification: what the model is told about its tools (SP-229), read from the bytes of the
 // provider request that Models' real step invoker prepares. Nothing is sent and no tool runs.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -148,7 +148,7 @@ const says = (schema: Schema, ...expected: RegExp[]) => {
 };
 
 describe('the tool definitions the model receives', () => {
-  it('SP-223 describes every field of every tool', async () => {
+  it('SP-229 describes every field of every tool', async () => {
     const tools = await sentTools();
     assert.ok(tools.has('submit') && tools.has('library_read'));
     assert.deepEqual(
@@ -160,7 +160,7 @@ describe('the tool definitions the model receives', () => {
     );
   });
 
-  it('SP-223 says what publish, spoiler, remove and atHand do', async () => {
+  it('SP-229 says what publish, spoiler, remove and atHand do', async () => {
     const submit = (await sentTools()).get('submit')?.parameters;
     const publish = field(submit, 'publish');
     says(publish, /Library/);
@@ -171,19 +171,19 @@ describe('the tool definitions the model receives', () => {
     says(field(submit, 'atHand'), /next passage/, /replaces the whole list/);
   });
 
-  it('SP-225 submit states what the passage and the documents at hand may take together', async () => {
+  it('SP-231 submit states what the passage and the documents at hand may take together', async () => {
     const schema = JSON.stringify((await sentTools()).get('submit'));
     assert.equal(schema.match(/98304/g)?.length, 2);
   });
 
-  it('SP-224 states the input bound of each tool that takes text', async () => {
+  it('SP-230 states the input bound of each tool that takes text', async () => {
     const tools = await sentTools();
     for (const name of ['write_file', 'edit_file', 'submit']) {
       assert.match(tools.get(name)?.description ?? '', /\b262144\b/, name);
     }
   });
 
-  it('SP-223 states each bound a proposal is held to, without constraining the call', async () => {
+  it('SP-229 states each bound a proposal is held to, without constraining the call', async () => {
     const submit = (await sentTools()).get('submit')?.parameters;
     const options = field(submit, 'options');
     const publish = field(submit, 'publish');

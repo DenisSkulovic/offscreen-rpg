@@ -510,6 +510,9 @@ importers:
       '@offscreen/usage':
         specifier: workspace:*
         version: link:../../commerce/usage
+      '@opentelemetry/api':
+        specifier: 1.10.0
+        version: 1.10.0
       drizzle-orm:
         specifier: 'catalog:'
         version: 0.45.2(patch_hash=134537ae9a6426bdc08ab3d85494aacdf49456215ae06f29337524ef2cb7626e)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.6)(pg@8.23.0)
@@ -517,6 +520,12 @@ importers:
       '@offscreen/config':
         specifier: workspace:*
         version: link:../../foundation/config
+      '@opentelemetry/context-async-hooks':
+        specifier: 2.12.1
+        version: 2.12.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-trace-base':
+        specifier: 2.12.1
+        version: 2.12.1(@opentelemetry/api@1.10.0)
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.4
@@ -806,6 +815,9 @@ importers:
       '@offscreen/usage':
         specifier: workspace:*
         version: link:../../commerce/usage
+      '@opentelemetry/api':
+        specifier: 1.10.0
+        version: 1.10.0
       '@temporalio/activity':
         specifier: 1.24.0
         version: 1.24.0
@@ -825,9 +837,12 @@ importers:
       '@offscreen/config':
         specifier: workspace:*
         version: link:../../foundation/config
-      '@opentelemetry/api':
-        specifier: 1.10.0
-        version: 1.10.0
+      '@opentelemetry/context-async-hooks':
+        specifier: 2.12.1
+        version: 2.12.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-trace-base':
+        specifier: 2.12.1
+        version: 2.12.1(@opentelemetry/api@1.10.0)
       '@temporalio/testing':
         specifier: 1.24.0
         version: 1.24.0(@swc/helpers@0.5.23)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34)(sharp@0.35.4(@types/node@24.19.4))

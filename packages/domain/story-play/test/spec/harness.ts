@@ -57,6 +57,7 @@ import {
 import { deliverEvidence, holdClearance } from './usage-evidence.js';
 import { loadInspection, loadStoryPlay } from './target.js';
 import type {
+  AttemptEndReport,
   Actor,
   ExecutionPolicy,
   Inspection,
@@ -313,12 +314,8 @@ export interface Harness {
   eraseWithoutRequest(storyId: string): Promise<void>;
   /** Overwrites the stored content of a passage so that it fails its integrity check (SP-164). */
   corrupt(storyId: string, passage: number): Promise<void>;
-  /** Activity diagnostics reported to the host (SP-182). */
-  readonly diagnostics: readonly {
-    readonly activity: string;
-    readonly phase: 'start' | 'end';
-    readonly attemptId: string;
-  }[];
+  /** The attempt-end reports given to the host, in order (SP-224). */
+  readonly attemptEnds: readonly AttemptEndReport[];
   /** Keeps Usage's clearance of the attempt pending until released (SP-80, SP-82). */
   holdClearance(attemptId: string): Promise<{ release(): Promise<void> }>;
   cleanup(): Promise<void>;
@@ -397,9 +394,11 @@ export interface ProvisionOptions {
   readonly auditFails?: boolean;
   /** Fails the start's transaction at that point (SP-15, SP-30). */
   readonly failAt?: 'after_story_insert' | 'before_operation_open';
-  /** Makes the live preview sink, or the diagnostics sink, throw (SP-181, SP-182). */
+  /** Makes the live preview sink, or the attempt-end report, throw (SP-181, SP-182). */
   readonly previewFails?: boolean;
-  readonly diagnosticsFail?: boolean;
+  readonly attemptReportFails?: boolean;
+  /** Makes the attempt-end sink never answer (SP-227). */
+  readonly attemptReportHangs?: boolean;
   /** Makes Entitlements reads fail. */
   readonly entitlementsFail?: boolean;
   /** Fields of the Worker's routes that differ from the API's admission routes (SP-203). */
@@ -872,8 +871,18 @@ export async function provision(
             },
           },
         }),
+      attemptEnded(report: AttemptEndReport) {
+        if (options.attemptReportFails === true) {
+          throw new Error('injected report failure');
+        }
+        attemptEnds.push({ ...report });
+        return options.attemptReportHangs === true
+          ? new Promise<void>(() => undefined)
+          : undefined;
+      },
       clock: () => clock.now(),
     };
+    const attemptEnds: AttemptEndReport[] = [];
     const play = createStoryPlay(config);
 
     const revisionOf = async (profileId: string, revisionId: string) => {
@@ -939,11 +948,6 @@ export async function provision(
     const previews = inspectionEntry?.createPreviewHub();
     const previewCounts = new Map<string, number>();
     const previewed: string[] = [];
-    const diagnostics: {
-      activity: string;
-      phase: 'start' | 'end';
-      attemptId: string;
-    }[] = [];
     const driver = createDriver({
       db: fixture.runtime,
       config,
@@ -967,12 +971,6 @@ export async function provision(
       startAttempt: (attemptId) => {
         started.push(attemptId);
         return Promise.resolve();
-      },
-      diagnostics(diagnostic) {
-        if (options.diagnosticsFail === true) {
-          throw new Error('injected diagnostics failure');
-        }
-        diagnostics.push(diagnostic);
       },
       preview(attemptId, text) {
         if (options.previewFails === true) {
@@ -1331,7 +1329,7 @@ export async function provision(
       deliverEvidence: (attemptId, callNumber, outcome) =>
         deliverEvidence(money.owner, sql, attemptId, callNumber, outcome),
       holdClearance: (attemptId) => holdClearance(sql, attemptId),
-      diagnostics,
+      attemptEnds,
     };
     return harness;
   } catch (error) {

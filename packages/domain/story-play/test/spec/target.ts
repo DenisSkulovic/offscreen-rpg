@@ -284,7 +284,26 @@ export interface StoryPlayConfig {
   readonly deployment: 'development' | 'release';
   startAttempt(attemptId: string): Promise<void>;
   notify(storyId: string): void | Promise<void>;
+  /** SP-224: the host's attempt-end report. */
+  readonly attemptEnded?: (report: AttemptEndReport) => void | Promise<void>;
   readonly clock: () => Date;
+}
+
+/** One attempt-end report, as the host receives it (SP-224). */
+export interface AttemptEndReport {
+  readonly storyId: string;
+  readonly attemptId: string;
+  readonly stepKind: string;
+  readonly mode: string;
+  readonly outcome: string;
+  readonly reason?: string;
+  readonly modelCalls?: number;
+  readonly inputTokens?: number;
+  readonly outputTokens?: number;
+  readonly costUsd?: number;
+  readonly costUnknownCalls?: number;
+  readonly toolCalls?: number;
+  readonly refusedCalls?: number;
 }
 
 /** Submission the Storyteller's `submit` tool takes (E1-INTERFACE, SP-61). */

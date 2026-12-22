@@ -6,6 +6,8 @@ import type { ChangeHub } from '../inspection/change-hub.js';
 import type { RefusalCode } from '../schemas/refusals.js';
 import type { Microusd } from '../schemas/shapes.js';
 import type { WriterRoutes } from '../schemas/writer-routes.js';
+import type { FailureReason } from '../attempt/context.js';
+import type { HoldReason } from '../attempt/turn-result.js';
 
 export type Mode = 'live' | 'scripted';
 export type StepKind = 'opening' | 'continuation';
@@ -22,6 +24,32 @@ export interface ExecutionPolicy {
   readonly continuation: Readonly<Record<Mode, StepPolicy>>;
 }
 
+/** The calls of the run that ended an attempt. */
+export interface CallTally {
+  toolCalls: number;
+  refusedCalls: number;
+}
+
+/** What the host is told when an attempt reaches an end: identities and codes, no content (SP-224). */
+export interface AttemptEndReport {
+  readonly storyId: string;
+  readonly attemptId: string;
+  readonly stepKind: StepKind;
+  readonly mode: Mode;
+  readonly outcome: 'published' | 'failed' | 'held';
+  /** Why it failed (SP-46) or which outcome is unknown; absent once published. */
+  readonly reason?: FailureReason | HoldReason;
+  /** The totals of SP-227, as Usage holds them when the report is made. */
+  readonly modelCalls?: number;
+  readonly inputTokens?: number;
+  readonly outputTokens?: number;
+  readonly costUsd?: number;
+  readonly costUnknownCalls?: number;
+  readonly toolCalls?: number;
+  readonly refusedCalls?: number;
+}
+type AttemptEndSink = (report: AttemptEndReport) => void | Promise<void>;
+
 export interface StoryPlayConfig {
   readonly db: Db;
   readonly policy: ExecutionPolicy;
@@ -31,6 +59,8 @@ export interface StoryPlayConfig {
   readonly deployment: 'development' | 'release';
   startAttempt(attemptId: string): Promise<void>;
   notify(storyId: string): void | Promise<void>;
+  /** Told of each end an attempt reaches, best effort; wired by the Worker (SP-224). */
+  readonly attemptEnded?: AttemptEndSink;
   /** Development only: told of every notice, as the subscribers are (SP-148). */
   readonly changes?: ChangeHub;
   /** SP-211: absent where illustrations are not offered; a mode without a generator offers none. */

@@ -82,6 +82,13 @@ const QUALIFIED = {
   effectIds: [GENERATION_ID],
   usage: { input: 4, output: 3 },
 };
+/** The evidence apart from the finish reason, which follows each case's answer (MOD-41). */
+const factsOf = (evidence: object | undefined) => {
+  assert.ok(evidence !== undefined);
+  return Object.fromEntries(
+    Object.entries(evidence).filter(([key]) => key !== 'finishReason'),
+  );
+};
 
 test('MOD-35: the answer, object and tool-call terminals each make one send and keep the admitted options', async () => {
   answer(() => completion('hello there'));
@@ -114,7 +121,7 @@ test('MOD-35: a result that does not validate is not an output, and does not sto
   const bad = await invoker.invoke(objectRequest(), context());
   assert.equal(bad.result.kind, 'failed');
   assert.ok(bad.possiblySent);
-  assert.deepEqual(bad.evidence, QUALIFIED);
+  assert.deepEqual(factsOf(bad.evidence), QUALIFIED);
   assert.equal(posts().length, 1);
 });
 
@@ -186,7 +193,7 @@ test('MOD-36: evidence qualifies whether the output is valid, invalid or refused
     answer(respond);
     const outcome = await invoker.invoke(req, context());
     assert.equal(outcome.result.kind, kind, name);
-    assert.deepEqual(outcome.evidence, QUALIFIED, name);
+    assert.deepEqual(factsOf(outcome.evidence), QUALIFIED, name);
   }
 });
 
@@ -202,6 +209,7 @@ test('MOD-36: evidence that does not qualify says why and keeps what was seen', 
       refused.evidence?.qualified === false ? refused.evidence.reason : '',
     effectIds: [GENERATION_ID],
     usage: { input: 4, output: 3 },
+    finishReason: 'stop',
   });
   assert.equal(reads().length, 1);
 
@@ -214,6 +222,7 @@ test('MOD-36: evidence that does not qualify says why and keeps what was seen', 
     reason: 'identity-conflict',
     effectIds: ['gen-header', GENERATION_ID],
     usage: { input: 4, output: 3 },
+    finishReason: 'stop',
   });
 });
 
@@ -256,6 +265,7 @@ test('MOD-36: the outcome carries no financial authority, only plain facts', asy
   assert.deepEqual(Object.keys(must(outcome.evidence)).sort(), [
     'amount',
     'effectIds',
+    'finishReason',
     'qualified',
     'tokens',
     'usage',

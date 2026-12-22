@@ -5,20 +5,11 @@ import { requireUser } from '@/src/server/session';
 
 export const metadata: Metadata = { title: 'New story' };
 
-export default async function NewStoryPage({
-  searchParams,
-}: Readonly<{
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}>) {
+export default async function NewStoryPage() {
   const { ownerTag } = await requireUser();
-  const { scripted } = await searchParams;
-  const requestedExecutionMode = scripted === 'true' ? 'scripted' : 'live';
   return (
     <PageIdentity ownerTag={ownerTag}>
-      <NewStoryScreen
-        ownerTag={ownerTag}
-        requestedExecutionMode={requestedExecutionMode}
-      />
+      <NewStoryScreen ownerTag={ownerTag} />
     </PageIdentity>
   );
 }
