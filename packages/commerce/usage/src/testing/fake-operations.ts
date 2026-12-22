@@ -1,6 +1,24 @@
 import type { z } from 'zod';
-import type { ClearanceBlock } from '../clearance.js';
 import type { UsageOperations } from '../composition/operations.js';
+import { replayedOpening } from '../decisions/admission.js';
+import {
+  allocationToReserve,
+  decideAuthorization,
+  decideRelease,
+  replayedReservation,
+  verifiedReservation,
+} from '../decisions/attempts.js';
+import {
+  decideAttemptClearance,
+  decideDeliverability,
+  type OpenWork,
+} from '../decisions/clearance.js';
+import {
+  boundTo,
+  decideBinding,
+  decideClosing,
+  payerRefusal,
+} from '../decisions/operations.js';
 import {
   attemptClearanceInput,
   attemptInput,
@@ -13,12 +31,7 @@ import {
   settleInput,
   userInput,
 } from '../inputs.js';
-import {
-  conflict,
-  denied,
-  type DenyReason,
-  type Refusal,
-} from '../transaction.js';
+import { denied, type Refusal } from '../transaction.js';
 import {
   attemptOf,
   onRoute,
@@ -33,8 +46,8 @@ import { settleHeld } from './fake-settlement.js';
 import type { UsageAnswers, UsageInputs } from './told-answers.js';
 
 /*
- * Usage's operations over the ledger in memory. Each keeps the promises its consumers rely on;
- * `usage-contract` runs the same cases against these and against the real ones.
+ * Usage's operations over the ledger in memory: each finds what it needs, asks the decision the real
+ * operation asks (`../decisions`) and keeps the change; `usage-contract` runs the same cases against these and against the real ones.
  */
 
 export interface FakeRules {
@@ -53,49 +66,21 @@ const parsed = <S extends z.ZodType, R>(
   return result.success ? then(result.data) : denied('invalid_input');
 };
 
-const sameRoutes = (
-  held: HeldOperation['allocations'],
-  asked: z.output<typeof openInput>['allocations'],
-): boolean =>
-  held.length === asked.length &&
-  asked.every((route) =>
-    held.some(
-      (allocation) =>
-        onRoute(route)(allocation) &&
-        allocation.capMicrousd === route.maxMicrousd,
-    ),
-  );
+/** USG-34, USG-58: what an operation still has open. */
+const openWorkOf = (op: HeldOperation | undefined): OpenWork | undefined =>
+  op && {
+    closed: op.closedAt !== null,
+    states: op.attempts.map((a) => a.state),
+    flagged: op.attempts.some((a) => a.flags.length > 0),
+  };
 
-const sameOpening = (
-  held: HeldOperation,
-  asked: z.output<typeof openInput>,
-): boolean =>
-  held.mode === asked.mode &&
-  held.accountId === asked.accountId &&
-  held.maxAttempts === asked.maxAttempts &&
-  Date.parse(held.deadline) === new Date(asked.deadline).getTime() &&
-  held.actorId === asked.actorId &&
-  held.purpose === asked.purpose &&
-  held.storyId === asked.storyId &&
-  sameRoutes(held.allocations, asked.allocations);
-
-const sameCall = (
-  held: HeldAttempt,
-  asked: z.output<typeof reserveInput>,
-): boolean =>
-  onRoute(held)(asked) && held.amountMicrousd === asked.amountMicrousd;
-
-/** USG-34, USG-58: what holds an operation's result back. */
-function blocksOf(op: HeldOperation): ClearanceBlock[] {
-  const has = (state: string) => op.attempts.some((a) => a.state === state);
-  return [
-    ...(has('reserved') ? (['attempt_reserved'] as const) : []),
-    ...(has('authorized') ? (['attempt_authorized'] as const) : []),
-    ...(op.attempts.some((a) => a.flags.length > 0)
-      ? (['flag_unresolved'] as const)
-      : []),
-  ];
-}
+/** The operation as a spending decision sees it at the fake's own time. */
+const spending = (op: HeldOperation, now: Date) => ({
+  closedAt: op.closedAt,
+  expired: Date.parse(op.deadline) <= now.getTime(),
+  attemptCount: op.attempts.length,
+  maxAttempts: op.maxAttempts,
+});
 
 function finders(rules: FakeRules) {
   const operation = (id: string) =>
@@ -111,24 +96,16 @@ function finders(rules: FakeRules) {
     for (const op of rules.ledger().operations) {
       const attempt = op.attempts.find((a) => a.attemptId === attemptId);
       if (attempt !== undefined) {
-        return op.execution === execution
-          ? { op, attempt }
-          : denied('execution_mismatch');
+        const bound = boundTo(op, execution);
+        return 'status' in bound ? bound : { op, attempt };
       }
     }
     return denied('attempt_missing');
   };
-  /** Why the operation can spend nothing more, if it cannot (USG-17, USG-20, USG-70). */
-  const spendingRefusal = (op: HeldOperation): DenyReason | undefined => {
-    if (op.closedAt !== null) {
-      return 'operation_closed';
-    }
-    if (Date.parse(op.deadline) <= rules.now().getTime()) {
-      return 'operation_expired';
-    }
-    return rules.ledger().frozen ? 'frozen' : undefined;
-  };
-  return { operation, owned, spendingRefusal };
+  /** A payer of an operation exists; it may be frozen (USG-70). */
+  const payer = () =>
+    payerRefusal({ exists: true, frozen: rules.ledger().frozen });
+  return { operation, owned, payer };
 }
 
 type Rule<K extends keyof UsageInputs & keyof UsageAnswers> = (
@@ -153,17 +130,24 @@ function openingRules(
     openOperation: (input) =>
       parsed(openInput, input, (asked) => {
         const { operations, accounts, frozen } = ledger();
-        const existing = operations.find((op) => op.taskKey === asked.taskKey);
-        if (existing !== undefined) {
-          return sameOpening(existing, asked)
-            ? { status: 'existing', operationId: existing.operationId }
-            : conflict;
+        const held = operations.find((op) => op.taskKey === asked.taskKey);
+        const replay = replayedOpening(
+          held && {
+            ...held,
+            sameDeadline:
+              Date.parse(held.deadline) === new Date(asked.deadline).getTime(),
+          },
+          asked,
+        );
+        if (replay !== undefined) {
+          return replay;
         }
-        if (!accounts.some((a) => a.accountId === asked.accountId)) {
-          return denied('payer_missing');
-        }
-        if (frozen) {
-          return denied('frozen');
+        const refusal = payerRefusal({
+          exists: accounts.some((a) => a.accountId === asked.accountId),
+          frozen,
+        });
+        if (refusal !== undefined) {
+          return denied(refusal);
         }
         const { allocations, capMicrousd: _cap, ...facts } = asked;
         const operationId = newId();
@@ -203,72 +187,42 @@ function operationRules(
     bindExecution: (input) =>
       parsed(bindInput, input, ({ operationId, execution }) => {
         const op = operation(operationId);
-        if (op === undefined) {
-          return denied('operation_missing');
+        const { answer, write } = decideBinding(op, execution);
+        if (op !== undefined && write) {
+          op.execution = execution;
         }
-        if (op.execution !== null) {
-          return op.execution === execution ? { status: 'bound' } : conflict;
-        }
-        if (op.closedAt !== null) {
-          return denied('operation_closed');
-        }
-        op.execution = execution;
-        return { status: 'bound' };
+        return answer;
       }),
     closeOperation: (input) =>
       parsed(closeInput, input, ({ operationId, execution, outcome }) => {
         const op = operation(operationId);
-        if (op === undefined) {
-          return denied('operation_missing');
-        }
-        if (op.execution !== execution) {
-          return denied('execution_mismatch');
-        }
-        if (op.closedAt !== null) {
-          return op.outcome === outcome ? { status: 'closed' } : conflict;
-        }
-        for (const attempt of op.attempts) {
-          if (attempt.state === 'reserved') {
-            attempt.state = 'released';
+        const { answer, write } = decideClosing(op, { execution, outcome });
+        if (op !== undefined && write) {
+          for (const attempt of op.attempts) {
+            if (attempt.state === 'reserved') {
+              attempt.state = 'released';
+            }
           }
+          op.closedAt = rules.now().toISOString();
+          op.outcome = outcome;
         }
-        op.closedAt = rules.now().toISOString();
-        op.outcome = outcome;
-        return { status: 'closed' };
+        return answer;
       }),
     deliverability: (input) =>
-      parsed(deliverabilityInput, input, ({ operationId }) => {
-        const op = operation(operationId);
-        if (op === undefined) {
-          return { status: 'absent' };
-        }
-        const reasons = blocksOf(op);
-        if (op.closedAt !== null) {
-          return { status: 'closed' };
-        }
-        return reasons.length === 0
-          ? { status: 'clear' }
-          : { status: 'blocked', reasons };
-      }),
+      parsed(deliverabilityInput, input, ({ operationId }) =>
+        decideDeliverability(openWorkOf(operation(operationId))),
+      ),
     attemptClearance: (input) =>
       parsed(attemptClearanceInput, input, (asked) => {
         const op = operation(asked.operationId);
-        const attempt = op?.attempts.find(
-          (a) => a.attemptKey === asked.attemptKey,
+        const attempt =
+          op?.execution === asked.binding
+            ? op.attempts.find((a) => a.attemptKey === asked.attemptKey)
+            : undefined;
+        return decideAttemptClearance(
+          attempt,
+          attempt !== undefined && attempt.flags.length > 0,
         );
-        if (attempt === undefined || op?.execution !== asked.binding) {
-          return { status: 'absent' };
-        }
-        const { attemptId, state, amountMicrousd, costMicrousd, effectId } =
-          attempt;
-        const settled = state === 'settled' ? 'clear' : 'pending';
-        return {
-          status: attempt.flags.length > 0 ? 'flagged' : settled,
-          attemptId,
-          state,
-          amountMicrousd,
-          settlement: costMicrousd === null ? null : { costMicrousd, effectId },
-        };
       }),
   };
 }
@@ -279,70 +233,44 @@ function attemptRules(
   Rules,
   'authorizeAttempt' | 'releaseAttempt' | 'reserveAttempt' | 'settleAttempt'
 > {
-  const { operation, owned, spendingRefusal } = finders(rules);
-
-  type Call = z.output<typeof reserveInput>;
-  const verify = (op: HeldOperation | undefined, call: Call) => {
-    const held = op?.attempts.find((a) => a.attemptKey === call.attemptKey);
-    return held?.state === 'reserved' &&
-      op?.execution === call.execution &&
-      sameCall(held, call)
-      ? ({ status: 'existing', attemptId: held.attemptId } as const)
-      : denied('reservation_mismatch');
-  };
-  const reserve = (op: HeldOperation, call: Call) => {
-    const allocation = op.allocations.find(onRoute(call));
-    if (allocation === undefined) {
-      return denied('route_mismatch');
-    }
-    const refusal = spendingRefusal(op);
-    if (refusal !== undefined) {
-      return denied(refusal);
-    }
-    if (op.attempts.length >= op.maxAttempts) {
-      return denied('attempts_exhausted');
-    }
-    const { capMicrousd, settledMicrousd, reservedMicrousd } = spendingOf(
-      op,
-      allocation,
-    );
-    if (
-      call.amountMicrousd >
-      capMicrousd - settledMicrousd - reservedMicrousd
-    ) {
-      return denied('envelope_exceeded');
-    }
-    const { source, provider, item, attemptKey, amountMicrousd, host } = call;
-    const attemptId = rules.newId();
-    op.attempts.push(
-      attemptOf({
-        ...{ attemptId, attemptKey, amountMicrousd },
-        ...{ source, provider, item, host: host ?? null },
-      }),
-    );
-    return { status: 'reserved', attemptId } as const;
-  };
-
+  const { operation, owned, payer } = finders(rules);
   return {
     reserveAttempt: (input) =>
       parsed(reserveInput, input, (call) => {
-        const op = operation(call.operationId);
+        const held = operation(call.operationId);
+        const used = held?.attempts.find(
+          (a) => a.attemptKey === call.attemptKey,
+        );
         if (call.expect === 'existing') {
-          return verify(op, call);
+          return verifiedReservation(used, held?.execution, call);
         }
-        if (op === undefined) {
-          return denied('operation_missing');
+        const op = boundTo(held, call.execution);
+        if ('status' in op) {
+          return op;
         }
-        if (op.execution !== call.execution) {
-          return denied('execution_mismatch');
+        const replay = replayedReservation(used, call);
+        if (replay !== undefined) {
+          return replay;
         }
-        const held = op.attempts.find((a) => a.attemptKey === call.attemptKey);
-        if (held !== undefined) {
-          return sameCall(held, call)
-            ? { status: 'existing', attemptId: held.attemptId }
-            : conflict;
+        const allocation = op.allocations.find(onRoute(call));
+        const reservable = allocationToReserve({
+          op: spending(op, rules.now()),
+          allocation: allocation && spendingOf(op, allocation),
+          payer: payer(),
+          amountMicrousd: call.amountMicrousd,
+        });
+        if ('status' in reservable) {
+          return reservable;
         }
-        return reserve(op, call);
+        const { source, provider, item, attemptKey, amountMicrousd } = call;
+        const attemptId = rules.newId();
+        op.attempts.push(
+          attemptOf({
+            ...{ attemptId, attemptKey, amountMicrousd },
+            ...{ source, provider, item, host: call.host ?? null },
+          }),
+        );
+        return { status: 'reserved', attemptId };
       }),
     authorizeAttempt: (input) =>
       parsed(attemptInput, input, (asked) => {
@@ -350,15 +278,15 @@ function attemptRules(
         if ('status' in found) {
           return found;
         }
-        if (found.attempt.state !== 'reserved') {
-          return { status: 'not_reserved' };
+        const { answer, write } = decideAuthorization(
+          found.attempt,
+          spending(found.op, rules.now()),
+          payer(),
+        );
+        if (write) {
+          found.attempt.state = 'authorized';
         }
-        const refusal = spendingRefusal(found.op);
-        if (refusal !== undefined) {
-          return denied(refusal);
-        }
-        found.attempt.state = 'authorized';
-        return { status: 'authorized' };
+        return answer;
       }),
     releaseAttempt: (input) =>
       parsed(releaseInput, input, (asked) => {
@@ -366,17 +294,14 @@ function attemptRules(
         if ('status' in found) {
           return found;
         }
-        const { attempt } = found;
-        const unsent =
-          attempt.state === 'authorized' &&
-          asked.notSent === true &&
-          !attempt.reported &&
-          attempt.effectId === null;
-        if (attempt.state !== 'reserved' && !unsent) {
-          return { status: 'not_reserved' };
+        const { answer, write } = decideRelease(found.attempt, {
+          notSent: asked.notSent === true,
+          reported: found.attempt.reported,
+        });
+        if (write) {
+          found.attempt.state = 'released';
         }
-        attempt.state = 'released';
-        return { status: 'released' };
+        return answer;
       }),
     settleAttempt: (input) =>
       parsed(settleInput, input, ({ attemptId, outcome }) => {

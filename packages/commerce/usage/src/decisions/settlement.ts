@@ -6,6 +6,7 @@ import {
   parseDecimal,
 } from '../money.js';
 import type { DenyReason } from '../transaction.js';
+import type { AttemptState } from './attempts.js';
 
 /*
  * What one report about a provider call does to its attempt (USG-22 to USG-28, USG-68), decided
@@ -15,7 +16,7 @@ import type { DenyReason } from '../transaction.js';
 export type KnownOutcome = Exclude<Outcome, { kind: 'unknown' }>;
 
 export interface SettlingAttempt {
-  readonly state: 'reserved' | 'authorized' | 'settled' | 'released';
+  readonly state: AttemptState;
   readonly amountMicrousd: bigint;
   readonly effectId: string | null;
   readonly costUsd: string | null;
