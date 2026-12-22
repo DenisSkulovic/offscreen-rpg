@@ -44,7 +44,8 @@ interface Stored {
   sessions?: SessionCheck[];
   latest?: number;
   accounts?: readonly string[];
-  grantCurrent?: boolean;
+  /** The database clock's answer to each grant check in turn; the last one repeats. */
+  grantCurrent?: readonly boolean[];
 }
 
 /** Scripted databases: AuthN and audit on one, Usage's statements on the other. */
@@ -53,9 +54,10 @@ function setup({
   sessions = [],
   latest,
   accounts = [],
-  grantCurrent = true,
+  grantCurrent = [true],
 }: Stored = {}) {
   const audit: unknown[][] = [];
+  let checks = 0;
   const { db } = scriptedDatabase(({ text, values }) => {
     if (text.includes('access_audit')) {
       audit.push([...values]);
@@ -67,7 +69,8 @@ function setup({
       return [{ previous: '0' }];
     }
     if (text.includes('clock_timestamp() <')) {
-      return [{ current: grantCurrent }];
+      checks += 1;
+      return [{ current: grantCurrent[checks - 1] ?? grantCurrent.at(-1) }];
     }
     if (text.includes('"usage_freeze_change"."change_id" = $')) {
       return [];
@@ -135,7 +138,7 @@ test('a stale, ungranted, invalid or expired freeze change writes nothing', asyn
     [{ grants: [grant('platform.freeze.set')] }, {}, 'forbidden'],
     [{ sessions: ['unauthenticated'] }, {}, 'unauthenticated'],
     [{}, { reason: ' ' }, 'invalid_request'],
-    [{ grantCurrent: false }, {}, 'not_available'],
+    [{ grantCurrent: [false] }, {}, 'not_available'],
   ];
   for (const [stored, override, expected] of cases) {
     const staff = setup(stored);
@@ -189,7 +192,19 @@ test('the Usage account list is paged and audited per disclosed account', async 
   assert.ok(empty.audit[0]?.includes('empty-list'));
 });
 
-test('the list and the platform freeze are refused without the grant', async () => {
+test('a grant expired by the database clock before or during a read releases and audits nothing', async () => {
+  for (const grantCurrent of [[false], [true, false]]) {
+    const staff = setup({ grantCurrent, latest: 2, accounts: ['player'] });
+    const answers = [
+      await staff.operations.readPlatformFreeze(staff.caller),
+      await staff.operations.listUsageAccounts(staff.caller, {}),
+    ];
+    assert.deepEqual(answers.map(code), ['not_available', 'not_available']);
+    assert.equal(staff.audit.length, 0);
+  }
+});
+
+test('the list and the platform freeze are refused without the grant, with no denial row', async () => {
   const shell = setup({ grants: [grant('control.enter')] });
   assert.equal(
     code(await shell.operations.listUsageAccounts(shell.caller, {})),
@@ -199,6 +214,11 @@ test('the list and the platform freeze are refused without the grant', async () 
     code(await shell.operations.readPlatformFreeze(shell.caller)),
     'not_available',
   );
+  assert.equal(
+    code(await shell.operations.setPlatformFreeze(shell.caller, platform)),
+    'not_available',
+  );
+  assert.equal(shell.audit.length, 0);
   const staff = setup();
   assert.equal(
     code(await staff.operations.listUsageAccounts(staff.caller, { after: '' })),

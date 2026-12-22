@@ -399,6 +399,32 @@ test('a first allowance creates the account once, and a refused one creates noth
   );
 });
 
+test('a first allowance under a command ID already spent elsewhere conflicts and leaves no account', async () => {
+  await testDb.admin.query(
+    `insert into "user" (id, name, email) values ('late', 'Late', 'late@example.test')`,
+  );
+  const {
+    rows: [spent],
+  } = await testDb.admin.query<{ id: string }>(
+    `select c.change_id as id from usage_limit_change c
+       join usage_limit l on l.id = c.limit_id where l.account_id = $1 limit 1`,
+    [accountId],
+  );
+  assert.ok(spent);
+  const ops = operations({ grants: everyAccount() });
+  assert.deepEqual(
+    await ops.setAllowance(
+      callerWith(),
+      change({ targetUserId: 'late', accountId: null, commandId: spent.id }),
+    ),
+    { ok: false, code: 'allowance_command_conflict' },
+  );
+  const accounts = await testDb.admin.query(
+    `select id from usage_account where user_id = 'late'`,
+  );
+  assert.equal(accounts.rowCount, 0);
+});
+
 test('freezing an account and the platform is recorded, replayed, refused when stale and audited', async () => {
   const ops = operations({ grants: everyAccount() });
   const caller = callerWith();
