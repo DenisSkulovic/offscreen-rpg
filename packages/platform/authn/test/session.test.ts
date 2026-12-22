@@ -3,7 +3,7 @@
 // test/native.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { drizzle } from 'drizzle-orm/pg-proxy';
+import { scriptedDatabase } from '@offscreen/db/testing';
 import {
   deriveOwnerTag,
   deriveOwnerTagKey,
@@ -67,8 +67,9 @@ test('AN-22 the projection is exactly id, name, email and tag', async () => {
 });
 
 test('AN-31 an empty id list returns nothing without reading the store', async () => {
-  const store = drizzle(() => Promise.reject(new Error('the store was read')));
-  assert.deepEqual(await readUserSummariesForAdmin(store, []), []);
+  const { db, statements } = scriptedDatabase();
+  assert.deepEqual(await readUserSummariesForAdmin(db, []), []);
+  assert.deepEqual(statements, []);
 });
 
 // (not built) Display settings: the projection carries them, and Authn stores and updates them.
