@@ -1,7 +1,5 @@
 /** Logical-path envelope (LIB E1 §3): case-sensitive NFC, bounded, no ancestor/file collision. */
-const MAX_PATH_UTF16 = 320;
-const MAX_PATH_BYTES = 1024;
-const MAX_PATH_SEGMENTS = 16;
+import { DOCUMENT_LIMITS } from '../schemas/limits.js';
 
 export type PathReason =
   | 'not-string'
@@ -40,17 +38,17 @@ export function pathViolation(path: string): PathReason | undefined {
   if (path.normalize('NFC') !== path) {
     return 'not-nfc';
   }
-  if (path.length === 0 || path.length > MAX_PATH_UTF16) {
+  if (path.length === 0 || path.length > DOCUMENT_LIMITS.pathUnits) {
     return path.length === 0 ? 'empty-segment' : 'too-long';
   }
-  if (Buffer.byteLength(path, 'utf8') > MAX_PATH_BYTES) {
+  if (Buffer.byteLength(path, 'utf8') > DOCUMENT_LIMITS.pathBytes) {
     return 'too-long';
   }
   if (hasForbiddenCharacter(path)) {
     return 'forbidden-character';
   }
   const segments = path.split('/');
-  if (segments.length > MAX_PATH_SEGMENTS) {
+  if (segments.length > DOCUMENT_LIMITS.pathSegments) {
     return 'too-many-segments';
   }
   // An empty segment covers leading, trailing and doubled slashes.

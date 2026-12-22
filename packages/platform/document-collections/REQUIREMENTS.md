@@ -183,7 +183,7 @@ Every limit is enforced: a request beyond it is refused before any effect, or a 
 
 - **DC-84** **Limit:** a document body is at most `MAX_BODY_BYTES` (8 MiB of UTF-8) ([`src/db/tables.ts`](src/db/tables.ts)).
 - **DC-85** **Limit:** a batch, ordinary or managed, holds at most `MAX_BATCH_CHANGES` (256) changes and `MAX_BATCH_BYTES` (8 MiB) of bodies ([`src/documents/changes.ts`](src/documents/changes.ts)).
-- **DC-86** **Limit:** a path is at most 320 UTF-16 units, 1,024 UTF-8 bytes and 16 segments; a title at most 200 characters, a media type 255, at most 32 labels of 64 characters ([`src/documents/path.ts`](src/documents/path.ts), [`src/documents/changes.ts`](src/documents/changes.ts)).
+- **DC-86** **Limit:** a path is at most 320 UTF-16 units, 1,024 UTF-8 bytes and 16 segments; a title at most 200 characters, a media type 255, at most 32 labels of 64 characters ([`src/schemas/limits.ts`](src/schemas/limits.ts), [`src/documents/changes.ts`](src/documents/changes.ts)).
 - **DC-87** **Limit:** a preview read returns at most `MAX_WINDOW_UNITS` (32 Ki UTF-16 units) ([`src/editions/range.ts`](src/editions/range.ts)); a page of the catalogue, documents, history or edition changes holds at most 100 items.
 - **DC-88** **Limit:** a search query and a grep pattern are at most 1,000 characters, a catalogue title filter 200 UTF-16 units; an exclusion set at most `MAX_MASKED_DOCUMENTS` (5,000) ids ([`src/search/mask.ts`](src/search/mask.ts)).
 - **DC-89** **Limit:** one ranked search runs within its statement budget (`DEFAULT_SEARCH_TIMEOUT_MS`, 10 s), and ranks at most `MAX_WORKING_BODIES` (500) bodies and `MAX_WORKING_TOTAL_BYTES` (64 MiB) of unindexed or working text ([`src/search/search.ts`](src/search/search.ts)).
