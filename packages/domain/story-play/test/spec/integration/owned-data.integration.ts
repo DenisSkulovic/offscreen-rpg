@@ -211,7 +211,7 @@ describe('the state at every passage', () => {
       libraries.push(await libraryAt(owner, storyId, number));
     }
     assert.ok(libraries[1]?.some((e) => e.path === 'notes/map.md'));
-    // The document at hand after passage 2 and the settings it was written under are kept.
+    // The document at hand after passage 2 and what it was written under are kept.
     assert.equal(
       libraries[1]?.find((e) => e.path === 'notes/map.md')?.atHand,
       true,

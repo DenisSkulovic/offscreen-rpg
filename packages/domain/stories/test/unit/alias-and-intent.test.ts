@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { deriveAlias } from '../../src/configuration/alias.js';
-import { initialSettings } from '../../src/configuration/creative-settings.js';
-import { creativeSettingsInputSchema } from '../../src/schemas.js';
 import { requestIntent } from '../../src/stories/identity.js';
 import { issuesOf } from '../../src/stories/schemas.js';
 import { z } from 'zod';
@@ -49,25 +47,4 @@ test('Idempotency: input issues are reported as path and message', () => {
     .safeParse({ a: { b: 1 } });
   assert.ok(!parsed.success);
   assert.match(issuesOf(parsed.error).join(), /^a\.b: /);
-});
-
-test('Creative settings: the client states the ceiling, which is stored', () => {
-  const level = {
-    characters: 'reference-only',
-    places: 'reference-only',
-    groups: 'reference-only',
-    worldElements: 'reference-only',
-    history: 'reference-only',
-  };
-  const given = creativeSettingsInputSchema.parse({
-    inventionCeiling: level,
-    overrides: {},
-    inventionPreset: 'canon-bound',
-    invention: level,
-  });
-  const result = initialSettings(given);
-  assert.deepEqual(
-    result.kind === 'ok' ? result.settings.inventionCeiling : result.kind,
-    level,
-  );
 });

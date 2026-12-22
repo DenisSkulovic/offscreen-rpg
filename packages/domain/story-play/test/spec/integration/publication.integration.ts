@@ -433,7 +433,7 @@ describe('publication', () => {
     const first = admitted(await h.play.readPassage(owner, storyId, 1));
     assert.equal(first.profile.id, (await h.novelist()).id);
     assert.equal(typeof first.profile.revision, 'number');
-    assert.equal(typeof first.settings, 'object');
+    assert.equal('settings' in first, false);
     await h.runAttempt(
       await choose(h, owner, storyId, 1),
       h.storyteller(

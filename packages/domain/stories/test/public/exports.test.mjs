@@ -43,19 +43,11 @@ test('STY-2 ./db exposes exactly the five tables and four constants', () => {
 
 test('STY-3 ./schemas exposes exactly the browser-safe definitions', () => {
   assert.deepEqual(Object.keys(schemas).sort(), [
-    'CREATIVE_SETTINGS_LIMITS',
-    'INVENTION_DOMAINS',
-    'INVENTION_LEVELS',
-    'INVENTION_PRESETS',
     'STORY_LIMITS',
     'STORY_LIST_LIMITS',
     'UNTITLED_STORY_TITLE',
-    'creativeSettingsInputSchema',
-    'expandPreset',
-    'inventionSchema',
     'listStoriesQuerySchema',
     'memberStoryPageSchema',
     'memberStorySchema',
-    'rank',
   ]);
 });

@@ -16,7 +16,7 @@ const steps = [
   {
     stepId: id(3),
     mode: 'live',
-    configuration: { revision: 1, profile: null, settings: {} },
+    configuration: { revision: 1, profile: null },
     passage: null,
     attempts: [
       {

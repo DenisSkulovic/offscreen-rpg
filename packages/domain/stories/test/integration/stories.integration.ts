@@ -32,12 +32,6 @@ import {
 } from '../../src/index.js';
 import { provision, type StoriesFixture } from '../fixtures/postgres.js';
 import { must } from '../fixtures/must.js';
-import {
-  SETTINGS_COLUMNS,
-  SETTINGS_VALUES,
-  creativeSettings,
-  savedSettings,
-} from '../fixtures/settings.js';
 
 let fx: StoriesFixture;
 let db: Db;
@@ -141,7 +135,6 @@ const input = (
     profile: pin,
     direction: 'Begin at dawn.',
     references: references.map((r) => r.collectionId),
-    creativeSettings,
     ...rest,
   };
 };
@@ -162,7 +155,6 @@ const save = (
     key: key(),
     direction: 'Begin at dawn.',
     references: [],
-    creativeSettings: savedSettings,
     ...extra,
   });
 const addMember = (
@@ -330,7 +322,6 @@ test('3 replay after the source was retired or revoked succeeds without re-adopt
       key: key(),
       direction: 'x',
       references: [],
-      creativeSettings: savedSettings,
     }),
     { kind: 'not-available' },
   );
@@ -581,8 +572,8 @@ test('6 NEGATIVE: the composite FK rejects a mismatched (profile, revision) pair
   const s = await made(alice, input(a));
   await assert.rejects(
     admin.query(
-      `insert into story_configuration (story_id, revision, profile_id, profile_revision_id, direction, ${SETTINGS_COLUMNS})
-       values ($1, 99, $2, $3, '""', ${SETTINGS_VALUES})`,
+      `insert into story_configuration (story_id, revision, profile_id, profile_revision_id, direction)
+       values ($1, 99, $2, $3, '""')`,
       [s.storyId, a.profileId, b.revisionId],
     ),
     (e: { code?: string; constraint?: string }) =>
@@ -590,8 +581,8 @@ test('6 NEGATIVE: the composite FK rejects a mismatched (profile, revision) pair
       e.constraint === 'story_configuration_profile_revision_fkey',
   );
   await admin.query(
-    `insert into story_configuration (story_id, revision, profile_id, profile_revision_id, direction, ${SETTINGS_COLUMNS})
-     values ($1, 98, $2, $3, '""', ${SETTINGS_VALUES})`,
+    `insert into story_configuration (story_id, revision, profile_id, profile_revision_id, direction)
+     values ($1, 98, $2, $3, '""')`,
     [s.storyId, a.profileId, a.revisionId],
   );
 });
@@ -790,7 +781,6 @@ test('8 the same key under another action is an independent operation', async ()
     key: i.operationId,
     direction: 'x',
     references: [],
-    creativeSettings: savedSettings,
   });
   assert.equal(sameKey.kind, 'saved', JSON.stringify(sameKey));
   assert.deepEqual(await createStory(db, alice, i), { ...s, replayed: true });
@@ -800,7 +790,6 @@ test('8 the same key under another action is an independent operation', async ()
     key: i.operationId,
     direction: 'x',
     references: [],
-    creativeSettings: savedSettings,
   });
   assert.deepEqual(dup, {
     kind: 'saved',
@@ -816,7 +805,6 @@ test('8 the same key under another action is an independent operation', async ()
         key: i.operationId,
         direction: 'changed',
         references: [],
-        creativeSettings: savedSettings,
       })
     ).kind,
     'operation-conflict',
@@ -938,7 +926,7 @@ test('e premise text round-trips exactly, including NUL; 24000 units pass and 24
   );
 });
 
-test('9 a repeat replays after the chosen profile moved on or a source gained an edition; other settings under the key conflict', async () => {
+test('9 a repeat replays after the chosen profile moved on or a source gained an edition; other input under the key conflicts', async () => {
   const owner = await newProfile('alice');
   const src = await newSource(alice, 'Lore');
   const i = input(owner, { references: [src] });
@@ -979,7 +967,6 @@ test('9 a repeat replays after the chosen profile moved on or a source gained an
     { direction: 'Elsewhere.' },
     { references: [] },
     { profile: await newProfile('alice') },
-    { creativeSettings: { ...creativeSettings, inventionPreset: 'custom' } },
   ]) {
     assert.deepEqual(await createStory(db, alice, { ...i, ...other }), {
       kind: 'operation-conflict',

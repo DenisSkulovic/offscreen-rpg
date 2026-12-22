@@ -209,7 +209,7 @@ describe('starting a story', () => {
     assert.ok(requestText(first).includes('A ferry that never docks.'));
   });
 
-  it('SP-53 the first input also holds the profile creative instructions and the effective invention permission', async () => {
+  it('SP-53 SP-11 the first input holds the profile instructions word for word and no setting beside them and the direction', async () => {
     const owner = await h.participant();
     admitted(await h.play.start(owner, promptStart(h, 'A lamp on a cliff.')));
     const storyteller = h.storyteller(submitting({}));
@@ -218,7 +218,10 @@ describe('starting a story', () => {
     assert.ok(first);
     const profile = await h.novelist();
     assert.ok(requestText(first).includes(profile.instructions));
-    assert.ok(requestText(first).includes(profile.inventionPermission));
+    assert.doesNotMatch(
+      requestText(first),
+      /creative-(settings|defaults)|invention/i,
+    );
   });
 
   it('SP-15 a prompt start creates the story and its opening step with its operation together', async () => {

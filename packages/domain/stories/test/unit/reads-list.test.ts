@@ -93,18 +93,6 @@ test('limit is bounded and unknown input keys are refused', async () => {
   }
 });
 
-const level = 'reference-only';
-const settings = {
-  overrides: {},
-  invention: {
-    characters: level,
-    places: level,
-    groups: level,
-    worldElements: level,
-    history: level,
-  },
-  inventionPreset: 'custom',
-};
 const storedIntent = JSON.stringify({
   v: 2,
   action: 'create-story',
@@ -114,7 +102,6 @@ const storedIntent = JSON.stringify({
     profile: 'default',
     direction: 'D',
     references: [],
-    creativeSettings: settings,
   },
 });
 
@@ -123,7 +110,6 @@ const promptRequest = {
   profile: 'default',
   direction: 'D',
   references: [],
-  creativeSettings: settings,
 };
 
 function creationDb(member: boolean) {
@@ -162,10 +148,7 @@ test('STY-4 readCreation reports a conflict when a field differs', async () => {
   const { db } = creationDb(true);
   for (const request of [
     { ...promptRequest, title: 'Other' },
-    {
-      ...promptRequest,
-      creativeSettings: { ...settings, inventionPreset: 'open-world' },
-    },
+    { ...promptRequest, direction: 'Elsewhere.' },
   ]) {
     assert.deepEqual(
       await db.transaction((tx) =>

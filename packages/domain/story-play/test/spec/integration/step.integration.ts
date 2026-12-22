@@ -19,6 +19,7 @@ import {
 } from '../harness.js';
 import {
   isRefusal,
+  SKILL_TOOLS,
   STORYTELLER_TOOLS,
   type InspectionStep,
   type Mode,
@@ -308,7 +309,7 @@ describe('the Storyteller step', () => {
     );
   });
 
-  it('SP-54 the turn is offered exactly the interface tools', async () => {
+  it('SP-54 a profile without skills is offered exactly the interface tools and no skill tool', async () => {
     const owner = await h.participant();
     const { attemptId } = await begin(h, owner);
     const storyteller = h.storyteller(submitting({}));
@@ -316,6 +317,27 @@ describe('the Storyteller step', () => {
     assert.deepEqual(
       [...requestAt(storyteller, 0).tools].sort(),
       [...STORYTELLER_TOOLS].sort(),
+    );
+  });
+
+  it('SP-54 a profile with skills is also offered the skill tools', async () => {
+    const owner = await h.participant();
+    const profile = await h.skilledProfile(owner);
+    const count = h.started.length;
+    admitted(
+      await h.play.start(owner, {
+        clientKey: randomUUID(),
+        mode: 'scripted',
+        maximum: h.policy.opening.scripted.cap,
+        prompt: PROMPT,
+        profile: { id: profile.id, revision: profile.revision },
+      }),
+    );
+    const storyteller = h.storyteller(submitting({}));
+    await h.runAttempt(attemptStartedSince(h, count), storyteller);
+    assert.deepEqual(
+      [...requestAt(storyteller, 0).tools].sort(),
+      [...STORYTELLER_TOOLS, ...SKILL_TOOLS].sort(),
     );
   });
 

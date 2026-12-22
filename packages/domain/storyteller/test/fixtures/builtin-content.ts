@@ -1,22 +1,22 @@
 // Prepared built-in inputs from the real `content/storyteller` release tree, built with the
-// storyteller package's own exports (no dependency on the publish tool).
+// storyteller package's own exports (no dependency on the publish tool). The built-ins carry
+// no skill (STL-8), so the tests of skill storage add fixture skills of their own.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { LocalSkillSource } from '@mastra/core/workspace';
 import {
   builtinManifestSchema,
   prepareSkill,
   type PreparedBuiltinProfile,
 } from '../../src/index.js';
+import { memorySource, skillMd } from './skills/memory-source.js';
 
 // build/test/fixtures -> repository root, as in postgres.ts.
 const CONTENT = resolve(__dirname, '../../../../../../content/storyteller');
 
 /** Every built-in of the release tree, in key order. */
 export async function loadBuiltinContent(): Promise<PreparedBuiltinProfile[]> {
-  const source = new LocalSkillSource({ basePath: join(CONTENT, 'skills') });
   const keys = (await readdir(join(CONTENT, 'profiles'))).sort();
   return Promise.all(
     keys.map(async (key) => {
@@ -25,26 +25,45 @@ export async function loadBuiltinContent(): Promise<PreparedBuiltinProfile[]> {
         JSON.parse(await readFile(join(dir, 'profile.json'), 'utf8')),
       );
       const body = await readFile(join(dir, manifest.profileFile), 'utf8');
-      const skills = await Promise.all(
-        manifest.skills.map(async (entry) => {
-          const prepared = await prepareSkill(source, entry.name);
-          assert.equal(prepared.status, 'prepared', entry.name);
-          return prepared.skill;
-        }),
-      );
-      return { manifest, body, skills };
+      return { manifest, body, skills: [] };
     }),
   );
+}
+
+/** `base` with fixture skills of these names, its manifest naming them. */
+export async function withFixtureSkills(
+  base: PreparedBuiltinProfile,
+  names: readonly string[],
+): Promise<PreparedBuiltinProfile> {
+  const skills = await Promise.all(
+    names.map(async (name) => {
+      const prepared = await prepareSkill(
+        memorySource({ [`${name}/SKILL.md`]: skillMd(name) }),
+        name,
+      );
+      assert.ok(prepared.status === 'prepared', name);
+      return prepared.skill;
+    }),
+  );
+  return {
+    ...base,
+    skills,
+    manifest: builtinManifestSchema.parse({
+      ...base.manifest,
+      skills: skills.map(({ name, digest }) => ({
+        name,
+        sourceVersion: '1',
+        treeDigest: digest,
+      })),
+    }),
+  };
 }
 
 /** A later release of `base`; a changed body keeps the manifest's body facts true. */
 export function release(
   base: PreparedBuiltinProfile,
   sourceSequence: number,
-  changes: {
-    body?: string;
-    creativeDefaults?: PreparedBuiltinProfile['manifest']['creativeDefaults'];
-  } = {},
+  changes: { body?: string; description?: string } = {},
 ): PreparedBuiltinProfile {
   const body = changes.body ?? base.body;
   return {
@@ -57,10 +76,7 @@ export function release(
       profileBodySha256: createHash('sha256')
         .update(body, 'utf8')
         .digest('hex'),
-      creativeDefaults:
-        changes.creativeDefaults === undefined
-          ? base.manifest.creativeDefaults
-          : changes.creativeDefaults,
+      description: changes.description ?? base.manifest.description,
     }),
   };
 }

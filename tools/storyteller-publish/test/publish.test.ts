@@ -15,9 +15,11 @@ import { createHash } from 'node:crypto';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
+import { LocalSkillSource } from '@mastra/core/workspace';
 import {
   builtinManifestSchema,
   builtinReleaseDigest,
+  prepareSkill,
   PROFILE_LIMITS,
   type BuiltinManifest,
 } from '@offscreen/storyteller';
@@ -83,22 +85,15 @@ function runCliFails(args: string[], env?: NodeJS.ProcessEnv) {
   }
 }
 
-test('check over committed content/storyteller succeeds without a database', async () => {
+test('STL-8 check over committed content/storyteller succeeds without a database', async () => {
   const validated = await validateReleaseTree(contentRoot);
   assert.equal(validated.ok, true);
 
   assert.equal(validated.profiles.length, 4);
-  const skillNames = new Set(
-    validated.profiles[0]?.manifest.skills.map((skill) => skill.name) ?? [],
-  );
-  assert.equal(skillNames.size, 5);
-  assert.deepEqual([...skillNames].sort(), [
-    'compose-passage',
-    'develop-corpus',
-    'interpret-premise',
-    'offer-intentions',
-    'reconcile-continuity',
-  ]);
+  for (const profile of validated.profiles) {
+    assert.deepEqual(profile.manifest.skills, []);
+    assert.deepEqual(profile.skills, []);
+  }
 
   for (const profile of validated.profiles) {
     const bodyBytes = Buffer.from(profile.body, 'utf8');
@@ -117,21 +112,59 @@ test('check over committed content/storyteller succeeds without a database', asy
   for (const line of lines) {
     const item: unknown = JSON.parse(line);
     assert.ok(typeof item === 'object' && item !== null);
-    assert.equal(Reflect.get(item, 'sourceSequence'), 1);
+    assert.equal(Reflect.get(item, 'sourceSequence'), 2);
     const digest: unknown = Reflect.get(item, 'manifestDigest');
     assert.ok(typeof digest === 'string');
     assert.match(digest, /^[0-9a-f]{64}$/);
   }
 });
 
-test('negative fixtures are refused during validation without connecting', async () => {
-  const freshFixture = () => {
-    const base = mkdtempSync(join(tmpdir(), 'storyteller-publish-'));
-    cpSync(contentRoot, base, { recursive: true });
-    return base;
-  };
+/** The committed tree with a fixture skill of its own, named by the novelist's manifest. */
+async function treeWithSkill(): Promise<string> {
+  const base = mkdtempSync(join(tmpdir(), 'storyteller-publish-'));
+  cpSync(contentRoot, base, { recursive: true });
+  const dir = join(base, 'skills/fixture-craft');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    join(dir, 'SKILL.md'),
+    '---\nname: fixture-craft\ndescription: Craft guidance for a test.\n---\n# Craft\nWrite plainly.\n',
+  );
+  const prepared = await prepareSkill(
+    new LocalSkillSource({ basePath: join(base, 'skills') }),
+    'fixture-craft',
+  );
+  assert.ok(prepared.status === 'prepared');
+  const manifestPath = join(base, 'profiles/novelist/profile.json');
+  const manifest = readManifest(manifestPath);
+  manifest.skills = [
+    {
+      name: 'fixture-craft',
+      sourceVersion: '1',
+      treeDigest: prepared.skill.digest,
+    },
+  ];
+  writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+  return base;
+}
 
-  const bodyBase = freshFixture();
+test('a release tree with no skills folder is accepted, and a manifest skill must be in it', async () => {
+  const base = await treeWithSkill();
+  try {
+    assert.equal((await validateReleaseTree(base)).ok, true);
+    rmSync(join(base, 'skills'), { recursive: true, force: true });
+    const missing = await validateReleaseTree(base);
+    assert.equal(missing.ok, false);
+    assert.ok(missing.error instanceof ReleaseValidationError);
+    assert.equal(missing.error.code, 'missing-skill');
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('negative fixtures are refused during validation without connecting', async () => {
+  const freshFixture = () => treeWithSkill();
+
+  const bodyBase = await freshFixture();
   try {
     const tamperBody = join(bodyBase, 'profiles/novelist/PROFILE.md');
     writeFileSync(tamperBody, readFileSync(tamperBody, 'utf8') + 'x', 'utf8');
@@ -141,23 +174,23 @@ test('negative fixtures are refused during validation without connecting', async
     rmSync(bodyBase, { recursive: true, force: true });
   }
 
-  const renameBase = freshFixture();
+  const renameBase = await freshFixture();
   try {
     cpSync(
-      join(renameBase, 'skills/interpret-premise'),
-      join(renameBase, 'skills/renamed-premise'),
+      join(renameBase, 'skills/fixture-craft'),
+      join(renameBase, 'skills/renamed-craft'),
       { recursive: true },
     );
-    rmSync(join(renameBase, 'skills/interpret-premise'), { recursive: true });
+    rmSync(join(renameBase, 'skills/fixture-craft'), { recursive: true });
     const rename = await validateReleaseTree(renameBase);
     assert.equal(rename.ok, false);
   } finally {
     rmSync(renameBase, { recursive: true, force: true });
   }
 
-  const nulBase = freshFixture();
+  const nulBase = await freshFixture();
   try {
-    const skillMd = join(nulBase, 'skills/compose-passage/SKILL.md');
+    const skillMd = join(nulBase, 'skills/fixture-craft/SKILL.md');
     const text = readFileSync(skillMd, 'utf8');
     writeFileSync(skillMd, text.replace('\n# ', '\n\0# '), 'utf8');
     const nul = await validateReleaseTree(nulBase);
@@ -167,12 +200,12 @@ test('negative fixtures are refused during validation without connecting', async
     rmSync(nulBase, { recursive: true, force: true });
   }
 
-  const digestBase = freshFixture();
+  const digestBase = await freshFixture();
   try {
     const manifestPath = join(digestBase, 'profiles/novelist/profile.json');
     const manifest = readManifest(manifestPath);
     manifest.skills = manifest.skills.map((skill) =>
-      skill.name === 'compose-passage'
+      skill.name === 'fixture-craft'
         ? {
             ...skill,
             treeDigest: 'f'.repeat(64),
@@ -449,7 +482,10 @@ test('an unreachable database is definitive nonpublication: diagnostics, no erro
     ['chronicler', 'earnest-absurdist', 'novelist', 'observer'],
   );
   for (const line of lines) {
-    assert.match(line, /^[a-z-]+ not-published operation=skill skill=[a-z-]+$/);
+    assert.match(
+      line,
+      /^[a-z-]+ not-published operation=profile phase=before-commit$/,
+    );
   }
   assert.doesNotMatch(result.stdout + result.stderr, /nobody|127\.0\.0\.1/);
 });

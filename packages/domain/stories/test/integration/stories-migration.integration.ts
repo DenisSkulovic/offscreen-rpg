@@ -1,7 +1,6 @@
-// W6-01 native proof of the creative-settings migration backfill: rows written on the previous
-// head survive migration 0010. Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only); serial.
+// Native proof of the pre-release cutover migrations: what 0035 and 0036 refuse and remove. Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only); serial.
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   cpSync,
   mkdtempSync,
@@ -17,25 +16,16 @@ import { z } from 'zod';
 import { createCollection } from '@offscreen/document-collections';
 import { applyMigrations } from '@offscreen/db/migrate';
 import { createProfile } from '@offscreen/storyteller';
-import { storedCreativeSettingsSchema } from '../../src/configuration/creative-settings.js';
 import {
   MIGRATOR,
   REAL_HISTORY,
   provision,
   type StoriesFixture,
 } from '../fixtures/postgres.js';
-import { must } from '../fixtures/must.js';
-import {
-  SETTINGS_COLUMNS,
-  SETTINGS_VALUES,
-  creativeSettings,
-  everywhere,
-} from '../fixtures/settings.js';
 
-interface ConfigurationRow extends Record<string, unknown> {
-  creative_settings: unknown;
-  settings_schema_version: number;
-}
+/** A revision's settings columns as they were before 0036. */
+const SETTINGS_COLUMNS = 'creative_settings, settings_schema_version';
+const SETTINGS_VALUES = `'{"overrides":{}}', 1`;
 
 const journalSchema = z.looseObject({
   entries: z.array(z.looseObject({ idx: z.number() })),
@@ -112,106 +102,6 @@ async function seedStory(
   return storyId;
 }
 
-test('0010 backfills existing revisions with the custom-world default and keeps no default', async () => {
-  await onHistory(9, async (fx, admin) => {
-    const profile = await seedProfile(fx);
-    const insertRevision = (storyId: string, revision: number) =>
-      admin.query(
-        `insert into story_configuration (story_id, revision, profile_id, profile_revision_id, direction)
-         values ($1, $2, $3, $4, '"Before."')`,
-        [storyId, revision, profile.profileId, profile.revisionId],
-      );
-    const stories: string[] = [];
-    for (let k = 0; k < 2; k++) {
-      const storyId = await seedStory(fx, admin, 2);
-      stories.push(storyId);
-      await insertRevision(storyId, 1);
-      await insertRevision(storyId, 2);
-    }
-    await migrateToHead(fx);
-
-    const rows = (
-      await admin.query<ConfigurationRow>(
-        `select creative_settings, settings_schema_version
-         from story_configuration where story_id = any($1)`,
-        [stories],
-      )
-    ).rows;
-    assert.equal(rows.length, 4);
-    for (const row of rows) {
-      assert.deepEqual(
-        storedCreativeSettingsSchema.parse(row.creative_settings),
-        {
-          overrides: {},
-          invention: everywhere('broad'),
-          inventionPreset: 'open-world',
-          inventionCeiling: everywhere('broad'),
-        },
-      );
-      assert.equal(row.settings_schema_version, 1);
-    }
-    const defaults = await admin.query(
-      `select column_name, column_default, is_nullable from information_schema.columns
-       where table_name = 'story_configuration'
-         and column_name in ('creative_settings', 'settings_schema_version')
-       order by column_name`,
-    );
-    assert.deepEqual(defaults.rows, [
-      {
-        column_name: 'creative_settings',
-        column_default: null,
-        is_nullable: 'NO',
-      },
-      {
-        column_name: 'settings_schema_version',
-        column_default: null,
-        is_nullable: 'NO',
-      },
-    ]);
-    await assert.rejects(
-      insertRevision(must(stories[0]), 3),
-      (e: { code?: string; column?: string }) =>
-        e.code === '23502' && e.column === 'creative_settings',
-    );
-  });
-});
-
-test('0034 strips the stored locks and drops the template origin columns and checks', async () => {
-  await onHistory(33, async (fx, admin) => {
-    const pin = await seedProfile(fx);
-    const storyId = await seedStory(fx, admin, 1);
-    const stored = { ...creativeSettings, locks: [{ field: 'tone' }] };
-    await admin.query(
-      `insert into story_configuration (story_id, revision, profile_id, profile_revision_id, direction, ${SETTINGS_COLUMNS}, template_key, template_version, template_digest)
-       values ($1, 1, $2, $3, '"Before."', $4, 1, 'bell', 1, $5)`,
-      [storyId, pin.profileId, pin.revisionId, stored, 'a'.repeat(64)],
-    );
-    await migrateToHead(fx);
-    const rows = (
-      await admin.query<ConfigurationRow>(
-        `select creative_settings, settings_schema_version
-         from story_configuration where story_id = $1`,
-        [storyId],
-      )
-    ).rows;
-    assert.equal(rows.length, 1);
-    const settings = z.looseObject({}).parse(rows[0]?.creative_settings);
-    assert.equal('locks' in settings, false);
-    assert.equal(settings.inventionPreset, 'open-world');
-    const left = await admin.query(
-      `select column_name from information_schema.columns
-       where table_name = 'story_configuration' and column_name ~ '^(template|prepared)_'`,
-    );
-    assert.deepEqual(left.rows, []);
-    const checks = await admin.query(
-      `select conname from pg_constraint
-       where conrelid = 'story_configuration'::regclass
-         and conname ~ 'template|prepared|origin'`,
-    );
-    assert.deepEqual(checks.rows, []);
-  });
-});
-
 test('0035 refuses a database that holds an authored passage', async () => {
   await onHistory(34, async (fx, admin) => {
     const pin = await seedProfile(fx);
@@ -255,5 +145,121 @@ test('0035 makes the passage profile revision and step required on a database wi
       { column_name: 'profile_revision', is_nullable: 'NO' },
       { column_name: 'step_id', is_nullable: 'NO' },
     ]);
+  });
+});
+
+test('STY-8 0036 refuses a database that holds any story and keeps its settings', async () => {
+  await onHistory(35, async (fx, admin) => {
+    await seedStory(fx, admin, 1);
+    await assert.rejects(migrateToHead(fx), (error: Error) =>
+      /this database holds stories.*clear them or reset the database/s.test(
+        String(error.cause),
+      ),
+    );
+    const kept = await admin.query(
+      `select 1 from information_schema.columns
+       where table_name = 'story_configuration' and column_name = 'creative_settings'`,
+    );
+    assert.equal(kept.rowCount, 1);
+  });
+});
+
+const sha256 = (text: string) =>
+  createHash('sha256').update(text, 'utf8').digest('hex');
+
+/** A skill version of these files, stored as the Storyteller stores one. */
+async function seedSkill(
+  admin: Client,
+  name: string,
+  files: readonly string[],
+) {
+  const id = randomUUID();
+  const entries: Record<string, { blobHash: string }> = {};
+  for (const [index, content] of files.entries()) {
+    const hash = sha256(content);
+    await admin.query(
+      `insert into skill_blob (hash, content, size) values ($1, $2, $3) on conflict do nothing`,
+      [hash, content, Buffer.byteLength(content)],
+    );
+    entries[`file-${String(index)}.md`] = { blobHash: hash };
+  }
+  await admin.query(
+    `insert into skill_version (id, name, version, digest, tree) values ($1, $2, 1, $3, $4)`,
+    [id, name, sha256(name), JSON.stringify({ entries })],
+  );
+  return id;
+}
+
+/** A profile with one revision that selects these skill versions. */
+async function seedRevision(
+  admin: Client,
+  builtinKey: string | null,
+  skillVersionIds: readonly string[],
+) {
+  const profileId = randomUUID();
+  const revisionId = randomUUID();
+  await admin.query(
+    `insert into storyteller_profile (id, kind, builtin_key) values ($1, $2, $3)`,
+    [profileId, builtinKey === null ? 'custom' : 'builtin', builtinKey],
+  );
+  await admin.query(
+    `insert into storyteller_profile_revision
+       (id, profile_id, revision, name, description, body, body_sha256, presentation, created_by)
+     values ($1, $2, 1, 'P', 'd', 'b', $3, '{}', 'seed')`,
+    [revisionId, profileId, sha256('b')],
+  );
+  for (const skillVersionId of skillVersionIds) {
+    await admin.query(
+      `insert into storyteller_profile_revision_skill (profile_revision_id, skill_version_id) values ($1, $2)`,
+      [revisionId, skillVersionId],
+    );
+  }
+  return revisionId;
+}
+
+test('STL-8 0036 removes the built-in skill links with the skills and bytes only they used', async () => {
+  await onHistory(35, async (fx, admin) => {
+    const guide = await seedSkill(admin, 'guide', ['guide only', 'shared']);
+    const copied = await seedSkill(admin, 'copied', ['copied']);
+    const own = await seedSkill(admin, 'own', ['shared', 'own only']);
+    await seedRevision(admin, 'novelist', [guide, copied]);
+    const custom = await seedRevision(admin, null, [copied, own]);
+    await migrateToHead(fx);
+
+    const links = await admin.query<{ revision: string; skill: string }>(
+      `select profile_revision_id as revision, skill_version_id as skill
+       from storyteller_profile_revision_skill order by 2`,
+    );
+    assert.deepEqual(
+      links.rows,
+      [copied, own].sort().map((skill) => ({ revision: custom, skill })),
+    );
+    const versions = await admin.query<{ name: string }>(
+      'select name from skill_version order by name',
+    );
+    assert.deepEqual(versions.rows, [{ name: 'copied' }, { name: 'own' }]);
+    const blobs = await admin.query<{ content: string }>(
+      'select content from skill_blob order by content',
+    );
+    assert.deepEqual(blobs.rows, [
+      { content: 'copied' },
+      { content: 'own only' },
+      { content: 'shared' },
+    ]);
+  });
+});
+
+test('STY-8 0036 drops the settings columns of stories, passages and profile revisions', async () => {
+  await onHistory(35, async (fx, admin) => {
+    await migrateToHead(fx);
+    const left = await admin.query(
+      `select table_name, column_name from information_schema.columns
+       where (table_name, column_name) in (
+         ('story_configuration', 'creative_settings'),
+         ('story_configuration', 'settings_schema_version'),
+         ('story_passage', 'settings'),
+         ('storyteller_profile_revision', 'creative_defaults'))`,
+    );
+    assert.deepEqual(left.rows, []);
   });
 });

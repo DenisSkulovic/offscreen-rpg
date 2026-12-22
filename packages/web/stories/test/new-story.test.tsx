@@ -40,7 +40,6 @@ beforeEach(() => {
             name: 'Novelist',
             description: null,
             presentation: {},
-            creativeDefaults: null,
           },
         ],
       }),

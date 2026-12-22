@@ -22,37 +22,19 @@ import {
   saveConfigurationSchema,
 } from '../../src/stories/schemas.js';
 import { createStoryInTransaction } from '../../src/stories/create-story.js';
-import { capturedSettings } from '../../src/configuration/capture.js';
+import { saveConfiguration } from '../../src/configuration/save-configuration.js';
 
-function everywhere<L extends string>(level: L) {
-  return {
-    characters: level,
-    places: level,
-    groups: level,
-    worldElements: level,
-    history: level,
-  };
-}
 const uuid = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const pin = { profileId: uuid(1), revisionId: uuid(2) };
 const ref = (n: number) => ({ collectionId: uuid(10 + n), edition: 0 });
 const refId = (n: number) => uuid(10 + n);
-const savedSettings = {
-  overrides: {},
-  invention: everywhere('broad'),
-  inventionPreset: 'open-world' as const,
-};
 const base = {
   operationId: 'key-1',
   title: 'A story',
   profile: pin,
   direction: 'go',
   references: [] as unknown[],
-  creativeSettings: {
-    ...savedSettings,
-    inventionCeiling: everywhere('broad'),
-  },
 };
 
 test('create input: at most four references', () => {
@@ -103,7 +85,6 @@ test('strict schemas reject client alias and alreadyAdopted', () => {
       expectedRevision: 1,
       key: 'k',
       direction: '',
-      creativeSettings: savedSettings,
       references: [{ ...ref(1), alreadyAdopted: true }],
     }).success,
     false,
@@ -115,7 +96,6 @@ test('strict schemas reject client alias and alreadyAdopted', () => {
       key: 'k',
       direction: '',
       references: [],
-      creativeSettings: savedSettings,
       extra: 1,
     }).success,
     false,
@@ -129,7 +109,6 @@ test('save input: pin is optional, revision is a positive integer', () => {
     key: 'k',
     direction: '',
     references: [],
-    creativeSettings: savedSettings,
   };
   assert.equal(saveConfigurationSchema.safeParse(save).success, true);
   assert.equal(
@@ -286,77 +265,41 @@ test('intent is version 2', () => {
   );
 });
 
-test('save settings strictly exclude the ceiling and origin', () => {
+/** Every creative field a request once could carry, and one nobody ever named. */
+const otherCreativeFields = [
+  { creativeSettings: { overrides: {}, inventionPreset: 'open-world' } },
+  { inventionPreset: 'open-world' },
+  { tone: 'wry' },
+  { origin: template },
+  { template_key: 'bell' },
+];
+
+test('STY-8 a creation or save that carries any other creative field is refused before any query', async () => {
+  const { db, statements } = scriptedDatabase(() => []);
   const save = {
     storyId: uuid(3),
     expectedRevision: 1,
     key: 'k',
     direction: '',
     references: [],
-    creativeSettings: savedSettings,
   };
+  assert.equal(createStorySchema.safeParse(base).success, true);
   assert.equal(saveConfigurationSchema.safeParse(save).success, true);
-  for (const creativeSettings of [
-    base.creativeSettings,
-    { ...savedSettings, locks: [] },
-  ]) {
-    assert.equal(
-      saveConfigurationSchema.safeParse({ ...save, creativeSettings }).success,
-      false,
+  for (const extra of otherCreativeFields) {
+    const created = await db.transaction((tx) =>
+      createStoryInTransaction(tx, { userId: 'u1' }, { ...base, ...extra }),
     );
+    assert.equal(created.kind, 'invalid-input', JSON.stringify(extra));
+    const saved = await saveConfiguration(
+      db,
+      { userId: 'u1' },
+      { ...save, ...extra },
+    );
+    assert.equal(saved.kind, 'invalid-input', JSON.stringify(extra));
   }
-  for (const extra of [{ origin: template }, { template_key: 'bell' }]) {
-    assert.equal(
-      saveConfigurationSchema.safeParse({ ...save, ...extra }).success,
-      false,
-    );
-    assert.equal(
-      createStorySchema.safeParse({ ...base, ...extra }).success,
-      false,
-    );
-  }
-  assert.equal(
-    createStorySchema.safeParse({
-      ...base,
-      creativeSettings: { ...base.creativeSettings, locks: [] },
-    }).success,
-    false,
+  assert.ok(
+    !statements.some(({ text }) =>
+      /^(select|insert|update|delete)/i.test(text),
+    ),
   );
-});
-
-test('create refuses settings before any query', async () => {
-  const { db } = scriptedDatabase(() => []);
-  const actor = { userId: 'u1' };
-  const codes = async (input: unknown) => {
-    const result = await db.transaction((tx) =>
-      createStoryInTransaction(tx, actor, input),
-    );
-    assert.equal(result.kind, 'invalid-settings');
-    return result.issues.map((issue) => issue.code);
-  };
-  assert.deepEqual(await codes({ ...base, creativeSettings: savedSettings }), [
-    'ceiling-required',
-  ]);
-});
-
-test('capture: overrides replace profile fields, no default is invented', () => {
-  const stored = {
-    ...base.creativeSettings,
-    overrides: { tone: { tags: ['wry'] } },
-  };
-  const profileDefaults = {
-    tone: { tags: ['grim'], guidance: 'cold' },
-    dramaticRhythm: { policy: 'quiet' as const },
-  };
-  const captured = capturedSettings(stored, profileDefaults);
-  assert.deepEqual(captured.creativeSettings, stored);
-  assert.deepEqual(captured.effectiveSettings.writerFacing, {
-    tone: { tags: ['wry'] },
-    dramaticRhythm: { policy: 'quiet' },
-  });
-  assert.deepEqual(
-    capturedSettings(stored, null).effectiveSettings.writerFacing,
-    stored.overrides,
-  );
-  assert.throws(() => capturedSettings({ overrides: {} }, null));
 });

@@ -6,8 +6,7 @@
       "version": 1,
       "title": "Sample template",
       "summary": "A synthetic template for tests.",
-      "file": "sample-template.md",
-      "suggestedProfileKey": "novelist"
+      "file": "sample-template.md"
     }
   ]
 }

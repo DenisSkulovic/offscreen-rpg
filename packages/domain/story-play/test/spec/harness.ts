@@ -3,6 +3,8 @@
 // Its signatures are the contract the tests use; construction writes the bodies.
 // Until then every helper fails its test with the same not-built reason.
 import { createHash, randomUUID } from 'node:crypto';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from 'pg';
 import { LocalSkillSource } from '@mastra/core/workspace';
@@ -27,6 +29,7 @@ import {
   prepareSkill,
   type PreparedSkill,
   publishBuiltinProfile,
+  publishSkill,
 } from '@offscreen/storyteller';
 import {
   createAccount,
@@ -85,7 +88,6 @@ export interface ProfileRevision {
   readonly id: string;
   readonly revision: number;
   readonly instructions: string;
-  readonly inventionPermission: string;
 }
 
 export interface ParticipantOptions {
@@ -272,6 +274,8 @@ export interface Harness {
   /** The current `novelist` revision, or a selectable profile revision owned by `actor`. */
   novelist(): Promise<ProfileRevision>;
   profile(actor: Actor): Promise<ProfileRevision>;
+  /** A selectable profile revision owned by `actor` that selects one skill. */
+  skilledProfile(actor: Actor): Promise<ProfileRevision>;
   /** A Library the actor may name as a reference; `publish` adds a document to it later. */
   referenceLibrary(actor: Actor): Promise<{
     readonly libraryId: string;
@@ -721,7 +725,28 @@ async function publishNovelist(db: Db, revised = false): Promise<void> {
   }
 }
 
-const GUIDANCE = 'Harness narrative-initiative guidance.';
+/** Publishes a skill of its own, as the tests of retained skill storage do. */
+async function publishHarnessSkill(db: Db): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), 'harness-skill-'));
+  try {
+    await mkdir(join(dir, 'harness-craft'));
+    await writeFile(
+      join(dir, 'harness-craft/SKILL.md'),
+      '---\nname: harness-craft\ndescription: Craft guidance for the harness.\n---\nWrite plainly.\n',
+    );
+    const published = await publishSkill(
+      db,
+      new LocalSkillSource({ basePath: dir }),
+      'harness-craft',
+    );
+    if (published.status !== 'published') {
+      throw new Error(`harness skill: ${published.status}`);
+    }
+    return published.skillVersionId;
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
 
 export async function provision(
   options: ProvisionOptions = {},
@@ -852,14 +877,8 @@ export async function provision(
     const play = createStoryPlay(config);
 
     const revisionOf = async (profileId: string, revisionId: string) => {
-      const [row] = await sql<{
-        revision: number;
-        body: string;
-        creative_defaults: {
-          narrativeInitiative?: { guidance?: string };
-        } | null;
-      }>(
-        'select revision, body, creative_defaults from storyteller_profile_revision where profile_id = $1 and id = $2',
+      const [row] = await sql<{ revision: number; body: string }>(
+        'select revision, body from storyteller_profile_revision where profile_id = $1 and id = $2',
         [profileId, revisionId],
       );
       if (row === undefined) {
@@ -869,11 +888,13 @@ export async function provision(
         id: profileId,
         revision: row.revision,
         instructions: row.body,
-        inventionPermission:
-          row.creative_defaults?.narrativeInitiative?.guidance ?? '',
       } satisfies ProfileRevision;
     };
-    const customProfile = async (actor: Actor, body: string) => {
+    const customProfile = async (
+      actor: Actor,
+      body: string,
+      skillVersionIds: string[] = [],
+    ) => {
       const created = await createProfile(fixture.runtime, {
         actorId: actor.userId,
         requestKey: randomUUID(),
@@ -882,10 +903,7 @@ export async function provision(
           description: 'A harness profile',
           body,
           presentation: {},
-          skillVersionIds: [],
-          creativeDefaults: {
-            narrativeInitiative: { policy: 'respond', guidance: GUIDANCE },
-          },
+          skillVersionIds,
         },
       });
       if (created.status !== 'applied') {
@@ -1055,16 +1073,8 @@ export async function provision(
       },
       async reviseProfile(storyId) {
         const owner = await adminOf(storyId);
-        const [config] = await sql<{
-          revision: number;
-          direction: string;
-          creative_settings: {
-            overrides: unknown;
-            invention: unknown;
-            inventionPreset: string;
-          };
-        }>(
-          `select c.revision, c.direction, c.creative_settings from story s
+        const [config] = await sql<{ revision: number; direction: string }>(
+          `select c.revision, c.direction from story s
              join story_configuration c on c.story_id = s.id and c.revision = s.current_configuration_revision
             where s.id = $1`,
           [storyId],
@@ -1100,11 +1110,6 @@ export async function provision(
               collectionId: r.collection_id,
               edition: r.edition,
             })),
-            creativeSettings: {
-              overrides: config.creative_settings.overrides,
-              invention: config.creative_settings.invention,
-              inventionPreset: config.creative_settings.inventionPreset,
-            },
           },
         );
         if (result.kind !== 'saved') {
@@ -1154,6 +1159,10 @@ export async function provision(
         return revisionOf(row.profile_id, row.id);
       },
       profile: (actor) => customProfile(actor, 'Narrate with a dry wit.'),
+      skilledProfile: async (actor) =>
+        customProfile(actor, 'Narrate with craft.', [
+          await publishHarnessSkill(fixture.runtime),
+        ]),
       async referenceLibrary(actor) {
         const created = await createCollection(
           fixture.runtime,

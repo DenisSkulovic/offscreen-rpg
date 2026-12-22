@@ -110,22 +110,18 @@ test('composite keys and restrict-only foreign keys', () => {
   }
 });
 
-test('configuration carries settings and no origin', () => {
+test('STY-8 a configuration holds the direction, the profile pin and nothing else that shapes the writing', () => {
   const config = cfg(tables.storyConfiguration);
-  const columns = new Map(config.columns.map((c) => [c.name, c]));
-  for (const name of ['creative_settings', 'settings_schema_version']) {
-    assert.equal(columns.get(name)?.notNull, true, name);
-    assert.equal(columns.get(name)?.hasDefault, false, name);
-  }
-  const checks = new Set(config.checks.map((k) => k.name));
-  for (const name of columns.keys()) {
-    assert.doesNotMatch(name, /^(template|prepared)_/, name);
-  }
-  for (const name of checks) {
-    assert.doesNotMatch(name, /template|prepared|origin/, name);
-  }
-  for (const name of ['creative_settings', 'settings_schema_version']) {
-    assert.ok(checks.has(`story_configuration_${name}_check`), name);
+  assert.deepEqual(config.columns.map((c) => c.name).sort(), [
+    'created_at',
+    'direction',
+    'profile_id',
+    'profile_revision_id',
+    'revision',
+    'story_id',
+  ]);
+  for (const { name } of config.checks) {
+    assert.doesNotMatch(name, /setting|template|prepared|origin/, name);
   }
 });
 

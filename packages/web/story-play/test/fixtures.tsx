@@ -18,7 +18,6 @@ export const passage = (n: number, text: string): Passage => ({
   content: 'present',
   options: [{ label: 'Open the door' }, { label: 'Walk away', risk: 'Costly' }],
   profile: { id: uuid(9), revision: 1 },
-  settings: {},
   edition: 0,
   publishedAt: '2026-12-07T00:00:00.000Z',
 });

@@ -11,11 +11,6 @@ import type { Db } from '@offscreen/db';
 import { createStory } from '../../src/index.js';
 import { must } from '../fixtures/must.js';
 import { provision, type StoriesFixture } from '../fixtures/postgres.js';
-import {
-  SETTINGS_COLUMNS,
-  SETTINGS_VALUES,
-  creativeSettings,
-} from '../fixtures/settings.js';
 
 let fx: StoriesFixture;
 let rt: Client; // raw connection as game_runtime
@@ -169,7 +164,6 @@ test('real runtime DML attempts match the matrix (denied is SQLSTATE 42501)', as
       profile: { profileId: prof.profileId, revisionId: prof.revisionId },
       direction: 'Begin.',
       references: [refSource],
-      creativeSettings,
     },
   );
   assert.equal(s.kind, 'created', JSON.stringify(s));
@@ -259,8 +253,8 @@ test('real runtime DML attempts match the matrix (denied is SQLSTATE 42501)', as
     'story_configuration',
     'INSERT',
     await attempt(
-      `insert into story_configuration (story_id, revision, profile_id, profile_revision_id, direction, ${SETTINGS_COLUMNS})
-     values ($1, 2, $2, $3, '"Again."', ${SETTINGS_VALUES})`,
+      `insert into story_configuration (story_id, revision, profile_id, profile_revision_id, direction)
+     values ($1, 2, $2, $3, '"Again."')`,
       [storyId, prof.profileId, prof.revisionId],
     ),
   );
@@ -272,13 +266,6 @@ test('real runtime DML attempts match the matrix (denied is SQLSTATE 42501)', as
       [storyId],
     ),
   );
-  for (const column of ['creative_settings', 'settings_schema_version']) {
-    const edited = await attempt(
-      `update story_configuration set ${column} = ${column} where story_id = $1`,
-      [storyId],
-    );
-    assert.deepEqual(edited, { ok: false, code: '42501' }, column);
-  }
   note(
     'story_configuration',
     'DELETE',

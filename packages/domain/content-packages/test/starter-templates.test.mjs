@@ -14,13 +14,12 @@ const keys = ['one', 'two', 'three', 'four', 'five'];
 function catalogue(overrides = {}) {
   return {
     format: 'offscreen.starter-templates.v1',
-    templates: keys.map((key, index) => ({
+    templates: keys.map((key) => ({
       key,
       version: 1,
       title: `Title ${key}`,
       summary: `Summary ${key}`,
       file: `${key}.md`,
-      ...(index === 0 ? { suggestedProfileKey: 'novelist' } : {}),
     })),
     ...overrides,
   };
@@ -52,9 +51,21 @@ test('five synthetic templates match a hand-computed digest vector', () => {
     .digest('hex');
   assert.equal(prepared[0].digest, expected);
   assert.equal(prepared[0].text, 'Premise one\n');
-  assert.equal(prepared[0].suggestedProfileKey, 'novelist');
-  assert.equal(prepared[1].suggestedProfileKey, null);
   assert.equal(new Set(prepared.map((t) => t.digest)).size, 5);
+});
+
+test('a template is its key, version, title, summary and text; a suggested profile is refused', () => {
+  assert.deepEqual(Object.keys(validateTemplates(catalogue(), files())[0]), [
+    'key',
+    'version',
+    'digest',
+    'title',
+    'summary',
+    'text',
+  ]);
+  const suggesting = catalogue();
+  suggesting.templates[0].suggestedProfileKey = 'novelist';
+  assert.throws(() => templateCatalogueSchema.parse(suggesting));
 });
 
 test('templates refuse oversize, malformed, duplicate and missing input', () => {

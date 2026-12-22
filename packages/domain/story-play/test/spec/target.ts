@@ -81,8 +81,6 @@ export interface Passage {
   readonly options: readonly Option[];
   readonly chosen?: number;
   readonly profile: { readonly id: string; readonly revision: number };
-  /** The effective settings the passage was written under (SP-84). */
-  readonly settings: Readonly<Record<string, unknown>>;
   readonly edition: number;
   readonly publishedAt: string;
   /** SP-213: absent when the story's mode has no generator. */
@@ -315,11 +313,12 @@ export const STORYTELLER_TOOLS = [
   'edit_file',
   'move_file',
   'delete',
-  'skill',
-  'skill_read',
   'submit',
 ] as const;
-export type StorytellerTool = (typeof STORYTELLER_TOOLS)[number];
+/** Offered only when the captured profile revision has skills (SP-54). */
+export const SKILL_TOOLS = ['skill', 'skill_read'] as const;
+export type StorytellerTool =
+  (typeof STORYTELLER_TOOLS)[number] | (typeof SKILL_TOOLS)[number];
 
 /** Development inspection (SP-140 to SP-143); exists only in the development deployment. */
 export interface DiffLine {
@@ -332,7 +331,6 @@ export interface InspectionStep {
   readonly configuration: {
     readonly revision: number;
     readonly profile: { readonly id: string; readonly revision: number } | null;
-    readonly settings: Readonly<Record<string, unknown>>;
   };
   readonly passage: number | null;
   readonly attempts: readonly {

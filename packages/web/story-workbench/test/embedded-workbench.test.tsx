@@ -39,7 +39,6 @@ const steps = (marker: string, mode = 'live') => [
     configuration: {
       revision: 2,
       profile: { id: id(60), revision: 3 },
-      settings: { tone: 'plain' },
     },
     passage: 1,
     attempts: [
@@ -457,7 +456,8 @@ describe('EmbeddedWorkbench', () => {
       screen.getByText('Configured, not proof of model input or tool use'),
     ).toBeVisible();
     expect(screen.getByText(/Configuration revision 2/)).toBeVisible();
-    expect(screen.getByText(/"tone":"plain"/)).toBeVisible();
+    // SP-146: no setting beside the profile is captured, so none is shown.
+    expect(screen.queryByText(/[{}]/)).toBeNull();
   });
 
   it('SWB-13 labels a scripted run as synthetic', async () => {

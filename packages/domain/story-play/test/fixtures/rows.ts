@@ -84,28 +84,12 @@ export async function newSource(
   return { collectionId: r.collectionId, edition: 0 };
 }
 
-const everywhere = {
-  characters: 'broad',
-  places: 'broad',
-  groups: 'broad',
-  worldElements: 'broad',
-  history: 'broad',
-} as const;
-/** The custom-world default (OD-W6-8a), stated explicitly. */
-const creativeSettings = {
-  overrides: {},
-  invention: everywhere,
-  inventionPreset: 'open-world',
-  inventionCeiling: everywhere,
-} as const;
-
 /** The Stories creation input without its operation id. */
 export const storyInput = (pin: Pin, title = 'A story') => ({
   title,
   profile: pin,
   direction: 'Begin at dawn.',
   references: [],
-  creativeSettings,
 });
 
 /** A story created through Stories, owned by `owner`. */

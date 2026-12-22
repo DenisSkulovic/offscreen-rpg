@@ -27,7 +27,6 @@ const profile = (n: number, name: string) => ({
   name,
   description: `How ${name} writes`,
   presentation: {},
-  creativeDefaults: null,
 });
 const profiles = (fallback: number | null) =>
   http.get('*/api/storyteller/profiles', () =>

@@ -34,7 +34,6 @@ import {
   type PreparedBuiltinProfile,
   type ProfileContent,
   type ProfilePin,
-  type WriterFacingSettingsV1,
 } from '../../src/index.js';
 import {
   storytellerProfile,
@@ -46,7 +45,11 @@ import { persistPreparedSkill } from '../../src/skills/persist.js';
 import { prepareSkill } from '../../src/skills/prepare.js';
 import { canonicalDigest } from '../../src/canonical.js';
 import { must } from '../fixtures/must.js';
-import { loadBuiltinContent, release } from '../fixtures/builtin-content.js';
+import {
+  loadBuiltinContent,
+  release,
+  withFixtureSkills,
+} from '../fixtures/builtin-content.js';
 import {
   loseCommitAcknowledgement,
   recordStatements,
@@ -1410,6 +1413,9 @@ async function builtin(key: string): Promise<PreparedBuiltinProfile> {
   return found;
 }
 
+const builtinWithSkills = async (key: string) =>
+  withFixtureSkills(await builtin(key), ['scene-beats', 'voice-tags']);
+
 async function publish(prepared: PreparedBuiltinProfile) {
   const result = await publishBuiltinProfile(db, operator, prepared);
   assert.ok(
@@ -1445,7 +1451,7 @@ async function selectable(actorId: string, limit?: number) {
   return page;
 }
 
-test('G02 first publication: 4 roots, revisions and releases, 5 skill versions, no member; a second run replays', async () => {
+test('G02 first publication: 4 roots, revisions and releases, no skill, no member; a second run replays', async () => {
   await emptyStoryteller();
   const content = await loadBuiltinContent();
   assert.equal(content.length, 4);
@@ -1460,7 +1466,8 @@ test('G02 first publication: 4 roots, revisions and releases, 5 skill versions, 
   const counts = await rowCounts();
   assert.equal(counts.roots, 4);
   assert.equal(counts.revisions, 4);
-  assert.equal(counts.skills, 5);
+  assert.equal(counts.skills, 0);
+  assert.equal(counts.links, 0);
   assert.equal(counts.releases, 4);
   assert.equal(counts.members, 0);
 
@@ -1500,7 +1507,7 @@ test('G02 concurrent publishers: one root, revision and release; a changed body 
   assert.deepEqual(await rowCounts(), counts);
 });
 
-test('G02 sequences: no-op release keeps the revision, a defaults change appends one, old replays, skipped is stale, archive is untouched', async () => {
+test('G02 sequences: no-op release keeps the revision, a description change appends one, old replays, skipped is stale, archive is untouched', async () => {
   await emptyStoryteller();
   const novelist = await builtin('novelist');
   const one = await publish(novelist);
@@ -1517,17 +1524,11 @@ test('G02 sequences: no-op release keeps the revision, a defaults change appends
   assert.equal((await rowCounts()).revisions, 1);
   assert.equal(await isArchived(one.profileId), true);
 
-  const creativeDefaults: WriterFacingSettingsV1 = {
-    dramaticRhythm: { policy: 'quiet' },
-  };
-  const three = await publish(release(novelist, 3, { creativeDefaults }));
+  const description = 'Another description.';
+  const three = await publish(release(novelist, 3, { description }));
   assert.equal(three.status, 'published');
   assert.notEqual(three.revisionId, one.revisionId);
   assert.notEqual(three.manifestDigest, two.manifestDigest);
-  assert.notEqual(
-    three.manifestDigest,
-    builtinReleaseDigest(release(novelist, 3).manifest),
-  );
   const afterThree = await rowCounts();
   assert.equal(afterThree.releases, 3);
   assert.equal(afterThree.revisions, 2);
@@ -1558,7 +1559,7 @@ test('G02 sequences: no-op release keeps the revision, a defaults change appends
 
 test('G02 integrity: the novelist key held by another root id refuses and writes nothing', async () => {
   await emptyStoryteller();
-  const novelist = await builtin('novelist');
+  const novelist = await builtinWithSkills('novelist');
   const rogue = crypto.randomUUID();
   assert.notEqual(rogue, builtinRootId('novelist'));
   await asAdmin((admin) =>
@@ -1629,7 +1630,7 @@ test('G02 content: a refused invalid body or unknown skill writes no root and no
 
 test('G02 integrity: an altered blob under a reused skill refuses before any profile write and is not rewritten', async () => {
   await emptyStoryteller();
-  const novelist = await builtin('novelist');
+  const novelist = await builtinWithSkills('novelist');
   const skill = must(novelist.skills[0], 'novelist skill');
   assert.equal((await persistPreparedSkill(db, skill)).status, 'published');
   const blobHash = must(Object.values(skill.tree.entries)[0]).blobHash;
@@ -1697,6 +1698,15 @@ test('G02 unknown acknowledgement: a connection killed after COMMIT resolves by 
   assert.equal(counts.releases, 1);
 });
 
+test('G02 a custom profile and a built-in release may carry skills that are published once', async () => {
+  await emptyStoryteller();
+  const published = await publish(await builtinWithSkills('novelist'));
+  assert.equal(published.status, 'published');
+  const counts = await rowCounts();
+  assert.equal(counts.skills, 2);
+  assert.equal(counts.links, 2);
+});
+
 /* ---------- STO-PUB-01: prepared integrity, truthful outcomes, archive and restore ---------- */
 
 const zeroCounts = {
@@ -1717,7 +1727,7 @@ async function preparedFrom(files: Record<string, string>, name: string) {
 
 test('publication integrity: a body or skill set that does not match the manifest is refused before any write', async () => {
   await emptyStoryteller();
-  const novelist = await builtin('novelist');
+  const novelist = await builtinWithSkills('novelist');
   const [firstSkill, ...others] = novelist.skills;
   const first = must(firstSkill, 'first skill');
   const extra = await preparedFrom(
@@ -1749,15 +1759,6 @@ test('publication integrity: a body or skill set that does not match the manifes
       'other tree, same name',
       { ...novelist, skills: [altered, ...others] },
       'skill-mismatch',
-    ],
-    [
-      'empty skill set',
-      {
-        ...novelist,
-        manifest: { ...novelist.manifest, skills: [] },
-        skills: [],
-      },
-      'invalid-manifest',
     ],
     [
       'duplicate manifest skill name',
@@ -1885,7 +1886,7 @@ test('skill integrity: a corrupted stored blob reused by a different new tree re
 
 test('publication outcome: a failure inside the profile transaction is definitive nonpublication with its SQLSTATE', async () => {
   await emptyStoryteller();
-  const novelist = await builtin('novelist');
+  const novelist = await builtinWithSkills('novelist');
   const publisher = fx.connectRuntime();
   const holder = new Client({ connectionString: adminDbUrl });
   await holder.connect();
@@ -2093,31 +2094,9 @@ test('G02 resolver: exact pair only, regardless of archive state', async () => {
   await check();
 });
 
-test('G02 creative defaults: a NUL in tone guidance is refused at parse on a custom save', async () => {
+test('G02 copy-first of a built-in carries its body and skills', async () => {
   await emptyStoryteller();
-  const profile = await newProfile('u-g02-nul');
-  const counts = await rowCounts();
-  await assert.rejects(
-    saveProfile(db, {
-      actorId: 'u-g02-nul',
-      profileId: profile.profileId,
-      requestKey: key(),
-      expectedRevisionId: profile.revisionId,
-      content: {
-        ...content(),
-        creativeDefaults: { tone: { tags: [], guidance: 'dry\u0000wit' } },
-      },
-    }),
-    { name: 'ZodError' },
-  );
-  assert.deepEqual(await rowCounts(), counts);
-});
-
-test('G02 creative defaults: copy-first of a built-in carries identical canonical defaults', async () => {
-  await emptyStoryteller();
-  const novelist = await builtin('novelist');
-  assert.ok(novelist.manifest.creativeDefaults);
-  const source = await publish(novelist);
+  const source = await publish(await builtinWithSkills('novelist'));
   const copy = applied(
     await cloneProfile(db, {
       actorId: 'u-g02-copy',
@@ -2131,54 +2110,10 @@ test('G02 creative defaults: copy-first of a built-in carries identical canonica
     profileId: copy.profileId,
     revisionId: revisionOf(copy),
   });
-  assert.deepEqual(
-    original.creativeDefaults,
-    novelist.manifest.creativeDefaults,
-  );
-  assert.deepEqual(copied.creativeDefaults, original.creativeDefaults);
-});
-
-test('G02 creative defaults: restoring an older revision restores its defaults', async () => {
-  await emptyStoryteller();
-  const actorId = 'u-g02-restore';
-  const older: WriterFacingSettingsV1 = {
-    tone: { tags: ['wry'], guidance: 'Keep it dry.' },
-  };
-  const created = applied(
-    await createProfile(db, {
-      actorId,
-      requestKey: key(),
-      content: { ...content(), creativeDefaults: older },
-    }),
-  );
-  const { profileId } = created;
-  const first = revisionOf(created);
-  const second = revisionOf(
-    await saveProfile(db, {
-      actorId,
-      profileId,
-      requestKey: key(),
-      expectedRevisionId: first,
-      content: {
-        ...content(),
-        creativeDefaults: { dramaticRhythm: { policy: 'eventful' } },
-      },
-    }),
-  );
-  const restored = revisionOf(
-    await restoreProfile(db, {
-      actorId,
-      profileId,
-      requestKey: key(),
-      expectedRevisionId: second,
-      sourceRevisionId: first,
-    }),
-  );
-  const captured = await readProfileRevision(db, {
-    profileId,
-    revisionId: restored,
-  });
-  assert.deepEqual(captured.creativeDefaults, older);
+  assert.equal(original.skillVersionIds.length, 2);
+  assert.deepEqual(copied.skillVersionIds, original.skillVersionIds);
+  assert.equal(copied.body, original.body);
+  assert.equal('creativeDefaults' in copied, false);
 });
 
 test('G02 privileges: the runtime role cannot update or delete a built-in release', async () => {

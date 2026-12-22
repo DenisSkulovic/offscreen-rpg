@@ -5,10 +5,9 @@ import {
   builtinReleaseDigest,
   builtinRootId,
 } from '../../src/builtins/digest.js';
-import { canonicalJson } from '../../src/canonical.js';
+import { canonicalDigest, canonicalJson } from '../../src/canonical.js';
 import {
   PROFILE_ROOT_NAMESPACE,
-  normalizeContent,
   profileContentSchema,
   requestDigest,
   uuidV5,
@@ -23,7 +22,6 @@ const baseManifest = {
   profileByteLength: 24,
   profileBodySha256:
     '0000000000000000000000000000000000000000000000000000000000000001',
-  creativeDefaults: null,
   skills: [
     {
       name: 'scene-beats',
@@ -70,16 +68,22 @@ test('release digest is stable under skill order', () => {
   assert.equal(builtinReleaseDigest(forward), builtinReleaseDigest(reversed));
 });
 
-test('release digest changes when only creativeDefaults changes', () => {
-  const without = parseManifest({ creativeDefaults: null });
-  const withTone = parseManifest({
-    creativeDefaults: {
-      tone: { tags: ['dry'] },
-    },
-  });
-  assert.notEqual(
-    builtinReleaseDigest(without),
-    builtinReleaseDigest(withTone),
+test('the release digest keeps the version 1 layout, the creative-defaults place always null', () => {
+  const manifest = parseManifest({ skills: [] });
+  assert.equal(
+    builtinReleaseDigest(manifest),
+    canonicalDigest([
+      'offscreen-builtin-profile-v1',
+      manifest.key,
+      manifest.sourceSequence,
+      manifest.name,
+      manifest.description,
+      null,
+      manifest.profileByteLength,
+      manifest.profileBodySha256,
+      null,
+      [],
+    ]),
   );
 });
 
@@ -98,7 +102,6 @@ test('builtinRootId differs from a custom root id with the same key text', () =>
           body: 'Body',
           presentation: {},
           skillVersionIds: [],
-          creativeDefaults: null,
         },
       }),
     ]),
@@ -106,7 +109,14 @@ test('builtinRootId differs from a custom root id with the same key text', () =>
   assert.notEqual(builtinRootId(key), customId);
 });
 
-test('manifest and custom content share name, description and creative-default rules', () => {
+test('a release may carry no skill and no creative defaults', () => {
+  const manifest = (patch: object) =>
+    builtinManifestSchema.safeParse({ ...baseManifest, ...patch });
+  assert.ok(manifest({ skills: [] }).success);
+  assert.ok(!manifest({ creativeDefaults: null }).success);
+});
+
+test('manifest and custom content share name and description rules', () => {
   const custom = (patch: object) =>
     profileContentSchema.safeParse({
       name: 'Novelist',
@@ -121,24 +131,8 @@ test('manifest and custom content share name, description and creative-default r
     { name: '  ' },
     { name: 'n'.repeat(121) },
     { description: 'd'.repeat(513) },
-    { creativeDefaults: { tone: { tags: ['wry', 'wry'] } } },
-    { creativeDefaults: { pace: 'fast' } },
   ]) {
     assert.equal(manifest(patch).success, false, JSON.stringify(patch));
     assert.equal(custom(patch).success, false, JSON.stringify(patch));
-  }
-  for (const creativeDefaults of [
-    undefined,
-    null,
-    {},
-    { dramaticRhythm: { policy: 'quiet' } },
-  ]) {
-    const fromManifest = manifest({ creativeDefaults });
-    const fromCustom = custom({ creativeDefaults });
-    assert.ok(fromManifest.success && fromCustom.success);
-    assert.equal(
-      canonicalJson(fromManifest.data.creativeDefaults),
-      canonicalJson(normalizeContent(fromCustom.data).creativeDefaults ?? null),
-    );
   }
 });

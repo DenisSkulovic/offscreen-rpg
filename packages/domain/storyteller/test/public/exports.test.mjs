@@ -40,7 +40,6 @@ test('STL-1 the root exposes exactly the profile, release and skill operations',
     'setProfileVisibility',
     'skillSourceFor',
     'sqlstateOf',
-    'writerFacingSettingsSchema',
   ]);
 });
 
@@ -57,10 +56,6 @@ test('STL-2 ./db exposes exactly the eight tables', () => {
   ]);
 });
 
-test('STL-3 ./schemas exposes exactly the three browser-safe definitions', () => {
-  assert.deepEqual(Object.keys(schemas).sort(), [
-    'canonicalCreativeDefaults',
-    'profilePinSchema',
-    'writerFacingSettingsSchema',
-  ]);
+test('STL-3 ./schemas exposes exactly the profile pin', () => {
+  assert.deepEqual(Object.keys(schemas).sort(), ['profilePinSchema']);
 });

@@ -58,7 +58,7 @@ describe('development inspection', () => {
     await h.cleanup();
   });
 
-  it('SP-140 shows an opted-in story’s steps with attempts, calls, tool calls and workspace revisions, audited as granted', async () => {
+  it('SP-140 SP-146 shows an opted-in story’s steps with attempts, calls, tool calls and workspace revisions, audited as granted', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await inspectedOpening(h, owner);
     const steps = [
@@ -96,6 +96,11 @@ describe('development inspection', () => {
     assert.equal(listed.length, 1);
     const [step] = listed;
     assert.ok(step !== undefined);
+    // SP-146: the captured configuration holds no setting beside the profile.
+    assert.deepEqual(Object.keys(step.configuration).sort(), [
+      'profile',
+      'revision',
+    ]);
     assert.deepEqual(
       step.attempts.map((a) => a.attemptId),
       [attemptId],
