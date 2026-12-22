@@ -371,25 +371,27 @@ describe('archive screen', () => {
     expect(alert).toHaveTextContent('Your session needs refreshing');
   });
 
-  it.each([
-    { status: 503, code: 'unavailable', reads: 2 },
-    { status: 429, code: 'rate_limited', reads: 1 },
-  ])(
-    'LW-23 a read answered $status is sent $reads time(s) before the failure shows',
-    async ({ status, code, reads }) => {
-      visit('?passage=2');
-      let sent = 0;
-      server.use(
-        http.get('*/passages/:number/library', () => {
-          sent += 1;
-          return refusal(status, code);
-        }),
-      );
-      show();
-      await screen.findByRole('alert');
-      expect(sent).toBe(reads);
-    },
-  );
+  describe('LW-23 an unavailable read is sent again once before the failure shows', () => {
+    it.each([
+      { status: 503, code: 'unavailable', reads: 2 },
+      { status: 429, code: 'rate_limited', reads: 1 },
+    ])(
+      'a read answered $status is sent $reads time(s)',
+      async ({ status, code, reads }) => {
+        visit('?passage=2');
+        let sent = 0;
+        server.use(
+          http.get('*/passages/:number/library', () => {
+            sent += 1;
+            return refusal(status, code);
+          }),
+        );
+        show();
+        await screen.findByRole('alert');
+        expect(sent).toBe(reads);
+      },
+    );
+  });
 
   it('LW-20 sends the owner scope with every read', async () => {
     visit('?passage=2');

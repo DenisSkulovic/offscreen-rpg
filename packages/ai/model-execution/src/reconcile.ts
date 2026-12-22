@@ -24,25 +24,6 @@ const CLAIM_MARGIN_MS = 30_000;
 /** A supplier whose records can be read: the transport its calls were sent through. */
 export type CostSupplier = Pick<Transport, 'supplier' | 'readGeneration'>;
 
-export type Reconciliation =
-  | { readonly kind: 'correct'; readonly costUsd: string }
-  /** Read again later. */
-  | { readonly kind: 'postpone' }
-  /** Never read again: the record is another call's. */
-  | { readonly kind: 'end' };
-
-/** MEX-55: what the supplier's record does to the estimate it was read for. */
-export function decideReconciliation(record: ChargeRecord): Reconciliation {
-  switch (record.kind) {
-    case 'cost':
-      return { kind: 'correct', costUsd: record.costUsd };
-    case 'other_identity':
-      return { kind: 'end' };
-    case 'unavailable':
-      return { kind: 'postpone' };
-  }
-}
-
 /** What became of one claimed attempt. */
 type Outcome = 'corrected' | 'unchanged' | 'postponed' | 'ended' | 'failed';
 
@@ -115,17 +96,16 @@ async function postpone(
   return answer.status;
 }
 
-/** Records what the supplier's record says, in a transaction of its own. */
+/** MEX-55: a cost corrects, another call's record ends the reads, and anything else postpones them. */
 async function apply(
   pass: Pass,
   due: DueReconciliation,
   record: ChargeRecord,
 ): Promise<Outcome> {
-  const decided = decideReconciliation(record);
   try {
-    return await (decided.kind === 'correct'
-      ? correct(pass, due, decided.costUsd)
-      : postpone(pass, due, decided.kind === 'end'));
+    return await (record.kind === 'cost'
+      ? correct(pass, due, record.costUsd)
+      : postpone(pass, due, record.kind === 'other_identity'));
   } catch {
     warn(due, 'the answer was not recorded');
     return 'failed';

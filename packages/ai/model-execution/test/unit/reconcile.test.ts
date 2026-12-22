@@ -11,7 +11,6 @@ import {
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { fakeUsage, type SeededAttempt } from '@offscreen/usage/testing';
 import {
-  decideReconciliation,
   RECONCILIATION_BUDGET_MS,
   reconcileCosts,
   type CostSupplier,
@@ -120,23 +119,6 @@ const counts = (over: Record<string, number>) => ({
       ...over,
     }).map(([name, n]) => [`offscreen.reconciliation.${name}`, n]),
   ),
-});
-
-it('MEX-55 a cost corrects, another identity ends the reads, and anything else postpones them', () => {
-  assert.deepEqual(decideReconciliation({ kind: 'cost', costUsd: '0.1' }), {
-    kind: 'correct',
-    costUsd: '0.1',
-  });
-  for (const reason of ['model', 'host'] as const) {
-    assert.deepEqual(decideReconciliation({ kind: 'other_identity', reason }), {
-      kind: 'end',
-    });
-  }
-  for (const reason of ['http-404', 'byok', 'read-failed']) {
-    assert.deepEqual(decideReconciliation({ kind: 'unavailable', reason }), {
-      kind: 'postpone',
-    });
-  }
 });
 
 it('MEX-55 MEX-57 a pass commits its claim, reads each due record once, longest due first, and records each answer apart', async (t) => {
