@@ -20,13 +20,15 @@ test('an edited storyteller prompt is sent with the start of the story @narrow',
   await choose.press('Enter');
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'The Novelist' }).press('Enter');
-  const instructions = dialog.getByRole('textbox', { name: 'Instructions' });
+  const instructions = dialog.getByRole('textbox', {
+    name: 'Storyteller prompt',
+  });
   const own = await instructions.inputValue();
   await instructions.press('Control+End');
   await instructions.pressSequentially(`\n${ADDED}`);
   await dialog.getByRole('button', { name: 'Select' }).press('Enter');
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByText(/instructions edited/)).toBeVisible();
+  await expect(page.getByText(/prompt edited/)).toBeVisible();
 
   const started = page.waitForRequest(
     (request) =>

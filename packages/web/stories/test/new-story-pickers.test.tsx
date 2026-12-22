@@ -267,7 +267,7 @@ type Shown = Awaited<ReturnType<typeof open>>['dialog'];
 
 describe('The storyteller prompt', () => {
   const box = (dialog: Shown) =>
-    dialog.findByRole('textbox', { name: 'Instructions' });
+    dialog.findByRole('textbox', { name: 'Storyteller prompt' });
   const select = (dialog: Shown) =>
     dialog.getByRole('button', { name: 'Select' });
   const view = (
@@ -312,7 +312,7 @@ describe('The storyteller prompt', () => {
     await user.click(select(dialog));
     await closed();
     expect(
-      screen.getByText('Storyteller: Novelist, instructions edited'),
+      screen.getByText('Storyteller: Novelist, prompt edited'),
     ).toBeVisible();
     const again = await reopen(user);
     expect(await box(again)).toHaveValue(
@@ -343,7 +343,7 @@ describe('The storyteller prompt', () => {
   it('STW-46 states the size against the bound, refuses a blank or too long text, and restores the own text', async () => {
     const { user, dialog } = await open('Choose a storyteller');
     const field = await box(dialog);
-    expect(field).toHaveAccessibleDescription(/^21 of 8192 bytes$/);
+    expect(field).toHaveAccessibleDescription(/^21 \/ 8192$/);
     expect(dialog.queryByRole('button', { name: /restore/i })).toBeNull();
     await user.clear(field);
     expect(select(dialog)).toBeDisabled();
@@ -351,7 +351,7 @@ describe('The storyteller prompt', () => {
     await user.click(field);
     await user.paste('\u20ac'.repeat(2731));
     expect(select(dialog)).toBeDisabled();
-    expect(field).toHaveAccessibleDescription(/8193 of 8192 bytes - too long/);
+    expect(field).toHaveAccessibleDescription(/8193 \/ 8192 - too long/);
     await user.click(dialog.getByRole('button', { name: /restore/i }));
     expect(field).toHaveValue('Observer instructions');
     expect(select(dialog)).toBeEnabled();
@@ -380,7 +380,7 @@ describe('The storyteller prompt', () => {
     expect(again.queryByText(/replaces/)).toBeNull();
     await view(user, again, 'Novelist');
     expect(select(again)).toHaveAccessibleDescription(
-      /replaces your edited instructions for Observer/,
+      /replaces your edited prompt for Observer/,
     );
   });
 
