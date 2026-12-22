@@ -22,6 +22,12 @@ export type ClosingAttempt = Pick<
   readonly tally?: Readonly<CallTally> | undefined;
 };
 
+/** A finance transaction's two handles. */
+export interface Finance {
+  readonly tx: Parameters<typeof closeOperation>[0];
+  readonly fin: Parameters<typeof closeOperation>[1];
+}
+
 /**
  * A known failure (SP-46, SP-172), inside a finance transaction: the attempt is `failed` with its
  * reason and the operation is closed as failed under this execution. An attempt with a
@@ -29,8 +35,7 @@ export type ClosingAttempt = Pick<
  * closed. Answers the reason on record.
  */
 export async function failAttemptIn(
-  tx: Parameters<typeof closeOperation>[0],
-  fin: Parameters<typeof closeOperation>[1],
+  { tx, fin }: Finance,
   config: Pick<StoryPlayConfig, 'clock'>,
   context: ClosingAttempt,
   reason: FailureReason,
@@ -75,7 +80,7 @@ export async function failAttempt(
   reason: FailureReason,
 ): Promise<{ readonly reason: FailureReason } | 'other'> {
   const result = await financeTransaction(config.db, (tx, fin) =>
-    failAttemptIn(tx, fin, config, context, reason),
+    failAttemptIn({ tx, fin }, config, context, reason),
   );
   if (result.status !== 'committed') {
     throw new Error(`the failure was not recorded: ${result.status}`);

@@ -1,5 +1,4 @@
 import { eq, sql } from 'drizzle-orm';
-import type { Tx } from '@offscreen/db';
 import {
   disposeImageJobs,
   settleOpenCallsIn,
@@ -8,7 +7,7 @@ import { lockStoryRoot } from '@offscreen/stories';
 import { eraseScope } from '@offscreen/text-versioning/store';
 import { financeTransaction } from '@offscreen/usage/composition';
 import { z } from 'zod';
-import { failAttemptIn } from '../attempt/close.js';
+import { failAttemptIn, type Finance } from '../attempt/close.js';
 import { reportAttemptEnd } from '../attempt/reports.js';
 import type { StoryPlayConfig } from '../commands/shared.js';
 import { storyIllustration } from '../db/tables/illustrations.js';
@@ -24,15 +23,12 @@ const endedAttempt = z.object({
   execution_ref: z.string().nullable(),
 });
 
-type Fin = Parameters<typeof settleOpenCallsIn>[1];
-
 /**
  * SP-131: settles what an ended attempt left open and closes its operation, in the erasure's
  * transaction. Answers what to report once that has committed.
  */
 async function closeEnded(
-  tx: Tx,
-  fin: Fin,
+  finance: Finance,
   config: StoryPlayConfig,
   storyId: string,
   row: z.infer<typeof endedAttempt>,
@@ -45,7 +41,7 @@ async function closeEnded(
   const calls =
     attempt.executionRef === null
       ? undefined
-      : await settleOpenCallsIn(tx, fin, {
+      : await settleOpenCallsIn(finance.tx, finance.fin, {
           operationId: attempt.operationId,
           execution: attempt.executionRef,
           scope: {
@@ -55,7 +51,7 @@ async function closeEnded(
             },
           },
         });
-  const failed = await failAttemptIn(tx, fin, config, attempt, 'cancelled');
+  const failed = await failAttemptIn(finance, config, attempt, 'cancelled');
   return async () => {
     calls?.report();
     if (failed !== 'other') {
@@ -106,7 +102,7 @@ export async function eraseStory(
     const reports = [];
     for (const row of rows) {
       reports.push(
-        await closeEnded(tx, fin, config, storyId, endedAttempt.parse(row)),
+        await closeEnded({ tx, fin }, config, storyId, endedAttempt.parse(row)),
       );
     }
     return reports;
