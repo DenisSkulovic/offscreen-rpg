@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { scriptedDatabase, type Statement } from '@offscreen/db/testing';
+import { scriptedDatabase } from '@offscreen/db/testing';
 import { listCollections, type Actor } from '../../src/index.js';
 
 const alice: Actor = { userId: 'alice' };
@@ -11,16 +11,11 @@ const ID3 = '55555555-5555-4555-8555-555555555555';
 /** The catalogue's name filter bound, in UTF-16 units. */
 const MAX_FILTER_UNITS = 200;
 
-/** A scripted database whose every query answers `rows`; the statements are recorded. */
-function listFakeDb(rows: Record<string, unknown>[]) {
-  const { db, statements } = scriptedDatabase(() => rows);
-  return { db, statements };
-}
-
-const wrote = (statements: readonly Statement[]) =>
-  statements.some((statement) =>
-    /^\s*(insert|update|delete)\b/i.test(statement.text),
-  );
+/** The one listing query, which must carry these parameters and answers `rows`. */
+const listing = (rows: Record<string, unknown>[], ...values: unknown[]) =>
+  scriptedDatabase([
+    { statement: 'from "collection_grant"', values, times: 1, answer: rows },
+  ]).db;
 
 const rows: Record<string, unknown>[] = [
   { collectionId: ID, edition: 2, title: 'Alpha' },
@@ -29,21 +24,26 @@ const rows: Record<string, unknown>[] = [
 ];
 
 test('DC-48 a page holds the limit and a continuation, and listing only reads', async () => {
-  const fake = listFakeDb(rows);
-  const first = await listCollections(fake.db, alice, {
-    scope: 'mine',
-    limit: 2,
-  });
+  const first = await listCollections(
+    listing(rows, 'alice', 'owner', 3),
+    alice,
+    {
+      scope: 'mine',
+      limit: 2,
+    },
+  );
   assert.ok(first.kind === 'ok');
   assert.deepEqual(first.items, rows.slice(0, 2));
   assert.equal(typeof first.nextCursor, 'string');
-  assert.ok(fake.statements.length > 0);
-  assert.equal(wrote(fake.statements), false);
 
-  const last = await listCollections(listFakeDb(rows).db, alice, {
-    scope: 'mine',
-    limit: 3,
-  });
+  const last = await listCollections(
+    listing(rows, 'alice', 'owner', 4),
+    alice,
+    {
+      scope: 'mine',
+      limit: 3,
+    },
+  );
   assert.ok(last.kind === 'ok');
   assert.equal(last.nextCursor, undefined);
 });
@@ -54,34 +54,46 @@ test('DC-87 a catalogue page holds at most 100 items', async () => {
     edition: 0,
     title: `t${String(i).padStart(3, '0')}`,
   }));
-  const page = await listCollections(listFakeDb(many).db, alice, {
-    scope: 'shared',
-    limit: 1000,
-  });
+  const page = await listCollections(
+    listing(many, 'alice', 'editor', 'reader', 101),
+    alice,
+    {
+      scope: 'shared',
+      limit: 1000,
+    },
+  );
   assert.ok(page.kind === 'ok');
   assert.equal(page.items.length, 100);
 });
 
 test('DC-48 a continuation is bound to the actor, scope and filter', async () => {
-  const first = await listCollections(listFakeDb(rows).db, alice, {
-    scope: 'mine',
-    q: 'a',
-    limit: 1,
-  });
+  const first = await listCollections(
+    listing(rows, 'alice', 'owner', '%a%'),
+    alice,
+    {
+      scope: 'mine',
+      q: 'a',
+      limit: 1,
+    },
+  );
   assert.ok(first.kind === 'ok' && first.nextCursor !== undefined);
   const cursor = first.nextCursor;
-  const resumed = await listCollections(listFakeDb(rows).db, alice, {
-    scope: 'mine',
-    q: 'a',
-    cursor,
-  });
+  const resumed = await listCollections(
+    listing(rows, 'alice', 'owner', '%a%'),
+    alice,
+    {
+      scope: 'mine',
+      q: 'a',
+      cursor,
+    },
+  );
   assert.equal(resumed.kind, 'ok');
   for (const [label, actor, options] of [
     ['other actor', bob, { scope: 'mine', q: 'a', cursor }],
     ['other scope', alice, { scope: 'shared', q: 'a', cursor }],
     ['other filter', alice, { scope: 'mine', q: 'b', cursor }],
   ] as const) {
-    const fake = listFakeDb(rows);
+    const fake = scriptedDatabase();
     assert.deepEqual(
       await listCollections(fake.db, actor, options),
       { kind: 'invalid-cursor' },
@@ -94,11 +106,15 @@ test('DC-48 a continuation is bound to the actor, scope and filter', async () =>
 test('DC-48 a malformed continuation is invalid-cursor before any database access', async () => {
   const encode = (value: unknown) =>
     Buffer.from(JSON.stringify(value), 'utf8').toString('base64url');
-  const first = await listCollections(listFakeDb(rows).db, alice, {
-    scope: 'mine',
-    q: 'a',
-    limit: 1,
-  });
+  const first = await listCollections(
+    listing(rows, 'alice', 'owner', '%a%'),
+    alice,
+    {
+      scope: 'mine',
+      q: 'a',
+      limit: 1,
+    },
+  );
   assert.ok(first.kind === 'ok' && first.nextCursor !== undefined);
   const bound: unknown = JSON.parse(
     Buffer.from(first.nextCursor, 'base64url').toString('utf8'),
@@ -109,7 +125,7 @@ test('DC-48 a malformed continuation is invalid-cursor before any database acces
     encode({ ...Object(bound), c: 'not-a-uuid' }),
   ]) {
     assert.deepEqual(
-      await listCollections(listFakeDb(rows).db, alice, {
+      await listCollections(scriptedDatabase().db, alice, {
         scope: 'mine',
         q: 'a',
         cursor,
@@ -128,7 +144,7 @@ test('DC-48 a malformed continuation is invalid-cursor before any database acces
     encode({ h: 'x', t: 'a', c: 'a' }),
     'a'.repeat(5000),
   ]) {
-    const fake = listFakeDb([]);
+    const fake = scriptedDatabase();
     assert.deepEqual(
       await listCollections(fake.db, alice, { scope: 'mine', cursor }),
       { kind: 'invalid-cursor' },
@@ -148,7 +164,7 @@ test('DC-48 an overlong filter, NUL or a lone surrogate is invalid-query before 
     '\udc00\ud800',
     'a\ud801b',
   ]) {
-    const fake = listFakeDb([]);
+    const fake = scriptedDatabase();
     const result = await listCollections(fake.db, alice, { scope: 'mine', q });
     assert.equal(result.kind, 'invalid-query', JSON.stringify(q));
     assert.deepEqual(fake.statements, []);
@@ -164,10 +180,11 @@ test('DC-48 an empty filter, supplementary characters and a filter at the bound 
     'a\u{1f600}',
     'a'.repeat(MAX_FILTER_UNITS - 2) + '\u{10000}',
   ]) {
-    const fake = listFakeDb([]);
-    const result = await listCollections(fake.db, alice, { scope: 'mine', q });
+    const result = await listCollections(listing([], 'alice', 'owner'), alice, {
+      scope: 'mine',
+      q,
+    });
     assert.equal(result.kind, 'ok', JSON.stringify(q));
-    assert.ok(fake.statements.some((s) => /^\s*select\b/i.test(s.text)));
   }
 });
 
@@ -175,8 +192,9 @@ test(
   'DC-49 the catalogue lists active public collections for discovery',
   { todo: 'DC-49 not built: the public scope is refused' },
   async () => {
-    const fake = listFakeDb(rows);
-    const result = await listCollections(fake.db, alice, { scope: 'public' });
+    const result = await listCollections(listing(rows), alice, {
+      scope: 'public',
+    });
     assert.ok(result.kind === 'ok');
     assert.deepEqual(result.items, rows);
   },

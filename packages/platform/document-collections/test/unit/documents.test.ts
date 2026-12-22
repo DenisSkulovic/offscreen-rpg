@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { reachedTransactionDatabase } from '../fixtures/reached-transaction.js';
+import { scriptedDatabase } from '@offscreen/db/testing';
+import { lockedRoot } from '../fixtures/statements.js';
 import {
   CHUNK_MAX_CP,
   chunkBounds,
@@ -27,26 +28,19 @@ const batch = (changes: unknown[]) => ({
   changes,
 });
 
-/**
- * Runs applyBatch against a database double that records whether a transaction was
- * requested: a refused batch must be refused before one opens.
- */
-async function apply(input: unknown) {
-  const { db, opened } = reachedTransactionDatabase();
-  const result = await applyBatch(db, alice, input);
-  return { kind: result.kind, opened: opened() > 0, result };
-}
-
-/** Asserts the batch is refused as invalid-input with no transaction. */
+/** Asserts the batch is refused as invalid-input before any statement, a BEGIN included. */
 async function refused(input: unknown, label: string) {
-  const { kind, opened } = await apply(input);
+  const { db, statements } = scriptedDatabase();
+  const { kind } = await applyBatch(db, alice, input);
   assert.equal(kind, 'invalid-input', label);
-  assert.equal(opened, false, label);
+  assert.deepEqual(statements, [], label);
 }
 
-/** Asserts the batch passes validation and reaches its transaction. */
+/** Asserts the batch passes validation and reaches the collection, which is not there. */
 async function admitted(input: unknown, label: string) {
-  assert.equal((await apply(input)).opened, true, label);
+  const { db } = scriptedDatabase([lockedRoot(uuid, [])]);
+  const { kind } = await applyBatch(db, alice, input);
+  assert.equal(kind, 'not-available', label);
 }
 
 test('DC-17 DC-86 an invalid or non-NFC path is invalid-input before any transaction, never normalized; valid paths are admitted', async () => {
@@ -172,7 +166,9 @@ test('DC-86 a title over 200 characters, a media type over 255, more than 32 lab
 });
 
 test('DC-83 a refusal names fields and rules, never document text', async () => {
-  const { result } = await apply(
+  const result = await applyBatch(
+    scriptedDatabase().db,
+    alice,
     batch([create('a', 'secret-body\ud800'), create('a/../b', 'secret-two')]),
   );
   assert.equal(result.kind, 'invalid-input');
