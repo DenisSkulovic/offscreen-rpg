@@ -1,26 +1,21 @@
 import assert from 'node:assert/strict';
-import { after, test } from 'node:test';
+import { test } from 'node:test';
 import 'reflect-metadata';
 import { Controller, Get, Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { createAuth, deriveOwnerTag } from '@offscreen/authn';
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { connect } from 'node:net';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { connect as tlsConnect } from 'node:tls';
-import process from 'node:process';
-import { fileURLToPath, URL } from 'node:url';
 import { SubscriptionLimitReached } from '@offscreen/story-play';
 import { createApp } from '../dist/src/app.js';
-import { shutDownGracefully } from '../dist/src/bootstrap/process-lifecycle.js';
+import {
+  DRAIN_DEADLINE_MS,
+  shutDownGracefully,
+} from '../dist/src/bootstrap/process-lifecycle.js';
 import { buildAppModule } from '../dist/src/app.module.js';
-import { tlsPair } from './fixtures/tls-pair.mjs';
+import { inMemory, settle } from './fixtures/in-memory.mjs';
 
-const { fetch } = globalThis;
 const ORIGIN = 'http://localhost:3000';
 const COOKIE = 'x.session_token=1';
+const OTHER_COOKIE = 'x.session_token=2';
 const USER = { id: 'user-1', name: 'Ada', email: 'ada@example.com' };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -39,19 +34,22 @@ function testAuth() {
     githubClientSecret: 'test',
   });
   auth.api.getSession = async ({ headers }) =>
-    headers.get('cookie')?.includes(COOKIE)
-      ? { user: USER, session: { id: 's-1' } }
-      : null;
+    ({
+      [COOKIE]: { user: USER, session: { id: 's-1' } },
+      [OTHER_COOKIE]: {
+        user: { ...USER, id: 'user-2' },
+        session: { id: 's-2' },
+      },
+    })[headers.get('cookie')] ?? null;
   return { database, auth };
 }
 
-/** The real app on an ephemeral port; `call` adds nothing the caller did not ask for. */
+/** The real app, answered in memory; `call` adds nothing the caller did not ask for. */
 async function withApi(run, options = {}) {
   const { database, auth } = testAuth();
   const app = await createApp(database, auth, ORIGIN, options);
-  await app.listen(0, '127.0.0.1');
+  const { fetch, url } = await inMemory(app);
   const owner = deriveOwnerTag(auth.ownerTagKey, USER.id, 's-1');
-  const url = await app.getUrl();
   const call = (path, init = {}) => fetch(`${url}${path}`, init);
   const signedIn = { cookie: COOKIE, 'x-offscreen-owner': owner };
   try {
@@ -177,9 +175,9 @@ test('API-16 a route declared neither public nor authenticated requires a sessio
     Root,
   );
   const app = await NestFactory.create(Root, { logger: false });
-  await app.listen(0, '127.0.0.1');
+  const { fetch, url } = await inMemory(app);
   try {
-    const response = await fetch(`${await app.getUrl()}/undeclared`);
+    const response = await fetch(`${url}/undeclared`);
     assert.equal(response.status, 401);
   } finally {
     await app.close();
@@ -222,18 +220,8 @@ test('API-27 API-45 story creation is limited per account with Retry-After', asy
   );
 });
 
-test('API-28 an ordinary authenticated route is limited per account', async () => {
-  await withApi(async ({ call, signedIn }) => {
-    const limited = await untilLimited(
-      () => call('/api/me', { headers: signedIn }),
-      2000,
-    );
-    assert.ok(limited, 'no 429 within 2000 reads');
-  });
-});
-
-/** A Redis client double holding one set of counts, as a shared Redis would. */
-function sharedRedis() {
+/** A Redis client double holding one set of counts, each starting at `hits`, as a shared Redis would. */
+function sharedRedis(hits = 0) {
   const keys = new Map();
   return {
     isReady: true,
@@ -242,7 +230,7 @@ function sharedRedis() {
       const chain = {
         incr: (key) => {
           steps.push(() => {
-            const entry = keys.get(key) ?? { hits: 0, ttl: -1 };
+            const entry = keys.get(key) ?? { hits, ttl: -1 };
             entry.hits += 1;
             keys.set(key, entry);
             return entry.hits;
@@ -269,6 +257,24 @@ function sharedRedis() {
     },
   };
 }
+
+test('API-28 an ordinary authenticated route is limited per account', async () => {
+  // The count store answers as if 299 of the 300 requests of the window were already made.
+  await withApi(
+    async ({ call, signedIn }) => {
+      const read = async (headers) => {
+        const response = await call('/api/me', { headers });
+        await response.arrayBuffer();
+        return response.status;
+      };
+      assert.equal(await read(signedIn), 200);
+      assert.equal(await read(signedIn), 429);
+      assert.equal(await read({ cookie: OTHER_COOKIE }), 200, 'its own count');
+      assert.equal(await read({ cookie: OTHER_COOKIE }), 429);
+    },
+    { redis: sharedRedis(299) },
+  );
+});
 
 /** Two API processes; `send` launches a quote through the one at `index`. */
 async function withTwoApis(redis, run) {
@@ -370,13 +376,15 @@ async function signOuts(call, forwardedFor, count) {
   return statuses;
 }
 
-test('API-30 a forwarded client address counts only through the trusted hops', async () => {
-  // No trusted hop: every request is the socket's address, whatever it claims.
+test('API-30 without a trusted hop every request counts under the address of its connection', async () => {
   await withApi(async ({ call }) => {
     const statuses = await signOuts(call, (n) => `198.51.100.${n}`, 31);
+    assert.ok(!statuses.slice(0, 30).includes(429));
     assert.equal(statuses.at(-1), 429);
   });
-  // One trusted hop: each forwarded address is its own caller, until one repeats.
+});
+
+test('API-30 with one trusted hop each forwarded address is its own caller', async () => {
   await withApi(
     async ({ call }) => {
       const distinct = await signOuts(call, (n) => `198.51.100.${n}`, 31);
@@ -388,7 +396,7 @@ test('API-30 a forwarded client address counts only through the trusted hops', a
   );
 });
 
-test('API-65 work still running at the drain deadline is abandoned and reported as forced', async () => {
+test('API-65 work still running at the drain deadline is abandoned and reported as forced', async (t) => {
   const { database, auth } = testAuth();
   let reached;
   const held = new Promise((resolve) => (reached = resolve));
@@ -398,150 +406,27 @@ test('API-65 work still running at the drain deadline is abandoned and reported 
     return new Promise(() => undefined);
   };
   const app = await createApp(database, auth, ORIGIN);
-  await app.listen(0, '127.0.0.1');
+  const { fetch, url } = await inMemory(app);
   const client = new AbortController();
-  const pending = fetch(`${await app.getUrl()}/api/me`, {
+  const pending = fetch(`${url}/api/me`, {
     headers: { cookie: COOKIE },
     signal: client.signal,
   }).catch(() => undefined);
   await held;
-  assert.equal(await shutDownGracefully(app, 300), 'forced');
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let result;
+  const shutdown = shutDownGracefully(app).then((how) => (result = how));
+  await settle();
+  t.mock.timers.tick(DRAIN_DEADLINE_MS - 1);
+  await settle();
+  assert.equal(result, undefined);
+  t.mock.timers.tick(1);
+  await shutdown;
+  assert.equal(result, 'forced');
   // The process would exit here; the test releases what the abandoned work still holds.
   client.abort();
   await pending;
-  app.getHttpServer().closeAllConnections();
 });
-
-// A raw HTTP/1.1 connection, so the test decides what each connection carries and when. Like a
-// client that keeps its side open, it never closes the connection itself.
-async function rawConnection(port, tls) {
-  const socket = tls
-    ? tlsConnect({ port, host: '127.0.0.1', rejectUnauthorized: false })
-    : connect({ port, host: '127.0.0.1', allowHalfOpen: true });
-  await new Promise((resolve) =>
-    socket.once(tls ? 'secureConnect' : 'connect', resolve),
-  );
-  let received = '';
-  socket.setEncoding('utf8');
-  socket.on('data', (chunk) => (received += chunk));
-  // The server closed its side: a client that keeps its own side open sees only 'end'.
-  const closed = new Promise((resolve) => {
-    socket.once('end', resolve);
-    socket.once('close', resolve);
-  });
-  return {
-    send: (path) =>
-      socket.write(
-        `GET ${path} HTTP/1.1\r\nhost: 127.0.0.1\r\ncookie: ${COOKIE}\r\nconnection: keep-alive\r\n\r\n`,
-      ),
-    received: () => received,
-    closed,
-    destroy: () => socket.destroy(),
-  };
-}
-
-async function eventually(condition) {
-  while (!condition()) {
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-}
-
-const tlsDir = mkdtempSync(join(tmpdir(), 'api-drain-tls-'));
-after(() => rmSync(tlsDir, { recursive: true, force: true }));
-
-for (const tls of [false, true]) {
-  test(
-    `API-65 API-58 a kept-alive, an unused and a busy connection do not hold the drain past its deadline${tls ? ', over TLS' : ''}`,
-    { timeout: 10_000 },
-    async () => {
-      const { database, auth } = testAuth();
-      let lookups = 0;
-      let reached;
-      let release;
-      const held = new Promise((resolve) => (reached = resolve));
-      const released = new Promise((resolve) => (release = resolve));
-      auth.api.getSession = async () => {
-        lookups += 1;
-        if (lookups === 2) {
-          reached();
-          await released;
-        }
-        return { user: USER, session: { id: 's-1' } };
-      };
-      const pair = tls && tlsPair(tlsDir, 'drain');
-      const app = await createApp(database, auth, ORIGIN, {
-        ...(pair && {
-          httpsOptions: {
-            key: readFileSync(pair.key),
-            cert: readFileSync(pair.cert),
-          },
-        }),
-      });
-      await app.listen(0, '127.0.0.1');
-      const server = app.getHttpServer();
-      const { port } = server.address();
-      const idle = await rawConnection(port, tls);
-      idle.send('/api/me');
-      await eventually(() => /\r\n\r\n[\s\S]*\}/u.test(idle.received()));
-      const busy = await rawConnection(port, tls);
-      busy.send('/api/me');
-      await held;
-      const unused = await rawConnection(port, tls);
-      try {
-        const draining = shutDownGracefully(app, 2_000);
-        await eventually(() => !server.listening);
-        release();
-        assert.equal(await draining, 'drained');
-        // The admitted request still completes, and its client is told not to reuse the connection.
-        await busy.closed;
-        assert.match(busy.received(), /^HTTP\/1\.1 200 /u);
-        assert.match(busy.received(), /\r\nconnection: close\r\n/iu);
-        await Promise.all([idle.closed, unused.closed]);
-      } finally {
-        // Only a failed run gets here with connections still open.
-        for (const connection of [idle, busy, unused]) connection.destroy();
-        server.closeAllConnections();
-      }
-    },
-  );
-}
-
-test(
-  'API-58 requests pipelined on one connection before the drain are all answered, and one sent during it does no harm',
-  { timeout: 10_000 },
-  async (t) => {
-    const { database, auth } = testAuth();
-    let lookups = 0;
-    let release;
-    const released = new Promise((resolve) => (release = resolve));
-    auth.api.getSession = async () => {
-      lookups += 1;
-      await released;
-      return { user: USER, session: { id: 's-1' } };
-    };
-    const app = await createApp(database, auth, ORIGIN);
-    await app.listen(0, '127.0.0.1');
-    const server = app.getHttpServer();
-    const connection = await rawConnection(server.address().port, false);
-    t.after(() => {
-      connection.destroy();
-      server.closeAllConnections();
-    });
-    connection.send('/api/me');
-    connection.send('/api/me');
-    await eventually(() => lookups === 2);
-    const draining = shutDownGracefully(app, 2_000);
-    await eventually(() => !server.listening);
-    // Answered synchronously by the router, before any later request listener runs.
-    const late = new Promise((resolve) => server.once('request', resolve));
-    connection.send('/api/nope');
-    await late;
-    release();
-    assert.equal(await draining, 'drained');
-    await connection.closed;
-    assert.equal(connection.received().match(/HTTP\/1\.1 200 /gu)?.length, 2);
-  },
-);
 
 test("API-66 API-45 a stream refused at Story Play's stream limit is a 429 with Retry-After", async () => {
   await withApi(
@@ -563,26 +448,5 @@ test("API-66 API-45 a stream refused at Story Play's stream limit is a 429 with 
         },
       },
     },
-  );
-});
-
-const FATAL = fileURLToPath(
-  new URL('./fixtures/fatal-error.mjs', import.meta.url),
-);
-
-test('API-60 an unhandled rejection writes one fixed record and exits nonzero', () => {
-  const child = spawnSync(process.execPath, [FATAL], {
-    encoding: 'utf8',
-    timeout: 30_000,
-  });
-  assert.equal(child.status, 1);
-  assert.ok(!(child.stdout + child.stderr).includes('SECRET-CANARY'));
-  const records = child.stdout
-    .trim()
-    .split('\n')
-    .map((line) => JSON.parse(line));
-  assert.deepEqual(
-    records.map((record) => record.msg),
-    ['api fatal error'],
   );
 });

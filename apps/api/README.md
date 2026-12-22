@@ -10,7 +10,8 @@ Binding laws: [architecture boundaries](../../.agents/rules/architecture-boundar
 
 ```text
 src/
-  main.ts                 # Release entry: no inspection or staff routes; refuses inspection settings
+  main.ts                 # Release entry: startReleaseApi on the process's environment
+  start-release-api.ts    # No inspection or staff routes; refuses inspection settings
   dev-main.ts             # Ordinary local entry: start-api plus the inspection routes
   admin-dev-main.ts       # Local entry with .env.admin: inspection plus the staff routes
   start-api.ts            # OpenTelemetry bootstrap, then server
@@ -80,14 +81,15 @@ Two things a trace does not tell you. A child span marked `returned` only came b
 5. Every route needs a session through the global `AuthGuard`; mark a route `@Public()` only if the requirements make it public. Add `OwnerTagGuard` (or the query-tag variant for SSE) for story state, `@StoryWork()` for a route that creates a story or starts Storyteller work, and `VALIDATE` / `VALIDATE_SEMANTIC` as siblings do — see `quotes.controller.ts` and `collections.controller.ts`.
 6. Add its method and route template to `ROUTES` in `bootstrap/request-outcome.ts`, to the three lists in the development Collector (`infra/platform/observability/dev/collector.yaml`: metrics, logs, traces) and to `test/request-route.test.mjs`. A route left out still works; its metrics, request logs and spans just carry no route.
 7. To see an operation of the route in its trace, wrap the call in `traceOperation`. A new span name also goes into `OPERATION_NAMES` and the Collector's list; without that it does not compile or is dropped.
-7. Add or extend focused tests under `apps/api/test/` (build first: tests import `dist/`).
+7. Add or extend focused tests under `apps/api/test/` (build first: tests import `dist/`). A unit test serves the app with `test/fixtures/in-memory.mjs`; one that needs a real listener, process or file goes in `test/host/`.
 
 ## Running and testing
 
 ```bash
 pnpm --filter @offscreen/api build
 pnpm --filter @offscreen/api typecheck
-pnpm --filter @offscreen/api test
+pnpm --filter @offscreen/api test                # unit tests: HTTP over an in-memory stream, no socket
+pnpm --filter @offscreen/api test:host           # the real process, listener, TLS pair and local Admin files; also run by pnpm test:auth (CI)
 pnpm --filter @offscreen/api test:integration   # needs DB_TEST_ADMIN_URL; builds the Story Play spec harness first
 ```
 

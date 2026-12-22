@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createApp } from '../dist/src/app.js';
 import { createAuth } from '@offscreen/authn';
+import { inMemory } from './fixtures/in-memory.mjs';
 
 const ORIGIN = 'http://localhost:3000';
 
@@ -20,9 +21,9 @@ async function withApp(checkConnection, run) {
     githubClientSecret: 'test',
   });
   const app = await createApp(database, auth, ORIGIN);
-  await app.listen(0, '127.0.0.1');
+  const client = await inMemory(app);
   try {
-    return await run(await app.getUrl());
+    return await run(client);
   } finally {
     await app.close();
   }
@@ -33,7 +34,7 @@ test('API-54 liveness is outside /api and never touches the database', async () 
     async () => {
       throw new Error('database down');
     },
-    async (url) => {
+    async ({ fetch, url }) => {
       const live = await fetch(`${url}/healthz/live`);
       assert.equal(live.status, 200);
       assert.deepEqual(await live.json(), { status: 'ok' });
@@ -49,7 +50,7 @@ test('API-55 readiness reflects the database and recovers', async () => {
     async () => {
       if (!up) throw new Error('postgres://user:secret@host/db refused');
     },
-    async (url) => {
+    async ({ fetch, url }) => {
       assert.equal((await fetch(`${url}/healthz/ready`)).status, 200);
       up = false;
       const down = await fetch(`${url}/healthz/ready`);
@@ -66,7 +67,7 @@ test('API-36 responses carry helmet headers', async () => {
     async () => {
       void 0;
     },
-    async (url) => {
+    async ({ fetch, url }) => {
       const response = await fetch(`${url}/healthz/live`);
       assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
       assert.equal(response.headers.get('x-powered-by'), null);

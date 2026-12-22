@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { request as httpRequest } from 'node:http';
 import { test } from 'node:test';
 import express from 'express';
 import { metrics, trace } from '@opentelemetry/api';
@@ -9,6 +8,7 @@ import { createAuth } from '@offscreen/authn';
 import { createLogger } from '@offscreen/observability';
 import { createApp } from '../dist/src/app.js';
 import { requestMetricsAndSpan } from '../dist/src/bootstrap/request-metrics.js';
+import { inMemory } from './fixtures/in-memory.mjs';
 
 class CollectingReader extends MetricReader {
   async onForceFlush() {
@@ -47,15 +47,11 @@ async function observe(handler, client, method = 'GET') {
     handler(request, response);
     handled();
   });
-  const listening = server.listen(0, '127.0.0.1');
-  await once(listening, 'listening');
-  const outgoing = httpRequest({
+  const { request: send } = await inMemory(server);
+  const outgoing = send({
     method,
-    port: listening.address().port,
-    host: '127.0.0.1',
     path: '/things/SECRET-PATH?token=SECRET-QUERY',
     headers: { authorization: 'Bearer SECRET-BEARER' },
-    agent: false,
   });
   outgoing.on('error', () => {
     void 0;
@@ -63,8 +59,6 @@ async function observe(handler, client, method = 'GET') {
   outgoing.end();
   await client(outgoing, reached);
   await over;
-  listening.closeAllConnections();
-  listening.close();
   const recorded = await collect();
   assert.ok(!JSON.stringify(recorded).includes('SECRET'), 'no raw content');
   return recorded;
@@ -156,13 +150,15 @@ for (const { name, method, handler, client, expected } of cases) {
   });
 }
 
-test('API-49 the duration is in seconds, in the standard buckets', async () => {
-  const [{ dataPoints }] = await observe(
-    (_request, response) => setTimeout(() => response.end(), 120),
-    readAll,
-  );
+test('API-49 the duration is in seconds, in the standard buckets', async (t) => {
+  let now = 0;
+  t.mock.method(performance, 'now', () => now);
+  const [{ dataPoints }] = await observe((_request, response) => {
+    now += 120;
+    response.end();
+  }, readAll);
   const { sum, buckets } = dataPoints[0].value;
-  assert.ok(sum >= 0.1 && sum < 10, `${sum}`);
+  assert.equal(sum, 0.12);
   assert.deepEqual(
     buckets.boundaries,
     [0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5, 5, 7.5, 10],
@@ -183,14 +179,10 @@ test('API-63 a failing meter leaves the response alone', async () => {
   const server = express();
   server.use(requestMetricsAndSpan());
   server.get('/', (_request, response) => response.end('ok'));
-  const listening = server.listen(0, '127.0.0.1');
-  await once(listening, 'listening');
-  const url = `http://127.0.0.1:${listening.address().port}/`;
+  const { fetch, url } = await inMemory(server);
   for (let i = 0; i < 2; i++) {
     assert.equal(await (await fetch(url)).text(), 'ok');
   }
-  listening.closeAllConnections();
-  listening.close();
 });
 
 for (const [name, startSpan] of [
@@ -218,12 +210,8 @@ for (const [name, startSpan] of [
     const server = express();
     server.use(requestMetricsAndSpan());
     server.get('/', (_request, response) => response.end('ok'));
-    const listening = server.listen(0, '127.0.0.1');
-    await once(listening, 'listening');
-    const url = `http://127.0.0.1:${listening.address().port}/`;
+    const { fetch, url } = await inMemory(server);
     assert.equal(await (await fetch(url)).text(), 'ok');
-    listening.closeAllConnections();
-    listening.close();
     const [{ dataPoints }] = await collect();
     assert.equal(dataPoints[0].value.count, 1);
   });
@@ -261,8 +249,7 @@ for (const [name, logger] of [
       githubClientSecret: 'test',
     });
     const app = await createApp(database, auth, origin, { logger });
-    await app.listen(0, '127.0.0.1');
-    const url = await app.getUrl();
+    const { fetch, url } = await inMemory(app);
     await fetch(`${url}/healthz/live`);
     await fetch(`${url}/api/nothing-here`);
     // Refused by middleware before any Nest handler.

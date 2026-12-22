@@ -1,7 +1,7 @@
 import { createAuth, deriveOwnerTag } from '@offscreen/authn';
 import { createApp } from '../../dist/src/app.js';
+import { inMemory } from './in-memory.mjs';
 
-const { fetch } = globalThis;
 const ORIGIN = 'http://localhost:3000';
 export const ID = '11111111-1111-4111-8111-111111111111';
 
@@ -24,10 +24,9 @@ export async function withApp(options, run) {
     session: { id: 's-1' },
   });
   const app = await createApp(database, auth, ORIGIN, options);
-  await app.listen(0, '127.0.0.1');
+  const { fetch, url } = await inMemory(app);
   const owner = deriveOwnerTag(auth.ownerTagKey, 'user-1', 's-1');
   try {
-    const url = await app.getUrl();
     const raw = (path, init = {}) =>
       fetch(`${url}/api/${path}`, {
         ...init,
@@ -46,7 +45,7 @@ export async function withApp(options, run) {
         body: await response.json(),
       };
     };
-    await run(get, owner, raw);
+    await run(get, owner, raw, { fetch, url });
   } finally {
     await app.close();
   }

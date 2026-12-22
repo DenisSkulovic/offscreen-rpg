@@ -12,8 +12,8 @@ import {
   RefusalError,
   contentRefusal,
 } from '../dist/src/http/refusal-codes.js';
+import { inMemory } from './fixtures/in-memory.mjs';
 
-const { fetch } = globalThis;
 const ORIGIN = 'http://localhost:3000';
 
 /** One probe route that throws whatever the case provides, through the real global filter. */
@@ -39,9 +39,8 @@ async function withThrowing(run, { logger } = {}) {
       if (request.query.stream) response.write('partial');
       throw thrown;
     });
-  await app.listen(0, '127.0.0.1');
+  const { fetch, url } = await inMemory(app);
   try {
-    const url = await app.getUrl();
     return await run(async (value, path = '/api/probe') => {
       thrown = value;
       const response = await fetch(`${url}${path}`);
