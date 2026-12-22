@@ -59,6 +59,18 @@ function useAllowanceSave(
   });
 }
 
+/** What a change of this mode would replace: the account, or none, and its limit's version. */
+function changeTarget(usage: AccountUsage, mode: Mode) {
+  const account = usage.status === 'account' ? usage : null;
+  const current = account && accountLifetimeLimit(account.modes[mode]);
+  const target: ChangeTarget = {
+    mode,
+    accountId: account?.accountId ?? null,
+    expectedVersion: current?.version ?? null,
+  };
+  return { target, countedMicrousd: current?.countedMicrousd };
+}
+
 /**
  * The one change in flight and its outcome for one account. The caller keys it by that
  * account, so another account, or none where there was one, discards it. It lives above the draft, so a refresh
@@ -76,13 +88,7 @@ export function AllowanceForm({
   const refusal = save.isError ? notSavedReason(save.error) : undefined;
   const unconfirmed = save.isError && !refusal;
   const locked = save.isPending || unconfirmed;
-  const account = usage.status === 'account' ? usage : null;
-  const current = account && accountLifetimeLimit(account.modes[mode]);
-  const target: ChangeTarget = {
-    mode,
-    accountId: account?.accountId ?? null,
-    expectedVersion: current?.version ?? null,
-  };
+  const { target, countedMicrousd } = changeTarget(usage, mode);
 
   useLeaveWarning(locked);
 
@@ -96,7 +102,7 @@ export function AllowanceForm({
       <AllowanceDraft
         key={`${target.accountId ?? 'none'} ${mode} ${target.expectedVersion ?? 'not set'}`}
         target={target}
-        countedMicrousd={current?.countedMicrousd}
+        countedMicrousd={countedMicrousd}
         locked={locked}
         pending={save.isPending}
         canStart={figuresAreCurrent && !locked}

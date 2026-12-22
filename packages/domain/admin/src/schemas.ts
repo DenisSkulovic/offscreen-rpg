@@ -1,4 +1,39 @@
 import { z } from 'zod';
+import { freezeStateSchema } from './freeze-schemas.js';
+import {
+  userIdSchema,
+  lowercaseUuidSchema,
+  environmentSchema,
+  instantSchema,
+  capSchema,
+  positiveRevisionSchema,
+  totalSchema,
+  signedTotalSchema,
+  reasonSchema,
+  boundedText,
+  utf8Length,
+} from './schema-values.js';
+
+export {
+  freezeReceiptSchema,
+  platformFreezeSchema,
+  setFreezeSchema,
+  setPlatformFreezeSchema,
+  usageAccountsQuerySchema,
+  usageAccountsSchema,
+  type FreezeReceipt,
+  type FreezeState,
+  type PlatformFreeze,
+  type SetFreeze,
+  type SetPlatformFreeze,
+  type UsageAccounts,
+  type UsageAccountsQuery,
+} from './freeze-schemas.js';
+export {
+  environmentSchema,
+  lowercaseUuidSchema,
+  userIdSchema,
+} from './schema-values.js';
 
 /*
  * Shapes shared by the Control web screens, the API and the server code. This file
@@ -6,59 +41,10 @@ import { z } from 'zod';
  * strings, never Number. Unknown fields are rejected.
  */
 
-const MAX_BIGINT = 9223372036854775807n;
 const MAX_GRANTS = 200;
 /* AuthN does not limit names. This is far above any real one; a longer name is
  * refused rather than cut. */
 const MAX_NAME_BYTES = 4096;
-
-const utf8Length = (value: string) => new TextEncoder().encode(value).length;
-const hasControlCharacter = (value: string) => /\p{Cc}/u.test(value);
-
-const boundedText = (maxBytes: number) =>
-  z.string().refine(
-    (value) => {
-      const length = utf8Length(value);
-      return length >= 1 && length <= maxBytes;
-    },
-    `1..${String(maxBytes)} UTF-8 bytes`,
-  );
-
-/* ---------- Identifiers ---------- */
-
-/** AuthN's opaque user ID. */
-export const userIdSchema = boundedText(256).refine(
-  (value) => !hasControlCharacter(value),
-  'control characters are not allowed',
-);
-export const lowercaseUuidSchema = z.uuid().lowercase();
-/** The checkout's local project name. */
-export const environmentSchema = z.string().regex(/^offscreen-[0-9a-f]{16}$/);
-const instantSchema = z.iso.datetime();
-
-/* ---------- Money and revisions ---------- */
-
-/* `abort` stops BigInt() from ever seeing text that is not a whole number. */
-const bigintText = (min: bigint) =>
-  z
-    .string()
-    .regex(/^(0|[1-9][0-9]{0,18})$/, { abort: true })
-    .refine((value) => {
-      const parsed = BigInt(value);
-      return parsed >= min && parsed <= MAX_BIGINT;
-    }, 'out of bigint range');
-const capSchema = bigintText(0n);
-const positiveRevisionSchema = bigintText(1n);
-
-/* Sums of many rows can exceed a bigint, so only the text length is bounded. */
-const totalSchema = z
-  .string()
-  .max(100)
-  .regex(/^(0|[1-9][0-9]*)$/);
-const signedTotalSchema = z
-  .string()
-  .max(100)
-  .regex(/^(0|-?[1-9][0-9]*)$/);
 
 /* ---------- Actions and grants ---------- */
 
@@ -215,17 +201,6 @@ const spendingPageShape = {
   next: usageScopeSchema.nullable(),
 };
 
-/* ---------- Freeze ---------- */
-
-const freezeStateSchema = z.strictObject({
-  frozen: z.boolean(),
-  version: positiveRevisionSchema,
-  operatorId: userIdSchema,
-  reason: z.string().max(1024),
-  changedAt: instantSchema,
-});
-export type FreezeState = z.infer<typeof freezeStateSchema>;
-
 const modeUsageSchema = z.strictObject({
   limits: z.array(limitUsageSchema).max(MAX_LIMITS),
   /** The first page of the account's settled and held spending by scope. */
@@ -285,11 +260,6 @@ export type SpendingPage = z.infer<typeof spendingPageSchema>;
 
 /* ---------- PUT .../usage/allowance/:commandId ---------- */
 
-const reasonSchema = boundedText(1024).refine(
-  (value) => value.trim() !== '' && !hasControlCharacter(value),
-  'reason must not be blank or contain control characters',
-);
-
 /** Sets the account's lifetime limit in one mode. */
 export const setAllowanceSchema = z
   .strictObject({
@@ -312,67 +282,6 @@ export const allowanceReceiptSchema = z.strictObject({
   version: positiveRevisionSchema,
 });
 export type AllowanceReceipt = z.infer<typeof allowanceReceiptSchema>;
-
-/* ---------- Freeze commands and reads ---------- */
-
-/** Freezes or unfreezes the platform's spending. */
-export const setPlatformFreezeSchema = z.strictObject({
-  frozen: z.boolean(),
-  /* The freeze version the operator read; null when nothing was recorded. */
-  expectedVersion: positiveRevisionSchema.nullable(),
-  reason: reasonSchema,
-});
-export type SetPlatformFreeze = z.infer<typeof setPlatformFreezeSchema>;
-
-/** Freezes or unfreezes one account's spending. */
-export const setFreezeSchema = setPlatformFreezeSchema.extend({
-  accountId: lowercaseUuidSchema,
-});
-export type SetFreeze = z.infer<typeof setFreezeSchema>;
-
-export const freezeReceiptSchema = z.strictObject({
-  status: z.enum(['applied', 'sameCommand']),
-  version: positiveRevisionSchema,
-});
-export type FreezeReceipt = z.infer<typeof freezeReceiptSchema>;
-
-export const platformFreezeSchema = z.strictObject({
-  freeze: freezeStateSchema.nullable(),
-  observedAt: instantSchema,
-});
-export type PlatformFreeze = z.infer<typeof platformFreezeSchema>;
-
-/* ---------- GET /api/admin/usage-accounts ---------- */
-
-const modeTotalsSchema = z.strictObject({
-  allowanceMicrousd: capSchema.nullable(),
-  spentMicrousd: totalSchema,
-});
-
-export const usageAccountsQuerySchema = z.strictObject({
-  after: userIdSchema.optional(),
-});
-export type UsageAccountsQuery = z.infer<typeof usageAccountsQuerySchema>;
-
-export const usageAccountsSchema = z.strictObject({
-  accounts: z
-    .array(
-      z.strictObject({
-        userId: userIdSchema,
-        createdAt: instantSchema,
-        frozen: z.boolean(),
-        modes: z.strictObject({
-          scripted: modeTotalsSchema,
-          live: modeTotalsSchema,
-        }),
-      }),
-    )
-    .max(50),
-  /** The user to resume after; null on the last page. */
-  next: userIdSchema.nullable(),
-  observedAt: instantSchema,
-});
-export type UsageAccounts = z.infer<typeof usageAccountsSchema>;
 
 /* ---------- Refusals ---------- */
 

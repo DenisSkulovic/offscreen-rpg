@@ -84,6 +84,33 @@ function boundedAdmission(reportFailure: ReportFailure) {
   };
 }
 
+/** The freeze of one account or the platform, and the list of Usage's accounts. */
+function freezeOperations(
+  dependencies: AdminDependencies,
+  admit: ReturnType<typeof boundedAdmission>['admit'],
+  reportFailure: ReportFailure,
+) {
+  return {
+    listUsageAccounts: (caller: AdminCaller, query: UsageAccountsQuery) =>
+      admit('list-usage-accounts', () =>
+        listUsageAccounts(dependencies, caller, query),
+      ),
+    readPlatformFreeze: (caller: AdminCaller) =>
+      admit('read-freeze', () => readPlatformFreeze(dependencies, caller)),
+    setFreeze: (caller: AdminCaller, command: SetFreezeCommand) =>
+      admit('set-freeze', () =>
+        setFreeze(dependencies, caller, command, reportFailure),
+      ),
+    setPlatformFreeze: (
+      caller: AdminCaller,
+      command: SetPlatformFreezeCommand,
+    ) =>
+      admit('set-platform-freeze', () =>
+        setPlatformFreeze(dependencies, caller, command, reportFailure),
+      ),
+  };
+}
+
 /**
  * Everything the API may ask of local administration. Grants are fixed for the
  * life of the process. Expected refusals are returned, not thrown.
@@ -138,23 +165,7 @@ export function createAdminOperations({
       admit('set-allowance', () =>
         setAllowance(dependencies, caller, command, reportFailure),
       ),
-    listUsageAccounts: (caller: AdminCaller, query: UsageAccountsQuery) =>
-      admit('list-usage-accounts', () =>
-        listUsageAccounts(dependencies, caller, query),
-      ),
-    readPlatformFreeze: (caller: AdminCaller) =>
-      admit('read-freeze', () => readPlatformFreeze(dependencies, caller)),
-    setFreeze: (caller: AdminCaller, command: SetFreezeCommand) =>
-      admit('set-freeze', () =>
-        setFreeze(dependencies, caller, command, reportFailure),
-      ),
-    setPlatformFreeze: (
-      caller: AdminCaller,
-      command: SetPlatformFreezeCommand,
-    ) =>
-      admit('set-platform-freeze', () =>
-        setPlatformFreeze(dependencies, caller, command, reportFailure),
-      ),
+    ...freezeOperations(dependencies, admit, reportFailure),
     stopAdmission,
     settled,
   });

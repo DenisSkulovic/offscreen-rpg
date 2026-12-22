@@ -19,8 +19,6 @@ import { formatUsd } from '../money';
 import { readSpendingPage } from '../queries';
 import { LocalTime } from './local-time';
 
-export type ReadableAccountUsage = Extract<AccountUsage, { status: 'account' }>;
-
 export const MODE_NAME = { scripted: 'Scripted', live: 'Live' } as const;
 
 /** What an amount in each mode means. Scripted play costs no supplier money. */

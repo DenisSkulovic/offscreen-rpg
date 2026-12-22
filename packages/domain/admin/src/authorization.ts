@@ -90,6 +90,15 @@ async function sessionRefusal(
   return 'unavailable';
 }
 
+/** A local grant with no target covers every account for the every-account actions. */
+const covers = (
+  grant: AdminGrant,
+  { action, resourceUserId }: Permission,
+): boolean =>
+  grant.action === action &&
+  (grant.resourceUserId === resourceUserId ||
+    (grant.resourceUserId === null && EVERY_ACCOUNT_ACTIONS.includes(action)));
+
 /**
  * The trusted grants of one environment, copied and frozen. Throws on a malformed
  * list. A grant stops working at the instant it expires.
@@ -115,15 +124,8 @@ export function createAccessRules(
         grant.actorUserId === actorId && time < Date.parse(grant.expiresAt),
     );
   };
-  const findGrant = (actorId: string, { action, resourceUserId }: Permission) =>
-    unexpiredGrantsOf(actorId).find(
-      (grant) =>
-        grant.action === action &&
-        /* A local grant with no target covers every account for these two actions. */
-        (grant.resourceUserId === resourceUserId ||
-          (grant.resourceUserId === null &&
-            EVERY_ACCOUNT_ACTIONS.includes(action))),
-    );
+  const findGrant = (actorId: string, permission: Permission) =>
+    unexpiredGrantsOf(actorId).find((grant) => covers(grant, permission));
 
   return {
     findGrant,

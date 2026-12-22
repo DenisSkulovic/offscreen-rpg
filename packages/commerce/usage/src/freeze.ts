@@ -1,7 +1,8 @@
 import { desc, eq, isNull, or } from 'drizzle-orm';
 import type { Db, Executor, Tx } from '@offscreen/db';
 import { usageAccount, usageFreezeChange } from './db/tables/index.js';
-import { setFreezeInput, type SetFreezeInput } from './inputs.js';
+import { z } from 'zod';
+import { limitRecord, uuid } from './inputs.js';
 import {
   assertActive,
   conflict,
@@ -12,6 +13,17 @@ import {
 } from './transaction.js';
 
 /* The operator's freeze of spending, of one account or of the platform (USG-69, USG-70). */
+
+export const setFreezeInput = z.strictObject({
+  changeId: uuid,
+  /** None for the platform. */
+  accountId: uuid.nullable(),
+  frozen: z.boolean(),
+  /** The current freeze version; none where nothing was recorded. */
+  expectedVersion: z.number().int().positive().nullable(),
+  ...limitRecord,
+});
+export type SetFreezeInput = z.input<typeof setFreezeInput>;
 
 export interface FreezeState {
   readonly frozen: boolean;

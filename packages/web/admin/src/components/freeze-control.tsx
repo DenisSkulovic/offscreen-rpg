@@ -68,6 +68,25 @@ export interface FreezeChangeProps {
   stateIsCurrent: boolean;
 }
 
+/** Sends one command and reads the state again once nothing is in doubt. */
+function useFreezeSave(
+  ownerTag: string,
+  userId: string | null,
+  readKey: QueryKey,
+) {
+  const queryClient = useQueryClient();
+  const readAgain = () => queryClient.invalidateQueries({ queryKey: readKey });
+  return useMutation({
+    mutationFn: (command: FreezeCommand) =>
+      sendFreeze(ownerTag, userId, command),
+    // Never queued while offline and sent later by itself.
+    networkMode: 'always',
+    retry: false,
+    onSuccess: readAgain,
+    onError: (error) => (freezeNotSavedReason(error) ? readAgain() : undefined),
+  });
+}
+
 /** The one button, its dialog and what became of the change. */
 export function FreezeChange({
   ownerTag,
@@ -77,17 +96,7 @@ export function FreezeChange({
   readKey,
   stateIsCurrent,
 }: FreezeChangeProps) {
-  const queryClient = useQueryClient();
-  const readAgain = () => queryClient.invalidateQueries({ queryKey: readKey });
-  const save = useMutation({
-    mutationFn: (command: FreezeCommand) =>
-      sendFreeze(ownerTag, userId, command),
-    // Never queued while offline and sent later by itself.
-    networkMode: 'always',
-    retry: false,
-    onSuccess: readAgain,
-    onError: (error) => (freezeNotSavedReason(error) ? readAgain() : undefined),
-  });
+  const save = useFreezeSave(ownerTag, userId, readKey);
   const [open, setOpen] = useState(false);
   const refusal = save.isError ? freezeNotSavedReason(save.error) : undefined;
   const locked = save.isPending || (save.isError && !refusal);
@@ -109,28 +118,13 @@ export function FreezeChange({
 
   return (
     <>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogTrigger
-          render={
-            <Button
-              type="button"
-              variant="outline"
-              disabled={locked || !stateIsCurrent}
-            />
-          }
-        >
-          {action} spending
-        </DialogTrigger>
-        <DialogContent>
-          <DialogTitle>{action} spending</DialogTitle>
-          <DialogDescription>
-            {state?.frozen
-              ? 'New provider calls are allowed again, within the allowance.'
-              : 'No new provider call is authorized until it is unfrozen; one already authorized may still be sent.'}
-          </DialogDescription>
-          <ReasonForm action={action} onConfirm={confirm} />
-        </DialogContent>
-      </Dialog>
+      <FreezeDialog
+        action={action}
+        disabled={locked || !stateIsCurrent}
+        open={open}
+        onOpenChange={setOpen}
+        onConfirm={confirm}
+      />
       <ChangeOutcome
         save={save}
         refusal={refusal}
@@ -139,6 +133,40 @@ export function FreezeChange({
         }
       />
     </>
+  );
+}
+
+/** The button and the ordinary dialog that asks for the reason. */
+function FreezeDialog({
+  action,
+  disabled,
+  open,
+  onOpenChange,
+  onConfirm,
+}: {
+  action: 'Freeze' | 'Unfreeze';
+  disabled: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onConfirm: (reason: string) => void;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogTrigger
+        render={<Button type="button" variant="outline" disabled={disabled} />}
+      >
+        {action} spending
+      </DialogTrigger>
+      <DialogContent>
+        <DialogTitle>{action} spending</DialogTitle>
+        <DialogDescription>
+          {action === 'Unfreeze'
+            ? 'New provider calls are allowed again, within the allowance.'
+            : 'No new provider call is authorized until it is unfrozen; one already authorized may still be sent.'}
+        </DialogDescription>
+        <ReasonForm action={action} onConfirm={onConfirm} />
+      </DialogContent>
+    </Dialog>
   );
 }
 

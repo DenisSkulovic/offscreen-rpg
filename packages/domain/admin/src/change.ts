@@ -196,13 +196,18 @@ function answerOf(
   }
 }
 
+/** One change being made: who asks for what, over which dependencies. */
+interface ChangeRun {
+  readonly dependencies: AdminDependencies;
+  readonly caller: AdminCaller;
+  readonly change: UsageChange;
+  readonly reportFailure: ReportFailure;
+}
+
 /** Usage's write and the receipt's release. Usage may have saved the change. */
 async function apply(
-  dependencies: AdminDependencies,
-  caller: AdminCaller,
-  change: UsageChange,
+  { dependencies, caller, change, reportFailure }: ChangeRun,
   admitted: { permission: Permission; permissions: readonly Permission[] },
-  reportFailure: ReportFailure,
 ): Promise<AdminResult<Receipt>> {
   let result: Written;
   try {
@@ -246,7 +251,8 @@ export async function runChange(
     return refused(refusal);
   }
   try {
-    return await apply(dependencies, caller, change, admitted, reportFailure);
+    const run = { dependencies, caller, change, reportFailure };
+    return await apply(run, admitted);
   } catch (error) {
     // Never the caller's "nothing was saved": the change may be in Usage's ledger.
     reportFailure(change.step, error);
