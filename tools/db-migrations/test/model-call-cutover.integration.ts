@@ -288,8 +288,13 @@ test('the migration copies every call unchanged, keeps Usage rows and erased tex
   );
   await migrate(target, HISTORY);
   assert.deepEqual(await rowsOf(target.superUrl, NEW_ROWS), before);
+  // Later migrations add columns to usage_attempt; the rows keep every value they had.
+  const kept = Object.keys(usageBefore[0] ?? {}).join(', ');
   assert.deepEqual(
-    await rowsOf(target.superUrl, 'SELECT * FROM usage_attempt ORDER BY id'),
+    await rowsOf(
+      target.superUrl,
+      `SELECT ${kept} FROM usage_attempt ORDER BY id`,
+    ),
     usageBefore,
     'Usage rows, outstanding liabilities included, are untouched',
   );
