@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { HttpException, NotFoundException } from '@nestjs/common';
 import { createAuth } from '@offscreen/authn';
 import { createLogger } from '@offscreen/observability';
 import { AuthorityDenied } from '@offscreen/stories';
+import scriptedRoute from '../../../infra/development/scripted-route.json' with { type: 'json' };
 import { createApp } from '../dist/src/app.js';
 import { readStoryConfig } from '../dist/src/config/env.schema.js';
 import {
@@ -254,15 +254,6 @@ test('API-6 API-7 story configuration is absent or complete and reports names on
 });
 
 test('API-7 SP-122 a scripted writer route is accepted only in the development deployment', () => {
-  const route = JSON.parse(
-    readFileSync(
-      new URL(
-        '../../../infra/development/scripted-route.json',
-        import.meta.url,
-      ),
-      'utf8',
-    ),
-  );
   const env = {
     STARTER_CONTENT_DIR: '/srv/starter',
     TEMPORAL_ADDRESS: '127.0.0.1:7233',
@@ -272,7 +263,7 @@ test('API-7 SP-122 a scripted writer route is accepted only in the development d
       current: { id: 'k', key: Buffer.alloc(32, 1).toString('base64url') },
       previous: [],
     }),
-    WRITER_ROUTES: JSON.stringify({ scripted: route }),
+    WRITER_ROUTES: JSON.stringify({ scripted: scriptedRoute }),
     REDIS_URL: 'redis://cache:secret-canary@127.0.0.1:6379',
     OBJECT_STORAGE_BUCKET: 'bucket',
     OBJECT_STORAGE_REGION: 'us-east-1',

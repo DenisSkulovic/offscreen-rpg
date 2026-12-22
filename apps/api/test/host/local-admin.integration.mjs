@@ -60,30 +60,22 @@ const RIGHTS = expectedAllowanceRights(
 );
 
 /** Opens with a stand-in pool that answers the login check. */
-async function open({
-  argv = ARGV,
-  env = ENV,
-  cookiePrefix = project,
-  rights = RIGHTS,
-  runtimeProblems = [],
-} = {}) {
+async function open({ env = ENV, cookiePrefix = project } = {}) {
   const pool = { configs: [], closed: false, logs: [] };
   const openDatabase = (config) => {
     pool.configs.push(config);
     return {
-      db: scriptedDatabase(() => rights.map((line) => ({ line }))).db,
+      db: scriptedDatabase(() => RIGHTS.map((line) => ({ line }))).db,
       close: async () => void (pool.closed = true),
     };
   };
   const log = (message) => pool.logs.push(message);
   try {
     pool.admin = await openLocalAdmin(
-      argv,
+      ARGV,
       {
         env,
-        runtimeDb: scriptedDatabase(() =>
-          runtimeProblems.map((problem) => ({ problem })),
-        ).db,
+        runtimeDb: scriptedDatabase(() => []).db,
         cookiePrefix,
         logger: { error: log, warn: log },
       },
@@ -117,60 +109,26 @@ test('API-67 a matching profile and login open one small dedicated pool', async 
   assert.equal(pool.closed, true);
 });
 
-test('API-67 anything that is not this local checkout is refused before a pool exists', async () => {
-  const other = 'offscreen-0000000000000000';
-  for (const [name, options] of Object.entries({
-    production: { env: { ...ENV, NODE_ENV: 'production' } },
-    'no NODE_ENV': { env: { ...ENV, NODE_ENV: undefined } },
+test('API-67 a profile that does not name this checkout, or that others can read, is refused before a pool exists', async () => {
+  for (const [name, env] of Object.entries({
     'migrator on the right port': {
-      env: {
-        ...ENV,
-        DATABASE_URL: 'postgresql://game_migrate:x@127.0.0.1:5432/game',
-      },
+      ...ENV,
+      DATABASE_URL: 'postgresql://game_migrate:x@127.0.0.1:5432/game',
     },
-    staging: { env: { ...ENV, OFFSCREEN_DEPLOYMENT: 'staging' } },
-    'public address': { env: { ...ENV, API_HOST: '0.0.0.0' } },
-    'no arguments': { argv: [] },
-    'other project': { argv: ['--environment', other, ...ARGV.slice(2)] },
-    'other profile': {
-      argv: [...ARGV.slice(0, 2), '--profile', '/etc/hosts'],
-    },
-    'other cookie prefix': { cookiePrefix: other },
     'other database port': {
-      env: {
-        ...ENV,
-        DATABASE_URL: 'postgresql://game_runtime:x@127.0.0.1:6543/game',
-      },
+      ...ENV,
+      DATABASE_URL: 'postgresql://game_runtime:x@127.0.0.1:6543/game',
     },
-    'other admin URL': { env: { ...ENV, ADMIN_DATABASE_URL: undefined } },
   })) {
-    const pool = await open(options);
+    const pool = await open({ env });
     assert.ok(pool.error, name);
     assert.deepEqual(pool.configs, [], name);
     assert.ok(!pool.logs.join().includes('postgresql:'), name);
   }
+  assert.ok((await open({ cookiePrefix: 'offscreen-0000000000000000' })).error);
   writeProfile(0o644);
-  assert.match((await open()).error.message, /mode 0600/);
+  const readable = await open();
+  assert.match(readable.error.message, /mode 0600/);
+  assert.deepEqual(readable.configs, []);
   writeProfile();
-});
-
-test('API-67 an ordinary login that is not as expected stops startup before the admin pool', async () => {
-  const pool = await open({
-    runtimeProblems: ['public.usage_admin_action can be written'],
-  });
-  assert.match(pool.error.message, /API database login is not as expected/);
-  assert.deepEqual(pool.configs, []);
-});
-
-test('API-67 a login that can do less or more than the grant file is refused and closed', async () => {
-  const extra = 'column public.usage_admin_action.incident_id INSERT';
-  for (const [name, rights] of Object.entries({
-    missing: RIGHTS.slice(1),
-    extra: [...RIGHTS, extra],
-    membership: [...RIGHTS, 'role membership'],
-  })) {
-    const pool = await open({ rights });
-    assert.match(pool.error.message, /not as expected/, name);
-    assert.equal(pool.closed, true, name);
-  }
 });

@@ -1,3 +1,4 @@
+// The default import is the object node's mock timers replace; a named import would keep the real timer.
 import timers from 'node:timers/promises';
 import type { INestApplication } from '@nestjs/common';
 import type { Logger } from '@offscreen/observability';
