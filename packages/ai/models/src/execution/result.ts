@@ -109,7 +109,11 @@ export type LaneNativeResult<Msg, Obj> =
       readonly responseMessages: readonly Msg[];
       readonly object?: Obj;
     })
-  | (LaneNativeBase & { readonly kind: 'error'; readonly transient: boolean });
+  | (LaneNativeBase & {
+      readonly kind: 'error';
+      readonly transient: boolean;
+      readonly status?: number;
+    });
 
 export function isLaneJson(value: unknown, depth = 0): value is LaneJson {
   if (depth > 32) {

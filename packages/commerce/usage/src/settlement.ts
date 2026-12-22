@@ -158,6 +158,8 @@ async function book(
   if (costMicrousd > MAX_BIGINT) {
     return denied('invalid_input');
   }
+  // A settlement that names no identity keeps the one already reported (USG-22).
+  const effectId = outcome.effectId ?? attempt.effectId;
   const op = await lockOperation(tx, attempt.operationId);
   if (op === undefined) {
     throw new Error('an attempt without its operation');
@@ -166,12 +168,12 @@ async function book(
     .update(usageAttempt)
     .set({
       state: 'settled',
-      effectId: outcome.effectId,
+      effectId,
       costUsd,
       costMicrousd,
       measurements: outcome.measurements ?? null,
       costBasis: basisOf(outcome),
-      reconcileAfter: reconcileAfter(basisOf(outcome), outcome.effectId),
+      reconcileAfter: reconcileAfter(basisOf(outcome), effectId),
       endedAt: sql`now()`,
     })
     .where(eq(usageAttempt.id, attempt.id));

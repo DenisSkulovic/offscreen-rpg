@@ -109,6 +109,8 @@ export type AttemptClearance =
       readonly status: 'clear' | 'pending' | 'flagged';
       readonly attemptId: string;
       readonly state: typeof usageAttempt.$inferSelect.state;
+      /** What was reserved for the attempt. */
+      readonly amountMicrousd: bigint;
       /** The settled cost and the provider's effect identity; null until settled. */
       readonly settlement: {
         readonly costMicrousd: bigint;
@@ -135,6 +137,7 @@ export async function attemptClearance(
     .select({
       id: usageAttempt.id,
       state: usageAttempt.state,
+      amountMicrousd: usageAttempt.amountMicrousd,
       costMicrousd: usageAttempt.costMicrousd,
       effectId: usageAttempt.effectId,
     })
@@ -167,6 +170,7 @@ export async function attemptClearance(
     status,
     attemptId: attempt.id,
     state: attempt.state,
+    amountMicrousd: attempt.amountMicrousd,
     settlement:
       attempt.costMicrousd === null
         ? null

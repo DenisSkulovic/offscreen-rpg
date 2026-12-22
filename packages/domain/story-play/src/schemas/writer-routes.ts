@@ -11,6 +11,8 @@ const route = z.object({
   unitPrices: z.object({
     inputMicrousdPerMillionTokens: amount,
     outputMicrousdPerMillionTokens: amount,
+    /** Input read from the provider's cache; the input price when absent. */
+    cachedInputMicrousdPerMillionTokens: amount.exactOptional(),
   }),
   maxOutputTokensPerStep: z.int().positive(),
   /** Live routes bound the input; a scripted route is charged for its wire bytes. */

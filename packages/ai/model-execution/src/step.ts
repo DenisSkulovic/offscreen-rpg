@@ -25,6 +25,7 @@ interface StepSource extends Pick<
   | 'admit'
   | 'route'
   | 'quote'
+  | 'prices'
   | 'traceAttributes'
 > {
   readonly scope: CallScope;
@@ -91,6 +92,7 @@ function callInput(
       abortSignal: source.signal,
     },
     quote: source.quote,
+    prices: source.prices,
   };
 }
 

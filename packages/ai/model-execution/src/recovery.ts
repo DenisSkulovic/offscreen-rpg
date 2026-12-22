@@ -5,9 +5,15 @@ import {
   financeTransaction,
 } from '@offscreen/usage/composition';
 import { modelCall } from './db/tables.js';
+import { settleAtReservation } from './settle.js';
 import { committed } from './store.js';
 import { traceResolved } from './telemetry.js';
-import { ScopeMismatch, type CallScope } from './types.js';
+import {
+  ScopeMismatch,
+  type CallScope,
+  type ModelCallInput,
+  type Row,
+} from './types.js';
 
 /** The calls a row can be in when its execution ended: `authorized` and `held` are open. */
 const OPEN_STATES: ReadonlySet<string> = new Set(['authorized', 'held']);
@@ -24,11 +30,50 @@ function resolvedState(found: {
 }
 
 /**
- * MEX-18: resolves each open call of the operation from Usage's record of its exact physical
- * attempt (settled when clear, released when released). Nothing is sent. Returns whether every
- * open call is now known.
+ * MEX-18: closes one open call from Usage's record of its exact physical attempt, under the scope
+ * lock. An attempt still authorized is settled at once at its reservation, as an estimate. Nothing
+ * is sent. Undefined while the call stays unknown.
  */
-export async function resolveOpenCalls(
+export async function settleOpenCall(
+  db: Db,
+  input: Pick<ModelCallInput, 'operationId' | 'execution' | 'scope'>,
+  call: Row,
+) {
+  return committed(
+    await financeTransaction(db, async (tx, fin) => {
+      await input.scope.lock(tx);
+      const read = () =>
+        attemptClearance(tx, fin, {
+          operationId: input.operationId,
+          attemptKey: call.reservationKey,
+          binding: input.execution,
+        });
+      let found = await read();
+      if ('state' in found && found.state === 'authorized') {
+        await settleAtReservation(tx, fin, found);
+        found = await read();
+      }
+      if (!('state' in found)) {
+        return undefined;
+      }
+      const next = resolvedState(found);
+      if (next === undefined) {
+        return undefined;
+      }
+      await tx
+        .update(modelCall)
+        .set({ state: next })
+        .where(and(eq(modelCall.id, call.id), eq(modelCall.state, call.state)));
+      return { next, settlement: found.settlement };
+    }),
+    'the recovery',
+  );
+}
+
+/**
+ * MEX-18: closes each open call of the operation. Returns whether every open call is now known.
+ */
+export async function settleOpenCalls(
   db: Db,
   input: {
     readonly operationId: string;
@@ -50,31 +95,7 @@ export async function resolveOpenCalls(
     if (!OPEN_STATES.has(call.state)) {
       continue;
     }
-    const resolved = committed(
-      await financeTransaction(db, async (tx, fin) => {
-        await input.scope.lock(tx);
-        const found = await attemptClearance(tx, fin, {
-          operationId: input.operationId,
-          attemptKey: call.reservationKey,
-          binding: input.execution,
-        });
-        if (found.status === 'absent' || !('state' in found)) {
-          return undefined;
-        }
-        const next = resolvedState(found);
-        if (next === undefined) {
-          return undefined;
-        }
-        await tx
-          .update(modelCall)
-          .set({ state: next })
-          .where(
-            and(eq(modelCall.id, call.id), eq(modelCall.state, call.state)),
-          );
-        return { next, settlement: found.settlement };
-      }),
-      'the recovery',
-    );
+    const resolved = await settleOpenCall(db, input, call);
     if (resolved !== undefined) {
       traceResolved({
         attributes: input.traceAttributes,

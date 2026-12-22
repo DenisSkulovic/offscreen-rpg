@@ -3,6 +3,7 @@ import type {
   PreparedWire,
   StepInvoker,
   StepRequest,
+  UnitPrices,
 } from '@offscreen/models/execution';
 import type { modelCall } from './db/tables.js';
 
@@ -43,6 +44,8 @@ export interface ModelCallInput {
   readonly request: StepRequest;
   /** The amount to reserve for the exact wire, in microusd. */
   readonly quote: (wire: PreparedWire) => bigint;
+  /** The route's prices, at which a reply without a usable cost is rated (MEX-13). */
+  readonly prices: UnitPrices;
 }
 
 export interface ModelCallDeps {
