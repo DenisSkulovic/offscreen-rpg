@@ -19,12 +19,17 @@ export function pageOf(
   text: string,
   offset = 0,
 ): { text: string; next?: number } {
-  let end = offset + READ_PAGE_UNITS;
+  // An offset inside a character starts at that character.
+  const start =
+    offset > 0 && (text.codePointAt(offset - 1) ?? 0) > 0xffff
+      ? offset - 1
+      : offset;
+  let end = start + READ_PAGE_UNITS;
   if (end >= text.length) {
-    return { text: text.slice(offset) };
+    return { text: text.slice(start) };
   }
   if ((text.codePointAt(end - 1) ?? 0) > 0xffff) {
     end -= 1;
   }
-  return { text: text.slice(offset, end), next: end };
+  return { text: text.slice(start, end), next: end };
 }

@@ -11,6 +11,7 @@ import { traceRefused, traceTool } from './telemetry.js';
 import type { CallTally } from '../commands/shared.js';
 import type { AttemptDeps } from './deps.js';
 import { stepGenerator } from './model-step.js';
+import { STEP_MISSION } from '../step-context.js';
 import { submitBinding } from './submit.js';
 import { turnLimits } from './turn-limits.js';
 import { resultOf, type TurnResult } from './turn-result.js';
@@ -123,7 +124,7 @@ async function composeStoryteller(deps: AttemptDeps, context: AttemptContext) {
       stepId: context.stepId,
       attemptId: context.attemptId,
     })),
-    submitBinding(db, context),
+    submitBinding(db, context, deps.config.policy.continuation[context.mode]),
   ];
   const policy = deps.config.policy[context.kind][context.mode];
   const composed = composeAgent({
@@ -218,7 +219,7 @@ export async function runStoryteller(
     { ...composed.definition, instructions },
     {
       turnId: context.attemptId,
-      mission: 'story step',
+      mission: STEP_MISSION,
       userInput,
       limits: turnLimits(policy, deadlineAt),
     },

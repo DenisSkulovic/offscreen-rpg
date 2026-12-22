@@ -10,6 +10,7 @@ import { storyAttempt } from '../db/tables/progression.js';
 import {
   libraryProblems,
   unstorableText,
+  type NextPolicy,
 } from '../publication/proposal-problems.js';
 import { readProposalTexts } from '../publication/sealed-texts.js';
 import {
@@ -42,7 +43,7 @@ function passageProblems(passage: string): string[] {
 /** What is wrong with a proposal that passed its own rules: the workspace and the Library's state. */
 async function problemsOf(
   db: Db,
-  context: AttemptContext,
+  context: AttemptContext & { readonly nextPolicy: NextPolicy },
   proposal: Proposal,
 ): Promise<string[]> {
   const unstorable = unstorableText(proposal);
@@ -81,7 +82,7 @@ async function problemsOf(
 /** SP-204: an erased story's attempt has ended; nothing of it can be read or sealed. */
 async function problemsUnlessErased(
   db: Db,
-  context: AttemptContext,
+  context: AttemptContext & { readonly nextPolicy: NextPolicy },
   proposal: Proposal,
 ): Promise<string[]> {
   try {
@@ -129,6 +130,7 @@ async function seal(
 export function submitBinding(
   db: Db,
   context: AttemptContext,
+  nextPolicy: NextPolicy,
 ): LocalToolBinding {
   const submit = bindLocalTool(
     {
@@ -147,7 +149,11 @@ export function submitBinding(
       const found =
         proposal === undefined
           ? []
-          : await problemsUnlessErased(db, context, proposal);
+          : await problemsUnlessErased(
+              db,
+              { ...context, nextPolicy },
+              proposal,
+            );
       // A part already refused for its size is not named twice.
       const shape = checked.ok ? [] : checked.problems;
       const problems = [

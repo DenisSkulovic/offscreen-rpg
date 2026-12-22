@@ -15,12 +15,7 @@ import {
 import { Budget, type Step } from './budget.js';
 import { Effects } from './effects.js';
 import type { TurnCode, TurnOutcome } from './outcome.js';
-import type {
-  ProposedCall,
-  StepObservation,
-  ToolOutcome,
-  TurnPorts,
-} from './ports.js';
+import type { ProposedCall, StepObservation, TurnPorts } from './ports.js';
 import {
   answerMeaning,
   batchRefusal,
@@ -28,12 +23,16 @@ import {
   rejected,
   unsuccessful,
 } from './step-rules.js';
-import { refuseEach, tooManyCalls, toolReminder } from './corrections.js';
-import { invokeThroughPort } from './port-call.js';
+import {
+  attemptsExceeded,
+  refuseEach,
+  tooManyCalls,
+  toolReminder,
+} from './corrections.js';
+import { runCalls, type Ran } from './run-calls.js';
 
 type Answer = Extract<StepObservation, { kind: 'answer' }>;
 type Proposals = Extract<StepObservation, { kind: 'proposals' }>;
-type Continuing = Extract<ToolOutcome, { kind: 'ok' | 'recoverable' }>;
 type Accepted = Partial<Pick<TurnOutcome, 'answer' | 'object' | 'submitted'>>;
 /** What the turn does next: stop with an outcome, or carry on. */
 type Next = TurnOutcome | undefined;
@@ -192,7 +191,9 @@ class Turn {
   ): Promise<Next> {
     const caps = this.admission.caps;
     const refusal = this.admitBatch(calls, step);
-    if (refusal !== undefined && refusal !== 'too-many-calls') {
+    const correctable =
+      refusal === 'too-many-calls' || refusal === 'tool-limit';
+    if (refusal !== undefined && !correctable) {
       return this.finish(refusal);
     }
     const response = acceptResponse(responseMessages, calls, caps);
@@ -200,13 +201,14 @@ class Turn {
       return this.finish(rejected(response));
     }
     calls.forEach((call) => this.seenCallIds.add(call.toolCallId));
-    const results =
-      refusal === 'too-many-calls'
-        ? this.refuseOversized(calls)
-        : await this.reserveAndRun(calls);
-    if (!Array.isArray(results)) {
-      return results;
+    const ran =
+      refusal === undefined
+        ? await this.reserveAndRun(calls)
+        : this.refuseOverLimit(calls, refusal, step.final);
+    if ('code' in ran) {
+      return this.finish(ran.code, ran.accepted);
     }
+    const results = ran;
     const toolMessage = toolResultMessage(calls, results, caps);
     return this.join(
       typeof toolMessage === 'string'
@@ -215,25 +217,36 @@ class Turn {
     );
   }
 
-  /** AGT-82: no attempt is reserved; each call is told with the ordinal it would have had. */
-  private refuseOversized(calls: readonly ProposedCall[]) {
-    const limit = this.admission.limits.maxCallsPerStep;
-    return refuseEach(
-      this.ports,
-      calls,
-      this.budget.toolAttempts,
-      'too-many-calls',
-      tooManyCalls(calls.length, limit),
-    );
+  /** AGT-12, AGT-82: no attempt is reserved; each call is told with the ordinal it would have had. */
+  private refuseOverLimit(
+    calls: readonly ProposedCall[],
+    code: 'too-many-calls' | 'tool-limit',
+    final: boolean,
+  ) {
+    const detail =
+      code === 'too-many-calls'
+        ? tooManyCalls(calls.length, this.admission.limits.maxCallsPerStep)
+        : attemptsExceeded(calls.length, this.budget.attemptsLeft(final));
+    const first = this.budget.toolAttempts;
+    return refuseEach(this.ports, calls, first, code, detail);
   }
 
-  private reserveAndRun(calls: readonly ProposedCall[]) {
+  private async reserveAndRun(calls: readonly ProposedCall[]): Promise<Ran> {
     const first = this.budget.reserve(calls.length);
     if (this.mixed(calls)) {
       this.effects.skip(first, calls.length);
       return refuseEach(this.ports, calls, first, 'submission-not-alone');
     }
-    return this.invokeAll(calls, first);
+    return runCalls(
+      {
+        ports: this.ports,
+        effects: this.effects,
+        halted: () => this.halted(),
+        submission: this.submission,
+      },
+      calls,
+      first,
+    );
   }
 
   private admitBatch(calls: unknown, step: Planned) {
@@ -256,41 +269,6 @@ class Turn {
       calls.length > 1 &&
       calls.some((call) => call.toolName === this.submission)
     );
-  }
-
-  /** AGT-14 to AGT-20, AGT-28, AGT-32: run the calls serially; stop at the first stopping outcome. */
-  private async invokeAll(
-    calls: readonly ProposedCall[],
-    first: number,
-  ): Promise<Continuing[] | TurnOutcome> {
-    const results: Continuing[] = [];
-    for (const [i, call] of calls.entries()) {
-      const outcome =
-        this.halted() ??
-        (await invokeThroughPort(
-          this.ports,
-          call,
-          first + i,
-          this.effects.key(first + i),
-        ));
-      if (typeof outcome === 'string') {
-        this.effects.skip(first + i, calls.length - i);
-        return this.finish(outcome);
-      }
-      const stop = this.effects.settle(outcome, call.toolName, first + i);
-      if (stop !== undefined) {
-        this.effects.skip(first + i + 1, calls.length - i - 1);
-        return this.finish(stop);
-      }
-      if (outcome.kind !== 'ok' && outcome.kind !== 'recoverable') {
-        return this.finish('effect-failed');
-      }
-      if (outcome.kind === 'ok' && call.toolName === this.submission) {
-        return this.finish('ok', { submitted: outcome.output });
-      }
-      results.push(outcome);
-    }
-    return results;
   }
 }
 

@@ -11,6 +11,11 @@ import { readCaptureForAdmission } from '@offscreen/stories';
 import { composeOrientation } from '@offscreen/storyteller';
 import type { Db, Tx } from '@offscreen/db';
 import type { Proposal } from '../schemas/proposal.js';
+import {
+  chosenOptionText,
+  STEP_MISSION,
+  stepContext,
+} from '../step-context.js';
 import { managerOf } from './library-manager.js';
 import {
   beyondSpoilerLimit,
@@ -169,10 +174,23 @@ async function textAfter(
   return read.kind === 'ok' ? read.text : '';
 }
 
+/** The limits the next step is told, as its policy gives them. */
+export type NextPolicy = Parameters<typeof stepContext>[0]['policy'];
+
+/** The longest option the participant may choose, as the next step would be told it. */
+function largestOption(options: Proposal['options']): string {
+  return options
+    .map(chosenOptionText)
+    .reduce(
+      (a, b) => (Buffer.byteLength(b) > Buffer.byteLength(a) ? b : a),
+      ' ',
+    );
+}
+
 /**
  * SP-231: whether the next step could carry this passage with these documents at hand. The input
- * is composed as the Storyteller composes it and judged by Agents' own context rule; the longest
- * option stands for the one the participant may choose.
+ * is composed as the step composes it and judged by Agents' own context rule; the option with the
+ * most bytes stands for the one the participant may choose.
  */
 async function nextInputProblems(
   tx: Tx,
@@ -180,6 +198,7 @@ async function nextInputProblems(
     readonly storyId: string;
     readonly collectionId: string;
     readonly edition: number;
+    readonly nextPolicy: NextPolicy;
   },
   proposal: Proposal,
   texts: {
@@ -199,26 +218,21 @@ async function nextInputProblems(
     );
     atHand.push({ path, title: path, versionId: storyId, text });
   }
-  const longest = proposal.options
-    .map((o) => `${o.label} ${o.risk ?? ''}`)
-    .reduce((a, b) => (b.length > a.length ? b : a), ' ');
   const { userInput } = composeOrientation(
     { instructions: '', hasSkills: false },
-    {
-      direction: capture.direction,
-      task: {
-        kind: 'continuation',
+    stepContext({
+      capture,
+      policy: library.nextPolicy,
+      continuation: {
         latestPassage: texts.passage || ' ',
-        chosenOption: longest,
+        chosenOption: largestOption(proposal.options),
       },
       atHand,
-      references: capture.references.map((r) => r.alias),
-      limits: {},
-    },
+    }),
   );
   const context = assembleModelContext({
     instructions: ' ',
-    mission: 'story step',
+    mission: STEP_MISSION,
     userInput,
   });
   if (context.ok || context.code !== 'text-too-large') {
@@ -240,6 +254,7 @@ export async function libraryProblems(
     readonly storyId: string;
     readonly actorId: string;
     readonly attemptId: string;
+    readonly nextPolicy: NextPolicy;
   },
   proposal: Proposal,
   texts: {
@@ -257,7 +272,7 @@ export async function libraryProblems(
     ...invalidPaths((i) => `atHand.${String(i)}`, proposal.atHand),
   ];
   return db.transaction(async (tx) => {
-    const { storyId, actorId, attemptId } = attempt;
+    const { storyId, actorId, attemptId, nextPolicy } = attempt;
     const { library, edition } = await currentEdition(tx, storyId, actorId);
     const live = await liveDocuments(tx, library, edition);
     const found = [
@@ -267,7 +282,7 @@ export async function libraryProblems(
     ];
     const next = await nextInputProblems(
       tx,
-      { storyId, collectionId: library, edition },
+      { storyId, collectionId: library, edition, nextPolicy },
       proposal,
       texts,
     );

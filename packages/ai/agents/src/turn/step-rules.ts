@@ -59,7 +59,7 @@ export type BatchContext = CallBounds &
 export function batchRefusal(
   calls: unknown,
   context: BatchContext,
-): TurnCode | 'too-many-calls' | undefined {
+): TurnCode | 'too-many-calls' | 'tool-limit' | undefined {
   if (!wellFormedBatch(calls, context)) {
     return 'invalid-proposal';
   }

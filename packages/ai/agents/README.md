@@ -22,7 +22,8 @@ Dependencies: `ai` (types only in `./turn`), `zod`, `@mastra/core` 1.82.0 (compo
 | Step, attempt and token budget; final-step planning | `src/turn/budget.ts` `Budget` | 121 |
 | Effect keys, applied/unresolved/not-invoked lists, result byte limits | `src/turn/effects.ts` `Effects` | 90 |
 | Batch admission, answer meaning, failure codes, final instructions | `src/turn/step-rules.ts` | 134 |
-| Corrections of a broken turn rule; the call through the tool port | `src/turn/corrections.ts`, `src/turn/port-call.ts` | 55 |
+| Corrections of a broken turn rule | `src/turn/corrections.ts` | 45 |
+| Running an admitted batch through the tool port | `src/turn/run-calls.ts` | 80 |
 | Admitted limits | `src/turn/limits.ts` `resolveTurnLimits` | 105 |
 | Outcome codes and shape; port types | `src/turn/outcome.ts`, `src/turn/ports.ts` | 141 |
 | Initial context and caps | `src/context/model-context.ts` `assembleModelContext`, `CONTEXT_CAPS` | 121 |

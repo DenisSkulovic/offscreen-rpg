@@ -62,18 +62,22 @@ async function sentTools(): Promise<Map<string, z.infer<typeof sentTool>>> {
         references: [],
       },
     })),
-    submitBinding(scripted.db, {
-      attemptId: 'attempt',
-      storyId: 'story',
-      stepId: 'step',
-      kind: 'opening',
-      mode: 'scripted',
-      actorId: 'actor',
-      operationId: 'operation',
-      executionRef: 'execution',
-      startedAt: new Date(0),
-      capMicrousd: 0,
-    }),
+    submitBinding(
+      scripted.db,
+      {
+        attemptId: 'attempt',
+        storyId: 'story',
+        stepId: 'step',
+        kind: 'opening',
+        mode: 'scripted',
+        actorId: 'actor',
+        operationId: 'operation',
+        executionRef: 'execution',
+        startedAt: new Date(0),
+        capMicrousd: 0,
+      },
+      { steps: 8, toolCalls: 40, tokens: 20_000 },
+    ),
   ];
   assert.equal(scripted.statements.length, 0);
   await scripted.close();
