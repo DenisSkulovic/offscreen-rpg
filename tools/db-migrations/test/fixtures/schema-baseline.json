@@ -1,6 +1,6 @@
 {
-  "id": "029a3f36-9e86-4347-a283-381ee96ba81f",
-  "prevId": "3c401229-00c4-4384-a9f6-00c85e411069",
+  "id": "e8e24e36-259f-437b-a409-af70c4480c01",
+  "prevId": "029a3f36-9e86-4347-a283-381ee96ba81f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -767,80 +767,6 @@
         "usage_attempt_basis_check": {
           "name": "usage_attempt_basis_check",
           "value": "\"usage_attempt\".\"cost_basis\" is null or \"cost_basis\" in ('reported', 'estimated')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.usage_flag": {
-      "name": "usage_flag",
-      "schema": "",
-      "columns": {
-        "attempt_id": {
-          "name": "attempt_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "raised_at": {
-          "name": "raised_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "resolved_at": {
-          "name": "resolved_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "resolved_by": {
-          "name": "resolved_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "usage_flag_attempt_fk": {
-          "name": "usage_flag_attempt_fk",
-          "tableFrom": "usage_flag",
-          "tableTo": "usage_attempt",
-          "columnsFrom": ["attempt_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "usage_flag_attempt_id_kind_pk": {
-          "name": "usage_flag_attempt_id_kind_pk",
-          "columns": ["attempt_id", "kind"]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "usage_flag_kind_check": {
-          "name": "usage_flag_kind_check",
-          "value": "\"kind\" in ('unknown_outcome', 'overrun', 'effect_conflict', 'amount_conflict')"
-        },
-        "usage_flag_resolution_check": {
-          "name": "usage_flag_resolution_check",
-          "value": "(\"usage_flag\".\"resolved_at\" is null) = (\"usage_flag\".\"resolved_by\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -1710,12 +1636,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
         "effect_id": {
           "name": "effect_id",
           "type": "text",
@@ -1764,12 +1684,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "recorded_at": {
           "name": "recorded_at",
           "type": "timestamp with time zone",
@@ -1808,17 +1722,9 @@
           "name": "usage_settlement_seq_check",
           "value": "(\"usage_settlement\".\"seq\" is null) = (\"usage_settlement\".\"delta_microusd\" is null) and (\"usage_settlement\".\"seq\" is null or (\"usage_settlement\".\"seq\" >= 1 and \"usage_settlement\".\"cost_usd\" is not null))"
         },
-        "usage_settlement_kind_check": {
-          "name": "usage_settlement_kind_check",
-          "value": "\"kind\" in ('charged', 'not_charged', 'unknown')"
-        },
         "usage_settlement_reporter_check": {
           "name": "usage_settlement_reporter_check",
           "value": "octet_length(\"reporter\") between 1 and 256"
-        },
-        "usage_settlement_reason_check": {
-          "name": "usage_settlement_reason_check",
-          "value": "\"usage_settlement\".\"reason\" is null or octet_length(\"reason\") between 1 and 1024"
         }
       },
       "isRLSEnabled": false
@@ -6263,7 +6169,7 @@
         },
         "model_call_state_check": {
           "name": "model_call_state_check",
-          "value": "state in ('recorded','reserved','authorized','held','accepted','settled','released')"
+          "value": "state in ('recorded','reserved','authorized','accepted','settled','released')"
         },
         "model_call_result_digest_check": {
           "name": "model_call_result_digest_check",

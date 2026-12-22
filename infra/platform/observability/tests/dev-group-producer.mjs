@@ -170,7 +170,7 @@ if (options.service === 'game-worker') {
           'gen_ai.response.finish_reasons': ['stop'],
           'gen_ai.usage.cache_read.input_tokens': 2,
           'gen_ai.usage.reasoning.output_tokens': 1,
-          'offscreen.model_call.settlement_reason': 'usage-pending',
+          'offscreen.model_call.settlement_reason': 'usage-refused',
           'offscreen.model_call.proposed_calls': 1,
           'offscreen.story.id': 'probe-story',
           'offscreen.story.attempt.id': 'probe-attempt',

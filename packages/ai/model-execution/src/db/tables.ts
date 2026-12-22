@@ -20,7 +20,6 @@ const CALL_STATES = [
   'recorded',
   'reserved',
   'authorized',
-  'held',
   'accepted',
   'settled',
   'released',

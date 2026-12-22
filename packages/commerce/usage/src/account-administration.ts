@@ -1,6 +1,6 @@
-// `@offscreen/usage/administration`: accounts, limits and recovery for operators.
+// `@offscreen/usage/administration`: accounts, limits and freezes for operators.
 // Importers are limited to Admin by dependency-cruiser (`pnpm lint:deps`);
-// the local provisioning and recovery scripts load the built module directly.
+// the local provisioning scripts load the built module directly.
 export {
   financeTransaction,
   type CommitUnknown,
@@ -18,7 +18,6 @@ export {
   type SetFreezeInput,
 } from './freeze.js';
 export { retireLimit, setLimit } from './limits.js';
-export { acknowledgeFlag, resolveAttempt, type Settled } from './settlement.js';
 export {
   readAccountSpending,
   readAccountUsage,

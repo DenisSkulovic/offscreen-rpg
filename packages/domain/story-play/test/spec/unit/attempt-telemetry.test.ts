@@ -89,7 +89,7 @@ interface World {
   readonly kind?: 'opening' | 'continuation';
   readonly calls?: readonly SeededAttempt[];
   readonly unknownTool?: boolean;
-  /** A model call possibly sent whose spend Usage does not know. */
+  /** A model call possibly sent whose attempt Usage does not have. */
   readonly openCall?: boolean;
   /** Overrides of the closed Usage operation; null when it is missing. */
   readonly operation?: Partial<SeededOperation> | null;
@@ -113,7 +113,7 @@ function factsOf(world: World): ExpectedStatement[] {
       scopeId: STORY,
       ordinal: 1,
       reservationKey: 'key',
-      state: 'held',
+      state: 'authorized',
     });
     facts.push({
       statement: 'from "model_call" where "model_call"."operation_id" = $1',
@@ -561,10 +561,10 @@ it('SP-115 an attempt with no unknown effect and no open model call has no unkno
   assert.equal(await unknownOutcomeOf(config, attemptContext), undefined);
 });
 
-it('SP-115 a model call whose spend is not known keeps the attempt held', async () => {
+it('SP-115 a model call Usage has no attempt for is an error, not an unknown outcome', async () => {
   const { config } = configOf({ attempt: {}, openCall: true });
-  assert.equal(
-    await unknownOutcomeOf(config, attemptContext),
-    'unknown_model_outcome',
+  await assert.rejects(
+    unknownOutcomeOf(config, attemptContext),
+    /was not settled/,
   );
 });

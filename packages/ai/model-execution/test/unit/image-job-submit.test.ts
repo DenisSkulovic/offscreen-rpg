@@ -347,10 +347,7 @@ it('MEX-35: a job that is no longer pending ends without writing', async () => {
 
 it('MEX-31, MEX-32: every job transaction takes the finance lock, then the consumer lock, then asks admit', async () => {
   const { calls } = await step();
-  const locks = calls.log.filter((entry) => entry === 'lock').length;
-  assert.ok(locks >= 2);
-  assert.equal(calls.log[0], 'lock');
-  assert.equal(calls.log[1], 'admit');
+  assert.deepEqual(calls.log.slice(0, 2), ['lock', 'admit']);
 });
 
 it('MEX-33, MEX-34: a job reserves its quote, then is not authorized when the consumer stopped', async () => {

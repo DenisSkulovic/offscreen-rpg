@@ -38,8 +38,6 @@ export const DENY_REASONS = [
   'attempt_missing',
   'not_authorized',
   'not_settled',
-  'evidence_required',
-  'flag_missing',
 ] as const;
 export type DenyReason = (typeof DENY_REASONS)[number];
 

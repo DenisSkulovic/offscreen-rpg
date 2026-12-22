@@ -128,7 +128,6 @@ function deliverability(
     op && {
       closed: op.closedAt !== null,
       states: op.attempts.map((a) => a.state),
-      flagged: op.attempts.some((a) => a.flags.length > 0),
     },
   );
 }
@@ -142,7 +141,7 @@ function attemptClearance(
     op?.execution === asked.binding
       ? op.attempts.find((a) => a.attemptKey === asked.attemptKey)
       : undefined;
-  return decideAttemptClearance(attempt, (attempt?.flags.length ?? 0) > 0);
+  return decideAttemptClearance(attempt);
 }
 
 export const fakeRules = (rules: FakeRules): Rules => ({

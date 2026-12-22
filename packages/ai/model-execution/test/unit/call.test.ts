@@ -43,7 +43,6 @@ describe('the call and its record', () => {
         'usage:authorizeAttempt',
         'usage:financeTransaction',
         'usage:settleAttempt',
-        'usage:attemptClearance',
       ],
     );
     // The input is stored under the scope lock before the row that names it.

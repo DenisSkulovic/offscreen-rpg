@@ -14,10 +14,8 @@ export { checkHeadroom, openOperation } from '../admission.js';
 export { bindExecution, closeOperation } from '../operations.js';
 export {
   attemptClearance,
-  clearance,
   deliverability,
   type AttemptClearance,
-  type ClearanceBlock,
 } from '../clearance.js';
 export {
   authorizeAttempt,
@@ -42,6 +40,7 @@ export type {
   CloseInput,
   CorrectInput,
   DeliverabilityInput,
+  EffectInput,
   Mode,
   OpenInput,
   Outcome,

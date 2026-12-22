@@ -136,16 +136,11 @@ export async function correctAttempt(
   }
   const { costUsd, costMicrousd, deltaMicrousd } = decided;
   const { effectId } = attempt;
-  await writeCorrection(
-    tx,
-    attempt,
-    {
-      ...decided,
-      effectId,
-      outcome: { kind: 'charged', costUsd, effectId, measurements },
-    },
-    { reporter: 'runtime', reason: null },
-  );
+  await writeCorrection(tx, attempt, {
+    ...decided,
+    effectId,
+    outcome: { costUsd, effectId, measurements },
+  });
   return { status: 'corrected', costMicrousd, deltaMicrousd };
 }
 

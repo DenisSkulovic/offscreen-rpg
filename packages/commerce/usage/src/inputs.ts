@@ -229,31 +229,18 @@ export type ReleaseInput = z.input<typeof releaseInput>;
 /** Whether the provider stated the cost or the caller worked it out (USG-68). */
 const costBasis = z.enum(COST_BASES);
 
-export const outcome = z.discriminatedUnion('kind', [
-  z.strictObject({
-    kind: z.literal('charged'),
-    costUsd: cost,
-    /** Null when the provider gave the call no identity. */
-    effectId: text().nullable(),
-    basis: costBasis.optional(),
-    measurements: measurements.optional(),
-    /** The prices the caller used to rate the cost. */
-    priceList: measurements.optional(),
-    /** The provider named identities that contradict each other: the attempt keeps none. */
-    contradictoryEffect: z.literal(true).optional(),
-  }),
-  z.strictObject({
-    kind: z.literal('not_charged'),
-    effectId: text().nullable(),
-    basis: costBasis.optional(),
-    measurements: measurements.optional(),
-  }),
-  z.strictObject({
-    kind: z.literal('unknown'),
-    /** The provider's identity for the effect, when it is known before the cost. */
-    effectId: text().nullable().optional(),
-  }),
-]);
+/** What a provider call cost (USG-22). */
+export const outcome = z.strictObject({
+  costUsd: cost,
+  /** Null when the provider gave the call no identity. */
+  effectId: text().nullable(),
+  basis: costBasis.optional(),
+  measurements: measurements.optional(),
+  /** The prices the caller used to rate the cost. */
+  priceList: measurements.optional(),
+  /** The provider named identities that contradict each other: the attempt keeps none. */
+  contradictoryEffect: z.literal(true).optional(),
+});
 export type Outcome = z.input<typeof outcome>;
 
 export const settleInput = z.strictObject({
@@ -261,6 +248,12 @@ export const settleInput = z.strictObject({
   outcome,
 });
 export type SettleInput = z.input<typeof settleInput>;
+
+export const effectInput = z.strictObject({
+  attemptId: uuid,
+  effectId: text(),
+});
+export type EffectInput = z.input<typeof effectInput>;
 
 /** USG-73: how many due reads one claim takes, and how long it keeps them from another. */
 export const claimInput = z.strictObject({
@@ -283,25 +276,6 @@ export const postponeInput = z.strictObject({
   otherIdentity: z.literal(true).optional(),
 });
 export type PostponeInput = z.input<typeof postponeInput>;
-
-export const resolveInput = z.strictObject({
-  attemptId: uuid,
-  outcome: outcome.refine(
-    (value) => value.kind !== 'unknown',
-    'a known outcome',
-  ),
-  operatorId: text(),
-  reason: text(1024),
-});
-export type ResolveInput = z.input<typeof resolveInput>;
-
-export const acknowledgeInput = z.strictObject({
-  attemptId: uuid,
-  flag: z.enum(['overrun', 'effect_conflict', 'amount_conflict']),
-  operatorId: text(),
-  reason: text(1024),
-});
-export type AcknowledgeInput = z.input<typeof acknowledgeInput>;
 
 export const closeInput = z.strictObject({
   operationId: uuid,

@@ -11,5 +11,4 @@ export {
   usageOperationWindow,
   usageAttempt,
   usageSettlement,
-  usageFlag,
 } from '@offscreen/usage/db';

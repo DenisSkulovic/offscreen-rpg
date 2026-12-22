@@ -6,7 +6,7 @@ import { modelCall } from './db/tables.js';
 import { settleOpenCall } from './recovery.js';
 import { chargeFor } from './charge.js';
 import { resolveAccepted } from './delivery.js';
-import { earlyReports, settle } from './settle.js';
+import { earlyRecords, settle } from './settle.js';
 import { assertScope, loadRow, record } from './store.js';
 import {
   noteRefusal,
@@ -45,19 +45,17 @@ async function recover(
   if (row.state === 'accepted') {
     return resolveAccepted({ deps, input, row });
   }
-  if (row.state === 'settled') {
+  // A call that may have been sent and has no result is settled first (MEX-17).
+  const state =
+    row.state === 'authorized'
+      ? (await settleOpenCall(deps.db, { ...input, usage: deps.usage }, row))
+          .state
+      : row.state;
+  if (state === 'settled') {
     return { kind: 'failed', reason: 'model_failure' };
   }
-  if (row.state === 'released') {
+  if (state === 'released') {
     return { kind: 'released' };
-  }
-  // A call that may have been sent and has no result: settled at its reservation (MEX-17).
-  const open = row.state === 'authorized' || row.state === 'held';
-  if (
-    open &&
-    (await settleOpenCall(deps.db, { ...input, usage: deps.usage }, row))
-  ) {
-    return { kind: 'failed', reason: 'model_failure' };
   }
   noteUnresolved('unresolved-record');
   return { kind: 'held' };
@@ -98,7 +96,7 @@ async function send(
   wire: PreparedWire,
 ): Promise<ModelCallResult> {
   const { deps, input, row } = call;
-  const early = earlyReports(deps, usageAttemptId);
+  const early = earlyRecords(deps, usageAttemptId);
   let permit = true;
   const outcome = await deps.invoker.invoke(input.request, {
     deadlineAt: Date.parse(row.deadline),

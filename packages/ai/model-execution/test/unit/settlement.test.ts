@@ -14,6 +14,7 @@ import {
   reported,
   refusal,
   scenario,
+  seededAttempt,
   sentOutcome,
   unstated,
 } from './harness.js';
@@ -99,15 +100,23 @@ describe('what the evidence reports to Usage', () => {
     const log = captureLog('warn');
     t.after(log.restore);
     const s = await scenario({
-      world: { row: settlingRow() },
-      script: {
-        outcome: sentOutcome({ evidence: { ...reported(), cost: '0.0015' } }),
+      world: {
+        row: settlingRow(),
+        attempts: [
+          seededAttempt({ state: 'reserved' }),
+          // Another call already holds the id this one will name.
+          seededAttempt({
+            attemptId: '00000000-0000-4000-8000-0000000000d2',
+            attemptKey: 'other',
+            state: 'settled',
+          }),
+        ],
       },
     });
     assert.equal((await runModelCall(s.deps, s.input)).kind, 'accepted');
     const [line, ...more] = log.lines();
     assert.deepEqual(more, []);
-    assert.ok(line?.includes('overrun') && line.includes(ATTEMPT), line);
+    assert.ok(line?.includes('effect_claimed') && line.includes(ATTEMPT), line);
   });
 });
 
