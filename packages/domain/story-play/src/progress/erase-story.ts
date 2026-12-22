@@ -38,23 +38,21 @@ async function closeEnded(
     operationId: row.operation_id,
     executionRef: row.execution_ref,
   };
-  const calls =
-    attempt.executionRef === null
-      ? undefined
-      : await settleOpenCallsIn(finance.tx, finance.fin, {
-          usage: config.usage,
-          operationId: attempt.operationId,
-          execution: attempt.executionRef,
-          scope: {
-            id: storyId,
-            lock: async (held) => {
-              await lockStoryRoot(held, storyId);
-            },
-          },
-        });
+  if (attempt.executionRef !== null) {
+    await settleOpenCallsIn(finance.tx, finance.fin, {
+      usage: config.usage,
+      operationId: attempt.operationId,
+      execution: attempt.executionRef,
+      scope: {
+        id: storyId,
+        lock: async (held) => {
+          await lockStoryRoot(held, storyId);
+        },
+      },
+    });
+  }
   const failed = await failAttemptIn(finance, config, attempt, 'cancelled');
   return async () => {
-    calls?.report();
     if (failed !== 'other') {
       await reportAttemptEnd(config, row.id, {
         outcome: 'failed',

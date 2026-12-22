@@ -34,11 +34,7 @@ export function chargeFor(
   prices: UnitPrices,
   reservedMicrousd: bigint,
   outcome: StepOutcome,
-): {
-  readonly outcome: Extract<Outcome, { kind: 'charged' }>;
-  /** The cost rated from the reply's token counts, when it states them. */
-  readonly ratedUsd: string | undefined;
-} {
+): Extract<Outcome, { kind: 'charged' }> {
   const { effectIds, usage, cost, status } = outcome.evidence ?? {
     effectIds: [],
     usage: {},
@@ -48,7 +44,7 @@ export function chargeFor(
     console.warn('model call: the reply named two provider ids');
   }
   const effectId = identityOf(effectIds);
-  const { costUsd, basis, ratedUsd } = chargeOf(
+  const { costUsd, basis } = chargeOf(
     prices,
     reservedMicrousd,
     conflicting
@@ -61,16 +57,13 @@ export function chargeFor(
         },
   );
   return {
-    outcome: {
-      kind: 'charged',
-      costUsd,
-      basis,
-      effectId,
-      ...(conflicting && { contradictoryEffect: true as const }),
-      ...measured(usage),
-      priceList: priceList(prices),
-    },
-    ratedUsd,
+    kind: 'charged',
+    costUsd,
+    basis,
+    effectId,
+    ...(conflicting && { contradictoryEffect: true as const }),
+    ...measured(usage),
+    priceList: priceList(prices),
   };
 }
 

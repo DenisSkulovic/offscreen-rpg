@@ -101,19 +101,6 @@ async function openCallsOf(db: Executor, input: OpenCallsInput) {
   return calls.filter((call) => OPEN_STATES.has(call.state));
 }
 
-function traceOf(
-  input: OpenCallsInput,
-  call: Row,
-  resolved: NonNullable<Awaited<ReturnType<typeof settleOpenCallIn>>>,
-) {
-  traceResolved({
-    attributes: input.traceAttributes,
-    ordinal: call.ordinal,
-    state: resolved.next,
-    settlement: resolved.settlement,
-  });
-}
-
 /**
  * MEX-18: closes each open call of the operation. Returns whether every open call is now known.
  */
@@ -125,41 +112,27 @@ export async function settleOpenCalls(
   for (const call of await openCallsOf(db, input)) {
     const resolved = await settleOpenCall(db, input, call);
     if (resolved !== undefined) {
-      traceOf(input, call, resolved);
+      traceResolved({
+        attributes: input.traceAttributes,
+        ordinal: call.ordinal,
+        state: resolved.next,
+        settlement: resolved.settlement,
+      });
     }
     known = resolved !== undefined && known;
   }
   return known;
 }
 
-/**
- * MEX-18: `settleOpenCalls` inside the consumer's finance transaction. `report` writes the spans
- * of the resolved calls and is called after the commit (MEX-54).
- */
+/** MEX-18: closes each open call inside the consumer's finance transaction, without a span. */
 export async function settleOpenCallsIn(
   tx: Tx,
   fin: FinanceLock,
-  input: OpenCallsInput,
-): Promise<{ readonly known: boolean; readonly report: () => void }> {
-  const spans: (() => void)[] = [];
-  let known = true;
+  input: Omit<OpenCallsInput, 'traceAttributes'>,
+): Promise<void> {
   for (const call of await openCallsOf(tx, input)) {
-    const resolved = await settleOpenCallIn(tx, fin, input, call);
-    if (resolved !== undefined) {
-      spans.push(() => {
-        traceOf(input, call, resolved);
-      });
-    }
-    known = resolved !== undefined && known;
+    await settleOpenCallIn(tx, fin, input, call);
   }
-  return {
-    known,
-    report: () => {
-      for (const span of spans) {
-        span();
-      }
-    },
-  };
 }
 
 /** MEX-19: whether every call of the operation holds its accepted result. */

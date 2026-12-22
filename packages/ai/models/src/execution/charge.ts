@@ -20,8 +20,6 @@ export interface Charge {
   /** Exact decimal USD. */
   readonly costUsd: string;
   readonly basis: 'reported' | 'estimated';
-  /** The tokens at the prices, even above the reservation, when the counts allow. */
-  readonly ratedUsd?: string;
 }
 
 /** Statuses with which the supplier refuses a request before doing any work. */
@@ -113,14 +111,13 @@ export function chargeOf(
     };
   }
   const rated = rate(prices, reply.usage);
-  const beside = rated !== undefined && { ratedUsd: rated };
   const stated =
     reply.cost === undefined
       ? 'unusable'
       : standingOf(reply.cost, reservedMicrousd, isFree(prices));
   if (reply.cost !== undefined && stated === 'within') {
-    return { costUsd: reply.cost, basis: 'reported', ...beside };
+    return { costUsd: reply.cost, basis: 'reported' };
   }
   const costUsd = estimateOf(rated, reservedMicrousd, stated);
-  return { costUsd, basis: 'estimated', ...beside };
+  return { costUsd, basis: 'estimated' };
 }
