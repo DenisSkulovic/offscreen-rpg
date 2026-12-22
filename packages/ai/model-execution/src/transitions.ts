@@ -1,10 +1,5 @@
 import type { PreparedWire } from '@offscreen/models/execution';
-import {
-  authorizeAttempt,
-  financeTransaction,
-  releaseAttempt,
-  reserveAttempt,
-} from '@offscreen/usage/composition';
+import { usageOf } from '@offscreen/usage/composition';
 import { committed, setState } from './store.js';
 import { noteRefusal } from './telemetry.js';
 import type { Call } from './types.js';
@@ -26,11 +21,12 @@ export const workLimit = (reason: string) => {
 /** T1: reserve at the quoted amount, or only verify the stored reservation of a replay (MEX-5). */
 export async function reserve(call: Call, wire: PreparedWire) {
   const { deps, input, row } = call;
+  const usage = usageOf(deps);
   const replay = row.usageAttemptId !== null;
   const result = committed(
-    await financeTransaction(deps.db, async (tx, fin) => {
+    await usage.financeTransaction(deps.db, async (tx, fin) => {
       await input.scope.lock(tx);
-      const reserved = await reserveAttempt(tx, fin, {
+      const reserved = await usage.reserveAttempt(tx, fin, {
         operationId: input.operationId,
         execution: input.execution,
         attemptKey: row.reservationKey,
@@ -78,9 +74,10 @@ export async function release(
   from: 'reserved' | 'authorized' = 'reserved',
 ) {
   const { deps, input } = call;
+  const usage = usageOf(deps);
   return committed(
-    await financeTransaction(deps.db, async (tx, fin) => {
-      const released = await releaseAttempt(tx, fin, {
+    await usage.financeTransaction(deps.db, async (tx, fin) => {
+      const released = await usage.releaseAttempt(tx, fin, {
         attemptId: usageAttemptId,
         execution: input.execution,
         ...(from === 'authorized' ? { notSent: true as const } : {}),
@@ -101,8 +98,9 @@ export async function release(
  */
 export async function authorize(call: Call, usageAttemptId: string) {
   const { deps, input, row } = call;
+  const usage = usageOf(deps);
   return committed(
-    await financeTransaction(deps.db, async (tx, fin) => {
+    await usage.financeTransaction(deps.db, async (tx, fin) => {
       const request = {
         attemptId: usageAttemptId,
         execution: input.execution,
@@ -110,7 +108,7 @@ export async function authorize(call: Call, usageAttemptId: string) {
       await input.scope.lock(tx);
       const admitted = await input.admit(tx);
       const granted = admitted
-        ? await authorizeAttempt(tx, fin, request)
+        ? await usage.authorizeAttempt(tx, fin, request)
         : undefined;
       if (granted?.status === 'authorized') {
         await setState(tx, row, 'reserved', { state: 'authorized' });
@@ -119,7 +117,7 @@ export async function authorize(call: Call, usageAttemptId: string) {
       if (granted !== undefined && granted.status !== 'denied') {
         return { kind: 'unknown' } as const;
       }
-      const released = await releaseAttempt(tx, fin, request);
+      const released = await usage.releaseAttempt(tx, fin, request);
       if (released.status !== 'released') {
         return { kind: 'unreleased' } as const;
       }

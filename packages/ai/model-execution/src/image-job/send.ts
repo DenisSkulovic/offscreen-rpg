@@ -3,7 +3,7 @@
 import { and, eq, isNull } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import type { ImageGenerator, PreparedImageJob } from '@offscreen/images';
-import type { AttemptView } from '@offscreen/usage/composition';
+import { usageOf, type AttemptView } from '@offscreen/usage/composition';
 import { settleImageJob } from '../settle.js';
 import { modelImageJob } from '../db/tables.js';
 import { queueDisposal } from './disposal.js';
@@ -143,7 +143,7 @@ async function recordAccepted(
   }
   try {
     await inJob(deps, row, 'the early report', (job) =>
-      settleImageJob(job.tx, job.fin, attemptId, {
+      settleImageJob(usageOf(deps), job.tx, job.fin, attemptId, {
         kind: 'unknown',
         requestId,
       }),
@@ -213,7 +213,7 @@ export async function submitStep(
   if (row.submission !== 'unsent') {
     return holdAndFail(deps, row);
   }
-  const attempt = await attemptOf(deps.db, row);
+  const attempt = await attemptOf(deps, row);
   return attempt?.state === 'authorized'
     ? sendAuthorized(deps, row, attempt, signal)
     : holdAndFail(deps, row, 'no_attempt');

@@ -9,16 +9,16 @@ import {
   InMemorySpanExporter,
   SimpleSpanProcessor,
 } from '@opentelemetry/sdk-trace-base';
-import type { DenyReason } from '@offscreen/usage/composition';
 import { runModelCall } from '../../src/call.js';
 import { settleOpenCalls } from '../../src/recovery.js';
 import {
   ATTEMPT,
   callRow,
-  clear,
   clearanceOf,
   reported,
+  refusal,
   scenario,
+  seededAttempt,
   sentOutcome,
   unsentOutcome,
 } from './harness.js';
@@ -30,9 +30,6 @@ trace.setGlobalTracerProvider(
   }),
 );
 context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
-
-const refusal = (reason: DenyReason) =>
-  Promise.resolve({ status: 'denied' as const, reason });
 
 const BASE = {
   'gen_ai.operation.name': 'chat',
@@ -53,8 +50,8 @@ describe('the span of one model call', () => {
     exporter.reset();
   });
 
-  it('MEX-53 a sent, settled and accepted call reports its tokens and cost, and no content', async (t) => {
-    const s = await scenario(t);
+  it('MEX-53 a sent, settled and accepted call reports its tokens and cost, and no content', async () => {
+    const s = await scenario();
     await runModelCall(s.deps, s.input);
 
     const span = onlySpan();
@@ -83,8 +80,8 @@ describe('the span of one model call', () => {
     assert.doesNotMatch(JSON.stringify(span.attributes), /Be brief|Done\.|hi/);
   });
 
-  it('MEX-53 a call proven unsent says it was not sent', async (t) => {
-    const s = await scenario(t, {
+  it('MEX-53 a call proven unsent says it was not sent', async () => {
+    const s = await scenario({
       script: { outcome: unsentOutcome(), skipPermit: true },
     });
     await runModelCall(s.deps, s.input);
@@ -98,8 +95,8 @@ describe('the span of one model call', () => {
     });
   });
 
-  it('MEX-53 a replay says so and repeats no count or cost', async (t) => {
-    const s = await scenario(t, {
+  it('MEX-53 a replay says so and repeats no count or cost', async () => {
+    const s = await scenario({
       world: { row: callRow({ state: 'settled', usageAttemptId: ATTEMPT }) },
     });
     await runModelCall(s.deps, s.input);
@@ -112,8 +109,8 @@ describe('the span of one model call', () => {
     });
   });
 
-  it('MEX-53 a run that throws is an error span without the error message', async (t) => {
-    const s = await scenario(t, {
+  it('MEX-53 a run that throws is an error span without the error message', async () => {
+    const s = await scenario({
       world: {
         failing: new Map([['model_call', new Error('secret-database-text')]]),
       },
@@ -129,8 +126,8 @@ describe('the span of one model call', () => {
     );
   });
 
-  it('MEX-53 a proposal step says how many calls, what the supplier reported and the consumer identifiers', async (t) => {
-    const s = await scenario(t, {
+  it('MEX-53 a proposal step says how many calls, what the supplier reported and the consumer identifiers', async () => {
+    const s = await scenario({
       script: {
         outcome: sentOutcome({
           result: {
@@ -167,10 +164,10 @@ describe('the span of one model call', () => {
     assert.equal(attributes['gen_ai.usage.reasoning.output_tokens'], 1);
   });
 
-  it('MEX-53 a charge Usage has not cleared says so and claims no known cost', async (t) => {
-    const s = await scenario(t, {
-      usage: {
-        attemptClearance: () => Promise.resolve(clearanceOf('flagged')),
+  it('MEX-53 a charge Usage has not cleared says so and claims no known cost', async () => {
+    const s = await scenario({
+      tell: (u) => {
+        u.answer('attemptClearance', clearanceOf('flagged'));
       },
     });
     await runModelCall(s.deps, s.input);
@@ -184,9 +181,11 @@ describe('the span of one model call', () => {
     assert.equal(attributes['offscreen.usage.cost_known'], false);
   });
 
-  it('MEX-53 a call Usage refuses carries the refusal', async (t) => {
-    const s = await scenario(t, {
-      usage: { reserveAttempt: () => refusal('account_limit_exceeded') },
+  it('MEX-53 a call Usage refuses carries the refusal', async () => {
+    const s = await scenario({
+      tell: (u) => {
+        u.answer('reserveAttempt', refusal('account_limit_exceeded'));
+      },
     });
     await runModelCall(s.deps, s.input);
 
@@ -198,10 +197,10 @@ describe('the span of one model call', () => {
     assert.equal(attributes['offscreen.model_call.dispatch'], 'not_sent');
   });
 
-  it('MEX-53 a settlement that throws after the send is unresolved, with its error class', async (t) => {
-    const s = await scenario(t, {
-      usage: {
-        settleAttempt: () => Promise.reject(new Error('secret-settle-text')),
+  it('MEX-53 a settlement that throws after the send is unresolved, with its error class', async () => {
+    const s = await scenario({
+      tell: (u) => {
+        u.answer('settleAttempt', new Error('secret-settle-text'));
       },
     });
     await assert.rejects(runModelCall(s.deps, s.input));
@@ -214,8 +213,8 @@ describe('the span of one model call', () => {
     assert.doesNotMatch(JSON.stringify(attributes), /secret/);
   });
 
-  it('MEX-53 the rated cost is the tokens at the prices, even above the reservation', async (t) => {
-    const s = await scenario(t, {
+  it('MEX-53 the rated cost is the tokens at the prices, even above the reservation', async () => {
+    const s = await scenario({
       script: {
         outcome: sentOutcome({
           evidence: {
@@ -231,18 +230,20 @@ describe('the span of one model call', () => {
     assert.equal(attributes['offscreen.usage.rated_cost_usd'], 0.6);
   });
 
-  it('MEX-53 a call another run settled first reports the cost Usage holds', async (t) => {
-    const s = await scenario(t, {
+  it('MEX-53 a call another run settled first reports the cost Usage holds', async () => {
+    const s = await scenario({
       world: {
         row: callRow({ state: 'reserved', usageAttemptId: ATTEMPT }),
         updateMoves: false,
       },
-      usage: {
-        attemptClearance: () =>
-          Promise.resolve({
-            ...clear,
-            settlement: { costMicrousd: 1_000n, effectId: 'gen-1' },
-          }),
+      tell: (u) => {
+        u.answer('attemptClearance', {
+          status: 'clear',
+          attemptId: ATTEMPT,
+          state: 'settled',
+          amountMicrousd: 1_000n,
+          settlement: { costMicrousd: 1_000n, effectId: 'gen-1' },
+        });
       },
       script: {
         outcome: sentOutcome({ result: { kind: 'failed', code: 'bad' } }),
@@ -255,23 +256,21 @@ describe('the span of one model call', () => {
     assert.equal(attributes['offscreen.usage.cost_basis'], undefined);
   });
 
-  it('MEX-54 a call resolved later reports its final cost', async (t) => {
-    const s = await scenario(t, {
+  it('MEX-54 a call resolved later reports its final cost', async () => {
+    const s = await scenario({
       world: {
         calls: [callRow({ state: 'held', usageAttemptId: ATTEMPT })],
-      },
-      usage: {
-        attemptClearance: () =>
-          Promise.resolve({
-            status: 'clear' as const,
-            attemptId: ATTEMPT,
-            state: 'settled' as const,
-            amountMicrousd: 1_000n,
-            settlement: { costMicrousd: 250n, effectId: 'late-1' },
+        attempts: [
+          seededAttempt({
+            state: 'settled',
+            costUsd: '0.00025',
+            effectId: 'late-1',
           }),
+        ],
       },
     });
     await settleOpenCalls(s.deps.db, {
+      usage: s.deps.usage,
       operationId: s.input.operationId,
       execution: s.input.execution,
       scope: s.input.scope,

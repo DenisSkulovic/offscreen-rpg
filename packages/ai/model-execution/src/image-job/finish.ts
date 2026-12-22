@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { maximumObjectBytes } from '@offscreen/object-storage';
 import type { ImageGenerator } from '@offscreen/images';
-import { closeOperation, deliverability } from '@offscreen/usage/composition';
+import { usageOf } from '@offscreen/usage/composition';
 import { settleImageJob, type ImageJobEvidence } from '../settle.js';
 import { modelImageJob } from '../db/tables.js';
 import { rearmDisposal } from './disposal.js';
@@ -79,7 +79,7 @@ async function deliver(
     if (refusal !== undefined) {
       return refusal;
     }
-    const ready = await deliverability(job.tx, job.fin, {
+    const ready = await usageOf(deps).deliverability(job.tx, job.fin, {
       operationId: row.operationId,
     });
     if (ready.status !== 'clear') {
@@ -99,7 +99,7 @@ async function deliver(
     if (delivered.length === 0) {
       return 'not_settled';
     }
-    const closed = await closeOperation(job.tx, job.fin, {
+    const closed = await usageOf(deps).closeOperation(job.tx, job.fin, {
       operationId: row.operationId,
       execution: executionOf(row.id),
       outcome: 'delivered',
@@ -120,7 +120,13 @@ function settle(
   evidence: ImageJobEvidence,
 ): Promise<boolean> {
   return inJob(deps, row, 'the settlement', async ({ tx, fin }) => {
-    const settled = await settleImageJob(tx, fin, attemptId, evidence);
+    const settled = await settleImageJob(
+      usageOf(deps),
+      tx,
+      fin,
+      attemptId,
+      evidence,
+    );
     return 'status' in settled && settled.status === 'settled';
   });
 }
@@ -150,7 +156,7 @@ export async function finishJob(
   end: ImageJobEnd,
   signal: AbortSignal,
 ): Promise<void> {
-  const attempt = await attemptOf(deps.db, row);
+  const attempt = await attemptOf(deps, row);
   const found = await findOutcome(row, generatorOf(deps, row), end, signal);
   if ('failure' in found || attempt === undefined) {
     await endJob(deps, row, {

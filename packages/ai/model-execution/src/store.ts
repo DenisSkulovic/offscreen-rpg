@@ -3,8 +3,9 @@ import { and, eq, sql } from 'drizzle-orm';
 import type { Executor, Db, Tx } from '@offscreen/db';
 import { prepareText, putTexts } from '@offscreen/text-versioning/store';
 import {
-  financeTransaction,
+  usageOf,
   type FinanceResult,
+  type FinanceLock,
 } from '@offscreen/usage/composition';
 import { modelCall } from './db/tables.js';
 import {
@@ -25,10 +26,11 @@ const BUSY_TRIES = 5;
  * try waits for Usage's lock itself. An unacknowledged commit is answered as it is.
  */
 export async function financeWhenFree<T>(
-  db: Db,
-  body: Parameters<typeof financeTransaction<T>>[1],
+  deps: Pick<ModelCallDeps, 'db' | 'usage'>,
+  body: (tx: Tx, fin: FinanceLock) => Promise<T>,
 ): Promise<FinanceResult<T>> {
-  let result = await financeTransaction(db, body);
+  const { financeTransaction } = usageOf(deps);
+  let result = await financeTransaction(deps.db, body);
   for (
     let tried = 1;
     tried < BUSY_TRIES &&
@@ -36,7 +38,7 @@ export async function financeWhenFree<T>(
     result.reason === 'busy';
     tried += 1
   ) {
-    result = await financeTransaction(db, body);
+    result = await financeTransaction(deps.db, body);
   }
   return result;
 }

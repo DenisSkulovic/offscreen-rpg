@@ -6,7 +6,6 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { createImageJob } from '../../src/index.js';
 import {
-  ATTEMPT,
   consumerOf,
   depsOf,
   generatorWith,
@@ -14,8 +13,9 @@ import {
   requestIdOf,
   serverOf,
   signal,
-  usageTables,
-  writes,
+  jobUsage,
+  RECORDED,
+  closedAs,
 } from './image-job-fixtures.js';
 import { finishJob } from '../../src/image-job/finish.js';
 
@@ -47,7 +47,7 @@ it('MEX-30: a composition without a hook, a generator map or a storage fails at 
 /** Finishes a completed job whose consumer answers `admit` as given. */
 async function end(admit: Parameters<typeof consumerOf>[0]) {
   const generator = generatorWith();
-  const { db, statements } = serverOf(usageTables('authorized', generator));
+  const { db } = serverOf(RECORDED);
   const deps = depsOf(db, generator, admit);
   const requestId = await requestIdOf(generator);
   await finishJob(
@@ -56,49 +56,42 @@ async function end(admit: Parameters<typeof consumerOf>[0]) {
     { kind: 'completed' },
     signal(),
   );
-  return { statements, calls: deps.calls };
+  return { closed: closedAs(deps.funded), calls: deps.calls };
 }
 
-const closed = (statements: Parameters<typeof writes>[0], outcome: string) =>
-  writes(statements, 'update', 'usage_operation').filter(
-    (s) => s.values[0] === outcome,
-  ).length;
-
 it('MEX-43: a delivered image closes the operation delivered, calls finish(delivered) and then tells the consumer after the commit', async () => {
-  const { statements, calls } = await end({});
-  assert.equal(closed(statements, 'delivered'), 1);
+  const { closed, calls } = await end({});
+  assert.equal(closed, 'delivered');
   assert.deepEqual(calls.outcomes, [{ kind: 'delivered' }]);
   assert.equal(calls.notified.length, 1);
 });
 
 it('MEX-43: a subject that stopped is closed failed and finished as failed, never delivered', async () => {
-  const { statements, calls } = await end({ admit: ['continue', 'stop'] });
-  assert.equal(closed(statements, 'failed'), 1);
-  assert.equal(closed(statements, 'delivered'), 0);
+  const { closed, calls } = await end({ admit: ['continue', 'stop'] });
+  assert.equal(closed, 'failed');
   assert.deepEqual(calls.outcomes, [{ kind: 'failed', reason: 'stopped' }]);
 });
 
 it('MEX-43: a subject that is gone is closed failed and finished with nothing', async () => {
-  const { statements, calls } = await end({ admit: ['continue', 'gone'] });
-  assert.equal(closed(statements, 'failed'), 1);
+  const { closed, calls } = await end({ admit: ['continue', 'gone'] });
+  assert.equal(closed, 'failed');
   assert.deepEqual(calls.outcomes, []);
   assert.deepEqual(calls.notified, []);
 });
 
 it('MEX-43: a delivery that is not clear is closed failed and finished as failed, never delivered', async () => {
   const generator = generatorWith();
-  const { db, statements } = serverOf({
-    ...usageTables('authorized', generator),
-    usage_flag: [{ attempt_id: ATTEMPT, kind: 'overrun' }],
+  const { db } = serverOf(RECORDED);
+  const deps = depsOf(db, generator, {
+    usage: jobUsage({ flags: ['overrun'] }),
   });
-  const deps = depsOf(db, generator);
   await finishJob(
     deps,
     jobOf({ requestId: await requestIdOf(generator), submission: 'accepted' }),
     { kind: 'completed' },
     signal(),
   );
-  assert.equal(closed(statements, 'delivered'), 0);
+  assert.equal(closedAs(deps.funded), 'failed');
   assert.deepEqual(deps.calls.outcomes, [
     { kind: 'failed', reason: 'delivery_blocked' },
   ]);
@@ -106,7 +99,7 @@ it('MEX-43: a delivery that is not clear is closed failed and finished as failed
 
 it('MEX-44: a notice that fails never fails the job', async () => {
   const generator = generatorWith();
-  const { db } = serverOf(usageTables('authorized', generator));
+  const { db } = serverOf(RECORDED);
   const base = consumerOf();
   const deps = depsOf(db, generator, {
     consumer: {

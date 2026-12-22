@@ -1,9 +1,5 @@
 // Authorizing a job: reserve, then authorize under the consumer's lock (MEX-33, MEX-34).
-import {
-  authorizeAttempt,
-  bindExecution,
-  reserveAttempt,
-} from '@offscreen/usage/composition';
+import { usageOf } from '@offscreen/usage/composition';
 import type { ImageGenerator } from '@offscreen/images';
 import {
   END,
@@ -37,8 +33,9 @@ async function reserve(
   generator: ImageGenerator | undefined,
 ): Promise<boolean> {
   return inJob(deps, row, 'the reservation', async (job) => {
+    const usage = usageOf(deps);
     const execution = executionOf(row.id);
-    const bound = await bindExecution(job.tx, job.fin, {
+    const bound = await usage.bindExecution(job.tx, job.fin, {
       operationId: row.operationId,
       execution,
     });
@@ -50,7 +47,7 @@ async function reserve(
       return false;
     }
     const { maxMicrousd, ...allocation } = imageJobAllocation(generator);
-    const reserved = await reserveAttempt(job.tx, job.fin, {
+    const reserved = await usage.reserveAttempt(job.tx, job.fin, {
       operationId: row.operationId,
       execution,
       attemptKey: attemptKeyOf(row.id),
@@ -74,7 +71,7 @@ async function authorize(
   return inJob(deps, row, 'the authorization', async (job) => {
     let refusal: ImageJobFailure | undefined = refusalOf(await job.admit());
     if (refusal === undefined) {
-      const granted = await authorizeAttempt(job.tx, job.fin, {
+      const granted = await usageOf(deps).authorizeAttempt(job.tx, job.fin, {
         attemptId,
         execution: executionOf(row.id),
       });
@@ -105,7 +102,7 @@ export async function authorizeStep(
   if (!(await reserve(deps, row, generatorOf(deps, row)))) {
     return END;
   }
-  const attempt = await attemptOf(deps.db, row);
+  const attempt = await attemptOf(deps, row);
   if (attempt?.state === 'authorized') {
     return SUBMIT;
   }

@@ -1,12 +1,11 @@
-import type { Db, Tx } from '@offscreen/db';
+import type { Tx } from '@offscreen/db';
 import type { ChargeEvidence } from '@offscreen/images';
 import { type StepOutcome } from '@offscreen/models/execution';
 import {
-  attemptClearance,
-  financeTransaction,
-  settleAttempt,
+  usageOf,
   type FinanceLock,
   type Outcome,
+  type UsageOperations,
 } from '@offscreen/usage/composition';
 import {
   prepareText,
@@ -16,15 +15,16 @@ import {
 import { usdOf } from './charge.js';
 import { committed, financeWhenFree, setState } from './store.js';
 import { noteUnresolved } from './telemetry.js';
-import type { Call, ModelCallResult } from './types.js';
+import type { Call, ModelCallDeps, ModelCallResult } from './types.js';
 
 /** MEX-18: an attempt whose send never reported is settled at what was reserved, as an estimate. */
 export function settleAtReservation(
-  tx: Parameters<typeof settleAttempt>[0],
+  usage: UsageOperations,
+  tx: Tx,
   fin: FinanceLock,
   attempt: { readonly attemptId: string; readonly amountMicrousd: bigint },
 ) {
-  return settleAttempt(tx, fin, {
+  return usage.settleAttempt(tx, fin, {
     attemptId: attempt.attemptId,
     outcome: {
       kind: 'charged',
@@ -40,7 +40,11 @@ export function settleAtReservation(
  * `unknown` outcome in a finance transaction of its own, started without delaying the stream. A
  * failure is logged without content and dropped; settlement waits for every report with `settled`.
  */
-export function earlyReports(db: Db, attemptId: string) {
+export function earlyReports(
+  deps: Pick<ModelCallDeps, 'db' | 'usage'>,
+  attemptId: string,
+) {
+  const usage = usageOf(deps);
   const seen = new Set<string>();
   const pending: Promise<void>[] = [];
   const dropped = () => {
@@ -53,16 +57,18 @@ export function earlyReports(db: Db, attemptId: string) {
       }
       seen.add(effectId);
       pending.push(
-        financeTransaction(db, (tx, fin) =>
-          settleAttempt(tx, fin, {
-            attemptId,
-            outcome: { kind: 'unknown', effectId },
-          }),
-        ).then((result) => {
-          if (result.status !== 'committed' || 'reason' in result.value) {
-            dropped();
-          }
-        }, dropped),
+        usage
+          .financeTransaction(deps.db, (tx, fin) =>
+            usage.settleAttempt(tx, fin, {
+              attemptId,
+              outcome: { kind: 'unknown', effectId },
+            }),
+          )
+          .then((result) => {
+            if (result.status !== 'committed' || 'reason' in result.value) {
+              dropped();
+            }
+          }, dropped),
       );
     },
     settled: async (): Promise<void> => {
@@ -139,10 +145,10 @@ function resultAfter(
 async function holdUnlessClear(
   tx: Tx,
   fin: FinanceLock,
-  { input, row }: Call,
+  { deps, input, row }: Call,
   evidence: object,
 ) {
-  const clearance = await attemptClearance(tx, fin, {
+  const clearance = await usageOf(deps).attemptClearance(tx, fin, {
     operationId: input.operationId,
     attemptKey: row.reservationKey,
     binding: input.execution,
@@ -214,12 +220,12 @@ export async function settle(
     : undefined;
   const evidence = { ...outcome.evidence, cleanup: outcome.cleanup };
   const { done, elsewhere } = committed(
-    await financeWhenFree(deps.db, async (tx, fin) => {
+    await financeWhenFree(deps, async (tx, fin) => {
       await input.scope.lock(tx);
       // Read under the lock: an erasure and the consumer's cancellation commit under it too (MEX-15).
       const stopped =
         (await scopeErased(tx, input.scope.id)) || !(await input.admit(tx));
-      const reported = await settleAttempt(tx, fin, {
+      const reported = await usageOf(deps).settleAttempt(tx, fin, {
         attemptId: usageAttemptId,
         outcome: charge,
       });
@@ -275,12 +281,13 @@ function imageJobOutcome(evidence: ImageJobEvidence): Outcome {
 
 /** Reports an image job's evidence to Usage as the attempt's outcome (MEX-40). */
 export function settleImageJob(
-  tx: Parameters<typeof settleAttempt>[0],
+  usage: UsageOperations,
+  tx: Tx,
   fin: FinanceLock,
   attemptId: string,
   evidence: ImageJobEvidence,
 ) {
-  return settleAttempt(tx, fin, {
+  return usage.settleAttempt(tx, fin, {
     attemptId,
     outcome: imageJobOutcome(evidence),
   });

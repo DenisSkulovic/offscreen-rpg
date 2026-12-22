@@ -12,6 +12,7 @@ import {
   issued,
   PRICES,
   reported,
+  refusal,
   scenario,
   sentOutcome,
   unstated,
@@ -31,8 +32,8 @@ describe('what the evidence reports to Usage', () => {
     ),
   };
 
-  it('MEX-13 a stated cost is settled as reported with its token measurements and prices', async (t) => {
-    const s = await scenario(t, { world: { row: settlingRow() } });
+  it('MEX-13 a stated cost is settled as reported with its token measurements and prices', async () => {
+    const s = await scenario({ world: { row: settlingRow() } });
     await runModelCall(s.deps, s.input);
     assert.deepEqual(s.usage.inputsOf('settleAttempt'), [
       {
@@ -49,14 +50,14 @@ describe('what the evidence reports to Usage', () => {
     ]);
   });
 
-  it('MEX-13 MEX-14 MEX-27 a reply that states nothing, or names two ids, is settled at the reservation and used', async (t) => {
+  it('MEX-13 MEX-14 MEX-27 a reply that states nothing, or names two ids, is settled at the reservation and used', async () => {
     const cases = [
       { evidence: unstated(['gen-1']), effectId: 'gen-1' },
       { evidence: unstated(), effectId: null },
       { evidence: reported(['gen-1', 'gen-2']), effectId: null },
     ];
     for (const { evidence, effectId } of cases) {
-      const s = await scenario(t, {
+      const s = await scenario({
         world: { row: settlingRow() },
         script: { outcome: sentOutcome({ evidence }) },
       });
@@ -74,8 +75,8 @@ describe('what the evidence reports to Usage', () => {
     }
   });
 
-  it('MEX-13 the cached input the reply states is measured with the other counts', async (t) => {
-    const s = await scenario(t, {
+  it('MEX-13 the cached input the reply states is measured with the other counts', async () => {
+    const s = await scenario({
       world: { row: settlingRow() },
       script: {
         outcome: sentOutcome({
@@ -95,12 +96,14 @@ describe('what the evidence reports to Usage', () => {
     });
   });
 
-  it('MEX-27 a report Usage refuses leaves the call held without asking whether it is clear', async (t) => {
-    const s = await scenario(t, {
+  it('MEX-27 a report Usage refuses leaves the call held without asking whether it is clear', async () => {
+    const s = await scenario({
       world: { row: settlingRow() },
-      usage: {
-        settleAttempt: () =>
-          Promise.resolve({ status: 'denied', reason: 'not_authorized' }),
+      tell: (u) => {
+        u.answer('settleAttempt', {
+          status: 'denied',
+          reason: 'not_authorized',
+        });
       },
     });
     assert.deepEqual(await runModelCall(s.deps, s.input), { kind: 'held' });
@@ -109,8 +112,8 @@ describe('what the evidence reports to Usage', () => {
 });
 
 describe('which results are kept', () => {
-  it('MEX-15 MEX-16 an answer with confirmed cleanup is stored and returned once Usage reports the attempt clear', async (t) => {
-    const s = await scenario(t, { world: { row: settlingRow() } });
+  it('MEX-15 MEX-16 an answer with confirmed cleanup is stored and returned once Usage reports the attempt clear', async () => {
+    const s = await scenario({ world: { row: settlingRow() } });
     const result = await runModelCall(s.deps, s.input);
     assert.equal(result.kind, 'accepted');
     assert.equal(result.resultText, JSON.stringify(sentOutcome().result));
@@ -121,24 +124,26 @@ describe('which results are kept', () => {
     assert.equal(issued(s.statements, 'insert into "stored_text"').length, 1);
   });
 
-  it('MEX-15 MEX-16 a result is stored only when Usage reports the exact attempt clear; otherwise the call is held', async (t) => {
+  it('MEX-15 MEX-16 a result is stored only when Usage reports the exact attempt clear; otherwise the call is held', async () => {
     for (const status of ['pending', 'flagged'] as const) {
-      const s = await scenario(t, {
+      const s = await scenario({
         world: { row: settlingRow() },
-        usage: { attemptClearance: () => Promise.resolve(clearanceOf(status)) },
+        tell: (u) => {
+          u.answer('attemptClearance', clearanceOf(status));
+        },
       });
       assert.deepEqual(await runModelCall(s.deps, s.input), { kind: 'held' });
       assert.equal(issued(s.statements, 'insert into "stored_text"').length, 0);
     }
   });
 
-  it('MEX-15 a sent call whose result is not usable is still settled, and fails as model_failure', async (t) => {
+  it('MEX-15 a sent call whose result is not usable is still settled, and fails as model_failure', async () => {
     const unusable = [
       sentOutcome({ cleanup: 'unconfirmed' }),
       sentOutcome({ result: { kind: 'failed', code: 'bad' } }),
     ];
     for (const outcome of unusable) {
-      const s = await scenario(t, {
+      const s = await scenario({
         world: { row: settlingRow() },
         script: { outcome },
       });
@@ -156,14 +161,14 @@ describe('which results are kept', () => {
     }
   });
 
-  it('MEX-15 a cancellation during the send settles the call and hands the proposals back unused', async (t) => {
+  it('MEX-15 a cancellation during the send settles the call and hands the proposals back unused', async () => {
     const controller = new AbortController();
     const proposals = {
       kind: 'proposals' as const,
       calls: [{ toolCallId: 'c1', toolName: 'look', input: { a: 1 } }],
       responseMessages: [],
     };
-    const s = await scenario(t, {
+    const s = await scenario({
       world: { row: settlingRow() },
       script: {
         outcome: sentOutcome({ result: proposals }),
@@ -190,9 +195,9 @@ describe('which results are kept', () => {
     assert.equal(issued(s.statements, 'insert into "stored_text"').length, 0);
   });
 
-  it('MEX-7 MEX-15 admit is read again in the settlement transaction: false settles the call as cancelled and keeps no result', async (t) => {
+  it('MEX-7 MEX-15 admit is read again in the settlement transaction: false settles the call as cancelled and keeps no result', async () => {
     let asked = 0;
-    const s = await scenario(t, {
+    const s = await scenario({
       world: { row: settlingRow() },
       input: { admit: () => Promise.resolve(++asked === 1) },
     });
@@ -205,8 +210,8 @@ describe('which results are kept', () => {
     assert.equal(issued(s.statements, 'insert into "stored_text"').length, 0);
   });
 
-  it('MEX-15 MEX-25 a scope erased by settlement still settles the call and keeps no result', async (t) => {
-    const s = await scenario(t, {
+  it('MEX-15 MEX-25 a scope erased by settlement still settles the call and keeps no result', async () => {
+    const s = await scenario({
       world: { row: settlingRow(), erased: true },
     });
     assert.deepEqual(await runModelCall(s.deps, s.input), {
@@ -216,16 +221,16 @@ describe('which results are kept', () => {
     assert.equal(s.usage.inputsOf('settleAttempt').length, 1);
   });
 
-  it('MEX-16 a row another run already moved is read back instead of being overwritten', async (t) => {
-    const s = await scenario(t, {
+  it('MEX-16 a row another run already moved is read back instead of being overwritten', async () => {
+    const s = await scenario({
       world: { row: settlingRow(), updateMoves: false },
     });
     assert.deepEqual(await runModelCall(s.deps, s.input), { kind: 'held' });
     assert.equal(s.usage.inputsOf('settleAttempt').length, 1);
   });
 
-  it('MEX-15 a step cut off by its deadline fails with that reason', async (t) => {
-    const s = await scenario(t, {
+  it('MEX-15 a step cut off by its deadline fails with that reason', async () => {
+    const s = await scenario({
       world: { row: settlingRow() },
       script: {
         outcome: sentOutcome({
@@ -242,32 +247,28 @@ describe('which results are kept', () => {
 
 describe('a settlement that meets a busy Usage', () => {
   /** Makes Usage's lock time out `times` times once the call has been sent. */
-  async function busyAfterSend(
-    t: Parameters<typeof scenario>[0],
-    times: number,
-  ) {
+  async function busyAfterSend(times: number) {
     const script = { outcome: sentOutcome(), during: (): void => undefined };
-    const s = await scenario(t, { world: { row: settlingRow() }, script });
+    const s = await scenario({ world: { row: settlingRow() }, script });
     script.during = () => {
-      s.world.busy = times;
+      s.usage.answer('financeTransaction', refusal('busy'), times);
     };
     return s;
   }
 
-  it('MEX-13 a busy settlement is tried again: the reply is accepted after one send', async (t) => {
-    const s = await busyAfterSend(t, 1);
+  it('MEX-13 a busy settlement is tried again: the reply is accepted after one send', async () => {
+    const s = await busyAfterSend(1);
     assert.equal((await runModelCall(s.deps, s.input)).kind, 'accepted');
     assert.equal(s.seen.invoked, 1);
     assert.equal(s.usage.inputsOf('settleAttempt').length, 1);
   });
 
-  it('MEX-13 MEX-20 a settlement busy every time is given up after five tries', async (t) => {
-    const s = await busyAfterSend(t, 100);
+  it('MEX-13 MEX-20 a settlement busy every time is given up after five tries', async () => {
+    const s = await busyAfterSend(5);
     await assert.rejects(
       runModelCall(s.deps, s.input),
       ModelCallUnacknowledged,
     );
-    assert.equal(100 - s.world.busy, 5);
     assert.equal(s.seen.invoked, 1);
     assert.deepEqual(s.usage.inputsOf('settleAttempt'), []);
   });

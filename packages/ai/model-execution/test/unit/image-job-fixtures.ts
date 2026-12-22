@@ -1,6 +1,6 @@
 // Shared fixtures of the image job unit tests: a scripted database that answers each statement
-// from per-table rows (as the Usage and image job tables would hold them), the job's record and
-// its dependencies. Statements are asserted by what they write, never by their exact text.
+// from the rows of the image job tables, Usage's fake holding the job's operation, the job's record
+// and its dependencies. Statements are asserted by what they write, never by their exact text.
 import type { Table } from 'drizzle-orm';
 import {
   scriptedDatabase,
@@ -9,11 +9,7 @@ import {
   type ExpectedStatement,
   type Statement,
 } from '@offscreen/db/testing';
-import {
-  usageAllocation,
-  usageAttempt,
-  usageOperation,
-} from '@offscreen/usage/db';
+import { fakeUsage, type SeededAttempt } from '@offscreen/usage/testing';
 import { createImageGenerator, type ImageGenerator } from '@offscreen/images';
 import { MemoryObjectStorage } from '@offscreen/object-storage/testing';
 import type {
@@ -24,137 +20,21 @@ import type {
   ImageJobRow,
 } from '../../src/image-job/types.js';
 import { modelImageJob } from '../../src/db/tables.js';
+import { setOf } from './harness.js';
 
 export const SUBJECT = '00000000-0000-4000-8000-000000000001';
 export const JOB = '00000000-0000-4000-8000-000000000002';
 export const OPERATION = '00000000-0000-4000-8000-000000000003';
 export const ATTEMPT = '00000000-0000-4000-8000-000000000004';
-export const PAYER = '00000000-0000-4000-8000-000000000009';
 export const NOW = new Date('2026-06-01T12:00:00.000Z');
 
-export type Tables = Record<string, readonly Record<string, unknown>[]>;
+type Tables = Record<string, readonly Record<string, unknown>[]>;
 /** A statement answered from `rows` only when it carries the values that find them. */
 const on = (
   statement: ExpectedStatement['statement'],
   values: readonly unknown[],
   rows: Tables[string] = [],
 ): ExpectedStatement => ({ statement, values, answer: storedRows(rows) });
-
-/** Usage's reads and writes for one job: each names its operation, attempt, route or payer. */
-function usageStatements(tables: Tables): ExpectedStatement[] {
-  const attempts = tables.usage_attempt;
-  const route = ['image', 'scripted', 'fal-ai/scripted-image'];
-  return [
-    { statement: 'lock_timeout', answer: [{ previous: '0' }] },
-    { statement: 'pg_advisory_xact_lock' },
-    {
-      statement: 'select coalesce(sum(',
-      values: [OPERATION],
-      answer: [{ total: '0' }],
-    },
-    on(
-      'from "usage_operation" where "usage_operation"."id" = $1',
-      [OPERATION],
-      tables.usage_operation,
-    ),
-    on(
-      /^update "usage_operation" set .* where "usage_operation"."id" = \$/,
-      [OPERATION],
-      tables.usage_operation,
-    ),
-    // No other attempt has the provider's identity.
-    on('from "usage_attempt" where ("usage_attempt"."provider" = $1 and', [
-      'scripted',
-      ATTEMPT,
-    ]),
-    on(
-      'from "usage_attempt" where "usage_attempt"."id" = $1',
-      [ATTEMPT],
-      attempts,
-    ),
-    on(
-      'from "usage_attempt" where "usage_attempt"."operation_id" = $1',
-      [OPERATION],
-      attempts,
-    ),
-    on(
-      'from "usage_attempt" where ("usage_attempt"."operation_id" = $1 and "usage_attempt"."attempt_key" = $2)',
-      [OPERATION, `image-job:${JOB}`],
-      attempts,
-    ),
-    on('insert into "usage_attempt"', [OPERATION], attempts),
-    {
-      // A moved attempt is read in its new state afterwards.
-      statement:
-        /^update "usage_attempt" set .* where "usage_attempt"."id" = \$/,
-      values: [ATTEMPT],
-      answer: (statement) => {
-        if (statement.text.startsWith('update "usage_attempt" set "state"')) {
-          for (const attempt of attempts ?? []) {
-            Object.assign(attempt, { state: statement.values[0] });
-          }
-        }
-        return storedRows(attempts ?? [])(statement);
-      },
-    },
-    {
-      // Closing releases what is only reserved, and nothing else.
-      statement:
-        /^update "usage_attempt" set .* where \("usage_attempt"."operation_id" = \$\d+ and "usage_attempt"."state" = \$/,
-      values: [OPERATION, 'reserved'],
-      answer: (statement) =>
-        storedRows(
-          (attempts ?? []).filter((attempt) => attempt.state === 'reserved'),
-        )(statement),
-    },
-    on(
-      'from "usage_allocation" where "usage_allocation"."operation_id" = $1',
-      [OPERATION],
-      tables.usage_allocation,
-    ),
-    on(
-      'from "usage_allocation" where ("usage_allocation"."operation_id" = $1 and',
-      [OPERATION, ...route],
-      tables.usage_allocation,
-    ),
-    on(
-      /^update "usage_allocation" set .* where \("usage_allocation"."operation_id" = \$/,
-      [OPERATION, ...route],
-      tables.usage_allocation,
-    ),
-    on(
-      'from "usage_flag" where ("usage_flag"."attempt_id" = $1',
-      [ATTEMPT],
-      tables.usage_flag,
-    ),
-    on(
-      'from "usage_flag" inner join "usage_attempt"',
-      [OPERATION],
-      tables.usage_flag,
-    ),
-    on('insert into "usage_flag"', [ATTEMPT]),
-    on(/^update "usage_flag" set .*"usage_flag"."attempt_id" = \$/, [ATTEMPT]),
-    on('from "usage_settlement" inner join "usage_attempt"', [OPERATION]),
-    on('from "usage_settlement" where "usage_settlement"."attempt_id" = $1', [
-      ATTEMPT,
-    ]),
-    on('insert into "usage_settlement"', [ATTEMPT]),
-    on(
-      'from "usage_account" where "usage_account"."id" = $1',
-      [PAYER],
-      tables.usage_account,
-    ),
-    on(
-      'from "usage_freeze_change" where "usage_freeze_change"."account_id" is null order by',
-      [],
-    ),
-    on(
-      'from "usage_freeze_change" where "usage_freeze_change"."account_id" = $1 order by',
-      [PAYER],
-      tables.usage_freeze_change,
-    ),
-  ];
-}
 
 /** The job's own reads and writes: each names the job, and a move also the state it leaves. */
 function jobStatements(tables: Tables): ExpectedStatement[] {
@@ -197,17 +77,16 @@ export function serverOf(
   tables: Tables,
   extra: readonly ExpectedStatement[] = [],
 ) {
-  const shared = [...usageStatements(tables), ...jobStatements(tables)];
   return scriptedDatabase([
     ...extra,
-    ...shared.map((statement) => ({ ...statement, optional: true })),
+    ...jobStatements(tables).map((statement) => ({
+      ...statement,
+      optional: true,
+    })),
   ]);
 }
 
 type Values = Record<string, unknown>;
-
-/** Usage's own computed column of an operation: whether its deadline passed. */
-const EXPIRED = '"deadline" <= now()';
 
 /** A statement that reads the rows of a table by something else than their identity. */
 export const listing = (
@@ -220,56 +99,57 @@ export const listing = (
 export const rowOf = (table: Table, values: Values): Values =>
   storedRow(table, values);
 
-/** One job's Usage state: an operation with one attempt in `state`, under one allocation. */
-export function usageTables(
-  state: 'reserved' | 'authorized' = 'authorized',
-  generator?: ImageGenerator,
-): Tables {
-  const model = generator?.model ?? 'fal-ai/scripted-image';
-  return {
-    usage_operation: [
+/** The rows of a job that is recorded. */
+export const RECORDED: Tables = {
+  model_image_job: [rowOf(modelImageJob, { id: JOB })],
+};
+
+/**
+ * Usage holding the job's operation with its one attempt, authorized unless `over` says otherwise;
+ * `none` when nothing is reserved yet.
+ */
+export function jobUsage(over: Partial<SeededAttempt> | 'none' = {}) {
+  const item = 'fal-ai/scripted-image';
+  const route = { source: 'image', provider: 'scripted', item };
+  return fakeUsage({
+    operations: [
       {
-        [EXPIRED]: false,
-        ...rowOf(usageOperation, {
-          id: OPERATION,
-          execution: `image-job/${JOB}`,
-          mode: 'scripted',
-          cap_microusd: '40000',
-          max_attempts: 1,
-          attempt_count: 1,
-          deadline: '2030-01-01T00:00:00Z',
-          opened_at: '2026-01-01T00:00:00Z',
-          opened_day: '2026-01-01',
-        }),
+        operationId: OPERATION,
+        execution: `image-job/${JOB}`,
+        maxAttempts: 1,
+        allocations: [{ ...route, capMicrousd: 40_000n }],
+        attempts:
+          over === 'none'
+            ? []
+            : [
+                {
+                  ...route,
+                  attemptId: ATTEMPT,
+                  attemptKey: `image-job:${JOB}`,
+                  state: 'authorized',
+                  amountMicrousd: 40_000n,
+                  ...over,
+                },
+              ],
       },
     ],
-    usage_attempt: [
-      rowOf(usageAttempt, {
-        id: ATTEMPT,
-        operation_id: OPERATION,
-        attempt_key: `image-job:${JOB}`,
-        state,
-        amount_microusd: '40000',
-        source: 'image',
-        provider: 'scripted',
-        item: model,
-        created_at: '2026-01-01T00:00:00Z',
-      }),
-    ],
-    usage_allocation: [
-      rowOf(usageAllocation, {
-        operation_id: OPERATION,
-        source: 'image',
-        provider: 'scripted',
-        item: model,
-        cap_microusd: '40000',
-        settled_microusd: '0',
-        reserved_microusd: '40000',
-      }),
-    ],
-    model_image_job: [rowOf(modelImageJob, { id: JOB })],
-  };
+    newId: () => ATTEMPT,
+  });
 }
+
+type JobUsage = ReturnType<typeof jobUsage>;
+
+/** The state of the job's attempt in Usage now. */
+export const attemptState = (usage: JobUsage) =>
+  usage.operation(OPERATION)?.attempts[0]?.state;
+
+/** How the job's operation was closed, or null while it is open. */
+export const closedAs = (usage: JobUsage) =>
+  usage.operation(OPERATION)?.outcome;
+
+/** The outcomes reported for the attempt, in order. */
+export const reportsOf = (usage: JobUsage) =>
+  usage.inputsOf('settleAttempt').map(({ outcome }) => outcome);
 
 export const writes = (
   statements: readonly Statement[],
@@ -372,12 +252,19 @@ export function consumerOf(options: ConsumerOptions = {}): {
 export function depsOf(
   db: ImageJobDeps['db'],
   generator: ImageGenerator | undefined,
-  options: ConsumerOptions & { consumer?: ImageJobConsumer } = {},
-): ImageJobDeps & { storage: MemoryObjectStorage; calls: Calls } {
+  options: ConsumerOptions & {
+    consumer?: ImageJobConsumer;
+    usage?: ReturnType<typeof jobUsage>;
+  } = {},
+) {
   const storage = new MemoryObjectStorage();
   const { consumer, calls } = consumerOf(options);
+  const funded = options.usage ?? jobUsage();
   return {
     db,
+    usage: funded.operations,
+    /** The Usage these deps reach, to ask what it holds and was asked. */
+    funded,
     clock: () => NOW,
     generators: generator ? { scripted: generator } : {},
     storage,
@@ -399,23 +286,6 @@ export async function requestIdOf(generator: ImageGenerator): Promise<string> {
     throw new Error('the scripted generator did not accept the job');
   }
   return outcome.requestId;
-}
-
-/** The columns an update statement sets, by name. */
-export function setOf(
-  statement: Statement | undefined,
-): Record<string, unknown> {
-  const set = /^update "[a-z_]+" set (.*?)(?: where | returning |$)/su.exec(
-    statement?.text ?? '',
-  )?.[1];
-  return Object.fromEntries(
-    [...(set ?? '').matchAll(/"([a-z_]+)" = \$(\d+)/gu)].map(
-      ([, name, n]): [string, unknown] => {
-        const value: unknown = statement?.values[Number(n) - 1];
-        return [name ?? '', value];
-      },
-    ),
-  );
 }
 
 /** The update that failed the job. */

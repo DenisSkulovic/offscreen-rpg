@@ -1,9 +1,7 @@
 // Builders shared by the unit specifications: a scripted database under the package's own
-// statements, Usage's functions faked at the one place the code calls them, and a scripted invoker.
+// statements, Usage's fake holding what the calls reserved, and a scripted invoker.
 // Nothing here connects to a database or a provider.
-import { createHash } from 'node:crypto';
-import { createRequire } from 'node:module';
-import path from 'node:path';
+import { createHash, randomUUID } from 'node:crypto';
 import { mock } from 'node:test';
 import { getTableColumns } from 'drizzle-orm';
 import {
@@ -18,7 +16,15 @@ import type {
   StepOutcome,
 } from '@offscreen/models/execution';
 import { prepareText } from '@offscreen/text-versioning/store';
-import type * as composition from '@offscreen/usage/composition';
+import type {
+  AttemptClearance,
+  DenyReason,
+} from '@offscreen/usage/composition';
+import {
+  fakeUsage,
+  type FakeUsage,
+  type SeededAttempt,
+} from '@offscreen/usage/testing';
 import { modelCall } from '../../src/db/tables.js';
 import type {
   CallScope,
@@ -28,6 +34,7 @@ import type {
 } from '../../src/types.js';
 
 export const OPERATION = '00000000-0000-4000-8000-0000000000a1';
+const EXECUTION = 'execution-1';
 export const SCOPE = '00000000-0000-4000-8000-0000000000b1';
 export const CALL_ID = '00000000-0000-4000-8000-0000000000c1';
 export const ATTEMPT = '00000000-0000-4000-8000-0000000000d1';
@@ -55,7 +62,7 @@ export function callRow(over: Partial<Row> = {}): Row {
   };
 }
 
-/** What the scripted database holds for one test. */
+/** What the scripted database and Usage hold for one test. */
 export interface World {
   /** The call's row; absent until the call is recorded. */
   row: Row | undefined;
@@ -66,12 +73,12 @@ export interface World {
   resultText: { text: string; erased?: boolean } | undefined;
   /** Whether the accepted row is still delivered (its result text not erased). */
   stillDelivered: boolean;
+  /** The attempts Usage holds; without it, what each call's own state says of its attempt. */
+  attempts?: readonly SeededAttempt[];
   /** Whether `update model_call` moved a row. */
   updateMoves: boolean;
   /** The scope the first check finds bound to the operation; the row's own when absent. */
   bound?: string;
-  /** How many further requests for Usage's lock time out. */
-  busy: number;
   /** An error answered to the statement whose text includes the key; it must be asked. */
   failing: Map<string, Error>;
 }
@@ -83,12 +90,9 @@ export const newWorld = (over: Partial<World> = {}): World => ({
   resultText: undefined,
   stillDelivered: true,
   updateMoves: true,
-  busy: 0,
   failing: new Map(),
   ...over,
 });
-
-const FINANCE_LOCK = 714092631;
 
 async function chainRow(text: string, erased: boolean) {
   const prepared = await prepareText(text);
@@ -114,36 +118,6 @@ const stored = (row: Row): Record<string, unknown> =>
       field(row, key),
     ]),
   );
-
-/** The operation's lock and Usage's own: each busy request times out, then the lock is taken. */
-const financeLock = (world: World, events: Events): ExpectedStatement[] => [
-  {
-    statement: 'lock_timeout',
-    answer: [{ previous: '0' }],
-    optional: true,
-  },
-  {
-    statement: 'pg_advisory_xact_lock(hashtextextended($1, 1))',
-    values: [OPERATION],
-    optional: true,
-  },
-  {
-    statement: 'pg_advisory_xact_lock($1)',
-    values: [FINANCE_LOCK],
-    optional: true,
-    answer: () => {
-      if (world.busy > 0) {
-        world.busy -= 1;
-        return Object.assign(new Error('lock timeout'), {
-          code: '55P03',
-          severity: 'ERROR',
-        });
-      }
-      events.push('finance-lock');
-      return [];
-    },
-  },
-];
 
 /** The scope the texts live in, and the stored result text when the test holds one. */
 function scopeTexts(
@@ -230,16 +204,23 @@ const movedCall = (world: World): ExpectedStatement => ({
     if (!world.updateMoves) {
       return [];
     }
-    // A full-row `returning` is the reset of a released call to its next key.
-    const row = callRow({
-      state: 'recorded',
-      reservationKey: String(statement.values[0]),
-    });
-    return statement.text.includes(' returning ')
-      ? storedRows([stored(row)])(statement)
-      : { rows: [], rowCount: 1 };
+    if (world.row && statement.values.includes(world.row.id)) {
+      world.row = { ...world.row, ...changeOf(statement) };
+      return storedRows([stored(world.row)])(statement);
+    }
+    return storedRows([stored(callRow())])(statement);
   },
 });
+
+/** What an update of a call sets, by field. */
+const changeOf = (statement: Statement): Partial<Row> => {
+  const set = setOf(statement);
+  return Object.fromEntries(
+    Object.entries(getTableColumns(modelCall)).flatMap(([key, { name }]) =>
+      name in set ? [[key, set[name]]] : [],
+    ),
+  );
+};
 
 /** The scope of a consumer: its lock only records that it was taken. */
 export function scopeOf(events: Events, id = SCOPE): CallScope {
@@ -259,7 +240,11 @@ export async function scriptedWorld(world: World, events: Events = []) {
       : await chainRow(world.resultText.text, world.resultText.erased ?? false);
   return scriptedDatabase([
     ...[...world.failing].map(([statement, answer]) => ({ statement, answer })),
-    ...financeLock(world, events),
+    {
+      statement: 'pg_advisory_xact_lock(hashtextextended($1, 1))',
+      values: [OPERATION],
+      optional: true,
+    },
     ...scopeTexts(world, chain),
     ...storedCalls(world, events),
   ]);
@@ -368,77 +353,60 @@ export function scriptedInvoker(script: InvokerScript) {
   return { invoker, seen };
 }
 
-type Fakes = {
-  [
-    K in
-      | 'reserveAttempt'
-      | 'authorizeAttempt'
-      | 'releaseAttempt'
-      | 'settleAttempt'
-      | 'attemptClearance'
-  ]: (typeof composition)[K];
-};
+/** What Usage holds for a call whose row is in this state, or nothing before it is reserved. */
+const ATTEMPT_STATE = {
+  recorded: undefined,
+  reserved: 'reserved',
+  authorized: 'authorized',
+  held: 'authorized',
+  released: 'released',
+  settled: 'settled',
+  accepted: 'settled',
+} as const;
 
-/** One call Usage received, in order, with the input the package gave it. */
-export interface UsageCall {
-  readonly name: keyof Fakes;
-  readonly input: unknown;
+function attemptsOf(world: World): SeededAttempt[] {
+  const rows = [
+    ...(world.row === undefined ? [] : [world.row]),
+    ...world.calls,
+  ];
+  return rows.flatMap((row) => {
+    const state = ATTEMPT_STATE[row.state];
+    return state === undefined
+      ? []
+      : [seededAttempt({ attemptKey: row.reservationKey, state })];
+  });
 }
 
-const REFUSE = 'a Usage function was called that this test did not expect';
+/** An attempt on `route` with 1,000 micro-USD reserved; a settled one cost what `reported` states. */
+export const seededAttempt = (
+  over: Partial<SeededAttempt> = {},
+): SeededAttempt => ({
+  ...route,
+  attemptId: ATTEMPT,
+  attemptKey: `model-call/${CALL_ID}/1`,
+  amountMicrousd: 1_000n,
+  ...(over.state === 'settled' && { costUsd: '0.000123', effectId: 'gen-1' }),
+  ...over,
+});
 
-/**
- * Replaces Usage's attempt functions where the package reaches them (the module that owns
- * them), so each test states what Usage answers. `financeTransaction` stays real over the
- * scripted database. Returns what Usage was asked, and restores the real functions.
- */
-export function fakeUsage(events: Events, fakes: Partial<Fakes>) {
-  const calls: UsageCall[] = [];
-  const require = createRequire(__filename);
-  const root = path.dirname(
-    path.dirname(require.resolve('@offscreen/usage/composition')),
-  );
-  const owners = [
-    ['reserveAttempt', 'attempts.js'],
-    ['authorizeAttempt', 'attempts.js'],
-    ['releaseAttempt', 'attempts.js'],
-    ['settleAttempt', 'settlement.js'],
-    ['attemptClearance', 'clearance.js'],
-  ] as const;
-  const restore: (() => void)[] = [];
-  for (const [name, file] of owners) {
-    const owner: unknown = require(path.join(root, file));
-    if (typeof owner !== 'object' || owner === null) {
-      throw new Error('a Usage module did not load');
-    }
-    const original: unknown = Reflect.get(owner, name);
-    const fake = fakes[name];
-    const replacement = (
-      tx: unknown,
-      fin: unknown,
-      input: unknown,
-    ): unknown => {
-      calls.push({ name, input });
+/** Usage holding the operation of the world's calls; the first attempt it reserves is `ATTEMPT`. */
+function usageOfWorld(world: World, events: Events): FakeUsage {
+  const attempts = world.attempts ?? attemptsOf(world);
+  const ids = attempts.length === 0 ? [ATTEMPT] : [];
+  return fakeUsage({
+    operations: [
+      {
+        operationId: OPERATION,
+        execution: EXECUTION,
+        allocations: [{ ...route, capMicrousd: 100_000n }],
+        attempts,
+      },
+    ],
+    newId: () => ids.shift() ?? randomUUID(),
+    onCall: (name) => {
       events.push(`usage:${name}`);
-      if (fake === undefined) {
-        throw new Error(`${REFUSE}: ${name}`);
-      }
-      const answer: unknown = Reflect.apply(fake, undefined, [tx, fin, input]);
-      return answer;
-    };
-    Reflect.set(owner, name, replacement);
-    restore.push(() => Reflect.set(owner, name, original));
-  }
-  return {
-    calls,
-    inputsOf: (name: keyof Fakes) =>
-      calls.filter((call) => call.name === name).map(({ input }) => input),
-    restore: () => {
-      for (const undo of restore) {
-        undo();
-      }
     },
-  };
+  });
 }
 
 export const route = {
@@ -454,7 +422,7 @@ export function inputOf(
 ): ModelCallInput {
   return {
     operationId: OPERATION,
-    execution: 'execution-1',
+    execution: EXECUTION,
     ordinal: 1,
     scope: scopeOf(events),
     admit: () => {
@@ -488,27 +456,9 @@ export function captureErrors() {
   };
 }
 
-export const clear: composition.AttemptClearance = {
-  status: 'clear',
-  attemptId: ATTEMPT,
-  state: 'settled',
-  amountMicrousd: 1_000n,
-  settlement: { costMicrousd: 123n, effectId: 'gen-1' },
-};
-
-/** Usage as it answers an ordinary call. */
-export const happy: Fakes = {
-  reserveAttempt: () =>
-    Promise.resolve({ status: 'reserved', attemptId: ATTEMPT }),
-  authorizeAttempt: () => Promise.resolve({ status: 'authorized' }),
-  releaseAttempt: () => Promise.resolve({ status: 'released' }),
-  settleAttempt: () => Promise.resolve({ status: 'settled', flags: [] }),
-  attemptClearance: () => Promise.resolve(clear),
-};
-
 export const clearanceOf = (
   status: 'pending' | 'flagged',
-): composition.AttemptClearance => ({
+): AttemptClearance => ({
   status,
   attemptId: ATTEMPT,
   state: 'authorized',
@@ -518,27 +468,23 @@ export const clearanceOf = (
 
 export interface Options {
   world?: Partial<World>;
-  usage?: Partial<Fakes>;
+  /** Tells Usage what to answer in place of what it holds. */
+  tell?: (usage: FakeUsage) => void;
   script?: InvokerScript;
   input?: Partial<ModelCallInput>;
   clock?: () => Date;
 }
 
-/** One test's database, Usage, invoker and input; everything is released when the test ends. */
-export async function scenario(
-  t: { after: (done: () => void | Promise<void>) => void },
-  options: Options = {},
-) {
+/** One test's database, Usage, invoker and input. */
+export async function scenario(options: Options = {}) {
   const events: string[] = [];
   const world = newWorld(options.world);
   const database = await scriptedWorld(world, events);
-  const usage = fakeUsage(events, { ...happy, ...options.usage });
+  const usage = usageOfWorld(world, events);
+  options.tell?.(usage);
   const { invoker, seen } = scriptedInvoker(
     options.script ?? { outcome: sentOutcome() },
   );
-  t.after(() => {
-    usage.restore();
-  });
   return {
     events,
     world,
@@ -546,8 +492,30 @@ export async function scenario(
     usage,
     seen,
     input: inputOf(events, options.input),
-    deps: { db: database.db, invoker, clock: options.clock ?? (() => NOW) },
+    deps: {
+      db: database.db,
+      usage: usage.operations,
+      invoker,
+      clock: options.clock ?? (() => NOW),
+    },
   };
+}
+
+/** The columns an update statement sets, by name. */
+export function setOf(
+  statement: Statement | undefined,
+): Record<string, unknown> {
+  const set = /^update "[a-z_]+" set (.*?)(?: where | returning |$)/su.exec(
+    statement?.text ?? '',
+  )?.[1];
+  return Object.fromEntries(
+    [...(set ?? '').matchAll(/"([a-z_]+)" = \$(\d+)/gu)].map(
+      ([, name, n]): [string, unknown] => {
+        const value: unknown = statement?.values[Number(n) - 1];
+        return [name ?? '', value];
+      },
+    ),
+  );
 }
 
 /** The statements whose text starts with `prefix`. */
@@ -559,3 +527,7 @@ export const field = (value: unknown, key: string): unknown =>
   typeof value === 'object' && value !== null
     ? Reflect.get(value, key)
     : undefined;
+
+/** A refusal by Usage. */
+export const refusal = (reason: DenyReason) =>
+  ({ status: 'denied', reason }) as const;

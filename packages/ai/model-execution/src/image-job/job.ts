@@ -4,8 +4,7 @@ import { eq } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
 import type { ImageGenerator } from '@offscreen/images';
 import {
-  financeTransaction,
-  readOperation,
+  usageOf,
   type AttemptView,
   type FinanceLock,
   type FinanceResult,
@@ -54,10 +53,12 @@ export const generatorOf = (
 
 /** The job's one Usage attempt, once it is reserved. */
 export async function attemptOf(
-  db: Db,
+  deps: ImageJobDeps,
   row: ImageJobRow,
 ): Promise<AttemptView | undefined> {
-  const operation = await readOperation(db, { operationId: row.operationId });
+  const operation = await usageOf(deps).readOperation(deps.db, {
+    operationId: row.operationId,
+  });
   return operation?.attempts.find(
     (attempt) => attempt.attemptKey === attemptKeyOf(row.id),
   );
@@ -84,7 +85,7 @@ export async function inJob<T>(
 ): Promise<T> {
   const told = { finished: false };
   const value = committed(
-    await financeTransaction(deps.db, async (tx, fin) => {
+    await usageOf(deps).financeTransaction(deps.db, async (tx, fin) => {
       told.finished = false;
       await deps.consumer.lock(tx, row.subject);
       const job: Job = {
@@ -135,7 +136,7 @@ export async function holdAndFail(
   row: ImageJobRow,
   failure: Ending['failure'] = 'submission_unknown',
 ): Promise<ImageJobStep> {
-  const attempt = await attemptOf(deps.db, row);
+  const attempt = await attemptOf(deps, row);
   return endJob(deps, row, {
     failure,
     ...(row.requestId !== null && { requestId: row.requestId }),

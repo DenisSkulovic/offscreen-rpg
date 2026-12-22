@@ -3,7 +3,6 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import type { ImageGenerator } from '@offscreen/images';
-import { usageAccount, usageFreezeChange } from '@offscreen/usage/db';
 import { authorizeStep } from '../../src/image-job/authorize.js';
 import { END, SUBMIT, holdAndFail, untilOf } from '../../src/image-job/job.js';
 import { pollMsOf } from '../../src/image-job/policy.js';
@@ -11,26 +10,27 @@ import { submitStep } from '../../src/image-job/send.js';
 import type { ImageJobRow } from '../../src/image-job/types.js';
 import {
   NOW,
-  PAYER,
   depsOf,
   generatorWith,
   jobOf,
-  rowOf,
   serverOf,
-  setOf,
   failedWrite,
   signal,
-  usageTables,
+  ATTEMPT,
+  RECORDED,
+  attemptState,
+  jobUsage,
+  reportsOf,
   writes,
   type ConsumerOptions,
-  type Tables,
 } from './image-job-fixtures.js';
+import { setOf } from './harness.js';
 
 interface Options extends ConsumerOptions {
   row?: Partial<ImageJobRow>;
   script?: Parameters<typeof generatorWith>[0];
-  tables?: (tables: Tables) => Tables;
-  attempt?: 'reserved' | 'authorized';
+  tables?: Parameters<typeof serverOf>[0];
+  usage?: ReturnType<typeof jobUsage>;
   now?: Date;
   generator?: (base: ImageGenerator) => ImageGenerator | undefined;
   extra?: Parameters<typeof serverOf>[1];
@@ -48,10 +48,10 @@ async function step(options: Options = {}) {
     },
   };
   const generator = options.generator ? options.generator(counting) : counting;
-  const tables = (options.tables ?? ((t) => t))(
-    usageTables(options.attempt ?? 'authorized', base),
+  const { db, statements } = serverOf(
+    options.tables ?? RECORDED,
+    options.extra,
   );
-  const { db, statements } = serverOf(tables, options.extra);
   const deps = {
     ...depsOf(db, generator, options),
     clock: () => options.now ?? NOW,
@@ -65,6 +65,9 @@ async function step(options: Options = {}) {
     sent: sent.count,
     failure: setOf(failed).failure,
     failed,
+    attempt: attemptState(deps.funded),
+    released: deps.funded.inputsOf('releaseAttempt'),
+    reports: reportsOf(deps.funded),
   };
 }
 
@@ -75,17 +78,6 @@ const submissionsSet = (
   writes(statements, 'update', 'model_image_job').filter(
     (s) => s.values[0] === value,
   );
-/** The attempts Usage released one by one; closing the operation also releases what is only reserved. */
-const attemptsWritten = (
-  statements: Parameters<typeof writes>[0],
-  state: string,
-) =>
-  writes(statements, 'update', 'usage_attempt').filter(
-    (s) => s.values[0] === state && s.text.includes('"usage_attempt"."id" ='),
-  );
-const reports = (statements: Parameters<typeof writes>[0]) =>
-  writes(statements, 'insert into', 'usage_settlement');
-
 it('MEX-29: a job runs at most 10 minutes from its record, so a restart never extends it', () => {
   assert.equal(
     untilOf(jobOf({ deadline: '2026-06-01T12:10:00.000Z' })),
@@ -100,7 +92,7 @@ it('MEX-38: a scripted job is polled every 2 seconds, a live one every 5', () =>
 });
 
 it('MEX-34: a job that is not pending is not authorized, and one past authorization goes straight to its submission', async () => {
-  const { db, statements } = serverOf(usageTables());
+  const { db, statements } = serverOf(RECORDED);
   const deps = depsOf(db, generatorWith());
   assert.deepEqual(await authorizeStep(deps, jobOf({ state: 'failed' })), END);
   assert.deepEqual(
@@ -108,6 +100,7 @@ it('MEX-34: a job that is not pending is not authorized, and one past authorizat
     SUBMIT,
   );
   assert.equal(statements.length, 0);
+  assert.deepEqual(deps.funded.calls, []);
 });
 
 it('MEX-34: a subject that stopped or is gone is refused at the authorization: the attempt is released unsent and nothing is spent', async () => {
@@ -115,55 +108,41 @@ it('MEX-34: a subject that stopped or is gone is refused at the authorization: t
     ['stop', 'stopped'],
     ['gone', 'gone'],
   ] as const) {
-    const { db, statements } = serverOf(usageTables('reserved'));
-    const deps = depsOf(db, generatorWith(), { admit: [answer] });
+    const { db, statements } = serverOf(RECORDED);
+    const deps = depsOf(db, generatorWith(), {
+      admit: [answer],
+      usage: jobUsage({ state: 'reserved' }),
+    });
     assert.deepEqual(await authorizeStep(deps, jobOf()), END);
     assert.equal(setOf(failedWrite(statements)).failure, reason);
-    assert.equal(attemptsWritten(statements, 'released').length, 1);
-    assert.equal(
-      writes(statements, 'update', 'usage_attempt').filter(
-        (s) => s.values[0] === 'authorized',
-      ).length,
-      0,
-    );
+    assert.equal(deps.funded.inputsOf('releaseAttempt').length, 1);
+    assert.deepEqual(deps.funded.inputsOf('authorizeAttempt'), []);
   }
 });
 
-/** The authorization step of a job whose payer has an account, with that account's freeze. */
+/** The authorization step of a job while its payer's spending is frozen or not. */
 async function authorizeWith(frozen: boolean, stage: 'opened' | 'reserved') {
-  const base = usageTables('reserved');
-  const payerOf = (rows: Tables[string] | undefined, values: object) =>
-    (rows ?? []).map((row) => ({ ...row, account_id: PAYER, ...values }));
-  const opened = stage === 'opened';
-  const { db, statements } = serverOf({
-    ...base,
-    usage_account: [rowOf(usageAccount, { id: PAYER })],
-    usage_freeze_change: [rowOf(usageFreezeChange, { version: 1, frozen })],
-    usage_operation: payerOf(base.usage_operation, {
-      attempt_count: opened ? 0 : 1,
-    }),
-    usage_attempt: opened ? [] : payerOf(base.usage_attempt, {}),
-    usage_allocation: payerOf(
-      base.usage_allocation,
-      opened ? { reserved_microusd: '0' } : {},
-    ),
-  });
+  const { db, statements } = serverOf(RECORDED);
+  const usage = jobUsage(stage === 'opened' ? 'none' : { state: 'reserved' });
+  usage.setFrozen(frozen);
   const generator = generatorWith();
   let sent = 0;
-  const deps = depsOf(db, {
-    ...generator,
-    submit: (...args) => {
-      sent += 1;
-      return generator.submit(...args);
+  const deps = depsOf(
+    db,
+    {
+      ...generator,
+      submit: (...args) => {
+        sent += 1;
+        return generator.submit(...args);
+      },
     },
-  });
+    { usage },
+  );
   const next = await authorizeStep(deps, jobOf());
   return {
     next,
     failure: setOf(failedWrite(statements)).failure,
-    reserved: writes(statements, 'insert into', 'usage_attempt').length,
-    released: attemptsWritten(statements, 'released').length,
-    authorized: attemptsWritten(statements, 'authorized').length,
+    attempt: attemptState(usage),
     sent,
   };
 }
@@ -172,40 +151,35 @@ it('MEX-33: a job frozen before its reservation ends with nothing reserved or se
   assert.deepEqual(await authorizeWith(true, 'opened'), {
     next: END,
     failure: 'not_reserved',
-    reserved: 0,
-    released: 0,
-    authorized: 0,
+    attempt: undefined,
     sent: 0,
   });
-  assert.equal((await authorizeWith(false, 'opened')).reserved, 1);
+  const unfrozen = await authorizeWith(false, 'opened');
+  assert.deepEqual([unfrozen.next, unfrozen.attempt], [SUBMIT, 'authorized']);
 });
 
 it('MEX-34: a job frozen between its reservation and its authorization is released unsent', async () => {
   assert.deepEqual(await authorizeWith(true, 'reserved'), {
     next: END,
     failure: 'not_authorized',
-    reserved: 0,
-    released: 1,
-    authorized: 0,
+    attempt: 'released',
     sent: 0,
   });
   const unfrozen = await authorizeWith(false, 'reserved');
-  assert.deepEqual([unfrozen.next, unfrozen.authorized], [SUBMIT, 1]);
+  assert.deepEqual([unfrozen.next, unfrozen.attempt], [SUBMIT, 'authorized']);
 });
 
 it('MEX-36, MEX-43: a held job fails keeping its request id, and a gone subject is finished with nothing but its disposal is queued', async () => {
-  const { db, statements } = serverOf(usageTables());
+  const { db, statements } = serverOf(RECORDED);
   const deps = depsOf(db, generatorWith(), { admit: ['gone'] });
   const next = await holdAndFail(
     deps,
     jobOf({ submission: 'accepted', requestId: 'req-1' }),
   );
   assert.deepEqual(next, END);
-  const settlement = writes(statements, 'insert into', 'usage_settlement')[0];
-  assert.deepEqual(
-    [settlement?.values[2], settlement?.values[3]],
-    ['unknown', 'req-1'],
-  );
+  assert.deepEqual(reportsOf(deps.funded), [
+    { kind: 'unknown', effectId: 'req-1' },
+  ]);
   assert.equal(setOf(failedWrite(statements)).failure, 'submission_unknown');
   assert.deepEqual(deps.calls.outcomes, []);
   assert.equal(deps.calls.notified.length, 0);
@@ -222,14 +196,15 @@ it('MEX-36, MEX-43: a held job fails keeping its request id, and a gone subject 
 });
 
 it('MEX-35: the job is sent once after the transition to sending is committed, and its request id is recorded at once', async () => {
-  const { next, statements, sent } = await step();
+  const { next, statements, sent, reports } = await step();
   assert.equal(sent, 1);
   assert.equal(next.next, 'poll');
   assert.equal(submissionsSet(statements, 'sending').length, 1);
   const accepted = submissionsSet(statements, 'accepted')[0];
   assert.match(String(accepted?.values[1]), /^scripted-/u);
-  assert.equal(reports(statements)[0]?.values[2], 'unknown');
-  assert.equal(reports(statements)[0]?.values[3], accepted?.values[1]);
+  assert.deepEqual(reports, [
+    { kind: 'unknown', effectId: accepted?.values[1] },
+  ]);
   const sendingAt = statements.findIndex((s) => s.values[0] === 'sending');
   const acceptedAt = statements.findIndex((s) => s.values[0] === 'accepted');
   assert.ok(sendingAt >= 0 && sendingAt < acceptedAt);
@@ -254,20 +229,20 @@ it('MEX-35: a restarted job never submits a second job: an accepted job is only 
 
 it('MEX-36: a submission already begun or unknown is never sent again: the hold stays and the job fails', async () => {
   for (const submission of ['sending', 'unknown'] as const) {
-    const { next, sent, failure, statements } = await step({
+    const { next, sent, failure, attempt, reports } = await step({
       row: { submission },
     });
     assert.equal(sent, 0);
     assert.equal(next.next, 'end');
     assert.equal(failure, 'submission_unknown');
-    assert.equal(reports(statements)[0]?.values[2], 'unknown');
-    assert.equal(attemptsWritten(statements, 'released').length, 0);
+    assert.deepEqual(reports, [{ kind: 'unknown' }]);
+    assert.equal(attempt, 'authorized');
   }
 });
 
 it('MEX-36: a transition another run already made is not sent again', async () => {
   const { sent, failure } = await step({
-    tables: (t) => ({ ...t, model_image_job: [] }),
+    tables: {},
   });
   assert.equal(sent, 0);
   assert.equal(failure, 'submission_unknown');
@@ -278,19 +253,18 @@ it('MEX-36: a submission with an unknown outcome keeps the hold and fails, with 
   assert.equal(lost.sent, 1);
   assert.equal(lost.failure, 'submission_unknown');
   assert.equal(setOf(lost.failed).submission, 'unknown');
-  assert.equal(reports(lost.statements)[0]?.values[2], 'unknown');
-  assert.equal(attemptsWritten(lost.statements, 'released').length, 0);
+  assert.deepEqual(lost.reports, [{ kind: 'unknown' }]);
+  assert.equal(lost.attempt, 'authorized');
 
   const withId = await step({ script: { submit: 'lost_with_id' } });
   assert.match(String(setOf(withId.failed).request_id), /^scripted-/u);
-  assert.equal(
-    reports(withId.statements)[0]?.values[3],
-    setOf(withId.failed).request_id,
-  );
+  assert.deepEqual(withId.reports, [
+    { kind: 'unknown', effectId: setOf(withId.failed).request_id },
+  ]);
 });
 
 it('MEX-36: a job proven unsent is released and fails', async () => {
-  const { next, failure, statements, failed } = await step({
+  const { next, failure, failed, released, reports } = await step({
     generator: (g) => ({
       ...g,
       submit: () => Promise.resolve({ kind: 'not_sent', reason: 'aborted' }),
@@ -299,15 +273,23 @@ it('MEX-36: a job proven unsent is released and fails', async () => {
   assert.equal(next.next, 'end');
   assert.equal(failure, 'not_sent');
   assert.equal(setOf(failed).submission, 'not_sent');
-  assert.equal(attemptsWritten(statements, 'released').length, 1);
-  assert.equal(reports(statements).length, 0);
+  assert.deepEqual(released, [
+    {
+      attemptId: ATTEMPT,
+      execution: 'image-job/00000000-0000-4000-8000-000000000002',
+      notSent: true,
+    },
+  ]);
+  assert.deepEqual(reports, []);
 });
 
 it('MEX-36: a job with no authorized attempt is not sent and fails holding what is held', async () => {
-  const { sent, failure, statements } = await step({ attempt: 'reserved' });
+  const { sent, failure, released } = await step({
+    usage: jobUsage({ state: 'reserved' }),
+  });
   assert.equal(sent, 0);
   assert.equal(failure, 'no_attempt');
-  assert.equal(attemptsWritten(statements, 'released').length, 0);
+  assert.deepEqual(released, []);
 });
 
 it('MEX-37: a route with no generator, no prompt or a different quote releases the attempt unsent', async () => {
@@ -325,16 +307,12 @@ it('MEX-37: a route with no generator, no prompt or a different quote releases t
   });
   assert.equal(refused.failure, 'prompt_unavailable');
   const quoted = await step({
-    tables: (t) => ({
-      ...t,
-      usage_attempt:
-        t.usage_attempt?.map((a) => ({ ...a, amount_microusd: '1' })) ?? [],
-    }),
+    usage: jobUsage({ amountMicrousd: 1n }),
   });
   assert.equal(quoted.failure, 'prompt_unavailable');
   for (const unsent of [noGenerator, noPrompt, refused, quoted]) {
     assert.equal(unsent.sent, 0);
-    assert.equal(attemptsWritten(unsent.statements, 'released').length, 1);
+    assert.equal(unsent.attempt, 'released');
   }
 });
 
@@ -345,7 +323,7 @@ it('MEX-35: a subject that stopped or is gone is refused at the gate and nothing
   for (const refused of [stopped, gone]) {
     assert.equal(refused.sent, 0);
     assert.equal(setOf(refused.failed).submission, 'not_sent');
-    assert.equal(attemptsWritten(refused.statements, 'released').length, 1);
+    assert.equal(refused.attempt, 'released');
   }
 });
 
@@ -353,7 +331,7 @@ it('MEX-29: a job is not sent with less than the send margin left: the attempt i
   const late = await step({ now: new Date(NOW.getTime() + 8 * 60_000 + 1) });
   assert.equal(late.sent, 0);
   assert.equal(late.failure, 'deadline');
-  assert.equal(attemptsWritten(late.statements, 'released').length, 1);
+  assert.equal(late.attempt, 'released');
   const inTime = await step({ now: new Date(NOW.getTime() + 8 * 60_000) });
   assert.equal(inTime.sent, 1);
 });
@@ -376,29 +354,34 @@ it('MEX-31, MEX-32: every job transaction takes the finance lock, then the consu
 });
 
 it('MEX-33, MEX-34: a job reserves its quote, then is not authorized when the consumer stopped', async () => {
-  const { db, statements } = serverOf(usageTables('reserved'));
-  const deps = depsOf(db, generatorWith(), { admit: ['stop'] });
+  const { db, statements } = serverOf(RECORDED);
+  const deps = depsOf(db, generatorWith(), {
+    admit: ['stop'],
+    usage: jobUsage('none'),
+  });
   assert.deepEqual(await authorizeStep(deps, jobOf()), END);
   assert.equal(setOf(failedWrite(statements)).failure, 'stopped');
+  assert.equal(
+    deps.funded.inputsOf('reserveAttempt')[0]?.amountMicrousd,
+    40_000n,
+  );
+  assert.equal(attemptState(deps.funded), 'released');
 });
 
 it('MEX-33: a route with no generator fails the job with nothing reserved', async () => {
-  const { db, statements } = serverOf(usageTables('reserved'));
-  assert.deepEqual(await authorizeStep(depsOf(db, undefined), jobOf()), END);
+  const { db, statements } = serverOf(RECORDED);
+  const deps = depsOf(db, undefined, { usage: jobUsage('none') });
+  assert.deepEqual(await authorizeStep(deps, jobOf()), END);
+  assert.equal(attemptState(deps.funded), undefined);
   assert.equal(setOf(failedWrite(statements)).failure, 'no_generator');
 });
 
 it('MEX-36: a job whose attempt is neither reserved nor authorized is not provably unsent: the hold stays and it fails', async () => {
-  const tables = usageTables('authorized');
-  const settled = {
-    ...tables,
-    usage_attempt: (tables.usage_attempt ?? []).map((a) => ({
-      ...a,
-      state: 'settled',
-    })),
-  };
-  const server = serverOf(settled);
-  await authorizeStep(depsOf(server.db, generatorWith()), jobOf());
+  const server = serverOf(RECORDED);
+  const deps = depsOf(server.db, generatorWith(), {
+    usage: jobUsage({ state: 'settled' }),
+  });
+  await authorizeStep(deps, jobOf());
   assert.equal(setOf(failedWrite(server.statements)).failure, 'no_attempt');
 });
 

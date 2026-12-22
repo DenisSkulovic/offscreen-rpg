@@ -2,6 +2,7 @@ import type { Db, Tx } from '@offscreen/db';
 import type { ChargeEvidence, ImageGenerator } from '@offscreen/images';
 import type { ObjectStorage } from '@offscreen/object-storage';
 import type { modelImageJob } from '../db/tables.js';
+import type { UsageSource } from '../types.js';
 import type { IMAGE_JOB_FAILURES } from './failures.js';
 
 /** What `admit` answers (MEX-32): the subject may go on, may not, or no longer exists. */
@@ -32,7 +33,7 @@ export interface ImageJobConsumer {
   readonly notify: (subject: string) => void | Promise<void>;
 }
 
-export interface ImageJobDeps {
+export interface ImageJobDeps extends UsageSource {
   readonly db: Db;
   readonly clock: () => Date;
   /** The generators by route key (MEX-28). */

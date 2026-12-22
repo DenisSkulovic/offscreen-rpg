@@ -9,7 +9,6 @@ import { finishJob } from '../../src/image-job/finish.js';
 import { readJobImage } from '../../src/image-job/open.js';
 import { cancelJob, statusOf } from '../../src/image-job/status.js';
 import {
-  ATTEMPT,
   JOB,
   NOW,
   SUBJECT,
@@ -19,14 +18,17 @@ import {
   requestIdOf,
   rowOf,
   serverOf,
-  setOf,
   failedWrite,
   signal,
-  usageTables,
+  RECORDED,
+  attemptState,
+  closedAs,
+  jobUsage,
+  reportsOf,
   writes,
   type ConsumerOptions,
-  type Tables,
 } from './image-job-fixtures.js';
+import { setOf } from './harness.js';
 
 const KEY = `image-jobs/${JOB}`;
 
@@ -35,16 +37,13 @@ async function finish(
   end: Parameters<typeof finishJob>[2],
   options: ConsumerOptions & {
     script?: Parameters<typeof generatorWith>[0];
-    tables?: (tables: Tables) => Tables;
+    usage?: ReturnType<typeof jobUsage>;
     requestId?: boolean;
     preStore?: Uint8Array;
   } = {},
 ) {
   const generator = generatorWith(options.script);
-  const tables = (options.tables ?? ((t) => t))(
-    usageTables('authorized', generator),
-  );
-  const { db, statements } = serverOf(tables);
+  const { db, statements } = serverOf(RECORDED);
   const deps = depsOf(db, generator, options);
   const requestId =
     options.requestId === false ? null : await requestIdOf(generator);
@@ -56,6 +55,9 @@ async function finish(
   const failure = setOf(failedWrite(statements)).failure;
   return {
     statements,
+    usage: deps.funded,
+    closed: closedAs(deps.funded),
+    charge: reportsOf(deps.funded)[0],
     calls: deps.calls,
     storage: deps.storage,
     failure,
@@ -63,40 +65,35 @@ async function finish(
   };
 }
 
-const settlements = (statements: Parameters<typeof writes>[0]) =>
-  writes(statements, 'insert into', 'usage_settlement');
 const delivered = (statements: Parameters<typeof writes>[0]) =>
   writes(statements, 'update', 'model_image_job').filter(
     (s) => s.values[0] === 'delivered',
-  );
-const closes = (statements: Parameters<typeof writes>[0], outcome: string) =>
-  writes(statements, 'update', 'usage_operation').filter(
-    (s) => s.values[0] === outcome,
   );
 const stored = (storage: {
   get: (key: string, max: number) => Promise<Uint8Array>;
 }) => storage.get(KEY, 1_000_000);
 
 it('MEX-40, MEX-42, MEX-43: a completed job settles its cost, stores the image privately and delivers it, and the consumer is told', async () => {
-  const { statements, calls, storage } = await finish({ kind: 'completed' });
-  assert.equal(settlements(statements)[0]?.values[2], 'charged');
+  const { statements, charge, closed, calls, storage } = await finish({
+    kind: 'completed',
+  });
+  assert.equal(charge?.kind, 'charged');
   assert.equal(delivered(statements).length, 1);
-  assert.equal(closes(statements, 'delivered').length, 1);
-  assert.equal(closes(statements, 'failed').length, 0);
+  assert.equal(closed, 'delivered');
   assert.ok((await stored(storage)).byteLength > 0);
   assert.deepEqual(calls.outcomes, [{ kind: 'delivered' }]);
   assert.deepEqual(calls.notified, [SUBJECT]);
 });
 
 it('MEX-41: an image the provider flagged is charged, never stored or delivered, and the job fails as image_flagged', async () => {
-  const { statements, storage, failure, calls } = await finish(
+  const { statements, charge, closed, storage, failure, calls } = await finish(
     { kind: 'completed' },
     { script: { result: 'flagged' } },
   );
-  assert.equal(settlements(statements)[0]?.values[2], 'charged');
+  assert.equal(charge?.kind, 'charged');
   assert.equal(failure, 'image_flagged');
   assert.equal(delivered(statements).length, 0);
-  assert.equal(closes(statements, 'failed').length, 1);
+  assert.equal(closed, 'failed');
   await assert.rejects(stored(storage));
   assert.deepEqual(calls.outcomes, [
     { kind: 'failed', reason: 'image_flagged' },
@@ -104,32 +101,25 @@ it('MEX-41: an image the provider flagged is charged, never stored or delivered,
 });
 
 it('MEX-41: a completed job whose image does not validate is charged but not delivered, and fails', async () => {
-  const { statements, failure, storage } = await finish(
+  const { statements, charge, failure, storage } = await finish(
     { kind: 'completed' },
     { script: { image: 'invalid' } },
   );
-  assert.equal(settlements(statements)[0]?.values[2], 'charged');
+  assert.equal(charge?.kind, 'charged');
   assert.match(String(failure), /^image_/u);
   assert.equal(delivered(statements).length, 0);
   await assert.rejects(stored(storage));
 });
 
 it('MEX-36, MEX-40: a result that expired or is unavailable keeps the hold with the request id and fails', async () => {
-  const { statements, failure, requestId } = await finish(
+  const { statements, charge, usage, failure, requestId } = await finish(
     { kind: 'completed' },
     { script: { result: 'expired' } },
   );
-  const settlement = settlements(statements)[0];
-  assert.ok(settlement);
-  assert.equal(settlement.values[2], 'unknown');
-  assert.equal(settlement.values[3], requestId);
+  assert.deepEqual(charge, { kind: 'unknown', effectId: requestId });
   assert.equal(failure, 'result_expired');
   assert.equal(delivered(statements).length, 0);
-  const released = writes(statements, 'update', 'usage_attempt').filter(
-    (s) =>
-      s.values[0] === 'released' && s.text.includes('"usage_attempt"."id" ='),
-  );
-  assert.equal(released.length, 0);
+  assert.equal(attemptState(usage), 'authorized');
 });
 
 it('MEX-40: a job that ran past its deadline or was lost fails with its hold kept, and nothing is stored', async () => {
@@ -137,20 +127,20 @@ it('MEX-40: a job that ran past its deadline or was lost fails with its hold kep
     ['timeout', 'deadline'],
     ['lost', 'job_lost'],
   ] as const) {
-    const { statements, failure } = await finish({ kind });
+    const { statements, charge, failure } = await finish({ kind });
     assert.equal(failure, reason);
-    assert.equal(settlements(statements)[0]?.values[2], 'unknown');
+    assert.equal(charge?.kind, 'unknown');
     assert.equal(delivered(statements).length, 0);
   }
 });
 
 it('MEX-40: a job without a request id fails as no_job and reports no identity', async () => {
-  const { statements, failure } = await finish(
+  const { charge, failure } = await finish(
     { kind: 'completed' },
     { requestId: false },
   );
   assert.equal(failure, 'no_job');
-  assert.equal(settlements(statements)[0]?.values[3], null);
+  assert.deepEqual(charge, { kind: 'unknown' });
 });
 
 it('MEX-40: a failed job reports its evidence: a zero cost is not charged, a priced one is, an unresolved one is unknown', async () => {
@@ -159,46 +149,41 @@ it('MEX-40: a failed job reports its evidence: a zero cost is not charged, a pri
     [{ state: 'exact', costUsd: '0.02', effectId: 'req-1' }, 'charged'],
     [{ state: 'unresolved', effectId: 'req-1' }, 'unknown'],
   ] as const) {
-    const { statements, failure } = await finish({ kind: 'failed', charge });
-    assert.equal(failure, 'provider_failed');
-    assert.equal(settlements(statements)[0]?.values[2], kind);
+    const reported = await finish({ kind: 'failed', charge });
+    assert.equal(reported.failure, 'provider_failed');
+    assert.equal(reported.charge?.kind, kind);
   }
 });
 
 it('MEX-36: a job with no Usage attempt fails as no_attempt and settles nothing', async () => {
-  const { statements, failure } = await finish(
+  const { charge, failure } = await finish(
     { kind: 'completed' },
-    { tables: (t) => ({ ...t, usage_attempt: [] }) },
+    { usage: jobUsage('none') },
   );
   assert.equal(failure, 'no_attempt');
-  assert.equal(settlements(statements).length, 0);
+  assert.equal(charge, undefined);
 });
 
 it('MEX-43: an image is delivered only when delivery is clear in Usage: an open flag closes the operation as failed', async () => {
-  const { statements, failure, storage } = await finish(
+  const { statements, closed, failure, storage } = await finish(
     { kind: 'completed' },
-    {
-      tables: (t) => ({
-        ...t,
-        usage_flag: [{ attempt_id: ATTEMPT, kind: 'overrun' }],
-      }),
-    },
+    { usage: jobUsage({ flags: ['overrun'] }) },
   );
   assert.equal(failure, 'delivery_blocked');
   assert.equal(delivered(statements).length, 0);
-  assert.equal(closes(statements, 'failed').length, 1);
+  assert.equal(closed, 'failed');
   assert.ok((await stored(storage)).byteLength > 0);
 });
 
 it('MEX-42, MEX-43: a job finishing after the subject is gone stores nothing, delivers nothing and tells the consumer nothing', async () => {
-  const { statements, storage, failure, calls } = await finish(
+  const { statements, closed, storage, failure, calls } = await finish(
     { kind: 'completed' },
     { admit: ['gone'] },
   );
   assert.equal(failure, 'gone');
   assert.equal(delivered(statements).length, 0);
   assert.deepEqual(calls.outcomes, []);
-  assert.equal(closes(statements, 'failed').length, 1);
+  assert.equal(closed, 'failed');
   await assert.rejects(stored(storage));
 });
 
@@ -247,7 +232,7 @@ it('MEX-38, MEX-39: a status read is lost without a request id or generator, a t
     row: ReturnType<typeof jobOf> | undefined,
     withGenerator: typeof generator | undefined,
   ) => {
-    const { db } = serverOf(usageTables());
+    const { db } = serverOf(RECORDED);
     return statusOf({ ...depsOf(db, withGenerator), clock }, row, signal());
   };
   assert.deepEqual(await statusAt(() => NOW, live, generator), {
@@ -270,7 +255,7 @@ it('MEX-38, MEX-39: a status read is lost without a request id or generator, a t
     kind: 'lost',
   });
   const late = generatorWith({ delayMs: 10_000 }, () => NOW.getTime() + 20_000);
-  const { db } = serverOf(usageTables());
+  const { db } = serverOf(RECORDED);
   assert.deepEqual(
     await statusOf(depsOf(db, late), jobOf({ requestId }), signal()),
     { kind: 'completed' },
@@ -279,7 +264,7 @@ it('MEX-38, MEX-39: a status read is lost without a request id or generator, a t
 
 it('MEX-40: a failed provider job carries its charge evidence to the last Activity', async () => {
   const failing = generatorWith({ result: 'failure' });
-  const { db } = serverOf(usageTables());
+  const { db } = serverOf(RECORDED);
   const status = await statusOf(
     depsOf(db, failing),
     jobOf({ requestId: await requestIdOf(failing) }),
@@ -298,7 +283,7 @@ it('MEX-39: a submitted job past its deadline is cancelled once; one with no req
       return generator.cancel(id);
     },
   };
-  const { db, statements } = serverOf(usageTables());
+  const { db, statements } = serverOf(RECORDED);
   const deps = depsOf(db, spy);
   await cancelJob(deps, jobOf({ requestId: 'req-1' }), signal());
   await cancelJob(deps, jobOf({ requestId: null }), signal());

@@ -1,10 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import type { Db, Executor, Tx } from '@offscreen/db';
-import {
-  attemptClearance,
-  financeTransaction,
-  type FinanceLock,
-} from '@offscreen/usage/composition';
+import { usageOf, type FinanceLock } from '@offscreen/usage/composition';
 import { modelCall } from './db/tables.js';
 import { settleAtReservation } from './settle.js';
 import { committed } from './store.js';
@@ -14,6 +10,7 @@ import {
   type CallScope,
   type ModelCallInput,
   type Row,
+  type UsageSource,
 } from './types.js';
 
 /** The calls a row can be in when its execution ended: `authorized` and `held` are open. */
@@ -33,7 +30,8 @@ function resolvedState(found: {
 type RecoveryInput = Pick<
   ModelCallInput,
   'operationId' | 'execution' | 'scope'
->;
+> &
+  UsageSource;
 
 /**
  * MEX-18: closes one open call from Usage's record of its exact physical attempt, under the scope
@@ -47,15 +45,16 @@ async function settleOpenCallIn(
   call: Row,
 ) {
   await input.scope.lock(tx);
+  const usage = usageOf(input);
   const read = () =>
-    attemptClearance(tx, fin, {
+    usage.attemptClearance(tx, fin, {
       operationId: input.operationId,
       attemptKey: call.reservationKey,
       binding: input.execution,
     });
   let found = await read();
   if ('state' in found && found.state === 'authorized') {
-    await settleAtReservation(tx, fin, found);
+    await settleAtReservation(usage, tx, fin, found);
     found = await read();
   }
   if (!('state' in found)) {
@@ -75,14 +74,14 @@ async function settleOpenCallIn(
 /** `settleOpenCallIn` in a finance transaction of its own. */
 export async function settleOpenCall(db: Db, input: RecoveryInput, call: Row) {
   return committed(
-    await financeTransaction(db, (tx, fin) =>
+    await usageOf(input).financeTransaction(db, (tx, fin) =>
       settleOpenCallIn(tx, fin, input, call),
     ),
     'the recovery',
   );
 }
 
-interface OpenCallsInput {
+interface OpenCallsInput extends UsageSource {
   readonly operationId: string;
   readonly execution: string;
   readonly scope: CallScope;

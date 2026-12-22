@@ -3,9 +3,9 @@
 import { and, eq } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import {
-  closeOperation,
-  releaseAttempt,
+  usageOf,
   type FinanceLock,
+  type UsageOperations,
 } from '@offscreen/usage/composition';
 import { settleImageJob, type ImageJobEvidence } from '../settle.js';
 import { modelImageJob } from '../db/tables.js';
@@ -39,13 +39,14 @@ export interface EndingScope {
 }
 
 async function settleOrRelease(
+  usage: UsageOperations,
   { tx, fin }: EndingScope,
   row: ImageJobRow,
   attempt: NonNullable<Ending['attempt']>,
 ): Promise<void> {
   const { id, as } = attempt;
   if (typeof as === 'string') {
-    const released = await releaseAttempt(tx, fin, {
+    const released = await usage.releaseAttempt(tx, fin, {
       attemptId: id,
       execution: executionOf(row.id),
       ...(as === 'not_sent' && { notSent: true }),
@@ -53,7 +54,7 @@ async function settleOrRelease(
     if (released.status !== 'released') {
       throw new Error(`the release was refused: ${released.status}`);
     }
-  } else if ('reason' in (await settleImageJob(tx, fin, id, as))) {
+  } else if ('reason' in (await settleImageJob(usage, tx, fin, id, as))) {
     // A report Usage refuses leaves the hold in place; the job still ends (MEX-40).
     console.error(`image job: ${row.id} ${as.kind} report was refused`);
   }
@@ -71,7 +72,7 @@ export async function failIn(
 ): Promise<void> {
   const { tx, fin } = scope;
   if (ending.attempt !== undefined) {
-    await settleOrRelease(scope, row, ending.attempt);
+    await settleOrRelease(usageOf(deps), scope, row, ending.attempt);
   }
   const { failure, submission, requestId } = ending;
   const failed = await tx
@@ -90,7 +91,7 @@ export async function failIn(
   if (failed.length === 0) {
     return;
   }
-  const closed = await closeOperation(tx, fin, {
+  const closed = await usageOf(deps).closeOperation(tx, fin, {
     operationId: row.operationId,
     execution: executionOf(row.id),
     outcome: 'failed',

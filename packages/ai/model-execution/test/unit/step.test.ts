@@ -55,8 +55,8 @@ function source(s: Scenario, onResult?: (kind: string) => void) {
 }
 
 describe('the step adapter', () => {
-  it('MEX-21 a step becomes a funded call and its accepted result the observation; onResult sees each result', async (t) => {
-    const s = await scenario(t, {
+  it('MEX-21 a step becomes a funded call and its accepted result the observation; onResult sees each result', async () => {
+    const s = await scenario({
       world: {
         row: callRow({
           ordinal: 3,
@@ -81,18 +81,18 @@ describe('the step adapter', () => {
     );
   });
 
-  it('MEX-21 a failed call is a failed observation and a held one an unknown observation', async (t) => {
-    const failed = await scenario(t, {
+  it('MEX-21 a failed call is a failed observation and a held one an unknown observation', async () => {
+    const failed = await scenario({
       world: { row: callRow({ state: 'settled', usageAttemptId: ATTEMPT }) },
     });
     assert.deepEqual(await generateStep(failed.deps, source(failed))(request), {
       kind: 'failed',
       code: 'model_failure',
     });
-    const held = await scenario(t, {
+    const held = await scenario({
       world: { row: callRow({ state: 'held', usageAttemptId: ATTEMPT }) },
-      usage: {
-        attemptClearance: () => Promise.resolve(clearanceOf('flagged')),
+      tell: (u) => {
+        u.answer('attemptClearance', clearanceOf('flagged'));
       },
     });
     assert.deepEqual(await generateStep(held.deps, source(held))(request), {
@@ -101,8 +101,8 @@ describe('the step adapter', () => {
     });
   });
 
-  it('MEX-21 a call proven unsent is sent again at most three times within one step, then fails as unsent', async (t) => {
-    const s = await scenario(t, {
+  it('MEX-21 a call proven unsent is sent again at most three times within one step, then fails as unsent', async () => {
+    const s = await scenario({
       world: { row: callRow({ state: 'recorded' }) },
       script: { outcome: unsentOutcome(), skipPermit: true },
     });
@@ -122,8 +122,8 @@ describe('the step adapter', () => {
     ]);
   });
 
-  it('MEX-21 a stored result that is not a step observation is a defect, not an observation', async (t) => {
-    const s = await scenario(t, {
+  it('MEX-21 a stored result that is not a step observation is a defect, not an observation', async () => {
+    const s = await scenario({
       world: {
         row: callRow({
           state: 'accepted',
@@ -140,11 +140,11 @@ describe('the step adapter', () => {
     );
   });
 
-  it('MEX-21 the request is built from the step: its output cap, offered tools and the turn abort signal', async (t) => {
-    const s = await scenario(t, {
+  it('MEX-21 the request is built from the step: its output cap, offered tools and the turn abort signal', async () => {
+    const s = await scenario({
       world: { row: callRow({ state: 'recorded' }) },
-      usage: {
-        attemptClearance: () => Promise.resolve(clearanceOf('flagged')),
+      tell: (u) => {
+        u.answer('attemptClearance', clearanceOf('flagged'));
       },
     });
     const prepared: unknown[] = [];

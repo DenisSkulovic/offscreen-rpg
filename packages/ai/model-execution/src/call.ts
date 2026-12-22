@@ -53,7 +53,10 @@ async function recover(
   }
   // A call that may have been sent and has no result: settled at its reservation (MEX-17).
   const open = row.state === 'authorized' || row.state === 'held';
-  if (open && (await settleOpenCall(deps.db, input, row))) {
+  if (
+    open &&
+    (await settleOpenCall(deps.db, { ...input, usage: deps.usage }, row))
+  ) {
     return { kind: 'failed', reason: 'model_failure' };
   }
   noteUnresolved('unresolved-record');
@@ -95,7 +98,7 @@ async function send(
   wire: PreparedWire,
 ): Promise<ModelCallResult> {
   const { deps, input, row } = call;
-  const early = earlyReports(deps.db, usageAttemptId);
+  const early = earlyReports(deps, usageAttemptId);
   let permit = true;
   const outcome = await deps.invoker.invoke(input.request, {
     deadlineAt: Date.parse(row.deadline),

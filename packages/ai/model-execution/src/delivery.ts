@@ -1,9 +1,6 @@
 // The delivery check of an accepted call (MEX-17): what a replay may return.
 import { sql } from 'drizzle-orm';
-import {
-  attemptClearance,
-  financeTransaction,
-} from '@offscreen/usage/composition';
+import { usageOf } from '@offscreen/usage/composition';
 import { readTexts } from '@offscreen/text-versioning/store';
 import { committed } from './store.js';
 import { noteUnresolved } from './telemetry.js';
@@ -12,6 +9,7 @@ import type { Call, ModelCallResult } from './types.js';
 /** The committed result of the call, only when Usage still reports that exact attempt clear and the text is not erased (MEX-17). */
 export async function resolveAccepted(call: Call): Promise<ModelCallResult> {
   const { deps, input, row } = call;
+  const usage = usageOf(deps);
   const { resultTextId, resultDigest } = row;
   if (resultTextId === null || resultDigest === null) {
     return { kind: 'held' };
@@ -23,8 +21,8 @@ export async function resolveAccepted(call: Call): Promise<ModelCallResult> {
   }
   const resultText = found.text;
   const clear = committed(
-    await financeTransaction(deps.db, async (tx, fin) => {
-      const clearance = await attemptClearance(tx, fin, {
+    await usage.financeTransaction(deps.db, async (tx, fin) => {
+      const clearance = await usage.attemptClearance(tx, fin, {
         operationId: input.operationId,
         attemptKey: row.reservationKey,
         binding: input.execution,
