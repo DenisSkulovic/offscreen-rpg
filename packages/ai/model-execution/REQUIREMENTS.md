@@ -95,7 +95,7 @@ One funded asynchronous image job: the consumer opens its Usage operation, and t
 
 **Settlement and storage.** Carries SP-214 and SP-216.
 
-- **MEX-40** A job that may have been submitted is settled once, when it ends: at the exact cost the supplier states, as reported, zero included; otherwise at its quote, the amount reserved, as an estimate. The supplier has no record of a job's cost to read later, so such an estimate is final: it names no effect identity (USG-68), and the request id stays on the job. A report Usage refuses is logged and still ends the job.
+- **MEX-40** A job that may have been submitted is settled once, when it ends: at the exact cost the supplier states, as reported, zero included; otherwise at its quote, the amount reserved, as an estimate. The supplier has no record of a job's cost to read later, so such an estimate is final: it names no effect identity (USG-68), and the request id stays on the job. A stated cost Usage refuses is logged and the job is settled at its quote instead; when that is refused too, it is logged and still ends the job.
 - **MEX-41** An image the provider flagged is charged, never acquired or stored, and the job ends as `image_flagged`. An image that does not validate ends the job as `image_invalid` or the acquisition's own reason, charged and not stored.
 - **MEX-42** The image is acquired only after settlement and only when `admit` (in a short transaction of its own) answers `continue`; it is stored privately under a key derived from the job id, and an object already under the key must be the same bytes (otherwise `stored_image_differs`). The job row records its content type, size, digest and dimensions.
 
