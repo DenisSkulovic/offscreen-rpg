@@ -9,7 +9,7 @@ import { NOW, storyUsage } from './illustration-fixtures.js';
 
 export const QUOTE = '40000';
 
-const routes = writerRoutesSchema.parse({
+export const routes = writerRoutesSchema.parse({
   scripted: {
     providerId: 'scripted',
     modelId: 'scripted/model',
@@ -31,13 +31,14 @@ export function configOver(
     start?: (job: IllustrationJob) => Promise<void>;
     notify?: (storyId: string) => void | Promise<void>;
     usage?: ReturnType<typeof storyUsage>;
+    routes?: typeof routes;
   } = {},
 ) {
   const storage = new MemoryObjectStorage();
   const usage = options.usage ?? storyUsage();
   const composed = composeStoryPlayConfig({
     db,
-    routes,
+    routes: options.routes ?? routes,
     deployment: options.deployment ?? 'development',
     startAttempt: () => Promise.resolve(),
     notify: options.notify ?? (() => undefined),

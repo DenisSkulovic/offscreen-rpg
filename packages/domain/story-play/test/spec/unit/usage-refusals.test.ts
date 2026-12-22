@@ -9,7 +9,7 @@ import {
   requireAdmissible,
   requireModeOffered,
 } from '../../../src/commands/admit.js';
-import { configOver } from './illustration-config.js';
+import { configOver, routes } from './illustration-config.js';
 import {
   OPERATION,
   STORY,
@@ -46,20 +46,20 @@ it('SP-31 SP-32 the operation of each kind of step is capped by the policy, what
   const steps = (['opening', 'continuation'] as const).flatMap((kind) =>
     (['scripted', 'live'] as const).map((mode) => ({ kind, mode })),
   );
+  const { scripted } = routes;
+  assert.ok(scripted);
+  const live = {
+    ...scripted,
+    providerId: 'openrouter',
+    supplier: 'openrouter',
+    capMicrousd: { opening: '3000', continuation: '2000' },
+  };
   for (const { kind, mode } of steps) {
     const usage = storyUsage();
     const { db } = scriptedDatabase([
       { statement: 'insert into "story_attempt"', values: [STORY, USER] },
     ]);
-    const composed = configOver(db, { usage }).config;
-    const { scripted } = composed.routes;
-    assert.ok(scripted);
-    const live = {
-      ...scripted,
-      providerId: 'openrouter',
-      supplier: 'provider',
-    };
-    const config = { ...composed, routes: { scripted, live } };
+    const { config } = configOver(db, { usage, routes: { scripted, live } });
     const policy = config.policy[kind][mode];
     const cap = requireAdmissible(config, {
       kind,
