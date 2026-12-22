@@ -2,6 +2,14 @@ import type { Db } from '@offscreen/db';
 import { listAccounts, readAccount } from './accounts.js';
 import { setAllowance, type SetAllowanceCommand } from './allowance.js';
 import {
+  listUsageAccounts,
+  readPlatformFreeze,
+  setFreeze,
+  setPlatformFreeze,
+  type SetFreezeCommand,
+  type SetPlatformFreezeCommand,
+} from './freeze.js';
+import {
   createAccessRules,
   ENTER_CONTROL,
   refused,
@@ -12,7 +20,12 @@ import {
 } from './authorization.js';
 import { readSpending, readUsage } from './usage-reads.js';
 import { nonThrowing, reportThrown, type ReportFailure } from './failures.js';
-import type { AdminGrant, AdminMe, SpendingQuery } from './schemas.js';
+import type {
+  AdminGrant,
+  AdminMe,
+  SpendingQuery,
+  UsageAccountsQuery,
+} from './schemas.js';
 
 /** Further requests are refused at once; nothing waits in a queue. */
 const MAX_ACTIVE_REQUESTS = 4;
@@ -124,6 +137,23 @@ export function createAdminOperations({
     setAllowance: (caller: AdminCaller, command: SetAllowanceCommand) =>
       admit('set-allowance', () =>
         setAllowance(dependencies, caller, command, reportFailure),
+      ),
+    listUsageAccounts: (caller: AdminCaller, query: UsageAccountsQuery) =>
+      admit('list-usage-accounts', () =>
+        listUsageAccounts(dependencies, caller, query),
+      ),
+    readPlatformFreeze: (caller: AdminCaller) =>
+      admit('read-freeze', () => readPlatformFreeze(dependencies, caller)),
+    setFreeze: (caller: AdminCaller, command: SetFreezeCommand) =>
+      admit('set-freeze', () =>
+        setFreeze(dependencies, caller, command, reportFailure),
+      ),
+    setPlatformFreeze: (
+      caller: AdminCaller,
+      command: SetPlatformFreezeCommand,
+    ) =>
+      admit('set-platform-freeze', () =>
+        setPlatformFreeze(dependencies, caller, command, reportFailure),
       ),
     stopAdmission,
     settled,

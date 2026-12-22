@@ -33,7 +33,9 @@ export type AdminRefusalCode =
   | 'outcome_unknown'
   | 'allowance_revision_mismatch'
   | 'allowance_command_conflict'
-  | 'allowance_unavailable';
+  | 'allowance_unavailable'
+  | 'freeze_revision_mismatch'
+  | 'freeze_command_conflict';
 
 export type AdminRefusal = Readonly<{ ok: false; code: AdminRefusalCode }>;
 export type AdminResult<T> = Readonly<{ ok: true; value: T }> | AdminRefusal;
@@ -48,10 +50,15 @@ export const refused = (code: AdminRefusalCode): AdminRefusal => ({
 });
 
 /** One permission: an action on one user, or `control.enter` on nobody. */
-type Permission = Readonly<{
+export type Permission = Readonly<{
   action: AdminAction;
   resourceUserId: string | null;
 }>;
+
+const EVERY_ACCOUNT_ACTIONS: readonly AdminAction[] = [
+  'account.usage.read',
+  'account.allowance.set',
+];
 
 export const ENTER_CONTROL: Permission = {
   action: 'control.enter',
@@ -111,7 +118,11 @@ export function createAccessRules(
   const findGrant = (actorId: string, { action, resourceUserId }: Permission) =>
     unexpiredGrantsOf(actorId).find(
       (grant) =>
-        grant.action === action && grant.resourceUserId === resourceUserId,
+        grant.action === action &&
+        /* A local grant with no target covers every account for these two actions. */
+        (grant.resourceUserId === resourceUserId ||
+          (grant.resourceUserId === null &&
+            EVERY_ACCOUNT_ACTIONS.includes(action))),
     );
 
   return {

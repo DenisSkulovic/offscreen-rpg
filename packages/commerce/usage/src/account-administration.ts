@@ -10,6 +10,7 @@ export {
   type Refusal,
 } from './transaction.js';
 export { createAccount } from './accounts.js';
+export { listUsageAccounts, type ListedAccount } from './account-list.js';
 export { readPlatformFreeze, setFreeze, type FreezeState } from './freeze.js';
 export { retireLimit, setLimit } from './limits.js';
 export { acknowledgeFlag, resolveAttempt, type Settled } from './settlement.js';

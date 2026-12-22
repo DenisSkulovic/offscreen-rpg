@@ -67,6 +67,7 @@ export const adminActionSchema = z.enum([
   'account.summary.read',
   'account.usage.read',
   'account.allowance.set',
+  'platform.freeze.set',
 ]);
 export type AdminAction = z.infer<typeof adminActionSchema>;
 
@@ -80,11 +81,15 @@ export const adminGrantSchema = z
     purpose: z.literal('local-development-administration'),
     expiresAt: instantSchema,
   })
-  .refine(
-    (grant) =>
-      (grant.action === 'control.enter') === (grant.resourceUserId === null),
-    'only control.enter has no resource user',
-  );
+  .refine((grant) => {
+    const targetless = ['control.enter', 'platform.freeze.set'];
+    if (targetless.includes(grant.action)) {
+      return grant.resourceUserId === null;
+    }
+    return (
+      grant.action !== 'account.summary.read' || grant.resourceUserId !== null
+    );
+  }, 'only an exact user may be read or a target left out');
 export type AdminGrant = z.infer<typeof adminGrantSchema>;
 
 export const adminGrantsSchema = z
@@ -210,6 +215,17 @@ const spendingPageShape = {
   next: usageScopeSchema.nullable(),
 };
 
+/* ---------- Freeze ---------- */
+
+const freezeStateSchema = z.strictObject({
+  frozen: z.boolean(),
+  version: positiveRevisionSchema,
+  operatorId: userIdSchema,
+  reason: z.string().max(1024),
+  changedAt: instantSchema,
+});
+export type FreezeState = z.infer<typeof freezeStateSchema>;
+
 const modeUsageSchema = z.strictObject({
   limits: z.array(limitUsageSchema).max(MAX_LIMITS),
   /** The first page of the account's settled and held spending by scope. */
@@ -220,11 +236,14 @@ export type ModeUsage = z.infer<typeof modeUsageSchema>;
 export const accountUsageSchema = z.discriminatedUnion('status', [
   z.strictObject({
     status: z.literal('missingAccount'),
+    platformFreeze: freezeStateSchema.nullable(),
     observedAt: instantSchema,
   }),
   z.strictObject({
     status: z.literal('account'),
     accountId: lowercaseUuidSchema,
+    accountFreeze: freezeStateSchema.nullable(),
+    platformFreeze: freezeStateSchema.nullable(),
     observedAt: instantSchema,
     modes: z.strictObject({ scripted: modeUsageSchema, live: modeUsageSchema }),
   }),
@@ -266,18 +285,26 @@ export type SpendingPage = z.infer<typeof spendingPageSchema>;
 
 /* ---------- PUT .../usage/allowance/:commandId ---------- */
 
+const reasonSchema = boundedText(1024).refine(
+  (value) => value.trim() !== '' && !hasControlCharacter(value),
+  'reason must not be blank or contain control characters',
+);
+
 /** Sets the account's lifetime limit in one mode. */
-export const setAllowanceSchema = z.strictObject({
-  mode: modeSchema,
-  accountId: lowercaseUuidSchema,
-  /* The limit's version the operator read; null when the account has none yet. */
-  expectedVersion: positiveRevisionSchema.nullable(),
-  limitMicrousd: capSchema,
-  reason: boundedText(1024).refine(
-    (value) => value.trim() !== '' && !hasControlCharacter(value),
-    'reason must not be blank or contain control characters',
-  ),
-});
+export const setAllowanceSchema = z
+  .strictObject({
+    mode: modeSchema,
+    /* None for a user with no Usage account: it is created with this first limit. */
+    accountId: lowercaseUuidSchema.nullable(),
+    /* The limit's version the operator read; null when the account has none yet. */
+    expectedVersion: positiveRevisionSchema.nullable(),
+    limitMicrousd: capSchema,
+    reason: reasonSchema,
+  })
+  .refine(
+    (change) => change.accountId !== null || change.expectedVersion === null,
+    'a user without an account has no limit version',
+  );
 export type SetAllowance = z.infer<typeof setAllowanceSchema>;
 
 export const allowanceReceiptSchema = z.strictObject({
@@ -285,6 +312,67 @@ export const allowanceReceiptSchema = z.strictObject({
   version: positiveRevisionSchema,
 });
 export type AllowanceReceipt = z.infer<typeof allowanceReceiptSchema>;
+
+/* ---------- Freeze commands and reads ---------- */
+
+/** Freezes or unfreezes the platform's spending. */
+export const setPlatformFreezeSchema = z.strictObject({
+  frozen: z.boolean(),
+  /* The freeze version the operator read; null when nothing was recorded. */
+  expectedVersion: positiveRevisionSchema.nullable(),
+  reason: reasonSchema,
+});
+export type SetPlatformFreeze = z.infer<typeof setPlatformFreezeSchema>;
+
+/** Freezes or unfreezes one account's spending. */
+export const setFreezeSchema = setPlatformFreezeSchema.extend({
+  accountId: lowercaseUuidSchema,
+});
+export type SetFreeze = z.infer<typeof setFreezeSchema>;
+
+export const freezeReceiptSchema = z.strictObject({
+  status: z.enum(['applied', 'sameCommand']),
+  version: positiveRevisionSchema,
+});
+export type FreezeReceipt = z.infer<typeof freezeReceiptSchema>;
+
+export const platformFreezeSchema = z.strictObject({
+  freeze: freezeStateSchema.nullable(),
+  observedAt: instantSchema,
+});
+export type PlatformFreeze = z.infer<typeof platformFreezeSchema>;
+
+/* ---------- GET /api/admin/usage-accounts ---------- */
+
+const modeTotalsSchema = z.strictObject({
+  allowanceMicrousd: capSchema.nullable(),
+  spentMicrousd: totalSchema,
+});
+
+export const usageAccountsQuerySchema = z.strictObject({
+  after: userIdSchema.optional(),
+});
+export type UsageAccountsQuery = z.infer<typeof usageAccountsQuerySchema>;
+
+export const usageAccountsSchema = z.strictObject({
+  accounts: z
+    .array(
+      z.strictObject({
+        userId: userIdSchema,
+        createdAt: instantSchema,
+        frozen: z.boolean(),
+        modes: z.strictObject({
+          scripted: modeTotalsSchema,
+          live: modeTotalsSchema,
+        }),
+      }),
+    )
+    .max(50),
+  /** The user to resume after; null on the last page. */
+  next: userIdSchema.nullable(),
+  observedAt: instantSchema,
+});
+export type UsageAccounts = z.infer<typeof usageAccountsSchema>;
 
 /* ---------- Refusals ---------- */
 

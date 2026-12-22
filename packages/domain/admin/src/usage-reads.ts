@@ -3,6 +3,8 @@ import { readUserSummaryForAdmin } from '@offscreen/authn';
 import {
   readAccountSpending,
   readAccountUsage,
+  readPlatformFreeze,
+  type FreezeState,
   type LimitUsage,
   type Mode,
   type ScopeSpending,
@@ -109,9 +111,18 @@ async function readMode(
   const { scopes, next } = spending;
   return {
     accountId: usage.accountId,
+    freeze: usage.freeze,
     mode: { limits: usage.limits.map(limitOf), spending: { scopes, next } },
   };
 }
+
+/** A freeze change in the wire's shape. */
+export const freezeOf = (state: FreezeState | null) =>
+  state && {
+    ...state,
+    version: String(state.version),
+    changedAt: new Date(state.changedAt).toISOString(),
+  };
 
 /** Both modes of the user's Usage account, or missingAccount. Throws on any failure. */
 async function readBothModes(
@@ -121,12 +132,15 @@ async function readBothModes(
 ): Promise<unknown> {
   const scripted = await readMode(usageDb, userId, 'scripted');
   const live = await readMode(usageDb, userId, 'live');
+  const platformFreeze = freezeOf(await readPlatformFreeze(usageDb));
   if (!scripted || !live) {
-    return { status: 'missingAccount', observedAt };
+    return { status: 'missingAccount', platformFreeze, observedAt };
   }
   return {
     status: 'account',
     accountId: live.accountId,
+    accountFreeze: freezeOf(live.freeze.account),
+    platformFreeze,
     observedAt,
     modes: { scripted: scripted.mode, live: live.mode },
   };

@@ -16,9 +16,15 @@ import type {
 } from '@offscreen/admin';
 import {
   setAllowanceSchema,
+  setFreezeSchema,
+  setPlatformFreezeSchema,
+  usageAccountsQuerySchema,
   spendingQuerySchema,
   userIdSchema,
   type SetAllowance,
+  type SetFreeze,
+  type SetPlatformFreeze,
+  type UsageAccountsQuery,
   type SpendingQuery,
 } from '@offscreen/admin/schemas';
 import type { Auth } from '@offscreen/authn';
@@ -115,6 +121,59 @@ export class AdminController {
   ) {
     return valueOrRefusal(
       await this.admin.setAllowance(this.caller(request), {
+        ...change,
+        targetUserId,
+        commandId,
+      }),
+    );
+  }
+
+  @Get('usage-accounts')
+  async usageAccounts(
+    @Req() request: AuthenticatedRequest,
+    @Query({ schema: usageAccountsQuerySchema, pipes: [VALIDATE] })
+    query: UsageAccountsQuery,
+  ) {
+    return valueOrRefusal(
+      await this.admin.listUsageAccounts(this.caller(request), query),
+    );
+  }
+
+  @Get('freeze')
+  async platformFreeze(@Req() request: AuthenticatedRequest) {
+    return valueOrRefusal(
+      await this.admin.readPlatformFreeze(this.caller(request)),
+    );
+  }
+
+  @Put('freeze/:commandId')
+  async setPlatformFreeze(
+    @Req() request: AuthenticatedRequest,
+    @Param('commandId', { schema: uuidParam, pipes: [VALIDATE] })
+    commandId: string,
+    @Body({ schema: setPlatformFreezeSchema, pipes: [VALIDATE] })
+    change: SetPlatformFreeze,
+  ) {
+    return valueOrRefusal(
+      await this.admin.setPlatformFreeze(this.caller(request), {
+        ...change,
+        commandId,
+      }),
+    );
+  }
+
+  @Put('accounts/:userId/usage/freeze/:commandId')
+  async setFreeze(
+    @Req() request: AuthenticatedRequest,
+    @Param('userId', { schema: userIdSchema, pipes: [VALIDATE] })
+    targetUserId: string,
+    @Param('commandId', { schema: uuidParam, pipes: [VALIDATE] })
+    commandId: string,
+    @Body({ schema: setFreezeSchema, pipes: [VALIDATE] })
+    change: SetFreeze,
+  ) {
+    return valueOrRefusal(
+      await this.admin.setFreeze(this.caller(request), {
         ...change,
         targetUserId,
         commandId,
