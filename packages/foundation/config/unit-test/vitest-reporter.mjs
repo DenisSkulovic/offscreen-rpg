@@ -17,11 +17,20 @@ function measuredIn(module) {
 }
 
 /**
- * A Vitest reporter that names the cases over the limit and fails the run for them.
+ * A Vitest reporter that gives every project the command's guard, names the cases over the limit and
+ * fails the run for them.
  * @public Vitest loads it by address.
  */
 // eslint-disable-next-line import-x/no-default-export -- Vitest loads a reporter from its default export
 export default class UnitTestLimit {
+  onInit({ config, projects }) {
+    // The projects of a configuration do not take these two from the command line.
+    for (const project of projects) {
+      project.config.pool = config.pool;
+      project.config.execArgv = config.execArgv;
+    }
+  }
+
   onTestRunEnd(modules) {
     const report = overLimit(modules.flatMap(measuredIn));
     if (!report) return;
