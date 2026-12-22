@@ -20,7 +20,7 @@ export interface Charge {
   /** Exact decimal USD. */
   readonly costUsd: string;
   readonly basis: 'reported' | 'estimated';
-  /** The tokens at the prices, beside a reported cost. */
+  /** The tokens at the prices, even above the reservation, when the counts allow. */
   readonly ratedUsd?: string;
 }
 
@@ -35,16 +35,19 @@ const usd = (units: bigint): string => {
   return `${digits.slice(0, -SCALE)}.${digits.slice(-SCALE)}`;
 };
 
-/** Whether the text is a USD decimal within the reservation, positive unless the prices are zero. */
-function acceptable(
+/**
+ * Where a stated cost stands against the reservation: `unusable` when it is not a USD decimal, or
+ * is zero while the prices are not.
+ */
+function standingOf(
   cost: string,
   reservedMicrousd: bigint,
   free: boolean,
-): boolean {
+): 'within' | 'above' | 'unusable' {
   try {
     validateUsdDecimalLexeme(cost);
   } catch {
-    return false;
+    return 'unusable';
   }
   const [mantissa = '', exponent = '0'] = cost.toLowerCase().split('e');
   const [whole = '', fraction = ''] = mantissa.split('.');
@@ -55,7 +58,10 @@ function acceptable(
     shift >= 0n
       ? coefficient * 10n ** shift <= reservedMicrousd
       : coefficient <= reservedMicrousd * 10n ** -shift;
-  return within && (coefficient > 0n || free);
+  if (!within) {
+    return 'above';
+  }
+  return coefficient > 0n || free ? 'within' : 'unusable';
 }
 
 function rate(
@@ -78,6 +84,23 @@ function rate(
   );
 }
 
+/** A step that used nothing costs nothing only where nothing is priced. */
+const isFree = (prices: UnitPrices) =>
+  BigInt(prices.inputMicrousdPerMillionTokens) === 0n &&
+  BigInt(prices.outputMicrousdPerMillionTokens) === 0n;
+
+/** The estimate where no stated cost is taken; it never exceeds what was reserved. */
+const estimateOf = (
+  rated: string | undefined,
+  reservedMicrousd: bigint,
+  stated: ReturnType<typeof standingOf>,
+): string =>
+  stated !== 'above' &&
+  rated !== undefined &&
+  standingOf(rated, reservedMicrousd, true) === 'within'
+    ? rated
+    : usd(reservedMicrousd * 1_000_000n);
+
 export function chargeOf(
   prices: UnitPrices,
   reservedMicrousd: bigint,
@@ -90,23 +113,14 @@ export function chargeOf(
     };
   }
   const rated = rate(prices, reply.usage);
-  const free =
-    BigInt(prices.inputMicrousdPerMillionTokens) === 0n &&
-    BigInt(prices.outputMicrousdPerMillionTokens) === 0n;
-  if (
-    reply.cost !== undefined &&
-    acceptable(reply.cost, reservedMicrousd, free)
-  ) {
-    return {
-      costUsd: reply.cost,
-      basis: 'reported',
-      ...(rated !== undefined && { ratedUsd: rated }),
-    };
+  const beside = rated !== undefined && { ratedUsd: rated };
+  const stated =
+    reply.cost === undefined
+      ? 'unusable'
+      : standingOf(reply.cost, reservedMicrousd, isFree(prices));
+  if (reply.cost !== undefined && stated === 'within') {
+    return { costUsd: reply.cost, basis: 'reported', ...beside };
   }
-  // An estimate never exceeds what was reserved.
-  const costUsd =
-    rated !== undefined && acceptable(rated, reservedMicrousd, true)
-      ? rated
-      : usd(reservedMicrousd * 1_000_000n);
-  return { costUsd, basis: 'estimated' };
+  const costUsd = estimateOf(rated, reservedMicrousd, stated);
+  return { costUsd, basis: 'estimated', ...beside };
 }

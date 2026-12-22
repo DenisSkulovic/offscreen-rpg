@@ -1,4 +1,3 @@
-import { sql } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
 import type { ChargeEvidence } from '@offscreen/images';
 import { type StepOutcome } from '@offscreen/models/execution';
@@ -12,11 +11,10 @@ import {
 import {
   prepareText,
   putTexts,
-  readTexts,
   scopeErased,
 } from '@offscreen/text-versioning/store';
 import { usdOf } from './charge.js';
-import { committed, setState } from './store.js';
+import { committed, financeWhenFree, setState } from './store.js';
 import { noteUnresolved } from './telemetry.js';
 import type { Call, ModelCallResult } from './types.js';
 
@@ -137,7 +135,7 @@ function resultAfter(
   return { kind: 'accepted', callId, digest: done, resultText };
 }
 
-/** MEX-16: holds the call unless Usage reports its exact attempt clear, and says why. */
+/** MEX-16: holds the call unless Usage reports its exact attempt clear, and says why; else what Usage holds. */
 async function holdUnlessClear(
   tx: Tx,
   fin: FinanceLock,
@@ -150,12 +148,49 @@ async function holdUnlessClear(
     binding: input.execution,
   });
   if (clearance.status === 'clear') {
-    return undefined;
+    return { costMicrousd: clearance.settlement?.costMicrousd };
   }
   await setState(tx, row, 'authorized', { state: 'held', evidence });
   return clearance.status === 'flagged'
     ? ('usage-flagged' as const)
     : ('usage-pending' as const);
+}
+
+/** What Usage holds for a call another run settled first; its cost may not be at hand (MEX-53). */
+export interface SettledElsewhere {
+  readonly costMicrousd: bigint | undefined;
+}
+
+/**
+ * MEX-15, MEX-16: the row's final state, with the result when it is kept. `moved` is false when
+ * another run closed the row first; a kept result then has to be read back (`changed`).
+ */
+async function closeRow(
+  tx: Tx,
+  { input, row }: Call,
+  closing: {
+    readonly evidence: object;
+    readonly stopped: boolean;
+    readonly prepared: Awaited<ReturnType<typeof prepareText>> | undefined;
+  },
+) {
+  const { evidence, stopped, prepared } = closing;
+  if (prepared === undefined || stopped) {
+    const state = 'settled' as const;
+    const moved = await setState(tx, row, 'authorized', { state, evidence });
+    return { done: stopped ? 'stopped' : state, moved };
+  }
+  const [resultTextId] = (await putTexts(tx, input.scope.id, [prepared])).ids;
+  if (resultTextId === undefined) {
+    throw new Error('the text store returned no id');
+  }
+  const moved = await setState(tx, row, 'authorized', {
+    state: 'accepted',
+    resultTextId,
+    resultDigest: prepared.digest,
+    evidence,
+  });
+  return { done: moved ? prepared.digest : 'changed', moved };
 }
 
 /** B: settle the sent call, and accept its result only when Usage reports that exact attempt clear (MEX-16). */
@@ -167,7 +202,10 @@ export async function settle(
     readonly charge: Outcome;
     readonly cancelled: boolean;
   },
-): Promise<ModelCallResult | 'changed'> {
+): Promise<{
+  readonly result: ModelCallResult | 'changed';
+  readonly elsewhere: SettledElsewhere | undefined;
+}> {
   const { outcome, charge, cancelled } = sent;
   const { deps, input, row } = call;
   const resultText = JSON.stringify(outcome.result);
@@ -175,8 +213,8 @@ export async function settle(
     ? await prepareText(resultText)
     : undefined;
   const evidence = { ...outcome.evidence, cleanup: outcome.cleanup };
-  const done = committed(
-    await financeTransaction(deps.db, async (tx, fin) => {
+  const { done, elsewhere } = committed(
+    await financeWhenFree(deps.db, async (tx, fin) => {
       await input.scope.lock(tx);
       // Read under the lock: an erasure and the consumer's cancellation commit under it too (MEX-15).
       const stopped =
@@ -186,74 +224,25 @@ export async function settle(
         outcome: charge,
       });
       if ('reason' in reported) {
-        return 'usage-refused' as const;
+        return { done: 'usage-refused', elsewhere: undefined };
       }
-      const blocked = await holdUnlessClear(tx, fin, call, evidence);
-      if (blocked !== undefined) {
-        return blocked;
+      const held = await holdUnlessClear(tx, fin, call, evidence);
+      if (typeof held === 'string') {
+        return { done: held, elsewhere: undefined };
       }
-      if (prepared === undefined || stopped) {
-        await setState(tx, row, 'authorized', { state: 'settled', evidence });
-        return stopped ? ('stopped' as const) : ('settled' as const);
-      }
-      const [resultTextId] = (await putTexts(tx, input.scope.id, [prepared]))
-        .ids;
-      if (resultTextId === undefined) {
-        throw new Error('the text store returned no id');
-      }
-      const moved = await setState(tx, row, 'authorized', {
-        state: 'accepted',
-        resultTextId,
-        resultDigest: prepared.digest,
-        evidence,
-      });
-      return moved ? prepared.digest : ('changed' as const);
+      const closed = await closeRow(tx, call, { evidence, stopped, prepared });
+      return { done: closed.done, elsewhere: closed.moved ? undefined : held };
     }),
     'the settlement',
   );
-  return resultAfter(done, {
+  const result = resultAfter(done, {
     outcome,
     cancelled,
     cutOff: deps.clock().getTime() >= Date.parse(row.deadline),
     callId: row.id,
     resultText,
   });
-}
-
-/** The committed result of the call, only when Usage still reports that exact attempt clear and the text is not erased (MEX-17). */
-export async function resolveAccepted(call: Call): Promise<ModelCallResult> {
-  const { deps, input, row } = call;
-  const { resultTextId, resultDigest } = row;
-  if (resultTextId === null || resultDigest === null) {
-    return { kind: 'held' };
-  }
-  const [found] = await readTexts(deps.db, input.scope.id, [resultTextId]);
-  if (found?.state !== 'present' || found.text === undefined) {
-    noteUnresolved('result-unavailable');
-    return { kind: 'held' };
-  }
-  const resultText = found.text;
-  const clear = committed(
-    await financeTransaction(deps.db, async (tx, fin) => {
-      const clearance = await attemptClearance(tx, fin, {
-        operationId: input.operationId,
-        attemptKey: row.reservationKey,
-        binding: input.execution,
-      });
-      const { rows: still } = await tx.execute(sql`
-        select 1 from model_call c
-        join stored_text t on t.scope_id = c.scope_id and t.id = c.result_text_id
-        where c.id = ${row.id} and c.state = 'accepted'
-          and c.result_text_id = ${resultTextId} and t.erased_at is null`);
-      return clearance.status === 'clear' && still.length > 0;
-    }),
-    'the delivery check',
-  );
-  if (!clear) {
-    noteUnresolved('result-unavailable');
-    return { kind: 'held' };
-  }
-  return { kind: 'accepted', callId: row.id, digest: resultDigest, resultText };
+  return { result, elsewhere };
 }
 
 const ZERO = /^0*(?:\.0*)?$/u;

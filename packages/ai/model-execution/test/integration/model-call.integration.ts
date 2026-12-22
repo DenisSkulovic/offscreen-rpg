@@ -589,6 +589,14 @@ describe('provider identity and settlement', () => {
       basis: 'estimated',
       cost: '1000',
     });
+    // Neither id is kept, the early one included, so no record is ever read (MEX-14).
+    assert.deepEqual(
+      await fx.sql(
+        'select effect_id, reconcile_after from usage_attempt where operation_id = $1',
+        [f.operationId],
+      ),
+      [{ effect_id: null, reconcile_after: null }],
+    );
   });
 
   it('MEX-13 MEX-27 a complete reply that states nothing is used, settled at the reservation, and no record is read', async () => {

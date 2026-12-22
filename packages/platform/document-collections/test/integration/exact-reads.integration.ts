@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, test } from 'node:test';
 import { Client } from 'pg';
-import { CorruptContentError } from '@offscreen/text-versioning';
+import { CorruptContentError, digestOf } from '@offscreen/text-versioning';
 import type { Db } from '@offscreen/db';
 import {
   commitManagedEdition,
@@ -63,6 +63,26 @@ async function managed(files: Record<string, string>) {
   assert.ok(done.kind === 'committed');
   return { id: created.collectionId, edition: done.edition };
 }
+
+test('DC-47 a consumer listing gives each text digest; the listing for members does not', async () => {
+  await main();
+  const { id, edition } = await managed({ 'a.md': 'alpha', 'b.md': 'beta' });
+  const page = await db.transaction((tx) =>
+    listDocumentsAt(tx, { ref: refOf(id, edition), authorize: allow }),
+  );
+  assert.ok(page.kind === 'ok');
+  assert.partialDeepStrictEqual(page.documents, [
+    { path: 'a.md', digest: digestOf('alpha') },
+    { path: 'b.md', digest: digestOf('beta') },
+  ]);
+
+  const own = await newCollection(db);
+  await commit(db, own, [create('a.md', 'alpha')]);
+  const members = await listDocuments(db, alice, { ref: refOf(own, 1) });
+  assert.ok(members.kind === 'ok');
+  assert.equal(members.documents.length, 1);
+  assert.ok(!('digest' in must(members.documents[0])));
+});
 
 test('DC-35 DC-47 a consumer reads a managed edition exactly; the ordinary reads refuse it', async () => {
   await main();

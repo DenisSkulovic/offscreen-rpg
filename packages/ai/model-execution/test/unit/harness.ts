@@ -63,6 +63,8 @@ export interface World {
   updateMoves: boolean;
   /** The scope the first check finds bound to the operation; the row's own when absent. */
   bound?: string;
+  /** How many further requests for Usage's lock time out. */
+  busy: number;
   /** An error answered to the statement whose text includes the key. */
   failing: Map<string, Error>;
 }
@@ -74,6 +76,7 @@ export const newWorld = (over: Partial<World> = {}): World => ({
   resultText: undefined,
   stillDelivered: true,
   updateMoves: true,
+  busy: 0,
   failing: new Map(),
   ...over,
 });
@@ -115,6 +118,13 @@ function answerFor(
   }
   if (text.includes('pg_advisory_xact_lock') && text.includes('$1')) {
     if (statement.values[0] === FINANCE_LOCK) {
+      if (world.busy > 0) {
+        world.busy -= 1;
+        return Object.assign(new Error('lock timeout'), {
+          code: '55P03',
+          severity: 'ERROR',
+        });
+      }
       events.push('finance-lock');
     }
     return [];

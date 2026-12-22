@@ -5,7 +5,8 @@ import type { PreparedWire } from '@offscreen/models/execution';
 import { modelCall } from './db/tables.js';
 import { settleOpenCall } from './recovery.js';
 import { chargeFor } from './charge.js';
-import { earlyReports, resolveAccepted, settle } from './settle.js';
+import { resolveAccepted } from './delivery.js';
+import { earlyReports, settle } from './settle.js';
 import { assertScope, loadRow, record } from './store.js';
 import {
   noteRefusal,
@@ -118,13 +119,17 @@ async function send(
   }
   recordSent(call.span, outcome);
   const charge = chargeFor(input.prices, input.quote(wire), outcome);
-  const settled = await settle(call, usageAttemptId, {
+  const { result: settled, elsewhere } = await settle(call, usageAttemptId, {
     outcome,
     charge: charge.outcome,
     cancelled: input.request.abortSignal.aborted,
   });
   const result = settled === 'changed' ? await recover(deps, input) : settled;
-  recordSettlement(call.span, charge, outcome.evidence?.cost, result);
+  recordSettlement(call.span, charge, {
+    stated: outcome.evidence?.cost,
+    result,
+    elsewhere,
+  });
   return result;
 }
 

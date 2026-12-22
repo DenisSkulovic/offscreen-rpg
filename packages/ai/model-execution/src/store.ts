@@ -2,7 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Executor, Db, Tx } from '@offscreen/db';
 import { prepareText, putTexts } from '@offscreen/text-versioning/store';
-import type { FinanceResult } from '@offscreen/usage/composition';
+import {
+  financeTransaction,
+  type FinanceResult,
+} from '@offscreen/usage/composition';
 import { modelCall } from './db/tables.js';
 import {
   keyOf,
@@ -13,6 +16,30 @@ import {
   type ModelCallInput,
   type Row,
 } from './types.js';
+
+/** The tries of a finance transaction that must not be left to a rerun (MEX-13). */
+const BUSY_TRIES = 5;
+
+/**
+ * A finance transaction tried again while it is refused as `busy`: its body never ran, and each
+ * try waits for Usage's lock itself. An unacknowledged commit is answered as it is.
+ */
+export async function financeWhenFree<T>(
+  db: Db,
+  body: Parameters<typeof financeTransaction<T>>[1],
+): Promise<FinanceResult<T>> {
+  let result = await financeTransaction(db, body);
+  for (
+    let tried = 1;
+    tried < BUSY_TRIES &&
+    result.status === 'denied' &&
+    result.reason === 'busy';
+    tried += 1
+  ) {
+    result = await financeTransaction(db, body);
+  }
+  return result;
+}
 
 /** The committed value of a finance transaction, or the throw that asks for a rerun (MEX-20). */
 export function committed<T>(result: FinanceResult<T>, what: string): T {

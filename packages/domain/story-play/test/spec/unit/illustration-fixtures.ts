@@ -12,7 +12,7 @@ export const NOW = new Date('2026-06-01T12:00:00.000Z');
 export type Tables = Record<string, readonly Record<string, unknown>[]>;
 export type Extra = (
   statement: Statement,
-) => readonly Record<string, unknown>[] | undefined;
+) => readonly Record<string, unknown>[] | Error | undefined;
 
 /** The database column names a statement's select or returning list asks for, in order. */
 function columnsOf(list: string): string[] {

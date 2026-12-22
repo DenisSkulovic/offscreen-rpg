@@ -3,7 +3,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { runModelCall } from '../../src/call.js';
-import { everyCallAccepted, settleOpenCalls } from '../../src/recovery.js';
+import { financeTransaction } from '@offscreen/usage/composition';
+import {
+  everyCallAccepted,
+  settleOpenCalls,
+  settleOpenCallsIn,
+} from '../../src/recovery.js';
 import {
   ModelCallUnacknowledged,
   ScopeMismatch,
@@ -172,6 +177,23 @@ describe('recovery', () => {
       },
     ]);
     assert.equal(s.seen.invoked, 0);
+  });
+
+  it('MEX-18 a consumer resolves the open calls inside its own finance transaction', async (t) => {
+    const s = await scenario(t, {
+      world: { calls: [callRow({ state: 'authorized' })] },
+    });
+    const committed = await financeTransaction(s.deps.db, async (tx, fin) => {
+      const resolved = await settleOpenCallsIn(tx, fin, {
+        operationId: OPERATION,
+        execution: s.input.execution,
+        scope: scopeOf(s.events),
+      });
+      return resolved.known;
+    });
+    assert.deepEqual(committed, { status: 'committed', value: true });
+    assert.equal(issued(s.statements, 'begin').length, 1);
+    assert.equal(issued(s.statements, 'update "model_call"').length, 1);
   });
 
   it('MEX-18 a call stays held while Usage flags it or cannot say, and the pass reports it', async (t) => {

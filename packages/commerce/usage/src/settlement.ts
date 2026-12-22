@@ -63,7 +63,7 @@ const basisOf = (outcome: KnownOutcome) => outcome.basis ?? 'reported';
 const reconcileAfter = (basis: string, effectId: string | null) =>
   basis === 'estimated' && effectId !== null ? sql`now()` : null;
 
-/** USG-27: an estimate only adds the identity an estimated attempt lacks. */
+/** USG-27: the only thing a later result changes: it adds the identity an estimated attempt lacks. */
 async function addIdentity(
   tx: Tx,
   attempt: AttemptRow,
@@ -90,9 +90,11 @@ async function reportOnSettled(
   report: Report,
 ): Promise<Settled> {
   const { outcome } = report;
-  if (outcome.kind !== 'unknown' && basisOf(outcome) === 'estimated') {
-    await addIdentity(tx, attempt, outcome.effectId);
-  } else if (outcome.kind !== 'unknown') {
+  if (outcome.kind === 'unknown') {
+    return answer(tx, attempt.id, 'settled');
+  }
+  await addIdentity(tx, attempt, outcome.effectId);
+  if (basisOf(outcome) === 'reported') {
     const same =
       outcome.effectId === attempt.effectId &&
       attempt.costUsd !== null &&
@@ -158,8 +160,12 @@ async function book(
   if (costMicrousd > MAX_BIGINT) {
     return denied('invalid_input');
   }
-  // A settlement that names no identity keeps the one already reported (USG-22).
-  const effectId = outcome.effectId ?? attempt.effectId;
+  // A settlement that names no identity keeps the one already reported, unless it was
+  // contradicted (USG-22).
+  const effectId =
+    'contradictoryEffect' in outcome
+      ? null
+      : (outcome.effectId ?? attempt.effectId);
   const op = await lockOperation(tx, attempt.operationId);
   if (op === undefined) {
     throw new Error('an attempt without its operation');

@@ -16,10 +16,18 @@ const priceList = (prices: UnitPrices): Record<string, number> =>
     Object.entries(prices).map(([name, price]) => [name, Number(price)]),
   );
 
-const measured = ({ input, output }: StepTokens) =>
+const measured = ({ input, cachedInput, output }: StepTokens) =>
   input === undefined || output === undefined
     ? {}
-    : { measurements: { input_tokens: input, output_tokens: output } };
+    : {
+        measurements: {
+          input_tokens: input,
+          ...(cachedInput !== undefined && {
+            cached_input_tokens: cachedInput,
+          }),
+          output_tokens: output,
+        },
+      };
 
 /** MEX-13, MEX-14: what the sent call cost, from its reply and the reservation; never a read. */
 export function chargeFor(
@@ -52,20 +60,17 @@ export function chargeFor(
           ...(effectId !== null && { effectId }),
         },
   );
-  const rated =
-    basis === 'estimated' && 'measurements' in measured(usage)
-      ? costUsd
-      : ratedUsd;
   return {
     outcome: {
       kind: 'charged',
       costUsd,
       basis,
       effectId,
+      ...(conflicting && { contradictoryEffect: true as const }),
       ...measured(usage),
       priceList: priceList(prices),
     },
-    ratedUsd: rated,
+    ratedUsd,
   };
 }
 

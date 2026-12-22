@@ -96,7 +96,7 @@ Every operation returns a business refusal as a typed result (`not-available`, `
 
 **Consumer-authorized reads.** Constrained by [adopted sources](../../../docs/system/identity-and-access.md#adopted-sources).
 
-- **DC-47** A consumer reads an exact edition of an ordinary or managed collection (list, read, history, edition changes, metadata, search, grep, filesystem view) inside a transaction in which its own authorization runs first, before any collection row is read or counted. These reads never consult the source's members, visibility or retirement. If the authorization throws, nothing is read and the error reaches the caller.
+- **DC-47** A consumer reads an exact edition of an ordinary or managed collection (list, read, history, edition changes, metadata, search, grep, filesystem view) inside a transaction in which its own authorization runs first, before any collection row is read or counted. These reads never consult the source's members, visibility or retirement. If the authorization throws, nothing is read and the error reaches the caller. The consumer's listing also gives each document's text digest, so that a consumer can compare texts without reading them; the listing for members does not.
 
 **Catalogue.** Constrained by LIB.
 

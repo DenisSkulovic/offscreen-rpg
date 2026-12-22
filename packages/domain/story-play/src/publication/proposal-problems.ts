@@ -3,9 +3,8 @@ import {
   pathSetCollision,
   pathViolation,
   prepareManagedEdition,
-  readDocumentAt,
 } from '@offscreen/document-collections';
-import type { Db, Tx } from '@offscreen/db';
+import type { Db } from '@offscreen/db';
 import type { Proposal } from '../schemas/proposal.js';
 import { publishedAgain } from './unchanged.js';
 import { nextInputProblems, type NextPolicy } from './next-input.js';
@@ -15,7 +14,6 @@ import {
   currentEdition,
   liveDocuments,
   proposalChanges,
-  type Live,
 } from './publish-proposal.js';
 
 /** SP-62: the fields whose text the story cannot store, the sealed proposal included. */
@@ -164,19 +162,6 @@ const inProposalTerms = (issue: string): string =>
     },
   );
 
-/** Reads one live document's text in the edition. */
-const documentText =
-  (tx: Tx, ref: { collectionId: string; edition: number }) =>
-  async (document: Live) => {
-    const read = await readDocumentAt(tx, {
-      ref,
-      documentId: document.documentId,
-      versionId: document.versionId,
-      authorize: () => Promise.resolve(),
-    });
-    return read.kind === 'ok' ? read.text : undefined;
-  };
-
 /**
  * SP-62: what the story's Library would refuse in a proposal, found before the seal by Document
  * Collections' own rules over the Library as it stands.
@@ -202,11 +187,7 @@ export async function libraryProblems(
     const live = await liveDocuments(tx, library, edition);
     const found = [
       ...changeProblems(proposal, live),
-      ...(await publishedAgain(
-        { live, textOf: documentText(tx, { collectionId: library, edition }) },
-        proposal,
-        texts,
-      )),
+      ...publishedAgain(live, proposal, texts),
     ];
     const next = await nextInputProblems(
       tx,

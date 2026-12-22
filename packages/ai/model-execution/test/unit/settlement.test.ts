@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { runModelCall } from '../../src/call.js';
+import { ModelCallUnacknowledged } from '../../src/types.js';
 import {
   ATTEMPT,
   callRow,
@@ -66,7 +67,32 @@ describe('what the evidence reports to Usage', () => {
       assert.equal(field(outcome, 'costUsd'), '0.001000000000');
       assert.equal(field(outcome, 'basis'), 'estimated');
       assert.equal(field(outcome, 'effectId'), effectId);
+      assert.equal(
+        field(outcome, 'contradictoryEffect'),
+        evidence.effectIds.length > 1 || undefined,
+      );
     }
+  });
+
+  it('MEX-13 the cached input the reply states is measured with the other counts', async (t) => {
+    const s = await scenario(t, {
+      world: { row: settlingRow() },
+      script: {
+        outcome: sentOutcome({
+          evidence: {
+            effectIds: ['gen-1'],
+            usage: { input: 4, cachedInput: 2, output: 3 },
+          },
+        }),
+      },
+    });
+    await runModelCall(s.deps, s.input);
+    const [input] = s.usage.inputsOf('settleAttempt');
+    assert.deepEqual(field(field(input, 'outcome'), 'measurements'), {
+      input_tokens: 4,
+      cached_input_tokens: 2,
+      output_tokens: 3,
+    });
   });
 
   it('MEX-27 a report Usage refuses leaves the call held without asking whether it is clear', async (t) => {
@@ -211,5 +237,38 @@ describe('which results are kept', () => {
       kind: 'failed',
       reason: 'deadline',
     });
+  });
+});
+
+describe('a settlement that meets a busy Usage', () => {
+  /** Makes Usage's lock time out `times` times once the call has been sent. */
+  async function busyAfterSend(
+    t: Parameters<typeof scenario>[0],
+    times: number,
+  ) {
+    const script = { outcome: sentOutcome(), during: (): void => undefined };
+    const s = await scenario(t, { world: { row: settlingRow() }, script });
+    script.during = () => {
+      s.world.busy = times;
+    };
+    return s;
+  }
+
+  it('MEX-13 a busy settlement is tried again: the reply is accepted after one send', async (t) => {
+    const s = await busyAfterSend(t, 1);
+    assert.equal((await runModelCall(s.deps, s.input)).kind, 'accepted');
+    assert.equal(s.seen.invoked, 1);
+    assert.equal(s.usage.inputsOf('settleAttempt').length, 1);
+  });
+
+  it('MEX-13 MEX-20 a settlement busy every time is given up after five tries', async (t) => {
+    const s = await busyAfterSend(t, 100);
+    await assert.rejects(
+      runModelCall(s.deps, s.input),
+      ModelCallUnacknowledged,
+    );
+    assert.equal(100 - s.world.busy, 5);
+    assert.equal(s.seen.invoked, 1);
+    assert.deepEqual(s.usage.inputsOf('settleAttempt'), []);
   });
 });
