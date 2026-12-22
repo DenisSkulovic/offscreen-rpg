@@ -241,17 +241,51 @@ test('USG-27 USG-74 a reported result on an estimate moves its cost and total by
       attempt: settled({ cost_basis: 'estimated' }),
       metered: '10000',
     },
-    charged({ costUsd: '0.02' }),
+    charged({ costUsd: '0.02', measurements: { input_tokens: 12 } }),
   );
   assert.deepEqual(answer, { status: 'settled', warnings: [] });
   const update = booked(statements);
   assert.equal(setTo(update, 'effect_id'), 'gen-1');
   assert.equal(setTo(update, 'cost_basis'), 'reported');
+  assert.ok(holds(update, '{"input_tokens":12}'));
   assert.equal(setTo(update, 'reconcile_after'), null);
   assert.ok(holds(writesTo(statements, 'usage_allocation')[0], 10_000));
   const [entry, ...more] = writesTo(statements, 'usage_settlement');
   assert.equal(more.length, 0);
   assert.ok(holds(entry, 10_000) && holds(entry, 'runtime'));
+});
+
+test('USG-27 an estimated report names the effect an estimate lacks, moves no money and has its record read', async () => {
+  const { answer, statements } = await settle(
+    { attempt: settled({ cost_basis: 'estimated' }) },
+    charged({ basis: 'estimated' }),
+  );
+  assert.deepEqual(answer, { status: 'settled', warnings: [] });
+  assert.equal(setTo(booked(statements), 'effect_id'), 'gen-1');
+  assert.match(booked(statements)?.text ?? '', /"reconcile_after" = now\(\)/);
+  assert.equal(writesTo(statements, 'usage_allocation').length, 0);
+  assert.equal(writesTo(statements, 'usage_settlement').length, 0);
+});
+
+test('USG-46 a settlement or an identity of no attempt, or out of bounds, refuses and writes nothing', async () => {
+  const missing = await settle({}, charged({}));
+  assert.deepEqual(missing.answer, {
+    status: 'denied',
+    reason: 'attempt_missing',
+  });
+  for (const [effectId, reason] of [
+    ['gen-1', 'attempt_missing'],
+    ['', 'invalid_input'],
+  ] as const) {
+    const { db, statements } = serverOf({});
+    assert.deepEqual(
+      await financeTransaction(db, (tx, fin) =>
+        recordEffect(tx, fin, { attemptId: ATTEMPT, effectId }),
+      ),
+      { status: 'committed', value: { status: 'denied', reason } },
+    );
+    assert.equal(booked(statements), undefined);
+  }
 });
 
 test('USG-27 a report that contradicts or repeats a settled attempt writes nothing', async () => {
@@ -338,12 +372,14 @@ test('USG-46 a report outside the bounds refuses and writes nothing', async () =
 });
 
 test('USG-38 a settlement that cannot move what it holds fails as a whole', async () => {
-  for (const [lost, message] of [
-    ['operation', /without its operation/],
-    ['allocation', /without its allocation/],
-    ['update', /allocation was not updated/],
+  const estimate = settled({ cost_basis: 'estimated' });
+  for (const [attempt, lost, message] of [
+    [authorized(), 'operation', /without its operation/],
+    [authorized(), 'allocation', /without its allocation/],
+    [authorized(), 'update', /allocation was not updated/],
+    [estimate, 'allocation', /without its operation or allocation/],
   ] as const) {
-    const { db, statements } = serverOf({ attempt: authorized(), lost });
+    const { db, statements } = serverOf({ attempt, lost });
     await assert.rejects(
       financeTransaction(db, (tx, fin) =>
         settleAttempt(tx, fin, { attemptId: ATTEMPT, outcome: charged({}) }),

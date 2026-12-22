@@ -51,6 +51,14 @@ const refusalOf = (
 test('USG-10 without an allowance nothing opens, whatever other limits there are', () => {
   const ample = 1_000_000n;
   assert.equal(refusalOf([[{}, ample]]), undefined);
+  // A used up limit of a route the operation does not ask for refuses nothing.
+  assert.equal(
+    refusalOf([
+      [{}, ample],
+      [{ source: 'voice' }, 0n],
+    ]),
+    undefined,
+  );
   for (const other of [
     { accountId: null },
     { window: 'month' },

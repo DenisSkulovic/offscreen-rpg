@@ -224,8 +224,10 @@ test('USG-46 a cost beyond the amounts Usage keeps is refused', () => {
     booked(attempt(), charged({ costUsd: most })).costMicrousd,
     2n ** 63n - 1n,
   );
-  assert.deepEqual(
-    decide(attempt(), charged({ costUsd: '9223372036854.7758071' })),
-    refused('invalid_input'),
-  );
+  for (const held of [attempt(), settled('estimated', 'gen-1')]) {
+    assert.deepEqual(
+      decide(held, charged({ costUsd: '9223372036854.7758071' })),
+      refused('invalid_input'),
+    );
+  }
 });

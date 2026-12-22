@@ -230,3 +230,81 @@ it('USG-35 USG-72 seeded attempts of one route share its allocation, so their co
     [300n, '0.0003', 600n],
   );
 });
+
+const idOf = (digit: string) => `00000000-0000-4000-8000-00000000000${digit}`;
+
+it('USG-72 the fake learns an estimate’s identity, claims what falls due together by id, and finds an operation by its task key', async () => {
+  const ids = [idOf('2'), idOf('3'), idOf('1')];
+  const usage = fakeUsage({
+    operations: [
+      {
+        operationId: OPERATION,
+        attempts: ids.map((attemptId) => ({
+          attemptId,
+          attemptKey: attemptId,
+          state: 'settled' as const,
+          basis: 'estimated' as const,
+          endedAt: '2026-06-01T00:00:00.000Z',
+        })),
+      },
+    ],
+    now: () => new Date('2026-06-01T01:00:00.000Z'),
+  });
+  const { operations } = usage;
+  assert.deepEqual(usage.inputsOf('settleAttempt'), []);
+  for (const attemptId of ids) {
+    await operations.financeTransaction(db, (tx, fin) =>
+      operations.settleAttempt(tx, fin, {
+        attemptId,
+        outcome: { costUsd: '0', basis: 'estimated', effectId: attemptId },
+      }),
+    );
+  }
+  const claimed = await operations.financeTransaction(db, (tx, fin) =>
+    operations.claimReconciliations(tx, fin, {
+      provider: 'provider',
+      limit: 5,
+      claimSeconds: 60,
+    }),
+  );
+  assert.ok(claimed.status === 'committed');
+  assert.ok(claimed.value.status === 'claimed');
+  assert.deepEqual(
+    claimed.value.attempts.map((a) => a.effectId),
+    [...ids].sort(),
+  );
+  const read = await operations.readOperation(db, {
+    taskKey: `task/${OPERATION}`,
+  });
+  assert.equal(read?.operationId, OPERATION);
+});
+
+it('USG-72 USG-73 a read that a case seeds as due without the provider’s identity fails the case', async () => {
+  const { operations } = fakeUsage({
+    operations: [
+      {
+        operationId: OPERATION,
+        attempts: [
+          {
+            attemptId: ATTEMPT,
+            attemptKey: 'k1',
+            state: 'settled',
+            basis: 'estimated',
+            reconcileAfter: '2026-06-01T00:00:00.000Z',
+          },
+        ],
+      },
+    ],
+    now: () => new Date('2026-06-01T01:00:00.000Z'),
+  });
+  await assert.rejects(
+    operations.financeTransaction(db, (tx, fin) =>
+      operations.claimReconciliations(tx, fin, {
+        provider: 'provider',
+        limit: 1,
+        claimSeconds: 60,
+      }),
+    ),
+    /only of an ended attempt with its identity/,
+  );
+});

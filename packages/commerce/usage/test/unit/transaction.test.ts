@@ -119,3 +119,26 @@ test('USG-44 a Usage call holds the lock only inside its own financeTransaction 
   assert.equal(check.status, 'committed');
   assert.throws(check.value.afterwards, /outside its financeTransaction/);
 });
+
+test('USG-44 a server that does not tell its lock timeout runs no body', async (t) => {
+  const body = t.mock.fn(() => Promise.resolve('done'));
+  await assert.rejects(
+    financeTransaction(answering([]), body),
+    /lock timeout setting was not read/,
+  );
+  assert.equal(body.mock.callCount(), 0);
+});
+
+test('USG-44 a driver error is looked for four causes deep; anything further is a defect and propagates', async () => {
+  const under = (depth: number): Error =>
+    depth === 0
+      ? Object.assign(new Error('driver'), { code: '57014', severity: 'ERROR' })
+      : new Error(`layer ${String(depth)}`, { cause: under(depth - 1) });
+  const failing = (depth: number) =>
+    financeTransaction(granted(), () => Promise.reject(under(depth)));
+  assert.deepEqual(await failing(3), {
+    status: 'denied',
+    reason: 'transaction_failed',
+  });
+  await assert.rejects(failing(4), /layer 4/);
+});
