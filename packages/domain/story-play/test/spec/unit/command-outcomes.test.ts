@@ -2,27 +2,16 @@
 // follows its commit (SP-12, SP-39, SP-50, SP-180).
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { scriptedDatabase, type ScriptedAnswer } from '@offscreen/db/testing';
+import { scriptedDatabase } from '@offscreen/db/testing';
 import { StoryCreationRefused } from '@offscreen/stories';
 import { afterCommit, runFunded } from '../../../src/commands/run.js';
 import { Refused, refuse } from '../../../src/commands/shared.js';
 import { configOver } from './illustration-config.js';
 
-/** A finance transaction whose lock and commit the server answers like this. */
-const configWith = (lock: ScriptedAnswer = [], commit: ScriptedAnswer = []) =>
-  configOver(
-    scriptedDatabase([
-      {
-        statement: "current_setting('lock_timeout')",
-        answer: [{ previous: '0' }],
-      },
-      { statement: 'pg_advisory_xact_lock', answer: lock },
-      { statement: /^select set_config/, optional: true },
-      { statement: /^commit/i, answer: commit, optional: true },
-    ]).db,
-  ).config;
 const failing = (error: Error) =>
-  runFunded(configWith(), () => Promise.reject(error));
+  runFunded(configOver(scriptedDatabase().db).config, () =>
+    Promise.reject(error),
+  );
 
 it('SP-39 a refusal thrown inside the transaction is answered as its code', async () => {
   assert.deepEqual(await failing(new Refused(refuse('not_found'))), {
@@ -54,19 +43,24 @@ it('SP-39 an error that is no refusal is not answered as one', async () => {
   await assert.rejects(failing(new Error('a defect')), /a defect/);
 });
 
-it('SP-39 a busy lock, a database error and a lost commit are told apart', async () => {
-  const coded = (code: string) =>
-    Object.assign(new Error('driver'), { code, severity: 'ERROR' });
+it('SP-39 a transaction Usage refused and a lost commit are told apart', async () => {
   const done = () => Promise.resolve('done');
-  await assert.rejects(runFunded(configWith(coded('55P03')), done), {
-    name: 'StoryPlayUnavailable',
-    message: /busy/,
+  for (const reason of ['busy', 'transaction_failed'] as const) {
+    const { config, usage } = configOver(scriptedDatabase().db);
+    usage.answer('financeTransaction', { status: 'denied', reason });
+    await assert.rejects(runFunded(config, done), {
+      name: 'StoryPlayUnavailable',
+      message: new RegExp(reason),
+    });
+  }
+  const lost = Object.assign(new Error('driver'), {
+    code: '08006',
+    severity: 'ERROR',
   });
-  await assert.rejects(runFunded(configWith(coded('57014')), done), {
-    name: 'StoryPlayUnavailable',
-    message: /transaction_failed/,
-  });
-  await assert.rejects(runFunded(configWith([], coded('08006')), done), {
+  const { config } = configOver(
+    scriptedDatabase([{ statement: /^commit/i, answer: lost }]).db,
+  );
+  await assert.rejects(runFunded(config, done), {
     name: 'StoryPlayOutcomeUnknown',
   });
 });

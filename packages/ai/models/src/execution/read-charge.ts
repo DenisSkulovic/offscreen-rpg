@@ -88,6 +88,12 @@ function costOf(cost: unknown): ChargeRecord {
   }
 }
 
+const namesItsCall = (
+  row: unknown,
+): row is Row & { id: string; model: string; provider_name: string } =>
+  isRow(row) &&
+  [row.id, row.model, row.provider_name].every((v) => typeof v === 'string');
+
 /** MOD-22: what the record says of this call. */
 function judge(text: string, call: ChargedCall): ChargeRecord {
   const parsed = parse(text);
@@ -95,12 +101,7 @@ function judge(text: string, call: ChargedCall): ChargeRecord {
     return unavailable('malformed');
   }
   const row = parsed.data;
-  if (
-    !isRow(row) ||
-    typeof row.id !== 'string' ||
-    typeof row.model !== 'string' ||
-    typeof row.provider_name !== 'string'
-  ) {
+  if (!namesItsCall(row)) {
     return unavailable('incomplete');
   }
   if (row.id !== call.effectId) {
