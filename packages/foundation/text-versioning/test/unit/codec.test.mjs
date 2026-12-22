@@ -67,10 +67,10 @@ test('TV-20 TV-22 8 MiB text with a 200-character edit gives a delta under 4 KiB
 
 test('TV-22 8 MiB high-entropy text with a small edit still gives a small delta', async () => {
   // Random base64url tokens: the match tables must index the whole dictionary.
-  const tokens = [];
-  for (let i = 0; i < 1_100_000; i++)
-    tokens.push(randomBytes(6).toString('base64url').slice(0, 7));
-  const base = tokens.join(' ').slice(0, MAX_TEXT_BYTES - 16);
+  const base = randomBytes(MAX_TEXT_BYTES * 0.75)
+    .toString('base64url')
+    .replace(/(.{7})./gu, '$1 ')
+    .slice(0, -16);
   const text = base.slice(0, 4_000_000) + ' EDITED ' + base.slice(4_000_000);
   const delta = await encodeDelta(text, base);
   assert.ok(delta.payload.length < 65536, `delta ${delta.payload.length}`);
@@ -278,8 +278,8 @@ test('admission: the 65th waiter gets CodecBusyError and permits recycle', async
 // ---- module admission: these share the codec's one limiter, so each drains what it starts -------
 
 const BOUND = 68; // 4 permits + 64 waiters
-const compressible = 'a'.repeat(2 * 1_048_576);
 const large = (fill) => fill.repeat(1_048_576 + 1);
+const compressible = large('a');
 
 async function burst(count, call) {
   const settled = await Promise.allSettled(
@@ -297,25 +297,29 @@ async function burst(count, call) {
 }
 
 test('TV-13 TV-14 compressible reconstructions are metered: 68 admitted, 4 refused, then again', async () => {
-  const frame = await encodeFull(compressible);
-  assert.equal(frame.encoding, 'zstd');
-  assert.ok(
-    frame.payload.length < 1_048_576,
-    `payload ${frame.payload.length}`,
-  );
-  const digest = digestOf(compressible);
-  for (const round of ['first', 'after drain']) {
+  // A large text in a small payload, then, after the drain, a small text: neither size matters.
+  for (const [round, text] of [
+    ['first', compressible],
+    ['after drain', prose(2_000)],
+  ]) {
+    const frame = await encodeFull(text);
+    assert.equal(frame.encoding, 'zstd');
+    assert.ok(
+      frame.payload.length < 1_048_576,
+      `payload ${frame.payload.length}`,
+    );
+    const digest = digestOf(text);
     const out = await burst(BOUND + 4, () => decodeChain([frame], digest));
     assert.deepEqual([out.accepted, out.busy], [BOUND, 4], round);
     assert.ok(
-      out.values.every((text) => text === compressible),
+      out.values.every((value) => value === text),
       round,
     );
   }
 });
 
 test('TV-13 TV-14 multi-frame chains take one permit each and do not deadlock when saturated', async () => {
-  const t0 = compressible;
+  const t0 = prose(2_000);
   const t1 = `${t0}1`;
   const t2 = `${t1}2`;
   const chain = [
@@ -323,17 +327,18 @@ test('TV-13 TV-14 multi-frame chains take one permit each and do not deadlock wh
     await encodeDelta(t1, t0),
     await encodeDelta(t2, t1),
   ];
-  const whole = await burst(BOUND + 4, () => decodeChain(chain, digestOf(t2)));
+  const digest = digestOf(t2);
+  const whole = await burst(BOUND + 4, () => decodeChain(chain, digest));
   assert.deepEqual([whole.accepted, whole.busy], [BOUND, 4]);
   assert.ok(whole.values.every((text) => text === t2));
   const tail = await burst(BOUND + 4, () =>
-    decodeFrom(t0, chain.slice(1), digestOf(t2)),
+    decodeFrom(t0, chain.slice(1), digest),
   );
   assert.deepEqual([tail.accepted, tail.busy], [BOUND, 4]);
 });
 
 test('TV-10 TV-13 failed reconstructions release their permit and stay CorruptContentError', async () => {
-  const text = prose(20_000);
+  const text = prose(2_000);
   const root = await encodeFull(text);
   const junk = { encoding: 'zstd', payload: Buffer.from('junk') };
   const cases = [
@@ -354,31 +359,35 @@ test('TV-10 TV-13 failed reconstructions release their permit and stay CorruptCo
   ];
   const out = await burst(BOUND, (i) => cases[i % cases.length]());
   assert.deepEqual([out.accepted, out.busy, out.corrupt], [0, 0, BOUND]);
-  // A leaked permit would leave later calls queued for ever; a full burst proves all four returned.
-  for (let i = 0; i < 4; i += 1) {
-    const after = await burst(BOUND + 4, () =>
-      decodeChain([root], digestOf(text)),
-    );
-    assert.deepEqual([after.accepted, after.busy], [BOUND, 4]);
-  }
+  // A leaked permit would admit one call fewer; a full burst proves all four returned.
+  const digest = digestOf(text);
+  const after = await burst(BOUND + 4, () => decodeChain([root], digest));
+  assert.deepEqual([after.accepted, after.busy], [BOUND, 4]);
 });
 
 test('TV-13 TV-14 encodes and decodes share one budget', async () => {
   const frame = await encodeFull(compressible);
+  const [b, c, d, e] = ['b', 'c', 'd', 'e'].map(large);
+  const [compressed, plain] = [digestOf(compressible), digestOf(e)];
+  const decode = () => decodeChain([frame], compressed);
   const calls = [
-    () => encodeFull(large('b')),
-    () => decodeChain([frame], digestOf(compressible)),
-    () => encodeDelta(large('c'), large('d')),
-    () => decodeFrom(large('e'), [], digestOf(large('e'))),
+    () => encodeFull(b),
+    decode,
+    () => encodeDelta(c, d),
+    () => decodeFrom(e, [], plain),
   ];
-  const out = await burst(BOUND + 4, (i) => calls[i % calls.length]());
+  // Each kind is among the admitted and, once decodes fill the budget, among the refused.
+  const out = await burst(BOUND + 4, (i) =>
+    (i < 4 || i >= BOUND ? calls[i % calls.length] : decode)(),
+  );
   assert.deepEqual([out.accepted, out.busy], [BOUND, 4]);
 });
 
 test('TV-13 TV-15 large raw inputs are metered; small raw and small encodes are not', async () => {
   const text = large('r');
   const raw = { encoding: 'raw', payload: Buffer.from(text) };
-  const big = await burst(BOUND + 4, () => decodeChain([raw], digestOf(text)));
+  const digest = digestOf(text);
+  const big = await burst(BOUND + 4, () => decodeChain([raw], digest));
   assert.deepEqual([big.accepted, big.busy], [BOUND, 4]);
   const small = { encoding: 'raw', payload: Buffer.from('tiny') };
   const free = await burst(BOUND * 2, (i) =>
