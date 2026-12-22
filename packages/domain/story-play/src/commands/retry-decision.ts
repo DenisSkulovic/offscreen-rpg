@@ -1,7 +1,8 @@
 // SP-40, SP-41: what a retry is, decided from the attempt it names and that attempt's successor.
 // The reads and writes are in retry.
 import type { storyAttempt, storyStep } from '../db/tables/progression.js';
-import { refuse, type Refusal, type StepKind } from './shared.js';
+import { refuse } from '../refusal.mapper.js';
+import type { Refusal, StepKind } from '../story-play.types.js';
 
 interface Named {
   readonly attempt: Pick<typeof storyAttempt.$inferSelect, 'state' | 'number'>;

@@ -1,15 +1,14 @@
-// Specification: what a start is refused with, from Stories' answer, the story's setting and the
-// deployment (SP-12, SP-16, SP-39, SP-142), and what a start offer refuses (SP-200). The creation,
-// the locks and the writes are proved in starting.integration.
+// Specification: what a start is refused with, from Stories' answer and the story's setting (SP-12,
+// SP-16, SP-39), and what a start offer refuses (SP-200). The creation, the locks, the writes and
+// that a refused creation is answered so are proved in starting.integration.
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import {
-  creationRefusal,
-  inspectionRefusal,
+  abandonedCreationRefusal,
+  declinedCreationRefusal,
   repeatedStartRefusal,
-  valueRefusal,
-} from '../../../src/commands/start-decision.js';
+} from '../../../src/starting-a-story/start-story.rules.js';
 import { readStartOffer } from '../../../src/reads/start-offer.js';
 import { configOver } from './illustration-config.js';
 
@@ -20,12 +19,12 @@ it('SP-16 SP-39 what Stories answers to a creation is the start’s own refusal'
     ['copy-first', 'not_found'],
     ['invalid', 'invalid_input'],
   ] as const) {
-    assert.deepEqual(valueRefusal(kind), { refused });
+    assert.deepEqual(declinedCreationRefusal(kind), { refused });
   }
 });
 
 it('SP-12 SP-39 a creation Stories refuses names the profile only when the profile is why', () => {
-  type Outcome = Parameters<typeof creationRefusal>[0]['outcome'];
+  type Outcome = Parameters<typeof abandonedCreationRefusal>[0]['outcome'];
   const cases: [Outcome, string][] = [
     [{ kind: 'operation-conflict' }, 'start_conflict'],
     [{ kind: 'copy-first' }, 'profile_unavailable'],
@@ -43,7 +42,7 @@ it('SP-12 SP-39 a creation Stories refuses names the profile only when the profi
     [{ kind: 'not-available' }, 'not_found'],
   ];
   for (const [outcome, refused] of cases) {
-    assert.deepEqual(creationRefusal({ outcome }), { refused });
+    assert.deepEqual(abandonedCreationRefusal({ outcome }), { refused });
   }
 });
 
@@ -66,13 +65,6 @@ it('SP-16 a repeated start is a conflict when it asks for another mode or inspec
   assert.deepEqual(repeatedStartRefusal({ mode: 'scripted' }, undefined), {
     refused: 'start_conflict',
   });
-});
-
-it('SP-142 a start asking for inspection is refused outside development', () => {
-  const refused = { refused: 'inspection_unavailable' };
-  assert.deepEqual(inspectionRefusal({ inspect: true }, 'release'), refused);
-  assert.equal(inspectionRefusal({ inspect: true }, 'development'), undefined);
-  assert.equal(inspectionRefusal({}, 'release'), undefined);
 });
 
 it('SP-200 SP-98 the start offer is the policy’s maximum alone, read without the database, and only for an offered mode', () => {

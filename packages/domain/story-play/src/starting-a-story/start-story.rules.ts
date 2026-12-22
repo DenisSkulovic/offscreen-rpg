@@ -1,16 +1,11 @@
-// SP-12, SP-16, SP-39, SP-142: what a start is refused with, decided from Stories' answer, the
-// story's setting and the deployment. The reads and writes are in start-prompt and start-shared.
+// What a start is refused with (SP-12, SP-16, SP-39).
 import type { StoryCreationRefused } from '@offscreen/stories';
+import { refuse } from '../refusal.mapper.js';
 import type { StartInput } from '../schemas/shapes.js';
-import {
-  refuse,
-  type Mode,
-  type Refusal,
-  type StoryPlayConfig,
-} from './shared.js';
+import type { Mode, Refusal } from '../story-play.types.js';
 
-/** Stories' value outcomes of a creation, as this command's refusals (SP-12, SP-39). */
-export function valueRefusal(kind: string): Refusal {
+/** Stories declined the creation before it wrote anything (SP-12, SP-39). */
+export function declinedCreationRefusal(kind: string): Refusal {
   switch (kind) {
     case 'operation-conflict':
       return refuse('start_conflict');
@@ -22,8 +17,8 @@ export function valueRefusal(kind: string): Refusal {
   }
 }
 
-/** What a thrown creation refusal of Stories means to the caller (SP-12, SP-39, STY-5). */
-export function creationRefusal({
+/** Stories gave the creation up halfway, because of what the start named (SP-12, SP-39, STY-5). */
+export function abandonedCreationRefusal({
   outcome,
 }: Pick<StoryCreationRefused, 'outcome'>): Refusal {
   if (outcome.kind === 'copy-first') {
@@ -37,7 +32,7 @@ export function creationRefusal({
     : refuse('not_found');
 }
 
-/** SP-16: a repeated start conflicts when it asks for another mode or inspection than the story has. */
+/** A repeated start conflicts when it asks for another mode or inspection than the story has (SP-16). */
 export function repeatedStartRefusal(
   input: Pick<StartInput, 'mode' | 'inspect'>,
   setting: { readonly mode: Mode; readonly inspect: boolean } | undefined,
@@ -47,12 +42,3 @@ export function repeatedStartRefusal(
     ? undefined
     : refuse('start_conflict');
 }
-
-/** SP-142: a story may be opened for inspection only in development. */
-export const inspectionRefusal = (
-  input: Pick<StartInput, 'inspect'>,
-  deployment: StoryPlayConfig['deployment'],
-): Refusal | undefined =>
-  input.inspect === true && deployment !== 'development'
-    ? refuse('inspection_unavailable')
-    : undefined;

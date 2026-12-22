@@ -3,23 +3,16 @@ import { and, eq } from 'drizzle-orm';
 import { readCaptureForAdmission } from '@offscreen/stories';
 import { storyChoice, storyStep } from '../db/tables/progression.js';
 import { chooseInputSchema, type ChooseInput } from '../schemas/shapes.js';
-import {
-  admitAttempt,
-  requireAdmissible,
-  requireModeOffered,
-  type Funded,
-} from './admit.js';
 import { choiceRefusal, repeatedChoice } from './choose-decision.js';
-import { afterCommit, runFunded } from './run.js';
 import { latestPassage, lockAndAuthorize, storyMode } from './story.js';
-import {
-  Refused,
-  captureOf,
-  refuse,
-  type Actor,
-  type Result,
-  type StoryPlayConfig,
-} from './shared.js';
+import { Refused } from '../story-play.errors.js';
+import { toStepCapture } from '../admitting-an-attempt/step-capture.mapper.js';
+import { refuse } from '../refusal.mapper.js';
+import type { Actor, Result } from '../story-play.types.js';
+import type { StoryPlayServices } from '../story-play.module.js';
+import type { FundedTransaction } from '../spending/spending.service.js';
+import type { AttemptAdmissionService } from '../admitting-an-attempt/attempt-admission.service.js';
+import type { Tx } from '@offscreen/db';
 
 export interface Chosen {
   readonly stepId: string;
@@ -31,10 +24,9 @@ type Admitted = Chosen & { readonly attemptId?: string };
 
 /** SP-22, SP-23: the replay first, then out of date, not offered, already chosen. */
 async function identify(
-  funded: Funded,
+  tx: Tx,
   input: ChooseInput,
 ): Promise<Admitted | undefined> {
-  const { tx } = funded;
   const [made] = await tx
     .select()
     .from(storyChoice)
@@ -58,14 +50,15 @@ async function identify(
 
 /** Steps 3 to 6 of a new continuation. */
 async function admitContinuation(
-  funded: Funded,
+  attempts: AttemptAdmissionService,
+  funding: FundedTransaction,
+  actor: Actor,
   input: ChooseInput,
 ): Promise<Admitted> {
-  const { tx, config, actor } = funded;
+  const { tx } = funding;
   const { storyId } = input;
   const mode = await storyMode(tx, storyId);
-  requireModeOffered(config, mode);
-  const cap = requireAdmissible(config, {
+  attempts.requireAdmissible({
     kind: 'continuation',
     mode,
     maximum: input.maximum,
@@ -78,7 +71,7 @@ async function admitContinuation(
     base: input.passage,
     kind: 'continuation',
     configurationRevision: capture.configurationRevision,
-    capture: captureOf(capture),
+    capture: toStepCapture(capture),
   });
   await tx.insert(storyChoice).values({
     storyId,
@@ -87,19 +80,18 @@ async function admitContinuation(
     actorId: actor.userId,
     stepId,
   });
-  const attemptId = await admitAttempt(funded, {
+  const attemptId = await attempts.admit(funding, actor, {
     stepId,
     storyId,
     number: 1,
     kind: 'continuation',
     mode,
-    cap,
   });
   return { stepId, replayed: false, attemptId };
 }
 
 export async function choose(
-  config: StoryPlayConfig,
+  { spending, attempts, launcher }: StoryPlayServices,
   actor: Actor,
   raw: unknown,
 ): Promise<Result<Chosen>> {
@@ -108,18 +100,17 @@ export async function choose(
     return refuse('invalid_input');
   }
   const input = parsed.data;
-  const outcome = await runFunded(config, async (tx, fin) => {
-    await lockAndAuthorize(tx, actor, input.storyId);
-    const funded = { tx, fin, config, actor };
-    const replay = await identify(funded, input);
-    return replay ?? (await admitContinuation(funded, input));
+  const outcome = await spending.inTransaction(async (funding) => {
+    await lockAndAuthorize(funding.tx, actor, input.storyId);
+    const replay = await identify(funding.tx, input);
+    return replay ?? (await admitContinuation(attempts, funding, actor, input));
   });
   if ('refused' in outcome) {
     return outcome;
   }
   const { attemptId, ...chosen } = outcome;
   if (attemptId !== undefined) {
-    await afterCommit(config, input.storyId, attemptId);
+    await launcher.launch(input.storyId, attemptId);
   }
   return chosen;
 }

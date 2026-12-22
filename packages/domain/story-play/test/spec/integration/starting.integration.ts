@@ -1,5 +1,5 @@
 // Specification: starting a story (SP-11 to SP-19, SP-53 opening input): what start loads, locks and
-// writes. What a start is refused with is decided in start-decision.test.
+// writes. What a start is refused with is decided in start-story-rules.test and attempt-admission.test.
 // VERIFICATION.md, Integration. Each test makes its own participants and stories.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';

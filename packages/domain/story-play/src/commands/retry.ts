@@ -1,22 +1,15 @@
 import { and, eq } from 'drizzle-orm';
 import { storyAttempt, storyStep } from '../db/tables/progression.js';
 import { retryInputSchema, type RetryInput } from '../schemas/shapes.js';
-import {
-  admitAttempt,
-  requireAdmissible,
-  requireModeOffered,
-  type Funded,
-} from './admit.js';
 import { decideRetry } from './retry-decision.js';
-import { afterCommit, runFunded } from './run.js';
 import { lockAndAuthorize, storyMode } from './story.js';
-import {
-  Refused,
-  refuse,
-  type Actor,
-  type Result,
-  type StoryPlayConfig,
-} from './shared.js';
+import { Refused } from '../story-play.errors.js';
+import { refuse } from '../refusal.mapper.js';
+import type { Actor, Result } from '../story-play.types.js';
+import type { StoryPlayServices } from '../story-play.module.js';
+import type { FundedTransaction } from '../spending/spending.service.js';
+import type { AttemptAdmissionService } from '../admitting-an-attempt/attempt-admission.service.js';
+import type { Tx } from '@offscreen/db';
 
 export interface Retried {
   readonly attemptId: string;
@@ -24,8 +17,7 @@ export interface Retried {
 }
 
 /** The named attempt must belong to this story; its successor, if any, is the replay (SP-41). */
-async function named(funded: Funded, input: RetryInput) {
-  const { tx } = funded;
+async function named(tx: Tx, input: RetryInput) {
   const [found] = await tx
     .select({ attempt: storyAttempt, step: storyStep })
     .from(storyAttempt)
@@ -52,8 +44,14 @@ async function named(funded: Funded, input: RetryInput) {
 }
 
 /** SP-40 to SP-44: a new attempt of the same step, from the same base and captured configuration. */
-async function admitRetry(funded: Funded, input: RetryInput): Promise<Retried> {
-  const found = await named(funded, input);
+async function admitRetry(
+  attempts: AttemptAdmissionService,
+  funding: FundedTransaction,
+  actor: Actor,
+  input: RetryInput,
+): Promise<Retried> {
+  const { tx } = funding;
+  const found = await named(tx, input);
   const decision = decideRetry(found);
   if (decision.kind === 'repeated') {
     return { attemptId: decision.attemptId, replayed: true };
@@ -61,28 +59,25 @@ async function admitRetry(funded: Funded, input: RetryInput): Promise<Retried> {
   if (decision.kind === 'refused') {
     throw new Refused(decision.refusal);
   }
-  const { config, tx } = funded;
   const { number, step: kind } = decision;
   const mode = await storyMode(tx, input.storyId);
-  requireModeOffered(config, mode);
-  const cap = requireAdmissible(config, {
+  attempts.requireAdmissible({
     kind,
     mode,
     maximum: input.maximum,
   });
-  const attemptId = await admitAttempt(funded, {
+  const attemptId = await attempts.admit(funding, actor, {
     stepId: found.step.id,
     storyId: input.storyId,
     number,
     kind,
     mode,
-    cap,
   });
   return { attemptId, replayed: false };
 }
 
 export async function retry(
-  config: StoryPlayConfig,
+  { spending, attempts, launcher }: StoryPlayServices,
   actor: Actor,
   raw: unknown,
 ): Promise<Result<Retried>> {
@@ -91,15 +86,15 @@ export async function retry(
     return refuse('invalid_input');
   }
   const input = parsed.data;
-  const outcome = await runFunded(config, async (tx, fin) => {
-    await lockAndAuthorize(tx, actor, input.storyId);
-    return await admitRetry({ tx, fin, config, actor }, input);
+  const outcome = await spending.inTransaction(async (funding) => {
+    await lockAndAuthorize(funding.tx, actor, input.storyId);
+    return await admitRetry(attempts, funding, actor, input);
   });
   if ('refused' in outcome) {
     return outcome;
   }
   if (!outcome.replayed) {
-    await afterCommit(config, input.storyId, outcome.attemptId);
+    await launcher.launch(input.storyId, outcome.attemptId);
   }
   return outcome;
 }

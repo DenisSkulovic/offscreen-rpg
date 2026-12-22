@@ -2,7 +2,7 @@
 import { asc, eq, inArray } from 'drizzle-orm';
 import { modelCall } from '@offscreen/model-execution/db';
 import { usageOf } from '@offscreen/usage/composition';
-import type { StoryPlayConfig } from '../commands/shared.js';
+import type { StoryPlayConfig } from '../story-play-config.types.js';
 import {
   storyAttempt,
   storyPassage,

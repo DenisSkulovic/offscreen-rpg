@@ -6,7 +6,7 @@ import { usageOf } from '@offscreen/usage/composition';
 import { z } from 'zod';
 import { failAttemptIn, type Finance } from '../attempt/close.js';
 import { reportAttemptEnd } from '../attempt/reports.js';
-import type { StoryPlayConfig } from '../commands/shared.js';
+import type { StoryPlayConfig } from '../story-play-config.types.js';
 import { storyIllustration } from '../db/tables/illustrations.js';
 import { NON_FINAL_ATTEMPT_STATES } from '../db/tables/progression.js';
 

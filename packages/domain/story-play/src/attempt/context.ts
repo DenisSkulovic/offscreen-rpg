@@ -5,7 +5,8 @@ import {
   storyStep,
   type FAILURE_REASONS,
 } from '../db/tables/progression.js';
-import type { Mode, StepKind, StoryPlayConfig } from '../commands/shared.js';
+import type { Mode, StepKind } from '../story-play.types.js';
+import type { StoryPlayConfig } from '../story-play-config.types.js';
 
 export type FailureReason = (typeof FAILURE_REASONS)[number];
 

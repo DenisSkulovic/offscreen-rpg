@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, ne } from 'drizzle-orm';
-import { usageOf } from '@offscreen/usage/composition';
+import type { Tx } from '@offscreen/db';
+import { usageOf, type FinanceLock } from '@offscreen/usage/composition';
 import type { ImageGenerator } from '@offscreen/images';
 import {
   IMAGE_JOB_LIFETIME_MS,
@@ -16,16 +17,21 @@ import {
   requestIllustrationInputSchema,
   type RequestIllustrationInput,
 } from '../schemas/shapes.js';
-import { USAGE_REFUSALS, type Funded } from '../commands/admit.js';
-import { runFunded } from '../commands/run.js';
+import { SpendingService } from '../spending/spending.service.js';
+import { spendingRefusal } from '../spending/spending.rules.js';
 import { lockAndAuthorize, storyMode } from '../commands/story.js';
-import {
-  Refused,
-  refuse,
-  type Actor,
-  type Result,
-  type StoryPlayConfig,
-} from '../commands/shared.js';
+import { Refused } from '../story-play.errors.js';
+import { refuse } from '../refusal.mapper.js';
+import type { Actor, Refusal, Result } from '../story-play.types.js';
+import type { StoryPlayConfig } from '../story-play-config.types.js';
+
+/** What the steps of a request run with. */
+interface Funded {
+  readonly tx: Tx;
+  readonly fin: FinanceLock;
+  readonly config: StoryPlayConfig;
+  readonly actor: Actor;
+}
 
 export interface IllustrationRequested {
   readonly illustrationId: string;
@@ -42,7 +48,7 @@ async function authorize(
   const { storyId, passage } = input;
   const payer = await usageOf(config).lockPayer(tx, fin, actor.userId);
   if (payer.status === 'denied') {
-    throw new Refused(refuse(refusalOf(payer.reason)));
+    throw new Refused(refusalOf(payer.reason));
   }
   await lockAndAuthorize(tx, actor, storyId);
   if (await scopeErased(tx, storyId)) {
@@ -61,12 +67,12 @@ async function authorize(
 }
 
 /** SP-36: Usage's reason as the participant's refusal; any other reason is a defect. */
-function refusalOf(reason: string) {
-  const code = USAGE_REFUSALS.get(reason);
-  if (code === undefined) {
+function refusalOf(reason: string): Refusal {
+  const refusal = spendingRefusal(reason);
+  if (refusal === undefined) {
     throw new Error(`Usage refused: ${reason}`);
   }
-  return code;
+  return refusal;
 }
 
 /** SP-212: the one funded operation and the illustration record, in the finance transaction. */
@@ -93,7 +99,7 @@ async function open(
     storyId: input.storyId,
   });
   if (opened.status === 'denied') {
-    throw new Refused(refuse(refusalOf(opened.reason)));
+    throw new Refused(refusalOf(opened.reason));
   }
   if (opened.status !== 'opened') {
     throw new Error(`unexpected operation outcome: ${opened.status}`);
@@ -163,8 +169,9 @@ export async function requestIllustration(
     return refuse('invalid_input');
   }
   const input = parsed.data;
-  const outcome = await runFunded(config, (tx, fin) =>
-    admit({ tx, fin, config, actor }, input),
+  const spending = new SpendingService(config.db, usageOf(config));
+  const outcome = await spending.inTransaction(({ tx, financeLock }) =>
+    admit({ tx, fin: financeLock, config, actor }, input),
   );
   if ('refused' in outcome) {
     return outcome;

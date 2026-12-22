@@ -6,7 +6,8 @@ import {
   prepareManagedEdition,
 } from '@offscreen/document-collections';
 import { readCaptureForAdmission } from '@offscreen/stories';
-import type { StoryPlayConfig, Tx } from '../commands/shared.js';
+import type { StoryPlayConfig } from '../story-play-config.types.js';
+import type { Tx } from '@offscreen/db';
 import { putText } from '../text.js';
 import type { SealedTexts } from './sealed-texts.js';
 import {

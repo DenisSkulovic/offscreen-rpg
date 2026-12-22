@@ -1,5 +1,5 @@
 import { asc, eq, inArray, sql } from 'drizzle-orm';
-import type { StoryPlayConfig } from '../commands/shared.js';
+import type { StoryPlayConfig } from '../story-play-config.types.js';
 import {
   NON_FINAL_ATTEMPT_STATES,
   storyAttempt,

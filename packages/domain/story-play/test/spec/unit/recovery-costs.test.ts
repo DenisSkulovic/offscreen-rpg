@@ -8,7 +8,7 @@ import { scriptedDatabase, type ScriptedAnswer } from '@offscreen/db/testing';
 import { fakeUsage } from '@offscreen/usage/testing';
 import { composeStoryPlayConfig } from '../../../src/compose.js';
 import { DEFAULT_RECOVERY_LIMITS } from '../../../src/attempt/index.js';
-import type { StoryPlayConfig } from '../../../src/commands/shared.js';
+import type { StoryPlayConfig } from '../../../src/story-play-config.types.js';
 import { createRecoveryActivities } from '../../../src/worker/recovery.js';
 import { configOver, routes } from './illustration-config.js';
 

@@ -5,7 +5,8 @@ import {
   type AttemptDeps,
   type AttemptEnd,
 } from '../attempt/index.js';
-import type { Mode, StoryPlayConfig } from '../commands/shared.js';
+import type { Mode } from '../story-play.types.js';
+import type { StoryPlayConfig } from '../story-play-config.types.js';
 
 const HEARTBEAT_MS = 5_000;
 

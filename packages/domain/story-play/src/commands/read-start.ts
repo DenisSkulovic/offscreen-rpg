@@ -10,7 +10,9 @@ import { asc, eq, ne, and } from 'drizzle-orm';
 import { storyToolCall } from '../db/tables/records.js';
 import { activityOf } from '../schemas/proposal.js';
 import { FAILURE_REASONS, type StepState } from '../schemas/shapes.js';
-import type { Actor, Mode, StepKind, StoryPlayConfig, Tx } from './shared.js';
+import type { Actor, Mode, StepKind } from '../story-play.types.js';
+import type { StoryPlayConfig } from '../story-play-config.types.js';
+import type { Tx } from '@offscreen/db';
 
 export type StartState =
   | { readonly state: 'not_found' }

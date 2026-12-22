@@ -15,12 +15,8 @@ import {
 } from '@offscreen/storyteller';
 import type { AttemptContext } from './attempt/context.js';
 import type { AttemptDeps } from './attempt/deps.js';
-import type {
-  ExecutionPolicy,
-  Mode,
-  StepPolicy,
-  StoryPlayConfig,
-} from './commands/shared.js';
+import type { ExecutionPolicy, Mode, StepPolicy } from './story-play.types.js';
+import type { StoryPlayConfig } from './story-play-config.types.js';
 import { readTexts } from './text.js';
 import {
   storyChoice,

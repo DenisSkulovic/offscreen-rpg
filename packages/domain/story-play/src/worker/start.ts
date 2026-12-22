@@ -1,5 +1,5 @@
 import type { Client } from '@temporalio/client';
-import type { IllustrationJob } from '../commands/shared.js';
+import type { IllustrationJob } from '../story-play-config.types.js';
 import { WorkflowExecutionAlreadyStartedError } from '@temporalio/client';
 import { ATTEMPT_RUN_TIMEOUT_MS } from '../attempt/index.js';
 import { IMAGE_JOB_LIFETIME_MS } from '@offscreen/model-execution';

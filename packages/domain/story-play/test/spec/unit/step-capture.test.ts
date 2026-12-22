@@ -1,7 +1,7 @@
 // Specification: what a step's stored capture keeps of the two prompts (SP-222, SP-146).
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { captureOf } from '../../../src/commands/shared.js';
+import { toStepCapture } from '../../../src/admitting-an-attempt/step-capture.mapper.js';
 import { stepContext } from '../../../src/step-context.js';
 
 const capture = {
@@ -20,10 +20,10 @@ const capture = {
 };
 
 it('SP-222 SP-146 a stored capture holds neither prompt, only whether the story has its own', () => {
-  const kept = captureOf(capture);
+  const kept = toStepCapture(capture);
   assert.doesNotMatch(JSON.stringify(kept), /pirate|A lamp/);
   assert.equal(kept.ownStorytellerPrompt, true);
-  const without = captureOf({ ...capture, storytellerPrompt: null });
+  const without = toStepCapture({ ...capture, storytellerPrompt: null });
   assert.equal(without.ownStorytellerPrompt, false);
 });
 

@@ -5,7 +5,9 @@ import { scopeErased } from '@offscreen/text-versioning/store';
 import { StoryErased } from '../text.js';
 import { reportAttemptEnd } from '../attempt/reports.js';
 import { mayPlay } from '../commands/story.js';
-import type { CallTally, StoryPlayConfig, Tx } from '../commands/shared.js';
+import type { CallTally } from '../attempt-end.types.js';
+import type { StoryPlayConfig } from '../story-play-config.types.js';
+import type { Tx } from '@offscreen/db';
 import { storyAttempt, storyStep } from '../db/tables/progression.js';
 import { checkProposal } from '../schemas/proposal.js';
 import {

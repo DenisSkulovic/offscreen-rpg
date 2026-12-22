@@ -4,7 +4,7 @@
 import { getTableConfig } from 'drizzle-orm/pg-core';
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import type { IllustrationJob } from '../../../src/commands/shared.js';
+import type { IllustrationJob } from '../../../src/story-play-config.types.js';
 import { fakeUsage, type FakeUsage } from '@offscreen/usage/testing';
 import { storyIllustration } from '../../../src/db/tables/illustrations.js';
 import { requestIllustration } from '../../../src/illustrations/request.js';

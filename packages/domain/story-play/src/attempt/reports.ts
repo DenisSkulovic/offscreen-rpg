@@ -1,9 +1,6 @@
 import { bestEffort } from '../inspection/index.js';
-import type {
-  AttemptEndReport,
-  CallTally,
-  StoryPlayConfig,
-} from '../commands/shared.js';
+import type { AttemptEndReport, CallTally } from '../attempt-end.types.js';
+import type { StoryPlayConfig } from '../story-play-config.types.js';
 import { readAttempt } from './context.js';
 import type { AttemptDeps } from './deps.js';
 

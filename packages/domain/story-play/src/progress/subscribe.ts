@@ -1,6 +1,6 @@
 import type { Db } from '@offscreen/db';
 import { mayRead } from '../commands/story.js';
-import type { Actor, Result } from '../commands/shared.js';
+import type { Actor, Result } from '../story-play.types.js';
 
 /** SP-198: the limits of progress subscriptions (policy, not caller input). */
 const SUBSCRIPTION_LIMITS = {

@@ -20,7 +20,7 @@ import {
 } from '../../src/attempt/index.js';
 import { begin } from '../../src/attempt/begin.js';
 import { orientationOf, reservationRoute } from '../../src/compose.js';
-import type { StoryPlayConfig } from '../../src/commands/shared.js';
+import type { StoryPlayConfig } from '../../src/story-play-config.types.js';
 import type { WriterRoute } from '../../src/schemas/writer-routes.js';
 import {
   newStoryteller,

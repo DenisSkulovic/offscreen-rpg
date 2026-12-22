@@ -11,13 +11,10 @@ import {
   storyStep,
 } from '../db/tables/progression.js';
 import { mayRead } from '../commands/story.js';
-import type {
-  Actor,
-  Refusal,
-  StoryPlayConfig,
-  Tx,
-} from '../commands/shared.js';
-import { refuse } from '../commands/shared.js';
+import type { Actor, Refusal } from '../story-play.types.js';
+import type { StoryPlayConfig } from '../story-play-config.types.js';
+import type { Tx } from '@offscreen/db';
+import { refuse } from '../refusal.mapper.js';
 import type { Illustration } from '../schemas/responses.js';
 import type { Option } from '../schemas/shapes.js';
 import { illustrationOf } from '../illustrations/read.js';

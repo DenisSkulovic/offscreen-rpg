@@ -49,7 +49,7 @@ import { REPO_ROOT } from '../fixtures/repo-root.js';
 import { createDriver } from './attempt-driver.js';
 import { seedLibrary, type SeededDocument } from './seed-library.js';
 import type { AttemptDeps } from '../../src/attempt/index.js';
-import type { StoryPlayConfig } from '../../src/commands/shared.js';
+import type { StoryPlayConfig } from '../../src/story-play-config.types.js';
 import {
   usageRouteOf,
   type WriterRoute,

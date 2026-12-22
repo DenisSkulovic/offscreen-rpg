@@ -8,7 +8,7 @@ import {
   type ImageJobStep,
 } from '@offscreen/model-execution';
 import type { Db } from '@offscreen/db';
-import type { StoryPlayConfig } from '../commands/shared.js';
+import type { StoryPlayConfig } from '../story-play-config.types.js';
 import { illustrationHooks } from './hooks.js';
 
 export interface IllustrationActivityDeps {

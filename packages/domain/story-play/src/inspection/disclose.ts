@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { mayRead, storySetting } from '../commands/story.js';
-import type { Actor } from '../commands/shared.js';
+import type { Actor } from '../story-play.types.js';
 import { storyInspectionAudit } from '../db/tables/records.js';
 import type { InspectionConfig } from './inspection.js';
 

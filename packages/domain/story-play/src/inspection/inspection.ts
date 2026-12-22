@@ -1,11 +1,8 @@
 import { eq } from 'drizzle-orm';
 import type { Db } from '@offscreen/db';
-import {
-  refuse,
-  type Actor,
-  type Result,
-  type StoryPlayConfig,
-} from '../commands/shared.js';
+import { refuse } from '../refusal.mapper.js';
+import type { Actor, Result } from '../story-play.types.js';
+import type { StoryPlayConfig } from '../story-play-config.types.js';
 import { storyAttempt, storyStep } from '../db/tables/progression.js';
 import { discloser } from './disclose.js';
 import { readPublishedChanges, type PublishedChanges } from './changes.js';

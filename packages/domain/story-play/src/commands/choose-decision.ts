@@ -2,7 +2,8 @@
 // reads and writes are in choose.
 import type { storyChoice, storyPassage } from '../db/tables/progression.js';
 import type { ChooseInput } from '../schemas/shapes.js';
-import { refuse, type Refusal } from './shared.js';
+import { refuse } from '../refusal.mapper.js';
+import type { Refusal } from '../story-play.types.js';
 
 /** The choice already made on the passage the command names. */
 type Made = Pick<typeof storyChoice.$inferSelect, 'option' | 'stepId'>;

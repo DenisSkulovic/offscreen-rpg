@@ -8,7 +8,7 @@ import { createToolRuntime } from '../workspace/tool-runtime.js';
 import { cancelRequested } from './cancellation.js';
 import type { AttemptContext } from './context.js';
 import { traceRefused, traceTool } from './telemetry.js';
-import type { CallTally } from '../commands/shared.js';
+import type { CallTally } from '../attempt-end.types.js';
 import type { AttemptDeps } from './deps.js';
 import { stepGenerator } from './model-step.js';
 import { submitBinding } from './submit.js';

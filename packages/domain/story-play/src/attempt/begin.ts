@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { usageOf, type FinanceLock } from '@offscreen/usage/composition';
-import type { StoryPlayConfig, Tx } from '../commands/shared.js';
+import type { StoryPlayConfig } from '../story-play-config.types.js';
+import type { Tx } from '@offscreen/db';
 import { storyAttempt } from '../db/tables/progression.js';
 import { readAttempt, type AttemptContext } from './context.js';
 

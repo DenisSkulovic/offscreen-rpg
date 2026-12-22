@@ -2,13 +2,10 @@ import { desc, and, eq } from 'drizzle-orm';
 import { imageJobQuote, readJobImage } from '@offscreen/model-execution';
 import { modelImageJob } from '@offscreen/model-execution/db';
 import { scopeErased } from '@offscreen/text-versioning/store';
-import {
-  refuse,
-  type Actor,
-  type Refusal,
-  type StoryPlayConfig,
-  type Tx,
-} from '../commands/shared.js';
+import { refuse } from '../refusal.mapper.js';
+import type { Actor, Refusal } from '../story-play.types.js';
+import type { StoryPlayConfig } from '../story-play-config.types.js';
+import type { Tx } from '@offscreen/db';
 import { mayPlay, mayRead, storyMode } from '../commands/story.js';
 import { storyIllustration } from '../db/tables/illustrations.js';
 import type { Illustration } from '../schemas/responses.js';

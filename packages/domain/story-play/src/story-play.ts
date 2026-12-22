@@ -5,7 +5,8 @@ import {
   type IllustrationRequested,
 } from './illustrations/request.js';
 import { retry, type Retried } from './commands/retry.js';
-import type { Actor, Result, StoryPlayConfig } from './commands/shared.js';
+import type { Actor, Result } from './story-play.types.js';
+import type { StoryPlayConfig } from './story-play-config.types.js';
 import {
   readIllustration,
   type IllustrationImage,
@@ -26,7 +27,8 @@ import {
   type StoryView,
 } from './reads/story.js';
 import { readStartOffer, type StartOffer } from './reads/start-offer.js';
-import { start, type Started } from './commands/start.js';
+import type { StartedStory } from './starting-a-story/start-story.service.js';
+import { createStoryPlayServices } from './story-play.module.js';
 import { eraseStory } from './progress/erase-story.js';
 import { receiveNotices, type NoticeSource } from './progress/notices.js';
 import {
@@ -34,11 +36,11 @@ import {
   type ChangeNotice,
 } from './progress/subscribe.js';
 
-export type { StoryPlayConfig } from './commands/shared.js';
+export type { StoryPlayConfig } from './story-play-config.types.js';
 
 /** The renewed Story Play: commands, reads, progress and erasure. */
 export interface StoryPlay {
-  start(actor: Actor, input: unknown): Promise<Result<Started>>;
+  start(actor: Actor, input: unknown): Promise<Result<StartedStory>>;
   readStart(actor: Actor, clientKey: string): Promise<StartState>;
   /** SP-200: the maximum a start would draw, before the first click. */
   readStartOffer(actor: Actor, mode: unknown): Promise<Result<StartOffer>>;
@@ -101,7 +103,7 @@ export interface StoryPlay {
 }
 
 /** Only the user id of an actor is used; anything else on the object is not Story Play's. */
-const who = (actor: Actor): Actor => ({ userId: actor.userId });
+const toActor = (actor: Actor): Actor => ({ userId: actor.userId });
 
 export function createStoryPlay(given: StoryPlayConfig): StoryPlay {
   const subscriptions = createSubscriptions(given.db);
@@ -121,37 +123,44 @@ export function createStoryPlay(given: StoryPlayConfig): StoryPlay {
       return given.notify(storyId);
     },
   };
+  const services = createStoryPlayServices(config);
   return {
     receiveNotices: (source) => receiveNotices(source, announce, announceAll),
     subscribe: (actor, storyId, signal) =>
-      subscriptions.subscribe(who(actor), storyId, signal),
+      subscriptions.subscribe(toActor(actor), storyId, signal),
     eraseStory: (storyId) => eraseStory(config, storyId),
-    start: (actor, input) => start(config, who(actor), input),
-    readStart: (actor, clientKey) => readStart(config, who(actor), clientKey),
+    start: (actor, input) => services.startStory.start(toActor(actor), input),
+    readStart: (actor, clientKey) =>
+      readStart(config, toActor(actor), clientKey),
     readStartOffer: (_actor, mode) =>
       Promise.resolve(readStartOffer(config, mode)),
-    choose: (actor, input) => choose(config, who(actor), input),
-    retry: (actor, input) => retry(config, who(actor), input),
+    choose: (actor, input) => choose(services, toActor(actor), input),
+    retry: (actor, input) => retry(services, toActor(actor), input),
     requestIllustration: (actor, input) =>
-      requestIllustration(config, who(actor), input),
-    readIllustration: (actor, at) => readIllustration(config, who(actor), at),
+      requestIllustration(config, toActor(actor), input),
+    readIllustration: (actor, at) =>
+      readIllustration(config, toActor(actor), at),
     readStory: (actor, id) =>
-      config.db.transaction((tx) => readStory(tx, config, who(actor), id)),
+      config.db.transaction((tx) => readStory(tx, config, toActor(actor), id)),
     listStories: (actor, cursor) =>
       config.db.transaction((tx) =>
-        listStories(tx, config, who(actor), cursor),
+        listStories(tx, config, toActor(actor), cursor),
       ),
     listPassages: (actor, id, before) =>
-      config.db.transaction((tx) => listPassages(tx, who(actor), id, before)),
+      config.db.transaction((tx) =>
+        listPassages(tx, toActor(actor), id, before),
+      ),
     readPassage: (actor, id, n) =>
       config.db.transaction((tx) =>
-        readPassage(tx, config, who(actor), { storyId: id, number: n }),
+        readPassage(tx, config, toActor(actor), { storyId: id, number: n }),
       ),
     readLibrary: (actor, at) =>
-      config.db.transaction((tx) => readLibrary(tx, who(actor), at)),
+      config.db.transaction((tx) => readLibrary(tx, toActor(actor), at)),
     readLibraryDocument: (actor, at) =>
-      config.db.transaction((tx) => readLibraryDocument(tx, who(actor), at)),
+      config.db.transaction((tx) =>
+        readLibraryDocument(tx, toActor(actor), at),
+      ),
     readLibraryHistory: (actor, at) =>
-      config.db.transaction((tx) => readLibraryHistory(tx, who(actor), at)),
+      config.db.transaction((tx) => readLibraryHistory(tx, toActor(actor), at)),
   };
 }

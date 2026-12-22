@@ -14,7 +14,7 @@ import {
   type RecoveryLimits,
   type RecoveryRun,
 } from '../attempt/index.js';
-import type { StoryPlayConfig } from '../commands/shared.js';
+import type { StoryPlayConfig } from '../story-play-config.types.js';
 
 const HEARTBEAT_MS = 5_000;
 const RECOVERY_WORKFLOW_TYPE = 'storyRecoveryWorkflow';

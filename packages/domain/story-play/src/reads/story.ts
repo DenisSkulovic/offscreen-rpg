@@ -2,14 +2,10 @@ import { and, desc, eq, isNull } from 'drizzle-orm';
 import { readProfileRevision } from '@offscreen/storyteller';
 import { listMemberStories, readStoryTitle } from '@offscreen/stories';
 import { stepStateOf } from '../commands/read-start.js';
-import {
-  refuse,
-  type Actor,
-  type Mode,
-  type Refusal,
-  type StoryPlayConfig,
-  type Tx,
-} from '../commands/shared.js';
+import { refuse } from '../refusal.mapper.js';
+import type { Actor, Mode, Refusal } from '../story-play.types.js';
+import type { StoryPlayConfig } from '../story-play-config.types.js';
+import type { Tx } from '@offscreen/db';
 import {
   latestAttempt,
   mayPlay,

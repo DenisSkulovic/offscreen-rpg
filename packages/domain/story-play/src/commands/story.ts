@@ -1,17 +1,15 @@
-import { and, desc, eq } from 'drizzle-orm';
-import type { Executor } from '@offscreen/db';
+import { desc, eq } from 'drizzle-orm';
+import type { Executor, Tx } from '@offscreen/db';
 import {
   AuthorityDenied,
   lockStoryRoot,
   readCurrentParticipant,
 } from '@offscreen/stories';
-import {
-  storyAttempt,
-  storyPassage,
-  storySetting as storySettingTable,
-  storyStep,
-} from '../db/tables/progression.js';
-import { Refused, refuse, type Actor, type Mode, type Tx } from './shared.js';
+import { storyAttempt, storyPassage } from '../db/tables/progression.js';
+import { Refused } from '../story-play.errors.js';
+import { StoryOpeningRepository } from '../starting-a-story/story-opening.repository.js';
+import { refuse } from '../refusal.mapper.js';
+import type { Actor, Mode } from '../story-play.types.js';
 
 /** SP-99: a missing story, a non-member and a member without the capability answer alike. */
 export async function mayPlay(
@@ -69,13 +67,13 @@ export async function lockAndAuthorize(
   }
 }
 
-export async function openingStep(tx: Tx, storyId: string) {
-  const [step] = await tx
-    .select()
-    .from(storyStep)
-    .where(and(eq(storyStep.storyId, storyId), eq(storyStep.base, 0)));
-  return step;
-}
+const openings = new StoryOpeningRepository();
+
+/** Until the reads that call these are services that receive the repository. */
+export const openingStep = (tx: Tx, storyId: string) =>
+  openings.findOpeningStep(tx, storyId);
+export const storySetting = (tx: Executor, storyId: string) =>
+  openings.findSetting(tx, storyId);
 
 export async function latestPassage(tx: Tx, storyId: string) {
   const [passage] = await tx
@@ -98,26 +96,6 @@ export async function latestAttempt(tx: Tx, stepId: string) {
 }
 
 export type StoryAttemptRow = typeof storyAttempt.$inferSelect;
-
-/** The story's mode (SP-120) and inspection opt-in (SP-140), written once by its start. */
-export async function storySetting(
-  tx: Executor,
-  storyId: string,
-): Promise<{ mode: Mode; inspect: boolean } | undefined> {
-  const [row] = await tx
-    .select({
-      mode: storySettingTable.mode,
-      inspect: storySettingTable.inspect,
-    })
-    .from(storySettingTable)
-    .where(eq(storySettingTable.storyId, storyId));
-  return (
-    row && {
-      mode: row.mode === 'live' ? 'live' : 'scripted',
-      inspect: row.inspect,
-    }
-  );
-}
 
 export async function storyMode(tx: Executor, storyId: string): Promise<Mode> {
   const setting = await storySetting(tx, storyId);

@@ -34,7 +34,7 @@ import {
   traceRun,
   traceTool,
 } from '../../../src/attempt/telemetry.js';
-import type { AttemptEndReport } from '../../../src/commands/shared.js';
+import type { AttemptEndReport } from '../../../src/attempt-end.types.js';
 import { storyAttempt, storyStep } from '../../../src/db/tables/progression.js';
 import { REPO_ROOT } from '../../fixtures/repo-root.js';
 

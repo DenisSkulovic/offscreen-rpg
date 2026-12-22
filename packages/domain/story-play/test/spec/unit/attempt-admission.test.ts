@@ -5,10 +5,13 @@ import { it } from 'node:test';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import type { FakeUsage } from '@offscreen/usage/testing';
 import {
-  admitAttempt,
-  requireAdmissible,
-  requireModeOffered,
-} from '../../../src/commands/admit.js';
+  admissionRefusal,
+  inspectionRefusal,
+  modeRefusal,
+  toUsageAllocation,
+} from '../../../src/admitting-an-attempt/attempt-admission.rules.js';
+import { createStoryPlayServices } from '../../../src/story-play.module.js';
+import { Refused } from '../../../src/story-play.errors.js';
 import { configOver, routes } from './illustration-config.js';
 import {
   OPERATION,
@@ -27,11 +30,13 @@ async function refusalWhen(tell: (usage: FakeUsage) => void) {
   tell(usage);
   const { db, statements } = serverOf({});
   const { config } = configOver(db, { usage });
+  const { attempts } = createStoryPlayServices(config);
   const refused: unknown = await config.usage
-    .financeTransaction(db, (tx, fin) =>
-      admitAttempt(
-        { tx, fin, config, actor: { userId: USER } },
-        { ...step, stepId: STORY, storyId: STORY, number: 1, cap: 1n },
+    .financeTransaction(db, (tx, financeLock) =>
+      attempts.admit(
+        { tx, financeLock },
+        { userId: USER },
+        { ...step, stepId: STORY, storyId: STORY, number: 1 },
       ),
     )
     .then(
@@ -61,17 +66,15 @@ it('SP-31 SP-32 the operation of each kind of step is capped by the policy, what
     ]);
     const { config } = configOver(db, { usage, routes: { scripted, live } });
     const policy = config.policy[kind][mode];
-    const cap = requireAdmissible(config, {
+    const { spending, attempts } = createStoryPlayServices(config);
+    attempts.requireAdmissible({
       kind,
       mode,
       maximum: String(BigInt(policy.cap) + 1_000_000n),
     });
     const at = { stepId: STORY, storyId: STORY, number: 1 };
-    await config.usage.financeTransaction(db, (tx, fin) =>
-      admitAttempt(
-        { tx, fin, config, actor: { userId: USER } },
-        { kind, mode, ...at, cap },
-      ),
+    await spending.inTransaction((funding) =>
+      attempts.admit(funding, { userId: USER }, { kind, mode, ...at }),
     );
     const [opened] = usage.inputsOf('openOperation');
     assert.ok(opened);
@@ -129,26 +132,66 @@ it('SP-36: any other answer of Usage is a defect, never a refusal to the partici
   }
 });
 
+it('SP-142 a start asking for inspection is refused outside development', () => {
+  const refused = { refused: 'inspection_unavailable' };
+  assert.deepEqual(inspectionRefusal({ deployment: 'release' }, true), refused);
+  assert.equal(
+    inspectionRefusal({ deployment: 'development' }, true),
+    undefined,
+  );
+  assert.equal(inspectionRefusal({ deployment: 'release' }, false), undefined);
+});
+
 it('SP-122, SP-36: a mode not configured is not offered and a maximum below the cap is refused', () => {
   const { config } = configOver(serverOf({}).db);
-  const cap = config.policy.continuation.scripted.cap;
+  const { cap } = config.policy.continuation.scripted;
+  const refused = { refused: 'mode_unavailable' };
+  assert.equal(modeRefusal(config, 'scripted'), undefined);
+  assert.deepEqual(modeRefusal({ ...config, modes: [] }, 'live'), refused);
+  assert.deepEqual(modeRefusal({ ...config, modes: [] }, 'scripted'), refused);
+  const { attempts } = createStoryPlayServices(config);
   assert.doesNotThrow(() => {
-    requireModeOffered(config, 'scripted');
+    attempts.requireAdmissible({ ...step, maximum: cap });
   });
-  assert.throws(() => {
-    requireModeOffered({ ...config, modes: [] }, 'live');
-  });
-  assert.throws(() => {
-    requireModeOffered({ ...config, modes: [] }, 'scripted');
-  });
-  assert.equal(
-    requireAdmissible(config, { ...step, maximum: cap }),
-    BigInt(cap),
+  assert.throws(
+    () => {
+      attempts.requireAdmissible({
+        ...step,
+        maximum: String(BigInt(cap) - 1n),
+      });
+    },
+    new Refused({ refused: 'maximum_changed', maximum: cap }),
   );
-  assert.throws(() =>
-    requireAdmissible(config, {
-      ...step,
-      maximum: String(BigInt(cap) - 1n),
-    }),
+});
+
+it('SP-122 SP-142 SP-32 an opening refused for several reasons names the mode, then inspection, then the maximum', () => {
+  const { config } = configOver(serverOf({}).db);
+  const asked = {
+    kind: 'opening',
+    mode: 'live',
+    maximum: '0',
+    inspect: true,
+  } as const;
+  const release = { ...config, deployment: 'release' } as const;
+  const policy = {
+    ...config.policy,
+    opening: {
+      ...config.policy.opening,
+      live: { ...config.policy.opening.live, cap: '5' },
+    },
+  };
+  for (const [settings, refused] of [
+    [{ ...release, policy, modes: [] }, 'mode_unavailable'],
+    [{ ...release, policy, modes: ['live'] }, 'inspection_unavailable'],
+    [{ ...config, policy, modes: ['live'] }, 'maximum_changed'],
+  ] as const) {
+    assert.equal(admissionRefusal(settings, asked)?.refused, refused);
+  }
+});
+
+it('SP-202 an attempt in a mode with no writer route is a defect, never a refusal', () => {
+  assert.throws(
+    () => toUsageAllocation({}, 'live', 1n),
+    /no live writer route/,
   );
 });

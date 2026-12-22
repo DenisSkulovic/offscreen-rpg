@@ -1,5 +1,5 @@
 // Specification: admitting a step (SP-30 to SP-39), through start and choose. What admission asks of
-// Usage and what each refusal means is proved in usage-refusals.test.
+// Usage and what each refusal means is proved in attempt-admission.test.
 // VERIFICATION.md, Integration. Each test makes its own participants and stories.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';

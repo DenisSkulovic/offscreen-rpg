@@ -1,12 +1,8 @@
 import { z } from 'zod';
-import { requireModeOffered } from '../commands/admit.js';
-import {
-  Refused,
-  refuse,
-  type Refusal,
-  type Result,
-  type StoryPlayConfig,
-} from '../commands/shared.js';
+import { modeRefusal } from '../admitting-an-attempt/attempt-admission.rules.js';
+import { refuse } from '../refusal.mapper.js';
+import type { Result } from '../story-play.types.js';
+import type { StoryPlayConfig } from '../story-play-config.types.js';
 import { MODES, type Microusd } from '../schemas/shapes.js';
 
 export interface StartOffer {
@@ -29,13 +25,9 @@ export function readStartOffer(
     return refuse('invalid_input');
   }
   const mode = parsed.data;
-  try {
-    requireModeOffered(config, mode);
-  } catch (error) {
-    if (error instanceof Refused) {
-      return error.refusal satisfies Refusal;
-    }
-    throw error;
+  const refusal = modeRefusal(config, mode);
+  if (refusal !== undefined) {
+    return refusal;
   }
   return { maximum: config.policy.opening[mode].cap };
 }

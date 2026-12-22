@@ -1,6 +1,6 @@
 import { settleOpenCalls } from '@offscreen/model-execution';
 import { lockStoryRoot } from '@offscreen/stories';
-import type { StoryPlayConfig } from '../commands/shared.js';
+import type { StoryPlayConfig } from '../story-play-config.types.js';
 
 /** SP-115: settles every model call an attempt that ends left open; it sends nothing. */
 export async function settleAttemptCalls(

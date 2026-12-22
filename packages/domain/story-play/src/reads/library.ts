@@ -5,7 +5,8 @@ import {
   readDocumentAt,
 } from '@offscreen/document-collections';
 import { readStoryLibraryId } from '@offscreen/stories';
-import type { Actor, Refusal, Tx } from '../commands/shared.js';
+import type { Actor, Refusal } from '../story-play.types.js';
+import type { Tx } from '@offscreen/db';
 import { mayRead } from '../commands/story.js';
 import { storyPassage } from '../db/tables/progression.js';
 import { storyDocumentClass } from '../db/tables/records.js';

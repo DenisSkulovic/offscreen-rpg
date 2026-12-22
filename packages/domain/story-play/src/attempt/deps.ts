@@ -1,6 +1,6 @@
 import type { StepInvoker } from '@offscreen/models/execution';
 import type { ModelCallInput } from '@offscreen/model-execution';
-import type { StoryPlayConfig } from '../commands/shared.js';
+import type { StoryPlayConfig } from '../story-play-config.types.js';
 import type { AttemptContext } from './context.js';
 
 /** What the composition root provides to run an attempt: money, route and the Storyteller's words. */

@@ -3,7 +3,7 @@
 import type { Db } from '@offscreen/db';
 import { MemoryObjectStorage } from '@offscreen/object-storage/testing';
 import { composeStoryPlayConfig } from '../../../src/compose.js';
-import type { IllustrationJob } from '../../../src/commands/shared.js';
+import type { IllustrationJob } from '../../../src/story-play-config.types.js';
 import { writerRoutesSchema } from '../../../src/schemas/writer-routes.js';
 import { NOW, storyUsage } from './illustration-fixtures.js';
 
