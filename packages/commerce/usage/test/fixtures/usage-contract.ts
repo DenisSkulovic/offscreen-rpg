@@ -137,11 +137,11 @@ class Case {
     return attemptId;
   }
 
-  release(attemptId: string, notSent?: true) {
+  release(attemptId: string, notSent?: true, execution = EXECUTION) {
     return this.run((tx, fin) =>
       this.subject.usage.releaseAttempt(tx, fin, {
         attemptId,
-        execution: EXECUTION,
+        execution,
         ...(notSent !== undefined && { notSent }),
       }),
     );
@@ -312,7 +312,7 @@ export function usageContract(provide: () => ContractSubject): void {
       );
     });
 
-    it('USG-19 USG-20 USG-72 one call is authorized, once, by the bound execution, and not after the closure', async () => {
+    it('USG-15 USG-19 USG-20 USG-72 one call is authorized, once, by the bound execution, and not after the closure', async () => {
       const c = await start();
       const operationId = await c.opened();
       const attemptId = await c.reserved(operationId, 'k1');
@@ -328,6 +328,10 @@ export function usageContract(provide: () => ContractSubject): void {
         await c.authorize(randomUUID()),
         denied('attempt_missing'),
       );
+      assert.deepEqual(
+        await c.release(attemptId, true, 'other'),
+        denied('execution_mismatch'),
+      );
       await c.close(operationId, 'failed');
       assert.deepEqual(
         await c.reserve(operationId, 'k2'),
@@ -341,21 +345,27 @@ export function usageContract(provide: () => ContractSubject): void {
       const reserved = await c.reserved(operationId, 'k1');
       assert.deepEqual(await c.release(reserved), { status: 'released' });
       assert.deepEqual(await c.release(reserved), { status: 'not_reserved' });
-      const unsent = await c.authorized(operationId, 'k2');
+      const sent = await c.authorized(operationId, 'k2');
+      await c.settle(sent, { kind: 'unknown' });
+      const unsent = await c.authorized(operationId, 'k3');
       assert.deepEqual(await c.release(unsent), { status: 'not_reserved' });
       assert.deepEqual(await c.release(unsent, true), { status: 'released' });
-      const sent = await c.authorized(operationId, 'k3');
-      await c.settle(sent, { kind: 'unknown' });
+      assert.equal((await c.read(operationId))?.unreservedMicrousd, 1_400n);
       assert.deepEqual(await c.release(sent, true), { status: 'not_reserved' });
       assert.equal((await c.read(operationId))?.reservedMicrousd, 100n);
     });
 
-    it('USG-70 USG-72 a freeze refuses opening, reserving and authorizing, and nothing that ends spending', async () => {
+    it('USG-1 USG-70 USG-72 a freeze refuses opening, reserving and authorizing, and nothing that ends spending', async () => {
       const c = await start();
       const operationId = await c.opened();
       const reserved = await c.reserved(operationId, 'k1');
       const authorized = await c.authorized(operationId, 'k2');
       await c.subject.setFrozen(c.accountId, true);
+      const { usage } = c.subject;
+      const payer = await c.run((tx, fin) =>
+        usage.lockPayer(tx, fin, c.payer.userId),
+      );
+      assert.equal(payer.status, 'payer', 'the freeze is not consulted');
       assert.deepEqual(await c.open(), denied('frozen'));
       assert.deepEqual(await c.reserve(operationId, 'k3'), denied('frozen'));
       assert.deepEqual(await c.authorize(reserved), denied('frozen'));
@@ -424,7 +434,7 @@ export function usageContract(provide: () => ContractSubject): void {
       );
     });
 
-    it('USG-24 USG-72 an unknown outcome holds the reservation, flagged, until a known one resolves it', async () => {
+    it('USG-24 USG-30 USG-56 USG-72 an unknown outcome holds the reservation, flagged, until a known one resolves it', async () => {
       const c = await start();
       const operationId = await c.opened();
       const attemptId = await c.authorized(operationId, 'k1');
@@ -440,6 +450,13 @@ export function usageContract(provide: () => ContractSubject): void {
         amountMicrousd: 100n,
         settlement: null,
       });
+      // The flag holds back nothing but its own attempt.
+      const next = await c.authorized(operationId, 'k2');
+      assert.equal(
+        (await c.settle(next, charged('0', null))).status,
+        'settled',
+      );
+      assert.equal((await c.open()).status, 'opened');
       assert.deepEqual(await c.settle(attemptId, charged('0.0001', null)), {
         status: 'settled',
         flags: [],
@@ -524,7 +541,7 @@ export function usageContract(provide: () => ContractSubject): void {
   });
 
   describe('closing and reading', () => {
-    it('USG-33 USG-58 USG-72 an operation closes once under its execution, releasing what was only reserved', async () => {
+    it('USG-15 USG-33 USG-58 USG-72 an operation closes once under its execution, releasing what was only reserved', async () => {
       const c = await start();
       const operationId = await c.opened();
       await c.reserved(operationId, 'k1');
@@ -556,6 +573,14 @@ export function usageContract(provide: () => ContractSubject): void {
         ['failed', 0n, 100n],
       );
       assert.deepEqual(await c.deliverability(operationId), {
+        status: 'closed',
+      });
+      const unbound = await c.opened({ bound: false });
+      assert.deepEqual(
+        await c.close(unbound, 'failed'),
+        denied('execution_mismatch'),
+      );
+      assert.deepEqual(await c.close(unbound, 'failed', null), {
         status: 'closed',
       });
     });

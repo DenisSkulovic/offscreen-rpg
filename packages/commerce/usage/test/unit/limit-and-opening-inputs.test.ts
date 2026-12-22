@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import {
   headroomInput,
   openInput,
+  reserveInput,
   retireLimitInput,
   scopeInput,
   setLimitInput,
@@ -111,4 +112,45 @@ test('USG-11 USG-66 two spellings of one allocation set read the same, and their
   });
   assert.deepEqual(headroom.allocations, forward.allocations);
   assert.equal(headroom.capMicrousd, 500n);
+});
+
+test('USG-46 a key, a purpose and an actor are 1 to 256 UTF-8 bytes, and attempts 1 to 1,000', () => {
+  const opens = (over: Record<string, unknown>) =>
+    openInput.safeParse({ ...opening([route('m', 1n)]), ...over }).success;
+  for (const name of ['taskKey', 'purpose', 'actorId', 'storyId']) {
+    assert.equal(opens({ [name]: 'é'.repeat(128) }), true, name);
+    assert.equal(opens({ [name]: 'é'.repeat(129) }), false, name);
+    assert.equal(opens({ [name]: '' }), false, name);
+  }
+  for (const [attempts, accepted] of [
+    [0, false],
+    [1, true],
+    [1_000, true],
+    [1_001, false],
+    [1.5, false],
+  ] as const) {
+    assert.equal(opens({ maxAttempts: attempts }), accepted, String(attempts));
+  }
+});
+
+test('USG-46 a call’s route parts are at most 256 bytes and its amount fits Usage’s range', () => {
+  const reserves = (over: Record<string, unknown>) =>
+    reserveInput.safeParse({
+      operationId: accountId,
+      execution: 'exec-1',
+      attemptKey: 'k',
+      source: 'llm',
+      provider: 'openrouter',
+      item: 'm',
+      amountMicrousd: 0n,
+      ...over,
+    }).success;
+  assert.equal(reserves({}), true);
+  for (const part of ['source', 'provider', 'item', 'attemptKey']) {
+    assert.equal(reserves({ [part]: 'x'.repeat(256) }), true, part);
+    assert.equal(reserves({ [part]: 'x'.repeat(257) }), false, part);
+  }
+  assert.equal(reserves({ amountMicrousd: 2n ** 63n - 1n }), true);
+  assert.equal(reserves({ amountMicrousd: 2n ** 63n }), false);
+  assert.equal(reserves({ amountMicrousd: -1n }), false);
 });
