@@ -31,7 +31,7 @@ Let a participant read their story and steer it, with every state of continuing 
 
 - **SPW-15** Received: the choice was received and the next passage is being written; it is not presented as a consequence.
 - **SPW-16** Not accepted: the refusal's reason, and that nothing changed in the story.
-- **SPW-17** Failed: writing failed, the story is unchanged, and the same choice can be tried again where the server offers a retry, naming the attempt it expects.
+- **SPW-17** Failed: writing failed, the story is unchanged, and the same choice can be tried again where the server offers a retry, naming the attempt it expects. The screen also says that anything the attempt used counts against the allowance, without an amount ([failed attempts count](../../../docs/product/policies/charges-and-spending.md#invariants)); the wording holds whether or not it used anything, which the story view does not tell.
 - **SPW-18** Taking longer than expected: writing is still under way past the usual time, presented as neither failure nor success. (not built: the threshold is not settled, see below)
 - **SPW-19** Charge uncertain: whether the step was charged is not yet known. (not built: the story read does not say when a charge is uncertain)
 - **SPW-20** Allowance used up: the allowance shared across the participant's stories cannot pay; the choice is not shown as accepted, and a one-time allowance is never presented as renewing.
