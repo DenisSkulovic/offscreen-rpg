@@ -51,7 +51,7 @@ export interface ScriptedDatabase {
   /** Every statement in order, including BEGIN, COMMIT, ROLLBACK and SAVEPOINT. */
   readonly statements: readonly Statement[];
   /** The statements so far without transaction control. */
-  readonly queries: readonly Statement[];
+  readonly queries: () => Statement[];
 }
 
 const TRANSACTION_CONTROL =
@@ -268,8 +268,6 @@ export function scriptedDatabase(
   return {
     db: drizzle(new ScriptedPool(script), { logger: false }),
     statements: script.statements,
-    get queries() {
-      return script.statements.filter((s) => !isTransactionControl(s));
-    },
+    queries: () => script.statements.filter((s) => !isTransactionControl(s)),
   };
 }

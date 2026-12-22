@@ -251,7 +251,7 @@ test('DB-46 the queries are the statements without transaction control', async (
   const scripted = scriptedDatabase([{ statement: 'select 1' }]);
   await scripted.db.transaction((tx) => tx.execute(sql`select 1`));
   assert.deepEqual(
-    scripted.queries.map((s) => s.text),
+    scripted.queries().map((s) => s.text),
     ['select 1'],
   );
 });
