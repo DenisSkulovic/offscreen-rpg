@@ -199,6 +199,13 @@ Constrained by [operator and developer access](../../../docs/system/identity-and
 
 - **SP-150** The package exports, through its export map: commands (start, choose, retry, request an illustration) with their refusal set; story reads (story view, story list, passages, one passage, the Library as of a passage); the progress subscription; Worker composition (activities, workflows, recovery schedule); browser-safe request and response schemas; development inspection; and its tables for the migration registry. Nothing else is exported.
 
+### Attempt telemetry
+
+Constrained by [Storyteller attempts are observable in development](../../../docs/system/observability-and-operability.md#telemetry), [bounded vocabularies](../../../docs/system/observability-and-operability.md#invariants) and [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants). The spans use the OpenTelemetry GenAI semantic conventions where one names the fact. The model-call spans are Model execution's ([MEX-53](../../ai/model-execution/REQUIREMENTS.md#best-effort)).
+
+- **SP-223** Each run of an attempt's turn is one span `invoke_agent storyteller` of the scope `offscreen.story-play`, a child of the span active when the run starts, with `gen_ai.operation.name` (`invoke_agent`), `gen_ai.agent.name` (`storyteller`), `offscreen.story.id`, `offscreen.story.attempt.id`, `offscreen.story.step.kind`, `offscreen.story.mode`, `offscreen.story.attempt.outcome` (`published`, `failed`, `held`, `left` for another owner or a later publication, `interrupted` when the run threw), for `failed`, `held` and `left` its `offscreen.story.attempt.reason`, and once the turn ran its `offscreen.story.turn.code` (AGT-45). The model calls of the run are children of it, and so is one span `execute_tool <tool>` for each tool call the turn invokes, with `gen_ai.operation.name` (`execute_tool`), `gen_ai.tool.name` (the name of a bound tool, otherwise `unknown`), `offscreen.tool.ordinal`, `offscreen.tool.outcome` (AGT-15, AGT-16) and, for a refusal or failure, its code as `error.type`. A `failed`, `held` or `interrupted` run and a tool call that is not `ok` carry an error status. No span carries a prompt, passage, file path, tool input or output, or error message.
+- **SP-224** Each time an attempt reaches `published`, `failed` or `held`, whether its turn, a later publication or recovery brought it there, one report is given to the host: `storyId`, `attemptId`, `stepKind`, `mode`, `outcome` and, for `failed` its failure reason (SP-46; `cancelled` for a fenced attempt, SP-85), for `held` `unknown_model_outcome` or `unknown_tool_effect`. It holds nothing else.
+
 ## Owned data
 
 The interface specification is the schema in `src/db/` and its migrations ([stack data](../../../.agents/rules/stack-data.md)).
@@ -242,7 +249,7 @@ Values marked **Policy** are proposed by the tech lead to satisfy the requiremen
 
 - **SP-180** A change notice to an open browser is attempted after every commit that changes what the story view shows. A lost notice is recovered by the next read.
 - **SP-181** Live preview of model output to a designated developer (SP-140) is attempted ([the model work it ran](../../../docs/product/experience/operator-investigation.md#required-behavior)). Its loss never blocks, retries, settles or cancels paid work, and it is never evidence. The Worker publishes each piece on a per-attempt channel of the dedicated preview user, and the process that serves developer inspection receives the pieces of every attempt and offers them to its hub, so a preview crosses from the Worker to the developer's stream. The Worker numbers the pieces and publishes each as its first and last number and its text; the hub keeps those numbers (SP-149).
-- **SP-182** Activity diagnostics (start and end of each durable activity, metadata only) are reported to the host ([diagnosability](../../../docs/system/observability-and-operability.md#required-behavior)). A failing report never changes an activity's result. A model-call activity brackets one step, including its retries of a call proven unsent.
+- **SP-182** The attempt telemetry of SP-223 and SP-224 is best effort ([telemetry never changes an outcome](../../../docs/system/observability-and-operability.md#invariants)): with export off, failing or absent, or a failing attempt-end report, an attempt ends exactly as it otherwise would.
 
 ## Not required
 

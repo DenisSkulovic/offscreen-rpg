@@ -128,6 +128,10 @@ The schema is `modelCall`, `modelImageJob` and `modelImageJobDisposal` in [`src/
 - **MEX-26** A logical call has at most one authorized, unsettled physical attempt at a time. Concurrent runs of one call obtain at most one send permit.
 - **MEX-27** A call whose outcome is unknown keeps Usage's whole reservation held until evidence resolves it. The same holds for an image job (MEX-36).
 
+## Best effort
+
+- **MEX-53** Each run of `runModelCall` is one client span `chat <model>` of the scope `offscreen.model-execution`, a child of the span active when it starts, following the OpenTelemetry GenAI semantic conventions where one names the fact ([Storyteller attempts are observable in development](../../../docs/system/observability-and-operability.md#telemetry)): `gen_ai.operation.name` (`chat`), `gen_ai.provider.name` (the route's supplier), `gen_ai.request.model`, `offscreen.model_call.step` (the ordinal) and `offscreen.model_call.outcome` (`accepted`, `failed`, `released`, `held`, or `error` when it threw). A run that reserves carries its `offscreen.model_call.try`, and `offscreen.model_call.dispatch` says `sent`, `not_sent` or `replayed` (answered from the record). A sent call also carries the supplier's `offscreen.model_call.result` (`answer`, `proposals`, `refused`, `failed`, `unknown`, `cancelled`) and its code, `offscreen.model_call.settlement` (`settled` or `unresolved`), the reported `gen_ai.usage.input_tokens` and `gen_ai.usage.output_tokens`, `offscreen.usage.cost_known` and, when settled with a qualified charge, `offscreen.usage.cost_usd`; a count or cost not known is left out, never zero, and a replay repeats none of them. A `failed`, `held` or `error` run carries an error status and its reason as `error.type`. The span carries no input, output or error message, and never changes the call ([telemetry never changes an outcome](../../../docs/system/observability-and-operability.md#invariants)).
+
 ## Not required
 
 - Funded calls that are neither one synchronous model step nor one image job.

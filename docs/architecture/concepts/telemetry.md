@@ -7,6 +7,6 @@
 ## How it works
 
 - **One library.** Web, API and Worker compose [observability](../../../packages/foundation/observability/README.md): a Pino logger and one OpenTelemetry Node SDK exporting logs, traces and metrics over OTLP to a collector. Export is off unless configured.
-- **Operations own their signals.** Each operation decides what it logs and measures. Story Play reports each activity's start and end with its outcome, as metadata only: no story text and no identifiers in activity records.
-- **Agent traces are separate.** A separate, default-off tracer sends the Storyteller's agent traces to Phoenix, which keeps them out of the general telemetry backends.
+- **Operations own their signals.** Each operation decides what it logs and measures, as content-free data. A Storyteller attempt is one span with its model-call and tool-call spans inside the Worker's unit trace, and one record when it ends; story and attempt ids are span attributes and log fields, never metric or index labels.
+- **Agent traces to Phoenix are not wired.** A separate, default-off tracer for Phoenix exists in the observability package; the Worker sends it nothing ([WRK-54](../../../apps/worker/REQUIREMENTS.md#roles)).
 - **Backends are replaceable.** The collector, Prometheus, Loki, Tempo and Grafana run beside the applications in development ([deployment](../deployment.md)); applications only know the OTLP endpoint.
