@@ -9,7 +9,8 @@ export {
   type FinanceResult,
   type Refusal,
 } from './transaction.js';
-export { createAccount, setAccountEnabled } from './accounts.js';
+export { createAccount } from './accounts.js';
+export { readPlatformFreeze, setFreeze, type FreezeState } from './freeze.js';
 export { retireLimit, setLimit } from './limits.js';
 export { acknowledgeFlag, resolveAttempt, type Settled } from './settlement.js';
 export {
@@ -25,6 +26,7 @@ export { readOperation } from './reads.js';
 export type {
   Mode,
   RetireLimitInput,
+  SetFreezeInput,
   SetLimitInput,
   SpendingInput,
 } from './inputs.js';

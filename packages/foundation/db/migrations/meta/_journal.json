@@ -274,6 +274,13 @@
       "when": 1797955713368,
       "tag": "0038_cost_basis",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797957820360,
+      "tag": "0039_usage_freeze",
+      "breakpoints": true
     }
   ]
 }

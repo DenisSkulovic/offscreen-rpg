@@ -58,6 +58,7 @@ const AUTH_TERMINAL_TABLES = [
 const USAGE_TABLE_EXPORTS = [
   'usageAccount',
   'usageAllocation',
+  'usageFreezeChange',
   'usageLimit',
   'usageLimitChange',
   'usageLimitWindow',

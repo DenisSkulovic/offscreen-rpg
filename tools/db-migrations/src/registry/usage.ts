@@ -1,6 +1,7 @@
 export {
   usageAccount,
   usageAllocation,
+  usageFreezeChange,
   usageLimit,
   usageLimitChange,
   usageLimitWindow,

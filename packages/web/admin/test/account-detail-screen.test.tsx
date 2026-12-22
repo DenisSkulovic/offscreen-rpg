@@ -58,18 +58,15 @@ interface UsageShape {
   scripted?: string | null;
   live?: string | null;
   accountId?: string;
-  enabled?: boolean;
 }
 
 const usage = ({
   scripted = '3',
   live = '7',
   accountId = ACCOUNT_ID,
-  enabled = true,
 }: UsageShape = {}) => ({
   status: 'account' as const,
   accountId,
-  enabled,
   observedAt: OBSERVED,
   modes: { scripted: modeUsage(scripted), live: modeUsage(live) },
 });
@@ -227,11 +224,6 @@ describe('reading an account', () => {
     expect(
       within(scripted).getByText(/Not a supplier invoice/),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        'The account is enabled. This does not mean spending can start.',
-      ),
-    ).toBeInTheDocument();
   });
 
   it('ADW-7 keeps negative headroom negative', async () => {
@@ -273,16 +265,6 @@ describe('reading an account', () => {
     expect(within(live).queryByRole('table')).not.toBeInTheDocument();
     expect(
       within(live).getByText('No spending is recorded.'),
-    ).toBeInTheDocument();
-  });
-
-  it('ADW-8 shows a disabled account as disabled', async () => {
-    nextUsage = () => usage({ enabled: false });
-    show();
-    expect(
-      await screen.findByText(
-        'The account is disabled. Setting a limit does not enable it.',
-      ),
     ).toBeInTheDocument();
   });
 
@@ -350,7 +332,7 @@ describe('reading an account', () => {
 
   it('ADW-11 ADW-29 offers no form without an allowance grant and reads once', async () => {
     show(false);
-    await screen.findByText(/The account is enabled/);
+    await screen.findByText(/Usage account/);
     expect(screen.queryByRole('form')).not.toBeInTheDocument();
     window.dispatchEvent(new Event('focus'));
     window.dispatchEvent(new Event('online'));

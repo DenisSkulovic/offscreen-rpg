@@ -225,7 +225,6 @@ export const accountUsageSchema = z.discriminatedUnion('status', [
   z.strictObject({
     status: z.literal('account'),
     accountId: lowercaseUuidSchema,
-    enabled: z.boolean(),
     observedAt: instantSchema,
     modes: z.strictObject({ scripted: modeUsageSchema, live: modeUsageSchema }),
   }),

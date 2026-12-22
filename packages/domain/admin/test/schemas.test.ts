@@ -196,7 +196,6 @@ const modeUsage = (limits: readonly object[]) => ({
 const usage = {
   status: 'account',
   accountId: ID,
-  enabled: false,
   observedAt: AT,
   modes: {
     scripted: modeUsage([]),

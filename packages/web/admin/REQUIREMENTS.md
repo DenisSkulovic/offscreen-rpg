@@ -23,7 +23,7 @@ Give a designated operator an honest view of the accounts they were granted and 
 
 - **ADW-6** The account page shows the scripted and the live mode separately: for each, every active limit of the account and of the platform with what it covers (all spending, a kind of usage, a supplier or a model), its window and version, the current period's end when it has one, and the settled, held, counted and remaining amounts; and the account's spending by scope one page at a time, with a control for the next page; scripted amounts are labelled as never real money.
 - **ADW-7** Amounts are shown exactly from their integer microdollar text, signed, without rounding; negative headroom stays negative ([exact amounts](../../../docs/system/financial-integrity.md#invariants)).
-- **ADW-8** A limit that is not set reads "not set", never zero; a mode without limits, a disabled account and a missing account are each shown as what they are, and a missing account shows no figure and no change form.
+- **ADW-8** A limit that is not set reads "not set", never zero; a mode without limits and a missing account are each shown as what they are, and a missing account shows no figure and no change form.
 - **ADW-9** While a read is loading, the screen says so; if it fails, it says the figures are unavailable and offers a retry; it never shows a failed or unread figure as zero.
 - **ADW-10** Figures kept after a failed refresh are labelled with the time they were read, in the operator's local date and time.
 

@@ -8,6 +8,7 @@ import {
 } from './counting.js';
 import { usageAccount, usageMeter, WINDOWS } from './db/tables/index.js';
 import { spendingInput, type Mode, type SpendingInput } from './inputs.js';
+import { latestFreeze, type FreezeState } from './freeze.js';
 import { scopeKeyOf, type Scope } from './meters.js';
 import { denied, type Refusal } from './transaction.js';
 
@@ -37,7 +38,11 @@ export type AccountUsage =
   | {
       readonly status: 'account';
       readonly accountId: string;
-      readonly enabled: boolean;
+      /** The latest freeze change of the account and of the platform. */
+      readonly freeze: {
+        readonly account: FreezeState | null;
+        readonly platform: FreezeState | null;
+      };
       readonly mode: Mode;
       /** The account's limits, then the platform's, in this mode. */
       readonly limits: readonly LimitUsage[];
@@ -73,7 +78,10 @@ async function accountUsage(
   return {
     status: 'account',
     accountId: account.id,
-    enabled: account.enabled,
+    freeze: {
+      account: await latestFreeze(db, account.id),
+      platform: await latestFreeze(db, null),
+    },
     mode: input.mode,
     limits: usageOf(counted),
   };

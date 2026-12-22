@@ -109,7 +109,6 @@ async function readMode(
   const { scopes, next } = spending;
   return {
     accountId: usage.accountId,
-    enabled: usage.enabled,
     mode: { limits: usage.limits.map(limitOf), spending: { scopes, next } },
   };
 }
@@ -128,7 +127,6 @@ async function readBothModes(
   return {
     status: 'account',
     accountId: live.accountId,
-    enabled: live.enabled,
     observedAt,
     modes: { scripted: scripted.mode, live: live.mode },
   };

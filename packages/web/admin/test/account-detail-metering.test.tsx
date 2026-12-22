@@ -69,7 +69,6 @@ describe('ADW-6 the account page shows the metering figures', () => {
         HttpResponse.json({
           status: 'account',
           accountId: '00000000-0000-4000-8000-000000000001',
-          enabled: true,
           observedAt: OBSERVED,
           modes: { scripted: mode(), live: mode() },
         }),

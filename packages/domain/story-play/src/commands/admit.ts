@@ -27,12 +27,12 @@ export interface Funded {
 /** SP-36: Usage's refusals that a participant meets; any other reason is a defect. */
 export const USAGE_REFUSALS = new Map<
   string,
-  'allowance_used_up' | 'writing_unavailable'
+  'allowance_used_up' | 'writing_unavailable' | 'writing_paused'
 >([
   ['account_limit_exceeded', 'allowance_used_up'],
   ['platform_limit_exceeded', 'writing_unavailable'],
   ['payer_missing', 'writing_unavailable'],
-  ['payer_disabled', 'writing_unavailable'],
+  ['frozen', 'writing_paused'],
 ]);
 
 /** SP-122: a mode is offered only if configured, and scripted only in development. */
@@ -90,7 +90,7 @@ export async function admitAttempt(
   const deadline = new Date(config.clock().getTime() + policy.deadlineMs);
   const payer = await lockPayer(tx, fin, actor.userId);
   if (payer.status === 'denied') {
-    if (payer.reason === 'payer_missing' || payer.reason === 'payer_disabled') {
+    if (payer.reason === 'payer_missing') {
       throw new Refused(refuse('writing_unavailable'));
     }
     throw new Error(`Usage refused the payer: ${payer.reason}`);

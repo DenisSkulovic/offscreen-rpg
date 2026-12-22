@@ -158,7 +158,7 @@ test('a change sets one mode lifetime limit, replays, and refuses stale or forei
   const read = await ops.readUsage(caller, 'player');
   assert.ok(read.ok && read.value.status === 'account');
   assert.equal(read.value.accountId, accountId);
-  assert.equal(read.value.enabled, false);
+  assert.equal('enabled' in read.value, false);
   assert.deepEqual(read.value.modes.scripted, {
     limits: [],
     spending: { scopes: [], next: null },

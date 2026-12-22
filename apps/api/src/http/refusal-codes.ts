@@ -36,6 +36,7 @@ export const REFUSAL_STATUS = {
   inspection_unavailable: 422,
   not_offered: 422,
   writing_unavailable: 503,
+  writing_paused: 503,
   web_owner_changed: 409,
   body_too_large: 413,
   unsupported_media_type: 415,
