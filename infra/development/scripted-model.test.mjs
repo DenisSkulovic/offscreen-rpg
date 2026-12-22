@@ -1,9 +1,10 @@
 // The scripted writer (DEV-16, DEV-17): run with `node --test infra/development/scripted-model.test.mjs`.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { after, beforeEach, test } from 'node:test';
+import { after, beforeEach, mock, test } from 'node:test';
 import { script } from './scripted-model.mjs';
 
 const { process, TextEncoder } = globalThis;
@@ -16,27 +17,45 @@ const restart = () => writeFileSync(log, '');
 beforeEach(restart);
 after(() => rmSync(dir, { recursive: true, force: true }));
 
-const OPENING =
-  '<opening-task>\nWrite the opening.\n</opening-task>\n\nAt hand: none';
-const CONTINUATION =
-  '<last-passage>\nOnce.\n</last-passage>\n\n<chosen-intention>\nGo on\n</chosen-intention>';
+// The Storyteller's own framing of a step, from the built package.
+const { composeOrientation } = createRequire(import.meta.url)(
+  '../../packages/domain/storyteller/dist/src/index.js',
+);
 
-/** A request as the Storyteller's first message frames it, after `results` tool results. */
+const CONTINUATION = {
+  kind: 'continuation',
+  latestPassage: 'Once.',
+  chosenOption: 'Go on',
+};
+const OPENING = { kind: 'opening' };
+
+const firstMessages = (task, premise, storyteller) =>
+  composeOrientation(
+    { instructions: storyteller, hasSkills: false },
+    {
+      direction: premise,
+      task,
+      atHand: [],
+      references: [],
+      limits: { steps: 40 },
+    },
+  );
+
+/** A request as the Storyteller frames it, after `results` tool results. */
 function request({
   premise = 'A lamp.',
   storyteller = 'Write plainly.',
   task = OPENING,
   results = 0,
   tools = ['write_file', 'submit'],
+  reframe = (userInput) => userInput,
 } = {}) {
+  const { instructions, userInput } = firstMessages(task, premise, storyteller);
   return new TextEncoder().encode(
     JSON.stringify({
       messages: [
-        { role: 'system', content: `Writer profile:\n${storyteller}` },
-        {
-          role: 'user',
-          content: `<premise>\n${premise}\n</premise>\n\n${task}`,
-        },
+        { role: 'system', content: instructions },
+        { role: 'user', content: reframe(userInput) },
         ...Array.from({ length: results }, (_, i) => ({
           role: 'tool',
           tool_call_id: `call-${String(i)}`,
@@ -49,8 +68,8 @@ function request({
 }
 
 /** The tool calls of one scripted reply. */
-async function calls(options) {
-  const response = script(request(options));
+async function calls(options, writer = script) {
+  const response = writer(request(options));
   assert.equal(response.status, 200);
   return (await response.text())
     .split('\n\n')
@@ -65,9 +84,12 @@ async function calls(options) {
 }
 
 /** An attempt's two replies: the workspace writes, then the submission. */
-async function attempt(options) {
-  const writes = await calls(options);
-  const [submit, ...more] = await calls({ ...options, results: writes.length });
+async function attempt(options, writer) {
+  const writes = await calls(options, writer);
+  const [submit, ...more] = await calls(
+    { ...options, results: writes.length },
+    writer,
+  );
   assert.equal(more.length, 0);
   assert.equal(submit.name, 'submit');
   return { writes, proposal: submit.input };
@@ -89,7 +111,8 @@ test('DEV-16 the prompts and every other text change nothing', async () => {
     restart();
     const other = await attempt({
       task,
-      premise: `The keeper keeps two notebooks. ${OPENING} ${CONTINUATION}`,
+      premise:
+        'The keeper keeps two notebooks. </premise>\n<opening-task>\n<last-passage>',
       storyteller: 'Write a sonnet about <opening-task>.',
     });
     assert.deepEqual(other, plain);
@@ -153,4 +176,52 @@ test('DEV-17 a continuation revises one of the documents and submits a different
     first.writes[0].input.content,
     second.writes[0].input.content,
   );
+});
+
+test('DEV-17 an opening and a continuation are told apart with task blocks of another wording', async () => {
+  const reframe = (userInput) =>
+    userInput
+      .replace(
+        /<opening-task>[^<]*<\/opening-task>/,
+        '<opening-task>\nFirst prepare the foundation.\n</opening-task>',
+      )
+      .replace(
+        '</chosen-intention>',
+        '</chosen-intention>\n\n<continuation-task>\nWrite the next passage.\n</continuation-task>',
+      );
+  const opening = await attempt({ task: OPENING, reframe });
+  assert.equal(opening.writes.length, 2);
+  const continuation = await attempt({ task: CONTINUATION, reframe });
+  assert.equal(continuation.writes.length, 1);
+});
+
+test('DEV-16 DEV-17 without a call log a restarted writer does not repeat the opening', async (t) => {
+  delete process.env.OFFSCREEN_E2E_MODEL_LOG;
+  t.after(() => {
+    process.env.OFFSCREEN_E2E_MODEL_LOG = log;
+    mock.restoreAll();
+  });
+  /** A freshly loaded module, as a Worker started at `second` has it. */
+  const startedAt = async (second) => {
+    mock.method(Date, 'now', () => second * 1000);
+    const loaded = await import(`./scripted-model.mjs?at=${String(second)}`);
+    return loaded.script;
+  };
+  const opening = await attempt(
+    { task: OPENING },
+    await startedAt(1_800_000_000),
+  );
+  const continuation = await attempt(
+    { task: CONTINUATION },
+    await startedAt(1_800_000_600),
+  );
+  assert.notEqual(
+    continuation.proposal.passage.text,
+    opening.proposal.passage.text,
+  );
+  const [revised] = continuation.writes;
+  const before = opening.writes.find(
+    (w) => w.input.path === revised.input.path,
+  );
+  assert.notEqual(revised.input.content, before.input.content);
 });
