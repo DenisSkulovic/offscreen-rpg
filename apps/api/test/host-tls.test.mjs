@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import {
   chmodSync,
   mkdtempSync,
@@ -15,40 +14,12 @@ import { after, test } from 'node:test';
 import { createAuth } from '@offscreen/authn';
 import { createApp } from '../dist/src/app.js';
 import { readHostTlsOptions } from '../dist/src/config/host-tls.js';
+import { tlsPair } from './fixtures/tls-pair.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'api-host-tls-'));
 after(() => rmSync(dir, { recursive: true, force: true }));
 
-function pair(name) {
-  const key = join(dir, `${name}-key.pem`);
-  const cert = join(dir, `${name}-cert.pem`);
-  execFileSync(
-    'openssl',
-    [
-      'req',
-      '-x509',
-      '-newkey',
-      'ec',
-      '-pkeyopt',
-      'ec_paramgen_curve:prime256v1',
-      '-nodes',
-      '-days',
-      '1',
-      '-subj',
-      '/CN=synthetic',
-      '-addext',
-      'subjectAltName=IP:127.0.0.1',
-      '-keyout',
-      key,
-      '-out',
-      cert,
-    ],
-    { stdio: 'ignore' },
-  );
-  chmodSync(key, 0o600);
-  chmodSync(cert, 0o600);
-  return { key, cert };
-}
+const pair = (name) => tlsPair(dir, name);
 
 const a = pair('a');
 const b = pair('b');
