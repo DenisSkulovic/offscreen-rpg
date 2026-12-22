@@ -40,10 +40,11 @@ One compiler baseline for the monorepo, so strict typing is the same everywhere 
 - **CFG-14** The command otherwise behaves as `node --test` with the same options: the same output for the reporter asked for (`spec` when none is), and the same exit status, which is 1 when only the limit was exceeded.
 - **CFG-15** The Vitest settings stop a waiting case or hook at the limit and retry nothing. In a workspace with several Vitest projects they judge every project except those that run in a real browser, which are not unit tests.
 - **CFG-16** Under the command, a test file that listens on a port, opens a connection or a datagram socket, starts a child process, or creates, changes or deletes a file through `node:fs` gets an error that names the operation, so the case fails: what needs the real thing is an integration test. A test that replaces the function with its own stub is not refused.
+- **CFG-17** `editFiles` lets a unit test read edited files without writing any: for one test, the named files under a folder have the given content, size included, when code reads them through `lstat` and `open` of `node:fs/promises`. Every other file is read as it is, and the edits end with the test.
 
 **Public surface.** The package's entries are the contract workspaces extend and run.
 
-- **CFG-5** `@offscreen/config` exports exactly `./typescript/base`, `./typescript/node` and `./typescript/web`, each a JSON compiler configuration, `./tsc-build`, the build command, `./lint-deps`, the dependency rules command, `./unit-test`, the unit test command, and `./vitest`, the unit test settings for Vitest.
+- **CFG-5** `@offscreen/config` exports exactly `./typescript/base`, `./typescript/node` and `./typescript/web`, each a JSON compiler configuration, `./tsc-build`, the build command, `./lint-deps`, the dependency rules command, `./unit-test`, the unit test command, `./edited-files`, the stub of CFG-17, and `./vitest`, the unit test settings for Vitest.
 
 ## Not required
 
