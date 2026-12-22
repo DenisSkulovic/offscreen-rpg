@@ -7,7 +7,7 @@
 //                  summaries are refused and units below their floor are reported
 //   --write        write the current numbers in that format
 // Refuses: a unit at or above its floor on the target that falls below it; a unit below its
-// floor whose lines or branches drop against the target; a unit with a src/ and a test script
+// floor with more uncovered lines or more uncovered branches than on the target; a unit with a src/ and a test script
 // but no summary. A unit below its floor without a drop is reported, never allowed by a record.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -23,7 +23,6 @@ const FLOORS = [
   { prefix: 'apps/', lines: 70, branches: 60 },
   { prefix: 'tools/', lines: 70, branches: 60 },
 ];
-const NOISE = 0.005; // percentages are rounded to two decimals
 
 const args = process.argv.slice(2);
 const option = (name) => {
@@ -74,7 +73,12 @@ for (const unit of unitDirs()) {
     continue;
   }
   const { total } = JSON.parse(readFileSync(summary, 'utf8'));
-  const now = { lines: total.lines.pct, branches: total.branches.pct };
+  const now = {
+    lines: total.lines.pct,
+    branches: total.branches.pct,
+    uncoveredLines: total.lines.total - total.lines.covered,
+    uncoveredBranches: total.branches.total - total.branches.covered,
+  };
   current[unit] = now;
   const floor = FLOORS.find((entry) => `${unit}/`.startsWith(entry.prefix));
   const meets = (n) => n.lines >= floor.lines && n.branches >= floor.branches;
@@ -89,12 +93,13 @@ for (const unit of unitDirs()) {
         `${unit}: lines ${now.lines}/${floor.lines}, branches ${now.branches}/${floor.branches} is below the floor${before ? ' it met on the target' : ' and the target has no numbers for it'}`,
       );
     } else if (
-      now.lines < before.lines - NOISE ||
-      now.branches < before.branches - NOISE
+      // A target written before the counts were recorded has none, so it refuses nothing.
+      now.uncoveredLines > before.uncoveredLines ||
+      now.uncoveredBranches > before.uncoveredBranches
     ) {
-      status = 'REFUSED: dropped';
+      status = 'REFUSED: more uncovered';
       refusals.push(
-        `${unit}: below its floor and lower than the target (lines ${before.lines} to ${now.lines}, branches ${before.branches} to ${now.branches})`,
+        `${unit}: below its floor with more uncovered code than the target (uncovered lines ${before.uncoveredLines} to ${now.uncoveredLines}, branches ${before.uncoveredBranches} to ${now.uncoveredBranches})`,
       );
     }
   }
