@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { join, resolve } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { editFiles } from '@offscreen/config/edited-files';
+import { Client } from 'pg';
 import { must } from '../fixtures/must';
 import { readJournal } from '../fixtures/journal';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
@@ -10,6 +11,7 @@ import {
   MigrationRefusedError,
 } from '../../src/migrations/migrate';
 import { assertLedgerPrefix } from '../../src/migrations/history';
+import { scriptedDatabase, type ExpectedStatement } from '../../src/testing';
 import { runMigrateCommand } from '../../src/migrations/command';
 import {
   describeMigrationFailure,
@@ -98,6 +100,167 @@ test('DB-21 a history whose timestamps do not strictly increase is refused befor
       );
     });
   }
+});
+
+const recorded = () =>
+  readMigrationFiles({ migrationsFolder: FIXTURE }).map((entry) => ({
+    hash: entry.hash,
+    created_at: String(entry.folderMillis),
+  }));
+const LEDGER = 'FROM drizzle.__drizzle_migrations';
+const identity = (changed: object = {}): ExpectedStatement => ({
+  statement: 'SELECT session_user',
+  answer: [
+    {
+      session_user: target.expectedRole,
+      current_user: target.expectedRole,
+      db: target.expectedDatabase,
+      recovery: false,
+      ...changed,
+    },
+  ],
+});
+const answered = (
+  statement: string,
+  ...rows: Readonly<Record<string, unknown>>[]
+): ExpectedStatement => ({ statement, answer: rows });
+/** What a server answers when nothing is wrong, in the order the run asks. */
+const ACCEPTED = [
+  answered('pg_has_role'),
+  answered("set_config('search_path'"),
+  answered('pg_try_advisory_lock', { acquired: true }),
+  answered("set_config('lock_timeout'"),
+  answered('nspowner'),
+  answered('to_regclass', { ledger: 'drizzle.__drizzle_migrations' }),
+];
+
+/** A run against a server that answers only these statements, and closes when it ends. */
+async function applied(
+  t: TestContext,
+  expected: readonly ExpectedStatement[],
+): Promise<readonly { readonly text: string }[]> {
+  const { db, statements } = scriptedDatabase(expected);
+  const server = await db.$client.connect();
+  t.mock.method(Client.prototype, 'connect', () => Promise.resolve());
+  t.mock.method(Client.prototype, 'query', server.query.bind(server));
+  const end = t.mock.method(Client.prototype, 'end', () => Promise.resolve());
+  try {
+    await applyMigrations(target, FIXTURE);
+  } finally {
+    assert.equal(end.mock.callCount(), 1);
+  }
+  return statements;
+}
+
+for (const [statement, changed] of [
+  ['DB-23 another session user', { session_user: 'postgres' }],
+  ['DB-23 another current user', { current_user: 'game_runtime' }],
+  ['DB-23 another database', { db: 'other' }],
+  ['DB-44 a server in recovery', { recovery: true }],
+] as const) {
+  test(`${statement} is refused, and nothing else is asked`, async (t) => {
+    await assert.rejects(applied(t, [identity(changed)]), refusal('identity'));
+  });
+}
+
+test('DB-24 a role with a privilege beyond its own is refused', async (t) => {
+  await assert.rejects(
+    applied(t, [identity(), answered('pg_has_role', { found: 1 })]),
+    refusal('privileged-role'),
+  );
+});
+
+test('DB-25 a held migration lock refuses the run at once', async (t) => {
+  await assert.rejects(
+    applied(t, [
+      identity(),
+      ...ACCEPTED.slice(0, 2),
+      answered('pg_try_advisory_lock', { acquired: false }),
+    ]),
+    refusal('lock-busy'),
+  );
+});
+
+test('DB-28 a foreign owner or an invalid index is refused before the ledger is read', async (t) => {
+  await assert.rejects(
+    applied(t, [
+      identity(),
+      ...ACCEPTED.slice(0, 4),
+      answered('nspowner', { found: 1 }),
+    ]),
+    refusal('ownership'),
+  );
+});
+
+test('DB-26 a ledger that is not a prefix of the history is refused', async (t) => {
+  await assert.rejects(
+    applied(t, [
+      identity(),
+      ...ACCEPTED,
+      answered(LEDGER, { ...must(recorded()[0]), hash: 'other' }),
+    ]),
+    refusal('ledger-mismatch', 0),
+  );
+});
+
+test('DB-27 relations without a ledger are refused', async (t) => {
+  await assert.rejects(
+    applied(t, [
+      identity(),
+      ...ACCEPTED.slice(0, 5),
+      answered('to_regclass', { ledger: null }),
+      answered('LIMIT 1', { found: 1 }),
+    ]),
+    refusal('occupied-without-ledger'),
+  );
+});
+
+/** What a run asks an empty database until it applies its first migration. */
+const empty = () => [
+  identity(),
+  ...ACCEPTED.slice(0, 5),
+  { ...answered('to_regclass', { ledger: null }), times: 1 },
+  answered('LIMIT 1'),
+  answered('CREATE SCHEMA IF NOT EXISTS'),
+  answered('CREATE TABLE IF NOT EXISTS'),
+  answered('order by created_at desc limit 1'),
+];
+
+test('DB-29 an empty database takes the whole history, which its ledger then records', async (t) => {
+  const statements = await applied(t, [
+    ...empty(),
+    { statement: 'insert into "drizzle"' },
+    { statement: /fixture/i },
+    answered('to_regclass', { ledger: 'drizzle.__drizzle_migrations' }),
+    answered(LEDGER, ...recorded()),
+  ]);
+  const texts = statements.map(({ text }) => text.toLowerCase());
+  assert.ok(
+    texts.findIndex((text) => text.startsWith('begin')) <
+      texts.findIndex((text) => text.startsWith('commit')),
+  );
+});
+
+test('DB-30 a failure once applying began is unconfirmed, whatever the server said', async (t) => {
+  await assert.rejects(
+    applied(t, [
+      ...empty(),
+      { statement: /fixture/i, answer: new Error('connection lost') },
+    ]),
+    MigrationUnconfirmedError,
+  );
+});
+
+test('DB-30 a ledger shorter than the history after the run is unconfirmed', async (t) => {
+  await assert.rejects(
+    applied(t, [
+      ...empty(),
+      { statement: 'insert into "drizzle"' },
+      { statement: /fixture/i },
+      answered('to_regclass', { ledger: null }),
+    ]),
+    MigrationUnconfirmedError,
+  );
 });
 
 // Implementation test of the ledger comparison; DB-26 itself is proved against PostgreSQL.
