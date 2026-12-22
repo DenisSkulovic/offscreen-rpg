@@ -51,9 +51,10 @@ function fakeUsage({
       async query(text, [effectId]) {
         // The stored version of the account's live allowance, retired or not.
         if (/from usage_limit/i.test(text)) {
+          const owner = state.accounts.find((a) => a.userId === effectId)?.id;
+          const k = `live:${owner}:lifetime`;
           const version =
-            state.retired.get(`live:${effectId}:lifetime`) ??
-            (state.limits.has(`live:${effectId}:lifetime`) ? 1 : undefined);
+            state.retired.get(k) ?? (state.limits.has(k) ? 1 : undefined);
           return rows(version === undefined ? [] : [{ version }]);
         }
         assert.match(text, /from usage_attempt/i);
