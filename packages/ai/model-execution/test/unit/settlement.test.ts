@@ -66,7 +66,32 @@ describe('what the evidence reports to Usage', () => {
       assert.equal(field(outcome, 'costUsd'), '0.001000000000');
       assert.equal(field(outcome, 'basis'), 'estimated');
       assert.equal(field(outcome, 'effectId'), effectId);
+      assert.equal(
+        field(outcome, 'contradictoryEffect'),
+        evidence.effectIds.length > 1 || undefined,
+      );
     }
+  });
+
+  it('MEX-13 the cached input the reply states is measured with the other counts', async (t) => {
+    const s = await scenario(t, {
+      world: { row: settlingRow() },
+      script: {
+        outcome: sentOutcome({
+          evidence: {
+            effectIds: ['gen-1'],
+            usage: { input: 4, cachedInput: 2, output: 3 },
+          },
+        }),
+      },
+    });
+    await runModelCall(s.deps, s.input);
+    const [input] = s.usage.inputsOf('settleAttempt');
+    assert.deepEqual(field(field(input, 'outcome'), 'measurements'), {
+      input_tokens: 4,
+      cached_input_tokens: 2,
+      output_tokens: 3,
+    });
   });
 
   it('MEX-27 a report Usage refuses leaves the call held without asking whether it is clear', async (t) => {

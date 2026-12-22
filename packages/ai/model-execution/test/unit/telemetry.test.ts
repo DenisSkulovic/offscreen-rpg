@@ -15,6 +15,7 @@ import { settleOpenCalls } from '../../src/recovery.js';
 import {
   ATTEMPT,
   callRow,
+  clear,
   clearanceOf,
   reported,
   scenario,
@@ -211,6 +212,47 @@ describe('the span of one model call', () => {
     assert.equal(attributes['offscreen.usage.cost_known'], false);
     assert.equal(attributes['error.type'], 'exception');
     assert.doesNotMatch(JSON.stringify(attributes), /secret/);
+  });
+
+  it('MEX-53 the rated cost is the tokens at the prices, even above the reservation', async (t) => {
+    const s = await scenario(t, {
+      script: {
+        outcome: sentOutcome({
+          evidence: {
+            effectIds: ['gen-1'],
+            usage: { input: 0, output: 1_000_000 },
+          },
+        }),
+      },
+    });
+    await runModelCall(s.deps, s.input);
+    const { attributes } = onlySpan();
+    assert.equal(attributes['offscreen.usage.cost_usd'], 0.001);
+    assert.equal(attributes['offscreen.usage.rated_cost_usd'], 0.6);
+  });
+
+  it('MEX-53 a call another run settled first reports the cost Usage holds', async (t) => {
+    const s = await scenario(t, {
+      world: {
+        row: callRow({ state: 'reserved', usageAttemptId: ATTEMPT }),
+        updateMoves: false,
+      },
+      usage: {
+        attemptClearance: () =>
+          Promise.resolve({
+            ...clear,
+            settlement: { costMicrousd: 1_000n, effectId: 'gen-1' },
+          }),
+      },
+      script: {
+        outcome: sentOutcome({ result: { kind: 'failed', code: 'bad' } }),
+      },
+    });
+    await runModelCall(s.deps, s.input);
+    const { attributes } = onlySpan();
+    assert.equal(attributes['offscreen.usage.cost_known'], true);
+    assert.equal(attributes['offscreen.usage.cost_usd'], 0.001);
+    assert.equal(attributes['offscreen.usage.cost_basis'], undefined);
   });
 
   it('MEX-54 a call resolved later reports its final cost', async (t) => {
