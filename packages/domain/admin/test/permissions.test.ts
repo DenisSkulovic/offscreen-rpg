@@ -16,9 +16,11 @@ const grantFile = readFileSync(
   'utf8',
 );
 
-/** A connection whose catalog query answers with these rows. */
+/** A connection whose one catalog query answers with these rows. */
 const answering = (rows: Record<string, unknown>[]): Db =>
-  scriptedDatabase(() => rows).db;
+  scriptedDatabase([
+    { statement: 'WITH me AS (SELECT * FROM pg_roles', times: 1, answer: rows },
+  ]).db;
 
 test('the allowance login may set limits and read figures, and change nothing else', () => {
   const expected = expectedAllowanceRights(grantFile);

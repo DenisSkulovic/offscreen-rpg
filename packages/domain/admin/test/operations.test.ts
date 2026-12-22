@@ -87,35 +87,48 @@ function setup({
   const events: string[] = [];
   const audit: AuditRow[][] = [];
   const queried: unknown[][] = [];
-  const { db } = scriptedDatabase(async ({ text, values }) => {
-    if (text.includes('insert into "admin"."access_audit"')) {
-      if (auditFails) {
-        return Object.assign(new Error('secret SQL'), { code: '57014' });
-      }
-      events.push('audit');
-      audit.push(auditRowsOf(text, values));
-      return [];
-    }
-    if (text.includes('from "user"')) {
-      await authnBlocks;
-      events.push('authn');
-      queried.push([...values]);
-      return ['player', 'other']
-        .filter((id) => values.includes(id))
-        .map((id) => ({
-          id,
-          name: `Name of ${id}`,
-          createdAt: new Date('2026-01-02T03:04:05Z'),
-        }));
-    }
-    return [];
-  });
-  const { db: usageDb } = scriptedDatabase(() => {
-    events.push('usage');
-    return Object.assign(new Error('Usage is not reachable'), {
-      code: '08006',
-    });
-  });
+  const { db } = scriptedDatabase([
+    {
+      statement: 'insert into "admin"."access_audit"',
+      optional: !auditFails,
+      answer: ({ text, values }) => {
+        if (auditFails) {
+          return Object.assign(new Error('secret SQL'), { code: '57014' });
+        }
+        events.push('audit');
+        audit.push(auditRowsOf(text, values));
+        return [];
+      },
+    },
+    {
+      statement: 'from "user"',
+      optional: authnBlocks === undefined,
+      answer: async ({ values }) => {
+        await authnBlocks;
+        events.push('authn');
+        queried.push([...values]);
+        return ['player', 'other']
+          .filter((id) => values.includes(id))
+          .map((id) => ({
+            id,
+            name: `Name of ${id}`,
+            createdAt: new Date('2026-01-02T03:04:05Z'),
+          }));
+      },
+    },
+  ]);
+  const { db: usageDb } = scriptedDatabase([
+    {
+      statement: /./,
+      optional: true,
+      answer: () => {
+        events.push('usage');
+        return Object.assign(new Error('Usage is not reachable'), {
+          code: '08006',
+        });
+      },
+    },
+  ]);
   const failures: string[] = [];
   const operations = createAdminOperations({
     reportFailure: (step, error) => {
