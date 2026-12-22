@@ -1,13 +1,11 @@
-// The local operator's Usage actions: scripted and live limits, live accounts and the
+// The local operator's Usage actions: scripted limits, live accounts and their allowance, and the
 // resolution of a held live attempt. Used by the `pnpm dev:play` provisioning and recovery
 // scripts, which log in as the migrator (the only login besides local Admin that may set
 // limits), and by the end-to-end stack. Each action takes the built
 // `@offscreen/usage/administration` module and a database, and writes in one Usage finance
-// transaction. Existing limits are never changed here; Admin changes them.
-import { createHash, randomUUID } from 'node:crypto';
+// transaction. Only an amount the operator names replaces a limit.
+import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import { stdin as input, stdout as output } from 'node:process';
-import { createInterface } from 'node:readline/promises';
 import { pathToFileURL } from 'node:url';
 
 const USD = 1_000_000n;
@@ -17,10 +15,8 @@ const SCRIPTED = {
   platform: { lifetime: 1000n * USD, day: 1000n * USD },
   account: 20n * USD,
 };
-/** The real money the owner approved for live stories: 1 USD for the platform, in total and per day. */
-const LIVE_PLATFORM = { lifetime: USD, day: USD };
 const WINDOWS = ['lifetime', 'day'];
-/** What the operator's limits count: all usage, the mandatory scope. */
+/** What the operator's limits count: all usage. */
 const ALL_USAGE = { source: null, provider: null, item: null };
 
 const SCRIPTED_ACTOR = {
@@ -30,10 +26,6 @@ const SCRIPTED_ACTOR = {
 const LIVE_ACTOR = {
   operatorId: 'operator-live-bootstrap',
   reason: 'local live account provisioning',
-};
-const ACTIVATE_ACTOR = {
-  operatorId: 'operator-live-activate',
-  reason: 'local live activation',
 };
 
 /** The migrator's database (from `DATABASE_URL`) and the built administration module. */
@@ -147,20 +139,28 @@ export function fundScriptedAccount(usage, db, userId) {
   });
 }
 
-/**
- * `provision-live`: the user's account, created and enabled when there is none, with a zero
- * live allowance, and its scripted allowance once scripted play is provisioned. An existing
- * account and its limits are kept; a disabled account is refused, never enabled here. No
- * platform limit is set, so live spending stays impossible until `activate-live`.
- */
-export async function provisionLive(usage, db, userId) {
-  // Read before the finance lock: an account Admin creates in between would be enabled here.
-  const before = await usage.readAccountUsage(db, { userId, mode: 'live' });
-  if (before.status === 'account' && !before.enabled) {
-    throw new Error(
-      'the Usage account for that user is disabled; enable it deliberately first',
-    );
+/** An amount in USD with at most six decimals, as micro-USD. */
+export function parseUsd(text) {
+  const match = /^(\d{1,9})(?:\.(\d{1,6}))?$/.exec(text);
+  if (match === null) {
+    throw new Error(`not an amount in USD: ${text}`);
   }
+  return BigInt(match[1]) * USD + BigInt((match[2] ?? '').padEnd(6, '0'));
+}
+
+/**
+ * `provision-live`: the user's account, created when there is none and enabled when it is
+ * disabled (nothing but the old creation default disables one). A given amount becomes its
+ * live lifetime allowance. Its scripted allowance follows once scripted play is provisioned.
+ */
+export async function provisionLive(usage, db, userId, amountMicrousd) {
+  const before = await usage.readAccountUsage(db, { userId, mode: 'live' });
+  const allowance = before.limits?.find(
+    (l) =>
+      l.accountId !== null &&
+      l.window === 'lifetime' &&
+      Object.values(l.scope).every((part) => part === null),
+  );
   return inTransaction(usage, db, async (tx, fin) => {
     const account = await usage.createAccount(tx, fin, userId);
     if (account.status !== 'account')
@@ -169,66 +169,37 @@ export async function provisionLive(usage, db, userId) {
     if (!account.enabled) {
       await usage.setAccountEnabled(tx, fin, { accountId, enabled: true });
     }
-    const limits = [
-      { mode: 'live', accountId, window: 'lifetime', amountMicrousd: 0n },
-    ];
-    const scripted = await readPlatformLimits(usage, tx, 'scripted');
-    if (scripted.lifetime !== undefined) {
-      limits.push(scriptedAccountLimit(accountId));
-    }
     let limitsSet = 0;
-    for (const limit of limits) {
-      if (await setLimitIfAbsent(usage, tx, fin, limit, LIVE_ACTOR))
-        limitsSet += 1;
+    if (amountMicrousd !== undefined) {
+      // A change since the read is refused by its version.
+      const result = await usage.setLimit(tx, fin, {
+        changeId: randomUUID(),
+        mode: 'live',
+        accountId,
+        window: 'lifetime',
+        scope: ALL_USAGE,
+        amountMicrousd,
+        expectedVersion: allowance?.version ?? null,
+        ...LIVE_ACTOR,
+      });
+      if (result.status !== 'set')
+        throw new Error(`Usage setLimit: ${result.reason ?? result.status}`);
+      limitsSet += 1;
+    }
+    const scripted = await readPlatformLimits(usage, tx, 'scripted');
+    if (
+      scripted.lifetime !== undefined &&
+      (await setLimitIfAbsent(
+        usage,
+        tx,
+        fin,
+        scriptedAccountLimit(accountId),
+        LIVE_ACTOR,
+      ))
+    ) {
+      limitsSet += 1;
     }
     return { accountId, created: before.status !== 'account', limitsSet };
-  });
-}
-
-/** The live platform limits there are, by window. */
-export function readLivePlatformLimits(usage, db) {
-  return readPlatformLimits(usage, db, 'live');
-}
-
-/** The approved live platform amounts for the windows that have no limit yet. */
-export function missingLivePlatformLimits(existing) {
-  return Object.fromEntries(
-    WINDOWS.filter((w) => existing[w] === undefined).map((w) => [
-      w,
-      LIVE_PLATFORM[w],
-    ]),
-  );
-}
-
-/** What the operator approves: this database and the live platform amounts to set. */
-export function activationDigest(target, amounts) {
-  const body = {
-    target,
-    amounts: Object.fromEntries(
-      Object.entries(amounts).map(([w, a]) => [w, String(a)]),
-    ),
-  };
-  return createHash('sha256').update(JSON.stringify(body)).digest('hex');
-}
-
-/**
- * `activate-live`: the live platform limits, at the approved amounts, where absent. This is
- * what makes live spending possible. Existing limits are kept. Returns the windows it set.
- */
-export function activateLive(usage, db) {
-  return inTransaction(usage, db, async (tx, fin) => {
-    const set = [];
-    for (const window of WINDOWS) {
-      const limit = {
-        mode: 'live',
-        accountId: null,
-        window,
-        amountMicrousd: LIVE_PLATFORM[window],
-      };
-      if (await setLimitIfAbsent(usage, tx, fin, limit, ACTIVATE_ACTOR))
-        set.push(window);
-    }
-    return set;
   });
 }
 
@@ -306,15 +277,4 @@ export async function resolveHeldAttempt(
       throw new Error(`Usage resolveAttempt: ${result.reason}`);
     return result;
   });
-}
-
-/** Whether the operator, at a terminal, typed `expected` back. */
-export async function confirmTyped(question, expected) {
-  if (!process.stdin.isTTY) return false;
-  const rl = createInterface({ input, output });
-  try {
-    return (await rl.question(question)).trim() === expected;
-  } finally {
-    rl.close();
-  }
 }
