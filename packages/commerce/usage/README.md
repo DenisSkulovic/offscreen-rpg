@@ -9,10 +9,10 @@ The provider-expense ledger: paying accounts, limits per mode, scope and window,
 | Subpath | Content | Consumers |
 | --- | --- | --- |
 | `@offscreen/usage` | `clearance`, `readOperation` and the shared types (`Mode`, `Outcome`, `DenyReason`, the result shapes) | Story Play (refusal-code types, reads) |
-| `@offscreen/usage/composition` | `financeTransaction`, `lockPayer`, `openOperation`, `checkHeadroom`, `bindExecution`, `reserveAttempt`, `authorizeAttempt`, `releaseAttempt`, `settleAttempt`, `closeOperation`, `clearance`, `deliverability`, `attemptClearance`, `readOperation` | Story Play only; dependency-cruiser (`usage-composition-importers`) restricts importers |
+| `@offscreen/usage/composition` | `financeTransaction`, `lockPayer`, `openOperation`, `checkHeadroom`, `bindExecution`, `reserveAttempt`, `authorizeAttempt`, `releaseAttempt`, `settleAttempt`, `closeOperation`, `clearance`, `deliverability`, `attemptClearance`, `readOperation`, `usageOf` | Story Play only; dependency-cruiser (`usage-composition-importers`) restricts importers |
 | `@offscreen/usage/administration` | `financeTransaction`, `createAccount`, `setFreeze`, `readPlatformFreeze`, `listUsageAccounts`, `setLimit`, `retireLimit`, `resolveAttempt`, `acknowledgeFlag`, `readAccountUsage`, `readAccountSpending`, `readPlatformLimits`, `readOperation` | `@offscreen/admin` (account reads, lifetime limits and freezes); the local scripts in `infra/development/` load the built file |
 | `@offscreen/usage/db` | The thirteen Drizzle tables and the constants `ATTEMPT_STATES`, `FLAGS`, `MODES`, `SETTLEMENT_KINDS`, `WINDOWS` | `tools/db-migrations` schema registry and its identity test |
-| `@offscreen/usage/testing` | `createAccount`, `setFreeze`, `setLimit`, `retireLimit`, `resolveAttempt` | Consumers' test files only (`testing-subpath-test-only`) |
+| `@offscreen/usage/testing` | `fakeUsage` for unit tests (USG-72); `createAccount`, `setFreeze`, `setLimit`, `retireLimit`, `resolveAttempt` for integration tests | Consumers' test files only (`testing-subpath-test-only`) |
 
 Other consumers:
 
@@ -42,7 +42,8 @@ Other consumers:
 | `src/clearance.ts` | `clearance` (USG-34), `deliverability` (USG-58) and `attemptClearance`, the one-attempt read of USG-56 |
 | `src/settlement.ts` | Settle, operator resolution and flag acknowledgement |
 | `src/settlement-record.ts` | Flags and the settlement record of an attempt's reported outcomes |
-| `src/testing.ts` | The `testing` entry (USG-60) |
+| `src/composition/operations.ts` | `usageOf`: Usage's operations as one argument a consumer takes (USG-54) |
+| `src/testing.ts`, `src/testing/` | The `testing` entry (USG-60) and the fake Usage in memory (USG-72) |
 | `src/reads.ts` | `readOperation` |
 | `src/account-usage.ts` | `readAccountUsage` (USG-36) and the paged `readAccountSpending` (USG-65) |
 | `src/money.ts` | Exact decimal and micro-USD arithmetic |
