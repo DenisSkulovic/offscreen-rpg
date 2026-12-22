@@ -8,6 +8,10 @@ set -eu
 # A push that only deletes refs carries no commits to check. The checks run on the checkout, so
 # every pushed commit must be the checked-out one, with nothing uncommitted.
 cd "$(git rev-parse --show-toplevel)"
+# Git sets GIT_DIR and its siblings for a hook. Some checks are tests that run git in temporary
+# repositories of their own; with these set, those commands would act on this repository instead.
+# shellcheck disable=SC2046
+unset $(git rev-parse --local-env-vars)
 head=$(git rev-parse HEAD)
 deletes_only=1
 to_main=0
