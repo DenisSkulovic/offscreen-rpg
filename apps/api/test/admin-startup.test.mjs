@@ -8,6 +8,10 @@ import { stubbedCheckout } from './fixtures/local-checkout.mjs';
 
 const { ARGV, ENV, PROJECT, PROFILE, RIGHTS, files } = stubbedCheckout();
 
+// How the two login checks of the admin package begin.
+const ALLOWANCE_CHECK = 'user_schemas AS (';
+const RUNTIME_CHECK = 'audit AS (';
+
 /** Opens with a stand-in pool that answers the login check. */
 async function open({
   argv = ARGV,
@@ -21,7 +25,12 @@ async function open({
   const openDatabase = (config) => {
     pool.configs.push(config);
     return {
-      db: scriptedDatabase(() => rights.map((line) => ({ line }))).db,
+      db: scriptedDatabase([
+        {
+          statement: ALLOWANCE_CHECK,
+          answer: rights.map((line) => ({ line })),
+        },
+      ]).db,
       close: async () => void (pool.closed = true),
     };
   };
@@ -31,9 +40,13 @@ async function open({
       argv,
       {
         env,
-        runtimeDb: scriptedDatabase(() =>
-          runtimeProblems.map((problem) => ({ problem })),
-        ).db,
+        runtimeDb: scriptedDatabase([
+          {
+            statement: RUNTIME_CHECK,
+            optional: runtimeProblems.length === 0,
+            answer: runtimeProblems.map((problem) => ({ problem })),
+          },
+        ]).db,
         cookiePrefix,
         logger: { error: log, warn: log },
       },

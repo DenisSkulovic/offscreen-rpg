@@ -62,7 +62,7 @@ const openAdmin = (rights) =>
     ARGV,
     {
       env: ENV,
-      runtimeDb: scriptedDatabase(() => []).db,
+      runtimeDb: scriptedDatabase([{ statement: 'audit AS (' }]).db,
       cookiePrefix: PROJECT,
       logger: {
         error: () => {
