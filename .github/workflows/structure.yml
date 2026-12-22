@@ -1,5 +1,5 @@
 name: Structure gate
-# A required check on main (branch protection): a commit lands only when this passed on it.
+# Detection after landing: the local admission checks admit a commit to main; nobody waits for this run.
 # The locked merge alone verifies the authorization a control change declares.
 on:
   # Detection after landing; nobody waits for this run (see code.yml).

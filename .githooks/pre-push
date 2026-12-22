@@ -5,43 +5,70 @@
 # Runs origin/main's copy of the gate, so a branch cannot weaken the gate that checks it.
 # A selected tooling issue declares its reviewed revision: CHECK_STRUCTURE_FLAGS="--allow-control-change <sha>".
 set -eu
-# A push that only deletes refs carries no commits to check.
+# A push that only deletes refs carries no commits to check. The checks run on the checkout, so
+# every pushed commit must be the checked-out one, with nothing uncommitted.
+cd "$(git rev-parse --show-toplevel)"
+head=$(git rev-parse HEAD)
 deletes_only=1
 to_main=0
 while read -r _ local_sha remote_ref _; do
-  case $local_sha in *[!0]*) deletes_only=0 ;; esac
+  case $local_sha in *[!0]*) ;; *) continue ;; esac
+  deletes_only=0
+  if [ "$local_sha" != "$head" ]; then
+    echo "pre-push: $local_sha is not the checked-out commit $head; check it out and push it from there." >&2
+    exit 1
+  fi
   [ "$remote_ref" = refs/heads/main ] && to_main=1
 done
 [ "$deletes_only" = 1 ] && exit 0
-cd "$(git rev-parse --show-toplevel)"
+if [ -n "$(git status --porcelain)" ]; then
+  echo 'pre-push: the checkout has uncommitted changes; the checks would not see the pushed commit.' >&2
+  exit 1
+fi
+# First, before any pnpm script: pnpm installs before running a script when the manifests and the
+# lockfile disagree, which would rewrite the lockfile to match.
+pnpm -s install --frozen-lockfile --lockfile-only --prefer-offline
 gate=$(git show origin/main:scripts/repo-tools/check-structure.mjs 2>/dev/null || cat scripts/repo-tools/check-structure.mjs) # local copy only before the gate exists on main
 printf '%s\n' "$gate" | node --input-type=module - --target origin/main ${CHECK_STRUCTURE_FLAGS:-}
 pnpm -s docs:check
-# Pre-commit formatted what was staged; this covers every file the pushed commits change.
-git diff --name-only --diff-filter=d -z "$(git merge-base origin/main HEAD)" HEAD |
-  xargs -0 -r pnpm -s exec prettier --check --ignore-unknown
+# Pre-commit formatted what was staged; this covers every file the pushed commits change, and every
+# file when the formatter's configuration or locked version changed.
+base=$(git merge-base origin/main HEAD)
+if git diff --name-only "$base" HEAD | grep -qE '(^|/)(\.prettierrc[^/]*|\.prettierignore|prettier\.config\.[^/]+)$|^pnpm-lock\.yaml$'; then
+  pnpm -s format:check
+else
+  git diff --name-only --diff-filter=d -z "$base" HEAD | xargs -0 -r pnpm -s exec prettier --check --ignore-unknown
+fi
 # Every unit's tasks: the shared task cache replays each task whose inputs did not change, so only
-# what the change reaches runs. Four tasks at once: wider runs of type-aware lint and tests exhaust a
-# small workstation's memory.
-turbo() { TURBO_PRINT_VERSION_DISABLED=1 pnpm -s exec turbo run "$@" --concurrency=4 --output-logs=errors-only; }
-turbo build
+# what the change reaches runs. Four tasks at once, three beside the dependency rules: wider runs of
+# type-aware lint and tests exhaust a small workstation's memory.
+turbo() { TURBO_PRINT_VERSION_DISABLED=1 pnpm -s exec turbo run "$@" --output-logs=errors-only; }
+turbo build --concurrency=4
 # The dependency rules follow imports into the built dist, so they start after the build and run
 # beside the other tasks. depcruise's own cache tracks files through Git and misses dist, so it is off.
 rules=$(mktemp)
 pnpm -s lint:deps --no-cache --output-type json > "$rules" &
 cruise=$!
-trap 'kill "$cruise" 2>/dev/null || true; rm -f "$rules"' EXIT
-turbo typecheck lint lint:root test
+trap 'pkill -P "$cruise" 2>/dev/null || true; kill "$cruise" 2>/dev/null || true; rm -f "$rules"' EXIT
+turbo typecheck lint lint:root test --concurrency=3
 wait "$cruise" || true # depcruise exits with its error count; the JSON summary is the verdict
 if ! jq -e '.summary.error == 0' "$rules" > /dev/null; then
   pnpm -s exec depcruise-fmt --output-type err-long "$rules" || true
   exit 1
 fi
-# Coverage against the numbers main last landed with on this workstation; a push to main records its own.
-numbers=$(git rev-parse --git-common-dir)/offscreen-coverage-main.json
+# Coverage against the numbers of the commit main is at, recorded on this workstation when that
+# commit was pushed to main; a push to main records its own under its commit, so a refused push
+# records nothing main uses.
+numbers=$(git rev-parse --git-common-dir)/offscreen-coverage
+mkdir -p "$numbers"
+target=$numbers/$(git rev-parse origin/main).json
 if [ "$to_main" = 1 ]; then
-  node scripts/repo-tools/check-coverage.mjs --target-file "$numbers" --write "$numbers.next"
-  mv "$numbers.next" "$numbers"
+  node scripts/repo-tools/check-coverage.mjs --target-file "$target" --write "$numbers/$head.json"
 else
-  node scripts/repo-tools/check-coverage.mjs --target-file "$numbers"
+  node scripts/repo-tools/check-coverage.mjs --target-file "$target"
+fi
+if [ -n "$(git status --porcelain)" ]; then
+  echo 'pre-push: a check changed the checkout:' >&2
+  git status --short >&2
+  exit 1
 fi
