@@ -30,11 +30,7 @@ import {
   publishBuiltinProfile,
   publishSkill,
 } from '@offscreen/storyteller';
-import {
-  setAccountEnabled,
-  createAccount,
-  setLimit,
-} from '@offscreen/usage/testing';
+import { createAccount, setLimit } from '@offscreen/usage/testing';
 import {
   bindExecution,
   closeOperation,
@@ -570,9 +566,6 @@ async function newParticipant(
     throw new Error(`harness account: ${JSON.stringify(account)}`);
   }
   const { accountId } = account;
-  await run(money.runtime, (tx, fin) =>
-    setAccountEnabled(tx, fin, { accountId, enabled: true }),
-  );
   const setAllowance = async (amount: Microusd) => {
     for (const mode of MODES) {
       await setUsageLimit(money, mode, 'lifetime', accountId, BigInt(amount));
