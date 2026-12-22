@@ -3,12 +3,14 @@
 // here and nowhere else; this file is a protected control.
 //
 // Usage: node scripts/repo-tools/check-coverage.mjs [--root <dir>] [--target-file <json>] [--write <json>]
-//   --target-file  unit -> {lines, branches} of the target (main); without it only missing
+//   --target-file  unit -> {lines, branches, uncoveredLines, uncoveredBranches} of the target
+//                  (main); without it only missing
 //                  summaries are refused and units below their floor are reported
 //   --write        write the current numbers in that format
 // Refuses: a unit at or above its floor on the target that falls below it; a unit below its
-// floor with more uncovered lines or more uncovered branches than on the target; a unit with a src/ and a test script
-// but no summary. A unit below its floor without a drop is reported, never allowed by a record.
+// floor with more uncovered lines or more uncovered branches than on the target; a unit with a
+// src/ and a test script but no summary. A unit below its floor with no more uncovered code is
+// reported, never allowed by a record.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
@@ -93,7 +95,7 @@ for (const unit of unitDirs()) {
         `${unit}: lines ${now.lines}/${floor.lines}, branches ${now.branches}/${floor.branches} is below the floor${before ? ' it met on the target' : ' and the target has no numbers for it'}`,
       );
     } else if (
-      // A target written before the counts were recorded has none, so it refuses nothing.
+      // A unit's record without uncovered counts has nothing to compare, so it refuses nothing.
       now.uncoveredLines > before.uncoveredLines ||
       now.uncoveredBranches > before.uncoveredBranches
     ) {

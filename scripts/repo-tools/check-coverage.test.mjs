@@ -65,7 +65,7 @@ test('a unit below its floor with more uncovered lines than on the target is ref
   assert.match(result.stderr, /more uncovered/);
 });
 
-test('a unit below its floor that does not drop is reported, not refused', () => {
+test('a unit below its floor with no more uncovered code is reported, not refused', () => {
   const result = run({
     summary: { lines: [60, 100], branches: [70, 100] },
     target: record({ lines: [60, 100], branches: [70, 100] }),
