@@ -1,5 +1,6 @@
 import type { Db, Tx } from '@offscreen/db';
 import type { ImageGenerator } from '@offscreen/images';
+import type { CostSupplier } from '@offscreen/model-execution';
 import type { ObjectStorage } from '@offscreen/object-storage';
 import type { ConfigurationCapture } from '@offscreen/stories';
 import type { UsageOperations } from '@offscreen/usage/composition';
@@ -72,6 +73,8 @@ export interface StoryPlayConfig {
     readonly storage: ObjectStorage;
     startIllustration(job: IllustrationJob): Promise<void>;
   };
+  /** SP-221: whose records correct estimated costs; the Worker gives its routes' suppliers. */
+  readonly suppliers?: readonly CostSupplier[] | undefined;
   readonly clock: () => Date;
 }
 

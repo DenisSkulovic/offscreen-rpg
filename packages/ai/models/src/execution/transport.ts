@@ -27,7 +27,7 @@ export type LiveTransportConfig = TransportBounds & {
 export type ScriptedTransportConfig = TransportBounds & {
   readonly kind: 'scripted';
   readonly script: WireScript;
-  /** The scripted provider's generation record for an effect id; without it a scripted step's charge is unresolved. */
+  /** The scripted provider's generation record for an effect id; without it `readCharge` finds no provider to ask. */
   readonly generation?: GenerationScript;
 };
 export type TransportConfig = LiveTransportConfig | ScriptedTransportConfig;

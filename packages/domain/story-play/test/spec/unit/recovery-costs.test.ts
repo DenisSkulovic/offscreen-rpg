@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { MockActivityEnvironment } from '@temporalio/testing';
-import { scriptedDatabase } from '@offscreen/db/testing';
+import { scriptedDatabase, type ScriptedAnswer } from '@offscreen/db/testing';
 import { fakeUsage } from '@offscreen/usage/testing';
 import { composeStoryPlayConfig } from '../../../src/compose.js';
 import type { StoryPlayConfig } from '../../../src/commands/shared.js';
@@ -28,7 +28,7 @@ const suppliers: StoryPlayConfig['suppliers'] = [
 /** One pass over a due estimate of 0.0002 USD, with attempt recovery's read answered by `attempts`. */
 async function pass(
   given: StoryPlayConfig['suppliers'],
-  attempts: () => { rows: never[]; rowCount: number },
+  attempts: ScriptedAnswer,
 ) {
   const usage = fakeUsage({
     now: () => NOW,
@@ -80,20 +80,16 @@ async function pass(
   return { outcome, cost, calls: usage.calls.length };
 }
 
-const none = () => ({ rows: [], rowCount: 0 });
-
 it('SP-221 a recovery pass corrects an estimated cost, also when attempt recovery fails', async () => {
-  const done = await pass(suppliers, none);
+  const done = await pass(suppliers, []);
   assert.deepEqual([done.outcome, done.cost], ['done', 300n]);
-  const failed = await pass(suppliers, () => {
-    throw new Error('database down');
-  });
+  const failed = await pass(suppliers, new Error('database down'));
   assert.deepEqual([failed.outcome, failed.cost], ['failed', 300n]);
 });
 
 it('SP-221 a host without a supplier reads and changes no cost', async () => {
   for (const given of [undefined, []]) {
-    assert.deepEqual(await pass(given, none), {
+    assert.deepEqual(await pass(given, []), {
       outcome: 'done',
       cost: 200n,
       calls: 0,

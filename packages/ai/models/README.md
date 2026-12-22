@@ -2,7 +2,7 @@
 
 Requirements: [CONTRACT.md](CONTRACT.md).
 
-One generation step through OpenRouter's chat completions API, by way of the AI SDK (`ai` 7.0.183) and its OpenRouter adapter (`@openrouter/ai-sdk-provider` 3.1.0). The step goes through a closed transport, sends at most once and only with the caller's permit, has its stream bounded, has its result validated, and gets its cost from the supplier's own generation record. The step's lifecycle (reserve, authorize, settle, recover) belongs to Story Play and Usage. The agent turn belongs to Agents.
+One generation step through OpenRouter's chat completions API, by way of the AI SDK (`ai` 7.0.183) and its OpenRouter adapter (`@openrouter/ai-sdk-provider` 3.1.0). The step goes through a closed transport, sends at most once and only with the caller's permit, has its stream bounded, has its result validated, and gets the cost its reply states; an estimate is corrected later from the supplier's own record of the call (`readCharge`). The step's lifecycle (reserve, authorize, settle, recover) belongs to Story Play and Usage. The agent turn belongs to Agents.
 
 ## Source map
 
@@ -16,7 +16,7 @@ packages/ai/models/
     classify.ts               # validation of a native result: answer, proposals, or why not
     result.ts                 # result types and the precedence that makes an uncertain exposure unknown
     supplier-charge.ts        # the charge from the supplier's record, checked against the stream
-    openrouter-generation.ts  # bounded GET of the generation record; exact cost text
+    read-charge.ts            # readCharge: one bounded read of an earlier call's record; exact cost text
     stream-guard.ts           # stream caps: events, text, metadata, raw bytes; single cancel
     native-mapping.ts         # usage, cost, tool-call and content mapping from the AI SDK step
     preview-handoff.ts        # bounded, non-blocking preview of text deltas
@@ -31,7 +31,7 @@ packages/ai/models/
 
 ## How it works
 
-`createStepInvoker` checks the routing is strict (MOD-9) and pins the model, the routing and `usage.include`. `prepareWire` runs the adapter against a capturing transport to get the exact request bytes, with no permit and no span. `invoke` runs the same request over the real transport. The transport gives the exact bytes to the caller's synchronous permit port before any I/O. It reports the effect id from the response header, or else from the first stream id, and caps the response. The stream guard enforces the stream caps and cancels the source once. A deadline timer, the caller's abort and a cleanup bound stop the step. The native result is validated in `classify.ts`. Any uncertainty after a send (usage missing, cleanup unconfirmed, the call threw or hung) makes it `unknown` (`result.ts`, MOD-18). After a possibly sent step with an effect id, `supplier-charge.ts` reads the generation record through the transport (a scripted transport answers it from its `generation` script; without one the charge is unresolved) and compares it with the stream's counts and cost. The outcome's `evidence` holds that qualification, the effect ids seen and the stream's token counts, whatever the output's validity; the step module graph holds no reserve, authorize or settle port (MOD-35, MOD-36).
+`createStepInvoker` checks the routing is strict (MOD-9) and pins the model, the routing and `usage.include`. `prepareWire` runs the adapter against a capturing transport to get the exact request bytes, with no permit and no span. `invoke` runs the same request over the real transport. The transport gives the exact bytes to the caller's synchronous permit port before any I/O. It reports the effect id from the response header, or else from the first stream id, and caps the response. The stream guard enforces the stream caps and cancels the source once. A deadline timer, the caller's abort and a cleanup bound stop the step. The native result is validated in `classify.ts`. Any uncertainty after a send (usage missing, cleanup unconfirmed, the call threw or hung) makes it `unknown` (`result.ts`, MOD-18). The outcome's `evidence` holds the effect ids seen and the reply's token counts and cost, whatever the output's validity; the step module graph holds no reserve, authorize or settle port (MOD-35, MOD-36).
 
 The AI SDK itself throws when a step that offered no tools gets a tool call, so the stream's usage is lost and the outcome is `unknown`, not a refusal (MOD-13 with MOD-18).
 
@@ -47,6 +47,6 @@ Every test is offline. `test/fixtures/provider.ts` replaces `globalThis.fetch` w
 
 ## Known gaps
 
-- **Legacy exports.** `stepOperation`, `createPreviewHandoff`, `lookupOpenRouterGeneration`, the live-receipt functions and `usdDecimalLexemesEqual` remain exported because Story Play's generation step still uses them. That step moves to `invoke` next; USG-REQ-02, which it waited for, is on main. Removal obligation: in that change, delete these exports, `execute-generation.ts`, `live-receipt.ts`, the legacy part of `openrouter-generation.ts`, `invokeNative` and the two legacy tests.
+- **Legacy exports.** `stepOperation`, `createPreviewHandoff`, the live-receipt functions and `usdDecimalLexemesEqual` remain exported because Story Play's generation step still uses them. That step moves to `invoke` next; USG-REQ-02, which it waited for, is on main. Removal obligation: in that change, delete these exports, `execute-generation.ts`, `live-receipt.ts`, `invokeNative` and the two legacy tests.
 - **MOD-26 `(not built)`.** `invoke` never derives an amount from a float. The legacy lane still passes Story Play a stream cost made with `String(float)`, and that path goes with the legacy exports.
 - **Live provider not proven.** The header effect id, the generation record's shape and the verified provider name (`openai` → `OpenAI`) come from earlier evidence and the adapter's behaviour at the pinned versions, not from a live call in this package's tests.

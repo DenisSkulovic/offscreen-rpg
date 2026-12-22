@@ -24,6 +24,8 @@ export type {
   StepTokens,
 } from './invoke.js';
 export { chargeOf } from './charge.js';
+export { readCharge } from './read-charge.js';
+export type { ChargedCall, ChargeRecord } from './read-charge.js';
 export type { Charge, SupplierReply } from './charge.js';
 export { openRouterRouting, quoteMicrousd } from './quote.js';
 export type { QuoteBounds, UnitPrices } from './quote.js';
@@ -36,11 +38,6 @@ export type {
   StepOperationPorts,
 } from './execute-generation.js';
 export { createPreviewHandoff } from './preview-handoff.js';
-export { lookupOpenRouterGeneration } from './openrouter-generation.js';
-export type {
-  OpenRouterGenerationLookupInput,
-  OpenRouterGenerationReceipt,
-} from './openrouter-generation.js';
 export {
   createLiveExchangeReceipt,
   runtimeObservationAuthentic,
@@ -50,5 +47,6 @@ export type {
   LiveExchangeReceipt,
   LiveExchangeReceiptBuilder,
   LiveReceiptMeasurement,
+  OpenRouterGenerationReceipt,
 } from './live-receipt.js';
 export { usdDecimalLexemesEqual } from './usd-decimal.js';

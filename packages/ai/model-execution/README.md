@@ -18,6 +18,7 @@ src/
   call.ts           # runModelCall: the per-call sequence and replay
   transitions.ts    # reserve, release and authorize (with the consumer's admit check)
   settle.ts         # settlement and early provider-id reports
+  reconcile.ts      # estimated costs corrected from the suppliers' records
   delivery.ts       # the delivery check of an accepted call
   recovery.ts       # settleOpenCalls, settleOpenCallsIn, everyCallAccepted
   step.ts           # generateStep: an Agents step request as a funded call

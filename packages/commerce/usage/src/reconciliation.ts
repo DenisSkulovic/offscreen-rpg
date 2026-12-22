@@ -1,4 +1,4 @@
-import { asc, eq, inArray, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, lte, sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import { iso } from './calendar.js';
 import { clockTime } from './counting.js';
@@ -69,7 +69,7 @@ export async function claimReconciliations(
   if (!parsed.success) {
     return denied('invalid_input');
   }
-  const { limit, claimSeconds } = parsed.data;
+  const { provider, limit, claimSeconds } = parsed.data;
   const attempts = await tx
     .select({
       attemptId: usageAttempt.id,
@@ -83,7 +83,12 @@ export async function claimReconciliations(
       endedAt: sql<string>`${iso(sql`${usageAttempt.endedAt}`)}`,
     })
     .from(usageAttempt)
-    .where(lte(usageAttempt.reconcileAfter, sql`now()`))
+    .where(
+      and(
+        eq(usageAttempt.provider, provider),
+        lte(usageAttempt.reconcileAfter, sql`now()`),
+      ),
+    )
     .orderBy(asc(usageAttempt.reconcileAfter), asc(usageAttempt.id))
     .limit(limit)
     .for('update');
@@ -109,7 +114,11 @@ export async function correctAttempt(
   fin: FinanceLock,
   input: CorrectInput,
 ): Promise<
-  | { readonly status: 'corrected'; readonly deltaMicrousd: bigint }
+  | {
+      readonly status: 'corrected';
+      readonly costMicrousd: bigint;
+      readonly deltaMicrousd: bigint;
+    }
   | { readonly status: 'existing' }
   | Conflict
   | Refusal
@@ -166,7 +175,7 @@ export async function correctAttempt(
     // A reported cost never changes, so an attempt has one correction, after its charge.
     { seq: 2, deltaMicrousd },
   );
-  return { status: 'corrected', deltaMicrousd };
+  return { status: 'corrected', costMicrousd, deltaMicrousd };
 }
 
 /** USG-75: when the record is read again, after a read that gave no cost for this attempt. */

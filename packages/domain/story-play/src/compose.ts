@@ -88,6 +88,8 @@ export interface StoryPlayEnvironment {
     NonNullable<StoryPlayConfig['illustrations']>,
     'generators'
   >;
+  /** The Worker's: whose records correct estimated costs (SP-221). */
+  readonly suppliers?: StoryPlayConfig['suppliers'];
   readonly clock?: () => Date;
 }
 
@@ -136,6 +138,7 @@ export function composeStoryPlayConfig(
         generators: illustrationGenerators(environment.deployment),
       },
     }),
+    suppliers: environment.suppliers,
     clock: environment.clock ?? (() => new Date()),
   };
 }

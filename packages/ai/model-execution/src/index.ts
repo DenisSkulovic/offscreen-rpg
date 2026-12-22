@@ -3,6 +3,11 @@ export {
   settleOpenCalls,
   settleOpenCallsIn,
 } from './recovery.js';
+export {
+  RECONCILIATION_BUDGET_MS,
+  reconcileCosts,
+  type CostSupplier,
+} from './reconcile.js';
 export { generateStep } from './step.js';
 export type { ModelCallInput } from './types.js';
 export { createImageJob } from './image-job/activities.js';

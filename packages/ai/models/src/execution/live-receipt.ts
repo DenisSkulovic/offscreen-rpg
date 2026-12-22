@@ -1,7 +1,21 @@
 // Immutable exchange-bound receipt for one live physical send; qualified supplier metadata may establish finality.
 
 import { createHash } from 'node:crypto';
-import type { OpenRouterGenerationReceipt } from './openrouter-generation.js';
+
+/** The qualified generation record a receipt is built from. */
+export interface OpenRouterGenerationReceipt {
+  readonly kind: 'ok';
+  readonly generationId: string;
+  readonly model: string;
+  readonly providerName: string;
+  readonly totalCostLexeme: string;
+  readonly cancelled: false;
+  readonly finishReason:
+    'stop' | 'length' | 'tool_calls' | 'content_filter' | 'function_call';
+  readonly tokens: { readonly prompt: number; readonly completion: number };
+  readonly operationalFinality: 'qualified';
+  readonly diagnostic?: Readonly<Record<string, string>>;
+}
 
 /** Correlation facts embedded in Usage runtime evidence (schemas evidenceSchema). */
 export interface LiveRuntimeEvidenceCorrelation {
@@ -155,7 +169,7 @@ export interface LiveExchangeReceiptBuilder {
   readonly binding: LiveExchangeBinding;
   withIdentity(providerEffectId: string): LiveExchangeReceiptBuilder;
   withMetadata(
-    metadata: Extract<OpenRouterGenerationReceipt, { kind: 'ok' }>,
+    metadata: OpenRouterGenerationReceipt,
     diagnostic?: Readonly<Record<string, string>>,
   ): LiveExchangeReceiptBuilder;
   withUnresolved(

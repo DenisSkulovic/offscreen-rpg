@@ -214,7 +214,8 @@ export async function createStoryPlayRole(
   attemptEnded: NonNullable<StoryPlayConfig['attemptEnded']>,
 ) {
   const databaseConfig = databaseSettings(env);
-  const invokers = invokersFor(await transportsFor(config), config);
+  const transports = await transportsFor(config);
+  const invokers = invokersFor(transports, config);
   const objects = createObjectStorage(config.objectStorage);
   const dataConverter = createDataConverter({
     keyRing: config.PAYLOAD_CODEC_KEYS,
@@ -254,6 +255,7 @@ export async function createStoryPlayRole(
         config.TEMPORAL_TASK_QUEUE,
       ),
     },
+    suppliers: Object.values(transports),
     // Content-free and best effort (SP-180).
     notify: (storyId) =>
       cache?.publish(`story:${storyId}:hint`, '1').then(

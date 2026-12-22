@@ -263,6 +263,7 @@ export type SettleInput = z.input<typeof settleInput>;
 
 /** USG-73: how many due reads one claim takes, and how long it keeps them from another. */
 export const claimInput = z.strictObject({
+  provider: text(),
   limit: z.number().int().min(1).max(MAX_PAGE),
   claimSeconds: z.number().int().min(1).max(MAX_CLAIM_SECONDS),
 });

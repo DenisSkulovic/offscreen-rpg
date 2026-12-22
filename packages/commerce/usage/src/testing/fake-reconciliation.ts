@@ -23,11 +23,11 @@ const dueAt = (attempt: HeldAttempt): number =>
 
 function claim(
   rules: FakeRules,
-  { limit, claimSeconds }: z.output<typeof claimInput>,
+  { provider, limit, claimSeconds }: z.output<typeof claimInput>,
 ) {
   const now = rules.now().getTime();
   const due = attemptsOf(rules)
-    .filter((attempt) => dueAt(attempt) <= now)
+    .filter((a) => a.provider === provider && dueAt(a) <= now)
     .sort((a, b) => dueAt(a) - dueAt(b) || (a.attemptId < b.attemptId ? -1 : 1))
     .slice(0, limit);
   const attempts = due.map((attempt) => {
@@ -71,8 +71,8 @@ function correct(
     reconcileAfter: null,
     measurements: measurements ?? attempt.measurements,
   } satisfies Partial<HeldAttempt>);
-  const { deltaMicrousd } = decided;
-  return { status: 'corrected', deltaMicrousd } as const;
+  const { costMicrousd, deltaMicrousd } = decided;
+  return { status: 'corrected', costMicrousd, deltaMicrousd } as const;
 }
 
 function postpone(

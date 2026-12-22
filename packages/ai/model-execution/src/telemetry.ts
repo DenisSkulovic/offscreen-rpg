@@ -19,7 +19,7 @@ import {
   type ModelCallResult,
 } from './types.js';
 
-const SCOPE = 'offscreen.model-execution';
+export const SCOPE = 'offscreen.model-execution';
 
 /** What a run learned about why it is held, for the error type its span ends with. */
 const causes = new WeakMap<Span, string>();

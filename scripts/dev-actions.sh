@@ -472,7 +472,7 @@ admit() { ( load_role "$1" ) || exit 1; }
 
 action="${1:-}"
 [ "$#" -gt 0 ] && shift
-arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | api-dev | api-start | api-watch | check-db | web | play <prepare|provision-scripted|provision-live|reconcile-held-openrouter-generation|worker> | admin <setup|disable> | service <redis|temporal|objects|observability|phoenix> <setup|up|ps|logs|stop|restart> | service observability query <kind> <expression>"; }
+arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | api-dev | api-start | api-watch | check-db | web | play <prepare|provision-scripted|provision-live|worker> | admin <setup|disable> | service <redis|temporal|objects|observability|phoenix> <setup|up|ps|logs|stop|restart> | service observability query <kind> <expression>"; }
 
 check_play_services() {
   local service state
@@ -639,16 +639,10 @@ case "$action" in
         pnpm exec turbo run build --filter='@offscreen/usage'
         load_role migrate
         exec node "$ROOT/infra/development/provision-live.mjs" "$@" ;;
-      reconcile-held-openrouter-generation)
-        [ "$#" -ge 1 ] || refuse "usage: dev.sh play reconcile-held-openrouter-generation --generation-id <id> [--confirm]"
-        [ -e "$ROOT/.env.play" ] || refuse "run first: pnpm dev:play prepare <worker-health-port>"
-        pnpm exec turbo run build --filter='@offscreen/models' --filter='@offscreen/usage'
-        load_role migrate
-        exec node "$ROOT/infra/development/reconcile-held-openrouter-generation.mjs" "$@" ;;
       worker)
         [ "$#" -eq 0 ] || refuse "usage: dev.sh play worker"
         run_worker ;;
-      *) refuse "usage: dev.sh play <prepare <worker-health-port>|provision-scripted|provision-live <email> [usd]|reconcile-held-openrouter-generation ...|worker>" ;;
+      *) refuse "usage: dev.sh play <prepare <worker-health-port>|provision-scripted|provision-live <email> [usd]|worker>" ;;
     esac ;;
   admin)
     sub="${1:-}"

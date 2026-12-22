@@ -173,4 +173,6 @@ Usage, Models, model-execution, Story Play, API, web, worker, the migration hist
 
 Step 1 is built. A model call settles at once on every path (send, replay, recovery, erasure), from the supplier's stated cost or an estimate; no step reads the provider's record; a complete reply is accepted whatever it states of its cost; the span states the cost evidence; the scripted writer can omit a cost.
 
-Remaining for the later steps: corrections of estimates (step 2); the holds that are left, namely image jobs, a call Usage flags, an unresolved tool effect (step 3); the `held` story state, its participant texts and its API and web shapes (step 4). The earlier "read longer" commits stay on `change/LATECHARGE-01-late-price` and are not landed.
+Step 2 is built except for the operator's figure of what may still change: Usage keeps and applies corrections, and Story Play's recovery pass reads each due record once and corrects, postpones or ends it. The command that settled a held generation by hand is gone.
+
+Remaining for the later steps: that figure (step 2); the holds that are left, namely image jobs, a call Usage flags, an unresolved tool effect (step 3); the `held` story state, its participant texts and its API and web shapes (step 4). The earlier "read longer" commits stay on `change/LATECHARGE-01-late-price` and are not landed.
