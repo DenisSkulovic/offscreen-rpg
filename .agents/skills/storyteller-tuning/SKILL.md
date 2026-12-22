@@ -7,6 +7,10 @@ description: "Use when tuning the product's Storyteller (quality, profiles, prom
 
 Use this skill before changing what the product's Storyteller does: its quality, profiles, prompts, context, output contracts or model routes, and when diagnosing a disappointing generation or a continuity failure. What the Storyteller must do is owned by the [Storyteller specification](../../../docs/product/storyteller/role-and-authority.md) and the [vision](../../../docs/product/foundations/vision.md); this skill is the method, not a requirement. Live provider calls follow [spending](../../rules/spending.md).
 
+## Read the run first
+
+Start from the attempt's trail and its recorded model calls ([runtime evidence](../../rules/runtime-evidence.md)): how many steps, which tools, which refusals, how it ended, and the exact request the model received. Then decide whether the fault is ours or the model's: a rule the request never stated, or stated unclearly, is ours; a clear rule ignored in repeated runs is a capability limit of the model.
+
 ## Find the owning layer first
 
 A disappointing model result is evidence to classify. It does not give permission to edit the nearest shared prompt. Before tuning, identify which layer owns the desired behavior:
