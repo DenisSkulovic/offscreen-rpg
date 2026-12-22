@@ -86,7 +86,7 @@ export async function nextInputProblems(
       { proposal, files: texts.files },
       path,
     );
-    atHand.push({ path, title: path, versionId: storyId, text });
+    atHand.push({ path, text });
   }
   const { userInput } = composeOrientation(
     { instructions: '', hasSkills: false },

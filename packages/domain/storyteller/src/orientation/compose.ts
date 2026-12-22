@@ -51,9 +51,7 @@ export interface StepContext {
       };
   readonly atHand: readonly {
     readonly path: string;
-    readonly title: string;
-    readonly versionId: string;
-    /** The document's text at that version. */
+    /** The document's whole text. */
     readonly text: string;
   }[];
   /** Aliases of the reference Libraries in scope. */
@@ -89,11 +87,8 @@ export function composeOrientation(
   const atHand =
     step.atHand.length === 0
       ? `At hand: none${step.task.kind === 'opening' ? '' : ' (library_list shows everything the Library holds)'}`
-      : `At hand (chosen with the previous passage; library_list shows everything the Library holds):\n${step.atHand
-          .map(
-            (d) =>
-              `- ${d.path} (${d.title}, version ${d.versionId})\n<document>\n${d.text}\n</document>`,
-          )
+      : `At hand (each document below is given in full, so it need not be read; chosen with the previous passage; library_list shows everything the Library holds):\n${step.atHand
+          .map((d) => `- ${d.path}\n<document>\n${d.text}\n</document>`)
           .join('\n')}`;
   const references = `References: ${step.references.join(', ') || 'none'}`;
 
