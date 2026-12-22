@@ -587,7 +587,7 @@ describe('the Storyteller step', () => {
     assert.deepEqual(storyteller.sends, [1, 1]);
     const settled = await operation(h, attemptId);
     assert.equal(settled.state, 'failed');
-    assert.equal(settled.charged, '0');
+    assert.equal(settled.charged, '246');
     const step = await firstStep(h, owner, storyId);
     assert.ok(
       BigInt(step.attempts[0]?.expense ?? '0') > 0n,

@@ -300,11 +300,13 @@ describe('admitting a step', () => {
         option: 0,
         maximum: h.policy.continuation.live.cap,
       });
+    const maximum = h.policy.continuation.live.cap;
+    await owner.setAllowance(String(cap * 3n));
+    admitted(await choose());
     let spent = 0n;
-    for (const room of [3n, 2n]) {
-      await owner.setAllowance(String(cap * room));
-      admitted(await choose());
-      const attemptId = lastAttempt(h);
+    let attemptId = lastAttempt(h);
+    const retry = () => h.play.retry(owner, { storyId, attemptId, maximum });
+    for (const next of [retry, undefined]) {
       // One call is delivered and paid for, then the model fails.
       await h.runAttempt(
         attemptId,
@@ -317,9 +319,13 @@ describe('admitting a step', () => {
       assert.equal(operation?.state, 'failed');
       assert.ok(BigInt(operation.charged) > 0n, 'a failed step spends');
       spent += BigInt(operation.charged);
+      if (next !== undefined) {
+        admitted(await next());
+        attemptId = lastAttempt(h);
+      }
     }
     await owner.setAllowance(String(spent + cap - 1n));
-    const refusal = await choose();
+    const refusal = await retry();
     assert.deepEqual(refusal, { refused: 'allowance_used_up' });
   });
 
