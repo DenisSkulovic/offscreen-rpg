@@ -63,6 +63,10 @@ Which proof a change needs is decided by the [verification rule](../../.agents/r
    pnpm test:e2e @offscreen/web
    ```
 
+   Two parts of that run need more than it has, so they are skipped, also in CI, and count as **NOT RUN**. Run them by hand when your change can break them:
+   - `e2e/faults/process-faults.spec.ts` (killed processes and a stopped Redis) needs a second disposable PostgreSQL, named by `E2E_FAULT_DB_ADMIN_URL`.
+   - `e2e/workbench/access.spec.ts` (who may open the embedded workbench) needs the workbench stack: `OFFSCREEN_E2E_PROFILE=workbench pnpm test:e2e @offscreen/web`.
+
 8. If you changed starter content, follow [author starter content](content-package-authoring.md).
 
 ## Result
