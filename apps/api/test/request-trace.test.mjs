@@ -175,15 +175,19 @@ test('API-49 API-51 API-52 each request is one new server span, one observation 
       body: '{"SECRET-BODY":1}',
     }),
   ];
-  await leave(FIRST, () => waiting);
-  await leave(SECOND, async (request) => {
-    await request;
-  });
   const terminal = () =>
     lines.filter((line) =>
       /^request (completed|failed|aborted)$/.test(line.msg),
     );
-  await until(() => terminal().length === 10 && requestSpans().length === 10);
+  const recorded = (count) =>
+    until(() => terminal().length === count && requestSpans().length === count);
+  await leave(FIRST, () => waiting);
+  // The client sees its abort before the server records it; the spans are compared in order.
+  await recorded(9);
+  await leave(SECOND, async (request) => {
+    await request;
+  });
+  await recorded(10);
   await app.close();
 
   assert.deepEqual(statuses.slice(0, 5), [200, 500, 404, 403, 400]);
