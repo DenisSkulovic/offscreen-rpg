@@ -17,6 +17,7 @@ import { configureHttp } from './bootstrap/configure-http.js';
 import { NestLogger } from './bootstrap/nest-logger.js';
 import { requestLogging } from './bootstrap/request-logging.js';
 import { requestMetricsAndSpan } from './bootstrap/request-metrics.js';
+import { closeConnectionsOnDrain } from './bootstrap/connection-drain.js';
 import { assignRequestId } from './bootstrap/request-id.js';
 
 /**
@@ -113,6 +114,7 @@ export async function createApp(
       nestOptions(options),
     );
     Object.assign(app.getHttpServer(), SERVER_TIMEOUTS);
+    closeConnectionsOnDrain(app.getHttpServer());
     configureHttp(app, {
       origin,
       auth,
