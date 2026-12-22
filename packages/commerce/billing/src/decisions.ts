@@ -180,6 +180,18 @@ export function currentSubscription<T extends Pick<Subscription, 'status'>>(
   return latestFirst.find((s) => !hasEnded(s)) ?? latestFirst[0] ?? null;
 }
 
+function subscriptionView(
+  s: Subscription,
+): NonNullable<BillingView['subscription']> {
+  return {
+    status: s.status,
+    offer: s.offerId === null ? null : 'membership-monthly',
+    currentPeriodEnd: s.currentPeriodEnd?.toISOString() ?? null,
+    cancelAtPeriodEnd: s.cancelAtPeriodEnd,
+    endedAt: s.endedAt?.toISOString() ?? null,
+  };
+}
+
 /** The account's own view of what Billing holds for it (BIL-21, BIL-22). */
 export function accountView(
   facts: {
@@ -201,13 +213,7 @@ export function accountView(
     )
       ? 'member'
       : 'not_member',
-    subscription: current && {
-      status: current.status,
-      offer: current.offerId === null ? null : 'membership-monthly',
-      currentPeriodEnd: current.currentPeriodEnd?.toISOString() ?? null,
-      cancelAtPeriodEnd: current.cancelAtPeriodEnd,
-      endedAt: current.endedAt?.toISOString() ?? null,
-    },
+    subscription: current && subscriptionView(current),
     latestInvoice: invoice
       ? {
           status: invoice.status,
