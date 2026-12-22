@@ -219,7 +219,7 @@ async function holdAllocations(
       route: a,
       before: undefined,
       after: positionOf(
-        { closed: false, outcome: null },
+        { closed: false },
         {
           capMicrousd: a.maxMicrousd,
           settledMicrousd: 0n,

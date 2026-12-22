@@ -51,6 +51,7 @@ Starting symbols: `financeTransaction`, `openOperation`, `authorizeAttempt`, `se
 ## Known gaps
 
 - **Deferred.** Sliding windows, participant-facing period ends (the read exposes them), finer-grained locking, and a budget-management screen.
+- **Failed work closed before it counted.** Operations closed as failed while an account's limits left their cost out keep those meters: the cost stays on the platform's only. No migration restates them; development databases are disposable.
 - **Unknown outcome without an effect identity.** An attempt reported `unknown` with no provider effect identity cannot be looked up; an operator resolves it with evidence gathered by hand through `resolveAttempt`.
 - **Tidying owed (built-result review 01, M04, L03, L05).** One helper for the route key (three copies today in `inputs.ts`, `admission.ts`, `reads.ts`); `clockTime` beside admission; file-local types not exported; `scope_key` with `COLLATE "C"` and one owner of its encoding (`meters.ts` `scopeKeyOf` repeats the generated column: a divergence would count a limit as zero); `limits.ts` reads "no current limit" from `undefined !== null`.
 - **Story Play reads a whole operation for one figure.** Development inspection calls `readOperation` (about six queries) per attempt for its settled cost, and `readAttempt` for its mode; a light read would serve both (review M03).

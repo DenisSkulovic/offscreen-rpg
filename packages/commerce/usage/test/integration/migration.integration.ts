@@ -348,7 +348,7 @@ test('USG-38 USG-39 USG-66 a clean database keeps costs, flags, settlements and 
       ),
       before.totals,
     );
-    await assertReconciled(db);
+    await assertReconciled(db, { migratedHistory: true });
 
     // The old projection and the operation's money columns are gone.
     assert.deepEqual(
