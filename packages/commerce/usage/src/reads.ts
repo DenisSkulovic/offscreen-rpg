@@ -166,11 +166,9 @@ export async function readOperation(
     return undefined;
   }
   const attempts = await attemptsOf(db, op.id);
-  // A sum always returns one row; over no attempts it is zero.
+  // Over no settled cost the sum is null.
   const [usd] = await db
-    .select({
-      total: sql<string>`coalesce(sum(${usageAttempt.costUsd}), 0)::text`,
-    })
+    .select({ total: sql<string | null>`sum(${usageAttempt.costUsd})::text` })
     .from(usageAttempt)
     .where(eq(usageAttempt.operationId, op.id));
   const allocations = await allocationsOf(db, op.id);
