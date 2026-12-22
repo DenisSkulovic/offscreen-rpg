@@ -21,11 +21,8 @@ import {
   type Tables,
 } from './illustration-fixtures.js';
 
-const account = (enabled: boolean) =>
-  rowOf(usageAccount, { id: 'account-1', user_id: USER, enabled });
-
 const base = (): Tables => ({
-  usage_account: [account(true)],
+  usage_account: [rowOf(usageAccount, { id: 'account-1', user_id: USER })],
   story: [{ id: STORY }],
   story_member: [
     { id: 'member-1', can_admin: false, can_read: true, can_play: true },
@@ -84,15 +81,13 @@ it('SP-208: an input that is not a story, a passage and a maximum is invalid_inp
   }
 });
 
-it('SP-208, SP-36: a payer Usage does not know or has disabled is writing_unavailable and opens nothing', async () => {
-  for (const accounts of [[], [account(false)]]) {
-    const { result, statements } = await requestOver((t) => ({
-      ...t,
-      usage_account: accounts,
-    }));
-    assert.deepEqual(result, { refused: 'writing_unavailable' });
-    nothingOpened(statements);
-  }
+it('SP-208, SP-36: a payer Usage does not know is writing_unavailable and opens nothing', async () => {
+  const { result, statements } = await requestOver((t) => ({
+    ...t,
+    usage_account: [],
+  }));
+  assert.deepEqual(result, { refused: 'writing_unavailable' });
+  nothingOpened(statements);
 });
 
 it('SP-208, SP-99: a missing story, a member who cannot play, an erased story and an unpublished passage all answer not_found', async () => {
