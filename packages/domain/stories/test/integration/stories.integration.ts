@@ -169,7 +169,7 @@ const addMember = (
 async function bounded<T>(p: Promise<T>, ms = 15000): Promise<T> {
   return Promise.race([
     p,
-    sleep(ms).then(() => {
+    sleep(ms, undefined, { ref: false }).then(() => {
       throw new Error(`timed out after ${String(ms)} ms (deadlock?)`);
     }),
   ]);

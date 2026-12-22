@@ -828,7 +828,7 @@ const within = <T>(promise: Promise<T>, ms: number) =>
     new Promise<never>((_, reject) => {
       setTimeout(() => {
         reject(new Error(`still pending after ${String(ms)} ms`));
-      }, ms);
+      }, ms).unref();
     }),
   ]);
 
@@ -860,9 +860,7 @@ test('R01 a membership removal in flight serializes with single-profile reads; t
       listProfileHistory(db, 'u-rdr', p.profileId),
       getProfileRevision(db, 'u-rdr', p.profileId, p.revisionId),
     );
-    for (const read of reads) {
-      assert.equal(await pending(read), true);
-    }
+    assert.deepEqual(await Promise.all(reads.map(pending)), [true, true, true]);
     // Catalogue snapshot: the uncommitted removal neither delays the page nor
     // hides the entry authorized by the last committed state. Bounded, so a
     // regression that blocks the page fails here instead of holding the lock.
