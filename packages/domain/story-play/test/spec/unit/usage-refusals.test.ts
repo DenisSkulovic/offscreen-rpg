@@ -51,7 +51,15 @@ it('SP-31 SP-32 the operation of each kind of step is capped by the policy, what
     const { db } = scriptedDatabase([
       { statement: 'insert into "story_attempt"', values: [STORY, USER] },
     ]);
-    const { config } = configOver(db, { usage });
+    const composed = configOver(db, { usage }).config;
+    const { scripted } = composed.routes;
+    assert.ok(scripted);
+    const live = {
+      ...scripted,
+      providerId: 'openrouter',
+      supplier: 'provider',
+    };
+    const config = { ...composed, routes: { scripted, live } };
     const policy = config.policy[kind][mode];
     const cap = requireAdmissible(config, {
       kind,
