@@ -7,6 +7,8 @@ import {
   startButton,
   startPosts,
   writePrompt,
+  OPENING_TITLE,
+  CONTINUATION_TITLE,
 } from '../fixtures/first-story';
 import { fundUser } from '../support/funding';
 import { expect, test } from '../fixtures/test';
@@ -30,18 +32,29 @@ test('a one-word prompt begins a story: status, passage, choice, next passage, J
   expect(posts).toHaveLength(1);
   await openLink(page).click();
 
-  await expect(page.getByRole('heading', { name: 'Passage 1' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: OPENING_TITLE }),
+  ).toBeVisible();
   const opening = await passageText(page.getByRole('article'));
   const choices = page
     .getByRole('list', { name: 'What you can do' })
     .getByRole('button');
   await expect(choices.first()).toBeEnabled();
   await choices.first().click();
-  await expect(page.getByRole('heading', { name: 'Passage 2' })).toBeVisible({
+  await expect(
+    page.getByRole('heading', { name: CONTINUATION_TITLE }),
+  ).toBeVisible({
     timeout: 60_000,
   });
 
   await page.getByRole('link', { name: 'Journal' }).click();
-  await expect(journalEntry(page, 'Passage 2')).toHaveCount(1);
-  expect(await passageText(journalEntry(page, 'Passage 1'))).toBe(opening);
+  await expect(journalEntry(page, CONTINUATION_TITLE)).toHaveCount(1);
+  // The Journal previews a long passage; its own page holds the exact text (SPW-29).
+  await journalEntry(page, OPENING_TITLE)
+    .getByRole('link', { name: 'Open passage 1' })
+    .click();
+  await expect(
+    page.getByRole('heading', { name: OPENING_TITLE }),
+  ).toBeVisible();
+  expect(await passageText(page.getByRole('article'))).toBe(opening);
 });

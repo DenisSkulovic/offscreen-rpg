@@ -2,7 +2,6 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import type { StartInput } from '@offscreen/story-play/schemas';
 import { PremiseField, PREMISE_LIMIT } from '../components/premise-field';
 import {
   ReferencePicker,
@@ -29,15 +28,23 @@ import {
 } from '../queries';
 import { useStart } from '../use-start';
 
-export function NewStoryScreen({
-  ownerTag,
-  requestedExecutionMode,
-}: Readonly<{
-  ownerTag: string;
-  requestedExecutionMode: StartInput['mode'];
-}>) {
+/** The start offer of the mode the developer's checkbox chooses: live unless ticked (STW-48). */
+function useModeOffer(ownerTag: string) {
+  const [scripted, setScripted] = useState(false);
+  const liveOffer = useQuery(startOfferOptions(ownerTag, 'live'));
+  // Answered only where the scripted mode is offered, which a release never does.
+  const scriptedOffer = useQuery(startOfferOptions(ownerTag, 'scripted'));
+  return {
+    mode: scripted ? ('scripted' as const) : ('live' as const),
+    offer: scripted ? scriptedOffer : liveOffer,
+    scriptedOffered: scriptedOffer.data !== undefined,
+    scripted,
+    setScripted,
+  };
+}
+
+export function NewStoryScreen({ ownerTag }: Readonly<{ ownerTag: string }>) {
   const profiles = useQuery(profilesOptions(ownerTag));
-  const offer = useQuery(startOfferOptions(ownerTag, requestedExecutionMode));
   const templates = useQuery(templatesOptions(ownerTag));
   const capabilities = useQuery(devCapabilitiesOptions(ownerTag));
   const start = useStart({ ownerTag });
@@ -46,6 +53,8 @@ export function NewStoryScreen({
   const [chosen, setChosen] = useState<StorytellerChoice>();
   const [references, setReferences] = useState<ChosenReference[]>([]);
   const [inspect, setInspect] = useState(false);
+  const { mode, offer, scriptedOffered, scripted, setScripted } =
+    useModeOffer(ownerTag);
   const canInspect = capabilities.data?.inspect === true;
 
   const prompt =
@@ -54,7 +63,9 @@ export function NewStoryScreen({
       : null;
   // A refusal's maximum is the newest the server reported; else the offer read before the click.
   const refusedMaximum =
-    typeof start.outcome === 'object' && start.outcome !== null
+    start.sentMode === mode &&
+    typeof start.outcome === 'object' &&
+    start.outcome !== null
       ? start.outcome.maximum
       : undefined;
   const maximum = refusedMaximum ?? offer.data?.maximum ?? null;
@@ -70,7 +81,7 @@ export function NewStoryScreen({
           event.preventDefault();
           if (prompt !== null && maximum !== null) {
             start.start({
-              mode: requestedExecutionMode,
+              mode,
               maximum,
               prompt,
               ...(chosen
@@ -121,7 +132,15 @@ export function NewStoryScreen({
             onChange={setInspect}
           />
         ) : null}
-        {requestedExecutionMode === 'scripted' ? (
+        {scriptedOffered ? (
+          <DeveloperOption
+            id="scripted"
+            label="Scripted run (developer)"
+            checked={scripted}
+            onChange={setScripted}
+          />
+        ) : null}
+        {scripted ? (
           <p className="text-sm text-muted-foreground">
             Scripted mode (development only): writer steps use the built-in
             scripted model, not a live provider.

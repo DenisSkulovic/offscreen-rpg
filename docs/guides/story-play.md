@@ -53,7 +53,7 @@ Story writing adds three services to the checkout (Redis, a Temporal dev server 
 
    With `.env.play` present, `pnpm dev` refuses unless Redis, Temporal and object storage are running and healthy, then starts the Worker with the API and Web.
 
-6. Open `http://127.0.0.1:<web-port>/stories/new?scripted=true` and start a story. Without `?scripted=true` the story uses the live model when one is configured.
+6. Open `http://127.0.0.1:<web-port>/stories/new`, tick **Scripted run (developer)** and start a story. The scripted writer ignores what you write and answers with lorem ipsum passages, options and two short documents. Unticked, the story uses the live model; with none configured, **Begin** stays disabled until the box is ticked.
 
 ### Live story writing (optional)
 
@@ -95,8 +95,8 @@ To turn the panels off, remove both lines and restart. Only these files turn the
 
 ## Result
 
-- A story started at `/stories/new?scripted=true` opens and the Storyteller's text arrives, with progress shown while it writes.
-- With live activated and an allowance granted, a story started at `/stories/new` is written by the live model and its cost is charged to your Usage account.
+- A story started with **Scripted run (developer)** ticked opens and the scripted text arrives, with progress shown while it writes.
+- With live activated and an allowance granted, a story started with the box unticked is written by the live model and its cost is charged to your Usage account.
 - With inspection on, a story started with **Inspect (developer)** ticked shows the panels.
 
 ## Troubleshooting

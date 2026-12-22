@@ -8,6 +8,7 @@ import {
   passageText,
   OPENING_TITLE,
   startAndOpen,
+  CONTINUATION_TITLE,
 } from '../fixtures/first-story';
 import { expect, test } from '../fixtures/test';
 import { fundUser } from '../support/funding';
@@ -27,7 +28,9 @@ test('the Journal shows an earlier passage exactly as it was published', async (
     .getByRole('list', { name: 'What you can do' })
     .getByRole('button');
   await choices.first().click();
-  await expect(page.getByRole('heading', { name: 'Passage 2' })).toBeVisible({
+  await expect(
+    page.getByRole('heading', { name: CONTINUATION_TITLE }),
+  ).toBeVisible({
     timeout: 60_000,
   });
   await page.getByRole('link', { name: 'Journal' }).click();

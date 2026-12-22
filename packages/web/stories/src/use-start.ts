@@ -279,6 +279,8 @@ export function useStart({ ownerTag }: Readonly<{ ownerTag: string }>) {
     blocked: stored !== 'absent',
     unreadable: stored === 'unreadable',
     sending: start.isPending,
+    /** The mode of the last start sent; its outcome speaks for that mode only. */
+    sentMode: start.variables?.mode,
     outcome: start.data ?? (start.isError ? ('unknown' as const) : null),
     start(request: StartRequest) {
       if (readRaw(key) === null) {
