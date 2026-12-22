@@ -143,6 +143,13 @@ const booked = (statements: readonly Statement[]) =>
   writesTo(statements, 'usage_attempt')[0];
 const holds = (statement: Statement | undefined, value: unknown) =>
   statement?.values.map(String).includes(String(value)) ?? false;
+/** The value a statement sets a column to; absent when it does not set it by parameter. */
+const setTo = (statement: Statement | undefined, column: string): unknown => {
+  const place = statement?.text.match(
+    new RegExp(`"${column}" = \\$(\\d+)`),
+  )?.[1];
+  return place === undefined ? 'absent' : statement?.values[Number(place) - 1];
+};
 
 const charged = (values: Partial<Extract<Outcome, { kind: 'charged' }>>) => ({
   kind: 'charged' as const,
@@ -253,6 +260,32 @@ test('USG-27 an estimate adds only the identity an estimated attempt lacks', asy
   }
 });
 
+test('USG-22 contradicting identities leave the attempt with none and nothing to read', async () => {
+  const { statements } = await settle(
+    { attempt: authorized({ effect_id: 'gen-1' }) },
+    {
+      ...charged({ basis: 'estimated', effectId: null }),
+      contradictoryEffect: true,
+    } as Outcome,
+  );
+  assert.equal(setTo(booked(statements), 'effect_id'), null);
+  assert.equal(setTo(booked(statements), 'reconcile_after'), null);
+});
+
+test('USG-27 a reported result on an estimate adds the identity it lacks and moves no total', async () => {
+  const { statements } = await settle(
+    { attempt: settled({ cost_basis: 'estimated' }) },
+    charged({ costUsd: '0.02' }),
+  );
+  const update = booked(statements);
+  assert.equal(setTo(update, 'effect_id'), 'gen-1');
+  assert.ok(update?.text.includes('"reconcile_after" = now()'));
+  assert.ok(!holds(update, '0.02'));
+  assert.equal(writesTo(statements, 'usage_allocation').length, 0);
+  assert.equal(writesTo(statements, 'usage_settlement').length, 1);
+  assert.equal(writesTo(statements, 'usage_flag').length, 0);
+});
+
 test('USG-27 a different reported cost is recorded, never applied, and flags only a reported attempt', async () => {
   for (const [basis, flagged] of [
     ['reported', 1],
@@ -321,13 +354,23 @@ test('USG-24 an unknown outcome that names no identity writes none', async () =>
 });
 
 test('USG-25 an overrun or a closed operation gives no room back beyond what was reserved', async () => {
-  for (const [ledger, costUsd] of [
-    [{ attempt: authorized() }, '0.3'],
-    [{ attempt: authorized(), closed: true }, '0.01'],
+  for (const [ledger, costUsd, micro] of [
+    [{ attempt: authorized() }, '0.3', 300_000],
+    [{ attempt: authorized(), closed: true }, '0.01', 10_000],
   ] as const) {
     const { answer, statements } = await settle(ledger, charged({ costUsd }));
     assert.equal('status' in answer && answer.status, 'settled');
-    assert.ok(statements.some((s) => s.text.includes('update usage_meter m')));
+    // The whole cost is booked and only the reservation of this attempt is returned.
+    const moved = writesTo(statements, 'usage_allocation')[0];
+    assert.deepEqual(moved?.values.slice(0, 2).map(String), [
+      String(micro),
+      '0',
+    ]);
+    assert.ok(
+      statements.some(
+        (s) => s.text.includes('update usage_meter m') && holds(s, micro),
+      ),
+    );
   }
 });
 
