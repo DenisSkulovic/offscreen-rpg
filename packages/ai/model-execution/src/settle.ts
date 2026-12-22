@@ -26,13 +26,15 @@ async function settleWarned(
 ) {
   const settled = await usage.settleAttempt(tx, fin, settlement);
   if (settled.status === 'settled' && settled.warnings.length > 0) {
-    const { attemptId } = settlement;
-    console.warn(`usage attempt ${attemptId}: ${settled.warnings.join(', ')}`);
+    const { attemptId, outcome } = settlement;
+    console.warn(
+      `usage attempt ${attemptId}: ${settled.warnings.join(', ')} (USD ${outcome.costUsd}, effect ${outcome.effectId ?? 'none'})`,
+    );
   }
   return settled;
 }
 
-/** What a possibly sent call or job costs when nothing states it: what was reserved, for good (MEX-18, MEX-40). */
+/** What a possibly sent call or job costs when nothing states it: what was reserved, as an estimate (MEX-18, MEX-40). */
 export function settleAtReservation(
   usage: UsageOperations,
   tx: Tx,
@@ -62,7 +64,9 @@ export function earlyRecords(
   const seen = new Set<string>();
   const pending: Promise<void>[] = [];
   const dropped = () => {
-    console.error('model call: the early provider id was not recorded');
+    console.error(
+      `model call: the early provider id of ${attemptId} was not recorded`,
+    );
   };
   return {
     onEffectId: (effectId: string): void => {
@@ -219,8 +223,8 @@ export async function settle(
   });
 }
 
-/** MEX-40: an image job costs exactly what the provider states, zero included, or its reservation. */
-export function settleImageJob(
+/** MEX-40: an image job costs exactly what the provider states, zero included, or its reservation, also when Usage refuses that cost. */
+export async function settleImageJob(
   usage: UsageOperations,
   tx: Tx,
   fin: FinanceLock,
@@ -230,15 +234,19 @@ export function settleImageJob(
     readonly charge: ChargeEvidence | undefined;
   },
 ) {
-  const { charge } = attempt;
-  return charge?.state === 'exact'
-    ? settleWarned(usage, tx, fin, {
-        attemptId: attempt.attemptId,
-        outcome: {
-          costUsd: charge.costUsd,
-          basis: 'reported',
-          effectId: charge.effectId,
-        },
-      })
-    : settleAtReservation(usage, tx, fin, attempt);
+  const { attemptId, charge } = attempt;
+  if (charge?.state === 'exact') {
+    const { costUsd, effectId } = charge;
+    const settled = await settleWarned(usage, tx, fin, {
+      attemptId,
+      outcome: { costUsd, basis: 'reported', effectId },
+    });
+    if (settled.status === 'settled') {
+      return settled;
+    }
+    console.error(
+      `usage attempt ${attemptId}: the stated cost was refused (${settled.reason}; USD ${costUsd}, effect ${effectId})`,
+    );
+  }
+  return settleAtReservation(usage, tx, fin, attempt);
 }

@@ -1,4 +1,6 @@
 import { and, eq, inArray } from 'drizzle-orm';
+import { settleOpenCallsIn } from '@offscreen/model-execution';
+import { lockStoryRoot } from '@offscreen/stories';
 import { usageOf, type FinanceLock } from '@offscreen/usage/composition';
 import type { CallTally, StoryPlayConfig, Tx } from '../commands/shared.js';
 import { FAILURE_REASONS, storyAttempt } from '../db/tables/progression.js';
@@ -27,7 +29,8 @@ export interface Finance {
 
 /**
  * A known failure (SP-46, SP-172), inside a finance transaction: the attempt is `failed` with its
- * reason and the operation is closed as failed under this execution. An attempt with a
+ * reason, the calls it left open are settled (SP-64) and the operation is closed as failed under
+ * this execution. An attempt with a
  * cancellation request (SP-131) fails as `cancelled`; one already failed only has its operation
  * closed. Answers the reason on record.
  */
@@ -37,10 +40,20 @@ export async function failAttemptIn(
   context: ClosingAttempt,
   reason: FailureReason,
 ): Promise<{ readonly reason: FailureReason } | 'other'> {
+  const ofAttempt = eq(storyAttempt.id, context.attemptId);
+  const [story] = await tx
+    .select({ id: storyAttempt.storyId })
+    .from(storyAttempt)
+    .where(ofAttempt);
+  if (story === undefined) {
+    return 'other';
+  }
+  // The story before the attempt, as every settlement locks them.
+  await lockStoryRoot(tx, story.id);
   const [row] = await tx
     .select()
     .from(storyAttempt)
-    .where(eq(storyAttempt.id, context.attemptId))
+    .where(ofAttempt)
     .for('update');
   if (row === undefined || !ENDABLE.has(row.state)) {
     return 'other';
@@ -57,7 +70,20 @@ export async function failAttemptIn(
         failureReason: recorded,
         updatedAt: config.clock().toISOString(),
       })
-      .where(eq(storyAttempt.id, context.attemptId));
+      .where(ofAttempt);
+  }
+  if (context.executionRef !== null) {
+    await settleOpenCallsIn(tx, fin, {
+      usage: config.usage,
+      operationId: context.operationId,
+      execution: context.executionRef,
+      scope: {
+        id: story.id,
+        lock: async (held) => {
+          await lockStoryRoot(held, story.id);
+        },
+      },
+    });
   }
   const closed = await usageOf(config).closeOperation(tx, fin, {
     operationId: context.operationId,
