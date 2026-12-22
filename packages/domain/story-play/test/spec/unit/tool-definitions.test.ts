@@ -183,6 +183,9 @@ describe('the tool definitions the model receives', () => {
     says(field(options.items, 'label'), /\b120\b/);
     says(field(options.items, 'risk'), /\b500\b/);
     says(field(publish.items, 'file'), /\b512\b/);
+    const path = field(publish.items, 'path');
+    says(path, /\b320\b/, /\b1024\b/, /\b16\b/, /\b200\b/);
+    assert.equal(path.maxLength, undefined);
     says(atHand, /\b20\b/);
     // SP-62: a count beyond its bound must still reach the check, as a correctable refusal.
     assert.deepEqual(

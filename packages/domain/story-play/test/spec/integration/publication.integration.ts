@@ -12,6 +12,7 @@ import {
   type Harness,
   type Participant,
   type ScriptedStep,
+  type ScriptedStoryteller,
 } from '../harness.js';
 import { isRefusal, type Proposal, type Result } from '../target.js';
 
@@ -540,5 +541,220 @@ describe('publication', () => {
       'Converged.',
     );
     assert.deepEqual(storyteller.sends, [1, 1]);
+  });
+});
+
+/** Every word one model request carried: the instructions, the task and the tool results. */
+function textOf(storyteller: ScriptedStoryteller, index: number): string {
+  const request = storyteller.requests[index];
+  assert.ok(request, `no request ${String(index)}`);
+  return [request.system, ...request.messages.map((m) => m.content)].join('\n');
+}
+
+const SECRET = 'SPOILER-MARKER the keeper drowned the bell.';
+
+/** A published story whose Library holds `world/a.md` and `world/secret.md`, both at hand. */
+async function storyWithLibrary(h: Harness, owner: Participant) {
+  const { storyId } = await openStory(
+    h,
+    owner,
+    proposalSteps(
+      { 'a.md': 'ORDINARY-MARKER the harbour.', 'secret.md': SECRET },
+      {
+        publish: [
+          { file: 'a.md', path: 'world/a.md', spoiler: false },
+          // The default classification: spoiler-sensitive (SP-63).
+          { file: 'secret.md', path: 'world/secret.md' },
+        ],
+        atHand: ['world/a.md', 'world/secret.md'],
+      },
+    ),
+  );
+  return storyId;
+}
+
+describe("the Storyteller's own Library", () => {
+  let h: Harness;
+  before(async () => {
+    h = await provision({ deployment: 'development' });
+  });
+  after(async () => {
+    await h.cleanup();
+  });
+
+  it('SP-53 SP-96 a spoiler-sensitive document at hand reaches the next step with its text and stays hidden from the participant', async () => {
+    const owner = await h.participant();
+    const storyId = await storyWithLibrary(h, owner);
+    const next = h.storyteller(submitting({}));
+    await h.runAttempt(await choose(h, owner, storyId, 1), next);
+    const first = textOf(next, 0);
+    assert.ok(first.includes('ORDINARY-MARKER'));
+    assert.ok(first.includes(SECRET), 'the spoiler-sensitive document at hand');
+    assert.deepEqual(await libraryPaths(h, owner, storyId, 1), ['world/a.md']);
+    // The harness database holds this one story so far.
+    const [hidden] = await h.rows<{ document_id: string }>(
+      `select c.document_id from story_document_class c
+         join collection_document_version v
+           on v.document_id = c.document_id and v.collection_id = c.library_id
+        where v.path = 'world/secret.md' and c.class = 'spoiler_sensitive'`,
+    );
+    assert.ok(hidden);
+    assert.deepEqual(
+      await h.play.readLibraryDocument(owner, {
+        storyId,
+        passage: 1,
+        documentId: hidden.document_id,
+      }),
+      { refused: 'not_found' },
+    );
+  });
+
+  it('SP-54 SP-55 library_list, library_search and library_read give the Storyteller its spoiler-sensitive documents', async () => {
+    const owner = await h.participant();
+    const storyId = await storyWithLibrary(h, owner);
+    const next = h.storyteller([
+      tools(call('library_list', {})),
+      tools(call('library_search', { query: 'drowned' })),
+      tools(call('library_read', { path: 'world/secret.md' })),
+      ...submitting({}),
+    ]);
+    await h.runAttempt(await choose(h, owner, storyId, 1), next);
+    // Each request ends with the result of the call before it.
+    const result = (index: number) =>
+      next.requests[index]?.messages.at(-1)?.content ?? '';
+    assert.match(result(1), /world\/secret\.md/);
+    assert.match(result(2), /world\/secret\.md/);
+    assert.ok(result(3).includes(SECRET));
+  });
+});
+
+/** A proposal that could not publish, and what its refusal must name. */
+const UNPUBLISHABLE: readonly [string, Partial<Proposal>, RegExp][] = [
+  [
+    'a leading slash',
+    published('/characters/x.md'),
+    /publish\.0\.path: empty-segment/,
+  ],
+  ['a colon', published('a:b.md'), /publish\.0\.path: forbidden-character/],
+  ['a dot segment', published('a/../b.md'), /publish\.0\.path: dot-segment/],
+  [
+    'a path over 320 characters',
+    published(`${'a'.repeat(150)}/${'b'.repeat(170)}`),
+    /publish\.0\.path: too-long/,
+  ],
+  [
+    'a title over 200 characters',
+    published(`${'t'.repeat(198)}.md`),
+    /publish\.0\.path: [^"]*title/,
+  ],
+  [
+    'an invalid removed path',
+    { remove: ['/x.md'] },
+    /remove\.0: empty-segment/,
+  ],
+  [
+    'an invalid at-hand path',
+    { atHand: ['a\\b'] },
+    /atHand\.0: forbidden-character/,
+  ],
+  [
+    'one path published twice',
+    {
+      publish: [
+        { file: 'n.md', path: 'world/new.md', spoiler: false },
+        { file: 'n.md', path: 'world/new.md', spoiler: false },
+      ],
+    },
+    /publish\.1\.path: [^"]*twice/,
+  ],
+  [
+    'one document removed twice',
+    { remove: ['world/a.md', 'world/a.md'] },
+    /remove\.1: [^"]*twice/,
+  ],
+  [
+    'a path published and removed',
+    { ...published('world/a.md'), remove: ['world/a.md'] },
+    /remove\.0: [^"]*also published/,
+  ],
+  [
+    'an unknown removal',
+    { remove: ['none.md'] },
+    /remove\.0: [^"]*no document/,
+  ],
+  [
+    'an unknown document at hand',
+    { atHand: ['none.md'] },
+    /atHand\.0: [^"]*no document/,
+  ],
+  [
+    'a removed document at hand',
+    { remove: ['world/a.md'], atHand: ['world/a.md'] },
+    /atHand\.0: [^"]*no document/,
+  ],
+  [
+    'a path inside a document',
+    published('world/a.md/child.md'),
+    /world\/a\.md[^"]*folder/,
+  ],
+  [
+    'an empty passage file',
+    { passage: { file: 'empty.md' } },
+    /passage: [^"]*empty/,
+  ],
+  ['a NUL in the title', { title: 'Night\u0000' }, /title: [^"]*NUL/],
+];
+
+function published(path: string): Partial<Proposal> {
+  return { publish: [{ file: 'n.md', path, spoiler: false }] };
+}
+
+describe('a proposal that could not publish', () => {
+  let h: Harness;
+  before(async () => {
+    h = await provision({ deployment: 'development' });
+  });
+  after(async () => {
+    await h.cleanup();
+  });
+
+  /** A continuation that submits `bad`, then a sound proposal; returns what it was told. */
+  async function correcting(bad: Partial<Proposal>) {
+    const owner = await h.participant();
+    const storyId = await storyWithLibrary(h, owner);
+    const storyteller = h.storyteller([
+      tools(
+        call('write_file', { path: 'passage.md', content: 'The tide turns.' }),
+        call('write_file', { path: 'n.md', content: 'A note.' }),
+        call('write_file', { path: 'empty.md', content: '' }),
+      ),
+      submission(bad),
+      submission({}),
+    ]);
+    const end = await h.runAttempt(
+      await choose(h, owner, storyId, 1),
+      storyteller,
+    );
+    return { end, storyteller, owner, storyId };
+  }
+
+  for (const [name, bad, told] of UNPUBLISHABLE) {
+    it(`SP-62 ${name} is refused, named and correctable`, async () => {
+      const { end, storyteller } = await correcting(bad);
+      assert.equal(storyteller.requests.length, 3, 'the refusal was answered');
+      assert.match(textOf(storyteller, 2), told);
+      assert.deepEqual(end, { state: 'published', passage: 2 });
+    });
+  }
+
+  it('SP-61 a workspace file named with a leading slash is that file, and publishes', async () => {
+    const { end, owner, storyId } = await correcting({
+      passage: { file: '/passage.md' },
+      publish: [{ file: './n.md', path: 'world/n.md', spoiler: false }],
+    });
+    assert.deepEqual(end, { state: 'published', passage: 2 });
+    assert.ok(
+      (await libraryPaths(h, owner, storyId, 2)).includes('world/n.md'),
+    );
   });
 });
