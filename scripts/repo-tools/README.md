@@ -6,7 +6,7 @@ A script lives here only when Git, pnpm, Turborepo, dependency-cruiser or anothe
 | --- | --- |
 | `check-structure.mjs` | The structure gate, `pnpm check:structure` ([code quality](../../.agents/rules/code-quality.md#structure-gate)) |
 | `run-tests.mjs` | The root test commands: every unit, one package or one file of one kind ([guide](../../docs/guides/testing.md)) |
-| `test-kinds.mjs`, `test-kinds.test.mjs`, `test-kinds.check.mjs` | The closed forms, one test per departure from them, and the check of this repository: refuses a script, file or CI job that mixes kinds of test ([testing](../../.agents/rules/testing.md)) |
+| `test-kinds.mjs`, `test-kinds/`, `test-kinds.test.mjs`, `test-kinds.check.mjs` | The closed forms, one test per departure from them, and the check of this repository: refuses a script, file or CI job that mixes kinds of test ([testing](../../.agents/rules/testing.md)) |
 | `footprint.mjs` | Lines added and removed by kind of file |
 | `work-prune.mjs` | `pnpm work:prune`: deletes archived work items two days after they close and writes their ledger rows; specified and tested by the [work records requirements](../../work/REQUIREMENTS.md) |
 | `check-commit-message.mjs` | The `commit-msg` hook (`pnpm repo:hooks:install`) |

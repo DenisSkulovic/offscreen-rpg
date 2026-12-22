@@ -3,7 +3,8 @@
 // a time.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CHECKS, testKindProblems } from './test-kinds.mjs';
+import { testKindProblems } from './test-kinds.mjs';
+import { CHECKS } from './test-kinds/scripts.mjs';
 
 const NODE_UNIT =
   'node node_modules/@offscreen/config/bin/unit-test.mjs test/*.test.mjs';
