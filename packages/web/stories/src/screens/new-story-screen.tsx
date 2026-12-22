@@ -12,11 +12,14 @@ import {
   DeveloperOption,
   StartControl,
   StartProblems,
-  StorytellerField,
   blockedText,
   UnresolvedStart,
 } from '../components/start-form-parts';
-import { TemplateSelect } from '../components/template-select';
+import { StoryPresetPicker } from '../components/story-preset-picker';
+import {
+  StorytellerPicker,
+  type StorytellerProfile,
+} from '../components/storyteller-picker';
 import {
   devCapabilitiesOptions,
   profilesOptions,
@@ -39,13 +42,11 @@ export function NewStoryScreen({
   const start = useStart({ ownerTag });
 
   const [premise, setPremise] = useState('');
-  const [templateKey, setTemplateKey] = useState('');
-  const [profileId, setProfileId] = useState('');
+  const [chosen, setChosen] = useState<StorytellerProfile>();
   const [references, setReferences] = useState<ChosenReference[]>([]);
   const [inspect, setInspect] = useState(false);
   const canInspect = capabilities.data?.inspect === true;
 
-  const chosen = profiles.data?.items.find((p) => p.profileId === profileId);
   const prompt =
     premise.trim().length > 0 && premise.length <= PREMISE_LIMIT
       ? premise
@@ -91,21 +92,17 @@ export function NewStoryScreen({
           Begin a story
         </h2>
         <PremiseField value={premise} onChange={setPremise} />
-        <TemplateSelect
-          templates={templates.data?.items ?? []}
-          value={templateKey}
-          onSelect={(next) => {
-            setTemplateKey(next?.key ?? '');
-            if (next?.text !== undefined) {
-              setPremise(next.text);
-            }
-          }}
+        <StoryPresetPicker
+          presets={templates.data?.items}
+          failed={templates.isError}
+          premise={premise}
+          onFill={setPremise}
         />
-        <StorytellerField
+        <StorytellerPicker
           profiles={profiles.data}
           failed={profiles.isError}
-          value={profileId}
-          onChange={setProfileId}
+          value={chosen}
+          onChange={setChosen}
         />
         <ReferencePicker
           ownerTag={ownerTag}

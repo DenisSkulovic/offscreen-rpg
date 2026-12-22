@@ -15,8 +15,8 @@ Browser screens for a participant's stories: the stories home, the story list, n
 
 - `src/screens/new-story-screen.tsx`: story creation from a prompt, as one form whose Begin sends the start with the maximum the server reported beside it (the first start learns it from a `maximum_changed` refusal).
 - `src/use-start.ts`: the start sent once under a client key, its tab record keyed by the session incarnation, and the read by client key after a lost answer.
-- `src/components/start-form-parts.tsx`: the start control with its maximum, the problems region and the Storyteller field.
-- `src/components/money.ts`: exact micro-USD amounts and the maximum shown with the control.
+- `src/components/start-form-parts.tsx`: the start control, the problems region and the unresolved start.
+- `src/components/picker-dialog.tsx`: the window every New Story picker opens, with the list beside the viewed item's details; `story-preset-picker.tsx`, `storyteller-picker.tsx` and `reference-picker.tsx` use it.
 - `src/queries.ts`, `src/paths.ts`: query keys and the API paths this package reads.
 - `src/server/index.ts`: server-side first reads; a failed read returns `undefined` and the screen reads again in the browser.
 

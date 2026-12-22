@@ -1,10 +1,6 @@
 import Link from 'next/link';
 import { Button, Checkbox, Label } from '@offscreen/design-system';
-import type {
-  CatalogueProfiles,
-  StartOffer,
-} from '@offscreen/story-play/schemas';
-import { ProfileSelect } from './profile-select';
+import type { StartOffer } from '@offscreen/story-play/schemas';
 import { TEXT_LINK } from './link-styles';
 import type { StartOutcome, useStart } from '../use-start';
 
@@ -16,10 +12,7 @@ const REFUSALS = new Map<string, string>([
   ],
   ['writing_unavailable', 'Writing is unavailable right now. Try again soon.'],
   ['writer_busy', 'The Storyteller is busy. Try again in a moment.'],
-  [
-    'profile_unavailable',
-    'That Storyteller is unavailable; choose another or none.',
-  ],
+  ['profile_unavailable', 'That Storyteller is unavailable; choose another.'],
   ['invalid_input', 'Your Story Prompt or choices could not be accepted.'],
 ]);
 
@@ -145,32 +138,6 @@ export function DeveloperOption({
       />
       <Label htmlFor={id}>{label}</Label>
     </div>
-  );
-}
-
-/** The Storyteller choice; without one, the server's default writes. */
-export function StorytellerField({
-  profiles,
-  failed,
-  value,
-  onChange,
-}: Readonly<{
-  profiles: CatalogueProfiles | undefined;
-  failed: boolean;
-  value: string;
-  onChange: (profileId: string) => void;
-}>) {
-  if (profiles) {
-    return (
-      <ProfileSelect profiles={profiles} value={value} onChange={onChange} />
-    );
-  }
-  return (
-    <p className="text-sm">
-      {failed
-        ? 'Storytellers could not be read. The default storyteller will write your story.'
-        : 'Loading storytellers'}
-    </p>
   );
 }
 

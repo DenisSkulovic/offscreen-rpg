@@ -1,8 +1,15 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { useState } from 'react';
-import { Button, Checkbox, Label } from '@offscreen/design-system';
+import { useRef } from 'react';
+import {
+  Button,
+  Checkbox,
+  DialogClose,
+  DialogFooter,
+  Label,
+} from '@offscreen/design-system';
 import { STORY_LIMITS } from '@offscreen/stories/schemas';
 import { referenceCatalogueOptions, type ReferenceScope } from '../queries';
+import { PickerWindow } from './picker-dialog';
 
 /** The Stories limit; the server refuses more. */
 const MAX_REFERENCES = STORY_LIMITS.maxReferences;
@@ -47,7 +54,7 @@ function ReferenceOption({
           );
         }}
       />
-      <Label htmlFor={id} className="font-normal break-words">
+      <Label htmlFor={id} className="min-h-11 flex-1 font-normal break-words">
         {title}
       </Label>
     </div>
@@ -76,7 +83,7 @@ function Catalogue({
       </legend>
       {pages.isError ? (
         <p role="alert">
-          References are unavailable. You can begin without them.
+          Collections could not be read. You can begin without them.
         </p>
       ) : null}
       {pages.isPending ? <p>Loading collections</p> : null}
@@ -107,31 +114,54 @@ function Catalogue({
   );
 }
 
+/** The attached collections, and the window that attaches and detaches them (STW-44). */
 export function ReferencePicker(props: Props) {
-  const [open, setOpen] = useState(false);
+  const { value, onChange } = props;
+  const triggerRef = useRef<HTMLButtonElement>(null);
   return (
     <div className="space-y-2">
-      <Button
-        type="button"
-        variant="outline"
-        aria-expanded={open}
-        onClick={() => {
-          setOpen(!open);
-        }}
-      >
-        Add references
-      </Button>
-      {props.value.length > 0 && (
-        <p className="text-sm">
-          References: {props.value.map((r) => r.title).join(', ')}
-        </p>
+      {value.length > 0 && (
+        <ul aria-label="Attached collections" className="space-y-1">
+          {value.map(({ collectionId, title }) => (
+            <li
+              key={collectionId}
+              className="flex items-center justify-between gap-2"
+            >
+              <span className="min-w-0 break-words">{title}</span>
+              <Button
+                type="button"
+                variant="ghost"
+                aria-label={`Remove ${title}`}
+                onClick={() => {
+                  onChange(
+                    value.filter((r) => r.collectionId !== collectionId),
+                  );
+                  triggerRef.current?.focus();
+                }}
+              >
+                Remove
+              </Button>
+            </li>
+          ))}
+        </ul>
       )}
-      {open && (
-        <>
+      <PickerWindow
+        trigger="Add collections"
+        triggerRef={triggerRef}
+        title="Library collections"
+      >
+        <div className="space-y-4 overflow-y-auto">
+          <p className="text-muted-foreground">
+            The Storyteller can draw on attached collections. Attach up to{' '}
+            {MAX_REFERENCES}.
+          </p>
           <Catalogue {...props} scope="mine" />
           <Catalogue {...props} scope="shared" />
-        </>
-      )}
+        </div>
+        <DialogFooter>
+          <DialogClose render={<Button type="button" />}>Done</DialogClose>
+        </DialogFooter>
+      </PickerWindow>
     </div>
   );
 }
