@@ -1,9 +1,19 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, open, rm, symlink, writeFile } from 'node:fs/promises';
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  open,
+  rm,
+  symlink,
+  unlink,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { readSourceFile } from '../dist/shared/source-files.js';
+import { readSourceFile } from '../../dist/shared/source-files.js';
+import { readStarterRelease } from '../../dist/index.js';
 
 async function withTempDir(run) {
   const root = await mkdtemp(join(tmpdir(), 'offscreen-content-packages-'));
@@ -111,5 +121,20 @@ test('readSourceFile refuses a file whose size differs from its opened size', as
       (await readSourceFile(root, 'body.md', 1024)).toString('utf8'),
       'stable body',
     );
+  });
+});
+
+test('a release whose body is a symbolic link is refused', async () => {
+  await withTempDir(async (root) => {
+    const release = join(root, 'release');
+    await cp(new URL('../fixtures/starter', import.meta.url), release, {
+      recursive: true,
+    });
+    const body = join(release, 'templates/sample-template.md');
+    const target = join(root, 'outside.md');
+    await writeFile(target, 'The tide went out and did not return.\n');
+    await unlink(body);
+    await symlink(target, body);
+    await assert.rejects(readStarterRelease(release), /symbolic link/);
   });
 });

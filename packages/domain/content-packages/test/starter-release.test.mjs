@@ -1,18 +1,10 @@
 import assert from 'node:assert/strict';
-import {
-  cp,
-  mkdtemp,
-  readFile,
-  rm,
-  symlink,
-  unlink,
-  writeFile,
-} from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { StarterReleaseError, readStarterRelease } from '../dist/index.js';
+import { editFiles } from '@offscreen/config/edited-files';
 
 const maximumStarterBodyBytes = 256 * 1024;
 
@@ -23,14 +15,18 @@ const fixture = join(
 );
 const bodyPath = 'templates/sample-template.md';
 
-async function withCopy(run) {
-  const root = await mkdtemp(join(tmpdir(), 'offscreen-starter-release-'));
-  try {
-    await cp(fixture, root, { recursive: true });
-    await run(root);
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
+/** The fixture release with some of its files replaced for this test. */
+const readEdited = (t, edits) => {
+  editFiles(t, fixture, edits);
+  return readStarterRelease(fixture);
+};
+/** The fixture inventory after `edit`, as the bytes of its file. */
+function inventoryAfter(edit) {
+  const inventory = JSON.parse(
+    readFileSync(join(fixture, 'releases.json'), 'utf8'),
+  );
+  edit(inventory);
+  return { 'releases.json': JSON.stringify(inventory) };
 }
 
 test('the fixture release reads and lists, and offers no pin resolution', async () => {
@@ -43,13 +39,10 @@ test('the fixture release reads and lists, and offers no pin resolution', async 
   assert.equal('resolveTemplate' in release, false);
 });
 
-test('one edited byte with an unchanged inventory is refused at read', async () => {
-  await withCopy(async (root) => {
-    await writeFile(
-      join(root, bodyPath),
-      'The tide went out and did not return!\n',
-    );
-    await assert.rejects(readStarterRelease(root), (error) => {
+test('one edited byte with an unchanged inventory is refused at read', async (t) => {
+  await assert.rejects(
+    readEdited(t, { [bodyPath]: 'The tide went out and did not return!\n' }),
+    (error) => {
       assert.ok(error instanceof StarterReleaseError);
       assert.equal(error.code, 'release-mismatch');
       assert.match(
@@ -57,114 +50,92 @@ test('one edited byte with an unchanged inventory is refused at read', async () 
         /computed [0-9a-f]{64} but the inventory declares [0-9a-f]{64}/,
       );
       return true;
-    });
-  });
+    },
+  );
 });
 
-test('an item missing from the inventory is refused as unrecorded', async () => {
-  await withCopy(async (root) => {
-    const path = join(root, 'releases.json');
-    const inventory = JSON.parse(await readFile(path, 'utf8'));
+test('an item missing from the inventory is refused as unrecorded', async (t) => {
+  const edits = inventoryAfter((inventory) => {
     inventory.entries = inventory.entries.filter(
       (entry) => entry.kind !== 'template',
     );
-    await writeFile(path, JSON.stringify(inventory));
-    await assert.rejects(
-      readStarterRelease(root),
-      (error) => error.code === 'release-unrecorded',
-    );
   });
+  await assert.rejects(
+    readEdited(t, edits),
+    (error) => error.code === 'release-unrecorded',
+  );
 });
 
-test('a delisted entry is hidden', async () => {
-  await withCopy(async (root) => {
-    const path = join(root, 'releases.json');
-    const inventory = JSON.parse(await readFile(path, 'utf8'));
-    for (const entry of inventory.entries) entry.listed = false;
-    await writeFile(path, JSON.stringify(inventory));
-    const release = await readStarterRelease(root);
-    assert.equal(release.listTemplates().length, 0);
-    assert.equal(release.getTemplate('sample-template'), undefined);
+test('a delisted entry is hidden', async (t) => {
+  const edits = inventoryAfter(({ entries }) => {
+    for (const entry of entries) entry.listed = false;
   });
+  const release = await readEdited(t, edits);
+  assert.equal(release.listTemplates().length, 0);
+  assert.equal(release.getTemplate('sample-template'), undefined);
 });
 
-test('a duplicate inventory entry is refused', async () => {
-  await withCopy(async (root) => {
-    const path = join(root, 'releases.json');
-    const inventory = JSON.parse(await readFile(path, 'utf8'));
-    inventory.entries.push({ ...inventory.entries[0] });
-    await writeFile(path, JSON.stringify(inventory));
-    await assert.rejects(readStarterRelease(root));
-  });
+test('a duplicate inventory entry is refused', async (t) => {
+  const edits = inventoryAfter(({ entries }) => entries.push(entries[0]));
+  await assert.rejects(readEdited(t, edits), /once in the inventory/);
 });
 
-test('a symlinked body is refused', async () => {
-  await withCopy(async (root) => {
-    const target = join(root, 'outside.md');
-    await writeFile(target, 'The tide went out and did not return.\n');
-    await unlink(join(root, bodyPath));
-    await symlink(target, join(root, bodyPath));
-    await assert.rejects(readStarterRelease(root), /symbolic link/);
+for (const [name, edits, problem] of [
+  [
+    'an inventory that is not UTF-8',
+    { 'releases.json': Buffer.from([0xff, 0xfe]) },
+    /releases\.json is not/,
+  ],
+  [
+    'an inventory that is not JSON',
+    { 'releases.json': '{' },
+    /releases\.json is not/,
+  ],
+  [
+    'an oversized body',
+    { [bodyPath]: Buffer.alloc(maximumStarterBodyBytes + 1, 0x61) },
+    /exceeds byte limit/,
+  ],
+]) {
+  test(`${name} is refused`, async (t) => {
+    await assert.rejects(readEdited(t, edits), problem);
   });
-});
-
-test('unreadable descriptors and an oversized body are refused', async () => {
-  for (const bytes of [Buffer.from([0xff, 0xfe]), Buffer.from('{')]) {
-    await withCopy(async (root) => {
-      await writeFile(join(root, 'releases.json'), bytes);
-      await assert.rejects(readStarterRelease(root), /releases\.json is not/);
-    });
-  }
-  await withCopy(async (root) => {
-    await writeFile(
-      join(root, bodyPath),
-      Buffer.alloc(maximumStarterBodyBytes + 1, 0x61),
-    );
-    await assert.rejects(readStarterRelease(root), /exceeds byte limit/);
-  });
-});
-
-async function editInventory(root, edit) {
-  const path = join(root, 'releases.json');
-  const inventory = JSON.parse(await readFile(path, 'utf8'));
-  edit(inventory.entries);
-  await writeFile(path, JSON.stringify(inventory));
 }
 
-test('a listed entry with no matching item is refused as incomplete', async () => {
-  const incomplete = (error) => error.code === 'release-incomplete';
-  await withCopy(async (root) => {
-    await editInventory(root, (entries) =>
-      entries.push({ ...entries[0], version: 2, digest: 'f'.repeat(64) }),
-    );
-    await assert.rejects(readStarterRelease(root), incomplete);
-  });
-  await withCopy(async (root) => {
-    await editInventory(root, (entries) =>
-      entries.push({
-        ...entries[0],
-        version: 2,
-        digest: 'f'.repeat(64),
-        listed: false,
-      }),
-    );
-    assert.equal((await readStarterRelease(root)).listTemplates().length, 1);
-  });
+const nextVersion = (entry) => ({
+  ...entry,
+  version: 2,
+  digest: 'f'.repeat(64),
 });
 
-test('a delisted entry of the retired experience kind needs no files', async () => {
-  await withCopy(async (root) => {
-    await editInventory(root, (entries) =>
-      entries.push({
-        kind: 'experience',
-        key: 'bell',
-        version: 1,
-        digest: 'a'.repeat(64),
-        listed: false,
-      }),
-    );
-    assert.equal((await readStarterRelease(root)).listTemplates().length, 1);
-  });
+test('a listed entry with no matching item is refused as incomplete', async (t) => {
+  const edits = inventoryAfter(({ entries }) =>
+    entries.push(nextVersion(entries[0])),
+  );
+  await assert.rejects(
+    readEdited(t, edits),
+    (error) => error.code === 'release-incomplete',
+  );
+});
+
+test('a delisted entry with no matching item is accepted', async (t) => {
+  const edits = inventoryAfter(({ entries }) =>
+    entries.push({ ...nextVersion(entries[0]), listed: false }),
+  );
+  assert.equal((await readEdited(t, edits)).listTemplates().length, 1);
+});
+
+test('a delisted entry of the retired experience kind needs no files', async (t) => {
+  const edits = inventoryAfter(({ entries }) =>
+    entries.push({
+      kind: 'experience',
+      key: 'bell',
+      version: 1,
+      digest: 'a'.repeat(64),
+      listed: false,
+    }),
+  );
+  assert.equal((await readEdited(t, edits)).listTemplates().length, 1);
 });
 
 test('returned values are frozen and later reads are unchanged', async () => {
