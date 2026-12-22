@@ -112,7 +112,7 @@ test('USG-16 a reservation records the call and moves its amount from unreserved
   );
 });
 
-test('USG-17 a reservation is refused past the envelope, the attempt limit, the deadline, closure or a disabled account', async () => {
+test('USG-17 a reservation is refused past the envelope, the attempt limit, the deadline, closure or a freeze', async () => {
   const { accountId } = await fundedAccount(t);
   const operationId = await openBound(t.db, accountId, {
     cap: 500n,
@@ -457,7 +457,7 @@ test('USG-27 a repeated settlement changes nothing; a different one keeps the co
   ]);
 });
 
-test('USG-28 only an authorized attempt settles; settlement is accepted after the deadline, closure and disabling', async () => {
+test('USG-28 only an authorized attempt settles; settlement is accepted after the deadline, closure and a freeze', async () => {
   const { accountId } = await fundedAccount(t);
   const operationId = await openBound(t.db, accountId, { cap: 1_000n });
   const unsent = await reserved(t.db, operationId, 100n);
@@ -501,6 +501,25 @@ test('USG-28 only an authorized attempt settles; settlement is accepted after th
       reason: 'not_authorized',
     },
   );
+});
+
+test('USG-70 releasing and closing are accepted while frozen', async () => {
+  const { accountId } = await fundedAccount(t);
+  const operationId = await openBound(t.db, accountId, { cap: 1_000n });
+  const unsent = await reserved(t.db, operationId, 100n);
+  await freeze(t, accountId);
+  const released = await run(t.db, (tx, fin) =>
+    releaseAttempt(tx, fin, { attemptId: unsent, execution: 'exec-1' }),
+  );
+  assert.equal(released.status, 'released');
+  const closed = await run(t.db, (tx, fin) =>
+    closeOperation(tx, fin, {
+      operationId,
+      execution: 'exec-1',
+      outcome: 'failed',
+    }),
+  );
+  assert.equal(closed.status, 'closed');
 });
 
 test('USG-29 measurements are stored and reported as given, and never change the cost', async () => {

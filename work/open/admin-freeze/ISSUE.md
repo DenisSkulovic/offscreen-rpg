@@ -1,7 +1,7 @@
 # FREEZE-01 | an operator can stop and resume spending, for one account or the platform
 
 **Type:** Feature
-**State:** In progress
+**State:** Built; awaiting review of the built result
 **Blocked:** no
 **Parent:** none
 **Target branch:** `main`
@@ -22,7 +22,7 @@ Owner decision, 2026-12-22: the usage allowance is the only automatic limit on r
 - **Images** use the same opening, reservation and authorization, so they stop with no rule of their own. A new request answers `writing_paused`. A job caught between request and send fails with its existing generic reason; asking again answers `writing_paused`.
 - **`enabled` goes.** It is set `true` at creation; only tests and provisioning (which sets it back to `true`) write it. The freeze carries the one concept. Creating an account writes no freeze record, so provisioning cannot unfreeze.
 - **Creating an account.** Today only `pnpm dev:play provision-live` creates one, and the Admin form needs one. Setting an allowance for a user without an account now creates it in the same transaction; any answer other than `set` or `existing` rolls all of it back, so an account never appears without the allowance that asked for it.
-- **Every account of the checkout.** The local operator holds `account.usage.read` (needed to read the version a change names) and `account.allowance.set` (which covers freeze and unfreeze) for every account, from the local profile only, audited per account. The account summary and the account list stay as they are; another account is opened by its reference from the list screen.
+- **Every account of the checkout.** The local operator holds `account.usage.read` (needed to read the version a change names) and `account.allowance.set` (which covers freeze and unfreeze) for every account, from the local profile only, audited per account. The account summary and the list of granted accounts stay as they are. Any other account is reached from a second list on the same screen, built from Usage's own records (user ID, created, frozen, each mode's allowance and spent money, the operator's own marked), so it needs no new grant and reads no name or email.
 
 ## Requirements
 
@@ -61,6 +61,7 @@ Owner decision, 2026-12-22: the usage allowance is the only automatic limit on r
 - **USG-17**, **USG-20**: `frozen` (USG-70) replaces "`payer_disabled` when the account is disabled".
 - **USG-28**: "while spending is frozen" replaces "while the account is disabled".
 - **USG-69** (new) `setFreeze` records that spending is frozen or not for one account or for the platform, against the current freeze version, or none where nothing was ever recorded. A change gets the next version and records the caller's change identity, the new state, the operator, the reason and the time; a different current version refuses with `version_mismatch`. Repeating a change identity with the same input returns `existing` with its version; with a different input, `conflict`. An account that does not exist refuses with `account_missing`. With no record, spending is not frozen.
+- **USG-71** (new) `listUsageAccounts(after, limit)` returns one page of accounts in user-identifier order with their freeze, allowances and settled money, and writes nothing.
 - **USG-70** (new) While the latest change of the account or of the platform says frozen, `openOperation`, `checkHeadroom`, a new reservation and `authorizeAttempt` refuse with `frozen` and write nothing, in every mode and for every source. Nothing else is refused: release, settlement, recording an effect, closure, clearance, deliverability, reads and the replay of an existing opening or reservation work as before. A freeze committed before an authorization refuses that send.
 - **USG-36** adds: the account read also returns the account's and the platform's latest freeze change (state, version, operator, reason, time), or none. `readPlatformFreeze()` returns the platform's alone.
 - **USG-37**, **USG-39** add freeze change records: kept, only ever added.
@@ -89,6 +90,7 @@ Owner decision, 2026-12-22: the usage allowance is the only automatic limit on r
 - **Usage read.** No enablement. Both answers (`account`, `missingAccount`) carry the platform's freeze; `account` also the account's.
 - **Allowance change** adds: the command names the account ID, or none for a user with no account, with no expected version; then the account is created and its limit set in one transaction, which is rolled back on any answer other than `set` or `existing`. An account with a limit there already answers `allowance_revision_mismatch`. A replay returns the receipt.
 - **Freeze** (new). `PUT /api/admin/accounts/:userId/usage/freeze/:commandId` (`accountId`, `frozen`, `expectedVersion`, `reason`) and, under `platform.freeze.set`, `GET /api/admin/freeze` and `PUT /api/admin/freeze/:commandId` (the same without `accountId`). Admission, audit of changes, database-time grant checks, replay and outcomes are those of the allowance change, with `freeze_revision_mismatch` and `freeze_command_conflict`.
+- **Usage accounts** (new). Under the every-account `account.usage.read`, `GET /api/admin/usage-accounts?after=` returns one page of Usage's account records (USG-71); each disclosed account gets one audit row.
 - **Audit content** adds: a platform change records coverage `platform` and no subject. Reading the platform's freeze writes no row.
 - **Financial scope:** "An allowance change never freezes or unfreezes; a freeze never changes a limit, a cost or a hold" replaces "never enables an account".
 - **Credential isolation:** "limit, limit-change or freeze tables".
@@ -97,12 +99,7 @@ Owner decision, 2026-12-22: the usage allowance is the only automatic limit on r
 
 ### Admin Web
 
-- **ADW-8**: a frozen account and a frozen platform are shown as what they are; a missing account shows no figure and offers the allowance form, which creates the account.
-- **ADW-18**: "the account (or none), mode and limit version just read".
-- **ADW-22** adds: an account appearing where there was none keeps the change's outcome and empties the draft.
-- **SPW-47** adds the `writing_paused` wording to a refused illustration (with SPW-49).
-- **ADW-34** (new) The account page shows the account's and the platform's freeze, each with who changed it last, when and why, or that it never was. A holder of the grant has a button to freeze or unfreeze, which opens an ordinary dialog asking for a reason. The account list shows the platform's state and its button to a holder of `platform.freeze.set`.
-- **ADW-35** (new) A freeze change follows ADW-17 to ADW-24: new identity and the version just read, saved only from a receipt, refused and unconfirmed shown as such, an unconfirmed one retried unchanged.
+As written into [the requirement set](../../../packages/web/admin/REQUIREMENTS.md): ADW-8 (a missing account offers the form that creates it), ADW-18 and ADW-22 (no account, and one appearing), ADW-34 (the Usage account list), ADW-35 (frozen or not with the last change, one button and an ordinary dialog with a reason) and ADW-36 (a freeze change follows the limit change's rules).
 
 ### Development environment
 
@@ -124,7 +121,7 @@ usage_freeze_change            append-only; the latest version per subject is th
   unique (account_id, version) nulls not distinct
 ```
 
-Migrations take the next free numbers when built (after COST-01's).
+Migrations `0039` (freeze table, `enabled` dropped), `0040` (`paused`) and `0041` (audit action and coverage), after COST-01's `0038`.
 
 1. Create the table; revoke insert, update, delete and truncate from `PUBLIC` and `game_runtime`; drop `usage_account.enabled`. Add `paused` to `story_attempt_failure_reason_value_check`.
 2. `admin.access_audit`: action `platform.freeze.set` and coverage `platform` (no subject, outcome mutation-authorized).
@@ -133,9 +130,9 @@ Grant file: `usage_account` select without `enabled` and insert of `(id, user_id
 
 ## Screen
 
-- Account page: a "Spending" block above the figures with "This account: active | frozen", its last change and Freeze/Unfreeze; the platform's state beside it, read-only. The allowance form also shows for a user with no account.
-- Account list: "All spending: active | frozen", last change, Freeze all / Unfreeze all.
-- Dialog: what will happen in one sentence, a reason field, Confirm and Cancel.
+- Account page: a "Freeze" block with the platform's and the account's state and last change, and Freeze or Unfreeze for the account. The allowance form also shows for a user with no account.
+- Account list: the granted accounts, the platform's freeze with its button, and the Usage accounts one page at a time.
+- Dialog: one sentence on what will happen, a reason field and the confirming button.
 
 ## Specification impact
 
@@ -163,13 +160,13 @@ Landing order for a running checkout: stop `pnpm dev`, `pnpm dev:migrate`, `pnpm
 
 | Unit                                                | Specification tests                                                                                                               |
 | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Usage (integration)                                 | USG-1, 2, 13, 17, 20, 28, 36, 53, 55, 60, 69, 70; migration keeps a disabled account stopped                                      |
+| Usage (integration and unit)                        | USG-1, 2, 13, 17, 20, 28, 36, 53, 55, 60, 69, 70, 71                                                                              |
 | model-execution (integration)                       | MEX-5, MEX-6: `paused` at reservation and at authorization, scripted provider records no send; an image job refused sends nothing |
 | Story Play (integration)                            | SP-36, SP-46; a freeze during a scripted turn                                                                                     |
 | Web story-play, stories                             | SPW-49, STW-14 wording                                                                                                            |
 | API                                                 | the three codes; admin routes                                                                                                     |
 | Admin (unit, integration as `game_admin_allowance`) | grants, replay, stale version, foreign account, account creation, audit rows, login checks                                        |
-| Admin Web                                           | ADW-8, 34, 35                                                                                                                     |
+| Admin Web                                           | ADW-8, 22, 34, 35, 36                                                                                                             |
 | `infra/development`                                 | DEV-18, DEV-20                                                                                                                    |
 
 - **Checks and verification points:** the touched units' tests, `pnpm check:structure`, both migrations on a disposable database. No provider call.
@@ -185,12 +182,18 @@ Landing order for a running checkout: stop `pnpm dev`, `pnpm dev:migrate`, `pnpm
 
 ## Footprint
 
+Actual lines are against the tip of `change/COST-01-settle-at-once`. Migration snapshots and the schema baseline (21,330 added) are generated and not counted.
+
 | Lines         | Expected added | Expected removed | Actual added | Actual removed |
 | ------------- | -------------- | ---------------- | ------------ | -------------- |
-| Product code  | 700            | 80               |              |                |
-| Tests         | 700            | 60               |              |                |
-| Documentation | 90             | 20               |              |                |
+| Product code  | 700            | 80               | 1942         | 431            |
+| Tests         | 700            | 60               | 1460         | 188            |
+| Documentation | 90             | 20               | 306          | 69             |
+
+Product code is well over the estimate: the Usage account list, its screen and route were added after the estimate, and the shared change sequence of Admin was moved to its own file (removals).
 
 ## Progress
 
-Review done; its changes are in this record. Building on `change/COST-01-settle-at-once` in the order: Usage and migration; model-execution and Story Play; Admin domain and API; Admin screen; texts.
+Built and merged with the final `change/COST-01-settle-at-once` and `main`. Checks on the built head are in the handoff. NOT RUN: the story-play integration and durable suites (run by the coordinator), the launcher journey `local-admin.e2e.mjs`, the browser Admin journey.
+
+A running checkout updates by: stop `pnpm dev`, `pnpm dev:migrate`, `pnpm dev:admin setup <email>`, `pnpm dev`.

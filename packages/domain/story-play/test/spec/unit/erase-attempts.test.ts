@@ -26,15 +26,11 @@ async function eraseOver(extra: Extra) {
       return Promise.resolve();
     },
   });
-  const quiet = console.error;
-  const logged: unknown[] = [];
-  console.error = (message: unknown) => logged.push(message);
-  try {
-    await eraseStory(config, STORY);
-  } finally {
-    console.error = quiet;
-  }
-  return { statements, notified, logged };
+  const failure: unknown = await eraseStory(config, STORY).then(
+    () => undefined,
+    (error: unknown) => error,
+  );
+  return { statements, notified, failure };
 }
 
 it('SP-131: erasure settles the calls an ended attempt left open', async () => {
@@ -49,13 +45,13 @@ it('SP-131: erasure settles the calls an ended attempt left open', async () => {
   assert.deepEqual(notified, [STORY]);
 });
 
-it('SP-131: an attempt that cannot be closed is reported and does not fail the erasure', async () => {
-  const { notified, logged } = await eraseOver((statement) => {
+it('SP-131: an attempt that cannot be closed refuses the erasure and announces nothing', async () => {
+  const { notified, failure } = await eraseOver((statement) => {
     if (statement.text.includes('from "model_call"')) {
       throw new Error('the calls are unreadable');
     }
     return undefined;
   });
-  assert.deepEqual(logged, [`story play: attempt ${ended.id} was not closed`]);
-  assert.deepEqual(notified, [STORY]);
+  assert.ok(failure instanceof Error);
+  assert.deepEqual(notified, []);
 });
