@@ -83,4 +83,5 @@ test('CFG-5 the package exports exactly the presets, the commands and the Vitest
     import.meta.resolve('@offscreen/config/vitest')
   );
   assert.equal(unitTests.retry, 0);
+  assert.equal(unitTests.maxWorkers, 2, 'CFG-15');
 });
