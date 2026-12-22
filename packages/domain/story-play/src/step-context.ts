@@ -9,9 +9,6 @@ export interface ContinuationInput {
   readonly chosenOption: string;
 }
 
-/** The mission the step's first message is judged with beside its input. */
-export const STEP_MISSION = 'story step';
-
 /** SP-53: the chosen option as the next step is told it. */
 export const chosenOptionText = (option: {
   readonly label: string;

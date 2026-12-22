@@ -5,8 +5,8 @@ import type { ModelMessage } from 'ai';
 export type ContextCaps = Readonly<{
   /** Instructions, UTF-8 bytes. */
   instructionsBytes: number;
-  /** Mission and input together, UTF-8 bytes. */
-  missionInputBytes: number;
+  /** The task input, UTF-8 bytes. */
+  inputBytes: number;
   /** One step's serialized `{ instructions, messages }`. */
   stepBytes: number;
   callIdBytes: number;
@@ -18,7 +18,7 @@ export type ContextCaps = Readonly<{
 /** Policy: the ceiling; a definition may only lower a cap. */
 export const CONTEXT_CAPS: ContextCaps = Object.freeze({
   instructionsBytes: 64 * 1024,
-  missionInputBytes: 96 * 1024,
+  inputBytes: 96 * 1024,
   stepBytes: 2 * 1024 * 1024,
   callIdBytes: 128,
   jsonDepth: 16,
@@ -33,7 +33,6 @@ export type ContextResult<T> =
 
 export type ModelContextInput = Readonly<{
   instructions: string;
-  mission: string;
   userInput: string;
   /** Lower-only overrides of `CONTEXT_CAPS`. */
   caps?: Partial<ContextCaps>;
@@ -87,26 +86,22 @@ const nonEmpty = (value: unknown): value is string =>
 
 /** Why the initial context is refused, if it is. */
 function initialRefusal(
-  { instructions, mission, userInput }: ModelContextInput,
+  { instructions, userInput }: ModelContextInput,
   caps: ContextCaps,
 ): ContextRefusalCode | undefined {
-  if (
-    !nonEmpty(instructions) ||
-    !nonEmpty(mission) ||
-    typeof userInput !== 'string'
-  ) {
+  if (!nonEmpty(instructions) || !nonEmpty(userInput)) {
     return 'invalid-input';
   }
-  if (![instructions, mission, userInput].every(wellFormed)) {
+  if (![instructions, userInput].every(wellFormed)) {
     return 'invalid-unicode';
   }
   const tooLarge =
     utf8Bytes(instructions) > caps.instructionsBytes ||
-    utf8Bytes(mission) + utf8Bytes(userInput) > caps.missionInputBytes;
+    utf8Bytes(userInput) > caps.inputBytes;
   return tooLarge ? 'text-too-large' : undefined;
 }
 
-/** The initial context: the instructions and one user message holding the mission and the input. */
+/** The initial context: the instructions and one user message holding the input as written. */
 export function assembleModelContext(
   input: ModelContextInput,
 ): ContextResult<ModelContext> {
@@ -118,10 +113,8 @@ export function assembleModelContext(
   if (refusal !== undefined) {
     return { ok: false, code: refusal };
   }
-  const { instructions, mission, userInput } = input;
-  const messages: ModelMessage[] = [
-    { role: 'user', content: JSON.stringify({ mission, input: userInput }) },
-  ];
+  const { instructions, userInput } = input;
+  const messages: ModelMessage[] = [{ role: 'user', content: userInput }];
   return serializedBytes({ instructions, messages }) > caps.stepBytes
     ? { ok: false, code: 'text-too-large' }
     : { ok: true, value: { instructions, messages } };

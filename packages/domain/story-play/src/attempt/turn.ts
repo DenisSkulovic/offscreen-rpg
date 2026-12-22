@@ -11,7 +11,6 @@ import { traceRefused, traceTool } from './telemetry.js';
 import type { CallTally } from '../commands/shared.js';
 import type { AttemptDeps } from './deps.js';
 import { stepGenerator } from './model-step.js';
-import { STEP_MISSION } from '../step-context.js';
 import { submitBinding } from './submit.js';
 import { turnLimits } from './turn-limits.js';
 import { resultOf, type TurnResult } from './turn-result.js';
@@ -219,7 +218,6 @@ export async function runStoryteller(
     { ...composed.definition, instructions },
     {
       turnId: context.attemptId,
-      mission: STEP_MISSION,
       userInput,
       limits: turnLimits(policy, deadlineAt),
     },

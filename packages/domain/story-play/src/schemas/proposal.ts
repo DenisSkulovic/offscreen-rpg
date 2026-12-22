@@ -21,7 +21,7 @@ const libraryPathSchema = z.string().min(1);
 const LIBRARY_PATH_FORM = `relative and slash-separated, with no leading or trailing slash, no empty, "." or ".." part, no backslash, colon or control character, at most ${String(DOCUMENT_LIMITS.pathUnits)} characters (${String(DOCUMENT_LIMITS.pathBytes)} bytes) and ${String(DOCUMENT_LIMITS.pathSegments)} parts, the last at most ${String(DOCUMENT_LIMITS.titleCharacters)} characters`;
 
 /** SP-231: said of both parts that count toward it. */
-const NEXT_INPUT = `The premise, this passage and the documents at hand together must fit ${String(CONTEXT_CAPS.missionInputBytes)} bytes, or the submission is refused.`;
+const NEXT_INPUT = `The premise, this passage and the documents at hand together must fit ${String(CONTEXT_CAPS.inputBytes)} bytes, or the submission is refused.`;
 
 /** SP-229: what `submit` tells the model about each part of a proposal. */
 const ABOUT = {
