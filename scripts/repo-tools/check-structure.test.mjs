@@ -512,10 +512,13 @@ test('refuses an added violation of a later rule and only reports the existing o
     `${f.read('scripts/edited.mjs')}export function two(a, b) {\n  a(b);\n}\n`,
   );
   f.write('scripts/new.mjs', f.read('scripts/old.mjs'));
+  // Git quotes this name in its line output.
+  f.write('scripts/né.mjs', f.read('scripts/old.mjs'));
   const more = f.gate();
   assert.match(more, ADDED);
   assert.match(more, /scripts\/edited\.mjs max-params: 1 -> 2/);
   assert.match(more, /scripts\/new\.mjs max-params: 0 -> 1/);
+  assert.match(more, /scripts\/né\.mjs max-params: 0 -> 1/);
   assert.doesNotMatch(more, /scripts\/old\.mjs max-params/);
 });
 
