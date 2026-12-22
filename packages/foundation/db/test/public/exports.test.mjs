@@ -27,5 +27,6 @@ test('DB-45 ./testing exposes exactly the database stub and its stored rows', ()
     'scriptedDatabase',
     'storedRow',
     'storedRows',
+    'storedTable',
   ]);
 });
