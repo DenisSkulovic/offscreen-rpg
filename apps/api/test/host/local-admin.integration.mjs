@@ -59,13 +59,23 @@ const RIGHTS = expectedAllowanceRights(
   readFileSync(join(checkout, GRANT_FILE), 'utf8'),
 );
 
+// How the two login checks of the admin package begin.
+const ALLOWANCE_CHECK = 'user_schemas AS (';
+const RUNTIME_CHECK = 'audit AS (';
+
 /** Opens with a stand-in pool that answers the login check. */
 async function open({ env = ENV, cookiePrefix = project } = {}) {
   const pool = { configs: [], closed: false, logs: [] };
   const openDatabase = (config) => {
     pool.configs.push(config);
     return {
-      db: scriptedDatabase(() => RIGHTS.map((line) => ({ line }))).db,
+      db: scriptedDatabase([
+        {
+          statement: ALLOWANCE_CHECK,
+          optional: true,
+          answer: RIGHTS.map((line) => ({ line })),
+        },
+      ]).db,
       close: async () => void (pool.closed = true),
     };
   };
@@ -75,7 +85,9 @@ async function open({ env = ENV, cookiePrefix = project } = {}) {
       ARGV,
       {
         env,
-        runtimeDb: scriptedDatabase(() => []).db,
+        runtimeDb: scriptedDatabase([
+          { statement: RUNTIME_CHECK, optional: true, answer: [] },
+        ]).db,
         cookiePrefix,
         logger: { error: log, warn: log },
       },

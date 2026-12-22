@@ -16,13 +16,15 @@ Local-development administration: which staff member may see or change which acc
 
 | File | What it does |
 | --- | --- |
-| `src/authorization.ts` | Exact grants, the fresh session and grant check, the target check and its concealed denial |
+| `src/authorization.ts` | Exact grants, the fresh session and grant check, the target check and its concealed denial, and the check of a grant without a target |
 | `src/accounts.ts` | Account list and account summary |
-| `src/usage-reads.ts` | The Usage read of both modes and later pages of spending, with the database-clock grant check before and after |
-| `src/allowance.ts` | The allowance change: admission and the account check before Usage, Usage's `setLimit` inside its transaction between two database-clock grant checks, and the receipt or refusal; after Usage is called nothing unexpected is answered as "not saved" |
+| `src/freeze.ts` | Freezing and unfreezing an account or the platform, the platform's freeze read and the Usage account list |
+| `src/change.ts` | What a limit and a freeze change share: admission, the check that the named account is the user's, the grant checks around Usage's write, audit and outcomes |
+| `src/usage-reads.ts` | The Usage read of both modes and later pages of spending, and the database-clock grant check around every read of Usage |
+| `src/allowance.ts` | The allowance change: the account a first allowance creates and Usage's `setLimit`; after Usage is called nothing unexpected is answered as "not saved" |
 | `src/operations.ts` | The public operations, the four-request limit and shutdown |
 | `src/failures.ts` | Names the step and error code of an unexpected failure; a failing reporter changes no answer |
-| `src/local-profile.ts` | The private `.env.admin` file and its four grants |
+| `src/local-profile.ts` | The private `.env.admin` file and its grants |
 | `src/schemas.ts` | The shapes shared with the API and the browser |
 | `src/db/tables.ts` | The `admin.access_audit` table |
 | `src/db/queries.ts` | The audit insert, the database-clock expiry check and the transaction bound |
@@ -52,7 +54,7 @@ The unit tests cover everything before Usage is called. The integration tests (`
 - **Low:** a change in flight at shutdown is saved but answered `outcome_unknown`, because the shared auth drain refuses the final session check. Resending the same command returns the receipt.
 - **Low:** a timeout between two statements is logged with code `unknown`.
 - **Low:** a target refused by the database-time grant check after the process-clock check passed answers 404 without a denial audit row.
-- `allowance.ts` maps a `retired` receipt that `setLimit` never returns, because Usage's `setLimit` and `retireLimit` share a result type.
+- `change.ts` maps a `retired` receipt that `setLimit` never returns, because Usage's `setLimit` and `retireLimit` share a result type.
 - Only unit or source tests cover an unacknowledged audit insert, cleanup after a failed startup, symlinked or malformed profile files and two payer accounts in the browser.
 - Unexpected failures answer `unavailable` or `outcome_unknown`. The API log names the step (`session-check`, `account-lookup`, `grant-check`, `audit`, `usage-read`, `allowance-write` or the operation) and an error code such as a SQLSTATE, never the message, SQL or values.
 - The local Admin journey (`pnpm test:e2e root`) refuses a wrong login natively: on the allowance login an extra table right, a grant option, a parameter privilege and a missing column right; on the ordinary login an audit read, audit `REFERENCES` and `MAINTAIN`, a finance column write directly and through PUBLIC, a membership, a trigger right, an audit grant option, ownership of a finance table and an executable security-definer function. No retained test covers a wrong database or role.
