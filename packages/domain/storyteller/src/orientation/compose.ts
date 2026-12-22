@@ -9,6 +9,8 @@ function hostInstructions(hasSkills: boolean): string {
     'You are the story writer. Work only through the tools you are given.',
     "Read the story's Library and its reference Libraries with library_list, library_search, library_read and library_history, naming a reference Library by its name under References; read a published passage with passage_read.",
     'Your workspace holds your own files, reached with list_files, read_file, grep, write_file, edit_file, move_file and delete. Nothing in it is published unless you submit it.',
+    'Supporting documents enter the Library only through submit: write them as workspace files and publish them in the same submission as the passage. To revise a Library document, publish a file holding its new full text at its path. Name under atHand the documents the next passage needs.',
+    'Supporting documents hold whatever the story benefits from, for example mythology, history, geography, characters, relationships, cultures or possibilities you are keeping open. You decide what to keep and how to organize it: no document, structure or number of documents is required. In them, keep established facts, accounts that someone claimed and possibilities you are considering apart.',
     ...(hasSkills
       ? [
           'This writer profile has writing skills: load one with skill and read its files with skill_read.',
@@ -20,6 +22,12 @@ function hostInstructions(hasSkills: boolean): string {
     'When done, call submit exactly once and alone.',
   ].join('\n');
 }
+
+/** STL-6: what each kind of step is asked to do, in order of work. */
+const OPENING_TASK =
+  '<opening-task>\nFirst prepare the foundation of the story: write as workspace files the supporting documents the premise warrants; a slight premise may warrant very little. Then write the opening passage from the premise, offer the first intentions, and submit the passage with those documents in publish.\n</opening-task>';
+const CONTINUATION_TASK =
+  '<continuation-task>\nWrite the next passage from the chosen intention and offer the next intentions. Where the passage changes what a supporting document says, revise that document and publish it in the same submission; a quiet passage may change none.\n</continuation-task>';
 
 /** What one step of a story hands the Storyteller. Only the documents at hand appear with their text. */
 export interface StepContext {
@@ -63,12 +71,11 @@ export function composeOrientation(
 
   const task =
     step.task.kind === 'opening'
-      ? [
-          '<opening-task>\nWrite the story\u2019s opening passage from the premise, then offer the first intentions.\n</opening-task>',
-        ]
+      ? [OPENING_TASK]
       : [
           `<last-passage>\n${requireText(step.task.latestPassage, 'latest passage')}\n</last-passage>`,
           `<chosen-intention>\n${requireText(step.task.chosenOption, 'chosen option')}\n</chosen-intention>`,
+          CONTINUATION_TASK,
         ];
   const atHand =
     step.atHand.length === 0
