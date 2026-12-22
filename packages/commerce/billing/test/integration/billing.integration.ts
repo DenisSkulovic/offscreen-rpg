@@ -1,5 +1,5 @@
 // Billing specification tests against a disposable PostgreSQL (BILLING_TEST_ADMIN_URL) and
-// the in-process fake Stripe server, through the real Stripe SDK. No network beyond 127.0.0.1.
+// the in-memory fake Stripe, through the real Stripe SDK. No network beyond 127.0.0.1.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, beforeEach, describe, test } from 'node:test';
@@ -14,11 +14,8 @@ import {
   type BillingDeps,
 } from '../../src/index.js';
 import { reconcileBilling } from '../../src/reconcile.js';
-import {
-  createTestDatabase,
-  must,
-  type TestDatabase,
-} from '../fixtures/database.js';
+import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
+import { must } from '../fixtures/must.js';
 import { FakeStripe, ownerOf } from '../fixtures/fake-stripe.js';
 
 const PRICE = 'price_membership';
@@ -32,10 +29,8 @@ let deps: BillingDeps;
 before(async () => {
   t = await createTestDatabase();
   fake = new FakeStripe();
-  await fake.start();
 });
 after(async () => {
-  await fake.stop();
   await t.close();
 });
 beforeEach(() => {
@@ -165,7 +160,7 @@ describe('checkout', () => {
   test('BIL-8 a lost Checkout response is replayed with the same key and never makes a second session', async () => {
     const userId = user();
     const before = fake.sessions.size;
-    fake.fail('/v1/checkout/sessions', 'drop_after_effect', 2);
+    fake.fail('/v1/checkout/sessions', 'drop_after_effect');
     assert.equal((await checkout(userId)).status, 'retry_later');
     const [pending] = await rows(
       `select state, idempotency_key from billing_operation where user_id = $1 and kind = 'checkout'`,
@@ -186,7 +181,7 @@ describe('checkout', () => {
 
   test('BIL-4 BIL-8 a lost Customer response is replayed with its key', async () => {
     const userId = user();
-    fake.fail('/v1/customers', 'drop_after_effect', 2);
+    fake.fail('/v1/customers', 'drop_after_effect');
     assert.equal((await checkout(userId)).status, 'retry_later');
     await redirect(userId);
     const mine = [...fake.customers.values()].filter(
@@ -197,7 +192,7 @@ describe('checkout', () => {
 
   test('BIL-4 past the key retention window the Customer is found by search, not created again', async () => {
     const userId = user();
-    fake.fail('/v1/customers', 'drop_after_effect', 2);
+    fake.fail('/v1/customers', 'drop_after_effect');
     assert.equal((await checkout(userId)).status, 'retry_later');
     await t.admin.query(
       `update billing_operation set created_at = now() - interval '24 hours' where user_id = $1 and kind = 'customer'`,
@@ -216,7 +211,7 @@ describe('checkout', () => {
 
   test('BIL-8 a pending checkout past 25 minutes is abandoned and the next call starts anew', async () => {
     const userId = user();
-    fake.fail('/v1/checkout/sessions', 'drop_after_effect', 2);
+    fake.fail('/v1/checkout/sessions', 'drop_after_effect');
     assert.equal((await checkout(userId)).status, 'retry_later');
     await t.admin.query(
       `update billing_operation set created_at = now() - interval '26 minutes' where user_id = $1 and kind = 'checkout'`,
@@ -739,7 +734,7 @@ describe('reconciliation', () => {
   test('BIL-24 the sweep recovers missed events and a lost Checkout response', async () => {
     const quiet = await subscribed();
     const lost = user();
-    fake.fail('/v1/checkout/sessions', 'drop_after_effect', 2);
+    fake.fail('/v1/checkout/sessions', 'drop_after_effect');
     assert.equal((await checkout(lost)).status, 'retry_later');
     await t.admin.query(
       `update billing_customer set synced_at = null where user_id = $1`,

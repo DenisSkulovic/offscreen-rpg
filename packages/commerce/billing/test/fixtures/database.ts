@@ -8,6 +8,7 @@ import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import { Client } from 'pg';
 import { createDatabase, readDatabaseConfig, type Db } from '@offscreen/db';
 import { applyMigrations } from '@offscreen/db/migrate';
+import { must } from './must.js';
 
 // build/test/fixtures -> repository root.
 const HISTORY = resolve(__dirname, '../../../../../foundation/db/migrations');
@@ -19,14 +20,6 @@ export interface TestDatabase {
   /** A superuser session on the test database, for setup and inspection. */
   readonly admin: Client;
   close(): Promise<void>;
-}
-
-/** The value, or a descriptive failure when a test premise does not hold. */
-export function must<T>(value: T | null | undefined, what = 'value'): T {
-  if (value === null || value === undefined) {
-    throw new Error(`expected ${what} to be present`);
-  }
-  return value;
 }
 
 /** The same major version as development and release. */
