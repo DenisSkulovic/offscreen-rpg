@@ -499,7 +499,7 @@ describe('the send', () => {
     const result = await runModelCall(s.deps, s.input);
     assert.equal(result.kind, 'accepted');
     assert.deepEqual(errors.lines(), [
-      'model call: the early provider id was not recorded',
+      `model call: the early provider id of ${ATTEMPT} was not recorded`,
     ]);
   });
 

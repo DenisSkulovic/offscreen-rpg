@@ -922,16 +922,19 @@ async function addSettledAndUnresolvedSpend(accountId) {
         composition.authorizeAttempt(tx, fin, { attemptId, execution: task }),
       );
       assert.equal(authorized.status, 'authorized');
-      await run((tx, fin) =>
-        composition.settleAttempt(tx, fin, { attemptId, outcome }),
-      );
+      if (outcome !== undefined) {
+        const settled = await run((tx, fin) =>
+          composition.settleAttempt(tx, fin, { attemptId, outcome }),
+        );
+        assert.equal(settled.status, 'settled');
+      }
     };
     await send('settled', 200_000n, {
-      kind: 'charged',
       costUsd: '0.15',
       effectId: 'e2e-effect',
     });
-    await send('unresolved', 250_000n, { kind: 'unknown' });
+    // Sent and never settled.
+    await send('unresolved', 250_000n);
   });
 }
 

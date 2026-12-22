@@ -116,7 +116,9 @@ describe('what the evidence reports to Usage', () => {
     assert.equal((await runModelCall(s.deps, s.input)).kind, 'accepted');
     const [line, ...more] = log.lines();
     assert.deepEqual(more, []);
-    assert.ok(line?.includes('effect_claimed') && line.includes(ATTEMPT), line);
+    for (const part of ['effect_claimed', ATTEMPT, 'gen-1', '0.000123']) {
+      assert.ok(line?.includes(part), line);
+    }
   });
 });
 

@@ -172,6 +172,25 @@ it('MEX-13, MEX-40: a stated cost above the quote is booked, warned about and ne
   assert.ok(line?.includes('overrun') && line.includes(ATTEMPT), line);
 });
 
+it('MEX-40: a stated cost Usage refuses is logged and the job costs its quote, whether it delivers or fails', async (t) => {
+  const log = captureLog('error');
+  t.after(log.restore);
+  const exact = { state: 'exact', costUsd: '0.02', effectId: 'r' } as const;
+  for (const [end, closed] of [
+    [{ kind: 'completed' }, 'delivered'],
+    [{ kind: 'failed', charge: exact }, 'failed'],
+  ] as const) {
+    const usage = jobUsage();
+    usage.answer('settleAttempt', refusal('invalid_input'), 1);
+    const ended = await finish(end, { usage });
+    assert.equal(ended.closed, closed);
+    assert.deepEqual(reportsOf(usage)[1], AT_QUOTE);
+    assert.equal(attemptState(usage), 'settled');
+  }
+  assert.equal(log.lines().length, 2);
+  assert.ok(log.lines().every((line) => line.includes(ATTEMPT)));
+});
+
 it('MEX-40: a job whose report Usage refuses fails and is never delivered', async () => {
   const usage = jobUsage();
   usage.answer('settleAttempt', refusal('attempt_missing'));
