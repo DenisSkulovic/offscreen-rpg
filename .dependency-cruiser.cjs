@@ -19,6 +19,7 @@
 // Shared path fragments, defined once.
 const PKG = '(apps|tools)/[^/]+|packages/[^/]+/[^/]+';
 const TEST_FILES = '(^|/)tests?/|\\.(test|spec|stories)\\.[cm]?[jt]sx?$';
+const TESTING_EXPORT = '^packages/[^/]+/[^/]+/dist/(src/)?testing(\\.js$|/)';
 
 // Browser roots: web-family package source, excluding server-only folders and tests.
 // `'use client'` files under apps/web are NOT graph roots: dependency-cruiser cannot read
@@ -231,10 +232,11 @@ module.exports = {
     },
     {
       name: 'testing-subpath-test-only',
-      comment: 'A package `./testing` export is imported only from test files.',
+      comment:
+        'A package `./testing` export is imported only from test files; the files behind it may import each other.',
       severity: 'error',
-      from: { pathNot: TEST_FILES },
-      to: { path: '^packages/[^/]+/[^/]+/dist/(src/)?testing(\\.js$|/)' },
+      from: { pathNot: [TEST_FILES, TESTING_EXPORT] },
+      to: { path: TESTING_EXPORT },
     },
     {
       name: 'sql-free',
