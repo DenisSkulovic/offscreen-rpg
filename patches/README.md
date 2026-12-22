@@ -23,7 +23,7 @@ pnpm applies these via `patchedDependencies` in `pnpm-workspace.yaml` on every i
 - the owner authorized the patch for AUTHN-SAFE-01 on 2026-12-09;
 - the requirement is the 5 s per-provider-call bound in the [Authn requirement set](../packages/platform/authn/REQUIREMENTS.md#bounds), selected in AUTHN-D01.
 
-**Proof:** nine stall cases in `packages/platform/authn/test/github-deadline.test.ts`:
+**Proof:** nine stall cases in `packages/platform/authn/test/local/github-deadline.local.ts`:
 
 - each of the three calls stalled at the response headers, during a success body and during an error body;
 - each is settled by the deadline, with no retry;

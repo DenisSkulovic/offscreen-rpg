@@ -175,7 +175,7 @@ test('AN-49 each GitHub call settles at its deadline, once, with no result', asy
       new Promise((_, reject) =>
         setTimeout(() => {
           reject(new Error(`${label}: still open`));
-        }, 2_000),
+        }, 2_000).unref(),
       ),
     ]);
   }
