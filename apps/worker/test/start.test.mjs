@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
+import { createLogger } from '@offscreen/observability';
+import { Connection } from '@temporalio/client';
 import { readWorkerConfig } from '../dist/config/env.schema.js';
 import { listenHealth } from '../dist/health.js';
-
-const main = new URL('../dist/main.js', import.meta.url).pathname;
+import { hostWorker, roleWork } from '../dist/host.js';
 
 const liveWriterRoute = {
   supplier: 'openrouter',
@@ -60,38 +60,55 @@ const database = {
   DATABASE_URL: 'postgres://u:secret-canary@127.0.0.1:1/db',
 };
 
-const start = (env) =>
-  spawnSync(process.execPath, [main], {
-    encoding: 'utf8',
-    timeout: 30_000,
-    env,
-  });
-
-function refusal(env) {
-  const result = start(env);
-  assert.equal(result.signal, null);
-  assert.equal(result.status, 1);
+/**
+ * Starts the role of `env`, which must fail after `connections` attempts to reach Temporal, and
+ * returns what it printed to stderr. The exit code is main.test.mjs's.
+ */
+async function refusal(env, connections = 0) {
+  connect.mock.resetCalls();
+  const lines = [];
+  const logger = createLogger(
+    { serviceName: 'game-worker' },
+    { write: (line) => lines.push(line) },
+  );
+  const printed = mock.method(console, 'error', () => undefined);
+  let succeeded;
+  try {
+    succeeded = await hostWorker(logger, roleWork(env));
+  } finally {
+    printed.mock.restore();
+  }
+  const stderr = printed.mock.calls
+    .map((call) => `${call.arguments.join(' ')}\n`)
+    .join('');
+  assert.equal(succeeded, false);
+  assert.equal(connect.mock.callCount(), connections);
   assert.deepEqual(
-    result.stdout
-      .split('\n')
-      .filter(Boolean)
-      .map((line) => JSON.parse(line).msg),
+    lines.map((line) => JSON.parse(line).msg),
     ['worker starting', 'worker failed'],
   );
-  assert.doesNotMatch(result.stdout + result.stderr, /secret-canary/);
-  return result.stderr;
+  assert.doesNotMatch(lines.join('') + stderr, /secret-canary/);
+  return stderr;
 }
+
+/** No Temporal server answers, as the client reports it once its own attempts are over. */
+const connect = mock.method(Connection, 'connect', () =>
+  Promise.reject(new Error('secret-canary: unreachable')),
+);
 
 const invalid = (name) => `Invalid Worker configuration: ${name}\n`;
 
-test('WRK-1 WRK-2: an empty environment is refused by setting names', () => {
-  assert.match(refusal({}), /^Invalid Worker configuration: WORKER_ROLE, /);
+test('WRK-1 WRK-2: an empty environment is refused by setting names', async () => {
+  assert.match(
+    await refusal({}),
+    /^Invalid Worker configuration: WORKER_ROLE, /,
+  );
 });
 
-test('WRK-50: scripted routes are refused outside the development deployment', () => {
+test('WRK-50: scripted routes are refused outside the development deployment', async () => {
   for (const deployment of ['production', 'staging'])
     assert.match(
-      refusal({
+      await refusal({
         ...valid,
         OFFSCREEN_DEPLOYMENT: deployment,
         WORKFLOW_BUNDLE_PATH: 'b.js',
@@ -100,17 +117,17 @@ test('WRK-50: scripted routes are refused outside the development deployment', (
     );
   const unset = { ...valid };
   delete unset.OFFSCREEN_DEPLOYMENT;
-  assert.match(refusal(unset), /OFFSCREEN_DEPLOYMENT|WRITER_ROUTES/);
+  assert.match(await refusal(unset), /OFFSCREEN_DEPLOYMENT|WRITER_ROUTES/);
 });
 
-test('WRK-20 WRK-43: a drain deadline not above the step deadline is refused', () => {
+test('WRK-20 WRK-43: a drain deadline not above the step deadline is refused', async () => {
   assert.equal(
-    refusal({ ...valid, WORKER_SHUTDOWN_GRACE_MS: '300000' }),
+    await refusal({ ...valid, WORKER_SHUTDOWN_GRACE_MS: '300000' }),
     invalid('WORKER_SHUTDOWN_GRACE_MS'),
   );
 });
 
-test('WRK-52 WRK-53: preview and inspection are refused outside their bounds', () => {
+test('WRK-52 WRK-53: preview and inspection are refused outside their bounds', async () => {
   const url = (user) => `redis://${user}:secret-canary@127.0.0.1:1`;
   const deployed = {
     ...valid,
@@ -121,18 +138,18 @@ test('WRK-52 WRK-53: preview and inspection are refused outside their bounds', (
   };
   delete deployed.MODELS_SCRIPT_MODULE;
   assert.equal(
-    refusal({ ...deployed, PREVIEW_REDIS_URL: url('preview') }),
+    await refusal({ ...deployed, PREVIEW_REDIS_URL: url('preview') }),
     invalid('PREVIEW_REDIS_URL'),
   );
   assert.equal(
-    refusal({
+    await refusal({
       ...deployed,
       DEV_INSPECTORS: '00000000-0000-4000-8000-000000000001',
     }),
     invalid('DEV_INSPECTORS'),
   );
   assert.equal(
-    refusal({
+    await refusal({
       ...valid,
       REDIS_URL: url('cache'),
       PREVIEW_REDIS_URL: url('cache'),
@@ -140,15 +157,15 @@ test('WRK-52 WRK-53: preview and inspection are refused outside their bounds', (
     invalid('PREVIEW_REDIS_URL'),
   );
   assert.equal(
-    refusal({ ...valid, PREVIEW_REDIS_URL: url('default') }),
+    await refusal({ ...valid, PREVIEW_REDIS_URL: url('default') }),
     invalid('PREVIEW_REDIS_URL'),
   );
 });
 
-test('WRK-51: writer routes and provider credentials have no default', () => {
+test('WRK-51: writer routes and provider credentials have no default', async () => {
   const env = { ...valid };
   delete env.WRITER_ROUTES;
-  assert.match(refusal(env), /WRITER_ROUTES/);
+  assert.match(await refusal(env), /WRITER_ROUTES/);
   const liveOnly = {
     ...valid,
     WRITER_ROUTES: WRITER_ROUTES_LIVE,
@@ -191,37 +208,40 @@ test('WRK-50 WRK-51: live and scripted routes are accepted together', () => {
   );
 });
 
-test('WRK-2 WRK-50: the role names a missing database or script setting', () => {
+test('WRK-2 WRK-50: the role names a missing database or script setting', async () => {
   assert.equal(
-    refusal(valid),
+    await refusal(valid),
     'Invalid database configuration: DATABASE_URL\n',
   );
   assert.equal(
-    refusal({ ...valid, ...database }),
+    await refusal({ ...valid, ...database }),
     invalid('MODELS_SCRIPT_MODULE'),
   );
 });
 
-test('WRK-25: a complete configuration composes the role and fails when Temporal is unreachable', () => {
+test('WRK-25: a complete configuration composes the role and fails when Temporal is unreachable', async () => {
   const script = join(mkdtempSync(join(tmpdir(), 'worker-')), 'script.mjs');
   writeFileSync(
     script,
     'export const script = () => new Response();\nexport const generation = () => new Response();\n',
   );
   assert.equal(
-    refusal({ ...valid, ...database, MODELS_SCRIPT_MODULE: script }),
+    await refusal({ ...valid, ...database, MODELS_SCRIPT_MODULE: script }, 1),
     '',
   );
+  assert.deepEqual(connect.mock.calls[0].arguments, [
+    { address: valid.TEMPORAL_ADDRESS },
+  ]);
 });
 
-test('SP-203: a route naming a supplier other than its transport bills through refuses to start', () => {
+test('SP-203: a route naming a supplier other than its transport bills through refuses to start', async () => {
   const script = join(mkdtempSync(join(tmpdir(), 'worker-')), 'script.mjs');
   writeFileSync(
     script,
     'export const script = () => new Response();\nexport const generation = () => new Response();\n',
   );
   assert.equal(
-    refusal({
+    await refusal({
       ...valid,
       ...database,
       MODELS_SCRIPT_MODULE: script,
@@ -231,21 +251,6 @@ test('SP-203: a route naming a supplier other than its transport bills through r
     }),
     'Invalid Worker configuration: WRITER_ROUTES (the scripted route names supplier openrouter, which its transport does not bill through)\n',
   );
-});
-
-test('WRK-33: a telemetry setting is refused before the host loads', () => {
-  for (const [env, message] of [
-    [
-      { OTEL_SDK_DISABLED: 'secret-canary' },
-      'Invalid telemetry configuration: OTEL_SDK_DISABLED\n',
-    ],
-    [{ OTEL_SDK_DISABLED: 'false' }, 'Worker telemetry could not start\n'],
-  ]) {
-    const result = start(env);
-    assert.equal(result.status, 1);
-    assert.equal(result.stdout, '');
-    assert.equal(result.stderr, message);
-  }
 });
 
 test('WRK-32: a failed health response ends without an unhandled rejection', async () => {
@@ -368,33 +373,33 @@ test('WRK-51: a live route with its key is accepted with its route', () => {
   assert.equal(config.writerRoutes.live?.capMicrousd.opening, '1');
 });
 
-test('WRK-1: a role that is not compiled in is refused', () => {
+test('WRK-1: a role that is not compiled in is refused', async () => {
   assert.equal(
-    refusal({ ...valid, WORKER_ROLE: 'secret-canary' }),
+    await refusal({ ...valid, WORKER_ROLE: 'secret-canary' }),
     invalid('WORKER_ROLE'),
   );
 });
 
-test('WRK-43: caps outside their range are refused', () => {
+test('WRK-43: caps outside their range are refused', async () => {
   for (const [name, value] of [
     ['WORKER_ACTIVITY_SLOTS', '0'],
     ['WORKER_ACTIVITY_SLOTS', '501'],
     ['WORKER_WORKFLOW_SLOTS', '1'],
     ['WORKER_WORKFLOW_SLOTS', 'many'],
   ])
-    assert.equal(refusal({ ...valid, [name]: value }), invalid(name));
+    assert.equal(await refusal({ ...valid, [name]: value }), invalid(name));
 });
 
-test('WRK-45: a process without a declared build is refused', () => {
+test('WRK-45: a process without a declared build is refused', async () => {
   for (const name of ['WORKER_BUILD_ID', 'WORKER_DEPLOYMENT_NAME']) {
     const env = Object.fromEntries(
       Object.entries(valid).filter(([key]) => key !== name),
     );
-    assert.equal(refusal(env), invalid(name));
+    assert.equal(await refusal(env), invalid(name));
   }
 });
 
-test('WRK-48: staging and production without a prebuilt bundle are refused', () => {
+test('WRK-48: staging and production without a prebuilt bundle are refused', async () => {
   for (const deployment of ['production', 'staging']) {
     const env = {
       ...valid,
@@ -403,16 +408,16 @@ test('WRK-48: staging and production without a prebuilt bundle are refused', () 
       MODELS_API_KEY: 'k',
     };
     delete env.MODELS_SCRIPT_MODULE;
-    assert.equal(refusal(env), invalid('WORKFLOW_BUNDLE_PATH'));
+    assert.equal(await refusal(env), invalid('WORKFLOW_BUNDLE_PATH'));
   }
 });
 
-test('WRK-43: shutdown and readiness time bounds outside their range are refused', () => {
+test('WRK-43: shutdown and readiness time bounds outside their range are refused', async () => {
   for (const [name, value] of [
     ['WORKER_SHUTDOWN_CANCEL_MS', '999'],
     ['WORKER_SHUTDOWN_CANCEL_MS', '600001'],
     ['HEALTH_READY_TIMEOUT_MS', '99'],
     ['HEALTH_READY_TIMEOUT_MS', 'soon'],
   ])
-    assert.equal(refusal({ ...valid, [name]: value }), invalid(name));
+    assert.equal(await refusal({ ...valid, [name]: value }), invalid(name));
 });
