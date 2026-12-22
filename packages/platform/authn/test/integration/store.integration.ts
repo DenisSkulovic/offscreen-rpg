@@ -19,7 +19,6 @@ import {
   portOf,
   rowsOf,
   sql,
-  unreachableStore,
   useNativeStore,
   type Client,
   type Instance,
@@ -133,13 +132,6 @@ test('AN-31 AN-32 AN-33 the administration reads return exactly the requested, e
     await findUserIdByEmailForAdminSetup(store, 'nobody@example.test'),
     undefined,
   );
-});
-
-test('AN-34 a store failure rejects each administration read', async () => {
-  const down = unreachableStore().db;
-  await assert.rejects(readUserSummariesForAdmin(down, ['u1']));
-  await assert.rejects(readUserSummaryForAdmin(down, 'u1'));
-  await assert.rejects(findUserIdByEmailForAdminSetup(down, 'a@example.test'));
 });
 
 // ---- Rate limits -----------------------------------------------------------------------------

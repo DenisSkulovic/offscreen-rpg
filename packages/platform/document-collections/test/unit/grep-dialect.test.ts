@@ -38,7 +38,7 @@ test('the predicate source is line-anchored, as the JS matcher sees lines', () =
   );
 });
 
-test('unsupported or invalid patterns are refused', () => {
+test('DC-55 unsupported or invalid patterns are refused', () => {
   const refused = [
     '\\w',
     '\\d+',

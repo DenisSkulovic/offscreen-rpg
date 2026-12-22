@@ -121,7 +121,7 @@ export const refOf = (collectionId: string, edition: number): EditionRef => ({
 export const byPathC = (a: string, b: string): number =>
   Buffer.compare(Buffer.from(a, 'utf8'), Buffer.from(b, 'utf8'));
 
-/** `authorize` that counts its calls (ordering is proven by the statistics check in Q1). */
+/** `authorize` that counts its calls (the unit tests prove that it runs first). */
 export function authorizeProbe() {
   const probe = {
     calls: 0,

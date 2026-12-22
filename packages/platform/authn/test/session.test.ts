@@ -7,6 +7,8 @@ import { scriptedDatabase } from '@offscreen/db/testing';
 import {
   deriveOwnerTag,
   deriveOwnerTagKey,
+  findUserIdByEmailForAdminSetup,
+  readUserSummaryForAdmin,
   readUserSummariesForAdmin,
   resolveSession,
 } from '../src/index.js';
@@ -98,4 +100,17 @@ test('AN-56 an update outside the allowed settings changes nothing', {
 });
 test('AN-57 display settings are removed with their user', {
   todo: 'AN-57 is not built',
+});
+
+test('AN-34 a store failure rejects each administration read with the store error', async () => {
+  const failure = new Error('the store cannot answer');
+  const down = () =>
+    scriptedDatabase([{ statement: 'from "user"', answer: failure }]).db;
+  for (const read of [
+    readUserSummariesForAdmin(down(), ['u1']),
+    readUserSummaryForAdmin(down(), 'u1'),
+    findUserIdByEmailForAdminSetup(down(), 'a@example.test'),
+  ]) {
+    await assert.rejects(read, (error: Error) => error.cause === failure);
+  }
 });

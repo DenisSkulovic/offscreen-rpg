@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { createServer, type ServerResponse } from 'node:http';
 import { after, before, test } from 'node:test';
 import { github } from 'better-auth/social-providers';
+import { hurryDeadlines } from './fixture.js';
 
 type Call = 'token' | 'user' | 'emails';
 type Stall = 'headers' | 'success-body' | 'error-body';
@@ -153,15 +154,17 @@ const cases: [Call, Stall][] = (['token', 'user', 'emails'] as const).flatMap(
     ),
 );
 
-test('AN-49 each GitHub call settles at its deadline, once, with no result', async () => {
+test('AN-49 each GitHub call settles at its deadline, once, with no result', async (t) => {
+  const deadlines = hurryDeadlines(t);
   const runs = await Promise.all(
     cases.map(([call, stall]) => run(call, stall)),
   );
+  assert.deepEqual([...new Set(deadlines)], [5_000]);
   for (const { scenario, result, elapsed } of runs) {
     const label = `${scenario.call} stalled at ${scenario.stall}`;
     assert.notEqual(result, 'hung', `${label}: never settled`);
     assert.ok(
-      elapsed >= 4_900 && elapsed < 7_500,
+      elapsed >= 98 && elapsed < 2_500,
       `${label}: ${String(elapsed)} ms`,
     );
     // No token set and no profile: the callback can never reach authenticated success.
