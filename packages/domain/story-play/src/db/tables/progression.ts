@@ -28,7 +28,6 @@ export const ATTEMPT_STATES = [
   'sealed',
   'published',
   'failed',
-  'held',
   'fenced',
 ] as const;
 /** The states in which an attempt can still change; at most one per step. */
@@ -36,7 +35,6 @@ export const NON_FINAL_ATTEMPT_STATES = [
   'admitted',
   'running',
   'sealed',
-  'held',
 ] as const;
 export const FAILURE_REASONS = [
   'work_limit',

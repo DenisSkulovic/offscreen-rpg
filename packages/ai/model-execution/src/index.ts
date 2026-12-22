@@ -1,8 +1,4 @@
-export {
-  everyCallAccepted,
-  settleOpenCalls,
-  settleOpenCallsIn,
-} from './recovery.js';
+export { settleOpenCalls, settleOpenCallsIn } from './recovery.js';
 export {
   RECONCILIATION_BUDGET_MS,
   reconcileCosts,

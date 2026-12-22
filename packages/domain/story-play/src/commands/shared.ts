@@ -9,7 +9,6 @@ import type { RefusalCode } from '../schemas/refusals.js';
 import type { Microusd } from '../schemas/shapes.js';
 import type { WriterRoutes } from '../schemas/writer-routes.js';
 import type { FailureReason } from '../attempt/context.js';
-import type { HoldReason } from '../attempt/turn-result.js';
 
 export type Mode = 'live' | 'scripted';
 export type StepKind = 'opening' | 'continuation';
@@ -38,9 +37,9 @@ export interface AttemptEndReport {
   readonly attemptId: string;
   readonly stepKind: StepKind;
   readonly mode: Mode;
-  readonly outcome: 'published' | 'failed' | 'held';
-  /** Why it failed (SP-46) or which outcome is unknown; absent once published. */
-  readonly reason?: FailureReason | HoldReason;
+  readonly outcome: 'published' | 'failed';
+  /** Why it failed (SP-46); absent once published. */
+  readonly reason?: FailureReason;
   /** The totals of SP-227, as Usage holds them when the report is made. */
   readonly modelCalls?: number;
   readonly inputTokens?: number;

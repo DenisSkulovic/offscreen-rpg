@@ -27,7 +27,7 @@ import {
 } from '@offscreen/usage/testing';
 import { failAttempt } from '../../../src/attempt/close.js';
 import type { AttemptContext } from '../../../src/attempt/context.js';
-import { unknownOutcomeOf } from '../../../src/attempt/recovery-calls.js';
+import { settleAttemptCalls } from '../../../src/attempt/recovery-calls.js';
 import { reportAttemptEnd } from '../../../src/attempt/reports.js';
 import {
   traceRefused,
@@ -544,14 +544,14 @@ describe('the report of an end', () => {
 
 it('SP-115 SP-112 settling what an ended execution left open asks for its model calls and never for its tool effects', async () => {
   const { config, statements } = configOf({ attempt: {} });
-  await unknownOutcomeOf(config, attemptContext);
+  await settleAttemptCalls(config, attemptContext);
   assert.ok(!statements.some(({ text }) => text.includes('story_tool_call')));
 });
 
 it('SP-115 a model call Usage has no attempt for is an error', async () => {
   const { config } = configOf({ attempt: {}, openCall: true });
   await assert.rejects(
-    unknownOutcomeOf(config, attemptContext),
+    settleAttemptCalls(config, attemptContext),
     /was not settled/,
   );
 });

@@ -15,7 +15,7 @@ import type { RecoveryActivities } from './recovery.js';
 const RUN_TIMEOUT = '30 minutes';
 const HEARTBEAT_TIMEOUT = '30 seconds';
 
-/** SP-80: a pending publication is tried again with backoff until this run timeout. */
+/** SP-82: a publication that did not commit is tried again with backoff until this run timeout. */
 const PUBLISH_FIRST_DELAY_MS = 1_000;
 const PUBLISH_MAX_DELAY_MS = 30_000;
 const PUBLISH_RUN_TIMEOUT_MS = 10 * 60_000;
@@ -57,9 +57,9 @@ export async function storyAttemptWorkflow({
           if (isCancellation(error)) {
             throw error;
           }
-          return { state: 'pending' } as const;
+          return undefined;
         });
-      if (outcome.state !== 'pending') {
+      if (outcome !== undefined) {
         return;
       }
     }

@@ -83,10 +83,7 @@ async function fence(run: Run, row: StepRow): Promise<void> {
   }
 }
 
-/**
- * Publishes and closes the operation as delivered, or answers `pending` with no writes while
- * Usage still holds the operation back (SP-80).
- */
+/** Publishes and closes the operation as delivered (SP-80). */
 async function deliver(run: Run, row: StepRow): Promise<PublishOutcome> {
   const { tx, fin, config, execution, texts } = run;
   const { attempt } = row;
@@ -97,11 +94,7 @@ async function deliver(run: Run, row: StepRow): Promise<PublishOutcome> {
   const ready = await usageOf(config).deliverability(tx, fin, {
     operationId: attempt.operationId,
   });
-  const next = delivery(ready.status);
-  if (next === 'wait') {
-    return { state: 'pending' };
-  }
-  if (next === 'cancel') {
+  if (delivery(ready.status) === 'cancel') {
     throw new Cancelled();
   }
   const parsed = checkProposal(attempt.proposal);

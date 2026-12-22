@@ -13,7 +13,6 @@ import type { Db } from '@offscreen/db';
 import type { StepInvoker } from '@offscreen/models/execution';
 import { usageOf, type UsageOperations } from '@offscreen/usage/composition';
 import {
-  DEFAULT_PUBLISH_RETRY,
   runAttempt as runProductAttempt,
   type AttemptDeps,
   type AttemptEnd as ProductEnd,
@@ -356,22 +355,10 @@ export function createDriver(env: DriverEnvironment) {
         }),
         operation?.mode === 'scripted' ? 'scripted' : 'live',
       );
-      const retry = {
-        ...DEFAULT_PUBLISH_RETRY,
-        // A publication that keeps failing is a crashed execution, not a wait.
-        wait: (ms: number) => {
-          if (fault !== undefined && DATABASE_FAULTS.has(fault.at)) {
-            throw new FaultInjected(fault);
-          }
-          env.clock.advance(ms);
-          return Promise.resolve();
-        },
-      };
       try {
         const end = await runProductAttempt(deps, {
           attemptId,
           executionRef: options?.execution ?? `execution-${attemptId}`,
-          retry,
           signal: controller.signal,
         });
         return await endOf(env, attemptId, end);

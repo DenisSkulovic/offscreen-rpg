@@ -24,14 +24,10 @@ export type RecoveryPlan =
 
 /**
  * An attempt never started is started, or fails at its deadline (SP-113); a sealed one is published
- * (SP-110); another one is settled and fails or stays held (SP-112). A held attempt that carries a
- * seal is the sealed one's to publish, never to fail.
+ * (SP-110); another one is settled and fails (SP-112).
  */
 export function planOf(
-  row: Pick<
-    AttemptRow,
-    'state' | 'startDeadline' | 'executionRef' | 'proposal'
-  >,
+  row: Pick<AttemptRow, 'state' | 'startDeadline' | 'executionRef'>,
   now: Date,
 ): RecoveryPlan {
   if (row.state === 'admitted') {
@@ -43,12 +39,10 @@ export function planOf(
   if (execution === null) {
     return { now: 'leave' };
   }
-  if (row.state === 'sealed') {
-    return { onceEnded: 'publish', execution };
-  }
-  return row.proposal === null
-    ? { onceEnded: 'settle', execution }
-    : { now: 'leave' };
+  return {
+    onceEnded: row.state === 'sealed' ? 'publish' : 'settle',
+    execution,
+  };
 }
 
 /** SP-111: ended on the engine's answer, or on its not knowing a run past the run timeout. */
@@ -62,7 +56,7 @@ export const hasEnded = (
     row.executionRef !== null &&
     now.getTime() - Date.parse(row.updatedAt) >= ATTEMPT_RUN_TIMEOUT_MS);
 
-/** SP-112: why an ended attempt whose every outcome is known failed: it ran past its work deadline, or its model did not finish. */
+/** SP-112: why an ended attempt without a seal failed: it ran past its work deadline, or its model did not finish. */
 export const failureOf = (
   startedAt: string | null,
   deadlineMs: number,

@@ -85,7 +85,7 @@ export type StoryPage = z.infer<typeof storyPageSchema>;
 export const startStateSchema = z.discriminatedUnion('state', [
   z.strictObject({ state: z.literal('not_found') }),
   z.strictObject({
-    state: z.enum(['being_started', 'failed', 'held', 'playable']),
+    state: z.enum(['being_started', 'failed', 'playable']),
     storyId: z.string(),
     step: stepStateSchema.optional(),
   }),

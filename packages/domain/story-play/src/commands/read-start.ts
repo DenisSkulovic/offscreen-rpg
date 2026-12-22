@@ -15,7 +15,7 @@ import type { Actor, Mode, StepKind, StoryPlayConfig, Tx } from './shared.js';
 export type StartState =
   | { readonly state: 'not_found' }
   | {
-      readonly state: 'being_started' | 'failed' | 'held' | 'playable';
+      readonly state: 'being_started' | 'failed' | 'playable';
       readonly storyId: string;
       readonly step?: StepState;
     };
@@ -45,8 +45,6 @@ export async function stepStateOf(
   switch (attempt.state) {
     case 'published':
       return undefined;
-    case 'held':
-      return { state: 'held' };
     case 'failed':
     case 'fenced':
       // Fencing is a cancellation: the attempt reads as failed with reason `cancelled` (SP-85).

@@ -24,7 +24,6 @@ const ANNOUNCEMENT: Record<StartState['state'], string> = {
   not_found: 'This start is not found yet.',
   being_started: 'Your story is being written.',
   failed: 'The opening of your story failed.',
-  held: 'The opening of your story is held.',
   playable: 'Your story is ready.',
 };
 
@@ -45,7 +44,7 @@ function announcementOf(state: StartState | undefined, checking: boolean) {
 
 /** A check is offered while the read failed or the state can still change by itself. */
 function offersCheck(state: StartState | undefined, failed: boolean) {
-  return failed || state?.state === 'held' || state?.state === 'not_found';
+  return failed || state?.state === 'not_found';
 }
 
 /** The retry mutation: the start is read again after it, never the retry resent. */
@@ -59,10 +58,7 @@ function useRetryOpening(ownerTag: string, clientKey: string, storyId: string) {
         await postRetry(ownerTag, storyId, offered.attemptId, offered.maximum);
       } catch (error) {
         // The retry may have committed: the start is read again, never resent.
-        if (
-          !(error instanceof ApiError) ||
-          error.code === 'outcome_uncertain'
-        ) {
+        if (!(error instanceof ApiError)) {
           return;
         }
         throw error;
@@ -149,7 +145,6 @@ function Offered({
         </Link>
       );
     case 'being_started':
-    case 'held':
       return null;
   }
 }

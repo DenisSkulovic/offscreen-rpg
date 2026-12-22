@@ -14,6 +14,5 @@ export const STORY_PLAY_REFUSALS = [
   'writing_unavailable',
   'writing_paused',
   'not_retryable',
-  'outcome_uncertain',
 ] as const;
 export type RefusalCode = (typeof STORY_PLAY_REFUSALS)[number];

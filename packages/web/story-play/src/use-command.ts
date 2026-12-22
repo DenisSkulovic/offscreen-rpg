@@ -108,7 +108,7 @@ function clearPointer(key: string) {
 
 /**
  * Refusals the API publishes as made before any admission, each with its canonical status
- * (the HTTP contract). `outcome_uncertain` is not one: the outcome may exist.
+ * (the HTTP contract).
  */
 const PRE_ADMISSION_STATUS: ReadonlyMap<string, number> = new Map([
   ['invalid_input', 400],

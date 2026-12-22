@@ -787,7 +787,7 @@
       "id": 10,
       "type": "timeseries",
       "title": "Storyteller attempts ended per interval",
-      "description": "Estimated from delivered logs; export is best-effort. One `story attempt ended` record per end: published, failed or held, with its reason.",
+      "description": "Estimated from delivered logs; export is best-effort. One `story attempt ended` record per end: published or failed, with its reason.",
       "datasource": {
         "type": "loki",
         "uid": "offscreen-logs"
@@ -827,8 +827,8 @@
     {
       "id": 12,
       "type": "logs",
-      "title": "Recent held and failed Storyteller attempts, and failed Activities",
-      "description": "Past events, not what is held or broken now. An attempt record names its story and attempt; its trace id opens the trace. An empty list does not mean nothing is held.",
+      "title": "Recent failed Storyteller attempts, and failed Activities",
+      "description": "Past events, not what is broken now. An attempt record names its story and attempt; its trace id opens the trace. An empty list does not mean nothing failed.",
       "datasource": {
         "type": "loki",
         "uid": "offscreen-logs"
@@ -842,7 +842,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "{service_name=\"game-worker\"} |= \"story attempt ended\" | outcome=~\"held|failed\" | line_format \"{{.outcome}} {{.reason}} story {{.storyId}} attempt {{.attemptId}}\"",
+          "expr": "{service_name=\"game-worker\"} |= \"story attempt ended\" | outcome=\"failed\" | line_format \"{{.outcome}} {{.reason}} story {{.storyId}} attempt {{.attemptId}}\"",
           "datasource": {
             "type": "loki",
             "uid": "offscreen-logs"

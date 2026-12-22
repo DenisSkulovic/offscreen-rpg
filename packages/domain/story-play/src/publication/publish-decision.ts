@@ -10,7 +10,6 @@ export type PublishOutcome =
   | { readonly state: 'published'; readonly passage: number }
   | { readonly state: 'fenced' }
   | { readonly state: 'cancelled' }
-  | { readonly state: 'pending' }
   | { readonly state: 'refused' };
 
 type StatusOf<T extends (...args: never[]) => Promise<{ status: string }>> =
@@ -33,18 +32,20 @@ export function settledOutcome(
     : { state: 'refused' };
 }
 
-/** SP-80: publish when Usage reports the operation clear, wait while it is held back. */
+/**
+ * SP-80: publish when Usage reports the operation clear. Every call is settled before a seal, so one that
+ * is not clear is a defect.
+ */
 export function delivery(
   status: StatusOf<typeof deliverability>,
-): 'publish' | 'wait' | 'cancel' {
+): 'publish' | 'cancel' {
   switch (status) {
     case 'clear':
       return 'publish';
-    case 'blocked':
-      return 'wait';
     case 'closed':
       // Closed under the sealed attempt, for example failed by its deadline.
       return 'cancel';
+    case 'blocked':
     case 'absent':
     case 'denied':
       throw new Error(`the operation of a sealed step is ${status}`);

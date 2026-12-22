@@ -9,8 +9,11 @@ import { Refused, refuse } from '../../../src/commands/shared.js';
 import { configOver } from './illustration-config.js';
 
 /** A finance transaction whose lock and commit the server answers like this. */
-const configWith = (lock: ScriptedAnswer = [], commit: ScriptedAnswer = []) =>
-  configOver(
+const configWith = (
+  lock: ScriptedAnswer = [],
+  commit: ScriptedAnswer = [],
+) => ({
+  ...configOver(
     scriptedDatabase([
       {
         statement: "current_setting('lock_timeout')",
@@ -20,7 +23,10 @@ const configWith = (lock: ScriptedAnswer = [], commit: ScriptedAnswer = []) =>
       { statement: /^select set_config/, optional: true },
       { statement: /^commit/i, answer: commit, optional: true },
     ]).db,
-  ).config;
+  ).config,
+  // The real Usage: its own lock and commit are what is answered here.
+  usage: undefined,
+});
 const failing = (error: Error) =>
   runFunded(configWith(), () => Promise.reject(error));
 

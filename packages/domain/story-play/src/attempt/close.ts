@@ -1,13 +1,12 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { usageOf, type FinanceLock } from '@offscreen/usage/composition';
 import type { CallTally, StoryPlayConfig, Tx } from '../commands/shared.js';
 import { FAILURE_REASONS, storyAttempt } from '../db/tables/progression.js';
 import { reportAttemptEnd } from './reports.js';
-import type { HoldReason } from './turn-result.js';
 import type { AttemptContext, FailureReason } from './context.js';
 
 /** The states an executor or recovery may still end; erasure marks `failed` before the attempt notices. */
-const ENDABLE = new Set(['admitted', 'running', 'sealed', 'held', 'failed']);
+const ENDABLE = new Set(['admitted', 'running', 'sealed', 'failed']);
 
 /** What closing an attempt needs: its operation and the execution it is bound to (null: never bound). */
 export type ClosingAttempt = Pick<
@@ -91,30 +90,4 @@ export async function failAttempt(
     });
   }
   return result.value;
-}
-
-/** SP-172: an unknown outcome is `held`; nothing is closed and recovery decides. */
-export async function holdAttempt(
-  config: Pick<StoryPlayConfig, 'db' | 'clock' | 'usage' | 'attemptEnded'>,
-  attemptId: string,
-  reason: HoldReason,
-  tally?: Readonly<CallTally>,
-): Promise<void> {
-  const held = await config.db
-    .update(storyAttempt)
-    .set({ state: 'held', updatedAt: config.clock().toISOString() })
-    .where(
-      and(
-        eq(storyAttempt.id, attemptId),
-        inArray(storyAttempt.state, ['running', 'sealed']),
-      ),
-    )
-    .returning({ id: storyAttempt.id });
-  if (held.length > 0) {
-    await reportAttemptEnd(config, attemptId, {
-      outcome: 'held',
-      reason,
-      tally,
-    });
-  }
 }

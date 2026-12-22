@@ -22,13 +22,16 @@ type UnusedCall = NonNullable<
   Extract<ModelCallResult, { kind: 'failed' }>['unusedCalls']
 >[number];
 
-/** The end of the turn a call's result implies; an accepted or released call ends nothing. */
+/**
+ * The end of the turn a call's result implies; an accepted or released call ends nothing. One left
+ * open fails the attempt, which settles it (SP-45).
+ */
 function stopOf(result: ModelCallResult): TurnResult | undefined {
   if (result.kind === 'failed') {
     return { kind: 'failed', reason: result.reason };
   }
   return result.kind === 'held'
-    ? { kind: 'held', reason: 'unknown_model_outcome' }
+    ? { kind: 'failed', reason: 'model_failure' }
     : undefined;
 }
 
@@ -95,7 +98,7 @@ function fundedCalls(
 
 /**
  * The turn's model port (SP-58, SP-60): each step is a funded call of `@offscreen/model-execution`
- * whose outcome is read from the database. A failed or held call ends the turn; `stopped` says how.
+ * whose outcome is read from the database. A failed call, or one left open, ends the turn; `stopped` says how.
  * What stays here is Story Play's own: the story as text scope, its lock and `admit`, the preview
  * report, and SP-69's record of proposals a cancelled call never ran.
  */

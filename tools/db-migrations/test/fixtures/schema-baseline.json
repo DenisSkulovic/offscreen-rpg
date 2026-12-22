@@ -1,6 +1,6 @@
 {
-  "id": "e8e24e36-259f-437b-a409-af70c4480c01",
-  "prevId": "029a3f36-9e86-4347-a283-381ee96ba81f",
+  "id": "cb510f83-7bc8-4bed-8b07-0178fcc0045d",
+  "prevId": "e8e24e36-259f-437b-a409-af70c4480c01",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4658,7 +4658,7 @@
             }
           ],
           "isUnique": true,
-          "where": "state in ('admitted', 'running', 'sealed', 'held')",
+          "where": "state in ('admitted', 'running', 'sealed')",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -4680,7 +4680,7 @@
             }
           ],
           "isUnique": false,
-          "where": "state in ('admitted', 'running', 'sealed', 'held')",
+          "where": "state in ('admitted', 'running', 'sealed')",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -4723,7 +4723,7 @@
       "checkConstraints": {
         "story_attempt_state_check": {
           "name": "story_attempt_state_check",
-          "value": "state in ('admitted', 'running', 'sealed', 'published', 'failed', 'held', 'fenced')"
+          "value": "state in ('admitted', 'running', 'sealed', 'published', 'failed', 'fenced')"
         },
         "story_attempt_number_check": {
           "name": "story_attempt_number_check",

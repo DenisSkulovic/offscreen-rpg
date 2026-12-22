@@ -512,9 +512,6 @@ describe('the Storyteller step', () => {
       step.workspace.map((file) => [file.revision, file.text]),
       [[1, 'Written once.']],
     );
-    assert.deepEqual(step.attempts[0]?.toolCalls, [
-      { name: 'write_file', state: 'unknown' },
-    ]);
   });
 
   it('SP-60 a Storyteller that never submits ends at the step limit as a known failure, reported as a work limit', async () => {
