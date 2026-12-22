@@ -595,4 +595,102 @@ describe('The developer\u2019s scripted run', () => {
     });
     expect(posts[1]).toMatchObject({ mode: 'scripted', maximum: '700000' });
   });
+
+  const boxRole = { name: 'Scripted run (developer)' };
+  const tick = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(await screen.findByRole('checkbox', boxRole));
+  };
+
+  it('STW-48 a scripted offer that fails otherwise offers no checkbox and leaves the live start', async () => {
+    let asked = 0;
+    offers('1500000', '700000');
+    server.use(
+      http.get('*/api/stories/start-offer', ({ request }) => {
+        if (new URL(request.url).searchParams.get('mode') === 'live') {
+          return HttpResponse.json({ maximum: '1500000' });
+        }
+        asked += 1;
+        return refusal(500, 'internal_error');
+      }),
+    );
+    const user = await filled();
+    await waitFor(() => {
+      expect(asked).toBeGreaterThan(0);
+    });
+    expect(await sentOnBegin(user)).toMatchObject({ mode: 'live' });
+    expect(scriptedBox()).toBeNull();
+  });
+
+  it('STW-48 a refusal is shown only while the mode it refused is chosen', async () => {
+    offers('1500000', '700000');
+    server.use(
+      http.post('*/api/stories', () => refusal(409, 'maximum_changed')),
+    );
+    const user = await filled();
+    await waitFor(() => {
+      expect(begin()).toBeEnabled();
+    });
+    await user.click(begin());
+    expect(await screen.findByText(/something changed/i)).toBeVisible();
+    await tick(user);
+    expect(screen.queryByText(/something changed/i)).toBeNull();
+    await tick(user);
+    expect(screen.getByText(/something changed/i)).toBeVisible();
+  });
+
+  it('STW-48 toggling while a start is being sent sends nothing else and keeps its refusal with its mode', async () => {
+    let release = () => {
+      void 0;
+    };
+    const held = new Promise<void>((resolve) => (release = resolve));
+    offers('1500000', '700000');
+    server.use(
+      http.post('*/api/stories', async ({ request }) => {
+        posts.push(await request.json());
+        await held;
+        return refusal(409, 'maximum_changed', { maximum: '2000000' });
+      }),
+    );
+    const user = await filled();
+    await tick(user);
+    await waitFor(() => {
+      expect(begin()).toBeEnabled();
+    });
+    await user.click(begin());
+    await tick(user);
+    release();
+    await waitFor(() => {
+      expect(stored()).toBeNull();
+      expect(begin()).toBeEnabled();
+    });
+    expect(posts).toHaveLength(1);
+    expect(posts[0]).toMatchObject({ mode: 'scripted' });
+    expect(screen.queryByText(/something changed/i)).toBeNull();
+  });
+
+  it('STW-48 a scripted record sent again stays scripted, ticks the box and shows its refusal', async () => {
+    const record = {
+      clientKey: id(9),
+      mode: 'scripted',
+      maximum: '700000',
+      prompt: 'Fish',
+    };
+    window.sessionStorage.setItem(KEY, JSON.stringify(record));
+    offers('1500000', '700000');
+    server.use(
+      http.post('*/api/stories', async ({ request }) => {
+        posts.push(await request.json());
+        return refusal(409, 'maximum_changed', { maximum: '2000000' });
+      }),
+    );
+    const user = userEvent.setup();
+    show();
+    expect(await screen.findByRole('checkbox', boxRole)).not.toBeChecked();
+    await user.click(
+      screen.getByRole('button', { name: 'Send the same start again' }),
+    );
+    expect(await screen.findByText(/something changed/i)).toBeVisible();
+    expect(posts).toEqual([record]);
+    expect(screen.getByRole('checkbox', boxRole)).toBeChecked();
+  });
 });
