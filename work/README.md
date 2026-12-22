@@ -45,6 +45,7 @@ Standing is summarized here; each record owns the detail.
 
 | Item | Standing |
 | --- | --- |
+| [COST-01 cost recorded at once](open/late-charge/ISSUE.md) | Step 1 in progress; reconciliation and removal of `held` follow |
 | [The storyteller is its prompt](open/storyteller-prompt/PROPOSAL.md) | Owner decision 2026-12-22: hidden settings and writing guides are removed, then the editable prompt is added |
 | [Story Play renewal](open/story-play-renewal/PROPOSAL.md) | Approved 2026-12-18; [SPR-E1](open/story-play-renewal/implementation/EPIC.md) plan reviewed; SPR-01 and SPR-02 built on the integration branch, not joined |
 | [DC-CONF-01 Document Collections conformance](open/document-collections-conformance/PROPOSAL.md) | Decided 2026-12-10: retirement is built now; public reading, copy and fork wait for their product issue |
