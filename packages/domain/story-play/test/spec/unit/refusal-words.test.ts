@@ -46,3 +46,9 @@ it('SP-57: a workspace with no such operation names tools that exist', () => {
   assert.match(text, /move_file/);
   assert.match(text, /delete takes one file/);
 });
+
+it('SP-57: a closed workspace ends the work, and another error is not a refusal', () => {
+  const closed = workspaceRefusalOf(new WorkspaceRefusal('workspace-closed'));
+  assert.equal(closed?.refusal, 'failed');
+  assert.equal(workspaceRefusalOf(new Error('other')), undefined);
+});

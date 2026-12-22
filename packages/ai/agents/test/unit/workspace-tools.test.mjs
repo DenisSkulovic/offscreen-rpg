@@ -776,3 +776,19 @@ test('AGT-66 MASTRA_TOOL_VERSION equals the installed @mastra/core version', () 
   }
   assert.equal(MASTRA_TOOL_VERSION, `@mastra/core@${manifest.version}`);
 });
+
+test('AGT-64 a failed edit or search that Mastra reports in text is a refusal holding its words', async () => {
+  const { by } = await harness({ files: { 'a.txt': 'old' } });
+  await by.read_file.invoke({ path: 'a.txt' }, ctx());
+  const edit = await by.edit_file.invoke(
+    { path: 'a.txt', old_string: 'absent', new_string: 'new' },
+    ctx(),
+  );
+  assert.equal(edit.outcome.kind, 'recoverable');
+  assert.equal(edit.outcome.code, 'not-applied');
+  assert.match(edit.outcome.detail, /not found/);
+  assert.deepEqual(edit.disposition, { kind: 'known-no-effect' });
+  const search = await by.grep.invoke({ pattern: '(' }, ctx());
+  assert.equal(search.outcome.code, 'invalid-pattern');
+  assert.match(search.outcome.detail, /Invalid regex/);
+});

@@ -1086,6 +1086,7 @@ describe('documents already in the Library are not published again', () => {
     const { end, storyteller, storyId } = await second([
       tools(unchanged()),
       tools(
+        call('read_file', { path: 'c.md' }),
         call('edit_file', {
           path: 'c.md',
           old_string: 'no such words',
