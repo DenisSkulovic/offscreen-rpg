@@ -41,8 +41,14 @@ const holds = async (library: HeldLibrary, document: Live, text: string) =>
 export async function publishedAgain(
   library: HeldLibrary,
   proposal: Proposal,
-  files: ReadonlyMap<string, string>,
+  texts: {
+    readonly passage: string;
+    readonly files: ReadonlyMap<string, string>;
+  },
 ): Promise<string[]> {
+  const { files, passage } = texts;
+  const passageFile =
+    'file' in proposal.passage ? proposal.passage.file : undefined;
   const removed = new Set(proposal.remove);
   const written = new Map(
     proposal.publish.map(({ path, file }) => [path, files.get(file)]),
@@ -58,6 +64,12 @@ export async function publishedAgain(
         held === undefined
           ? `${file}: the workspace has no such file`
           : `${file}: the workspace has no such file; the Library already holds ${held}, which stays as it is. Publish it only if you changed it, from a workspace file with its new full text`,
+      );
+      continue;
+    }
+    if (file === passageFile || text === passage) {
+      problems.push(
+        `publish.${String(i)}.file "${file}": this is the passage; the passage is kept by itself and is not published. Remove this entry`,
       );
       continue;
     }

@@ -24,7 +24,7 @@ export function stepText(step: StepState): string {
     case 'writing':
       return ACTIVITY_TEXT[step.activity];
     case 'failed':
-      return `Writing did not finish, and the story is unchanged. ${FAILURE_TEXT[step.reason]}`;
+      return `Writing did not finish, and the story is unchanged. ${FAILURE_TEXT[step.reason]} Anything it used counts against your allowance.`;
     case 'held':
       return 'It is not yet known whether this step was charged, so the story is waiting.';
   }
