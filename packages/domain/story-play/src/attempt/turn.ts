@@ -45,16 +45,20 @@ function cancellation(
 
 /** The turn's tool port: a cancellation check, then the call inside its span (SP-223). */
 function toolPort(parts: {
+  readonly context: AttemptContext;
   readonly cancel: ReturnType<typeof cancellation>;
   readonly runtime: ReturnType<typeof createToolRuntime>;
   readonly bound: ReadonlySet<string>;
   readonly submission: { refused: boolean };
 }): TurnPorts['invokeTool'] {
-  const { cancel, runtime, bound, submission } = parts;
+  const { context, cancel, runtime, bound, submission } = parts;
   return async (call) => {
     await cancel.refresh();
-    const outcome = await traceTool(call, bound.has(call.toolName), () =>
-      runtime.invokeTool(call),
+    const outcome = await traceTool(
+      context,
+      call,
+      bound.has(call.toolName),
+      () => runtime.invokeTool(call),
     );
     // SP-46: only a refused submission that was the last work makes the run-out an invalid proposal.
     submission.refused =
@@ -151,6 +155,7 @@ export async function runStoryteller(
   const ports: TurnPorts = {
     generateStep: generator.generateStep,
     invokeTool: toolPort({
+      context,
       cancel,
       runtime,
       bound: new Set(bindings.map((binding) => binding.name)),

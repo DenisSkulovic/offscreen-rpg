@@ -166,6 +166,14 @@ if (options.service === 'game-worker') {
       {
         attributes: {
           'gen_ai.operation.name': 'chat',
+          'gen_ai.response.id': 'gen-probe',
+          'gen_ai.response.finish_reasons': ['stop'],
+          'gen_ai.usage.cache_read.input_tokens': 2,
+          'gen_ai.usage.reasoning.output_tokens': 1,
+          'offscreen.model_call.settlement_reason': 'usage-pending',
+          'offscreen.model_call.proposed_calls': 1,
+          'offscreen.story.id': 'probe-story',
+          'offscreen.story.attempt.id': 'probe-attempt',
           'gen_ai.provider.name': 'probe',
           'gen_ai.request.model': 'probe-model',
           'gen_ai.usage.input_tokens': 4,

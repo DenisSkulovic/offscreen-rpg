@@ -16,6 +16,7 @@ import {
   scopeErased,
 } from '@offscreen/text-versioning/store';
 import { committed, setState } from './store.js';
+import { noteUnresolved } from './telemetry.js';
 import type { Call, ModelCallResult } from './types.js';
 
 /** What the supplier's evidence reports to Usage; it never invents a charge (MEX-13). */
@@ -120,6 +121,40 @@ function unusedResult(
   return { kind: 'failed', reason: cancelled ? 'cancelled' : 'model_failure' };
 }
 
+/** The supplier's own reason comes first: without it Usage has nothing to clear (MEX-53). */
+function heldFor(outcome: StepOutcome, usage: string): ModelCallResult {
+  const { evidence } = outcome;
+  noteUnresolved(evidence?.qualified === false ? evidence.reason : usage);
+  return { kind: 'held' };
+}
+
+/** What the settlement transaction decided, as the call's result. */
+function resultAfter(
+  done: string,
+  sent: {
+    readonly outcome: StepOutcome;
+    readonly cancelled: boolean;
+    readonly callId: string;
+    readonly resultText: string;
+  },
+): ModelCallResult | 'changed' {
+  const { outcome, cancelled, callId, resultText } = sent;
+  if (
+    done === 'usage-refused' ||
+    done === 'usage-flagged' ||
+    done === 'usage-pending'
+  ) {
+    return heldFor(outcome, done);
+  }
+  if (done === 'changed') {
+    return 'changed';
+  }
+  if (done === 'settled' || done === 'stopped') {
+    return unusedResult(outcome, cancelled || done === 'stopped');
+  }
+  return { kind: 'accepted', callId, digest: done, resultText };
+}
+
 /** B: settle the sent call, and accept its result only when Usage reports that exact attempt clear (MEX-16). */
 export async function settle(
   call: Call,
@@ -140,7 +175,7 @@ export async function settle(
       const stopped =
         (await scopeErased(tx, input.scope.id)) || !(await input.admit(tx));
       if (!(await report(tx, fin, usageAttemptId, outcome))) {
-        return 'unresolved' as const;
+        return 'usage-refused' as const;
       }
       const clearance = await attemptClearance(tx, fin, {
         operationId: input.operationId,
@@ -149,7 +184,9 @@ export async function settle(
       });
       if (clearance.status !== 'clear') {
         await setState(tx, row, 'authorized', { state: 'held', evidence });
-        return 'unresolved' as const;
+        return clearance.status === 'flagged'
+          ? ('usage-flagged' as const)
+          : ('usage-pending' as const);
       }
       if (prepared === undefined || stopped) {
         await setState(tx, row, 'authorized', { state: 'settled', evidence });
@@ -170,16 +207,12 @@ export async function settle(
     }),
     'the settlement',
   );
-  if (done === 'unresolved') {
-    return { kind: 'held' };
-  }
-  if (done === 'changed') {
-    return 'changed';
-  }
-  if (done === 'settled' || done === 'stopped') {
-    return unusedResult(outcome, cancelled || done === 'stopped');
-  }
-  return { kind: 'accepted', callId: row.id, digest: done, resultText };
+  return resultAfter(done, {
+    outcome,
+    cancelled,
+    callId: row.id,
+    resultText,
+  });
 }
 
 /** The committed result of the call, only when Usage still reports that exact attempt clear and the text is not erased (MEX-17). */
@@ -191,6 +224,7 @@ export async function resolveAccepted(call: Call): Promise<ModelCallResult> {
   }
   const [found] = await readTexts(deps.db, input.scope.id, [resultTextId]);
   if (found?.state !== 'present' || found.text === undefined) {
+    noteUnresolved('result-unavailable');
     return { kind: 'held' };
   }
   const resultText = found.text;
@@ -210,9 +244,11 @@ export async function resolveAccepted(call: Call): Promise<ModelCallResult> {
     }),
     'the delivery check',
   );
-  return clear
-    ? { kind: 'accepted', callId: row.id, digest: resultDigest, resultText }
-    : { kind: 'held' };
+  if (!clear) {
+    noteUnresolved('result-unavailable');
+    return { kind: 'held' };
+  }
+  return { kind: 'accepted', callId: row.id, digest: resultDigest, resultText };
 }
 
 const ZERO = /^0*(?:\.0*)?$/u;

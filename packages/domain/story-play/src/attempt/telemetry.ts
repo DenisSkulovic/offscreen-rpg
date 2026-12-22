@@ -11,6 +11,12 @@ import type { AttemptContext } from './context.js';
 
 const SCOPE = 'offscreen.story-play';
 
+/** What every span of an attempt is found by (SP-225). */
+export const attemptIdentity = (context: AttemptContext) => ({
+  'offscreen.story.id': context.storyId,
+  'offscreen.story.attempt.id': context.attemptId,
+});
+
 /** How one run of the turn ended, for its span. */
 export interface RunEnd {
   readonly outcome: 'published' | 'failed' | 'held' | 'left';
@@ -46,8 +52,7 @@ export function traceRun<T extends RunEnd>(
   const attributes = {
     'gen_ai.operation.name': 'invoke_agent',
     'gen_ai.agent.name': 'storyteller',
-    'offscreen.story.id': context.storyId,
-    'offscreen.story.attempt.id': context.attemptId,
+    ...attemptIdentity(context),
     'offscreen.story.step.kind': context.kind,
     'offscreen.story.mode': context.mode,
   };
@@ -77,12 +82,14 @@ export function traceRun<T extends RunEnd>(
 
 /** One tool call of the turn; a name the model made up is never written. */
 export function traceTool(
+  context: AttemptContext,
   call: ToolInvocation,
   bound: boolean,
   invoke: () => Promise<ToolOutcome>,
 ): Promise<ToolOutcome> {
   const name = bound ? call.toolName : 'unknown';
   const attributes = {
+    ...attemptIdentity(context),
     'gen_ai.operation.name': 'execute_tool',
     'gen_ai.tool.name': name,
     'offscreen.tool.ordinal': call.ordinal,

@@ -112,7 +112,9 @@ describe('the span of one model call', () => {
   });
 
   it('MEX-53 a call proven unsent says it was not sent', async (t) => {
-    const s = await scenario(t, { script: { outcome: unsentOutcome() } });
+    const s = await scenario(t, {
+      script: { outcome: unsentOutcome(), skipPermit: true },
+    });
     await runModelCall(s.deps, s.input);
 
     assert.deepEqual(onlySpan().attributes, {

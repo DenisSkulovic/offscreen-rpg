@@ -373,8 +373,20 @@ observability_query() {
   url="$(node "$ROOT/infra/development/observability-query.mjs" url "$@")" || exit 1
   observability_roles
   members="$(observability_members)" || exit 1
-  observability_compose exec -T prometheus wget -qO- "$url" \
-    || refuse "the observability query failed; check: pnpm dev:service observability ps"
+  # Read one byte past the bound, so an answer over it is refused rather than cut.
+  local answer limit=2000000 failure
+  failure="$(mktemp)"
+  answer="$(observability_compose exec -T prometheus wget -qO- "$url" 2>"$failure" | head -c $((limit + 1)))" || {
+    if grep -q '400 Bad Request' "$failure"; then
+      rm -f "$failure"
+      refuse "the backend refused the query as malformed (HTTP 400); check the expression"
+    fi
+    rm -f "$failure"
+    refuse "the observability query failed; check: pnpm dev:service observability ps"
+  }
+  rm -f "$failure"
+  [ "${#answer}" -le "$limit" ] || refuse "the answer is over 2 MB; narrow the query"
+  printf '%s\n' "$answer"
 }
 
 observability_action() {

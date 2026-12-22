@@ -12,6 +12,7 @@ import type { AttemptContext } from './context.js';
 import { reportPreview } from './reports.js';
 import type { AttemptDeps } from './deps.js';
 import type { TurnResult } from './turn-result.js';
+import { attemptIdentity } from './telemetry.js';
 
 type Tools = NonNullable<ModelRequest['tools']>;
 type ModelCallResult = Parameters<
@@ -77,6 +78,7 @@ function fundedCalls(
       },
       admit: (tx) => attemptAdmitted(tx, context),
       route: deps.route,
+      traceAttributes: attemptIdentity(context),
       quote: deps.quote,
       toolsFor: options.toolsFor,
       signal: options.signal,

@@ -29,6 +29,10 @@ export async function unknownOutcomeOf(
   const resolved = await resolveOpenCalls(db, {
     operationId: attempt.operationId,
     execution: attempt.executionRef,
+    traceAttributes: {
+      'offscreen.story.id': attempt.storyId,
+      'offscreen.story.attempt.id': attempt.attemptId,
+    },
     scope: {
       id: attempt.storyId,
       lock: async (tx) => {

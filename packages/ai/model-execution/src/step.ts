@@ -19,7 +19,13 @@ type Tools = NonNullable<StepRequest['tools']>;
 /** What the consumer fixes for the steps of one turn. */
 interface StepSource extends Pick<
   ModelCallInput,
-  'operationId' | 'execution' | 'scope' | 'admit' | 'route' | 'quote'
+  | 'operationId'
+  | 'execution'
+  | 'scope'
+  | 'admit'
+  | 'route'
+  | 'quote'
+  | 'traceAttributes'
 > {
   readonly scope: CallScope;
   /** The tools to offer for the names the turn exposes. */
@@ -67,6 +73,9 @@ function callInput(
     scope: source.scope,
     admit: source.admit,
     route: source.route,
+    ...(source.traceAttributes && {
+      traceAttributes: source.traceAttributes,
+    }),
     inputText: JSON.stringify({
       instructions: request.instructions,
       messages: request.messages,

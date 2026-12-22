@@ -118,7 +118,13 @@ pnpm -s dev:service observability query trace <32-hex-trace-id>
 pnpm -s dev:service observability query metrics 'sum by (offscreen_worker_outcome) (messaging_process_duration_seconds_count{service_name="game-worker"})'
 ```
 
-To debug a story: find its `story attempt ended` record by `storyId`, take the record's `trace_id`, then read that trace. Tokens and cost per model call are span attributes: there is no metric labelled by story or attempt.
+To debug a story: find its `story attempt ended` record by `storyId`, take the record's `trace_id`, then read that trace.
+
+With no end record (the attempt was ended by recovery or a publication Activity, or the process was killed), search the spans instead, which each carry both ids: `query traces '{ span.offscreen.story.attempt.id = "<attempt-id>" }'`. A call that recovery settled later is a `resolve model call` span. If the process died before any span was exported, take the unit's records: `query logs '{service_name="game-worker"} |= "activity" | unitId=~".*<attempt-id>.*"'`, then their `trace_id`.
+
+An answer over 2 MB is refused: narrow the query. A malformed query is reported as refused by the backend.
+
+A held model call says why in `offscreen.model_call.settlement_reason`, a refused one in `offscreen.model_call.refusal`, an unsent one in `offscreen.model_call.result_code`. Tokens and cost per model call are span attributes: there is no metric labelled by story or attempt.
 
 Two API warnings concern story writing:
 

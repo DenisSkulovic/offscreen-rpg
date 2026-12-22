@@ -6,16 +6,20 @@ import {
   reserveAttempt,
 } from '@offscreen/usage/composition';
 import { committed, setState } from './store.js';
+import { noteRefusal } from './telemetry.js';
 import { ModelCallUnacknowledged, type Call } from './types.js';
 
 const TRANSIENT = new Set(['busy', 'transaction_failed', 'live_busy']);
 const WORK_LIMIT = new Set(['attempts_exhausted', 'envelope_exceeded']);
 
-export const workLimit = (reason: string) =>
-  ({
+/** How a final refusal ends the call (MEX-5). */
+export const workLimit = (reason: string) => {
+  const other = reason === 'operation_expired' ? 'deadline' : 'model_failure';
+  return {
     kind: 'failed',
-    reason: WORK_LIMIT.has(reason) ? 'work_limit' : 'deadline',
-  }) as const;
+    reason: WORK_LIMIT.has(reason) ? 'work_limit' : other,
+  } as const;
+};
 
 /** T1: reserve at the quoted amount, or only verify the stored reservation of a replay (MEX-5). */
 export async function reserve(call: Call, wire: PreparedWire) {
@@ -47,6 +51,7 @@ export async function reserve(call: Call, wire: PreparedWire) {
     return { kind: 'held' } as const;
   }
   if (result.status === 'denied') {
+    noteRefusal(result.reason);
     if (TRANSIENT.has(result.reason)) {
       throw new ModelCallUnacknowledged('the reservation');
     }

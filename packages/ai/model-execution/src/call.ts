@@ -5,7 +5,15 @@ import type { PreparedWire } from '@offscreen/models/execution';
 import { modelCall } from './db/tables.js';
 import { earlyReports, resolveAccepted, settle } from './settle.js';
 import { assertScope, loadRow, record } from './store.js';
-import { recordSent, recordSettlement, traceCall } from './telemetry.js';
+import {
+  noteRefusal,
+  noteUnresolved,
+  recordDispatch,
+  recordSent,
+  recordSettlement,
+  recordUnsent,
+  traceCall,
+} from './telemetry.js';
 import { authorize, release, reserve, workLimit } from './transitions.js';
 import {
   attemptOf,
@@ -37,7 +45,11 @@ async function recover(
   if (row.state === 'settled') {
     return { kind: 'failed', reason: 'model_failure' };
   }
-  return row.state === 'released' ? { kind: 'released' } : { kind: 'held' };
+  if (row.state === 'released') {
+    return { kind: 'released' };
+  }
+  noteUnresolved('unresolved-record');
+  return { kind: 'held' };
 }
 
 /** The row to run: recorded first, or reset for another try of a call proven unsent (MEX-10). */
@@ -82,12 +94,16 @@ async function send(
     consume: (bytes) => {
       const allowed = permit && digestOfBytes(bytes) === wire.sha256;
       permit = false;
+      if (allowed) {
+        recordDispatch(call.span);
+      }
       return allowed;
     },
     onEffectId: early.onEffectId,
   });
   await early.settled();
   if (!outcome.possiblySent) {
+    recordUnsent(call.span, outcome);
     // Models proved nothing was sent, so Usage releases the authorized reservation (USG-21).
     return (await release(call, usageAttemptId, 'authorized'))
       ? { kind: 'released' }
@@ -141,6 +157,7 @@ function afterAuthorization(
     case 'revoked':
       return { kind: 'failed', reason: 'cancelled' };
     case 'refused':
+      noteRefusal(granted.reason);
       return refusal(granted.reason);
     case 'unknown':
     case 'unreleased':
