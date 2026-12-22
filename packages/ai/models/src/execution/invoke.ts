@@ -224,7 +224,7 @@ function sentOutcome(
   const native = sent !== 'hung' && !sent.threw ? sent.native : undefined;
   const tokens = native?.tokens ?? {};
   return {
-    result: withUsage(outcomeOf(read, step.cause), tokens),
+    result: withUsage(outcomeOf(read, step.cause, true), tokens),
     possiblySent: true,
     evidence: evidenceOf(exchange, read.cost, native, tokens),
     cleanup: read.cleanup,

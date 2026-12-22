@@ -103,8 +103,10 @@ export function chargeOf(
       ...(rated !== undefined && { ratedUsd: rated }),
     };
   }
-  return {
-    costUsd: rated ?? usd(reservedMicrousd * 1_000_000n),
-    basis: 'estimated',
-  };
+  // An estimate never exceeds what was reserved.
+  const costUsd =
+    rated !== undefined && acceptable(rated, reservedMicrousd, true)
+      ? rated
+      : usd(reservedMicrousd * 1_000_000n);
+  return { costUsd, basis: 'estimated' };
 }

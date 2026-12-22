@@ -238,14 +238,14 @@ async function settle(
     return reportOnSettled(tx, attempt, report);
   }
   const effectId = outcome.effectId ?? null;
-  if (effectId !== null && (await effectClaimed(tx, attempt, effectId))) {
-    await recordReport(tx, attemptId, report);
-    await raiseFlag(tx, attemptId, 'effect_conflict');
-    return answer(tx, attemptId, 'held');
+  // USG-26: an identity another attempt holds is never recorded twice.
+  const claimed =
+    effectId !== null && (await effectClaimed(tx, attempt, effectId));
+  const own = claimed ? { ...outcome, effectId: null } : outcome;
+  if (own.kind === 'unknown') {
+    return holdUnknown(tx, attempt, { ...report, outcome: own });
   }
-  return outcome.kind === 'unknown'
-    ? holdUnknown(tx, attempt, report)
-    : book(tx, attempt, outcome, report);
+  return book(tx, attempt, own, { ...report, outcome: own });
 }
 
 /** USG-22 to USG-29: the runtime's report of a provider call's outcome. */

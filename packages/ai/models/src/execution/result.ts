@@ -203,12 +203,15 @@ export type Read<Msg, Obj> = ReturnType<typeof readResult<Msg, Obj>>;
 export function outcomeOf<Msg, Obj>(
   read: Read<Msg, Obj>,
   cause: Cause | undefined,
+  /** Whether a complete, accepted reply stands without its token count (MOD-18). */
+  uncounted = false,
 ): Obs<Msg, Obj> {
   const { verdict } = read;
+  const complete = verdict.kind === 'accepted' && cause === undefined;
   if (verdict.kind === 'unknown') {
     return stepFailure('unknown', verdict.code);
   }
-  if (read.quantity.state !== 'known') {
+  if (read.quantity.state !== 'known' && !(uncounted && complete)) {
     return stepFailure('unknown', 'quantity-invalid');
   }
   if (read.cleanup === 'unconfirmed') {

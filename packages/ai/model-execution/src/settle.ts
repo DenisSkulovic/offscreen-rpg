@@ -88,6 +88,7 @@ const acceptable = (outcome: StepOutcome, cancelled: boolean) =>
 function unusedResult(
   outcome: StepOutcome,
   cancelled: boolean,
+  cutOff: boolean,
 ): ModelCallResult {
   if (cancelled && outcome.result.kind === 'proposals') {
     return {
@@ -98,7 +99,13 @@ function unusedResult(
       ),
     };
   }
-  return { kind: 'failed', reason: cancelled ? 'cancelled' : 'model_failure' };
+  if (cancelled) {
+    return { kind: 'failed', reason: 'cancelled' };
+  }
+  const late =
+    cutOff ||
+    ('code' in outcome.result && outcome.result.code === 'deadline-exhausted');
+  return { kind: 'failed', reason: late ? 'deadline' : 'model_failure' };
 }
 
 /** Why Usage did not clear the attempt (MEX-53). */
@@ -113,6 +120,7 @@ function resultAfter(
   sent: {
     readonly outcome: StepOutcome;
     readonly cancelled: boolean;
+    readonly cutOff: boolean;
     readonly callId: string;
     readonly resultText: string;
   },
@@ -129,7 +137,7 @@ function resultAfter(
     return 'changed';
   }
   if (done === 'settled' || done === 'stopped') {
-    return unusedResult(outcome, cancelled || done === 'stopped');
+    return unusedResult(outcome, cancelled || done === 'stopped', sent.cutOff);
   }
   return { kind: 'accepted', callId, digest: done, resultText };
 }
@@ -211,6 +219,7 @@ export async function settle(
   return resultAfter(done, {
     outcome,
     cancelled,
+    cutOff: deps.clock().getTime() >= Date.parse(row.deadline),
     callId: row.id,
     resultText,
   });

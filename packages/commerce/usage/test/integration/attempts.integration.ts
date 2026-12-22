@@ -348,7 +348,7 @@ test('USG-24 an unknown outcome keeps the whole reservation held, shows a report
   const other = await authorized(t.db, operationId, 100n);
   assert.deepEqual(await settle(other, { kind: 'unknown', effectId: id }), {
     status: 'held',
-    flags: ['effect_conflict'],
+    flags: ['unknown_outcome'],
   });
   await run(t.db, (tx, fin) =>
     closeOperation(tx, fin, {
