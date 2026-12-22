@@ -85,6 +85,29 @@ it('SP-194: a sealed proposal reads its passage and published files from the tex
   assert.deepEqual([...sealed.files], [['a.md', 'from the store']]);
 });
 
+it('SP-61: a file named with a leading slash or "./" is read at its workspace path, and kept by the name it was given', async () => {
+  const revision = (path: string): ExpectedStatement => ({
+    statement: '"story_workspace_revision"."path" = $2',
+    values: [STEP, path],
+    answer: [{ textId: TEXT_ID }],
+  });
+  const { db } = scriptedDatabase([
+    revision('p.md'),
+    revision('notes/a.md'),
+    {
+      statement: 'with recursive c(',
+      values: [STORY, [TEXT_ID]],
+      answer: [await chainRow('from the store')],
+    },
+  ]);
+  const { files } = await readSealedTexts(
+    db,
+    { id: STEP, storyId: STORY },
+    proposalOf({ file: '/p.md' }, ['./notes/a.md']),
+  );
+  assert.deepEqual([...files], [['./notes/a.md', 'from the store']]);
+});
+
 it('SP-194: a passage given inline is not read from the store', async () => {
   const { db, statements } = storeWith(undefined, []);
   const sealed = await readSealedTexts(
