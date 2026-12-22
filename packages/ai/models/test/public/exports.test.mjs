@@ -9,16 +9,11 @@ test('MOD-33 ./execution exposes exactly the declared runtime names', async () =
   assert.deepEqual(Object.keys(api).sort(), [
     'TransportRefused',
     'chargeOf',
-    'createLiveExchangeReceipt',
-    'createPreviewHandoff',
     'createStepInvoker',
     'createTransport',
     'openRouterRouting',
     'quoteMicrousd',
     'readCharge',
-    'runtimeObservationAuthentic',
-    'stepOperation',
-    'usdDecimalLexemesEqual',
   ]);
 });
 

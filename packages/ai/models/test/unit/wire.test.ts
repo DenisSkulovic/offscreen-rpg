@@ -165,6 +165,10 @@ test('MOD-9: routing that could fall back, collect or retain data, or has no all
   }
 });
 
+test('MOD-33: a step invoker offers exactly prepareWire and invoke', () => {
+  assert.deepEqual(Object.keys(invoker).sort(), ['invoke', 'prepareWire']);
+});
+
 test('MOD-10: tools go as schemas with tool_choice auto; a step without tools sends neither', async () => {
   const withTools = json((await invoker.prepareWire(request())).bytes);
   assert.equal(withTools.tool_choice, 'auto');
