@@ -743,3 +743,26 @@ test('USG-68 a reported cost is never due for a read', async () => {
   });
   assert.equal((await stored(attemptId))?.due, false);
 });
+
+test('USG-22 a settlement that names no identity keeps the one already reported', async () => {
+  const { accountId } = await fundedAccount(t);
+  const operationId = await openBound(t.db, accountId, { cap: 1_000n });
+  const attemptId = await authorized(t.db, operationId, 400n);
+  const id = effect();
+  await settle(attemptId, { kind: 'unknown', effectId: id });
+  await settle(
+    attemptId,
+    priced({
+      kind: 'charged',
+      costUsd: '0.0004',
+      effectId: null,
+      basis: 'estimated',
+    }),
+  );
+  assert.deepEqual(await stored(attemptId), {
+    cost_basis: 'estimated',
+    effect_id: id,
+    cost: '400',
+    due: true,
+  });
+});

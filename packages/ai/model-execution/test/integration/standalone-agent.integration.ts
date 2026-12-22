@@ -48,6 +48,11 @@ const limits = () => ({
   finalTimeReserveMs: 1000,
 });
 
+const PRICES = {
+  inputMicrousdPerMillionTokens: '150000',
+  outputMicrousdPerMillionTokens: '600000',
+};
+
 describe('a funded agent turn without a story', () => {
   it('MEX-21 a turn of two funded steps commits its answer with one reservation, authorization and settlement per step, and its replay sends and charges nothing more', async () => {
     const f = await funded(fx);
@@ -69,6 +74,7 @@ describe('a funded agent turn without a story', () => {
         host: 'host-a',
       },
       quote: () => 1_000n,
+      prices: PRICES,
       toolsFor: () => ({
         echo_text: tool({
           description: 'Echoes its text.',
@@ -162,6 +168,7 @@ describe('a funded agent turn without a story', () => {
       host: 'host-a',
     },
     quote: () => 1_000n,
+    prices: PRICES,
     toolsFor: () => ({}),
     signal: new AbortController().signal,
   });
@@ -197,15 +204,6 @@ describe('a funded agent turn without a story', () => {
         source(refused, false),
       )(request),
       { kind: 'failed', code: 'cancelled' },
-    );
-    const conflicted = await funded(fx);
-    const conflicting = await scripted([{ kind: 'conflicting_ids' }]);
-    assert.deepEqual(
-      await generateStep(
-        deps(fx, conflicting.invoker),
-        source(conflicted),
-      )(request),
-      { kind: 'unknown', code: 'held' },
     );
   });
 });

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { runModelCall } from '../../src/call.js';
-import { everyCallAccepted, resolveOpenCalls } from '../../src/recovery.js';
+import { everyCallAccepted, settleOpenCalls } from '../../src/recovery.js';
 import {
   ModelCallUnacknowledged,
   ScopeMismatch,
@@ -93,12 +93,10 @@ describe('replay', () => {
     );
   });
 
-  it('MEX-17 a settled call replays as failed, a released one as released, any other as held, and none sends', async (t) => {
+  it('MEX-17 a settled call replays as failed and a released one as released, and none sends', async (t) => {
     const cases = [
       ['settled', { kind: 'failed', reason: 'model_failure' }],
       ['released', { kind: 'released' }],
-      ['authorized', { kind: 'held' }],
-      ['held', { kind: 'held' }],
     ] as const;
     for (const [state, expected] of cases) {
       const s = await scenario(t, {
@@ -116,7 +114,7 @@ describe('replay', () => {
 
 describe('recovery', () => {
   const recover = (s: Awaited<ReturnType<typeof scenario>>) =>
-    resolveOpenCalls(s.deps.db, {
+    settleOpenCalls(s.deps.db, {
       operationId: OPERATION,
       execution: s.input.execution,
       scope: scopeOf(s.events),
@@ -152,10 +150,33 @@ describe('recovery', () => {
     assert.equal(s.seen.invoked, 0);
   });
 
-  it('MEX-18 a call stays held while Usage records its attempt as unknown, and the pass reports it', async (t) => {
+  it('MEX-18 MEX-27 an attempt still authorized is settled at its reservation, estimated', async (t) => {
+    let asked = 0;
+    const s = await scenario(t, {
+      world: { calls: [callRow({ state: 'authorized' })] },
+      usage: {
+        attemptClearance: () =>
+          Promise.resolve((asked += 1) === 1 ? clearanceOf('pending') : clear),
+      },
+    });
+    assert.equal(await recover(s), true);
+    assert.deepEqual(s.usage.inputsOf('settleAttempt'), [
+      {
+        attemptId: ATTEMPT,
+        outcome: {
+          kind: 'charged',
+          costUsd: '0.001000000000',
+          basis: 'estimated',
+          effectId: null,
+        },
+      },
+    ]);
+    assert.equal(s.seen.invoked, 0);
+  });
+
+  it('MEX-18 a call stays held while Usage flags it or cannot say, and the pass reports it', async (t) => {
     for (const answer of [
-      clearanceOf('pending'),
-      clearanceOf('flagged'),
+      { ...clearanceOf('flagged'), state: 'settled' as const },
       { status: 'absent' as const },
       { status: 'denied' as const, reason: 'invalid_input' as const },
     ]) {

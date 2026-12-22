@@ -15,8 +15,6 @@ import {
   MODEL,
   must,
   posts,
-  reads,
-  record,
   ROUTING,
 } from '../fixtures/provider.ts';
 import { Output, tool, type ToolSet } from 'ai';
@@ -75,10 +73,8 @@ const toolCall = (name: string, args: string) =>
     finish: 'tool_calls',
     message: { tool_calls: [call('c1', name, args)] },
   });
-const QUALIFIED = {
-  qualified: true,
-  amount: '0.000123',
-  tokens: { input: 4, output: 3 },
+const FACTS = {
+  cost: '0.000123',
   effectIds: [GENERATION_ID],
   usage: { input: 4, output: 3 },
 };
@@ -121,7 +117,7 @@ test('MOD-35: a result that does not validate is not an output, and does not sto
   const bad = await invoker.invoke(objectRequest(), context());
   assert.equal(bad.result.kind, 'failed');
   assert.ok(bad.possiblySent);
-  assert.deepEqual(factsOf(bad.evidence), QUALIFIED);
+  assert.deepEqual(factsOf(bad.evidence), FACTS);
   assert.equal(posts().length, 1);
 });
 
@@ -171,7 +167,7 @@ test('MOD-35: the step module graph holds no financial port', () => {
   assert.equal(seen.has('live-receipt.ts'), false);
 });
 
-test('MOD-36: evidence qualifies whether the output is valid, invalid or refused', async () => {
+test('MOD-36: the supplier facts are given whether the output is valid, invalid or refused', async () => {
   const cases: [string, () => Promise<Response>, StepRequest, string][] = [
     ['valid answer', () => completion('hello'), request(), 'answer'],
     [
@@ -193,40 +189,11 @@ test('MOD-36: evidence qualifies whether the output is valid, invalid or refused
     answer(respond);
     const outcome = await invoker.invoke(req, context());
     assert.equal(outcome.result.kind, kind, name);
-    assert.deepEqual(factsOf(outcome.evidence), QUALIFIED, name);
+    assert.deepEqual(factsOf(outcome.evidence), FACTS, name);
   }
 });
 
-test('MOD-36: evidence that does not qualify says why and keeps what was seen', async () => {
-  answer(
-    () => completion('hello'),
-    () => new Response('', { status: 401 }),
-  );
-  const refused = await invoker.invoke(request(), context());
-  assert.deepEqual(refused.evidence, {
-    qualified: false,
-    reason:
-      refused.evidence?.qualified === false ? refused.evidence.reason : '',
-    effectIds: [GENERATION_ID],
-    usage: { input: 4, output: 3 },
-    finishReason: 'stop',
-  });
-  assert.equal(reads().length, 1);
-
-  answer(() =>
-    completion('hello', { headers: { 'x-generation-id': 'gen-header' } }),
-  );
-  const conflict = await invoker.invoke(request(), context());
-  assert.deepEqual(conflict.evidence, {
-    qualified: false,
-    reason: 'identity-conflict',
-    effectIds: ['gen-header', GENERATION_ID],
-    usage: { input: 4, output: 3 },
-    finishReason: 'stop',
-  });
-});
-
-test('MOD-36: a step cancelled after its effect id is seen keeps the id and is not qualified', async () => {
+test('MOD-36: a step cancelled after its effect id is seen keeps the id', async () => {
   const controller = new AbortController();
   answer(() => {
     setTimeout(() => {
@@ -249,8 +216,7 @@ test('MOD-36: a step cancelled after its effect id is seen keeps the id and is n
     context(),
   );
   assert.equal(outcome.result.kind, 'unknown');
-  assert.equal(outcome.evidence?.qualified, false);
-  assert.deepEqual(outcome.evidence.effectIds, [GENERATION_ID]);
+  assert.deepEqual(outcome.evidence?.effectIds, [GENERATION_ID]);
 });
 
 test('MOD-36: the outcome carries no financial authority, only plain facts', async () => {
@@ -263,40 +229,10 @@ test('MOD-36: the outcome carries no financial authority, only plain facts', asy
     'result',
   ]);
   assert.deepEqual(Object.keys(must(outcome.evidence)).sort(), [
-    'amount',
+    'cost',
     'effectIds',
     'finishReason',
-    'qualified',
-    'tokens',
     'usage',
   ]);
   assert.deepEqual(structuredClone(outcome), outcome);
-});
-
-test('MOD-25: a scripted step gets its charge from its script and makes no provider request', async () => {
-  const requested: string[] = [];
-  const scripted = createStepInvoker({
-    transport: await createTransport({
-      kind: 'scripted',
-      ...BOUNDS,
-      script: () => completion('hello'),
-      generation: (id) => {
-        requested.push(id);
-        return record({}, '0.000123000');
-      },
-    }),
-    model: MODEL,
-    routing: ROUTING,
-    caps: CAPS,
-    cleanupMs: 300,
-  });
-  answer(() => {
-    throw new Error('the provider must not be reached');
-  });
-  const outcome = await scripted.invoke(request(), context());
-  assert.equal(outcome.result.kind, 'answer');
-  assert.ok(outcome.evidence?.qualified);
-  assert.equal(outcome.evidence.amount, '0.000123000');
-  assert.deepEqual(requested, [GENERATION_ID]);
-  assert.equal(exchanges.length, 0);
 });

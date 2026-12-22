@@ -59,6 +59,10 @@ export function callInput(
       abortSignal: new AbortController().signal,
     },
     quote: () => 1_000n,
+    prices: {
+      inputMicrousdPerMillionTokens: '150000',
+      outputMicrousdPerMillionTokens: '600000',
+    },
     ...over,
   };
 }

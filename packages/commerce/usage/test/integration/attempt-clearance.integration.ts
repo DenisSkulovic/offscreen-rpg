@@ -85,6 +85,7 @@ test('USG-56 one exact attempt reads pending until settled, and clear once settl
   const pending = await clearanceOf(operationId, key);
   assert.equal(pending.status, 'pending');
   assert.equal('state' in pending && pending.state, 'reserved');
+  assert.equal('amountMicrousd' in pending && pending.amountMicrousd, 100n);
   await run(t.db, (tx, fin) =>
     authorizeAttempt(tx, fin, { attemptId, execution: 'exec-1' }),
   );
