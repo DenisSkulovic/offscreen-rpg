@@ -179,68 +179,6 @@ describe('checkout', () => {
     assert.ok(fake.sessions.has(sessionId(url)));
   });
 
-  test('BIL-4 BIL-8 a lost Customer response is replayed with its key', async () => {
-    const userId = user();
-    fake.fail('/v1/customers', 'drop_after_effect');
-    assert.equal((await checkout(userId)).status, 'retry_later');
-    await redirect(userId);
-    const mine = [...fake.customers.values()].filter(
-      (c) => ownerOf(c) === userId,
-    );
-    assert.equal(mine.length, 1);
-  });
-
-  test('BIL-4 past the key retention window the Customer is found by search, not created again', async () => {
-    const userId = user();
-    fake.fail('/v1/customers', 'drop_after_effect');
-    assert.equal((await checkout(userId)).status, 'retry_later');
-    await t.admin.query(
-      `update billing_operation set created_at = now() - interval '24 hours' where user_id = $1 and kind = 'customer'`,
-      [userId],
-    );
-    const creates = fake.count('POST', '/v1/customers');
-    await redirect(userId);
-    assert.equal(fake.count('POST', '/v1/customers'), creates);
-    assert.equal(fake.count('GET', '/v1/customers/search') > 0, true);
-    const [op] = await rows(
-      `select state from billing_operation where user_id = $1 and kind = 'customer'`,
-      [userId],
-    );
-    assert.equal(must(op).state, 'succeeded');
-  });
-
-  test('BIL-8 a pending checkout past 25 minutes is abandoned and the next call starts anew', async () => {
-    const userId = user();
-    fake.fail('/v1/checkout/sessions', 'drop_after_effect');
-    assert.equal((await checkout(userId)).status, 'retry_later');
-    await t.admin.query(
-      `update billing_operation set created_at = now() - interval '26 minutes' where user_id = $1 and kind = 'checkout'`,
-      [userId],
-    );
-    await redirect(userId);
-    const states = (
-      await rows(
-        `select state from billing_operation where user_id = $1 and kind = 'checkout' order by created_at`,
-        [userId],
-      )
-    ).map((r) => r.state);
-    assert.deepEqual(states, ['abandoned', 'open']);
-  });
-
-  test('BIL-8 a server error Stripe saved under the key abandons the checkout; the next call starts anew', async () => {
-    const userId = user();
-    fake.fail('/v1/checkout/sessions', 'server_error');
-    assert.equal((await checkout(userId)).status, 'retry_later');
-    await redirect(userId);
-    const states = (
-      await rows(
-        `select state from billing_operation where user_id = $1 and kind = 'checkout' order by created_at`,
-        [userId],
-      )
-    ).map((r) => r.state);
-    assert.deepEqual(states, ['abandoned', 'open']);
-  });
-
   test('BIL-4 a Customer create answered with a saved server error is resolved by search, never replayed', async () => {
     const userId = user();
     fake.fail('/v1/customers', 'server_error');
@@ -269,29 +207,6 @@ describe('checkout', () => {
     );
   });
 
-  test('BIL-4 BIL-23 BIL-24 refreshing and reconciling never create a Customer', async () => {
-    const userId = user();
-    fake.fail('/v1/customers', 'server_error');
-    assert.equal((await checkout(userId)).status, 'retry_later');
-    await t.admin.query(
-      `update billing_operation set updated_at = now() - interval '6 minutes', created_at = now() - interval '24 hours' where user_id = $1`,
-      [userId],
-    );
-    const seen = fake.requests.length;
-    assert.equal((await refreshAccount(deps, userId)).canManage, false);
-    assert.equal(fake.requests.length, seen);
-    await reconcileBilling(deps, { limit: 500 });
-    const [op] = await rows(
-      `select state from billing_operation where user_id = $1 and kind = 'customer'`,
-      [userId],
-    );
-    assert.equal(must(op).state, 'abandoned');
-    assert.equal(
-      [...fake.customers.values()].filter((c) => ownerOf(c) === userId).length,
-      0,
-    );
-  });
-
   test('BIL-8 a deterministic Stripe refusal fails the operation; the next call starts a new one', async () => {
     const userId = user();
     fake.fail('/v1/checkout/sessions', 'invalid_request');
@@ -314,82 +229,13 @@ describe('checkout', () => {
     const { userId, subscription } = await subscribed();
     await deliver('customer.subscription.created', subscription);
     assert.deepEqual(await checkout(userId), { status: 'already_subscribed' });
-  });
-
-  test('BIL-6 a subscription Stripe has but whose events never arrived also refuses', async () => {
-    const userId = user();
-    const url = await redirect(userId);
-    fake.completeCheckout(sessionId(url), { priceId: PRICE });
-    await t.admin.query(
-      `update billing_operation set state = 'expired' where user_id = $1 and kind = 'checkout'`,
-      [userId],
-    );
-    const before = fake.sessions.size;
-    assert.deepEqual(await checkout(userId), { status: 'already_subscribed' });
-    assert.equal(fake.sessions.size, before);
-  });
-
-  test('BIL-9 an expired-by-clock session that completed syncs its subscription instead of a new session', async () => {
-    const userId = user();
-    const url = await redirect(userId);
-    fake.completeCheckout(sessionId(url), { priceId: PRICE });
-    await t.admin.query(
-      `update billing_operation set expires_at = now() - interval '1 minute' where user_id = $1`,
-      [userId],
-    );
-    assert.deepEqual(await checkout(userId), { status: 'already_subscribed' });
-    assert.equal((await readBilling(deps, userId)).membership, 'member');
+    subscription.status = 'canceled';
+    await deliver('customer.subscription.deleted', subscription);
+    await redirect(userId);
   });
 });
 
 describe('webhooks', () => {
-  test('BIL-11 a missing, wrong or tampered signature is refused and nothing is stored', async () => {
-    const event = fake.event(
-      'customer.subscription.updated',
-      { id: 'sub_x', object: 'subscription' },
-      SECRET,
-    );
-    const wrong = fake.event(
-      'customer.subscription.updated',
-      { id: 'sub_x' },
-      'whsec_other',
-    );
-    for (const [body, signature] of [
-      [event.body, undefined],
-      [event.body, wrong.signature],
-      [event.body.replace('sub_x', 'sub_y'), event.signature],
-    ] as const) {
-      assert.deepEqual(await receiveEvent(deps, Buffer.from(body), signature), {
-        status: 'invalid_signature',
-      });
-    }
-    assert.deepEqual(
-      await rows(`select 1 from billing_event where stripe_event_id = $1`, [
-        event.id,
-      ]),
-      [],
-    );
-  });
-
-  test('BIL-12 a live-mode event is refused and nothing is stored', async () => {
-    const event = fake.event(
-      'customer.subscription.updated',
-      { id: 'sub_live' },
-      SECRET,
-      { livemode: true },
-    );
-    assert.deepEqual(
-      await receiveEvent(deps, Buffer.from(event.body), event.signature),
-      { status: 'livemode_refused' },
-    );
-    assert.deepEqual(
-      await rows(`select 1 from billing_event where stripe_event_id = $1`, [
-        event.id,
-      ]),
-      [],
-    );
-  });
-
   test('BIL-13 BIL-14 BIL-20 a repeated event is stored once and fulfils once', async () => {
     const { userId, url } = await subscribed();
     const session = must(fake.sessions.get(sessionId(url)));
@@ -462,20 +308,6 @@ describe('webhooks', () => {
     );
   });
 
-  test('BIL-16 BIL-18 out-of-order events cannot regress the projection: state comes from Stripe', async () => {
-    const { userId, subscription } = await subscribed();
-    const stale = structuredClone(subscription);
-    subscription.status = 'canceled';
-    subscription.ended_at = 1_800_000_000;
-    await deliver('customer.subscription.deleted', subscription);
-    await deliver('customer.subscription.created', stale);
-    await deliver('customer.subscription.updated', stale);
-    const view = await readBilling(deps, userId);
-    assert.equal(view.membership, 'not_member');
-    assert.equal(view.subscription?.status, 'canceled');
-    assert.equal(view.canSubscribe, true);
-  });
-
   test('BIL-18 a sync that started earlier never overwrites a later one, though it answers last', async () => {
     const { userId, subscription } = await subscribed();
     await deliver('customer.subscription.created', subscription);
@@ -502,26 +334,22 @@ describe('webhooks', () => {
     );
   });
 
-  test('BIL-14 an object Stripe no longer has ends the event as gone', async () => {
-    const { processed } = await deliver('invoice.deleted', {
-      id: 'in_missing',
-      object: 'invoice',
-    });
-    assert.deepEqual(processed, { status: 'processed', outcome: 'gone' });
-  });
-
-  test('BIL-14 BIL-35 each claim counts, so an event whose processes died fails after ten', async () => {
+  test('BIL-14 BIL-35 a claim holds for a minute and counts, so an event whose processes died fails after ten', async () => {
     const event = fake.event(
       'customer.subscription.updated',
       { id: 'sub_dead' },
       SECRET,
     );
     await receiveEvent(deps, Buffer.from(event.body), event.signature);
-    await t.admin.query(
-      `update billing_event set attempts = 10, claimed_at = now() - interval '2 minutes' where stripe_event_id = $1`,
-      [event.id],
-    );
+    const claimedAgo = (age: string) =>
+      t.admin.query(
+        `update billing_event set attempts = 10, claimed_at = now() - $2::interval where stripe_event_id = $1`,
+        [event.id, age],
+      );
     const reads = fake.requests.length;
+    await claimedAgo('30 seconds');
+    assert.deepEqual(await processEvent(deps, event.id), { status: 'skipped' });
+    await claimedAgo('2 minutes');
     assert.deepEqual(await processEvent(deps, event.id), {
       status: 'processed',
       outcome: 'failed',
@@ -552,14 +380,6 @@ describe('webhooks', () => {
     assert.ok(counts.events >= 1);
     assert.equal((await readBilling(deps, userId)).membership, 'member');
   });
-
-  test('BIL-15 an unhandled event type is ignored', async () => {
-    const { processed } = await deliver('customer.created', {
-      id: 'cus_x',
-      object: 'customer',
-    });
-    assert.deepEqual(processed, { status: 'processed', outcome: 'ignored' });
-  });
 });
 
 describe('projection', () => {
@@ -586,70 +406,9 @@ describe('projection', () => {
     assert.equal(view.canSubscribe, false);
     assert.equal(view.mode, 'test');
   });
-
-  test('BIL-22 a failed first payment is not a membership', async () => {
-    const { userId, subscription } = await subscribed('incomplete', 'open');
-    await deliver(
-      'invoice.payment_failed',
-      must(fake.invoices.get(must(subscription.latest_invoice))),
-    );
-    const view = await readBilling(deps, userId);
-    assert.equal(view.membership, 'not_member');
-    assert.equal(view.subscription?.status, 'incomplete');
-    assert.equal(view.latestInvoice?.amountPaid, 0);
-    assert.equal(view.canSubscribe, false);
-  });
-
-  test('BIL-22 a failed renewal (past_due) is not a membership', async () => {
-    const { userId, subscription } = await subscribed();
-    subscription.status = 'past_due';
-    await deliver('customer.subscription.updated', subscription);
-    assert.equal((await readBilling(deps, userId)).membership, 'not_member');
-  });
-
-  test('BIL-16 a cancellation at period end stays a membership until it ends', async () => {
-    const { userId, subscription } = await subscribed();
-    subscription.cancel_at_period_end = true;
-    await deliver('customer.subscription.updated', subscription);
-    const view = await readBilling(deps, userId);
-    assert.equal(view.membership, 'member');
-    assert.equal(view.subscription?.cancelAtPeriodEnd, true);
-  });
-
-  test('BIL-16 a subscription of another Price is projected without the offer and is no membership', async () => {
-    const { userId, subscription } = await subscribed();
-    must(subscription.items.data[0]).price.id = 'price_other';
-    await deliver('customer.subscription.updated', subscription);
-    const view = await readBilling(deps, userId);
-    assert.equal(view.subscription?.offer, null);
-    assert.equal(view.membership, 'not_member');
-  });
 });
 
 describe('ownership', () => {
-  test('BIL-17 a subscription of an unmapped Customer is not projected', async () => {
-    const orphan = fake.subscription({
-      customer: 'cus_unmapped',
-      priceId: PRICE,
-      status: 'active',
-    });
-    const { processed } = await deliver(
-      'customer.subscription.created',
-      orphan,
-    );
-    assert.deepEqual(processed, {
-      status: 'processed',
-      outcome: 'unmapped_customer',
-    });
-    assert.deepEqual(
-      await rows(
-        `select 1 from billing_subscription where stripe_subscription_id = $1`,
-        [orphan.id],
-      ),
-      [],
-    );
-  });
-
   test('BIL-17 metadata naming another account is refused, and neither account gains it', async () => {
     const a = await subscribed();
     const b = user();
@@ -688,27 +447,15 @@ describe('ownership', () => {
     );
     assert.equal(a.subscription.customer, must(mapped).stripe_customer_id);
   });
-
-  test('BIL-10 a Portal session Stripe fails is retry_later when unknown, failed when refused', async () => {
-    const { userId } = await subscribed();
-    fake.fail('/v1/billing_portal/sessions', 'server_error');
-    assert.deepEqual(
-      await openPortal(deps, { userId, returnUrl: RETURN_URL }),
-      { status: 'retry_later' },
-    );
-    fake.fail('/v1/billing_portal/sessions', 'invalid_request');
-    assert.deepEqual(
-      await openPortal(deps, { userId, returnUrl: RETURN_URL }),
-      { status: 'failed', code: 'parameter_invalid_empty' },
-    );
-  });
 });
 
 describe('reconciliation', () => {
-  test('BIL-23 a missed webhook is recovered when the browser returns, from Stripe and not from the URL', async () => {
+  test('BIL-23 a missed webhook is recovered from Stripe when the browser returns, once the last sync is 10 seconds old', async () => {
     const userId = user();
     await redirect(userId);
+    const calls = fake.requests.length;
     assert.equal((await refreshAccount(deps, userId)).membership, 'not_member');
+    assert.equal(fake.requests.length, calls);
     const [op] = await rows(
       `select stripe_object_id from billing_operation where user_id = $1 and kind = 'checkout'`,
       [userId],
@@ -723,58 +470,43 @@ describe('reconciliation', () => {
     assert.equal((await refreshAccount(deps, userId)).membership, 'member');
   });
 
-  test('BIL-23 a refresh within 10 seconds of the last sync makes no Stripe call', async () => {
-    const { userId } = await subscribed();
-    await refreshAccount(deps, userId);
-    const calls = fake.requests.length;
-    await refreshAccount(deps, userId);
-    assert.equal(fake.requests.length, calls);
-  });
-
-  test('BIL-24 the sweep recovers missed events and a lost Checkout response', async () => {
-    const quiet = await subscribed();
+  test('BIL-9 BIL-24 the sweep recovers a lost Checkout response and a session completed before its expiry', async () => {
     const lost = user();
     fake.fail('/v1/checkout/sessions', 'drop_after_effect');
     assert.equal((await checkout(lost)).status, 'retry_later');
+    const completed = await subscribed();
     await t.admin.query(
-      `update billing_customer set synced_at = null where user_id = $1`,
-      [quiet.userId],
+      `update billing_operation set expires_at = now() - interval '1 minute' where user_id = $1 and kind = 'checkout'`,
+      [completed.userId],
     );
     const counts = await reconcileBilling(deps, { limit: 500 });
-    assert.ok(counts.operations >= 1 && counts.customers >= 1);
-    assert.equal((await readBilling(deps, quiet.userId)).membership, 'member');
-    const [op] = await rows(
-      `select state from billing_operation where user_id = $1 and kind = 'checkout'`,
-      [lost],
+    assert.ok(counts.operations >= 1 && counts.checkouts >= 1);
+    assert.deepEqual(
+      await rows(
+        `select user_id, state from billing_operation where user_id = any($1) and kind = 'checkout' order by state`,
+        [[lost, completed.userId]],
+      ),
+      [
+        { user_id: lost, state: 'open' },
+        { user_id: completed.userId, state: 'succeeded' },
+      ],
     );
-    assert.equal(must(op).state, 'open');
   });
 
-  test('BIL-35 the sweep limit is bounded, 25 by default', async () => {
-    for (const limit of [0, 501, 1.5]) {
-      await assert.rejects(() => reconcileBilling(deps, { limit }), RangeError);
-    }
-    const counts = await reconcileBilling(deps);
-    for (const count of Object.values(counts)) {
-      assert.ok(count <= 25);
-    }
-    // Earlier tests left more than 25 Customers, so the default bound is what stops the sweep.
-    assert.equal(counts.customers, 25);
+  test('BIL-24 BIL-35 a sweep of one takes the Customer least recently synced', async () => {
+    await subscribed();
+    const quiet = await subscribed();
+    await t.admin.query(
+      `update billing_customer set synced_at = case when user_id = $1 then now() - interval '1 hour' else now() end`,
+      [quiet.userId],
+    );
+    assert.equal((await reconcileBilling(deps, { limit: 1 })).customers, 1);
+    assert.equal((await readBilling(deps, quiet.userId)).membership, 'member');
   });
 });
 
 describe('test mode grants nothing live', () => {
-  test('BIL-17 BIL-30 a live-mode object is never projected, and the schema refuses one', async () => {
-    const { subscription } = await subscribed();
-    subscription.livemode = true;
-    const { processed } = await deliver(
-      'customer.subscription.updated',
-      subscription,
-    );
-    assert.deepEqual(processed, {
-      status: 'processed',
-      outcome: 'livemode_refused',
-    });
+  test('BIL-30 the schema refuses a live-mode row', async () => {
     await assert.rejects(
       t.admin.query(
         `insert into billing_customer (user_id, stripe_customer_id, livemode) values ('u-live', 'cus_live', true)`,

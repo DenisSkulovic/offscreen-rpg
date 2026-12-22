@@ -1,20 +1,16 @@
 import { eq } from 'drizzle-orm';
 import type Stripe from 'stripe';
 import type { Executor } from '@offscreen/db';
+import { customerNotFound, customerStep } from './decisions.js';
 import type { BillingDeps } from './deps.js';
 import { billingCustomer } from './db/tables.js';
 import {
   inFlight,
-  isReplayable,
   recordFailure,
-  SAVED_SERVER_ERROR,
   setState,
   type Failure,
   type Operation,
 } from './operations.js';
-
-/** Stripe's search index may lag a create; trust "not found" only this long after the last attempt. */
-const SEARCH_LAG_MS = 5 * 60 * 1000;
 
 /*
  * The account's one Stripe Customer (BIL-3, BIL-4). Created with only our user id in its
@@ -69,8 +65,7 @@ export async function resumeCustomer(
 ): Promise<CustomerResult | { readonly status: 'abandoned' }> {
   try {
     if (
-      isReplayable(operation) &&
-      operation.errorCode !== SAVED_SERVER_ERROR &&
+      customerStep(operation, Date.now()) === 'replay' &&
       'customer' in operation.request
     ) {
       const customer = await deps.stripe.customers.create(
@@ -91,11 +86,11 @@ export async function resumeCustomer(
   } catch (error) {
     return recordFailure(deps.db, operation, error);
   }
-  if (Date.now() - operation.updatedAt.getTime() < SEARCH_LAG_MS) {
-    return { status: 'retry_later' };
+  const status = customerNotFound(operation, Date.now());
+  if (status === 'abandoned') {
+    await setState(deps.db, operation.id, 'abandoned');
   }
-  await setState(deps.db, operation.id, 'abandoned');
-  return { status: 'abandoned' };
+  return { status };
 }
 
 async function recordCustomer(

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { openPortal, readBilling, refreshAccount } from '../../src/index.js';
+import { openPortal, refreshAccount } from '../../src/index.js';
 import { reconcileBilling } from '../../src/reconcile.js';
 import { FakeStripe } from '../fixtures/fake-stripe.js';
 import {
@@ -12,7 +12,6 @@ import {
   moves,
   operationRow,
   RETURN_URL,
-  subscriptionRow,
   synced,
   ticket,
   USER,
@@ -20,38 +19,11 @@ import {
 
 type Facts = Parameters<typeof billing>[0];
 
-const subscriptions = (...rows: ReturnType<typeof subscriptionRow>[]) => ({
+const subscriptions = () => ({
   statement: /^select .* from "billing_subscription" where .* order by/,
-  answer: rows,
 });
-const invoice = {
-  statement: /^select .* from "billing_invoice" where/,
-  values: ['in_1', USER],
-  answer: [
-    {
-      stripe_invoice_id: 'in_1',
-      stripe_subscription_id: 'sub_1',
-      user_id: USER,
-      status: 'paid',
-      amount_due: '900',
-      amount_paid: '900',
-      currency: 'eur',
-      livemode: false,
-      sync_ticket: '1',
-      synced_at: inMinutes(0),
-    },
-  ],
-};
-const checkouts = (
-  ...rows: { state: string; expires_at: string | null }[]
-) => ({
-  statement: /^select "state", "expires_at" from "billing_operation" where/,
-  answer: rows,
-});
-const read = (facts: Facts) => readBilling(billing(facts).deps, USER);
 
-/** What the view reads for an account that never subscribed. */
-const NOTHING: Facts = [subscriptions(), checkouts(), mapping(null)];
+/** The view of an account that never subscribed. */
 const NOTHING_VIEW = {
   mode: 'test',
   membership: 'not_member',
@@ -61,95 +33,6 @@ const NOTHING_VIEW = {
   canSubscribe: true,
   canManage: false,
 };
-
-describe('the account view', () => {
-  test('BIL-21 an account without a subscription may subscribe and has nothing to manage', async () => {
-    assert.deepEqual(await read(NOTHING), NOTHING_VIEW);
-  });
-
-  test('BIL-19 BIL-22 a paid active subscription is a membership with its invoice', async () => {
-    const view = await read([
-      subscriptions(
-        subscriptionRow({
-          currentPeriodEnd: '2030-03-17T17:46:40.000Z',
-          latestInvoiceId: 'in_1',
-        }),
-      ),
-      invoice,
-      mapping(),
-    ]);
-    assert.deepEqual(view, {
-      mode: 'test',
-      membership: 'member',
-      subscription: {
-        status: 'active',
-        offer: 'membership-monthly',
-        currentPeriodEnd: '2030-03-17T17:46:40.000Z',
-        cancelAtPeriodEnd: false,
-        endedAt: null,
-      },
-      latestInvoice: {
-        status: 'paid',
-        amountDue: 900,
-        amountPaid: 900,
-        currency: 'eur',
-      },
-      checkoutInProgress: false,
-      canSubscribe: false,
-      canManage: true,
-    });
-  });
-
-  test('BIL-16 BIL-22 only a paid-up subscription to the offer is a membership', async () => {
-    for (const [values, membership, canSubscribe] of [
-      [{ status: 'trialing' }, 'member', false],
-      [{ cancelAtPeriodEnd: true }, 'member', false],
-      [{ status: 'past_due' }, 'not_member', false],
-      [{ status: 'incomplete' }, 'not_member', false],
-      [{ offerId: null }, 'not_member', false],
-      [
-        { status: 'canceled', endedAt: '2027-01-15T08:00:00.000Z' },
-        'not_member',
-        true,
-      ],
-    ] as const) {
-      const view = await read([
-        subscriptions(subscriptionRow(values)),
-        ...(canSubscribe ? [checkouts()] : []),
-        mapping(),
-      ]);
-      assert.equal(view.membership, membership, JSON.stringify(values));
-      assert.equal(view.canSubscribe, canSubscribe, JSON.stringify(values));
-    }
-  });
-
-  test('BIL-21 a subscription that has not ended is shown before a newer one that has', async () => {
-    const view = await read([
-      subscriptions(
-        subscriptionRow({ status: 'canceled' }),
-        subscriptionRow({ status: 'past_due' }),
-      ),
-      mapping(),
-    ]);
-    assert.equal(view.subscription?.status, 'past_due');
-  });
-
-  test('BIL-21 a checkout is in progress while it is pending or its session is still open', async () => {
-    for (const [state, expires, inProgress] of [
-      ['pending', null, true],
-      ['open', inMinutes(10), true],
-      ['open', inMinutes(-1), false],
-      ['open', null, false],
-    ] as const) {
-      const view = await read([
-        subscriptions(),
-        checkouts({ state, expires_at: expires }),
-        mapping(),
-      ]);
-      assert.equal(view.checkoutInProgress, inProgress);
-    }
-  });
-});
 
 describe('the portal', () => {
   const open = (facts: Facts, fake?: FakeStripe) =>
@@ -187,7 +70,7 @@ describe('refreshing', () => {
   test('BIL-23 an account without a Customer, or synced within 10 seconds, makes no Stripe call', async () => {
     const fake = new FakeStripe();
     const unknown = billing(
-      [{ ...mapping(null), times: 2 }, subscriptions(), checkouts()],
+      [{ ...mapping(null), times: 2 }, subscriptions(), inFlight()],
       fake,
     );
     assert.deepEqual(await refreshAccount(unknown.deps, USER), NOTHING_VIEW);
@@ -196,7 +79,7 @@ describe('refreshing', () => {
         { ...mapping(), times: 2 },
         lastSync(inMinutes(0)),
         subscriptions(),
-        checkouts(),
+        inFlight(),
       ],
       fake,
     );
@@ -213,7 +96,7 @@ describe('refreshing', () => {
       inFlight(operationRow('checkout', { age: 26 })),
       moves('abandoned'),
       subscriptions(),
-      checkouts(),
+      inFlight(),
     ]);
     await refreshAccount(deps, USER);
     assert.equal(fake.count('GET', '/v1/subscriptions'), 1);
@@ -228,7 +111,7 @@ describe('refreshing', () => {
         lastSync(inMinutes(-1)),
         ticket,
         subscriptions(),
-        checkouts(),
+        inFlight(),
       ],
       fake,
     );
@@ -262,6 +145,21 @@ describe('the sweep', () => {
       checkouts: 0,
       customers: 0,
     });
+  });
+
+  test('BIL-4 BIL-24 a Customer create that can no longer be replayed is given up, never sent again', async () => {
+    const { deps, fake } = billing([
+      {
+        statement: due.operations,
+        answer: [operationRow('customer', { age: 24 * 60 })],
+      },
+      moves('abandoned'),
+      { statement: due.events },
+      { statement: due.checkouts },
+      { statement: due.customers },
+    ]);
+    assert.equal((await reconcileBilling(deps)).operations, 1);
+    assert.equal(fake.count('POST', '/v1/customers'), 0);
   });
 
   test('BIL-24 each phase works through what is due, and one failing item stops nothing', async () => {

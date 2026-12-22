@@ -1,9 +1,10 @@
 import { and, eq, isNull, lt, or, sql } from 'drizzle-orm';
 import type Stripe from 'stripe';
 import { applySession } from './checkout.js';
+import { afterEventError, eventObject, MAX_ATTEMPTS } from './decisions.js';
 import type { BillingDeps } from './deps.js';
 import { billingEvent } from './db/tables.js';
-import { errorCode, isMissing, stripeFailure } from './operations.js';
+import { stripeFailure } from './operations.js';
 import {
   syncInvoice,
   syncSubscription,
@@ -30,9 +31,6 @@ export type ProcessResult =
   | { readonly status: 'processed'; readonly outcome: EventOutcome }
   | { readonly status: 'skipped' }
   | { readonly status: 'failed'; readonly code: string };
-
-/** An event is attempted at most this many times before it is left for an operator. */
-const MAX_ATTEMPTS = 10;
 
 export async function receiveEvent(
   deps: BillingDeps,
@@ -113,20 +111,22 @@ export async function processEvent(
   }
   let outcome: EventOutcome;
   try {
-    outcome = await handle(deps, claimed.type, claimed.objectId);
+    outcome = await handle(deps, claimed);
   } catch (error) {
-    if (!isMissing(error)) {
-      const code = errorCode(error);
-      const exhausted = claimed.attempts >= MAX_ATTEMPTS;
+    const after = afterEventError(claimed.attempts, error);
+    if (after.status !== 'gone') {
       await deps.db
         .update(billingEvent)
         .set({
-          lastError: code,
+          lastError: after.code,
           claimedAt: null,
-          ...(exhausted && { processedAt: sql`now()`, outcome: 'failed' }),
+          ...(after.status === 'failed' && {
+            processedAt: sql`now()`,
+            outcome: 'failed',
+          }),
         })
         .where(eq(billingEvent.stripeEventId, eventId));
-      return { status: 'failed', code };
+      return { status: 'failed', code: after.code };
     }
     outcome = 'gone';
   }
@@ -147,24 +147,19 @@ async function finish(
 
 async function handle(
   deps: BillingDeps,
-  type: string,
-  objectId: string | null,
+  event: { readonly type: string; readonly objectId: string | null },
 ): Promise<EventOutcome> {
-  if (objectId === null) {
-    return 'ignored';
+  const object = eventObject(event);
+  switch (object?.kind) {
+    case 'session': {
+      const session = await deps.stripe.checkout.sessions.retrieve(object.id);
+      return (await applySession(deps, session)).outcome;
+    }
+    case 'subscription':
+      return syncSubscription(deps, object.id);
+    case 'invoice':
+      return syncInvoice(deps, object.id);
+    case undefined:
+      return 'ignored';
   }
-  if (
-    type === 'checkout.session.completed' ||
-    type === 'checkout.session.expired'
-  ) {
-    const session = await deps.stripe.checkout.sessions.retrieve(objectId);
-    return (await applySession(deps, session)).outcome;
-  }
-  if (type.startsWith('customer.subscription.')) {
-    return syncSubscription(deps, objectId);
-  }
-  if (type.startsWith('invoice.')) {
-    return syncInvoice(deps, objectId);
-  }
-  return 'ignored';
 }

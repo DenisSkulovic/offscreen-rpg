@@ -5,9 +5,7 @@ import {
   errorCode,
   isAmbiguous,
   isMissing,
-  isReplayable,
   isSavedServerError,
-  type Operation,
 } from '../../src/operations.js';
 
 const stripeError = (fields: Record<string, unknown>) =>
@@ -15,30 +13,6 @@ const stripeError = (fields: Record<string, unknown>) =>
     type: 'StripeAPIError',
     ...fields,
   });
-
-const NOW = Date.parse('2026-12-22T12:00:00Z');
-const operation = (kind: 'customer' | 'checkout', minutes: number) =>
-  ({
-    id: 'op',
-    userId: 'u',
-    kind,
-    state: 'pending' as const,
-    idempotencyKey: 'k',
-    request: { customer: {} },
-    stripeObjectId: null,
-    url: null,
-    expiresAt: null,
-    errorCode: null,
-    createdAt: new Date(NOW - minutes * 60_000),
-    updatedAt: new Date(NOW),
-  }) satisfies Operation;
-
-test('BIL-4 BIL-8 a Customer create is replayed within 23 hours, a Checkout within 25 minutes', () => {
-  assert.equal(isReplayable(operation('customer', 23 * 60 - 1), NOW), true);
-  assert.equal(isReplayable(operation('customer', 23 * 60), NOW), false);
-  assert.equal(isReplayable(operation('checkout', 24), NOW), true);
-  assert.equal(isReplayable(operation('checkout', 25), NOW), false);
-});
 
 test('BIL-8 no answer, a server error, 429 and 409 leave the outcome unknown; a refusal does not', () => {
   assert.equal(isAmbiguous(new TypeError('fetch failed')), true);

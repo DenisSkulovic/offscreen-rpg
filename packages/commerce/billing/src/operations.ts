@@ -11,11 +11,6 @@ import { billingOperation, type OperationRequest } from './db/tables.js';
 export type Operation = typeof billingOperation.$inferSelect;
 export type Kind = Operation['kind'];
 
-/** Stripe keeps idempotency keys for at least 24 hours; replay a Customer create within 23. */
-const CUSTOMER_REPLAY_MS = 23 * 60 * 60 * 1000;
-/** A Checkout replay must keep `expires_at` ≥ 30 minutes ahead of an expiry set at +60. */
-const CHECKOUT_REPLAY_MS = 25 * 60 * 1000;
-
 export type Failure =
   | { readonly status: 'retry_later' }
   | { readonly status: 'failed'; readonly code: string };
@@ -97,12 +92,6 @@ export async function setState(
         inArray(billingOperation.state, ['pending', 'open']),
       ),
     );
-}
-
-export function isReplayable(operation: Operation, now = Date.now()): boolean {
-  const window =
-    operation.kind === 'customer' ? CUSTOMER_REPLAY_MS : CHECKOUT_REPLAY_MS;
-  return now - operation.createdAt.getTime() < window;
 }
 
 /**
