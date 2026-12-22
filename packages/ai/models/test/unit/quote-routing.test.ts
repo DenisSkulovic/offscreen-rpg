@@ -17,7 +17,7 @@ test('MOD-39: the input ceiling and the output bound at their prices, each round
     maxInputTokens: 1000,
     maxOutputTokens: 333,
   });
-  // 1000 * 3 = 3000; 333 * 15 = 4995; the wire size is ignored under a ceiling.
+  // 1000 * 3 = 3000; 333 * 15 = 4995; a longer wire does not raise the ceiling.
   assert.equal(quote(wire(10_000_000)), 7995n);
 });
 
@@ -35,7 +35,7 @@ test('MOD-39: a fraction of a micro-USD rounds up, per part', () => {
     },
     { maxInputTokens: 1, maxOutputTokens: 1_000_001 },
   );
-  assert.equal(quote(wire(0)), 1n + 2n);
+  assert.equal(quote(wire(1)), 1n + 2n);
 });
 
 test('MOD-39: a zero price quotes zero', () => {
