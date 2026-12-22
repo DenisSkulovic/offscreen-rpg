@@ -6,6 +6,8 @@
     "pnpm-workspace.yaml",
     "tsconfig*.json",
     "packages/foundation/config/typescript/*.json",
+    "packages/foundation/config/bin/unit-test.mjs",
+    "packages/foundation/config/unit-test/*",
     "patches/**"
   ],
   "tasks": {
@@ -41,6 +43,11 @@
         "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql",
         "!*.md"
       ]
+    },
+    "test:local": {
+      "dependsOn": ["build", "test"],
+      "outputs": [],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/content/**", "!*.md"]
     },
     "@offscreen/model-execution#test": {
       "dependsOn": ["build"],

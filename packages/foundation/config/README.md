@@ -1,4 +1,4 @@
-# Config: shared TypeScript compilation policy
+# Config: shared TypeScript compilation policy and unit test limit
 
 Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
@@ -10,4 +10,6 @@ The shared baseline enables strict typing, `noUncheckedIndexedAccess`, `exactOpt
 
 It also holds the build command every TypeScript workspace runs, [bin/tsc-build.mjs](bin/tsc-build.mjs) (CFG-6 to CFG-9): `node node_modules/@offscreen/config/bin/tsc-build.mjs [tsc options]` compiles into a staging folder of its own and updates `dist` in place, so `dist` holds only what the current sources produce while `node --watch` keeps working. Workspaces call it through the `node_modules` path because a newly declared workspace binary is not linked into existing checkouts; TypeScript is a peer dependency, run from the workspace's own `tsc`.
 
-This package has no build step of its own; its `test` script checks the presets and the build command. The [code-quality standard](../../../.agents/rules/code-quality.md) and [coding-agent harness](../../../.agents/HARNESS.md) distinguish coding rules from compile-time enforcement.
+Unit tests run under one time limit per case (CFG-12 to CFG-15), written once in [unit-test/limit.mjs](unit-test/limit.mjs). `node:test` units run [bin/unit-test.mjs](bin/unit-test.mjs), which is `node --test` with the limit as its timeout and a second [reporter](unit-test/node-reporter.mjs) that judges the time each case took, because node's timeout cannot stop a case that blocks the process and a case can raise it. Vitest units spread `unitTests` from [unit-test/vitest.mjs](unit-test/vitest.mjs) into the root `test` of their configuration, which does the same.
+
+This package has no build step of its own; its `test` script checks the presets and entries, and `test:local` the commands, which start compilers and test runners. The [code-quality standard](../../../.agents/rules/code-quality.md) and [coding-agent harness](../../../.agents/HARNESS.md) distinguish coding rules from compile-time enforcement.

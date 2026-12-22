@@ -7,11 +7,16 @@
     "./typescript/node": "./typescript/node.json",
     "./typescript/web": "./typescript/web.json",
     "./tsc-build": "./bin/tsc-build.mjs",
-    "./lint-deps": "./bin/lint-deps.mjs"
+    "./lint-deps": "./bin/lint-deps.mjs",
+    "./unit-test": "./bin/unit-test.mjs",
+    "./vitest": {
+      "types": "./unit-test/vitest.d.mts",
+      "default": "./unit-test/vitest.mjs"
+    }
   },
   "scripts": {
-    "test": "node --test test/*.test.mjs",
-    "test:integration": "node --test test/integration/*.integration.mjs",
+    "test": "node bin/unit-test.mjs test/*.test.mjs",
+    "test:local": "node --test test/local/*.local.mjs",
     "lint:deps": "node bin/lint-deps.mjs"
   },
   "peerDependencies": {
