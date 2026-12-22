@@ -111,7 +111,7 @@ test('composite keys and restrict-only foreign keys', () => {
   }
 });
 
-test('STY-8 a configuration holds the direction, the profile pin and nothing else that shapes the writing', () => {
+test('STY-8 a configuration holds the direction, the profile pin, the storyteller prompt and nothing else that shapes the writing', () => {
   const config = cfg(tables.storyConfiguration);
   assert.deepEqual(config.columns.map((c) => c.name).sort(), [
     'created_at',
@@ -120,6 +120,7 @@ test('STY-8 a configuration holds the direction, the profile pin and nothing els
     'profile_revision_id',
     'revision',
     'story_id',
+    'storyteller_prompt',
   ]);
   for (const { name } of config.checks) {
     assert.doesNotMatch(name, /setting|template|prepared|origin/, name);
