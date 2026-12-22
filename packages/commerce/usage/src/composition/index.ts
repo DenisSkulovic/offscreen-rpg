@@ -39,3 +39,4 @@ export type {
   Outcome,
   ReserveInput,
 } from '../inputs.js';
+export { usageOf, type UsageOperations } from './operations.js';

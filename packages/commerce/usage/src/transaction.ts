@@ -122,13 +122,33 @@ const databaseCode = (error: unknown): string | undefined => {
   return undefined;
 };
 
+/** Takes Usage's lock for the transaction, waiting at most `LOCK_WAIT`. */
+async function takeLock(tx: Tx): Promise<void> {
+  const { rows } = await tx.execute<{ previous: string | undefined }>(
+    sql`select current_setting('lock_timeout') as previous, set_config('lock_timeout', ${LOCK_WAIT}, true)`,
+  );
+  const previous = rows[0]?.previous;
+  if (previous === undefined) {
+    throw new Error('the lock timeout setting was not read');
+  }
+  await tx.execute(sql`select pg_advisory_xact_lock(${LOCK_KEY})`);
+  await tx.execute(sql`select set_config('lock_timeout', ${previous}, true)`);
+}
+
 /**
  * Runs `body` in one transaction under Usage's lock. A
  * lock wait over `LOCK_WAIT` is `busy`; another database failure before the body finished,
  * including a lock timeout inside the body, is `transaction_failed`; any failure after it finished is `commitUnknown`. Anything else
  * is a defect and propagates.
  */
-export async function financeTransaction<T>(
+export const financeTransaction = <T>(
+  db: Db,
+  body: (tx: Tx, fin: FinanceLock) => Promise<T>,
+): Promise<FinanceResult<T>> => financeTransactionUnder(takeLock, db, body);
+
+/** `financeTransaction` under the lock `lock` takes: Usage's own, or none for its fake (USG-72). */
+export async function financeTransactionUnder<T>(
+  lock: (tx: Tx) => Promise<void>,
   db: Db,
   body: (tx: Tx, fin: FinanceLock) => Promise<T>,
 ): Promise<FinanceResult<T>> {
@@ -136,17 +156,7 @@ export async function financeTransaction<T>(
   const progress = { locked: false, finished: false };
   try {
     const value = await db.transaction(async (tx) => {
-      const { rows } = await tx.execute<{ previous: string | undefined }>(
-        sql`select current_setting('lock_timeout') as previous, set_config('lock_timeout', ${LOCK_WAIT}, true)`,
-      );
-      const previous = rows[0]?.previous;
-      if (previous === undefined) {
-        throw new Error('the lock timeout setting was not read');
-      }
-      await tx.execute(sql`select pg_advisory_xact_lock(${LOCK_KEY})`);
-      await tx.execute(
-        sql`select set_config('lock_timeout', ${previous}, true)`,
-      );
+      await lock(tx);
       progress.locked = true;
       const fin = FinanceLock.open(tx);
       try {
