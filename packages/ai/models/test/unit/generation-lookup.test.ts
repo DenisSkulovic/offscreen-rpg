@@ -112,3 +112,10 @@ test('MOD-24 a caller abort ends the lookup as cancelled without another read', 
   assert.ok(receipt.kind === 'unresolved');
   assert.equal(receipt.reason, 'lookup-cancelled');
 });
+
+test('MOD-31 a record larger than the record bound is not read', async () => {
+  const run = lookup([() => record({ padding: 'x'.repeat(70 * 1024) })]);
+  const receipt = await run.result;
+  assert.equal(receipt.kind, 'unresolved');
+  assert.equal(run.reads(), 1);
+});

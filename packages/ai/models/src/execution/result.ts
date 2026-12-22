@@ -109,7 +109,11 @@ export type LaneNativeResult<Msg, Obj> =
       readonly responseMessages: readonly Msg[];
       readonly object?: Obj;
     })
-  | (LaneNativeBase & { readonly kind: 'error'; readonly transient: boolean });
+  | (LaneNativeBase & {
+      readonly kind: 'error';
+      readonly transient: boolean;
+      readonly status?: number;
+    });
 
 export function isLaneJson(value: unknown, depth = 0): value is LaneJson {
   if (depth > 32) {
@@ -196,19 +200,31 @@ export const stepFailure = (
 
 export type Read<Msg, Obj> = ReturnType<typeof readResult<Msg, Obj>>;
 
+/** MOD-18: why the reply's exposure cannot be classified, if it cannot. */
+function unknownCode<Msg, Obj>(
+  { verdict, quantity, cleanup }: Read<Msg, Obj>,
+  uncounted: boolean,
+): string | undefined {
+  if (verdict.kind === 'unknown') {
+    return verdict.code;
+  }
+  if (quantity.state !== 'known' && !uncounted) {
+    return 'quantity-invalid';
+  }
+  return cleanup === 'unconfirmed' ? 'cleanup-unconfirmed' : undefined;
+}
+
 export function outcomeOf<Msg, Obj>(
   read: Read<Msg, Obj>,
   cause: Cause | undefined,
+  /** Whether a complete, accepted reply stands without its token count (MOD-18). */
+  uncounted = false,
 ): Obs<Msg, Obj> {
   const { verdict } = read;
-  if (verdict.kind === 'unknown') {
-    return stepFailure('unknown', verdict.code);
-  }
-  if (read.quantity.state !== 'known') {
-    return stepFailure('unknown', 'quantity-invalid');
-  }
-  if (read.cleanup === 'unconfirmed') {
-    return stepFailure('unknown', 'cleanup-unconfirmed');
+  const complete = verdict.kind === 'accepted' && cause === undefined;
+  const unclassified = unknownCode(read, complete && uncounted);
+  if (unclassified !== undefined) {
+    return stepFailure('unknown', unclassified);
   }
   if (cause !== undefined) {
     return stepFailure(
@@ -222,7 +238,10 @@ export function outcomeOf<Msg, Obj>(
   if (verdict.kind === 'rejected') {
     return stepFailure(verdict.outcome, verdict.code);
   }
-  return verdict.observation;
+  // An unknown verdict has already returned above.
+  return verdict.kind === 'accepted'
+    ? verdict.observation
+    : stepFailure('unknown', verdict.code);
 }
 
 /** An accepted observation with the step's reported token counts (MOD-37); a count not reported is not carried. */

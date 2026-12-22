@@ -65,15 +65,8 @@ export function* editTrace(
 ): Generator<TraceRevision, void, undefined> {
   const rnd = mulberry32(TRACE_SEED);
   const ri = (a: number, b: number) => a + Math.floor(rnd() * (b - a + 1));
-  const pick = <T>(items: readonly T[]): T => {
-    const index = Math.floor(rnd() * items.length);
-    for (const [i, item] of items.entries()) {
-      if (i === index) {
-        return item;
-      }
-    }
-    throw new Error('pick from an empty list');
-  };
+  const pick = <T>(items: readonly T[]): T =>
+    must(items[Math.floor(rnd() * items.length)], 'item');
 
   const syllables = Array.from(CONSONANTS).flatMap((c) =>
     Array.from(VOWELS).map((v) => c + v),

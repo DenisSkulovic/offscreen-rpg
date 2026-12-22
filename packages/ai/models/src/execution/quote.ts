@@ -4,6 +4,8 @@ import type { PreparedWire } from './step-invoker.js';
 export interface UnitPrices {
   readonly inputMicrousdPerMillionTokens: string;
   readonly outputMicrousdPerMillionTokens: string;
+  /** The price of input read from the provider's cache; the input price when absent. */
+  readonly cachedInputMicrousdPerMillionTokens?: string;
 }
 
 export interface QuoteBounds {
@@ -24,7 +26,8 @@ export function quoteMicrousd(
   const output = BigInt(prices.outputMicrousdPerMillionTokens);
   const outputPart = roundedUp(BigInt(bounds.maxOutputTokens), output);
   return (wire) => {
-    const inputTokens = BigInt(bounds.maxInputTokens ?? wire.bytes.byteLength);
+    const size = wire.bytes.byteLength;
+    const inputTokens = BigInt(Math.min(bounds.maxInputTokens ?? size, size));
     return roundedUp(inputTokens, input) + outputPart;
   };
 }

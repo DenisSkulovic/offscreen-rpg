@@ -95,7 +95,9 @@ function holdingRoot(storyId: string) {
 async function lockWaiting(): Promise<void> {
   for (let i = 0; i < 500; i += 1) {
     const [row] = await h.rows<{ n: string }>(
-      'select count(*)::text as n from pg_locks where not granted',
+      // Only this case's database: other test files wait for locks on the same server.
+      `select count(*)::text as n from pg_locks l join pg_stat_activity a on a.pid = l.pid
+        where not l.granted and a.datname = current_database()`,
     );
     if (Number(row?.n) > 0) {
       return;

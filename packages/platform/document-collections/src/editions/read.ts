@@ -143,10 +143,15 @@ export function getCurrentEdition(
   });
 }
 
-interface DocumentPage {
+interface DocumentPage<Listed = DocumentSummary> {
   readonly kind: 'ok';
-  readonly documents: readonly DocumentSummary[];
+  readonly documents: readonly Listed[];
   readonly nextAfterPath?: string;
+}
+
+/** A consumer's listing also names each text by its digest (DC-47). */
+interface ExactDocument extends DocumentSummary {
+  readonly digest: string;
 }
 
 /** The shared keyset query behind both listing entry points. */
@@ -158,7 +163,7 @@ async function pageDocuments(
     limit: number | undefined;
     excluded: ReadonlySet<string>;
   },
-): Promise<DocumentPage> {
+): Promise<DocumentPage<ExactDocument>> {
   const { afterPath, excluded } = page;
   const requested = page.limit;
   const limit = Math.min(Math.max(requested ?? MAX_PAGE, 1), MAX_PAGE);
@@ -171,6 +176,7 @@ async function pageDocuments(
       mediaType: collectionDocumentVersion.mediaType,
       labels: collectionDocumentVersion.labels,
       utf8Bytes: storedText.byteLength,
+      digest: storedText.digest,
     })
     .from(collectionDocumentVersion)
     .innerJoin(
@@ -291,11 +297,15 @@ export function listDocuments(
     if (!(await editionExists(tx, ref))) {
       return NOT_AVAILABLE;
     }
-    return pageDocuments(tx, ref, {
+    const page = await pageDocuments(tx, ref, {
       afterPath: input.afterPath,
       limit: input.limit,
       excluded: new Set(),
     });
+    return {
+      ...page,
+      documents: page.documents.map(({ digest: _, ...summary }) => summary),
+    };
   });
 }
 
@@ -363,7 +373,7 @@ export async function listDocumentsAt(
     authorize: ExactAuthorize;
   },
 ): Promise<
-  | DocumentPage
+  | DocumentPage<ExactDocument>
   | NotAvailable
   | { readonly kind: 'invalid-query'; readonly reason: MaskRefusal }
 > {

@@ -10,6 +10,8 @@ import {
   type Span,
 } from '@opentelemetry/api';
 import type { StepOutcome } from '@offscreen/models/execution';
+import type { chargeFor } from './charge.js';
+import type { SettledElsewhere } from './settle.js';
 import {
   ModelCallUnacknowledged,
   ScopeMismatch,
@@ -108,19 +110,12 @@ export function recordDispatch(span: Span) {
 const known = <T>(name: string, value: T | undefined) =>
   value === undefined ? {} : { [name]: value };
 
-/** The stream's counts, else the qualified record's; a count neither reports is left out. */
+/** The reply's counts; a count it does not report is left out. */
 function tokensOf(evidence: StepOutcome['evidence']): Attributes {
-  if (evidence === undefined) {
-    return {};
-  }
-  const { usage } = evidence;
-  const { input, output } = {
-    ...(evidence.qualified ? evidence.tokens : {}),
-    ...usage,
-  };
+  const usage = evidence?.usage ?? {};
   return {
-    ...known('gen_ai.usage.input_tokens', input),
-    ...known('gen_ai.usage.output_tokens', output),
+    ...known('gen_ai.usage.input_tokens', usage.input),
+    ...known('gen_ai.usage.output_tokens', usage.output),
     ...known('gen_ai.usage.cache_read.input_tokens', usage.cachedInput),
     ...known('gen_ai.usage.reasoning.output_tokens', usage.reasoning),
   };
@@ -152,22 +147,55 @@ export function recordUnsent(span: Span, outcome: StepOutcome) {
   }
 }
 
-/** The charge is reported only once Usage holds it: an unresolved one has no cost. */
+/** The charge is reported only once Usage holds it: a held call has no cost. */
 export function recordSettlement(
   span: Span,
-  outcome: StepOutcome,
-  result: ModelCallResult,
+  { outcome, ratedUsd }: ReturnType<typeof chargeFor>,
+  {
+    stated,
+    result,
+    elsewhere,
+  }: {
+    readonly stated: string | undefined;
+    readonly result: ModelCallResult;
+    readonly elsewhere: SettledElsewhere | undefined;
+  },
 ) {
   if (result.kind === 'held') {
     return;
   }
-  span.setAttribute('offscreen.model_call.settlement', 'settled');
-  if (outcome.evidence?.qualified === true) {
-    span.setAttributes({
-      'offscreen.usage.cost_known': true,
-      'offscreen.usage.cost_usd': Number(outcome.evidence.amount),
-    });
+  const cost = heldCost(outcome.costUsd, elsewhere);
+  span.setAttributes({
+    'offscreen.model_call.settlement': 'settled',
+    'offscreen.usage.cost_known': cost !== undefined,
+    ...known('offscreen.usage.cost_usd', cost),
+    ...known(
+      'offscreen.usage.cost_basis',
+      elsewhere === undefined ? outcome.basis : undefined,
+    ),
+    'offscreen.usage.cost_stated': stated !== undefined,
+    ...known('offscreen.usage.stated_cost_usd', numberOf(stated)),
+    ...known('offscreen.usage.rated_cost_usd', numberOf(ratedUsd)),
+  });
+  if (
+    stated !== undefined &&
+    ratedUsd !== undefined &&
+    Number(stated) !== Number(ratedUsd)
+  ) {
+    console.warn('model call: the stated cost differs from the rated cost');
   }
+}
+
+const numberOf = (usd: string | undefined) =>
+  usd === undefined ? undefined : Number(usd);
+
+/** The cost Usage holds: this run's, or the one of the run that settled first. */
+function heldCost(own: string, elsewhere: SettledElsewhere | undefined) {
+  if (elsewhere === undefined) {
+    return Number(own);
+  }
+  const { costMicrousd } = elsewhere;
+  return costMicrousd === undefined ? undefined : Number(costMicrousd) / 1e6;
 }
 
 /** A call resolved after its run ended, with what Usage then holds (MEX-54). */

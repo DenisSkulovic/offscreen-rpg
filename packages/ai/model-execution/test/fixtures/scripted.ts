@@ -20,7 +20,7 @@ export type Step =
       readonly kind: 'tools';
       readonly calls: readonly { name: string; input: unknown }[];
     }
-  /** The stream completes but the supplier's record of the charge cannot be read. */
+  /** The stream completes without any usage block. */
   | { readonly kind: 'unknown_outcome' }
   /** The stream names two different generation ids. */
   | { readonly kind: 'conflicting_ids' }
@@ -31,6 +31,8 @@ export interface Scripted {
   readonly invoker: Pick<StepInvoker, 'prepareWire' | 'invoke'>;
   /** Wires the provider received. */
   sends(): number;
+  /** Reads of the supplier's generation record. */
+  reads(): number;
   /** The generation id of each send, in order. */
   effectIds(): readonly string[];
 }
@@ -84,22 +86,24 @@ function completion(
     );
   }
   frames.push(frame(effectId, {}, calls.length === 0 ? 'stop' : 'tool_calls'));
-  frames.push(
-    `data: ${JSON.stringify({
-      id: effectId,
-      object: 'chat.completion.chunk',
-      created: 1711115037,
-      model: MODEL,
-      provider: 'OpenAI',
-      choices: [],
-      usage: {
-        prompt_tokens: 4,
-        completion_tokens: 3,
-        total_tokens: 7,
-        cost: Number(COST),
-      },
-    })}\n\n`,
-  );
+  if (step.kind !== 'unknown_outcome') {
+    frames.push(
+      `data: ${JSON.stringify({
+        id: effectId,
+        object: 'chat.completion.chunk',
+        created: 1711115037,
+        model: MODEL,
+        provider: 'OpenAI',
+        choices: [],
+        usage: {
+          prompt_tokens: 4,
+          completion_tokens: 3,
+          total_tokens: 7,
+          cost: Number(COST),
+        },
+      })}\n\n`,
+    );
+  }
   frames.push('data: [DONE]\n\n');
   const headers = {
     'content-type': 'text/event-stream',
@@ -143,6 +147,7 @@ function record(id: string, cost: string): Response {
 
 export async function scripted(steps: readonly Step[]): Promise<Scripted> {
   const ids: string[] = [];
+  let reads = 0;
   const costs = new Map<string, string | null>();
   const transport = await createTransport({
     kind: 'scripted',
@@ -171,6 +176,7 @@ export async function scripted(steps: readonly Step[]): Promise<Scripted> {
       );
     },
     generation(id) {
+      reads += 1;
       const cost = costs.get(id);
       return cost === undefined || cost === null
         ? new Response('unavailable', { status: 500 })
@@ -198,6 +204,7 @@ export async function scripted(steps: readonly Step[]): Promise<Scripted> {
   return {
     invoker,
     sends: () => ids.length,
+    reads: () => reads,
     effectIds: () => ids,
   };
 }

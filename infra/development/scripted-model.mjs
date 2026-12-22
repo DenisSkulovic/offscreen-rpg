@@ -145,7 +145,8 @@ export function script(wire) {
         prompt_tokens: 4,
         completion_tokens: 3,
         total_tokens: 7,
-        cost: 0.000001,
+        // A supplier may state no cost; the call is then rated from its tokens.
+        ...(!process.env.OFFSCREEN_E2E_MODEL_NO_COST && { cost: 0.000001 }),
       },
     },
   ];
@@ -160,7 +161,7 @@ export function script(wire) {
 
 /**
  * The scripted provider's record of one of its generations (WRK-50), as the supplier's generation
- * lookup returns it: the same model, provider and cost as the reply, so Models qualifies the charge.
+ * lookup returns it: the same model, provider and cost as the reply.
  * @param {string} id
  */
 export function generation(id) {

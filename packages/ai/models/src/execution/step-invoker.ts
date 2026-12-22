@@ -106,6 +106,8 @@ function nativeFailure(error: unknown): StepResultMapped {
   return {
     kind: 'error',
     transient: APICallError.isInstance(error) && error.isRetryable,
+    ...(APICallError.isInstance(error) &&
+      error.statusCode !== undefined && { status: error.statusCode }),
     quantity: { state: 'absent' },
     cost: { state: 'absent' },
     cleanup: 'confirmed',
@@ -269,7 +271,13 @@ async function runStep(
       cleanup,
     };
   } catch (error) {
-    return { ...nativeFailure(error), cleanup };
+    // The reply arrived: what it stated of its cost and tokens still holds.
+    return {
+      ...nativeFailure(error),
+      cost: costFromMetadata(step.providerMetadata),
+      tokens: tokensFromUsage(step.usage),
+      cleanup,
+    };
   }
 }
 

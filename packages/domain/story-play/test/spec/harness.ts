@@ -285,11 +285,7 @@ export interface Harness {
   /** Sets the platform spending limit for a mode; null restores it (SP-36). */
   setPlatformLimit(mode: Mode, remaining: Microusd | null): Promise<void>;
   /** Delivers the supplier's late evidence for one model call (1-based) of a held attempt (SP-110, SP-115). */
-  deliverEvidence(
-    attemptId: string,
-    call: number,
-    outcome: 'settled' | 'released',
-  ): Promise<void>;
+  deliverEvidence(attemptId: string, call: number): Promise<void>;
   /** The document id behind a Library path, including a withheld spoiler-sensitive one. */
   documentId(storyId: string, path: string): Promise<string>;
   /**
@@ -1227,8 +1223,8 @@ export async function provision(
           storyId: row.story_id,
           granted: row.granted,
         })),
-      deliverEvidence: (attemptId, callNumber, outcome) =>
-        deliverEvidence(money.owner, sql, attemptId, callNumber, outcome),
+      deliverEvidence: (attemptId, callNumber) =>
+        deliverEvidence(sql, attemptId, callNumber),
       holdClearance: (attemptId) => holdClearance(sql, attemptId),
       attemptEnds,
     };

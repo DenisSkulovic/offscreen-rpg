@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 // Drives one Story Play attempt, and one recovery pass, for the specification harness: the
 // scripted Storyteller over Models' scripted transport, the injected faults, and the story
 // helpers built on them (VERIFICATION.md, Harness: storyteller, runAttempt, recover, startedStory).
@@ -194,12 +195,30 @@ export function createDriver(env: DriverEnvironment) {
     invoker,
     route: reservationRoute(env.workerRoutes[mode]),
     quote: () => 100_000n,
+    prices: {
+      inputMicrousdPerMillionTokens: '150000',
+      outputMicrousdPerMillionTokens: '600000',
+    },
     orientation: orientationOf(env.config),
     preview: env.preview,
   });
   let bound: StorytellerState | undefined;
 
   /** The scripted invoker with the fault of one run applied around its sends. */
+  /** Usage flags the call's attempt, so model execution holds it (MEX-16). */
+  async function flagHeld(
+    state: StorytellerState,
+    index: number,
+  ): Promise<void> {
+    const kind = state.steps[state.wires[index]?.step ?? 0]?.kind;
+    if (kind === 'unknown_outcome' || kind === 'different_committed_result') {
+      await env.config.db.execute(sql`
+        insert into usage_flag (attempt_id, kind)
+        select id, 'amount_conflict' from usage_attempt where state = 'authorized'
+        on conflict do nothing`);
+    }
+  }
+
   function faulted(
     base: Pick<StepInvoker, 'prepareWire' | 'invoke'>,
     state: StorytellerState,
@@ -237,6 +256,7 @@ export function createDriver(env: DriverEnvironment) {
           return base.invoke(request, { ...ctx, consume: () => false });
         }
         const outcome = await base.invoke(request, ctx);
+        await flagHeld(state, index);
         if (fault?.at === 'after_send' && fault.call === index + 1) {
           throw new FaultInjected(fault);
         }

@@ -642,9 +642,14 @@ test('USG-43 concurrent openings never exceed what any limit counts, create one 
     settled
       .map((r) => (r.status === 'committed' ? r.value.status : r.status))
       .sort(),
-    ['held', 'settled'],
+    ['settled', 'settled'],
   );
-  assert.equal((await allocationOf(operationId, route)).settled, '100');
+  assert.equal((await allocationOf(operationId, route)).settled, '200');
+  const { rows: recorded } = await t.admin.query(
+    'select 1 from usage_attempt where effect_id = $1',
+    [effectId],
+  );
+  assert.equal(recorded.length, 1);
 });
 
 test('USG-66 an operation opened under metering has allocations whose maximum amounts sum to its cap', async () => {

@@ -4,7 +4,7 @@
 
 ## Purpose
 
-The Storyteller's work costs real money. Every provider charge must stay within what the paying account and the platform allow, be counted exactly once, and be known or held until known. Usage is the sole authority over provider expense; these guarantees bind the units around it that compose, execute and report funded work. [Cost control](../architecture/concepts/cost-control.md) shows how they are met.
+The Storyteller's work costs real money. Every provider charge must stay within what the paying account and the platform allow, be counted exactly once, and be known, recorded at once as an estimate, or held until known. Usage is the sole authority over provider expense; these guarantees bind the units around it that compose, execute and report funded work. [Cost control](../architecture/concepts/cost-control.md) shows how they are met.
 
 ## Required behavior
 
@@ -36,7 +36,7 @@ The Storyteller's work costs real money. Every provider charge must stay within 
 
 - A known charge is recorded once, at the exact supplier amount, matched by the supplier's durable identity for the effect.
 - A result is delivered or published only after Usage reports the operation financially clear. A financial record never reconstructs a missing result and never grants regeneration or publication.
-- An account's allowance bears every operation's expense, whether the operation published its result, failed or was cancelled, and the platform's ceilings count it too. A call that was never sent costs nothing. An expense not yet known stays held against both until it is known ([failed attempts count](../product/policies/charges-and-spending.md#invariants)).
+- An account's allowance bears every operation's expense, whether the operation published its result, failed or was cancelled, and the platform's ceilings count it too. A call that was never sent costs nothing. A model call's expense that the supplier's reply does not state is recorded at once against both as an estimate, marked as one, and is corrected when the supplier's figure is read `(not built)`; any other expense not yet known stays held until it is known ([failed attempts count](../product/policies/charges-and-spending.md#invariants)).
 
 **Flags, refusals and recovery.**
 
@@ -59,7 +59,7 @@ The Storyteller's work costs real money. Every provider charge must stay within 
 ## Invariants
 
 - **Never beyond the limit.** Concurrent admissions, however they interleave, never together allocate more than any account or platform limit allows ([never beyond the limit](../product/policies/charges-and-spending.md#invariants)).
-- **Unknown is never zero.** An unknown amount, effect identity or finality holds the original conservative exposure until resolved by evidence. Absent, not found, expired or missing metering is not zero. Nothing is charged or refunded blindly, and an uncertain expense never becomes a safe retry without reconciliation ([uncertain stays uncertain](../product/policies/charges-and-spending.md#invariants), [unknown outcomes](durability-and-recovery.md#required-behavior)).
+- **Unknown is never zero.** An unknown amount, effect identity or finality holds the original conservative exposure until resolved by evidence, or, for a model call, is recorded as an estimate marked as one and never presented as the supplier's figure. Absent, not found, expired or missing metering is not zero. Nothing is charged or refunded blindly, and an uncertain expense never becomes a safe retry without reconciliation ([uncertain stays uncertain](../product/policies/charges-and-spending.md#invariants), [unknown outcomes](durability-and-recovery.md#required-behavior)).
 - **Exact amounts.** Money is exact decimal, never floating point and never clipped; each charge is rounded up individually to the accounting unit.
 - **Counted once.** Each supplier charge, and each conservative amount held for an outstanding attempt, is counted exactly once against every applicable limit. A charge above its held amount is booked in full and held for review. The scope and window a charge was counted under, including the recurring period it was admitted in, stay attributed to it across later limit changes, retirement and reactivation. A period ending never releases a held amount, and retiring and reactivating a limit never resets a period that has not ended.
 - **Expense is independent of the result.** A known charge stays a charge when the result is invalid, cancelled or abandoned, or the participant logs out or loses access. Evidence that conflicts with recorded facts never refunds; it keeps the original charge and raises a hold.

@@ -1,4 +1,8 @@
-export { everyCallAccepted, resolveOpenCalls } from './recovery.js';
+export {
+  everyCallAccepted,
+  settleOpenCalls,
+  settleOpenCallsIn,
+} from './recovery.js';
 export { generateStep } from './step.js';
 export type { ModelCallInput } from './types.js';
 export { createImageJob } from './image-job/activities.js';

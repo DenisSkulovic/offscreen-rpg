@@ -11,15 +11,15 @@ import {
 } from '@opentelemetry/sdk-trace-base';
 import type { DenyReason } from '@offscreen/usage/composition';
 import { runModelCall } from '../../src/call.js';
-import { resolveOpenCalls } from '../../src/recovery.js';
+import { settleOpenCalls } from '../../src/recovery.js';
 import {
   ATTEMPT,
   callRow,
+  clear,
   clearanceOf,
-  qualified,
+  reported,
   scenario,
   sentOutcome,
-  unqualified,
   unsentOutcome,
 } from './harness.js';
 
@@ -73,42 +73,14 @@ describe('the span of one model call', () => {
       'gen_ai.usage.output_tokens': 3,
       'offscreen.usage.cost_known': true,
       'offscreen.usage.cost_usd': 0.000123,
+      'offscreen.usage.cost_basis': 'reported',
+      'offscreen.usage.cost_stated': true,
+      'offscreen.usage.stated_cost_usd': 0.000123,
+      'offscreen.usage.rated_cost_usd': 0.0000024,
     });
     assert.notEqual(span.status.code, SpanStatusCode.ERROR);
     assert.deepEqual(span.events, []);
     assert.doesNotMatch(JSON.stringify(span.attributes), /Be brief|Done\.|hi/);
-  });
-
-  it('MEX-53 a charge that is not known is held, with no cost and no token count', async (t) => {
-    const s = await scenario(t, {
-      usage: {
-        attemptClearance: () => Promise.resolve(clearanceOf('pending')),
-      },
-      script: {
-        outcome: sentOutcome({
-          result: { kind: 'unknown', code: 'cleanup-unconfirmed' },
-          evidence: unqualified(['gen-1']),
-        }),
-      },
-    });
-    await runModelCall(s.deps, s.input);
-
-    const span = onlySpan();
-    assert.deepEqual(span.attributes, {
-      ...BASE,
-      'offscreen.model_call.try': 1,
-      'offscreen.model_call.dispatch': 'sent',
-      'offscreen.model_call.result': 'unknown',
-      'offscreen.model_call.result_code': 'cleanup-unconfirmed',
-      'offscreen.model_call.settlement': 'unresolved',
-      'offscreen.model_call.outcome': 'held',
-      'offscreen.usage.cost_known': false,
-      'gen_ai.response.id': 'gen-1',
-      'offscreen.model_call.settlement_reason': 'missing',
-      'error.type': 'missing',
-    });
-    assert.equal(span.status.code, SpanStatusCode.ERROR);
-    assert.equal(span.status.message, undefined);
   });
 
   it('MEX-53 a call proven unsent says it was not sent', async (t) => {
@@ -170,9 +142,9 @@ describe('the span of one model call', () => {
             responseMessages: [],
           },
           evidence: {
-            ...qualified(),
+            ...reported(),
             finishReason: 'tool-calls',
-            usage: { cachedInput: 2, reasoning: 1 },
+            usage: { input: 4, output: 3, cachedInput: 2, reasoning: 1 },
           },
         }),
       },
@@ -188,7 +160,7 @@ describe('the span of one model call', () => {
     assert.deepEqual(attributes['gen_ai.response.finish_reasons'], [
       'tool-calls',
     ]);
-    // The stream omitted the counts, so the qualified record's are reported.
+    // The stream omitted the counts, so the reply's are reported.
     assert.equal(attributes['gen_ai.usage.input_tokens'], 4);
     assert.equal(attributes['gen_ai.usage.output_tokens'], 3);
     assert.equal(attributes['gen_ai.usage.cache_read.input_tokens'], 2);
@@ -242,6 +214,47 @@ describe('the span of one model call', () => {
     assert.doesNotMatch(JSON.stringify(attributes), /secret/);
   });
 
+  it('MEX-53 the rated cost is the tokens at the prices, even above the reservation', async (t) => {
+    const s = await scenario(t, {
+      script: {
+        outcome: sentOutcome({
+          evidence: {
+            effectIds: ['gen-1'],
+            usage: { input: 0, output: 1_000_000 },
+          },
+        }),
+      },
+    });
+    await runModelCall(s.deps, s.input);
+    const { attributes } = onlySpan();
+    assert.equal(attributes['offscreen.usage.cost_usd'], 0.001);
+    assert.equal(attributes['offscreen.usage.rated_cost_usd'], 0.6);
+  });
+
+  it('MEX-53 a call another run settled first reports the cost Usage holds', async (t) => {
+    const s = await scenario(t, {
+      world: {
+        row: callRow({ state: 'reserved', usageAttemptId: ATTEMPT }),
+        updateMoves: false,
+      },
+      usage: {
+        attemptClearance: () =>
+          Promise.resolve({
+            ...clear,
+            settlement: { costMicrousd: 1_000n, effectId: 'gen-1' },
+          }),
+      },
+      script: {
+        outcome: sentOutcome({ result: { kind: 'failed', code: 'bad' } }),
+      },
+    });
+    await runModelCall(s.deps, s.input);
+    const { attributes } = onlySpan();
+    assert.equal(attributes['offscreen.usage.cost_known'], true);
+    assert.equal(attributes['offscreen.usage.cost_usd'], 0.001);
+    assert.equal(attributes['offscreen.usage.cost_basis'], undefined);
+  });
+
   it('MEX-54 a call resolved later reports its final cost', async (t) => {
     const s = await scenario(t, {
       world: {
@@ -253,11 +266,12 @@ describe('the span of one model call', () => {
             status: 'clear' as const,
             attemptId: ATTEMPT,
             state: 'settled' as const,
+            amountMicrousd: 1_000n,
             settlement: { costMicrousd: 250n, effectId: 'late-1' },
           }),
       },
     });
-    await resolveOpenCalls(s.deps.db, {
+    await settleOpenCalls(s.deps.db, {
       operationId: s.input.operationId,
       execution: s.input.execution,
       scope: s.input.scope,

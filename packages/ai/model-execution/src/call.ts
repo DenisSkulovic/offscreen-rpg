@@ -3,7 +3,10 @@ import { and, eq } from 'drizzle-orm';
 import type { Span } from '@opentelemetry/api';
 import type { PreparedWire } from '@offscreen/models/execution';
 import { modelCall } from './db/tables.js';
-import { earlyReports, resolveAccepted, settle } from './settle.js';
+import { settleOpenCall } from './recovery.js';
+import { chargeFor } from './charge.js';
+import { resolveAccepted } from './delivery.js';
+import { earlyReports, settle } from './settle.js';
 import { assertScope, loadRow, record } from './store.js';
 import {
   noteRefusal,
@@ -47,6 +50,11 @@ async function recover(
   }
   if (row.state === 'released') {
     return { kind: 'released' };
+  }
+  // A call that may have been sent and has no result: settled at its reservation (MEX-17).
+  const open = row.state === 'authorized' || row.state === 'held';
+  if (open && (await settleOpenCall(deps.db, input, row))) {
+    return { kind: 'failed', reason: 'model_failure' };
   }
   noteUnresolved('unresolved-record');
   return { kind: 'held' };
@@ -110,14 +118,18 @@ async function send(
       : { kind: 'held' };
   }
   recordSent(call.span, outcome);
-  const settled = await settle(
-    call,
-    usageAttemptId,
+  const charge = chargeFor(input.prices, input.quote(wire), outcome);
+  const { result: settled, elsewhere } = await settle(call, usageAttemptId, {
     outcome,
-    input.request.abortSignal.aborted,
-  );
+    charge: charge.outcome,
+    cancelled: input.request.abortSignal.aborted,
+  });
   const result = settled === 'changed' ? await recover(deps, input) : settled;
-  recordSettlement(call.span, outcome, result);
+  recordSettlement(call.span, charge, {
+    stated: outcome.evidence?.cost,
+    result,
+    elsewhere,
+  });
   return result;
 }
 

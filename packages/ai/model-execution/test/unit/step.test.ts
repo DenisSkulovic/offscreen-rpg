@@ -32,7 +32,8 @@ const request: StepRequest = {
 type Scenario = Awaited<ReturnType<typeof scenario>>;
 
 function source(s: Scenario, onResult?: (kind: string) => void) {
-  const { operationId, execution, scope, admit, route, quote } = s.input;
+  const { operationId, execution, scope, admit, route, quote, prices } =
+    s.input;
   return {
     operationId,
     execution,
@@ -40,6 +41,7 @@ function source(s: Scenario, onResult?: (kind: string) => void) {
     admit,
     route,
     quote,
+    prices,
     toolsFor: () => ({}),
     signal: new AbortController().signal,
     ...(onResult === undefined
@@ -89,6 +91,9 @@ describe('the step adapter', () => {
     });
     const held = await scenario(t, {
       world: { row: callRow({ state: 'held', usageAttemptId: ATTEMPT }) },
+      usage: {
+        attemptClearance: () => Promise.resolve(clearanceOf('flagged')),
+      },
     });
     assert.deepEqual(await generateStep(held.deps, source(held))(request), {
       kind: 'unknown',

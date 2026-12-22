@@ -9,6 +9,7 @@ export interface AttemptDeps {
   readonly invoker: Pick<StepInvoker, 'prepareWire' | 'invoke'>;
   readonly route: ModelCallInput['route'];
   readonly quote: ModelCallInput['quote'];
+  readonly prices: ModelCallInput['prices'];
   /** SP-181: streamed model output for the preview (the model call returns whole, so each accepted result is offered once). */
   readonly preview?: (attemptId: string, text: string) => void | Promise<void>;
   /** The Storyteller's instructions and the first message, from the step's captured configuration. */

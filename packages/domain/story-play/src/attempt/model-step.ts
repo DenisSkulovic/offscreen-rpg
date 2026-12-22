@@ -80,6 +80,7 @@ function fundedCalls(
       route: deps.route,
       traceAttributes: attemptIdentity(context),
       quote: deps.quote,
+      prices: deps.prices,
       toolsFor: options.toolsFor,
       signal: options.signal,
       onResult,

@@ -63,6 +63,8 @@ export interface World {
   updateMoves: boolean;
   /** The scope the first check finds bound to the operation; the row's own when absent. */
   bound?: string;
+  /** How many further requests for Usage's lock time out. */
+  busy: number;
   /** An error answered to the statement whose text includes the key. */
   failing: Map<string, Error>;
 }
@@ -74,6 +76,7 @@ export const newWorld = (over: Partial<World> = {}): World => ({
   resultText: undefined,
   stillDelivered: true,
   updateMoves: true,
+  busy: 0,
   failing: new Map(),
   ...over,
 });
@@ -115,6 +118,13 @@ function answerFor(
   }
   if (text.includes('pg_advisory_xact_lock') && text.includes('$1')) {
     if (statement.values[0] === FINANCE_LOCK) {
+      if (world.busy > 0) {
+        world.busy -= 1;
+        return Object.assign(new Error('lock timeout'), {
+          code: '55P03',
+          severity: 'ERROR',
+        });
+      }
       events.push('finance-lock');
     }
     return [];
@@ -202,30 +212,31 @@ export const ANSWER_RESULT = {
   responseMessages: [],
 };
 
-export const qualified = (
+export const reported = (
   effectIds: readonly string[] = ['gen-1'],
 ): StepEvidence => ({
-  qualified: true,
-  amount: '0.000123',
-  tokens: { input: 4, output: 3 },
+  cost: '0.000123',
   effectIds,
   usage: { input: 4, output: 3 },
 });
 
-export const unqualified = (
-  effectIds: readonly string[] = [],
-): StepEvidence => ({
-  qualified: false,
-  reason: 'missing',
+/** A reply that stated neither a cost nor token counts. */
+export const unstated = (effectIds: readonly string[] = []): StepEvidence => ({
   effectIds,
   usage: {},
 });
+
+export const PRICES = {
+  inputMicrousdPerMillionTokens: '150000',
+  cachedInputMicrousdPerMillionTokens: '75000',
+  outputMicrousdPerMillionTokens: '600000',
+};
 
 export function sentOutcome(over: Partial<StepOutcome> = {}): StepOutcome {
   return {
     result: ANSWER_RESULT,
     possiblySent: true,
-    evidence: qualified(),
+    evidence: reported(),
     cleanup: 'confirmed',
     ...over,
   };
@@ -392,6 +403,7 @@ export function inputOf(
       abortSignal: new AbortController().signal,
     },
     quote: () => 1_000n,
+    prices: PRICES,
     ...over,
   };
 }
@@ -411,6 +423,7 @@ export const clear: composition.AttemptClearance = {
   status: 'clear',
   attemptId: ATTEMPT,
   state: 'settled',
+  amountMicrousd: 1_000n,
   settlement: { costMicrousd: 123n, effectId: 'gen-1' },
 };
 
@@ -430,6 +443,7 @@ export const clearanceOf = (
   status,
   attemptId: ATTEMPT,
   state: 'authorized',
+  amountMicrousd: 1_000n,
   settlement: null,
 });
 

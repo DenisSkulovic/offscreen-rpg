@@ -12,7 +12,6 @@ import {
   NOW,
   callRow,
   captureErrors,
-  clearanceOf,
   field,
   issued,
   scenario,
@@ -518,29 +517,5 @@ describe('the send', () => {
     });
     assert.equal((await runModelCall(s.deps, s.input)).kind, 'accepted');
     assert.equal(errors.lines().length, 1);
-  });
-
-  it('MEX-27 an unknown outcome keeps the reservation held: nothing is released and no result is kept', async (t) => {
-    const s = await scenario(t, {
-      world: { row: callRow() },
-      script: {
-        outcome: sentOutcome({
-          evidence: {
-            qualified: false,
-            reason: 'unreadable',
-            effectIds: [],
-            usage: {},
-          },
-        }),
-      },
-      usage: {
-        attemptClearance: () => Promise.resolve(clearanceOf('flagged')),
-      },
-    });
-    assert.deepEqual(await runModelCall(s.deps, s.input), { kind: 'held' });
-    assert.deepEqual(s.usage.inputsOf('releaseAttempt'), []);
-    assert.deepEqual(s.usage.inputsOf('settleAttempt'), [
-      { attemptId: ATTEMPT, outcome: { kind: 'unknown' } },
-    ]);
   });
 });

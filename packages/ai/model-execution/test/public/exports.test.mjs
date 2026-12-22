@@ -21,7 +21,8 @@ test('MEX-22 the main entry exports the step adapter, recovery and the image job
     'openImageJob',
     'pendingImageJobs',
     'readJobImage',
-    'resolveOpenCalls',
+    'settleOpenCalls',
+    'settleOpenCallsIn',
   ]);
   const db = require('@offscreen/model-execution/db');
   assert.deepEqual(Object.keys(db).sort(), [

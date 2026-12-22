@@ -44,6 +44,8 @@ async function viewOf(
   return granted(await h.play.readStory(owner, storyId));
 }
 
+const UNKNOWN_OUTCOME = { kind: 'unknown_outcome' } as const;
+
 describe('the recovery pass', () => {
   let h: Harness;
   before(async () => {
@@ -116,7 +118,7 @@ describe('the recovery pass', () => {
   it('SP-110 SP-112 SP-115 holds an attempt with an unknown call, changing nothing and sending nothing', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await admittedStep(h, owner);
-    const storyteller = h.storyteller(submitting({}));
+    const storyteller = h.storyteller([UNKNOWN_OUTCOME]);
     assert.equal(
       (
         await h.runAttempt(attemptId, storyteller, {
@@ -161,34 +163,32 @@ describe('the recovery pass', () => {
     );
   });
 
-  for (const outcome of ['settled', 'released'] as const) {
-    it(`SP-110 SP-112 SP-115 resolves a held attempt once the finance evidence says the call was ${outcome}, without sending`, async () => {
-      const owner = await h.participant();
-      const { storyId, attemptId } = await admittedStep(h, owner);
-      const storyteller = h.storyteller(submitting({}));
-      await h.runAttempt(attemptId, storyteller, { at: 'after_send', call: 1 });
-      await h.recover({ executionEnded: true });
-      assert.deepEqual((await viewOf(h, owner, storyId)).continuation, {
-        state: 'held',
-      });
-      const sends = [...storyteller.sends];
-
-      await h.deliverEvidence(attemptId, 1, outcome);
-      await h.recover({ executionEnded: true });
-
-      const view = await viewOf(h, owner, storyId);
-      assert.equal(view.continuation?.state, 'failed');
-      assert.equal(view.passage?.number, 1);
-      assert.deepEqual(
-        {
-          state: (await h.operationOf(attemptId))?.state,
-          charged: (await h.operationOf(attemptId))?.charged,
-        },
-        { state: 'failed', charged: outcome === 'settled' ? '123' : '0' },
-      );
-      assert.deepEqual(storyteller.sends, sends, 'recovery sent a model call');
+  it('SP-110 SP-112 SP-115 resolves a held attempt once the finance evidence clears the call, without sending', async () => {
+    const owner = await h.participant();
+    const { storyId, attemptId } = await admittedStep(h, owner);
+    const storyteller = h.storyteller([UNKNOWN_OUTCOME]);
+    await h.runAttempt(attemptId, storyteller, { at: 'after_send', call: 1 });
+    await h.recover({ executionEnded: true });
+    assert.deepEqual((await viewOf(h, owner, storyId)).continuation, {
+      state: 'held',
     });
-  }
+    const sends = [...storyteller.sends];
+
+    await h.deliverEvidence(attemptId, 1);
+    await h.recover({ executionEnded: true });
+
+    const view = await viewOf(h, owner, storyId);
+    assert.equal(view.continuation?.state, 'failed');
+    assert.equal(view.passage?.number, 1);
+    assert.deepEqual(
+      {
+        state: (await h.operationOf(attemptId))?.state,
+        charged: (await h.operationOf(attemptId))?.charged,
+      },
+      { state: 'failed', charged: '100000' },
+    );
+    assert.deepEqual(storyteller.sends, sends, 'recovery sent a model call');
+  });
 });
 
 describe('an attempt that was never started', () => {

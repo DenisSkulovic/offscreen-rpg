@@ -2,7 +2,17 @@ import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import { usageFlag, usageSettlement } from './db/tables/index.js';
-import type { Outcome } from './inputs.js';
+import {
+  acknowledgeInput,
+  type AcknowledgeInput,
+  type Outcome,
+} from './inputs.js';
+import {
+  assertActive,
+  denied,
+  type FinanceLock,
+  type Refusal,
+} from './transaction.js';
 import { canonicalDecimal, parseDecimal } from './money.js';
 
 /* The flags and the settlement record of an attempt's reported outcomes. */
@@ -73,6 +83,43 @@ export async function recordReport(
           effectId: outcome.effectId,
           costUsd: costOf(outcome),
           measurements: outcome.measurements ?? null,
+          priceList:
+            outcome.kind === 'charged' ? (outcome.priceList ?? null) : null,
         }),
   });
+}
+
+/** USG-32: an operator acknowledges a flag; costs and totals never change. */
+export async function acknowledgeFlag(
+  tx: Tx,
+  fin: FinanceLock,
+  input: AcknowledgeInput,
+): Promise<{ readonly status: 'acknowledged' } | Refusal> {
+  assertActive(fin, tx);
+  const parsed = acknowledgeInput.safeParse(input);
+  if (!parsed.success) {
+    return denied('invalid_input');
+  }
+  const { attemptId, flag, operatorId, reason } = parsed.data;
+  const updated = await tx
+    .update(usageFlag)
+    .set({ resolvedAt: sql`now()`, resolvedBy: operatorId, reason })
+    .where(
+      and(
+        eq(usageFlag.attemptId, attemptId),
+        eq(usageFlag.kind, flag),
+        sql`${usageFlag.resolvedAt} is null`,
+      ),
+    )
+    .returning({ kind: usageFlag.kind });
+  if (updated.length === 1) {
+    return { status: 'acknowledged' };
+  }
+  const [known] = await tx
+    .select({ kind: usageFlag.kind })
+    .from(usageFlag)
+    .where(and(eq(usageFlag.attemptId, attemptId), eq(usageFlag.kind, flag)));
+  return known === undefined
+    ? denied('flag_missing')
+    : { status: 'acknowledged' };
 }

@@ -1,5 +1,5 @@
 // One bounded generation step (CONTRACT, Invocation and Supplier evidence): the permit-gated send, a validated result,
-// the facts of what may have been spent, and the supplier's own record of the charge. The caller runs the step's
+// and the facts of what may have been spent. The caller runs the step's
 // lifecycle (reserve, authorize, settle) around it.
 import type { ModelMessage } from 'ai';
 import { readResult } from './classify.js';
@@ -14,8 +14,6 @@ import {
 } from './result.js';
 import { createPreviewHandoff } from './preview-handoff.js';
 import type { StepContext, StepRequest } from './step-invoker.js';
-import type { Transport } from './transport.js';
-import { supplierCharge, type SupplierCharge } from './supplier-charge.js';
 
 export interface InvokeContext {
   /** The step's absolute deadline, epoch milliseconds. */
@@ -36,16 +34,20 @@ export interface StepTokens {
 }
 
 /**
- * What the supplier's own record says about the step, whether or not its output validated (MOD-36). `effectIds` are
- * the first effect id and, if the stream named a different one, that one too; `usage` is the stream's token counts.
- * Qualifying creates no financial authority: the caller decides what an amount means.
+ * What the reply itself stated about the step, whether or not its output validated (MOD-21, MOD-36). `effectIds`
+ * are the first effect id and, if the stream named a different one, that one too; `usage` is the stream's token
+ * counts. None of it creates financial authority.
  */
-export type StepEvidence = SupplierCharge & {
+export interface StepEvidence {
   readonly effectIds: readonly string[];
   readonly usage: StepTokens;
+  /** The supplier's stated cost, as text. */
+  readonly cost?: string;
+  /** The HTTP status of a refused or failed response. */
+  readonly status?: number;
   /** Why the provider stopped, as it named it (MOD-41). */
   readonly finishReason?: string;
-};
+}
 
 export interface StepOutcome {
   /** The validated output (an answer or proposals), or why the step has none. */
@@ -58,10 +60,6 @@ export interface StepOutcome {
 }
 
 export interface InvokeDependencies {
-  readonly transport: Transport;
-  readonly model: string;
-  /** The routing's provider allowlist; the record must name its first provider. */
-  readonly providerId: string;
   readonly cleanupMs: number;
   readonly invokeNative: (
     request: StepRequest,
@@ -132,7 +130,7 @@ export async function invokeStep(
   if (!exchange.asked || exchange.refused) {
     return unsent(notSent(cause, exchange.asked));
   }
-  return sentOutcome(deps, request, ctx, { sent, exchange, cause });
+  return sentOutcome(request, { sent, exchange, cause });
 }
 
 const notSent = (cause: Cause | undefined, asked: boolean) =>
@@ -189,16 +187,31 @@ function portsFor(ctx: InvokeContext, exchange: Exchange) {
   };
 }
 
-async function sentOutcome(
-  deps: InvokeDependencies,
+/** What the reply stated, for the step's evidence (MOD-21). */
+function evidenceOf(
+  { effectIds }: Exchange,
+  cost: ReturnType<typeof readResult>['cost'],
+  native: LaneNativeResult<ModelMessage, unknown> | undefined,
+  usage: StepTokens,
+): StepEvidence {
+  return {
+    effectIds,
+    usage,
+    ...(cost.state === 'known' && { cost: cost.value }),
+    ...(native?.kind === 'error' &&
+      native.status !== undefined && { status: native.status }),
+    ...(native?.kind === 'ok' && { finishReason: native.finishReason }),
+  };
+}
+
+function sentOutcome(
   request: StepRequest,
-  ctx: InvokeContext,
   step: {
     readonly sent: Sent<ModelMessage, unknown> | 'hung';
     readonly exchange: Exchange;
     readonly cause: Cause | undefined;
   },
-): Promise<StepOutcome> {
+): StepOutcome {
   const { sent, exchange } = step;
   const read = readResult(
     {
@@ -211,20 +224,9 @@ async function sentOutcome(
   const native = sent !== 'hung' && !sent.threw ? sent.native : undefined;
   const tokens = native?.tokens ?? {};
   return {
-    result: withUsage(outcomeOf(read, step.cause), tokens),
+    result: withUsage(outcomeOf(read, step.cause, true), tokens),
     possiblySent: true,
-    evidence: {
-      ...(await supplierCharge(deps, {
-        effectIds: exchange.effectIds,
-        tokens,
-        streamCost: read.cost.state === 'known' ? read.cost.value : undefined,
-        deadlineAt: ctx.deadlineAt,
-        signal: request.abortSignal,
-      })),
-      effectIds: exchange.effectIds,
-      usage: tokens,
-      ...(native?.kind === 'ok' && { finishReason: native.finishReason }),
-    },
+    evidence: evidenceOf(exchange, read.cost, native, tokens),
     cleanup: read.cleanup,
   };
 }
