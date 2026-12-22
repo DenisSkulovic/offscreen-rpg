@@ -1,7 +1,7 @@
 # FREEZE-01 | an operator can stop and resume spending, for one account or the platform
 
 **Type:** Feature
-**State:** Built; awaiting review of the built result
+**State:** In verification
 **Blocked:** no
 **Parent:** none
 **Target branch:** `main`
