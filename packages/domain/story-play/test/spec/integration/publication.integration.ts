@@ -763,3 +763,112 @@ describe('a proposal that could not publish', () => {
     );
   });
 });
+
+const CALL_BYTES = 256 * 1024;
+
+/** A write of one document of `length` characters. */
+const write = (path: string, length: number) =>
+  call('write_file', { path, content: 'x'.repeat(length) });
+
+describe("the size of the Storyteller's work", () => {
+  let h: Harness;
+  before(async () => {
+    h = await provision({ deployment: 'development' });
+  });
+  after(async () => {
+    await h.cleanup();
+  });
+
+  async function run(
+    steps: readonly ScriptedStep[],
+    fault?: Parameters<Harness['runAttempt']>[2],
+  ) {
+    const owner = await h.participant();
+    const { storyId, attemptId } = await begin(h, owner);
+    const storyteller = h.storyteller(steps);
+    let end = await h.runAttempt(attemptId, storyteller, fault);
+    if (end.state === 'interrupted') {
+      end = await h.runAttempt(attemptId, storyteller);
+    }
+    return { end, storyteller, owner, storyId };
+  }
+
+  it('SP-224 a step writes six documents of several KB in one go, and edits one', async () => {
+    const names = ['a', 'b', 'c', 'd', 'e', 'f'];
+    const { end, owner, storyId } = await run([
+      tools(...names.map((n) => write(`${n}.md`, 8000))),
+      tools(call('read_file', { path: 'a.md' })),
+      tools(
+        call('edit_file', {
+          path: 'a.md',
+          old_string: 'x'.repeat(8000),
+          new_string: 'y'.repeat(9000),
+        }),
+      ),
+      submission({
+        passage: { text: 'The lamp gutters.' },
+        publish: names.map((n) => ({
+          file: `${n}.md`,
+          path: `world/${n}.md`,
+          spoiler: false,
+        })),
+      }),
+    ]);
+    assert.deepEqual(end, { state: 'published', passage: 1 });
+    assert.equal((await libraryPaths(h, owner, storyId, 1)).length, 6);
+  });
+
+  it('SP-224 a write over the bound is refused, names the bound, and can be corrected', async () => {
+    const { end, storyteller } = await run([
+      tools(write('big.md', CALL_BYTES)),
+      ...submitting({}),
+    ]);
+    assert.match(textOf(storyteller, 1), /input-too-large[^}]*262144/);
+    assert.deepEqual(end, { state: 'published', passage: 1 });
+  });
+
+  it('SP-224 the Storyteller is told how many calls a step may propose', async () => {
+    const { storyteller } = await run(submitting({}));
+    assert.match(textOf(storyteller, 0), /"callsPerStep":16/);
+  });
+
+  it('SP-225 documents at hand that the next step could not carry are refused and correctable', async () => {
+    const atHand = ['world/a.md', 'world/b.md'];
+    const publish = [
+      { file: 'a.md', path: 'world/a.md', spoiler: false },
+      { file: 'b.md', path: 'world/b.md', spoiler: false },
+    ];
+    const { end, storyteller, owner, storyId } = await run([
+      tools(write('a.md', 50_000), write('b.md', 50_000)),
+      submission({ passage: { text: 'Fog.' }, publish, atHand }),
+      submission({
+        passage: { text: 'Fog.' },
+        publish,
+        atHand: ['world/a.md'],
+      }),
+    ]);
+    assert.match(textOf(storyteller, 2), /atHand: [^"]*98304/);
+    assert.deepEqual(end, { state: 'published', passage: 1 });
+    const next = h.storyteller(submitting({}));
+    assert.deepEqual(
+      await h.runAttempt(await choose(h, owner, storyId, 1), next),
+      { state: 'published', passage: 2 },
+    );
+  });
+
+  it('SP-57 a replayed turn is given the same refusal, with its named problems', async () => {
+    const { end, storyteller } = await run(
+      [
+        tools(call('write_file', { path: 'n.md', content: 'A note.' })),
+        submission({
+          passage: { text: 'Fog.' },
+          publish: [{ file: 'n.md', path: '/n.md', spoiler: false }],
+        }),
+        submission({ passage: { text: 'Fog.' } }),
+      ],
+      { at: 'before_send', call: 3 },
+    );
+    assert.match(textOf(storyteller, 2), /publish\.0\.path: empty-segment/);
+    assert.deepEqual(end, { state: 'published', passage: 1 });
+  });
+});

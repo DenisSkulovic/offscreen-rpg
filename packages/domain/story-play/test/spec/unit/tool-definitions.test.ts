@@ -171,6 +171,13 @@ describe('the tool definitions the model receives', () => {
     says(field(submit, 'atHand'), /next passage/, /replaces the whole list/);
   });
 
+  it('SP-224 states the input bound of each tool that takes text', async () => {
+    const tools = await sentTools();
+    for (const name of ['write_file', 'edit_file', 'submit']) {
+      assert.match(tools.get(name)?.description ?? '', /\b262144\b/, name);
+    }
+  });
+
   it('SP-223 states each bound a proposal is held to, without constraining the call', async () => {
     const submit = (await sentTools()).get('submit')?.parameters;
     const options = field(submit, 'options');
