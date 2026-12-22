@@ -10,6 +10,7 @@ import { createPreviewHub } from '../../../src/inspection/preview-hub.js';
 import {
   ATTEMPT,
   OPERATION,
+  ROUTE,
   STORY,
   USER,
   memberRow,
@@ -45,6 +46,10 @@ const records: Extra = [
       }),
     ]),
   },
+];
+
+/** What is read once each attempt's expense is known. */
+const rest: Extra = [
   { statement: 'from "model_call" inner join', values: [ATTEMPT] },
   { statement: 'from "story_tool_call"', values: [ATTEMPT] },
   { statement: 'from "story_workspace_revision"', values: [STEP] },
@@ -54,13 +59,15 @@ const records: Extra = [
   },
 ];
 
+const settledAt = (costUsd: string) => ({ state: 'settled', costUsd }) as const;
+
 function stepsWith(operation?: Partial<SeededOperation>) {
   const { db } = serverOf(
     {
       story_setting: [{ ...settingRow(), inspect: true }],
       story_member: [memberRow(true)],
     },
-    records,
+    [...records, ...(operation === undefined ? [] : rest)],
   );
   const config = {
     db,
@@ -77,15 +84,11 @@ function stepsWith(operation?: Partial<SeededOperation>) {
 
 it('SP-140 an attempt’s expense is what its operation has settled, without what it still holds', async () => {
   const steps = await stepsWith({
+    allocations: [{ ...ROUTE, capMicrousd: 500_000n }],
     attempts: [
-      { attemptId: 'a', attemptKey: '1', state: 'settled', costUsd: '0.25' },
-      { attemptId: 'b', attemptKey: '2', state: 'settled', costUsd: '0.05' },
-      {
-        attemptId: 'c',
-        attemptKey: '3',
-        state: 'reserved',
-        amountMicrousd: 9n,
-      },
+      { ...ROUTE, attemptId: 'a', attemptKey: '1', ...settledAt('0.25') },
+      { ...ROUTE, attemptId: 'b', attemptKey: '2', ...settledAt('0.05') },
+      { ...ROUTE, attemptId: 'c', attemptKey: '3', amountMicrousd: 9n },
     ],
   });
   assert.ok(!('refused' in steps));
