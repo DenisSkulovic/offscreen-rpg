@@ -474,24 +474,45 @@ describe('The storyteller prompt', () => {
 });
 
 describe('Library collections', () => {
-  it('STW-44 attaches up to the bound and detaches in the dialog or on the form', async () => {
+  /** The dialog, and the checkbox of each own collection by its number, read once. */
+  const ownCollections = async () => {
     const { user, dialog } = await open('Add collections');
-    const box = (n: number) =>
-      dialog.getByRole('checkbox', { name: `Lore ${String(n)}` });
-    await dialog.findByRole('checkbox', { name: 'Lore 11' });
-    for (const n of [11, 12, 13, 14].slice(0, STORY_LIMITS.maxReferences)) {
+    const boxes = await dialog.findAllByRole('checkbox', { name: /^Lore 1/ });
+    const box = (n: number) => {
+      const found = boxes[n - 11];
+      if (!found) {
+        throw new Error(`no collection ${String(n)}`);
+      }
+      return found;
+    };
+    return { user, dialog, box };
+  };
+
+  it('STW-44 attaches up to the bound', async () => {
+    const { user, box } = await ownCollections();
+    const upToBound = [11, 12, 13, 14].slice(0, STORY_LIMITS.maxReferences);
+    for (const n of upToBound) {
       await user.click(box(n));
     }
+    for (const n of upToBound) {
+      expect(box(n)).toBeChecked();
+    }
+    expect(box(15)).toHaveAccessibleName('Lore 15');
     expect(box(15)).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('STW-44 detaches in the dialog or on the form', async () => {
+    const { user, dialog, box } = await ownCollections();
+    for (const n of [11, 12, 13]) {
+      await user.click(box(n));
+    }
     await user.click(box(12));
     await user.click(dialog.getByRole('button', { name: 'Done' }));
     await closed();
     const attached = within(
       screen.getByRole('list', { name: 'Attached collections' }),
     );
-    expect(attached.getAllByRole('listitem')).toHaveLength(
-      STORY_LIMITS.maxReferences - 1,
-    );
+    expect(attached.getAllByRole('listitem')).toHaveLength(2);
     await user.click(attached.getByRole('button', { name: 'Remove Lore 11' }));
     expect(attached.queryByText('Lore 11')).toBeNull();
     expect(await button('Add collections')).toHaveFocus();

@@ -1,6 +1,7 @@
 // Where the API turns tracing and query metrics on. Own process (node --test runs each file separately):
 // telemetry is process-global.
 import assert from 'node:assert/strict';
+import { Socket } from 'node:net';
 import { test } from 'node:test';
 import { trace } from '@opentelemetry/api';
 import { startTelemetry } from '@offscreen/observability/startup';
@@ -28,7 +29,11 @@ test('API-51 only the development deployment traces; export stays on elsewhere',
   }
 });
 
-test('API-51 an enabled non-development API makes no trace identity', async () => {
+test('API-51 an enabled non-development API makes no trace identity', async (t) => {
+  // The last export finds nobody listening.
+  t.mock.method(Socket.prototype, 'connect', function refused() {
+    return this.destroy(new Error('no network'));
+  });
   const telemetry = startTelemetry(options('production'));
   const span = trace.getTracer('offscreen.http').startSpan('GET');
   // So its log records carry no trace_id that would point at nothing.
