@@ -397,6 +397,8 @@ export interface ProvisionOptions {
   /** Makes the live preview sink, or the attempt-end report, throw (SP-181, SP-182). */
   readonly previewFails?: boolean;
   readonly attemptReportFails?: boolean;
+  /** Makes the attempt-end sink never answer (SP-227). */
+  readonly attemptReportHangs?: boolean;
   /** Makes Entitlements reads fail. */
   readonly entitlementsFail?: boolean;
   /** Fields of the Worker's routes that differ from the API's admission routes (SP-203). */
@@ -874,6 +876,9 @@ export async function provision(
           throw new Error('injected report failure');
         }
         attemptEnds.push({ ...report });
+        return options.attemptReportHangs === true
+          ? new Promise<void>(() => undefined)
+          : undefined;
       },
       clock: () => clock.now(),
     };

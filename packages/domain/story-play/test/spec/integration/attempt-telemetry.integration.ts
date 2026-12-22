@@ -391,3 +391,31 @@ describe('attempt telemetry', () => {
     assert.deepEqual(end, { state: 'published', passage: 1 });
   });
 });
+
+describe('an attempt-end sink that never answers', () => {
+  let h: Harness;
+  before(async () => {
+    h = await provision({ attemptReportHangs: true });
+  });
+  after(async () => {
+    await h.cleanup();
+  });
+
+  it(
+    'SP-227 SP-182 is waited for at most 5 seconds and changes nothing',
+    { timeout: 30_000 },
+    async () => {
+      const { attemptId } = await opening(h);
+      const end = await h.runAttempt(
+        attemptId,
+        h.storyteller(submitting({ text: PASSAGE })),
+      );
+      assert.deepEqual(end, { state: 'published', passage: 1 });
+    },
+  );
+
+  it(
+    'SP-228 reports an attempt whose publication committed without an acknowledgement',
+    { todo: true },
+  );
+});
