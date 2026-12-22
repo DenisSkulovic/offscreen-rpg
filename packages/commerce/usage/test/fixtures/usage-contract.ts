@@ -557,7 +557,7 @@ export function usageContract(provide: () => ContractSubject): void {
       assert.equal((await c.read(operationId))?.settledUsd, '0');
     });
 
-    it('USG-26 USG-27 USG-72 a settled cost is kept: another report is flagged unless one of them is an estimate', async () => {
+    it('USG-26 USG-27 USG-72 a reported cost is kept and another one flagged, and it corrects an estimate', async () => {
       const c = await start();
       const operationId = await c.opened();
       const effect = randomUUID();
@@ -594,9 +594,15 @@ export function usageContract(provide: () => ContractSubject): void {
         attempts?.map((a) => [a.costUsd, a.effectId]),
         [
           ['0.0001', effect],
-          ['0.0001', own],
+          ['0.00003', own],
         ],
       );
+      assert.equal((await c.read(operationId))?.settledMicrousd, 130n);
+      // It is the attempt's one correction: the record's figure has nothing left to change.
+      assert.deepEqual(await c.correct(estimated, '0.00003'), {
+        status: 'existing',
+      });
+      assert.deepEqual(await c.claim([estimated]), []);
     });
   });
 

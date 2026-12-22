@@ -164,7 +164,12 @@ const authorized = (values: Values = {}): Values => ({
 });
 
 const settled = (values: Values): Values =>
-  authorized({ state: 'settled', cost_usd: '0.01', ...values });
+  authorized({
+    state: 'settled',
+    cost_usd: '0.01',
+    cost_microusd: '10000',
+    ...values,
+  });
 
 async function settle(ledger: Ledger, outcome: Outcome) {
   const { db, statements } = serverOf(ledger);
@@ -230,27 +235,33 @@ test('USG-24 an unknown outcome keeps the reservation held, flags it and keeps t
   assert.equal(writesTo(statements, 'usage_allocation').length, 0);
 });
 
-test('USG-27 a reported result on an estimate adds the identity it lacks and moves no total', async () => {
-  const { statements } = await settle(
-    { attempt: settled({ cost_basis: 'estimated' }) },
+test('USG-27 USG-74 a reported result on an estimate moves its cost and total by the difference, with who reported it', async () => {
+  const { answer, statements } = await settle(
+    {
+      attempt: settled({ cost_basis: 'estimated' }),
+      metered: '10000',
+    },
     charged({ costUsd: '0.02' }),
   );
+  assert.deepEqual(answer, { status: 'settled', flags: [] });
   const update = booked(statements);
   assert.equal(setTo(update, 'effect_id'), 'gen-1');
-  assert.ok(update?.text.includes('"reconcile_after" = now()'));
-  assert.ok(!holds(update, '0.02'));
-  assert.equal(writesTo(statements, 'usage_allocation').length, 0);
-  assert.equal(writesTo(statements, 'usage_settlement').length, 1);
+  assert.equal(setTo(update, 'cost_basis'), 'reported');
+  assert.equal(setTo(update, 'reconcile_after'), null);
+  assert.ok(holds(writesTo(statements, 'usage_allocation')[0], 10_000));
+  const [entry, ...more] = writesTo(statements, 'usage_settlement');
+  assert.equal(more.length, 0);
+  assert.ok(holds(entry, 10_000) && holds(entry, 'runtime'));
   assert.equal(writesTo(statements, 'usage_flag').length, 0);
 });
 
-test('USG-27 a different reported cost is recorded, never applied, and flags only a reported attempt', async () => {
-  for (const [basis, flagged] of [
-    ['reported', 1],
-    ['estimated', 0],
+test('USG-27 a report that contradicts a settled attempt is recorded, never applied, and flags only a reported one', async () => {
+  for (const [basis, effect, flagged] of [
+    ['reported', 'gen-1', 1],
+    ['estimated', 'gen-0', 0],
   ] as const) {
     const { statements } = await settle(
-      { attempt: settled({ cost_basis: basis, effect_id: 'gen-1' }) },
+      { attempt: settled({ cost_basis: basis, effect_id: effect }) },
       charged({ costUsd: '0.02' }),
     );
     assert.equal(booked(statements), undefined);

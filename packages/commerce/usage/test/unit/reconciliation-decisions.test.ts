@@ -3,11 +3,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  decideCorrection,
   decidePostponement,
   nextReadAt,
-  type EstimatedAttempt,
 } from '../../src/decisions/reconciliation.js';
+import {
+  decideCorrection,
+  type EstimatedAttempt,
+} from '../../src/decisions/settlement.js';
 
 /** An attempt settled at an estimate of 0.0002 USD. */
 const estimate = (values: Partial<EstimatedAttempt> = {}) => ({

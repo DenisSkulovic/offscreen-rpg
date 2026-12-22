@@ -134,6 +134,12 @@ export async function assertReconciled(
            and t.item = a.item and t.state = 'settled'), 0)`,
   );
   await check(
+    'settlement ledger',
+    `select t.id, t.cost_microusd from usage_attempt t
+     where coalesce(t.cost_microusd, 0) <> coalesce((select sum(s.delta_microusd) from usage_settlement s
+         where s.attempt_id = t.id), 0)`,
+  );
+  await check(
     'operation caps',
     `select o.id from usage_operation o
      where exists (select 1 from usage_allocation a where a.operation_id = o.id)

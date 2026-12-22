@@ -168,7 +168,7 @@ test('USG-38 USG-39 USG-66 a clean database keeps costs, flags, settlements and 
       outcome: 'delivered',
       openedDay: '2026-06-14',
       attempts: [
-        settled('openai', 124n, 'gen-a'),
+        { ...settled('openai', 124n, 'gen-a'), keptCost: 90n },
         { provider: 'openai', state: 'released', amount: 200n },
         {
           provider: 'openai',
@@ -243,11 +243,12 @@ test('USG-38 USG-39 USG-66 a clean database keeps costs, flags, settlements and 
       ),
       before.settlements,
     );
-    // Each settled attempt's record is its charge, the first entry of its ledger (USG-40).
+    // A settled attempt's charge is the record of its cost, the first entry of its ledger, also when
+    // another cost was kept before it (USG-40).
     assert.deepEqual(
       await rows(
         db,
-        `select a.id from usage_attempt a left join usage_settlement s on s.attempt_id = a.id
+        `select a.id from usage_attempt a left join usage_settlement s on s.attempt_id = a.id and s.seq = 1 and s.cost_usd = a.cost_usd
          where a.state = 'settled' and (s.seq, s.delta_microusd, s.basis) is distinct from (1, a.cost_microusd, 'reported')`,
       ),
       [],

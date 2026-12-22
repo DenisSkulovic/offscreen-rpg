@@ -12,6 +12,8 @@ export interface OldAttempt {
   /** Micro-USD of a settled attempt. */
   readonly cost?: bigint;
   readonly effectId?: string;
+  /** A cost reported before it settled and only kept: the call was held for a conflicting identity. */
+  readonly keptCost?: bigint;
   readonly flag?: 'unknown_outcome' | 'overrun';
 }
 
@@ -87,17 +89,25 @@ export async function seedOperation(
         a.cost === undefined ? null : JSON.stringify({ input_tokens: 7 }),
       ],
     );
-    if (a.state === 'settled') {
-      await db.query(
-        `insert into usage_settlement (id, attempt_id, kind, effect_id, cost_usd, reporter)
-         values ($1, $2, 'charged', $3, $4, 'runtime')`,
-        [
-          randomUUID(),
-          id,
-          a.effectId ?? null,
-          `0.${(a.cost ?? 0n).toString().padStart(6, '0')}`,
-        ],
-      );
+    const records = [
+      { cost: a.keptCost, reporter: 'runtime', hoursAgo: 1 },
+      { cost: a.cost, reporter: a.keptCost ? 'operator' : 'runtime' },
+    ];
+    for (const { cost, reporter, hoursAgo = 0 } of records) {
+      if (cost !== undefined) {
+        await db.query(
+          `insert into usage_settlement (id, attempt_id, kind, effect_id, cost_usd, reporter, recorded_at)
+           values ($1, $2, 'charged', $3, $4, $5, now() - make_interval(hours => $6))`,
+          [
+            randomUUID(),
+            id,
+            a.effectId ?? null,
+            `0.${cost.toString().padStart(6, '0')}`,
+            reporter,
+            hoursAgo,
+          ],
+        );
+      }
     }
     if (a.flag !== undefined) {
       await db.query(
