@@ -211,6 +211,22 @@ const WHAT_TO_DO: ReadonlyMap<string, string> = new Map([
     'There is no such tool; call one of the tools you were given.',
   ],
   [
+    'too-many-calls',
+    'None of these calls ran; send fewer in one reply and the rest in a later one.',
+  ],
+  [
+    'tool-limit',
+    'None of these calls ran; make fewer calls and finish the work.',
+  ],
+  [
+    'not-applied',
+    'Nothing was changed; correct what the detail names and call again.',
+  ],
+  [
+    'invalid-pattern',
+    'Nothing was searched; give a shorter, valid regular expression.',
+  ],
+  [
     'file-not-found',
     'No file has that path; list the files and use one of theirs.',
   ],

@@ -139,13 +139,24 @@ export function changeProblems(
   ];
 }
 
+const SPOILER_LIMIT_PROBLEM =
+  'spoiler-limit: the Library holds too many spoiler documents; publish new ones with spoiler: false, or remove some that are no longer needed';
+
+/** What to do about each refusal of a published file's text. */
+const BODY_WORDS: ReadonlyMap<string, string> = new Map([
+  ['nul', 'holds a NUL character; write the file again without it'],
+  ['ill-formed', 'holds a broken character; write the file again'],
+  ['too-large', 'is too large for one document; split it into several'],
+]);
+
 /** A refusal of the edition's own rules, named by the proposal field it came from. */
 const inProposalTerms = (issue: string): string =>
   issue.replace(
-    /^changes\.(\d+)\.(title|body|path)/,
-    (_, index: string, part: string) => {
+    /^changes\.(\d+)\.(title|body|path)(?:: (nul|ill-formed|too-large)$)?/,
+    (_, index: string, part: string, reason?: string) => {
       if (part === 'body') {
-        return `publish.${index}.file`;
+        const words = BODY_WORDS.get(reason ?? '');
+        return `publish.${index}.file${words === undefined ? '' : `: ${words}`}`;
       }
       return part === 'title'
         ? `publish.${index}.path: the title, the last part of the path`
@@ -217,11 +228,6 @@ export async function libraryProblems(
       return [...prepared.issues.map(inProposalTerms), ...next];
     }
     const tooMany = await beyondSpoilerLimit(tx, library, proposal, live);
-    return [
-      ...(tooMany
-        ? ['spoiler-limit: the Library holds too many spoiler documents']
-        : []),
-      ...next,
-    ];
+    return [...(tooMany ? [SPOILER_LIMIT_PROBLEM] : []), ...next];
   });
 }

@@ -125,6 +125,22 @@ export class ProviderCalls {
     return mastraRefusal(error) ?? this.hostRefusalOf?.(error);
   }
 
+  /**
+   * AGT-64: some Mastra tools report a failure in what they return. A write that entered no
+   * mutating method changed nothing; grep says `Error:` for a pattern it could not run.
+   */
+  failureInText(kind: 'read' | 'write', name: string, value: unknown): void {
+    if (typeof value !== 'string') {
+      return;
+    }
+    if (kind === 'write' && !this.enteredMutation) {
+      throw new LocalToolRefusal('recoverable', 'not-applied', value);
+    }
+    if (name === 'grep' && value.startsWith('Error: ')) {
+      throw new LocalToolRefusal('recoverable', 'invalid-pattern', value);
+    }
+  }
+
   private noteRead(result: Promise<unknown>): void {
     result.catch((error: unknown) => {
       // A Mastra error that Mastra swallows leaves its result standing (AGT-65).

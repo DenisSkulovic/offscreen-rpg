@@ -25,7 +25,7 @@ const WHAT_TO_DO = {
   'file-too-large':
     'The file would be too large; keep less in it, or split it into several files.',
   unsupported:
-    'The workspace has no such operation; use write_file, edit_file, move or delete.',
+    'The workspace cannot do that. delete takes one file, and a directory goes away with its last file; change files with write_file, edit_file, move_file or delete.',
 } as const;
 
 /** The host's refusals of this filesystem, for `workspaceToolBindings`' `refusalOf`. */

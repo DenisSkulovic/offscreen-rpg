@@ -148,6 +148,7 @@ async function runMastra(
     if (swallowed !== undefined) {
       throw swallowed;
     }
+    calls.failureInText(spec.kind, spec.name, value);
     return value;
   } finally {
     // No fact and no mutating filesystem call entered: nothing can have committed.
