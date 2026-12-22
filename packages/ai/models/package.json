@@ -15,7 +15,8 @@
     "typecheck": "tsc --noEmit",
     "test": "c8 --reporter=json-summary --reporter=json --reporter=text-summary --report-dir coverage pnpm -s test:run",
     "test:run": "pnpm run build && node --test test/unit/*.test.mjs test/unit/*.test.ts test/public/*.test.mjs",
-    "lint": "eslint . --max-warnings 0"
+    "lint": "eslint . --max-warnings 0",
+    "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.mjs"
   },
   "dependencies": {
     "@ai-sdk/provider": "catalog:",

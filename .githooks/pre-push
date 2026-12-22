@@ -49,16 +49,9 @@ fi
 turbo() { TURBO_PRINT_VERSION_DISABLED=1 pnpm -s exec turbo run "$@" --output-logs=errors-only; }
 turbo build --concurrency=4
 turbo typecheck lint lint:root test --concurrency=4
-# The dependency rules follow imports into the built dist, so they run after the build, and after
-# the tests, which rewrite their own build/ folders while they run. depcruise's own cache tracks
-# files through Git and misses dist, so it is off.
-rules=$(mktemp)
-trap 'rm -f "$rules"' EXIT
-pnpm -s lint:deps --no-cache --output-type json > "$rules" || true # exits with its error count
-if ! jq -e '.summary.error == 0' "$rules" > /dev/null; then
-  pnpm -s exec depcruise-fmt --output-type err-long "$rules" || true
-  exit 1
-fi
+# Every unit's dependency rules, from the same cache: a unit is checked again only when its files or
+# a dependency's build changed. They run after the tests, which rewrite their own build/ folders.
+turbo lint:deps --concurrency=4
 # Coverage against the numbers of the commit main is at, recorded on this workstation when that
 # commit was pushed to main; a push to main records its own under its commit, so a refused push
 # records nothing main uses.

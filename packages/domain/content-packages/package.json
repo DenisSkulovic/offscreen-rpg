@@ -15,7 +15,8 @@
     "test": "c8 --reporter=json-summary --reporter=json --reporter=text-summary --report-dir coverage pnpm -s test:run",
     "test:run": "node --test test/*.test.mjs test/public/exports.test.mjs",
     "verify:history": "node scripts/verify-history.mjs",
-    "lint": "eslint . --max-warnings 0"
+    "lint": "eslint . --max-warnings 0",
+    "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.mjs"
   },
   "dependencies": {
     "@offscreen/stories": "workspace:*",

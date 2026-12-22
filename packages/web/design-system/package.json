@@ -15,7 +15,8 @@
     "test:browser": "vitest run --project browser --project stories-light --project stories-dark",
     "test:visual": "docker run --rm --ipc=host --user \"$(id -u):$(id -g)\" -e HOME=/tmp -e DS_VISUAL=1 -v \"$(wslpath -w ../../.. 2>/dev/null || realpath ../../..)\":/repo -w /repo/packages/web/design-system mcr.microsoft.com/playwright:v1.65.2-noble node_modules/.bin/vitest run --project stories-light --project stories-dark",
     "test:visual:update": "docker run --rm --ipc=host --user \"$(id -u):$(id -g)\" -e HOME=/tmp -e DS_VISUAL=1 -v \"$(wslpath -w ../../.. 2>/dev/null || realpath ../../..)\":/repo -w /repo/packages/web/design-system mcr.microsoft.com/playwright:v1.65.2-noble node_modules/.bin/vitest run --project stories-light --project stories-dark --update",
-    "lint": "eslint . --max-warnings 0"
+    "lint": "eslint . --max-warnings 0",
+    "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",

@@ -75,6 +75,8 @@ test('CFG-10 it checks only its own workspace; --all checks every workspace', ()
     'packages/a/two/package.json': '{}',
     'packages/a/two/src/importer.ts': importing,
     'packages/a/two/src/forbidden.ts': 'export {};\n',
+    'packages/README.md': '# packages\n',
+    'packages/a/README.md': '# a\n',
   });
   assert.equal(run(join(root, 'packages/a/one')).status, 0);
   const all = run(join(root, 'packages/a/one'), '--all');

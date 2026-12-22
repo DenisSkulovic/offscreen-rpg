@@ -19,7 +19,8 @@
     "test": "c8 --reporter=json-summary --reporter=json --reporter=text-summary --report-dir coverage pnpm -s test:run",
     "test:run": "node --test test/unit/*.test.mjs test/public/exports.test.mjs",
     "lint": "eslint . --max-warnings 0",
-    "test:integration": "node --test test/integration/*.test.mjs"
+    "test:integration": "node --test test/integration/*.test.mjs",
+    "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.922.0"

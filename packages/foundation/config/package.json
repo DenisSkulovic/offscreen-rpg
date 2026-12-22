@@ -6,12 +6,17 @@
     "./typescript/base": "./typescript/base.json",
     "./typescript/node": "./typescript/node.json",
     "./typescript/web": "./typescript/web.json",
-    "./tsc-build": "./bin/tsc-build.mjs"
+    "./tsc-build": "./bin/tsc-build.mjs",
+    "./lint-deps": "./bin/lint-deps.mjs"
   },
   "scripts": {
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "lint:deps": "node bin/lint-deps.mjs"
   },
   "peerDependencies": {
     "typescript": "catalog:"
+  },
+  "dependencies": {
+    "dependency-cruiser": "18.9.0"
   }
 }

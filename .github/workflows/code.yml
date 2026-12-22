@@ -81,13 +81,9 @@ jobs:
       # The rules follow runtime edges into each dependency's emitted dist.
       - name: Build
         run: pnpm exec turbo run build --concurrency=100%
-      # One cruise. depcruise exits with the error count modulo 256, so the gate reads the JSON
-      # summary instead (a crash leaves no valid JSON and jq fails); the report prints from the same JSON.
+      # Every workspace in one run, as a cross-check of the per-unit cached checks the admission runs.
       - name: Dependency rules
-        run: |
-          pnpm -s lint:deps --no-cache --output-type json > depcruise.json || true
-          pnpm exec depcruise-fmt --output-type err-long depcruise.json || true
-          jq -e '.summary.error == 0' depcruise.json
+        run: pnpm -s lint:deps
   infrastructure:
     runs-on: ubuntu-latest
     timeout-minutes: 15

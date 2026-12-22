@@ -34,7 +34,7 @@
     "work:prune": "node scripts/repo-tools/work-prune.mjs",
     "lint": "turbo run lint lint:root --continue=dependencies-successful --concurrency=4",
     "lint:root": "eslint . --max-warnings 0 --suppressions-location eslint.code-suppressions.json --ignore-pattern 'apps/**' --ignore-pattern 'packages/**' --ignore-pattern 'tools/**'",
-    "lint:deps": "depcruise \"apps/*/{app,src,test,e2e}\" \"apps/*/*.{ts,mts,mjs}\" \"packages/*/*/{src,test,stories,scripts,.storybook}\" \"packages/*/*/*.{ts,mts,mjs}\" \"tools/*/{src,test,scripts,runner,suites}\" \"tools/*/*.{ts,mts,mjs}\" --config .dependency-cruiser.cjs --cache node_modules/.cache/dependency-cruiser --output-type err-long",
+    "lint:deps": "node packages/foundation/config/bin/lint-deps.mjs --all",
     "knip": "knip",
     "format": "prettier --write .",
     "format:check": "prettier --check --cache --cache-strategy content .",

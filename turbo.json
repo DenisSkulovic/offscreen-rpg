@@ -70,6 +70,17 @@
       ],
       "outputs": []
     },
+    "lint:deps": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!*.md",
+        "$TURBO_ROOT$/.dependency-cruiser.cjs",
+        "$TURBO_ROOT$/apps/web/tsconfig.json",
+        "$TURBO_ROOT$/packages/foundation/config/bin/lint-deps.mjs"
+      ],
+      "outputs": []
+    },
     "//#lint:root": {
       "outputs": []
     },

@@ -35,7 +35,8 @@
     "test:run": "rm -rf build/spec && tsc -p test/spec/tsconfig.json && node --test build/spec/test/spec/unit/*.test.js",
     "test:integration": "rm -rf build/spec && tsc -p test/spec/tsconfig.json && node --test --test-concurrency=1 build/spec/test/spec/integration/*.integration.js",
     "test:durable": "rm -rf build/spec && tsc -p test/spec/tsconfig.json && node --test --test-concurrency=1 build/spec/test/spec/durable/*.durable.js",
-    "lint": "eslint . --max-warnings 0"
+    "lint": "eslint . --max-warnings 0",
+    "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.mjs"
   },
   "dependencies": {
     "@mastra/core": "catalog:",

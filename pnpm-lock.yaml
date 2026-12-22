@@ -896,6 +896,9 @@ importers:
 
   packages/foundation/config:
     dependencies:
+      dependency-cruiser:
+        specifier: 18.9.0
+        version: 18.9.0
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
@@ -1927,6 +1930,10 @@ importers:
       '@offscreen/infra-verification':
         specifier: workspace:*
         version: link:../../infra/verification
+    devDependencies:
+      '@offscreen/config':
+        specifier: workspace:*
+        version: link:../../packages/foundation/config
 
 packages:
 
