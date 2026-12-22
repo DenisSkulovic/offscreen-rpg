@@ -1,6 +1,6 @@
 {
-  "id": "60faeda4-9020-46d9-8ed9-62a74d4b3080",
-  "prevId": "4e4741c0-e467-4fb5-b977-e891095fd8cf",
+  "id": "029a3f36-9e86-4347-a283-381ee96ba81f",
+  "prevId": "3c401229-00c4-4384-a9f6-00c85e411069",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1728,6 +1728,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "basis": {
+          "name": "basis",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "seq": {
+          "name": "seq",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "delta_microusd": {
+          "name": "delta_microusd",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
         "measurements": {
           "name": "measurements",
           "type": "jsonb",
@@ -1760,23 +1778,7 @@
           "default": "now()"
         }
       },
-      "indexes": {
-        "usage_settlement_attempt_idx": {
-          "name": "usage_settlement_attempt_idx",
-          "columns": [
-            {
-              "expression": "attempt_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
         "usage_settlement_attempt_id_usage_attempt_id_fk": {
           "name": "usage_settlement_attempt_id_usage_attempt_id_fk",
@@ -1789,9 +1791,23 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "usage_settlement_seq_unique": {
+          "name": "usage_settlement_seq_unique",
+          "nullsNotDistinct": false,
+          "columns": ["attempt_id", "seq"]
+        }
+      },
       "policies": {},
       "checkConstraints": {
+        "usage_settlement_basis_check": {
+          "name": "usage_settlement_basis_check",
+          "value": "(\"usage_settlement\".\"basis\" is null) = (\"usage_settlement\".\"cost_usd\" is null) and (\"usage_settlement\".\"basis\" is null or \"basis\" in ('reported', 'estimated'))"
+        },
+        "usage_settlement_seq_check": {
+          "name": "usage_settlement_seq_check",
+          "value": "(\"usage_settlement\".\"seq\" is null) = (\"usage_settlement\".\"delta_microusd\" is null) and (\"usage_settlement\".\"seq\" is null or (\"usage_settlement\".\"seq\" >= 1 and \"usage_settlement\".\"cost_usd\" is not null))"
+        },
         "usage_settlement_kind_check": {
           "name": "usage_settlement_kind_check",
           "value": "\"kind\" in ('charged', 'not_charged', 'unknown')"

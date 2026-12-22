@@ -28,7 +28,7 @@ export const costOf = (outcome: KnownOutcome): string =>
     ? canonicalDecimal(parseDecimal(outcome.costUsd))
     : '0';
 
-const basisOf = (outcome: KnownOutcome) => outcome.basis ?? 'reported';
+export const basisOf = (outcome: KnownOutcome) => outcome.basis ?? 'reported';
 
 /** USG-23, USG-28: why this report cannot settle the attempt, if it cannot. */
 function settleRefusal(

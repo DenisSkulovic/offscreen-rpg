@@ -37,6 +37,7 @@ export const DENY_REASONS = [
   'reservation_mismatch',
   'attempt_missing',
   'not_authorized',
+  'not_settled',
   'evidence_required',
   'flag_missing',
 ] as const;

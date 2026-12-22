@@ -9,6 +9,10 @@ import { MAX_BIGINT, MoneyFormatError, parseDecimal } from './money.js';
 
 // Policy of USG-47 (REQUIREMENTS.md). Export it if a producer must check the same limit before sending.
 const MAX_MEASUREMENTS = 20;
+/** The longest page of accounts, scopes or due reads (USG-65, USG-71, USG-73). */
+const MAX_PAGE = 100;
+/** Policy of USG-73 (REQUIREMENTS.md). */
+const MAX_CLAIM_SECONDS = 3_600;
 
 const text = (maxBytes = 256) =>
   z
@@ -257,6 +261,27 @@ export const settleInput = z.strictObject({
 });
 export type SettleInput = z.input<typeof settleInput>;
 
+/** USG-73: how many due reads one claim takes, and how long it keeps them from another. */
+export const claimInput = z.strictObject({
+  limit: z.number().int().min(1).max(MAX_PAGE),
+  claimSeconds: z.number().int().min(1).max(MAX_CLAIM_SECONDS),
+});
+export type ClaimInput = z.input<typeof claimInput>;
+
+export const correctInput = z.strictObject({
+  attemptId: uuid,
+  costUsd: cost,
+  measurements: measurements.optional(),
+});
+export type CorrectInput = z.input<typeof correctInput>;
+
+export const postponeInput = z.strictObject({
+  attemptId: uuid,
+  /** The record found under the attempt's effect identity belongs to another model or host. */
+  otherIdentity: z.literal(true).optional(),
+});
+export type PostponeInput = z.input<typeof postponeInput>;
+
 export const resolveInput = z.strictObject({
   attemptId: uuid,
   outcome: outcome.refine(
@@ -286,7 +311,6 @@ export type CloseInput = z.input<typeof closeInput>;
 export const userInput = text();
 export const accountIdInput = uuid;
 
-const MAX_PAGE = 100;
 /** USG-65: one page of an account's scopes, after the scope the last page ended with (none: the first page). */
 export const spendingInput = z.strictObject({
   userId: userInput,

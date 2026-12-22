@@ -17,6 +17,7 @@ import {
 import { usageAccount } from './accounts.js';
 import {
   bytes,
+  COST_BASES,
   FLAGS,
   ATTEMPT_STATES,
   micro,
@@ -125,7 +126,7 @@ export const usageAttempt = pgTable(
     costUsd: numeric('cost_usd'),
     costMicrousd: micro('cost_microusd'),
     measurements: jsonb('measurements').$type<Record<string, number>>(),
-    costBasis: text('cost_basis', { enum: ['reported', 'estimated'] }),
+    costBasis: text('cost_basis', { enum: COST_BASES }),
     /** When an estimate's provider record is next to be read; null: never. */
     reconcileAfter: ts('reconcile_after'),
     createdAt: ts('created_at').notNull().defaultNow(),
@@ -171,7 +172,7 @@ export const usageAttempt = pgTable(
     ),
     check(
       'usage_attempt_basis_check',
-      sql`${t.costBasis} is null or ${oneOf('cost_basis', ['reported', 'estimated'])}`,
+      sql`${t.costBasis} is null or ${oneOf('cost_basis', COST_BASES)}`,
     ),
   ],
 );
@@ -187,6 +188,10 @@ export const usageSettlement = pgTable(
     kind: text('kind').notNull(),
     effectId: text('effect_id'),
     costUsd: numeric('cost_usd'),
+    basis: text('basis', { enum: COST_BASES }),
+    /** The place of a record that moved money (1 the charge, 2 its correction) and what it added. */
+    seq: integer('seq'),
+    deltaMicrousd: micro('delta_microusd'),
     measurements: jsonb('measurements').$type<Record<string, number>>(),
     priceList: jsonb('price_list').$type<Record<string, number>>(),
     reporter: text('reporter').notNull(),
@@ -194,7 +199,15 @@ export const usageSettlement = pgTable(
     recordedAt: ts('recorded_at').notNull().defaultNow(),
   },
   (t) => [
-    index('usage_settlement_attempt_idx').on(t.attemptId),
+    unique('usage_settlement_seq_unique').on(t.attemptId, t.seq),
+    check(
+      'usage_settlement_basis_check',
+      sql`(${t.basis} is null) = (${t.costUsd} is null) and (${t.basis} is null or ${oneOf('basis', COST_BASES)})`,
+    ),
+    check(
+      'usage_settlement_seq_check',
+      sql`(${t.seq} is null) = (${t.deltaMicrousd} is null) and (${t.seq} is null or (${t.seq} >= 1 and ${t.costUsd} is not null))`,
+    ),
     check('usage_settlement_kind_check', oneOf('kind', SETTLEMENT_KINDS)),
     check('usage_settlement_reporter_check', bytes('reporter')),
     check(

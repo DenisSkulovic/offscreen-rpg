@@ -9,7 +9,7 @@ The provider-expense ledger: paying accounts, limits per mode, scope and window,
 | Subpath | Content | Consumers |
 | --- | --- | --- |
 | `@offscreen/usage` | `clearance`, `readOperation` and the shared types (`Mode`, `Outcome`, `DenyReason`, the result shapes) | Story Play (refusal-code types, reads) |
-| `@offscreen/usage/composition` | `financeTransaction`, `lockPayer`, `openOperation`, `checkHeadroom`, `bindExecution`, `reserveAttempt`, `authorizeAttempt`, `releaseAttempt`, `settleAttempt`, `closeOperation`, `clearance`, `deliverability`, `attemptClearance`, `readOperation`, `usageOf` | Story Play only; dependency-cruiser (`usage-composition-importers`) restricts importers |
+| `@offscreen/usage/composition` | `financeTransaction`, `lockPayer`, `openOperation`, `checkHeadroom`, `bindExecution`, `reserveAttempt`, `authorizeAttempt`, `releaseAttempt`, `settleAttempt`, `claimReconciliations`, `correctAttempt`, `postponeReconciliation`, `closeOperation`, `clearance`, `deliverability`, `attemptClearance`, `readOperation`, `usageOf` | Story Play only; dependency-cruiser (`usage-composition-importers`) restricts importers |
 | `@offscreen/usage/administration` | `financeTransaction`, `createAccount`, `setFreeze`, `readPlatformFreeze`, `listUsageAccounts`, `setLimit`, `retireLimit`, `resolveAttempt`, `acknowledgeFlag`, `readAccountUsage`, `readAccountSpending`, `readPlatformLimits`, `readOperation` | `@offscreen/admin` (account reads, lifetime limits and freezes); the local scripts in `infra/development/` load the built file |
 | `@offscreen/usage/db` | The thirteen Drizzle tables and the constants `ATTEMPT_STATES`, `FLAGS`, `MODES`, `SETTLEMENT_KINDS`, `WINDOWS` | `tools/db-migrations` schema registry and its identity test |
 | `@offscreen/usage/testing` | `fakeUsage` for unit tests (USG-72); `createAccount`, `setFreeze`, `setLimit`, `retireLimit`, `resolveAttempt` for integration tests | Consumers' test files only (`testing-subpath-test-only`) |
@@ -37,11 +37,12 @@ Other consumers:
 | `src/calendar.ts` | The platform's calendar periods (USG-5) and what a meter settled in them |
 | `src/limits.ts` | `setLimit` and `retireLimit`: versioned, recorded limit changes, retirement and reactivation, the active-limit bound |
 | `src/operations.ts` | Bind and close; the row locks and allocation updates the other operations share |
-| `src/decisions/` | Usage's rules, each a function from what was read to a decision: admission, operations, attempts, settlement, clearance, limit and freeze changes. The real operations and the fake call the same ones |
+| `src/decisions/` | Usage's rules, each a function from what was read to a decision: admission, operations, attempts, settlement, reconciliation, clearance, limit and freeze changes. The real operations and the fake call the same ones |
 | `src/reservation-replay.ts` | Reads the recorded reservation a repeated call is compared with |
 | `src/attempts.ts` | Reserve (including `expect: 'existing'`, the replay-only verification of USG-57), authorize and release |
 | `src/clearance.ts` | `clearance` (USG-34), `deliverability` (USG-58) and `attemptClearance`, the one-attempt read of USG-56 |
 | `src/settlement.ts` | Settle, operator resolution and flag acknowledgement |
+| `src/reconciliation.ts` | Which estimates are due to be reconciled, their correction and their next read (USG-73 to USG-75) |
 | `src/settlement-record.ts` | Flags and the settlement record of an attempt's reported outcomes |
 | `src/composition/operations.ts` | `usageOf`: Usage's operations as one argument a consumer takes (USG-54) |
 | `src/testing.ts`, `src/testing/` | The `testing` entry (USG-60) and the fake Usage in memory (USG-72): storage, told answers and transactions |

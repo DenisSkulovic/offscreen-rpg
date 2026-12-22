@@ -27,6 +27,7 @@ import {
   type FakeRules,
   type Rules,
 } from './fake-rules.js';
+import { reconciliationRules } from './fake-reconciliation.js';
 
 /*
  * Usage's operations over the ledger in memory. Each finds what it needs, asks the decision the
@@ -157,4 +158,5 @@ export const fakeRules = (rules: FakeRules): Rules => ({
     attemptClearance(rules, asked),
   ),
   ...attemptRules(rules),
+  ...reconciliationRules(rules),
 });

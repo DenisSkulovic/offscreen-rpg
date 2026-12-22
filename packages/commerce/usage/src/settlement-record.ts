@@ -13,7 +13,7 @@ import {
   type FinanceLock,
   type Refusal,
 } from './transaction.js';
-import { costOf } from './decisions/settlement.js';
+import { basisOf, costOf } from './decisions/settlement.js';
 
 /* The flags and the settlement record of an attempt's reported outcomes. */
 
@@ -58,11 +58,18 @@ export interface Report {
   readonly reason: string | null;
 }
 
+/** A record that moved money: its place in the attempt's ledger and what it added (USG-40). */
+export interface LedgerEntry {
+  readonly seq: number;
+  readonly deltaMicrousd: bigint;
+}
+
 /** Appends the report to the attempt's settlement record (USG-39, USG-40). */
 export async function recordReport(
   tx: Tx,
   attemptId: string,
   { outcome, reporter, reason }: Report,
+  entry?: LedgerEntry,
 ) {
   await tx.insert(usageSettlement).values({
     id: randomUUID(),
@@ -70,11 +77,13 @@ export async function recordReport(
     kind: outcome.kind,
     reporter,
     reason,
+    ...entry,
     ...(outcome.kind === 'unknown'
       ? { effectId: outcome.effectId ?? null }
       : {
           effectId: outcome.effectId,
           costUsd: costOf(outcome),
+          basis: basisOf(outcome),
           measurements: outcome.measurements ?? null,
           priceList:
             outcome.kind === 'charged' ? (outcome.priceList ?? null) : null,

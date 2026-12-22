@@ -30,3 +30,4 @@ export const FLAGS = [
   'amount_conflict',
 ] as const;
 export const SETTLEMENT_KINDS = ['charged', 'not_charged', 'unknown'] as const;
+export const COST_BASES = ['reported', 'estimated'] as const;

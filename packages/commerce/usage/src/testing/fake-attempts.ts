@@ -141,6 +141,7 @@ function settleHeld(
   attempt: HeldAttempt,
   outcome: Outcome,
   effectClaimed: boolean,
+  now: string,
 ): Settled | Refusal {
   const decided = decideSettlement(attempt, outcome, effectClaimed);
   if (decided.kind === 'refused') {
@@ -148,7 +149,10 @@ function settleHeld(
   }
   attempt.reported = true;
   if (decided.kind === 'kept') {
-    attempt.effectId ??= decided.learnedEffectId;
+    if (decided.learnedEffectId !== null) {
+      attempt.effectId = decided.learnedEffectId;
+      attempt.reconcileAfter = now;
+    }
     if (decided.amountConflict) {
       raise(attempt, 'amount_conflict');
     }
@@ -162,7 +166,8 @@ function settleHeld(
       state: 'settled',
       settledBy: 'runtime',
       measurements: decided.outcome.measurements ?? null,
-      ...{ effectId, costUsd, costMicrousd, costBasis },
+      ...{ effectId, costUsd, costMicrousd, costBasis, endedAt: now },
+      reconcileAfter: decided.readAgain ? now : null,
     } satisfies Partial<HeldAttempt>);
     if (decided.overrun) {
       raise(attempt, 'overrun');
@@ -192,7 +197,7 @@ function settle(
         other.provider === attempt.provider &&
         other.effectId === effectId,
     );
-  return settleHeld(attempt, outcome, effectClaimed);
+  return settleHeld(attempt, outcome, effectClaimed, rules.now().toISOString());
 }
 
 export const attemptRules = (

@@ -150,7 +150,10 @@ async function writeBooked(
     settledMicrousd: allocation.settledMicrousd + costMicrousd,
     reservedMicrousd: allocation.reservedMicrousd - attempt.amountMicrousd,
   });
-  await recordReport(tx, attempt.id, report);
+  await recordReport(tx, attempt.id, report, {
+    seq: 1,
+    deltaMicrousd: costMicrousd,
+  });
   await tx
     .update(usageFlag)
     .set({

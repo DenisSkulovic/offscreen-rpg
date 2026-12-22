@@ -57,12 +57,15 @@ export interface FakeUsage {
   operation(operationId: string): OperationView | undefined;
 }
 
-/** What a told answer says to `input`. */
+/** What a told answer says to `input`; `own` answers when nothing was told. */
 async function resolve<K extends UsageCallName>(
-  told: Told<K>,
+  told: Told<K> | undefined,
   input: UsageInputs[K],
   own: () => UsageAnswers[K],
 ): Promise<UsageAnswers[K]> {
+  if (told === undefined) {
+    return own();
+  }
   if (told instanceof Error) {
     throw told;
   }
@@ -116,10 +119,7 @@ function operationsOver(
     name: K,
     input: UsageInputs[K],
     own: () => UsageAnswers[K],
-  ): Promise<UsageAnswers[K]> => {
-    const told = asked(name, input);
-    return told === undefined ? own() : resolve(told, input, own);
-  };
+  ): Promise<UsageAnswers[K]> => resolve(asked(name, input), input, own);
   /** An operation that runs only inside its own transaction (USG-45). */
   const locked =
     <K extends Exclude<UsageCallName, 'financeTransaction' | 'readOperation'>>(
@@ -138,7 +138,7 @@ function operationsOver(
       const told = asked('financeTransaction', undefined);
       return told === undefined
         ? transaction(db, body)
-        : resolve(told, undefined, () => denied('busy'));
+        : resolve<'financeTransaction'>(told, undefined, () => denied('busy'));
     },
     lockPayer: locked('lockPayer'),
     openOperation: locked('openOperation'),
@@ -150,6 +150,9 @@ function operationsOver(
     authorizeAttempt: locked('authorizeAttempt'),
     releaseAttempt: locked('releaseAttempt'),
     settleAttempt: locked('settleAttempt'),
+    claimReconciliations: locked('claimReconciliations'),
+    correctAttempt: locked('correctAttempt'),
+    postponeReconciliation: locked('postponeReconciliation'),
     readOperation: (_db: Executor, by) =>
       answered('readOperation', by, () => rules.readOperation(by)),
   };

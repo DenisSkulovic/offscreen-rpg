@@ -26,6 +26,9 @@ interface RouteCap extends Route {
 export type HeldAttempt = Writable<Omit<AttemptView, 'flags'>> & {
   flags: AttemptView['flags'][number][];
   costBasis: 'reported' | 'estimated';
+  /** When it settled, and when its record is next to be read (USG-73). */
+  endedAt: string | null;
+  reconcileAfter: string | null;
   /** Whether any outcome was reported for it (USG-21). */
   reported: boolean;
 };
@@ -48,7 +51,9 @@ export type HeldOperation = Writable<OperationFacts> & {
 
 /** An attempt a case starts with: what it does not say is an ordinary call's. */
 export type SeededAttempt = Pick<AttemptView, 'attemptId' | 'attemptKey'> &
-  Partial<AttemptView> & { readonly basis?: HeldAttempt['costBasis'] };
+  Partial<AttemptView & Pick<HeldAttempt, 'endedAt' | 'reconcileAfter'>> & {
+    readonly basis?: HeldAttempt['costBasis'];
+  };
 
 /** An operation a case starts with; without allocations it has those of its attempts. */
 export type SeededOperation = Pick<OperationView, 'operationId'> &
@@ -82,6 +87,8 @@ export const attemptOf = ({
     measurements: null,
     settledBy: seed.state === 'settled' ? 'runtime' : null,
     costBasis,
+    endedAt: seed.state === 'settled' ? OPENED : null,
+    reconcileAfter: null,
     reported: seed.state === 'settled',
     ...seed,
     costUsd,
@@ -174,7 +181,13 @@ export function viewOf(op: HeldOperation): OperationView {
     ...totalsOf(op.closedAt !== null, allocations),
     allocations,
     attempts: op.attempts.map(
-      ({ costBasis: _basis, reported: _reported, ...attempt }) => ({
+      ({
+        costBasis: _basis,
+        reported: _reported,
+        endedAt: _endedAt,
+        reconcileAfter: _reconcileAfter,
+        ...attempt
+      }) => ({
         ...attempt,
         flags: [...attempt.flags],
       }),

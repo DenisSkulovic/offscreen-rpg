@@ -8,6 +8,11 @@ import {
 import { attemptClearance, deliverability } from '../clearance.js';
 import { bindExecution, closeOperation } from '../operations.js';
 import { readOperation } from '../reads.js';
+import {
+  claimReconciliations,
+  correctAttempt,
+  postponeReconciliation,
+} from '../reconciliation.js';
 import { settleAttempt } from '../settlement.js';
 import { financeTransaction } from '../transaction.js';
 
@@ -16,11 +21,14 @@ const operations = {
   attemptClearance,
   authorizeAttempt,
   bindExecution,
+  claimReconciliations,
   closeOperation,
+  correctAttempt,
   deliverability,
   financeTransaction,
   lockPayer,
   openOperation,
+  postponeReconciliation,
   readOperation,
   releaseAttempt,
   reserveAttempt,

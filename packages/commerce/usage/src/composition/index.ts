@@ -26,17 +26,26 @@ export {
 } from '../attempts.js';
 export { settleAttempt, type Settled } from '../settlement.js';
 export {
+  claimReconciliations,
+  correctAttempt,
+  postponeReconciliation,
+  type DueReconciliation,
+} from '../reconciliation.js';
+export {
   readOperation,
   type AttemptView,
   type OperationView,
 } from '../reads.js';
 export type {
   AttemptClearanceInput,
+  ClaimInput,
   CloseInput,
+  CorrectInput,
   DeliverabilityInput,
   Mode,
   OpenInput,
   Outcome,
+  PostponeInput,
   ReserveInput,
 } from '../inputs.js';
 export { usageOf, type UsageOperations } from './operations.js';
