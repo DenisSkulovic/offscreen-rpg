@@ -10,8 +10,8 @@ Let a domain package give a model a bounded task: alternate model steps with cal
 
 **Admission.** Constrained by [model tools and agent execution](../../../docs/system/security-boundaries.md#model-tools-and-agent-execution). The interface specification is the types exported by [`src/turn/index.ts`](src/turn/index.ts).
 
-- **AGT-1** `runTurn(definition, admitted, ports)` takes a trusted definition (instructions, tool descriptors, terminal, ceilings), an admitted task (turn id, mission, input, limits) and host ports (generate one step, invoke one tool, read the clock, observe cancellation), and resolves to an outcome. It does not throw for anything a port or the model does.
-- **AGT-2** If the definition fails validation (AGT-42), the turn id or mission is missing or empty, the input is not a string, or a limit is missing, extra, not a safe integer, negative, or zero where it must be positive, the turn ends with `invalid-admission` and no port is called. Limits are refused, never clamped.
+- **AGT-1** `runTurn(definition, admitted, ports)` takes a trusted definition (instructions, tool descriptors, terminal, ceilings), an admitted task (turn id, input, limits) and host ports (generate one step, invoke one tool, read the clock, observe cancellation), and resolves to an outcome. It does not throw for anything a port or the model does.
+- **AGT-2** If the definition fails validation (AGT-42), the turn id or input is missing or empty, or a limit is missing, extra, not a safe integer, negative, or zero where it must be positive, the turn ends with `invalid-admission` and no port is called. Limits are refused, never clamped.
 - **AGT-3** The definition's ceilings lower the admitted step and tool-attempt limits, never raise them. If the lowered limits leave no step, an output allowance no larger than the final reserve, or, under a tool terminal, fewer steps or attempts than the reserved submissions plus one, the turn ends with `invalid-admission` and no port is called.
 - **AGT-4** If the initial context is over a context cap, the turn ends with `context-limit` and no port is called.
 
@@ -46,11 +46,11 @@ Let a domain package give a model a bounded task: alternate model steps with cal
 
 **Model context.** Constrained by [trust boundaries](../../../docs/system/security-boundaries.md#trust-boundaries): model output is untrusted and validated at runtime.
 
-- **AGT-21** Every step's context is the trusted instructions, then one user message holding the mission and the input, then every response and tool message the task has accepted, in order. Nothing accepted is dropped, summarized or truncated.
+- **AGT-21** Every step's context is the trusted instructions, then one user message holding the input as written, with no wrapper or escaping, then every response and tool message the task has accepted, in order. Nothing accepted is dropped, summarized or truncated.
 - **AGT-22** A step's response messages are accepted only if they are assistant messages of text and tool-call parts whose tool calls are exactly the step's proposals, in order, with JSON inputs and well-formed text. If not, the turn ends with `context-incompatible`.
 - **AGT-23** The only provider state a response may carry is the empty OpenRouter reasoning-details marker on a tool-call part, which is carried into later steps unchanged. Any other provider state ends the turn with `context-incompatible`; it is never dropped silently.
 - **AGT-24** If accepting a step's messages takes the context over a context cap, the turn ends with `context-limit`.
-- **AGT-25** `assembleModelContext` returns the initial context for given instructions, mission and input under given caps, or names the refusal. Story Play uses it to check a writer's context at admission.
+- **AGT-25** `assembleModelContext` returns the initial context for given instructions and input under given caps, or names the refusal. Story Play uses it to check a writer's context at admission.
 
 **Terminals.** The definition selects one.
 
@@ -140,7 +140,7 @@ Let a domain package give a model a bounded task: alternate model steps with cal
 All work limits come from trusted admission, never from the model ([work is bounded by construction](../../../docs/system/performance-and-capacity.md#required-behavior)). Usage's monetary caps do not replace them.
 
 - **AGT-73** **Limit:** per task: steps (including the final step), tool attempts, result bytes, input and output tokens with the final step's output reserve, and the deadline; per step: calls; per call: input bytes and output bytes. Each is enforced as stated above. The input-token limit is checked before each step against reported counts, so the step that crosses it is the last one sent. Verified through the tests of the statements that enforce each limit (AGT-3, AGT-10, AGT-12, AGT-17, AGT-31, AGT-33, AGT-36 to AGT-38). (analysis)
-- **AGT-74** **Limit:** the context: instructions bytes, mission and input bytes, each step's serialized bytes, call-id bytes, and the depth and node count of every JSON value in it.
+- **AGT-74** **Limit:** the context: instructions bytes, input bytes, each step's serialized bytes, call-id bytes, and the depth and node count of every JSON value in it.
 - **AGT-75** **Limit:** the definition: tool count, descriptor bytes, ceiling values and serialized size.
 - **Policy:** context caps: `CONTEXT_CAPS` in [`src/context/model-context.ts`](src/context/model-context.ts), which a definition may lower; definition caps: `DEFINITION_CAPS` in [`src/composition/definition.ts`](src/composition/definition.ts); a binding's input and output limits default to its module's constants. Story Play's admitted values are its writer policy in `packages/domain/story-play/src/writing/policy.ts`.
 
