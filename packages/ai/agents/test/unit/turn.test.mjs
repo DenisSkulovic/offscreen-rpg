@@ -969,7 +969,7 @@ test('AGT-80 each call refused without being invoked is told to the port, whose 
   });
   const outcome = await runTurn(
     createDefinition({ tools: SUBMIT_TOOLS, terminal: { tool: 'submit' } }),
-    createAdmitted(),
+    createAdmitted({ limits: { submissionAttempts: 1 } }),
     {
       ...scripted.ports,
       callRefused: (refused) => {
