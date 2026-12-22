@@ -28,21 +28,20 @@ interface Subscriber {
 }
 
 /** One batch holds only consecutive pieces, so its numbers never hide a gap (SP-149). */
-function takeConsecutive(queue: PreviewBatch[]) {
-  let count = 1;
-  while (
-    queue[count] !== undefined &&
-    queue[count]?.from === (queue[count - 1]?.to ?? 0) + 1
-  ) {
+function takeConsecutive(
+  first: PreviewBatch,
+  following: readonly PreviewBatch[],
+) {
+  let batch = first;
+  let count = 0;
+  for (const { from, to, text } of following) {
+    if (from !== batch.to + 1) {
+      break;
+    }
+    batch = { from: batch.from, to, text: batch.text + text };
     count += 1;
   }
-  const taken = queue.slice(0, count);
-  const batch: PreviewBatch = {
-    from: taken[0]?.from ?? 0,
-    to: taken.at(-1)?.to ?? 0,
-    text: taken.map((p) => p.text).join(''),
-  };
-  return { batch, rest: queue.slice(count) };
+  return { batch, rest: following.slice(count) };
 }
 
 async function* batchesOf(
@@ -53,17 +52,15 @@ async function* batchesOf(
 ): AsyncGenerator<PreviewBatch> {
   try {
     while (!signal.aborted) {
-      if (subscriber.queue.length === 0) {
+      const [first, ...following] = subscriber.queue;
+      if (first === undefined) {
         await new Promise<void>((resolve) => {
           subscriber.wake = resolve;
-          if (signal.aborted) {
-            resolve();
-          }
         });
         subscriber.wake = undefined;
         continue;
       }
-      const { batch, rest } = takeConsecutive(subscriber.queue);
+      const { batch, rest } = takeConsecutive(first, following);
       subscriber.queue = rest;
       if (!(await permit().catch(() => false))) {
         return;

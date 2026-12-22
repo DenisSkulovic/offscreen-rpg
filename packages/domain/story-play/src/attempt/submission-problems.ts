@@ -42,7 +42,7 @@ export function everyProblem(
   form: readonly string[],
   found: readonly string[],
 ): string[] {
-  const part = (problem: string) => `${problem.split(':')[0] ?? ''}: `;
+  const part = (problem: string) => problem.replace(/:.*$/su, ': ');
   return [
     ...form,
     ...found.filter((p) => !form.some((f) => f.startsWith(part(p)))),

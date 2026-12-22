@@ -231,6 +231,16 @@ describe('the input the next step could carry', () => {
     );
   });
 
+  it('SP-231 SP-62 an empty passage is judged by what else the next step is given', () => {
+    assert.deepEqual(nextStepProblems(next, sound.options, ''), []);
+    const heavy = { path: 'world/a.md', text: 'x'.repeat(98_304) };
+    assert.match(
+      nextStepProblems({ ...next, atHand: [heavy] }, sound.options, '')[0] ??
+        '',
+      /^atHand: /,
+    );
+  });
+
   it('SP-231 the option with the most bytes stands for the one chosen', () => {
     const size = (options: Proposal['options']) =>
       given(nextStepProblems(next, options, 'x'.repeat(98_304)));
