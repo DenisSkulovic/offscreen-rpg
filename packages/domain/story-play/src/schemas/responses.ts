@@ -44,11 +44,6 @@ export const passageSummarySchema = z.strictObject({
 });
 export type PassageSummary = z.infer<typeof passageSummarySchema>;
 
-export const blockedSchema = z.enum([
-  'live_writing_unavailable',
-  'writer_busy',
-]);
-
 export const storyViewSchema = z.strictObject({
   storyId: z.string(),
   title: z.string(),
@@ -58,7 +53,6 @@ export const storyViewSchema = z.strictObject({
   next: z
     .strictObject({
       maximum: microusdSchema,
-      blocked: blockedSchema.optional(),
     })
     .nullable(),
 });
@@ -101,6 +95,5 @@ export type StartState = z.infer<typeof startStateSchema>;
 /** What a start would draw at most, and why it would be refused now, if it would (SP-200). */
 export const startOfferSchema = z.strictObject({
   maximum: microusdSchema,
-  blocked: blockedSchema.optional(),
 });
 export type StartOffer = z.infer<typeof startOfferSchema>;

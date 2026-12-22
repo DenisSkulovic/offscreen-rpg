@@ -24,7 +24,7 @@ import {
 } from './types.js';
 
 /** Reasons Usage gives that a rerun can get past. */
-const TRANSIENT = new Set(['busy', 'transaction_failed', 'live_busy']);
+const TRANSIENT = new Set(['busy', 'transaction_failed']);
 
 const REFUSALS = { gone: 'gone', stop: 'stopped' } as const;
 

@@ -1,11 +1,8 @@
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import { readProfileRevision } from '@offscreen/storyteller';
-import { liveHeld } from '@offscreen/usage';
 import { listMemberStories, readStoryTitle } from '@offscreen/stories';
-import { requireAdmissible } from '../commands/admit.js';
 import { stepStateOf } from '../commands/read-start.js';
 import {
-  Refused,
   refuse,
   type Actor,
   type Mode,
@@ -31,36 +28,7 @@ export interface StoryView {
   readonly mode: Mode;
   readonly passage: Passage | null;
   readonly continuation: StepState | null;
-  readonly next: {
-    readonly maximum: string;
-    readonly blocked?: 'live_writing_unavailable' | 'writer_busy';
-  } | null;
-}
-
-export type Blocked = NonNullable<NonNullable<StoryView['next']>['blocked']>;
-
-/** The reason a step would be refused now, if any (SP-91, SP-200). */
-export async function blockedReasonOf(
-  tx: Tx,
-  config: StoryPlayConfig,
-  actor: Actor,
-  next: { kind: 'opening' | 'continuation'; mode: Mode; maximum: string },
-): Promise<Blocked | undefined> {
-  try {
-    await requireAdmissible(tx, config, actor, next);
-    // Another live attempt, held or sealed and not yet ended, restricts every live step (USG-50, USG-59).
-    return next.mode === 'live' && (await liveHeld(tx)).status === 'held'
-      ? 'writer_busy'
-      : undefined;
-  } catch (error) {
-    // Only a refusal is a reason; a defect or a failed dependency read fails the view (SP-91).
-    if (!(error instanceof Refused)) {
-      throw error;
-    }
-    return error.refusal.refused === 'live_writing_unavailable'
-      ? 'live_writing_unavailable'
-      : undefined;
-  }
+  readonly next: { readonly maximum: string } | null;
 }
 
 /** The state of the story's unpublished step, if one exists. */
@@ -115,13 +83,6 @@ export async function readStory(
     latest !== undefined &&
     continuation === null &&
     (await mayPlay(tx, actor, storyId));
-  const blocked = offersNext
-    ? await blockedReasonOf(tx, config, actor, {
-        kind: 'continuation',
-        mode,
-        maximum,
-      })
-    : undefined;
   return {
     storyId,
     title,
@@ -129,9 +90,7 @@ export async function readStory(
     passage:
       latest === undefined ? null : await passageOf(tx, config, actor, latest),
     continuation,
-    next: offersNext
-      ? { maximum, ...(blocked === undefined ? {} : { blocked }) }
-      : null,
+    next: offersNext ? { maximum } : null,
   };
 }
 

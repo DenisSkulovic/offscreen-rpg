@@ -24,7 +24,6 @@ export const REFUSAL_STATUS = {
   // Story Play's refusals (E1 HTTP contract); `not_found` is the story's one concealed absence.
   invalid_input: 400,
   allowance_used_up: 402,
-  live_writing_unavailable: 403,
   not_found: 404,
   start_conflict: 409,
   already_chosen: 409,
@@ -37,7 +36,6 @@ export const REFUSAL_STATUS = {
   inspection_unavailable: 422,
   not_offered: 422,
   writing_unavailable: 503,
-  writer_busy: 503,
   web_owner_changed: 409,
   body_too_large: 413,
   unsupported_media_type: 415,
@@ -55,7 +53,6 @@ export type RefusalCode = keyof typeof REFUSAL_STATUS;
 /** Seconds for `Retry-After`; only these codes carry the header. */
 export const RETRY_AFTER_SECONDS: Partial<Record<RefusalCode, number>> = {
   content_busy: 1,
-  writer_busy: 5,
   retry_later: 5,
   // A stream refused at Story Play's stream limit; a limiter sets its own exact wait.
   rate_limited: 5,

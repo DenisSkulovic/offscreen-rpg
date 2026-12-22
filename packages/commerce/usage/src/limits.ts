@@ -31,26 +31,6 @@ import {
 
 /** The bound of USG-67 (REQUIREMENTS.md): active limits per mode for the platform and for each account. */
 const MAX_ACTIVE_LIMITS = 32;
-/** The mandatory limits of USG-10: the platform's lifetime and day, and the account's lifetime. */
-export const MANDATORY_LIMITS = 3;
-
-/** USG-10: a limit of scope everything that every opening needs; it cannot be retired. */
-export function isMandatory(limit: {
-  readonly accountId: string | null;
-  readonly window: string;
-  readonly source: string | null;
-  readonly provider: string | null;
-  readonly item: string | null;
-}): boolean {
-  const everything =
-    limit.source === null && limit.provider === null && limit.item === null;
-  return (
-    everything &&
-    (limit.window === 'lifetime' ||
-      (limit.accountId === null && limit.window === 'day'))
-  );
-}
-
 const sameAs = (column: AnyPgColumn, value: string | number | null) =>
   value === null ? isNull(column) : eq(column, value);
 
@@ -205,9 +185,6 @@ async function changeLimit(
   const replay = await replayOf(tx, change);
   if (replay !== undefined) {
     return replay;
-  }
-  if (change.kind === 'retire' && isMandatory({ ...change, ...change.scope })) {
-    return denied('limit_mandatory');
   }
   if (
     change.accountId !== null &&

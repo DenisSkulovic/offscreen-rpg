@@ -62,11 +62,11 @@ async function admitRetry(funded: Funded, input: RetryInput): Promise<Retried> {
   if (found.attempt.state !== 'failed' && found.attempt.state !== 'fenced') {
     throw new Refused(refuse('not_retryable'));
   }
-  const { config, tx, actor } = funded;
+  const { config, tx } = funded;
   const kind = found.step.kind === 'opening' ? 'opening' : 'continuation';
   const mode = await storyMode(tx, input.storyId);
   requireModeOffered(config, mode);
-  const cap = await requireAdmissible(tx, config, actor, {
+  const cap = requireAdmissible(config, {
     kind,
     mode,
     maximum: input.maximum,

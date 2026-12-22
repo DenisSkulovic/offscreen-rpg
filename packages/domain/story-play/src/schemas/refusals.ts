@@ -10,10 +10,8 @@ export const STORY_PLAY_REFUSALS = [
   'out_of_date',
   'not_offered',
   'maximum_changed',
-  'live_writing_unavailable',
   'allowance_used_up',
   'writing_unavailable',
-  'writer_busy',
   'not_retryable',
   'outcome_uncertain',
 ] as const;

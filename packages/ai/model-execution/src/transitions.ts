@@ -9,7 +9,7 @@ import { committed, setState } from './store.js';
 import { noteRefusal } from './telemetry.js';
 import { ModelCallUnacknowledged, type Call } from './types.js';
 
-const TRANSIENT = new Set(['busy', 'transaction_failed', 'live_busy']);
+const TRANSIENT = new Set(['busy', 'transaction_failed']);
 const WORK_LIMIT = new Set(['attempts_exhausted', 'envelope_exceeded']);
 
 /** How a final refusal ends the call (MEX-5). */

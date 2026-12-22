@@ -1,5 +1,5 @@
 import { and, eq, getTableColumns, sql } from 'drizzle-orm';
-import type { Executor, Tx } from '@offscreen/db';
+import type { Tx } from '@offscreen/db';
 import {
   usageAccount,
   usageAllocation,
@@ -139,23 +139,6 @@ export async function payerRefusal(
     return 'payer_missing';
   }
   return account.enabled ? undefined : 'payer_disabled';
-}
-
-/**
- * USG-50: live spending runs one task and at most one possibly sent call at a time, until
- * concurrent live spending is qualified and authorized.
- */
-export async function liveBusy(
-  tx: Executor,
-  what: 'operation' | 'call',
-): Promise<boolean> {
-  const { rows } = await tx.execute(
-    what === 'operation'
-      ? sql`select 1 from usage_operation where mode = 'live' and closed_at is null limit 1`
-      : sql`select 1 from usage_attempt a join usage_operation o on o.id = a.operation_id
-            where a.state = 'authorized' and o.mode = 'live' limit 1`,
-  );
-  return rows.length > 0;
 }
 
 /** USG-14: binds an open operation to one execution, once. */

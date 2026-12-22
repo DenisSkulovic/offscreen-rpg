@@ -128,10 +128,8 @@ export function createStoryPlay(given: StoryPlayConfig): StoryPlay {
     eraseStory: (storyId) => eraseStory(config, storyId),
     start: (actor, input) => start(config, who(actor), input),
     readStart: (actor, clientKey) => readStart(config, who(actor), clientKey),
-    readStartOffer: (actor, mode) =>
-      config.db.transaction((tx) =>
-        readStartOffer(tx, config, who(actor), mode),
-      ),
+    readStartOffer: (_actor, mode) =>
+      Promise.resolve(readStartOffer(config, mode)),
     choose: (actor, input) => choose(config, who(actor), input),
     retry: (actor, input) => retry(config, who(actor), input),
     requestIllustration: (actor, input) =>

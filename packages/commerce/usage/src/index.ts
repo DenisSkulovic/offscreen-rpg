@@ -2,7 +2,6 @@
 // `@offscreen/usage/composition` (Story Play) and `@offscreen/usage/administration` (Admin).
 export { clearance, type ClearanceBlock } from './clearance.js';
 export {
-  liveHeld,
   readOperation,
   type AttemptView,
   type OperationView,

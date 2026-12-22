@@ -8,7 +8,7 @@ The provider-expense ledger: paying accounts, limits per mode, scope and window,
 
 | Subpath | Content | Consumers |
 | --- | --- | --- |
-| `@offscreen/usage` | `clearance`, `liveHeld`, `readOperation` and the shared types (`Mode`, `Outcome`, `DenyReason`, the result shapes) | Story Play (refusal-code types, reads) |
+| `@offscreen/usage` | `clearance`, `readOperation` and the shared types (`Mode`, `Outcome`, `DenyReason`, the result shapes) | Story Play (refusal-code types, reads) |
 | `@offscreen/usage/composition` | `financeTransaction`, `lockPayer`, `openOperation`, `checkHeadroom`, `bindExecution`, `reserveAttempt`, `authorizeAttempt`, `releaseAttempt`, `settleAttempt`, `closeOperation`, `clearance`, `deliverability`, `attemptClearance`, `readOperation` | Story Play only; dependency-cruiser (`usage-composition-importers`) restricts importers |
 | `@offscreen/usage/administration` | `financeTransaction`, `createAccount`, `setAccountEnabled`, `setLimit`, `retireLimit`, `resolveAttempt`, `acknowledgeFlag`, `readAccountUsage`, `readAccountSpending`, `readPlatformLimits`, `readOperation` | `@offscreen/admin` (account reads and lifetime limits); the local scripts in `infra/development/` load the built file |
 | `@offscreen/usage/db` | The twelve Drizzle tables and the constants `ATTEMPT_STATES`, `FLAGS`, `MODES`, `SETTLEMENT_KINDS`, `WINDOWS` | `tools/db-migrations` schema registry and its identity test |
@@ -34,7 +34,7 @@ Other consumers:
 | `src/meters.ts` | Meter movement: the one place meters, meter days and elapsed windows change (USG-38) |
 | `src/calendar.ts` | The platform's calendar periods (USG-5) and what a meter settled in them |
 | `src/limits.ts` | `setLimit` and `retireLimit`: versioned, recorded limit changes, retirement and reactivation, the active-limit bound |
-| `src/operations.ts` | Open, bind, close and clearance; the live restriction (USG-50) |
+| `src/operations.ts` | Open, bind, close and clearance |
 | `src/limit-replay.ts`, `src/reservation-replay.ts` | Verification of a repeated limit change or reservation against the recorded one |
 | `src/attempts.ts` | Reserve (including `expect: 'existing'`, the replay-only verification of USG-57), authorize and release |
 | `src/clearance.ts` | `clearance` (USG-34), `deliverability` (USG-58) and `attemptClearance`, the one-attempt read of USG-56 |
@@ -50,8 +50,7 @@ Starting symbols: `financeTransaction`, `openOperation`, `authorizeAttempt`, `se
 
 ## Known gaps
 
-- **Deferred.** Sliding windows, participant-facing period ends (the read exposes them), finer-grained locking with concurrent live execution, and a budget-management screen.
-- **Live serialization.** USG-50 is binding: one open live operation and one authorized, unsettled live attempt for all accounts, so one unknown live outcome stops all live spending until it is settled or resolved.
+- **Deferred.** Sliding windows, participant-facing period ends (the read exposes them), finer-grained locking, and a budget-management screen.
 - **Unknown outcome without an effect identity.** An attempt reported `unknown` with no provider effect identity cannot be looked up; an operator resolves it with evidence gathered by hand through `resolveAttempt`.
 - **Tidying owed (built-result review 01, M04, L03, L05).** One helper for the route key (three copies today in `inputs.ts`, `admission.ts`, `reads.ts`); `clockTime` beside admission; file-local types not exported; `scope_key` with `COLLATE "C"` and one owner of its encoding (`meters.ts` `scopeKeyOf` repeats the generated column: a divergence would count a limit as zero); `limits.ts` reads "no current limit" from `undefined !== null`.
 - **Story Play reads a whole operation for one figure.** Development inspection calls `readOperation` (about six queries) per attempt for its settled cost, and `readAttempt` for its mode; a light read would serve both (review M03).

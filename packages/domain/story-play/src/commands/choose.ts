@@ -69,7 +69,7 @@ async function admitContinuation(
   const { storyId } = input;
   const mode = await storyMode(tx, storyId);
   requireModeOffered(config, mode);
-  const cap = await requireAdmissible(tx, config, actor, {
+  const cap = requireAdmissible(config, {
     kind: 'continuation',
     mode,
     maximum: input.maximum,

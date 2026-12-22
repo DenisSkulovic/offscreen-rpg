@@ -10,7 +10,7 @@ import {
   type Refusal,
 } from './transaction.js';
 
-/* Paying accounts (USG-1, USG-2): one per user, created disabled. */
+/* Paying accounts (USG-1, USG-2): one per user, created enabled. */
 
 export interface Payer {
   readonly status: 'payer';
@@ -40,7 +40,7 @@ export async function lockPayer(
     : denied('payer_disabled');
 }
 
-/** USG-2: the user's account, created disabled when there is none. */
+/** USG-2: the user's account, created enabled when there is none. */
 export async function createAccount(
   tx: Tx,
   fin: FinanceLock,
@@ -59,7 +59,7 @@ export async function createAccount(
   }
   await tx
     .insert(usageAccount)
-    .values({ id: randomUUID(), userId, enabled: false })
+    .values({ id: randomUUID(), userId, enabled: true })
     .onConflictDoNothing({ target: usageAccount.userId });
   const [account] = await tx
     .select()

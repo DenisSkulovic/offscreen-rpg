@@ -15,7 +15,6 @@ import {
   type ReserveInput,
 } from './inputs.js';
 import {
-  liveBusy,
   lockAllocation,
   lockAttempt,
   lockOperation,
@@ -193,9 +192,6 @@ export async function authorizeAttempt(
   const refusal = await spendingRefusal(tx, op);
   if (refusal !== undefined) {
     return denied(refusal);
-  }
-  if (op.mode === 'live' && (await liveBusy(tx, 'call'))) {
-    return denied('live_busy');
   }
   await tx
     .update(usageAttempt)

@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { checkFeature } from '@offscreen/entitlements';
 import {
   lockPayer,
   openOperation,
@@ -25,16 +24,15 @@ export interface Funded {
   readonly actor: Actor;
 }
 
-/** SP-36, SP-37: Usage's refusals that a participant meets; any other reason is a defect. */
+/** SP-36: Usage's refusals that a participant meets; any other reason is a defect. */
 export const USAGE_REFUSALS = new Map<
   string,
-  'allowance_used_up' | 'writing_unavailable' | 'writer_busy'
+  'allowance_used_up' | 'writing_unavailable'
 >([
   ['account_limit_exceeded', 'allowance_used_up'],
   ['platform_limit_exceeded', 'writing_unavailable'],
   ['payer_missing', 'writing_unavailable'],
   ['payer_disabled', 'writing_unavailable'],
-  ['live_busy', 'writer_busy'],
 ]);
 
 /** SP-122: a mode is offered only if configured, and scripted only in development. */
@@ -48,25 +46,16 @@ export function requireModeOffered(config: StoryPlayConfig, mode: Mode): void {
 }
 
 /**
- * Steps 4 and 5: the cap is the policy's, read at call time; an echoed maximum below it is
- * refused with the current one; a live step needs the feature (SP-34).
+ * Step 4: the cap is the policy's, read at call time; an echoed maximum below it is refused
+ * with the current one.
  */
-export async function requireAdmissible(
-  tx: Tx,
+export function requireAdmissible(
   config: StoryPlayConfig,
-  actor: Actor,
   step: { kind: StepKind; mode: Mode; maximum: string },
-): Promise<bigint> {
+): bigint {
   const cap = config.policy[step.kind][step.mode].cap;
   if (BigInt(step.maximum) < BigInt(cap)) {
     throw new Refused({ refused: 'maximum_changed', maximum: cap });
-  }
-  if (step.mode === 'live') {
-    const lookup = { userId: actor.userId, feature: 'live_writing' };
-    const held = await checkFeature(tx, lookup);
-    if (held.status !== 'held') {
-      throw new Refused(refuse('live_writing_unavailable'));
-    }
   }
   return BigInt(cap);
 }

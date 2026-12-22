@@ -113,7 +113,6 @@ function clearPointer(key: string) {
 const PRE_ADMISSION_STATUS: ReadonlyMap<string, number> = new Map([
   ['invalid_input', 400],
   ['allowance_used_up', 402],
-  ['live_writing_unavailable', 403],
   ['not_found', 404],
   ['already_chosen', 409],
   ['out_of_date', 409],
@@ -121,7 +120,6 @@ const PRE_ADMISSION_STATUS: ReadonlyMap<string, number> = new Map([
   ['not_retryable', 409],
   ['not_offered', 422],
   ['writing_unavailable', 503],
-  ['writer_busy', 503],
 ]);
 
 const isDefinitive = (error: unknown): error is ApiError =>
@@ -131,7 +129,6 @@ const isDefinitive = (error: unknown): error is ApiError =>
 export type NoticeCode =
   | 'maximumChanged'
   | 'allowanceUsedUp'
-  | 'liveWritingUnavailable'
   | 'writerUnavailable'
   | 'movedOn'
   | 'refused'
@@ -147,9 +144,7 @@ export interface CommandNotice {
 const NOTICE_OF_CODE: Record<string, NoticeCode> = {
   maximum_changed: 'maximumChanged',
   allowance_used_up: 'allowanceUsedUp',
-  live_writing_unavailable: 'liveWritingUnavailable',
   writing_unavailable: 'writerUnavailable',
-  writer_busy: 'writerUnavailable',
   already_chosen: 'movedOn',
   out_of_date: 'movedOn',
   not_retryable: 'movedOn',

@@ -23,8 +23,7 @@ import {
   scopesOf,
   type Scope,
 } from './meters.js';
-import { isMandatory, MANDATORY_LIMITS } from './limits.js';
-import { liveBusy, payerRefusal } from './operations.js';
+import { payerRefusal } from './operations.js';
 import { recordWindows } from './windows.js';
 import {
   assertActive,
@@ -63,6 +62,14 @@ function demandOf(
   return demand;
 }
 
+/** USG-10: the account's lifetime limit of scope everything; without it there is nothing to spend. */
+const isAllowance = (limit: CountedLimit['limit']): boolean =>
+  limit.accountId !== null &&
+  limit.window === 'lifetime' &&
+  limit.source === null &&
+  limit.provider === null &&
+  limit.item === null;
+
 type Check =
   | { readonly refusal: DenyReason }
   | { readonly refusal?: undefined; readonly counted: CountedLimit[] };
@@ -78,8 +85,8 @@ async function check(
 ): Promise<Check> {
   const { accountId, mode, allocations } = open;
   const active = await activeLimits(db, mode, accountId);
-  if (active.filter(isMandatory).length !== MANDATORY_LIMITS) {
-    return { refusal: 'limit_missing' };
+  if (!active.some(isAllowance)) {
+    return { refusal: 'account_limit_exceeded' };
   }
   const demand = demandOf(allocations);
   const counted = await countLimits(
@@ -260,9 +267,6 @@ export async function openOperationAt(
   const admitted = await check(tx, open, at);
   if (admitted.refusal !== undefined) {
     return denied(admitted.refusal);
-  }
-  if (open.mode === 'live' && (await liveBusy(tx, 'operation'))) {
-    return denied('live_busy');
   }
   const op = await insertOperation(tx, open, { deadline, at });
   await recordWindows(tx, op.id, at, admitted.counted);

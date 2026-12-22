@@ -11,7 +11,6 @@ import {
   DeveloperOption,
   StartControl,
   StartProblems,
-  blockedText,
   UnresolvedStart,
 } from '../components/start-form-parts';
 import { StoryPresetPicker } from '../components/story-preset-picker';
@@ -161,7 +160,6 @@ export function NewStoryScreen({ ownerTag }: Readonly<{ ownerTag: string }>) {
             scripted model, not a live provider.
           </p>
         ) : null}
-        {offer.data?.blocked ? <p>{blockedText(offer.data.blocked)}</p> : null}
         <StartProblems outcome={last.outcome} unreadable={start.unreadable} />
         <StartControl
           label="Begin"

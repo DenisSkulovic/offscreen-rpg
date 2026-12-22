@@ -60,7 +60,7 @@ async function authorize(
   return payer.accountId;
 }
 
-/** SP-36, SP-37: Usage's reason as the participant's refusal; any other reason is a defect. */
+/** SP-36: Usage's reason as the participant's refusal; any other reason is a defect. */
 function refusalOf(reason: string) {
   const code = USAGE_REFUSALS.get(reason);
   if (code === undefined) {
