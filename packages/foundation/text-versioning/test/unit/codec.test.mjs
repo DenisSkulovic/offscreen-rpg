@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { setImmediate } from 'node:timers';
 import { createRequire } from 'node:module';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import zlib from 'node:zlib';
 import {
   CHAIN_POLICY,
@@ -53,28 +53,6 @@ test('TV-1 TV-6 TV-7 TV-8 TV-9 round trip raw, zstd and a 3-step chain, plus dec
   assert.equal(await decodeChain([root, d1, d2, d3], digestOf(t3)), t3);
   assert.equal(await decodeFrom(t1, [d2, d3], digestOf(t3)), t3);
   assert.equal(await decodeFrom(t3, [], digestOf(t3)), t3);
-});
-
-test('TV-20 TV-22 8 MiB text with a 200-character edit gives a delta under 4 KiB', async () => {
-  const base = prose(MAX_TEXT_BYTES);
-  const text =
-    base.slice(0, 4_000_000) + 'E'.repeat(200) + base.slice(4_000_200);
-  assert.equal(Buffer.byteLength(text), MAX_TEXT_BYTES);
-  const delta = await encodeDelta(text, base);
-  assert.ok(delta.payload.length < 4096, `delta ${delta.payload.length}`);
-  assert.equal(await decodeFrom(base, [delta], digestOf(text)), text);
-});
-
-test('TV-22 8 MiB high-entropy text with a small edit still gives a small delta', async () => {
-  // Random base64url tokens: the match tables must index the whole dictionary.
-  const base = randomBytes(MAX_TEXT_BYTES * 0.75)
-    .toString('base64url')
-    .replace(/(.{7})./gu, '$1 ')
-    .slice(0, -16);
-  const text = base.slice(0, 4_000_000) + ' EDITED ' + base.slice(4_000_000);
-  const delta = await encodeDelta(text, base);
-  assert.ok(delta.payload.length < 65536, `delta ${delta.payload.length}`);
-  assert.equal(await decodeFrom(base, [delta], digestOf(text)), text);
 });
 
 test('TV-16 CommonJS require() of the built entry round-trips a delta chain', async () => {

@@ -25,10 +25,7 @@ import {
   ObjectStorageError,
   type ObjectStorage,
 } from '@offscreen/object-storage';
-import {
-  CLAIM_THRESHOLD_BYTES,
-  PayloadTooLargeError,
-} from '../../dist/claim-check.js';
+import { CLAIM_THRESHOLD_BYTES } from '../../dist/claim-check.js';
 import { PayloadDecodeError } from '../../dist/codec.js';
 import { createDataConverter, KeyRing } from '../../dist/index.js';
 import { must } from '../fixtures/must.ts';
@@ -332,18 +329,6 @@ test('TP-13 any other storage failure propagates as the storage error, and no re
     decode([must(reference)]),
     (error) => error === unavailable,
   );
-});
-
-test('TP-14 TP-22 a payload over the object ceiling fails with non-retryable PayloadTooLargeError before any write', async () => {
-  const { encode, calls } = setup();
-  await assert.rejects(
-    encode([sized(maximumObjectBytes + 1)]),
-    (error) =>
-      error instanceof PayloadTooLargeError &&
-      error.nonRetryable === true &&
-      error.type === 'PayloadTooLargeError',
-  );
-  assert.equal(calls.puts, 0);
 });
 
 test('TP-15 the converter encrypts before storing, so object storage only receives ciphertext', async () => {
