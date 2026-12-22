@@ -442,11 +442,14 @@ test('an unexpected SDK failure on the raw mount is a sanitized Problem Details 
       result.response.headers.get('content-type'),
       'application/problem+json; charset=utf-8',
     );
-    assert.deepEqual(JSON.parse(result.text), {
+    const id = /"requestId":"[0-9a-f-]{36}"/;
+    assert.match(result.text, id);
+    assert.deepEqual(JSON.parse(result.text.replace(id, '"requestId":""')), {
       type: 'about:blank',
       title: 'Internal Server Error',
       status: 500,
       code: 'internal_error',
+      requestId: '',
     });
     assert.deepEqual(result.response.headers.getSetCookie(), []);
     assert.equal(result.response.headers.get('location'), null);

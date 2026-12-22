@@ -6,7 +6,7 @@ import { createLogger } from '@offscreen/observability';
 import { AuthorityDenied } from '@offscreen/stories';
 import scriptedRoute from '../../../infra/development/scripted-route.json' with { type: 'json' };
 import { createApp } from '../dist/src/app.js';
-import { readStoryConfig } from '../dist/src/config/env.schema.js';
+import { readConfig, readStoryConfig } from '../dist/src/config/env.schema.js';
 import {
   REFUSAL_STATUS,
   RefusalError,
@@ -235,6 +235,17 @@ test('API-43 each 5xx writes one diagnostic of its classification and request id
     ]);
   }
   assert.ok(!JSON.stringify(lines).includes('secret-'));
+});
+
+test('API-5 API-6 configuration rejects invalid ports without echoing supplied values', () => {
+  for (const port of ['', '0', '-1', '65536', '3.5', 'secret-value']) {
+    assert.throws(() => readConfig({ API_PORT: port }), {
+      message: 'Invalid API configuration: API_PORT',
+    });
+  }
+  const { host, port } = readConfig({});
+  assert.deepEqual({ host, port }, { host: '127.0.0.1', port: 3001 });
+  assert.equal(readConfig({ API_PORT: '4000' }).port, 4000);
 });
 
 test('API-6 API-7 story configuration is absent or complete and reports names only', () => {
