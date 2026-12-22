@@ -102,6 +102,7 @@ test('STY-8 a capture holds the configuration and nothing else that shapes the w
     'profile',
     'references',
     'storyId',
+    'storytellerPrompt',
   ]);
   assert.deepEqual(Object.keys(c.profile).sort(), [
     'profileId',
