@@ -32,7 +32,8 @@ readBilling ─► projection only
 | | `src/projection.ts` | Subscription and invoice sync from Stripe objects |
 | | `src/reads.ts` | `readBilling` |
 | | `src/reconcile.ts` | `refreshAccount`, `reconcileBilling` |
-| | `src/operations.ts` | Operation rows, replay windows, Stripe error classification |
+| | `src/operations.ts` | Operation rows, Stripe error classification |
+| | `src/decisions.ts` | The rules, as plain functions over facts already read: replay windows, which events apply, retries, ownership, the account view |
 | `@offscreen/billing/db` | `src/db/tables.ts` | Five tables and the ticket sequence; the migration registry imports them |
 | `@offscreen/billing/schemas` | `src/schemas.ts` | `billingViewSchema`, browser-safe |
 | `pnpm --filter @offscreen/billing reconcile` | `src/reconcile-command.ts` | One bounded sweep |

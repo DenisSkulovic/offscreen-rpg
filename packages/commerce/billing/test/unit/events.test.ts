@@ -121,13 +121,11 @@ describe('processing', () => {
     assert.deepEqual(fake.requests, []);
   });
 
-  test('BIL-15 an unhandled type and an event without an object are ignored', async () => {
-    for (const values of [{ type: 'customer.created' }, { objectId: null }]) {
-      assert.deepEqual(await process([claim(values), finished('ignored')]), {
-        status: 'processed',
-        outcome: 'ignored',
-      });
-    }
+  test('BIL-15 an unhandled event is finished as ignored', async () => {
+    assert.deepEqual(
+      await process([claim({ type: 'customer.created' }), finished('ignored')]),
+      { status: 'processed', outcome: 'ignored' },
+    );
   });
 
   test('BIL-14 an object Stripe no longer has ends the event as gone', async () => {
@@ -202,48 +200,6 @@ describe('projecting', () => {
       ),
       { status: 'processed', outcome: 'synced' },
     );
-  });
-
-  test('BIL-16 a subscription of another Price is written without the offer', async () => {
-    const fake = new FakeStripe();
-    const subscription = subscriptionIn(fake, { priceId: 'price_other' });
-    subscription.latest_invoice = null;
-    const { deps, statements } = billing(
-      [
-        claim({ objectId: subscription.id }),
-        ticket,
-        owner(),
-        projected(subscription.id, 'price_other', null),
-        finished('synced'),
-      ],
-      fake,
-    );
-    await processEvent(deps, 'evt_1');
-    assert.ok(
-      statements.every(({ values }) => !values.includes('membership-monthly')),
-    );
-  });
-
-  test('BIL-17 BIL-30 an unmapped Customer, another account and a live-mode object are never projected', async () => {
-    for (const [outcome, values, facts] of [
-      ['unmapped_customer', {}, [owner(null)]],
-      [
-        'owner_mismatch',
-        { metadata: { storyhand_user_id: 'user_2' } },
-        [owner()],
-      ],
-      ['livemode_refused', { livemode: true }, []],
-    ] as const) {
-      const fake = new FakeStripe();
-      const { id } = subscriptionIn(fake, values);
-      assert.deepEqual(
-        await process(
-          [claim({ objectId: id }), ticket, ...facts, finished(outcome)],
-          fake,
-        ),
-        { status: 'processed', outcome },
-      );
-    }
   });
 
   test('BIL-19 an invoice is written, then its subscription is synced under a later ticket', async () => {

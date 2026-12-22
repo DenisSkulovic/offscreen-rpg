@@ -2,6 +2,7 @@ import { and, eq, notInArray } from 'drizzle-orm';
 import type Stripe from 'stripe';
 import type { Executor } from '@offscreen/db';
 import { ensureCustomer } from './customers.js';
+import { checkoutStep } from './decisions.js';
 import { ENDED_STATUSES, idOf, type BillingDeps } from './deps.js';
 import { billingOperation, billingSubscription } from './db/tables.js';
 import {
@@ -10,7 +11,6 @@ import {
   isAmbiguous,
   errorCode,
   isMissing,
-  isReplayable,
   isSavedServerError,
   recordFailure,
   setState,
@@ -35,8 +35,6 @@ export type CheckoutResult =
 
 const ALREADY = { status: 'already_subscribed' } as const;
 const SESSION_LIFETIME_S = 3600;
-/** An open session this close to its expiry is checked with Stripe before reuse. */
-const EXPIRY_MARGIN_MS = 60_000;
 
 async function hasUnendedSubscription(
   db: Executor,
@@ -88,18 +86,19 @@ export async function settleCheckout(
   deps: BillingDeps,
   operation: Operation,
 ): Promise<CheckoutResult | 'settled'> {
-  if (operation.state === 'open') {
-    if ((operation.expiresAt?.getTime() ?? 0) - Date.now() > EXPIRY_MARGIN_MS) {
+  switch (checkoutStep(operation, Date.now())) {
+    case 'reuse':
       return { status: 'redirect', url: operation.url ?? '' };
+    case 'ask_stripe': {
+      const resolved = await resolveSession(deps, operation);
+      return resolved.status === 'expired' ? 'settled' : resolved;
     }
-    const resolved = await resolveSession(deps, operation);
-    return resolved.status === 'expired' ? 'settled' : resolved;
+    case 'replay':
+      return sendCheckout(deps, operation);
+    case 'abandon':
+      await setState(deps.db, operation.id, 'abandoned');
+      return 'settled';
   }
-  if (isReplayable(operation)) {
-    return sendCheckout(deps, operation);
-  }
-  await setState(deps.db, operation.id, 'abandoned');
-  return 'settled';
 }
 
 /** Nothing in flight: ask Stripe first, so a subscription whose events lag still refuses (BIL-6). */

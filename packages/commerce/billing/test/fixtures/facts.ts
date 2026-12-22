@@ -5,11 +5,7 @@ import {
   scriptedDatabase,
   type ExpectedStatement,
 } from '@offscreen/db/testing';
-import {
-  billingEvent,
-  billingOperation,
-  billingSubscription,
-} from '../../src/db/tables.js';
+import { billingEvent, billingOperation } from '../../src/db/tables.js';
 import type { BillingDeps } from '../../src/index.js';
 import { must } from './must.js';
 import { FakeStripe } from './fake-stripe.js';
@@ -83,20 +79,6 @@ export const operationRow = (
           },
     createdAt: ago(age),
     updatedAt: ago(age),
-    ...values,
-  });
-
-export const subscriptionRow = (values: Row = {}) =>
-  rowOf(billingSubscription, {
-    stripeSubscriptionId: 'sub_1',
-    userId: USER,
-    stripeCustomerId: CUSTOMER,
-    stripePriceId: PRICE,
-    offerId: 'membership-monthly',
-    status: 'active',
-    cancelAtPeriodEnd: false,
-    syncTicket: '1',
-    syncedAt: ago(1),
     ...values,
   });
 

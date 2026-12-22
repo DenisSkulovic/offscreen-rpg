@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm';
 import type Stripe from 'stripe';
 import type { Db, Executor } from '@offscreen/db';
-import { MEMBERSHIP_OFFER_ID } from '@offscreen/pricing';
+import { projectionOwner, subscriptionFacts } from './decisions.js';
 import { idOf, type BillingDeps } from './deps.js';
 import {
   billingCustomer,
@@ -19,9 +19,6 @@ import {
 export type SyncOutcome =
   'synced' | 'unmapped_customer' | 'owner_mismatch' | 'livemode_refused';
 
-const toDate = (seconds: number | null | undefined) =>
-  seconds === null || seconds === undefined ? null : new Date(seconds * 1000);
-
 async function nextTicket(db: Executor): Promise<bigint> {
   const result = await db.execute<{ ticket: string }>(
     sql`select nextval(${billingSyncTicket.seqName}) as ticket`,
@@ -37,10 +34,7 @@ async function ownership(
     livemode: boolean;
     metadata?: Stripe.Metadata | null;
   },
-): Promise<{ userId: string } | { outcome: Exclude<SyncOutcome, 'synced'> }> {
-  if (object.livemode) {
-    return { outcome: 'livemode_refused' };
-  }
+) {
   const customerId = idOf(object.customer);
   const [mapped] = customerId
     ? await db
@@ -48,14 +42,7 @@ async function ownership(
         .from(billingCustomer)
         .where(eq(billingCustomer.stripeCustomerId, customerId))
     : [];
-  if (!mapped) {
-    return { outcome: 'unmapped_customer' };
-  }
-  const claimed = object.metadata?.storyhand_user_id;
-  if (claimed !== undefined && claimed !== mapped.userId) {
-    return { outcome: 'owner_mismatch' };
-  }
-  return { userId: mapped.userId };
+  return projectionOwner(object, mapped?.userId);
 }
 
 /** Write one subscription read from Stripe, unless a later sync already wrote it (BIL-18). */
@@ -69,20 +56,11 @@ async function projectSubscription(
   if (!('userId' in owner)) {
     return owner.outcome;
   }
-  const item = subscription.items.data[0];
-  const priceId = item?.price.id ?? null;
-  const customerId = idOf(subscription.customer) ?? '';
   const row = {
+    ...subscriptionFacts(subscription, offerPriceId),
     stripeSubscriptionId: subscription.id,
     userId: owner.userId,
-    stripeCustomerId: customerId,
-    stripePriceId: priceId,
-    offerId: priceId === offerPriceId ? MEMBERSHIP_OFFER_ID : null,
-    status: subscription.status,
-    currentPeriodEnd: toDate(item?.current_period_end),
-    cancelAtPeriodEnd: subscription.cancel_at_period_end,
-    endedAt: toDate(subscription.ended_at),
-    latestInvoiceId: idOf(subscription.latest_invoice),
+    stripeCustomerId: idOf(subscription.customer) ?? '',
     syncTicket: ticket,
     syncedAt: new Date(),
   };
