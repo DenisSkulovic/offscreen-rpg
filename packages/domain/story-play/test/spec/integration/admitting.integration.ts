@@ -1,4 +1,5 @@
-// Specification: admitting a step (SP-30 to SP-39), through start and choose.
+// Specification: admitting a step (SP-30 to SP-39), through start and choose. What admission asks of
+// Usage and what each refusal means is proved in usage-refusals.test.
 // VERIFICATION.md, Integration. Each test makes its own participants and stories.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -15,7 +16,6 @@ import {
 import { snapshot } from './stored-data.js';
 import {
   isRefusal,
-  STORY_PLAY_REFUSAL_CODES,
   type Mode,
   type Microusd,
   type Result,
@@ -104,30 +104,6 @@ describe('admitting a step', () => {
     assert.equal((await h.operationOf(lastAttempt(h)))?.state, 'open');
   });
 
-  it('SP-31 the operation cap of each step kind and mode equals the execution policy', async () => {
-    for (const mode of ['scripted', 'live'] as const) {
-      const owner = await livePlayer(h);
-      const started = admitted(await h.play.start(owner, promptStart(h, mode)));
-      assert.equal(
-        (await h.operationOf(lastAttempt(h)))?.cap,
-        h.policy.opening[mode].cap,
-      );
-      await h.runAttempt(lastAttempt(h), h.storyteller(submitting({})));
-      admitted(
-        await h.play.choose(owner, {
-          storyId: started.storyId,
-          passage: 1,
-          option: 0,
-          maximum: await h.maximumFor(owner, started.storyId),
-        }),
-      );
-      assert.equal(
-        (await h.operationOf(lastAttempt(h)))?.cap,
-        h.policy.continuation[mode].cap,
-      );
-    }
-  });
-
   it('SP-31 SP-32 no client value or prompt widens the cap: a larger echoed maximum admits at the cap', async () => {
     const owner = await h.participant();
     const cap = h.policy.opening.scripted.cap;
@@ -152,36 +128,6 @@ describe('admitting a step', () => {
       (await h.operationOf(lastAttempt(h)))?.cap,
       h.policy.continuation.scripted.cap,
     );
-  });
-
-  it('SP-32 an echoed maximum equal to the current one admits; a lower one is maximum_changed carrying the current maximum', async () => {
-    const owner = await h.participant();
-    const { storyId } = await h.startedStory(owner, 1);
-    const current = await h.maximumFor(owner, storyId);
-    const attempts = h.started.length;
-
-    assert.deepEqual(
-      await keepsNothing(h, () =>
-        h.play.choose(owner, {
-          storyId,
-          passage: 1,
-          option: 0,
-          maximum: plus(current, -1n),
-        }),
-      ),
-      { refused: 'maximum_changed', maximum: current },
-    );
-    assert.equal(h.started.length, attempts);
-
-    admitted(
-      await h.play.choose(owner, {
-        storyId,
-        passage: 1,
-        option: 0,
-        maximum: current,
-      }),
-    );
-    assert.equal((await h.operationOf(lastAttempt(h)))?.cap, current);
   });
 
   it('SP-32 a start echoing a maximum below the current one is maximum_changed and creates nothing', async () => {
@@ -219,42 +165,12 @@ describe('admitting a step', () => {
     assert.equal(h.started.length, attempts);
   });
 
-  it('SP-36 a funded live start needs no feature grant', async () => {
-    const owner = await h.participant({ allowance: ALLOWANCE });
-    admitted(await h.play.start(owner, promptStart(h, 'live')));
-  });
-
   it('SP-36 an eligible, funded user is admitted beyond the former 200-step threshold', async () => {
     const owner = await livePlayer(h);
     await owner.completeLiveSteps(200);
     admitted(await h.play.start(owner, promptStart(h, 'live')));
     await h.runAttempt(lastAttempt(h), h.storyteller(submitting({})));
     admitted(await h.play.start(owner, promptStart(h, 'live')));
-  });
-
-  it('SP-36 an exhausted account allowance is allowance_used_up', async () => {
-    const owner = await h.participant({
-      allowance: '0',
-    });
-    assert.deepEqual(
-      await keepsNothing(h, () => h.play.start(owner, promptStart(h, 'live'))),
-      { refused: 'allowance_used_up' },
-    );
-  });
-
-  it('SP-36 an exhausted platform limit is writing_unavailable', async () => {
-    const owner = await livePlayer(h);
-    await h.setPlatformLimit('live', '0');
-    try {
-      assert.deepEqual(
-        await keepsNothing(h, () =>
-          h.play.start(owner, promptStart(h, 'live')),
-        ),
-        { refused: 'writing_unavailable' },
-      );
-    } finally {
-      await h.setPlatformLimit('live', null);
-    }
   });
 
   it('SP-36 a choice and a retry without allowance are allowance_used_up and leave nothing', async () => {
@@ -358,37 +274,6 @@ describe('admitting a step', () => {
     assert.deepEqual(
       await h.play.readStory(stranger, storyId),
       await h.play.readStory(stranger, missing),
-    );
-  });
-
-  it('SP-39 every refusal met is one code of the closed set', async () => {
-    const owner = await h.participant();
-    const { storyId } = await h.startedStory(owner, 1);
-    const maximum = await h.maximumFor(owner, storyId);
-    const refusals = [
-      await h.play.choose(owner, { storyId, passage: 1, option: 9, maximum }),
-      await h.play.choose(owner, {
-        storyId,
-        passage: 1,
-        option: 0,
-        maximum: '1',
-      }),
-      await h.play.choose(owner, { storyId, passage: 7, option: 0, maximum }),
-      await h.play.choose(owner, {
-        storyId: randomUUID(),
-        passage: 1,
-        option: 0,
-        maximum,
-      }),
-    ];
-    const codes: readonly string[] = STORY_PLAY_REFUSAL_CODES;
-    for (const refusal of refusals) {
-      assert.ok(isRefusal(refusal));
-      assert.ok(codes.includes(refusal.refused));
-    }
-    assert.deepEqual(
-      refusals.map((r) => (isRefusal(r) ? r.refused : undefined)),
-      ['not_offered', 'maximum_changed', 'out_of_date', 'not_found'],
     );
   });
 });

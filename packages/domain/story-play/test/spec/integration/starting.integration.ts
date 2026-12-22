@@ -1,4 +1,5 @@
-// Specification: starting a story (SP-11 to SP-19, SP-53 opening input).
+// Specification: starting a story (SP-11 to SP-19, SP-53 opening input): what start loads, locks and
+// writes. What a start is refused with is decided in start-decision.test.
 // VERIFICATION.md, Integration. Each test makes its own participants and stories.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -202,26 +203,13 @@ describe('starting a story', () => {
     assert.doesNotMatch(step.capture, /pirate|lamp on a cliff/);
   });
 
-  it('SP-11 SP-16 a storyteller prompt beyond its bound or without a profile keeps nothing, and another one under the same key conflicts', async () => {
+  it('SP-11 SP-16 under one key, another storyteller prompt or none conflicts and keeps nothing', async () => {
     const owner = await h.participant();
     const profile = await h.profile(owner);
     const start = {
       ...promptStart(h, 'A lamp on a cliff.'),
       profile: { id: profile.id, revision: profile.revision },
     };
-    for (const input of [
-      { ...start, storytellerPrompt: '   ' },
-      { ...start, storytellerPrompt: 'x'.repeat(8193) },
-      {
-        ...promptStart(h, 'A lamp on a cliff.'),
-        storytellerPrompt: 'Speak like a pirate.',
-      },
-    ]) {
-      assert.deepEqual(
-        await keepsNothing(h, () => h.play.start(owner, input)),
-        { refused: 'invalid_input' },
-      );
-    }
     const sent = { ...start, storytellerPrompt: 'Speak like a pirate.' };
     admitted(await h.play.start(owner, sent));
     assert.equal(admitted(await h.play.start(owner, sent)).replayed, true);
@@ -264,37 +252,6 @@ describe('starting a story', () => {
     assert.ok(requestText(first).includes(prompt));
   });
 
-  it('SP-17 SP-11 a prompt of 24,000 code units is not truncated; one of 24,001 is refused', async () => {
-    const owner = await h.participant();
-    const prompt = `${'a'.repeat(23_998)}\u{1F600}`;
-    assert.equal(prompt.length, 24_000);
-    admitted(await h.play.start(owner, promptStart(h, prompt)));
-    const storyteller = h.storyteller(submitting({}));
-    await h.runAttempt(lastAttempt(h), storyteller);
-    const first = storyteller.requests[0];
-    assert.ok(first);
-    assert.ok(requestText(first).includes(prompt));
-
-    const other = await h.participant();
-    const refusal = await h.play.start(
-      other,
-      promptStart(h, 'a'.repeat(24_001)),
-    );
-    assert.deepEqual(refusal, { refused: 'invalid_input' });
-  });
-
-  it('SP-53 the first input of an opening step holds the direction and the opening task, with no Library document', async () => {
-    const owner = await h.participant();
-    admitted(
-      await h.play.start(owner, promptStart(h, 'A ferry that never docks.')),
-    );
-    const storyteller = h.storyteller(submitting({}));
-    await h.runAttempt(lastAttempt(h), storyteller);
-    const first = storyteller.requests[0];
-    assert.ok(first);
-    assert.ok(requestText(first).includes('A ferry that never docks.'));
-  });
-
   it('SP-53 SP-11 the first input holds the profile instructions word for word and no setting beside them and the direction', async () => {
     const owner = await h.participant();
     admitted(await h.play.start(owner, promptStart(h, 'A lamp on a cliff.')));
@@ -308,21 +265,6 @@ describe('starting a story', () => {
       requestText(first),
       /creative-(settings|defaults)|invention/i,
     );
-  });
-
-  it('SP-15 a prompt start creates the story and its opening step with its operation together', async () => {
-    const owner = await h.participant();
-    const attemptsBefore = h.started.length;
-    const started = admitted(
-      await h.play.start(owner, promptStart(h, 'A bell under the sea.')),
-    );
-    assert.equal(typeof started.stepId, 'string');
-    const attemptId = lastAttempt(h);
-    const operation = await h.operationOf(attemptId);
-    assert.ok(operation);
-    assert.equal(operation.state, 'open');
-    assert.equal(operation.cap, h.policy.opening.scripted.cap);
-    assert.equal(h.started.length, attemptsBefore + 1);
   });
 
   it('SP-15 the opening step writes passage 1 and the foundation of the Library together', async () => {
@@ -366,20 +308,6 @@ describe('starting a story', () => {
     );
   });
 
-  it('SP-16 repeating a prompt start returns the same story and step with no new effect', async () => {
-    const owner = await h.participant();
-    const input = promptStart(h, 'A road with no end.');
-    const first = admitted(await h.play.start(owner, input));
-    const attempts = h.started.length;
-    const again = admitted(await h.play.start(owner, input));
-    assert.equal(again.storyId, first.storyId);
-    assert.equal(again.stepId, first.stepId);
-    assert.equal(first.replayed, false);
-    assert.equal(again.replayed, true);
-    assert.equal(h.started.length, attempts);
-    assert.equal(await storyCount(h, owner), 1);
-  });
-
   it('SP-16 SP-22 a prompt start with the default profile replays after the default changes', async () => {
     const owner = await h.participant();
     const input = promptStart(h, 'A road with no end.');
@@ -395,7 +323,7 @@ describe('starting a story', () => {
     assert.equal(h.started.length, attempts);
   });
 
-  it('SP-16 SP-22 a live start replays unchanged after the allowance is used up', async () => {
+  it('SP-16 SP-22 a live start replays unchanged after the allowance is used up and the step maximum rose', async () => {
     const owner = await h.participant({
       allowance: ALLOWANCE,
     });
@@ -403,29 +331,20 @@ describe('starting a story', () => {
     const first = admitted(await h.play.start(owner, input));
     await owner.setAllowance('0');
     const attempts = h.started.length;
-    const again = admitted(await h.play.start(owner, input));
-    assert.equal(again.storyId, first.storyId);
-    assert.equal(again.stepId, first.stepId);
-    assert.equal(again.replayed, true);
-    assert.equal(h.started.length, attempts);
-  });
-
-  it('SP-16 SP-22 a start replays unchanged after the step maximum rose', async () => {
-    const owner = await h.participant();
-    const input = promptStart(h, 'A road with no end.');
-    const first = admitted(await h.play.start(owner, input));
-    const cap = h.policy.opening.scripted.cap;
-    h.setCap('opening', 'scripted', (BigInt(cap) * 2n).toString());
+    const cap = h.policy.opening.live.cap;
+    h.setCap('opening', 'live', (BigInt(cap) * 2n).toString());
     try {
       const again = admitted(await h.play.start(owner, input));
       assert.equal(again.storyId, first.storyId);
+      assert.equal(again.stepId, first.stepId);
       assert.equal(again.replayed, true);
     } finally {
-      h.setCap('opening', 'scripted', cap);
+      h.setCap('opening', 'live', cap);
     }
+    assert.equal(h.started.length, attempts);
   });
 
-  it('SP-16 the same key with a different request is start_conflict and changes nothing', async () => {
+  it('SP-16 the same key with another prompt or another mode is start_conflict and changes nothing', async () => {
     const owner = await h.participant();
     const key = randomUUID();
     const first = admitted(
@@ -435,11 +354,14 @@ describe('starting a story', () => {
       ),
     );
     const attempts = h.started.length;
-    const conflicting = await h.play.start(
-      owner,
+    for (const other of [
       promptStart(h, 'A different road.', 'scripted', key),
-    );
-    assert.deepEqual(conflicting, { refused: 'start_conflict' });
+      promptStart(h, 'A road with no end.', 'live', key),
+    ]) {
+      assert.deepEqual(await h.play.start(owner, other), {
+        refused: 'start_conflict',
+      });
+    }
     assert.equal(h.started.length, attempts);
     assert.equal(await storyCount(h, owner), 1);
     const state = await h.play.readStart(owner, key);
@@ -527,23 +449,6 @@ describe('starting a story', () => {
     );
     assert.equal(await storyCount(h, tooLong), 0);
   });
-
-  it('SP-19 a refused start can be submitted again with the same text and succeeds', async () => {
-    const owner = await h.participant({ allowance: '0' });
-    const prompt = 'A prompt kept only by the browser.';
-    assert.deepEqual(
-      await h.play.start(owner, promptStart(h, prompt, 'live')),
-      {
-        refused: 'allowance_used_up',
-      },
-    );
-    await owner.setAllowance(ALLOWANCE);
-    const again = admitted(
-      await h.play.start(owner, promptStart(h, prompt, 'live')),
-    );
-    assert.equal(again.replayed, false);
-    assert.equal(await storyCount(h, owner), 1);
-  });
 });
 
 describe('starting without the built-in novelist', () => {
@@ -608,22 +513,5 @@ describe('the start offer', () => {
         maximum: offer.maximum,
       }),
     );
-  });
-
-  it('SP-200 SP-98 the start offer is the maximum alone and changes nothing', async () => {
-    const live = await h.participant({ allowance: '0' });
-    const before = await snapshot(h);
-    assert.deepEqual(await h.play.readStartOffer(live, 'live'), {
-      maximum: h.policy.opening.live.cap,
-    });
-    assert.deepEqual(await snapshot(h), before);
-  });
-
-  it('SP-200 refuses a mode that is not a mode', async () => {
-    const owner = await h.participant();
-    // @ts-expect-error SP-200 feeds a value outside the Mode type on purpose
-    assert.deepEqual(await h.play.readStartOffer(owner, 'slow'), {
-      refused: 'invalid_input',
-    });
   });
 });

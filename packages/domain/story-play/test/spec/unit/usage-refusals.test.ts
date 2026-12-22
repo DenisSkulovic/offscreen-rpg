@@ -1,6 +1,8 @@
-// Specification: what each Usage refusal means to a participant (SP-36).
+// Specification: what admitting a step asks of Usage (SP-31, SP-32) and what each Usage refusal means
+// to a participant (SP-36).
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
+import { scriptedDatabase } from '@offscreen/db/testing';
 import type { FakeUsage } from '@offscreen/usage/testing';
 import {
   admitAttempt,
@@ -39,6 +41,40 @@ async function refusalWhen(tell: (usage: FakeUsage) => void) {
   assert.equal(writes(statements, 'insert into', 'story_attempt').length, 0);
   return refused;
 }
+
+it('SP-31 SP-32 the operation of each kind of step is capped by the policy, whatever larger maximum is echoed', async () => {
+  const steps = (['opening', 'continuation'] as const).flatMap((kind) =>
+    (['scripted', 'live'] as const).map((mode) => ({ kind, mode })),
+  );
+  for (const { kind, mode } of steps) {
+    const usage = storyUsage();
+    const { db } = scriptedDatabase([
+      { statement: 'insert into "story_attempt"', values: [STORY, USER] },
+    ]);
+    const { config } = configOver(db, { usage });
+    const policy = config.policy[kind][mode];
+    const cap = requireAdmissible(config, {
+      kind,
+      mode,
+      maximum: String(BigInt(policy.cap) + 1_000_000n),
+    });
+    const at = { stepId: STORY, storyId: STORY, number: 1 };
+    await config.usage.financeTransaction(db, (tx, fin) =>
+      admitAttempt(
+        { tx, fin, config, actor: { userId: USER } },
+        { kind, mode, ...at, cap },
+      ),
+    );
+    const [opened] = usage.inputsOf('openOperation');
+    assert.ok(opened);
+    assert.deepEqual(
+      opened.allocations.map(({ maxMicrousd }) => maxMicrousd),
+      [BigInt(policy.cap)],
+    );
+    assert.equal(opened.maxAttempts, policy.steps);
+    assert.equal(opened.actorId, USER);
+  }
+});
 
 const denied = <R extends string>(reason: R) =>
   ({ status: 'denied', reason }) as const;

@@ -1,4 +1,5 @@
-// Specification: the recovery pass, SP-110, SP-112, SP-113 and SP-115, in process through
+// Specification: the recovery pass, SP-110, SP-112, SP-113 and SP-115: what it loads,
+// settles and writes (what it does with an attempt is decided in recovery-decision.test), in process through
 // `h.recover(...)` (VERIFICATION.md, Integration). The real workflows are proved in the durable suite.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -144,23 +145,6 @@ describe('the recovery pass', () => {
     assert.deepEqual(await snapshot(h), stored);
     assert.deepEqual(await h.operationOf(attemptId), operation);
     assert.deepEqual(storyteller.sends, sends, 'recovery sent a model call');
-  });
-
-  it('SP-111 SP-112 leaves an attempt alone while the engine says its execution runs or cannot say', async () => {
-    const owner = await h.participant();
-    const { storyId, attemptId } = await admittedStep(h, owner);
-    const storyteller = h.storyteller(submitting({}));
-    await h.runAttempt(attemptId, storyteller, { at: 'before_send', call: 2 });
-    const stored = await snapshot(h);
-
-    await h.recover({ executionEnded: false });
-    await h.recover({ executionEnded: 'unknown' });
-
-    assert.deepEqual(await snapshot(h), stored);
-    assert.equal(
-      (await viewOf(h, owner, storyId)).continuation?.state,
-      'writing',
-    );
   });
 
   it('SP-110 SP-112 SP-115 resolves a held attempt once the finance evidence clears the call, without sending', async () => {

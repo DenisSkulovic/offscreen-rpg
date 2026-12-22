@@ -289,8 +289,6 @@ export interface Harness {
   ): Promise<void>;
   /** Changes the policy cap for future admissions (SP-16, SP-22, SP-31). */
   setCap(kind: 'opening' | 'continuation', mode: Mode, cap: Microusd): void;
-  /** Sets the platform spending limit for a mode; null restores it (SP-36). */
-  setPlatformLimit(mode: Mode, remaining: Microusd | null): Promise<void>;
   /** Delivers the supplier's late evidence for one model call (1-based) of a held attempt (SP-110, SP-115). */
   deliverEvidence(attemptId: string, call: number): Promise<void>;
   /** The document id behind a Library path, including a withheld spoiler-sensitive one. */
@@ -1167,12 +1165,6 @@ export async function provision(
         seedLibrary(fixture.runtime, owner, storyId, documents),
       setCap(kind, mode, cap) {
         (policy[kind][mode] as { cap: Microusd }).cap = cap;
-      },
-      async setPlatformLimit(mode, remaining) {
-        const amount = remaining === null ? PLATFORM_LIMIT : BigInt(remaining);
-        for (const window of ['lifetime', 'day'] as const) {
-          await setUsageLimit(money, mode, window, null, amount);
-        }
       },
       async documentId(storyId, path) {
         const [row] = await sql<{ document_id: string }>(

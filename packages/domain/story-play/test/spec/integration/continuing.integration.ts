@@ -1,14 +1,12 @@
-// Specification: continuing a story (SP-20 to SP-24, SP-53 continuation input).
+// Specification: continuing a story (SP-20 to SP-24): what choose loads, locks and writes. What a
+// choice is, is decided in choose-decision.test; the continuation's input is proved in step.integration.
 // VERIFICATION.md, Integration. Each test makes its own participants and stories.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
 import {
-  call,
-  MODEL_FAILURE,
   provision,
   submitting,
-  tools,
   type Harness,
   type Participant,
   type ScriptedStep,
@@ -125,22 +123,6 @@ describe('continuing a story', () => {
     );
   });
 
-  it('SP-21 once a continuation is admitted a different option is already_chosen and nothing changes', async () => {
-    const owner = await h.participant();
-    const { storyId } = await h.startedStory(owner, 1);
-    admitted(await choose(h, owner, storyId, 1, 0));
-    const attempts = h.started.length;
-    assert.deepEqual(
-      await keepsNothing(h, () => choose(h, owner, storyId, 1, 1)),
-      { refused: 'already_chosen' },
-    );
-    assert.equal(h.started.length, attempts);
-    assert.equal(
-      admitted(await h.play.readPassage(owner, storyId, 1)).chosen,
-      0,
-    );
-  });
-
   it('SP-21 SP-23 SP-170 twenty concurrent mixed choices on one passage admit exactly one continuation', async () => {
     const owner = await h.participant();
     const { storyId } = await h.startedStory(owner, 1);
@@ -163,20 +145,7 @@ describe('continuing a story', () => {
     assert.equal(h.started.length, before + 1);
   });
 
-  it('SP-22 repeating a choice returns the same step, also after the step has failed', async () => {
-    const owner = await h.participant();
-    const { storyId } = await h.startedStory(owner, 1);
-    const first = admitted(await choose(h, owner, storyId, 1, 0));
-    const attemptId = lastAttempt(h);
-    await h.runAttempt(attemptId, h.storyteller([MODEL_FAILURE]));
-    const attempts = h.started.length;
-    const again = admitted(await choose(h, owner, storyId, 1, 0));
-    assert.equal(again.stepId, first.stepId);
-    assert.equal(again.replayed, true);
-    assert.equal(h.started.length, attempts);
-  });
-
-  it('SP-22 a repeated live choice returns the same step after the allowance is gone', async () => {
+  it('SP-22 a repeated live choice returns the same step after the allowance is gone and the step maximum rose', async () => {
     const owner = await h.participant({
       allowance: ALLOWANCE,
     });
@@ -184,41 +153,8 @@ describe('continuing a story', () => {
     const first = admitted(await choose(h, owner, storyId, 1, 0));
     await owner.setAllowance('0');
     const attempts = h.started.length;
-    const again = admitted(
-      await h.play.choose(owner, {
-        storyId,
-        passage: 1,
-        option: 0,
-        maximum: h.policy.continuation.live.cap,
-      }),
-    );
-    assert.equal(again.stepId, first.stepId);
-    assert.equal(again.replayed, true);
-    assert.equal(h.started.length, attempts);
-  });
-
-  it('SP-22 a repeated choice returns the same step after the story has moved to the next passage', async () => {
-    const owner = await h.participant();
-    const { storyId } = await h.startedStory(owner, 1);
-    const first = admitted(await choose(h, owner, storyId, 1, 0));
-    const end = await h.runAttempt(
-      lastAttempt(h),
-      h.storyteller(submitting({})),
-    );
-    assert.deepEqual(end, { state: 'published', passage: 2 });
-    const attempts = h.started.length;
-    const again = admitted(await choose(h, owner, storyId, 1, 0));
-    assert.equal(again.stepId, first.stepId);
-    assert.equal(again.replayed, true);
-    assert.equal(h.started.length, attempts);
-  });
-
-  it('SP-22 a repeated choice returns the same step after the step maximum rose', async () => {
-    const owner = await h.participant();
-    const { storyId } = await h.startedStory(owner, 1);
-    const first = admitted(await choose(h, owner, storyId, 1, 0));
-    const cap = h.policy.continuation.scripted.cap;
-    h.setCap('continuation', 'scripted', (BigInt(cap) * 2n).toString());
+    const cap = h.policy.continuation.live.cap;
+    h.setCap('continuation', 'live', (BigInt(cap) * 2n).toString());
     try {
       const again = admitted(
         await h.play.choose(owner, {
@@ -231,17 +167,9 @@ describe('continuing a story', () => {
       assert.equal(again.stepId, first.stepId);
       assert.equal(again.replayed, true);
     } finally {
-      h.setCap('continuation', 'scripted', cap);
+      h.setCap('continuation', 'live', cap);
     }
-  });
-
-  it('SP-23 a command naming a passage other than the current one is out_of_date and nothing changes', async () => {
-    const owner = await h.participant();
-    const { storyId } = await h.startedStory(owner, 2);
-    assert.deepEqual(
-      await keepsNothing(h, () => choose(h, owner, storyId, 3, 0)),
-      { refused: 'out_of_date' },
-    );
+    assert.equal(h.started.length, attempts);
   });
 
   it('SP-23 an option of a past passage is never executable except as the replay of the choice made', async () => {
@@ -262,42 +190,6 @@ describe('continuing a story', () => {
       }
     }
     assert.equal(h.started.length, attempts);
-  });
-
-  it('SP-23 an option the passage did not offer is not_offered and nothing changes', async () => {
-    const owner = await h.participant();
-    const storyId = await storyAtPassageOne(
-      h,
-      owner,
-      submitting({
-        options: [{ label: 'One' }, { label: 'Two' }, { label: 'Three' }],
-      }),
-    );
-    assert.deepEqual(
-      await keepsNothing(h, () => choose(h, owner, storyId, 1, 5)),
-      { refused: 'not_offered' },
-    );
-    assert.equal(
-      admitted(await h.play.readPassage(owner, storyId, 1)).chosen,
-      undefined,
-    );
-  });
-
-  it('SP-23 the checks run in order: out_of_date before not_offered, and not_offered before already_chosen', async () => {
-    const owner = await h.participant();
-    const { storyId } = await h.startedStory(owner, 2);
-    assert.deepEqual(await choose(h, owner, storyId, 1, 9), {
-      refused: 'out_of_date',
-    });
-
-    const current = await h.startedStory(owner, 1);
-    admitted(await choose(h, owner, current.storyId, 1, 0));
-    assert.deepEqual(await choose(h, owner, current.storyId, 1, 9), {
-      refused: 'not_offered',
-    });
-    assert.deepEqual(await choose(h, owner, current.storyId, 1, 1), {
-      refused: 'already_chosen',
-    });
   });
 
   it('SP-24 the continuation keeps the chosen option as offered and the first input carries its label and risk', async () => {
@@ -322,48 +214,5 @@ describe('continuing a story', () => {
     const passage = admitted(await h.play.readPassage(owner, storyId, 1));
     assert.deepEqual(passage.options, offered);
     assert.equal(passage.chosen, 0);
-  });
-
-  it('SP-53 the continuation input holds the latest passage, the chosen option and the documents at hand, and no other Library document', async () => {
-    const owner = await h.participant();
-    const storyId = await storyAtPassageOne(h, owner, [
-      tools(
-        call('write_file', {
-          path: 'passage.md',
-          content: 'The harbour wakes under fog.',
-        }),
-        call('write_file', {
-          path: 'hand.md',
-          content: 'HAND-DOCUMENT-TEXT',
-        }),
-        call('write_file', {
-          path: 'other.md',
-          content: 'OTHER-DOCUMENT-TEXT',
-        }),
-      ),
-      tools(
-        call('submit', {
-          passage: { file: 'passage.md' },
-          options: [{ label: 'Row out' }, { label: 'Stay ashore' }],
-          publish: [
-            { file: 'hand.md', path: 'hand.md', spoiler: false },
-            { file: 'other.md', path: 'other.md', spoiler: false },
-          ],
-          remove: [],
-          atHand: ['hand.md'],
-        }),
-      ),
-    ]);
-    admitted(await choose(h, owner, storyId, 1, 0));
-    const storyteller = h.storyteller(submitting({}));
-    await h.runAttempt(lastAttempt(h), storyteller);
-    const first = storyteller.requests[0];
-    assert.ok(first);
-    const text = requestText(first);
-    assert.ok(text.includes('The harbour wakes under fog.'));
-    assert.ok(text.includes('Row out'));
-    assert.ok(text.includes('hand.md'));
-    assert.equal(text.includes('OTHER-DOCUMENT-TEXT'), false);
-    assert.equal(text.includes('other.md'), false);
   });
 });

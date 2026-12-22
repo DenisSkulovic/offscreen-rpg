@@ -1,7 +1,7 @@
-// Specification: retrying a step (SP-40 to SP-46).
+// Specification: retrying a step (SP-40 to SP-46): what retry loads, locks and writes. What a retry
+// is, is decided in retry-decision.test, and why an attempt failed in turn-result.test.
 // VERIFICATION.md, Integration. Each test makes its own participants and stories.
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
 import {
   call,
@@ -12,7 +12,6 @@ import {
   UNKNOWN_OUTCOME,
   type Harness,
   type Participant,
-  type ScriptedStep,
 } from '../harness.js';
 import { isRefusal, type Result, type StepState } from '../target.js';
 
@@ -100,32 +99,6 @@ describe('retrying a step', () => {
     assert.equal(passage1.chosen, 0);
   });
 
-  it('SP-40 a failed opening step is retried the same way and publishes passage 1', async () => {
-    const owner = await h.participant();
-    const input = {
-      clientKey: randomUUID(),
-      mode: 'scripted' as const,
-      maximum: h.policy.opening.scripted.cap,
-      prompt: 'A lamp on a cliff.',
-    };
-    const started = admitted(await h.play.start(owner, input));
-    const attemptId = lastAttempt(h);
-    await h.runAttempt(attemptId, h.storyteller([MODEL_FAILURE]));
-    const offered = await retryOffered(h, owner, started.storyId);
-    const retried = admitted(
-      await h.play.retry(owner, {
-        storyId: started.storyId,
-        attemptId,
-        maximum: offered.retry.maximum,
-      }),
-    );
-    const end = await h.runAttempt(
-      retried.attemptId,
-      h.storyteller(submitting({})),
-    );
-    assert.deepEqual(end, { state: 'published', passage: 1 });
-  });
-
   it('SP-40 a retry is admitted under the admission rules: a lower maximum refuses it', async () => {
     const owner = await h.participant({
       allowance: ALLOWANCE,
@@ -164,27 +137,6 @@ describe('retrying a step', () => {
     );
   });
 
-  it('SP-41 repeating a retry returns the same new attempt with no new effect, also after it failed too', async () => {
-    const owner = await h.participant();
-    const { storyId, attemptId } = await chosenStory(h, owner);
-    await h.runAttempt(attemptId, h.storyteller([MODEL_FAILURE]));
-    const offered = await retryOffered(h, owner, storyId);
-    const input = { storyId, attemptId, maximum: offered.retry.maximum };
-    const first = admitted(await h.play.retry(owner, input));
-    const attempts = h.started.length;
-
-    const again = admitted(await h.play.retry(owner, input));
-    assert.equal(again.attemptId, first.attemptId);
-    assert.equal(again.replayed, true);
-    assert.equal(h.started.length, attempts);
-
-    await h.runAttempt(first.attemptId, h.storyteller([MODEL_FAILURE]));
-    const afterFailure = admitted(await h.play.retry(owner, input));
-    assert.equal(afterFailure.attemptId, first.attemptId);
-    assert.equal(afterFailure.replayed, true);
-    assert.equal(h.started.length, attempts);
-  });
-
   it('SP-41 concurrent identical retries admit one new attempt', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await chosenStory(h, owner);
@@ -220,75 +172,6 @@ describe('retrying a step', () => {
     assert.equal(h.started.length, attempts);
   });
 
-  it('SP-40 a published or still running attempt is not_retryable', async () => {
-    const owner = await h.participant();
-    const running = await chosenStory(h, owner);
-    // A running step shows no next step, so the maximum is the policy's own (SP-32).
-    const maximum = h.policy.continuation.scripted.cap;
-    assert.deepEqual(
-      await h.play.retry(owner, {
-        storyId: running.storyId,
-        attemptId: running.attemptId,
-        maximum,
-      }),
-      { refused: 'not_retryable' },
-    );
-    await h.runAttempt(running.attemptId, h.storyteller(submitting({})));
-    assert.deepEqual(
-      await h.play.retry(owner, {
-        storyId: running.storyId,
-        attemptId: running.attemptId,
-        maximum,
-      }),
-      { refused: 'not_retryable' },
-    );
-  });
-
-  it('SP-43 a retry continues in the workspace as the failed attempt left it', async () => {
-    const owner = await h.participant();
-    const { storyId, attemptId } = await chosenStory(h, owner);
-    const first: ScriptedStep[] = [
-      tools(
-        call('write_file', {
-          path: 'draft.md',
-          content: 'Half a draft, kept for the retry.',
-        }),
-      ),
-      MODEL_FAILURE,
-    ];
-    await h.runAttempt(attemptId, h.storyteller(first));
-    const offered = await retryOffered(h, owner, storyId);
-    const retried = admitted(
-      await h.play.retry(owner, {
-        storyId,
-        attemptId,
-        maximum: offered.retry.maximum,
-      }),
-    );
-
-    const second = h.storyteller([
-      tools(call('list_files', {})),
-      tools(
-        call('submit', {
-          passage: { file: 'draft.md' },
-          options: [{ label: 'Wait' }, { label: 'Go' }],
-          publish: [],
-          remove: [],
-          atHand: [],
-        }),
-      ),
-    ]);
-    const end = await h.runAttempt(retried.attemptId, second);
-    assert.deepEqual(end, { state: 'published', passage: 2 });
-    assert.equal(
-      admitted(await h.play.readPassage(owner, storyId, 2)).text,
-      'Half a draft, kept for the retry.',
-    );
-    const later = second.requests[1];
-    assert.ok(later);
-    assert.ok(later.messages.some((m) => m.content.includes('draft.md')));
-  });
-
   it('SP-44 nothing retries a failed step by itself and the story keeps its passage and options', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await chosenStory(h, owner);
@@ -320,17 +203,6 @@ describe('retrying a step', () => {
     assert.equal(operation.charged, '0');
   });
 
-  it('SP-45 a published step closes its operation as delivered', async () => {
-    const owner = await h.participant();
-    const { attemptId } = await chosenStory(h, owner);
-    assert.equal((await h.operationOf(attemptId))?.state, 'open');
-    assert.equal(
-      (await h.runAttempt(attemptId, h.storyteller(submitting({})))).state,
-      'published',
-    );
-    assert.equal((await h.operationOf(attemptId))?.state, 'delivered');
-  });
-
   it('SP-36 SP-46 a freeze stops the running step as paused; a retry waits for the unfreeze', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await chosenStory(h, owner);
@@ -353,50 +225,6 @@ describe('retrying a step', () => {
     assert.deepEqual(await retry(), { refused: 'writing_paused' });
     await owner.freeze(false);
     assert.equal(isRefusal(await retry()), false);
-  });
-
-  it('SP-46 a model failure is reported in the story view with its retry', async () => {
-    const owner = await h.participant();
-    const { storyId, attemptId } = await chosenStory(h, owner);
-    await h.runAttempt(attemptId, h.storyteller([MODEL_FAILURE]));
-    const offered = await retryOffered(h, owner, storyId);
-    assert.equal(offered.reason, 'model_failure');
-    assert.equal(offered.retry.attemptId, attemptId);
-    assert.match(offered.retry.maximum, /^[0-9]+$/);
-  });
-
-  it('SP-46 a Storyteller that never submits ends at the work limit, reported as work_limit', async () => {
-    const owner = await h.participant();
-    const { storyId, attemptId } = await chosenStory(h, owner);
-    const limit = h.policy.continuation.scripted.steps;
-    const wandering = h.storyteller(
-      Array.from({ length: limit + 2 }, () => tools(call('library_list', {}))),
-    );
-    assert.equal((await h.runAttempt(attemptId, wandering)).state, 'failed');
-    assert.equal((await retryOffered(h, owner, storyId)).reason, 'work_limit');
-  });
-
-  it('SP-46 a Storyteller that only submits proposals that cannot publish ends reported as invalid_proposal', async () => {
-    const owner = await h.participant();
-    const { storyId, attemptId } = await chosenStory(h, owner);
-    const limit = h.policy.continuation.scripted.steps;
-    const invalid = tools(
-      call('submit', {
-        passage: { text: 'Too few options.' },
-        options: [{ label: 'Only one' }],
-        publish: [],
-        remove: [],
-        atHand: [],
-      }),
-    );
-    const stubborn = h.storyteller(
-      Array.from({ length: limit + 2 }, () => invalid),
-    );
-    assert.equal((await h.runAttempt(attemptId, stubborn)).state, 'failed');
-    assert.equal(
-      (await retryOffered(h, owner, storyId)).reason,
-      'invalid_proposal',
-    );
   });
 
   it('SP-46 a work limit that follows other work after a refused proposal is reported as work_limit', async () => {
@@ -423,19 +251,5 @@ describe('retrying a step', () => {
       'failed',
     );
     assert.equal((await retryOffered(h, owner, storyId)).reason, 'work_limit');
-  });
-
-  it('SP-46 an attempt that reaches its deadline is reported as deadline', async () => {
-    const owner = await h.participant();
-    const { storyId, attemptId } = await chosenStory(h, owner);
-    const late = h.storyteller([
-      {
-        kind: 'advance_clock',
-        ms: h.policy.continuation.scripted.deadlineMs + 1,
-      },
-      ...submitting({}),
-    ]);
-    assert.equal((await h.runAttempt(attemptId, late)).state, 'failed');
-    assert.equal((await retryOffered(h, owner, storyId)).reason, 'deadline');
   });
 });
