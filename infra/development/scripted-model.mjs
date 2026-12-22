@@ -6,7 +6,8 @@
 import { randomUUID } from 'node:crypto';
 import { appendFileSync, readFileSync } from 'node:fs';
 
-let calls = 0;
+// Without a call log the count starts at this process's start time, so a restarted Worker writes anew.
+let calls = Math.floor(Date.now() / 1000);
 
 /** The two documents an opening writes; a continuation revises the first, which stays at hand. */
 const AT_HAND = 'lorem-notes.md';

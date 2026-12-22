@@ -43,6 +43,15 @@ function useModeOffer(ownerTag: string) {
   };
 }
 
+/** The last start's outcome; a refusal speaks only for the mode it was sent in (STW-48). */
+function outcomeFor(
+  start: ReturnType<typeof useStart>,
+  mode: 'live' | 'scripted',
+) {
+  const refused = typeof start.outcome === 'object' && start.outcome !== null;
+  return refused && start.sentMode !== mode ? null : start.outcome;
+}
+
 export function NewStoryScreen({ ownerTag }: Readonly<{ ownerTag: string }>) {
   const profiles = useQuery(profilesOptions(ownerTag));
   const templates = useQuery(templatesOptions(ownerTag));
@@ -62,18 +71,22 @@ export function NewStoryScreen({ ownerTag }: Readonly<{ ownerTag: string }>) {
       ? premise
       : null;
   // A refusal's maximum is the newest the server reported; else the offer read before the click.
+  const outcome = outcomeFor(start, mode);
   const refusedMaximum =
-    start.sentMode === mode &&
-    typeof start.outcome === 'object' &&
-    start.outcome !== null
-      ? start.outcome.maximum
+    typeof outcome === 'object' && outcome !== null
+      ? outcome.maximum
       : undefined;
   const maximum = refusedMaximum ?? offer.data?.maximum ?? null;
+  // A start sent again keeps its recorded mode, so the box follows it (STW-48).
+  const sendAgain = () => {
+    setScripted(start.record?.mode === 'scripted');
+    start.sendAgain();
+  };
 
   return (
     <main className="mx-auto w-full max-w-xl space-y-6 px-4 py-8 sm:px-6 sm:py-12">
       <h1 className="text-2xl font-semibold">New story</h1>
-      <UnresolvedStart start={start} />
+      <UnresolvedStart start={{ ...start, sendAgain }} />
       <form
         aria-labelledby="new-story-title"
         className="space-y-6"
@@ -147,7 +160,7 @@ export function NewStoryScreen({ ownerTag }: Readonly<{ ownerTag: string }>) {
           </p>
         ) : null}
         {offer.data?.blocked ? <p>{blockedText(offer.data.blocked)}</p> : null}
-        <StartProblems outcome={start.outcome} unreadable={start.unreadable} />
+        <StartProblems outcome={outcome} unreadable={start.unreadable} />
         <StartControl
           label="Begin"
           sending={start.sending}
