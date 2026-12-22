@@ -12,6 +12,7 @@ import {
   JOB,
   depsOf,
   generatorWith,
+  listing,
   requestIdOf,
   rowOf,
   serverOf,
@@ -21,6 +22,19 @@ import {
 const KEY = `image-jobs/${JOB}`;
 const OTHER = '00000000-0000-4000-8000-000000000009';
 const RECORDED = '2026-06-01T12:00:00.000Z';
+
+/** One queued entry whose last attempt was at RECORDED: the read of up to five finds it. */
+function queueOf(requestId: string) {
+  const entry = rowOf(modelImageJobDisposal, {
+    id: JOB,
+    request_id: requestId,
+    route: 'scripted',
+    attempted_at: RECORDED,
+  });
+  return serverOf({ model_image_job_disposal: [entry] }, [
+    listing('from "model_image_job_disposal" order by', [5], [entry]),
+  ]);
+}
 
 /** A disposal queue holding one disposal, drained against a generator answering as scripted. */
 async function drain(
@@ -35,16 +49,7 @@ async function drain(
 ) {
   const generator = generatorWith({ dispose: options.dispose ?? 'disposed' });
   const requestId = await requestIdOf(generator);
-  const { db, statements } = serverOf({
-    model_image_job_disposal: [
-      rowOf(modelImageJobDisposal, {
-        id: JOB,
-        request_id: requestId,
-        route: 'scripted',
-        attempted_at: RECORDED,
-      }),
-    ],
-  });
+  const { db, statements } = queueOf(requestId);
   const deps = depsOf(db, options.noGenerator ? undefined : generator);
   if (options.stored !== false) {
     await deps.storage.putIfAbsent(KEY, new Uint8Array([1]), 'image/png');
@@ -112,16 +117,7 @@ it('MEX-48: a pass stops taking disposals once it is aborted or its budget is sp
 
 it('MEX-48: a pass reads the oldest first by last attempt (else queueing) then id, and records each attempt before it starts', async () => {
   const generator = generatorWith();
-  const { db, statements } = serverOf({
-    model_image_job_disposal: [
-      rowOf(modelImageJobDisposal, {
-        id: JOB,
-        request_id: await requestIdOf(generator),
-        route: 'scripted',
-        attempted_at: RECORDED,
-      }),
-    ],
-  });
+  const { db, statements } = queueOf(await requestIdOf(generator));
   const deps = depsOf(db, generator);
   const seen: string[] = [];
   const deleteObject = deps.storage.delete.bind(deps.storage);
@@ -157,15 +153,19 @@ it('MEX-49: an entry is removed only while its last attempt is the one the drain
 });
 
 it('MEX-47: a queued disposal holds the job id, the request id and the route, and nothing of the subject', async () => {
-  const { db, statements } = serverOf({
-    model_image_job: [
-      rowOf(modelImageJob, {
-        id: OTHER,
-        request_id: 'req-1',
-        route: 'scripted',
-      }),
-    ],
-  });
+  const { db, statements } = serverOf({}, [
+    listing(
+      'from "model_image_job"',
+      [OTHER],
+      [
+        rowOf(modelImageJob, {
+          id: OTHER,
+          request_id: 'req-1',
+          route: 'scripted',
+        }),
+      ],
+    ),
+  ]);
   await db.transaction((tx) => disposeImageJobs(tx, [OTHER]));
   const [insert] = writes(
     statements,

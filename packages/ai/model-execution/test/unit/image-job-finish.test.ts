@@ -9,6 +9,7 @@ import { finishJob } from '../../src/image-job/finish.js';
 import { readJobImage } from '../../src/image-job/open.js';
 import { cancelJob, statusOf } from '../../src/image-job/status.js';
 import {
+  ATTEMPT,
   JOB,
   NOW,
   SUBJECT,
@@ -176,7 +177,12 @@ it('MEX-36: a job with no Usage attempt fails as no_attempt and settles nothing'
 it('MEX-43: an image is delivered only when delivery is clear in Usage: an open flag closes the operation as failed', async () => {
   const { statements, failure, storage } = await finish(
     { kind: 'completed' },
-    { tables: (t) => ({ ...t, usage_flag: [{ kind: 'overrun' }] }) },
+    {
+      tables: (t) => ({
+        ...t,
+        usage_flag: [{ attempt_id: ATTEMPT, kind: 'overrun' }],
+      }),
+    },
   );
   assert.equal(failure, 'delivery_blocked');
   assert.equal(delivered(statements).length, 0);

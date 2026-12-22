@@ -1,8 +1,15 @@
-// Shared fixtures of the illustration unit tests: a scripted database that answers each statement
-// from per-table rows (as the Usage and Story Play tables would hold them), the job's record and
+// Shared fixtures of the image job unit tests: a scripted database that answers each statement
+// from per-table rows (as the Usage and image job tables would hold them), the job's record and
 // its dependencies. Statements are asserted by what they write, never by their exact text.
-import { getTableColumns, type Table } from 'drizzle-orm';
-import { scriptedDatabase, type Statement } from '@offscreen/db/testing';
+import type { Table } from 'drizzle-orm';
+import {
+  scriptedDatabase,
+  storedRow,
+  storedRows,
+  storedTable,
+  type ExpectedStatement,
+  type Statement,
+} from '@offscreen/db/testing';
 import {
   usageAllocation,
   usageAttempt,
@@ -26,90 +33,90 @@ export const ATTEMPT = '00000000-0000-4000-8000-000000000004';
 export const NOW = new Date('2026-06-01T12:00:00.000Z');
 
 export type Tables = Record<string, readonly Record<string, unknown>[]>;
-export type Extra = (
-  statement: Statement,
-) => readonly Record<string, unknown>[] | undefined;
+/** The tables a job reaches through Usage and its own, and the identities their rows go by. */
+const KEYS: Readonly<Record<string, readonly string[]>> = {
+  usage_operation: [OPERATION],
+  usage_attempt: [OPERATION, ATTEMPT],
+  usage_allocation: [OPERATION],
+  usage_flag: [OPERATION, ATTEMPT],
+  usage_settlement: [OPERATION, ATTEMPT],
+  model_image_job: [JOB],
+  model_image_job_disposal: [JOB],
+};
 
-/** The database column names a statement's select or returning list asks for, in order. */
-function columnsOf(list: string): string[] {
-  return list
-    .split(', ')
-    .map((item) =>
-      item.includes('<= now()')
-        ? 'expired'
-        : ([...item.matchAll(/"([^"]+)"/gu)].at(-1)?.[1] ?? ''),
-    );
-}
+/** Usage's lock and sums, and the check that no other attempt has the provider's identity. */
+const USAGE: readonly ExpectedStatement[] = [
+  { statement: 'lock_timeout', answer: [{ previous: '0' }] },
+  { statement: 'pg_advisory_xact_lock' },
+  {
+    statement: 'select coalesce(sum(',
+    values: [OPERATION],
+    answer: [{ total: '0' }],
+  },
+  {
+    statement:
+      'from "usage_attempt" where ("usage_attempt"."provider" = $1 and',
+    values: ['scripted'],
+  },
+].map((statement) => ({ ...statement, optional: true }));
 
-function listOf(text: string): string | undefined {
-  const returning = / returning (.+)$/u.exec(text);
-  if (returning?.[1] !== undefined) {
-    return returning[1];
-  }
-  return /^select (?:distinct )?(.+?) from /u.exec(text)?.[1];
-}
-
-function tableOf(text: string): string | undefined {
-  return /^(?:select .*? from|update|insert into|delete from) "([a-z_]+)"/u.exec(
-    text,
-  )?.[1];
-}
-
-/** Rows come back in the order of the statement's column list, as the driver would give them. */
-function answer(tables: Tables, text: string) {
-  const name = tableOf(text);
-  const list = listOf(text);
-  if (name === undefined || list === undefined) {
-    return [];
-  }
-  const columns = columnsOf(list);
-  return (tables[name] ?? []).map((row) =>
-    Object.fromEntries(
-      columns.map((column, i) => [`${String(i)}:${column}`, row[column]]),
-    ),
+/** A moved attempt is read in its new state afterwards, as Usage's own reads would. */
+const moving = (attempts: Tables[string]): ExpectedStatement => {
+  const attempt = storedTable(
+    'usage_attempt',
+    attempts,
+    KEYS.usage_attempt ?? [],
   );
-}
-
-/** A scripted database over the given table rows; `extra` answers statements the tables cannot. */
-export function serverOf(tables: Tables, extra: Extra = () => undefined) {
-  return scriptedDatabase((statement) => {
-    if (statement.text.includes('lock_timeout')) {
-      return [{ previous: '0' }];
-    }
-    const answered = extra(statement);
-    if (answered !== undefined) {
-      return answered;
-    }
-    if (statement.text.includes('coalesce(sum(')) {
-      return [{ total: '0' }];
-    }
-    if (
-      statement.text.includes(
-        '("usage_attempt"."provider" = $1 and "usage_attempt"."effect_id"',
-      )
-    ) {
-      return [];
-    }
-    if (statement.text.startsWith('update "usage_attempt" set "state"')) {
-      // A moved attempt is read in its new state afterwards, as Usage's own reads would.
-      for (const attempt of tables.usage_attempt ?? []) {
-        Object.assign(attempt, { state: statement.values[0] });
+  return {
+    ...attempt,
+    statement: 'update "usage_attempt" set "state"',
+    optional: true,
+    answer: (statement) => {
+      for (const row of attempts) {
+        Object.assign(row, { state: statement.values[0] });
       }
-    }
-    return answer(tables, statement.text);
-  });
+      return typeof attempt.answer === 'function'
+        ? attempt.answer(statement)
+        : [];
+    },
+  };
+};
+
+/**
+ * A scripted database over the given table rows; a table not given is empty. `extra` answers
+ * before the tables. What a job reaches differs by case, so the shared tables are optional; a
+ * statement on any other table, or one that names none of a table's rows, is refused.
+ */
+export function serverOf(
+  tables: Tables,
+  extra: readonly ExpectedStatement[] = [],
+) {
+  return scriptedDatabase([
+    ...extra,
+    ...USAGE,
+    moving(tables.usage_attempt ?? []),
+    ...Object.entries(KEYS).map(([name, keys]) => ({
+      ...storedTable(name, tables[name] ?? [], keys),
+      optional: true,
+    })),
+  ]);
 }
 
 type Values = Record<string, unknown>;
 
+/** Usage's own computed column of an operation: whether its deadline passed. */
+const EXPIRED = '"deadline" <= now()';
+
+/** A statement that reads the rows of a table by something else than their identity. */
+export const listing = (
+  statement: string,
+  values: readonly unknown[],
+  rows: readonly Values[],
+): ExpectedStatement => ({ statement, values, answer: storedRows(rows) });
+
 /** A full table row keyed by database column name; columns not given are null. */
-export function rowOf(table: Table, values: Values): Values {
-  const row: Values = { expired: values.expired ?? false };
-  for (const column of Object.values(getTableColumns(table))) {
-    row[column.name] = values[column.name] ?? null;
-  }
-  return row;
-}
+export const rowOf = (table: Table, values: Values): Values =>
+  storedRow(table, values);
 
 /** One job's Usage state: an operation with one attempt in `state`, under one allocation. */
 export function usageTables(
@@ -119,18 +126,20 @@ export function usageTables(
   const model = generator?.model ?? 'fal-ai/scripted-image';
   return {
     usage_operation: [
-      rowOf(usageOperation, {
-        expired: false,
-        id: OPERATION,
-        execution: `image-job/${JOB}`,
-        mode: 'scripted',
-        cap_microusd: '40000',
-        max_attempts: 1,
-        attempt_count: 1,
-        deadline: '2030-01-01T00:00:00Z',
-        opened_at: '2026-01-01T00:00:00Z',
-        opened_day: '2026-01-01',
-      }),
+      {
+        [EXPIRED]: false,
+        ...rowOf(usageOperation, {
+          id: OPERATION,
+          execution: `image-job/${JOB}`,
+          mode: 'scripted',
+          cap_microusd: '40000',
+          max_attempts: 1,
+          attempt_count: 1,
+          deadline: '2030-01-01T00:00:00Z',
+          opened_at: '2026-01-01T00:00:00Z',
+          opened_day: '2026-01-01',
+        }),
+      },
     ],
     usage_attempt: [
       rowOf(usageAttempt, {

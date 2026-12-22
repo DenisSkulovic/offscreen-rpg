@@ -5,7 +5,13 @@ import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { mock } from 'node:test';
-import { scriptedDatabase, type Statement } from '@offscreen/db/testing';
+import { getTableColumns } from 'drizzle-orm';
+import {
+  scriptedDatabase,
+  storedRows,
+  type ExpectedStatement,
+  type Statement,
+} from '@offscreen/db/testing';
 import type {
   PreparedWire,
   StepEvidence,
@@ -13,6 +19,7 @@ import type {
 } from '@offscreen/models/execution';
 import { prepareText } from '@offscreen/text-versioning/store';
 import type * as composition from '@offscreen/usage/composition';
+import { modelCall } from '../../src/db/tables.js';
 import type {
   CallScope,
   ModelCallDeps,
@@ -28,7 +35,7 @@ export const RESULT_TEXT = '00000000-0000-4000-8000-0000000000e1';
 export const NOW = new Date('2026-12-20T10:00:00.000Z');
 export const LATER = new Date(NOW.getTime() + 60_000);
 
-/** The row of a stored call, keys in the table's column order (Drizzle reads by position). */
+/** The row of a stored call. */
 export function callRow(over: Partial<Row> = {}): Row {
   return {
     id: CALL_ID,
@@ -65,7 +72,7 @@ export interface World {
   bound?: string;
   /** How many further requests for Usage's lock time out. */
   busy: number;
-  /** An error answered to the statement whose text includes the key. */
+  /** An error answered to the statement whose text includes the key; it must be asked. */
   failing: Map<string, Error>;
 }
 
@@ -99,25 +106,32 @@ async function chainRow(text: string, erased: boolean) {
 
 type Events = string[];
 
-/** The server's answer to each statement the package issues, by its text. */
-function answerFor(
-  world: World,
-  events: Events,
-  scopeId: string,
-  statement: Statement,
-  chain: Awaited<ReturnType<typeof chainRow>> | undefined,
-) {
-  const text = statement.text.trimStart();
-  for (const [key, error] of world.failing) {
-    if (text.includes(key)) {
-      return error;
-    }
-  }
-  if (text.includes('current_setting')) {
-    return [{ previous: '0' }];
-  }
-  if (text.includes('pg_advisory_xact_lock') && text.includes('$1')) {
-    if (statement.values[0] === FINANCE_LOCK) {
+/** The row as the database holds it, by column name. */
+const stored = (row: Row): Record<string, unknown> =>
+  Object.fromEntries(
+    Object.entries(getTableColumns(modelCall)).map(([key, column]) => [
+      column.name,
+      field(row, key),
+    ]),
+  );
+
+/** The operation's lock and Usage's own: each busy request times out, then the lock is taken. */
+const financeLock = (world: World, events: Events): ExpectedStatement[] => [
+  {
+    statement: 'lock_timeout',
+    answer: [{ previous: '0' }],
+    optional: true,
+  },
+  {
+    statement: 'pg_advisory_xact_lock(hashtextextended($1, 1))',
+    values: [OPERATION],
+    optional: true,
+  },
+  {
+    statement: 'pg_advisory_xact_lock($1)',
+    values: [FINANCE_LOCK],
+    optional: true,
+    answer: () => {
       if (world.busy > 0) {
         world.busy -= 1;
         return Object.assign(new Error('lock timeout'), {
@@ -126,54 +140,106 @@ function answerFor(
         });
       }
       events.push('finance-lock');
-    }
-    return [];
-  }
-  if (text.startsWith('select erased_at is not null')) {
-    return [{ erased: world.erased }];
-  }
-  if (text.startsWith('with recursive')) {
-    return chain === undefined ? [] : [chain];
-  }
-  if (text.startsWith('select 1 from model_call')) {
-    return world.stillDelivered ? [{ '?column?': 1 }] : [];
-  }
-  if (text.startsWith('insert into "model_call"')) {
-    events.push('insert model_call');
-    world.row ??= callRow({ scopeId });
-    return [];
-  }
-  if (text.startsWith('update "model_call"')) {
-    if (!world.updateMoves) {
-      return { rows: [], rowCount: 0 };
-    }
-    // A full-row `returning` is the reset of a released call to its next key.
-    return text.includes('returning "id", "operation_id"')
-      ? [
-          callRow({
-            state: 'recorded',
-            reservationKey: String(statement.values[1]),
-          }),
-        ]
-      : { rows: [{ id: CALL_ID }], rowCount: 1 };
-  }
-  return selectAnswer(world, text);
+      return [];
+    },
+  },
+];
+
+/** The scope the texts live in, and the stored result text when the test holds one. */
+function scopeTexts(
+  world: World,
+  chain: Awaited<ReturnType<typeof chainRow>> | undefined,
+): ExpectedStatement[] {
+  return [
+    { statement: 'insert into text_scope', values: [SCOPE], optional: true },
+    {
+      statement: 'from text_scope where id = $1',
+      values: [SCOPE],
+      answer: [{ erased: world.erased }],
+      optional: !world.erased,
+    },
+    {
+      statement: 'with recursive c(',
+      values: [SCOPE, [RESULT_TEXT]],
+      answer: chain === undefined ? [] : [chain],
+      optional: true,
+    },
+    { statement: 'insert into "stored_text"', values: [SCOPE], optional: true },
+    {
+      statement: 'select 1 from model_call c join stored_text',
+      values: [CALL_ID, RESULT_TEXT],
+      answer: world.stillDelivered ? [{ '?column?': 1 }] : [],
+      optional: world.stillDelivered,
+    },
+  ];
 }
 
-function selectAnswer(world: World, text: string) {
-  if (text.startsWith('select "scope_id" from "model_call"')) {
-    const bound = world.bound ?? world.row?.scopeId;
-    return bound === undefined ? [] : [{ scope_id: bound }];
-  }
-  if (text.startsWith('select "state" from "model_call"')) {
-    return world.calls.map(({ state }) => ({ state }));
-  }
-  if (text.startsWith('select "id", "operation_id"')) {
-    const wanted = text.includes('"ordinal" = $') ? [world.row] : world.calls;
-    return wanted.filter((row) => row !== undefined);
-  }
-  return [];
+/** The calls of the operation, read by operation and ordinal, and moved by id and state. */
+function storedCalls(world: World, events: Events): ExpectedStatement[] {
+  const one =
+    'where ("model_call"."operation_id" = $1 and "model_call"."ordinal" = $2)';
+  const all = /from "model_call" where "model_call"."operation_id" = \$1$/;
+  return [
+    {
+      statement: 'select "scope_id" from "model_call"',
+      values: [OPERATION],
+      optional: true,
+      answer: () => {
+        const bound = world.bound ?? world.row?.scopeId;
+        return bound === undefined ? [] : [{ scope_id: bound }];
+      },
+    },
+    {
+      statement: one,
+      values: [OPERATION],
+      optional: true,
+      answer: (statement) =>
+        storedRows(world.row === undefined ? [] : [stored(world.row)])(
+          statement,
+        ),
+    },
+    {
+      statement: all,
+      values: [OPERATION],
+      optional: world.calls.length === 0,
+      answer: (statement) => storedRows(world.calls.map(stored))(statement),
+    },
+    {
+      statement: 'insert into "model_call"',
+      values: [OPERATION, SCOPE],
+      optional: true,
+      answer: () => {
+        events.push('insert model_call');
+        world.row ??= callRow();
+        return [];
+      },
+    },
+    movedCall(world),
+  ];
 }
+
+/** A guarded move names a call and the state it leaves; it moves a row or finds none. */
+const movedCall = (world: World): ExpectedStatement => ({
+  statement: 'update "model_call" set',
+  optional: true,
+  answer: (statement) => {
+    const ids = [CALL_ID, ...world.calls.map(({ id }) => id)];
+    if (!ids.some((id) => statement.values.includes(id))) {
+      throw new Error('a call was moved without naming it');
+    }
+    if (!world.updateMoves) {
+      return [];
+    }
+    // A full-row `returning` is the reset of a released call to its next key.
+    const row = callRow({
+      state: 'recorded',
+      reservationKey: String(statement.values[0]),
+    });
+    return statement.text.includes(' returning ')
+      ? storedRows([stored(row)])(statement)
+      : { rows: [], rowCount: 1 };
+  },
+});
 
 /** The scope of a consumer: its lock only records that it was taken. */
 export function scopeOf(events: Events, id = SCOPE): CallScope {
@@ -191,9 +257,12 @@ export async function scriptedWorld(world: World, events: Events = []) {
     world.resultText === undefined
       ? undefined
       : await chainRow(world.resultText.text, world.resultText.erased ?? false);
-  return scriptedDatabase((statement) =>
-    answerFor(world, events, SCOPE, statement, chain),
-  );
+  return scriptedDatabase([
+    ...[...world.failing].map(([statement, answer]) => ({ statement, answer })),
+    ...financeLock(world, events),
+    ...scopeTexts(world, chain),
+    ...storedCalls(world, events),
+  ]);
 }
 
 /** A wire whose digest the permit must match. */
@@ -467,9 +536,8 @@ export async function scenario(
   const { invoker, seen } = scriptedInvoker(
     options.script ?? { outcome: sentOutcome() },
   );
-  t.after(async () => {
+  t.after(() => {
     usage.restore();
-    await database.close();
   });
   return {
     events,

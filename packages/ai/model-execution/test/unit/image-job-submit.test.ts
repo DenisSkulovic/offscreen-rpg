@@ -337,11 +337,13 @@ it('MEX-36: a job whose attempt is neither reserved nor authorized is not provab
 
 it('MEX-35, MEX-47: a job that ended while it was sent records its request id and queues the provider job for disposal', async () => {
   const { statements, sent } = await step({
-    extra: (s) =>
-      s.text.startsWith('update "model_image_job" set "submission"') &&
-      s.values[0] === 'accepted'
-        ? []
-        : undefined,
+    // The job is no longer pending, so recording the acceptance moves no row.
+    extra: [
+      {
+        statement: 'update "model_image_job" set "submission"',
+        values: ['accepted', 'pending'],
+      },
+    ],
   });
   assert.equal(sent, 1);
   const recorded = statements.find(

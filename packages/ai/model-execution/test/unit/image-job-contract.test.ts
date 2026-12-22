@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { createImageJob } from '../../src/index.js';
 import {
+  ATTEMPT,
   consumerOf,
   depsOf,
   generatorWith,
@@ -88,7 +89,7 @@ it('MEX-43: a delivery that is not clear is closed failed and finished as failed
   const generator = generatorWith();
   const { db, statements } = serverOf({
     ...usageTables('authorized', generator),
-    usage_flag: [{ kind: 'overrun' }],
+    usage_flag: [{ attempt_id: ATTEMPT, kind: 'overrun' }],
   });
   const deps = depsOf(db, generator);
   await finishJob(
