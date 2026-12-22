@@ -320,7 +320,11 @@ test('STY-9 a configuration revision is written with its storyteller prompt exac
       storytellerPrompt: ' Speak like a pirate.\n',
       references: [{ collectionId: uuid(11), edition: 0, alias: 'lore' }],
     });
-    await writeConfiguration(tx, { ...revision, references: [] });
+    await writeConfiguration(tx, {
+      ...revision,
+      storytellerPrompt: null,
+      references: [],
+    });
   });
   const written = statements.filter((s) =>
     s.text.startsWith('insert into "story_configuration" '),

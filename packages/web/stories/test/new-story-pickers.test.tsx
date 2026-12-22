@@ -420,6 +420,56 @@ describe('The storyteller prompt', () => {
       storytellerPrompt: 'Observer instructions one',
     });
   });
+
+  /** The catalogue stops listing Novelist. */
+  const dropNovelist = () => {
+    server.use(
+      http.get('*/api/storyteller/profiles', () =>
+        HttpResponse.json({
+          default: { profileId: id(2), revisionId: id(52) },
+          items: [profile(2, 'Observer')],
+        }),
+      ),
+    );
+  };
+  const rendered = async () => {
+    const user = userEvent.setup();
+    const { client } = renderScoped(
+      <NewStoryScreen ownerTag={OWNER_TAG} requestedExecutionMode="live" />,
+    );
+    await user.click(await button('Choose a storyteller'));
+    const dialog = within(await screen.findByRole('dialog'));
+    await view(user, dialog, 'Novelist');
+    await user.type(await box(dialog), ' two');
+    return { user, client, dialog };
+  };
+
+  it('STW-46 an edited choice that leaves the list stays listed and viewed', async () => {
+    const { user, client, dialog } = await rendered();
+    await user.click(select(dialog));
+    await closed();
+    dropNovelist();
+    await client.refetchQueries();
+    const again = await reopen(user);
+    expect(again.getByRole('button', { name: 'Novelist' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(await box(again)).toHaveValue('Novelist instructions two');
+    expect(select(again)).toBeDisabled();
+  });
+
+  it('STW-46 an edited storyteller dropped by a refetch while its dialog is open stays viewed, and Select takes it', async () => {
+    const { user, client, dialog } = await rendered();
+    dropNovelist();
+    await client.refetchQueries();
+    expect(await box(dialog)).toHaveValue('Novelist instructions two');
+    await user.click(select(dialog));
+    await closed();
+    expect(
+      screen.getByText('Storyteller: Novelist, prompt edited'),
+    ).toBeVisible();
+  });
 });
 
 describe('Library collections', () => {

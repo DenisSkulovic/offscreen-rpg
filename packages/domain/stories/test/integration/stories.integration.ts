@@ -982,7 +982,7 @@ test('STY-9 STY-4 the storyteller prompt is part of the creation intent', async 
   }
 });
 
-test('STY-10 a save carries the storyteller prompt while the profile revision is unchanged and drops it when it changes', async () => {
+test('STY-10 a save carries the storyteller prompt while the profile is the same and drops it when another profile is chosen', async () => {
   const pin = await newProfile('alice');
   const s = await made(
     alice,
@@ -1001,9 +1001,26 @@ test('STY-10 a save carries the storyteller prompt while the profile revision is
     (await captured(s.storyId)).storytellerPrompt,
     'Speak like a pirate.',
   );
+  // A newer revision of the same profile keeps the text.
+  const revised = await saveProfile(db, {
+    actorId: 'alice',
+    profileId: pin.profileId,
+    requestKey: key(),
+    expectedRevisionId: pin.revisionId,
+    content: content('Narrate differently.'),
+  });
+  assert.ok(revised.status === 'applied' && revised.revisionId);
+  const newer = { ...pin, revisionId: revised.revisionId };
+  assert.equal(
+    (await save(alice, s.storyId, 3, { profilePin: newer })).kind,
+    'saved',
+  );
+  const kept = await captured(s.storyId);
+  assert.equal(kept.profile.revisionId, newer.revisionId);
+  assert.equal(kept.storytellerPrompt, 'Speak like a pirate.');
   const other = await newProfile('alice');
   assert.equal(
-    (await save(alice, s.storyId, 3, { profilePin: other })).kind,
+    (await save(alice, s.storyId, 4, { profilePin: other })).kind,
     'saved',
   );
   assert.equal((await captured(s.storyId)).storytellerPrompt, null);

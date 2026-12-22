@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { gzipSync } from 'node:zlib';
 import { ID, withApp } from './fixtures/library-app.mjs';
 
 const calls = [];
@@ -183,5 +184,44 @@ test('API-13 a story start without a session cookie is refused before its body i
       }),
     );
     assert.equal(anonymous.status, 401);
+  });
+});
+
+test('API-12 a JSON route refuses a body that is not application/json or is content-encoded', async () => {
+  let started = 0;
+  const counting = {
+    ...storyPlay,
+    start: async () => {
+      started += 1;
+      return { storyId: ID, stepId: null, replayed: false };
+    },
+  };
+  await withApp({ story: { storyPlay: counting } }, async (_get, _o, raw) => {
+    for (const path of ['stories', `stories/${ID}/passages/1/illustration`]) {
+      for (const headers of [
+        { 'content-type': 'text/plain' },
+        { 'content-type': 'application/x-www-form-urlencoded' },
+        { 'content-encoding': 'gzip' },
+      ]) {
+        const response = await raw(path, {
+          ...post('{}', headers),
+          ...(headers['content-encoding'] && {
+            body: gzipSync('{"clientKey":"k"}'),
+          }),
+        });
+        assert.equal(
+          response.status,
+          415,
+          `${path} ${JSON.stringify(headers)}`,
+        );
+        assert.equal((await response.json()).code, 'unsupported_media_type');
+      }
+    }
+    assert.equal(started, 0);
+    // A request without a body names no media type and is not refused for it.
+    const empty = await raw(`stories/${ID}/passages/1/illustration`, {
+      method: 'POST',
+    });
+    assert.notEqual(empty.status, 415);
   });
 });

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { useState } from 'react';
@@ -459,6 +459,29 @@ describe('EmbeddedWorkbench', () => {
     expect(screen.getByText(/Configuration revision 2/)).toBeVisible();
     // SP-146: no setting beside the profile is captured, so none is shown.
     expect(screen.queryByText(/[{}]/)).toBeNull();
+  });
+
+  it('SWB-26 SP-146 says beside the profile that the story has its own storyteller prompt', async () => {
+    open(STORY);
+    await click('Agent execution');
+    expect(await text(/revision 3$/)).toBeVisible();
+    expect(screen.queryByText(/own storyteller prompt/)).toBeNull();
+    cleanup();
+    answer = () =>
+      HttpResponse.json(
+        steps('one').map((step) => ({
+          ...step,
+          configuration: {
+            ...step.configuration,
+            ownStorytellerPrompt: true,
+          },
+        })),
+      );
+    open(STORY);
+    await click('Agent execution');
+    expect(
+      await text(/revision 3, with the story’s own storyteller prompt$/),
+    ).toBeVisible();
   });
 
   it('SWB-13 labels a scripted run as synthetic', async () => {
