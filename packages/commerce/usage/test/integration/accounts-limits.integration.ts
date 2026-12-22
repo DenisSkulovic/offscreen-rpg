@@ -4,7 +4,8 @@ import { after, afterEach, before, test } from 'node:test';
 import {
   createAccount,
   readAccountUsage,
-  setAccountEnabled,
+  readPlatformFreeze,
+  setFreeze,
   setLimit,
 } from '../../src/account-administration.js';
 import {
@@ -15,6 +16,7 @@ import {
   settleAttempt,
 } from '../../src/composition/index.js';
 import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
+import { freeze } from '../fixtures/freeze.js';
 import { assertReconciled } from '../fixtures/reconcile.js';
 import { must } from '../fixtures/must.js';
 import {
@@ -72,7 +74,7 @@ const accountLimit = async (accountId: string, mode: 'scripted' | 'live') => {
   return usage;
 };
 
-test('USG-1 lockPayer returns the enabled account and refuses a missing or disabled one', async () => {
+test('USG-1 lockPayer returns the account, frozen or not, and refuses a missing one', async () => {
   const { userId, accountId } = await fundedAccount(t);
   assert.deepEqual(await run(t.db, (tx, fin) => lockPayer(tx, fin, userId)), {
     status: 'payer',
@@ -82,33 +84,80 @@ test('USG-1 lockPayer returns the enabled account and refuses a missing or disab
     status: 'denied',
     reason: 'payer_missing',
   });
-  await run(t.db, (tx, fin) =>
-    setAccountEnabled(tx, fin, { accountId, enabled: false }),
+  await freeze(t, accountId);
+  assert.equal(
+    (await run(t.db, (tx, fin) => lockPayer(tx, fin, userId))).status,
+    'payer',
+    'the freeze is not consulted',
   );
-  assert.deepEqual(await run(t.db, (tx, fin) => lockPayer(tx, fin, userId)), {
-    status: 'denied',
-    reason: 'payer_disabled',
-  });
 });
 
-test('USG-2 createAccount creates one enabled account per user; setAccountEnabled refuses a missing account', async () => {
+test('USG-2 createAccount creates one account per user and never unfreezes it', async () => {
   const userId = `user-${randomUUID()}`;
   const first = await run(t.db, (tx, fin) => createAccount(tx, fin, userId));
-  assert.equal(first.status, 'account');
-  assert.equal((first as { enabled: boolean }).enabled, true);
+  assert.ok(first.status === 'account');
+  await freeze(t, first.accountId);
   const again = await run(t.db, (tx, fin) => createAccount(tx, fin, userId));
   assert.deepEqual(again, first);
-  const { rows } = await t.admin.query<{ n: number }>(
-    'select count(*)::int as n from usage_account where user_id = $1',
-    [userId],
+  assert.equal(
+    (await accountLimit(first.accountId, 'live')).freeze.account?.frozen,
+    true,
   );
-  assert.equal(must(rows[0]).n, 1);
+});
+
+test('USG-69 setFreeze versions and records each change, replays by identity and refuses a stale version', async () => {
+  const { accountId, userId } = await fundedAccount(t);
+  const input = {
+    changeId: randomUUID(),
+    accountId,
+    frozen: true,
+    expectedVersion: null,
+    operatorId: 'operator',
+    reason: 'runaway story',
+  };
+  const set = (change: Parameters<typeof setFreeze>[2]) =>
+    run(t.owner, (tx, fin) => setFreeze(tx, fin, change));
+  assert.deepEqual(await set(input), { status: 'set', version: 1 });
+  assert.deepEqual(await set(input), { status: 'existing', version: 1 });
+  assert.deepEqual(await set({ ...input, frozen: false }), {
+    status: 'conflict',
+  });
+  assert.deepEqual(await set({ ...input, changeId: randomUUID() }), {
+    status: 'denied',
+    reason: 'version_mismatch',
+  });
   assert.deepEqual(
-    await run(t.db, (tx, fin) =>
-      setAccountEnabled(tx, fin, { accountId: randomUUID(), enabled: true }),
-    ),
+    await set({ ...input, changeId: randomUUID(), accountId: randomUUID() }),
     { status: 'denied', reason: 'account_missing' },
   );
+  await freeze(t, accountId, false);
+  const usage = await readAccountUsage(t.db, { userId, mode: 'live' });
+  assert.ok(usage.status === 'account');
+  assert.equal(usage.freeze.platform, null);
+  assert.equal(usage.freeze.account?.version, 2);
+  assert.equal(usage.freeze.account.frozen, false);
+  assert.equal(usage.freeze.account.operatorId, 'operator');
+});
+
+test('USG-70 a frozen account or platform opens nothing, in either mode, and leaves the others alone', async () => {
+  const one = await fundedAccount(t);
+  const other = await fundedAccount(t);
+  await freeze(t, one.accountId);
+  for (const mode of ['scripted', 'live'] as const) {
+    assert.deepEqual(await open(one.accountId, 1n, mode), {
+      status: 'denied',
+      reason: 'frozen',
+    });
+  }
+  assert.equal((await open(other.accountId, 1n)).status, 'opened');
+  await freeze(t, null);
+  assert.deepEqual(await open(other.accountId, 1n), {
+    status: 'denied',
+    reason: 'frozen',
+  });
+  assert.equal((await readPlatformFreeze(t.db))?.frozen, true);
+  await freeze(t, null, false);
+  assert.equal((await open(other.accountId, 1n)).status, 'opened');
 });
 
 test("USG-3 spending in one mode never changes the other mode's totals or headroom", async () => {
@@ -419,17 +468,15 @@ test('USG-12 operations opened in one transaction see each other; checkHeadroom 
   );
 });
 
-test('USG-13 opening refuses a missing or disabled account', async () => {
+test('USG-13 opening refuses a missing account, and a frozen one as frozen', async () => {
   const { accountId } = await fundedAccount(t);
   assert.deepEqual(await open(randomUUID(), 1n), {
     status: 'denied',
     reason: 'payer_missing',
   });
-  await run(t.db, (tx, fin) =>
-    setAccountEnabled(tx, fin, { accountId, enabled: false }),
-  );
+  await freeze(t, accountId);
   assert.deepEqual(await open(accountId, 1n), {
     status: 'denied',
-    reason: 'payer_disabled',
+    reason: 'frozen',
   });
 });
