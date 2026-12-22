@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { HttpException, NotFoundException } from '@nestjs/common';
 import { createAuth } from '@offscreen/authn';
 import { createLogger } from '@offscreen/observability';
 import { AuthorityDenied } from '@offscreen/stories';
-import scriptedRoute from '../../../infra/development/scripted-route.json' with { type: 'json' };
 import { createApp } from '../dist/src/app.js';
 import { readConfig, readStoryConfig } from '../dist/src/config/env.schema.js';
 import {
@@ -14,6 +14,12 @@ import {
 } from '../dist/src/http/refusal-codes.js';
 import { inMemory } from './fixtures/in-memory.mjs';
 
+const scriptedRoute = JSON.parse(
+  readFileSync(
+    new URL('../../../infra/development/scripted-route.json', import.meta.url),
+    'utf8',
+  ),
+);
 const ORIGIN = 'http://localhost:3000';
 
 /** One probe route that throws whatever the case provides, through the real global filter. */
