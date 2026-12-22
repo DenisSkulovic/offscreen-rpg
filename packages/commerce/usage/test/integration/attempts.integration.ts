@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { sql } from 'drizzle-orm';
+import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import { after, afterEach, before, test } from 'node:test';
 import {
@@ -671,4 +673,73 @@ test('USG-32 an operator acknowledges a flag without changing money', async () =
   assert.deepEqual(rows, [
     { resolved_by: 'operator-3', reason: 'invoice checked' },
   ]);
+});
+
+const priced = (value: object): Outcome => z.custom<Outcome>().parse(value);
+const stored = async (attemptId: string) => {
+  const { rows } = await t.db.execute(
+    sql`select cost_basis, effect_id, cost_microusd::text as cost,
+          reconcile_after is not null as due
+        from usage_attempt where id = ${attemptId}`,
+  );
+  return rows[0];
+};
+
+test('USG-22 USG-68 an estimate without a provider identity settles at once and is not looked up', async () => {
+  const { accountId } = await fundedAccount(t);
+  const operationId = await openBound(t.db, accountId, { cap: 1_000n });
+  const attemptId = await authorized(t.db, operationId, 400n);
+  assert.deepEqual(
+    await settle(
+      attemptId,
+      priced({
+        kind: 'charged',
+        costUsd: '0.0004',
+        effectId: null,
+        basis: 'estimated',
+      }),
+    ),
+    { status: 'settled', flags: [] },
+  );
+  assert.deepEqual(await stored(attemptId), {
+    cost_basis: 'estimated',
+    effect_id: null,
+    cost: '400',
+    due: false,
+  });
+});
+
+test('USG-27 USG-68 an estimate never replaces a cost and may only add the missing identity', async () => {
+  const { accountId } = await fundedAccount(t);
+  const operationId = await openBound(t.db, accountId, { cap: 1_000n });
+  const attemptId = await authorized(t.db, operationId, 400n);
+  const estimate = (costUsd: string, effectId: string | null) =>
+    settle(
+      attemptId,
+      priced({ kind: 'charged', costUsd, effectId, basis: 'estimated' }),
+    );
+  await estimate('0.0004', null);
+  const id = effect();
+  assert.deepEqual(await estimate('0.0001', id), {
+    status: 'settled',
+    flags: [],
+  });
+  assert.deepEqual(await stored(attemptId), {
+    cost_basis: 'estimated',
+    effect_id: id,
+    cost: '400',
+    due: true,
+  });
+});
+
+test('USG-68 a reported cost is never due for a read', async () => {
+  const { accountId } = await fundedAccount(t);
+  const operationId = await openBound(t.db, accountId, { cap: 1_000n });
+  const attemptId = await authorized(t.db, operationId, 400n);
+  await settle(attemptId, {
+    kind: 'charged',
+    costUsd: '0.0001',
+    effectId: effect(),
+  });
+  assert.equal((await stored(attemptId))?.due, false);
 });
