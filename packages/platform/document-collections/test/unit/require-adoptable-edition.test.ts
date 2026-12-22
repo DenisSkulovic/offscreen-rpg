@@ -30,25 +30,57 @@ const editionTitle = (rows: Record<string, unknown>[]): ExpectedStatement => ({
   answer: rows,
 });
 
-test('DC-63 a member of an active ordinary collection is admitted to an existing exact edition, which becomes searchable', async () => {
-  assert.deepEqual(
-    await admit(
-      lockedRoot(ID, [root('ordinary')]),
-      membership(ID, 'alice', 'reader'),
-      editionTitle([{ edition: 0, title: 'Story' }]),
-      {
-        statement: "current_setting('transaction_isolation')",
-        answer: [{ level: 'read committed' }],
-      },
-      { statement: 'select distinct c.id as text_id', values: [ID] },
-      {
-        statement: 'insert into "collection_indexed_edition"',
-        values: [ID, pin.edition, 'eager'],
-        answer: [{ edition: pin.edition }],
-      },
-    ),
-    { kind: 'ok', pin, title: 'Story' },
+/** An admission whose edition still has `texts` to index, up to the recorded mode. */
+const admitted = (mode: string, texts: Record<string, unknown>[] = []) =>
+  admit(
+    lockedRoot(ID, [root('ordinary')]),
+    membership(ID, 'alice', 'reader'),
+    editionTitle([{ edition: 0, title: 'Story' }]),
+    {
+      statement: "current_setting('transaction_isolation')",
+      answer: [{ level: 'read committed' }],
+    },
+    {
+      statement: 'select distinct c.id as text_id',
+      values: [ID],
+      answer: texts,
+    },
+    {
+      statement: 'insert into "collection_indexed_edition"',
+      values: [ID, pin.edition, mode],
+      answer: [{ edition: pin.edition }],
+    },
+    ...(mode === 'eager' && texts.length > 0
+      ? [
+          {
+            statement: 'select text_id from collection_search_text',
+            answer: texts, // already there, so nothing is read or written
+          },
+        ]
+      : []),
   );
+
+test('DC-63 a member of an active ordinary collection is admitted to an existing exact edition, which becomes searchable', async () => {
+  assert.deepEqual(await admitted('eager'), {
+    kind: 'ok',
+    pin,
+    title: 'Story',
+  });
+});
+
+test('DC-52 DC-89 an edition with over 64 MiB or 500 bodies left to index is pinned on demand and nothing is indexed', async () => {
+  const mib = 1024 * 1024;
+  const texts = (count: number, bytes: number) =>
+    Array.from({ length: count }, (_, i) => ({
+      text_id: `t${String(i)}`,
+      byte_length: bytes,
+    }));
+  for (const within of [texts(8, 8 * mib), texts(500, 1)]) {
+    assert.equal((await admitted('eager', within)).kind, 'ok');
+  }
+  for (const over of [[...texts(8, 8 * mib), ...texts(1, 1)], texts(501, 1)]) {
+    assert.equal((await admitted('on-demand', over)).kind, 'ok');
+  }
 });
 
 test('DC-64 DC-35 DC-9 a missing, managed, retired, private or editionless source is not available and records nothing', async () => {

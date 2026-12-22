@@ -115,7 +115,7 @@ test('pages in order, logical paths, only matching documents are returned', asyn
   assert.equal(calls.length, 3); // 2 + 2 + empty-short page
 });
 
-test('maxTotalMatches ends the scan WITHOUT incomplete; a later document is not read', async () => {
+test('DC-78 maxTotalMatches ends the scan WITHOUT incomplete; a later document is not read', async () => {
   const { fetch, calls } = stubFetcher([
     row('a', 'foo\nfoo'),
     row('b', 'foo'),
@@ -135,7 +135,7 @@ test('maxTotalMatches mid-document keeps the prefix and is not incomplete', asyn
   assert.equal(out.incomplete, undefined);
 });
 
-test('the scan-byte bound reports incomplete with the deterministic prefix', async () => {
+test('DC-78 DC-90 the scan-byte bound reports incomplete with the deterministic prefix', async () => {
   const rows = [row('a', 'foo'), row('b', 'foo'), row('c', 'foo')];
   const first = await scanPages(
     stubFetcher(rows).fetch,
@@ -242,7 +242,7 @@ test('page statement: keyset order, window byte cap, first row always kept', () 
   assert.ok(q.params.includes(500) && q.params.includes(1234));
 });
 
-test('a statement timeout (57014, also wrapped as a cause) is incomplete, keeping earlier results', async () => {
+test('DC-56 DC-78 a statement timeout (57014, also wrapped as a cause) is incomplete, keeping earlier results', async () => {
   for (const wrap of [false, true]) {
     let n = 0;
     const fetch: PageFetcher = () => {
