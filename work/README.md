@@ -45,7 +45,7 @@ Standing is summarized here; each record owns the detail.
 
 | Item | Standing |
 | --- | --- |
-| [Per-story storyteller prompt](open/storyteller-prompt/PROPOSAL.md) | Candidate; allocation and design review next |
+| [The storyteller is its prompt](open/storyteller-prompt/PROPOSAL.md) | Owner decision 2026-12-22: hidden settings are removed, then the editable prompt is added; two removals await the owner |
 | [Story Play renewal](open/story-play-renewal/PROPOSAL.md) | Approved 2026-12-18; [SPR-E1](open/story-play-renewal/implementation/EPIC.md) plan reviewed; SPR-01 and SPR-02 built on the integration branch, not joined |
 | [DC-CONF-01 Document Collections conformance](open/document-collections-conformance/PROPOSAL.md) | Decided 2026-12-10: retirement is built now; public reading, copy and fork wait for their product issue |
 | [ENT-PRD-01 Entitlements](open/entitlements/PROPOSAL.md) | Decided 2026-12-10 and written into the requirement sets; next: Story Play and Admin consume it |
