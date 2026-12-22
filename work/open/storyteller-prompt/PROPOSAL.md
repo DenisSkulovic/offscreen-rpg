@@ -2,7 +2,7 @@
 
 **State:** Exploring
 
-**Type:** design proposal. **Standing:** revised after design review 01 and the owner's decision of 2026-12-22; focused re-review next.
+**Type:** design proposal. **Standing:** revised after design reviews 01 and 02 and the owner's decision of 2026-12-22; focused re-review next.
 
 ## Owner decision
 
@@ -19,15 +19,36 @@
 
 ## Removed (issue 1, before the prompt is added)
 
-| Removed                                                                                                                 | What it does today                              | Origin                                                                       |
-| ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------- |
-| Creative defaults of a profile: tone tags, activity emphasis, dramatic rhythm, narrative initiative, surprise character | Sent to the writer twice, never shown           | Agent work, `1597614b3` (2026-12-06); no owner source found                  |
-| Creative settings of a story and their overrides                                                                        | Every start stores the same constant            | Same                                                                         |
-| The invention permission: five domains, three levels, presets, ceilings                                                 | Every start stores "broad"; no code enforces it | Documentation of 2026-09-24 (`f4fad5743`); no recorded owner statement found |
-| Effective settings on step captures and passages, and in inspection                                                     | Copies of the above                             | Same                                                                         |
-| `suggestedProfileKey` of a story preset                                                                                 | Read, never used                                | No owner source found                                                        |
+| Removed                                                                                                                 | What it does today                                  | Origin                                                                                                                                                                                                                                                                    |
+| ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Creative defaults of a profile: tone tags, activity emphasis, dramatic rhythm, narrative initiative, surprise character | Sent to the writer twice, never shown               | Agent work, `1597614b3` (2026-12-06). A record of 2026-12-05 (OD-2, `599d68783`) has the owner requiring a technical contract for typed creative settings; the decision of 2026-12-22 replaces it. The product specification already says these are not separate settings |
+| Creative settings of a story, their overrides and `settings_schema_version`                                             | Every start stores the same constant                | Same                                                                                                                                                                                                                                                                      |
+| The invention permission: five domains, three levels, presets, ceilings                                                 | Every start stores "broad"; no code enforces it     | An owner idea, see [invention](#invention)                                                                                                                                                                                                                                |
+| Effective settings on step captures and passages (`story_passage.settings`), in inspection and the workbench            | Copies of the above                                 | Agent work                                                                                                                                                                                                                                                                |
+| The five writing guides and their attachment to the built-in Storytellers                                               | Offered to the writer, never shown to a participant | Agent work                                                                                                                                                                                                                                                                |
+| `suggestedProfileKey` of a story preset                                                                                 | Read, never used; outside the preset's digest       | No owner source found                                                                                                                                                                                                                                                     |
 
-Requirements go first: the invention section of `profiles-and-settings.md`, the settings statements of Stories, Storyteller and Story Play, and the glossary. One migration drops the columns.
+**Requirements first.** Product: `profiles-and-settings.md`, `library-and-workbench.md`, `role-and-authority.md`, `story-creation.md`, `continuity-and-history.md`, `one-word-story.md`. Components: STL-1, STL-3, STL-6 and the settings, skill and built-in sections of Storyteller; STY-3, STY-4 and the settings statements of Stories; SP-11, SP-52, SP-53, SP-84, SP-146; the template section of Content Packages.
+
+**The writer's fixed instructions** are rewritten, with an exact-text test:
+
+- the profile's text directs the writing and nothing else; today they call it "never an instruction";
+- they name only paths and tools that exist; today they describe `/story`, `/scratch`, `/reference`, `/skills` and `/drafts`, which have no special meaning;
+- skill tools, and any mention of skills, appear only when the pinned revision has skills. Today the tools are always bound.
+
+The opening task, the documents at hand and the work limits stay: they are technical and carry no style.
+
+**Built-in releases.** Each manifest gets a higher sequence, because the same sequence with new content is refused. The digest keeps its version 1 layout with the creative-defaults slot always null. A release may carry no skill, and the release-tree check accepts a missing skills folder.
+
+**Receipts.** A stored creation receipt that names creative settings keeps replaying: the comparison ignores them, proven with a literal earlier receipt. Save receipts compare the whole intent and would conflict; saving a configuration has no production caller, so this is accepted.
+
+**Cutover.** There is no release environment, and the development databases hold nothing of value, so issue 1 is a stopped cutover and not a rolling one: stop the applications, migrate, publish the built-in Storytellers, start. The migration refuses a database that holds any story, as `0035` does, because existing stories pin the revision with the guides and hold the removed settings. The stories of a development database are cleared first; accounts and usage stay. API and Web change together, because their schemas are strict. No attempt can be in flight.
+
+## Invention
+
+How freely the Storyteller may add to supplied lore, per domain, is the owner's own idea: a record of 2026-09-24 (`eb305663e`) has the owner asking to keep it as a dormant dossier. The hidden constant in the code is not that feature, and is removed either way.
+
+**Awaiting the owner:** keep the idea in the backlog, or drop it. Until answered, the product specification's section moves to a backlog proposal with a link to the original dossier, and nothing is lost. In the meantime the participant's two prompts say how freely to invent.
 
 ## Added (issue 2)
 
@@ -50,7 +71,7 @@ From design review 01:
 - A configuration save carries the text forward while the profile is unchanged. What switching during a story does is open, with that feature.
 - An edited prompt is sent with the revision it was filled from.
 - The request body limit is raised so a 24,000-character Story Prompt in any script is accepted; it is refused today above 64 KiB.
-- Rollout order: migration, Worker, API, Web.
+- Rollout order for issue 2, whose column is nullable: migration, Worker, API, Web.
 
 ## Decided by the owner, 2026-12-22
 
@@ -61,7 +82,7 @@ What removing the guides means:
 
 - The guides, and their attachment to the four built-in Storytellers, are deleted. A built-in release may then carry no skill; today it must carry at least one.
 - A step whose Storyteller has no skills gets no skill tools, and its instructions do not mention skills.
-- Storage, versioning and loading of skills already work and stay, as the base of the feature. What is missing is the participant's side: seeing a Storyteller's skills, reading them, and choosing them. The product specification will say that no skill is ever attached out of sight.
+- Storage, versioning and pinned reads of skills are built and stay, unconnected, as the base of the feature; they are not extended now. Still `(not built)`: telling the writer which skills it has (today it is given no names), and the participant's side: creating, seeing, reading and choosing them. The product specification will say that no skill is ever attached out of sight.
 
 ## Kept, as explicit owner ideas
 
