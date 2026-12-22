@@ -17,7 +17,8 @@ src/
   index.ts          # the public entry
   call.ts           # runModelCall: the per-call sequence and replay
   transitions.ts    # reserve, release and authorize (with the consumer's admit check)
-  settle.ts         # settlement, early provider-id reports, the delivery check
+  settle.ts         # settlement and early provider-id reports
+  delivery.ts       # the delivery check of an accepted call
   recovery.ts       # settleOpenCalls, settleOpenCallsIn, everyCallAccepted
   step.ts           # generateStep: an Agents step request as a funded call
   store.ts          # the call row, its recorded input and the scope binding
