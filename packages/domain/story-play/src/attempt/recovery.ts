@@ -9,9 +9,12 @@ import { failAttempt, holdAttempt } from './close.js';
 import { readAttempt } from './context.js';
 import { everyCallAccepted } from '@offscreen/model-execution';
 import { unknownOutcomeOf } from './recovery-calls.js';
-
-/** The longest an attempt's Workflow runs; the engine not knowing a run after this is its answer (SP-111). */
-export const ATTEMPT_RUN_TIMEOUT_MS = 24 * 60 * 60 * 1000;
+import {
+  failureOf,
+  hasEnded,
+  planOf,
+  type ExecutionState,
+} from './recovery-decision.js';
 
 /** SP-199: how often a pass runs, how many rows it takes and when it must have ended. */
 export interface RecoveryLimits {
@@ -24,13 +27,6 @@ export const DEFAULT_RECOVERY_LIMITS: RecoveryLimits = {
   rows: 100,
   runTimeoutMs: 10 * 60_000,
 };
-
-/**
- * The engine's answer about an execution. `ended`: it closed, or (for an attempt never bound) no
- * execution exists. `running`: it has not ended. `unknown`: the engine does not know the run. A
- * failed lookup throws.
- */
-type ExecutionState = 'ended' | 'running' | 'unknown';
 
 export interface RecoveryRun {
   readonly config: StoryPlayConfig;
@@ -47,7 +43,6 @@ export interface RecoveryRun {
 
 type AttemptRow = typeof storyAttempt.$inferSelect;
 
-/** SP-111: ended on the engine's answer, or on its not knowing a run past the run timeout. */
 async function executionEnded(
   run: RecoveryRun,
   row: AttemptRow,
@@ -56,37 +51,7 @@ async function executionEnded(
     attemptId: row.id,
     executionRef: row.executionRef,
   });
-  if (answer === 'ended') {
-    return true;
-  }
-  return (
-    answer === 'unknown' &&
-    row.executionRef !== null &&
-    run.config.clock().getTime() - Date.parse(row.updatedAt) >=
-      ATTEMPT_RUN_TIMEOUT_MS
-  );
-}
-
-/** SP-113: an attempt never started is started, or failed once its deadline passed and no execution ran it. */
-async function recoverAdmitted(run: RecoveryRun, row: AttemptRow) {
-  if (run.config.clock().getTime() < Date.parse(row.startDeadline)) {
-    await run.startAttempt(row.id);
-    return;
-  }
-  if (await executionEnded(run, row)) {
-    await failAttempt(
-      run.config,
-      { attemptId: row.id, operationId: row.operationId, executionRef: null },
-      'deadline',
-    );
-  }
-}
-
-/** SP-110: a sealed attempt whose execution ended is published; the sealed proposal is all it needs. */
-async function recoverSealed(run: RecoveryRun, row: AttemptRow) {
-  if (row.executionRef !== null && (await executionEnded(run, row))) {
-    await publishStep(run.config, row.id, row.executionRef);
-  }
+  return hasEnded(answer, row, run.config.clock());
 }
 
 /**
@@ -114,11 +79,8 @@ async function resumeResolvedHold(run: RecoveryRun, row: AttemptRow) {
 }
 
 /** SP-112: an ended, unsealed attempt fails only when every call and tool effect is known; else it is held. */
-async function recoverUnsealed(run: RecoveryRun, row: AttemptRow) {
+async function settle(run: RecoveryRun, row: AttemptRow, execution: string) {
   const { config } = run;
-  if (row.executionRef === null || !(await executionEnded(run, row))) {
-    return;
-  }
   const found = await readAttempt(config, row.id);
   if (found === undefined) {
     return;
@@ -127,7 +89,7 @@ async function recoverUnsealed(run: RecoveryRun, row: AttemptRow) {
     attemptId: row.id,
     storyId: found.step.storyId,
     operationId: row.operationId,
-    executionRef: row.executionRef,
+    executionRef: execution,
   });
   if (unknown !== undefined) {
     await holdAttempt(config, row.id, unknown);
@@ -140,29 +102,43 @@ async function recoverUnsealed(run: RecoveryRun, row: AttemptRow) {
     config.policy[found.step.kind === 'opening' ? 'opening' : 'continuation'][
       found.mode
     ];
-  const late =
-    row.startedAt !== null &&
-    config.clock().getTime() >= Date.parse(row.startedAt) + policy.deadlineMs;
   await failAttempt(
     config,
     {
       attemptId: row.id,
       operationId: row.operationId,
-      executionRef: row.executionRef,
+      executionRef: execution,
     },
-    late ? 'deadline' : 'model_failure',
+    failureOf(row.startedAt, policy.deadlineMs, config.clock()),
   );
 }
 
-function recoverOne(run: RecoveryRun, row: AttemptRow): Promise<void> {
-  if (row.state === 'admitted') {
-    return recoverAdmitted(run, row);
+/** Does what the plan says; anything but a start waits for the attempt's execution to end (SP-111). */
+async function recoverOne(run: RecoveryRun, row: AttemptRow): Promise<void> {
+  const { config } = run;
+  const plan = planOf(row, config.clock());
+  if ('now' in plan) {
+    await (plan.now === 'start' ? run.startAttempt(row.id) : undefined);
+    return;
   }
-  if (row.state === 'sealed') {
-    return recoverSealed(run, row);
+  if (!(await executionEnded(run, row))) {
+    return;
   }
-  // A held attempt that carries a seal is the sealed one's to publish, never to fail.
-  return row.proposal === null ? recoverUnsealed(run, row) : Promise.resolve();
+  switch (plan.onceEnded) {
+    case 'expire':
+      await failAttempt(
+        config,
+        { attemptId: row.id, operationId: row.operationId, executionRef: null },
+        'deadline',
+      );
+      return;
+    case 'publish':
+      // The sealed proposal is all a publication needs.
+      await publishStep(config, row.id, plan.execution);
+      return;
+    case 'settle':
+      await settle(run, row, plan.execution);
+  }
 }
 
 /** SP-116: the attempt's turn is taken before it is examined, so an examination that throws still yields. */
