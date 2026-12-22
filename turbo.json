@@ -41,7 +41,6 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/content/**",
         "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql",
-        "$TURBO_ROOT$/infra/platform/observability/dev/collector.yaml",
         "!*.md"
       ]
     },
@@ -60,7 +59,6 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/content/**",
         "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql",
-        "$TURBO_ROOT$/infra/platform/observability/dev/collector.yaml",
         "!README.md"
       ]
     },
