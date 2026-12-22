@@ -43,13 +43,24 @@ function useModeOffer(ownerTag: string) {
   };
 }
 
-/** The last start's outcome; a refusal speaks only for the mode it was sent in (STW-48). */
-function outcomeFor(
+/**
+ * What the last start says (STW-48). A refusal of a Begin speaks only for the mode it was sent in;
+ * that of a start sent again speaks of the earlier start, whatever is chosen. Its maximum is for
+ * its own mode only.
+ */
+function lastStart(
   start: ReturnType<typeof useStart>,
   mode: 'live' | 'scripted',
 ) {
-  const refused = typeof start.outcome === 'object' && start.outcome !== null;
-  return refused && start.sentMode !== mode ? null : start.outcome;
+  const { outcome } = start;
+  if (typeof outcome !== 'object' || outcome === null) {
+    return { outcome, maximum: undefined };
+  }
+  const sameMode = start.sentMode === mode;
+  return {
+    outcome: sameMode || start.resent ? outcome : null,
+    maximum: sameMode ? outcome.maximum : undefined,
+  };
 }
 
 export function NewStoryScreen({ ownerTag }: Readonly<{ ownerTag: string }>) {
@@ -71,22 +82,13 @@ export function NewStoryScreen({ ownerTag }: Readonly<{ ownerTag: string }>) {
       ? premise
       : null;
   // A refusal's maximum is the newest the server reported; else the offer read before the click.
-  const outcome = outcomeFor(start, mode);
-  const refusedMaximum =
-    typeof outcome === 'object' && outcome !== null
-      ? outcome.maximum
-      : undefined;
-  const maximum = refusedMaximum ?? offer.data?.maximum ?? null;
-  // A start sent again keeps its recorded mode, so the box follows it (STW-48).
-  const sendAgain = () => {
-    setScripted(start.record?.mode === 'scripted');
-    start.sendAgain();
-  };
+  const last = lastStart(start, mode);
+  const maximum = last.maximum ?? offer.data?.maximum ?? null;
 
   return (
     <main className="mx-auto w-full max-w-xl space-y-6 px-4 py-8 sm:px-6 sm:py-12">
       <h1 className="text-2xl font-semibold">New story</h1>
-      <UnresolvedStart start={{ ...start, sendAgain }} />
+      <UnresolvedStart start={start} />
       <form
         aria-labelledby="new-story-title"
         className="space-y-6"
@@ -160,7 +162,7 @@ export function NewStoryScreen({ ownerTag }: Readonly<{ ownerTag: string }>) {
           </p>
         ) : null}
         {offer.data?.blocked ? <p>{blockedText(offer.data.blocked)}</p> : null}
-        <StartProblems outcome={outcome} unreadable={start.unreadable} />
+        <StartProblems outcome={last.outcome} unreadable={start.unreadable} />
         <StartControl
           label="Begin"
           sending={start.sending}
