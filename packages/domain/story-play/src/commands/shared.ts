@@ -101,7 +101,7 @@ export const refuse = (
   refused: Exclude<RefusalCode, 'maximum_changed'>,
 ): Refusal => ({ refused });
 
-/** The lock or the database was not available; the command did nothing (SP-38). */
+/** The lock or the database was not available; the command did nothing. */
 export class StoryPlayUnavailable extends Error {
   /** The refusal a host answers with; a code survives a second copy of this module, a class does not. */
   readonly code = 'unavailable';

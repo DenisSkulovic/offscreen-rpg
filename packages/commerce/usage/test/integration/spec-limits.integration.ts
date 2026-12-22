@@ -339,7 +339,7 @@ test('USG-67 at most 32 active limits per mode and payer, elapsed durations of 6
     await setScoped(t.owner, elapsed(61, { expectedVersion: 2 })),
     { status: 'denied', reason: 'limit_bound' },
   );
-  // The platform has its own 32 per mode: two mandatory ones and 30 more.
+  // The platform has its own 32 per mode: the two the fixture sets and 30 more.
   for (let i = 0; i < 30; i += 1) {
     assert.equal(
       (

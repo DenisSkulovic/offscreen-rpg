@@ -3,11 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { Client } from 'pg';
 import type { Db, Tx } from '@offscreen/db';
-import {
-  createAccount,
-  setAccountEnabled,
-  setLimit,
-} from '../../src/account-administration.js';
+import { createAccount, setLimit } from '../../src/account-administration.js';
 import {
   authorizeAttempt,
   bindExecution,
@@ -80,7 +76,7 @@ export async function setPlatformLimit(
   assert.equal(result.status, 'set', show(result));
 }
 
-/** A new user with an enabled account and the three required limits in `mode`. */
+/** A new user with an allowance in `mode`, and platform limits wide enough not to matter. */
 export async function fundedAccount(
   { db, owner }: { readonly db: Db; readonly owner: Db },
   funding: Funding = {},
@@ -90,9 +86,6 @@ export async function fundedAccount(
   const account = await run(db, (tx, fin) => createAccount(tx, fin, userId));
   assert.equal(account.status, 'account');
   const { accountId } = account as { accountId: string };
-  await run(db, (tx, fin) =>
-    setAccountEnabled(tx, fin, { accountId, enabled: true }),
-  );
   for (const [window, amount] of [
     ['lifetime', funding.platformLifetime ?? 1_000_000_000n],
     ['day', funding.platformDay ?? 1_000_000_000n],

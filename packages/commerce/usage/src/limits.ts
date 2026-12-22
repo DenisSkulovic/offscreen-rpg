@@ -213,7 +213,7 @@ export async function setLimit(tx: Tx, fin: FinanceLock, input: SetLimitInput) {
   return changeLimit(tx, { ...parsed.data, kind: 'set' });
 }
 
-/** USG-61: retires one optional limit against its expected version and records the change. */
+/** USG-61: retires one limit against its expected version and records the change. */
 export async function retireLimit(
   tx: Tx,
   fin: FinanceLock,
