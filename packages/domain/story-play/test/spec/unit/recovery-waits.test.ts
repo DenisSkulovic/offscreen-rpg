@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { scriptedDatabase, storedRow, storedRows } from '@offscreen/db/testing';
 import {
-  ATTEMPT_RUN_TIMEOUT_MS,
   DEFAULT_RECOVERY_LIMITS,
   recoverAttempts,
 } from '../../../src/attempt/recovery.js';
+import { ATTEMPT_RUN_TIMEOUT_MS } from '../../../src/attempt/recovery-decision.js';
 import { storyAttempt } from '../../../src/db/tables/index.js';
 import { configOver } from './illustration-config.js';
 import { NOW } from './illustration-fixtures.js';
