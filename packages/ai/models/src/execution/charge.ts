@@ -84,6 +84,23 @@ function rate(
   );
 }
 
+/** A step that used nothing costs nothing only where nothing is priced. */
+const isFree = (prices: UnitPrices) =>
+  BigInt(prices.inputMicrousdPerMillionTokens) === 0n &&
+  BigInt(prices.outputMicrousdPerMillionTokens) === 0n;
+
+/** The estimate where no stated cost is taken; it never exceeds what was reserved. */
+const estimateOf = (
+  rated: string | undefined,
+  reservedMicrousd: bigint,
+  stated: ReturnType<typeof standingOf>,
+): string =>
+  stated !== 'above' &&
+  rated !== undefined &&
+  standingOf(rated, reservedMicrousd, true) === 'within'
+    ? rated
+    : usd(reservedMicrousd * 1_000_000n);
+
 export function chargeOf(
   prices: UnitPrices,
   reservedMicrousd: bigint,
@@ -96,23 +113,14 @@ export function chargeOf(
     };
   }
   const rated = rate(prices, reply.usage);
-  const free =
-    BigInt(prices.inputMicrousdPerMillionTokens) === 0n &&
-    BigInt(prices.outputMicrousdPerMillionTokens) === 0n;
   const beside = rated !== undefined && { ratedUsd: rated };
   const stated =
     reply.cost === undefined
       ? 'unusable'
-      : standingOf(reply.cost, reservedMicrousd, free);
+      : standingOf(reply.cost, reservedMicrousd, isFree(prices));
   if (reply.cost !== undefined && stated === 'within') {
     return { costUsd: reply.cost, basis: 'reported', ...beside };
   }
-  // An estimate never exceeds what was reserved.
-  const costUsd =
-    stated !== 'above' &&
-    rated !== undefined &&
-    standingOf(rated, reservedMicrousd, true) === 'within'
-      ? rated
-      : usd(reservedMicrousd * 1_000_000n);
+  const costUsd = estimateOf(rated, reservedMicrousd, stated);
   return { costUsd, basis: 'estimated', ...beside };
 }
