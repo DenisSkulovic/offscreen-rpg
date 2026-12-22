@@ -187,8 +187,10 @@ describe('Beginning a story', () => {
       }),
     );
     const user = await typed();
-    await user.click(screen.getByRole('combobox', { name: /Storyteller/ }));
-    await user.click(await screen.findByRole('option', { name: 'Novelist' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Choose a storyteller' }),
+    );
+    await user.click(await screen.findByRole('button', { name: 'Select' }));
     await user.click(begin());
     await waitFor(() => {
       expect(posts).toHaveLength(1);
