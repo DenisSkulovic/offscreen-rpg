@@ -202,7 +202,7 @@ class Turn {
     calls.forEach((call) => this.seenCallIds.add(call.toolCallId));
     const results =
       refusal === 'too-many-calls'
-        ? tooManyCalls(calls, this.admission.limits.maxCallsPerStep)
+        ? this.refuseOversized(calls)
         : await this.reserveAndRun(calls);
     if (!Array.isArray(results)) {
       return results;
@@ -212,6 +212,18 @@ class Turn {
       typeof toolMessage === 'string'
         ? toolMessage
         : [...response, toolMessage],
+    );
+  }
+
+  /** AGT-82: no attempt is reserved; each call is told with the ordinal it would have had. */
+  private refuseOversized(calls: readonly ProposedCall[]) {
+    const limit = this.admission.limits.maxCallsPerStep;
+    return refuseEach(
+      this.ports,
+      calls,
+      this.budget.toolAttempts,
+      'too-many-calls',
+      tooManyCalls(calls.length, limit),
     );
   }
 
