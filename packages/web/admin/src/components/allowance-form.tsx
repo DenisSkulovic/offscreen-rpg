@@ -16,17 +16,14 @@ import {
 } from '@offscreen/design-system';
 import {
   accountUsageOptions,
-  notSavedReason,
   sendAllowance,
   type AllowanceCommand,
 } from '../queries';
+import { notSavedReason } from '../refusals';
 import { AllowanceDraft, type ChangeTarget } from './allowance-draft';
-import {
-  ChangeOutcome,
-  useLeaveWarning,
-  type ChangeSave,
-} from './change-outcome';
-import { accountLifetimeLimit, MODE_MEANING, MODE_NAME } from './usage-view';
+import { accountLifetimeLimit, MODE_MEANING, MODE_NAME } from '../modes';
+import { useLeaveWarning } from '../use-leave-warning';
+import { ChangeOutcome, type ChangeSave } from './change-outcome';
 
 export interface AllowanceFormProps {
   ownerTag: string;

@@ -9,7 +9,8 @@ import { Input, Label } from '@offscreen/design-system';
 import { PlatformFreeze } from '../components/platform-freeze';
 import { Loading, ReadFailure } from '../components/read-states';
 import { UsageAccounts } from '../components/usage-accounts';
-import { accountListOptions, isNotAvailable } from '../queries';
+import { accountListOptions } from '../queries';
+import { isNotAvailable } from '../refusals';
 
 export interface AccountListScreenProps {
   ownerTag: string;

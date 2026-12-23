@@ -1,6 +1,10 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { ControlLoading, ControlShell, ControlUnavailable } from '../src';
+import {
+  ControlLoading,
+  ControlShell,
+  ControlUnavailable,
+} from './control-shell';
 
 describe('Control shell screens', () => {
   it('ADW-2 the unavailable screen says Control is unavailable and shows no account', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatUsd, usdToMicrousd } from '../src/money';
+import { formatUsd, usdToMicrousd } from './money';
 
 describe('usdToMicrousd', () => {
   it.each([

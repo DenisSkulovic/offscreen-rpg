@@ -10,11 +10,8 @@ import { FreezeChange, FreezeSummary } from '../components/freeze-control';
 import { LocalTime } from '../components/local-time';
 import { Loading, ReadFailure } from '../components/read-states';
 import { UsageView } from '../components/usage-view';
-import {
-  accountOptions,
-  accountUsageOptions,
-  isNotAvailable,
-} from '../queries';
+import { accountOptions, accountUsageOptions } from '../queries';
+import { isNotAvailable } from '../refusals';
 
 export interface AccountDetailScreenProps {
   ownerTag: string;

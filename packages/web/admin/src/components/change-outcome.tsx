@@ -1,7 +1,6 @@
 'use client';
 
 import type { UseMutationResult } from '@tanstack/react-query';
-import { useEffect } from 'react';
 import { Button } from '@offscreen/design-system';
 
 /** The one change in flight: `variables` is the frozen command a retry sends unchanged. */
@@ -10,22 +9,6 @@ export type ChangeSave<Command> = UseMutationResult<
   Error,
   Command
 >;
-
-/** Leaving the page asks for confirmation while a change is sending or unconfirmed. */
-export function useLeaveWarning(locked: boolean) {
-  useEffect(() => {
-    if (!locked) {
-      return;
-    }
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => {
-      window.removeEventListener('beforeunload', warn);
-    };
-  }, [locked]);
-}
 
 /* An outcome mounts only when it arrives, after the pending state; focus moves to it there. */
 function focusOnArrival(node: HTMLElement | null) {

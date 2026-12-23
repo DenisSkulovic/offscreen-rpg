@@ -1,7 +1,8 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { isNotAvailable, platformFreezeOptions } from '../queries';
+import { platformFreezeOptions } from '../queries';
+import { isNotAvailable } from '../refusals';
 import { FreezeChange, FreezeSummary } from './freeze-control';
 import { Loading, ReadFailure } from './read-states';
 

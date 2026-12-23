@@ -20,12 +20,10 @@ import {
   Input,
   Label,
 } from '@offscreen/design-system';
-import {
-  freezeNotSavedReason,
-  sendFreeze,
-  type FreezeCommand,
-} from '../queries';
-import { ChangeOutcome, useLeaveWarning } from './change-outcome';
+import { sendFreeze, type FreezeCommand } from '../queries';
+import { freezeNotSavedReason } from '../refusals';
+import { useLeaveWarning } from '../use-leave-warning';
+import { ChangeOutcome } from './change-outcome';
 import { LocalTime } from './local-time';
 
 /** Whether spending is frozen, and the last change that said so. */

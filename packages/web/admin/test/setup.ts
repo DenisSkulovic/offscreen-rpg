@@ -11,7 +11,10 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   server.resetHandlers();
-  window.history.replaceState(null, '', '/');
+  // The server files' specs run without a browser.
+  if (typeof window !== 'undefined') {
+    window.history.replaceState(null, '', '/');
+  }
 });
 afterAll(() => {
   server.close();
