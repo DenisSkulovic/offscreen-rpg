@@ -12,7 +12,7 @@ import {
   type ModelCallInput,
   type StepInvoker,
 } from '../../src/index.js';
-import type { OpenCallsInput as OpenCalls } from '../../src/call-budget/call-budget.service.js';
+import type { OpenCallsInput as OpenCalls } from '../../src/calls/budget/call-budget.service.js';
 
 export interface ModelCallDeps {
   readonly db: Db;

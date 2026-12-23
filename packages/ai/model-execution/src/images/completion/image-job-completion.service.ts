@@ -1,10 +1,10 @@
 import type { ImageGenerator } from '@offscreen/images';
 import type { AttemptView } from '@offscreen/usage/composition';
-import type { ImageJobFailure } from '../db/image-job-failure.types.js';
-import { IMAGE_JOB_SIZE } from '../image-job/image-job-policy.rules.js';
-import { decideRefusal, END } from '../image-job/image-job-step.rules.js';
-import type { ImageJobRepository } from '../image-job/image-job.repository.js';
-import type { ImageJobService } from '../image-job/image-job.service.js';
+import type { ImageJobFailure } from '../../db/image-job-failure.types.js';
+import { IMAGE_JOB_SIZE } from '../image-job-policy.rules.js';
+import { decideRefusal, END } from '../image-job-step.rules.js';
+import type { ImageJobRepository } from '../image-job.repository.js';
+import type { ImageJobService } from '../image-job.service.js';
 import type {
   AcquireImage,
   ImageGenerators,
@@ -13,8 +13,8 @@ import type {
   ImageJobStep,
   JobFinding,
   StoredImage,
-} from '../image-job/image-job.types.js';
-import type { StoredImageService } from '../stored-image/stored-image.service.js';
+} from '../image-job.types.js';
+import type { StoredImageService } from '../storage/stored-image.service.js';
 
 /** The end of a submitted job (MEX-30): asked to stop, or settled and then delivered or failed. */
 export class ImageJobCompletionService {

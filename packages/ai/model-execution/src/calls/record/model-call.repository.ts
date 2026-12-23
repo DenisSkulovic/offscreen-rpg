@@ -4,7 +4,7 @@ import type {
   PreparedText,
   TextStoreService,
 } from '@offscreen/text-versioning/store';
-import { modelCall } from '../db/index.js';
+import { modelCall } from '../../db/index.js';
 import type { ModelCallInput, Row } from './model-call.types.js';
 
 /** The calls of this package, one row each, and the texts of a call in its scope. */

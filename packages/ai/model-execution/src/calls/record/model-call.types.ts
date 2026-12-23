@@ -5,7 +5,7 @@ import type {
   StepRequest,
   UnitPrices,
 } from '@offscreen/models/execution';
-import type { modelCall } from '../db/index.js';
+import type { modelCall } from '../../db/index.js';
 import type { CallTraceState } from './call-trace.state.js';
 
 /** The consumer's text scope and the lock that serializes every write and erasure of it (TV-27). */

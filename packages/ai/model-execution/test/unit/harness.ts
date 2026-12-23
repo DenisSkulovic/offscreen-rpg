@@ -27,7 +27,7 @@ import type {
   CallScope,
   ModelCallInput,
   Row,
-} from '../../src/model-call/model-call.types.js';
+} from '../../src/calls/record/model-call.types.js';
 import type { ModelCallDeps } from '../fixtures/services.js';
 
 const textStore = createTextStore();

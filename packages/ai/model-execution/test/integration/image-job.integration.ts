@@ -8,7 +8,7 @@ import {
   DISPOSAL_BUDGET_MS,
   createStoredImageServices,
 } from '../../src/index.js';
-import { ImageJobRepository } from '../../src/image-job/image-job.repository.js';
+import { ImageJobRepository } from '../../src/images/image-job.repository.js';
 import { servicesOf } from '../fixtures/services.js';
 import { funded } from '../fixtures/funded.js';
 import { provision, type Fixture } from '../fixtures/postgres.js';

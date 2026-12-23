@@ -6,9 +6,9 @@ import type { ImageGenerator } from '@offscreen/images';
 import {
   decidePollMs,
   readDeadlineMs,
-} from '../../src/image-job/image-job-policy.rules.js';
-import { END, SUBMIT } from '../../src/image-job/image-job-step.rules.js';
-import type { ImageJobRow } from '../../src/image-job/image-job.types.js';
+} from '../../src/images/image-job-policy.rules.js';
+import { END, SUBMIT } from '../../src/images/image-job-step.rules.js';
+import type { ImageJobRow } from '../../src/images/image-job.types.js';
 import {
   NOW,
   depsOf,

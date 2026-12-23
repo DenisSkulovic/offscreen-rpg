@@ -2,7 +2,7 @@ import type {
   StepObservation,
   StepRequest as TurnStepRequest,
 } from '@offscreen/agents/turn';
-import type { ModelCallInput } from '../model-call/model-call.types.js';
+import type { ModelCallInput } from './record/model-call.types.js';
 import type { StepSource } from './step.types.js';
 
 function isObservation(

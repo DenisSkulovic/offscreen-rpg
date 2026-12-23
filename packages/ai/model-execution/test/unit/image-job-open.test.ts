@@ -6,7 +6,7 @@ import {
   IMAGE_JOB_DEADLINE_MS,
   imageJobAllocation,
   imageJobQuote,
-} from '../../src/image-job/image-job-policy.rules.js';
+} from '../../src/images/image-job-policy.rules.js';
 import { modelImageJob } from '../../src/db/index.js';
 import {
   JOB,

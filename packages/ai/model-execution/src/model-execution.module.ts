@@ -2,20 +2,20 @@ import type { Db } from '@offscreen/db';
 import type { ObjectStorage } from '@offscreen/object-storage';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import type { UsageServices } from '@offscreen/usage/composition';
-import { CallBudgetService } from './call-budget/call-budget.service.js';
-import { ImageJobCompletionService } from './completion/image-job-completion.service.js';
-import { ModelCallService } from './funded-call/model-call.service.js';
-import { ImageJobRepository } from './image-job/image-job.repository.js';
-import { ImageJobService } from './image-job/image-job.service.js';
+import { CallBudgetService } from './calls/budget/call-budget.service.js';
+import { ImageJobCompletionService } from './images/completion/image-job-completion.service.js';
+import { ModelCallService } from './calls/model-call.service.js';
+import { ImageJobRepository } from './images/image-job.repository.js';
+import { ImageJobService } from './images/image-job.service.js';
 import type {
   ImageGenerators,
   ImageJobConsumer,
-} from './image-job/image-job.types.js';
-import { ModelCallRepository } from './model-call/model-call.repository.js';
-import { CostReconciliationService } from './reconciling-costs/cost-reconciliation.service.js';
-import type { CostSupplier } from './reconciling-costs/reconciliation.types.js';
-import { StoredImageService } from './stored-image/stored-image.service.js';
-import { ImageJobSubmissionService } from './submission/image-job-submission.service.js';
+} from './images/image-job.types.js';
+import { ModelCallRepository } from './calls/record/model-call.repository.js';
+import { CostReconciliationService } from './reconciliation/cost-reconciliation.service.js';
+import type { CostSupplier } from './reconciliation/reconciliation.types.js';
+import { StoredImageService } from './images/storage/stored-image.service.js';
+import { ImageJobSubmissionService } from './images/submission/image-job-submission.service.js';
 import { CallTelemetryClient } from './telemetry/call-telemetry.client.js';
 
 /** What the application supplies. */

@@ -10,8 +10,8 @@ import {
 import {
   ModelCallUnacknowledged,
   ScopeMismatch,
-} from '../../src/model-call/model-call.errors.js';
-import { type Row } from '../../src/model-call/model-call.types.js';
+} from '../../src/calls/record/model-call.errors.js';
+import { type Row } from '../../src/calls/record/model-call.types.js';
 import {
   ATTEMPT,
   OPERATION,

@@ -3,16 +3,16 @@ import {
   maximumObjectBytes,
   type ObjectStorage,
 } from '@offscreen/object-storage';
-import type { ImageJobFailure } from '../db/image-job-failure.types.js';
-import { assertSupplied } from '../image-job/image-job-composition.rules.js';
-import { toImageObjectKey } from '../image-job/image-job-policy.rules.js';
-import type { ImageJobRepository } from '../image-job/image-job.repository.js';
+import type { ImageJobFailure } from '../../db/image-job-failure.types.js';
+import { assertSupplied } from '../image-job-composition.rules.js';
+import { toImageObjectKey } from '../image-job-policy.rules.js';
+import type { ImageJobRepository } from '../image-job.repository.js';
 import type {
   AcquireImage,
   ImageGenerators,
   ImageJobDisposalRow,
   StoredImage,
-} from '../image-job/image-job.types.js';
+} from '../image-job.types.js';
 
 /** The stored images of jobs: stored once, and deleted with the providers' copies. */
 export class StoredImageService {

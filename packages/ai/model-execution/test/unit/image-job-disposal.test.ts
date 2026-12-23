@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { modelImageJob, modelImageJobDisposal } from '../../src/db/index.js';
-import { DISPOSAL_BUDGET_MS } from '../../src/image-job/image-job-policy.rules.js';
+import { DISPOSAL_BUDGET_MS } from '../../src/images/image-job-policy.rules.js';
 import {
   JOB,
   depsOf,

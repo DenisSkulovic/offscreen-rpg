@@ -7,7 +7,7 @@ import type {
 import type { PreparedWire, StepOutcome } from '@offscreen/models/execution';
 import type { PreparedText } from '@offscreen/text-versioning/store';
 import type { Outcome } from '@offscreen/usage/composition';
-import type { CallBudgetService } from '../call-budget/call-budget.service.js';
+import type { CallBudgetService } from './budget/call-budget.service.js';
 import {
   attemptOf,
   digestOfBytes,
@@ -15,10 +15,10 @@ import {
   isSendable,
   keyOf,
   toAuthorizationRefusal,
-} from '../model-call/call.rules.js';
-import { CallTraceState } from '../model-call/call-trace.state.js';
-import { ScopeErased, ScopeMismatch } from '../model-call/model-call.errors.js';
-import type { ModelCallRepository } from '../model-call/model-call.repository.js';
+} from './record/call.rules.js';
+import { CallTraceState } from './record/call-trace.state.js';
+import { ScopeErased, ScopeMismatch } from './record/model-call.errors.js';
+import type { ModelCallRepository } from './record/model-call.repository.js';
 import type {
   AuthorizedCall,
   Call,
@@ -26,7 +26,7 @@ import type {
   ModelCallResult,
   Row,
   StepInvoker,
-} from '../model-call/model-call.types.js';
+} from './record/model-call.types.js';
 import { chargeFor } from './charge.rules.js';
 import { EarlyEffectsState } from './early-effects.state.js';
 import {

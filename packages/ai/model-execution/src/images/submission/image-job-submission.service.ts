@@ -1,12 +1,12 @@
 import type { ImageGenerator, PreparedImageJob } from '@offscreen/images';
 import type { AttemptView } from '@offscreen/usage/composition';
-import type { ImageJobFailure } from '../db/image-job-failure.types.js';
-import { assertSupplied } from '../image-job/image-job-composition.rules.js';
+import type { ImageJobFailure } from '../../db/image-job-failure.types.js';
+import { assertSupplied } from '../image-job-composition.rules.js';
 import {
   decidePollMs,
   IMAGE_JOB_SIZE,
   readDeadlineMs,
-} from '../image-job/image-job-policy.rules.js';
+} from '../image-job-policy.rules.js';
 import {
   decideNextStep,
   decideRefusal,
@@ -14,16 +14,16 @@ import {
   END,
   SUBMIT,
   toJobStatus,
-} from '../image-job/image-job-step.rules.js';
-import type { ImageJobRepository } from '../image-job/image-job.repository.js';
-import type { ImageJobService } from '../image-job/image-job.service.js';
+} from '../image-job-step.rules.js';
+import type { ImageJobRepository } from '../image-job.repository.js';
+import type { ImageJobService } from '../image-job.service.js';
 import type {
   ImageGenerators,
   ImageJobRow,
   ImageJobStatus,
   ImageJobStep,
   JobScope,
-} from '../image-job/image-job.types.js';
+} from '../image-job.types.js';
 
 interface Sending {
   readonly generator: ImageGenerator;

@@ -6,7 +6,7 @@ import { runModelCall } from '../fixtures/services.js';
 import {
   ModelCallUnacknowledged,
   ScopeMismatch,
-} from '../../src/model-call/model-call.errors.js';
+} from '../../src/calls/record/model-call.errors.js';
 import {
   ATTEMPT,
   CALL_ID,

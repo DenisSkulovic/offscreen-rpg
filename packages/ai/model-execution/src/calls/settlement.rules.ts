@@ -1,5 +1,5 @@
 import type { StepOutcome } from '@offscreen/models/execution';
-import type { ModelCallResult } from '../model-call/model-call.types.js';
+import type { ModelCallResult } from './record/model-call.types.js';
 
 /** A sent call whose settlement is decided: its result, or why it has none yet. */
 export type Settled = ModelCallResult | 'changed' | 'usage-refused';

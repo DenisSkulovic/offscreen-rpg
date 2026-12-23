@@ -7,7 +7,7 @@ import type {
   ImageJobEnd,
   ImageJobRow,
   ImageJobStatus,
-} from '../../src/image-job/image-job.types.js';
+} from '../../src/images/image-job.types.js';
 import {
   JOB,
   NOW,

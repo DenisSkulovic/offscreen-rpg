@@ -6,24 +6,24 @@ import type {
   Outcome,
   UsageServices,
 } from '@offscreen/usage/composition';
-import { toFinalRefusal } from '../model-call/call.rules.js';
+import { toFinalRefusal } from '../record/call.rules.js';
 import {
   ModelCallUnacknowledged,
   ScopeMismatch,
-} from '../model-call/model-call.errors.js';
-import type { ModelCallRepository } from '../model-call/model-call.repository.js';
-import type { CallTraceState } from '../model-call/call-trace.state.js';
+} from '../record/model-call.errors.js';
+import type { ModelCallRepository } from '../record/model-call.repository.js';
+import type { CallTraceState } from '../record/call-trace.state.js';
 import type {
   Call,
   ModelCallInput,
   ModelCallResult,
   Row,
-} from '../model-call/model-call.types.js';
-import type { CallTelemetryClient } from '../telemetry/call-telemetry.client.js';
+} from '../record/model-call.types.js';
+import type { CallTelemetryClient } from '../../telemetry/call-telemetry.client.js';
 import {
   toReservationOutcome,
   toSettlementWarning,
-} from '../money/attempt-outcome.rules.js';
+} from '../../money/attempt-outcome.rules.js';
 
 /** The tries of a finance transaction that must not be left to a rerun (MEX-13). */
 const BUSY_TRIES = 5;

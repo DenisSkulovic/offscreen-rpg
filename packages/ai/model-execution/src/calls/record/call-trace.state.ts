@@ -9,7 +9,7 @@ import {
   type Span,
 } from '@opentelemetry/api';
 import type { StepOutcome } from '@offscreen/models/execution';
-import { SCOPE } from '../telemetry/telemetry.types.js';
+import { SCOPE } from '../../telemetry/telemetry.types.js';
 import { ModelCallUnacknowledged, ScopeMismatch } from './model-call.errors.js';
 import type { ModelCallInput, ModelCallResult } from './model-call.types.js';
 

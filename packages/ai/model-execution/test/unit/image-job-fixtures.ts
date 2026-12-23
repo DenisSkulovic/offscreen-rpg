@@ -17,7 +17,7 @@ import type {
   ImageJobConsumer,
   ImageJobOutcome,
   ImageJobRow,
-} from '../../src/image-job/image-job.types.js';
+} from '../../src/images/image-job.types.js';
 import {
   createImageJobServices,
   createModelExecutionServices,
