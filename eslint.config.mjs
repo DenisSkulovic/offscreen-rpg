@@ -296,7 +296,7 @@ const PROGRAMS = [
   'tools/**/cli.{mjs,cjs,ts}',
   'tools/**/runner/cli.mjs',
   'apps/worker/src/main.ts',
-  'apps/api/src/bootstrap/process-lifecycle.ts',
+  'apps/api/src/host/process-end.client.ts',
   'apps/web/instrumentation-node.ts',
   '.cursor/hooks/**',
   'packages/domain/content-packages/scripts/**',
