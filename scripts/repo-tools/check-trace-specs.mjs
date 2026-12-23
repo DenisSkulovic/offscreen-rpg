@@ -25,10 +25,11 @@ const imports = (text, name) => {
   const file = name.replaceAll('.', '\\.');
   const from = new RegExp(
     `^import\\s(?!type\\b)([^;]*?)\\sfrom '\\./${file}(\\.js)?'`,
-    'm',
+    'gm',
   );
-  const names = from.exec(text)?.[1].replace(/[{}\s]*\btype\s+\w+[\s,}]*/g, '');
-  return Boolean(names?.trim());
+  return [...text.matchAll(from)].some(([, names]) =>
+    names.replace(/\btype\s+\w+(\s+as\s+\w+)?|[{},\s]/g, ''),
+  );
 };
 const hasLogic = (unit, path) => {
   const exempt = NO_LOGIC.find(([units]) => units.test(unit))?.[1];
