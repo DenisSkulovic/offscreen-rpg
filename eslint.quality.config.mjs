@@ -44,4 +44,9 @@ export default [
       '@typescript-eslint/no-non-null-assertion': 'error',
     },
   },
+  // A service holds the steps of its algorithms; the 300 above moved logic out of its owner.
+  {
+    files: ['apps/*/src/**/*.service.ts', 'packages/*/*/src/**/*.service.ts'],
+    rules: { 'max-lines': ['error', 500] },
+  },
 ];
