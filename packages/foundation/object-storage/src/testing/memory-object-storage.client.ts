@@ -1,12 +1,14 @@
+import { ObjectStorageError } from '../object-storage.errors.js';
 import {
   assertNotAborted,
   assertObject,
   assertObjectKey,
   assertReadLimit,
-  ObjectStorageError,
-  type ObjectStorage,
-  type PutIfAbsentResult,
-} from './object-storage.js';
+} from '../object-storage.rules.js';
+import type {
+  ObjectStorage,
+  PutIfAbsentResult,
+} from '../object-storage.types.js';
 
 /** Test double: the object storage contract in memory, so a test can also expire an object with `delete`. */
 export class MemoryObjectStorage implements ObjectStorage {

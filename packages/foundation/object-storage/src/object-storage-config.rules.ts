@@ -1,7 +1,3 @@
-import { S3Client } from '@aws-sdk/client-s3';
-import type { ObjectStorage } from './object-storage.js';
-import { S3ObjectStorage } from './s3-object-storage.js';
-
 /** Where objects are stored. Credentials are not part of it: the SDK's default provider chain supplies them. */
 export type ObjectStorageConfig = Readonly<{
   bucket: string;
@@ -32,37 +28,6 @@ export function readObjectStorageConfig(
     ...(endpoint !== undefined && { endpoint }),
     ...(prefix !== undefined && { prefix }),
     forcePathStyle: pathStyle === 'true',
-  };
-}
-
-/** Object storage that owns its SDK client; the host calls `destroy()` when it stops. */
-export type OwnedObjectStorage = ObjectStorage & { destroy(): void };
-
-/**
- * Object storage over a new SDK client. The client makes one attempt per call, so retrying stays
- * with the caller, which knows whether the work may be repeated.
- */
-export function createObjectStorage(
-  config: ObjectStorageConfig,
-): OwnedObjectStorage {
-  const client = new S3Client({
-    region: config.region,
-    forcePathStyle: config.forcePathStyle,
-    maxAttempts: 1,
-    ...(config.endpoint !== undefined && { endpoint: config.endpoint }),
-  });
-  const storage = new S3ObjectStorage({
-    client,
-    bucket: config.bucket,
-    ...(config.prefix !== undefined && { prefix: config.prefix }),
-  });
-  return {
-    putIfAbsent: (...args) => storage.putIfAbsent(...args),
-    get: (...args) => storage.get(...args),
-    delete: (...args) => storage.delete(...args),
-    destroy: () => {
-      client.destroy();
-    },
   };
 }
 

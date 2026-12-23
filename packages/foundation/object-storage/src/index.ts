@@ -1,12 +1,14 @@
 export {
   maximumObjectBytes,
-  ObjectStorageError,
   type ObjectStorage,
-  type ObjectStorageErrorCode,
   type PutIfAbsentResult,
-} from './object-storage.js';
+} from './object-storage.types.js';
 export {
-  createObjectStorage,
+  ObjectStorageError,
+  type ObjectStorageErrorCode,
+} from './object-storage.errors.js';
+export { createObjectStorage } from './object-storage.module.js';
+export {
   readObjectStorageConfig,
   type ObjectStorageConfig,
-} from './config.js';
+} from './object-storage-config.rules.js';

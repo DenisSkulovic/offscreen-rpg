@@ -3,7 +3,7 @@ import { Readable } from 'node:stream';
 import test from 'node:test';
 import { GetObjectCommand } from '@aws-sdk/client-s3';
 import { maximumObjectBytes, ObjectStorageError } from '../../dist/index.js';
-import { S3ObjectStorage } from '../../dist/s3-object-storage.js';
+import { S3ObjectStorage } from '../../dist/s3-object-storage.client.js';
 
 // Specification tests of bounded reads, cancellation and the call deadline of the storage that
 // createObjectStorage builds, through its internal adapter: real SDK command objects, an injected
@@ -34,15 +34,15 @@ function body(bytes, log = {}, step = 3) {
 }
 
 function storage(respond) {
-  return new S3ObjectStorage({
-    bucket: 'lab',
-    client: {
+  return new S3ObjectStorage(
+    {
       async send(command, options) {
         assert.ok(command instanceof GetObjectCommand);
         return respond(command, options);
       },
     },
-  });
+    'lab',
+  );
 }
 
 const sample = (n) =>
@@ -97,10 +97,7 @@ test('OBJ-16 OBJ-17 OBJ-31 an object at the limit is returned; a longer one is t
 
 test('OBJ-20 a read limit that is not an integer from 1 to the ceiling is a RangeError and sends nothing', async () => {
   let sent = 0;
-  const s = new S3ObjectStorage({
-    bucket: 'lab',
-    client: { send: async () => void (sent += 1) },
-  });
+  const s = new S3ObjectStorage({ send: async () => void (sent += 1) }, 'lab');
   for (const bad of [0, -1, 1.5, Number.NaN, '8', maximumObjectBytes + 1]) {
     await assert.rejects(() => s.get('a.bin', bad), RangeError, String(bad));
   }
@@ -228,10 +225,7 @@ test('OBJ-22 an abort between the answer and the body read is honoured', async (
 
 test('OBJ-21 an already aborted call sends nothing', async () => {
   let sent = 0;
-  const s = new S3ObjectStorage({
-    bucket: 'lab',
-    client: { send: async () => void (sent += 1) },
-  });
+  const s = new S3ObjectStorage({ send: async () => void (sent += 1) }, 'lab');
   const aborted = AbortSignal.abort();
   await assert.rejects(() => s.get('a.bin', 8, aborted), code('unavailable'));
   await assert.rejects(

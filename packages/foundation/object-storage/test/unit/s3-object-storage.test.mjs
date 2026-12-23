@@ -7,7 +7,7 @@ import {
   PutObjectCommand,
 } from '@aws-sdk/client-s3';
 import * as root from '../../dist/index.js';
-import { S3ObjectStorage } from '../../dist/s3-object-storage.js';
+import { S3ObjectStorage } from '../../dist/s3-object-storage.client.js';
 
 // Specification tests of the storage that createObjectStorage builds, through its internal
 // adapter with the SDK client replaced at its `send` boundary: real command objects and an
@@ -67,14 +67,14 @@ function memory() {
 }
 
 const throwing = (thrown) =>
-  new S3ObjectStorage({
-    client: {
+  new S3ObjectStorage(
+    {
       send: async () => {
         throw thrown;
       },
     },
-    bucket: 'bucket',
-  });
+    'bucket',
+  );
 
 test('OBJ-1 OBJ-3 the root exports the setting functions, the error and the ceiling', () => {
   assert.deepEqual(Object.keys(root).sort(), [
@@ -120,17 +120,9 @@ test('OBJ-6 OBJ-7 createObjectStorage refuses an invalid bucket name or prefix',
 
 test('OBJ-8 a prefix is joined to the key; without one the key is stored as given', async () => {
   const m = memory();
-  const plain = new S3ObjectStorage({ client: m.client, bucket: 'bucket' });
-  const tenant = new S3ObjectStorage({
-    client: m.client,
-    bucket: 'bucket',
-    prefix: 'tenant/a',
-  });
-  const other = new S3ObjectStorage({
-    client: m.client,
-    bucket: 'bucket',
-    prefix: 'tenant/b',
-  });
+  const plain = new S3ObjectStorage(m.client, 'bucket');
+  const tenant = new S3ObjectStorage(m.client, 'bucket', 'tenant/a');
+  const other = new S3ObjectStorage(m.client, 'bucket', 'tenant/b');
   await plain.putIfAbsent('k/1', Buffer.from('plain'), 'text/plain');
   await tenant.putIfAbsent('k/1', Buffer.from('a'), 'text/plain');
   assert.deepEqual([...m.objects.keys()], ['k/1', 'tenant/a/k/1']);
@@ -141,7 +133,7 @@ test('OBJ-8 a prefix is joined to the key; without one the key is stored as give
 test('OBJ-9 an invalid key or a stored key over 1024 bytes fails with invalid-key and sends nothing', async () => {
   let sent = 0;
   const send = async () => void (sent += 1);
-  const s = new S3ObjectStorage({ client: { send }, bucket: 'bucket' });
+  const s = new S3ObjectStorage({ send }, 'bucket');
   for (const key of [
     '',
     '/a',
@@ -162,11 +154,7 @@ test('OBJ-9 an invalid key or a stored key over 1024 bytes fails with invalid-ke
       key,
     );
   }
-  const prefixed = new S3ObjectStorage({
-    client: { send },
-    bucket: 'bucket',
-    prefix: 'p',
-  });
+  const prefixed = new S3ObjectStorage({ send }, 'bucket', 'p');
   const longest = 'a'.repeat(1024 - 2);
   await assert.rejects(
     () => prefixed.putIfAbsent(longest + 'a', new Uint8Array(1), 'text/plain'),
@@ -183,10 +171,10 @@ test('OBJ-9 an invalid key or a stored key over 1024 bytes fails with invalid-ke
 
 test('OBJ-7 OBJ-9 a segment with a character outside the S3 safe set is an invalid key', async () => {
   let sent = 0;
-  const s = new S3ObjectStorage({
-    client: { send: async () => void (sent += 1) },
-    bucket: 'bucket',
-  });
+  const s = new S3ObjectStorage(
+    { send: async () => void (sent += 1) },
+    'bucket',
+  );
   for (const key of ['a?b', 'a#b', 'a%20b', 'a+b', 'a&b', 'a{b}', 'a~b']) {
     await assert.rejects(() => s.get(key, 8), code('invalid-key'), key);
   }
@@ -197,7 +185,7 @@ test('OBJ-7 OBJ-9 a segment with a character outside the S3 safe set is an inval
 
 test('OBJ-10 OBJ-11 a first put stores the bytes and content type; a second leaves them unchanged', async () => {
   const m = memory();
-  const s = new S3ObjectStorage({ client: m.client, bucket: 'bucket' });
+  const s = new S3ObjectStorage(m.client, 'bucket');
   assert.equal(
     await s.putIfAbsent(
       'objects/a.bin',
@@ -234,9 +222,8 @@ test('OBJ-13 a refused, failed or unacknowledged put is unavailable, and reading
   // The store commits and the acknowledgement is lost: unavailable now; reading the key settles it.
   const m = memory();
   let lose = true;
-  const s = new S3ObjectStorage({
-    bucket: 'bucket',
-    client: {
+  const s = new S3ObjectStorage(
+    {
       send: async (command, options) => {
         const answer = await m.client.send(command, options);
         if (lose && command instanceof PutObjectCommand) {
@@ -246,7 +233,8 @@ test('OBJ-13 a refused, failed or unacknowledged put is unavailable, and reading
         return answer;
       },
     },
-  });
+    'bucket',
+  );
   await assert.rejects(
     () => s.putIfAbsent('a', Buffer.from('v'), 'text/plain'),
     code('unavailable'),
@@ -256,10 +244,10 @@ test('OBJ-13 a refused, failed or unacknowledged put is unavailable, and reading
 
 test('OBJ-14 OBJ-15 OBJ-30 oversize bytes, non-bytes and an empty content type are refused before sending', async () => {
   let sent = 0;
-  const s = new S3ObjectStorage({
-    client: { send: async () => void (sent += 1) },
-    bucket: 'bucket',
-  });
+  const s = new S3ObjectStorage(
+    { send: async () => void (sent += 1) },
+    'bucket',
+  );
   assert.equal(root.maximumObjectBytes, 32 * 1024 * 1024);
   await assert.rejects(
     () =>
@@ -326,10 +314,7 @@ test('OBJ-25 a failure carries its code as message and the underlying error as c
   assert.equal(error.code, 'unavailable');
   assert.equal(error.message, 'unavailable');
   assert.equal(error.cause, underlying);
-  const oversize = await new S3ObjectStorage({
-    client: memory().client,
-    bucket: 'bucket',
-  })
+  const oversize = await new S3ObjectStorage(memory().client, 'bucket')
     .putIfAbsent(
       'a',
       new Uint8Array(root.maximumObjectBytes + 1).fill(7),
@@ -342,7 +327,7 @@ test('OBJ-25 a failure carries its code as message and the underlying error as c
 
 test('OBJ-28 only object creation, read and delete requests are sent', async () => {
   const m = memory();
-  const s = new S3ObjectStorage({ client: m.client, bucket: 'bucket' });
+  const s = new S3ObjectStorage(m.client, 'bucket');
   await s.putIfAbsent('a', Buffer.from('1'), 'text/plain');
   await s.putIfAbsent('a', Buffer.from('2'), 'text/plain');
   await s.get('a', 4);
@@ -362,11 +347,7 @@ test('OBJ-28 only object creation, read and delete requests are sent', async () 
 
 test('OBJ-34 delete removes the object once, and a key with no object also succeeds', async () => {
   const m = memory();
-  const s = new S3ObjectStorage({
-    client: m.client,
-    bucket: 'bucket',
-    prefix: 'p',
-  });
+  const s = new S3ObjectStorage(m.client, 'bucket', 'p');
   await s.putIfAbsent('a', Buffer.from('1'), 'text/plain');
   await s.delete('a');
   await s.delete('a');
@@ -378,15 +359,15 @@ test('OBJ-34 delete removes the object once, and a key with no object also succe
 
 test('OBJ-34 a failed or aborted delete is unavailable after one attempt; an invalid key sends nothing', async () => {
   const sends = [];
-  const s = new S3ObjectStorage({
-    bucket: 'bucket',
-    client: {
+  const s = new S3ObjectStorage(
+    {
       send: async (command) => {
         sends.push(command);
         throw failure('InternalError', 500);
       },
     },
-  });
+    'bucket',
+  );
   await assert.rejects(() => s.delete('a'), code('unavailable'));
   assert.equal(sends.length, 1);
   await assert.rejects(() => s.delete('../a'), code('invalid-key'));
@@ -396,15 +377,15 @@ test('OBJ-34 a failed or aborted delete is unavailable after one attempt; an inv
   );
   assert.equal(sends.length, 1);
   const controller = new AbortController();
-  const late = new S3ObjectStorage({
-    bucket: 'bucket',
-    client: {
+  const late = new S3ObjectStorage(
+    {
       send: async () => {
         controller.abort();
         return {};
       },
     },
-  });
+    'bucket',
+  );
   await assert.rejects(
     () => late.delete('a', controller.signal),
     code('unavailable'),
@@ -413,15 +394,15 @@ test('OBJ-34 a failed or aborted delete is unavailable after one attempt; an inv
 
 test('OBJ-13 a put aborted after its request was sent is unavailable even when the store acknowledges it', async () => {
   const controller = new AbortController();
-  const s = new S3ObjectStorage({
-    bucket: 'bucket',
-    client: {
+  const s = new S3ObjectStorage(
+    {
       send: async () => {
         controller.abort();
         return {};
       },
     },
-  });
+    'bucket',
+  );
   await assert.rejects(
     () =>
       s.putIfAbsent('a', new Uint8Array(1), 'text/plain', controller.signal),

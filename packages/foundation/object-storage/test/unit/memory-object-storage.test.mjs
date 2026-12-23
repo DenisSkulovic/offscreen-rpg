@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { maximumObjectBytes, ObjectStorageError } from '../../dist/index.js';
-import * as testing from '../../dist/testing.js';
+import * as testing from '../../dist/testing/index.js';
 
 // Specification tests of the in-memory test double exported from `./testing`.
 
