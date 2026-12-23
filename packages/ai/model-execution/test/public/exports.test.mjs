@@ -16,8 +16,6 @@ test('MEX-22 the main entry exports the services of funded calls and the image j
     'createImageJobServices',
     'createModelExecutionServices',
     'createStoredImageServices',
-    'imageJobAllocation',
-    'imageJobQuote',
   ]);
   assert.deepEqual(Object.keys(db).sort(), [
     'modelCall',

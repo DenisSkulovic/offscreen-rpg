@@ -2,8 +2,11 @@
 // ended, and the composed steps answer for a job that does not exist (MEX-28, MEX-30, MEX-50).
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { imageJobAllocation, imageJobQuote } from '../../src/index.js';
-import { IMAGE_JOB_DEADLINE_MS } from '../../src/image-job/image-job-policy.rules.js';
+import {
+  IMAGE_JOB_DEADLINE_MS,
+  imageJobAllocation,
+  imageJobQuote,
+} from '../../src/image-job/image-job-policy.rules.js';
 import { modelImageJob } from '../../src/db/index.js';
 import {
   JOB,
