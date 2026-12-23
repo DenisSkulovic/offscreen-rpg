@@ -36,7 +36,7 @@ export class DatabaseClient {
     this.db = drizzle(pool, { logger: false });
   }
 
-  readonly checkConnection = async (): Promise<void> => {
+  checkConnection = async (): Promise<void> => {
     // node-postgres supports a per-query `query_timeout`; its typings omit it.
     const probe: QueryConfig & { query_timeout: number } = {
       text: 'SELECT 1',
@@ -46,7 +46,7 @@ export class DatabaseClient {
   };
 
   /** Idempotent; the host stops its own intake and awaits admitted work first. */
-  readonly close = (): Promise<void> => {
+  close = (): Promise<void> => {
     this.closing ??= this.pool.end();
     return this.closing;
   };
