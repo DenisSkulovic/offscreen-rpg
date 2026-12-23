@@ -16,8 +16,8 @@ import {
 import { NodeSDK } from '@opentelemetry/sdk-node';
 import { TraceIdRatioBasedSampler } from '@opentelemetry/sdk-trace-base';
 import { BoundedShutdown } from '../shutdown/bounded-shutdown.state.js';
-import { postgresMetrics } from './postgres-metrics.client.js';
-import { spanExport } from './span-export.client.js';
+import { PostgresMetricsClient } from './postgres-metrics.client.js';
+import { SpanExportClient } from './span-export.client.js';
 import {
   BATCH,
   type Telemetry,
@@ -32,92 +32,106 @@ const NO_FETCH_METRICS: ViewOptions = {
   aggregation: { type: AggregationType.DROP },
 };
 
-/** The service, a new instance id and the deployment: every signal's only resource attributes. */
-function identity(options: TelemetryOptions) {
-  return resourceFromAttributes({
-    'service.name': options.serviceName,
-    'service.instance.id': randomUUID(),
-    ...(options.deployment
-      ? { 'deployment.environment.name': options.deployment }
-      : {}),
-  });
-}
+/**
+ * The one native Node SDK of this process: its exporters, instrumentations and import hook.
+ * `url` and `ratio` are already validated.
+ */
+export class NodeSdkClient implements Telemetry {
+  private sdk: NodeSDK | undefined;
+  private stopped: Promise<void> | undefined;
 
-/** Span export, sampling and the `fetch` client spans; nothing without `traces`. */
-function traceParts(url: string, options: TelemetryOptions, ratio: number) {
-  if (options.traces !== true) {
-    return { spanProcessors: [], instrumentations: [], views: [] };
-  }
-  const fetch = options.fetch === true;
-  return {
-    spanProcessors: [spanExport(url, options)],
-    sampler: new TraceIdRatioBasedSampler(ratio),
-    instrumentations: fetch ? [new UndiciInstrumentation()] : [],
-    views: fetch ? [NO_FETCH_METRICS] : [],
-  };
-}
+  constructor(
+    private readonly options: TelemetryOptions,
+    private readonly url: string,
+    private readonly ratio: number,
+  ) {}
 
-export function startSdk(
-  options: TelemetryOptions,
-  url: string,
-  ratio: number,
-): Telemetry {
-  // ESM imports of CommonJS packages (Pino) bypass `require` patching; the import hook makes
-  // instrumentation effective for modules loaded after this point.
-  if (options.esmHook !== false) {
-    register('@opentelemetry/instrumentation/hook.mjs', import.meta.url);
-  }
+  start(): Telemetry {
+    // ESM imports of CommonJS packages (Pino) bypass `require` patching; the import hook makes
+    // instrumentation effective for modules loaded after this point.
+    if (this.options.esmHook !== false) {
+      register('@opentelemetry/instrumentation/hook.mjs', import.meta.url);
+    }
 
-  const tracing = traceParts(url, options, ratio);
-  const postgres = options.postgres === true ? postgresMetrics() : undefined;
-  const sdk = new NodeSDK({
-    // Explicit identity only: no host, process or environment-derived resource attributes.
-    autoDetectResources: false,
-    resource: identity(options),
-    logRecordProcessors: [
-      new BatchLogRecordProcessor({
-        exporter: new OTLPLogExporter({
-          url,
-          timeoutMillis: BATCH.exportTimeoutMillis,
+    const tracing = this.traceParts();
+    const postgres =
+      this.options.postgres === true ? new PostgresMetricsClient() : undefined;
+    const sdk = new NodeSDK({
+      // Explicit identity only: no host, process or environment-derived resource attributes.
+      autoDetectResources: false,
+      resource: this.identity(),
+      logRecordProcessors: [
+        new BatchLogRecordProcessor({
+          exporter: new OTLPLogExporter({
+            url: this.url,
+            timeoutMillis: BATCH.exportTimeoutMillis,
+          }),
+          ...BATCH,
         }),
-        ...BATCH,
-      }),
-    ],
-    metricReaders: [
-      new PeriodicExportingMetricReader({
-        exporter: new OTLPMetricExporter({
-          url,
-          timeoutMillis: BATCH.exportTimeoutMillis,
+      ],
+      metricReaders: [
+        new PeriodicExportingMetricReader({
+          exporter: new OTLPMetricExporter({
+            url: this.url,
+            timeoutMillis: BATCH.exportTimeoutMillis,
+          }),
+          exportIntervalMillis: METRIC_INTERVAL_MS,
+          exportTimeoutMillis: BATCH.exportTimeoutMillis,
         }),
-        exportIntervalMillis: METRIC_INTERVAL_MS,
-        exportTimeoutMillis: BATCH.exportTimeoutMillis,
-      }),
-    ],
-    spanProcessors: tracing.spanProcessors,
-    ...(tracing.sampler ? { sampler: tracing.sampler } : {}),
-    instrumentations: [
-      new PinoInstrumentation(),
-      new RuntimeNodeInstrumentation({ monitoringPrecision: 5000 }),
-      ...(postgres ? [postgres.instrumentation] : []),
-      ...tracing.instrumentations,
-    ],
-    views: [...(postgres?.views ?? []), ...tracing.views],
-  });
-  sdk.start();
-  // Bound to the registered provider explicitly: a bundler (Next's, for Web) can give an
-  // instrumentation its own copy of the API, whose tracer then never records.
-  for (const instrumentation of tracing.instrumentations) {
-    instrumentation.setTracerProvider(trace.getTracerProvider());
+      ],
+      spanProcessors: tracing.spanProcessors,
+      ...(tracing.sampler ? { sampler: tracing.sampler } : {}),
+      instrumentations: [
+        new PinoInstrumentation(),
+        new RuntimeNodeInstrumentation({ monitoringPrecision: 5000 }),
+        ...(postgres ? [postgres.instrumentation] : []),
+        ...tracing.instrumentations,
+      ],
+      views: [...(postgres?.views ?? []), ...tracing.views],
+    });
+    sdk.start();
+    // Bound to the registered provider explicitly: a bundler (Next's, for Web) can give an
+    // instrumentation its own copy of the API, whose tracer then never records.
+    for (const instrumentation of tracing.instrumentations) {
+      instrumentation.setTracerProvider(trace.getTracerProvider());
+    }
+    postgres?.withoutSpans();
+    this.sdk = sdk;
+    return this;
   }
-  postgres?.withoutSpans();
 
-  let stopped: Promise<void> | undefined;
-  return {
-    shutdown() {
-      stopped ??= new BoundedShutdown(() => sdk.shutdown())
-        .finished()
-        .then(() => undefined);
-      return stopped;
-    },
+  /** An own property, so a host may pass it on by itself. */
+  readonly shutdown = (): Promise<void> => {
+    this.stopped ??= new BoundedShutdown(
+      () => this.sdk?.shutdown() ?? Promise.resolve(),
+    )
+      .finished()
+      .then(() => undefined);
+    return this.stopped;
   };
+
+  /** The service, a new instance id and the deployment: every signal's only resource attributes. */
+  private identity() {
+    return resourceFromAttributes({
+      'service.name': this.options.serviceName,
+      'service.instance.id': randomUUID(),
+      ...(this.options.deployment
+        ? { 'deployment.environment.name': this.options.deployment }
+        : {}),
+    });
+  }
+
+  /** Span export, sampling and the `fetch` client spans; nothing without `traces`. */
+  private traceParts() {
+    if (this.options.traces !== true) {
+      return { spanProcessors: [], instrumentations: [], views: [] };
+    }
+    const fetch = this.options.fetch === true;
+    return {
+      spanProcessors: [new SpanExportClient(this.url, this.options)],
+      sampler: new TraceIdRatioBasedSampler(this.ratio),
+      instrumentations: fetch ? [new UndiciInstrumentation()] : [],
+      views: fetch ? [NO_FETCH_METRICS] : [],
+    };
+  }
 }

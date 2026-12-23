@@ -1,4 +1,4 @@
-import { startSdk } from './node-sdk.client.js';
+import { NodeSdkClient } from './node-sdk.client.js';
 import {
   readEndpointOrigin,
   readSampleRatio,
@@ -24,7 +24,7 @@ export function startTelemetry(options: TelemetryOptions): Telemetry {
   const ratio = readSampleRatio(options.sampleRatio);
 
   try {
-    return startSdk(options, origin, ratio);
+    return new NodeSdkClient(options, origin, ratio).start();
   } catch {
     // Telemetry is optional: the application starts with export off.
     process.stderr.write('telemetry failed to start; export is off\n');
