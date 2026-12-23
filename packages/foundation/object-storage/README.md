@@ -8,10 +8,11 @@ A thin layer over the AWS SDK's S3 client for every process that stores large im
 
 The files under `src/`, and what each is for, are listed in [Files](REQUIREMENTS.md#files). Beside it:
 
-| Path                             | Holds                                                                                                         |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `test/unit/`                     | Specification tests; the S3 adapter is driven with real SDK commands and its client replaced at `send`        |
-| `test/integration/s3.integration.mjs`   | The write-once and bounded-read statements against a real S3-compatible server                                |
+| Path                                  | Holds                                                                                                            |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `src/**/*.spec.ts`                    | Unit tests beside their files; the S3 adapter is driven with real SDK commands and its client replaced at `send` |
+| `test/public/`                        | The exports, and the storage that the built factory returns, with the real SDK over connections in memory        |
+| `test/integration/s3.integration.mjs` | The write-once and bounded-read statements against a real S3-compatible server                                   |
 
 ## Using it
 

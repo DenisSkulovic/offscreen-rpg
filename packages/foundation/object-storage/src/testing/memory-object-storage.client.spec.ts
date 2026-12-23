@@ -1,16 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { maximumObjectBytes, ObjectStorageError } from '../../dist/index.js';
-import * as testing from '../../dist/testing/index.js';
+import { code } from '../../test/fixtures/code.js';
+import { maximumObjectBytes } from '../object-storage.types.js';
+import { MemoryObjectStorage } from './memory-object-storage.client.js';
 
-// Specification tests of the in-memory test double exported from `./testing`.
+// The contract cases of the in-memory test double exported from `./testing`.
 
-const code = (c) => (e) => e instanceof ObjectStorageError && e.code === c;
-const storage = () => new testing.MemoryObjectStorage();
-
-test('OBJ-26 the test double is the only testing export', () => {
-  assert.deepEqual(Object.keys(testing), ['MemoryObjectStorage']);
-});
+const storage = () => new MemoryObjectStorage();
 
 test('OBJ-26 the test double writes once and reads within the limit', async () => {
   const s = storage();
@@ -64,10 +60,9 @@ test('OBJ-26 the test double refuses what the adapter refuses', async () => {
       s.putIfAbsent('k', new Uint8Array(maximumObjectBytes + 1), 'text/plain'),
     code('too-large'),
   );
-  await assert.rejects(
-    () => s.putIfAbsent('k', 'text', 'text/plain'),
-    TypeError,
-  );
+  await assert.rejects(async () => {
+    await Reflect.apply(s.putIfAbsent.bind(s), s, ['k', 'text', 'text/plain']);
+  }, TypeError);
   await assert.rejects(
     () => s.putIfAbsent('k', new Uint8Array(1), ''),
     TypeError,
@@ -104,4 +99,7 @@ test('OBJ-26 OBJ-34 deleting an absent key succeeds; an invalid key or an aborte
   await assert.rejects(() => s.delete('../x'), code('invalid-key'));
   const aborted = AbortSignal.abort();
   await assert.rejects(() => s.delete('k', aborted), code('unavailable'));
+  await s.putIfAbsent('k', Buffer.from('kept'), 'text/plain');
+  await assert.rejects(() => s.delete('k', aborted), code('unavailable'));
+  assert.equal(Buffer.from(await s.get('k', 8)).toString(), 'kept');
 });

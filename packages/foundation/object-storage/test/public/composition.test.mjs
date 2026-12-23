@@ -2,70 +2,11 @@ import assert from 'node:assert/strict';
 import { Agent, createServer } from 'node:http';
 import { duplexPair } from 'node:stream';
 import test from 'node:test';
-import * as root from '../../dist/index.js';
+import * as root from '@offscreen/object-storage';
 
-// Specification tests of the setting and of the storage built from it. The built storage is
-// exercised with the real SDK over connections in memory: the server records each request it
-// answers, and nothing listens. Real sockets and a real store are in test/integration.
-
-const valid = {
-  OBJECT_STORAGE_BUCKET: 'offscreen-dev',
-  OBJECT_STORAGE_REGION: 'us-east-1',
-};
-
-test('OBJ-1 the setting is read from the five OBJECT_STORAGE variables', () => {
-  assert.deepEqual(root.readObjectStorageConfig(valid), {
-    bucket: 'offscreen-dev',
-    region: 'us-east-1',
-    forcePathStyle: false,
-  });
-  assert.deepEqual(
-    root.readObjectStorageConfig({
-      ...valid,
-      OBJECT_STORAGE_ENDPOINT: 'http://127.0.0.1:8333',
-      OBJECT_STORAGE_PREFIX: 'run-1',
-      OBJECT_STORAGE_FORCE_PATH_STYLE: 'true',
-      UNRELATED: 'ignored',
-    }),
-    {
-      bucket: 'offscreen-dev',
-      region: 'us-east-1',
-      endpoint: 'http://127.0.0.1:8333',
-      prefix: 'run-1',
-      forcePathStyle: true,
-    },
-  );
-  assert.equal(
-    root.readObjectStorageConfig({
-      ...valid,
-      OBJECT_STORAGE_FORCE_PATH_STYLE: 'false',
-    }).forcePathStyle,
-    false,
-  );
-});
-
-test('OBJ-2 an unset or malformed setting throws an error naming the setting, not its value', () => {
-  const cases = [
-    ['OBJECT_STORAGE_BUCKET', undefined],
-    ['OBJECT_STORAGE_BUCKET', ''],
-    ['OBJECT_STORAGE_REGION', undefined],
-    ['OBJECT_STORAGE_REGION', ''],
-    ['OBJECT_STORAGE_ENDPOINT', 'ftp://secret-host.example'],
-    ['OBJECT_STORAGE_ENDPOINT', 'not a url secret-host'],
-    ['OBJECT_STORAGE_FORCE_PATH_STYLE', 'yes-secret'],
-  ];
-  for (const [name, value] of cases) {
-    const env = { ...valid, [name]: value };
-    assert.throws(
-      () => root.readObjectStorageConfig(env),
-      (error) =>
-        error instanceof Error &&
-        error.message.includes(name) &&
-        (!value || !error.message.includes(value)),
-      `${name}=${value}`,
-    );
-  }
-});
+// The storage that the built package's createObjectStorage returns, through its own export map, with
+// the real SDK over connections in memory: the server records each request it answers, and nothing
+// listens. Real sockets and a real store are in test/integration.
 
 /** One connection to `server` over a pair in memory, with what node's HTTP client calls on a socket. */
 function connectionTo(server) {
@@ -201,4 +142,19 @@ test('OBJ-34 the built storage sends one DELETE for the key under its prefix', a
   assert.equal(requests.length, 1);
   assert.equal(requests[0].method, 'DELETE');
   assert.equal(requests[0].url.split('?')[0], '/offscreen-dev/run-1/a/b');
+});
+
+test('OBJ-3 virtual-hosted addressing puts the bucket in the host name', async (t) => {
+  withCredentials(t);
+  const { requests, endpoint } = standIn(t);
+  const storage = root.createObjectStorage({
+    bucket: 'offscreen-dev',
+    region: 'eu-west-1',
+    endpoint,
+    forcePathStyle: false,
+  });
+  await storage.putIfAbsent('a', Buffer.from('x'), 'text/plain');
+  assert.equal(requests[0].headers.host, 'offscreen-dev.store.example:8333');
+  assert.equal(requests[0].url.split('?')[0], '/a');
+  assert.match(requests[0].headers.authorization, /\/eu-west-1\/s3\//);
 });
