@@ -2,20 +2,11 @@
 
 **Requirements: [CONTRACT.md](CONTRACT.md).** Product policy: [access and entitlements](../../../docs/product/policies/access-and-entitlements.md). This README is the source map, development notes and known gaps.
 
-`@offscreen/entitlements` answers whether an account holds a feature (`live_writing`) and records operators' changes to them. It owns two tables and never touches money or counts anything. The catalog is the feature definition, `entitlement_feature` and `entitlement_change` hold the account's own assignment, and `checkFeature` and `readFeatures` of `createEntitlementServices().reads` answer the effective decision; today's only sources are the catalog default and the account's last change ([purpose](CONTRACT.md#purpose)).
+`@offscreen/entitlements` answers whether an account holds a feature (`live_writing`) and records operators' changes to them. It owns two tables and never touches money or counts anything. The catalog is the feature definition, `entitlement_feature` and `entitlement_change` hold the account's own assignment, and `checkFeature` and `readFeatures` of `createEntitlementServices().features` answer the effective decision; today's only sources are the catalog default and the account's last change ([purpose](CONTRACT.md#purpose)).
 
 ## Source map
 
-| Entrypoint                   | Module                                | Contents                                                                                                           |
-| ---------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `@offscreen/entitlements`    | `src/entitlements.module.ts`          | `createEntitlementServices`                                                                                        |
-|                              | `src/feature.types.ts`                | The feature catalog and the result shapes                                                                          |
-|                              | `src/feature-read.service.ts`         | `checkFeature`, `readFeatures`                                                                                     |
-|                              | `src/feature-change.service.ts`       | `setFeature`: the version check, the record and the answer to a repeat                                             |
-|                              | `src/feature.repository.ts`           | The reads and writes of both tables                                                                                |
-|                              | `src/feature.rules.ts`                | What is held, and whether a repeated change is the same one                                                        |
-|                              | `src/feature.schema.ts`               | Input bounds                                                                                                       |
-| `@offscreen/entitlements/db` | `src/db/tables/entitlements.table.ts` | `entitlement_feature` (current state) and `entitlement_change` (every change); the migration registry imports them |
+The files and what each is for are in [the requirements](CONTRACT.md#files). The entries are `@offscreen/entitlements` and `@offscreen/entitlements/db` (the migration registry imports the tables).
 
 Migrations: `0020_entitlement_features` and `0024_entitlements_retire_daily_steps` in [`@offscreen/db`](../../foundation/db/README.md).
 

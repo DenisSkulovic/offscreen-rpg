@@ -6,9 +6,7 @@
 
 ## Source map
 
-| Entrypoint | Module | Contents |
-| --- | --- | --- |
-| `@offscreen/pricing` | `src/offer.rules.ts` | `MEMBERSHIP_OFFER_ID`, `readMembershipOffer(env)` |
+The files and what each is for are in [the requirements](REQUIREMENTS.md#files). The one entry is `@offscreen/pricing`.
 
 Consumer: Billing.
 

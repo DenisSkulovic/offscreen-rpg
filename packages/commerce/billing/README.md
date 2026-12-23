@@ -21,26 +21,7 @@ readBilling ─► projection only
 
 ## Source map
 
-Decisions over facts already read (replay windows, which events apply, ownership, the account view) are in the `*.rules.ts` file of each folder.
-
-| Entrypoint | Module | Contents |
-| --- | --- | --- |
-| `@offscreen/billing` | `src/billing.module.ts` | `createBillingServices`: the services an application works with |
-|  | `src/configuration/billing-config.rules.ts` | `readBillingConfig`: the three settings, test-mode keys only |
-|  | `src/stripe/stripe-sdk.module.ts` | `STRIPE_API_VERSION`, `createStripeClient` |
-|  | `src/stripe/stripe.client.ts` | Every call to Stripe and its parameters |
-|  | `src/stripe/stripe-error.rules.ts` | Stripe error classification |
-|  | `src/checkout/` | `startCheckout`; creating, settling and resolving a Checkout Session |
-|  | `src/customers/` | The Customer mapping and its operation |
-|  | `src/portal/portal.service.ts` | `openPortal` |
-|  | `src/events/` | `receiveEvent`, `processEvent` |
-|  | `src/projection/` | Subscription and invoice sync from Stripe objects |
-|  | `src/account/` | `readBilling`, `refreshAccount`, the account view |
-|  | `src/operating/` | Operation rows: opening one under the account lock, recording its outcome |
-|  | `src/reconciling/` | The sweep |
-| `@offscreen/billing/db` | `src/db/tables/billing.table.ts` | Five tables and the ticket sequence; the migration registry imports them |
-| `@offscreen/billing/schemas` | `src/schemas/billing-view.schema.ts` | `billingViewSchema`, browser-safe |
-| `pnpm --filter @offscreen/billing reconcile` | `src/reconciling/reconcile.entry.ts` | One bounded sweep |
+The files, what each is for and which folder may import which are in [the requirements](REQUIREMENTS.md#files). The entries are `@offscreen/billing`, `@offscreen/billing/db` (the migration registry imports the tables), `@offscreen/billing/schemas` (browser-safe) and `pnpm --filter @offscreen/billing reconcile`.
 
 Migration: `0025_billing` in [`@offscreen/db`](../../foundation/db/README.md). Consumers: the API's `BillingModule` ([API-75 to API-77](../../../apps/api/REQUIREMENTS.md)) and [`@offscreen/billing-web`](../../web/billing/README.md).
 

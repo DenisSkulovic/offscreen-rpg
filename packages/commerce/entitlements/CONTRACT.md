@@ -28,8 +28,37 @@ Entitlements answers "does this account hold this feature now?" for the product 
 
 **Public surface.** The entries of the package's export map are the contract consumers import.
 
-- **ENT-19** `@offscreen/entitlements` exports at runtime exactly `FEATURES` and `createEntitlementServices`. The created services carry the operations: `reads.checkFeature` (ENT-2), `reads.readFeatures` (ENT-10) and `changes.setFeature` (ENT-6). Nothing else is exported.
+- **ENT-19** `@offscreen/entitlements` exports at runtime exactly `FEATURES` and `createEntitlementServices`. The created services carry the operations: `features.checkFeature` (ENT-2), `features.readFeatures` (ENT-10) and `features.setFeature` (ENT-6). Nothing else is exported.
 - **ENT-20** `@offscreen/entitlements/db` exports at runtime exactly the tables `entitlementChange` and `entitlementFeature`. Nothing else is exported.
+
+## Services
+
+Entitlements is one service ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)). A statement its row does not name (ENT-11, ENT-13 to ENT-15 and ENT-17 to ENT-20) holds for the package as a whole.
+
+| Service          | Responsible for                                                 | Statements                                                | May call | Not its job                             |
+| ---------------- | --------------------------------------------------------------- | --------------------------------------------------------- | -------- | --------------------------------------- |
+| `FeatureService` | Which features an account holds, and operators' changes to them | ENT-1, ENT-2, ENT-6, ENT-7, ENT-9, ENT-10, ENT-12, ENT-16 | none     | Which operator may make a change; money |
+
+## Files
+
+Entitlements is exactly these files ([what this section is](../../../.agents/rules/service-structure.md#the-file-list)).
+
+| Folder | Holds                                        | May import from |
+| ------ | -------------------------------------------- | --------------- |
+| `db/`  | The table declarations                       | none            |
+| `./`   | The features, the one service and the wiring | every folder    |
+
+| File                              | Its job                                                                                                 | Must not hold                                                            |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `index.ts`                        | The root entry: the named exports of ENT-19.                                                            | Construction (`entitlements.module.ts`)                                  |
+| `entitlements.module.ts`          | Creates the service and its repository.                                                                 | Any call or decision (`feature.service.ts`)                              |
+| `feature.service.ts`              | `FeatureService`: checks and reads features and records operators' changes in the caller's transaction. | SQL (`feature.repository.ts`)                                            |
+| `feature.repository.ts`           | The reads, locks and writes of both tables.                                                             | What a repeated change or a stale version answers (`feature.service.ts`) |
+| `feature.rules.ts`                | What is held, and whether a repeated change is the same one (ENT-2, ENT-7).                             | The view's shape (`feature-view.mapper.ts`)                              |
+| `feature-view.mapper.ts`          | A feature's state and last change as the view of ENT-10.                                                | Whether it is held (`feature.rules.ts`)                                  |
+| `feature.schema.ts`               | The bounds of every call's input (ENT-17).                                                              | The catalog (`feature.types.ts`)                                         |
+| `feature.types.ts`                | The feature catalog (ENT-1) and the result shapes.                                                      | Input validation (`feature.schema.ts`)                                   |
+| `db/tables/entitlements.table.ts` | The `db` entry: both tables (ENT-11, ENT-20).                                                           | Queries (`feature.repository.ts`)                                        |
 
 ## Owned data
 
