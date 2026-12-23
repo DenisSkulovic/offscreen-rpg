@@ -11,17 +11,15 @@ test('AN-58 the root exposes exactly the declared runtime names', () => {
   assert.deepEqual(Object.keys(root).sort(), [
     'APIError',
     'OWNER_TAG_HEADER',
+    'SessionService',
     'authOptions',
     'checkOwnerTag',
-    'createAuth',
+    'createAuthnServices',
+    'createUserDirectory',
     'deriveOwnerTag',
     'deriveOwnerTagKey',
-    'findUserIdByEmailForAdminSetup',
     'parseCookies',
     'readAuthConfig',
-    'readUserSummariesForAdmin',
-    'readUserSummaryForAdmin',
-    'resolveSession',
     'toNodeHandler',
   ]);
 });
