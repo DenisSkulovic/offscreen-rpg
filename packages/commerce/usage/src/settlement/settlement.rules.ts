@@ -9,7 +9,7 @@ import {
   denied,
   type DenyReason,
   type Refusal,
-} from '../finance/refusal.types.js';
+} from '../finance/refusal.rules.js';
 import type { AttemptState, Decided } from '../operations/operation.rules.js';
 
 /*
@@ -26,10 +26,10 @@ export interface SettlingAttempt {
   readonly costBasis: 'reported' | 'estimated' | null;
 }
 
-export const readCostUsd = (outcome: Outcome): string =>
+export const toCostUsd = (outcome: Outcome): string =>
   canonicalDecimal(parseDecimal(outcome.costUsd));
 
-export const readCostBasis = (outcome: Outcome) => outcome.basis ?? 'reported';
+export const toCostBasis = (outcome: Outcome) => outcome.basis ?? 'reported';
 
 /**
  * USG-24: whether an attempt takes the identity its provider named before the cost is known.
@@ -156,7 +156,7 @@ function decideReported(
   attempt: SettlingAttempt,
   outcome: Outcome,
 ): SettlementDecision {
-  const decided = decideCorrection(attempt, readCostUsd(outcome));
+  const decided = decideCorrection(attempt, toCostUsd(outcome));
   if (decided.kind === 'refused') {
     return decided;
   }
@@ -184,7 +184,7 @@ function decideEstimated(
   effectClaimed: boolean,
 ): SettlementDecision {
   const learns = attempt.effectId === null && !effectClaimed;
-  if (readCostBasis(outcome) === 'estimated') {
+  if (toCostBasis(outcome) === 'estimated') {
     return keepCost(learns ? outcome.effectId : null);
   }
   // A cost of another effect is not this attempt's.
@@ -199,14 +199,14 @@ function decideRepeated(
   outcome: Outcome,
   effectClaimed: boolean,
 ): SettlementDecision {
-  if (readCostBasis(outcome) === 'estimated') {
+  if (toCostBasis(outcome) === 'estimated') {
     return keepCost(null);
   }
   // An identity left out when the attempt settled is no other effect (USG-26).
   const leftOut = attempt.effectId === null && effectClaimed;
   const same =
     (leftOut || !namesAnotherEffect(attempt, outcome)) &&
-    decideCorrection(attempt, readCostUsd(outcome)).kind !== 'conflict';
+    decideCorrection(attempt, toCostUsd(outcome)).kind !== 'conflict';
   return keepCost(null, same ? [] : ['report_ignored']);
 }
 
@@ -216,7 +216,7 @@ function decideBooked(
   effectClaimed: boolean,
 ): SettlementDecision {
   const outcome = effectClaimed ? { ...named, effectId: null } : named;
-  const costUsd = readCostUsd(outcome);
+  const costUsd = toCostUsd(outcome);
   const costMicrousd = microusdCeil(parseDecimal(costUsd));
   if (costMicrousd > MAX_BIGINT) {
     return { kind: 'refused', reason: 'invalid_input' };
@@ -226,7 +226,7 @@ function decideBooked(
   const effectId = outcome.contradictoryEffect
     ? null
     : (outcome.effectId ?? attempt.effectId);
-  const costBasis = readCostBasis(outcome);
+  const costBasis = toCostBasis(outcome);
   return {
     kind: 'booked',
     outcome,

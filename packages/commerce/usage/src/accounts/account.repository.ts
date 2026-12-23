@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { asc, desc, eq, gt, isNull } from 'drizzle-orm';
 import type { Executor, Tx } from '@offscreen/db';
 import { usageAccount, usageFreezeChange } from '../db/tables/index.js';
-import type { FreezeState } from './account.types.js';
+import type { FreezeState } from './account.rules.js';
 
 type AccountRow = typeof usageAccount.$inferSelect;
 

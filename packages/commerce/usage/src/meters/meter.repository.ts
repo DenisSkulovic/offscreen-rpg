@@ -8,22 +8,12 @@ import {
   buildScopeKey,
   listScopes,
   PLATFORM_TIME_ZONE,
+  type Calendar,
   type MeterMoney,
   type Position,
   type Route,
   type Scope,
 } from './meter.rules.js';
-
-/** The platform's calendar periods around an instant (USG-5). */
-export interface Calendar {
-  readonly day: string;
-  readonly weekStart: string;
-  readonly monthStart: string;
-  readonly periods: Record<
-    'day' | 'week' | 'month',
-    { readonly start: string; readonly end: string }
-  >;
-}
 
 /** The operation facts a movement is attributed by. */
 export interface MovingOperation {

@@ -224,7 +224,7 @@ test('USG-69, USG-70 with no record spending is not frozen; a latest frozen chan
       accounts.readSpendingRefusal(tx, ACCOUNT),
     );
     assert.ok(refusal.status === 'committed');
-    assert.equal(refusal.value === 'frozen', expected);
+    assert.equal(refusal.value, expected ? 'frozen' : undefined);
   }
   assert.equal(await readPlatformFreeze(server().db), null);
   assert.deepEqual(

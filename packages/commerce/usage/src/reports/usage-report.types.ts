@@ -1,6 +1,6 @@
-import type { FreezeState } from '../accounts/account.types.js';
+import type { FreezeState } from '../accounts/account.rules.js';
 import type { WINDOWS } from '../db/tables/index.js';
-import type { Refusal } from '../finance/refusal.types.js';
+import type { Refusal } from '../finance/refusal.rules.js';
 import type { Mode } from '../finance/usage-value.schema.js';
 import type { Scope } from '../meters/meter.rules.js';
 

@@ -137,11 +137,9 @@ export function opening(
 }
 
 /**
- * PROVISIONAL admission-time seam (USG-D02-E1 construction decision). Each public admission
- * function reads `clock_timestamp()` once after the finance lock is held and passes it as `at` to
- * an internal step that reads no clock. Calendar and elapsed-window tests call that internal step
- * with a chosen `at`; nothing exported takes a clock. The names (`openOperationAt`,
- * `checkHeadroomAt` in `funded.ts`) are provisional.
+ * Opening and checking headroom at a chosen time. The service reads its injected clock once after
+ * the finance lock is held (USG-63); `openOperationAt` and `checkHeadroomAt` in `funded.ts` give it
+ * a clock that reads `at`, for the calendar and elapsed-window tests.
  */
 const ADMISSION_MODULE = './funded.js';
 export async function admissionStep(

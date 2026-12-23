@@ -44,8 +44,13 @@ function createCommonServices() {
   };
 }
 
-/** Creates Usage's services for funded work. They hold no state: the database comes with each call. */
-export function createUsageServices(): UsageServices {
+/**
+ * Creates Usage's services for funded work. They hold no state: the database comes with each call.
+ * Beyond what every consumer fakes, `operations` answers the headroom check (USG-12).
+ */
+export function createUsageServices(): UsageServices & {
+  readonly operations: Pick<OperationService, 'checkHeadroom'>;
+} {
   const { finance, accounts, limits, reports } = createCommonServices();
   const clock = new DatabaseClockRepository();
   const operationRepository = new OperationRepository(new MeterRepository());

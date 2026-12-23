@@ -16,7 +16,7 @@ export type {
   DenyReason,
   FinanceResult,
   Refusal,
-} from '../finance/refusal.types.js';
+} from '../finance/refusal.rules.js';
 export type { AttemptClearance } from '../attempts/attempt.rules.js';
 export type { DueReconciliation } from '../settlement/settlement.repository.js';
 export type {

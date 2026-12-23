@@ -8,12 +8,12 @@ export type { AccountService } from './accounts/account.service.js';
 export type { LimitService } from './limits/limit.service.js';
 export type { UsageReportService } from './reports/usage-report.service.js';
 export type { FinanceLock } from './finance/finance-lock.state.js';
-export type { FinanceResult } from './finance/refusal.types.js';
+export type { FinanceResult } from './finance/refusal.rules.js';
 export type {
   CommitUnknown,
   Conflict,
   Refusal,
-} from './finance/refusal.types.js';
+} from './finance/refusal.rules.js';
 export type {
   AccountSpending,
   AccountUsage,
@@ -21,7 +21,7 @@ export type {
   ListedAccount,
   ScopeSpending,
 } from './reports/usage-report.types.js';
-export type { FreezeState } from './accounts/account.types.js';
+export type { FreezeState } from './accounts/account.rules.js';
 export type { SetFreezeInput } from './accounts/account.schema.js';
 export type { RetireLimitInput, SetLimitInput } from './limits/limit.schema.js';
 export type { SpendingInput } from './reports/usage-report.schema.js';

@@ -6,7 +6,7 @@ import {
   type Conflict,
   type DenyReason,
   type Refusal,
-} from '../finance/refusal.types.js';
+} from '../finance/refusal.rules.js';
 import {
   spendingRefusal,
   type Decided,

@@ -14,7 +14,7 @@ import {
 } from '../../src/operations/operation.rules.js';
 import { OperationRepository } from '../../src/operations/operation.repository.js';
 import { OperationService } from '../../src/operations/operation.service.js';
-import { denied } from '../../src/finance/refusal.types.js';
+import { denied } from '../../src/finance/refusal.rules.js';
 import { MeterRepository } from '../../src/meters/meter.repository.js';
 import { financeTransaction } from '../fixtures/funded.js';
 import { LOCK } from '../fixtures/scripted-ledger.js';
@@ -124,7 +124,7 @@ test('USG-13 USG-70 a payer that cannot spend is refused before any limit', asyn
     const operations = new OperationService(
       new OperationRepository(new MeterRepository()),
       { readSpendingRefusal: () => Promise.resolve(payer) },
-      { checkFit: () => Promise.resolve(denied('account_limit_exceeded')) },
+      { checkFit: () => Promise.reject(new Error('a limit was looked at')) },
       { readTime: () => Promise.resolve('2026-12-22T10:00:00.000000Z') },
     );
     const answer = await financeTransaction(

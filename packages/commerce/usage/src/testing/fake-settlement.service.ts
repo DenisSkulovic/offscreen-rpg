@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import { conflict, denied } from '../finance/refusal.types.js';
+import { conflict, denied } from '../finance/refusal.rules.js';
 import { decidePostponement } from '../settlement/reconciliation.rules.js';
 import {
   claimInput,

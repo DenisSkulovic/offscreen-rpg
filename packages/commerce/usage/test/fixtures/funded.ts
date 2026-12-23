@@ -32,7 +32,7 @@ export const lockPayer: UsageServices['accounts']['lockPayer'] =
 export const readOperation = reports.readOperation.bind(reports);
 export const openOperation = operations.openOperation.bind(operations);
 
-/** An operation service on the given clock, for what consumers are not given: the headroom check and a chosen admission time. */
+/** An operation service on the given clock, for a chosen admission time. */
 function createOperations(
   clock: Pick<DatabaseClockRepository, 'readTime'>,
 ): OperationService {
@@ -49,8 +49,7 @@ function createOperations(
     clock,
   );
 }
-const operationsNow = createOperations(new DatabaseClockRepository());
-export const checkHeadroom = operationsNow.checkHeadroom.bind(operationsNow);
+export const checkHeadroom = operations.checkHeadroom.bind(operations);
 
 /** The same service with a clock that reads `at`. */
 const createOperationsAt = (at: string) =>

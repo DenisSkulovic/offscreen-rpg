@@ -2,10 +2,19 @@ import {
   conflict,
   type Conflict,
   type DenyReason,
-} from '../finance/refusal.types.js';
+} from '../finance/refusal.rules.js';
 import type { SetFreezeInput } from './account.schema.js';
 
 /* Whether a payer may spend, and whether a change of a freeze is recorded, decided from what was read. */
+
+/** The latest recorded change of one freeze, of an account or of the platform. */
+export interface FreezeState {
+  readonly frozen: boolean;
+  readonly version: number;
+  readonly operatorId: string;
+  readonly reason: string;
+  readonly changedAt: string;
+}
 
 /** USG-13, USG-70: why the account cannot spend, if it cannot. */
 export function payerRefusal(payer: {

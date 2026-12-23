@@ -10,7 +10,7 @@ import {
   denied,
   type Conflict,
   type Refusal,
-} from '../finance/refusal.types.js';
+} from '../finance/refusal.rules.js';
 import type { OperationRepository } from '../operations/operation.repository.js';
 import { decidePostponement, type Postponed } from './reconciliation.rules.js';
 import type {

@@ -1,8 +1,8 @@
 import type { Db, Executor } from '@offscreen/db';
 import type { AccountRepository } from '../accounts/account.repository.js';
-import type { FreezeState } from '../accounts/account.types.js';
+import type { FreezeState } from '../accounts/account.rules.js';
 import type { DatabaseClockRepository } from '../finance/database-clock.repository.js';
-import { denied } from '../finance/refusal.types.js';
+import { denied } from '../finance/refusal.rules.js';
 import { MAX_PAGE, type Mode } from '../finance/usage-value.schema.js';
 import type { LimitService } from '../limits/limit.service.js';
 import { canonicalDecimal, parseDecimal } from '../money/money.rules.js';

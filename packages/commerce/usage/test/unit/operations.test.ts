@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { storedRow } from '@offscreen/db/testing';
 import { usageLimit } from '../../src/db/tables/index.js';
-import { denied } from '../../src/finance/refusal.types.js';
+import { denied } from '../../src/finance/refusal.rules.js';
 import {
   attemptClearance,
   bindExecution,

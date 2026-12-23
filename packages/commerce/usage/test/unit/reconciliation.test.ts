@@ -2,7 +2,7 @@
 // (USG-73 to USG-75), over a scripted driver; `reconciliation-decisions` proves the times.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { denied } from '../../src/finance/refusal.types.js';
+import { denied } from '../../src/finance/refusal.rules.js';
 import {
   claimReconciliations,
   correctAttempt,

@@ -5,8 +5,8 @@ import type { AttemptRow } from '../attempts/attempt.repository.js';
 import { iso } from '../db/instant-text.mapper.js';
 import { usageAttempt, usageSettlement } from '../db/tables/index.js';
 import {
-  readCostBasis,
-  readCostUsd,
+  toCostBasis,
+  toCostUsd,
   type Corrected,
   type SettlementDecision,
 } from './settlement.rules.js';
@@ -61,8 +61,8 @@ export class SettlementRepository {
       reporter: 'runtime',
       ...entry,
       effectId: outcome.effectId,
-      costUsd: readCostUsd(outcome),
-      basis: readCostBasis(outcome),
+      costUsd: toCostUsd(outcome),
+      basis: toCostBasis(outcome),
       measurements: outcome.measurements ?? null,
       priceList: outcome.priceList ?? null,
     });
