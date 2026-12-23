@@ -1,14 +1,6 @@
 import type { Microusd } from '../../schemas/shapes.js';
+import type { ContentState } from '../../story/stored-text.rules.js';
 import type { DiffLine } from './line-diff.rules.js';
-
-/** How Story Play reads a stored text (SP-164): `missing` and `corrupt` both read as `corrupt`. */
-export type ContentState = 'present' | 'erased' | 'corrupt';
-
-/** What the text store holds under a text id of the story. */
-export interface TextRead {
-  readonly state: 'present' | 'erased' | 'missing' | 'corrupt';
-  readonly text?: string | undefined;
-}
 
 /** Whether a section of an attempt was recorded; an attempt that has not run has nothing yet. */
 export type Coverage = 'recorded' | 'not applicable';

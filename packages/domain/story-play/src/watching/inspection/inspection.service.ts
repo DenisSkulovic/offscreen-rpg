@@ -7,11 +7,13 @@ import { ChangeSubscription } from './change-subscription.state.js';
 import { listTextIds, toInspectionSteps } from './inspection-step.mapper.js';
 import type { InspectionRepository } from './inspection.repository.js';
 import type {
+  PreviewSource,
   InspectionEvent,
   InspectionStep,
   PreviewBatch,
   PublishedChanges,
 } from './inspection.types.js';
+import { PREVIEW_PATTERN, readPreviewMessage } from './preview.rules.js';
 import { PreviewSubscription } from './preview-subscription.state.js';
 
 /** What inspection asks of the Library: the documents one edition changed, a page at a time. */
@@ -128,11 +130,20 @@ export class InspectionService implements StoryListener {
     return this.followPreview(attemptId, signal, permit);
   }
 
-  /** Takes a batch numbered by the Worker that ran the attempt; its numbers are kept (SP-149). */
-  receivePreview(attemptId: string, batch: PreviewBatch): void {
-    for (const open of this.previewSubscriptions.get(attemptId) ?? []) {
-      open.push(batch);
-    }
+  /**
+   * Takes every batch received on any attempt's channel, with the numbers it was sent with, so a
+   * piece lost on the way shows as a gap (SP-149). Resolves once subscribed; returns the release.
+   */
+  async receivePreviews(source: PreviewSource): Promise<() => Promise<void>> {
+    return await source.subscribePattern(
+      PREVIEW_PATTERN,
+      (message, channel) => {
+        const read = readPreviewMessage(message, channel);
+        if (read !== undefined) {
+          this.receivePreview(read.attemptId, read.batch);
+        }
+      },
+    );
   }
 
   announce(storyId: string): void {
@@ -187,6 +198,12 @@ export class InspectionService implements StoryListener {
       }),
     );
     return new Map(expenses);
+  }
+
+  private receivePreview(attemptId: string, batch: PreviewBatch): void {
+    for (const open of this.previewSubscriptions.get(attemptId) ?? []) {
+      open.push(batch);
+    }
   }
 
   private async readPublished(

@@ -10,7 +10,8 @@ import {
 } from '../db/tables/progression.js';
 import { storyToolCall } from '../db/tables/records.js';
 import type { Mode } from '../story/story-play.types.js';
-import type { PassageRow, TextRead } from './story-view.mapper.js';
+import type { TextRead } from '../story/stored-text.rules.js';
+import type { PassageRow } from './story-view.mapper.js';
 
 /** The selects of the story view, lists, passages and a start's state, with their texts. */
 export class StoryReadingRepository {

@@ -7,6 +7,7 @@ import type { StepAdmissionService } from '../steps/admission/step-admission.ser
 import type { StoryAccessService } from '../story/story-access.service.js';
 import type {
   Actor,
+  Page,
   Mode,
   Refusal,
   Result,
@@ -23,7 +24,6 @@ import {
   type PassageRow,
 } from './story-view.mapper.js';
 import type {
-  Page,
   Passage,
   PassageSummary,
   StartOffer,

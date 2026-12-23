@@ -1,3 +1,4 @@
+import type { ContentState } from '../story/stored-text.rules.js';
 import type { BriefedToolContext } from '../tools/story-tool.types.js';
 
 /** The Libraries one turn reads: the story's own at the step's base, and the capture's references. */
@@ -15,7 +16,7 @@ export interface LibraryDocument {
   readonly path: string;
   readonly versionId: string;
   readonly text: string;
-  readonly content: 'present' | 'erased' | 'corrupt';
+  readonly content: ContentState;
 }
 
 /** A version of a document and the first passage published with it. */

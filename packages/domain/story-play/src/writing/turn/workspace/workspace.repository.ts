@@ -9,8 +9,8 @@ import {
   storyToolCall,
   storyWorkspaceRevision,
 } from '../../../db/tables/records.js';
-import { StoryErased } from '../../../story/story-play.errors.js';
 import type { CurrentFile, WriteCall } from './workspace.types.js';
+import { storedTextId } from '../../../story/stored-text.rules.js';
 
 type Texts = Pick<
   ReturnType<typeof createTextStore>,
@@ -131,14 +131,7 @@ export class WorkspaceRepository {
     storyId: string,
     prepared: PreparedText,
   ): Promise<string> {
-    const { erased, ids } = await this.texts.putTexts(tx, storyId, [prepared]);
-    if (erased) {
-      throw new StoryErased(storyId);
-    }
-    const [id] = ids;
-    if (id === undefined) {
-      throw new Error('the text store returned no id');
-    }
-    return id;
+    const saved = await this.texts.putTexts(tx, storyId, [prepared]);
+    return storedTextId(storyId, saved);
   }
 }

@@ -15,7 +15,7 @@ import {
   storyWorkspaceRevision,
 } from '../../db/tables/records.js';
 
-import type { TextRead } from './inspection.types.js';
+import type { TextRead } from '../../story/stored-text.rules.js';
 
 /** What inspection reads of a story's records and writes of who looked (SP-141). */
 export class InspectionRepository {

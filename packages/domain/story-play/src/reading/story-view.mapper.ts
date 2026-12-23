@@ -3,33 +3,17 @@ import { activityOf } from '../schemas/proposal.js';
 import type { Illustration } from '../schemas/responses.js';
 import { FAILURE_REASONS, type StepState } from '../schemas/shapes.js';
 import { captureSchema, optionsSchema } from '../story/stored.schema.js';
-import type {
-  ContentState,
-  Passage,
-  PassageSummary,
-} from './story-view.types.js';
+import {
+  contentState,
+  readText,
+  type TextRead,
+} from '../story/stored-text.rules.js';
+import type { Passage, PassageSummary } from './story-view.types.js';
 
 const PREVIEW_UNITS = 160;
 
 export type AttemptRow = typeof storyAttempt.$inferSelect;
 export type PassageRow = typeof storyPassage.$inferSelect;
-
-/** What the text store holds under a text id of the story. */
-export interface TextRead {
-  readonly state: 'present' | 'erased' | 'missing' | 'corrupt';
-  readonly text?: string | undefined;
-}
-
-const readText = (read: TextRead | undefined): string | undefined =>
-  read?.state === 'present' ? read.text : undefined;
-
-/** A text the store does not report as present with its words, or as erased, is corrupt. */
-function contentState(read: TextRead | undefined): ContentState {
-  if (readText(read) !== undefined) {
-    return 'present';
-  }
-  return read?.state === 'erased' ? 'erased' : 'corrupt';
-}
 
 /** A step that is still being written shows what its recorded calls say it is doing (SP-92). */
 export const isWriting = ({ state }: Pick<AttemptRow, 'state'>): boolean =>

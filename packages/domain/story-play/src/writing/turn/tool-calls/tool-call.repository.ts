@@ -5,7 +5,7 @@ import type {
   PreparedText,
 } from '@offscreen/text-versioning/store';
 import { storyToolCall } from '../../../db/tables/records.js';
-import { StoryErased } from '../../../story/story-play.errors.js';
+import { storedTextId } from '../../../story/stored-text.rules.js';
 
 type Texts = Pick<
   ReturnType<typeof createTextStore>,
@@ -125,14 +125,7 @@ export class ToolCallRepository {
     storyId: string,
     prepared: PreparedText,
   ): Promise<string> {
-    const { erased, ids } = await this.texts.putTexts(tx, storyId, [prepared]);
-    if (erased) {
-      throw new StoryErased(storyId);
-    }
-    const [id] = ids;
-    if (id === undefined) {
-      throw new Error('the text store returned no id');
-    }
-    return id;
+    const saved = await this.texts.putTexts(tx, storyId, [prepared]);
+    return storedTextId(storyId, saved);
   }
 }

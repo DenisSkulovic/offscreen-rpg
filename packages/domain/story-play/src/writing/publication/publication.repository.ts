@@ -1,5 +1,5 @@
 import { and, count, desc, eq } from 'drizzle-orm';
-import type { Db, Executor, Tx } from '@offscreen/db';
+import type { Db, Tx } from '@offscreen/db';
 import type {
   createTextStore,
   PreparedText,
@@ -15,6 +15,7 @@ import {
 } from '../../db/tables/records.js';
 import { StoryErased } from '../../story/story-play.errors.js';
 import { normalize } from '../turn/workspace/workspace.rules.js';
+import { storedTextId } from '../../story/stored-text.rules.js';
 
 type Texts = Pick<
   ReturnType<typeof createTextStore>,
@@ -50,9 +51,8 @@ export class PublicationRepository {
   async readFile(
     step: { readonly id: string; readonly storyId: string },
     path: string,
-    executor: Executor = this.db,
   ): Promise<string> {
-    const [rev] = await executor
+    const [rev] = await this.db
       .select({ textId: storyWorkspaceRevision.textId })
       .from(storyWorkspaceRevision)
       .where(
@@ -66,7 +66,7 @@ export class PublicationRepository {
     const [stored] =
       rev?.textId == null
         ? []
-        : await this.texts.readTexts(executor, step.storyId, [rev.textId]);
+        : await this.texts.readTexts(this.db, step.storyId, [rev.textId]);
     if (stored?.state === 'erased') {
       throw new StoryErased(step.storyId);
     }
@@ -90,15 +90,8 @@ export class PublicationRepository {
     storyId: string,
     prepared: PreparedText,
   ): Promise<string> {
-    const { erased, ids } = await this.texts.putTexts(tx, storyId, [prepared]);
-    if (erased) {
-      throw new StoryErased(storyId);
-    }
-    const [id] = ids;
-    if (id === undefined) {
-      throw new Error('the text store returned no id');
-    }
-    return id;
+    const saved = await this.texts.putTexts(tx, storyId, [prepared]);
+    return storedTextId(storyId, saved);
   }
 
   /** The passage, and its number on the step that wrote it. */

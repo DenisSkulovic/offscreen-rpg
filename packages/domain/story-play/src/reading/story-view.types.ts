@@ -1,11 +1,9 @@
 import type { Illustration } from '../schemas/responses.js';
 import type { Option, StepState } from '../schemas/shapes.js';
 import type { Mode } from '../story/story-play.types.js';
+import type { ContentState } from '../story/stored-text.rules.js';
 
 export type { StartOffer } from '../steps/admission/step-admission.rules.js';
-
-/** How Story Play reads a stored text (SP-164): `missing` and `corrupt` both read as `corrupt`. */
-export type ContentState = 'present' | 'erased' | 'corrupt';
 
 export interface Passage {
   readonly number: number;
@@ -26,11 +24,6 @@ export interface PassageSummary {
   readonly preview: string;
   readonly options: readonly Option[];
   readonly publishedAt: string;
-}
-
-export interface Page<T> {
-  readonly items: readonly T[];
-  readonly next?: string;
 }
 
 export interface StoryView {
