@@ -7,60 +7,67 @@ import schemas from '@offscreen/stories/schemas';
 // Post-build check of the public surface through the package's own export map. The package
 // is CommonJS, so each default import is the whole module.
 
-test('STY-1 the root exposes exactly the two factories and the two markers', () => {
+test('STY-1 the root exposes exactly the factory and the two markers', () => {
   assert.deepEqual(Object.keys(root).sort(), [
     'AuthorityDenied',
     'StoryCreationRefused',
     'createStoryServices',
-    'createStoryTransactionServices',
   ]);
 });
 
-test('STY-1 the factories hold exactly the operations', async () => {
-  const operations = (services) =>
-    Object.entries(services)
-      .flatMap(([name, service]) =>
-        Object.getOwnPropertyNames(Object.getPrototypeOf(service))
-          .filter((method) => method !== 'constructor')
-          .map((method) => `${name}.${method}`),
-      )
-      .sort();
-  const inTransaction = [
+test('STY-1 the factory holds exactly the operations', () => {
+  const operations = Object.entries(root.createStoryServices()).flatMap(
+    ([name, service]) =>
+      Object.getOwnPropertyNames(Object.getPrototypeOf(service))
+        .filter((method) => method !== 'constructor')
+        .map((method) => `${name}.${method}`),
+  );
+  const published = [
     'captures.readForAdmission',
+    'configurations.save',
+    'creation.create',
     'creation.createInTransaction',
     'members.readCurrent',
+    'members.remove',
     'members.requireCurrent',
+    'members.setCapabilities',
     'receipts.readCreation',
     'stories.listForMember',
     'stories.lockRoot',
     'stories.readLibraryId',
     'stories.readTitle',
   ];
-  const own = [
-    'configurations.save',
-    'creation.create',
-    'members.remove',
-    'members.setCapabilities',
-  ];
-  const published = (services) =>
-    operations(services).filter((name) =>
-      [...inTransaction, ...own].includes(name),
-    );
-  const joining = root.createStoryTransactionServices();
   assert.deepEqual(
-    inTransaction.filter((name) => !operations(joining).includes(name)),
+    published.filter((name) => !operations.includes(name)),
     [],
   );
-  // Without a database an operation that opens its own transaction is refused.
-  const storyId = '00000000-0000-4000-8000-000000000001';
-  await assert.rejects(
-    joining.members.remove({ userId: 'a' }, { storyId, userId: 'b' }),
-    /join the caller's transaction/,
-  );
-  assert.deepEqual(
-    published(root.createStoryServices({})),
-    [...inTransaction, ...own].sort(),
-  );
+});
+
+test('STY-1 an operation with its own transaction opens it on the database it is given', async () => {
+  const opened = { kind: 'opened' };
+  const db = { transaction: async () => opened };
+  const actor = { userId: 'a' };
+  const id = '00000000-0000-4000-8000-000000000001';
+  const target = { storyId: id, userId: 'b' };
+  const services = root.createStoryServices();
+  const results = [
+    await services.configurations.save(db, actor, {
+      storyId: id,
+      expectedRevision: 1,
+      key: 'k',
+      direction: 'd',
+      references: [],
+    }),
+    await services.members.remove(db, actor, target),
+    await services.members.setCapabilities(db, actor, {
+      ...target,
+      canAdmin: false,
+      canRead: true,
+      canPlay: true,
+    }),
+    await services.creation.create(db, actor, {}),
+  ];
+  assert.deepEqual(results, [opened, opened, opened, opened]);
 });
 
 test('STY-2 ./db exposes exactly the five tables and four constants', () => {
