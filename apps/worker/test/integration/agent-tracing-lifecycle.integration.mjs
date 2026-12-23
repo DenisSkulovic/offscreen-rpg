@@ -9,7 +9,7 @@ import { createServer } from 'node:net';
 import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { Connection } from '@temporalio/client';
-import { readWorkerConfig } from '../../dist/config/env.schema.js';
+import { readWorkerConfig } from '../../dist/config/env.rules.js';
 import { createStoryPlayRole } from '../../dist/roles/story-play.js';
 
 const cli = process.env.TEMPORAL_CLI;

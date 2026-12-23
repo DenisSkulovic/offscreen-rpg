@@ -3,7 +3,7 @@ import { mock, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createLogger } from '@offscreen/observability';
 import { Connection } from '@temporalio/client';
-import { readWorkerConfig } from '../dist/config/env.schema.js';
+import { readWorkerConfig } from '../dist/config/env.rules.js';
 import { healthServer } from '../dist/health.js';
 import { hostWorker, roleWork } from '../dist/host.js';
 import { status } from './fixtures/in-memory.mjs';

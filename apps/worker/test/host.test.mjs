@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createLogger } from '@offscreen/observability';
-import { ConfigurationError } from '../dist/config/env.schema.js';
+import { ConfigurationError } from '../dist/config/env.errors.js';
 import { hostWorker } from '../dist/host.js';
 
 /** Runs the host with captured log records and stderr. */
