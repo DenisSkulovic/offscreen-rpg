@@ -21,7 +21,7 @@ Maintenance against the baseline: the requirements of each package stay valid an
 | SERVICES-02                  | Done, on `main`: Story Play's start, choose, retry, write and publish are services                                                                            | 01         |
 | Owner reads SERVICES-02 cold | Open, on `main`, and not a gate since the owner ordered the whole conversion on 2026-12-23. A correction to the shape is applied to every converted package   | 02         |
 | SERVICES-05                  | Done: Usage                                                                                                                                                   | 02         |
-| SERVICES-06                  | Document Collections                                                                                                                                          | 02         |
+| SERVICES-06                  | Done: Document Collections                                                                                                                                    | 02         |
 | SERVICES-08                  | Done: Agents                                                                                                                                                  | 02         |
 | SERVICES-09                  | Done: Models                                                                                                                                                  | 02         |
 | SERVICES-10                  | Model Execution                                                                                                                                               | 05, 09     |
