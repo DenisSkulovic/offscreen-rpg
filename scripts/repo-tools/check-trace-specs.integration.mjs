@@ -89,6 +89,10 @@ test('rule 8 refuses a unit test outside test/public, wherever it sits', () => {
   );
 });
 
+test('compiled files in a build folder are not read', () => {
+  accepts(demo(RULES, { '../build/src/a/one.rules.spec.js': ONE }));
+});
+
 test('a package without a spec in src/ is named as a lead and not refused', () => {
   const r = demo({ 'a/one.rules.ts': ONE }, { 'unit/one.test.ts': ONE });
   accepts(r);
