@@ -6,9 +6,8 @@ import { after, before, test } from 'node:test';
 import { sql } from 'drizzle-orm';
 import { UnsupportedGrepPatternError } from '@mastra/core/workspace';
 import type { Db } from '@offscreen/db';
-import type { EditionRef, GrepEditionOptions } from '../../src/index.js';
-import { isPgNarrowable, toCandidateSql } from '../../src/search/dialect.js';
-import { extractLines } from '../../src/search/lines.js';
+import type { EditionRef } from '../../src/index.js';
+
 import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
 import {
   assertSameView,
@@ -24,6 +23,12 @@ import {
   runGrep,
 } from '../fixtures/search.js';
 import { must } from '../fixtures/must.js';
+import { type GrepEditionOptions } from '../../src/grep/grep-options.mapper.js';
+import {
+  isPgNarrowable,
+  toCandidateSql,
+} from '../../src/grep/dialect.rules.js';
+import { extractLines } from '../../src/grep/lines.rules.js';
 
 let ids: Map<string, string>;
 let collectionId: string;

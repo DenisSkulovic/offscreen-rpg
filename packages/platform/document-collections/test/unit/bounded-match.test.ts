@@ -2,17 +2,19 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { boundedMatch } from '../../src/search/bounded-match.js';
-import { scanPages } from '../../src/search/grep-scan.js';
-import type { CandidateRow } from '../../src/search/grep-pages.js';
+import { type CandidateRow } from '../../src/grep/grep.types.js';
+import { createSnapshotReadServices } from '../../src/document-collections.module.js';
+import { GrepScanService } from '../../src/grep/grep-scan.service.js';
+
+const snapshot = createSnapshotReadServices();
 
 const soon = (ms: number): number => performance.now() + ms;
 
-test('smoke: the emitted worker file exists beside bounded-match.js and answers one match', async () => {
-  const dist = path.join(__dirname, '../../src/search');
-  assert.ok(existsSync(path.join(dist, 'match-worker.js')));
-  assert.ok(existsSync(path.join(dist, 'bounded-match.js')));
-  const matcher = await boundedMatch({
+test('smoke: the emitted worker file exists beside bounded-match.service.js and answers one match', async () => {
+  const dist = path.join(__dirname, '../../src/grep');
+  assert.ok(existsSync(path.join(dist, 'match-worker.entry.js')));
+  assert.ok(existsSync(path.join(dist, 'bounded-match.service.js')));
+  const matcher = await snapshot.matchers.boundedMatch({
     source: 'b+',
     flags: 'g',
     deadlineAt: soon(5000),
@@ -28,7 +30,7 @@ test('smoke: the emitted worker file exists beside bounded-match.js and answers 
 });
 
 test('a lone surrogate matches as on the main thread', async () => {
-  const matcher = await boundedMatch({
+  const matcher = await snapshot.matchers.boundedMatch({
     source: '^.$',
     flags: 'g',
     deadlineAt: soon(5000),
@@ -46,7 +48,7 @@ test('a lone surrogate matches as on the main thread', async () => {
 });
 
 test('DC-56 a catastrophic pattern ends as deadline without blocking the event loop', async () => {
-  const matcher = await boundedMatch({
+  const matcher = await snapshot.matchers.boundedMatch({
     source: 'a*a*a*a*b',
     flags: 'g',
     deadlineAt: soon(300),
@@ -79,7 +81,7 @@ test('DC-56 a catastrophic pattern ends as deadline without blocking the event l
 
 test('abort terminates the worker and later bodies are refused with the same reason', async () => {
   const controller = new AbortController();
-  const matcher = await boundedMatch({
+  const matcher = await snapshot.matchers.boundedMatch({
     source: '(a|b)*c$',
     flags: 'g',
     deadlineAt: soon(5000),
@@ -99,25 +101,29 @@ test('abort terminates the worker and later bodies are refused with the same rea
 
 test('deadline wait and abort release a permit without over-release on repeated close', async () => {
   const aController = new AbortController();
-  const a = await boundedMatch({
+  const a = await snapshot.matchers.boundedMatch({
     source: 'x',
     flags: 'g',
     deadlineAt: soon(5000),
     signal: aController.signal,
   });
-  const b = await boundedMatch({
+  const b = await snapshot.matchers.boundedMatch({
     source: 'x',
     flags: 'g',
     deadlineAt: soon(5000),
   });
   try {
     await assert.rejects(
-      boundedMatch({ source: 'x', flags: 'g', deadlineAt: soon(100) }),
+      snapshot.matchers.boundedMatch({
+        source: 'x',
+        flags: 'g',
+        deadlineAt: soon(100),
+      }),
       {
         reason: 'deadline',
       },
     );
-    const waiting = boundedMatch({
+    const waiting = snapshot.matchers.boundedMatch({
       source: 'x',
       flags: 'g',
       deadlineAt: soon(5000),
@@ -128,7 +134,11 @@ test('deadline wait and abort release a permit without over-release on repeated 
       await a.close();
       await a.close();
       await assert.rejects(
-        boundedMatch({ source: 'x', flags: 'g', deadlineAt: soon(100) }),
+        snapshot.matchers.boundedMatch({
+          source: 'x',
+          flags: 'g',
+          deadlineAt: soon(100),
+        }),
         { reason: 'deadline' },
       );
     } finally {
@@ -164,14 +174,14 @@ test('scanPages keeps collected matches and reports the incomplete shape: deadli
     ['aborted', 'aborted'],
     ['resource', 'resource'],
   ] as const) {
-    const matcher = await boundedMatch({
+    const matcher = await snapshot.matchers.boundedMatch({
       source: 'hit',
       flags: 'g',
       deadlineAt: soon(5000),
     });
     try {
       let calls = 0;
-      const out = await scanPages(fetch, {
+      const out = await new GrepScanService().scanPages(fetch, {
         maxScanBytes: 1e9,
         pageSize: 10,
         pageMaxBytes: 1e9,
@@ -183,7 +193,7 @@ test('scanPages keeps collected matches and reports the incomplete shape: deadli
               return matcher.matchBody(text, bounds);
             }
             const { BoundedMatchStopped } =
-              await import('../../src/search/bounded-match.js');
+              await import('../../src/grep/grep.errors.js');
             throw new BoundedMatchStopped(stop);
           },
         },
@@ -203,7 +213,7 @@ test('an aborted signal stops the page loop before any page', async () => {
   const controller = new AbortController();
   controller.abort();
   let fetched = false;
-  const out = await scanPages(
+  const out = await new GrepScanService().scanPages(
     () => {
       fetched = true;
       return Promise.resolve([]);

@@ -35,7 +35,7 @@ import {
   storeBodies,
   type PlannedBody,
 } from './store-bodies.js';
-import { ensureIndexed, pruneIndexed } from '../search/indexed-text.js';
+import { searchIndex } from '../document-collections.module.js';
 import { pathSetCollision, type PathCollision } from './path.js';
 
 interface ChangedVersion {
@@ -318,8 +318,8 @@ export async function commitEdit(
   const opened = new Map<string, string | undefined>(
     opens.map((v) => [bodyTextIdOf(v), texts.get(v.bodyDigest)]),
   );
-  await ensureIndexed(tx, collectionId, opened);
-  await pruneIndexed(tx, collectionId, [
+  await searchIndex.ensureIndexed(tx, collectionId, opened);
+  await searchIndex.pruneIndexed(tx, collectionId, [
     ...new Set(plan.closes.map((v) => v.bodyTextId)),
   ]);
   return readCommitted(tx, collectionId, edition, false);

@@ -9,14 +9,8 @@ import type { Db } from '@offscreen/db';
 import {
   commitManagedEdition,
   createManagedCollection,
-  documentHistory,
   getManagedEdition,
-  listDocuments,
-  listDocumentsAt,
-  listDocumentsByPathAt,
   prepareManagedEdition,
-  readDocument,
-  readDocumentAt,
 } from '../../src/index.js';
 import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
 import {
@@ -27,6 +21,12 @@ import {
   refOf,
 } from '../fixtures/search.js';
 import { must } from '../fixtures/must.js';
+import {
+  createDocumentCollectionServices,
+  createSnapshotReadServices,
+} from '../../src/document-collections.module.js';
+
+const snapshot = createSnapshotReadServices();
 
 let fx: CollectionsFixture | undefined;
 let db: Db;
@@ -68,7 +68,10 @@ test('DC-47 a consumer listing gives each text digest; the listing for members d
   await main();
   const { id, edition } = await managed({ 'a.md': 'alpha', 'b.md': 'beta' });
   const page = await db.transaction((tx) =>
-    listDocumentsAt(tx, { ref: refOf(id, edition), authorize: allow }),
+    snapshot.exactReads.listDocumentsAt(tx, {
+      ref: refOf(id, edition),
+      authorize: allow,
+    }),
   );
   assert.ok(page.kind === 'ok');
   assert.partialDeepStrictEqual(page.documents, [
@@ -78,7 +81,9 @@ test('DC-47 a consumer listing gives each text digest; the listing for members d
 
   const own = await newCollection(db);
   await commit(db, own, [create('a.md', 'alpha')]);
-  const members = await listDocuments(db, alice, { ref: refOf(own, 1) });
+  const members = await createDocumentCollectionServices(
+    db,
+  ).documents.listDocuments(alice, { ref: refOf(own, 1) });
   assert.ok(members.kind === 'ok');
   assert.equal(members.documents.length, 1);
   assert.ok(!('digest' in must(members.documents[0])));
@@ -89,20 +94,32 @@ test('DC-35 DC-47 a consumer reads a managed edition exactly; the ordinary reads
   const { id, edition } = await managed({ 'a.md': 'alpha' });
   const ref = refOf(id, edition);
   const page = await db.transaction((tx) =>
-    listDocumentsAt(tx, { ref, authorize: allow }),
+    snapshot.exactReads.listDocumentsAt(tx, { ref, authorize: allow }),
   );
   assert.ok(page.kind === 'ok');
   const doc = must(page.documents[0]);
   const read = await db.transaction((tx) =>
-    readDocumentAt(tx, { ref, documentId: doc.documentId, authorize: allow }),
+    snapshot.exactReads.readDocumentAt(tx, {
+      ref,
+      documentId: doc.documentId,
+      authorize: allow,
+    }),
   );
   assert.ok(read.kind === 'ok');
   assert.equal(read.text, 'alpha');
-  assert.deepEqual(await listDocuments(db, alice, { ref }), {
-    kind: 'not-available',
-  });
   assert.deepEqual(
-    await readDocument(db, alice, { ref, documentId: doc.documentId }),
+    await createDocumentCollectionServices(db).documents.listDocuments(alice, {
+      ref,
+    }),
+    {
+      kind: 'not-available',
+    },
+  );
+  assert.deepEqual(
+    await createDocumentCollectionServices(db).documents.readDocument(alice, {
+      ref,
+      documentId: doc.documentId,
+    }),
     { kind: 'not-available' },
   );
 });
@@ -117,7 +134,7 @@ test('DC-39 a version not live at the named edition is not available, with no fa
   ]);
   const exact = (edition: number, version?: string) =>
     db.transaction((tx) =>
-      readDocumentAt(tx, {
+      snapshot.exactReads.readDocumentAt(tx, {
         ref: refOf(id, edition),
         documentId,
         ...(version === undefined ? {} : { versionId: version }),
@@ -134,7 +151,7 @@ test('DC-39 a version not live at the named edition is not available, with no fa
   const lateId = must(created.changed[0]).documentId;
   assert.deepEqual(
     await db.transaction((tx) =>
-      readDocumentAt(tx, {
+      snapshot.exactReads.readDocumentAt(tx, {
         ref: refOf(id, second.edition),
         documentId: lateId,
         authorize: allow,
@@ -159,7 +176,11 @@ async function tamper(statements: [string, unknown[]][]): Promise<void> {
 
 const readExact = (ref: ReturnType<typeof refOf>, documentId: string) =>
   db.transaction((tx) =>
-    readDocumentAt(tx, { ref, documentId, authorize: allow }),
+    snapshot.exactReads.readDocumentAt(tx, {
+      ref,
+      documentId,
+      authorize: allow,
+    }),
   );
 
 test('DC-67 DC-76 a read returns the verified committed body, never the derived search text', async () => {
@@ -214,9 +235,14 @@ test('DC-99 history runs in the caller transaction and carries document and vers
     { kind: 'update', documentId, expectedVersionId: versionId, body: 'two' },
   ]);
   const history = await db.transaction((tx) =>
-    documentHistory(tx, refOf(id, second.edition), documentId, {
-      authorize: allow,
-    }),
+    snapshot.history.readDocumentHistory(
+      tx,
+      refOf(id, second.edition),
+      documentId,
+      {
+        authorize: allow,
+      },
+    ),
   );
   assert.ok(history.kind === 'ok');
   assert.equal(history.versions.length, 2);
@@ -243,7 +269,7 @@ test('DC-100 DC-88 listing excludes a set before paging and refuses an oversize 
     limit?: number,
   ) =>
     db.transaction((tx) =>
-      listDocumentsAt(tx, {
+      snapshot.exactReads.listDocumentsAt(tx, {
         ref,
         authorize: allow,
         maskedDocumentIds: masked,
@@ -269,7 +295,7 @@ test('DC-100 DC-88 listing excludes a set before paging and refuses an oversize 
   assert.deepEqual(
     pathsOf(
       await db.transaction((tx) =>
-        listDocumentsAt(tx, { ref, authorize: allow }),
+        snapshot.exactReads.listDocumentsAt(tx, { ref, authorize: allow }),
       ),
     ),
     ['a.md', 'b.md', 'c.md', 'd.md'],
@@ -301,7 +327,7 @@ test('DC-102 listing narrows to a path prefix or one exact path before paging', 
     limit?: number,
   ) => {
     const page = await db.transaction((tx) =>
-      listDocumentsByPathAt(tx, {
+      snapshot.exactReads.listDocumentsByPathAt(tx, {
         ref,
         authorize: allow,
         ...narrow,

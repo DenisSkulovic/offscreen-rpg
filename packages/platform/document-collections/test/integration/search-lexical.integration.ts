@@ -10,9 +10,6 @@ import { sql } from 'drizzle-orm';
 import type { Db } from '@offscreen/db';
 import {
   applyBatch,
-  documentHistory,
-  rankWorkingBodies,
-  searchDocuments,
   type EditionRef,
   type SearchItem,
 } from '../../src/index.js';
@@ -31,7 +28,13 @@ import {
   runGrep,
 } from '../fixtures/search.js';
 import { must } from '../fixtures/must.js';
-import { chunkBounds } from '../../src/bodies.js';
+import { chunkBounds } from '../../src/bodies/body.rules.js';
+import {
+  createDocumentCollectionServices,
+  createSnapshotReadServices,
+} from '../../src/document-collections.module.js';
+
+const snapshot = createSnapshotReadServices();
 
 let fx: CollectionsFixture | undefined;
 let db: Db;
@@ -55,7 +58,7 @@ async function search(
     mode?: 'content' | 'metadata';
   } = {},
 ) {
-  return searchDocuments(db, ref, {
+  return createDocumentCollectionServices(db).search.searchDocuments(ref, {
     query,
     mode: extra.mode ?? 'content',
     limit: extra.limit ?? 100,
@@ -395,7 +398,7 @@ describe('lexical specimen cases', () => {
       ['manuscript/distant.md'],
     );
     const ranked = await db.transaction((tx) =>
-      rankWorkingBodies(
+      snapshot.workingRanking.rankWorkingBodies(
         tx,
         [{ id: 'd', text: SPEC.distant.body }],
         'Mara lighthouse',
@@ -488,7 +491,7 @@ describe('lexical specimen cases', () => {
     );
     assert.deepEqual(masked, ['sister']);
     const ranked = await db.transaction((tx) =>
-      rankWorkingBodies(
+      snapshot.workingRanking.rankWorkingBodies(
         tx,
         [
           { id: captain, text: 'Mara trusts the captain.' },
@@ -503,7 +506,7 @@ describe('lexical specimen cases', () => {
       [captain],
     );
     const draft = await db.transaction((tx) =>
-      rankWorkingBodies(
+      snapshot.workingRanking.rankWorkingBodies(
         tx,
         [{ id: 'new', text: 'Fresh private draft.' }],
         'draft',
@@ -767,7 +770,11 @@ describe('websearch semantics on a small body and an 8 MiB multi-chunk body', ()
         having count(*) > 0`);
       const indexed = await items(big.ref, query);
       const working = await db.transaction((tx) =>
-        rankWorkingBodies(tx, [{ id: 'b', text: big.text }], query),
+        snapshot.workingRanking.rankWorkingBodies(
+          tx,
+          [{ id: 'b', text: big.text }],
+          query,
+        ),
       );
       assert.ok(working.kind === 'ok');
       assert.deepEqual(
@@ -794,7 +801,7 @@ describe('websearch semantics on a small body and an 8 MiB multi-chunk body', ()
       'alpha -beta',
     ]) {
       const working = await db.transaction((tx) =>
-        rankWorkingBodies(tx, texts, query),
+        snapshot.workingRanking.rankWorkingBodies(tx, texts, query),
       );
       assert.ok(working.kind === 'ok');
       const stored = await db.execute<{ id: string; score: string }>(sql`
@@ -1053,7 +1060,7 @@ describe('masked ids are case-insensitive UUIDs', () => {
       reason: 'invalid-masked-id',
     });
     assert.deepEqual(
-      await documentHistory(db, ref, id, {
+      await snapshot.history.readDocumentHistory(db, ref, id, {
         authorize: ok,
         maskedDocumentIds: new Set([id.toUpperCase()]),
       }),
@@ -1066,46 +1073,54 @@ describe('authorize first, nonexistent and future editions', () => {
   test('DC-47 search and history run authorize once and a throwing authorize reaches the caller', async () => {
     const probe = authorizeProbe();
     const ref = refOf(lexWriterCollectionId, 2);
-    await searchDocuments(db, ref, {
+    await createDocumentCollectionServices(db).search.searchDocuments(ref, {
       query: 'Mara',
       mode: 'content',
       limit: 5,
       authorize: probe.authorize,
     });
-    await searchDocuments(db, ref, {
+    await createDocumentCollectionServices(db).search.searchDocuments(ref, {
       query: 'notes',
       mode: 'metadata',
       limit: 5,
       authorize: probe.authorize,
     });
-    await documentHistory(db, ref, must(idOfKey.get('m')), {
-      authorize: probe.authorize,
-    });
+    await snapshot.history.readDocumentHistory(
+      db,
+      ref,
+      must(idOfKey.get('m')),
+      {
+        authorize: probe.authorize,
+      },
+    );
     assert.equal(probe.calls, 3);
     for (const run of [
       () =>
-        searchDocuments(db, ref, {
+        createDocumentCollectionServices(db).search.searchDocuments(ref, {
           query: 'Mara',
           mode: 'content',
           limit: 5,
           authorize: refusingAuthorize,
         }),
       () =>
-        searchDocuments(db, refOf(lexWriterCollectionId, 99), {
-          query: 'Mara',
-          mode: 'content',
-          limit: 5,
-          authorize: refusingAuthorize,
-        }),
+        createDocumentCollectionServices(db).search.searchDocuments(
+          refOf(lexWriterCollectionId, 99),
+          {
+            query: 'Mara',
+            mode: 'content',
+            limit: 5,
+            authorize: refusingAuthorize,
+          },
+        ),
       () =>
-        searchDocuments(db, ref, {
+        createDocumentCollectionServices(db).search.searchDocuments(ref, {
           query: 'a',
           mode: 'metadata',
           limit: 5,
           authorize: refusingAuthorize,
         }),
       () =>
-        documentHistory(db, ref, must(idOfKey.get('m')), {
+        snapshot.history.readDocumentHistory(db, ref, must(idOfKey.get('m')), {
           authorize: refusingAuthorize,
         }),
     ]) {
@@ -1135,7 +1150,12 @@ describe('authorize first, nonexistent and future editions', () => {
         { kind: 'not-available' },
       );
       assert.deepEqual(
-        await documentHistory(db, refOf(coll, edition), id, { authorize: ok }),
+        await snapshot.history.readDocumentHistory(
+          db,
+          refOf(coll, edition),
+          id,
+          { authorize: ok },
+        ),
         { kind: 'not-available' },
       );
     }
@@ -1178,7 +1198,7 @@ describe('authorize first, nonexistent and future editions', () => {
       edition: number,
       options: { beforeEdition?: number; limit?: number } = {},
     ) => {
-      const r = await documentHistory(
+      const r = await snapshot.history.readDocumentHistory(
         db,
         refOf(historyId, edition),
         d.documentId,
@@ -1219,22 +1239,37 @@ describe('authorize first, nonexistent and future editions', () => {
     );
     assert.equal(p2.nextBeforeEdition, undefined);
     assert.deepEqual(
-      await documentHistory(db, refOf(historyId, 5), d.documentId, {
-        authorize: ok,
-      }),
+      await snapshot.history.readDocumentHistory(
+        db,
+        refOf(historyId, 5),
+        d.documentId,
+        {
+          authorize: ok,
+        },
+      ),
       { kind: 'not-available' },
     );
     assert.deepEqual(
-      await documentHistory(db, refOf(historyId, 4), 'not-a-uuid', {
-        authorize: ok,
-      }),
+      await snapshot.history.readDocumentHistory(
+        db,
+        refOf(historyId, 4),
+        'not-a-uuid',
+        {
+          authorize: ok,
+        },
+      ),
       { kind: 'not-available' },
     );
     assert.deepEqual(
-      await documentHistory(db, refOf(historyId, 4), d.documentId, {
-        authorize: ok,
-        beforeEdition: 0,
-      }),
+      await snapshot.history.readDocumentHistory(
+        db,
+        refOf(historyId, 4),
+        d.documentId,
+        {
+          authorize: ok,
+          beforeEdition: 0,
+        },
+      ),
       { kind: 'invalid-cursor' },
     );
   });

@@ -15,20 +15,13 @@ import {
   createCollection,
   createManagedCollection,
   editDocument,
-  editionFilesystem,
-  getCurrentEdition,
-  listDocumentHistory,
-  listDocuments,
   prepareManagedEdition,
-  readDocument,
-  readEditionChanges,
-  readVersionMetadata,
   requireAdoptableEdition,
   revokeGrant,
   setGrantRole,
   type EditResult,
 } from '../../src/index.js';
-import { chunkBounds } from '../../src/bodies.js';
+
 import { canonicalDigest } from '../../src/operations.js';
 import { prepareBatch } from '../../src/documents/changes.js';
 import { must } from '../fixtures/must.js';
@@ -37,6 +30,13 @@ import {
   sqlErrorCode,
   type CollectionsFixture,
 } from '../fixtures/postgres.js';
+import { chunkBounds } from '../../src/bodies/body.rules.js';
+import {
+  createDocumentCollectionServices,
+  createSnapshotReadServices,
+} from '../../src/document-collections.module.js';
+
+const snapshot = createSnapshotReadServices();
 
 let fx: CollectionsFixture | undefined;
 let db: Db;
@@ -79,7 +79,9 @@ async function batch(
 ) {
   const { actor, ...rest } = extra;
   // The base is the head as the owner sees it, unless the case names one.
-  const head = await getCurrentEdition(db, alice, collectionId);
+  const head = await createDocumentCollectionServices(
+    db,
+  ).editions.getCurrentEdition(alice, collectionId);
   return applyBatch(db, actor ?? alice, {
     collectionId,
     operationId: op(),
@@ -147,12 +149,17 @@ test('DC-1 DC-30 creation makes a private collection at genesis edition 0 with t
       kind: 'operation-conflict',
     },
   );
-  const head = await getCurrentEdition(db, alice, first.collectionId);
+  const head = await createDocumentCollectionServices(
+    db,
+  ).editions.getCurrentEdition(alice, first.collectionId);
   assert.ok(head.kind === 'ok');
   assert.deepEqual([head.edition, head.title], [0, title]);
   assert.deepEqual(await members(first.collectionId), [['alice', 'owner']]);
   assert.deepEqual(
-    await getCurrentEdition(db, mallory, first.collectionId),
+    await createDocumentCollectionServices(db).editions.getCurrentEdition(
+      mallory,
+      first.collectionId,
+    ),
     NOT_AVAILABLE_RESULT,
   );
   // Concurrent identical creations settle on one root.
@@ -173,7 +180,10 @@ test('DC-73 a non-member and a missing collection get the same not-available ans
   const id = await newCollection();
   const missing = randomUUID();
   const read = (actor: { userId: string }, collectionId: string) =>
-    getCurrentEdition(db, actor, collectionId);
+    createDocumentCollectionServices(db).editions.getCurrentEdition(
+      actor,
+      collectionId,
+    );
   assert.deepEqual(await read(mallory, id), await read(mallory, missing));
   assert.deepEqual(
     await setGrantRole(db, mallory, {
@@ -333,7 +343,9 @@ test('DC-5 DC-6 an Editor changes content; a non-Owner changing membership or a 
     await batch(id, [create('a.md', 'x')], { actor: { userId: 'carl' } }),
     { kind: 'forbidden' },
   );
-  const head = await getCurrentEdition(db, alice, id);
+  const head = await createDocumentCollectionServices(
+    db,
+  ).editions.getCurrentEdition(alice, id);
   assert.ok(head.kind === 'ok' && head.edition === 0, 'nothing committed');
   assert.equal(
     (await batch(id, [create('a.md', 'x')], { actor: bob })).kind,
@@ -457,11 +469,15 @@ test('DC-18 DC-20 DC-25 DC-26 DC-69 swaps, path conflicts, remove and restore ke
   assert.equal(clash.kind, 'path-conflict');
   const dup = await batch(id, [create('a.md', 'y')], { baseEdition: 2 });
   assert.equal(dup.kind, 'path-conflict');
-  const current = await getCurrentEdition(db, alice, id);
+  const current = await createDocumentCollectionServices(
+    db,
+  ).editions.getCurrentEdition(alice, id);
   assert.equal(current.kind === 'ok' && current.edition, 2);
 
   // Remove then restore keeps the identity under a fresh version.
-  const history = await listDocumentHistory(db, alice, {
+  const history = await createDocumentCollectionServices(
+    db,
+  ).editions.listDocumentHistory(alice, {
     collectionId: id,
     documentId: a.documentId,
   });
@@ -483,7 +499,7 @@ test('DC-18 DC-20 DC-25 DC-26 DC-69 swaps, path conflicts, remove and restore ke
   assert.deepEqual(removed.removed, [a.documentId]);
   // Remove ends the current version only: the earlier edition still holds the text.
   const readA = (edition: number) =>
-    readDocument(db, alice, {
+    createDocumentCollectionServices(db).documents.readDocument(alice, {
       ref: { collectionId: id, edition },
       documentId: a.documentId,
     });
@@ -555,7 +571,9 @@ test('DC-18 DC-20 DC-25 DC-26 DC-69 swaps, path conflicts, remove and restore ke
     { baseEdition: 5 },
   );
   assert.equal(occupied.kind, 'path-conflict');
-  const head = await getCurrentEdition(db, alice, id);
+  const head = await createDocumentCollectionServices(
+    db,
+  ).editions.getCurrentEdition(alice, id);
   assert.ok(
     head.kind === 'ok' && head.edition === 5,
     'refusals commit nothing',
@@ -621,7 +639,9 @@ test('DC-21 DC-24 DC-28 A to B to A makes a third version, the first expectation
   assert.deepEqual(await editDocument(db, alice, { ...sameBody, body: 'D' }), {
     kind: 'operation-conflict',
   });
-  const head = await getCurrentEdition(db, alice, id);
+  const head = await createDocumentCollectionServices(
+    db,
+  ).editions.getCurrentEdition(alice, id);
   assert.ok(head.kind === 'ok');
   assert.equal(head.edition, 3);
   // Three versions, each with its body; untraced: equal bodies share one content row (A and B only).
@@ -810,7 +830,9 @@ test('a baseless batch committed before the exact-base rule replays exactly and 
     operationId: legacyOp,
     changes: [create('legacy-1.md', 'l1'), create('legacy-2.md', 'l2')],
   };
-  const head = await getCurrentEdition(db, alice, id);
+  const head = await createDocumentCollectionServices(
+    db,
+  ).editions.getCurrentEdition(alice, id);
   assert.ok(head.kind === 'ok');
   const original = committed(
     await applyBatch(db, alice, { ...legacy, baseEdition: head.edition }),
@@ -859,9 +881,15 @@ test('DC-30 DC-32 DC-34 DC-35 managed creation and publication: scope, exact bas
     { kind: 'created', collectionId: id, replayed: true },
   );
   // Every ordinary operation refuses a managed collection.
-  assert.deepEqual(await getCurrentEdition(db, alice, id), {
-    kind: 'not-available',
-  });
+  assert.deepEqual(
+    await createDocumentCollectionServices(db).editions.getCurrentEdition(
+      alice,
+      id,
+    ),
+    {
+      kind: 'not-available',
+    },
+  );
   assert.deepEqual(await batch(id, [create('a.md', 'x')]), {
     kind: 'not-available',
   });
@@ -1007,7 +1035,9 @@ test('DC-63 DC-64 adoption admission needs a current role on an active ordinary 
 test('DC-101 adopting the current edition pins the edition current under the root lock, with its title', async () => {
   const id = await newCollection();
   committed(await batch(id, [create('a.md', 'a')]));
-  const head = await getCurrentEdition(db, alice, id);
+  const head = await createDocumentCollectionServices(
+    db,
+  ).editions.getCurrentEdition(alice, id);
   assert.ok(head.kind === 'ok');
   const current = head.edition;
   assert.ok(current > 0);
@@ -1078,28 +1108,36 @@ test('DC-39 DC-40 DC-41 exact edition reads, listing and a UTF-16 range over a 2
     }),
   );
 
-  const old = await readDocument(db, alice, {
-    ref: { collectionId: id, edition: 1 },
-    documentId: big.documentId,
-  });
+  const old = await createDocumentCollectionServices(db).documents.readDocument(
+    alice,
+    {
+      ref: { collectionId: id, edition: 1 },
+      documentId: big.documentId,
+    },
+  );
   assert.ok(old.kind === 'ok');
   assert.equal(old.text, body);
   assert.equal(old.utf16Length, body.length);
-  const now = await readDocument(db, alice, {
-    ref: { collectionId: id, edition: 2 },
-    documentId: big.documentId,
-  });
+  const now = await createDocumentCollectionServices(db).documents.readDocument(
+    alice,
+    {
+      ref: { collectionId: id, edition: 2 },
+      documentId: big.documentId,
+    },
+  );
   assert.ok(now.kind === 'ok' && now.text.endsWith('tail'));
 
   const start = body.indexOf('😀', 1_000_000);
-  const range = await readDocument(db, alice, {
+  const range = await createDocumentCollectionServices(
+    db,
+  ).documents.readDocument(alice, {
     ref: { collectionId: id, edition: 1 },
     documentId: big.documentId,
     range: { start, end: start + 2 },
   });
   assert.deepEqual(range.kind === 'ok' && range.text, '😀');
   assert.deepEqual(
-    await readDocument(db, alice, {
+    await createDocumentCollectionServices(db).documents.readDocument(alice, {
       ref: { collectionId: id, edition: 1 },
       documentId: big.documentId,
       range: { start: start + 1, end: start + 3 },
@@ -1107,7 +1145,9 @@ test('DC-39 DC-40 DC-41 exact edition reads, listing and a UTF-16 range over a 2
     { kind: 'invalid-range' },
   );
 
-  const listed = await listDocuments(db, alice, {
+  const listed = await createDocumentCollectionServices(
+    db,
+  ).documents.listDocuments(alice, {
     ref: { collectionId: id, edition: 1 },
   });
   assert.ok(listed.kind === 'ok');
@@ -1116,15 +1156,20 @@ test('DC-39 DC-40 DC-41 exact edition reads, listing and a UTF-16 range over a 2
     ['big.md', 'small.md'],
   );
   assert.deepEqual(
-    await listDocuments(db, mallory, { ref: { collectionId: id, edition: 1 } }),
+    await createDocumentCollectionServices(db).documents.listDocuments(
+      mallory,
+      { ref: { collectionId: id, edition: 1 } },
+    ),
     { kind: 'not-available' },
   );
   assert.deepEqual(
-    await listDocuments(db, alice, { ref: { collectionId: id, edition: 99 } }),
+    await createDocumentCollectionServices(db).documents.listDocuments(alice, {
+      ref: { collectionId: id, edition: 99 },
+    }),
     { kind: 'not-available' },
   );
   assert.deepEqual(
-    await readDocument(db, alice, {
+    await createDocumentCollectionServices(db).documents.readDocument(alice, {
       ref: { collectionId: id, edition: 99 },
       documentId: big.documentId,
     }),
@@ -1143,8 +1188,7 @@ test('DC-47 DC-60 DC-61 DC-62 DC-77 the filesystem view reads after authorize in
   ).changed;
   const seen: string[] = [];
   const reads: { documentId: string; path: string }[] = [];
-  const fs = editionFilesystem({
-    db,
+  const fs = createDocumentCollectionServices(db).mountEdition({
     edition: { collectionId: id, edition: 1 },
     onRead: (read) => reads.push({ ...read }),
     authorize: async (tx) => {
@@ -1201,8 +1245,7 @@ test('DC-47 DC-60 DC-61 DC-62 DC-77 the filesystem view reads after authorize in
     /\/home|\/tmp|\/var/,
   );
 
-  const refusing = editionFilesystem({
-    db,
+  const refusing = createDocumentCollectionServices(db).mountEdition({
     edition: { collectionId: id, edition: 1 },
     authorize: () => Promise.reject(new Error('not authorized')),
   });
@@ -1250,8 +1293,7 @@ test('DC-74 a revocation waits for an admitted filesystem read and refuses every
   const id = await sharedReader();
   let revoke: ReturnType<typeof revokeBob> | undefined;
   let blockedDuringRead = false;
-  const fs = editionFilesystem({
-    db,
+  const fs = createDocumentCollectionServices(db).mountEdition({
     edition: { collectionId: id, edition: 1 },
     authorize: async (tx) => {
       const locked = await tx.execute(
@@ -1269,8 +1311,7 @@ test('DC-74 a revocation waits for an admitted filesystem read and refuses every
   assert.equal((await must(revoke)).kind, 'grant-revoked');
 
   // The revoke committed first: the same provider now refuses, locking authorize included.
-  const lockingRefusal = editionFilesystem({
-    db,
+  const lockingRefusal = createDocumentCollectionServices(db).mountEdition({
     edition: { collectionId: id, edition: 1 },
     authorize: async (tx) => {
       const rows = await tx.execute(
@@ -1282,7 +1323,13 @@ test('DC-74 a revocation waits for an admitted filesystem read and refuses every
     },
   });
   await assert.rejects(lockingRefusal.readdir('/'), /revoked/);
-  assert.deepEqual(await getCurrentEdition(db, bob, id), NOT_AVAILABLE_RESULT);
+  assert.deepEqual(
+    await createDocumentCollectionServices(db).editions.getCurrentEdition(
+      bob,
+      id,
+    ),
+    NOT_AVAILABLE_RESULT,
+  );
 });
 
 test('DC-74 an ordinary read racing a revocation never returns content committed after the revocation', async () => {
@@ -1312,10 +1359,13 @@ test('DC-74 an ordinary read racing a revocation never returns content committed
       body: 'after revoke',
     }),
   );
-  const read = readDocument(db, bob, {
-    ref: { collectionId: id, edition: edited.edition },
-    documentId: doc.documentId,
-  });
+  const read = createDocumentCollectionServices(db).documents.readDocument(
+    bob,
+    {
+      ref: { collectionId: id, edition: edited.edition },
+      documentId: doc.documentId,
+    },
+  );
   assert.equal(await stillPending(read), true, 'read waits on the member row');
   release();
   await revoking;
@@ -1357,7 +1407,9 @@ async function chunkCase(label: string, text: string) {
       `${label} chunk ${String(index)}`,
     );
   });
-  const read = await readDocument(db, alice, {
+  const read = await createDocumentCollectionServices(
+    db,
+  ).documents.readDocument(alice, {
     ref: { collectionId: id, edition: 1 },
     documentId: must(made.changed[0]).documentId,
   });
@@ -1508,7 +1560,11 @@ test('DC-43 edition changes list added, removed, changed and moved documents in 
     page: { afterDocumentId?: string; limit: number },
   ) =>
     db.transaction((tx) =>
-      readEditionChanges(tx, { collectionId: id, edition }, page),
+      snapshot.editionChanges.readEditionChanges(
+        tx,
+        { collectionId: id, edition },
+        page,
+      ),
     );
 
   assert.deepEqual(await at(next.edition, { limit: 100 }), {
@@ -1541,7 +1597,7 @@ test('DC-43 edition changes list added, removed, changed and moved documents in 
   const other = await newCollection();
   assert.deepEqual(
     await db.transaction((tx) =>
-      readEditionChanges(
+      snapshot.editionChanges.readEditionChanges(
         tx,
         { collectionId: other, edition: next.edition },
         { limit: 10 },
@@ -1573,7 +1629,7 @@ test('DC-43 edition changes list added, removed, changed and moved documents in 
   );
   assert.deepEqual(
     await db.transaction((tx) =>
-      readEditionChanges(
+      snapshot.editionChanges.readEditionChanges(
         tx,
         { collectionId: managed.collectionId, edition: 1 },
         { limit: 10 },
@@ -1621,7 +1677,11 @@ test('DC-44 version metadata resolves only exact pairs live at the named edition
     pairs: { documentId: string; versionId: string }[],
   ) =>
     db.transaction((tx) =>
-      readVersionMetadata(tx, { collectionId: id, edition }, pairs),
+      snapshot.versionMetadata.readVersionMetadata(
+        tx,
+        { collectionId: id, edition },
+        pairs,
+      ),
     );
 
   // Exact pairs resolve; the version of another edition, another collection, another
@@ -1670,7 +1730,9 @@ test('DC-28 DC-30 a title change alone commits an edition; the same title again 
   const [aRaw] = committed(await batch(id, [create('a.md', 'a0')])).changed;
   const a = must(aRaw);
   const head = async () => {
-    const current = await getCurrentEdition(db, alice, id);
+    const current = await createDocumentCollectionServices(
+      db,
+    ).editions.getCurrentEdition(alice, id);
     assert.ok(current.kind === 'ok');
     return current.edition;
   };

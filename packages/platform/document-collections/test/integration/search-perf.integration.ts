@@ -11,7 +11,7 @@ import { after, before, test } from 'node:test';
 import { sql } from 'drizzle-orm';
 import { Client } from 'pg';
 import type { Db } from '@offscreen/db';
-import { searchDocuments } from '../../src/index.js';
+
 import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
 import {
   commit,
@@ -25,6 +25,7 @@ import {
   runGrep,
 } from '../fixtures/search.js';
 import { must } from '../fixtures/must.js';
+import { createDocumentCollectionServices } from '../../src/document-collections.module.js';
 
 let fx: CollectionsFixture | undefined;
 let db: Db;
@@ -143,7 +144,9 @@ test(
     const run = async (kind: 'search' | 'grep', q: string) => {
       const t = process.hrtime.bigint();
       if (kind === 'search') {
-        const r = await searchDocuments(db, ref, {
+        const r = await createDocumentCollectionServices(
+          db,
+        ).search.searchDocuments(ref, {
           query: q,
           mode: 'content',
           limit: 100,

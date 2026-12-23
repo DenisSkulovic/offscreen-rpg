@@ -8,22 +8,35 @@ import { scriptedDatabase } from '@offscreen/db/testing';
 import { editionCheck, indexedEdition } from '../fixtures/statements.js';
 import { must } from '../fixtures/must.js';
 import { normalizedMaskedIds } from '../fixtures/masked.js';
-import { GrepMaskError, grepEdition } from '../../src/search/grep.js';
+import { GrepMaskError } from '../../src/grep/grep.errors.js';
 import {
-  scanPages,
   type BodyMatcher,
+  type CandidateRow,
+  type PageFetcher,
   type ScanOptions,
-} from '../../src/search/grep-scan.js';
+} from '../../src/grep/grep.types.js';
 import {
   buildCandidateWhere,
   buildOnDemandPageQuery,
   buildPageQuery,
-  type CandidateRow,
-  type PageFetcher,
-} from '../../src/search/grep-pages.js';
-import { decodeBatches } from '../../src/search/grep-fetch.js';
-import { isPgNarrowable } from '../../src/search/dialect.js';
-import { extractLines } from '../../src/search/lines.js';
+} from '../../src/grep/grep-page.mapper.js';
+import { decodeBatches } from '../../src/grep/grep.rules.js';
+import { isPgNarrowable } from '../../src/grep/dialect.rules.js';
+import { extractLines } from '../../src/grep/lines.rules.js';
+import { EditionRepository } from '../../src/editions/edition.repository.js';
+import type { GrepPageService } from '../../src/grep/grep-page.service.js';
+import { GrepService } from '../../src/grep/grep.service.js';
+import { createSnapshotReadServices } from '../../src/document-collections.module.js';
+import { GrepScanService } from '../../src/grep/grep-scan.service.js';
+
+const snapshot = createSnapshotReadServices();
+/** Grep over the real edition reads, with the page fetcher replaced. */
+const grepWith = (fetcherFor: GrepPageService['fetcherFor']) =>
+  new GrepService(
+    new EditionRepository(),
+    { fetcherFor },
+    new GrepScanService(),
+  );
 
 const MID = 'aaaaaaaa-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
 const ref = {
@@ -105,7 +118,7 @@ test('pages in order, logical paths, only matching documents are returned', asyn
     row('c.md', 'no'),
     row('d.md', 'foo'),
   ]);
-  const out = await scanPages(fetch, scan());
+  const out = await new GrepScanService().scanPages(fetch, scan());
   assert.deepEqual(
     out.results.map((r) => r.path),
     ['a.md', 'b.md', 'd.md'],
@@ -121,7 +134,10 @@ test('DC-78 maxTotalMatches ends the scan WITHOUT incomplete; a later document i
     row('b', 'foo'),
     row('c', 'foo'),
   ]);
-  const out = await scanPages(fetch, scan({ maxTotalMatches: 2, pageSize: 1 }));
+  const out = await new GrepScanService().scanPages(
+    fetch,
+    scan({ maxTotalMatches: 2, pageSize: 1 }),
+  );
   assert.equal(out.incomplete, undefined);
   assert.equal(out.results.length, 1);
   assert.equal(out.results[0]?.matches.length, 2);
@@ -130,18 +146,21 @@ test('DC-78 maxTotalMatches ends the scan WITHOUT incomplete; a later document i
 
 test('maxTotalMatches mid-document keeps the prefix and is not incomplete', async () => {
   const { fetch } = stubFetcher([row('a', 'foo\nfoo\nfoo')]);
-  const out = await scanPages(fetch, scan({ maxTotalMatches: 2 }));
+  const out = await new GrepScanService().scanPages(
+    fetch,
+    scan({ maxTotalMatches: 2 }),
+  );
   assert.equal(out.results[0]?.matches.length, 2);
   assert.equal(out.incomplete, undefined);
 });
 
 test('DC-78 DC-90 the scan-byte bound reports incomplete with the deterministic prefix', async () => {
   const rows = [row('a', 'foo'), row('b', 'foo'), row('c', 'foo')];
-  const first = await scanPages(
+  const first = await new GrepScanService().scanPages(
     stubFetcher(rows).fetch,
     scan({ maxScanBytes: 7 }),
   );
-  const second = await scanPages(
+  const second = await new GrepScanService().scanPages(
     stubFetcher([...rows].reverse()).fetch,
     scan({ maxScanBytes: 7 }),
   );
@@ -168,7 +187,7 @@ test('page byte cap: a single 8 MiB document still yields its row, pages stay bo
     second.map((r) => r.path),
     ['b'],
   ); // over budget alone, but the first row
-  const out = await scanPages(
+  const out = await new GrepScanService().scanPages(
     fetch,
     scan({ pageSize: 500, pageMaxBytes: 1024, maxScanBytes: 100_000_000 }),
   );
@@ -188,7 +207,7 @@ test('the same call yields the same prefix whatever the page size or page byte b
   const rows = Array.from({ length: 23 }, (_, i) =>
     row(`d/${String(i).padStart(2, '0')}`, `foo ${'y'.repeat(i * 3)}`),
   );
-  const reference = await scanPages(
+  const reference = await new GrepScanService().scanPages(
     stubFetcher(rows).fetch,
     scan({ pageSize: 500, maxScanBytes: 150 }),
   );
@@ -196,7 +215,7 @@ test('the same call yields the same prefix whatever the page size or page byte b
   for (const pageSize of [1, 2, 7, 500]) {
     for (const pageMaxBytes of [1, 40, 1000, 32 * 1024 * 1024]) {
       assert.deepEqual(
-        await scanPages(
+        await new GrepScanService().scanPages(
           stubFetcher(rows).fetch,
           scan({ pageSize, pageMaxBytes, maxScanBytes: 150 }),
         ),
@@ -256,7 +275,7 @@ test('DC-56 DC-78 a statement timeout (57014, also wrapped as a cause) is incomp
         wrap ? Object.assign(new Error('Failed query'), { cause: err }) : err,
       );
     };
-    const out = await scanPages(fetch, scan());
+    const out = await new GrepScanService().scanPages(fetch, scan());
     assert.equal(out.incomplete, 'statement-timeout');
     assert.deepEqual(
       out.results.map((r) => r.path),
@@ -266,7 +285,7 @@ test('DC-56 DC-78 a statement timeout (57014, also wrapped as a cause) is incomp
   const boom: PageFetcher = () => {
     return Promise.reject(new Error('other'));
   };
-  await assert.rejects(scanPages(boom, scan()), /other/);
+  await assert.rejects(new GrepScanService().scanPages(boom, scan()), /other/);
 });
 
 test('narrowing decision: astral-sensitive `.`/`[^` and non-ASCII /i fall back to no narrowing', () => {
@@ -356,15 +375,15 @@ test('DC-77 grepEdition refuses a transaction that is not one REPEATABLE READ sn
     await assert.rejects(
       inSnapshot(
         (tx) =>
-          grepEdition(
-            tx,
-            ref,
-            { pattern: 'foo', path: '', caseSensitive: true, ...bound() },
-            () => {
-              fetcherBuilt = true;
-              return stubFetcher([]).fetch;
-            },
-          ),
+          grepWith(() => {
+            fetcherBuilt = true;
+            return stubFetcher([]).fetch;
+          }).grepEdition(tx, ref, {
+            pattern: 'foo',
+            path: '',
+            caseSensitive: true,
+            ...bound(),
+          }),
         { level },
       ),
       /REPEATABLE READ/,
@@ -378,16 +397,16 @@ test('grepEdition: an on-demand edition is never narrowed and never reads collec
   let source: string | undefined;
   await inSnapshot(
     (tx) =>
-      grepEdition(
-        tx,
-        ref,
-        { pattern: '^foo', path: '', caseSensitive: false, ...bound() },
-        (_tx, { where, source: pageSource }) => {
-          seen = new PgDialect().sqlToQuery(must(where));
-          source = pageSource;
-          return stubFetcher([]).fetch;
-        },
-      ),
+      grepWith((_tx, { where, source: pageSource }) => {
+        seen = new PgDialect().sqlToQuery(must(where));
+        source = pageSource;
+        return stubFetcher([]).fetch;
+      }).grepEdition(tx, ref, {
+        pattern: '^foo',
+        path: '',
+        caseSensitive: false,
+        ...bound(),
+      }),
     { indexed: false },
   );
   assert.equal(source, 'on-demand');
@@ -400,7 +419,7 @@ test('DC-55 DC-88 a pattern over 1,000 characters, with NUL or outside the diale
   for (const pattern of ['a'.repeat(1001), 'a\0b', '\\w+', '(foo)\\1']) {
     await assert.rejects(
       db.transaction((tx) =>
-        grepEdition(tx, ref, {
+        snapshot.grep.grepEdition(tx, ref, {
           pattern,
           path: '',
           caseSensitive: true,
@@ -412,12 +431,12 @@ test('DC-55 DC-88 a pattern over 1,000 characters, with NUL or outside the diale
     );
   }
   await inSnapshot((tx) =>
-    grepEdition(
-      tx,
-      ref,
-      { pattern: 'a'.repeat(1000), path: '', caseSensitive: true, ...bound() },
-      () => stubFetcher([]).fetch,
-    ),
+    grepWith(() => stubFetcher([]).fetch).grepEdition(tx, ref, {
+      pattern: 'a'.repeat(1000),
+      path: '',
+      caseSensitive: true,
+      ...bound(),
+    }),
   );
 });
 
@@ -437,7 +456,7 @@ test('DC-58 DC-88 grep refuses a mask over 5,000 ids or with a non-UUID id befor
   ] as const) {
     await assert.rejects(
       db.transaction((tx) =>
-        grepEdition(tx, ref, {
+        snapshot.grep.grepEdition(tx, ref, {
           pattern: 'a',
           path: '',
           caseSensitive: true,
@@ -453,15 +472,15 @@ test('DC-58 DC-88 grep refuses a mask over 5,000 ids or with a non-UUID id befor
 test('grepEdition: a narrowable pattern is passed to PostgreSQL with the (?n) source', async () => {
   let seen: { sql: string; params: unknown[] } | undefined;
   await inSnapshot((tx) =>
-    grepEdition(
-      tx,
-      ref,
-      { pattern: '^foo', path: '', caseSensitive: false, ...bound() },
-      (_tx, { where }) => {
-        seen = new PgDialect().sqlToQuery(must(where));
-        return stubFetcher([]).fetch;
-      },
-    ),
+    grepWith((_tx, { where }) => {
+      seen = new PgDialect().sqlToQuery(must(where));
+      return stubFetcher([]).fetch;
+    }).grepEdition(tx, ref, {
+      pattern: '^foo',
+      path: '',
+      caseSensitive: false,
+      ...bound(),
+    }),
   );
   assert.ok(seen?.params.includes('(?n)^foo'));
   assert.match(seen?.sql ?? '', / ~\* /);
@@ -471,15 +490,15 @@ test('DC-57 a grep of an edition that does not exist returns not-available and i
   let fetcherBuilt = false;
   const outcome: unknown = await inSnapshot(
     (tx) =>
-      grepEdition(
-        tx,
-        ref,
-        { pattern: 'foo', path: '', caseSensitive: true, ...bound() },
-        () => {
-          fetcherBuilt = true;
-          return stubFetcher([]).fetch;
-        },
-      ),
+      grepWith(() => {
+        fetcherBuilt = true;
+        return stubFetcher([]).fetch;
+      }).grepEdition(tx, ref, {
+        pattern: 'foo',
+        path: '',
+        caseSensitive: true,
+        ...bound(),
+      }),
     { exists: false },
   );
   assert.deepEqual(outcome, { kind: 'not-available' });

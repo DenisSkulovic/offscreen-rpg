@@ -10,18 +10,8 @@ import type { Db } from '@offscreen/db';
 import {
   applyBatch,
   createCollection,
-  documentHistory,
   editDocument,
-  getCurrentEdition,
   listCollections,
-  listDocumentHistory,
-  listDocuments,
-  listDocumentsAt,
-  previewDocument,
-  previewDocuments,
-  readDocument,
-  readDocumentAt,
-  readEditionChanges,
   requireAdoptableEdition,
   restoreCollection,
   retireCollection,
@@ -31,6 +21,12 @@ import {
 } from '../../src/index.js';
 import { must } from '../fixtures/must.js';
 import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
+import {
+  createDocumentCollectionServices,
+  createSnapshotReadServices,
+} from '../../src/document-collections.module.js';
+
+const snapshot = createSnapshotReadServices();
 
 let fx: CollectionsFixture | undefined;
 let db: Db;
@@ -77,7 +73,9 @@ function committed(result: EditResult) {
 }
 
 async function headOf(owner: Actor, collectionId: string): Promise<number> {
-  const head = await getCurrentEdition(db, owner, collectionId);
+  const head = await createDocumentCollectionServices(
+    db,
+  ).editions.getCurrentEdition(owner, collectionId);
   assert.ok(head.kind === 'ok', JSON.stringify(head));
   return head.edition;
 }
@@ -190,26 +188,34 @@ test('DC-5 DC-29 DC-46 Readers and Editors read every retained edition; an Edito
   const ref = (edition: number) => ({ collectionId: id, edition });
 
   for (const member of [editor, reader]) {
-    const head = await getCurrentEdition(db, member, id);
+    const head = await createDocumentCollectionServices(
+      db,
+    ).editions.getCurrentEdition(member, id);
     assert.ok(head.kind === 'ok');
     assert.deepEqual([head.edition, head.title], [2, 'Shared']);
     for (const [edition, text] of [
       [1, 'one'],
       [2, 'two'],
     ] as const) {
-      const read = await readDocument(db, member, {
+      const read = await createDocumentCollectionServices(
+        db,
+      ).documents.readDocument(member, {
         ref: ref(edition),
         documentId: doc.documentId,
       });
       assert.ok(read.kind === 'ok' && read.text === text);
-      const listed = await listDocuments(db, member, { ref: ref(edition) });
+      const listed = await createDocumentCollectionServices(
+        db,
+      ).documents.listDocuments(member, { ref: ref(edition) });
       assert.ok(listed.kind === 'ok');
       assert.deepEqual(
         listed.documents.map((d) => d.path),
         ['a.md'],
       );
     }
-    const history = await listDocumentHistory(db, member, {
+    const history = await createDocumentCollectionServices(
+      db,
+    ).editions.listDocumentHistory(member, {
       collectionId: id,
       documentId: doc.documentId,
     });
@@ -220,23 +226,38 @@ test('DC-5 DC-29 DC-46 Readers and Editors read every retained edition; an Edito
     );
   }
 
-  assert.deepEqual(await getCurrentEdition(db, stranger, id), NOT_AVAILABLE);
   assert.deepEqual(
-    await readDocument(db, stranger, {
-      ref: ref(1),
-      documentId: doc.documentId,
-    }),
+    await createDocumentCollectionServices(db).editions.getCurrentEdition(
+      stranger,
+      id,
+    ),
     NOT_AVAILABLE,
   );
   assert.deepEqual(
-    await listDocuments(db, stranger, { ref: ref(1) }),
+    await createDocumentCollectionServices(db).documents.readDocument(
+      stranger,
+      {
+        ref: ref(1),
+        documentId: doc.documentId,
+      },
+    ),
     NOT_AVAILABLE,
   );
   assert.deepEqual(
-    await listDocumentHistory(db, stranger, {
-      collectionId: id,
-      documentId: doc.documentId,
-    }),
+    await createDocumentCollectionServices(db).documents.listDocuments(
+      stranger,
+      { ref: ref(1) },
+    ),
+    NOT_AVAILABLE,
+  );
+  assert.deepEqual(
+    await createDocumentCollectionServices(db).editions.listDocumentHistory(
+      stranger,
+      {
+        collectionId: id,
+        documentId: doc.documentId,
+      },
+    ),
     NOT_AVAILABLE,
   );
 });
@@ -252,7 +273,13 @@ test('DC-8 DC-30 an Owner retires and restores a collection; restoration keeps i
 
   const retired = await retireCollection(db, owner, retiring);
   assert.deepEqual(retired, { kind: 'collection-retired', replayed: false });
-  assert.deepEqual(await getCurrentEdition(db, reader, id), NOT_AVAILABLE);
+  assert.deepEqual(
+    await createDocumentCollectionServices(db).editions.getCurrentEdition(
+      reader,
+      id,
+    ),
+    NOT_AVAILABLE,
+  );
   // A repeat returns the original outcome and has no new effect.
   assert.deepEqual(await retireCollection(db, owner, retiring), {
     kind: 'collection-retired',
@@ -265,7 +292,9 @@ test('DC-8 DC-30 an Owner retires and restores a collection; restoration keeps i
   });
   assert.deepEqual(restored, { kind: 'collection-restored', replayed: false });
   assert.equal(await headOf(reader, id), 1);
-  const listed = await listDocuments(db, reader, {
+  const listed = await createDocumentCollectionServices(
+    db,
+  ).documents.listDocuments(reader, {
     ref: { collectionId: id, edition: 1 },
   });
   assert.ok(listed.kind === 'ok');
@@ -343,21 +372,34 @@ test('DC-9 a retired collection: Owners read, other members get not-available, w
 
   // Owners inspect every retained edition.
   assert.equal(await headOf(owner, id), 1);
-  const read = await readDocument(db, owner, {
+  const read = await createDocumentCollectionServices(
+    db,
+  ).documents.readDocument(owner, {
     ref,
     documentId: doc.documentId,
   });
   assert.ok(read.kind === 'ok' && read.text === 'kept');
-  const genesis = await listDocuments(db, owner, {
+  const genesis = await createDocumentCollectionServices(
+    db,
+  ).documents.listDocuments(owner, {
     ref: { collectionId: id, edition: 0 },
   });
   assert.deepEqual(genesis, { kind: 'ok', documents: [] });
 
   // Other members read nothing.
   for (const member of [editor, reader]) {
-    assert.deepEqual(await getCurrentEdition(db, member, id), NOT_AVAILABLE);
     assert.deepEqual(
-      await readDocument(db, member, { ref, documentId: doc.documentId }),
+      await createDocumentCollectionServices(db).editions.getCurrentEdition(
+        member,
+        id,
+      ),
+      NOT_AVAILABLE,
+    );
+    assert.deepEqual(
+      await createDocumentCollectionServices(db).documents.readDocument(
+        member,
+        { ref, documentId: doc.documentId },
+      ),
       NOT_AVAILABLE,
     );
   }
@@ -445,7 +487,7 @@ test('DC-16 a document keeps its identity across a rename; a reused path gets a 
     await commitAs(owner, other, [create('x.md', 'x')]),
   ).edition;
   assert.deepEqual(
-    await readDocument(db, owner, {
+    await createDocumentCollectionServices(db).documents.readDocument(owner, {
       ref: { collectionId: other, edition: otherHead },
       documentId: second.documentId,
     }),
@@ -467,7 +509,9 @@ test('DC-19 a body reads back exactly, with its byte order mark, CRLF line ends 
   const id = await newCollection(owner);
   const body = '﻿first line\r\nsecond 😀 line\r\n\r\n';
   const made = committed(await commitAs(owner, id, [create('crlf.md', body)]));
-  const read = await readDocument(db, owner, {
+  const read = await createDocumentCollectionServices(
+    db,
+  ).documents.readDocument(owner, {
     ref: { collectionId: id, edition: made.edition },
     documentId: must(made.changed[0]).documentId,
   });
@@ -504,7 +548,9 @@ test('DC-24 a change of media type, labels or title alone gives the document a n
     current = must(next.changed[0]);
     assert.ok(!seen.has(current.versionId), JSON.stringify(change));
     seen.add(current.versionId);
-    const read = await readDocument(db, owner, {
+    const read = await createDocumentCollectionServices(
+      db,
+    ).documents.readDocument(owner, {
       ref: { collectionId: id, edition: next.edition },
       documentId: current.documentId,
     });
@@ -527,14 +573,17 @@ test('DC-42 the history of a document that is not in the collection is not avail
     await commitAs(owner, other, [create('b.md', 'b')]),
   ).edition;
   assert.deepEqual(
-    await listDocumentHistory(db, owner, {
-      collectionId: other,
-      documentId: doc.documentId,
-    }),
+    await createDocumentCollectionServices(db).editions.listDocumentHistory(
+      owner,
+      {
+        collectionId: other,
+        documentId: doc.documentId,
+      },
+    ),
     NOT_AVAILABLE,
   );
   assert.deepEqual(
-    await documentHistory(
+    await snapshot.history.readDocumentHistory(
       db,
       { collectionId: other, edition: otherHead },
       doc.documentId,
@@ -656,7 +705,7 @@ test('DC-79 a committed adoption keeps reading its exact edition after a later e
 
   // The consumer's own authorization still reads the adopted edition exactly.
   const read = await db.transaction((tx) =>
-    readDocumentAt(tx, {
+    snapshot.exactReads.readDocumentAt(tx, {
       ref: pin,
       documentId: doc.documentId,
       authorize: allow,
@@ -664,7 +713,7 @@ test('DC-79 a committed adoption keeps reading its exact edition after a later e
   );
   assert.ok(read.kind === 'ok' && read.text === 'v1');
   const listed = await db.transaction((tx) =>
-    listDocumentsAt(tx, { ref: pin, authorize: allow }),
+    snapshot.exactReads.listDocumentsAt(tx, { ref: pin, authorize: allow }),
   );
   assert.ok(listed.kind === 'ok');
   assert.deepEqual(
@@ -697,11 +746,15 @@ test('DC-40 DC-41 DC-45 DC-87 DC-92 pages hold at most 100 items with a bound co
   const ref = { collectionId: id, edition: made.edition };
 
   // Documents: a bounded page, then the remainder after the last path.
-  const page = await listDocuments(db, owner, { ref, limit: 500 });
+  const page = await createDocumentCollectionServices(
+    db,
+  ).documents.listDocuments(owner, { ref, limit: 500 });
   assert.ok(page.kind === 'ok');
   assert.equal(page.documents.length, pageSize);
   assert.equal(page.nextAfterPath, names[pageSize - 1]);
-  const rest = await listDocuments(db, owner, {
+  const rest = await createDocumentCollectionServices(
+    db,
+  ).documents.listDocuments(owner, {
     ref,
     afterPath: must(names[pageSize - 1]),
   });
@@ -712,29 +765,37 @@ test('DC-40 DC-41 DC-45 DC-87 DC-92 pages hold at most 100 items with a bound co
   );
 
   // The cursor form of the same listing is bound to its edition.
-  const preview = await previewDocuments(db, owner, { ref, limit: 500 });
+  const preview = await createDocumentCollectionServices(
+    db,
+  ).previews.previewDocuments(owner, { ref, limit: 500 });
   assert.ok(preview.kind === 'ok' && preview.nextCursor !== undefined);
   assert.equal(preview.items.length, pageSize);
   for (const cursor of ['not-a-cursor', preview.nextCursor]) {
     assert.deepEqual(
-      await previewDocuments(db, owner, {
-        ref: cursor === 'not-a-cursor' ? ref : { collectionId: id, edition: 0 },
-        cursor,
-      }),
+      await createDocumentCollectionServices(db).previews.previewDocuments(
+        owner,
+        {
+          ref:
+            cursor === 'not-a-cursor' ? ref : { collectionId: id, edition: 0 },
+          cursor,
+        },
+      ),
       { kind: 'invalid-cursor' },
     );
   }
 
   // Edition changes: a bounded page.
   const changes = await db.transaction((tx) =>
-    readEditionChanges(tx, ref, { limit: 500 }),
+    snapshot.editionChanges.readEditionChanges(tx, ref, { limit: 500 }),
   );
   assert.ok(changes.kind === 'ok');
   assert.equal(changes.changes.length, pageSize);
 
   // DC-41: a range without an end runs to the end of the document.
   const longDoc = must(made.changed.find((c) => c.path === 'long.md'));
-  const tail = await readDocument(db, owner, {
+  const tail = await createDocumentCollectionServices(
+    db,
+  ).documents.readDocument(owner, {
     ref,
     documentId: longDoc.documentId,
     range: { start: windowUnits - 1 },
@@ -743,7 +804,9 @@ test('DC-40 DC-41 DC-45 DC-87 DC-92 pages hold at most 100 items with a bound co
   assert.equal(tail.text, long.slice(windowUnits - 1));
 
   // DC-92: a preview without an end stops on a character boundary and says where to continue.
-  const window = await previewDocument(db, owner, {
+  const window = await createDocumentCollectionServices(
+    db,
+  ).previews.previewDocument(owner, {
     ref,
     documentId: longDoc.documentId,
   });
@@ -753,7 +816,7 @@ test('DC-40 DC-41 DC-45 DC-87 DC-92 pages hold at most 100 items with a bound co
     [windowUnits - 1, windowUnits - 1, ref.edition, longDoc.versionId],
   );
   assert.deepEqual(
-    await previewDocument(db, owner, {
+    await createDocumentCollectionServices(db).previews.previewDocument(owner, {
       ref,
       documentId: longDoc.documentId,
       start: 0,
@@ -777,7 +840,9 @@ test('DC-40 DC-41 DC-45 DC-87 DC-92 pages hold at most 100 items with a bound co
       ).changed[0],
     );
   }
-  const history = await listDocumentHistory(db, owner, {
+  const history = await createDocumentCollectionServices(
+    db,
+  ).editions.listDocumentHistory(owner, {
     collectionId: id,
     documentId: current.documentId,
     limit: 500,

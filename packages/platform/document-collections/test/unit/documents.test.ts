@@ -2,16 +2,17 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { lockedRoot } from '../fixtures/statements.js';
+
+import { MAX_TEXT_BYTES } from '@offscreen/text-versioning';
+import { MAX_BODY_BYTES } from '../../src/db/tables.js';
+import { prepareBatch } from '../../src/documents/changes.js';
+import { applyBatch, pathSetCollision } from '../../src/index.js';
 import {
   CHUNK_MAX_CP,
   chunkBounds,
   chunkTexts,
   prepareBody,
-} from '../../src/bodies.js';
-import { MAX_TEXT_BYTES } from '@offscreen/text-versioning';
-import { MAX_BODY_BYTES } from '../../src/db/tables.js';
-import { prepareBatch } from '../../src/documents/changes.js';
-import { applyBatch, pathSetCollision } from '../../src/index.js';
+} from '../../src/bodies/body.rules.js';
 
 const uuid = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
 const alice = { userId: 'alice' };

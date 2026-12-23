@@ -3,10 +3,7 @@ import {
   bindLocalTool,
   type LocalToolBinding,
 } from '@offscreen/agents/composition';
-import {
-  readDocumentAt,
-  searchDocumentsAt,
-} from '@offscreen/document-collections';
+import { createSnapshotReadServices } from '@offscreen/document-collections';
 import {
   allow,
   inSnapshot,
@@ -15,6 +12,8 @@ import {
   scopeOf,
   type LibraryToolsOptions,
 } from './library-scope.js';
+
+const content = createSnapshotReadServices();
 
 const SEARCH_LIMIT = 20;
 const EXCERPT_UNITS = 200;
@@ -61,7 +60,7 @@ export function searchTool(options: LibraryToolsOptions): LocalToolBinding {
     (input) =>
       inSnapshot(options.db, async (tx) => {
         const ref = scopeOf(options, input.library);
-        const result = await searchDocumentsAt(tx, ref, {
+        const result = await content.snapshotSearch.searchDocumentsAt(tx, ref, {
           query: input.query,
           mode: 'content',
           limit: SEARCH_LIMIT,
@@ -71,7 +70,7 @@ export function searchTool(options: LibraryToolsOptions): LocalToolBinding {
         }
         const matches = [];
         for (const item of result.items) {
-          const read = await readDocumentAt(tx, {
+          const read = await content.exactReads.readDocumentAt(tx, {
             ref,
             documentId: item.documentId,
             versionId: item.versionId,

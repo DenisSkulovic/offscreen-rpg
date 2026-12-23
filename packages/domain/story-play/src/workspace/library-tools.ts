@@ -3,10 +3,7 @@ import {
   bindLocalTool,
   type LocalToolBinding,
 } from '@offscreen/agents/composition';
-import {
-  listDocumentsByPathAt,
-  readDocumentAt,
-} from '@offscreen/document-collections';
+import { createSnapshotReadServices } from '@offscreen/document-collections';
 import { searchTool } from './library-search.js';
 import { MAX_PAGE_BYTES, offsetArgument, PAGED, pageOf } from './page.js';
 import {
@@ -20,6 +17,8 @@ import {
   versionsOf,
   type LibraryToolsOptions,
 } from './library-scope.js';
+
+const content = createSnapshotReadServices();
 
 export type { LibraryToolsOptions } from './library-scope.js';
 
@@ -57,7 +56,7 @@ function listTool(options: LibraryToolsOptions): LocalToolBinding {
     },
     (input) =>
       inSnapshot(options.db, async (tx) => {
-        const page = await listDocumentsByPathAt(tx, {
+        const page = await content.exactReads.listDocumentsByPathAt(tx, {
           ref: scopeOf(options, input.library),
           limit: LIST_PAGE,
           authorize: allow,
@@ -118,7 +117,7 @@ function readTool(options: LibraryToolsOptions): LocalToolBinding {
             : ((await versionsOf(tx, ref, current.documentId)).find(
                 (v) => v.versionId === input.version,
               ) ?? refuse('not-found'));
-        const read = await readDocumentAt(tx, {
+        const read = await content.exactReads.readDocumentAt(tx, {
           ref:
             chosen === undefined
               ? ref

@@ -2,8 +2,8 @@ import { and, count, eq } from 'drizzle-orm';
 import {
   commitManagedEdition,
   getManagedEdition,
-  listDocumentsAt,
   prepareManagedEdition,
+  createSnapshotReadServices,
 } from '@offscreen/document-collections';
 import { readCaptureForAdmission } from '@offscreen/stories';
 import type { Tx } from '@offscreen/db';
@@ -11,6 +11,8 @@ import type { storyAttempt, storyStep } from '../db/tables/progression.js';
 import { storyDocumentClass } from '../db/tables/records.js';
 import { SPOILER_DOCUMENT_LIMIT, type Proposal } from '../schemas/proposal.js';
 import { MEDIA_TYPE, managerOf } from './library-manager.js';
+
+const content = createSnapshotReadServices();
 
 export interface Live {
   readonly documentId: string;
@@ -27,7 +29,7 @@ export async function liveDocuments(
   const live = new Map<string, Live>();
   let afterPath: string | undefined;
   do {
-    const page = await listDocumentsAt(tx, {
+    const page = await content.exactReads.listDocumentsAt(tx, {
       ref: { collectionId, edition },
       ...(afterPath === undefined ? {} : { afterPath }),
       authorize: () => Promise.resolve(),

@@ -6,9 +6,9 @@ import {
 import { storedText } from '@offscreen/text-versioning/db';
 import { and, eq } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
-import type { PreparedBody } from '../bodies.js';
+import type { PreparedBody } from '../bodies/body.rules.js';
 import type { collectionDocumentVersion } from '../db/tables.js';
-import { readBodies } from '../read-bodies.js';
+import { bodyReader } from '../document-collections.module.js';
 
 /** A body to store, with the stored text of the version it replaces (its delta base) when it has one. */
 export interface PlannedBody {
@@ -50,7 +50,7 @@ export async function storeBodies(
     distinct.map(({ body }) => body.sha256),
   );
   const fresh = distinct.filter(({ body }) => !ids.has(body.sha256));
-  const baseTexts = await readBodies(
+  const baseTexts = await bodyReader.readBodies(
     tx,
     collectionId,
     fresh.flatMap(({ baseTextId }) =>

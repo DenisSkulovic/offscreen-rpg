@@ -1,8 +1,5 @@
 // SP-231: the input a publication leaves the next step, checked before the seal.
-import {
-  listDocumentsByPathAt,
-  readDocumentAt,
-} from '@offscreen/document-collections';
+import { createSnapshotReadServices } from '@offscreen/document-collections';
 import { assembleModelContext, CONTEXT_CAPS } from '@offscreen/agents/turn';
 import type { Tx } from '@offscreen/db';
 import {
@@ -12,6 +9,8 @@ import {
 import { composeOrientation } from '@offscreen/storyteller';
 import type { Proposal } from '../schemas/proposal.js';
 import { chosenOptionText, stepContext } from '../step-context.js';
+
+const content = createSnapshotReadServices();
 
 /** The text a document at hand would have after this publication. */
 async function textAfter(
@@ -28,7 +27,7 @@ async function textAfter(
     return publication.files.get(published.file) ?? '';
   }
   const authorize = () => Promise.resolve();
-  const listed = await listDocumentsByPathAt(tx, {
+  const listed = await content.exactReads.listDocumentsByPathAt(tx, {
     ref: library,
     path,
     limit: 1,
@@ -38,7 +37,7 @@ async function textAfter(
   if (found === undefined) {
     return '';
   }
-  const read = await readDocumentAt(tx, {
+  const read = await content.exactReads.readDocumentAt(tx, {
     ref: library,
     documentId: found.documentId,
     versionId: found.versionId,

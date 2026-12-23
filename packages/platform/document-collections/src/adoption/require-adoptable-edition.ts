@@ -9,11 +9,11 @@ import {
   type Actor,
   type NotAvailable,
 } from '../operations.js';
-import { ensureIndexed } from '../search/indexed-text.js';
+import { searchIndex } from '../document-collections.module.js';
 import {
   MAX_WORKING_BODIES,
   MAX_WORKING_TOTAL_BYTES,
-} from '../search/search.js';
+} from '../search/ranking-bounds.rules.js';
 
 /** The exact immutable source a consumer may persist (scoped FK to `collection_edition`). */
 export interface AdoptableEdition {
@@ -139,7 +139,7 @@ async function pinEdition(tx: Tx, pin: AdoptableEdition): Promise<void> {
     .onConflictDoNothing()
     .returning({ edition: collectionIndexedEdition.edition });
   if (eager && inserted.length > 0) {
-    await ensureIndexed(
+    await searchIndex.ensureIndexed(
       tx,
       pin.collectionId,
       new Map(rows.map((row) => [row.text_id, undefined])),

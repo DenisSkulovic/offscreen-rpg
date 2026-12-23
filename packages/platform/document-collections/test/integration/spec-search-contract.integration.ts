@@ -5,7 +5,7 @@ import { after, before, test } from 'node:test';
 import { Client } from 'pg';
 import { CorruptContentError, digestOf } from '@offscreen/text-versioning';
 import type { Db } from '@offscreen/db';
-import { listDocuments, searchDocuments } from '../../src/index.js';
+
 import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
 import {
   alice,
@@ -16,6 +16,7 @@ import {
   runGrep,
 } from '../fixtures/search.js';
 import { must } from '../fixtures/must.js';
+import { createDocumentCollectionServices } from '../../src/document-collections.module.js';
 
 let fx: CollectionsFixture | undefined;
 let db: Db;
@@ -31,7 +32,9 @@ const allow = (): Promise<void> => Promise.resolve();
 
 /** The document and version ids live at an exact edition, keyed by path. */
 async function liveAt(collectionId: string, edition: number) {
-  const page = await listDocuments(db, alice, {
+  const page = await createDocumentCollectionServices(
+    db,
+  ).documents.listDocuments(alice, {
     ref: refOf(collectionId, edition),
   });
   assert.ok(page.kind === 'ok', JSON.stringify(page));
@@ -61,7 +64,9 @@ test('DC-45 DC-50 DC-51 every search hit carries the document id and version id 
       ['dragon', 'content'],
       ['.md', 'metadata'],
     ] as const) {
-      const result = await searchDocuments(db, refOf(id, edition), {
+      const result = await createDocumentCollectionServices(
+        db,
+      ).search.searchDocuments(refOf(id, edition), {
         query,
         mode,
         limit: 10,
@@ -149,12 +154,15 @@ test('DC-67 DC-76 indexed search over search text that does not match its digest
     await admin.end();
   }
   await assert.rejects(
-    searchDocuments(db, refOf(id, made.edition), {
-      query: 'dragon',
-      mode: 'content',
-      limit: 10,
-      authorize: allow,
-    }),
+    createDocumentCollectionServices(db).search.searchDocuments(
+      refOf(id, made.edition),
+      {
+        query: 'dragon',
+        mode: 'content',
+        limit: 10,
+        authorize: allow,
+      },
+    ),
     CorruptContentError,
   );
 });

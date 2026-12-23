@@ -15,17 +15,21 @@ import type { Db, Tx } from '@offscreen/db';
 import {
   applyBatch,
   createCollection,
-  boundedMatch,
-  getCurrentEdition,
-  grepEdition,
   type BoundedMatcher,
   type EditionRef,
   type EditResult,
-  type GrepEditionOptions,
   type GrepEditionResult,
 } from '../../src/index.js';
-import type { LineBounds } from '../../src/search/lines.js';
+
 import { must } from './must.js';
+import { type GrepEditionOptions } from '../../src/grep/grep-options.mapper.js';
+import { type LineBounds } from '../../src/grep/lines.rules.js';
+import {
+  createDocumentCollectionServices,
+  createSnapshotReadServices,
+} from '../../src/document-collections.module.js';
+
+const snapshot = createSnapshotReadServices();
 
 export const alice = { userId: 'alice' };
 
@@ -71,7 +75,9 @@ export async function headEdition(
   db: Db,
   collectionId: string,
 ): Promise<number> {
-  const head = await getCurrentEdition(db, alice, collectionId);
+  const head = await createDocumentCollectionServices(
+    db,
+  ).editions.getCurrentEdition(alice, collectionId);
   assert.equal(head.kind, 'ok', JSON.stringify(head));
   return head.edition;
 }
@@ -174,7 +180,7 @@ export async function grepOutcome(
   const matcher = {
     matchBody: async (text: string, bounds?: LineBounds) =>
       (
-        await (opened ??= boundedMatch({
+        await (opened ??= snapshot.matchers.boundedMatch({
           source: options.pattern,
           flags: options.caseSensitive ? 'g' : 'gi',
           deadlineAt,
@@ -186,7 +192,11 @@ export async function grepOutcome(
     return await db.transaction(
       async (tx) => {
         await authorize(tx);
-        return grepEdition(tx, ref, { ...options, deadlineAt, matcher });
+        return snapshot.grep.grepEdition(tx, ref, {
+          ...options,
+          deadlineAt,
+          matcher,
+        });
       },
       { isolationLevel: 'repeatable read' },
     );

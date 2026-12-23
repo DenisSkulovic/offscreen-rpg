@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { prepareBody, type PreparedBody } from '../bodies.js';
+import { prepareBody, type PreparedBody } from '../bodies/body.rules.js';
 import { MAX_BODY_BYTES } from '../db/tables.js';
 import { DOCUMENT_LIMITS } from '../schemas/limits.js';
 import { pathViolation } from './path.js';

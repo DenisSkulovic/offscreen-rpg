@@ -4,7 +4,9 @@ import {
   scriptedDatabase,
   type ExpectedStatement,
 } from '@offscreen/db/testing';
-import { ensureIndexed, pruneIndexed } from '../../src/search/indexed-text.js';
+import { createIndexingServices } from '../../src/document-collections.module.js';
+
+const indexing = createIndexingServices();
 
 const COLLECTION = '00000000-0000-4000-8000-000000000001';
 
@@ -34,7 +36,7 @@ test('ensureIndexed writes the text row and chunks for a missing text id only', 
       })),
     ],
     (tx) =>
-      ensureIndexed(
+      indexing.searchIndex.ensureIndexed(
         tx,
         COLLECTION,
         new Map<string, string | undefined>([
@@ -47,12 +49,14 @@ test('ensureIndexed writes the text row and chunks for a missing text id only', 
 
 test('ensureIndexed with every text id present writes nothing', async () => {
   await inTransaction([alreadyIndexed(['a'], ['a'])], (tx) =>
-    ensureIndexed(tx, COLLECTION, new Map([['a', 'x']])),
+    indexing.searchIndex.ensureIndexed(tx, COLLECTION, new Map([['a', 'x']])),
   );
 });
 
 test('pruneIndexed keeps open versions and eager-covered editions, and ignores no text ids', async () => {
-  await inTransaction([], (tx) => pruneIndexed(tx, COLLECTION, []));
+  await inTransaction([], (tx) =>
+    indexing.searchIndex.pruneIndexed(tx, COLLECTION, []),
+  );
   await inTransaction(
     [
       {
@@ -61,6 +65,6 @@ test('pruneIndexed keeps open versions and eager-covered editions, and ignores n
         values: [COLLECTION, ['a']],
       },
     ],
-    (tx) => pruneIndexed(tx, COLLECTION, ['a']),
+    (tx) => indexing.searchIndex.pruneIndexed(tx, COLLECTION, ['a']),
   );
 });

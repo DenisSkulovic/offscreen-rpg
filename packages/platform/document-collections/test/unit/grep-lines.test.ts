@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { Workspace, type WorkspaceFilesystem } from '@mastra/core/workspace';
 import { must } from '../fixtures/must.js';
 import { mastraGrepTool } from '../fixtures/search.js';
-import { extractLines } from '../../src/search/lines.js';
+import { extractLines } from '../../src/grep/lines.rules.js';
 
 const CORPUS = [
   '﻿foo 🚀 foo\r\nbar foo\n\nfoo$\n🚀 end foo\r\n  indented\nlast foo',

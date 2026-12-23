@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { normalizeMaskedIds } from '../../src/search/mask.js';
+import { normalizeMaskedIds } from '../../src/search/mask.rules.js';
 
 /** The normalized (lower-case) ids of a masked set a test knows is valid. */
 export function normalizedMaskedIds(

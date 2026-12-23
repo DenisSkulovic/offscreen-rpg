@@ -1,9 +1,5 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import {
-  documentHistory,
-  listDocumentsAt,
-  readDocumentAt,
-} from '@offscreen/document-collections';
+import { createSnapshotReadServices } from '@offscreen/document-collections';
 import { readStoryLibraryId } from '@offscreen/stories';
 import type { Actor, Refusal } from '../story-play.types.js';
 import type { Tx } from '@offscreen/db';
@@ -18,6 +14,8 @@ import {
   type ContentState,
   type Page,
 } from './passages.js';
+
+const content = createSnapshotReadServices();
 
 export interface LibraryEntry {
   readonly documentId: string;
@@ -101,10 +99,15 @@ async function versionsOf(
   const newestFirst: DocumentHistoryVersion[] = [];
   let beforeEdition: number | undefined;
   do {
-    const page = await documentHistory(tx, ref, documentId, {
-      authorize: allow,
-      beforeEdition,
-    });
+    const page = await content.history.readDocumentHistory(
+      tx,
+      ref,
+      documentId,
+      {
+        authorize: allow,
+        beforeEdition,
+      },
+    );
     if (page.kind !== 'ok') {
       return [];
     }
@@ -135,7 +138,7 @@ export async function readLibrary(
         eq(storyDocumentClass.class, 'spoiler_sensitive'),
       ),
     );
-  const page = await listDocumentsAt(tx, {
+  const page = await content.exactReads.listDocumentsAt(tx, {
     ref: { collectionId: scope.libraryId, edition: scope.edition },
     ...(cursor === undefined ? {} : { afterPath: cursor }),
     limit: LIBRARY_PAGE,
@@ -182,7 +185,7 @@ export async function readLibraryDocument(
   if (chosen === undefined) {
     return notFound();
   }
-  const read = await readDocumentAt(tx, {
+  const read = await content.exactReads.readDocumentAt(tx, {
     ref: { collectionId: scope.libraryId, edition: chosen.fromEdition },
     documentId,
     versionId: chosen.versionId,

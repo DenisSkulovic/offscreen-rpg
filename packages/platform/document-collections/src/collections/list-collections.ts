@@ -13,7 +13,7 @@ import {
 } from '../db/tables.js';
 import type { Actor, NotAvailable } from '../operations.js';
 import { NOT_AVAILABLE } from '../operations.js';
-import { likeContains } from '../search/search.js';
+import { likeContains } from '../search/query.rules.js';
 
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 100;

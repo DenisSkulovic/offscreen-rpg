@@ -20,30 +20,32 @@ export type { EditResult } from './documents/edit.js';
 // Pure edition rules, for a consumer that checks a batch before it commits one.
 export { MAX_BATCH_BYTES, MAX_BATCH_CHANGES } from './documents/changes.js';
 export { pathSetCollision, pathViolation } from './documents/path.js';
+// The reads and searches are services; the module creates them.
 export {
-  getCurrentEdition,
-  listDocumentHistory,
-  listDocuments,
-  readDocument,
-} from './editions/read.js';
+  createDocumentCollectionServices,
+  createSnapshotReadServices,
+} from './document-collections.module.js';
+export type {
+  DocumentCollectionServices,
+  SnapshotReadServices,
+} from './document-collections.module.js';
 export type {
   DocumentSummary,
   EditionRef,
-  VersionOfDocument,
-} from './editions/read.js';
-export { previewDocument, previewDocuments } from './editions/preview.js';
-export { decodePathCursor, encodePathCursor } from './editions/path-cursor.js';
-export { windowUtf16 } from './editions/range.js';
+  ExactAuthorize,
+} from './editions/edition.types.js';
+export type { VersionOfDocument } from './editions/version-metadata.service.js';
+export type { PathListing } from './editions/exact-read.service.js';
+export type { EditionChange } from './editions/edition-change.service.js';
+export type {
+  DocumentHistoryResult,
+  DocumentHistoryVersion,
+} from './editions/history.service.js';
 export {
-  listDocumentsAt,
-  readDocumentAt,
-  readVersionMetadata,
-} from './editions/read.js';
-export { listDocumentsByPathAt } from './editions/list-by-path.js';
-export type { PathListing } from './editions/list-by-path.js';
-export { readEditionChanges } from './editions/changes.js';
-export type { EditionChange } from './editions/changes.js';
-export type { ExactAuthorize } from './editions/read.js';
+  decodePathCursor,
+  encodePathCursor,
+} from './editions/path-cursor.rules.js';
+export { windowUtf16 } from './editions/range.rules.js';
 export type { Actor, GrantRole } from './operations.js';
 export {
   adoptCurrentEdition,
@@ -60,23 +62,23 @@ export type {
   ManagerContext,
   PreparedManagedEdition,
 } from './managed/managed.js';
-export { editionFilesystem } from './adapters/mastra-filesystem/edition-filesystem.js';
-export type { EditionFilesystemOptions } from './adapters/mastra-filesystem/edition-filesystem.js';
-export { grepEdition } from './search/grep.js';
-export type { GrepEditionOptions } from './search/grep.js';
-export type { GrepEditionResult } from './search/grep-scan.js';
+export type { EditionFilesystemOptions } from './adapters/mastra-filesystem/edition-filesystem.service.js';
+export type { GrepEditionOptions } from './grep/grep-options.mapper.js';
+export type { BoundedMatchStop, GrepEditionResult } from './grep/grep.types.js';
 export type {
   ExtractedLines,
   GrepLineMatch,
   LineBounds,
-} from './search/lines.js';
+} from './grep/lines.rules.js';
+export type {
+  BoundedMatcher,
+  BoundedMatchOptions,
+} from './grep/bounded-matcher.state.js';
+export type { BoundedMatchStopped } from './grep/grep.errors.js';
 export {
   MAX_WORKING_BODIES,
   rankingPrefix,
-  rankWorkingBodies,
-  searchDocuments,
-  searchDocumentsAt,
-} from './search/search.js';
+} from './search/ranking-bounds.rules.js';
 export type {
   RankedWorkingBody,
   RankWorkingResult,
@@ -86,16 +88,4 @@ export type {
   SearchRequest,
   SearchResult,
   WorkingBody,
-} from './search/search.js';
-export { documentHistory } from './search/history.js';
-export type {
-  DocumentHistoryResult,
-  DocumentHistoryVersion,
-} from './search/history.js';
-export { boundedMatch } from './search/bounded-match.js';
-export type {
-  BoundedMatcher,
-  BoundedMatchOptions,
-  BoundedMatchStop,
-  BoundedMatchStopped,
-} from './search/bounded-match.js';
+} from './search/search.types.js';

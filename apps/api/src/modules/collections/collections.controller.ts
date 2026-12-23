@@ -74,7 +74,6 @@ export class CollectionsController {
     query: DocumentsQuery,
   ) {
     const result = await this.operations.previewDocuments(
-      this.database.db,
       { userId: request.user.id },
       { ...query, ref: { collectionId, edition } },
     );
@@ -101,7 +100,6 @@ export class CollectionsController {
     query: DocumentRangeQuery,
   ) {
     const result = await this.operations.previewDocument(
-      this.database.db,
       { userId: request.user.id },
       { ...query, ref: { collectionId, edition }, documentId },
     );

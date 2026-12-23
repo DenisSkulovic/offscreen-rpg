@@ -11,13 +11,12 @@ import {
   applyBatch,
   createCollection,
   editDocument,
-  getCurrentEdition,
-  readDocument,
   type EditResult,
 } from '../../src/index.js';
 import { editTrace } from '../fixtures/edit-trace.js';
 import { must } from '../fixtures/must.js';
 import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
+import { createDocumentCollectionServices } from '../../src/document-collections.module.js';
 
 let fx: CollectionsFixture | undefined;
 let db: Db;
@@ -125,13 +124,17 @@ async function createAndEdit(
 
 /** The current edition, the base of the next batch. */
 async function headOf(collectionId: string): Promise<number> {
-  const head = await getCurrentEdition(db, alice, collectionId);
+  const head = await createDocumentCollectionServices(
+    db,
+  ).editions.getCurrentEdition(alice, collectionId);
   assert.ok(head.kind === 'ok', JSON.stringify(head));
   return head.edition;
 }
 
 async function readAt(collectionId: string, v: Version): Promise<string> {
-  const read = await readDocument(db, alice, {
+  const read = await createDocumentCollectionServices(
+    db,
+  ).documents.readDocument(alice, {
     ref: { collectionId, edition: v.edition },
     documentId: v.documentId,
   });
@@ -311,7 +314,9 @@ test('DC-23 DC-75 concurrent edits of two documents sharing one stored body both
   for (const [i, result] of done.entries()) {
     const change = must(made.changed[i]);
     const text = edited(change, i);
-    const read = await readDocument(db, alice, {
+    const read = await createDocumentCollectionServices(
+      db,
+    ).documents.readDocument(alice, {
       ref: { collectionId, edition: result.edition },
       documentId: change.documentId,
     });

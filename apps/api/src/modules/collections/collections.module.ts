@@ -1,10 +1,11 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import type { Database } from '@offscreen/db';
+import { createDocumentCollectionServices } from '@offscreen/document-collections';
 import { DATABASE } from '../../database-token.js';
 import { CollectionsController } from './collections.controller.js';
 import {
-  COLLECTION_OPERATION_DEFAULTS,
   COLLECTION_OPERATIONS,
+  createCollectionOperations,
   type CollectionOperations,
 } from './collections.providers.js';
 
@@ -24,7 +25,12 @@ export class CollectionsModule {
         { provide: DATABASE, useValue: input.database },
         {
           provide: COLLECTION_OPERATIONS,
-          useValue: { ...COLLECTION_OPERATION_DEFAULTS, ...input.operations },
+          useValue: {
+            ...createCollectionOperations(
+              createDocumentCollectionServices(input.database.db).previews,
+            ),
+            ...input.operations,
+          },
         },
       ],
     };

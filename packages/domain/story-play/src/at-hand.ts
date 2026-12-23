@@ -1,7 +1,6 @@
 import {
-  listDocumentsByPathAt,
-  readDocumentAt,
   type EditionRef,
+  createSnapshotReadServices,
 } from '@offscreen/document-collections';
 import type { Db, Tx } from '@offscreen/db';
 import { readStoryLibraryId } from '@offscreen/stories';
@@ -11,6 +10,8 @@ import type { RunningAttempt } from './writing-a-passage/running-attempt.types.j
 import { findPassage } from './reads/passages.js';
 import { allow, inSnapshot } from './workspace/library-scope.js';
 
+const content = createSnapshotReadServices();
+
 type AtHand = StepContext['atHand'][number];
 
 /** One document at hand with its text; nothing where the edition has no document at the path. */
@@ -19,7 +20,7 @@ async function atHandEntry(
   ref: EditionRef,
   path: string,
 ): Promise<AtHand[]> {
-  const listed = await listDocumentsByPathAt(tx, {
+  const listed = await content.exactReads.listDocumentsByPathAt(tx, {
     ref,
     path,
     limit: 1,
@@ -29,7 +30,7 @@ async function atHandEntry(
   if (found === undefined) {
     return [];
   }
-  const read = await readDocumentAt(tx, {
+  const read = await content.exactReads.readDocumentAt(tx, {
     ref,
     documentId: found.documentId,
     versionId: found.versionId,

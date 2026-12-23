@@ -13,13 +13,9 @@ import {
 } from '@offscreen/text-versioning';
 import type { Db } from '@offscreen/db';
 import {
-  rankWorkingBodies,
-  readDocument,
   requireAdoptableEdition,
   revokeGrant,
-  searchDocuments,
   setGrantRole,
-  editionFilesystem,
   type SearchItem,
 } from '../../src/index.js';
 import {
@@ -37,6 +33,12 @@ import {
   runGrep,
 } from '../fixtures/search.js';
 import { must } from '../fixtures/must.js';
+import {
+  createDocumentCollectionServices,
+  createSnapshotReadServices,
+} from '../../src/document-collections.module.js';
+
+const snapshot = createSnapshotReadServices();
 
 let fx: CollectionsFixture | undefined;
 let db: Db;
@@ -88,13 +90,16 @@ const search = (
   query: string,
   extra = {},
 ) =>
-  searchDocuments(db, refOf(collectionId, edition), {
-    query,
-    mode: 'content',
-    limit: 100,
-    authorize: allow,
-    ...extra,
-  });
+  createDocumentCollectionServices(db).search.searchDocuments(
+    refOf(collectionId, edition),
+    {
+      query,
+      mode: 'content',
+      limit: 100,
+      authorize: allow,
+      ...extra,
+    },
+  );
 const update = (versionId: string, documentId: string, body: string) => ({
   kind: 'update',
   documentId,
@@ -314,7 +319,9 @@ test('migration 0005 migrates bodies, pins, shared bodies and chunks of a popula
       [charlieCollectionId, 1, docs.c1, bodies.bs],
     ];
     for (const [collectionId, edition, documentId, text] of expected) {
-      const read = await readDocument(db, alice, {
+      const read = await createDocumentCollectionServices(
+        db,
+      ).documents.readDocument(alice, {
         ref: refOf(collectionId, edition),
         documentId,
       });
@@ -547,7 +554,7 @@ test('DC-81 a CodecBusyError while indexing an adopted edition rolls back the ca
   try {
     // An exact read of the same historical body is busy too: not missing, corrupt or empty.
     await assert.rejects(
-      readDocument(db, alice, {
+      createDocumentCollectionServices(db).documents.readDocument(alice, {
         ref: refOf(id, 1),
         documentId: must(made.changed[0]).documentId,
       }),
@@ -646,8 +653,7 @@ test('DC-74 a grant revoked between the snapshot and the grant FOR SHARE fails 4
     role: 'reader',
   });
   attempts.length = 0;
-  const fs = editionFilesystem({
-    db,
+  const fs = createDocumentCollectionServices(db).mountEdition({
     edition: refOf(id, 1),
     authorize: authorizeBob,
   });
@@ -817,7 +823,11 @@ test('DC-52 DC-59 DC-76 indexed, on-demand and working ranking give the same sco
     ],
   );
   const working = await db.transaction((tx) =>
-    rankWorkingBodies(tx, [{ id: 'w', text: body }], 'Dragon'),
+    snapshot.workingRanking.rankWorkingBodies(
+      tx,
+      [{ id: 'w', text: body }],
+      'Dragon',
+    ),
   );
   assert.ok(working.kind === 'ok');
   assert.deepEqual(

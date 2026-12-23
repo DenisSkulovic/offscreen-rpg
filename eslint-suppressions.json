@@ -94,25 +94,6 @@
       "count": 1
     }
   },
-  "packages/platform/document-collections/src/adapters/mastra-filesystem/edition-filesystem.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-depth": {
-      "count": 1
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/platform/document-collections/src/bodies.ts": {
-    "complexity": {
-      "count": 2
-    }
-  },
   "packages/platform/document-collections/src/collections/list-collections.ts": {
     "complexity": {
       "count": 2
@@ -156,50 +137,9 @@
       "count": 1
     }
   },
-  "packages/platform/document-collections/src/editions/read.ts": {
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 1
-    }
-  },
   "packages/platform/document-collections/src/managed/managed.ts": {
     "max-lines-per-function": {
       "count": 1
-    }
-  },
-  "packages/platform/document-collections/src/search/bounded-match.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/platform/document-collections/src/search/dialect.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-depth": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/platform/document-collections/src/search/search.ts": {
-    "complexity": {
-      "count": 4
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
-    },
-    "max-params": {
-      "count": 4
     }
   },
   "packages/web/design-system/src/components/combobox.tsx": {

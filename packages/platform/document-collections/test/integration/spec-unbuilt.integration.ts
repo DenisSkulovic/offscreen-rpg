@@ -15,14 +15,8 @@ import {
   commitManagedEdition,
   createCollection,
   createManagedCollection,
-  getCurrentEdition,
   listCollections,
-  listDocumentHistory,
-  listDocuments,
-  listDocumentsAt,
   prepareManagedEdition,
-  readDocument,
-  readDocumentAt,
   requireAdoptableEdition,
   retireCollection,
   setGrantRole,
@@ -31,6 +25,12 @@ import {
 } from '../../src/index.js';
 import { must } from '../fixtures/must.js';
 import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
+import {
+  createDocumentCollectionServices,
+  createSnapshotReadServices,
+} from '../../src/document-collections.module.js';
+
+const snapshot = createSnapshotReadServices();
 
 let fx: CollectionsFixture | undefined;
 let db: Db;
@@ -95,7 +95,9 @@ async function newCollection(owner: Actor, title = 'Story'): Promise<string> {
 }
 
 async function headOf(actor: Actor, collectionId: string): Promise<number> {
-  const head = await getCurrentEdition(db, actor, collectionId);
+  const head = await createDocumentCollectionServices(
+    db,
+  ).editions.getCurrentEdition(actor, collectionId);
   assert.ok(head.kind === 'ok', JSON.stringify(head));
   return head.edition;
 }
@@ -172,7 +174,9 @@ const copy = (actor: Actor, collectionId: string, edition: number) =>
   });
 
 async function readAs(actor: Actor, collectionId: string, edition: number) {
-  const listed = await listDocuments(db, actor, {
+  const listed = await createDocumentCollectionServices(
+    db,
+  ).documents.listDocuments(actor, {
     ref: { collectionId, edition },
   });
   return listed.kind === 'ok' ? listed.documents.map((d) => d.path) : listed;
@@ -227,7 +231,9 @@ test(
       'a.md',
       'b.md',
     ]);
-    const read = await readDocument(db, stranger, {
+    const read = await createDocumentCollectionServices(
+      db,
+    ).documents.readDocument(stranger, {
       ref: { collectionId: id, edition: second.edition },
       documentId: must(second.changed[0]).documentId,
     });
@@ -277,7 +283,7 @@ test(
       ['a.md'],
     );
     const adopted = await db.transaction((tx) =>
-      listDocumentsAt(tx, { ref: pin, authorize: allow }),
+      snapshot.exactReads.listDocumentsAt(tx, { ref: pin, authorize: allow }),
     );
     assert.ok(adopted.kind === 'ok' && adopted.documents.length === 1);
   },
@@ -344,7 +350,9 @@ test(
     assert.notEqual(copyId, id);
     assert.deepEqual(await members(copyId), [[reader.userId, 'owner']]);
     const head = await headOf(reader, copyId);
-    const listed = await listDocuments(db, reader, {
+    const listed = await createDocumentCollectionServices(
+      db,
+    ).documents.listDocuments(reader, {
       ref: { collectionId: copyId, edition: head },
     });
     assert.ok(listed.kind === 'ok');
@@ -355,7 +363,9 @@ test(
       ['notes/a.md', 'A', 'text/plain', ['lore']],
     );
     assert.notEqual(doc.documentId, must(source.changed[0]).documentId);
-    const read = await readDocument(db, reader, {
+    const read = await createDocumentCollectionServices(
+      db,
+    ).documents.readDocument(reader, {
       ref: { collectionId: copyId, edition: head },
       documentId: doc.documentId,
     });
@@ -391,18 +401,25 @@ test(
     const copied = await copy(reader, id, second.edition);
     const copyId = collectionIdOf(copied);
     const head = await headOf(reader, copyId);
-    const listed = await listDocuments(db, reader, {
+    const listed = await createDocumentCollectionServices(
+      db,
+    ).documents.listDocuments(reader, {
       ref: { collectionId: copyId, edition: head },
     });
     assert.ok(listed.kind === 'ok');
-    const history = await listDocumentHistory(db, reader, {
+    const history = await createDocumentCollectionServices(
+      db,
+    ).editions.listDocumentHistory(reader, {
       collectionId: copyId,
       documentId: must(listed.documents[0]).documentId,
     });
     assert.ok(history.kind === 'ok' && history.versions.length === 1);
     assert.deepEqual(await members(copyId), [[reader.userId, 'owner']]);
     assert.deepEqual(
-      await getCurrentEdition(db, stranger, copyId),
+      await createDocumentCollectionServices(db).editions.getCurrentEdition(
+        stranger,
+        copyId,
+      ),
       NOT_AVAILABLE,
     );
 
@@ -519,7 +536,10 @@ const fork = (
 
 const exactList = async (collectionId: string, edition: number) => {
   const listed = await db.transaction((tx) =>
-    listDocumentsAt(tx, { ref: { collectionId, edition }, authorize: allow }),
+    snapshot.exactReads.listDocumentsAt(tx, {
+      ref: { collectionId, edition },
+      authorize: allow,
+    }),
   );
   return listed.kind === 'ok'
     ? listed.documents.map((d) => [d.documentId, d.versionId, d.path])
@@ -666,12 +686,15 @@ test(
     for (const edition of [1, 2]) {
       const ref = { collectionId: id, edition };
       assert.deepEqual(
-        await readDocument(db, owner, { ref, documentId: doc.documentId }),
+        await createDocumentCollectionServices(db).documents.readDocument(
+          owner,
+          { ref, documentId: doc.documentId },
+        ),
         { kind: 'erased' },
       );
       assert.deepEqual(
         await db.transaction((tx) =>
-          readDocumentAt(tx, {
+          snapshot.exactReads.readDocumentAt(tx, {
             ref,
             documentId: doc.documentId,
             authorize: allow,

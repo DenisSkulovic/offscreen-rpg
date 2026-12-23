@@ -3,8 +3,11 @@ import { test } from 'node:test';
 import {
   decodePathCursor,
   encodePathCursor,
-} from '../../src/editions/path-cursor.js';
-import { MAX_WINDOW_UNITS, windowUtf16 } from '../../src/editions/range.js';
+} from '../../src/editions/path-cursor.rules.js';
+import {
+  MAX_WINDOW_UNITS,
+  windowUtf16,
+} from '../../src/editions/range.rules.js';
 
 test('a window is bounded, explicit and never clips a requested end', () => {
   const text = 'a'.repeat(MAX_WINDOW_UNITS - 1) + '\u{1F600}tail';
