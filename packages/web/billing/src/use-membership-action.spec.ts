@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
+import { StrictMode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import {
   CHECKOUT_URL,
@@ -16,7 +17,9 @@ const OWNER = 'owner-tag-1';
 const leaving = () =>
   vi.spyOn(window.location, 'assign').mockImplementation(() => undefined);
 
-const action = () => renderHook(() => useMembershipAction(OWNER)).result;
+/** In StrictMode, as in development, where React runs every effect twice. */
+const action = () =>
+  renderHook(() => useMembershipAction(OWNER), { wrapper: StrictMode }).result;
 
 describe('useMembershipAction', () => {
   it('BLW-4 stays busy and on the page until the address arrives, then leaves for it', async () => {
