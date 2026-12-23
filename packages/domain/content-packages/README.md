@@ -16,7 +16,7 @@ Prepare and validate the starter release deterministically, so that downstream o
 
 **Starter release.**
 
-- `readStarterRelease(dir)` reads a starter tree once and returns the release, or refuses the whole tree. There is no partial release. It refuses an invalid descriptor or body, an item with no inventory entry (`release-unrecorded`), an item whose computed digest differs from its inventory entry (`release-mismatch`), a listed inventory entry with no validated item of the same `(kind, key, version)` (`release-incomplete`; a delisted entry needs no files), and any read the [source boundary](#invariants) refuses.
+- `starterReleases.read(dir)`, of the services `createContentPackageServices()` creates, reads a starter tree once and returns the release, or refuses the whole tree. There is no partial release. It refuses an invalid descriptor or body, an item with no inventory entry (`release-unrecorded`), an item whose computed digest differs from its inventory entry (`release-mismatch`), a listed inventory entry with no validated item of the same `(kind, key, version)` (`release-incomplete`; a delisted entry needs no files), and any read the [source boundary](#invariants) refuses.
 - The release lists only `listed` templates, each with `key`, `version`, `digest`, `title` and `summary`.
 - Each listed item has the identity `{key, version, digest}`. `getTemplate(key)` returns a listed template's text for display; a delisted or unknown key returns nothing. No operation resolves an identity to an item: no consumer selects a template by identity (maintainer note: prepared experiences and start-time template selection are retired).
 - An item is withdrawn only by recording `listed: false`. It is then hidden from the listing and `getTemplate`. The inventory keeps the two delisted entries of the retired prepared experience (`experience` kind) so that the append-only history below holds; they need no files and nothing reads them, because no start selects a prepared experience any more.
@@ -37,7 +37,7 @@ The direction bound that template text becomes is defined by [Stories](../storie
 
 **Public surface.**
 
-- **CPK-1** `@offscreen/content-packages` exports at runtime exactly `StarterReleaseError` and `readStarterRelease`. Nothing else is exported.
+- **CPK-1** `@offscreen/content-packages` exports at runtime exactly `StarterReleaseError` and `createContentPackageServices`. Nothing else is exported.
 
 ### Invariants
 
