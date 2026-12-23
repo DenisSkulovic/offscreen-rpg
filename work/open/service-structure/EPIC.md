@@ -20,7 +20,7 @@ Maintenance against the baseline: the requirements of each package stay valid an
 | SERVICES-01                  | Done: the rule is binding and nothing contradicts it                                                                                                          | none       |
 | SERVICES-02                  | Done, on `main`: Story Play's start, choose, retry, write and publish are services                                                                            | 01         |
 | Owner reads SERVICES-02 cold | Open, on `main`, and not a gate since the owner ordered the whole conversion on 2026-12-23. A correction to the shape is applied to every converted package   | 02         |
-| SERVICES-05                  | Usage                                                                                                                                                         | 02         |
+| SERVICES-05                  | Done: Usage                                                                                                                                                   | 02         |
 | SERVICES-06                  | Document Collections                                                                                                                                          | 02         |
 | SERVICES-08                  | Done: Agents                                                                                                                                                  | 02         |
 | SERVICES-09                  | Done: Models                                                                                                                                                  | 02         |
@@ -36,6 +36,11 @@ Maintenance against the baseline: the requirements of each package stay valid an
 | SERVICES-03                  | A static check refuses a file without a kind and each kind's plain violations, in every server-side package. It comes last, so it needs no list of exceptions | all others |
 
 One package is converted at a time where they share files or callers; independent ones may run in parallel. A package lands whole, so no package keeps two structures for long.
+
+## Recorded for later issues
+
+- **SERVICES-03, protected controls.** `eslint.config.mjs` forbids importing `settleAttempt` outside Model Execution's settlement file. Usage exports services now, so the rule matches nothing: replace it with one on the method name. `.dependency-cruiser.cjs` names the built path of `packages/commerce/usage/src/account-administration.ts`, which therefore still has no kind.
+- **Models, possible defect kept as it was.** In `step/stream-guard.state.ts` a text part whose extra metadata cannot be measured fails the step without stopping the guard or cancelling the source; every other part does both. A fix starts with its failing test.
 
 ## Acceptance
 
