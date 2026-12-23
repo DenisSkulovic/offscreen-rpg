@@ -267,7 +267,7 @@ export class ModelCallService {
     }
   }
 
-  /** Models proved nothing was sent, so Usage releases the authorized reservation (USG-21). */
+  /** Sends the authorized call and settles it, or releases it when Models proved nothing was sent (USG-21). */
   private async sendOnce(call: AuthorizedCall): Promise<ModelCallResult> {
     const outcome = await this.invoke(call);
     if (outcome.possiblySent) {
@@ -306,7 +306,7 @@ export class ModelCallService {
     return outcome;
   }
 
-  /** A result another run closed first is read back; one Usage refuses is held. */
+  /** Settles what the reply cost, at once from its evidence (MEX-13). */
   private async settleSent(
     call: AuthorizedCall,
     outcome: StepOutcome,

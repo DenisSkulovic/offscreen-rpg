@@ -55,12 +55,7 @@ export class ImageJobService {
     private readonly db: Db,
     private readonly usage: Pick<
       UsageServices,
-      | 'finance'
-      | 'reads'
-      | 'operations'
-      | 'attempts'
-      | 'clearance'
-      | 'settlement'
+      'finance' | 'reports' | 'operations' | 'attempts' | 'settlement'
     >,
     /** `records-only` composes without hooks, to open, list and queue jobs; no step of a job runs. */
     private readonly consumer: ImageJobConsumer | 'records-only',
@@ -154,7 +149,7 @@ export class ImageJobService {
 
   /** The job's one Usage attempt, once it is reserved. */
   async findAttempt(row: ImageJobRow): Promise<AttemptView | undefined> {
-    const operation = await this.usage.reads.readOperation(this.db, {
+    const operation = await this.usage.reports.readOperation(this.db, {
       operationId: row.operationId,
     });
     return operation?.attempts.find(
@@ -282,7 +277,7 @@ export class ImageJobService {
     { tx, fin }: JobScope,
     row: ImageJobRow,
   ): Promise<boolean> {
-    const ready = await this.usage.clearance.deliverability(tx, fin, {
+    const ready = await this.usage.operations.deliverability(tx, fin, {
       operationId: row.operationId,
     });
     return ready.status === 'clear';

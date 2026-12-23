@@ -26,7 +26,7 @@ const warn = ({ attemptId }: DueReconciliation, text: string) => {
 export class CostReconciliationService {
   constructor(
     private readonly db: Db,
-    private readonly usage: Pick<UsageServices, 'finance' | 'reconciliation'>,
+    private readonly usage: Pick<UsageServices, 'finance' | 'settlement'>,
     private readonly suppliers: readonly CostSupplier[],
   ) {}
 
@@ -62,7 +62,7 @@ export class CostReconciliationService {
     const claim = await this.usage.finance.financeTransaction(
       this.db,
       (tx, fin) =>
-        this.usage.reconciliation.claimReconciliations(tx, fin, {
+        this.usage.settlement.claimReconciliations(tx, fin, {
           provider: supplier.supplier,
           limit: rows,
           claimSeconds: Math.ceil((budgetMs + CLAIM_MARGIN_MS) / 1000),
@@ -126,7 +126,7 @@ export class CostReconciliationService {
   ): Promise<Outcome> {
     const { attemptId } = due;
     const answer = await this.inFinance((tx, fin) =>
-      this.usage.reconciliation.correctAttempt(tx, fin, { attemptId, costUsd }),
+      this.usage.settlement.correctAttempt(tx, fin, { attemptId, costUsd }),
     );
     switch (answer.status) {
       case 'corrected':
@@ -151,7 +151,7 @@ export class CostReconciliationService {
     otherIdentity: boolean,
   ): Promise<Outcome> {
     const answer = await this.inFinance((tx, fin) =>
-      this.usage.reconciliation.postponeReconciliation(tx, fin, {
+      this.usage.settlement.postponeReconciliation(tx, fin, {
         attemptId: due.attemptId,
         ...(otherIdentity && { otherIdentity }),
       }),

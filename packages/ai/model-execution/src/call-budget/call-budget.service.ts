@@ -62,7 +62,7 @@ export class CallBudgetService {
     private readonly db: Db,
     private readonly usage: Pick<
       UsageServices,
-      'finance' | 'attempts' | 'settlement' | 'clearance'
+      'finance' | 'attempts' | 'settlement'
     >,
     private readonly rows: ModelCallRepository,
     private readonly telemetry: CallTelemetryClient,
@@ -326,8 +326,7 @@ export class CallBudgetService {
     fin: FinanceLock,
     reference: AttemptReference,
   ) {
-    const read = () =>
-      this.usage.clearance.attemptClearance(tx, fin, reference);
+    const read = () => this.usage.attempts.attemptClearance(tx, fin, reference);
     let found = await read();
     if ('state' in found && found.state === 'authorized') {
       await this.settle(tx, fin, {
