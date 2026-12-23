@@ -27,7 +27,11 @@
       "entry": ["src/admin-dev-main.ts"]
     },
     "packages/foundation/db": {
-      "entry": ["src/migrations/cli.ts"]
+      "entry": ["src/migrations/cli.ts"],
+      "project": [
+        "**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx,css}!",
+        "!**/*.spec.{ts,tsx}!"
+      ]
     },
     "infra/development": {
       "entry": ["*.{mjs,mts}", "**/*.{mjs,mts}"],
