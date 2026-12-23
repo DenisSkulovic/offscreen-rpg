@@ -108,7 +108,7 @@ function checkFreshGeneration({ fresh, terminal, canonicalSnapshotDigest }) {
 
 export async function checkSchema({
   folder = migrationsDir,
-  schema = path.join(toolRoot, 'src/registry/index.ts'),
+  schema = path.join(toolRoot, 'src/index.ts'),
   kit = runKit,
 } = {}) {
   const before = inventory(folder);
@@ -116,7 +116,7 @@ export async function checkSchema({
   const scratch = mkdtempSync(path.join(toolRoot, '.check-schema-'));
   try {
     const { canonicalSnapshotDigest } =
-      await import('../dist/src/canonical-snapshot.js');
+      await import('../dist/src/canonical-snapshot.rules.js');
     const history = path.join(scratch, 'history');
     const fresh = path.join(scratch, 'fresh');
     const config = path.join(scratch, 'drizzle.config.ts');

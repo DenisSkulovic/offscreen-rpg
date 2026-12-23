@@ -61,7 +61,7 @@ test('actual added table requires matching migration metadata; generated history
   const schema = path.join(root, 'specimen.ts');
   writeFileSync(
     schema,
-    `export * from '../src/registry/index.ts';\nimport { pgTable, integer } from 'drizzle-orm/pg-core';\nexport const rollingGuardSpecimen = pgTable('dbf_rolling_guard_specimen', { id: integer('id').primaryKey() });\n`,
+    `export * from '../src/index.ts';\nimport { pgTable, integer } from 'drizzle-orm/pg-core';\nexport const rollingGuardSpecimen = pgTable('dbf_rolling_guard_specimen', { id: integer('id').primaryKey() });\n`,
   );
   const before = inventory(folder);
   await assert.rejects(

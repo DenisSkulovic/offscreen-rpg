@@ -12,7 +12,6 @@
     "review:change": "node scripts/review-change.mjs",
     "generate": "node scripts/check-history.mjs && drizzle-kit generate",
     "lint": "eslint . --max-warnings 0",
-    "preflight:text-store": "pnpm -s build && node dist/src/text-store-preflight.js",
     "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.mjs"
   },
   "dependencies": {

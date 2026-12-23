@@ -9,35 +9,25 @@ import {
   accountRelations as registryAccountRelations,
   sessionRelations as registrySessionRelations,
   userRelations as registryUserRelations,
-} from '../src/registry/auth.js';
-import * as auth from '../src/registry/auth.js';
-import * as admin from '../src/registry/admin.js';
-import * as adminSource from '@offscreen/admin/db';
-import * as usage from '../src/registry/usage.js';
-import * as usageSource from '@offscreen/usage/db';
-import * as entitlements from '../src/registry/entitlements.js';
-import * as entitlementsSource from '@offscreen/entitlements/db';
-import * as billing from '../src/registry/billing.js';
-import * as billingSource from '@offscreen/billing/db';
-import * as storyteller from '../src/registry/storyteller.js';
-import * as storytellerSource from '@offscreen/storyteller/db';
-import * as collections from '../src/registry/collections.js';
-import * as collectionsSource from '@offscreen/document-collections/db';
-import * as stories from '../src/registry/stories.js';
-import * as storyPlay from '../src/registry/story-play.js';
-import * as storyPlaySource from '@offscreen/story-play/db';
-import * as storiesSource from '@offscreen/stories/db';
-import * as textVersioning from '../src/registry/text-versioning.js';
-import * as textVersioningSource from '@offscreen/text-versioning/db';
-import * as modelExecution from '../src/registry/model-execution.js';
-import * as modelExecutionSource from '@offscreen/model-execution/db';
-import * as registry from '../src/registry/index.js';
+} from '../src/index.js';
+import * as admin from '@offscreen/admin/db';
+import * as usage from '@offscreen/usage/db';
+import * as entitlements from '@offscreen/entitlements/db';
+import * as billing from '@offscreen/billing/db';
+import * as storyteller from '@offscreen/storyteller/db';
+import * as collections from '@offscreen/document-collections/db';
+import * as storyPlay from '@offscreen/story-play/db';
+import * as stories from '@offscreen/stories/db';
+import * as textVersioning from '@offscreen/text-versioning/db';
+import * as modelExecution from '@offscreen/model-execution/db';
+import * as auth from '@offscreen/authn/db';
+import * as registry from '../src/index.js';
 import {
   accountRelations as sourceAccountRelations,
   sessionRelations as sourceSessionRelations,
   userRelations as sourceUserRelations,
 } from '@offscreen/authn/db';
-import { canonicalSnapshotDigest } from '../src/canonical-snapshot.js';
+import { canonicalSnapshotDigest } from '../src/canonical-snapshot.rules.js';
 
 const AUTH_TABLE_EXPORTS = [
   'user',
@@ -276,7 +266,8 @@ function collectTables(
 ): Map<string, PgTable> {
   const tables = new Map<string, PgTable>();
   for (const [name, value] of Object.entries(moduleNs)) {
-    if (is(value, PgTable)) {
+    // The compiler adds `default` when a CommonJS file imports a whole module.
+    if (name !== 'default' && is(value, PgTable)) {
       tables.set(name, value);
     }
   }
@@ -404,7 +395,7 @@ test('duplicate, omitted, unexpected and shadowed table exports are refused', ()
   }, /root export object identity/);
 });
 
-test('auth registry partition exposes exactly the five Better Auth tables', () => {
+test('auth tables in the registry are exactly the five Better Auth tables', () => {
   const partitionTables = collectTables(auth);
   assert.equal(partitionTables.size, AUTH_TABLE_EXPORTS.length);
   assert.deepEqual(
@@ -418,11 +409,10 @@ test('auth registry partition exposes exactly the five Better Auth tables', () =
   assert.deepEqual([...qualified].sort(), [...AUTH_TERMINAL_TABLES].sort());
 });
 
-test('admin registry partition exposes exactly the access audit table by object identity', () => {
+test('admin tables in the registry are exactly the access audit table by object identity', () => {
   const partitionTables = collectTables(admin);
   assert.deepEqual([...partitionTables.keys()], ['accessAudit']);
-  assert.equal(admin.accessAudit, adminSource.accessAudit);
-  assert.equal(registry.accessAudit, adminSource.accessAudit);
+  assert.equal(registry.accessAudit, admin.accessAudit);
   const names = [...partitionTables.values()].map((table) => {
     const cfg = getTableConfig(table);
     return `${cfg.schema ?? 'public'}.${cfg.name}`;
@@ -430,7 +420,7 @@ test('admin registry partition exposes exactly the access audit table by object 
   assert.deepEqual(names, ['admin.access_audit']);
 });
 
-test('usage registry partition exposes exactly the seven finance tables by object identity', () => {
+test('usage tables in the registry are exactly the seven finance tables by object identity', () => {
   const partitionTables = collectTables(usage);
   assert.deepEqual(
     [...partitionTables.keys()].sort(),
@@ -438,14 +428,9 @@ test('usage registry partition exposes exactly the seven finance tables by objec
   );
   for (const name of USAGE_TABLE_EXPORTS) {
     assert.equal(
-      usage[name],
-      usageSource[name],
-      `${name} is not the @offscreen/usage/db object`,
-    );
-    assert.equal(
       registry[name],
-      usageSource[name],
-      `root ${name} is not the @offscreen/usage/db object`,
+      usage[name],
+      `${name} is not the @offscreen/usage/db object`,
     );
   }
   const qualified = [...partitionTables.values()].map((table) => {
@@ -455,7 +440,7 @@ test('usage registry partition exposes exactly the seven finance tables by objec
   assert.deepEqual([...qualified].sort(), [...USAGE_TERMINAL_TABLES].sort());
 });
 
-test('billing registry partition exposes exactly its five tables by object identity', () => {
+test('billing tables in the registry are exactly its five tables by object identity', () => {
   const tables = [
     'billingCustomer',
     'billingEvent',
@@ -466,44 +451,24 @@ test('billing registry partition exposes exactly its five tables by object ident
   assert.deepEqual([...collectTables(billing).keys()].sort(), [...tables]);
   for (const name of tables) {
     assert.equal(
-      billing[name],
-      billingSource[name],
-      `${name} is not the @offscreen/billing/db object`,
-    );
-    assert.equal(
       registry[name],
-      billingSource[name],
+      billing[name],
       `${name} is not on the root registry`,
     );
   }
-  assert.equal(billing.billingSyncTicket, billingSource.billingSyncTicket);
 });
 
-test('entitlements registry partition exposes exactly the feature and change tables by object identity', () => {
+test('entitlements tables in the registry are exactly the feature and change tables by object identity', () => {
   const partitionTables = collectTables(entitlements);
   assert.deepEqual([...partitionTables.keys()].sort(), [
     'entitlementChange',
     'entitlementFeature',
   ]);
-  assert.equal(
-    entitlements.entitlementFeature,
-    entitlementsSource.entitlementFeature,
-  );
-  assert.equal(
-    entitlements.entitlementChange,
-    entitlementsSource.entitlementChange,
-  );
-  assert.equal(
-    registry.entitlementFeature,
-    entitlementsSource.entitlementFeature,
-  );
-  assert.equal(
-    registry.entitlementChange,
-    entitlementsSource.entitlementChange,
-  );
+  assert.equal(registry.entitlementFeature, entitlements.entitlementFeature);
+  assert.equal(registry.entitlementChange, entitlements.entitlementChange);
 });
 
-test('storyteller registry partition exposes exactly the eight profile and skill tables by object identity', () => {
+test('storyteller tables in the registry are exactly the eight profile and skill tables by object identity', () => {
   const partitionTables = collectTables(storyteller);
   assert.deepEqual(
     [...partitionTables.keys()].sort(),
@@ -511,14 +476,9 @@ test('storyteller registry partition exposes exactly the eight profile and skill
   );
   for (const name of STORYTELLER_TABLE_EXPORTS) {
     assert.equal(
-      storyteller[name],
-      storytellerSource[name],
-      `${name} is not the @offscreen/storyteller/db object`,
-    );
-    assert.equal(
       registry[name],
-      storytellerSource[name],
-      `root ${name} is not the @offscreen/storyteller/db object`,
+      storyteller[name],
+      `${name} is not the @offscreen/storyteller/db object`,
     );
   }
   const qualified = [...partitionTables.values()].map((table) => {
@@ -531,7 +491,7 @@ test('storyteller registry partition exposes exactly the eight profile and skill
   );
 });
 
-test('collections registry partition exposes exactly the eight collection tables by object identity', () => {
+test('collections tables in the registry are exactly the eight collection tables by object identity', () => {
   const partitionTables = collectTables(collections);
   assert.deepEqual(
     [...partitionTables.keys()].sort(),
@@ -539,14 +499,9 @@ test('collections registry partition exposes exactly the eight collection tables
   );
   for (const name of COLLECTIONS_TABLE_EXPORTS) {
     assert.equal(
-      collections[name],
-      collectionsSource[name],
-      `${name} is not the @offscreen/document-collections/db object`,
-    );
-    assert.equal(
       registry[name],
-      collectionsSource[name],
-      `root ${name} is not the @offscreen/document-collections/db object`,
+      collections[name],
+      `${name} is not the @offscreen/document-collections/db object`,
     );
   }
   const qualified = [...partitionTables.values()].map((table) => {
@@ -559,7 +514,7 @@ test('collections registry partition exposes exactly the eight collection tables
   );
 });
 
-test('stories registry partition exposes exactly the five story tables by object identity', () => {
+test('stories tables in the registry are exactly the five story tables by object identity', () => {
   const partitionTables = collectTables(stories);
   assert.deepEqual(
     [...partitionTables.keys()].sort(),
@@ -567,14 +522,9 @@ test('stories registry partition exposes exactly the five story tables by object
   );
   for (const name of STORIES_TABLE_EXPORTS) {
     assert.equal(
-      stories[name],
-      storiesSource[name],
-      `${name} is not the @offscreen/stories/db object`,
-    );
-    assert.equal(
       registry[name],
-      storiesSource[name],
-      `root ${name} is not the @offscreen/stories/db object`,
+      stories[name],
+      `${name} is not the @offscreen/stories/db object`,
     );
   }
   const qualified = [...partitionTables.values()].map((table) => {
@@ -584,7 +534,7 @@ test('stories registry partition exposes exactly the five story tables by object
   assert.deepEqual([...qualified].sort(), [...STORIES_TERMINAL_TABLES].sort());
 });
 
-test('story-play registry partition exposes exactly the ten story-play tables by object identity', () => {
+test('story-play tables in the registry are exactly the ten story-play tables by object identity', () => {
   const partitionTables = collectTables(storyPlay);
   assert.deepEqual(
     [...partitionTables.keys()].sort(),
@@ -592,14 +542,9 @@ test('story-play registry partition exposes exactly the ten story-play tables by
   );
   for (const name of STORY_PLAY_TABLE_EXPORTS) {
     assert.equal(
-      storyPlay[name],
-      storyPlaySource[name],
-      `${name} is not the @offscreen/story-play/db object`,
-    );
-    assert.equal(
       registry[name],
-      storyPlaySource[name],
-      `root ${name} is not the @offscreen/story-play/db object`,
+      storyPlay[name],
+      `${name} is not the @offscreen/story-play/db object`,
     );
   }
   const qualified = [...partitionTables.values()].map((table) => {
@@ -612,7 +557,7 @@ test('story-play registry partition exposes exactly the ten story-play tables by
   );
 });
 
-test('text-versioning registry partition exposes exactly the two store tables by object identity', () => {
+test('text-versioning tables in the registry are exactly the two store tables by object identity', () => {
   const partitionTables = collectTables(textVersioning);
   assert.deepEqual(
     [...partitionTables.keys()].sort(),
@@ -620,14 +565,9 @@ test('text-versioning registry partition exposes exactly the two store tables by
   );
   for (const name of TEXT_VERSIONING_TABLE_EXPORTS) {
     assert.equal(
-      textVersioning[name],
-      textVersioningSource[name],
-      `${name} is not the @offscreen/text-versioning/db object`,
-    );
-    assert.equal(
       registry[name],
-      textVersioningSource[name],
-      `root ${name} is not the @offscreen/text-versioning/db object`,
+      textVersioning[name],
+      `${name} is not the @offscreen/text-versioning/db object`,
     );
   }
   const qualified = [...partitionTables.values()].map((table) => {
@@ -640,15 +580,14 @@ test('text-versioning registry partition exposes exactly the two store tables by
   );
 });
 
-test('model-execution registry partition exposes exactly its tables by object identity', () => {
+test('model-execution tables in the registry are exactly its tables by object identity', () => {
   const partitionTables = collectTables(modelExecution);
   assert.deepEqual(
     [...partitionTables.keys()].sort(),
     [...MODEL_EXECUTION_TABLE_EXPORTS].sort(),
   );
   for (const name of MODEL_EXECUTION_TABLE_EXPORTS) {
-    assert.equal(modelExecution[name], modelExecutionSource[name]);
-    assert.equal(registry[name], modelExecutionSource[name]);
+    assert.equal(registry[name], modelExecution[name]);
   }
   const qualified = [...partitionTables.values()].map((table) => {
     const cfg = getTableConfig(table);
