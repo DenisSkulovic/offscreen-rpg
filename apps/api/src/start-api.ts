@@ -1,6 +1,6 @@
+import { readTelemetryConfig } from '@offscreen/observability/config';
 import { startTelemetry } from '@offscreen/observability/startup';
 import { apiTelemetryOptions } from './observation/telemetry-options.mapper.js';
-import { readTelemetryConfig } from './config/telemetry.js';
 import type { OpenLocalAdmin } from './host/api-host.service.js';
 import type { LocalInspectionRegistration } from './app.module.js';
 

@@ -79,9 +79,9 @@ Two things a trace does not tell you. A child span marked `returned` only came b
 3. Add the HTTP method on the appropriate controller; keep `stories/home` registered before `stories/:storyId`.
 4. Bind dependencies through the feature module: operation tables in `<capability>.providers.ts`, runtime bags from `host/` or `createApp({ story })`.
 5. Every route needs a session through the global `AuthGuard`; mark a route `@Public()` only if the requirements make it public. Add `OwnerTagGuard` (or the query-tag variant for SSE) for story state, `@StoryWork()` for a route that creates a story or starts Storyteller work, and `VALIDATE` / `VALIDATE_SEMANTIC` as siblings do — see `story-play.controller.ts` and `collections.controller.ts`.
-6. Add its method and route template to `ROUTES` in `observation/request-outcome.rules.ts`, to the three lists in the development Collector (`infra/platform/observability/dev/collector.yaml`: metrics, logs, traces) and to `test/request-route.test.mjs`. A route left out still works; its metrics, request logs and spans just carry no route.
+6. Add its method and route template to `ROUTES` in `observation/request-outcome.rules.ts`, to the three lists in the development Collector (`infra/platform/observability/dev/collector.yaml`: metrics, logs, traces) and to `test/integration/request-route.integration.mjs`. A route left out still works; its metrics, request logs and spans just carry no route.
 7. To see an operation of the route in its trace, wrap the call in `traceOperation`. A new span name also goes into `OPERATION_NAMES` and the Collector's list; without that it does not compile or is dropped.
-7. Add or extend focused tests under `apps/api/test/` (build first: tests import `dist/`). A unit test serves the app with `test/fixtures/in-memory.mjs`; one that needs a real listener, process or file goes in `test/host/`.
+8. Write its cases first. The controller's `*.spec.ts` beside it proves which operation is called, with which actor and input, and what a refusal throws; stub the operation with `test/fixtures/stub.ts`. A request through the assembled application, with its pipes, guards and filters, goes in `test/integration/` and is served with `test/fixtures/in-memory.mjs`. What needs a real listener, process or file goes in `test/host/`. Both folders load `dist/`: build first.
 
 ## Running and testing
 

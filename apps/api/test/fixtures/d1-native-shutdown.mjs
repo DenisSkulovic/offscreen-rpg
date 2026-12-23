@@ -1,11 +1,11 @@
 // GRAF-D01-04 G1-S: test-only child forked by the acceptance lead's shutdown phase. It composes the
 // real compiled API as src/start-api.ts and src/server.ts do and observes existing seams over private IPC.
-// Not an application entrypoint. Deliberately outside the `test/*.test.mjs` glob.
+// Not an application entrypoint. Not a test file itself.
 import { performance } from 'node:perf_hooks';
 import process from 'node:process';
 import { clearTimeout, setTimeout } from 'node:timers';
 import { startTelemetry } from '@offscreen/observability/startup';
-import { readTelemetryConfig } from '../../dist/src/config/telemetry.js';
+import { readTelemetryConfig } from '@offscreen/observability/config';
 
 const RELEASE_WATCHDOG_MS = 3000;
 const EVENT_LIMIT = 32;

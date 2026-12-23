@@ -1,0 +1,149 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { ExecutionContextHost } from '@nestjs/core/helpers/execution-context-host.js';
+import {
+  APIError,
+  SessionService,
+  deriveOwnerTag,
+  deriveOwnerTagKey,
+} from '@offscreen/authn';
+import type { Request } from 'express';
+import { stub } from '../../../test/fixtures/stub.js';
+import { AuthOperations } from './auth-operations.state.js';
+import { AuthGuard, Public } from './auth.guard.js';
+import { SessionCheckService } from './session-check.service.js';
+
+const KEY = deriveOwnerTagKey('auth-guard-placeholder-secret-1234567890');
+
+type Source = ReturnType<ConstructorParameters<typeof SessionService>[0]>;
+
+function guardFor(getSession: Source['api']['getSession']) {
+  const source = stub<Source>({
+    api: stub<Source['api']>({ getSession }),
+    ownerTagKey: KEY,
+  });
+  const sessions = new SessionService(
+    () => source,
+    stub<ConstructorParameters<typeof SessionService>[1]>({}),
+  );
+  return new AuthGuard(
+    new SessionCheckService(sessions, new AuthOperations()),
+    new Reflector(),
+  );
+}
+
+class Protected {
+  handler() {
+    void 0;
+  }
+}
+@Public()
+class Open {
+  handler() {
+    void 0;
+  }
+}
+class Mixed {
+  @Public()
+  handler() {
+    void 0;
+  }
+}
+
+/** The method Nest would call, read for its metadata and never called here. */
+function handlerOf({ prototype }: typeof Protected) {
+  const handler: unknown = Reflect.get(prototype, 'handler');
+  assert.ok(handler instanceof Function);
+  return handler;
+}
+
+function contextFor(
+  headers: Request['headers'],
+  type: typeof Protected = Protected,
+) {
+  const request = stub<Request>({ headers });
+  return {
+    request,
+    context: new ExecutionContextHost([request], type, handlerOf(type)),
+  };
+}
+
+test('API-16 a route or controller declared public is reached without any session lookup', async () => {
+  const guard = guardFor(() => Promise.reject(new Error('looked up')));
+  for (const type of [Open, Mixed]) {
+    assert.equal(await guard.canActivate(contextFor({}, type).context), true);
+  }
+});
+
+test('API-18 missing session is unauthorized and does not invent a player', async () => {
+  const { request, context } = contextFor({});
+  await assert.rejects(
+    () => guardFor(() => Promise.resolve(null)).canActivate(context),
+    UnauthorizedException,
+  );
+  assert.equal('user' in request, false);
+});
+
+test('API-19 API-20 a Better Auth session is the authenticated user and only the cookie is forwarded', async () => {
+  let seen: Parameters<Source['api']['getSession']>[0] | undefined;
+  const guard = guardFor((input) => {
+    seen = input;
+    return Promise.resolve({
+      user: {
+        id: 'github-user',
+        name: 'GitHub Player',
+        email: 'player@example.com',
+      },
+      session: { id: 'native-session', token: 'native-token' },
+    });
+  });
+  const { request, context } = contextFor({
+    cookie: 'session=1',
+    'x-offscreen-actor-id': 'forged',
+  });
+  assert.equal(await guard.canActivate(context), true);
+  assert.deepEqual(Reflect.get(request, 'user'), {
+    id: 'github-user',
+    name: 'GitHub Player',
+    email: 'player@example.com',
+    ownerTag: deriveOwnerTag(KEY, 'github-user', 'native-session'),
+  });
+  assert.deepEqual([...(seen?.headers.keys() ?? [])], ['cookie']);
+  assert.deepEqual(seen?.query, {
+    disableCookieCache: true,
+    disableRefresh: true,
+  });
+});
+
+test('API-18 known native storage failure is a sanitized service unavailable', async () => {
+  const guard = guardFor(() =>
+    Promise.reject(
+      APIError.from('INTERNAL_SERVER_ERROR', {
+        code: 'FAILED_TO_GET_SESSION',
+        message: 'postgres://leaked credential',
+      }),
+    ),
+  );
+  await assert.rejects(
+    () => guard.canActivate(contextFor({ cookie: 'session=1' }).context),
+    (error) =>
+      error instanceof ServiceUnavailableException &&
+      error.message === 'Identity service unavailable',
+  );
+});
+
+test('API-18 an unexpected failure never authenticates', async () => {
+  const guard = guardFor(() => Promise.reject(new Error('unexpected')));
+  await assert.rejects(
+    () => guard.canActivate(contextFor({ cookie: 'session=1' }).context),
+    (error) =>
+      !(error instanceof UnauthorizedException) &&
+      error instanceof Error &&
+      error.message === 'unexpected',
+  );
+});

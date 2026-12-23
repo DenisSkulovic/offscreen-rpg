@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { InspectionFrame } from '@offscreen/story-play/schemas';
+import { mockedTime } from '../../../test/fixtures/controller-time.js';
+import { DevFrames } from './dev-frames.state.js';
+
+const turn = () => new Promise((resolve) => setImmediate(resolve));
+
+async function all(source: AsyncIterable<InspectionFrame>) {
+  const frames: InspectionFrame[] = [];
+  for await (const frame of source) {
+    frames.push(frame);
+  }
+  return frames;
+}
+
+const frames = () => new DevFrames('owner-1', new AbortController().signal);
+
+test('SP-148 SP-149 API-40 a developer stream names its owner and interleaves its sources', async () => {
+  const stream = frames();
+  async function* events() {
+    await Promise.resolve();
+    yield { type: 'ready', storyId: 's', developerId: 'user-1' } as const;
+    yield { type: 'changed' } as const;
+  }
+  const got = await all(
+    stream.interleave([stream.changes(events()), stream.previewUnavailable()]),
+  );
+  assert.equal(got.length, 3);
+  assert.deepEqual(
+    got.find((frame) => frame.type === 'ready'),
+    { type: 'ready', owner: 'owner-1', storyId: 's' },
+  );
+  assert.ok(got.some((frame) => frame.type === 'changed'));
+  assert.ok(got.some((frame) => frame.type === 'preview-unavailable'));
+});
+
+test('SP-149 each preview batch names its attempt', async () => {
+  async function* batches() {
+    await Promise.resolve();
+    yield { from: 1, to: 2, text: 'ab' };
+    yield { from: 3, to: 3, text: 'c' };
+  }
+  assert.deepEqual(await all(frames().previews(batches(), 'attempt-1')), [
+    { type: 'preview', attemptId: 'attempt-1', from: 1, to: 2, text: 'ab' },
+    { type: 'preview', attemptId: 'attempt-1', from: 3, to: 3, text: 'c' },
+  ]);
+});
+
+test('API-40 an open stream beats every fifteen seconds and stops with its signal', async (t) => {
+  mockedTime(t);
+  const abort = new AbortController();
+  const beats = new DevFrames('owner-1', abort.signal).heartbeats();
+  let first: unknown;
+  const beat = beats.next().then((result) => {
+    first = result.done === true ? undefined : result.value;
+  });
+  t.mock.timers.tick(14_999);
+  await turn();
+  assert.equal(first, undefined);
+  t.mock.timers.tick(1);
+  await beat;
+  assert.deepEqual(first, { type: 'heartbeat' });
+  const next = beats.next();
+  abort.abort();
+  assert.equal((await next).done, true);
+});
+
+test('API-40 a stream already ended beats never', async () => {
+  const stream = new DevFrames('owner-1', AbortSignal.abort());
+  assert.deepEqual(await all(stream.heartbeats()), []);
+});
+
+test('API-40 frames arrive in the order their sources give them, and closing closes every source', async () => {
+  const closed: string[] = [];
+  const gates: Record<string, () => void> = {};
+  async function* gated(
+    name: 'changed' | 'heartbeat',
+  ): AsyncGenerator<InspectionFrame> {
+    try {
+      for (;;) {
+        await new Promise<void>((resolve) => (gates[name] = resolve));
+        yield { type: name };
+      }
+    } finally {
+      closed.push(name);
+    }
+  }
+  const merged = frames().interleave([gated('changed'), gated('heartbeat')]);
+  const first = merged.next();
+  await turn();
+  gates.heartbeat?.();
+  assert.deepEqual((await first).value, { type: 'heartbeat' });
+  const second = merged.next();
+  gates.changed?.();
+  assert.deepEqual((await second).value, { type: 'changed' });
+  const closing = merged.return(undefined);
+  // A source waiting for its next frame closes once that wait ends.
+  await turn();
+  gates.changed?.();
+  gates.heartbeat?.();
+  await closing;
+  assert.deepEqual(closed.sort(), ['changed', 'heartbeat']);
+});
