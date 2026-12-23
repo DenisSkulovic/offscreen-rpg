@@ -42,6 +42,8 @@ export default async function NowPage({
 
 ## Web package shape
 
+- **(B)** The package's requirement set names every folder and file with its job, allowed imports and what it must not hold, before the code ([file list](service-structure.md#the-file-list)). The kinds are the ones shown below: screens, components, queries, hooks and entries.
+
 `web/*` packages are **just-in-time internal packages** (Turborepo): `exports` point at TypeScript source, Next compiles them (each is listed in `transpilePackages`), no build step.
 
 - **(D)** When a web package is activated in the host, reconcile its `apps/web` dependency, its `transpilePackages` entry and its Tailwind `@source` together. Leave a package out of all three until it is actually activated. Do not add a discovery script, a CSS generator or a second compiler.

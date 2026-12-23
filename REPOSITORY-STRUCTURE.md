@@ -148,7 +148,7 @@ Do **not** place `AUDIT-*.md`, `HANDOFF-*.md`, `ROADMAP-*.md`, `PROGRAM-*.md`, `
 4. **Work items are not permanent encyclopedias.** Their decisions and evidence outlive their folders, in the proper durable owner.
 5. **No new uncontrolled queue or cemetery.** The [backlog](work/backlog/README.md) is the one catalog of deferred work; [`work/QUEUE.md`](work/QUEUE.md) is the only selection. Avoid other shadow work queues. In particular, avoid `work/features/`, `work/audits/`, `work/plans/`, permanent per-agent work dumps without showing why existing types fail.
 6. **Preserve safely and honestly.** Do not mass-move or delete unknown files; don't mark Done just to clear the backlog; do not claim unrun checks passed.
-7. **Code internals belong to code owners.** This guide should not be used to force a source package layout.
+7. **A package's inside is specified by the package.** Its requirement set names every folder and file ([file list](.agents/rules/service-structure.md#the-file-list)); this guide does not repeat it, and code that differs from the list is wrong.
 
 ## 8. Inspected tree snapshot (dated evidence, not a second status index)
 

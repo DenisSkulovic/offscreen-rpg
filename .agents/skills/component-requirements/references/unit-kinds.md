@@ -1,6 +1,6 @@
 # Unit kinds: what the public contract is
 
-What a requirement set states, and leaves out, for each kind of unit. Used by step 1 of the [component requirements skill](../SKILL.md#procedure).
+What a requirement set states about the contract, and leaves out, for each kind of unit. Every package and app also states its parts: [services and files](../../../rules/service-structure.md#the-file-list). Used by step 1 of the [component requirements skill](../SKILL.md#procedure).
 
 | Kind                                                     | Its requirements state                                                                                                                                                                                                                                                 | They do not state                                                                                             |
 | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |

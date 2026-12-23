@@ -88,7 +88,7 @@ At closure compare the actual diff with the planned dispositions and complete th
 
 ## Source-adjacent retrieval maps: required when ownership is complex
 
-For complex or high-traffic code, keep the nearest README current: source versus selected target, inspected revision and date, two to five useful starting symbols or paths, and requirement-set and test links, with any meaningful risk or counterexample. Long documents follow [page structure](#page-structure). Update the map when an owner, route, public export, schema, async or retry behavior or authority boundary changes; not for an irrelevant rename.
+For complex or high-traffic code, keep the nearest README current: source versus selected target, inspected revision and date, two to five useful starting symbols or paths, and requirement-set and test links, with any meaningful risk or counterexample. Long documents follow [page structure](#page-structure). Where the unit has a [file list](service-structure.md#the-file-list), that list is the map: the README keeps only the starting symbols, the links and the known risks. Update the map when an owner, route, public export, schema, async or retry behavior or authority boundary changes; not for an irrelevant rename.
 
 Knowledge-coverage review flags a new public route, exported contract, persisted entity, content package kind or command authority from the Git change inventory, and records its disposition: existing owner, new section, new owner, proposed design, task guide, or a reasoned no-op on the same line. An unlinked public endpoint still needs review. Run `pnpm docs:check` when moving headings. A valid link does not prove the guarantee is still correct.
 

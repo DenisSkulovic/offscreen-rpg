@@ -30,7 +30,7 @@ Repeat the cycle for each statement. "I already know the fix" does not skip step
 - **Kind of artifact.** Documentation, the harness, tooling, configuration, infrastructure and migrations each have requirements and tests, and the same order applies.
 - **Budget.** If the whole cycle does not fit an agent's budget, the subtask is too large. Split it; never shorten the cycle.
 
-The one change with no red step is one that changes no behavior: a private rename or an internal refactoring. Its judges are the unchanged specification tests, green before and green after. If any of them has to change, it is not that kind of change.
+The one change with no red step is one that changes no behavior: a private rename or an internal refactoring. When it adds, removes, moves or repurposes a file, the package's [file list](service-structure.md#the-file-list) is edited and committed first, and `pnpm check:trace` refuses the code until it matches. Its judges are the unchanged specification tests, green before and green after. If any of them has to change, it is not that kind of change.
 
 ## Examples
 
@@ -58,7 +58,7 @@ These show the thinking and the steps. Their product details are illustrations, 
 
 - Steps: change the harness requirement that names what `AGENTS.md` must state and commit it. Add the harness test that checks for it; it is red, because the rule is not there. Commit the test. Write the rule; green. Commit.
 
-**An internal rename.** Nothing observable changes. Run the unit's specification tests before (green), rename, and run them after (green). No requirement or test changes. Had one needed to change, this would not have been a rename.
+**An internal rename.** Nothing observable changes. Run the unit's specification tests before (green), rename, and run them after (green). No behavioral requirement or test changes; a renamed file has its row in the [file list](service-structure.md#the-file-list) renamed first. Had a test needed to change, this would not have been a rename.
 
 ## For coordinators
 

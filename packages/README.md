@@ -4,7 +4,7 @@ Navigation for `packages/`: the package families, the workspace inventory and th
 
 ## Internal package shape (binding)
 
-Every package follows the fixed vocabulary in [architecture boundaries](../.agents/rules/architecture-boundaries.md#packages--standard-internal-shape): `src/index.ts` curated public API; `src/<feature>/` behavior named by domain meaning; `src/schemas/` runtime validators; `src/db/{tables,queries}` owned persistence; `src/workflows/` deterministic Temporal workflows and `src/activities/` thin side-effecting adapters (separate `exports` subpaths); `src/adapters/` named integrations; `test/`. Create a directory only when it holds real code. No `utils`/`helpers`/`common`/`shared`/`core`/`services`/`types`/`internal` dumping grounds. Apps import packages, never the reverse. Existing layouts that predate the rule are debt; new and materially edited areas conform.
+Every package follows the fixed vocabulary in [architecture boundaries](../.agents/rules/architecture-boundaries.md#packages--standard-internal-shape): `src/index.ts` curated public API; `src/<feature>/` behavior named by domain meaning; `src/schemas/` runtime validators; `src/db/tables/` owned tables, with queries in the feature's `*.repository.ts`; `src/workflows/` deterministic Temporal workflows and `src/activities/` thin side-effecting adapters (separate `exports` subpaths); `src/adapters/` named integrations; `test/`. Each package's requirement set names its services, folders and files ([file list](../.agents/rules/service-structure.md#the-file-list)). Create a directory only when it holds real code. No `utils`/`helpers`/`common`/`shared`/`core`/`services`/`types`/`internal` dumping grounds. Apps import packages, never the reverse. Existing layouts that predate the rule are debt; new and materially edited areas conform.
 
 ## Families
 
@@ -16,39 +16,39 @@ pnpm discovers workspaces through `packages/*` and the explicit `packages/<famil
 
 Each row is one pnpm workspace with a unique `@offscreen/<name>` identity. README-only folders under a family are not workspaces and are listed separately.
 
-| Family | Workspace (`@offscreen/…`) | Path |
-| --- | --- | --- |
-| **domain** | admin | [domain/admin](domain/admin/) |
-| | content-packages | [domain/content-packages](domain/content-packages/) |
-| | stories | [domain/stories](domain/stories/) |
-| | story-play | [domain/story-play](domain/story-play/) |
-| | storyteller | [domain/storyteller](domain/storyteller/) |
-| **ai** | agents | [ai/agents](ai/agents/) |
-| | model-execution | [ai/model-execution](ai/model-execution/) |
-| | models | [ai/models](ai/models/) |
-| **commerce** | usage | [commerce/usage](commerce/usage/) |
-| | entitlements | [commerce/entitlements](commerce/entitlements/) |
-| | pricing | [commerce/pricing](commerce/pricing/) |
-| | billing | [commerce/billing](commerce/billing/) |
-| **platform** | authn | [platform/authn](platform/authn/) |
-| | document-collections | [platform/document-collections](platform/document-collections/) |
-| **web** | admin-web | [web/admin](web/admin/) |
-| | authn-web | [web/authn](web/authn/) |
-| | billing-web | [web/billing](web/billing/) |
-| | design-system | [web/design-system](web/design-system/) |
-| | document-viewer | [web/document-viewer](web/document-viewer/) |
-| | library-web | [web/library](web/library/) |
-| | stories-web | [web/stories](web/stories/) |
-| | story-play-web | [web/story-play](web/story-play/) |
-| | story-workbench-web | [web/story-workbench](web/story-workbench/) |
-| | web-http | [web/http](web/http/) |
-| **foundation** | cache | [foundation/cache](foundation/cache/) |
-| | config | [foundation/config](foundation/config/) |
-| | db | [foundation/db](foundation/db/) |
-| | text-versioning | [foundation/text-versioning](foundation/text-versioning/) |
-| | temporal-payloads | [foundation/temporal-payloads](foundation/temporal-payloads/) |
-| | object-storage | [foundation/object-storage](foundation/object-storage/) |
-| | observability | [foundation/observability](foundation/observability/) |
+| Family         | Workspace (`@offscreen/…`) | Path                                                            |
+| -------------- | -------------------------- | --------------------------------------------------------------- |
+| **domain**     | admin                      | [domain/admin](domain/admin/)                                   |
+|                | content-packages           | [domain/content-packages](domain/content-packages/)             |
+|                | stories                    | [domain/stories](domain/stories/)                               |
+|                | story-play                 | [domain/story-play](domain/story-play/)                         |
+|                | storyteller                | [domain/storyteller](domain/storyteller/)                       |
+| **ai**         | agents                     | [ai/agents](ai/agents/)                                         |
+|                | model-execution            | [ai/model-execution](ai/model-execution/)                       |
+|                | models                     | [ai/models](ai/models/)                                         |
+| **commerce**   | usage                      | [commerce/usage](commerce/usage/)                               |
+|                | entitlements               | [commerce/entitlements](commerce/entitlements/)                 |
+|                | pricing                    | [commerce/pricing](commerce/pricing/)                           |
+|                | billing                    | [commerce/billing](commerce/billing/)                           |
+| **platform**   | authn                      | [platform/authn](platform/authn/)                               |
+|                | document-collections       | [platform/document-collections](platform/document-collections/) |
+| **web**        | admin-web                  | [web/admin](web/admin/)                                         |
+|                | authn-web                  | [web/authn](web/authn/)                                         |
+|                | billing-web                | [web/billing](web/billing/)                                     |
+|                | design-system              | [web/design-system](web/design-system/)                         |
+|                | document-viewer            | [web/document-viewer](web/document-viewer/)                     |
+|                | library-web                | [web/library](web/library/)                                     |
+|                | stories-web                | [web/stories](web/stories/)                                     |
+|                | story-play-web             | [web/story-play](web/story-play/)                               |
+|                | story-workbench-web        | [web/story-workbench](web/story-workbench/)                     |
+|                | web-http                   | [web/http](web/http/)                                           |
+| **foundation** | cache                      | [foundation/cache](foundation/cache/)                           |
+|                | config                     | [foundation/config](foundation/config/)                         |
+|                | db                         | [foundation/db](foundation/db/)                                 |
+|                | text-versioning            | [foundation/text-versioning](foundation/text-versioning/)       |
+|                | temporal-payloads          | [foundation/temporal-payloads](foundation/temporal-payloads/)   |
+|                | object-storage             | [foundation/object-storage](foundation/object-storage/)         |
+|                | observability              | [foundation/observability](foundation/observability/)           |
 
 The four **commerce** owners are pricing, billing, entitlements and usage. The **ai** family has three workspaces; see [ai/README.md](ai/README.md). `@offscreen/agents` has no API or Web consumer.
 
@@ -56,9 +56,9 @@ The four **commerce** owners are pricing, billing, entitlements and usage. The *
 
 Candidate names and splits below are hypotheses, not implementation assignments. Existing owners remain authoritative until a separately accepted source transition.
 
-| Family | Candidate package | Owns | Excludes |
-|---|---|---|---|
-| domain | library | Governed collections, paths, roots, visibility, mounts, document revision references | Generic revision algorithms |
-| platform | identity/access | Principals, tenancy, membership, access policies | Creative profile or provider selection |
-| platform | notifications | User-facing event delivery and preferences | Agent authority |
-| platform | search/retrieval | Generic indexing, query and ranking mechanisms if warranted | Library visibility policy, canonical facts |
+| Family   | Candidate package | Owns                                                                                 | Excludes                                   |
+| -------- | ----------------- | ------------------------------------------------------------------------------------ | ------------------------------------------ |
+| domain   | library           | Governed collections, paths, roots, visibility, mounts, document revision references | Generic revision algorithms                |
+| platform | identity/access   | Principals, tenancy, membership, access policies                                     | Creative profile or provider selection     |
+| platform | notifications     | User-facing event delivery and preferences                                           | Agent authority                            |
+| platform | search/retrieval  | Generic indexing, query and ranking mechanisms if warranted                          | Library visibility policy, canonical facts |

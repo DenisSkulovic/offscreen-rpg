@@ -270,4 +270,4 @@ Values marked **Policy** are proposed by the tech lead to satisfy the requiremen
 - Steering in a participant's own words ([options and choices](../../../docs/product/story/options-and-choices.md#not-required)).
 - Semantic search, a fixed set of Library documents, or storing the Storyteller's private reasoning.
 - Production investigation of step records: a later operator capability with its own grants.
-- What the other owners in the opening line do. Table shapes, lock identifiers, schedules and internal modules are realization.
+- What the other owners in the opening line do. Table shapes, lock identifiers and schedules are realization.
