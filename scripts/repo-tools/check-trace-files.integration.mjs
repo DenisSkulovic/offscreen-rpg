@@ -2,69 +2,22 @@
 // Run: node --test scripts/repo-tools/check-trace-files.integration.mjs
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import {
+  BASE,
+  build,
+  check,
+  demo,
+  file,
+  folder,
+  passes,
+  refuses,
+  run,
+  SET,
+} from './check-trace-fixtures.mjs';
 
-const CHECK = new URL('./check-trace.mjs', import.meta.url).pathname;
-const BASE = `# Demo requirements
-
-Component requirements, ID prefix \`DM\`.
-
-## Required behavior
-
-- **DM-1** Works. (inspection)
-`;
-const table = (head, rows) =>
-  `| ${head} |\n| --- | --- | --- |\n${rows.map((r) => `| ${r.join(' | ')} |`).join('\n')}\n`;
-const SET = (folders, files) =>
-  `${BASE}\n## Files\n\nThe files.\n\n${table('Folder | Holds | May import from', folders)}\n${table('File | Its job | Must not hold', files)}`;
-const folder = (name, may = 'none') => [`\`${name}\``, 'Things', may];
-const file = (name, mark = '') => [`\`${name}\`${mark}`, 'A job', 'The rest'];
-
-const check = (root, ...args) => {
-  const result = spawnSync('node', [CHECK, ...args, root], {
-    encoding: 'utf8',
-  });
-  return { status: result.status, out: result.stdout };
-};
-// Builds a repository of workspaces, each with a set, a README and source files.
-const build = (units) => {
-  const root = mkdtempSync(join(tmpdir(), 'check-trace-'));
-  const write = (path, body) => {
-    mkdirSync(dirname(join(root, path)), { recursive: true });
-    writeFileSync(join(root, path), body);
-  };
-  write(
-    'pnpm-workspace.yaml',
-    'packages:\n  - packages/*\n  - apps/*\n  - tools/*\ncatalog:\n  a: 1\n',
-  );
-  for (const [unit, { set, src = {} }] of Object.entries(units)) {
-    write(`${unit}/package.json`, '{}');
-    write(
-      `${unit}/README.md`,
-      '# Demo\n\nRequirements: [REQUIREMENTS.md](REQUIREMENTS.md).\n',
-    );
-    write(`${unit}/REQUIREMENTS.md`, set);
-    for (const [name, body] of Object.entries(src))
-      write(`${unit}/src/${name}`, body);
-  }
-  return root;
-};
-const run = (units) => check(build(units));
-const demo = (folders, files, src) =>
-  run({ 'packages/demo': { set: SET(folders, files), src } });
-
-const AGREE = /rule 6 FAIL: file list and code disagree: 0\n/;
-const passes = (r) => {
-  assert.equal(r.status, 0, r.out);
-  assert.match(r.out, AGREE);
-};
-const refuses = (r, ...findings) => {
-  assert.equal(r.status, 1, r.out);
-  for (const finding of findings) assert.match(r.out, finding);
-};
 const ONE = 'export const one = 1;\nexport type One = number;\n';
 // Two folders, `b/` importing `a/` with no permission to.
 const crossing = (body, may = 'none') =>
