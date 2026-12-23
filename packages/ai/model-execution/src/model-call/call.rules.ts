@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { ModelCallResult, Row } from '../model-call.types.js';
+import type { ModelCallResult, Row } from './model-call.types.js';
 
 const WORK_LIMIT = new Set(['attempts_exhausted', 'envelope_exceeded']);
 
@@ -15,6 +15,10 @@ export const digestOfBytes = (bytes: Uint8Array) =>
 /** A call in these states may still be sent; any other is resolved from its record. */
 export const isSendable = (row: Row) =>
   row.state === 'recorded' || row.state === 'reserved';
+
+/** The cutoff is fixed with the record; reaching it is past it (MEX-9). */
+export const isPastCutoff = (row: Row, now: Date): boolean =>
+  now.getTime() >= Date.parse(row.deadline);
 
 /** How a final refusal ends the call (MEX-5). */
 export function toFinalRefusal(reason: string): ModelCallResult {

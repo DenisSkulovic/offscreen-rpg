@@ -370,7 +370,7 @@ describe('the span of a tool call', () => {
 });
 
 const openCallsOf = (config: Parameters<typeof createAttemptEndServices>[0]) =>
-  createAttemptEndServices(config).modelExecution.openCalls;
+  createAttemptEndServices(config).modelExecution.recovery;
 
 describe('the report of an end', () => {
   const calls = [

@@ -3,7 +3,7 @@ import type {
   ModelCallInput,
   ModelExecutionServices,
   StepInvoker,
-  StepService,
+  ModelCallService,
   StepSource,
 } from '@offscreen/model-execution';
 import { lockStoryRoot } from '@offscreen/stories';
@@ -32,10 +32,7 @@ export class AttemptOperationService {
   constructor(
     private readonly db: Db,
     private readonly usage: UsageServices,
-    private readonly models: Pick<
-      ModelExecutionServices,
-      'steps' | 'openCalls'
-    >,
+    private readonly models: Pick<ModelExecutionServices, 'calls' | 'recovery'>,
   ) {}
 
   /** For work nobody waits to be refused: what did not commit is an error, in the caller's words. */
@@ -86,8 +83,8 @@ export class AttemptOperationService {
     attempt: AttemptSpending,
     invoker: StepInvoker,
     options: FundedStepOptions,
-  ): ReturnType<StepService['generateStep']> {
-    return this.models.steps.generateStep(invoker, {
+  ): ReturnType<ModelCallService['generateStep']> {
+    return this.models.calls.generateStep(invoker, {
       ...this.identifyCalls(attempt),
       ...options,
     });
@@ -98,7 +95,7 @@ export class AttemptOperationService {
     { tx, financeLock }: FundedTransaction,
     attempt: AttemptSpending,
   ): Promise<void> {
-    await this.models.openCalls.settleOpenCallsIn(
+    await this.models.recovery.settleOpenCallsIn(
       tx,
       financeLock,
       this.identifyCalls(attempt),

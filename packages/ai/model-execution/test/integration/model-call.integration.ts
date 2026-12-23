@@ -9,7 +9,7 @@ import type { StepOutcome } from '@offscreen/models/execution';
 import { eraseScope, readTexts } from '@offscreen/text-versioning/store';
 import { createUsageServices } from '@offscreen/usage/composition';
 import { runModelCall, settleOpenCalls } from '../fixtures/services.js';
-import { ModelCallUnacknowledged } from '../../src/model-call.errors.js';
+import { ModelCallUnacknowledged } from '../../src/model-call/model-call.errors.js';
 import {
   attemptsOf,
   callInput,

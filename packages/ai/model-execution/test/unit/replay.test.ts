@@ -10,8 +10,8 @@ import {
 import {
   ModelCallUnacknowledged,
   ScopeMismatch,
-} from '../../src/model-call.errors.js';
-import { type Row } from '../../src/model-call.types.js';
+} from '../../src/model-call/model-call.errors.js';
+import { type Row } from '../../src/model-call/model-call.types.js';
 import {
   ATTEMPT,
   OPERATION,
@@ -181,7 +181,7 @@ describe('recovery', () => {
     });
     const { db, usage } = s.deps;
     const committed = await usage.finance.financeTransaction(db, (tx, fin) =>
-      servicesOf({ db, usage }).openCalls.settleOpenCallsIn(tx, fin, {
+      servicesOf({ db, usage }).recovery.settleOpenCallsIn(tx, fin, {
         operationId: OPERATION,
         execution: s.input.execution,
         scope: scopeOf(s.events),

@@ -1,9 +1,9 @@
-import type { OpenCallService } from '@offscreen/model-execution';
+import type { CallRecoveryService } from '@offscreen/model-execution';
 import { lockStoryRoot } from '@offscreen/stories';
 
 /** SP-115: settles every model call an attempt that ends left open; it sends nothing. */
 export async function settleAttemptCalls(
-  openCalls: Pick<OpenCallService, 'settleOpenCalls'>,
+  recovery: Pick<CallRecoveryService, 'settleOpenCalls'>,
   attempt: {
     readonly attemptId: string;
     readonly storyId: string;
@@ -11,7 +11,7 @@ export async function settleAttemptCalls(
     readonly executionRef: string;
   },
 ): Promise<void> {
-  await openCalls.settleOpenCalls({
+  await recovery.settleOpenCalls({
     operationId: attempt.operationId,
     execution: attempt.executionRef,
     traceAttributes: {

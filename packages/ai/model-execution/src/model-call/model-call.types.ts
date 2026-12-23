@@ -1,4 +1,3 @@
-import type { Span } from '@opentelemetry/api';
 import type { Tx } from '@offscreen/db';
 import type {
   PreparedWire,
@@ -6,7 +5,8 @@ import type {
   StepRequest,
   UnitPrices,
 } from '@offscreen/models/execution';
-import type { modelCall } from './db/index.js';
+import type { modelCall } from '../db/index.js';
+import type { CallTraceState } from './call-trace.state.js';
 
 /** The consumer's text scope and the lock that serializes every write and erasure of it (TV-27). */
 export interface CallScope {
@@ -82,10 +82,16 @@ export type ModelCallResult =
 
 export type Row = typeof modelCall.$inferSelect;
 
-/** The call being run: how it is sent, its input, its row and the span that reports it (MEX-53). */
+/** The call being run: how it is sent, its input, its row and the trace that reports it (MEX-53). */
 export interface Call {
   readonly invoker: StepInvoker;
   readonly input: ModelCallInput;
   readonly row: Row;
-  readonly span: Span;
+  readonly trace: CallTraceState;
+}
+
+/** A call reserved and authorized, with what allows its one send. */
+export interface AuthorizedCall extends Call {
+  readonly usageAttemptId: string;
+  readonly wire: PreparedWire;
 }

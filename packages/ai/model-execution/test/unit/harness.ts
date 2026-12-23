@@ -27,7 +27,7 @@ import type {
   CallScope,
   ModelCallInput,
   Row,
-} from '../../src/model-call.types.js';
+} from '../../src/model-call/model-call.types.js';
 import type { ModelCallDeps } from '../fixtures/services.js';
 
 export const OPERATION = '00000000-0000-4000-8000-0000000000a1';

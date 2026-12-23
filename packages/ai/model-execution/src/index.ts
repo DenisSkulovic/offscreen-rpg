@@ -5,14 +5,17 @@ export {
   type ModelExecutionServices,
   type StoredImageServices,
 } from './model-execution.module.js';
-export type { StepService } from './funded-call/step.service.js';
+export type { ModelCallService } from './funded-call/model-call.service.js';
 export type { StepSource } from './funded-call/step.types.js';
-export type { OpenCallService } from './open-calls/open-call.service.js';
+export type { CallRecoveryService } from './recovery/call-recovery.service.js';
 export {
   RECONCILIATION_BUDGET_MS,
   type CostSupplier,
 } from './reconciling-costs/reconciliation.types.js';
-export type { ModelCallInput, StepInvoker } from './model-call.types.js';
+export type {
+  ModelCallInput,
+  StepInvoker,
+} from './model-call/model-call.types.js';
 export {
   DISPOSAL_BUDGET_MS,
   IMAGE_JOB_LIFETIME_MS,

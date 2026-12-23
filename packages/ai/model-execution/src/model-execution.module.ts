@@ -22,22 +22,16 @@ import { ImageSendGateService } from './image-job/send-gate.service.js';
 import { ImageSendService } from './image-job/send.service.js';
 import { ImageJobSubmissionService } from './image-job/submission.service.js';
 import { ImageJobTrackingService } from './image-job/tracking.service.js';
-import { CallDispatchService } from './funded-call/call-dispatch.service.js';
-import { CallRecordService } from './funded-call/call-record.service.js';
-import { CallReplayService } from './funded-call/call-replay.service.js';
-import { CallReservationService } from './funded-call/call-reservation.service.js';
-import { CallSendService } from './funded-call/call-send.service.js';
-import { EffectRecordService } from './funded-call/effect-record.service.js';
-import { ModelCallRepository } from './funded-call/model-call.repository.js';
+import { CallBudgetService } from './call-budget/call-budget.service.js';
 import { ModelCallService } from './funded-call/model-call.service.js';
-import { StepService } from './funded-call/step.service.js';
-import { OpenCallService } from './open-calls/open-call.service.js';
+import { ModelCallRepository } from './model-call/model-call.repository.js';
 import { CostReconciliationService } from './reconciling-costs/cost-reconciliation.service.js';
 import type { CostSupplier } from './reconciling-costs/reconciliation.types.js';
-import { AttemptSettlementService } from './settling/attempt-settlement.service.js';
-import { CallSettlementService } from './settling/call-settlement.service.js';
-import { ModelFinanceService } from './settling/finance.service.js';
+import { CallRecoveryService } from './recovery/call-recovery.service.js';
+import { CallSendingService } from './sending/call-sending.service.js';
 import { CallTelemetryClient } from './telemetry/call-telemetry.client.js';
+import { AttemptSettlementService } from './settling/attempt-settlement.service.js';
+import { ModelFinanceService } from './settling/finance.service.js';
 
 /** What the application supplies. */
 interface ModelExecutionSetup {
@@ -50,8 +44,7 @@ interface ModelExecutionSetup {
 
 export interface ModelExecutionServices {
   readonly calls: ModelCallService;
-  readonly steps: StepService;
-  readonly openCalls: OpenCallService;
+  readonly recovery: CallRecoveryService;
   readonly reconciliation: CostReconciliationService;
   /** The consumer's records of image jobs. */
   readonly imageJobs: ImageJobRecordService;
@@ -65,33 +58,20 @@ export function createModelExecutionServices({
   suppliers = [],
 }: ModelExecutionSetup): ModelExecutionServices {
   const rows = new ModelCallRepository(db);
-  const finance = new ModelFinanceService(db, usage.finance);
-  const attempts = new AttemptSettlementService(usage);
-  const telemetry = new CallTelemetryClient();
-  const openCalls = new OpenCallService(finance, rows, attempts, telemetry);
-  const replay = new CallReplayService(db, rows, openCalls, telemetry);
-  const sender = new CallSendService(
-    new EffectRecordService(finance, usage.settlement),
-    new CallSettlementService(finance, attempts, rows, clock),
-    replay,
-    telemetry,
-  );
-  const reservations = new CallReservationService(
-    finance,
-    usage.attempts,
+  const budget = new CallBudgetService(db, usage, rows);
+  const recovery = new CallRecoveryService(
+    budget,
     rows,
-    telemetry,
-  );
-  const calls = new ModelCallService(
-    new CallRecordService(db, rows, clock),
-    new CallDispatchService(reservations, sender, clock, telemetry),
-    replay,
-    telemetry,
+    new CallTelemetryClient(),
   );
   return {
-    calls,
-    steps: new StepService(calls),
-    openCalls,
+    calls: new ModelCallService(
+      db,
+      rows,
+      new CallSendingService(budget, rows, clock),
+      recovery,
+    ),
+    recovery,
     reconciliation: new CostReconciliationService(db, usage, suppliers),
     imageJobs: new ImageJobRecordService(
       new ImageJobRepository(db, clock),

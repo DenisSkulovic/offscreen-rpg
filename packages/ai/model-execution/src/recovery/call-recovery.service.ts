@@ -1,10 +1,14 @@
 import type { Tx } from '@offscreen/db';
 import type { FinanceLock } from '@offscreen/usage/composition';
-import type { ModelCallRepository } from '../funded-call/model-call.repository.js';
-import { ScopeMismatch } from '../model-call.errors.js';
-import type { ModelCallInput, Row } from '../model-call.types.js';
-import type { AttemptSettlementService } from '../settling/attempt-settlement.service.js';
-import type { ModelFinanceService } from '../settling/finance.service.js';
+import type { CallBudgetService } from '../call-budget/call-budget.service.js';
+import type { CallTraceState } from '../model-call/call-trace.state.js';
+import { ScopeMismatch } from '../model-call/model-call.errors.js';
+import type { ModelCallRepository } from '../model-call/model-call.repository.js';
+import type {
+  ModelCallInput,
+  ModelCallResult,
+  Row,
+} from '../model-call/model-call.types.js';
 import type { CallTelemetryClient } from '../telemetry/call-telemetry.client.js';
 
 /** What closing one open call needs to know of its consumer. */
@@ -15,16 +19,42 @@ export interface OpenCallsInput extends OpenCall {
   readonly traceAttributes?: Readonly<Record<string, string>>;
 }
 
-/** MEX-18: closes the calls a run never saw the end of, from Usage's record. Nothing is sent. */
-export class OpenCallService {
+/** A call answered from its record, and the calls a run never saw the end of closed. Nothing is sent. */
+export class CallRecoveryService {
   constructor(
-    private readonly finance: ModelFinanceService,
+    private readonly budget: CallBudgetService,
     private readonly rows: ModelCallRepository,
-    private readonly attempts: AttemptSettlementService,
     private readonly telemetry: CallTelemetryClient,
   ) {}
 
-  /** Closes each open call of the operation. */
+  /** A call that may have been sent is never sent again; only a proven release leads to another send. */
+  async recover(
+    input: ModelCallInput,
+    trace: CallTraceState,
+  ): Promise<ModelCallResult> {
+    const row = await this.rows.find(input);
+    if (row === undefined) {
+      return { kind: 'held' };
+    }
+    if (row.state === 'accepted') {
+      return this.readAccepted(input, row, trace);
+    }
+    // A call that may have been sent and has no result is settled first (MEX-17).
+    const state =
+      row.state === 'authorized'
+        ? (await this.settleOpenCall(input, row)).state
+        : row.state;
+    if (state === 'settled') {
+      return { kind: 'failed', reason: 'model_failure' };
+    }
+    if (state === 'released') {
+      return { kind: 'released' };
+    }
+    trace.noteUnresolved('unresolved-record');
+    return { kind: 'held' };
+  }
+
+  /** MEX-18: closes each open call of the operation from Usage's record. */
   async settleOpenCalls(input: OpenCallsInput): Promise<void> {
     const calls = this.requireOpen(
       input,
@@ -54,9 +84,32 @@ export class OpenCallService {
     }
   }
 
+  /** The committed result of the call, only while its text is present and not erased (MEX-17). */
+  private async readAccepted(
+    input: ModelCallInput,
+    row: Row,
+    trace: CallTraceState,
+  ): Promise<ModelCallResult> {
+    const { resultTextId, resultDigest } = row;
+    const resultText =
+      resultTextId === null
+        ? undefined
+        : await this.rows.readText(input.scope.id, resultTextId);
+    if (resultDigest === null || resultText === undefined) {
+      trace.noteUnresolved('result-unavailable');
+      return { kind: 'held' };
+    }
+    return {
+      kind: 'accepted',
+      callId: row.id,
+      digest: resultDigest,
+      resultText,
+    };
+  }
+
   /** Closes one open call in a finance transaction of its own. */
-  settleOpenCall(input: OpenCall, call: Row) {
-    return this.finance.commit('the recovery', (tx, fin) =>
+  private settleOpenCall(input: OpenCall, call: Row) {
+    return this.budget.commit('the recovery', (tx, fin) =>
       this.closeCall(tx, fin, input, call),
     );
   }
@@ -77,7 +130,7 @@ export class OpenCallService {
     call: Row,
   ) {
     await input.scope.lock(tx);
-    const found = await this.attempts.closeFromRecord(tx, fin, {
+    const found = await this.budget.closeFromRecord(tx, fin, {
       operationId: input.operationId,
       attemptKey: call.reservationKey,
       binding: input.execution,

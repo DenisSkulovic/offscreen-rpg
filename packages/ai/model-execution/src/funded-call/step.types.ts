@@ -4,7 +4,7 @@ import type {
   CallScope,
   ModelCallInput,
   ModelCallResult,
-} from '../model-call.types.js';
+} from '../model-call/model-call.types.js';
 
 type Tools = NonNullable<StepRequest['tools']>;
 

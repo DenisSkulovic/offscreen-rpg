@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { runModelCall } from '../fixtures/services.js';
-import { ModelCallUnacknowledged } from '../../src/model-call.errors.js';
+import { ModelCallUnacknowledged } from '../../src/model-call/model-call.errors.js';
 import {
   ATTEMPT,
   callRow,

@@ -4,7 +4,7 @@ import type {
   FinanceResult,
   UsageServices,
 } from '@offscreen/usage/composition';
-import { ModelCallUnacknowledged } from '../model-call.errors.js';
+import { ModelCallUnacknowledged } from '../model-call/model-call.errors.js';
 
 /** The tries of a finance transaction that must not be left to a rerun (MEX-13). */
 const BUSY_TRIES = 5;

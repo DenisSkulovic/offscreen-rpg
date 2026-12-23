@@ -12,7 +12,7 @@ import {
   type ModelCallInput,
   type StepInvoker,
 } from '../../src/index.js';
-import type { OpenCallsInput as OpenCalls } from '../../src/open-calls/open-call.service.js';
+import type { OpenCallsInput as OpenCalls } from '../../src/recovery/call-recovery.service.js';
 
 export interface ModelCallDeps {
   readonly db: Db;
@@ -38,7 +38,7 @@ export const runModelCall = (deps: ModelCallDeps, input: ModelCallInput) =>
   servicesOf(deps).calls.runModelCall(deps.invoker, input);
 
 export const generateStep = (deps: ModelCallDeps, source: TurnStepSource) =>
-  servicesOf(deps).steps.generateStep(deps.invoker, source);
+  servicesOf(deps).calls.generateStep(deps.invoker, source);
 
 export const settleOpenCalls = (
   db: Db,
@@ -46,7 +46,7 @@ export const settleOpenCalls = (
     usage,
     ...input
   }: OpenCalls & { readonly usage?: UsageServices | undefined },
-) => servicesOf({ db, usage }).openCalls.settleOpenCalls(input);
+) => servicesOf({ db, usage }).recovery.settleOpenCalls(input);
 
 export const reconcileCosts = (
   deps: {
