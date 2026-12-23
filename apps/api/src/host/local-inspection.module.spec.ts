@@ -4,7 +4,7 @@ import type { Database } from '@offscreen/db';
 import { stub } from '../../test/fixtures/stub.js';
 import { DevStoriesModule } from '../modules/dev-stories/dev-stories.module.js';
 import type { DevInspection } from '../modules/story-play/story-play.providers.js';
-import { createLocalInspection } from './local-inspection.js';
+import { createLocalInspection } from './local-inspection.module.js';
 
 class Auth {
   readonly registration = 'auth';

@@ -10,7 +10,7 @@ import {
   SpanStatusCode,
 } from '@opentelemetry/api';
 import type { ReadableSpan } from '@offscreen/observability/startup';
-import { OPERATION_NAMES, OPERATION_SCOPE } from './operation-trace.client.js';
+import { OPERATION_NAMES, OPERATION_SCOPE } from './operation-trace.types.js';
 import { isListedRoute, requestSpanName } from './request-outcome.rules.js';
 
 // One runtime enum, two declarations: ReadableSpan is typed against the CommonJS typings of

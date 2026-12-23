@@ -11,7 +11,10 @@ import {
 } from '@opentelemetry/api';
 import { ended } from '../../test/fixtures/observation-telemetry.js';
 import { stub } from '../../test/fixtures/stub.js';
-import { OPERATION_SCOPE, traceOperation } from './operation-trace.client.js';
+import { OperationTraceClient } from './operation-trace.client.js';
+import { OPERATION_SCOPE } from './operation-trace.types.js';
+
+const operations = new OperationTraceClient();
 
 test('API-51 an operation inside a request is one child span that says only returned or threw', async () => {
   const parent = trace.getTracer('offscreen.http').startSpan('GET');
@@ -19,11 +22,13 @@ test('API-51 an operation inside a request is one child span that says only retu
   const from = ended.length;
   await context.with(trace.setSpan(ROOT_CONTEXT, parent), async () => {
     assert.equal(
-      await traceOperation('story.choose', () => Promise.resolve('value')),
+      await operations.traceOperation('story.choose', () =>
+        Promise.resolve('value'),
+      ),
       'value',
     );
     await assert.rejects(
-      traceOperation('story.choose', () => Promise.reject(failure)),
+      operations.traceOperation('story.choose', () => Promise.reject(failure)),
       (error) => error === failure,
     );
   });
@@ -47,7 +52,7 @@ test('API-63 without a recording request span the operation just runs', async ()
   const from = ended.length;
   let calls = 0;
   const run = () =>
-    traceOperation('story.start', () => {
+    operations.traceOperation('story.start', () => {
       calls += 1;
       return Promise.resolve('value');
     });
@@ -106,12 +111,14 @@ test('API-63 a tracing fault neither repeats the operation nor changes what it d
     let calls = 0;
     await context.with(recording, async () => {
       assert.equal(
-        await traceOperation('story.start', () => Promise.resolve(++calls)),
+        await operations.traceOperation('story.start', () =>
+          Promise.resolve(++calls),
+        ),
         1,
         fault,
       );
       await assert.rejects(
-        traceOperation('story.start', () => {
+        operations.traceOperation('story.start', () => {
           calls += 1;
           return Promise.reject(failure);
         }),

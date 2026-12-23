@@ -4,7 +4,10 @@
 import { context, propagation, trace } from '@opentelemetry/api';
 import {
   defaultPayloadConverter,
+  type Next,
   type WorkflowClientInterceptor,
+  type WorkflowStartInput,
+  type WorkflowStartOutput,
 } from '@temporalio/client';
 
 const TRACE_HEADER = '_tracer-data';
@@ -14,8 +17,11 @@ const TRACE_HEADER = '_tracer-data';
  * in development (API-51). A start outside a recorded span carries nothing, and no span is
  * made for the start itself.
  */
-export const traceIntoExecutions: WorkflowClientInterceptor = {
-  startWithDetails(input, next) {
+export class ExecutionTraceClient implements WorkflowClientInterceptor {
+  startWithDetails(
+    input: WorkflowStartInput,
+    next: Next<WorkflowClientInterceptor, 'startWithDetails'>,
+  ): Promise<WorkflowStartOutput> {
     const active = context.active();
     if (trace.getSpan(active)?.isRecording() !== true) {
       return next(input);
@@ -34,5 +40,5 @@ export const traceIntoExecutions: WorkflowClientInterceptor = {
         }),
       },
     });
-  },
-};
+  }
+}

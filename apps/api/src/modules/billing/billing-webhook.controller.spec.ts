@@ -13,6 +13,7 @@ import {
 import { incoming } from '../../../test/fixtures/http-exchange.js';
 import { stub } from '../../../test/fixtures/stub.js';
 import { RefusalError } from '../../http/problems/refusal.errors.js';
+import { OperationTraceClient } from '../../observation/operation-trace.client.js';
 import { AuthGuard } from '../auth/auth.guard.js';
 import type { SessionCheckService } from '../auth/session-check.service.js';
 import { BillingWebhookController } from './billing-webhook.controller.js';
@@ -136,7 +137,11 @@ test('API-77 a failure to process is one fixed warning, with or without a logger
 
 test('API-77 the webhook needs no session and no owner tag, and answers 200', async () => {
   // A session check that refuses every member: the guard must not look anything up.
-  const guard = new AuthGuard(stub<SessionCheckService>({}), new Reflector());
+  const guard = new AuthGuard(
+    stub<SessionCheckService>({}),
+    new Reflector(),
+    new OperationTraceClient(),
+  );
   const context = new ExecutionContextHost(
     [],
     BillingWebhookController,

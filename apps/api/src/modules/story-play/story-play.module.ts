@@ -1,4 +1,5 @@
 import { Module, type DynamicModule } from '@nestjs/common';
+import { OperationTraceClient } from '../../observation/operation-trace.client.js';
 import { StoryPlayController } from './story-play.controller.js';
 import { StoryIllustrationController } from './story-illustration.controller.js';
 import { StoryEventsController } from './story-events.controller.js';
@@ -27,6 +28,7 @@ export class StoryPlayModule {
         StoryIllustrationController,
       ],
       providers: [
+        OperationTraceClient,
         StoryConnections,
         { provide: STORY_RUNTIME_DEPENDENCIES, useValue: runtimeDependencies },
         { provide: STORY_PLAY, useValue: runtimeDependencies.storyPlay },

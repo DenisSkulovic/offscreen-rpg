@@ -10,7 +10,8 @@ import {
 } from '../../../test/fixtures/http-exchange.js';
 import { stub } from '../../../test/fixtures/stub.js';
 import { RefusalError } from '../problems/refusal.errors.js';
-import { RateLimitGuard, StoryWork, isStoryWork } from './rate-limit.guard.js';
+import { RateLimitGuard, StoryWork } from './rate-limit.guard.js';
+import { isStoryWork } from './rate-limit.rules.js';
 
 const start = (): void => undefined;
 const read = (): void => undefined;

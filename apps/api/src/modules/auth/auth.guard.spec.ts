@@ -14,6 +14,7 @@ import {
 } from '@offscreen/authn';
 import type { Request } from 'express';
 import { stub } from '../../../test/fixtures/stub.js';
+import { OperationTraceClient } from '../../observation/operation-trace.client.js';
 import { AuthOperations } from './auth-operations.state.js';
 import { AuthGuard, Public } from './auth.guard.js';
 import { SessionCheckService } from './session-check.service.js';
@@ -34,6 +35,7 @@ function guardFor(getSession: Source['api']['getSession']) {
   return new AuthGuard(
     new SessionCheckService(sessions, new AuthOperations()),
     new Reflector(),
+    new OperationTraceClient(),
   );
 }
 

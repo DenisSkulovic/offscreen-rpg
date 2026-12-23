@@ -12,7 +12,7 @@ import type { Logger } from '@offscreen/observability';
 import { withPoolMetrics } from '@offscreen/observability/pool-metrics';
 import type { LocalInspectionRegistration } from '../app.module.js';
 import { createApp } from '../app.js';
-import { readConfig } from '../config/env.schema.js';
+import { readConfig } from '../config/env.rules.js';
 import type { HostTlsClient } from '../config/host-tls.client.js';
 import type { LocalAdmin } from '../modules/admin/admin.module.js';
 import type { StoryRuntimeDependencies } from '../modules/story-play/story-play.providers.js';

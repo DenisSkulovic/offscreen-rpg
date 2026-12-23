@@ -8,7 +8,7 @@ import { MeterProvider, MetricReader } from '@opentelemetry/sdk-metrics';
 import { createAuthnServices, deriveOwnerTag } from '@offscreen/authn';
 import { createLogger } from '@offscreen/observability';
 import { createApp } from '../../dist/src/app.js';
-import { createLocalInspection } from '../../dist/src/host/local-inspection.js';
+import { createLocalInspection } from '../../dist/src/host/local-inspection.module.js';
 import { inMemory, settle } from '../fixtures/in-memory.mjs';
 
 const ORIGIN = 'http://localhost:3000';

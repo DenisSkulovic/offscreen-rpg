@@ -16,6 +16,9 @@ export const RATE_LIMITS = {
   authPerAddress: 30,
 } as const;
 
+/** The metadata key of a route that creates a story or starts Storyteller work. */
+export const STORY_WORK = 'offscreen:story-work';
+
 export type TrackedRequest = Request & { user?: { id: string } };
 
 /** The signed-in account the global AuthGuard set on the request, if any. */
@@ -41,3 +44,21 @@ export const acrossRoutes = (
   tracker: string,
   name: string,
 ) => `${name}:${tracker}`;
+
+/** Every route counts a signed-in caller by account, any other by address. */
+export const trackCaller = (request: { ip?: string | undefined }): string =>
+  userIdOf(request) === undefined ? addressOf(request) : trackAccount(request);
+
+export const trackAccount = (request: unknown): string =>
+  `account:${userIdOf(request) ?? ''}`;
+
+export const isStoryWork = (context: ExecutionContext): boolean =>
+  Reflect.getMetadata(STORY_WORK, context.getHandler()) === true;
+
+/** Story work is never public, so the global AuthGuard has set the user. */
+export const skipsAccountLimit = (context: ExecutionContext): boolean =>
+  !isStoryWork(context) ||
+  !context.switchToHttp().getRequest<TrackedRequest>().user;
+
+export const skipsAddressLimit = (context: ExecutionContext): boolean =>
+  !isStoryWork(context);

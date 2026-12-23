@@ -1,77 +1,72 @@
-// One child span around each operation worth seeing inside a request trace. It says how long
-// the operation took and whether it returned or threw, and nothing else.
-//
-// Loaded before telemetry starts, so it must not import Pino or a framework.
 import { SpanKind, SpanStatusCode, trace, type Span } from '@opentelemetry/api';
-
-export const OPERATION_SCOPE = 'offscreen.api.operations';
-
-/** Every operation span name. The Collector keeps a second copy of this list. */
-export const OPERATION_NAMES = [
-  'auth.verify_session',
-  'story.start',
-  'story.choose',
-  'story.retry',
-] as const;
-export type OperationName = (typeof OPERATION_NAMES)[number];
-
-/** False with tracing off, outside a request, and once the request's span has ended. */
-function insideRecordingSpan(): boolean {
-  try {
-    return trace.getActiveSpan()?.isRecording() === true;
-  } catch {
-    return false;
-  }
-}
-
-function end(span: Span, outcome: 'returned' | 'threw') {
-  try {
-    span.setAttribute('offscreen.operation.outcome', outcome);
-    // No description and no exception: either could carry operation or error content.
-    if (outcome === 'threw') {
-      span.setStatus({ code: SpanStatusCode.ERROR });
-    }
-    span.end();
-  } catch {
-    // A telemetry fault never changes what the operation returned or threw.
-  }
-}
-
-async function endWhenSettled<T>(
-  span: Span,
-  operation: () => Promise<T>,
-): Promise<T> {
-  try {
-    const result = await operation();
-    end(span, 'returned');
-    return result;
-  } catch (error) {
-    end(span, 'threw');
-    throw error;
-  }
-}
+import {
+  OPERATION_SCOPE,
+  type OperationName,
+} from './operation-trace.types.js';
 
 /**
- * Calls `operation` once, inside a child span of the current request when there is one.
- * `returned` means the call returned, not that it succeeded at its job: a refusal that is
- * returned as a value is `returned` too.
+ * One child span around each operation worth seeing inside a request trace. It says how long the
+ * operation took and whether it returned or threw, and nothing else.
  */
-export function traceOperation<T>(
-  name: OperationName,
-  operation: () => Promise<T>,
-): Promise<T> {
-  if (!insideRecordingSpan()) {
-    return operation();
+export class OperationTraceClient {
+  /**
+   * Calls `operation` once, inside a child span of the current request when there is one.
+   * `returned` means the call returned, not that it succeeded at its job: a refusal that is
+   * returned as a value is `returned` too.
+   */
+  traceOperation<T>(
+    name: OperationName,
+    operation: () => Promise<T>,
+  ): Promise<T> {
+    if (!this.isInsideRecordingSpan()) {
+      return operation();
+    }
+    let running: Promise<T> | undefined;
+    try {
+      trace
+        .getTracer(OPERATION_SCOPE)
+        .startActiveSpan(name, { kind: SpanKind.INTERNAL }, (span) => {
+          running = this.endWhenSettled(span, operation);
+        });
+    } catch {
+      // Tracing failed; `running` says whether the operation was already called.
+    }
+    return running ?? operation();
   }
-  let running: Promise<T> | undefined;
-  try {
-    trace
-      .getTracer(OPERATION_SCOPE)
-      .startActiveSpan(name, { kind: SpanKind.INTERNAL }, (span) => {
-        running = endWhenSettled(span, operation);
-      });
-  } catch {
-    // Tracing failed; `running` says whether the operation was already called.
+
+  /** False with tracing off, outside a request, and once the request's span has ended. */
+  private isInsideRecordingSpan(): boolean {
+    try {
+      return trace.getActiveSpan()?.isRecording() === true;
+    } catch {
+      return false;
+    }
   }
-  return running ?? operation();
+
+  private async endWhenSettled<T>(
+    span: Span,
+    operation: () => Promise<T>,
+  ): Promise<T> {
+    try {
+      const result = await operation();
+      this.end(span, 'returned');
+      return result;
+    } catch (error) {
+      this.end(span, 'threw');
+      throw error;
+    }
+  }
+
+  private end(span: Span, outcome: 'returned' | 'threw'): void {
+    try {
+      span.setAttribute('offscreen.operation.outcome', outcome);
+      // No description and no exception: either could carry operation or error content.
+      if (outcome === 'threw') {
+        span.setStatus({ code: SpanStatusCode.ERROR });
+      }
+      span.end();
+    } catch {
+      // A telemetry fault never changes what the operation returned or threw.
+    }
+  }
 }

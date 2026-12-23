@@ -10,7 +10,7 @@ import {
   isOperationSpan,
   isRequestSpan,
 } from '../../dist/src/observation/span-admission.rules.js';
-import { OPERATION_NAMES } from '../../dist/src/observation/operation-trace.client.js';
+import { OPERATION_NAMES } from '../../dist/src/observation/operation-trace.types.js';
 import { inMemory, settle } from '../fixtures/in-memory.mjs';
 
 const ended = [];

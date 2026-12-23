@@ -11,7 +11,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { StoryPlay } from '@offscreen/story-play';
-import { traceOperation } from '../../observation/operation-trace.client.js';
+import { OperationTraceClient } from '../../observation/operation-trace.client.js';
 import { RefusalError } from '../../http/problems/refusal.errors.js';
 import { StoryWork } from '../../http/limits/rate-limit.guard.js';
 import { uuidParam, VALIDATE } from '../../http/validation.pipe.js';
@@ -31,6 +31,7 @@ import { STORY_PLAY } from './story-play.providers.js';
 export class StoryPlayController {
   constructor(
     @Inject(STORY_PLAY) private readonly storyPlay: StoryPlay | undefined,
+    private readonly operations: OperationTraceClient,
   ) {}
 
   private play(): StoryPlay {
@@ -60,7 +61,7 @@ export class StoryPlayController {
     const play = this.play();
     const actor = { userId: request.user.id };
     served(
-      await traceOperation('story.start', () =>
+      await this.operations.traceOperation('story.start', () =>
         play.commands.start(actor, body),
       ),
     );
@@ -98,7 +99,7 @@ export class StoryPlayController {
     const play = this.play();
     const input = typeof body === 'object' && body !== null ? body : {};
     return served(
-      await traceOperation('story.choose', () =>
+      await this.operations.traceOperation('story.choose', () =>
         play.commands.choose(
           { userId: request.user.id },
           { ...input, storyId, passage },
@@ -120,7 +121,7 @@ export class StoryPlayController {
     const play = this.play();
     const input = typeof body === 'object' && body !== null ? body : {};
     return served(
-      await traceOperation('story.retry', () =>
+      await this.operations.traceOperation('story.retry', () =>
         play.commands.retry(
           { userId: request.user.id },
           { ...input, storyId, attemptId },

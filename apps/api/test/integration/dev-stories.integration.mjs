@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createLocalInspection } from '../../dist/src/host/local-inspection.js';
+import { createLocalInspection } from '../../dist/src/host/local-inspection.module.js';
 import { ID, withApp } from '../fixtures/library-app.mjs';
 
 const { TextDecoder } = globalThis;

@@ -26,7 +26,7 @@ startTelemetry({
 // Imported after telemetry started, as `start-api.ts` does.
 const { metrics, SpanKind } = await import('@opentelemetry/api');
 const { defaultPayloadConverter } = await import('@temporalio/client');
-const { traceIntoExecutions } =
+const { ExecutionTraceClient } =
   await import('../../dist/src/host/story-runtime/execution-trace.client.js');
 const { MeterProvider, MetricReader } =
   await import('@opentelemetry/sdk-metrics');
@@ -35,7 +35,7 @@ const { createAuthnServices, deriveOwnerTag } =
 const { createLogger } = await import('@offscreen/observability');
 const { createApp } = await import('../../dist/src/app.js');
 const { createLocalInspection } =
-  await import('../../dist/src/host/local-inspection.js');
+  await import('../../dist/src/host/local-inspection.module.js');
 const { default: express } = await import('express');
 const { RequestMetricsMiddleware } =
   await import('../../dist/src/observation/request-metrics.middleware.js');
@@ -261,10 +261,10 @@ test('API-49 API-51 API-52 each request is one new server span, one observation 
   assert.ok(!JSON.stringify(lines).includes('SECRET'));
 });
 
-/** What `traceIntoExecutions` hands on: the start's headers, as decoded by the Worker. */
+/** What the interceptor hands on: the start's headers, as decoded by the Worker. */
 async function startedHeaders() {
   let headers;
-  await traceIntoExecutions.startWithDetails(
+  await new ExecutionTraceClient().startWithDetails(
     { workflowType: 'attempt', headers: {}, options: {} },
     async (input) => {
       headers = input.headers;

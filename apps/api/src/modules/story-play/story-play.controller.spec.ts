@@ -8,8 +8,9 @@ import {
 } from '../../../test/fixtures/controller-route.js';
 import { operations } from '../../../test/fixtures/controller-replies.js';
 import { stub } from '../../../test/fixtures/stub.js';
-import { isStoryWork } from '../../http/limits/rate-limit.guard.js';
+import { isStoryWork } from '../../http/limits/rate-limit.rules.js';
 import { RefusalError } from '../../http/problems/refusal.errors.js';
+import { OperationTraceClient } from '../../observation/operation-trace.client.js';
 import type { AuthenticatedRequest } from '../auth/auth.guard.js';
 import { StoryPlayController } from './story-play.controller.js';
 
@@ -52,6 +53,7 @@ function stories(playing = true) {
           }),
         })
       : undefined,
+    new OperationTraceClient(),
   );
   return { controller, commands, reading, illustrating };
 }

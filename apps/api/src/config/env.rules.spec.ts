@@ -1,0 +1,210 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  scriptedRoute,
+  STORY_ENV,
+} from '../../test/fixtures/host-story-env.js';
+import {
+  readConfig,
+  readInspectionConfig,
+  readPreviewSubscriberUrl,
+  readStoryConfig,
+} from './env.rules.js';
+
+const DEVELOPMENT = { ...STORY_ENV, OFFSCREEN_DEPLOYMENT: 'development-poc' };
+
+test('API-5 API-6 configuration rejects invalid ports without echoing supplied values', () => {
+  for (const port of ['', '0', '-1', '65536', '3.5', 'secret-value']) {
+    assert.throws(() => readConfig({ API_PORT: port }), {
+      message: 'Invalid API configuration: API_PORT',
+    });
+  }
+  const { host, port } = readConfig({});
+  assert.deepEqual({ host, port }, { host: '127.0.0.1', port: 3001 });
+  assert.equal(readConfig({ API_PORT: '4000' }).port, 4000);
+});
+
+test('API-5 API-6 an empty host or an unusable number of proxy hops is refused by name', () => {
+  assert.throws(() => readConfig({ API_HOST: '' }), {
+    message: 'Invalid API configuration: API_HOST',
+  });
+  for (const hops of ['', '-1', '5', '1.5', 'secret-value']) {
+    assert.throws(() => readConfig({ API_TRUSTED_PROXY_HOPS: hops }), {
+      message: 'Invalid API configuration: API_TRUSTED_PROXY_HOPS',
+    });
+  }
+  assert.equal(readConfig({}).trustedProxyHops, 0);
+  assert.equal(readConfig({ API_TRUSTED_PROXY_HOPS: '1' }).trustedProxyHops, 1);
+});
+
+test('API-8 a retired setting that is present refuses startup by name, without its value', () => {
+  for (const name of [
+    'OFFSCREEN_DOCUMENT_STORE',
+    'OFFSCREEN_DOCUMENT_ROOT',
+    'OFFSCREEN_DEFAULT_RULE_ROOT_HASH',
+    'OFFSCREEN_DEFAULT_RULE_SOURCE',
+  ]) {
+    assert.throws(() => readConfig({ [name]: 'secret-canary' }), {
+      message: `${name} is retired`,
+    });
+    // A blank variable is an absent one.
+    assert.ok(readConfig({ [name]: ' ' }));
+  }
+});
+
+test('API-29 REDIS_URL alone is a complete setting, and without it the process runs without Redis', () => {
+  assert.equal(readConfig({}).redisUrl, undefined);
+  const { redisUrl } = readConfig({ REDIS_URL: STORY_ENV.REDIS_URL });
+  assert.equal(redisUrl, STORY_ENV.REDIS_URL);
+});
+
+test('API-75 a partial billing set or a live key refuses startup, naming settings only', () => {
+  assert.equal(readConfig({}).billing, null);
+  const full = {
+    STRIPE_SECRET_KEY: 'sk_test_abc',
+    STRIPE_WEBHOOK_SECRET: 'whsec_abc',
+    STRIPE_MEMBERSHIP_PRICE_ID: 'price_abc',
+  };
+  assert.equal(readConfig(full).billing?.offer.stripePriceId, 'price_abc');
+  for (const env of [
+    { STRIPE_SECRET_KEY: 'sk_test_abc' },
+    { ...full, STRIPE_SECRET_KEY: 'sk_live_abc' },
+  ]) {
+    assert.throws(
+      () => readConfig(env),
+      (error: Error) =>
+        /^Invalid API configuration: .*STRIPE_/.test(error.message) &&
+        !error.message.includes('_abc'),
+    );
+  }
+});
+
+test('API-6 API-7 story configuration is absent or complete and reports names only', () => {
+  assert.equal(readStoryConfig({}), undefined);
+  for (const payloadCodecKeys of ['{"secret-canary', 'secret-canary']) {
+    assert.throws(
+      () =>
+        readStoryConfig({
+          STARTER_CONTENT_DIR: '/srv/starter',
+          PAYLOAD_CODEC_KEYS: payloadCodecKeys,
+        }),
+      (error: Error) =>
+        error.message.includes('Invalid API configuration') &&
+        !error.message.includes('secret-canary'),
+    );
+  }
+});
+
+test('API-7 a complete story set is read, with the payload keys and the object storage of their owners', () => {
+  const config = readStoryConfig(DEVELOPMENT);
+  assert.equal(config?.starterContentDir, '/srv/starter');
+  const { payloadKeys, ...temporal } = config.temporal;
+  assert.deepEqual(temporal, {
+    address: '127.0.0.1:7233',
+    namespace: 'default',
+    taskQueue: 'story',
+  });
+  assert.ok(payloadKeys);
+  assert.equal(
+    config.writerRoutes.scripted?.endpoint,
+    'https://models.e2e.invalid/v1/chat/completions',
+  );
+  assert.equal(config.objectStorage.bucket, 'bucket');
+});
+
+test('API-7 SP-122 a scripted writer route is accepted only in the development deployment', () => {
+  assert.ok(readStoryConfig(DEVELOPMENT));
+  for (const deployment of [undefined, 'staging', 'production']) {
+    assert.throws(
+      () =>
+        readStoryConfig({
+          ...STORY_ENV,
+          OFFSCREEN_DEPLOYMENT: deployment,
+        }),
+      /Invalid API configuration: WRITER_ROUTES, OFFSCREEN_DEPLOYMENT/,
+    );
+  }
+});
+
+test('API-6 API-7 writer routes that are not JSON, or point elsewhere than chat completions, are refused by name', () => {
+  const elsewhere = {
+    ...scriptedRoute,
+    endpoint: 'https://models.e2e.invalid/v1/secret-canary',
+  };
+  for (const routes of [
+    '{"secret-canary',
+    JSON.stringify({ scripted: elsewhere }),
+    JSON.stringify({ live: elsewhere }),
+  ]) {
+    assert.throws(
+      () => readStoryConfig({ ...DEVELOPMENT, WRITER_ROUTES: routes }),
+      (error: Error) =>
+        error.message.startsWith('Invalid API configuration: WRITER_ROUTES') &&
+        !error.message.includes('secret-canary'),
+    );
+  }
+});
+
+test('API-7 API-29 story settings without the process Redis refuse startup', () => {
+  assert.throws(
+    () => readStoryConfig({ ...DEVELOPMENT, REDIS_URL: undefined }),
+    { message: 'Invalid API configuration: REDIS_URL' },
+  );
+});
+
+test('API-6 API-7 an unusable object storage setting is refused by its name, not its value', () => {
+  assert.throws(
+    () =>
+      readStoryConfig({
+        ...DEVELOPMENT,
+        OBJECT_STORAGE_ENDPOINT: 'secret-canary',
+      }),
+    (error: Error) =>
+      error.message.startsWith('Invalid API configuration: ') &&
+      error.message.includes('OBJECT_STORAGE_ENDPOINT') &&
+      !error.message.includes('secret-canary'),
+  );
+});
+
+test('API-3 API-5 development inspectors are refused outside development-poc, by name', () => {
+  assert.deepEqual(
+    readInspectionConfig({
+      OFFSCREEN_DEPLOYMENT: 'development-poc',
+      DEV_INSPECTORS: 'user-1, user-2',
+    }).DEV_INSPECTORS,
+    ['user-1', 'user-2'],
+  );
+  assert.equal(readInspectionConfig({}).DEV_INSPECTORS, undefined);
+  for (const deployment of [undefined, 'staging', 'production']) {
+    assert.throws(
+      () =>
+        readInspectionConfig({
+          OFFSCREEN_DEPLOYMENT: deployment,
+          DEV_INSPECTORS: 'secret-canary',
+        }),
+      { message: 'Invalid API configuration: DEV_INSPECTORS' },
+    );
+  }
+});
+
+test('API-3 API-5 the preview subscriber is a separate user of development-poc only', () => {
+  const env = {
+    OFFSCREEN_DEPLOYMENT: 'development-poc',
+    REDIS_URL: 'redis://hints:x@127.0.0.1:6379',
+    PREVIEW_SUBSCRIBER_REDIS_URL: 'redis://preview:x@127.0.0.1:6379',
+  };
+  assert.equal(readPreviewSubscriberUrl(env), env.PREVIEW_SUBSCRIBER_REDIS_URL);
+  assert.equal(readPreviewSubscriberUrl({}), undefined);
+  for (const patch of [
+    { OFFSCREEN_DEPLOYMENT: undefined },
+    { OFFSCREEN_DEPLOYMENT: 'production' },
+    { PREVIEW_SUBSCRIBER_REDIS_URL: env.REDIS_URL },
+    { PREVIEW_SUBSCRIBER_REDIS_URL: 'redis://127.0.0.1:6379' },
+    { PREVIEW_SUBSCRIBER_REDIS_URL: '' },
+    { PREVIEW_SUBSCRIBER_REDIS_URL: 'not-a-url' },
+  ]) {
+    assert.throws(() => readPreviewSubscriberUrl({ ...env, ...patch }), {
+      message: 'Invalid API configuration: PREVIEW_SUBSCRIBER_REDIS_URL',
+    });
+  }
+});

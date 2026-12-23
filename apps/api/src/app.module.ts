@@ -13,6 +13,7 @@ import {
 } from './host/host.providers.js';
 import { DatabaseLifecycle } from './host/database.providers.js';
 import { ProcessRedisLifecycle } from './host/redis.client.js';
+import { OperationTraceClient } from './observation/operation-trace.client.js';
 import { AuthOperationsModule } from './modules/auth/auth-operations.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { AuthGuard } from './modules/auth/auth.guard.js';
@@ -32,7 +33,7 @@ import type { StoryRuntimeDependencies } from './modules/story-play/story-play.p
 export class AppModule {}
 
 /**
- * Supplied only by the local development entries (`host/local-inspection.ts`). This
+ * Supplied only by the local development entries (`host/local-inspection.module.ts`). This
  * module must not import the inspection routes: the release image is built without them.
  */
 export type LocalInspectionRegistration = (input: {
@@ -105,6 +106,7 @@ export function buildAppModule(input: BuildAppModuleInput): DynamicModule {
     providers: [
       { provide: APP_GUARD, useClass: AuthGuard },
       { provide: APP_GUARD, useClass: RateLimitGuard },
+      OperationTraceClient,
       DatabaseLifecycle,
       { provide: DATABASE, useValue: input.database },
       { provide: ON_SHUTDOWN, useValue: input.onShutdown },

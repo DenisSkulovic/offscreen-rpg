@@ -11,18 +11,16 @@ import {
 } from '@opentelemetry/api';
 import { defaultPayloadConverter } from '@temporalio/client';
 import { stub } from '../../../test/fixtures/stub.js';
-import { traceIntoExecutions } from './execution-trace.client.js';
+import { ExecutionTraceClient } from './execution-trace.client.js';
 
-type Start = Parameters<
-  NonNullable<typeof traceIntoExecutions.startWithDetails>
->;
+type Start = Parameters<ExecutionTraceClient['startWithDetails']>;
 
 const TRACEPARENT = '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01';
 
-/** What `traceIntoExecutions` hands on: the start's headers. */
+/** What the interceptor hands on: the start's headers. */
 async function startedHeaders() {
   let headers: Start[0]['headers'] = {};
-  await traceIntoExecutions.startWithDetails?.(
+  await new ExecutionTraceClient().startWithDetails(
     stub<Start[0]>({ workflowType: 'attempt', headers: {} }),
     (input) => {
       headers = input.headers;

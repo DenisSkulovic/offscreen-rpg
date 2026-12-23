@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
-import { traceOperation } from '../../observation/operation-trace.client.js';
+import { OperationTraceClient } from '../../observation/operation-trace.client.js';
 import {
   SessionCheckService,
   type AuthenticatedRequest,
@@ -29,6 +29,7 @@ export class AuthGuard implements CanActivate {
   constructor(
     private readonly checks: SessionCheckService,
     private readonly reflector: Reflector,
+    private readonly operations: OperationTraceClient,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -41,8 +42,9 @@ export class AuthGuard implements CanActivate {
       return true;
     }
     const request = context.switchToHttp().getRequest<Request>();
-    const resolution = await traceOperation('auth.verify_session', () =>
-      this.checks.lookUp(request),
+    const resolution = await this.operations.traceOperation(
+      'auth.verify_session',
+      () => this.checks.lookUp(request),
     );
     if (resolution.status === 'unavailable') {
       throw new ServiceUnavailableException('Identity service unavailable');

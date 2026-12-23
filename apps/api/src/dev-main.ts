@@ -7,7 +7,7 @@ import { startApi } from './start-api.js';
 await startApi(process.env, {
   loadLocalInspection: async () => {
     const { createLocalInspection } =
-      await import('./host/local-inspection.js');
+      await import('./host/local-inspection.module.js');
     return createLocalInspection();
   },
 });

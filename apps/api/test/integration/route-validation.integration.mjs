@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createAuthnServices, deriveOwnerTag } from '@offscreen/authn';
 import { createApp } from '../../dist/src/app.js';
-import { createLocalInspection } from '../../dist/src/host/local-inspection.js';
+import { createLocalInspection } from '../../dist/src/host/local-inspection.module.js';
 import { inMemory } from '../fixtures/in-memory.mjs';
 
 const ORIGIN = 'http://localhost:3000';

@@ -23,7 +23,7 @@ import {
   STORY_ENV,
 } from '../../../test/fixtures/host-story-env.js';
 import { stub } from '../../../test/fixtures/stub.js';
-import { traceIntoExecutions } from './execution-trace.client.js';
+import { ExecutionTraceClient } from './execution-trace.client.js';
 import { StoryRuntimeService } from './story-runtime.service.js';
 
 const ENV: Record<string, string | undefined> = {
@@ -257,7 +257,9 @@ test('API-69 the Client that starts executions carries the trace and claim-check
   );
   const [client] = clients;
   assert.ok(client);
-  assert.deepEqual(client.options.interceptors.workflow, [traceIntoExecutions]);
+  assert.deepEqual(client.options.interceptors.workflow, [
+    new ExecutionTraceClient(),
+  ]);
   const codecs = client.options.dataConverter.payloadCodecs ?? [];
   let payloads: Parameters<(typeof codecs)[number]['encode']>[0] = [
     { data: new Uint8Array(200_000) },

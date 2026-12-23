@@ -9,8 +9,8 @@
       "default": "./dist/src/app.js"
     },
     "./config": {
-      "types": "./dist/src/config/env.schema.d.ts",
-      "default": "./dist/src/config/env.schema.js"
+      "types": "./dist/src/config/env.rules.d.ts",
+      "default": "./dist/src/config/env.rules.js"
     }
   },
   "scripts": {

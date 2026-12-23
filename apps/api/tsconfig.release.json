@@ -6,6 +6,6 @@
     "outDir": "dist-release",
     "incremental": false
   },
-  "files": ["src/main.ts", "src/app.ts", "src/config/env.schema.ts"],
+  "files": ["src/main.ts", "src/app.ts", "src/config/env.rules.ts"],
   "include": []
 }

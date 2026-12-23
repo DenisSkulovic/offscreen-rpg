@@ -1,30 +1,12 @@
-import { readBillingConfig } from '@offscreen/billing';
-import { readRedisConfig } from '@offscreen/cache';
-import { readObjectStorageConfig } from '@offscreen/object-storage';
 import {
-  inspectionConfigSchema,
   offscreenDeploymentSchema,
   writerRoutesSchema,
 } from '@offscreen/story-play/schemas';
 import { readKeyRing } from '@offscreen/temporal-payloads';
 import { z } from 'zod';
 
-const RETIRED_ENV_VARS = [
-  'OFFSCREEN_DOCUMENT_STORE',
-  'OFFSCREEN_DOCUMENT_ROOT',
-  'OFFSCREEN_DEFAULT_RULE_ROOT_HASH',
-  'OFFSCREEN_DEFAULT_RULE_SOURCE',
-] as const;
-
-function refuseRetiredEnvVars(env: Record<string, string | undefined>): void {
-  for (const key of RETIRED_ENV_VARS) {
-    if (env[key]?.trim()) {
-      throw new Error(`${key} is retired`);
-    }
-  }
-}
-
-const schema = z.object({
+/** The settings of every process. */
+export const apiEnvSchema = z.object({
   API_HOST: z.string().min(1).default('127.0.0.1'),
   API_PORT: z
     .string()
@@ -64,7 +46,8 @@ const payloadKeyRing = z.string().transform((value, context) => {
   }
 });
 
-const storySchema = z
+/** The settings of the story routes, complete or refused. */
+export const storyEnvSchema = z
   .object({
     STARTER_CONTENT_DIR: z.string().min(1),
     TEMPORAL_ADDRESS: z.string().min(1),
@@ -97,124 +80,3 @@ const storySchema = z
       context.addIssue({ code: 'custom', path: ['OFFSCREEN_DEPLOYMENT'] });
     }
   });
-
-/** Field names only: the configuration holds credentials. */
-function parseEnv<T extends z.ZodType>(
-  shape: T,
-  env: Record<string, string | undefined>,
-): z.output<T> {
-  const parsed = shape.safeParse(env);
-  if (!parsed.success) {
-    throw new Error(
-      `Invalid API configuration: ${parsed.error.issues.map((issue) => issue.path.join('.')).join(', ')}`,
-    );
-  }
-  return parsed.data;
-}
-
-/**
- * Settings of the story routes: all absent (`undefined`, the routes that need them answer
- * unavailable) or all valid. A partial set is a startup error.
- */
-export function readStoryConfig(env: Record<string, string | undefined>) {
-  if (Object.keys(storySchema.shape).every((name) => !env[name]?.trim())) {
-    return undefined;
-  }
-  const data = parseEnv(storySchema, env);
-  // The story routes publish and subscribe to hints on the process's Redis (`readConfig`).
-  if (readRedisConfig(env) === undefined) {
-    throw new Error('Invalid API configuration: REDIS_URL');
-  }
-  let objectStorage;
-  try {
-    objectStorage = readObjectStorageConfig(env);
-  } catch (error) {
-    throw new Error(
-      `Invalid API configuration: ${error instanceof Error ? error.message : String(error)}`,
-      {
-        cause: error,
-      },
-    );
-  }
-  return {
-    starterContentDir: data.STARTER_CONTENT_DIR,
-    temporal: {
-      address: data.TEMPORAL_ADDRESS,
-      namespace: data.TEMPORAL_NAMESPACE,
-      taskQueue: data.TEMPORAL_TASK_QUEUE,
-      payloadKeys: data.PAYLOAD_CODEC_KEYS,
-    },
-    writerRoutes: data.WRITER_ROUTES,
-    objectStorage,
-  };
-}
-
-/** Development inspection. A set `DEV_INSPECTORS` outside `development-poc` refuses to boot. */
-export function readInspectionConfig(env: Record<string, string | undefined>) {
-  // Not `parseEnv`: the package's schema is typed by its own Zod copy.
-  const parsed = inspectionConfigSchema.safeParse(env);
-  if (!parsed.success) {
-    throw new Error(
-      `Invalid API configuration: ${parsed.error.issues.map((issue) => issue.path.join('.')).join(', ')}`,
-    );
-  }
-  return parsed.data;
-}
-
-const redisUser = (url: string | undefined) =>
-  url && URL.canParse(url) ? decodeURIComponent(new URL(url).username) : '';
-
-/**
- * The dedicated Redis user that may read preview text. Unset means no preview. It is refused
- * outside `development-poc` and when it is the ordinary Redis user.
- */
-export function readPreviewSubscriberUrl(
-  env: Record<string, string | undefined>,
-): string | undefined {
-  const raw = env.PREVIEW_SUBSCRIBER_REDIS_URL;
-  if (raw === undefined) {
-    return undefined;
-  }
-  const refuse = (): never => {
-    throw new Error('Invalid API configuration: PREVIEW_SUBSCRIBER_REDIS_URL');
-  };
-  if (env.OFFSCREEN_DEPLOYMENT !== 'development-poc') {
-    return refuse();
-  }
-  let url: string;
-  try {
-    const config = readRedisConfig({ REDIS_URL: raw });
-    if (config === undefined) {
-      return refuse();
-    }
-    url = config.url;
-  } catch {
-    return refuse();
-  }
-  return redisUser(url) === redisUser(env.REDIS_URL) ? refuse() : url;
-}
-
-export function readConfig(env: Record<string, string | undefined>) {
-  refuseRetiredEnvVars(env);
-  const data = parseEnv(schema, env);
-  return {
-    host: data.API_HOST,
-    port: data.API_PORT,
-    trustedProxyHops: data.API_TRUSTED_PROXY_HOPS,
-    /** The process's one Redis: shared rate-limit counts and the story hints. Unset runs without. */
-    redisUrl: readRedisConfig(env)?.url,
-    /** The Stripe test-mode settings; null when billing is not configured (API-75). */
-    billing: readBilling(env),
-  };
-}
-
-function readBilling(env: Record<string, string | undefined>) {
-  try {
-    return readBillingConfig(env);
-  } catch (error) {
-    throw new Error(
-      `Invalid API configuration: ${error instanceof Error ? error.message : String(error)}`,
-      { cause: error },
-    );
-  }
-}

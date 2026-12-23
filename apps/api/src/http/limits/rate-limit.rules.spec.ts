@@ -1,7 +1,25 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ExecutionContextHost } from '@nestjs/core/helpers/execution-context-host.js';
-import { acrossRoutes, addressOf, userIdOf } from './rate-limit.rules.js';
+import { StoryWork } from './rate-limit.guard.js';
+import {
+  acrossRoutes,
+  addressOf,
+  skipsAccountLimit,
+  skipsAddressLimit,
+  trackAccount,
+  trackCaller,
+  userIdOf,
+} from './rate-limit.rules.js';
+
+const start = (): void => undefined;
+const read = (): void => undefined;
+StoryWork()(Object, 'start', { value: start });
+
+const contextOf = (handler: () => void, request: object) =>
+  new ExecutionContextHost([request], Object, handler);
+const SIGNED_IN = { user: { id: 'u1' }, ip: '10.0.0.1' };
+const ANONYMOUS = { ip: '10.0.0.1' };
 
 test('API-27 API-28 a signed-in request is counted by the account the session guard set', () => {
   assert.equal(userIdOf({ user: { id: 'u1' } }), 'u1');
@@ -47,4 +65,21 @@ test('API-27 the story-work count is one per throttler and tracker across all it
     }),
     'story-account:account:u1',
   );
+});
+
+test('API-27 API-28 every route counts a signed-in caller by account and any other by address', () => {
+  assert.equal(trackCaller(SIGNED_IN), 'account:u1');
+  assert.equal(trackCaller(ANONYMOUS), 'address:10.0.0.1');
+});
+
+test('API-27 story work counts by account only for a signed-in caller, and by address for every caller', () => {
+  assert.equal(trackAccount(SIGNED_IN), 'account:u1');
+  assert.equal(skipsAccountLimit(contextOf(start, SIGNED_IN)), false);
+  assert.equal(skipsAccountLimit(contextOf(start, ANONYMOUS)), true);
+  assert.equal(skipsAddressLimit(contextOf(start, ANONYMOUS)), false);
+});
+
+test('API-27 a route that starts no Storyteller work is outside both story-work limits', () => {
+  assert.equal(skipsAccountLimit(contextOf(read, SIGNED_IN)), true);
+  assert.equal(skipsAddressLimit(contextOf(read, SIGNED_IN)), true);
 });

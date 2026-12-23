@@ -19,9 +19,9 @@ import {
   readInspectionConfig,
   readPreviewSubscriberUrl,
   readStoryConfig,
-} from '../../config/env.schema.js';
+} from '../../config/env.rules.js';
 import type { StoryRuntimeDependencies } from '../../modules/story-play/story-play.providers.js';
-import { traceIntoExecutions } from './execution-trace.client.js';
+import { ExecutionTraceClient } from './execution-trace.client.js';
 import { StoryHintsClient } from './story-hints.client.js';
 
 type Environment = Record<string, string | undefined>;
@@ -116,7 +116,7 @@ export class StoryRuntimeService {
       connection,
       namespace,
       dataConverter,
-      interceptors: { workflow: [traceIntoExecutions] },
+      interceptors: { workflow: [new ExecutionTraceClient()] },
     });
     return {
       objects,

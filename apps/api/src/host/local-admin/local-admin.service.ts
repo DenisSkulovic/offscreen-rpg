@@ -13,7 +13,7 @@ import {
 } from '@offscreen/db';
 import type { Logger } from '@offscreen/observability';
 import { withPoolMetrics } from '@offscreen/observability/pool-metrics';
-import { readConfig } from '../../config/env.schema.js';
+import { readConfig } from '../../config/env.rules.js';
 import type { LocalAdmin } from '../../modules/admin/admin.module.js';
 import { CheckoutFilesClient } from './checkout-files.client.js';
 

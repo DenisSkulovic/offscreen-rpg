@@ -136,7 +136,7 @@ async function run(telemetryConfig, shutdownTelemetry) {
   const { createApp } = await import('../../dist/src/app.js');
   const { HostTlsClient } =
     await import('../../dist/src/config/host-tls.client.js');
-  const { readConfig } = await import('../../dist/src/config/env.schema.js');
+  const { readConfig } = await import('../../dist/src/config/env.rules.js');
   const { createAuthnServices, readAuthConfig } =
     await import('@offscreen/authn');
   const { AuthOperations } =
