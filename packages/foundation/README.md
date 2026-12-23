@@ -35,9 +35,9 @@ Only populated directories exist in a given package; omit empty buckets.
 
 | Package | Offline tests | Notes |
 | --- | --- | --- |
-| `@offscreen/cache` | `test/unit/`, `test/integration/`, `test/public/` | Unit and integration tests compile to `build/`; public checks run after build |
-| `@offscreen/db` | `test/unit/`, `test/integration/`, `test/typecheck/` | Fixture migrations under `test/fixtures/` |
-| `@offscreen/text-versioning` | `test/unit/`, `test/integration/`, `test/fixtures/` | None |
-| `@offscreen/object-storage` | `test/unit/` | `.mjs` against `dist/` |
+| `@offscreen/cache` | Specs beside their files, `test/public/` | Specs compile to `build/`; `test/integration/` needs Redis for two files |
+| `@offscreen/db` | Specs beside their files, `test/public/` | Fixture migrations under `test/fixtures/`; `test/integration/` needs PostgreSQL |
+| `@offscreen/text-versioning` | Specs beside their files, `test/public/` | The store's `test/integration/` needs PostgreSQL |
+| `@offscreen/object-storage` | Specs beside their files, `test/public/` | Public checks run against `dist/`; `test/integration/` needs an S3-compatible store |
 | `@offscreen/observability` | `test/unit/` | `.mjs` against `dist/` |
 | `@offscreen/config` | — | Shared TS configs only |

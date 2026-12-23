@@ -1,6 +1,6 @@
 # Commerce packages
 
-Node-only workspaces for commercial boundaries around inference: what may run, what provider expense is allowed, and (future) how customers pay. Layout follows the [foundation package conventions](../foundation/README.md): production code under `src/`, offline suites under `test/unit/`, cross-package checks under `test/integration/` where applicable, and shared harness code under `test/fixtures/`.
+Node-only workspaces for commercial boundaries around inference: what may run, what provider expense is allowed, and (future) how customers pay. Layout follows the [foundation package conventions](../foundation/README.md): production code under `src/`, unit specs beside the files they prove, checks of the built package under `test/public/`, cross-package checks under `test/integration/` where applicable, and shared harness code under `test/fixtures/`.
 
 ## Intended owners
 
