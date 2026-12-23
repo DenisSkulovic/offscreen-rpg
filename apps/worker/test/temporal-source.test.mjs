@@ -484,6 +484,41 @@ test('WRK-13: a unit the SDK could not run is counted by source, role and unit k
   await running;
 });
 
+test('WRK-35: what the SDK logs is written without an error or any content', async (t) => {
+  const written = [];
+  t.mock.method(process.stderr, 'write', (line) => {
+    written.push(line);
+    return true;
+  });
+  let installed;
+  new TemporalWorkerClient({
+    install: (options) => {
+      installed = options;
+    },
+  }).installRuntime(() => undefined);
+  const secret = 'SECRET-TEXT';
+  const { logger } = installed;
+  logger.warn('Activity failed', {
+    error: Object.assign(new Error(`params: ${secret}`), { params: [secret] }),
+    durationMs: 5,
+    activityType: 'publish',
+    workflowId: 'story-1',
+    details: secret,
+  });
+  logger.error(`Error while processing ActivityTask.start: ${secret}`, {
+    task: secret,
+  });
+  logger.info('Worker state changed', { state: 'RUNNING' });
+  const output = written.join('');
+  assert.doesNotMatch(output, /SECRET-TEXT/);
+  assert.match(output, /\[WARN\] Activity failed .*publish.*story-1/s);
+  assert.match(
+    output,
+    /\[ERROR\] Error while processing ActivityTask\.start\n/,
+  );
+  assert.match(output, /\[INFO\] Worker state changed .*RUNNING/);
+});
+
 test('WRK-13: a failed Workflow task, as Temporal Core counts it, is counted by source, role and Workflow type', async (t) => {
   // Core's buffer is read once a second, on this clock.
   t.mock.timers.enable({ apis: ['setInterval'] });
