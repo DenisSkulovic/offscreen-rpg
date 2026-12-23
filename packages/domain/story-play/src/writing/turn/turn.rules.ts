@@ -1,5 +1,5 @@
 import type { TurnCode } from '@offscreen/agents/turn';
-import type { FailureReason } from '../../schemas/shapes.js';
+import type { FailureReason } from '../../schemas/shapes.schema.js';
 import {
   CALL_INPUT_BYTES,
   CALLS_PER_STEP,

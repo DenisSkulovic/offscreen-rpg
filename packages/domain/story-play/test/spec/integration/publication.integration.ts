@@ -2,7 +2,7 @@
 // (SP-61 to SP-63, SP-80 to SP-85, SP-170, SP-171, SP-175).
 // VERIFICATION.md, Integration. Each test makes its own participants and stories.
 import { and, eq, sql } from 'drizzle-orm';
-import { storyToolCall } from '../../../src/db/tables/records.js';
+import { storyToolCall } from '../../../src/db/tables/record.table.js';
 import {
   decideRecordedAnswer,
   parseStoredOutcome,

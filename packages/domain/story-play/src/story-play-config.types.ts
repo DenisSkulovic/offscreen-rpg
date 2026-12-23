@@ -3,7 +3,7 @@ import type { ImageGenerator } from '@offscreen/images';
 import type { CostSupplier } from '@offscreen/model-execution';
 import type { ObjectStorage } from '@offscreen/object-storage';
 import type { UsageServices } from '@offscreen/usage/composition';
-import type { WriterRoutes } from './schemas/writer-routes.js';
+import type { WriterRoutes } from './schemas/writer-routes.schema.js';
 import type { StoryHost } from './story/story-host.types.js';
 import type { ExecutionPolicy, Mode } from './story/story-play.types.js';
 

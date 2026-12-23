@@ -5,7 +5,7 @@ import {
   storyChoice,
   storyPassage,
   storyStep,
-} from '../../db/tables/progression.js';
+} from '../../db/tables/progression.table.js';
 
 type Texts = Pick<ReturnType<typeof createTextStore>, 'readTexts'>;
 

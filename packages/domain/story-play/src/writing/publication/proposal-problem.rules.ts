@@ -7,7 +7,7 @@ import {
 import { DOCUMENT_LIMITS } from '@offscreen/document-collections/schemas';
 import { calculateDigest } from '@offscreen/text-versioning';
 import type { LiveDocument } from '../../library/library.types.js';
-import type { Proposal } from '../../schemas/proposal.js';
+import type { Proposal } from '../../schemas/proposal.schema.js';
 import { normalize } from '../turn/workspace/workspace.rules.js';
 import {
   toLibraryChanges,

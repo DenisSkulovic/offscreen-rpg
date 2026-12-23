@@ -8,11 +8,11 @@ import {
   storyAttempt,
   storyPassage,
   storyStep,
-} from '../../db/tables/progression.js';
+} from '../../db/tables/progression.table.js';
 import {
   storyDocumentClass,
   storyWorkspaceRevision,
-} from '../../db/tables/records.js';
+} from '../../db/tables/record.table.js';
 import { StoryErased } from '../../story/story-play.errors.js';
 import { normalize } from '../turn/workspace/workspace.rules.js';
 import { storedTextId } from '../../story/stored-text.rules.js';

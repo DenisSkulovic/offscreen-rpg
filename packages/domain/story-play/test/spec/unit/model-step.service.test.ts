@@ -6,7 +6,7 @@ import { it } from 'node:test';
 import type { StepObservation, StepRequest } from '@offscreen/agents/turn';
 import type { StepSource } from '@offscreen/model-execution';
 import { AttemptCancellation } from '../../../src/attempts/attempt-cancellation.state.js';
-import { writerRoutesSchema } from '../../../src/schemas/writer-routes.js';
+import { writerRoutesSchema } from '../../../src/schemas/writer-routes.schema.js';
 import type { FundedStepOptions } from '../../../src/spending/spending.service.js';
 import type { RunningAttempt } from '../../../src/story/running-attempt.types.js';
 import {

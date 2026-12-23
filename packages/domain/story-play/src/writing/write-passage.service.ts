@@ -1,6 +1,6 @@
 import { AttemptCancellation } from '../attempts/attempt-cancellation.state.js';
 import type { AttemptService } from '../attempts/attempt.service.js';
-import type { FailureReason } from '../schemas/shapes.js';
+import type { FailureReason } from '../schemas/shapes.schema.js';
 import type { CallTally } from '../story/attempt-end.types.js';
 import type { RunningAttempt } from '../story/running-attempt.types.js';
 import { AttemptTraceState, type RunEnd } from './attempt-trace.state.js';

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { TOOL_CALL_STATES } from '../../db/tables/records.js';
+import { TOOL_CALL_STATES } from '../../db/tables/record.table.js';
 import { captureSchema } from '../../story/stored.schema.js';
 import type { InspectionRepository } from './inspection.repository.js';
 import { contentState, type TextRead } from '../../story/stored-text.rules.js';

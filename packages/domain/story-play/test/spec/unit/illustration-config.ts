@@ -8,7 +8,7 @@ import { composeStoryPlayConfig } from '../../../src/story-play-config.module.js
 import { SpendingService } from '../../../src/spending/spending.service.js';
 import { StoryAccessService } from '../../../src/story/story-access.service.js';
 import type { IllustrationStart } from '../../../src/story/story-host.types.js';
-import { writerRoutesSchema } from '../../../src/schemas/writer-routes.js';
+import { writerRoutesSchema } from '../../../src/schemas/writer-routes.schema.js';
 import { NOW, storyUsage } from './illustration-fixtures.js';
 
 export const QUOTE = '40000';

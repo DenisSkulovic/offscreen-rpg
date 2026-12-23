@@ -2,8 +2,8 @@ import { and, desc, eq, ne } from 'drizzle-orm';
 import type { Db, Executor, Tx } from '@offscreen/db';
 import { modelImageJob } from '@offscreen/model-execution/db';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
-import { storyIllustration } from '../db/tables/illustrations.js';
-import { storyPassage, storySetting } from '../db/tables/progression.js';
+import { storyIllustration } from '../db/tables/illustration.table.js';
+import { storyPassage, storySetting } from '../db/tables/progression.table.js';
 import type { Mode } from '../story/story-play.types.js';
 
 const ofPassage = (storyId: string, passage: number) =>

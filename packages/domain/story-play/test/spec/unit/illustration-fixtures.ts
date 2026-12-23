@@ -16,7 +16,7 @@ import {
 } from '@offscreen/db/testing';
 import { story, storyMember } from '@offscreen/stories/db';
 import { fakeUsage, type SeededOperation } from '@offscreen/usage/testing';
-import { storySetting } from '../../../src/db/tables/progression.js';
+import { storySetting } from '../../../src/db/tables/progression.table.js';
 
 const textEncoding = createTextEncoding();
 

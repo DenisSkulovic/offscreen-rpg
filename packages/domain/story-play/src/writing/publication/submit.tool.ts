@@ -6,7 +6,7 @@ import {
   type ObserveEffect,
 } from '@offscreen/agents/composition';
 import type { AttemptService } from '../../attempts/attempt.service.js';
-import { submitInputSchema } from '../../schemas/proposal.js';
+import { submitInputSchema } from '../../schemas/proposal.schema.js';
 import { CALL_INPUT_BYTES } from '../../story/story-limits.types.js';
 import { StoryErased } from '../../story/story-play.errors.js';
 import type { StoryTool, ToolScope } from '../../tools/story-tool.types.js';

@@ -7,7 +7,7 @@ import {
   retryInputSchema,
   startInputSchema,
   type StartInput,
-} from '../schemas/shapes.js';
+} from '../schemas/shapes.schema.js';
 import type {
   FundedTransaction,
   SpendingService,

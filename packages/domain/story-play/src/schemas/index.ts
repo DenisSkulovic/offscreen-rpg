@@ -1,7 +1,7 @@
-export { activityOf, checkProposal } from './proposal.js';
-export type { Proposal } from './proposal.js';
-export { STORY_PLAY_REFUSALS } from './refusals.js';
-export type { RefusalCode } from './refusals.js';
+export { activityOf, checkProposal } from './proposal.rules.js';
+export type { Proposal } from './proposal.schema.js';
+export { STORY_PLAY_REFUSALS } from './refusals.schema.js';
+export type { RefusalCode } from './refusals.schema.js';
 export {
   ACTIVITIES,
   FAILURE_REASONS,
@@ -13,7 +13,7 @@ export {
   retryInputSchema,
   startInputSchema,
   stepStateSchema,
-} from './shapes.js';
+} from './shapes.schema.js';
 export type {
   Activity,
   ChooseInput,
@@ -24,7 +24,7 @@ export type {
   RetryInput,
   StartInput,
   StepState,
-} from './shapes.js';
+} from './shapes.schema.js';
 export {
   contentStateSchema,
   illustrationSchema,
@@ -36,7 +36,7 @@ export {
   storyPageSchema,
   storySummarySchema,
   storyViewSchema,
-} from './responses.js';
+} from './responses.schema.js';
 export type {
   Illustration,
   Passage,
@@ -47,7 +47,7 @@ export type {
   StoryPage,
   StoryView,
   StorySummary,
-} from './responses.js';
+} from './responses.schema.js';
 export {
   inspectionFrameSchema,
   inspectionStepsSchema,
@@ -55,7 +55,7 @@ export {
   libraryHistorySchema,
   libraryPageSchema,
   publishedChangesSchema,
-} from './reads.js';
+} from './reads.schema.js';
 export type {
   InspectionFrame,
   InspectionSteps,
@@ -63,19 +63,19 @@ export type {
   LibraryHistory,
   LibraryPage,
   PublishedChangesPage,
-} from './reads.js';
+} from './reads.schema.js';
 export {
   catalogueProfilesSchema,
   catalogueTemplatesSchema,
-} from './catalogue.js';
-export type { CatalogueProfiles, CatalogueTemplates } from './catalogue.js';
+} from './catalogue.schema.js';
+export type {
+  CatalogueProfiles,
+  CatalogueTemplates,
+} from './catalogue.schema.js';
 export {
   inspectionConfigSchema,
   offscreenDeploymentSchema,
-} from './environment.js';
-export {
-  checkTransportSuppliers,
-  usageRouteOf,
-  writerRoutesSchema,
-} from './writer-routes.js';
-export type { WriterRoute, WriterRoutes } from './writer-routes.js';
+} from './environment.schema.js';
+export { checkTransportSuppliers, usageRouteOf } from './writer-route.rules.js';
+export { writerRoutesSchema } from './writer-routes.schema.js';
+export type { WriterRoute, WriterRoutes } from './writer-routes.schema.js';

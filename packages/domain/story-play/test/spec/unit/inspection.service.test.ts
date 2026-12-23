@@ -4,11 +4,14 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import type { SeededOperation } from '@offscreen/usage/testing';
-import { storyAttempt, storyStep } from '../../../src/db/tables/progression.js';
+import {
+  storyAttempt,
+  storyStep,
+} from '../../../src/db/tables/progression.table.js';
 import {
   storyToolCall,
   storyWorkspaceRevision,
-} from '../../../src/db/tables/records.js';
+} from '../../../src/db/tables/record.table.js';
 import { createStoryServices } from '@offscreen/stories';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import { StoryAccessService } from '../../../src/story/story-access.service.js';

@@ -7,8 +7,8 @@ import {
   storyPassage,
   storySetting,
   storyStep,
-} from '../db/tables/progression.js';
-import { storyToolCall } from '../db/tables/records.js';
+} from '../db/tables/progression.table.js';
+import { storyToolCall } from '../db/tables/record.table.js';
 import type { Mode } from '../story/story-play.types.js';
 import type { TextRead } from '../story/stored-text.rules.js';
 import type { PassageRow } from './story-view.mapper.js';

@@ -1,4 +1,4 @@
-import type { Microusd } from '../../schemas/shapes.js';
+import type { Microusd } from '../../schemas/shapes.schema.js';
 import type { ContentState } from '../../story/stored-text.rules.js';
 import type { DiffLine } from './line-diff.rules.js';
 

@@ -38,10 +38,8 @@ import { createDriver } from './attempt-driver.js';
 import { seedLibrary, type SeededDocument } from './seed-library.js';
 import type { WritePassageService } from '../../src/writing/write-passage.service.js';
 import type { StoryPlayConfig } from '../../src/story-play-config.types.js';
-import {
-  usageRouteOf,
-  type WriterRoute,
-} from '../../src/schemas/writer-routes.js';
+import { usageRouteOf } from '../../src/schemas/writer-route.rules.js';
+import { type WriterRoute } from '../../src/schemas/writer-routes.schema.js';
 import { holdClearance, leaveCallOpen, openCalls } from './usage-evidence.js';
 import { loadStoryPlay } from './target.js';
 import type {

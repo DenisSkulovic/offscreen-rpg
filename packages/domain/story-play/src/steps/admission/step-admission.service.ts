@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Tx } from '@offscreen/db';
 import type { StoryServices } from '@offscreen/stories';
-import type { ChooseInput, RetryInput } from '../../schemas/shapes.js';
+import type { ChooseInput, RetryInput } from '../../schemas/shapes.schema.js';
 import type {
   FundedTransaction,
   SpendingService,

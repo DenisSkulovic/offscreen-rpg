@@ -1,4 +1,4 @@
-import type { FailureReason } from '../../../schemas/shapes.js';
+import type { FailureReason } from '../../../schemas/shapes.schema.js';
 
 /** The model calls of one turn: which is under way, why one failed, and what one threw. */
 export class ModelStepsState {

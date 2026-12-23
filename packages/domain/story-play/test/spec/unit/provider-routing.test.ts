@@ -5,7 +5,7 @@ import { it } from 'node:test';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { composeStoryPlayConfig } from '../../../src/story-play-config.module.js';
 import { providerRouting } from '../../../src/writing/turn/model-step/writer-model.rules.js';
-import type { WriterRoute } from '../../../src/schemas/writer-routes.js';
+import type { WriterRoute } from '../../../src/schemas/writer-routes.schema.js';
 import { routes } from './illustration-config.js';
 
 const route: WriterRoute = {

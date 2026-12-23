@@ -7,7 +7,7 @@ import {
   storyPassage,
   storySetting,
   storyStep,
-} from '../../db/tables/progression.js';
+} from '../../db/tables/progression.table.js';
 import type { Mode } from '../../story/story-play.types.js';
 import { toStepCapture } from './step-capture.mapper.js';
 

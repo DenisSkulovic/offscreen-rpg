@@ -1,7 +1,10 @@
-import type { storyAttempt, storyPassage } from '../db/tables/progression.js';
-import { activityOf } from '../schemas/proposal.js';
-import type { Illustration } from '../schemas/responses.js';
-import { FAILURE_REASONS, type StepState } from '../schemas/shapes.js';
+import type {
+  storyAttempt,
+  storyPassage,
+} from '../db/tables/progression.table.js';
+import { activityOf } from '../schemas/proposal.rules.js';
+import type { Illustration } from '../schemas/responses.schema.js';
+import { FAILURE_REASONS, type StepState } from '../schemas/shapes.schema.js';
 import { captureSchema, optionsSchema } from '../story/stored.schema.js';
 import {
   contentState,

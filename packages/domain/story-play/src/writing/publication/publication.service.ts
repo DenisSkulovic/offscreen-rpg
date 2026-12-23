@@ -11,11 +11,8 @@ import type { AttemptService } from '../../attempts/attempt.service.js';
 import type { PublishOutcome } from '../../attempts/attempt.types.js';
 import type { LibraryService } from '../../library/library.service.js';
 import type { LiveDocument } from '../../library/library.types.js';
-import {
-  checkProposal,
-  PASSAGE_UNITS,
-  type Proposal,
-} from '../../schemas/proposal.js';
+import { checkProposal } from '../../schemas/proposal.rules.js';
+import { PASSAGE_UNITS, type Proposal } from '../../schemas/proposal.schema.js';
 import type { CallTally } from '../../story/attempt-end.types.js';
 import type { StoryAccessService } from '../../story/story-access.service.js';
 import { StoryErased } from '../../story/story-play.errors.js';

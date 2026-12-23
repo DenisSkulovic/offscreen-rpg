@@ -1,9 +1,7 @@
 import { z } from 'zod';
-import { MODES, type Microusd } from '../../schemas/shapes.js';
-import {
-  usageRouteOf,
-  type WriterRoutes,
-} from '../../schemas/writer-routes.js';
+import { MODES, type Microusd } from '../../schemas/shapes.schema.js';
+import { usageRouteOf } from '../../schemas/writer-route.rules.js';
+import { type WriterRoutes } from '../../schemas/writer-routes.schema.js';
 import type {
   ExecutionPolicy,
   Mode,

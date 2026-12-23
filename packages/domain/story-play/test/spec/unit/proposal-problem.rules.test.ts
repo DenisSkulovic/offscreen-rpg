@@ -3,12 +3,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { calculateDigest } from '@offscreen/text-versioning';
+import { checkProposal } from '../../../src/schemas/proposal.rules.js';
 import {
-  checkProposal,
   PASSAGE_UNITS,
   SPOILER_DOCUMENT_LIMIT,
   type Proposal,
-} from '../../../src/schemas/proposal.js';
+} from '../../../src/schemas/proposal.schema.js';
 import {
   editionProblems,
   everyProblem,

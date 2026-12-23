@@ -1,6 +1,6 @@
 // What a start is refused with (SP-12, SP-16, SP-39).
 import type { StoryCreationRefused } from '@offscreen/stories';
-import type { StartInput } from '../schemas/shapes.js';
+import type { StartInput } from '../schemas/shapes.schema.js';
 import type { Mode, Refusal } from '../story/story-play.types.js';
 
 /** Stories declined the creation before it wrote anything (SP-12, SP-39). */

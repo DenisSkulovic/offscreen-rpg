@@ -4,7 +4,7 @@ import type {
   createTextStore,
   PreparedText,
 } from '@offscreen/text-versioning/store';
-import { storyToolCall } from '../../../db/tables/records.js';
+import { storyToolCall } from '../../../db/tables/record.table.js';
 import { storedTextId } from '../../../story/stored-text.rules.js';
 
 type Texts = Pick<

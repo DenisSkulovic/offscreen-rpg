@@ -31,7 +31,7 @@ import type {
 } from '../../src/writing/turn/model-step/writer-model.types.js';
 import { partsOf } from './parts.js';
 import type { StoryPlayConfig } from '../../src/story-play-config.types.js';
-import type { WriterRoute } from '../../src/schemas/writer-routes.js';
+import type { WriterRoute } from '../../src/schemas/writer-routes.schema.js';
 import {
   newStoryteller,
   register,

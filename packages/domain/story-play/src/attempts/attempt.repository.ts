@@ -5,9 +5,9 @@ import {
   NON_FINAL_ATTEMPT_STATES,
   storyAttempt,
   storyStep,
-} from '../db/tables/progression.js';
-import type { Proposal } from '../schemas/proposal.js';
-import type { FailureReason } from '../schemas/shapes.js';
+} from '../db/tables/progression.table.js';
+import type { Proposal } from '../schemas/proposal.schema.js';
+import type { FailureReason } from '../schemas/shapes.schema.js';
 
 export type AttemptRow = typeof storyAttempt.$inferSelect;
 

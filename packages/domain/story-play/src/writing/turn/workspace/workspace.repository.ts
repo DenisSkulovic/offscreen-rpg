@@ -4,11 +4,11 @@ import type {
   createTextStore,
   PreparedText,
 } from '@offscreen/text-versioning/store';
-import { storyStep } from '../../../db/tables/progression.js';
+import { storyStep } from '../../../db/tables/progression.table.js';
 import {
   storyToolCall,
   storyWorkspaceRevision,
-} from '../../../db/tables/records.js';
+} from '../../../db/tables/record.table.js';
 import type { CurrentFile, WriteCall } from './workspace.types.js';
 import { storedTextId } from '../../../story/stored-text.rules.js';
 

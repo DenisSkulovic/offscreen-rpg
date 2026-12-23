@@ -4,8 +4,8 @@ import type {
   storyChoice,
   storyPassage,
   storyStep,
-} from '../../db/tables/progression.js';
-import type { ChooseInput } from '../../schemas/shapes.js';
+} from '../../db/tables/progression.table.js';
+import type { ChooseInput } from '../../schemas/shapes.schema.js';
 import type { Refusal, StepKind } from '../../story/story-play.types.js';
 
 /** The choice already made on the passage the command names. */

@@ -1,5 +1,5 @@
 import type { LiveDocument } from '../../library/library.types.js';
-import type { Proposal } from '../../schemas/proposal.js';
+import type { Proposal } from '../../schemas/proposal.schema.js';
 
 export const MEDIA_TYPE = 'text/plain; charset=utf-8';
 

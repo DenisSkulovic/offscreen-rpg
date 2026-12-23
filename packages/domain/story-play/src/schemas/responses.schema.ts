@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { microusdSchema, optionSchema, stepStateSchema } from './shapes.js';
+import {
+  microusdSchema,
+  optionSchema,
+  stepStateSchema,
+} from './shapes.schema.js';
 
 /** The shapes of Story Play's reads and start outcomes, as the browser parses them (SP-150). */
 

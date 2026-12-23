@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
-import { storyPassage } from '../db/tables/progression.js';
-import { storyDocumentClass } from '../db/tables/records.js';
+import { storyPassage } from '../db/tables/progression.table.js';
+import { storyDocumentClass } from '../db/tables/record.table.js';
 
 /** A passage's edition and documents at hand, and the spoiler classes of a Library. */
 export class LibraryRepository {

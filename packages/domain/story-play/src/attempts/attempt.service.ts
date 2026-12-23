@@ -3,8 +3,8 @@ import type {
   FundedTransaction,
   SpendingService,
 } from '../spending/spending.service.js';
-import type { Proposal } from '../schemas/proposal.js';
-import type { FailureReason } from '../schemas/shapes.js';
+import type { Proposal } from '../schemas/proposal.schema.js';
+import type { FailureReason } from '../schemas/shapes.schema.js';
 import type {
   AttemptEndReport,
   CallTally,

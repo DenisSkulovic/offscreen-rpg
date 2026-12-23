@@ -8,12 +8,12 @@ import {
   storyPassage,
   storySetting,
   storyStep,
-} from '../../db/tables/progression.js';
+} from '../../db/tables/progression.table.js';
 import {
   storyInspectionAudit,
   storyToolCall,
   storyWorkspaceRevision,
-} from '../../db/tables/records.js';
+} from '../../db/tables/record.table.js';
 
 import type { TextRead } from '../../story/stored-text.rules.js';
 

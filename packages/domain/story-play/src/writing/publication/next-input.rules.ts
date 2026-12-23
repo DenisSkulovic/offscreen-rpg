@@ -2,7 +2,7 @@
 import { assembleModelContext, CONTEXT_CAPS } from '@offscreen/agents/turn';
 import type { ConfigurationCapture } from '@offscreen/stories';
 import { composeOrientation } from '@offscreen/storyteller';
-import type { Proposal } from '../../schemas/proposal.js';
+import type { Proposal } from '../../schemas/proposal.schema.js';
 import {
   chosenOptionText,
   stepContext,

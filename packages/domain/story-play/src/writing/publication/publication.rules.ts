@@ -3,7 +3,7 @@ import {
   PASSAGE_UNITS,
   SPOILER_DOCUMENT_LIMIT,
   type Proposal,
-} from '../../schemas/proposal.js';
+} from '../../schemas/proposal.schema.js';
 
 const SPOILER_LIMIT_PROBLEM =
   'spoiler-limit: the Library holds too many spoiler documents; publish new ones with spoiler: false, or remove some that are no longer needed';

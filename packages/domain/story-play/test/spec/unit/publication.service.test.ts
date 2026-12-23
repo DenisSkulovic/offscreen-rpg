@@ -7,7 +7,7 @@ import { scriptedDatabase } from '@offscreen/db/testing';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import type { StepRow } from '../../../src/attempts/attempt.repository.js';
 import type { PublishOutcome } from '../../../src/attempts/attempt.types.js';
-import { PASSAGE_UNITS } from '../../../src/schemas/proposal.js';
+import { PASSAGE_UNITS } from '../../../src/schemas/proposal.schema.js';
 import { StoryErased } from '../../../src/story/story-play.errors.js';
 import type { PublicationRepository } from '../../../src/writing/publication/publication.repository.js';
 import { PublicationService } from '../../../src/writing/publication/publication.service.js';

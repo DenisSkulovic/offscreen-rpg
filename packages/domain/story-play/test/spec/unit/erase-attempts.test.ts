@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { createStoryPlay } from '../../../src/story-play.module.js';
-import { storyAttempt } from '../../../src/db/tables/progression.js';
+import { storyAttempt } from '../../../src/db/tables/progression.table.js';
 import { configOver } from './illustration-config.js';
 import {
   ATTEMPT,

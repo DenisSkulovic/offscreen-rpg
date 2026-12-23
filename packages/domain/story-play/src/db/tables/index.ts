@@ -15,7 +15,7 @@ export {
   storyPassage,
   storySetting,
   storyStep,
-} from './progression.js';
+} from './progression.table.js';
 export {
   DOCUMENT_CLASSES,
   TOOL_CALL_STATES,
@@ -23,5 +23,8 @@ export {
   storyInspectionAudit,
   storyToolCall,
   storyWorkspaceRevision,
-} from './records.js';
-export { ILLUSTRATION_STATES, storyIllustration } from './illustrations.js';
+} from './record.table.js';
+export {
+  ILLUSTRATION_STATES,
+  storyIllustration,
+} from './illustration.table.js';

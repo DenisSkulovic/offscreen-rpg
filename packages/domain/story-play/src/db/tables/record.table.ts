@@ -14,8 +14,8 @@ import {
 import { collectionDocument } from '@offscreen/document-collections/db';
 import { story } from '@offscreen/stories/db';
 import { storedText } from '@offscreen/text-versioning/db';
-import { hex64, inList, ts } from './columns.js';
-import { storyAttempt, storyStep } from './progression.js';
+import { hex64, inList, ts } from './column.table.js';
+import { storyAttempt, storyStep } from './progression.table.js';
 
 export const TOOL_CALL_STATES = ['applied', 'not_invoked', 'unknown'] as const;
 export const DOCUMENT_CLASSES = ['spoiler_sensitive', 'ordinary'] as const;

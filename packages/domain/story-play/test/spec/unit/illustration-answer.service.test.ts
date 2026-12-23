@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import type { Tx } from '@offscreen/db';
-import { storyIllustration } from '../../../src/db/tables/illustrations.js';
+import { storyIllustration } from '../../../src/db/tables/illustration.table.js';
 import { IllustrationAnswerService } from '../../../src/illustrations/illustration-answer.service.js';
 import {
   ILLUSTRATION,

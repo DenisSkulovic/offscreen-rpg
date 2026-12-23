@@ -1,9 +1,9 @@
 import { openRouterRouting, quoteMicrousd } from '@offscreen/models/execution';
+import { usageRouteOf } from '../../../schemas/writer-route.rules.js';
 import {
-  usageRouteOf,
   type WriterRoute,
   type WriterRoutes,
-} from '../../../schemas/writer-routes.js';
+} from '../../../schemas/writer-routes.schema.js';
 import type { Mode } from '../../../story/story-play.types.js';
 import type { WriterModel, WriterModels } from './writer-model.types.js';
 

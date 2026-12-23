@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { microusdSchema } from './shapes.js';
+import { microusdSchema } from './shapes.schema.js';
 
 /*
  * Browser-safe response shapes of the Library reads and the development

@@ -9,7 +9,7 @@ import { createStoryServices } from '@offscreen/stories';
 import { UNTITLED_STORY_TITLE } from '@offscreen/stories/schemas';
 import { storyReceipt } from '@offscreen/stories/db';
 import { createStorytellerServices } from '@offscreen/storyteller';
-import { storyStep } from '../../../src/db/tables/progression.js';
+import { storyStep } from '../../../src/db/tables/progression.table.js';
 import { StepAdmissionRepository } from '../../../src/steps/admission/step-admission.repository.js';
 import { StepAdmissionService } from '../../../src/steps/admission/step-admission.service.js';
 import { StoryCommandService } from '../../../src/steps/story-command.service.js';

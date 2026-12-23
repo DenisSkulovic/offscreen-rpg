@@ -1,5 +1,5 @@
-import type { Illustration } from '../schemas/responses.js';
-import type { Option, StepState } from '../schemas/shapes.js';
+import type { Illustration } from '../schemas/responses.schema.js';
+import type { Option, StepState } from '../schemas/shapes.schema.js';
 import type { Mode } from '../story/story-play.types.js';
 import type { ContentState } from '../story/stored-text.rules.js';
 

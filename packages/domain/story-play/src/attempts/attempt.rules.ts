@@ -3,8 +3,8 @@ import {
   FAILURE_REASONS,
   type storyAttempt,
   type storyStep,
-} from '../db/tables/progression.js';
-import type { FailureReason } from '../schemas/shapes.js';
+} from '../db/tables/progression.table.js';
+import type { FailureReason } from '../schemas/shapes.schema.js';
 import type { StepKind } from '../story/story-play.types.js';
 import type { PublishOutcome } from './attempt.types.js';
 

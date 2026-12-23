@@ -14,7 +14,10 @@ import { AttemptCancellation } from '../../../src/attempts/attempt-cancellation.
 import { AttemptRepository } from '../../../src/attempts/attempt.repository.js';
 import { AttemptService } from '../../../src/attempts/attempt.service.js';
 import type { Delivery } from '../../../src/attempts/attempt.types.js';
-import { storyAttempt, storyStep } from '../../../src/db/tables/progression.js';
+import {
+  storyAttempt,
+  storyStep,
+} from '../../../src/db/tables/progression.table.js';
 import type { AttemptEndReport } from '../../../src/story/attempt-end.types.js';
 import type { RunningAttempt } from '../../../src/story/running-attempt.types.js';
 import { StoryAccessService } from '../../../src/story/story-access.service.js';

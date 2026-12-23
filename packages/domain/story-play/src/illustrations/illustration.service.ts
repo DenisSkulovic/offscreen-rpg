@@ -4,11 +4,11 @@ import {
   IMAGE_JOB_LIFETIME_MS,
   type ModelExecutionServices,
 } from '@offscreen/model-execution';
-import type { Illustration } from '../schemas/responses.js';
+import type { Illustration } from '../schemas/responses.schema.js';
 import {
   requestIllustrationInputSchema,
   type RequestIllustrationInput,
-} from '../schemas/shapes.js';
+} from '../schemas/shapes.schema.js';
 import type {
   FundedTransaction,
   SpendingService,

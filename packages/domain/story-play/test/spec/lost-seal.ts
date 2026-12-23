@@ -1,6 +1,6 @@
 import type { Db } from '@offscreen/db';
 import type { SQL } from 'drizzle-orm';
-import type { storyAttempt } from '../../src/db/tables/progression.js';
+import type { storyAttempt } from '../../src/db/tables/progression.table.js';
 
 type Attempts = typeof storyAttempt;
 

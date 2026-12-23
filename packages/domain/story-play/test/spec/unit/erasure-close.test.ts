@@ -5,7 +5,7 @@ import { it } from 'node:test';
 import { createStoryPlay } from '../../../src/story-play.module.js';
 import { modelCall } from '@offscreen/model-execution/db';
 import type { FakeUsage } from '@offscreen/usage/testing';
-import { storyAttempt } from '../../../src/db/tables/progression.js';
+import { storyAttempt } from '../../../src/db/tables/progression.table.js';
 import { configOver } from './illustration-config.js';
 import {
   ATTEMPT,

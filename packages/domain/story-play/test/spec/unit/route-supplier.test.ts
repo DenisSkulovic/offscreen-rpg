@@ -5,8 +5,8 @@ import { it } from 'node:test';
 import {
   checkTransportSuppliers,
   usageRouteOf,
-  writerRoutesSchema,
-} from '../../../src/schemas/writer-routes.js';
+} from '../../../src/schemas/writer-route.rules.js';
+import { writerRoutesSchema } from '../../../src/schemas/writer-routes.schema.js';
 
 const route = (over: Record<string, unknown> = {}) => ({
   providerId: 'openai',

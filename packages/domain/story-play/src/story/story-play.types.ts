@@ -1,5 +1,5 @@
-import type { RefusalCode } from '../schemas/refusals.js';
-import type { Microusd } from '../schemas/shapes.js';
+import type { RefusalCode } from '../schemas/refusals.schema.js';
+import type { Microusd } from '../schemas/shapes.schema.js';
 
 export type Mode = 'live' | 'scripted';
 export type StepKind = 'opening' | 'continuation';

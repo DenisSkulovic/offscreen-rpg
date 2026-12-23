@@ -18,7 +18,7 @@ import {
 import { story, storyConfiguration } from '@offscreen/stories/db';
 import { storedText } from '@offscreen/text-versioning/db';
 import { usageOperation } from '@offscreen/usage/db';
-import { inList, ts } from './columns.js';
+import { inList, ts } from './column.table.js';
 
 export const STEP_KINDS = ['opening', 'continuation'] as const;
 export const STEP_MODES = ['live', 'scripted'] as const;

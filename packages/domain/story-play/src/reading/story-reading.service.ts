@@ -1,8 +1,8 @@
 import type { Tx } from '@offscreen/db';
 import type { StoryServices } from '@offscreen/stories';
 import type { ProfilePinService } from '@offscreen/storyteller';
-import type { Illustration } from '../schemas/responses.js';
-import type { StepState } from '../schemas/shapes.js';
+import type { Illustration } from '../schemas/responses.schema.js';
+import type { StepState } from '../schemas/shapes.schema.js';
 import type { StepAdmissionService } from '../steps/admission/step-admission.service.js';
 import type { StoryAccessService } from '../story/story-access.service.js';
 import type {

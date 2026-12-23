@@ -1,5 +1,5 @@
 import type { Tx } from '@offscreen/db';
-import type { FailureReason } from '../schemas/shapes.js';
+import type { FailureReason } from '../schemas/shapes.schema.js';
 import type { RunningAttempt } from '../story/running-attempt.types.js';
 import type { Mode, StepKind } from '../story/story-play.types.js';
 import type { StepRow } from './attempt.repository.js';
