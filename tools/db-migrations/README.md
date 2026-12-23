@@ -17,6 +17,7 @@ Generate schema migrations from the explicit registry of server-owned schema dec
 - The history check is offline. It validates the journal, SQL inventory, terminal snapshot and lineage, and never repairs metadata or inspects a database.
 - The schema check compares an independently generated snapshot with the tracked terminal snapshot, so a schema that differs from its metadata fails.
 - A custom SQL migration needs corresponding reviewed generator metadata before normal generation resumes.
+- The whole history, applied to a real database, leaves exactly the tables of the terminal snapshot in the application's schemas. The schema `usage_archive` keeps earlier Usage records and is the one place for tables no code declares.
 - Change review is read-only and needs no database. Its risk hints are heuristic: the absence of hints never means a migration is safe.
 
 ### Files
