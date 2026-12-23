@@ -6,7 +6,7 @@ The one data converter of every Temporal Client and Worker: payload encryption, 
 
 ## Source map
 
-The files under `src/`, and what each is for, are listed in [Files](REQUIREMENTS.md#files). Beside it, `test/unit/` holds offline specification tests through `createDataConverter` and the SDK's codec helpers, and `test/integration/` those against a test-owned Temporal server.
+The files under `src/`, and what each is for, are listed in [Files](REQUIREMENTS.md#files). Offline specification tests sit beside their files; `test/public/` holds those of the assembled converter and the built export, and `test/integration/` those against a test-owned Temporal server.
 
 | Export                         | Compiled path   | Role                                                                                                                                                                                            |
 | ------------------------------ | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
