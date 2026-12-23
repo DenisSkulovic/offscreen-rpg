@@ -112,6 +112,19 @@ describe('projecting', () => {
     });
   }
 
+  test('BIL-17 an invoice whose metadata names another account is not projected, nor is its subscription read', async () => {
+    const fake = new FakeStripe();
+    const subscription = subscriptionIn(fake, {
+      invoiceMetadata: { storyhand_user_id: 'user_2' },
+    });
+    const projection = service([ticket, owner()], fake);
+    assert.equal(
+      await projection.syncInvoice(invoiceOf(subscription)),
+      'owner_mismatch',
+    );
+    assert.equal(fake.count('GET', '/v1/subscriptions'), 0);
+  });
+
   test('BIL-18 without a ticket nothing is read from Stripe', async () => {
     const fake = new FakeStripe();
     const lost = { ...ticket, answer: new Error('connection lost') };
@@ -134,6 +147,22 @@ describe('projecting', () => {
         projected(second.id, 7n),
         projectedInvoice(invoiceOf(second), 7n),
         { ...synced, values: [CUSTOMER] },
+      ],
+      fake,
+    );
+    await projection.syncCustomer(CUSTOMER);
+  });
+
+  test('BIL-6 BIL-23 a Customer with more subscriptions than one answer of Stripe holds is read to the end', async () => {
+    const fake = new FakeStripe();
+    const ids = Array.from({ length: 45 }, () => subscriptionIn(fake).id);
+    const projection = service(
+      [
+        ticket,
+        { ...owner(), times: 2 * ids.length },
+        ...ids.map((id) => ({ ...projected(id), times: 1 })),
+        { ...projectedInvoice(), times: ids.length },
+        synced,
       ],
       fake,
     );

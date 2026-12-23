@@ -131,6 +131,7 @@ export class FakeStripe {
     status: string;
     metadata?: Record<string, string>;
     invoiceStatus?: string;
+    invoiceMetadata?: Record<string, string>;
     livemode?: boolean;
   }): FakeSubscription {
     const id = this.id('sub');
@@ -145,6 +146,7 @@ export class FakeStripe {
       amount_paid: paid ? 900 : 0,
       currency: 'eur',
       livemode: input.livemode ?? false,
+      metadata: input.invoiceMetadata ?? {},
       parent: {
         type: 'subscription_details',
         subscription_details: { subscription: id },
@@ -335,10 +337,17 @@ export class FakeStripe {
     }
     if (method === 'GET' && path === '/v1/subscriptions') {
       const customer = url.searchParams.get('customer');
-      const data = [...this.subscriptions.values()]
-        .filter((s) => s.customer === customer)
-        .map((s) => this.expand(s, url));
-      return ok({ object: 'list', data, has_more: false });
+      const all = [...this.subscriptions.values()].filter(
+        (s) => s.customer === customer,
+      );
+      const after = url.searchParams.get('starting_after');
+      const from = after ? all.findIndex((s) => s.id === after) + 1 : 0;
+      const to = from + Number(url.searchParams.get('limit') ?? 10);
+      return ok({
+        object: 'list',
+        data: all.slice(from, to).map((s) => this.expand(s, url)),
+        has_more: to < all.length,
+      });
     }
     if (method === 'GET' && (m = /^\/v1\/invoices\/([^/]+)$/.exec(path))) {
       return get(this.invoices, m[1] ?? '');
