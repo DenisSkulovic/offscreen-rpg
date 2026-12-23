@@ -1,18 +1,18 @@
 # @offscreen/usage
 
-**Requirements: [REQUIREMENTS.md](REQUIREMENTS.md)** (IDs `USG-n`). Cross-package spending obligations: [financial integrity](../../../docs/system/financial-integrity.md). This README is the source map, consumer list, known gaps and verification notes.
+**Requirements: [REQUIREMENTS.md](REQUIREMENTS.md)** (IDs `USG-n`). Cross-package spending obligations: [financial integrity](../../../docs/system/financial-integrity.md). This README is the consumer list, known gaps and verification notes.
 
 The provider-expense ledger: paying accounts, limits per mode, scope and window, operations that hold a task's cap, attempts reserved, authorized once and settled at a reported or estimated cost, the freeze of an account or the platform, and the reads over them. Source-agnostic: a call is described by its source, provider and item. Native PostgreSQL/Drizzle under one advisory lock. Private workspace (`private: true`).
 
 ## Exports and consumers
 
-| Subpath | Content | Consumers |
-| --- | --- | --- |
-| `@offscreen/usage` | `createUsageReadServices` (`reports`: `readOperation`) and the shared types (`Mode`, `Outcome`, `DenyReason`, the result and view shapes) | No source imports it today |
-| `@offscreen/usage/composition` | `createUsageServices`, the services for funded work: `finance`, `accounts`, `operations`, `attempts`, `settlement`, `reports` | Story Play and model execution; dependency-cruiser (`usage-composition-importers`) restricts importers |
-| `@offscreen/usage/administration` | `createAdministrationServices`: `finance`, `accounts`, `limits`, `reports` | `@offscreen/admin` (account reads, lifetime limits and freezes); the local scripts in `infra/development/` load the built file |
-| `@offscreen/usage/db` | The twelve Drizzle tables and the constants `ATTEMPT_STATES`, `MODES`, `WINDOWS` | Story Play and model execution (their table definitions); `tools/db-migrations` schema registry and its identity test |
-| `@offscreen/usage/testing` | `fakeUsage` for unit tests (USG-72); `createSeedingServices` (`accounts`, `limits`) for integration tests | Consumers' test files only (`testing-subpath-test-only`) |
+| Subpath                           | Content                                                                                                                                   | Consumers                                                                                                                      |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `@offscreen/usage`                | `createUsageReadServices` (`reports`: `readOperation`) and the shared types (`Mode`, `Outcome`, `DenyReason`, the result and view shapes) | No source imports it today                                                                                                     |
+| `@offscreen/usage/composition`    | `createUsageServices`, the services for funded work: `finance`, `accounts`, `operations`, `attempts`, `settlement`, `reports`             | Story Play and model execution; dependency-cruiser (`usage-composition-importers`) restricts importers                         |
+| `@offscreen/usage/administration` | `createAdministrationServices`: `finance`, `accounts`, `limits`, `reports`                                                                | `@offscreen/admin` (account reads, lifetime limits and freezes); the local scripts in `infra/development/` load the built file |
+| `@offscreen/usage/db`             | The twelve Drizzle tables and the constants `ATTEMPT_STATES`, `MODES`, `WINDOWS`                                                          | Story Play and model execution (their table definitions); `tools/db-migrations` schema registry and its identity test          |
+| `@offscreen/usage/testing`        | `fakeUsage` for unit tests (USG-72); `createSeedingServices` (`accounts`, `limits`) for integration tests                                 | Consumers' test files only (`testing-subpath-test-only`)                                                                       |
 
 Other consumers:
 
@@ -23,24 +23,7 @@ Other consumers:
 
 ## Source map
 
-Each service's statements and the calls it may make are in [Services](REQUIREMENTS.md#services). A `*.rules.ts` file holds decisions from what was read; the services and the fake call the same ones. A `*.schema.ts` file holds a feature's inputs.
-
-| Path under `src/` | Responsibility |
-| --- | --- |
-| `finance/` | `FinanceTransactionService`: the one transaction every change runs in, Usage's lock, `busy`, `transaction_failed` and `commitUnknown`. Also the closed `DenyReason` list, the database's clock and the values every input is made of, with their bounds (USG-46) |
-| `accounts/` | `AccountService`: the paying account (`lockPayer`, `createAccount`), the versioned freeze of an account or the platform (USG-69), and whether a payer may spend now |
-| `limits/` | `LimitService`: setting and retiring limits, what each limit counts at a moment (calendar periods, elapsed windows) and whether allocations fit all of them |
-| `operations/` | `OperationService`: opening a task's budget, binding it to an execution, closing it and `deliverability` (USG-58). `OperationRepository` changes an allocation and moves its meters in one method |
-| `attempts/` | `AttemptService`: reserving (including `expect: 'existing'`, the replay-only verification of USG-57), authorizing and releasing one provider call, and `attemptClearance` (USG-56) |
-| `settlement/` | `SettlementService`: `recordEffect`, `settleAttempt`, the one correction of a cost, the settlement records, and which estimates are due to be checked again (USG-22 to USG-29, USG-73 to USG-75) |
-| `reports/` | `UsageReportService`: `readOperation`, the paged account list (USG-71), `readAccountUsage`, the platform's limits and freeze (USG-36) and the paged `readAccountSpending` (USG-65) |
-| `meters/` | `MeterRepository`, the one place meters, meter days and elapsed windows change (USG-38), and the scope and route keys |
-| `money/` | Exact decimal and micro-USD arithmetic |
-| `db/` | The schema (`tables/index.ts`) and how an instant is read as text |
-| `composition/` | The `composition` entry (USG-54) |
-| `testing/` | The `testing` entry (USG-60) and the fake Usage in memory (USG-72): one fake class for each service, the ledger, told answers and transactions |
-| `usage.module.ts`, `usage-services.types.ts` | The create functions of the entries and the services each returns |
-| `index.ts`, `account-administration.ts` | The root entry (USG-52) and the `administration` entry (USG-53) |
+Every folder and file, with its job and what it must not hold, is in [Files](REQUIREMENTS.md#files); the services are in [Services](REQUIREMENTS.md#services).
 
 Starting symbols: `financeTransaction`, `openOperation`, `authorizeAttempt`, `settleAttempt`.
 
@@ -52,16 +35,18 @@ Starting symbols: `financeTransaction`, `openOperation`, `authorizeAttempt`, `se
 - **Story Play reads a whole operation for one figure.** Development inspection calls `readOperation` (five queries) for each attempt's settled cost, and `AttemptOperationService.read` does the same for the operation's mode; a light read would serve both.
 - **The account list reads each account's freeze with its own query**, up to 100 a page.
 - **Page sizes are bounded two ways.** The account list clamps an out-of-range page size, while the spending read refuses it.
+- **One entry is named unlike the others.** `account-administration.ts` serves `@offscreen/usage/administration`, while its siblings are `composition/index.ts` and `testing/index.ts`; a dependency rule names the built path, so a rename changes that control too.
+- **One operation is read without a snapshot.** `readOperation` runs its queries one after another, so a settlement committed between them can give totals that disagree; the account reads use one snapshot.
 - **One global lock.** All of Usage's changes serialize on advisory lock `714092631`.
 - **Production roles.** Database roles and grants for production are not selected; the runtime login's limits revoke is the only Usage-specific grant in the shipped migrations.
 
 ## Scripts
 
-| Script | Meaning |
-| --- | --- |
-| `build` / `typecheck` | `tsc` / `tsc --noEmit` |
-| `test:unit` | Offline unit tests in `build/test/unit` and the export check in `test/public`, which reads the built `dist`; never needs a database |
-| `test:integration` | The specification tests in `build/test/integration`, one file at a time |
+| Script                | Meaning                                                                                                                             |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `build` / `typecheck` | `tsc` / `tsc --noEmit`                                                                                                              |
+| `test:unit`           | Offline unit tests in `build/test/unit` and the export check in `test/public`, which reads the built `dist`; never needs a database |
+| `test:integration`    | The specification tests in `build/test/integration`, one file at a time                                                             |
 
 ## Specification tests
 
