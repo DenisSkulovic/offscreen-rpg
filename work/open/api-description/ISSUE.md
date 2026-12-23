@@ -75,7 +75,7 @@ Fixed here, because a true description needed it:
 
 Then fixed on the owner's word of 2026-12-23, each requirement first:
 
-- **Lists ignored a cursor** (API-14). Every story list accepted both `cursor` and `before` and read one. The archive sent `cursor` to the passage list, which read `before`, so its second page was the first again. The name is `cursor` everywhere now, and any other field is refused.
+- **Lists ignored a cursor** (API-14). Every story list accepted both `cursor` and `before` and read one. The archive sent `cursor` to the passage list, which read `before`, so its second page was the first again. The name is `cursor` on every list now, the two operator lists that said `after` included, and a route that takes a query refuses any other field. No Web version was released with the old names (API-61).
 - **Two codes for malformed input** (API-41). It is `invalid_request` on every route. The bodies of the story commands, the start key and the mode of the start offer are validated before the handler (API-14).
 - **Telemetry** (API-50, API-51). The three missing routes are listed, a test compares the list with `openapi.json`, and an illustration request has its span.
 - **Probes** are not rate limited (API-28).
