@@ -6,7 +6,7 @@ One text-to-image job through fal's documented queue HTTP API, or through a scri
 
 ## Source map
 
-The services and the files of `src/`, with each one's job, are in the [requirement set](REQUIREMENTS.md#files). `test/unit/` holds the offline specification tests, where `stub-fetch.mjs` stands in for fal; `test/public/` checks the export map after build.
+The services and the files of `src/`, with each one's job, are in the [requirement set](REQUIREMENTS.md#files). Each file's offline specification tests sit beside it (`*.spec.ts`), with shared data in `test/fixtures/` and the network replaced; `test/public/` checks the export map and the factory after build.
 
 ## How it works
 
