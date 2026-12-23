@@ -10,7 +10,7 @@ import {
 } from '../../dist/composition/index.js';
 
 const settleInvocation = (input) =>
-  createToolServices().settlement.settle(input);
+  createToolServices().workspaceTools.settle(input);
 
 const ctx = (
   signal = new AbortController().signal,
@@ -413,6 +413,7 @@ test('AGT-57 the reported effect is kept apart from the model-visible outcome', 
 });
 
 test('AGT-76 settleInvocation classifies an operation and output check the caller supplies', async () => {
+  assert.deepEqual(Object.keys(createToolServices()), ['workspaceTools']);
   const settle = (over) =>
     settleInvocation({
       isWrite: true,
