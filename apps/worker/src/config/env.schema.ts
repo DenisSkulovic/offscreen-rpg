@@ -1,8 +1,5 @@
 import { readRedisConfig } from '@offscreen/cache';
-import {
-  readObjectStorageConfig,
-  type ObjectStorageConfig,
-} from '@offscreen/object-storage';
+import type { ObjectStorageConfig } from '@offscreen/object-storage';
 import {
   inspectionConfigSchema,
   offscreenDeploymentSchema,
@@ -57,129 +54,54 @@ const payloadKeyRing = z.string().transform((value, context) => {
   }
 });
 
-const SEND_PATH = '/chat/completions';
+export const SEND_PATH = '/chat/completions';
 
-const schema = z
-  .object({
-    WORKER_ROLE: z.enum(['story-play']),
-    OFFSCREEN_DEPLOYMENT: offscreenDeploymentSchema,
-    DEV_INSPECTORS: inspectionConfigSchema.shape.DEV_INSPECTORS,
-    // Set by the development launcher. Unset or invalid, the Worker runs without tracing.
-    AGENT_TRACING_ENDPOINT: z.string().optional(),
-    AGENT_TRACING_API_KEY: z.string().optional(),
-    // Unset, no story hints are published and streams rely on their own reads.
-    REDIS_URL: redisUrl.optional(),
-    // Unset, no preview exists. Set it only once the dedicated ACL user's isolation is proven.
-    PREVIEW_REDIS_URL: redisUrl.optional(),
-    TEMPORAL_ADDRESS: text,
-    TEMPORAL_NAMESPACE: text,
-    TEMPORAL_TASK_QUEUE: text,
-    WORKER_DEPLOYMENT_NAME: text,
-    WORKER_BUILD_ID: text,
-    WORKFLOW_BUNDLE_PATH: text.optional(),
-    PAYLOAD_CODEC_KEYS: payloadKeyRing,
-    WRITER_ROUTES: json.pipe(
-      writerRoutesSchema.superRefine((routes, context) => {
-        for (const route of [routes.live, routes.scripted]) {
-          if (route && !route.endpoint.endsWith(SEND_PATH)) {
-            context.addIssue({ code: 'custom', path: ['WRITER_ROUTES'] });
-          }
+export const schema = z.object({
+  WORKER_ROLE: z.enum(['story-play']),
+  OFFSCREEN_DEPLOYMENT: offscreenDeploymentSchema,
+  DEV_INSPECTORS: inspectionConfigSchema.shape.DEV_INSPECTORS,
+  // Set by the development launcher. Unset or invalid, the Worker runs without tracing.
+  AGENT_TRACING_ENDPOINT: z.string().optional(),
+  AGENT_TRACING_API_KEY: z.string().optional(),
+  // Unset, no story hints are published and streams rely on their own reads.
+  REDIS_URL: redisUrl.optional(),
+  // Unset, no preview exists. Set it only once the dedicated ACL user's isolation is proven.
+  PREVIEW_REDIS_URL: redisUrl.optional(),
+  TEMPORAL_ADDRESS: text,
+  TEMPORAL_NAMESPACE: text,
+  TEMPORAL_TASK_QUEUE: text,
+  WORKER_DEPLOYMENT_NAME: text,
+  WORKER_BUILD_ID: text,
+  WORKFLOW_BUNDLE_PATH: text.optional(),
+  PAYLOAD_CODEC_KEYS: payloadKeyRing,
+  WRITER_ROUTES: json.pipe(
+    writerRoutesSchema.superRefine((routes, context) => {
+      for (const route of [routes.live, routes.scripted]) {
+        if (route && !route.endpoint.endsWith(SEND_PATH)) {
+          context.addIssue({ code: 'custom', path: ['WRITER_ROUTES'] });
         }
-      }),
-    ),
-    MODELS_API_KEY: text.optional(),
-    MODELS_SCRIPT_MODULE: text.optional(),
-    WORKER_ACTIVITY_SLOTS: integer(20, 1, 500),
-    // The Temporal SDK needs at least two Workflow task slots with its cache on.
-    WORKER_WORKFLOW_SLOTS: integer(40, 2, 500),
-    WORKER_SHUTDOWN_GRACE_MS: integer(
-      STEP_DEADLINE_MS + 60_000,
-      STEP_DEADLINE_MS + 1,
-      3_600_000,
-    ),
-    // Stopped units get this long to settle after the drain deadline before the process stops them.
-    WORKER_SHUTDOWN_CANCEL_MS: integer(30_000, 1_000, 600_000),
-    HEALTH_HOST: text.default('127.0.0.1'),
-    HEALTH_READY_TIMEOUT_MS: integer(2_000, 100, 60_000),
-    HEALTH_PORT: integer(8081, 0, 65535),
-  })
-  .superRefine((env, context) => {
-    const refuse = (name: string) => {
-      context.addIssue({ code: 'custom', path: [name] });
-    };
-    const development = env.OFFSCREEN_DEPLOYMENT === 'development-poc';
-    if (env.WRITER_ROUTES.scripted !== undefined) {
-      if (!development) {
-        refuse('WRITER_ROUTES');
-        refuse('OFFSCREEN_DEPLOYMENT');
       }
-      if (env.MODELS_SCRIPT_MODULE === undefined) {
-        refuse('MODELS_SCRIPT_MODULE');
-      }
-    }
-    if (
-      env.WRITER_ROUTES.live !== undefined &&
-      env.MODELS_API_KEY === undefined
-    ) {
-      refuse('MODELS_API_KEY');
-    }
-    if (env.DEV_INSPECTORS !== undefined && !development) {
-      refuse('DEV_INSPECTORS');
-    }
-    // Private text never travels on the cache's credentials.
-    if (
-      env.PREVIEW_REDIS_URL !== undefined &&
-      (!development ||
-        (env.REDIS_URL !== undefined &&
-          new URL(env.REDIS_URL).username ===
-            new URL(env.PREVIEW_REDIS_URL).username))
-    ) {
-      refuse('PREVIEW_REDIS_URL');
-    }
-    const deployed =
-      env.OFFSCREEN_DEPLOYMENT === 'production' ||
-      env.OFFSCREEN_DEPLOYMENT === 'staging';
-    if (deployed && env.WORKFLOW_BUNDLE_PATH === undefined) {
-      refuse('WORKFLOW_BUNDLE_PATH');
-    }
-  });
-
-/** Throws with variable names only: the configuration holds credentials. */
-export function readWorkerConfig(
-  env: Record<string, string | undefined>,
-): WorkerConfig {
-  const parsed = schema.safeParse(env);
-  if (!parsed.success) {
-    const names = new Set(parsed.error.issues.map((issue) => issue.path[0]));
-    throw new ConfigurationError(
-      `Invalid Worker configuration: ${[...names].join(', ')}`,
-    );
-  }
-  const data = parsed.data;
-  let objectStorage;
-  try {
-    objectStorage = readObjectStorageConfig(env);
-  } catch (error) {
-    throw new ConfigurationError(
-      `Invalid Worker configuration: ${error instanceof Error ? error.message : String(error)}`,
-    );
-  }
-  const providerBaseUrl = data.WRITER_ROUTES.live
-    ? data.WRITER_ROUTES.live.endpoint.slice(0, -SEND_PATH.length)
-    : undefined;
-  return {
-    ...data,
-    writerRoutes: data.WRITER_ROUTES,
-    objectStorage,
-    providerBaseUrl,
-  };
-}
+    }),
+  ),
+  MODELS_API_KEY: text.optional(),
+  MODELS_SCRIPT_MODULE: text.optional(),
+  WORKER_ACTIVITY_SLOTS: integer(20, 1, 500),
+  // The Temporal SDK needs at least two Workflow task slots with its cache on.
+  WORKER_WORKFLOW_SLOTS: integer(40, 2, 500),
+  WORKER_SHUTDOWN_GRACE_MS: integer(
+    STEP_DEADLINE_MS + 60_000,
+    STEP_DEADLINE_MS + 1,
+    3_600_000,
+  ),
+  // Stopped units get this long to settle after the drain deadline before the process stops them.
+  WORKER_SHUTDOWN_CANCEL_MS: integer(30_000, 1_000, 600_000),
+  HEALTH_HOST: text.default('127.0.0.1'),
+  HEALTH_READY_TIMEOUT_MS: integer(2_000, 100, 60_000),
+  HEALTH_PORT: integer(8081, 0, 65535),
+});
 
 export interface WorkerConfig extends z.output<typeof schema> {
   readonly writerRoutes: WriterRoutes;
   readonly objectStorage: ObjectStorageConfig;
   readonly providerBaseUrl: string | undefined;
 }
-
-/** A refusal to start whose message is safe to print. */
-export class ConfigurationError extends Error {}

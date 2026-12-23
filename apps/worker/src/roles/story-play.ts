@@ -27,7 +27,8 @@ import {
 } from '@offscreen/story-play/worker';
 import { createDataConverter } from '@offscreen/temporal-payloads';
 import { Client, Connection } from '@temporalio/client';
-import { ConfigurationError, type WorkerConfig } from '../config/env.schema.js';
+import { ConfigurationError } from '../config/env.errors.js';
+import type { WorkerConfig } from '../config/env.schema.js';
 import { storyPlayWorkload } from './story-play-workload.js';
 
 /** Bounds of one provider exchange; the request bound exceeds the step input bound. */

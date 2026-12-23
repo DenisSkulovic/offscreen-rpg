@@ -1,7 +1,8 @@
 // Runs this process's one role and records its lifecycle. Loaded after telemetry has started.
 import { createLogger, type Logger } from '@offscreen/observability';
 import type { StoryPlayConfig } from '@offscreen/story-play';
-import { ConfigurationError, readWorkerConfig } from './config/env.schema.js';
+import { ConfigurationError } from './config/env.errors.js';
+import { readWorkerConfig } from './config/env.rules.js';
 import { createStoryPlayRole } from './roles/story-play.js';
 import { runTemporalWorker } from './transports/temporal.js';
 import { currentUnit, type ReportUnit } from './units.js';
