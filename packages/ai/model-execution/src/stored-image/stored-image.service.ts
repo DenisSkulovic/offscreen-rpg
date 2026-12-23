@@ -11,11 +11,10 @@ import type {
   AcquireImage,
   ImageGenerators,
   ImageJobDisposalRow,
-  JobImage,
   StoredImage,
 } from '../image-job/image-job.types.js';
 
-/** The stored images of jobs: stored once, read back, and deleted with the providers' copies. */
+/** The stored images of jobs: stored once, and deleted with the providers' copies. */
 export class StoredImageService {
   constructor(
     private readonly jobs: ImageJobRepository,
@@ -59,35 +58,6 @@ export class StoredImageService {
       byteSize: acquired.bytes.byteLength,
       imageSha256: acquired.sha256,
     };
-  }
-
-  /**
-   * MEX-46: the delivered image of a job, or `not_found` when the job has none, the object is
-   * absent or its digest differs from the recorded one.
-   */
-  async read(jobId: string): Promise<JobImage | 'not_found'> {
-    const job = await this.jobs.find(jobId);
-    if (
-      job?.state !== 'delivered' ||
-      job.contentType === null ||
-      job.byteSize === null
-    ) {
-      return 'not_found';
-    }
-    let bytes: Uint8Array;
-    try {
-      bytes = await this.storage.get(toImageObjectKey(job.id), job.byteSize);
-    } catch {
-      console.error(`image job: the image of ${job.id} could not be read`);
-      return 'not_found';
-    }
-    if (createHash('sha256').update(bytes).digest('hex') !== job.imageSha256) {
-      console.error(
-        `image job: the image of ${job.id} does not match its digest`,
-      );
-      return 'not_found';
-    }
-    return { bytes, contentType: job.contentType };
   }
 
   /**

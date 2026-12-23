@@ -5,7 +5,7 @@ export interface DiffLine {
 }
 
 /** Texts longer than this many lines are not compared: the difference would cost more than it shows. */
-export const DIFF_MAX_LINES = 2000;
+const DIFF_MAX_LINES = 2000;
 
 /** `lengths[i][j]` is the common subsequence length of `a[i..]` and `b[j..]`. */
 function commonLengths(a: readonly string[], b: readonly string[]) {

@@ -2,9 +2,7 @@
 // or fails the job; status reads, the deadline cancel and the stored image's read-back (MEX-38 to
 // MEX-46).
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { it } from 'node:test';
-import { modelImageJob } from '../../src/db/index.js';
 import type {
   ImageJobEnd,
   ImageJobRow,
@@ -18,7 +16,6 @@ import {
   generatorWith,
   jobOf,
   requestIdOf,
-  rowOf,
   serverOf,
   failedWrite,
   signal,
@@ -34,7 +31,6 @@ import {
   delegatingTo,
   found,
   stepsOf,
-  storedOf,
   written,
   type JobDeps,
 } from './image-job-fixtures.js';
@@ -363,43 +359,4 @@ it('MEX-39: a submitted job past its deadline is cancelled once; one with no req
   await stepsOf(depsOf(unsent.db, spy)).completion.cancel(JOB, signal());
   assert.deepEqual(calls, ['req-1']);
   assert.deepEqual(written([...statements, ...unsent.statements]), []);
-});
-
-it('MEX-46: a delivered image is read with its type; no delivered job, an absent object or a digest that differs is not_found', async () => {
-  const bytes = new Uint8Array([1, 2, 3]);
-  const digest = createHash('sha256').update(bytes).digest('hex');
-  const delivered = (over: Record<string, unknown> = {}) =>
-    rowOf(modelImageJob, {
-      id: JOB,
-      state: 'delivered',
-      content_type: 'image/png',
-      byte_size: 3,
-      image_sha256: digest,
-      ...over,
-    });
-  const read = async (row: Record<string, unknown> | undefined, put = true) => {
-    const { db } = serverOf({ model_image_job: row ? [row] : [] });
-    const deps = depsOf(db, undefined);
-    if (put) {
-      await deps.storage.putIfAbsent(KEY, bytes, 'image/png');
-    }
-    const log = console.error;
-    console.error = () => undefined;
-    try {
-      return await storedOf(deps).images.read(JOB);
-    } finally {
-      console.error = log;
-    }
-  };
-  assert.deepEqual(await read(delivered()), {
-    bytes,
-    contentType: 'image/png',
-  });
-  assert.equal(await read(undefined), 'not_found');
-  assert.equal(await read(delivered({ state: 'pending' })), 'not_found');
-  assert.equal(await read(delivered(), false), 'not_found');
-  assert.equal(
-    await read(delivered({ image_sha256: '0'.repeat(64) })),
-    'not_found',
-  );
 });

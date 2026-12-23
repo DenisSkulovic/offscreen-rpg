@@ -2,12 +2,10 @@ export type { InspectionService } from '../watching/inspection/inspection.servic
 export type {
   InspectionEvent,
   InspectionStep,
+  PublishedChange,
+  PublishedChanges,
   PreviewBatch,
   PreviewPublisher,
   PreviewSource,
 } from '../watching/inspection/inspection.types.js';
-export type {
-  PublishedChange,
-  PublishedChanges,
-} from '../library/library.types.js';
 export { PreviewPublisherClient } from '../watching/inspection/preview-publisher.client.js';

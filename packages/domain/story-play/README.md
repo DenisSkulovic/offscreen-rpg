@@ -3,20 +3,20 @@
 **Requirements:** [REQUIREMENTS.md](REQUIREMENTS.md) states what this package must do and guarantee.
 This README is the source map, realization notes and known gaps.
 
-**Source.** The services and the files are specified in [REQUIREMENTS.md](REQUIREMENTS.md#services) and [its file list](REQUIREMENTS.md#files). The sections below describe the code as it stands, which is being reshaped to that list.
+**Source.** The services and the files are specified in [REQUIREMENTS.md](REQUIREMENTS.md#services) and [its file list](REQUIREMENTS.md#files); `src/story-play.module.ts` connects them.
 
 Playing a story: accept what the participant asked for, run the Storyteller's step, keep its workspace private, publish the result and show it back. The API host and the Worker host call this package; neither holds story logic of its own.
 
 ## From a request to a published passage
 
-1. **Start or choose.** `StartStoryService` (a Story Prompt, in `starting-a-story/`), `ChooseOptionService` (`choosing-an-option/`) and `RetryStepService` (`retrying-a-step/`) check the actor, the story and the maximum the participant echoed, then admit one step in one finance transaction (`admitting-an-attempt/`, `spending/`). A start creates the story through Stories and its creation receipt is the start's identity; `read-start` answers by client key. A repeated choice is recognised from its passage and option before any admission check.
-2. **Attempt.** After the commit the host starts the attempt workflow (`worker/start.ts`). The Worker's Activity (`worker/attempt.activities.ts`) calls `WritePassageService` (`writing-a-passage/`): bind to one execution, run the Storyteller's turn with model calls run through [`@offscreen/model-execution`](../../ai/model-execution/README.md) and the private workspace in `workspace/`, then submit one proposal, which seals the attempt.
-3. **Publication.** `PublishPassageService` (`publishing-a-passage/`) fences the attempt, reads Usage's clearance in the same transaction and, only when clear, commits the Library edition, the passage and the attempt's end together.
-4. **Return.** `progress/` sends a content-free change notice; the browser rereads the story view (`reads/`), the only source of content.
+1. **Start or choose.** `StoryCommandService` (`steps/`) takes the command; `StepAdmissionService` (`steps/admission/`) checks the actor, the story and the maximum the participant echoed and admits one step in one finance transaction (`spending/`). A start creates the story through Stories and its creation receipt is the start's identity; `StoryReadingService` answers by client key. A repeated choice is recognised from its passage and option before any admission check.
+2. **Attempt.** After the commit `StoryHostClient` starts the attempt Workflow (`worker/story-workflow.client.ts`). The Worker's Activity (`worker/attempt.activities.ts`) calls `WritePassageService` (`writing/`): `AttemptService` binds the attempt to one execution, `BriefingService` says what the Storyteller is told, `StorytellerTurnService` conducts the turn with model calls run through [`@offscreen/model-execution`](../../ai/model-execution/README.md) and a private workspace (`writing/turn/workspace/`), and one submitted proposal seals the attempt.
+3. **Publication.** `PublicationService` (`writing/publication/`) has `AttemptService` fence the attempt, reads Usage's clearance in the same transaction and, only when clear, commits the Library edition, the passage and the attempt's end together.
+4. **Return.** A content-free change notice reaches `ProgressService` (`watching/progress/`); the browser rereads the story view (`reading/`), the only source of content.
 
 ## When something is interrupted
 
-- **A lost workflow start.** The recovery schedule (`worker/recovery.ts`, `ensureRecoverySchedule`) finds attempts without a running execution and starts or ends them; `attempt/recovery.ts` holds its limits.
+- **A lost workflow start.** The recovery schedule (`worker/story-workflow.client.ts`, `ensureRecoverySchedule`) runs `RecoveryService`, which starts or ends attempts without a running execution; `writing/recovery/recovery.rules.ts` holds its limits.
 - **A lost model reply.** The call's row is its state; recovery in `model-call/` asks the database and sends again only when the call is proven unsent.
 - **An unknown cost or tool effect.** Nothing waits for it: the cost is settled at an estimate, and an attempt it stops fails and may be retried.
 - **A failed or cancelled step.** The last published passage stays current; a retry names the failed attempt and continues in the same workspace.
@@ -29,7 +29,7 @@ Playing a story: accept what the participant asked for, run the Storyteller's st
 
 ## Development inspection
 
-`inspection/` is server only and for designated developers. `steps.ts` reports steps and attempts, `changes.ts` and `change-hub.ts` the published Library changes, `preview-hub.ts` and `preview-channel.ts` live previews, and `disclose.ts` and `sinks.ts` the audited disclosure. Each access is audited before anything is disclosed, authorization is fresh, and failure closes. The audit's cost has not been measured; measure reads and audit rows before optimizing, and do not weaken audit granularity.
+`InspectionService` (`watching/inspection/`) is server only, for designated developers and only in development. It reports steps and attempts, the published Library changes, a stream of the story's changes and live previews. Each access is audited before anything is disclosed, authorization is fresh, and failure closes. The audit's cost has not been measured; measure reads and audit rows before optimizing, and do not weaken audit granularity.
 
 ## Public imports
 
@@ -38,7 +38,7 @@ Playing a story: accept what the participant asked for, run the Storyteller's st
 | `.`            | API, Worker           | `createStoryPlay`, `STORY_PLAY_REFUSALS`, `composeStoryPlayConfig`, the three error classes                        |
 | `./worker`     | Worker                | Activities, recovery schedule, start, lookup, `createStoryPlayWorkerServices`, `toWriterModels`, `providerRouting` |
 | `./workflows`  | Worker                | the registered workflows (resolved with `import.meta.resolve`)                                                     |
-| `./inspection` | API, Worker           | inspection config, reads, change hub, preview publisher                                                            |
+| `./inspection` | API, Worker           | `InspectionService`'s type and shapes, `PreviewPublisherClient` |
 | `./schemas`    | anyone (browser safe) | request and response shapes, Zod only                                                                              |
 | `./db`         | migrations            | Drizzle tables, declared in `db/tables/`                                                                           |
 
