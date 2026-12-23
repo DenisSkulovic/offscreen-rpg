@@ -1,6 +1,6 @@
 # Document Viewer requirements
 
-Component requirements of `@offscreen/document-viewer`, ID prefix `DV`. **Owns:** safe, accessible, read-only rendering of one document's text, as Markdown or plain text, whole or as a fragment, and the display of the state its caller reports. **Does not own:** fetching, choosing or authorizing the document (the calling package, today [library-web](../library/REQUIREMENTS.md)); the tokens and typography it is styled with ([design system](../design-system/REQUIREMENTS.md)); what a document contains ([library and workbench](../../../docs/product/storyteller/library-and-workbench.md)). The source map and development notes are in the [README](README.md).
+Component requirements of `@offscreen/document-viewer`, ID prefix `DV`. **Owns:** safe, accessible, read-only rendering of one document's text, as Markdown or plain text, whole or as a fragment, and the display of the state its caller reports. **Does not own:** fetching, choosing or authorizing the document (the calling package, today [library-web](../library/REQUIREMENTS.md)); the tokens and typography it is styled with ([design system](../design-system/REQUIREMENTS.md)); what a document contains ([library and workbench](../../../docs/product/storyteller/library-and-workbench.md)). The files are listed under [Files](#files); development notes are in the [README](README.md).
 
 ## Purpose
 
@@ -28,6 +28,22 @@ Show a Storyteller-written document so a reader can read it comfortably and noth
 - **DV-10** A fragment of a longer document is labelled as part of a longer document, and says that more follows when the caller reports a continuation.
 - **DV-11** While the caller reports loading, the viewer shows and politely announces that the document is loading, and shows no document text.
 - **DV-12** When the caller reports a failure, the viewer shows it as an alert; when it reports empty or unavailable, it says so (with the caller's reason when given), never as loading and never as an empty document.
+
+## Files
+
+Document Viewer is exactly these files ([what this section is](../../../.agents/rules/service-structure.md#the-file-list), [the kinds of a web package](../../../.agents/rules/stack-web.md#web-package-shape)).
+
+| Folder        | Holds                                                  | May import from |
+| ------------- | ------------------------------------------------------ | --------------- |
+| `components/` | The viewer and the parts that render a document's text | none            |
+| `./`          | The public entry                                       | `components/`   |
+
+| File                             | Its job                                                                                                                                            | Must not hold                                                                                           |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `index.ts`                       | The root entry: exports exactly `DocumentViewer` and its props type (DV-15).                                                                       | Anything but exports                                                                                    |
+| `components/document-viewer.tsx` | The labelled viewer: which state it shows, the fragment markers and the plain-text body with its line numbers (DV-1, DV-8, DV-10 to DV-12, DV-14). | How Markdown is rendered or what may be a link (`components/markdown-mode.tsx`)                         |
+| `components/markdown-mode.tsx`   | Renders a Markdown body without raw HTML, images or unsafe links, with headings and fragment identifiers that fit the host page (DV-1 to DV-7).    | The viewer's states or fragment markers (`components/document-viewer.tsx`)                              |
+| `components/preformatted.tsx`    | The one scrolling block for code and plain text, reachable by keyboard (DV-8).                                                                     | Line numbers or what the block shows (`components/document-viewer.tsx`, `components/markdown-mode.tsx`) |
 
 ## Invariants
 
