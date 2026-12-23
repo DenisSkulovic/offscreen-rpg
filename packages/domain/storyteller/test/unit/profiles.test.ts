@@ -1,14 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { and, eq, sql } from 'drizzle-orm';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { canonicalDigest } from '../../src/canonical.js';
-import {
-  storytellerProfile,
-  storytellerProfileRevision,
-} from '../../src/db/tables/index.js';
 import { builtinRootId } from '../../src/builtins/digest.js';
 import { createStorytellerServices } from '../../src/index.js';
+import { DefaultProfileService } from '../../src/browsing-profiles/default-profile.service.js';
 import { DEFAULT_BUILTIN_KEY } from '../../src/browsing-profiles/default-profile.rules.js';
 import { PROFILE_LIMITS } from '../../src/schemas.js';
 import {
@@ -131,35 +127,19 @@ test('a profile has no setting beside its text: creative defaults are refused', 
   assert.ok(!parse({ creativeDefaults: { tone: { tags: ['dry'] } } }));
 });
 
-test('defaultProfile targets only the novelist built-in root id', () => {
+test('the default profile is looked up as the novelist built-in root', async () => {
+  const asked: unknown[] = [];
+  const service = new DefaultProfileService({
+    findBuiltinHead: (_executor, profileId, key) => {
+      asked.push(profileId, key);
+      return Promise.resolve(undefined);
+    },
+  });
+  assert.deepEqual(await service.find(scriptedDatabase().db), {
+    status: 'unavailable',
+  });
   assert.equal(DEFAULT_BUILTIN_KEY, 'novelist');
-  const p = storytellerProfile;
-  const r = storytellerProfileRevision;
-  const { db } = scriptedDatabase();
-  const { sql: compiled, params } = db
-    .select({ profileId: p.id })
-    .from(p)
-    .innerJoin(
-      r,
-      and(
-        eq(r.profileId, p.id),
-        eq(
-          r.revision,
-          sql`(select max(h.revision) from ${r} h where h.profile_id = ${p.id})`,
-        ),
-      ),
-    )
-    .where(
-      and(
-        eq(p.id, builtinRootId(DEFAULT_BUILTIN_KEY)),
-        eq(p.builtinKey, DEFAULT_BUILTIN_KEY),
-      ),
-    )
-    .limit(1)
-    .toSQL();
-  assert.match(compiled, /builtin_key/);
-  assert.ok(params.includes(builtinRootId(DEFAULT_BUILTIN_KEY)));
-  assert.ok(params.includes(DEFAULT_BUILTIN_KEY));
+  assert.deepEqual(asked, [builtinRootId('novelist'), 'novelist']);
 });
 
 test('uuid v5 matches the RFC 9562 example and is deterministic', () => {
