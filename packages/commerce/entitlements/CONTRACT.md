@@ -28,7 +28,7 @@ Entitlements answers "does this account hold this feature now?" for the product 
 
 **Public surface.** The entries of the package's export map are the contract consumers import.
 
-- **ENT-19** `@offscreen/entitlements` exports at runtime exactly `FEATURES`, `checkFeature`, `readFeatures` and `setFeature`. Nothing else is exported.
+- **ENT-19** `@offscreen/entitlements` exports at runtime exactly `FEATURES` and `createEntitlementServices`. The created services carry the operations: `reads.checkFeature` (ENT-2), `reads.readFeatures` (ENT-10) and `changes.setFeature` (ENT-6). Nothing else is exported.
 - **ENT-20** `@offscreen/entitlements/db` exports at runtime exactly the tables `entitlementChange` and `entitlementFeature`. Nothing else is exported.
 
 ## Owned data
