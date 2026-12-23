@@ -26,3 +26,9 @@ export type Refusal =
     }
   | { readonly refused: 'maximum_changed'; readonly maximum: Microusd };
 export type Result<T> = T | Refusal;
+
+/** One page of a list, with the cursor of the rest while more remains. */
+export interface Page<T> {
+  readonly items: readonly T[];
+  readonly next?: string;
+}
