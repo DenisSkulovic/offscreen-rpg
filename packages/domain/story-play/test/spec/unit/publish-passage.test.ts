@@ -13,7 +13,7 @@ import { PublishPassageService } from '../../../src/publishing-a-passage/publish
 import { describeUncommitted } from '../../../src/publishing-a-passage/publish-passage.rules.js';
 import { AttemptOperationService } from '../../../src/spending/attempt-operation.service.js';
 import { StoryAccessService } from '../../../src/story-access/story-access.service.js';
-import { storyTexts } from '../../../src/text.js';
+import { prepareText } from '../../../src/text.js';
 import {
   ATTEMPT,
   NOW,
@@ -116,7 +116,7 @@ async function publish({
       {
         find: () => Promise.resolve(row),
         readSealedTexts: async () => ({
-          passage: await storyTexts.prepareText('The tide turns.'),
+          passage: await prepareText('The tide turns.'),
           files: new Map(),
         }),
         findStoryId: () =>
