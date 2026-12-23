@@ -8,33 +8,33 @@ type Operation = NonNullable<OpenAPIObject['paths'][string]['get']>;
 const OWNED = [{ session: [], ownerTag: [] }];
 
 /** The document of one route, completed; its operation is `operation` with no answer of its own. */
-function completed(
+const documented = (
   path: string,
   method: 'get' | 'post',
   operation: Partial<Operation> & { 'x-refusals'?: string[] } = {},
-): Operation {
-  const document = completeDocument({
+): OpenAPIObject =>
+  completeDocument({
     openapi: '3.0.0',
     info: { title: 't', version: '1' },
     paths: { [path]: { [method]: { responses: {}, ...operation } } },
     components: {},
   });
-  const found = document.paths[path]?.[method];
+
+function completed(...route: Parameters<typeof documented>): Operation {
+  const [path, method] = route;
+  const found = documented(...route).paths[path]?.[method];
   assert.ok(found);
   return found;
 }
 
-/** The refusal codes the operation states, by status. */
-function codes({ responses }: Operation) {
-  return Object.fromEntries(
+/** The refusal codes the operation states, by status: the shared answer is named by them. */
+const codes = ({ responses }: Operation) =>
+  Object.fromEntries(
     Object.entries(responses).map(([status, response]) => {
-      const text = JSON.stringify(response);
-      const [, list = ''] =
-        /"code":\{[^}]*"enum":\[([^\]]*)\]/.exec(text) ?? [];
-      return [status, list.replaceAll('"', '').split(',')];
+      assert.ok(response !== undefined && '$ref' in response);
+      return [status, response.$ref.replace(/^.*\//, '').split('-')];
     }),
   );
-}
 
 test('API-41 API-80 a read behind a session states the refusals every such route shares', () => {
   assert.deepEqual(codes(completed('/api/me', 'get')), {
@@ -73,13 +73,19 @@ test('API-80 the refusals of the route itself join the shared ones of the same s
   assert.equal(Reflect.has(operation, 'x-refusals'), false);
 });
 
-test('API-42 API-45 API-80 a refusal states the maximum and the wait it carries', () => {
-  const { responses } = completed('/api/stories', 'get', {
+test('API-42 API-45 API-80 a refusal is Problem Details with its codes, and states the maximum and the wait it carries', () => {
+  const { components } = documented('/api/stories', 'get', {
+    security: OWNED,
     'x-refusals': ['maximum_changed'],
   });
-  assert.match(JSON.stringify(responses['409']), /"maximum"/);
-  assert.match(JSON.stringify(responses['429']), /"Retry-After"/);
-  assert.doesNotMatch(JSON.stringify(responses['401']), /Retry-After|maximum/);
+  const answer = (name: string) =>
+    JSON.stringify(components?.responses?.[name]);
+  const conflict = answer('maximum_changed-web_owner_changed');
+  assert.match(conflict, /application\/problem\+json/);
+  assert.match(conflict, /"enum":\["maximum_changed","web_owner_changed"\]/);
+  assert.match(conflict, /"maximum"/);
+  assert.match(answer('rate_limited'), /"Retry-After"/);
+  assert.doesNotMatch(answer('unauthenticated'), /Retry-After|"maximum"/);
 });
 
 test('API-54 API-80 a public route needs no session, and a probe answers no Problem Details', () => {
@@ -89,6 +95,22 @@ test('API-54 API-80 a public route needs no session, and a probe answers no Prob
   const probe = completed('/healthz/live', 'get', { security: [{}] });
   assert.deepEqual(probe.responses, {});
   assert.deepEqual(completed('/api/me', 'get').security, [{ session: [] }]);
+});
+
+test('API-80 a whole number carries no limit that only JavaScript has', () => {
+  const { parameters } = completed('/api/me', 'get', {
+    parameters: [
+      {
+        name: 'n',
+        in: 'query',
+        schema: { type: 'integer', minimum: 1, maximum: 9007199254740991 },
+      },
+    ],
+  });
+  assert.deepEqual(Reflect.get(parameters?.[0] ?? {}, 'schema'), {
+    type: 'integer',
+    minimum: 1,
+  });
 });
 
 test('API-14 API-80 an identifier reads as a UUID, not as the pattern that checks it', () => {

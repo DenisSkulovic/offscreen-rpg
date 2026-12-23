@@ -17,4 +17,12 @@ await startApi(process.env, {
       await import('./host/local-inspection.module.js');
     return createLocalInspection();
   },
+  loadDescription: async () => {
+    const { OpenApiDocumentClient } =
+      await import('./openapi/openapi-document.client.js');
+    const description = new OpenApiDocumentClient();
+    return (app) => {
+      description.serve(app);
+    };
+  },
 });

@@ -22,7 +22,7 @@
     "@offscreen/object-storage": "workspace:*",
     "@temporalio/common": "1.24.0",
     "@temporalio/proto": "1.24.0",
-    "zod": "4.6.5"
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@offscreen/config": "workspace:*",

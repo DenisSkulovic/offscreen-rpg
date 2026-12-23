@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import {
   Controller,
   Inject,
@@ -5,7 +6,6 @@ import {
   Req,
   Sse,
   SseSignal,
-  UseGuards,
   type MessageEvent,
 } from '@nestjs/common';
 import type { StoryPlay } from '@offscreen/story-play';
@@ -13,13 +13,19 @@ import type { Observable } from 'rxjs';
 import { RefusalError } from '../../http/problems/refusal.errors.js';
 import { uuidParam, VALIDATE } from '../../http/validation.pipe.js';
 import type { AuthenticatedRequest } from '../auth/auth.guard.js';
-import { OwnerQueryTagGuard } from '../auth/owner-tag.guard.js';
+import { RequireOwnerQueryTag } from '../auth/owner-tag.guard.js';
 import { SessionCheckService } from '../auth/session-check.service.js';
 import { EventStream } from './event-stream.state.js';
 import { served } from './refusal.mapper.js';
 import { STORY_PLAY } from './story-play.providers.js';
+import { ApiTags } from '@nestjs/swagger';
+import { DescribeMedia } from '../../openapi/route-description.mapper.js';
+
+/** The one event: it names the story and nothing else (SP-100). */
+const changeNotice = z.strictObject({ storyId: z.string() });
 
 /** `EventSource` sends no header, so this controller has no header guard: the owner tag is `?owner=`. */
+@ApiTags('Stories')
 @Controller('stories')
 export class StoryEventsController {
   constructor(
@@ -29,7 +35,14 @@ export class StoryEventsController {
 
   /** Authorization and the subscription limits are decided before any header is written. */
   @Sse(':storyId/events')
-  @UseGuards(OwnerQueryTagGuard)
+  @RequireOwnerQueryTag()
+  @DescribeMedia({
+    summary: 'Streams a notice whenever a story changes',
+    details: 'A notice carries no content: read the story again.',
+    media: 'text/event-stream',
+    data: changeNotice,
+    refuses: ['not_found', 'rate_limited'],
+  })
   async events(
     @Req() request: AuthenticatedRequest,
     @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,

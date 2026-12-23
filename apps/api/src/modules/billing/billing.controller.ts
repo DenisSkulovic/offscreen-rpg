@@ -1,35 +1,43 @@
-import {
-  Controller,
-  Get,
-  Header,
-  HttpCode,
-  Inject,
-  Post,
-  Req,
-  UseGuards,
-} from '@nestjs/common';
+import { z } from 'zod';
+import { billingViewSchema } from '@offscreen/billing/schemas';
+import { Controller, Get, Header, Inject, Post, Req } from '@nestjs/common';
 import { type CheckoutResult, type PortalResult } from '@offscreen/billing';
 import { RefusalError } from '../../http/problems/refusal.errors.js';
 import type { AuthenticatedRequest } from '../auth/auth.guard.js';
-import { OwnerTagGuard } from '../auth/owner-tag.guard.js';
+import { RequireOwnerTag } from '../auth/owner-tag.guard.js';
 import { BILLING, type BillingRuntime } from './billing.providers.js';
+import { ApiTags } from '@nestjs/swagger';
+import { DescribeRoute } from '../../openapi/route-description.mapper.js';
 
+/** Where Stripe continues. */
+const redirectSchema = z.strictObject({ url: z.url() });
 const PRIVATE = 'private, no-store';
 
 /** The session user's own membership (API-76): no route takes an account, price or customer. */
+@ApiTags('Billing')
 @Controller('billing')
-@UseGuards(OwnerTagGuard)
+@RequireOwnerTag()
 export class BillingController {
   constructor(@Inject(BILLING) private readonly billing: BillingRuntime) {}
 
   @Get()
   @Header('Cache-Control', PRIVATE)
+  @DescribeRoute({
+    summary: 'Reads the membership',
+    details: 'From the stored state; it never asks Stripe.',
+    answer: billingViewSchema,
+  })
   read(@Req() request: AuthenticatedRequest) {
     return this.billing.services.membership.readBilling(request.user.id);
   }
 
   @Post('checkout')
-  @HttpCode(200)
+  @DescribeRoute({
+    summary: 'Starts a Stripe checkout for the membership',
+    status: 200,
+    answer: redirectSchema,
+    refuses: ['already_subscribed', 'retry_later', 'billing_failed'],
+  })
   async checkout(@Req() request: AuthenticatedRequest) {
     return this.redirect(
       await this.billing.services.checkout.startCheckout({
@@ -40,7 +48,12 @@ export class BillingController {
   }
 
   @Post('portal')
-  @HttpCode(200)
+  @DescribeRoute({
+    summary: 'Opens the Stripe page that manages the membership',
+    status: 200,
+    answer: redirectSchema,
+    refuses: ['no_customer', 'retry_later', 'billing_failed'],
+  })
   async portal(@Req() request: AuthenticatedRequest) {
     return this.redirect(
       await this.billing.services.checkout.openPortal({
@@ -51,7 +64,11 @@ export class BillingController {
   }
 
   @Post('refresh')
-  @HttpCode(200)
+  @DescribeRoute({
+    summary: 'Reads the membership again from Stripe',
+    status: 200,
+    answer: billingViewSchema,
+  })
   refresh(@Req() request: AuthenticatedRequest) {
     return this.billing.services.membership.refreshAccount(request.user.id);
   }

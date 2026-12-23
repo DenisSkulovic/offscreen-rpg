@@ -101,3 +101,21 @@ export const startOfferSchema = z.strictObject({
   maximum: microusdSchema,
 });
 export type StartOffer = z.infer<typeof startOfferSchema>;
+
+/** What a choice answers: the step it opened, or the one the same choice opened before (SP-22). */
+export const chosenOptionSchema = z.strictObject({
+  stepId: z.string(),
+  replayed: z.boolean(),
+});
+
+/** What a retry answers: its attempt, or the one the same retry made before (SP-41). */
+export const nextAttemptSchema = z.strictObject({
+  attemptId: z.string(),
+  replayed: z.boolean(),
+});
+
+/** What asking for an illustration answers: it, or the live one the passage already has. */
+export const illustrationRequestedSchema = z.strictObject({
+  illustrationId: z.string(),
+  replayed: z.boolean(),
+});

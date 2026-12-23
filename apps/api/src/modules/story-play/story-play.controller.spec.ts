@@ -43,10 +43,6 @@ function stories(playing = true) {
           reading: stub<StoryPlay['reading']>({
             readStart: reading.later('readStart'),
             readStartOffer: reading.now('readStartOffer'),
-            listStories: reading.later('listStories'),
-            readStory: reading.later('readStory'),
-            listPassages: reading.later('listPassages'),
-            readPassage: reading.later('readPassage'),
           }),
           illustrations: stub<StoryPlay['illustrations']>({
             request: illustrating.later('request'),
@@ -98,40 +94,6 @@ const ROUTES: Route[] = [
     'request',
     ACTOR,
     { maximum: '5', ...FORGED, storyId: STORY, passage: 2 },
-  ),
-  command(
-    'list',
-    (c) => c.list(request, { cursor: 'c2' }),
-    'reading',
-    'listStories',
-    ACTOR,
-    'c2',
-  ),
-  command(
-    'read',
-    (c) => c.read(request, STORY),
-    'reading',
-    'readStory',
-    ACTOR,
-    STORY,
-  ),
-  command(
-    'passages',
-    (c) => c.passages(request, STORY, { before: '4' }),
-    'reading',
-    'listPassages',
-    ACTOR,
-    STORY,
-    '4',
-  ),
-  command(
-    'passage',
-    (c) => c.passage(request, STORY, 2),
-    'reading',
-    'readPassage',
-    ACTOR,
-    STORY,
-    2,
   ),
   command(
     'startOffer',
@@ -242,10 +204,6 @@ test('API-27 API-32 the routes that start Storyteller work are marked and answer
     ['requestIllustration', 202, true],
     ['startOffer', undefined, false],
     ['readStart', undefined, false],
-    ['list', undefined, false],
-    ['read', undefined, false],
-    ['passages', undefined, false],
-    ['passage', undefined, false],
   ] as const) {
     const route = declared(StoryPlayController, name);
     assert.equal(route.status, status, name);

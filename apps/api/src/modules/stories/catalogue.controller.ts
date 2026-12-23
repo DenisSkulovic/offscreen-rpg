@@ -1,4 +1,4 @@
-import { Controller, Get, Inject, Query, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Inject, Query, Req } from '@nestjs/common';
 import type { StarterRelease } from '@offscreen/content-packages';
 import type { Database } from '@offscreen/db';
 import {
@@ -11,7 +11,9 @@ import { DATABASE } from '../../host/host.providers.js';
 import { RefusalError } from '../../http/problems/refusal.errors.js';
 import { VALIDATE } from '../../http/validation.pipe.js';
 import type { AuthenticatedRequest } from '../auth/auth.guard.js';
-import { OwnerTagGuard } from '../auth/owner-tag.guard.js';
+import { RequireOwnerTag } from '../auth/owner-tag.guard.js';
+import { ApiTags } from '@nestjs/swagger';
+import { DescribeRoute } from '../../openapi/route-description.mapper.js';
 
 export const STARTER_RELEASE = Symbol('STARTER_RELEASE');
 export const STORYTELLER = Symbol('STORYTELLER');
@@ -23,8 +25,9 @@ const profilesQuery = z.strictObject({
 });
 
 /** What the launch form offers. */
+@ApiTags('Story catalogue')
 @Controller()
-@UseGuards(OwnerTagGuard)
+@RequireOwnerTag()
 export class CatalogueController {
   constructor(
     @Inject(DATABASE) private readonly database: Database,
@@ -33,6 +36,10 @@ export class CatalogueController {
   ) {}
 
   @Get('storyteller/profiles')
+  @DescribeRoute({
+    summary: 'Lists the storytellers a story can start with',
+    answer: catalogueProfilesSchema,
+  })
   async profiles(
     @Req() request: AuthenticatedRequest,
     @Query({ schema: profilesQuery, pipes: [VALIDATE] })
@@ -54,6 +61,10 @@ export class CatalogueController {
   }
 
   @Get('starter/templates')
+  @DescribeRoute({
+    summary: 'Lists the starter prompts',
+    answer: catalogueTemplatesSchema,
+  })
   templates() {
     return catalogueTemplatesSchema.parse({
       items: this.starter()

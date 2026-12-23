@@ -1,11 +1,13 @@
 import type { CanActivate, ExecutionContext } from '@nestjs/common';
 import {
+  applyDecorators,
   Injectable,
   ServiceUnavailableException,
   SetMetadata,
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { ApiSecurity } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { OperationTraceClient } from '../../observation/operation-trace.client.js';
 import {
@@ -16,7 +18,8 @@ import {
 const IS_PUBLIC = 'offscreen:public';
 
 /** Opens a route or controller to callers without a session; every other route needs one. */
-export const Public = () => SetMetadata(IS_PUBLIC, true);
+export const Public = () =>
+  applyDecorators(SetMetadata(IS_PUBLIC, true), ApiSecurity({}));
 
 export type { AuthenticatedRequest };
 

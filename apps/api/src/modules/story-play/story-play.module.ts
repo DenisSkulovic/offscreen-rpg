@@ -1,6 +1,7 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import { OperationTraceClient } from '../../observation/operation-trace.client.js';
 import { StoryPlayController } from './story-play.controller.js';
+import { StoryReadingController } from './story-reading.controller.js';
 import { StoryIllustrationController } from './story-illustration.controller.js';
 import { StoryEventsController } from './story-events.controller.js';
 import { StoryLibraryController } from './story-library.controller.js';
@@ -22,7 +23,9 @@ export class StoryPlayModule {
       module: StoryPlayModule,
       imports: [input.auth],
       controllers: [
+        // First: its `start-offer` would otherwise read as a story's identifier.
         StoryPlayController,
+        StoryReadingController,
         StoryLibraryController,
         StoryEventsController,
         StoryIllustrationController,

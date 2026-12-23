@@ -1,5 +1,11 @@
 import type { CanActivate, ExecutionContext } from '@nestjs/common';
-import { HttpException, Injectable } from '@nestjs/common';
+import {
+  applyDecorators,
+  HttpException,
+  Injectable,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiSecurity } from '@nestjs/swagger';
 import type { Request } from 'express';
 import {
   OWNER_TAG_HEADER,
@@ -55,3 +61,17 @@ export class OwnerQueryTagGuard implements CanActivate {
     return admit(request, url.searchParams.getAll('owner'));
   }
 }
+
+/** A route or controller that needs the owner tag, and says so in the API's description. */
+export const RequireOwnerTag = () =>
+  applyDecorators(
+    UseGuards(OwnerTagGuard),
+    ApiSecurity({ session: [], ownerTag: [] }),
+  );
+
+/** The same for a stream or an image, which carries the tag as `?owner=`. */
+export const RequireOwnerQueryTag = () =>
+  applyDecorators(
+    UseGuards(OwnerQueryTagGuard),
+    ApiSecurity({ session: [], ownerTagInQuery: [] }),
+  );

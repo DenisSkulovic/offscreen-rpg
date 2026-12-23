@@ -1,14 +1,22 @@
+import { z } from 'zod';
+import {
+  chosenOptionSchema,
+  illustrationRequestedSchema,
+  MODES,
+  nextAttemptSchema,
+  startInputSchema,
+  startOfferSchema,
+  startStateSchema,
+} from '@offscreen/story-play/schemas';
 import {
   Body,
   Controller,
   Get,
-  HttpCode,
   Inject,
   Param,
   Post,
   Query,
   Req,
-  UseGuards,
 } from '@nestjs/common';
 import type { StoryPlay } from '@offscreen/story-play';
 import { OperationTraceClient } from '../../observation/operation-trace.client.js';
@@ -16,18 +24,25 @@ import { RefusalError } from '../../http/problems/refusal.errors.js';
 import { StoryWork } from '../../http/limits/rate-limit.guard.js';
 import { uuidParam, VALIDATE } from '../../http/validation.pipe.js';
 import { type AuthenticatedRequest } from '../auth/auth.guard.js';
-import { OwnerTagGuard } from '../auth/owner-tag.guard.js';
+import { RequireOwnerTag } from '../auth/owner-tag.guard.js';
 import { served } from './refusal.mapper.js';
 import {
-  cursorQuery,
+  choiceBody,
+  illustrationBody,
   numberParam,
-  type CursorQuery,
+  retryBody,
 } from './story-play.schema.js';
 import { STORY_PLAY } from './story-play.providers.js';
+import { ApiTags } from '@nestjs/swagger';
+import {
+  DescribeRoute,
+  type AnswerOf,
+} from '../../openapi/route-description.mapper.js';
 
-/** Every route authenticates, calls one Story Play method and maps its refusal (API-31 to API-34). */
+/** The commands that write a story, and what a start answers with. Every route calls one Story Play method and maps its refusal (API-31 to API-34). */
+@ApiTags('Stories')
 @Controller('stories')
-@UseGuards(OwnerTagGuard)
+@RequireOwnerTag()
 export class StoryPlayController {
   constructor(
     @Inject(STORY_PLAY) private readonly storyPlay: StoryPlay | undefined,
@@ -53,11 +68,29 @@ export class StoryPlayController {
 
   @Post()
   @StoryWork()
-  @HttpCode(202)
+  @DescribeRoute({
+    summary: 'Starts a story',
+    details:
+      'Send `maximum` as read from the start offer. The same `clientKey` with the same request returns the same story, so a lost answer is safe to repeat.',
+    status: 202,
+    answer: startStateSchema,
+    refuses: [
+      'invalid_input',
+      'profile_unavailable',
+      'start_conflict',
+      'not_found',
+      'mode_unavailable',
+      'inspection_unavailable',
+      'maximum_changed',
+      'allowance_used_up',
+      'writing_unavailable',
+      'writing_paused',
+    ],
+  })
   async start(
     @Req() request: AuthenticatedRequest,
-    @Body() body: unknown,
-  ): Promise<unknown> {
+    @Body({ schema: startInputSchema }) body: unknown,
+  ): Promise<AnswerOf<typeof startStateSchema>> {
     const play = this.play();
     const actor = { userId: request.user.id };
     served(
@@ -71,15 +104,27 @@ export class StoryPlayController {
 
   /** The maximum a start would draw, before the first click (SP-200). */
   @Get('start-offer')
-  startOffer(@Query('mode') mode: unknown): unknown {
+  @DescribeRoute({
+    summary: 'Reads what a start would cost at most',
+    answer: startOfferSchema,
+    refuses: ['invalid_input', 'mode_unavailable'],
+  })
+  startOffer(
+    @Query('mode', { schema: z.enum(MODES) }) mode: unknown,
+  ): AnswerOf<typeof startOfferSchema> {
     return served(this.play().reading.readStartOffer(mode));
   }
 
   @Get('starts/:clientKey')
+  @DescribeRoute({
+    summary: 'Reads how far a start has come',
+    details: 'An unknown key answers `200` with the state `not_found`.',
+    answer: startStateSchema,
+  })
   async readStart(
     @Req() request: AuthenticatedRequest,
     @Param('clientKey') clientKey: string,
-  ): Promise<unknown> {
+  ): Promise<AnswerOf<typeof startStateSchema>> {
     return this.play().reading.readStart(
       { userId: request.user.id },
       clientKey,
@@ -88,14 +133,32 @@ export class StoryPlayController {
 
   @Post(':storyId/passages/:number/choice')
   @StoryWork()
-  @HttpCode(202)
+  @DescribeRoute({
+    summary: 'Chooses an option of the latest passage',
+    details:
+      'Send `maximum` as the story view showed it. Repeating the same choice returns the same step.',
+    status: 202,
+    answer: chosenOptionSchema,
+    refuses: [
+      'invalid_input',
+      'not_found',
+      'out_of_date',
+      'not_offered',
+      'already_chosen',
+      'mode_unavailable',
+      'maximum_changed',
+      'allowance_used_up',
+      'writing_unavailable',
+      'writing_paused',
+    ],
+  })
   async choose(
     @Req() request: AuthenticatedRequest,
     @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
     @Param('number', { schema: numberParam, pipes: [VALIDATE] })
     passage: number,
-    @Body() body: unknown,
-  ): Promise<unknown> {
+    @Body({ schema: choiceBody }) body: unknown,
+  ): Promise<AnswerOf<typeof chosenOptionSchema>> {
     const play = this.play();
     const input = typeof body === 'object' && body !== null ? body : {};
     return served(
@@ -110,14 +173,30 @@ export class StoryPlayController {
 
   @Post(':storyId/attempts/:attemptId/retry')
   @StoryWork()
-  @HttpCode(202)
+  @DescribeRoute({
+    summary: 'Retries a failed writing attempt',
+    details:
+      'Repeating the retry of the same attempt returns the same new attempt.',
+    status: 202,
+    answer: nextAttemptSchema,
+    refuses: [
+      'invalid_input',
+      'not_found',
+      'not_retryable',
+      'mode_unavailable',
+      'maximum_changed',
+      'allowance_used_up',
+      'writing_unavailable',
+      'writing_paused',
+    ],
+  })
   async retry(
     @Req() request: AuthenticatedRequest,
     @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
     @Param('attemptId', { schema: uuidParam, pipes: [VALIDATE] })
     attemptId: string,
-    @Body() body: unknown,
-  ): Promise<unknown> {
+    @Body({ schema: retryBody }) body: unknown,
+  ): Promise<AnswerOf<typeof nextAttemptSchema>> {
     const play = this.play();
     const input = typeof body === 'object' && body !== null ? body : {};
     return served(
@@ -132,72 +211,32 @@ export class StoryPlayController {
 
   @Post(':storyId/passages/:number/illustration')
   @StoryWork()
-  @HttpCode(202)
+  @DescribeRoute({
+    summary: 'Asks for an illustration of a passage',
+    details: "`maximum` must equal the passage's illustration maximum.",
+    status: 202,
+    answer: illustrationRequestedSchema,
+    refuses: [
+      'invalid_input',
+      'not_found',
+      'maximum_changed',
+      'allowance_used_up',
+      'writing_unavailable',
+      'writing_paused',
+    ],
+  })
   async requestIllustration(
     @Req() request: AuthenticatedRequest,
     @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
     @Param('number', { schema: numberParam, pipes: [VALIDATE] })
     passage: number,
-    @Body() body: unknown,
-  ): Promise<unknown> {
+    @Body({ schema: illustrationBody }) body: unknown,
+  ): Promise<AnswerOf<typeof illustrationRequestedSchema>> {
     const input = typeof body === 'object' && body !== null ? body : {};
     return served(
       await this.play().illustrations.request(
         { userId: request.user.id },
         { ...input, storyId, passage },
-      ),
-    );
-  }
-
-  @Get()
-  async list(
-    @Req() request: AuthenticatedRequest,
-    @Query({ schema: cursorQuery, pipes: [VALIDATE] }) query: CursorQuery,
-  ): Promise<unknown> {
-    return served(
-      await this.play().reading.listStories(
-        { userId: request.user.id },
-        query.cursor,
-      ),
-    );
-  }
-
-  @Get(':storyId')
-  async read(
-    @Req() request: AuthenticatedRequest,
-    @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
-  ): Promise<unknown> {
-    return served(
-      await this.play().reading.readStory({ userId: request.user.id }, storyId),
-    );
-  }
-
-  @Get(':storyId/passages')
-  async passages(
-    @Req() request: AuthenticatedRequest,
-    @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
-    @Query({ schema: cursorQuery, pipes: [VALIDATE] }) query: CursorQuery,
-  ): Promise<unknown> {
-    return served(
-      await this.play().reading.listPassages(
-        { userId: request.user.id },
-        storyId,
-        query.before,
-      ),
-    );
-  }
-
-  @Get(':storyId/passages/:number')
-  async passage(
-    @Req() request: AuthenticatedRequest,
-    @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
-    @Param('number', { schema: numberParam, pipes: [VALIDATE] }) number: number,
-  ): Promise<unknown> {
-    return served(
-      await this.play().reading.readPassage(
-        { userId: request.user.id },
-        storyId,
-        number,
       ),
     );
   }

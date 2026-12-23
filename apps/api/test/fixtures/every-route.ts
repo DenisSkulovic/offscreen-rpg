@@ -3,14 +3,13 @@
 import type { NestApplicationOptions } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import type { OpenAPIObject } from '@nestjs/swagger';
+import type { Database } from '@offscreen/db';
 import {
   buildAppModule,
   type BuildAppModuleInput,
 } from '../../src/app.module.js';
 import { createLocalInspection } from '../../src/host/local-inspection.module.js';
 import { ROUTE_PREFIX } from '../../src/http/request-pipeline.module.js';
-import { OpenApiDocumentClient } from '../../src/openapi/openapi-document.client.js';
 import { stub } from './stub.js';
 
 type Story = NonNullable<BuildAppModuleInput['story']>;
@@ -21,10 +20,10 @@ const PREVIEW: Pick<
   'preview' | 'logger' | 'abortOnError'
 > = { preview: true, logger: false, abortOnError: false };
 
-export async function describeEveryRoute(): Promise<OpenAPIObject> {
+export async function everyRoute(): Promise<NestExpressApplication> {
   const app = await NestFactory.create<NestExpressApplication>(
     buildAppModule({
-      database: stub<BuildAppModuleInput['database']>({}),
+      database: stub<Database>({ db: stub<Database['db']>({}) }),
       sessions: stub<BuildAppModuleInput['sessions']>({}),
       story: { dev: stub<NonNullable<Story['dev']>>({}) },
       admin: stub<NonNullable<BuildAppModuleInput['admin']>>({
@@ -38,5 +37,5 @@ export async function describeEveryRoute(): Promise<OpenAPIObject> {
     PREVIEW,
   );
   app.setGlobalPrefix(...ROUTE_PREFIX);
-  return new OpenApiDocumentClient().describe(app);
+  return app;
 }

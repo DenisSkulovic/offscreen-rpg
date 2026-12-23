@@ -26,8 +26,11 @@ export type {
   StepState,
 } from './shapes.schema.js';
 export {
+  chosenOptionSchema,
   contentStateSchema,
+  illustrationRequestedSchema,
   illustrationSchema,
+  nextAttemptSchema,
   passagePageSchema,
   passageSchema,
   passageSummarySchema,

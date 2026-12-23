@@ -1,4 +1,9 @@
 import {
+  collectionDocumentPageSchema,
+  collectionDocumentSchema,
+  collectionPageSchema,
+} from '@offscreen/document-collections/schemas';
+import {
   Controller,
   Get,
   Header,
@@ -6,7 +11,6 @@ import {
   Param,
   Query,
   Req,
-  UseGuards,
 } from '@nestjs/common';
 import {
   collectionsQuerySchema,
@@ -22,11 +26,13 @@ import { omit } from '../../http/omit.mapper.js';
 import { RefusalError } from '../../http/problems/refusal.errors.js';
 import { uuidParam, VALIDATE } from '../../http/validation.pipe.js';
 import type { AuthenticatedRequest } from '../auth/auth.guard.js';
-import { OwnerTagGuard } from '../auth/owner-tag.guard.js';
+import { RequireOwnerTag } from '../auth/owner-tag.guard.js';
 import {
   COLLECTION_OPERATIONS,
   type CollectionOperations,
 } from './collections.providers.js';
+import { ApiTags } from '@nestjs/swagger';
+import { DescribeRoute } from '../../openapi/route-description.mapper.js';
 
 const PRIVATE = 'private, no-store';
 
@@ -38,8 +44,9 @@ const documentParams = z.object({
 type DocumentParams = z.output<typeof documentParams>;
 
 /** The ordinary catalogue and the exact-edition preview. */
+@ApiTags('Collections')
 @Controller('collections')
-@UseGuards(OwnerTagGuard)
+@RequireOwnerTag()
 export class CollectionsController {
   constructor(
     @Inject(COLLECTION_OPERATIONS)
@@ -48,6 +55,11 @@ export class CollectionsController {
 
   @Get()
   @Header('Cache-Control', PRIVATE)
+  @DescribeRoute({
+    summary: 'Lists the collections a story may use',
+    answer: collectionPageSchema,
+    refuses: ['not_available'],
+  })
   async list(
     @Req() request: AuthenticatedRequest,
     @Query({ schema: collectionsQuerySchema, pipes: [VALIDATE] })
@@ -68,6 +80,11 @@ export class CollectionsController {
 
   @Get(':collectionId/editions/:edition/documents')
   @Header('Cache-Control', PRIVATE)
+  @DescribeRoute({
+    summary: 'Lists the documents of one edition of a collection',
+    answer: collectionDocumentPageSchema,
+    refuses: ['not_available'],
+  })
   async documents(
     @Req() request: AuthenticatedRequest,
     @Param('collectionId', { schema: uuidParam, pipes: [VALIDATE] })
@@ -92,6 +109,12 @@ export class CollectionsController {
 
   @Get(':collectionId/editions/:edition/documents/:documentId')
   @Header('Cache-Control', PRIVATE)
+  @DescribeRoute({
+    summary: 'Reads a range of one document of a collection',
+    details: '`end` is exclusive; continue from `nextStart`.',
+    answer: collectionDocumentSchema,
+    refuses: ['not_available'],
+  })
   async document(
     @Req() request: AuthenticatedRequest,
     @Param({ schema: documentParams, pipes: [VALIDATE] })

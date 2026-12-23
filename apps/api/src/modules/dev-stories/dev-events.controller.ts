@@ -1,3 +1,4 @@
+import { inspectionFrameSchema } from '@offscreen/story-play/schemas';
 import {
   Controller,
   Inject,
@@ -6,7 +7,6 @@ import {
   Req,
   Sse,
   SseSignal,
-  UseGuards,
   type MessageEvent,
 } from '@nestjs/common';
 import type { InspectionFrame } from '@offscreen/story-play/schemas';
@@ -15,13 +15,15 @@ import { z } from 'zod';
 import { RefusalError } from '../../http/problems/refusal.errors.js';
 import { uuidParam, VALIDATE } from '../../http/validation.pipe.js';
 import type { AuthenticatedRequest } from '../auth/auth.guard.js';
-import { OwnerQueryTagGuard } from '../auth/owner-tag.guard.js';
+import { RequireOwnerQueryTag } from '../auth/owner-tag.guard.js';
 import { SessionCheckService } from '../auth/session-check.service.js';
 import { EventStream } from '../story-play/event-stream.state.js';
 import { served } from '../story-play/refusal.mapper.js';
 import { DevFrames } from './dev-frames.state.js';
 import { DEV_INSPECTION } from './dev-stories.providers.js';
 import type { DevInspection } from '../story-play/story-play.providers.js';
+import { ApiTags } from '@nestjs/swagger';
+import { DescribeMedia } from '../../openapi/route-description.mapper.js';
 
 /** `owner` is the stream's owner-tag query field (`EventSource` sends no header). */
 const eventsQuery = z.strictObject({
@@ -34,6 +36,7 @@ type EventsQuery = z.infer<typeof eventsQuery>;
  * One stream for the workbench: `ready` (with the request's owner tag), `changed` per commit,
  * `heartbeat`, and the preview batches of the attempt named by `attempt` (SP-148, SP-149).
  */
+@ApiTags('Local inspection')
 @Controller('dev/stories')
 export class DevEventsController {
   constructor(
@@ -42,7 +45,13 @@ export class DevEventsController {
   ) {}
 
   @Sse(':storyId/events')
-  @UseGuards(OwnerQueryTagGuard)
+  @RequireOwnerQueryTag()
+  @DescribeMedia({
+    summary: 'Streams changes and live previews of a story',
+    media: 'text/event-stream',
+    data: inspectionFrameSchema,
+    refuses: ['not_found'],
+  })
   async events(
     @Req() request: AuthenticatedRequest,
     @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,

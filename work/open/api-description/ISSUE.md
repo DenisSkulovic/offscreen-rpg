@@ -32,3 +32,21 @@ A developer opens one page on the local API and studies every route: what it is 
 - **`@scarf/scarf`**, a dependency of the page's assets that reports installs to a third party, is refused in `pnpm-workspace.yaml`.
 
 ## Found while describing the routes
+
+Fixed here, because a true description needed it:
+
+- Two versions of Zod ran side by side (4.6.5 in nine units, 4.6.7 in thirteen). All use 4.6.7 now; the release acceptance fixture under `infra/verification` keeps its own.
+- Choice, retry and illustration request had no schema for their answer. Story Play now exports them.
+- One controller held the commands and the reads of a story. The reads are in `story-reading.controller.ts`.
+- The README's route table named routes that no longer exist. `openapi.json` replaces it.
+
+Open, none of it changed here:
+
+1. **Two codes for the same mistake.** A malformed body answers `invalid_input` on the story commands, which Story Play validates, and `invalid_request` everywhere else.
+2. **Lists accept a cursor they ignore.** Every story list accepts both `cursor` and `before` and reads only one, so the wrong name returns the first page instead of `400`.
+3. **Two inputs without an API schema** (API-14): the client key of `GET /api/stories/starts/{clientKey}` and `mode` of `GET /api/stories/start-offer`.
+4. **Three routes without a name in telemetry:** both illustration routes and the operator's spending page are missing in `observation/request-outcome.rules.ts`. The illustration request, which spends allowance, also has no operation span, unlike the other three commands.
+5. **Two routes nobody calls:** Web never reads the documents of a collection or one of them; it only lists collections. No capability is proposed for removal: the reading screen is not built.
+6. **API-17 is too narrow:** it names the probes and the authentication operations as the only public routes, but the Stripe webhook (API-77) is public too.
+7. **The refusal codes have no list in the requirements.** API-41 calls the table closed; only the code holds it.
+8. **The release image carries the page's assets,** about 13 MB, without serving them: the package that describes routes depends on them.

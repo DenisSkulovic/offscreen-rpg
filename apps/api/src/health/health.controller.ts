@@ -1,3 +1,5 @@
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { z } from 'zod';
 import { Controller, Get, Inject } from '@nestjs/common';
 import {
   HealthCheck,
@@ -8,8 +10,12 @@ import type { Database } from '@offscreen/db';
 import { DATABASE } from '../host/host.providers.js';
 import { AuthOperations } from '../modules/auth/auth-operations.state.js';
 import { Public } from '../modules/auth/auth.guard.js';
+import { DescribeRoute } from '../openapi/route-description.mapper.js';
+
+const liveSchema = z.strictObject({ status: z.string() });
 
 /** Container probes. Served outside the `/api` prefix and never reached through the Gateway. */
+@ApiTags('Health')
 @Controller('healthz')
 @Public()
 export class HealthController {
@@ -22,12 +28,14 @@ export class HealthController {
 
   /** Liveness never depends on a remote service. */
   @Get('live')
+  @DescribeRoute({ summary: 'Says that the process runs', answer: liveSchema })
   live() {
     return { status: 'ok' };
   }
 
   @Get('ready')
   @HealthCheck()
+  @ApiOperation({ summary: 'Says whether the API can take requests' })
   ready() {
     return this.health.check([
       async () => {

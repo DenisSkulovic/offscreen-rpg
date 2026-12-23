@@ -169,6 +169,7 @@ async function start(t: TestContext, scenario: Scenario = {}) {
       return fault === 'admin' ? refused() : Promise.resolve(admin);
     },
     localInspection: () => (fault === 'application' ? broken() : undefined),
+    serveDescription: () => void events.push('description served'),
   };
   const processEnd = stub<ProcessEndClient>({
     exitOnFatalError: () => void events.push('fatal errors watched'),
@@ -222,6 +223,8 @@ const OPENING = [
   'tls read',
   'story',
   'admin',
+  // API-82: while routes can still be added.
+  'description served',
   'listen 3001 127.0.0.1',
 ];
 

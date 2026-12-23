@@ -44,6 +44,8 @@ export type LocalParts = Readonly<{
   /** Passed only by `admin-dev-main.ts`; without it no admin credential is read. */
   openLocalAdmin?: OpenLocalAdmin | undefined;
   localInspection?: LocalInspectionRegistration | undefined;
+  /** Serves the page over the API's description (API-82). */
+  serveDescription?: ((app: INestApplication) => void) | undefined;
 }>;
 
 type Environment = Record<string, string | undefined>;
@@ -145,6 +147,7 @@ export class ApiHostService {
         billing: config.billing,
       },
     );
+    local.serveDescription?.(opened.app);
     return opened.app;
   }
 

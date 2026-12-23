@@ -1,13 +1,14 @@
 import 'reflect-metadata';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { before, test } from 'node:test';
 import type { OpenAPIObject } from '@nestjs/swagger';
-import { describeEveryRoute } from '../../test/fixtures/every-route.js';
+import { everyRoute } from '../../test/fixtures/every-route.js';
+import { OpenApiDocumentClient } from './openapi-document.client.js';
 
 let document: OpenAPIObject;
 before(async () => {
-  document = await describeEveryRoute();
+  document = new OpenApiDocumentClient().describe(await everyRoute());
 });
 
 const operations = () =>
@@ -113,6 +114,10 @@ test('API-23 API-24 API-80 every other route but the identity read names the own
 });
 
 test('API-81 openapi.json is the description of this source: run `pnpm --filter @offscreen/api openapi`', () => {
+  // The package script writes the copy here, where the whole application is described.
+  if (process.env.UPDATE_OPENAPI === '1') {
+    writeFileSync('openapi.json', JSON.stringify(document, null, 2));
+  }
   const kept: unknown = JSON.parse(readFileSync('openapi.json', 'utf8'));
   assert.deepEqual(JSON.parse(JSON.stringify(document)), kept);
 });

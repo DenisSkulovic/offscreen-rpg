@@ -1,20 +1,36 @@
-import { Controller, HttpCode, Inject, Post, Req, Res } from '@nestjs/common';
+import { z } from 'zod';
+import { Controller, Inject, Post, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { RefusalError } from '../../http/problems/refusal.errors.js';
 import { Public } from '../auth/auth.guard.js';
 import { BILLING, type BillingRuntime } from './billing.providers.js';
+import { ApiTags } from '@nestjs/swagger';
+import { DescribeRoute } from '../../openapi/route-description.mapper.js';
+
+const receivedSchema = z.strictObject({ received: z.literal(true) });
 
 /**
  * Stripe's webhook (API-77). Its signature, not a session, authenticates it; the body arrives
  * raw (`request-pipeline.module.ts`). The event is stored before `200`, and processed after the response.
  */
+@ApiTags('Billing')
 @Controller('billing/webhook')
 export class BillingWebhookController {
   constructor(@Inject(BILLING) private readonly billing: BillingRuntime) {}
 
   @Public()
   @Post()
-  @HttpCode(200)
+  @DescribeRoute({
+    summary: "Receives Stripe's events",
+    details: 'For Stripe only: its signature, not a session, admits it.',
+    status: 200,
+    answer: receivedSchema,
+    refuses: [
+      'invalid_signature',
+      'livemode_refused',
+      'unsupported_media_type',
+    ],
+  })
   async receive(
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
