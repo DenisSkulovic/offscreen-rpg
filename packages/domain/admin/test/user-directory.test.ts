@@ -67,7 +67,6 @@ test('AD-31 the services ask the user directory, and its failure is the account-
   );
   const reading = new AccountReadingService(
     access,
-    records,
     new UsageClient(db, createAdministrationServices()),
     users,
   );
