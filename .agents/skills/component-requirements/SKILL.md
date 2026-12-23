@@ -12,7 +12,7 @@ Use this skill to write or refine **one unit's** specification: its requirement 
 - [Technical documentation](../../rules/technical-documentation.md): the type boundaries (type 2 component requirements, type 3 interface specification, type 6 README) and the compliance audit.
 - [Where requirements live](../../../REPOSITORY-STRUCTURE.md#where-requirements-live): placement.
 
-This skill is the procedure and the writing practice; [its industry basis](references/industry-basis.md) lists the standards it follows. [assets/REQUIREMENTS.md](assets/REQUIREMENTS.md) is the template. [Text Versioning](../../../packages/foundation/text-versioning/CONTRACT.md) and [its unit tests](../../../packages/foundation/text-versioning/test/unit/codec.test.mjs) are the worked example: a small unit with a persisted format, policy values, a bound, best effort, exclusions, and tests titled with the IDs they prove.
+This skill is the procedure and the writing practice; [its industry basis](references/industry-basis.md) lists the standards it follows. [assets/REQUIREMENTS.md](assets/REQUIREMENTS.md) is the template. [Text Versioning](../../../packages/foundation/text-versioning/CONTRACT.md) and [its unit specs, beside their files](../../../packages/foundation/text-versioning/src/encoding/text-encoding.service.spec.ts) are the worked example: a small unit with a persisted format, policy values, a bound, best effort, exclusions, and tests titled with the IDs they prove.
 
 ## Authority: what you may write
 
