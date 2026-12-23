@@ -6,6 +6,44 @@ Component requirements of `@offscreen/images`, ID prefix `PIX`. **Owns:** one as
 
 Turn one admitted illustration into a validated image, or into a truthful account of what is not known, sending the paid request at most once and only with the caller's permission ([dispatch](../../../docs/system/financial-integrity.md#required-behavior), [unknown outcomes are read, never repeated](../../../docs/system/durability-and-recovery.md#required-behavior)). Each call is one bounded step that a durable caller can schedule between timers: nothing here waits for a job to finish. Consumers: Story Play's illustration Activities (ILL-D01 ILL-02) and the Worker that composes the generator.
 
+## Services
+
+Images is one service ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)). `fal` and `scripted` are two clients with one port behind it, and the permit check exists once, in the service. PIX-1, PIX-17 and PIX-19 to PIX-22 hold for the package as a whole.
+
+| Service                 | Responsible for                                                                                                           | Statements                                | May call | Not its job                                                       |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | -------- | ----------------------------------------------------------------- |
+| `ImageGeneratorService` | One provider image job: price it, send it at most once with the caller's permit, then read, cancel, delete or download it | PIX-2 to PIX-16, PIX-18, PIX-23 to PIX-27 | none     | Paying for the job, storing the image, deciding when to ask again |
+
+## Files
+
+Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-file-list)).
+
+| Folder       | Holds                                                                           | May import from                   |
+| ------------ | ------------------------------------------------------------------------------- | --------------------------------- |
+| `./`         | The public surface and its wiring                                               | `image-job/`, `fal/`, `scripted/` |
+| `image-job/` | One image job: its service, its contract and the provider-independent decisions | none                              |
+| `fal/`       | The live provider                                                               | `image-job/`                      |
+| `scripted/`  | The provider that reaches no network                                            | `image-job/`                      |
+
+| File                                   | Its job                                                                                                              | Must not hold                                                                                       |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `index.ts`                             | The public surface (PIX-17), with the factory's signature                                                            | Choosing or constructing a generator, which is `images.module.ts`                                   |
+| `images.module.ts`                     | `createImageGenerator`: checks the configuration's kind and connects the service to that kind's client (PIX-1)       | What a valid credential, model or price is: `fal/fal-job.rules.ts` and `image-job/request.rules.ts` |
+| `image-job/image-generator.service.ts` | `ImageGeneratorService`: the caller's permit, the abort signal and the request id are checked before any client call | Anything one provider does or answers, which is its client                                          |
+| `image-job/image-generator.types.ts`   | The configuration, the outcomes, the `ImageGenerator` interface and the port a provider client implements            | What one HTTP request gave, which is `fal/http.types.ts`                                            |
+| `image-job/request.rules.ts`           | The bounds, the exact request bytes, the quote and the shapes of a model id and a request id                         | Checks of a returned image, which are `image-job/image-format.rules.ts`                             |
+| `image-job/image-format.rules.ts`      | Whether bytes are the expected image: type, signature, dimensions and digest (PIX-14)                                | What a download's HTTP status means, which is `fal/fal-media.rules.ts`                              |
+| `fal/fal-image.client.ts`              | `FalImageClient`: fal's queue, Platform, storage token and media requests, their headers and body bounds             | Reading an answer, which is the three `fal/*.rules.ts` files                                        |
+| `fal/single-send.client.ts`            | `SingleSendClient`: one physical request with no redirect, the call deadline and a bounded body (PIX-7, PIX-22)      | Any fal address or header, which is `fal/fal-image.client.ts`                                       |
+| `fal/http.types.ts`                    | One request and what it gave                                                                                         | Job outcomes, which are `image-job/image-generator.types.ts`                                        |
+| `fal/http-body.mapper.ts`              | Response bytes as JSON, and whether that is a record                                                                 | What a field means, which is the `fal/*.rules.ts` file of that answer                               |
+| `fal/fal-job.rules.ts`                 | The live configuration check, and what submit, status and result answers mean, with their charge evidence            | Cancel and dispose answers, which are `fal/fal-cleanup.rules.ts`                                    |
+| `fal/fal-cleanup.rules.ts`             | What cancel and dispose answers mean (PIX-25, PIX-26)                                                                | Submit, status and result answers, which are `fal/fal-job.rules.ts`                                 |
+| `fal/fal-media.rules.ts`               | Which media URL is trusted, and what the token and download answers mean (PIX-13)                                    | Validating the image's bytes, which is `image-job/image-format.rules.ts`                            |
+| `scripted/scripted-image.client.ts`    | `ScriptedImageClient`: the port answered from the script, with a clock and a generated image (PIX-15)                | The answer at each step, which is `scripted/scripted-job.rules.ts`                                  |
+| `scripted/scripted-job.rules.ts`       | The scripted request id and what a scripted job answers at each step                                                 | Permit or request-id checks, which are the service's                                                |
+| `scripted/scripted-png.mapper.ts`      | A grey PNG of a given size                                                                                           | Validating it, which is `image-job/image-format.rules.ts`                                           |
+
 ## Required behavior
 
 **Configuration.** The interface specification is `ImageGeneratorConfig` in [`src/image-job/image-generator.types.ts`](src/image-job/image-generator.types.ts).
@@ -67,7 +105,7 @@ Turn one admitted illustration into a validated image, or into a truthful accoun
 ## Bounds
 
 - **PIX-20** **Limit:** a prompt is 1 to 2,000 UTF-8 bytes; width and height are 256 to 1,024 pixels; one image per job. Policy: `PROMPT_MAX_BYTES`, `DIMENSION_MIN` and `DIMENSION_MAX` in [`src/image-job/request.rules.ts`](src/image-job/request.rules.ts).
-- **PIX-21** **Limit:** an acquired image is at most 8 MiB; a provider response body is at most 256 KiB. Policy: `IMAGE_MAX_BYTES` in [`src/fal/fal-media.client.ts`](src/fal/fal-media.client.ts), `RESPONSE_MAX_BYTES` in [`src/fal/fal-queue.client.ts`](src/fal/fal-queue.client.ts).
+- **PIX-21** **Limit:** an acquired image is at most 8 MiB; a provider response body is at most 256 KiB. Policy: `IMAGE_MAX_BYTES` in [`src/fal/fal-image.client.ts`](src/fal/fal-image.client.ts), `RESPONSE_MAX_BYTES` in the same file.
 - **PIX-22** **Limit:** every request ends within the call deadline of 30 s. Policy: `CALL_DEADLINE_MS` in [`src/fal/single-send.client.ts`](src/fal/single-send.client.ts). (inspection)
 
 ## Not required
