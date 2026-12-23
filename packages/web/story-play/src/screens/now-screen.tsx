@@ -15,12 +15,12 @@ import {
   type StreamConnection,
   useStoryEvents,
 } from '../live/use-story-events';
-import { forgetOtherSessions } from '../command-record-key';
+import { forgetOtherSessions } from '../command-record';
 import { isStoryRefused, storyViewOptions } from '../queries';
 import { politeText } from '../story-text';
 import { type Command, useCommand } from '../use-command';
 import type { StoryView } from '@offscreen/story-play/schemas';
-import { useNewPassage } from './use-new-passage';
+import { useNewPassage } from '../use-new-passage';
 
 const subscribeOnline = (listener: () => void) =>
   onlineManager.subscribe(listener);

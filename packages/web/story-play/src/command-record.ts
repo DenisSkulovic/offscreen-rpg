@@ -1,0 +1,113 @@
+import { microusdSchema } from '@offscreen/story-play/schemas';
+import { z } from 'zod';
+
+/**
+ * A sent command whose outcome is not known yet: its kind, story, the passage and option it
+ * names (a retry, the failed attempt) and the maximum sent. No token of the session.
+ */
+const pointerSchema = z.strictObject({
+  storyId: z.string().min(1),
+  command: z.discriminatedUnion('kind', [
+    z.strictObject({
+      kind: z.literal('choose'),
+      passage: z.int().min(1),
+      option: z.int().min(0),
+      maximum: microusdSchema,
+    }),
+    z.strictObject({
+      kind: z.literal('retry'),
+      attemptId: z.string().min(1),
+      maximum: microusdSchema,
+    }),
+  ]),
+});
+
+export type CommandPointer = z.infer<typeof pointerSchema>;
+
+/*
+ * `sessionStorage` is the store: a remount, a reload or a second screen of this tab sees the
+ * same unresolved command.
+ */
+const listeners = new Set<() => void>();
+const emit = () => {
+  listeners.forEach((listener) => {
+    listener();
+  });
+};
+export function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/** `undefined`: storage could not be read, which says nothing about what it holds. */
+export function readRaw(key: string): string | null | undefined {
+  try {
+    return window.sessionStorage.getItem(key);
+  } catch {
+    return undefined;
+  }
+}
+
+/** `unreadable` is not absence: the record is kept and nothing new may be sent. */
+type Stored = CommandPointer | 'absent' | 'unreadable';
+
+export function parseStored(raw: string | null | undefined): Stored {
+  if (raw === null) {
+    return 'absent';
+  }
+  try {
+    return pointerSchema.parse(JSON.parse(raw ?? ''));
+  } catch {
+    return 'unreadable';
+  }
+}
+
+/** False when it cannot be kept: the command must then not be sent. */
+export function savePointer(key: string, pointer: CommandPointer): boolean {
+  try {
+    window.sessionStorage.setItem(key, JSON.stringify(pointer));
+  } catch {
+    return false;
+  }
+  emit();
+  return true;
+}
+
+/** If the removal fails the pointer stays, and controls stay disabled. */
+export function clearPointer(key: string) {
+  try {
+    window.sessionStorage.removeItem(key);
+  } catch {
+    return;
+  }
+  emit();
+}
+
+const PREFIX = 'offscreen.command.';
+
+/** A record belongs to the session incarnation (owner tag) that wrote it. */
+export const pointerKey = (ownerTag: string, storyId: string) =>
+  `${PREFIX}${ownerTag}.${storyId}`;
+
+/**
+ * Removes this tab's records written under another session incarnation: storage is per tab,
+ * and such a record can never be resolved or acted on here.
+ */
+export function forgetOtherSessions(ownerTag: string) {
+  const own = `${PREFIX}${ownerTag}.`;
+  try {
+    const storage = window.sessionStorage;
+    const keys = Array.from({ length: storage.length }, (...[, index]) =>
+      storage.key(index),
+    );
+    for (const key of keys) {
+      if (key?.startsWith(PREFIX) && !key.startsWith(own)) {
+        storage.removeItem(key);
+      }
+    }
+  } catch {
+    // Unreadable storage keeps its records; the screen already says so.
+  }
+}

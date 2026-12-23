@@ -11,7 +11,7 @@ import {
 } from '../illustration-request';
 import { storyKeys } from '../queries';
 import { noticeText } from '../story-text';
-import { refusalNotice } from '../use-command';
+import { refusalNotice } from '../refusals';
 
 interface Where {
   storyId: string;

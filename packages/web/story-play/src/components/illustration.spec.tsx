@@ -1,0 +1,148 @@
+import type { Passage } from '@offscreen/story-play/schemas';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it } from 'vitest';
+import { held, servePost } from '../../test/fixtures/api';
+import { renderWithQuery } from '../../test/fixtures/render';
+import { API, OWNER, problem, STORY, uuid } from '../../test/fixtures/story';
+import { server } from '../../test/server';
+import { storyKeys } from '../queries';
+import { Illustration } from './illustration';
+
+const POST = 'passages/1/illustration';
+const none = { state: 'none', maximum: '40000' } as const;
+
+const show = (
+  illustration: Passage['illustration'],
+  { disabled = false, ownerTag = OWNER } = {},
+) =>
+  renderWithQuery(
+    <Illustration
+      storyId={STORY}
+      ownerTag={ownerTag}
+      passage={1}
+      illustration={illustration}
+      disabled={disabled}
+    />,
+  );
+
+const ask = () =>
+  userEvent.click(
+    screen.getByRole('button', { name: 'Illustrate this passage' }),
+  );
+const accept = () =>
+  HttpResponse.json(
+    { illustrationId: uuid(9), replayed: false },
+    { status: 202 },
+  );
+
+describe('Illustration', () => {
+  it('SPW-45 shows nothing where the story has no illustrations', () => {
+    expect(show(undefined).container).toBeEmptyDOMElement();
+  });
+
+  it('SPW-46 shows the stored image, described as that passage, at its size', () => {
+    show({ state: 'shown', width: 1024, height: 768 });
+    const image = screen.getByRole('img', {
+      name: 'Illustration of passage 1',
+    });
+    expect(image).toHaveAttribute(
+      'src',
+      `/api/stories/${STORY}/passages/1/illustration?owner=${encodeURIComponent(OWNER)}`,
+    );
+    expect(image).toHaveAttribute('width', '1024');
+    expect(image).toHaveAttribute('height', '768');
+    expect(image).toHaveAttribute('loading', 'lazy');
+  });
+
+  it('SPW-45 hides an image that cannot be loaded, without a message', async () => {
+    const { container } = show({ state: 'shown', width: 10, height: 10 });
+    screen.getByRole('img').dispatchEvent(new Event('error'));
+    await waitFor(() => {
+      expect(container).toBeEmptyDOMElement();
+    });
+  });
+
+  it('SPW-47 shows a pending illustration with nothing to press', () => {
+    show({ state: 'pending' });
+    expect(screen.getByText('Illustration pending')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /llustrat/ })).toBeNull();
+  });
+
+  it('SPW-47 shows a failed illustration with a way to ask again and no amount', () => {
+    show({ state: 'failed', maximum: '40000' });
+    expect(screen.getByText('Illustration unavailable')).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Ask for the illustration again' }),
+    ).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/\$/);
+  });
+
+  it('SPW-47 offers none while a paid control is blocked', () => {
+    show(none, { disabled: true });
+    expect(
+      screen.getByRole('button', { name: 'Illustrate this passage' }),
+    ).toBeDisabled();
+  });
+
+  it('SPW-47 sends the maximum once, then has the story and its passages read again', async () => {
+    const answer = held(accept);
+    const sent = servePost(POST, answer.respond);
+    const { client } = show(none);
+    const keys = [
+      storyKeys.story(OWNER, STORY),
+      storyKeys.passages(OWNER, STORY),
+    ];
+    keys.forEach((key) => {
+      client.setQueryData(key, 'read before');
+    });
+    await ask();
+    await ask();
+    expect(
+      screen.getByRole('button', { name: 'Illustrate this passage' }),
+    ).toBeDisabled();
+    answer.release();
+    await waitFor(() => {
+      expect(
+        keys.map((key) => client.getQueryState(key)?.isInvalidated),
+      ).toEqual([true, true]);
+    });
+    expect(sent.map((call) => call.body)).toEqual([{ maximum: '40000' }]);
+  });
+
+  it.each([
+    [
+      'maximum_changed',
+      409,
+      'Something changed, so nothing was started. Ask again.',
+    ],
+    [
+      'allowance_used_up',
+      402,
+      'Your sponsored allowance cannot pay for this. Nothing was started.',
+    ],
+    ['writing_paused', 503, 'Writing is paused for now. Nothing was started.'],
+  ])(
+    'SPW-7 SPW-20 SPW-47 words the refusal %s like a choice refusal, and offers the request again',
+    async (code, status, words) => {
+      server.use(http.post(`${API}/${POST}`, () => problem(status, code)));
+      show(none);
+      await ask();
+      expect(await screen.findByText(words)).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Illustrate this passage' }),
+      ).toBeEnabled();
+    },
+  );
+
+  it('SPW-47 says when the request could not be sent at all', async () => {
+    show(none, { ownerTag: '' });
+    await ask();
+    expect(
+      await screen.findByText(
+        'The request could not be sent. Nothing was started.',
+      ),
+    ).toBeInTheDocument();
+  });
+});

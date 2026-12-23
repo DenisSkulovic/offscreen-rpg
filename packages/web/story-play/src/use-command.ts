@@ -1,5 +1,5 @@
 'use client';
-import { ApiError, isOwnerRefusal } from '@offscreen/web-http';
+import { isOwnerRefusal } from '@offscreen/web-http';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -9,7 +9,6 @@ import {
   useRef,
   useSyncExternalStore,
 } from 'react';
-import { z } from 'zod';
 import {
   type CommandBody,
   isStoryRefused,
@@ -19,180 +18,18 @@ import {
   storyViewOptions,
 } from './queries';
 import { abortSignalOf } from './abort-signal-of';
-import { pointerKey } from './command-record-key';
-import { microusdSchema, type StoryView } from '@offscreen/story-play/schemas';
-
-/**
- * A sent command whose outcome is not known yet: its kind, story, the passage and option it
- * names (a retry, the failed attempt) and the maximum sent. No token of the session.
- */
-const pointerSchema = z.strictObject({
-  storyId: z.string().min(1),
-  command: z.discriminatedUnion('kind', [
-    z.strictObject({
-      kind: z.literal('choose'),
-      passage: z.int().min(1),
-      option: z.int().min(0),
-      maximum: microusdSchema,
-    }),
-    z.strictObject({
-      kind: z.literal('retry'),
-      attemptId: z.string().min(1),
-      maximum: microusdSchema,
-    }),
-  ]),
-});
-
-export type CommandPointer = z.infer<typeof pointerSchema>;
-
-/*
- * `sessionStorage` is the store: a remount, a reload or a second screen of this tab sees the
- * same unresolved command.
- */
-const listeners = new Set<() => void>();
-const emit = () => {
-  listeners.forEach((listener) => {
-    listener();
-  });
-};
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-/** `undefined`: storage could not be read, which says nothing about what it holds. */
-function readRaw(key: string): string | null | undefined {
-  try {
-    return window.sessionStorage.getItem(key);
-  } catch {
-    return undefined;
-  }
-}
-
-/** `unreadable` is not absence: the record is kept and nothing new may be sent. */
-type Stored = CommandPointer | 'absent' | 'unreadable';
-
-function parseStored(raw: string | null | undefined): Stored {
-  if (raw === null) {
-    return 'absent';
-  }
-  try {
-    return pointerSchema.parse(JSON.parse(raw ?? ''));
-  } catch {
-    return 'unreadable';
-  }
-}
-
-/** False when it cannot be kept: the command must then not be sent. */
-function savePointer(key: string, pointer: CommandPointer): boolean {
-  try {
-    window.sessionStorage.setItem(key, JSON.stringify(pointer));
-  } catch {
-    return false;
-  }
-  emit();
-  return true;
-}
-
-/** If the removal fails the pointer stays, and controls stay disabled. */
-function clearPointer(key: string) {
-  try {
-    window.sessionStorage.removeItem(key);
-  } catch {
-    return;
-  }
-  emit();
-}
-
-/**
- * Refusals the API publishes as made before any admission, each with its canonical status
- * (the HTTP contract).
- */
-const PRE_ADMISSION_STATUS: ReadonlyMap<string, number> = new Map([
-  ['invalid_input', 400],
-  ['allowance_used_up', 402],
-  ['not_found', 404],
-  ['already_chosen', 409],
-  ['out_of_date', 409],
-  ['maximum_changed', 409],
-  ['not_retryable', 409],
-  ['not_offered', 422],
-  ['writing_unavailable', 503],
-  ['writing_paused', 503],
-]);
-
-const isDefinitive = (error: unknown): error is ApiError =>
-  error instanceof ApiError &&
-  PRE_ADMISSION_STATUS.get(error.code) === error.status;
-
-export type NoticeCode =
-  | 'maximumChanged'
-  | 'allowanceUsedUp'
-  | 'writerUnavailable'
-  | 'writingPaused'
-  | 'movedOn'
-  | 'refused'
-  | 'storageUnavailable'
-  | 'stillUnknown';
-
-/** What the screen says after a command; `maximum` is only what the server sent. */
-export interface CommandNotice {
-  code: NoticeCode;
-  maximum?: string;
-}
-
-const NOTICE_OF_CODE: Record<string, NoticeCode> = {
-  maximum_changed: 'maximumChanged',
-  allowance_used_up: 'allowanceUsedUp',
-  writing_unavailable: 'writerUnavailable',
-  writing_paused: 'writingPaused',
-  already_chosen: 'movedOn',
-  out_of_date: 'movedOn',
-  not_retryable: 'movedOn',
-  not_found: 'movedOn',
-};
-
-/** The refusal's notice, carrying only the maximum the server sent. */
-export function refusalNotice({ code, problem }: ApiError): CommandNotice {
-  const { maximum } = problem ?? {};
-  return {
-    code: NOTICE_OF_CODE[code] ?? 'refused',
-    ...(code === 'maximum_changed' &&
-      typeof maximum === 'string' && { maximum }),
-  };
-}
-
-/**
- * Whether the story view shows what the recorded command asked for: a continuation of its
- * passage (it was admitted), another choice or a later passage (the story moved on). A view
- * that shows none of it proves nothing.
- */
-function isResolved(view: StoryView, pointer: CommandPointer): boolean {
-  const { command } = pointer;
-  if (command.kind === 'choose') {
-    const { passage } = view;
-    if (!passage || passage.number < command.passage) {
-      return false;
-    }
-    return (
-      passage.number > command.passage ||
-      view.continuation !== null ||
-      passage.chosen !== undefined
-    );
-  }
-  const { continuation } = view;
-  return (
-    continuation?.state !== 'failed' ||
-    continuation.retry.attemptId !== command.attemptId
-  );
-}
-
-const resolvedBy = (
-  snapshot: StorySnapshot | undefined,
-  pointer: CommandPointer,
-) => snapshot?.kind === 'story' && isResolved(snapshot.view, pointer);
+import {
+  clearPointer,
+  type CommandPointer,
+  parseStored,
+  pointerKey,
+  readRaw,
+  savePointer,
+  subscribe,
+} from './command-record';
+import { isResolved, resolvedBy } from './command-resolution';
+import { type CommandNotice, isDefinitive, refusalNotice } from './refusals';
+import type { StoryView } from '@offscreen/story-play/schemas';
 
 export interface UseCommandOptions {
   storyId: string;

@@ -1,0 +1,57 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { commandState } from '../../test/fixtures/command';
+import { uuid } from '../../test/fixtures/story';
+import { ContinuationPanel } from './continuation-panel';
+
+const failed = {
+  state: 'failed',
+  reason: 'deadline',
+  retry: { attemptId: uuid(8), maximum: '15000' },
+} as const;
+
+const panel = () => screen.getByRole('region', { name: 'The next passage' });
+
+describe('ContinuationPanel', () => {
+  it('SPW-25 shows the reported activity, with nothing to press', () => {
+    render(
+      <ContinuationPanel
+        step={{ state: 'writing', activity: 'reading' }}
+        command={commandState()}
+      />,
+    );
+    expect(
+      within(panel()).getByText('The Storyteller is reading.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('SPW-17 offers to try a failed step again, naming the attempt', async () => {
+    const command = commandState();
+    render(<ContinuationPanel step={failed} command={command} />);
+    expect(within(panel()).getByText(/ran out of time/)).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Try this step again' }),
+    );
+    expect(command.send).toHaveBeenCalledExactlyOnceWith({
+      kind: 'retry',
+      attemptId: uuid(8),
+      maximum: '15000',
+    });
+  });
+
+  it('SPW-17 does not offer it while a command is out', () => {
+    render(
+      <ContinuationPanel
+        step={failed}
+        command={commandState({ blocked: true })}
+      />,
+    );
+    expect(
+      screen.getByRole('button', { name: 'Try this step again' }),
+    ).toBeDisabled();
+  });
+
+  it.todo('SPW-18 taking longer than expected is its own state');
+});

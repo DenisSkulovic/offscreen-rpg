@@ -4,7 +4,7 @@ import {
   queryOptions,
 } from '@tanstack/react-query';
 import { z } from 'zod';
-import { ApiError, requestJson, type JsonParser } from '@offscreen/web-http';
+import { requestJson, type JsonParser } from '@offscreen/web-http';
 import {
   type Passage,
   passagePageSchema,
@@ -12,6 +12,8 @@ import {
   type StoryView,
   storyViewSchema,
 } from '@offscreen/story-play/schemas';
+import { retryTransient } from './read-retry';
+import { isStoryRefusal } from './refusals';
 import { acknowledgementSchema, problemSchema } from './wire';
 
 interface CallOptions {
@@ -39,23 +41,6 @@ function call<T>(
   });
 }
 
-/** At most one retry of a safe GET, for a transport failure or a valid server error. */
-function retryTransient(failures: number, error: Error): boolean {
-  return failures < 1 && isTransient(error);
-}
-
-function isTransient(error: unknown): boolean {
-  if (!(error instanceof ApiError)) {
-    return false;
-  }
-  // A lost connection or deadline, unless the server had already refused (4xx).
-  const refused = error.status >= 400 && error.status < 500;
-  const lost =
-    (error.code === 'transport' || error.code === 'timeout') && !refused;
-  const serverFailure = error.status >= 500 && error.code !== 'invalid_problem';
-  return lost || serverFailure;
-}
-
 const segment = encodeURIComponent;
 
 export const storyKeys = {
@@ -71,9 +56,6 @@ export const storyKeys = {
 const REFUSED = { kind: 'refused' } as const;
 export type Refused = typeof REFUSED;
 export type StorySnapshot = { kind: 'story'; view: StoryView } | Refused;
-
-const isRefusal = (error: unknown) =>
-  error instanceof ApiError && error.status === 404;
 
 /**
  * Whether this session has been refused the story and has not read it since. A server
@@ -125,7 +107,7 @@ export function storyViewOptions(
         });
       } catch (error) {
         signal.throwIfAborted();
-        if (!isRefusal(error)) {
+        if (!isStoryRefusal(error)) {
           throw error;
         }
         refuseStory(client, ownerTag, storyId);
@@ -161,7 +143,7 @@ async function readHistory<T>(
     return result;
   } catch (error) {
     signal.throwIfAborted();
-    if (!isRefusal(error)) {
+    if (!isStoryRefusal(error)) {
       throw error;
     }
     if (refusesStory) {

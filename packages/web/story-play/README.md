@@ -13,15 +13,11 @@ Browser screens for reading and continuing a story: the current passage and its 
 
 ## Where to start
 
-- `src/screens/now-screen.tsx`: the current passage, its options and the controls; `src/story-text.ts` holds its wording and what the live regions say.
-- `src/use-command.ts`: sending a command with its frozen operation id, the tab's record of it (keyed by the session's owner tag) and unknown outcomes.
-- `src/components/paid-button.tsx`: the one consent control: it shows the maximum and the click is the consent (choices, opening, retry).
-- `src/live/use-story-events.ts`, `src/live/use-progress-fallback.ts`: the content-free event stream and its fallback rereads.
-- `src/queries.ts`: query keys and reads.
+The [file list](REQUIREMENTS.md#files) names every file and its job.
 
 ## Development
 
-`pnpm test:unit --filter=@offscreen/story-play-web` runs the specification tests, titled by the `SPW` IDs they prove; `test/not-built.test.tsx` lists the `(not built)` statements as todos until their provider fields or states exist.
+`pnpm test:unit --filter=@offscreen/story-play-web` runs the specification tests, one beside each file and titled by the `SPW` IDs they prove; a `(not built)` statement waits as a todo in the spec of the file that would show it.
 
 The Now screen has two persistent live regions: a polite `role="status"` for received, pending and settled, and a `role="alert"` region holding the visible refusals, failures and refresh errors. They have not been checked with a screen reader. Whether the reader is elsewhere on the page (SPW-27) and the return to a journal entry (SPW-30) are tested in happy-dom only, with a stubbed layout and without Next navigation.
 
@@ -31,5 +27,5 @@ The Now screen has two persistent live regions: a polite `role="status"` for rec
 - A choice or retry whose request never reached the server is never resolved by the story view (SPW-12), so that tab's paid controls stay blocked until the tab is closed. Unlike a start (STW-16, STW-25), the participant cannot explicitly send the same command again under its identity, although its replay would be safe ([SP-22](../../domain/story-play/REQUIREMENTS.md#continuing-a-story)). Changing this is a requirements change to this set, recorded separately by the owner on 2026-12-20.
 - Option buttons wrap long labels with local classes because the design system has no wrapping button variant (SPW-38).
 - The table of pre-admission refusal codes is copied here and in stories-web. Owner refusal is `isOwnerRefusal` from `@offscreen/web-http` (AW-22, WH-23).
-- `use-command.ts` and `queries.ts` each mix several concerns and are over the structure limits.
+- The command hook of `use-command.ts`, `readHistory` in `queries.ts` and two screens are still over the structure limits.
 - Some tests assert the private storage key and the refusal marker in the cache.

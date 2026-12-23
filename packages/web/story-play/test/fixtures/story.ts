@@ -1,13 +1,12 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render } from '@testing-library/react';
 import { HttpResponse } from 'msw';
-import type { ReactElement } from 'react';
 import type { Passage, StoryView } from '@offscreen/story-play/schemas';
 
 export const STORY = '11111111-1111-4111-8111-111111111111';
 export const ORIGIN = 'http://localhost:3000';
 export const API = `${ORIGIN}/api/stories/${STORY}`;
 export const OWNER = 'v1.player.tag';
+/** Where the tab keeps the record of a sent command. */
+export const RECORD = `offscreen.command.${OWNER}.${STORY}`;
 
 export const uuid = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -45,37 +44,5 @@ export const problem = (
     { status, headers: { 'content-type': 'application/problem+json' } },
   );
 
-export function renderWithQuery(ui: ReactElement) {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
-  const result = render(
-    <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
-  );
-  return { client, ...result };
-}
-
-/** Stands in for the browser stream; it stays silent unless a test drives it. */
-export class FakeEventSource extends EventTarget {
-  static opened: FakeEventSource[] = [];
-  closed = false;
-  constructor(readonly url: string) {
-    super();
-    FakeEventSource.opened.push(this);
-  }
-  close() {
-    this.closed = true;
-  }
-  send(data: unknown, name = 'message') {
-    act(() => {
-      this.dispatchEvent(
-        new MessageEvent(name, { data: JSON.stringify(data) }),
-      );
-    });
-  }
-  fail() {
-    act(() => {
-      this.dispatchEvent(new Event('error'));
-    });
-  }
-}
+export const accepted = () =>
+  HttpResponse.json({ stepId: uuid(5) }, { status: 202 });

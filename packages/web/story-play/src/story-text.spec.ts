@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { noticeText, stepText } from '../src/story-text';
+import { commandState } from '../test/fixtures/command';
+import { passage, view } from '../test/fixtures/story';
+import { noticeText, politeText, stepText } from './story-text';
+
+const writing = view(passage(1, 'x'), {
+  continuation: { state: 'writing', activity: 'drafting' },
+});
+const still = view(passage(1, 'x'));
 
 describe('story text', () => {
   it('SPW-25 says only the activity the server reports', () => {
@@ -46,4 +53,28 @@ describe('story text', () => {
       'Writing is paused for now. Nothing was started.',
     );
   });
+
+  it.each([
+    ['a request being sent', still, { sending: true }, false, /^Sending your/],
+    [
+      'an unconfirmed request',
+      still,
+      {
+        pointer: {
+          storyId: 's',
+          command: { kind: 'retry', attemptId: 'a', maximum: '1' },
+        },
+      } as const,
+      false,
+      /not confirmed yet/,
+    ],
+    ['a step being written', writing, {}, true, /choice was received/],
+    ['a settled step', still, {}, true, /^A new passage is ready\.$/],
+    ['nothing happening', still, {}, false, /^$/],
+  ])(
+    'SPW-15 SPW-34 announces %s in its own words',
+    (_name, current, state, settled, words) => {
+      expect(politeText(current, commandState(state), settled)).toMatch(words);
+    },
+  );
 });

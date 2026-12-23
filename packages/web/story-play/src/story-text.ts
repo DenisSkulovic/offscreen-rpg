@@ -1,4 +1,5 @@
-import type { Command, CommandNotice, NoticeCode } from './use-command';
+import type { CommandNotice, NoticeCode } from './refusals';
+import type { Command } from './use-command';
 import type { StepState, StoryView } from '@offscreen/story-play/schemas';
 
 const ACTIVITY_TEXT = {
