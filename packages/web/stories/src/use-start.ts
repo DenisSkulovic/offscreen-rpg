@@ -6,8 +6,8 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { useRef } from 'react';
-import { postStart, startStateOptions } from './queries';
+import { useEffect, useRef } from 'react';
+import { postStart, startStateOptions, storyListQueryOptions } from './queries';
 import { isPreAdmissionRefusal, refusedOutcome } from './refusals';
 import { clearStartRecord, recordToSend, storedStart } from './start-record';
 import type { StartOutcome, StartRecord, StartRequest } from './start.types';
@@ -67,8 +67,10 @@ function useStartMutation(
       const { clientKey } = record;
       const arrived = (): StartOutcome => {
         clearStartRecord(ownerTag, clientKey);
-        // The answer resolves the record; a dead scope moves nobody.
+        // The answer resolves the record; a dead scope reads nothing and moves nobody.
         if (!scope?.aborted) {
+          const { queryKey } = storyListQueryOptions(ownerTag);
+          queryClient.invalidateQueries({ queryKey }).catch(() => undefined);
           onSent(clientKey);
         }
         return 'sent';
@@ -103,8 +105,18 @@ export function useStart({ ownerTag }: Readonly<{ ownerTag: string }>) {
   const queryClient = useQueryClient();
   const stored = useStoredStart(ownerTag);
   const sentRef = useRef(false);
+  const onPageRef = useRef(false);
+  useEffect(() => {
+    onPageRef.current = true;
+    return () => {
+      onPageRef.current = false;
+    };
+  }, []);
   const start = useStartMutation(ownerTag, (clientKey) => {
-    router.push(`/stories/starts/${encodeURIComponent(clientKey)}`);
+    // Whoever left the page meanwhile is not pulled away from where they are now (STW-49).
+    if (onPageRef.current) {
+      router.push(`/stories/starts/${encodeURIComponent(clientKey)}`);
+    }
   });
   const send = (sent: StartRequest | StartRecord) => {
     // Synchronous guards: pending state alone lets a double click through, and a scope
