@@ -3,6 +3,7 @@ import {
   type LocalToolBinding,
 } from '@offscreen/agents/composition';
 import { z } from 'zod';
+import { PATHS_INPUT_BYTES } from '../story/story-limits.types.js';
 import type { StoryTool, ToolScope } from '../tools/story-tool.types.js';
 import type { LibraryService } from './library.service.js';
 
@@ -14,9 +15,6 @@ export const libraryArgument = z
     "A reference Library's name, as listed under References. Omit for this story's own Library.",
   )
   .optional();
-
-/** SP-232: what one call of a Library tool takes: every argument at its own limit fits. */
-export const LIBRARY_INPUT_BYTES = 16 * 1024;
 
 const listOutput = z.object({
   entries: z.array(z.object({ path: z.string(), version: z.string() })),
@@ -53,7 +51,7 @@ export class LibraryListTool implements StoryTool {
               .optional(),
           }),
           outputSchema: listOutput,
-          maxInputBytes: LIBRARY_INPUT_BYTES,
+          maxInputBytes: PATHS_INPUT_BYTES,
           maxOutputBytes: 32 * 1024,
         },
         (input) => this.library.listDocuments(scope, input),

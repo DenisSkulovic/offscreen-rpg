@@ -15,7 +15,10 @@ import {
 } from '@offscreen/agents/composition';
 import type { Db } from '@offscreen/db';
 import type { ProfilePinService } from '@offscreen/storyteller';
-import { CALL_INPUT_BYTES } from '../../../story/story-limits.types.js';
+import {
+  CALL_INPUT_BYTES,
+  PATHS_INPUT_BYTES,
+} from '../../../story/story-limits.types.js';
 import { StoryErased } from '../../../story/story-play.errors.js';
 import type { StoryTool, ToolScope } from '../../../tools/story-tool.types.js';
 import { withStatedBound } from '../../../tools/tool-refusal.rules.js';
@@ -77,6 +80,11 @@ export class FileTool implements StoryTool {
       tools: {
         write_file: { maxInputBytes: CALL_INPUT_BYTES },
         edit_file: { maxInputBytes: CALL_INPUT_BYTES },
+        read_file: { maxInputBytes: PATHS_INPUT_BYTES },
+        list_files: { maxInputBytes: PATHS_INPUT_BYTES },
+        grep: { maxInputBytes: PATHS_INPUT_BYTES },
+        delete: { maxInputBytes: PATHS_INPUT_BYTES },
+        move_file: { maxInputBytes: PATHS_INPUT_BYTES },
       },
     });
     return [

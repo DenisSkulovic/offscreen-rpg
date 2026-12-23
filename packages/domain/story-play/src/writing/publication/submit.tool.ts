@@ -42,7 +42,7 @@ export class SubmitTool implements StoryTool {
   }
 
   /**
-   * SP-57: the seal is the effect. A refusal is known to have none; a seal whose acknowledgement
+   * SP-57: the seal is the effect. A refusal, or a failure before the seal, is known to have none; a seal whose acknowledgement
    * is lost leaves the call unknown, and the attempt's row then says whether it is sealed (SP-82).
    */
   private async submit(
@@ -51,7 +51,10 @@ export class SubmitTool implements StoryTool {
     observe: ObserveEffect,
   ): Promise<{ readonly sealed: true }> {
     const { attemptId } = scope.attempt;
-    const checked = await this.check(scope, input);
+    const checked = await this.check(scope, input).catch((error: unknown) => {
+      observe({ kind: 'known-no-effect' });
+      throw error;
+    });
     if (!checked.ok) {
       observe({ kind: 'known-no-effect' });
       throw new LocalToolRefusal(

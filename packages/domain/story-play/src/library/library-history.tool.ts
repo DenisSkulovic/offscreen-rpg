@@ -3,8 +3,9 @@ import {
   type LocalToolBinding,
 } from '@offscreen/agents/composition';
 import { z } from 'zod';
+import { PATHS_INPUT_BYTES } from '../story/story-limits.types.js';
 import type { StoryTool, ToolScope } from '../tools/story-tool.types.js';
-import { LIBRARY_INPUT_BYTES, libraryArgument } from './library-list.tool.js';
+import { libraryArgument } from './library-list.tool.js';
 import { documentPathArgument } from './library-read.tool.js';
 import type { LibraryService } from './library.service.js';
 
@@ -36,7 +37,7 @@ export class LibraryHistoryTool implements StoryTool {
             library: libraryArgument,
           }),
           outputSchema: historyOutput,
-          maxInputBytes: LIBRARY_INPUT_BYTES,
+          maxInputBytes: PATHS_INPUT_BYTES,
           maxOutputBytes: 32 * 1024,
         },
         (input) => this.library.readVersions(scope, input),
