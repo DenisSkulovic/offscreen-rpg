@@ -18,6 +18,14 @@ A developer opens one page on the local API and studies every route: what it is 
 - **Requirements built to:** API-80 to API-82 of [`apps/api`](../../../apps/api/REQUIREMENTS.md); SP-150 of [Story Play](../../../packages/domain/story-play/REQUIREMENTS.md), whose command answers had no response schema.
 - **Unchanged and judging:** API-2, API-14, API-23, API-32, API-34, API-41, API-79. No route changes what it takes, answers or refuses.
 
+## Scope
+
+The description, its kept copy and the page of the Nest API. Not Web's server, not a generated client, and no change to any route: what looked odd is listed below.
+
+## Specification impact
+
+`apps/api`: API-17, API-80 to API-82, the list of what is not required, the file and folder tables. Story Play: the row of `responses.schema.ts`.
+
 ## Allocation
 
 | Responsibility                                          | Owner                                   |
@@ -30,6 +38,27 @@ A developer opens one page on the local API and studies every route: what it is 
 
 - **`@nestjs/swagger`**, Nest's own package: it reads the Zod schemas already on the route parameters. It is a runtime dependency, because its decorators run where the controllers load; the release serves no page.
 - **`@scarf/scarf`**, a dependency of the page's assets that reports installs to a third party, is refused in `pnpm-workspace.yaml`.
+
+## Plan
+
+Requirements, failing tests, code, independent review, then landing on `main`.
+
+## Verification plan
+
+| What                                           | How                                       | Result                        |
+| ---------------------------------------------- | ----------------------------------------- | ----------------------------- |
+| Each route is described completely             | API unit tests, 305                       | PASS                          |
+| The page loads locally and nowhere else        | API integration tests, 103 and 1 todo     | PASS, before the review fixes |
+| The page works under the real security headers | Chromium, one route tried without session | PASS                          |
+| A signed-in developer tries a route            | The local applications                    | NOT RUN                       |
+
+## Footprint
+
+`apps/api`, the two schema files of Story Play, and the Zod version of nine units.
+
+## Progress
+
+Built and reviewed. Open: the signed-in journey, and the points below.
 
 ## Review
 
