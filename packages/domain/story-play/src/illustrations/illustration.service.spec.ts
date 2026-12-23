@@ -20,7 +20,10 @@ import {
   writes,
   type Tables,
 } from '../../test/fixtures/illustration-fixtures.js';
-import { createModelExecutionServices } from '@offscreen/model-execution';
+import {
+  createModelExecutionServices,
+  IMAGE_JOB_LIFETIME_MS,
+} from '@offscreen/model-execution';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import type { Db } from '@offscreen/db';
 import { IllustrationService } from './illustration.service.js';
@@ -179,6 +182,10 @@ it('SP-209: a maximum other than the current quote is refused with the quote, an
     maximum: '40000',
   });
   nothingOpened(run);
+  // A higher maximum is no consent to this quote either.
+  const higher = await requestOver({ input: { ...INPUT, maximum: '40001' } });
+  assert.deepEqual(higher.result, run.result);
+  nothingOpened(higher);
 });
 
 it('SP-36, SP-37: a story without a recorded setting is a defect, not a refusal', async () => {
@@ -222,6 +229,10 @@ it('SP-212: a first request opens one funded operation, the job and the illustra
     ],
   );
   assert.equal(run.jobs.opened.length, 1);
+  assert.equal(
+    run.usage.inputsOf('openOperation')[0]?.deadline,
+    new Date(NOW.getTime() + IMAGE_JOB_LIFETIME_MS).toISOString(),
+  );
   assert.deepEqual(run.host.started, [`${illustrationId} ${JOB}`]);
   assert.deepEqual(run.host.notified, [STORY]);
 });

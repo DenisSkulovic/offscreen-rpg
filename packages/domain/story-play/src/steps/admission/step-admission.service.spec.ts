@@ -168,6 +168,37 @@ it('SP-31 SP-32 the operation of each kind of step is capped by the policy, what
   }
 });
 
+it('SP-31 SP-110 an attempt must start within its policy’s deadline, its operation lasts that long again, and the attempt holds the cap', async () => {
+  const saved: unknown[] = [];
+  const usage = storyUsage();
+  const { db } = scriptedDatabase();
+  const { steps, spending, config } = admissionOver(db, {
+    usage,
+    records: {
+      saveSetting: () => Promise.resolve(),
+      saveOpeningStep: () => Promise.resolve(),
+      saveAttempt: (_tx, { startDeadline, capMicrousd }) => {
+        saved.push({ startDeadline, capMicrousd });
+        return Promise.resolve();
+      },
+    },
+  });
+  const { deadlineMs, cap } = config.policy.opening.scripted;
+  await spending.inTransaction(async (funding) => {
+    await steps.openFirst(funding, actor, {
+      storyId: STORY,
+      mode: 'scripted',
+      inspect: false,
+      maximum: cap,
+    });
+    return 'admitted';
+  });
+  const at = (times: number) =>
+    new Date(NOW.getTime() + times * deadlineMs).toISOString();
+  assert.equal(usage.inputsOf('openOperation')[0]?.deadline, at(2));
+  assert.deepEqual(saved, [{ startDeadline: at(1), capMicrousd: Number(cap) }]);
+});
+
 const denied = <R extends string>(reason: R) =>
   ({ status: 'denied', reason }) as const;
 

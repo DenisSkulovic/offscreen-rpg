@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import type { Tx } from '@offscreen/db';
 import { scriptedDatabase } from '@offscreen/db/testing';
-import { createStoryServices } from '@offscreen/stories';
+import { AuthorityDenied, createStoryServices } from '@offscreen/stories';
 import { StoryAccessService } from './story-access.service.js';
 import {
   STORY,
@@ -32,6 +32,25 @@ it('SP-99 a member reads, and plays only with the play capability', async () => 
       assert.equal(await access.mayPlay(tx, actor, STORY), canPlay);
     });
   }
+});
+
+it('SP-99 the play capability without the read capability plays nothing', async () => {
+  const { db } = scriptedDatabase();
+  const access = new StoryAccessService(
+    db,
+    stories,
+    {
+      readCurrent: (_tx: unknown, { capability }: { capability: string }) =>
+        capability === 'read'
+          ? Promise.reject(new AuthorityDenied())
+          : Promise.resolve(Object.create(null)),
+    },
+    captures,
+    receipts,
+  );
+  await access.inTransaction(async (tx) => {
+    assert.equal(await access.mayPlay(tx, actor, STORY), false);
+  });
 });
 
 it('SP-33 SP-99 a missing story and a person who may not play are refused alike', async () => {

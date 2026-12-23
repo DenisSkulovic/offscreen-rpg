@@ -64,6 +64,8 @@ interface Case {
   readonly steps?: readonly Step[];
   readonly answers?: readonly ToolOutcome[];
   readonly maxSteps?: number;
+  readonly startedAt?: number;
+  readonly now?: number;
   /** The check, from 1, at which the attempt may no longer go on. */
   readonly withdrawnAt?: number;
 }
@@ -74,6 +76,8 @@ async function takeTurn({
   steps = [['submit']],
   answers = [],
   maxSteps = 4,
+  startedAt = 0,
+  now = 0,
   withdrawnAt,
 }: Case) {
   const done: string[] = [];
@@ -117,11 +121,11 @@ async function takeTurn({
         return typeof step === 'function' ? step(turn) : callsOf(asked, step);
       },
     },
-    (ports) => createTurnService({ ...ports, now: () => 0 }),
+    (ports) => createTurnService({ ...ports, now: () => now }),
   );
   const cancellation = new AttemptCancellation(new AbortController().signal);
   const finished = await service.takeTurn(
-    attempt,
+    { ...attempt, startedAt: new Date(startedAt) },
     bound,
     {
       instructions: 'Write.',
@@ -235,4 +239,13 @@ it('SP-202 SP-54 the turn’s writer and tools are those of the attempt', async 
     cancellation,
   );
   assert.deepEqual([...bound.names], ['write_file', 'submit']);
+});
+
+it('SP-197 the turn stops at the deadline counted from the attempt’s start', async () => {
+  // Past the policy's duration on the clock, and still within it for this attempt.
+  const within = await takeTurn({ startedAt: 5_000_000, now: 5_000_001 });
+  assert.equal(within.finished.kind, 'sealed');
+  const past = await takeTurn({ startedAt: 5_000_000, now: 6_000_000 });
+  assert.ok(past.finished.kind === 'failed');
+  assert.equal(past.finished.reason, 'deadline');
 });

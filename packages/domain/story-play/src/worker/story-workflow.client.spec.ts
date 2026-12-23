@@ -67,8 +67,9 @@ it('SP-50 an attempt is one Workflow under its own id, and may start again only 
   await client.startAttempt('a1');
   const [[, type, options] = []] = calls;
   assert.equal(type, 'storyAttemptWorkflow');
-  const { workflowRunTimeout: _positive, ...rest } =
-    startOptions.parse(options);
+  const { workflowRunTimeout, ...rest } = startOptions.parse(options);
+  // One day, after which recovery takes an unknown run as ended (SP-111).
+  assert.equal(workflowRunTimeout, 86_400_000);
   assert.deepEqual(rest, {
     workflowId: 'story-attempt-a1',
     taskQueue: 'queue',

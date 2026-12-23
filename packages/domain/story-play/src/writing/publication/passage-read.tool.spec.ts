@@ -1,0 +1,70 @@
+// Specification: `passage_read` reads a published passage of its own story, a page at a time
+// (SP-54, SP-57).
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
+import type { ToolScope } from '../../tools/story-tool.types.js';
+import { PassageReadTool } from './passage-read.tool.js';
+import type { PublishedPassage } from './publication.service.js';
+
+const scope: ToolScope = {
+  attempt: {
+    attemptId: 'attempt',
+    storyId: 'story',
+    stepId: 'step',
+    kind: 'opening',
+    mode: 'scripted',
+    actorId: 'actor',
+    operationId: 'operation',
+    executionRef: 'run-1',
+    startedAt: new Date(0),
+    capMicrousd: 1,
+  },
+  signal: new AbortController().signal,
+  own: { collectionId: 'library', edition: 0 },
+  references: [],
+  skillVersionIds: [],
+  nextPolicy: { steps: 1, toolCalls: 1, tokens: 1 },
+};
+
+async function read(input: object, passage?: PublishedPassage) {
+  const asked: unknown[] = [];
+  const [binding] = await new PassageReadTool({
+    readPublished: (storyId, number) => {
+      asked.push([storyId, number]);
+      return Promise.resolve(passage);
+    },
+  }).bind(scope);
+  assert.ok(binding);
+  const { outcome } = await binding.invoke(input, {
+    effectKey: 'turn:e0',
+    signal: new AbortController().signal,
+  });
+  return { outcome, asked };
+}
+
+it('SP-54 a passage of this story is read by its number, from the offset asked for, without an empty title', async () => {
+  const { outcome, asked } = await read(
+    { number: 2, offset: 4 },
+    { number: 2, title: '', text: 'The tide turns.' },
+  );
+  assert.deepEqual(asked, [['story', 2]]);
+  assert.deepEqual(outcome, {
+    kind: 'ok',
+    output: { number: 2, text: 'tide turns.' },
+  });
+  const titled = await read(
+    { number: 1 },
+    { number: 1, title: 'Night', text: 'Fog.' },
+  );
+  assert.deepEqual(titled.outcome, {
+    kind: 'ok',
+    output: { number: 1, title: 'Night', text: 'Fog.' },
+  });
+});
+
+it('SP-57 a passage that is not there is refused with what to do', async () => {
+  const { outcome } = await read({ number: 9 });
+  assert.ok(outcome.kind === 'recoverable');
+  assert.equal(outcome.code, 'not-found');
+  assert.match(outcome.detail ?? '', /passage number/);
+});

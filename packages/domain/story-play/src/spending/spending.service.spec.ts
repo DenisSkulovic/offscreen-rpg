@@ -2,8 +2,12 @@
 // Usage's answers about a payer, an operation and an attempt's spending mean (SP-30, SP-36, SP-39).
 import { SpendingService } from './spending.service.js';
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it, mock } from 'node:test';
 import { scriptedDatabase } from '@offscreen/db/testing';
+import {
+  createModelExecutionServices,
+  type ModelExecutionServices,
+} from '@offscreen/model-execution';
 import { Refused } from '../story/story-play.errors.js';
 import {
   configOver,
@@ -21,6 +25,10 @@ import {
 /** The service this spec is about, over a configuration. */
 const spendingOver = (config: ReturnType<typeof configOver>['config']) =>
   spendingOf(config, SpendingService);
+
+type OpenCalls = Parameters<
+  ModelExecutionServices['budget']['settleOpenCalls']
+>[0];
 
 const operationInput: Parameters<SpendingService['openOperation']>[1] = {
   taskKey: 'story-play:test',
@@ -149,4 +157,49 @@ it('SP-30 an attempt’s operation that is missing, unbound or uncommitted is an
     ),
     /not done: denied/,
   );
+});
+
+it('SP-30 the calls of a lost attempt are settled under its operation, its execution and a lock of its story', async () => {
+  const { db } = scriptedDatabase();
+  const { config } = configOver(db);
+  const locked: unknown[] = [];
+  const asked: unknown[] = [];
+  const execution = createModelExecutionServices({
+    db,
+    usage: config.usage,
+    clock: () => new Date(0),
+  });
+  mock.method(
+    execution.budget,
+    'settleOpenCalls',
+    async ({ scope, ...input }: OpenCalls) => {
+      assert.ok(scope);
+      asked.push({ ...input, scope: scope.id });
+      await db.transaction((tx) => scope.lock(tx));
+    },
+  );
+  const spending = new SpendingService(db, config.usage, execution, {
+    lockStory: (_tx, storyId) => {
+      locked.push(storyId);
+      return Promise.resolve(undefined);
+    },
+  });
+  await spending.settleLostCalls({
+    storyId: STORY,
+    operationId: OPERATION,
+    executionRef: 'run-1',
+    attemptId: ATTEMPT,
+  });
+  assert.deepEqual(asked, [
+    {
+      operationId: OPERATION,
+      execution: 'run-1',
+      scope: STORY,
+      traceAttributes: {
+        'offscreen.story.id': STORY,
+        'offscreen.story.attempt.id': ATTEMPT,
+      },
+    },
+  ]);
+  assert.deepEqual(locked, [STORY]);
 });

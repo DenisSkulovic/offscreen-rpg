@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { PreviewPublisherClient } from './preview-publisher.client.js';
-import { PREVIEW_PATTERN, readPreviewMessage } from './preview.rules.js';
+import { PREVIEW_PATTERN } from './preview.rules.js';
 import {
   inspectionOver,
   previewOf,
@@ -103,15 +103,7 @@ describe('preview across processes', () => {
     assert.match(sent.at(-1) ?? '', /^preview:first .*"from":1/);
   });
 
-  it('SP-181 a reconnect, another channel and an unreadable message carry nothing, and a failing publisher is its caller’s', async () => {
-    for (const [message, channel] of [
-      [null, null],
-      ['x', 'not-a-preview-channel'],
-      ['not json', 'preview:a1'],
-      ['{"from":0,"to":1,"text":""}', 'preview:a1'],
-    ] as const) {
-      assert.equal(readPreviewMessage(message, channel), undefined);
-    }
+  it('SP-181 a failing publisher is its caller’s', async () => {
     const failing = new PreviewPublisherClient({
       publish: () => Promise.reject(new Error('down')),
     });

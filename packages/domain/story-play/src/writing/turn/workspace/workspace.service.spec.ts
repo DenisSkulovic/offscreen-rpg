@@ -38,8 +38,13 @@ interface Case {
 function workspaceOver(given: Case = {}) {
   const done: string[] = [];
   const saved: (string | null)[] = [];
+  const listed: boolean[] = [];
+  const bases: unknown[] = [];
   const records: Pick<WorkspaceRepository, keyof WorkspaceRepository> = {
-    listLive: () => Promise.resolve(given.files ?? []),
+    listLive: (_stepId, tx) => {
+      listed.push(tx !== undefined);
+      return Promise.resolve(given.files ?? []);
+    },
     lockStep: () => {
       done.push('lock step');
       return Promise.resolve({ published: given.published ?? null });
@@ -56,7 +61,10 @@ function workspaceOver(given: Case = {}) {
     prepareText: (
       content: string,
       base?: { readonly id: string; readonly text: string },
-    ) => texts.prepareText(content, base),
+    ) => {
+      bases.push(base);
+      return texts.prepareText(content, base);
+    },
     isScopeErased: () => Promise.resolve(given.erased ?? false),
     putTexts: () => {
       done.push('text');
@@ -78,7 +86,7 @@ function workspaceOver(given: Case = {}) {
       return Promise.resolve(undefined);
     },
   });
-  return { workspace, done, saved };
+  return { workspace, done, saved, listed, bases };
 }
 
 it('SP-72 SP-73 the story and the step are locked, then the call and each revision are written', async () => {
@@ -156,4 +164,34 @@ it('SP-70 a file is found by any form of its path, and one whose text is gone is
   );
   assert.equal(change.path, 'notes/a.md');
   assert.ok(change.text);
+});
+
+it('SP-196 the files are counted inside the write’s own transaction', async () => {
+  const { workspace, listed } = workspaceOver();
+  await workspace.commit(call, [{ path: 'a.md' }]);
+  assert.deepEqual(listed, [true]);
+});
+
+it('SP-72 a new text of a file is encoded against its current one', async () => {
+  const { workspace, bases } = workspaceOver();
+  const at = { storyId: 'story', path: 'a.md' };
+  await workspace.prepare(at, 'after', fileOf('a.md'));
+  await workspace.prepare(at, 'first', undefined);
+  assert.deepEqual(bases, [{ id: 'text of a.md', text: 'before' }, undefined]);
+});
+
+it('SP-196 the last file and the last byte within the limits are taken', async () => {
+  const files = Array.from({ length: MAX_WORKSPACE_FILES - 1 }, (_, i) =>
+    fileOf(`f${String(i)}`),
+  );
+  const { workspace, done } = workspaceOver({ files });
+  const text = await texts.prepareText('new');
+  await workspace.commit(call, [{ path: 'new', text }]);
+  assert.deepEqual(done.at(-1), 'revision new');
+  const change = await workspace.prepare(
+    { storyId: 'story', path: 'big' },
+    'x'.repeat(8 * 1024 * 1024),
+    undefined,
+  );
+  assert.equal(change.path, 'big');
 });

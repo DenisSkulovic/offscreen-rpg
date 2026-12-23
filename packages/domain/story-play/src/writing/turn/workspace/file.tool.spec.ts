@@ -1,8 +1,17 @@
-// Specification: what the model is told about its tools (SP-229), read from the bytes of the
-// provider request that Models' real step invoker prepares. Nothing is sent and no tool runs.
+// Specification: the file tools of one step over its workspace, the effect each call reports, and the
+// skill tools of the captured profile (SP-54, SP-57, SP-70, SP-72, SP-73). The workspace is a stub;
+// the tools are Agents' own.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { scriptedDatabase } from '@offscreen/db/testing';
+import { createTextStore } from '@offscreen/text-versioning/store';
+import type { ToolScope } from '../../../tools/story-tool.types.js';
+import { StoryErased } from '../../../story/story-play.errors.js';
 import { FileTool } from './file.tool.js';
+import { WorkspaceRefusal } from './workspace.errors.js';
+import { normalize } from './workspace.rules.js';
+import type { WorkspaceService } from './workspace.service.js';
+import type { Change, CurrentFile, WriteCall } from './workspace.types.js';
 import { bindTools, sentTools } from '../../../../test/fixtures/model-tools.js';
 
 describe('the tool definitions the model receives', () => {
@@ -23,4 +32,159 @@ describe('the tool definitions the model receives', () => {
     assert.ok(added.includes('skill') && added.includes('skill_read'));
     assert.ok(added.every((name) => name.startsWith('skill')));
   });
+});
+
+const texts = createTextStore();
+
+const scope: ToolScope = {
+  attempt: {
+    attemptId: 'attempt',
+    storyId: 'story',
+    stepId: 'step',
+    kind: 'opening',
+    mode: 'scripted',
+    actorId: 'actor',
+    operationId: 'operation',
+    executionRef: 'run-1',
+    startedAt: new Date(0),
+    capMicrousd: 1,
+  },
+  signal: new AbortController().signal,
+  own: { collectionId: 'library', edition: 0 },
+  references: [],
+  skillVersionIds: [],
+  nextPolicy: { steps: 1, toolCalls: 1, tokens: 1 },
+};
+
+/** The file tools over a workspace holding `notes/a.md`; `refusal` is what a commit throws. */
+async function toolsOver(refusal?: Error) {
+  const committed: [WriteCall, readonly Change[]][] = [];
+  const file: CurrentFile = {
+    path: 'notes/a.md',
+    revision: 1,
+    textId: 'text',
+    byteLength: 3,
+    createdAt: new Date(0),
+  };
+  const found = (path: string) =>
+    normalize(path) === file.path ? file : undefined;
+  const workspace: Pick<WorkspaceService, keyof WorkspaceService> = {
+    listLive: () => Promise.resolve([file]),
+    find: (_stepId, path) => Promise.resolve(found(path)),
+    isDirectory: (_stepId, path) =>
+      Promise.resolve(['', 'notes'].includes(normalize(path))),
+    readText: () => Promise.resolve('old'),
+    prepare: async ({ path }, content) => {
+      const text = await texts.prepareText(content);
+      return {
+        path: normalize(path),
+        text,
+      };
+    },
+    commit: (call, changes) => {
+      if (refusal !== undefined) {
+        return Promise.reject(refusal);
+      }
+      committed.push([call, changes]);
+      return Promise.resolve();
+    },
+  };
+  const bindings = await new FileTool(
+    workspace,
+    { openSkills: () => Promise.reject(new Error('there are no skills')) },
+    scriptedDatabase().db,
+  ).bind(scope);
+  const run = async (name: string, input: object) => {
+    const binding = bindings.find((b) => b.name === name);
+    assert.ok(binding, name);
+    return await binding.invoke(input, {
+      effectKey: 'turn:e1',
+      signal: new AbortController().signal,
+    });
+  };
+  const changed = () =>
+    committed.flatMap(([, changes]) =>
+      changes.map(({ path, text }) => [path, text !== undefined]),
+    );
+  return { run, committed, changed };
+}
+
+it('SP-72 SP-57 a write commits under its own call, and is then known to have applied', async () => {
+  const { run, committed, changed } = await toolsOver();
+  const result = await run('write_file', { path: '/b.md', content: 'x' });
+  assert.equal(result.outcome.kind, 'ok');
+  assert.deepEqual(result.disposition, {
+    kind: 'known-applied',
+    receiptRef: 'turn:e1',
+  });
+  assert.deepEqual(committed[0]?.[0], {
+    storyId: 'story',
+    stepId: 'step',
+    attemptId: 'attempt',
+    effectKey: 'turn:e1',
+    tool: 'write_file',
+    inputDigest: result.custody?.intentSha256,
+  });
+  assert.deepEqual(changed(), [['b.md', true]]);
+});
+
+it('SP-57 SP-73 SP-204 a commit the workspace refuses is known to have had no effect', async () => {
+  for (const [refusal, kind] of [
+    [new WorkspaceRefusal('workspace-closed'), 'failed'],
+    [new WorkspaceRefusal('too-many-files'), 'recoverable'],
+    [new StoryErased('story'), 'failed'],
+  ] as const) {
+    const { run } = await toolsOver(refusal);
+    const result = await run('write_file', { path: 'b.md', content: 'x' });
+    assert.equal(result.outcome.kind, kind, refusal.name);
+    assert.equal(result.disposition.kind, 'known-no-effect', refusal.name);
+  }
+});
+
+it('SP-57 a commit whose outcome is lost is left unknown', async () => {
+  const { run } = await toolsOver(new Error('connection lost'));
+  const result = await run('write_file', { path: 'b.md', content: 'x' });
+  assert.equal(result.outcome.kind, 'unknown');
+  assert.equal(result.disposition.kind, 'none-observed');
+});
+
+it('SP-70 a file that exists is written only after it was read in this turn', async () => {
+  const { run, changed } = await toolsOver();
+  const write = { path: 'notes/a.md', content: 'new' };
+  const unread = await run('write_file', write);
+  assert.equal(unread.outcome.kind, 'recoverable');
+  assert.deepEqual(changed(), []);
+  await run('read_file', { path: 'notes/a.md' });
+  assert.equal((await run('write_file', write)).outcome.kind, 'ok');
+  assert.deepEqual(changed(), [['notes/a.md', true]]);
+});
+
+it('SP-70 a move writes the new path and deletes the old in one commit, and a delete only deletes', async () => {
+  const moved = await toolsOver();
+  await moved.run('move_file', {
+    source: '/notes/a.md',
+    destination: 'c.md',
+  });
+  assert.equal(moved.committed.length, 1);
+  assert.deepEqual(moved.changed(), [
+    ['c.md', true],
+    ['notes/a.md', false],
+  ]);
+  const deleted = await toolsOver();
+  await deleted.run('delete', { path: '/notes/a.md' });
+  assert.deepEqual(deleted.changed(), [['notes/a.md', false]]);
+});
+
+it('SP-70 a missing file, a directory read as a file and a missing folder are each refused', async () => {
+  const { run } = await toolsOver();
+  for (const [name, path, code] of [
+    ['read_file', 'none.md', 'file-not-found'],
+    ['read_file', 'notes', 'is-directory'],
+    ['list_files', 'none', 'file-not-found'],
+    ['delete', 'none.md', 'file-not-found'],
+  ] as const) {
+    const { outcome } = await run(name, { path });
+    assert.ok(outcome.kind === 'recoverable', `${name} ${path}`);
+    assert.equal(outcome.code, code, `${name} ${path}`);
+  }
 });

@@ -32,10 +32,14 @@ interface Answers {
   readonly publication?: PublishOutcome;
   readonly failed?: FailedAttempt;
   readonly withdrawn?: boolean;
+  /** The run is cancelled while the attempt's permission is read. */
+  readonly runAborted?: boolean;
 }
 
 async function write(answers: Answers) {
   const done: unknown[] = [];
+  const signals: boolean[] = [];
+  const execution = new AbortController();
   const answer = <T>(step: readonly unknown[], value: T) => {
     done.push(step);
     return Promise.resolve(value);
@@ -50,6 +54,10 @@ async function write(answers: Answers) {
         );
       },
       stopIfWithdrawn: (_attempt, cancellation) => {
+        if (answers.runAborted === true) {
+          execution.abort();
+        }
+        signals.push(cancellation.signal.aborted);
         if (answers.withdrawn === true) {
           cancellation.stop();
         }
@@ -111,9 +119,9 @@ async function write(answers: Answers) {
   const end = await service.write({
     attemptId: 'attempt',
     executionRef: 'run-1',
-    signal: new AbortController().signal,
+    signal: execution.signal,
   });
-  return { end, done };
+  return { end, done, signals };
 }
 
 const begin = [
@@ -195,4 +203,9 @@ it('SP-64 SP-131 an attempt withdrawn before its turn reads and sends nothing, a
     ['permission'],
     ['fail', 'attempt', 'cancelled', undefined],
   ]);
+});
+
+it('SP-64 the turn’s cancellation follows the run’s', async () => {
+  const { signals } = await write({ runAborted: true });
+  assert.deepEqual(signals, [true]);
 });

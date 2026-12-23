@@ -29,8 +29,12 @@ const step = {
   tokens: 200_000,
   deadlineMs: 1000,
 };
-const modes = { live: step, scripted: step };
-const policy: ExecutionPolicy = { opening: modes, continuation: modes };
+/** Each kind and mode has its own limits, told apart by their steps. */
+const limits = (steps: number) => ({ ...step, steps });
+const policy: ExecutionPolicy = {
+  opening: { live: limits(1), scripted: limits(2) },
+  continuation: { live: limits(3), scripted: limits(4) },
+};
 
 interface Case {
   readonly missing?: 'step' | 'passage' | 'text';
@@ -141,7 +145,7 @@ it('SP-54 the tools see the Library as of the base passage, the references and t
     own: { collectionId: 'library', edition: 5 },
     references: [{ collectionId: 'lore', edition: 3, alias: 'Lore' }],
     skillVersionIds: ['skill'],
-    nextPolicy: step,
+    nextPolicy: limits(4),
   });
 });
 
@@ -151,7 +155,7 @@ it('SP-53 the briefing carries the captured words, the passage, the choice and t
   for (const part of [/The tide turns\./, /Go/, /Harbour\./]) {
     assert.match(briefing.userInput, part);
   }
-  assert.deepEqual(briefing.limits, step);
+  assert.deepEqual(briefing.limits, limits(4));
 });
 
 it('SP-53 a step or a passage that cannot be read is an error', async () => {
@@ -170,5 +174,14 @@ it('SP-53 a step or a passage that cannot be read is an error', async () => {
   await assert.rejects(
     serviceOver({ missing: 'text' }).compose(attempt),
     /cannot be read/,
+  );
+});
+
+it('SP-197 a step is given its own kind’s and mode’s limits, and what follows it is a continuation', async () => {
+  const opening = { ...attempt, kind: 'opening', mode: 'live' } as const;
+  assert.deepEqual((await serviceOver().compose(opening)).limits, limits(1));
+  assert.deepEqual(
+    (await serviceOver().readToolScope(opening)).nextPolicy,
+    limits(3),
   );
 });

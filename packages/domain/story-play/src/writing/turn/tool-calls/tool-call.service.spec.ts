@@ -3,7 +3,10 @@
 // repository and the story are stubs.
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { bindLocalTool } from '@offscreen/agents/composition';
+import {
+  bindLocalTool,
+  type LocalToolBinding,
+} from '@offscreen/agents/composition';
 import type { Tx } from '@offscreen/db';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createTextStore } from '@offscreen/text-versioning/store';
@@ -55,11 +58,37 @@ interface Case {
   readonly stored?: string;
   readonly erased?: boolean;
   readonly known?: string[];
+  readonly lost?: boolean;
+  /** The digest the binding reports of the call it ran. */
+  readonly intent?: string;
+}
+
+/** The binding, saying which digest it ran the call under, as a host tool of Agents does. */
+function reporting(
+  binding: LocalToolBinding,
+  intentSha256: string | undefined,
+): LocalToolBinding {
+  if (intentSha256 === undefined) {
+    return binding;
+  }
+  return {
+    ...binding,
+    invoke: async (input, context) => ({
+      ...(await binding.invoke(input, context)),
+      custody: {
+        rawInputSha256: 'raw',
+        effectiveInput: input,
+        toolVersion: '1',
+        intentSha256,
+      },
+    }),
+  };
 }
 
 function serviceOver(given: Case = {}) {
   const saved: CallRecord[] = [];
   const unrun: unknown[] = [];
+  const done: string[] = [];
   let ran = 0;
   const found = [...(given.rows ?? [])];
   const records: Pick<ToolCallRepository, keyof ToolCallRepository> = {
@@ -67,30 +96,43 @@ function serviceOver(given: Case = {}) {
     listKnownKeys: () => Promise.resolve(new Set(given.known)),
     saveNotInvoked: (_scope, calls) =>
       Promise.resolve(void unrun.push(...calls)),
-    save: (_tx, record) => Promise.resolve(void saved.push(record)),
-    attachResult: () => Promise.resolve(),
+    save: (_tx, record) => {
+      done.push('row');
+      saved.push(record);
+      return Promise.resolve();
+    },
+    attachResult: (_tx, _identity, id) =>
+      Promise.resolve(void done.push(`attach ${id}`)),
   };
   const echo = bindLocalTool(
     {
       name: 'echo',
       description: 'Echoes.',
-      kind: 'read',
+      kind: given.lost ? 'write' : 'read',
       inputSchema: z.strictObject({ say: z.string() }),
       outputSchema: z.object({ said: z.string() }),
     },
     (input) => {
       ran += 1;
-      return Promise.resolve({ said: input.say });
+      return given.lost
+        ? Promise.reject(new Error('the answer was lost'))
+        : Promise.resolve({ said: input.say });
     },
   );
   const { db } = scriptedDatabase();
   const service = new ToolCallService(
-    [{ bind: () => Promise.resolve([echo]) }],
+    [{ bind: () => Promise.resolve([reporting(echo, given.intent)]) }],
     records,
     {
       prepareText: (content: string) => texts.prepareText(content),
-      isScopeErased: () => Promise.resolve(given.erased ?? false),
-      putTexts: () => Promise.resolve({ erased: false, ids: ['result-text'] }),
+      isScopeErased: () => {
+        done.push('erased?');
+        return Promise.resolve(given.erased ?? false);
+      },
+      putTexts: () => {
+        done.push('text');
+        return Promise.resolve({ erased: false, ids: ['result-text'] });
+      },
       readTexts: (_tx: unknown, _storyId: string, ids: readonly string[]) =>
         Promise.resolve(
           ids.map((id) =>
@@ -102,10 +144,13 @@ function serviceOver(given: Case = {}) {
     },
     {
       inTransaction: <T>(work: (tx: Tx) => Promise<T>) => db.transaction(work),
-      lockStory: () => Promise.resolve(undefined),
+      lockStory: (_tx, storyId) => {
+        done.push(`lock ${storyId}`);
+        return Promise.resolve(undefined);
+      },
     },
   );
-  return { service, saved, unrun, ran: () => ran };
+  return { service, saved, unrun, done, ran: () => ran };
 }
 
 const call = (toolName = 'echo') => ({
@@ -201,4 +246,43 @@ it('SP-69 the calls of an unused answer are recorded as never run, but not twice
       inputDigest: digestCall('echo', {}),
     },
   ]);
+});
+
+it('SP-57 SP-204 the result is stored with its row under the story’s lock, after erasure is checked', async () => {
+  const { done } = await invoke({});
+  assert.deepEqual(done, [
+    'lock story',
+    'erased?',
+    'text',
+    'row',
+    'attach result-text',
+  ]);
+  const erased = await invoke({ erased: true });
+  assert.deepEqual(erased.done, ['lock story', 'erased?', 'row']);
+});
+
+it('SP-57 a call whose acknowledgement was lost and that left no row is recorded unknown', async () => {
+  const { outcome, saved, ran } = await invoke({ lost: true });
+  assert.deepEqual(outcome, { kind: 'unknown', recoveryRef: 'attempt:e0' });
+  assert.equal(ran(), 1);
+  assert.deepEqual(
+    saved.map((r) => [r.state, r.resultTextId]),
+    [['unknown', null]],
+  );
+});
+
+it('SP-57 a write that left its row although its acknowledgement was lost answers a success', async () => {
+  const { outcome, saved } = await invoke({
+    lost: true,
+    rows: [undefined, row('applied')],
+  });
+  assert.deepEqual(outcome, { kind: 'ok', output: 'done' });
+  assert.deepEqual(saved, []);
+});
+
+it('SP-57 a row carries the digest the call was run under, or else that of the call', async () => {
+  const reported = await invoke({ intent: 'intent' });
+  assert.equal(reported.saved[0]?.inputDigest, 'intent');
+  const plain = await invoke({});
+  assert.equal(plain.saved[0]?.inputDigest, digestCall('echo', { say: 'hi' }));
 });

@@ -1,0 +1,80 @@
+// Specification: what is kept of a tool call, what a recorded call answers and its digest (SP-57,
+// SP-204).
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
+import {
+  decideErasedAnswer,
+  decideRecordedAnswer,
+  describeResult,
+  digestCall,
+  parseStoredOutcome,
+} from './tool-call.rules.js';
+
+it('SP-57 a read, or a write known to have applied, is recorded applied; any other write as not invoked', () => {
+  const outcome = { kind: 'ok', output: {} } as const;
+  for (const [kind, disposition, state] of [
+    ['read', { kind: 'known-no-effect' }, 'applied'],
+    ['write', { kind: 'known-applied', receiptRef: 'r' }, 'applied'],
+    ['write', { kind: 'known-no-effect' }, 'not_invoked'],
+  ] as const) {
+    assert.equal(
+      describeResult(kind, { outcome, disposition }).state,
+      state,
+      `${kind} ${disposition.kind}`,
+    );
+  }
+});
+
+it('SP-57 only a success or a refusal the model sees is kept', () => {
+  const disposition = { kind: 'known-no-effect' } as const;
+  const kept = (outcome: Parameters<typeof describeResult>[1]['outcome']) =>
+    describeResult('read', { outcome, disposition }).outcome;
+  const ok = { kind: 'ok', output: 'x' } as const;
+  const refused = { kind: 'recoverable', code: 'not-found' } as const;
+  assert.equal(kept(ok), ok);
+  assert.equal(kept(refused), refused);
+  assert.equal(
+    kept({ kind: 'failed', code: 'attempt-ended', effect: 'none' }),
+    undefined,
+  );
+  assert.equal(kept({ kind: 'cancelled', effect: 'none' }), undefined);
+});
+
+it('SP-57 a stored result is read back only when it is a success or a refusal', () => {
+  for (const kind of ['ok', 'recoverable']) {
+    assert.deepEqual(parseStoredOutcome(JSON.stringify({ kind })), { kind });
+  }
+  for (const text of ['null', '"ok"', '{}', '{"kind":"failed"}']) {
+    assert.equal(parseStoredOutcome(text), undefined, text);
+  }
+});
+
+it('SP-57 a call not invoked stays so, whatever success was stored', () => {
+  assert.deepEqual(
+    decideRecordedAnswer('not_invoked', {
+      kind: 'ok',
+      output: 'x',
+      code: '',
+    }),
+    { kind: 'cancelled', effect: 'none' },
+  );
+});
+
+it('SP-57 the digest tells calls apart by tool and by input', () => {
+  const digest = digestCall('echo', { say: 'hi' });
+  assert.match(digest, /^[0-9a-f]{64}$/);
+  assert.equal(digestCall('echo', { say: 'hi' }), digest);
+  assert.notEqual(digestCall('other', { say: 'hi' }), digest);
+  assert.notEqual(digestCall('echo', { say: 'ho' }), digest);
+});
+
+it('SP-204 the answer of work on an erased story says whether it took effect', () => {
+  assert.deepEqual(decideErasedAnswer('applied'), {
+    kind: 'cancelled',
+    effect: 'applied',
+  });
+  assert.deepEqual(decideErasedAnswer('not_invoked'), {
+    kind: 'cancelled',
+    effect: 'none',
+  });
+});

@@ -1,0 +1,49 @@
+// Specification: the shape `submit` accepts and the bounds of a proposal (SP-61, SP-229). The
+// counts, option and passage bounds are proved in proposal.rules.spec.
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
+import { proposalSchema, submitInputSchema } from './proposal.schema.js';
+
+const base = {
+  passage: { text: 'Fog.' },
+  options: [{ label: 'Wait' }, { label: 'Go' }],
+  publish: [],
+  remove: [],
+  atHand: [],
+};
+
+it('SP-229 the bounds are no constraint of the tool call: a proposal beyond them still arrives', () => {
+  const beyond = {
+    ...base,
+    passage: { text: 'x'.repeat(100_001) },
+    title: 't'.repeat(201),
+    options: [],
+    atHand: Array.from({ length: 21 }, (_, i) => String(i)),
+  };
+  assert.ok(submitInputSchema.safeParse(beyond).success);
+  assert.ok(!proposalSchema.safeParse(beyond).success);
+});
+
+it('SP-61 SP-229 a title is at most 200 characters and a workspace file path 512', () => {
+  const accepts = (input: object) => proposalSchema.safeParse(input).success;
+  assert.ok(accepts({ ...base, title: 't'.repeat(200) }));
+  assert.ok(!accepts({ ...base, title: 't'.repeat(201) }));
+  assert.ok(!accepts({ ...base, title: '' }));
+  const from = (length: number) => ({
+    ...base,
+    passage: { file: 'f'.repeat(length) },
+    publish: [{ file: 'f'.repeat(length), path: 'a' }],
+  });
+  assert.ok(accepts(from(512)));
+  assert.ok(!accepts({ ...base, passage: from(513).passage }));
+  assert.ok(!accepts({ ...base, publish: from(513).publish }));
+});
+
+it('SP-61 the passage is its text or a file, never both', () => {
+  assert.ok(
+    !submitInputSchema.safeParse({
+      ...base,
+      passage: { text: 'Fog.', file: 'a.md' },
+    }).success,
+  );
+});

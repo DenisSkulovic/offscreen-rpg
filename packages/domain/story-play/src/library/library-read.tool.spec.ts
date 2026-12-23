@@ -1,0 +1,60 @@
+// Specification: `library_read` (SP-54, SP-55, SP-232). Where a page is cut is proved in
+// paged-text.rules.spec.
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
+import { LibraryReadTool } from './library-read.tool.js';
+import { bound, toolScope } from '../../test/fixtures/bound-tool.js';
+
+function reading(text: string) {
+  const asked: unknown[] = [];
+  const tool = new LibraryReadTool({
+    readDocument: (scope, input) => {
+      asked.push([scope, input]);
+      // What the service knows beyond the answer stays with it.
+      return Promise.resolve({
+        documentId: 'd',
+        path: 'a.md',
+        version: 'v2',
+        text,
+      });
+    },
+  });
+  return { asked, tool };
+}
+
+it('SP-232 SP-55 answers one page of the version asked for, with where the rest starts, and the offset reads on', async () => {
+  const { asked, tool } = reading(`${'a'.repeat(10_000)}rest`);
+  const { binding, call } = await bound(tool);
+  assert.equal(binding.name, 'library_read');
+  assert.equal(binding.kind, 'read');
+  const input = { path: 'a.md', version: 'v'.repeat(200) };
+  assert.deepEqual(await call(input), {
+    kind: 'ok',
+    output: {
+      path: 'a.md',
+      version: 'v2',
+      text: 'a'.repeat(10_000),
+      next: 10_000,
+    },
+  });
+  assert.deepEqual(await call({ path: 'a.md', offset: 10_000 }), {
+    kind: 'ok',
+    output: { path: 'a.md', version: 'v2', text: 'rest' },
+  });
+  assert.deepEqual(asked[0], [toolScope, input]);
+});
+
+it('SP-54 refuses a blank or over-long path, an over-long version and a negative offset before anything is read', async () => {
+  const { asked, tool } = reading('text');
+  const { call } = await bound(tool);
+  for (const refused of [
+    { path: '' },
+    { path: 'p'.repeat(1001) },
+    { path: 'a', version: 'v'.repeat(201) },
+    { path: 'a', offset: -1 },
+    { path: 'a', offset: 0.5 },
+  ]) {
+    assert.notEqual((await call(refused)).kind, 'ok');
+  }
+  assert.deepEqual(asked, []);
+});

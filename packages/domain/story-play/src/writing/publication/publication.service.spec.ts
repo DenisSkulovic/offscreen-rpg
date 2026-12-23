@@ -6,6 +6,7 @@ import { it } from 'node:test';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import type { StepRow, PublishOutcome } from '../../attempts/attempt.types.js';
+import type { LiveDocument } from '../../library/library.types.js';
 import { PASSAGE_UNITS } from '../../schemas/proposal.schema.js';
 import { StoryErased } from '../../story/story-play.errors.js';
 import type { PublicationRepository } from './publication.repository.js';
@@ -73,6 +74,8 @@ const sealedRow = (over: Partial<StepRow['attempt']> = {}): StepRow => ({
   },
 });
 
+type Managed = ConstructorParameters<typeof PublicationService>[4];
+
 interface Case {
   readonly row?: StepRow;
   readonly locked?: StepRow;
@@ -82,11 +85,20 @@ interface Case {
   readonly fileState?: 'erased' | 'missing' | 'corrupt' | 'present';
   readonly noRevision?: boolean;
   readonly publishedGone?: boolean;
+  readonly live?: Map<string, LiveDocument>;
+  readonly commit?: Awaited<ReturnType<Managed['commitEdition']>>;
+  readonly undeliverable?: Error;
+  readonly libraryText?: string;
 }
+
+const TALLY = { toolCalls: 2, refusedCalls: 1 };
 
 /** Publishes once: the attempt's end is a stub that delivers, as AttemptService would. */
 async function publish(given: Case = {}) {
   const saved: unknown[] = [];
+  const classed: unknown[] = [];
+  const committed: unknown[] = [];
+  const tallies: unknown[] = [];
   const row = given.row ?? sealedRow();
   const { db } = scriptedDatabase();
   const records: Pick<PublicationRepository, keyof PublicationRepository> = {
@@ -104,7 +116,8 @@ async function publish(given: Case = {}) {
           : undefined,
       ),
     countSpoilers: () => Promise.resolve(given.spoilers ?? 0),
-    saveDocumentClasses: () => Promise.resolve(),
+    saveDocumentClasses: (_tx, classes) =>
+      Promise.resolve(void classed.push(...classes)),
   };
   const store: ConstructorParameters<typeof PublicationService>[2] = {
     prepareText: (content: string) => texts.prepareText(content),
@@ -138,9 +151,14 @@ async function publish(given: Case = {}) {
   let delivered: unknown;
   const service = new PublicationService(
     {
-      publishSealed: async (_id, _execution, deliver) => {
+      publishSealed: async (_id, _execution, deliver, tally) => {
+        tallies.push(tally);
         delivered = await db.transaction((tx) =>
-          deliver(tx, given.locked ?? row, () => Promise.resolve()),
+          deliver(tx, given.locked ?? row, () =>
+            given.undeliverable === undefined
+              ? Promise.resolve()
+              : Promise.reject(given.undeliverable),
+          ),
         );
         const outcome: PublishOutcome = { state: 'published', passage: 1 };
         return outcome;
@@ -149,8 +167,8 @@ async function publish(given: Case = {}) {
     records,
     store,
     {
-      listLive: () => Promise.resolve(new Map()),
-      readText: () => Promise.resolve(''),
+      listLive: () => Promise.resolve(given.live ?? new Map()),
+      readText: () => Promise.resolve(given.libraryText ?? ''),
     },
     {
       getEdition: () =>
@@ -160,8 +178,12 @@ async function publish(given: Case = {}) {
           title: 'Library',
           createdAt: NOW.toISOString(),
         }),
-      commitEdition: () =>
-        Promise.resolve({ kind: 'no-op', edition: 3, replayed: false }),
+      commitEdition: (_tx, manager, prepared) => {
+        committed.push([manager, prepared]);
+        return Promise.resolve(
+          given.commit ?? { kind: 'no-op', edition: 3, replayed: false },
+        );
+      },
     },
     {
       inTransaction: (work) => db.transaction(work),
@@ -183,9 +205,17 @@ async function publish(given: Case = {}) {
     },
   );
   const outcome = await service
-    .publish(ATTEMPT, 'run-1')
+    .publish(ATTEMPT, 'run-1', TALLY)
     .catch((error: unknown) => error);
-  return { outcome, saved, delivered: () => delivered, service };
+  return {
+    outcome,
+    saved,
+    classed,
+    committed,
+    tallies,
+    delivered: () => delivered,
+    service,
+  };
 }
 
 const failure = (outcome: unknown) => {
@@ -309,4 +339,156 @@ it('SP-61 SP-62 a submission is checked against the workspace’s paths and the 
     missing.problems.join('; '),
     /p\.md: the workspace has no such file/,
   );
+});
+
+const publishing = (...paths: string[]) =>
+  sealedRow({
+    proposal: {
+      ...proposal,
+      publish: paths.map((path) => ({
+        file: path,
+        path,
+        spoiler: path !== 'open.md',
+      })),
+    },
+  });
+
+const HELD = '00000000-0000-4000-8000-0000000000b1';
+const VERSION = '00000000-0000-4000-8000-0000000000b2';
+
+const changedDocument = (documentId: string, path: string) => ({
+  documentId,
+  path,
+  kind: 'create' as const,
+  versionId: `version of ${documentId}`,
+  contentChanged: true,
+});
+
+it('SP-96 SP-81 the documents a publication created are classed, one it revised is not', async () => {
+  const { classed, saved, outcome } = await publish({
+    row: publishing('open.md', 'secret.md', 'held.md'),
+    fileState: 'present',
+    live: new Map([
+      ['held.md', { documentId: HELD, versionId: VERSION, digest: 'digest' }],
+    ]),
+    commit: {
+      kind: 'committed',
+      edition: 4,
+      changed: [
+        changedDocument('open', 'open.md'),
+        changedDocument('secret', 'secret.md'),
+        changedDocument(HELD, 'held.md'),
+      ],
+      removed: [],
+      replayed: false,
+    },
+  });
+  assert.deepEqual(outcome, { state: 'published', passage: 1 });
+  assert.deepEqual(classed, [
+    { libraryId: LIBRARY, documentId: 'open', class: 'ordinary' },
+    { libraryId: LIBRARY, documentId: 'secret', class: 'spoiler_sensitive' },
+  ]);
+  assert.equal(Reflect.get(Object(saved[0]), 'libraryEdition'), 4);
+});
+
+it('SP-96 a publication past the spoiler bound, found under the lock, commits nothing', async () => {
+  const { outcome, committed, saved } = await publish({
+    row: publishing('secret.md'),
+    spoilers: 5000,
+  });
+  assert.match(failure(outcome), /spoiler-limit/);
+  assert.deepEqual([...committed, ...saved], []);
+});
+
+it('SP-81 a Library edition that was not committed saves no passage', async () => {
+  const { outcome, saved, classed } = await publish({
+    commit: { kind: 'conflict', reason: 'base-edition' },
+  });
+  assert.match(failure(outcome), /Library edition not committed: conflict/);
+  assert.deepEqual([...saved, ...classed], []);
+});
+
+it('SP-80 SP-81 an attempt that may not be delivered writes nothing', async () => {
+  const refusal = new Error('the attempt was cancelled');
+  const { outcome, committed, saved } = await publish({
+    undeliverable: refusal,
+  });
+  assert.equal(outcome, refusal);
+  assert.deepEqual([...committed, ...saved], []);
+});
+
+it('SP-80 SP-231 a passage is numbered one past its base and keeps its documents at hand', async () => {
+  const row = sealedRow({ proposal: { ...proposal, atHand: ['a.md'] } });
+  const { saved, committed, tallies } = await publish({
+    row: { ...row, step: { ...row.step, base: 4 } },
+  });
+  assert.equal(Reflect.get(Object(saved[0]), 'number'), 5);
+  assert.deepEqual(Reflect.get(Object(saved[0]), 'atHand'), ['a.md']);
+  // The edition is built on the one the Library stands at, and the run's calls are counted.
+  assert.match(JSON.stringify(committed), /"baseEdition":3\b/);
+  assert.deepEqual(tallies, [TALLY]);
+});
+
+const submission = {
+  attemptId: ATTEMPT,
+  storyId: STORY,
+  stepId: 'step',
+  actorId: USER,
+};
+const policy = { steps: 1, toolCalls: 1, tokens: 1 };
+const noPaths = (): Promise<string[]> => Promise.resolve([]);
+
+const problemsOf = async (
+  given: Case,
+  input: object,
+  paths = noPaths,
+): Promise<readonly string[]> => {
+  const { service } = await publish(given);
+  const checked = await service.check(submission, policy, paths, input);
+  return checked.ok ? [] : checked.problems;
+};
+
+it('SP-231 a document at hand counts with the text the Library will hold after this publication', async () => {
+  const atHand = { ...proposal, atHand: ['a.md'] };
+  const live = new Map([
+    ['a.md', { documentId: HELD, versionId: VERSION, digest: 'digest' }],
+  ]);
+  const tooLong = /^atHand: the next step would be given \d+ bytes/;
+  assert.deepEqual(
+    await problemsOf({ live, libraryText: 'short' }, atHand),
+    [],
+  );
+  // The Library's own text, when this proposal does not publish the path.
+  const held = await problemsOf(
+    { live, libraryText: 'x'.repeat(99_000) },
+    atHand,
+  );
+  assert.match(held.join(), tooLong);
+  // The published file's text (over the bound in this store), whatever the Library holds now.
+  const published = await problemsOf(
+    { live, libraryText: 'short' },
+    {
+      ...atHand,
+      publish: [{ file: 'f.md', path: 'a.md', spoiler: false }],
+    },
+    () => Promise.resolve(['f.md']),
+  );
+  assert.match(published.join(), tooLong);
+});
+
+it('SP-62 SP-96 the spoiler bound is told at the check, once the Library would take the changes', async () => {
+  const secret = {
+    ...proposal,
+    publish: [{ file: 'f.md', path: 'a.md', spoiler: true }],
+  };
+  const paths = () => Promise.resolve(['f.md']);
+  const past = await problemsOf({ spoilers: 5000 }, secret, paths);
+  assert.match(past.join(), /^spoiler-limit:/);
+  const refused = await problemsOf(
+    { spoilers: 5000 },
+    { ...secret, remove: ['none.md'] },
+    paths,
+  );
+  assert.ok(refused.length > 0);
+  assert.doesNotMatch(refused.join(), /spoiler-limit/);
 });

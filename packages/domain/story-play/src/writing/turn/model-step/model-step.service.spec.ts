@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import type { StepObservation, StepRequest } from '@offscreen/agents/turn';
+import { scriptedDatabase } from '@offscreen/db/testing';
 import type { StepSource } from '@offscreen/model-execution';
 import { AttemptCancellation } from '../../../attempts/attempt-cancellation.state.js';
 import type { FundedStepOptions } from '../../../spending/spending.service.js';
@@ -39,6 +40,7 @@ function stepOver(given: Case) {
   const unrun: unknown[] = [];
   const funded: FundedStepOptions[] = [];
   let asked = 0;
+  const admitted: unknown[] = [];
   const observed: StepObservation = { kind: 'cancelled', code: 'cancelled' };
   const service = new ModelStepService(
     {
@@ -46,7 +48,10 @@ function stepOver(given: Case) {
         asked += 1;
         return Promise.resolve();
       },
-      mayContinue: () => Promise.resolve(true),
+      mayContinue: (_tx, running) => {
+        admitted.push(running.attemptId);
+        return Promise.resolve(false);
+      },
     },
     {
       fundModelSteps: (_attempt, _invoker, options) => {
@@ -96,6 +101,8 @@ function stepOver(given: Case) {
     offered,
     unrun,
     funded,
+    admitted,
+    turn,
     asked: () => asked,
     generate: () => service.generate(turn, request),
   };
@@ -151,4 +158,17 @@ it('a call that throws is kept and thrown again after the turn', async () => {
   assert.throws(() => {
     made.steps.rethrowCrash();
   }, /lost/);
+});
+
+it('SP-64 SP-207 the call is sent only while the attempt may go on, and stops with its cancellation', async () => {
+  const made = stepOver({});
+  await made.generate();
+  const [options] = made.funded;
+  assert.ok(options);
+  const { db } = scriptedDatabase();
+  assert.equal(await db.transaction((tx) => options.admit(tx)), false);
+  assert.deepEqual(made.admitted, ['attempt-1']);
+  assert.equal(options.signal.aborted, false);
+  made.turn.cancellation.stop();
+  assert.equal(options.signal.aborted, true);
 });
