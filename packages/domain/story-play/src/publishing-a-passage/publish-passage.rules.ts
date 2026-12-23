@@ -3,5 +3,5 @@ export {
   decideDelivery,
   describeUncommitted,
   settledOutcome,
-  type PublishOutcome,
 } from '../attempts/attempt.rules.js';
+export type { PublishOutcome } from '../attempts/attempt.types.js';

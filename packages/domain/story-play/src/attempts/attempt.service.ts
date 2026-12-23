@@ -30,15 +30,17 @@ import {
   describeUncommitted,
   settledOutcome,
   toStepKind,
-  type AttemptDescription,
-  type AttemptExecution,
-  type BegunAttempt,
-  type Delivery,
-  type EndedAttempt,
-  type FailedAttempt,
-  type FailingAttempt,
-  type PublishOutcome,
 } from './attempt.rules.js';
+import type {
+  AttemptDescription,
+  AttemptExecution,
+  BegunAttempt,
+  Delivery,
+  EndedAttempt,
+  FailedAttempt,
+  FailingAttempt,
+  PublishOutcome,
+} from './attempt.types.js';
 
 /** How an attempt ended, and the tool calls of its run where the run that ended it made them. */
 type AttemptEnding = Pick<AttemptEndReport, 'outcome' | 'reason'> & {

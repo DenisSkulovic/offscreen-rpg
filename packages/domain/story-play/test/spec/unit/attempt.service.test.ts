@@ -9,7 +9,7 @@ import type { FakeUsage, SeededAttempt } from '@offscreen/usage/testing';
 import { AttemptCancellation } from '../../../src/attempts/attempt-cancellation.state.js';
 import { AttemptRepository } from '../../../src/attempts/attempt.repository.js';
 import { AttemptService } from '../../../src/attempts/attempt.service.js';
-import type { Delivery } from '../../../src/attempts/attempt.rules.js';
+import type { Delivery } from '../../../src/attempts/attempt.types.js';
 import { storyAttempt, storyStep } from '../../../src/db/tables/progression.js';
 import type { AttemptEndReport } from '../../../src/story/attempt-end.types.js';
 import type { RunningAttempt } from '../../../src/story/running-attempt.types.js';

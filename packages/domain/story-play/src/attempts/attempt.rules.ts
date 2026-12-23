@@ -5,10 +5,8 @@ import {
   type storyStep,
 } from '../db/tables/progression.js';
 import type { FailureReason } from '../schemas/shapes.js';
-import type { RunningAttempt } from '../story/running-attempt.types.js';
-import type { Mode, StepKind } from '../story/story-play.types.js';
-import type { StepRow } from './attempt.repository.js';
-import type { Tx } from '@offscreen/db';
+import type { StepKind } from '../story/story-play.types.js';
+import type { PublishOutcome } from './attempt.types.js';
 
 type AttemptRow = typeof storyAttempt.$inferSelect;
 
@@ -29,12 +27,6 @@ export function decideFailureReason(
     (row.cancelRequestedAt === null ? reason : 'cancelled')
   );
 }
-
-export type PublishOutcome =
-  | { readonly state: 'published'; readonly passage: number }
-  | { readonly state: 'fenced' }
-  | { readonly state: 'cancelled' }
-  | { readonly state: 'refused' };
 
 type StatusOf<T extends (...args: never[]) => Promise<{ status: string }>> =
   Awaited<ReturnType<T>>['status'];
@@ -96,53 +88,6 @@ export const describeUncommitted = (
   status === 'commitUnknown'
     ? 'the publication outcome is unknown; publish again'
     : `publication not committed: ${status}`;
-
-/** An attempt and the Workflow run that runs it. */
-export interface AttemptExecution {
-  readonly attemptId: string;
-  readonly executionRef: string;
-}
-
-export type BegunAttempt =
-  | { readonly kind: 'running'; readonly attempt: RunningAttempt }
-  /** The attempt is not for this execution to run: its state decides what happens next. */
-  | { readonly kind: 'other'; readonly state: string };
-
-/** The attempt to fail; its execution is null when it never began. */
-export interface FailingAttempt {
-  readonly attemptId: string;
-  readonly operationId: string;
-  readonly executionRef: string | null;
-}
-
-/** The reason on record, or `other`: the attempt is sealed or ended elsewhere and was left as it is. */
-export type FailedAttempt = { readonly reason: FailureReason } | 'other';
-
-/**
- * Writes the passage a sealed attempt submitted and answers its number, inside the transaction that
- * ends the attempt. It asks `requireDeliverable` before it writes anything.
- */
-export type Delivery = (
-  tx: Tx,
-  row: StepRow,
-  requireDeliverable: () => Promise<void>,
-) => Promise<number>;
-
-/** An unfinished attempt's step and how it is paid for. */
-export interface AttemptDescription {
-  readonly storyId: string;
-  readonly kind: StepKind;
-  readonly mode: Mode;
-}
-
-/** How a sealed attempt stands once its publication has been tried. */
-export interface EndedAttempt {
-  readonly outcome: PublishOutcome;
-  /** Absent when there is no such attempt. */
-  readonly storyId?: string;
-  /** This call published or fenced the attempt; a repeat only reads what an earlier one did (SP-224). */
-  readonly endedAttempt: boolean;
-}
 
 /** A step's stored kind: every step after the opening is a continuation. */
 export const toStepKind = (kind: string): StepKind =>
