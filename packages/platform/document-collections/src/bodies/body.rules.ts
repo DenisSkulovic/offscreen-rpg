@@ -1,5 +1,5 @@
 import { digestOf } from '@offscreen/text-versioning';
-import { MAX_BODY_BYTES } from '../db/tables.js';
+import { MAX_BODY_BYTES } from '../db/index.js';
 
 /** Maximum Unicode code points of one search chunk (PostgreSQL `substr` unit). */
 export const CHUNK_MAX_CP = 4096;

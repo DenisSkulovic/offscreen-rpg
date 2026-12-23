@@ -1,6 +1,6 @@
 import { and, desc, eq, lt } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
-import { collectionDocumentVersion } from '../db/tables.js';
+import { collectionDocumentVersion } from '../db/index.js';
 
 /** One history page request of one document. */
 export interface VersionPage {

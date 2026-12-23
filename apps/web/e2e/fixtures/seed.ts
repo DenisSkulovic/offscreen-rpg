@@ -10,27 +10,23 @@ interface Actor {
   readonly userId: string;
 }
 
-interface Collections {
-  createCollection(
-    db: unknown,
-    actor: Actor,
-    input: unknown,
-  ): Promise<Result & { collectionId?: string }>;
-  applyBatch(
-    db: unknown,
-    actor: Actor,
-    input: unknown,
-  ): Promise<Result & { edition?: number }>;
-  setGrantRole(db: unknown, actor: Actor, input: unknown): Promise<Result>;
-  revokeGrant(db: unknown, actor: Actor, input: unknown): Promise<Result>;
+type Operation = (
+  actor: Actor,
+  input: unknown,
+) => Promise<Result & { collectionId?: string; edition?: number }>;
+
+interface Services {
+  readonly collections: { create: Operation };
+  readonly edits: { applyBatch: Operation };
+  readonly grants: { setRole: Operation; revoke: Operation };
 }
 
-const collections = () =>
-  loadFrom<Collections>(
+const collections = (db: unknown) =>
+  loadFrom<{ createDocumentCollectionServices(db: unknown): Services }>(
     'packages/platform/document-collections',
     './dist/src/index.js',
-    ['createCollection', 'applyBatch', 'setGrantRole', 'revokeGrant'],
-  );
+    ['createDocumentCollectionServices'],
+  ).createDocumentCollectionServices(db);
 
 function expectKind<T extends Result>(result: T, ...kinds: string[]): T {
   if (!kinds.includes(result.kind)) {
@@ -48,10 +44,10 @@ export async function seedCollection(
   ownerUserId: string,
   options: { title?: string; editions?: number } = {},
 ): Promise<{ collectionId: string; edition: number }> {
-  const api = collections();
+  const api = collections(db);
   const actor = { userId: ownerUserId };
   const created = expectKind(
-    await api.createCollection(db, actor, {
+    await api.collections.create(actor, {
       operationId: randomUUID(),
       title: options.title ?? 'E2E reference',
     }),
@@ -61,7 +57,7 @@ export async function seedCollection(
   let edition = 0;
   for (let index = 1; index <= (options.editions ?? 1); index += 1) {
     const committed = expectKind(
-      await api.applyBatch(db, actor, {
+      await api.edits.applyBatch(actor, {
         collectionId,
         operationId: randomUUID(),
         baseEdition: edition,
@@ -90,8 +86,7 @@ export async function setMember(
   role: 'owner' | 'editor' | 'reader',
 ): Promise<void> {
   expectKind(
-    await collections().setGrantRole(
-      db,
+    await collections(db).grants.setRole(
       { userId: ownerUserId },
       {
         collectionId,
@@ -113,8 +108,7 @@ export async function revokeMember(
   userId: string,
 ): Promise<void> {
   expectKind(
-    await collections().revokeGrant(
-      db,
+    await collections(db).grants.revoke(
       { userId: ownerUserId },
       {
         collectionId,

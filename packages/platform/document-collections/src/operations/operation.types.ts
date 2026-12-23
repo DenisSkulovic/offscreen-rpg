@@ -2,7 +2,7 @@ import type {
   GRANT_ROLES,
   OPERATION_ACTIONS,
   OPERATION_RESULT_KINDS,
-} from '../db/tables.js';
+} from '../db/index.js';
 
 export type GrantRole = (typeof GRANT_ROLES)[number];
 /** Receipted actions, plus the creation action whose receipt is the root itself. */

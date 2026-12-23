@@ -12,8 +12,8 @@
       "default": "./dist/src/schemas/index.js"
     },
     "./db": {
-      "types": "./dist/src/db/tables.d.ts",
-      "default": "./dist/src/db/tables.js"
+      "types": "./dist/src/db/index.d.ts",
+      "default": "./dist/src/db/index.js"
     }
   },
   "scripts": {

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { EditionRef } from '../editions/edition.types.js';
 import type { CursorKey, SearchMode } from './search.types.js';
 
-export const MAX_CURSOR_LENGTH = 4096;
+const MAX_CURSOR_LENGTH = 4096;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SCORE_TEXT = /^\d+(\.\d+)?(e[+-]?\d+)?$/i;
@@ -32,7 +32,9 @@ export function encodeCursor(binding: string, key: CursorKey): string {
 }
 
 /** The cursor's fields, or undefined when it is not one bounded base64url JSON object. */
-function readPayload(cursor: string): Record<string, unknown> | undefined {
+export function readCursorPayload(
+  cursor: string,
+): Record<string, unknown> | undefined {
   if (
     typeof cursor !== 'string' ||
     cursor.length === 0 ||
@@ -72,7 +74,7 @@ export function decodeCursor(
   binding: string,
   mode: SearchMode,
 ): CursorKey | undefined {
-  const payload = readPayload(cursor);
+  const payload = readCursorPayload(cursor);
   if (payload === undefined) {
     return undefined;
   }

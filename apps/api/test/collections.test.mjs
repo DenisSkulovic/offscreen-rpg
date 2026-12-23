@@ -7,7 +7,7 @@ const DOC = `collections/${ID}/editions/3/documents/${ID}`;
 
 test('API-14 API-20 API-35 the catalogue passes the actor and query; public and bad cursors are refused', async () => {
   const seen = [];
-  const listCollections = async (_db, actor, options) => {
+  const listCollections = async (actor, options) => {
     seen.push([actor, options]);
     if (options.scope === 'public') return { kind: 'not-available' };
     if (options.cursor) return { kind: 'invalid-cursor' };

@@ -14,10 +14,7 @@ import {
   type Db,
   type Tx,
 } from '@offscreen/db';
-import {
-  createCollection,
-  createDocumentCollectionServices,
-} from '@offscreen/document-collections';
+import { createDocumentCollectionServices } from '@offscreen/document-collections';
 import {
   createImageGenerator,
   type ImageGenerator,
@@ -1133,8 +1130,9 @@ export async function provision(
           await publishHarnessSkill(fixture.runtime),
         ]),
       async referenceLibrary(actor) {
-        const created = await createCollection(
+        const created = await createDocumentCollectionServices(
           fixture.runtime,
+        ).collections.create(
           { userId: actor.userId },
           { operationId: randomUUID(), title: 'Reference' },
         );

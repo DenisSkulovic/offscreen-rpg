@@ -5,7 +5,7 @@ import type { Tx } from '@offscreen/db';
 import {
   collectionDocumentVersion,
   collectionSearchText,
-} from '../db/tables.js';
+} from '../db/index.js';
 import { liveAt } from '../editions/edition-scope.mapper.js';
 import type { EditionRef } from '../editions/edition.types.js';
 import { maskedOut } from '../search/mask.mapper.js';

@@ -13,30 +13,30 @@ import {
 } from '@mastra/core/workspace';
 import type { Db, Tx } from '@offscreen/db';
 import {
-  createCollection,
   type BoundedMatcher,
   type EditionRef,
   type EditResult,
   type GrepEditionResult,
+  createDocumentCollectionServices,
 } from '../../src/index.js';
 
 import { must } from './must.js';
 import { type GrepEditionOptions } from '../../src/grep/grep-options.mapper.js';
 import { type LineBounds } from '../../src/grep/lines.rules.js';
-import {
-  createDocumentCollectionServices,
-  createSnapshotReadServices,
-} from '../../src/document-collections.module.js';
+import { createSnapshotReadServices } from '../../src/document-collections.module.js';
 
 const snapshot = createSnapshotReadServices();
 
 export const alice = { userId: 'alice' };
 
 export async function newCollection(db: Db, title = 'Story'): Promise<string> {
-  const result = await createCollection(db, alice, {
-    operationId: randomUUID(),
-    title,
-  });
+  const result = await createDocumentCollectionServices(db).collections.create(
+    alice,
+    {
+      operationId: randomUUID(),
+      title,
+    },
+  );
   assert.equal(result.kind, 'created');
   return result.collectionId;
 }

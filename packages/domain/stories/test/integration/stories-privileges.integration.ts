@@ -5,7 +5,7 @@ import { after, before, test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
 import { z } from 'zod';
-import { createCollection } from '@offscreen/document-collections';
+import { createDocumentCollectionServices } from '@offscreen/document-collections';
 import { createStorytellerServices } from '@offscreen/storyteller';
 import type { Db } from '@offscreen/db';
 import { createStory } from '../../src/index.js';
@@ -130,8 +130,7 @@ test('real runtime DML attempts match the matrix (denied is SQLSTATE 42501)', as
     throw new Error('profile');
   }
   const mk = async (title: string) => {
-    const c = await createCollection(
-      db,
+    const c = await createDocumentCollectionServices(db).collections.create(
       { userId: 'alice' },
       {
         operationId: randomUUID(),

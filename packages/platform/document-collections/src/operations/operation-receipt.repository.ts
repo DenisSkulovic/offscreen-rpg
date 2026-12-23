@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
-import { collectionOperation } from '../db/tables.js';
+import { collectionOperation } from '../db/index.js';
 import type { NewReceipt, Receipt } from './operation.types.js';
 
 /** The receipts that make a collection's operations replayable. */

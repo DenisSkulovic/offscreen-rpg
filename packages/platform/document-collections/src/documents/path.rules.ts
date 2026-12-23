@@ -1,5 +1,5 @@
 /** Logical-path envelope (LIB E1 §3): case-sensitive NFC, bounded, no ancestor/file collision. */
-import { DOCUMENT_LIMITS } from '../schemas/limits.js';
+import { DOCUMENT_LIMITS } from '../schemas/limits.types.js';
 
 export type PathReason =
   | 'not-string'

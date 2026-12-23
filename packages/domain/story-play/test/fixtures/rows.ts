@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { Client } from 'pg';
-import { createCollection } from '@offscreen/document-collections';
+import { createDocumentCollectionServices } from '@offscreen/document-collections';
 import type { Db } from '@offscreen/db';
 import { createStoryInTransaction } from '@offscreen/stories';
 import { createStorytellerServices } from '@offscreen/storyteller';
@@ -75,8 +75,7 @@ export async function newSource(
   db: Db,
   owner: string,
 ): Promise<{ collectionId: string; edition: number }> {
-  const r = await createCollection(
-    db,
+  const r = await createDocumentCollectionServices(db).collections.create(
     { userId: owner },
     { operationId: randomUUID(), title: 'Lore' },
   );

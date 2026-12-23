@@ -4,7 +4,7 @@ import {
   collectionDocument,
   collectionDocumentVersion,
   collectionEdition,
-} from '../db/tables.js';
+} from '../db/index.js';
 import type { ChangedVersion } from './edit.types.js';
 
 /** Writes an edition and its version intervals, and reads back what it changed. */

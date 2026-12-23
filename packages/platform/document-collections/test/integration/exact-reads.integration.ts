@@ -7,10 +7,8 @@ import { Client } from 'pg';
 import { digestOf } from '@offscreen/text-versioning';
 import type { Db } from '@offscreen/db';
 import {
-  commitManagedEdition,
-  createManagedCollection,
-  getManagedEdition,
   prepareManagedEdition,
+  createTransactionWriteServices,
 } from '../../src/index.js';
 import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
 import {
@@ -44,7 +42,7 @@ const manager = { scopeId: 'story-1', actorId: 'play' };
 
 async function managed(files: Record<string, string>) {
   const created = await db.transaction((tx) =>
-    createManagedCollection(tx, manager, {
+    createTransactionWriteServices().managed.createCollection(tx, manager, {
       operationId: randomUUID(),
       title: 'M',
     }),
@@ -58,7 +56,11 @@ async function managed(files: Record<string, string>) {
   });
   assert.ok(prepared.kind === 'ok');
   const done = await db.transaction((tx) =>
-    commitManagedEdition(tx, manager, prepared.prepared),
+    createTransactionWriteServices().managed.commitEdition(
+      tx,
+      manager,
+      prepared.prepared,
+    ),
   );
   assert.ok(done.kind === 'committed');
   return { id: created.collectionId, edition: done.edition };
@@ -203,25 +205,41 @@ test('DC-67 DC-76 a read returns the verified committed body, never the derived 
 test('DC-98 a trusted consumer reads a managed current edition in its transaction; another scope, an ordinary collection and a missing one are not available', async () => {
   await main();
   const { id, edition } = await managed({ 'a.md': 'alpha' });
-  const head = await db.transaction((tx) => getManagedEdition(tx, manager, id));
+  const head = await db.transaction((tx) =>
+    createTransactionWriteServices().managed.getEdition(tx, manager, id),
+  );
   assert.ok(head.kind === 'ok');
   assert.equal(head.edition, edition);
   assert.equal(head.title, 'M');
   const refused = { kind: 'not-available' };
   assert.deepEqual(
     await db.transaction((tx) =>
-      getManagedEdition(tx, { scopeId: 'story-2', actorId: 'play' }, id),
+      createTransactionWriteServices().managed.getEdition(
+        tx,
+        { scopeId: 'story-2', actorId: 'play' },
+        id,
+      ),
     ),
     refused,
   );
   assert.deepEqual(
     await db.transaction(async (tx) =>
-      getManagedEdition(tx, manager, await newCollection(db)),
+      createTransactionWriteServices().managed.getEdition(
+        tx,
+        manager,
+        await newCollection(db),
+      ),
     ),
     refused,
   );
   assert.deepEqual(
-    await db.transaction((tx) => getManagedEdition(tx, manager, randomUUID())),
+    await db.transaction((tx) =>
+      createTransactionWriteServices().managed.getEdition(
+        tx,
+        manager,
+        randomUUID(),
+      ),
+    ),
     refused,
   );
 });

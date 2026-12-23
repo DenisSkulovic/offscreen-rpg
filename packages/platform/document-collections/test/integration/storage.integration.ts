@@ -7,11 +7,13 @@ import { after, before, test } from 'node:test';
 import { Client } from 'pg';
 import { CorruptContentError } from '@offscreen/text-versioning';
 import type { Db } from '@offscreen/db';
-import { createCollection, type EditResult } from '../../src/index.js';
+import {
+  type EditResult,
+  createDocumentCollectionServices,
+} from '../../src/index.js';
 import { editTrace } from '../fixtures/edit-trace.js';
 import { must } from '../fixtures/must.js';
 import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
-import { createDocumentCollectionServices } from '../../src/document-collections.module.js';
 
 let fx: CollectionsFixture | undefined;
 let db: Db;
@@ -36,10 +38,13 @@ const sha = (text: string) =>
   createHash('sha256').update(text, 'utf8').digest('hex');
 
 async function newCollection(): Promise<string> {
-  const result = await createCollection(db, alice, {
-    operationId: op(),
-    title: 'Storage',
-  });
+  const result = await createDocumentCollectionServices(db).collections.create(
+    alice,
+    {
+      operationId: op(),
+      title: 'Storage',
+    },
+  );
   assert.equal(result.kind, 'created');
   return result.collectionId;
 }

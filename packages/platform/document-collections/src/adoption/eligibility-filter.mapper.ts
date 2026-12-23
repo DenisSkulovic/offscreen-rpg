@@ -1,5 +1,5 @@
 import { and, eq, isNull, or, type SQL } from 'drizzle-orm';
-import { collectionGrant, documentCollection } from '../db/tables.js';
+import { collectionGrant, documentCollection } from '../db/index.js';
 
 /** SQL fragment on `document_collection` shared by the catalogue and adoption admission. */
 export function adoptableRootWhere(): SQL | undefined {

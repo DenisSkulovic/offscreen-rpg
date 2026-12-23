@@ -1,5 +1,5 @@
 import { prepareBody, type PreparedBody } from '../bodies/body.rules.js';
-import { MAX_BODY_BYTES } from '../db/tables.js';
+import { MAX_BODY_BYTES } from '../db/index.js';
 import {
   batchSchema,
   type BatchInput,

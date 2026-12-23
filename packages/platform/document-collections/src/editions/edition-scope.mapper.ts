@@ -1,5 +1,5 @@
 import { and, eq, gt, isNull, lt, or } from 'drizzle-orm';
-import { collectionDocumentVersion } from '../db/tables.js';
+import { collectionDocumentVersion } from '../db/index.js';
 import type { EditionRef } from './edition.types.js';
 
 /** Rows whose half-open interval contains the edition; stable under later closes. */

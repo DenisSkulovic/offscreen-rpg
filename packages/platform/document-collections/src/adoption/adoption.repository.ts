@@ -1,6 +1,6 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
-import { collectionEdition, collectionIndexedEdition } from '../db/tables.js';
+import { collectionEdition, collectionIndexedEdition } from '../db/index.js';
 import type { AdoptableEdition, UnindexedText } from './adoption.types.js';
 
 /** What adoption reads of a source and the pin it records. */

@@ -11,23 +11,15 @@ import { sql } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
 import * as collections from '../../src/index.js';
 import {
-  commitManagedEdition,
-  createCollection,
-  createManagedCollection,
-  listCollections,
   prepareManagedEdition,
-  retireCollection,
-  setGrantRole,
   type EditResult,
   type ManagerContext,
+  createDocumentCollectionServices,
+  createTransactionWriteServices,
 } from '../../src/index.js';
 import { must } from '../fixtures/must.js';
 import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
-import {
-  createDocumentCollectionServices,
-  createSnapshotReadServices,
-  createTransactionWriteServices,
-} from '../../src/document-collections.module.js';
+import { createSnapshotReadServices } from '../../src/document-collections.module.js';
 
 const { adoption } = createTransactionWriteServices();
 
@@ -87,10 +79,13 @@ function committed(result: EditResult) {
 }
 
 async function newCollection(owner: Actor, title = 'Story'): Promise<string> {
-  const result = await createCollection(db, owner, {
-    operationId: op(),
-    title,
-  });
+  const result = await createDocumentCollectionServices(db).collections.create(
+    owner,
+    {
+      operationId: op(),
+      title,
+    },
+  );
   assert.ok(result.kind === 'created', JSON.stringify(result));
   return result.collectionId;
 }
@@ -122,12 +117,15 @@ async function grant(
   member: Actor,
   role: 'owner' | 'editor' | 'reader',
 ): Promise<void> {
-  const result = await setGrantRole(db, owner, {
-    collectionId,
-    operationId: op(),
-    userId: member.userId,
-    role,
-  });
+  const result = await createDocumentCollectionServices(db).grants.setRole(
+    owner,
+    {
+      collectionId,
+      operationId: op(),
+      userId: member.userId,
+      role,
+    },
+  );
   assert.equal(result.kind, 'grant-added');
 }
 
@@ -184,10 +182,13 @@ async function readAs(actor: Actor, collectionId: string, edition: number) {
 }
 
 async function retire(owner: Actor, collectionId: string): Promise<void> {
-  const result = await retireCollection(db, owner, {
-    collectionId,
-    operationId: op(),
-  });
+  const result = await createDocumentCollectionServices(db).lifecycle.retire(
+    owner,
+    {
+      collectionId,
+      operationId: op(),
+    },
+  );
   assert.equal(result.kind, 'collection-retired', JSON.stringify(result));
 }
 
@@ -305,7 +306,10 @@ test(
     const owner = user('owner');
     const stranger = user('stranger');
     const id = await publicCollection(owner);
-    const page = await listCollections(db, stranger, { scope: 'public' });
+    const page = await createDocumentCollectionServices(db).catalogue.list(
+      stranger,
+      { scope: 'public' },
+    );
     assert.ok(page.kind === 'ok', JSON.stringify(page));
     assert.ok(page.items.some((item) => item.collectionId === id));
   },
@@ -463,7 +467,10 @@ test(
     await retire(owner, retiredId);
     const manager = { scopeId: `scope-${op()}`, actorId: 'play' };
     const managed = await db.transaction((tx) =>
-      createManagedCollection(tx, manager, { operationId: op(), title: 'M' }),
+      createTransactionWriteServices().managed.createCollection(tx, manager, {
+        operationId: op(),
+        title: 'M',
+      }),
     );
     assert.ok(managed.kind === 'created');
     const publicId = await publicCollection(owner);
@@ -517,7 +524,10 @@ test(
 async function managedSource() {
   const manager: ManagerContext = { scopeId: `story-${op()}`, actorId: 'play' };
   const created = await db.transaction((tx) =>
-    createManagedCollection(tx, manager, { operationId: op(), title: 'Story' }),
+    createTransactionWriteServices().managed.createCollection(tx, manager, {
+      operationId: op(),
+      title: 'Story',
+    }),
   );
   assert.ok(created.kind === 'created');
   const publish = async (baseEdition: number, changes: unknown[]) => {
@@ -530,7 +540,11 @@ async function managedSource() {
     assert.ok(prepared.kind === 'ok');
     return committed(
       await db.transaction((tx) =>
-        commitManagedEdition(tx, manager, prepared.prepared),
+        createTransactionWriteServices().managed.commitEdition(
+          tx,
+          manager,
+          prepared.prepared,
+        ),
       ),
     );
   };
@@ -613,7 +627,11 @@ test(
     assert.ok(prepared.kind === 'ok');
     committed(
       await db.transaction((tx) =>
-        commitManagedEdition(tx, forkScope, prepared.prepared),
+        createTransactionWriteServices().managed.commitEdition(
+          tx,
+          forkScope,
+          prepared.prepared,
+        ),
       ),
     );
     const paths = async (collectionId: string) => {

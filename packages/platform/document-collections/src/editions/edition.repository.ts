@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
-import { collectionEdition, collectionIndexedEdition } from '../db/tables.js';
+import { collectionEdition, collectionIndexedEdition } from '../db/index.js';
 import type { EditionRef } from './edition.types.js';
 
 /** Reads edition rows, what is indexed of them and the snapshot they are read in. */

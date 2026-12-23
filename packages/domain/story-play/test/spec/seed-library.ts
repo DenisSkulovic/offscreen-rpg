@@ -4,9 +4,8 @@
 // publishing through attempts (SP-197); the reads are what those cases prove.
 import { randomUUID } from 'node:crypto';
 import {
-  commitManagedEdition,
-  getManagedEdition,
   prepareManagedEdition,
+  createTransactionWriteServices,
 } from '@offscreen/document-collections';
 import type { Db } from '@offscreen/db';
 import { readCaptureForAdmission } from '@offscreen/stories';
@@ -36,7 +35,11 @@ export async function seedLibrary(
     const batch = documents.slice(from, from + BATCH);
     await db.transaction(async (tx) => {
       const { libraryId } = await readCaptureForAdmission(tx, storyId);
-      const current = await getManagedEdition(tx, manager, libraryId);
+      const current = await createTransactionWriteServices().managed.getEdition(
+        tx,
+        manager,
+        libraryId,
+      );
       if (current.kind !== 'ok') {
         throw new Error('harness seed: the story Library edition is missing');
       }
@@ -55,11 +58,12 @@ export async function seedLibrary(
       if (prepared.kind !== 'ok') {
         throw new Error(`harness seed refused: ${prepared.issues.join('; ')}`);
       }
-      const committed = await commitManagedEdition(
-        tx,
-        manager,
-        prepared.prepared,
-      );
+      const committed =
+        await createTransactionWriteServices().managed.commitEdition(
+          tx,
+          manager,
+          prepared.prepared,
+        );
       if (committed.kind !== 'committed') {
         throw new Error(`harness seed not committed: ${committed.kind}`);
       }

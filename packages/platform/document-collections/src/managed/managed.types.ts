@@ -1,0 +1,40 @@
+import type { RootClaim } from '../collections/collection.types.js';
+import type { PreparedBatch } from '../documents/changes.types.js';
+import type { NotAvailable } from '../operations/operation.types.js';
+
+/**
+ * Trusted manager context, built by the consuming owner after it has verified its own
+ * persisted association, actor/task/purpose and live fence. Never browser- or
+ * model-supplied; this package performs no game-membership check.
+ */
+export interface ManagerContext {
+  readonly scopeId: string;
+  /** Audit identity recorded on the root and receipts; never an authority. */
+  readonly actorId: string;
+}
+
+export type CreateManagedResult =
+  | RootClaim
+  | { readonly kind: 'invalid-input'; readonly issues: readonly string[] };
+
+/** A validated, hashed candidate; holds exact bodies and hashes for one exact base. */
+export interface PreparedManagedEdition {
+  readonly scopeId: string;
+  readonly actorId: string;
+  readonly baseEdition: number;
+  readonly digest: string;
+  readonly batch: PreparedBatch;
+}
+
+export type PrepareManagedResult =
+  | { readonly kind: 'ok'; readonly prepared: PreparedManagedEdition }
+  | { readonly kind: 'invalid-input'; readonly issues: readonly string[] };
+
+export interface ManagedEdition {
+  readonly edition: number;
+  readonly title: string;
+  readonly createdAt: string;
+}
+
+export type ManagedEditionResult =
+  ({ readonly kind: 'ok' } & ManagedEdition) | NotAvailable;

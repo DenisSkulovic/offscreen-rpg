@@ -1,25 +1,22 @@
 // Public root: collection management, exact reads and edits, managed publication, adoption,
 // the read-only Mastra filesystem view, grep and ranked search. Table declarations are on the
 // `./db` subpath for migrations and foreign keys only.
-export { createCollection } from './collections/create-collection.js';
-export { listCollections } from './collections/list-collections.js';
+// Collections, reads, searches, edits, adoption and managed editions are services; the
+// module creates them.
 export type {
   ListCollectionItem,
   ListCollectionsOptions,
   ListCollectionsResult,
   ListCollectionsScope,
-} from './collections/list-collections.js';
-export { revokeGrant, setGrantRole } from './collections/grants.js';
-export {
-  restoreCollection,
-  retireCollection,
-} from './collections/lifecycle.js';
-export type { RestoreResult, RetireResult } from './collections/lifecycle.js';
+} from './collections/catalogue.types.js';
+export type {
+  RestoreResult,
+  RetireResult,
+} from './collections/collection.types.js';
 export type { EditResult } from './documents/edit.types.js';
 // Pure edition rules, for a consumer that checks a batch before it commits one.
 export { MAX_BATCH_BYTES, MAX_BATCH_CHANGES } from './documents/batch.rules.js';
 export { pathSetCollision, pathViolation } from './documents/path.rules.js';
-// Reads, searches, edits and adoption are services; the module creates them.
 export {
   createDocumentCollectionServices,
   createSnapshotReadServices,
@@ -48,16 +45,11 @@ export {
 export { windowUtf16 } from './editions/range.rules.js';
 export type { Actor, GrantRole } from './operations/operation.types.js';
 export type { AdoptableEdition } from './adoption/adoption.types.js';
-export {
-  commitManagedEdition,
-  createManagedCollection,
-  getManagedEdition,
-  prepareManagedEdition,
-} from './managed/managed.js';
+export { prepareManagedEdition } from './managed/managed-preparation.rules.js';
 export type {
   ManagerContext,
   PreparedManagedEdition,
-} from './managed/managed.js';
+} from './managed/managed.types.js';
 export type { EditionFilesystemOptions } from './adapters/mastra-filesystem/edition-filesystem.service.js';
 export type { GrepEditionOptions } from './grep/grep-options.mapper.js';
 export type { BoundedMatchStop, GrepEditionResult } from './grep/grep.types.js';

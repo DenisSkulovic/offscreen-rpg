@@ -12,7 +12,10 @@ import {
   encodeFull,
 } from '@offscreen/text-versioning';
 import type { Db } from '@offscreen/db';
-import { revokeGrant, setGrantRole, type SearchItem } from '../../src/index.js';
+import {
+  type SearchItem,
+  createDocumentCollectionServices,
+} from '../../src/index.js';
 import {
   provision,
   sqlErrorCode,
@@ -29,7 +32,6 @@ import {
 } from '../fixtures/search.js';
 import { must } from '../fixtures/must.js';
 import {
-  createDocumentCollectionServices,
   createSnapshotReadServices,
   createTransactionWriteServices,
 } from '../../src/document-collections.module.js';
@@ -600,12 +602,15 @@ test('DC-74 a grant revoked between the snapshot and the grant FOR SHARE fails 4
   await main();
   const id = await newCollection(db, 'retry');
   await commit(db, id, [create('a.md', 'retry body text')]);
-  const added = await setGrantRole(db, alice, {
-    collectionId: id,
-    operationId: op(),
-    userId: 'bob',
-    role: 'reader',
-  });
+  const added = await createDocumentCollectionServices(db).grants.setRole(
+    alice,
+    {
+      collectionId: id,
+      operationId: op(),
+      userId: 'bob',
+      role: 'reader',
+    },
+  );
   assert.equal(added.kind, 'grant-added');
 
   class Refused extends Error {}
@@ -617,11 +622,14 @@ test('DC-74 a grant revoked between the snapshot and the grant FOR SHARE fails 4
     const attempt = attempts.length;
     attempts.push(undefined);
     if (attempt === 0) {
-      const revoked = await revokeGrant(db, alice, {
-        collectionId: id,
-        operationId: op(),
-        userId: 'bob',
-      });
+      const revoked = await createDocumentCollectionServices(db).grants.revoke(
+        alice,
+        {
+          collectionId: id,
+          operationId: op(),
+          userId: 'bob',
+        },
+      );
       assert.equal(revoked.kind, 'grant-revoked');
     }
     try {
@@ -647,7 +655,7 @@ test('DC-74 a grant revoked between the snapshot and the grant FOR SHARE fails 4
   );
 
   // The same rule holds for the provider's read transactions.
-  await setGrantRole(db, alice, {
+  await createDocumentCollectionServices(db).grants.setRole(alice, {
     collectionId: id,
     operationId: op(),
     userId: 'bob',

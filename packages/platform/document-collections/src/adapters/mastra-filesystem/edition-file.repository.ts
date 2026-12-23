@@ -4,7 +4,7 @@ import { storedText } from '@offscreen/text-versioning/db';
 import {
   collectionDocumentVersion,
   collectionEdition,
-} from '../../db/tables.js';
+} from '../../db/index.js';
 import { liveAt } from '../../editions/edition-scope.mapper.js';
 import type { EditionRef } from '../../editions/edition.types.js';
 

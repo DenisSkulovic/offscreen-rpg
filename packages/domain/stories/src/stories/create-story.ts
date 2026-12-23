@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
 import {
-  createManagedCollection,
+  createTransactionWriteServices,
   type Actor,
 } from '@offscreen/document-collections';
 import type { Db, Tx } from '@offscreen/db';
@@ -24,6 +24,8 @@ import {
   type CreateStoryResult,
 } from './results.js';
 import { actorSchema, createStorySchema, issuesOf } from './schemas.js';
+
+const { managed: collections } = createTransactionWriteServices();
 
 /**
  * Atomic Story creation as a thin wrapper: one transaction around
@@ -106,7 +108,7 @@ export async function createStoryInTransaction(
   // A native savepoint: a refusal after a provisional write rolls back to it, so even a
   // caller that catches the thrown error cannot commit a partial Story.
   return tx.transaction(async (sp): Promise<CreateStoryResult> => {
-    const managed = await createManagedCollection(
+    const managed = await collections.createCollection(
       sp,
       { scopeId: `story:${storyId}`, actorId: actor.userId },
       { operationId: collectionOperationId, title },

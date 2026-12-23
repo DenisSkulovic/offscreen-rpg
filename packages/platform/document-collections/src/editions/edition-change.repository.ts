@@ -1,6 +1,6 @@
 import { and, asc, eq, gt, sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
-import { collectionDocumentVersion } from '../db/tables.js';
+import { collectionDocumentVersion } from '../db/index.js';
 import type { EditionRef } from './edition.types.js';
 
 /** Reads which documents ended, started or were replaced at an edition. */

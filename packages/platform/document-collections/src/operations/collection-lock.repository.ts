@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import type { Executor, Tx } from '@offscreen/db';
-import { collectionGrant, documentCollection } from '../db/tables.js';
+import { collectionGrant, documentCollection } from '../db/index.js';
 import type { GrantRole, LockedRoot } from './operation.types.js';
 
 /** The rows a write locks and checks before it changes a collection. */

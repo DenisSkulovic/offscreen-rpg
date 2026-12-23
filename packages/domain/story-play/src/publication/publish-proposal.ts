@@ -1,9 +1,8 @@
 import { and, count, eq } from 'drizzle-orm';
 import {
-  commitManagedEdition,
-  getManagedEdition,
   prepareManagedEdition,
   createSnapshotReadServices,
+  createTransactionWriteServices,
 } from '@offscreen/document-collections';
 import { readCaptureForAdmission } from '@offscreen/stories';
 import type { Tx } from '@offscreen/db';
@@ -13,6 +12,7 @@ import { SPOILER_DOCUMENT_LIMIT, type Proposal } from '../schemas/proposal.js';
 import { MEDIA_TYPE, managerOf } from './library-manager.js';
 
 const content = createSnapshotReadServices();
+const { managed } = createTransactionWriteServices();
 
 export interface Live {
   readonly documentId: string;
@@ -48,7 +48,7 @@ export async function liveDocuments(
 
 export async function currentEdition(tx: Tx, storyId: string, actorId: string) {
   const { libraryId } = await readCaptureForAdmission(tx, storyId);
-  const current = await getManagedEdition(
+  const current = await managed.getEdition(
     tx,
     managerOf(storyId, actorId),
     libraryId,
@@ -154,7 +154,7 @@ export async function commitLibrary(
   if (prepared.kind !== 'ok') {
     throw new Error(`proposal edition refused: ${prepared.issues.join('; ')}`);
   }
-  const committed = await commitManagedEdition(tx, manager, prepared.prepared);
+  const committed = await managed.commitEdition(tx, manager, prepared.prepared);
   if (committed.kind !== 'committed' && committed.kind !== 'no-op') {
     throw new Error(`Library edition not committed: ${committed.kind}`);
   }

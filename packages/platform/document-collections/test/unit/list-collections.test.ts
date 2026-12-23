@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { scriptedDatabase } from '@offscreen/db/testing';
-import { listCollections, type Actor } from '../../src/index.js';
+import {
+  type Actor,
+  createDocumentCollectionServices,
+} from '../../src/index.js';
 
 const alice: Actor = { userId: 'alice' };
 const bob: Actor = { userId: 'bob' };
@@ -24,26 +27,22 @@ const rows: Record<string, unknown>[] = [
 ];
 
 test('DC-48 a page holds the limit and a continuation, and listing only reads', async () => {
-  const first = await listCollections(
+  const first = await createDocumentCollectionServices(
     listing(rows, 'alice', 'owner', 3),
-    alice,
-    {
-      scope: 'mine',
-      limit: 2,
-    },
-  );
+  ).catalogue.list(alice, {
+    scope: 'mine',
+    limit: 2,
+  });
   assert.ok(first.kind === 'ok');
   assert.deepEqual(first.items, rows.slice(0, 2));
   assert.equal(typeof first.nextCursor, 'string');
 
-  const last = await listCollections(
+  const last = await createDocumentCollectionServices(
     listing(rows, 'alice', 'owner', 4),
-    alice,
-    {
-      scope: 'mine',
-      limit: 3,
-    },
-  );
+  ).catalogue.list(alice, {
+    scope: 'mine',
+    limit: 3,
+  });
   assert.ok(last.kind === 'ok');
   assert.equal(last.nextCursor, undefined);
 });
@@ -54,39 +53,33 @@ test('DC-87 a catalogue page holds at most 100 items', async () => {
     edition: 0,
     title: `t${String(i).padStart(3, '0')}`,
   }));
-  const page = await listCollections(
+  const page = await createDocumentCollectionServices(
     listing(many, 'alice', 'editor', 'reader', 101),
-    alice,
-    {
-      scope: 'shared',
-      limit: 1000,
-    },
-  );
+  ).catalogue.list(alice, {
+    scope: 'shared',
+    limit: 1000,
+  });
   assert.ok(page.kind === 'ok');
   assert.equal(page.items.length, 100);
 });
 
 test('DC-48 a continuation is bound to the actor, scope and filter', async () => {
-  const first = await listCollections(
+  const first = await createDocumentCollectionServices(
     listing(rows, 'alice', 'owner', '%a%'),
-    alice,
-    {
-      scope: 'mine',
-      q: 'a',
-      limit: 1,
-    },
-  );
+  ).catalogue.list(alice, {
+    scope: 'mine',
+    q: 'a',
+    limit: 1,
+  });
   assert.ok(first.kind === 'ok' && first.nextCursor !== undefined);
   const cursor = first.nextCursor;
-  const resumed = await listCollections(
+  const resumed = await createDocumentCollectionServices(
     listing(rows, 'alice', 'owner', '%a%'),
-    alice,
-    {
-      scope: 'mine',
-      q: 'a',
-      cursor,
-    },
-  );
+  ).catalogue.list(alice, {
+    scope: 'mine',
+    q: 'a',
+    cursor,
+  });
   assert.equal(resumed.kind, 'ok');
   for (const [label, actor, options] of [
     ['other actor', bob, { scope: 'mine', q: 'a', cursor }],
@@ -95,7 +88,10 @@ test('DC-48 a continuation is bound to the actor, scope and filter', async () =>
   ] as const) {
     const fake = scriptedDatabase();
     assert.deepEqual(
-      await listCollections(fake.db, actor, options),
+      await createDocumentCollectionServices(fake.db).catalogue.list(
+        actor,
+        options,
+      ),
       { kind: 'invalid-cursor' },
       label,
     );
@@ -106,15 +102,13 @@ test('DC-48 a continuation is bound to the actor, scope and filter', async () =>
 test('DC-48 a malformed continuation is invalid-cursor before any database access', async () => {
   const encode = (value: unknown) =>
     Buffer.from(JSON.stringify(value), 'utf8').toString('base64url');
-  const first = await listCollections(
+  const first = await createDocumentCollectionServices(
     listing(rows, 'alice', 'owner', '%a%'),
-    alice,
-    {
-      scope: 'mine',
-      q: 'a',
-      limit: 1,
-    },
-  );
+  ).catalogue.list(alice, {
+    scope: 'mine',
+    q: 'a',
+    limit: 1,
+  });
   assert.ok(first.kind === 'ok' && first.nextCursor !== undefined);
   const bound: unknown = JSON.parse(
     Buffer.from(first.nextCursor, 'base64url').toString('utf8'),
@@ -125,7 +119,9 @@ test('DC-48 a malformed continuation is invalid-cursor before any database acces
     encode({ ...Object(bound), c: 'not-a-uuid' }),
   ]) {
     assert.deepEqual(
-      await listCollections(scriptedDatabase().db, alice, {
+      await createDocumentCollectionServices(
+        scriptedDatabase().db,
+      ).catalogue.list(alice, {
         scope: 'mine',
         q: 'a',
         cursor,
@@ -146,7 +142,10 @@ test('DC-48 a malformed continuation is invalid-cursor before any database acces
   ]) {
     const fake = scriptedDatabase();
     assert.deepEqual(
-      await listCollections(fake.db, alice, { scope: 'mine', cursor }),
+      await createDocumentCollectionServices(fake.db).catalogue.list(alice, {
+        scope: 'mine',
+        cursor,
+      }),
       { kind: 'invalid-cursor' },
       cursor,
     );
@@ -165,7 +164,9 @@ test('DC-48 an overlong filter, NUL or a lone surrogate is invalid-query before 
     'a\ud801b',
   ]) {
     const fake = scriptedDatabase();
-    const result = await listCollections(fake.db, alice, { scope: 'mine', q });
+    const result = await createDocumentCollectionServices(
+      fake.db,
+    ).catalogue.list(alice, { scope: 'mine', q });
     assert.equal(result.kind, 'invalid-query', JSON.stringify(q));
     assert.deepEqual(fake.statements, []);
   }
@@ -180,7 +181,9 @@ test('DC-48 an empty filter, supplementary characters and a filter at the bound 
     'a\u{1f600}',
     'a'.repeat(MAX_FILTER_UNITS - 2) + '\u{10000}',
   ]) {
-    const result = await listCollections(listing([], 'alice', 'owner'), alice, {
+    const result = await createDocumentCollectionServices(
+      listing([], 'alice', 'owner'),
+    ).catalogue.list(alice, {
       scope: 'mine',
       q,
     });
@@ -192,7 +195,9 @@ test(
   'DC-49 the catalogue lists active public collections for discovery',
   { todo: 'DC-49 not built: the public scope is refused' },
   async () => {
-    const result = await listCollections(listing(rows), alice, {
+    const result = await createDocumentCollectionServices(
+      listing(rows),
+    ).catalogue.list(alice, {
       scope: 'public',
     });
     assert.ok(result.kind === 'ok');

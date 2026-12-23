@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
-import { collectionGrant, documentCollection } from '../db/tables.js';
+import { collectionGrant, documentCollection } from '../db/index.js';
 
 /** What deciding an ordinary read needs: the root and the actor's locked member row. */
 export class ReadAccessRepository {

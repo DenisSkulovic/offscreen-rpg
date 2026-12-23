@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { Client } from 'pg';
 import { z } from 'zod';
-import { createCollection } from '@offscreen/document-collections';
+import { createDocumentCollectionServices } from '@offscreen/document-collections';
 import { applyMigrations } from '@offscreen/db/migrate';
 import { createStorytellerServices } from '@offscreen/storyteller';
 import {
@@ -87,8 +87,9 @@ async function seedStory(
   admin: Client,
   currentRevision: number,
 ) {
-  const collection = await createCollection(
+  const collection = await createDocumentCollectionServices(
     fx.runtime,
+  ).collections.create(
     { userId: 'alice' },
     { operationId: randomUUID(), title: 'Managed' },
   );

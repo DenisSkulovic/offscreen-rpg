@@ -1,5 +1,5 @@
 import { chunkBounds, chunkTexts } from '../bodies/body.rules.js';
-import { MAX_BODY_BYTES } from '../db/tables.js';
+import { MAX_BODY_BYTES } from '../db/index.js';
 import type {
   RankWorkingResult,
   WorkingBody,

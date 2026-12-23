@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DOCUMENT_LIMITS } from '../schemas/limits.js';
+import { DOCUMENT_LIMITS } from '../schemas/limits.types.js';
 
 const text = (max: number) =>
   z.string().refine(

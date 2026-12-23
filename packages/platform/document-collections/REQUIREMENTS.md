@@ -153,7 +153,7 @@ Every operation returns a business refusal as a typed result (`not-available`, `
 
 ## Owned data
 
-The interface specification is the schema module [`src/db/tables.ts`](src/db/tables.ts) and the migrations of [`tools/db-migrations`](../../../tools/db-migrations/README.md).
+The interface specification is the schema module [`src/db/index.ts`](src/db/index.ts) and the migrations of [`tools/db-migrations`](../../../tools/db-migrations/README.md).
 
 - **DC-67** Document Collections is the only writer of collections, editions, documents, document versions, memberships and operation receipts, and the only unit that writes or erases its collections' content, which [Text Versioning's store](../../foundation/text-versioning/CONTRACT.md#stored-texts) keeps with the collection as its scope. A document version holds its body by stored-text id, and an identical body already live in the collection is reused, never stored twice. Search text and chunks are a derived index of committed content and rebuildable, keyed by the body's stored-text id within the same collection. Search and grep select and rank their candidates by it; it is never consulted for a document's existence in reads, for authorization or for provenance, and text is returned from it only when it hashes to the body's digest (DC-76).
 - **DC-68** Edition numbers of a collection are consecutive from 0. A committed edition, document version and content body never change; a version's end is set once. Only erasure (DC-66) removes content.
@@ -181,9 +181,9 @@ The interface specification is the schema module [`src/db/tables.ts`](src/db/tab
 
 Every limit is enforced: a request beyond it is refused before any effect, or a retrieval ends `incomplete`; nothing is silently truncated. The values are policy in the named constants, adjustable with evidence.
 
-- **DC-84** **Limit:** a document body is at most `MAX_BODY_BYTES` (8 MiB of UTF-8) ([`src/db/tables.ts`](src/db/tables.ts)).
+- **DC-84** **Limit:** a document body is at most `MAX_BODY_BYTES` (8 MiB of UTF-8) ([`src/db/search.table.ts`](src/db/search.table.ts)).
 - **DC-85** **Limit:** a batch, ordinary or managed, holds at most `MAX_BATCH_CHANGES` (256) changes and `MAX_BATCH_BYTES` (8 MiB) of bodies ([`src/documents/batch.rules.ts`](src/documents/batch.rules.ts)).
-- **DC-86** **Limit:** a path is at most 320 UTF-16 units, 1,024 UTF-8 bytes and 16 segments; a title at most 200 characters, a media type 255, at most 32 labels of 64 characters ([`src/schemas/limits.ts`](src/schemas/limits.ts), [`src/documents/changes.schema.ts`](src/documents/changes.schema.ts)).
+- **DC-86** **Limit:** a path is at most 320 UTF-16 units, 1,024 UTF-8 bytes and 16 segments; a title at most 200 characters, a media type 255, at most 32 labels of 64 characters ([`src/schemas/limits.types.ts`](src/schemas/limits.types.ts), [`src/documents/changes.schema.ts`](src/documents/changes.schema.ts)).
 - **DC-87** **Limit:** a preview read returns at most `MAX_WINDOW_UNITS` (32 Ki UTF-16 units) ([`src/editions/range.rules.ts`](src/editions/range.rules.ts)); a page of the catalogue, documents, history or edition changes holds at most 100 items.
 - **DC-88** **Limit:** a search query and a grep pattern are at most 1,000 characters, a catalogue title filter 200 UTF-16 units; an exclusion set at most `MAX_MASKED_DOCUMENTS` (5,000) ids ([`src/search/mask.rules.ts`](src/search/mask.rules.ts)).
 - **DC-89** **Limit:** one ranked search runs within its statement budget (`DEFAULT_SEARCH_TIMEOUT_MS`, 10 s, [`src/search/search-plan.rules.ts`](src/search/search-plan.rules.ts)), and ranks at most `MAX_WORKING_BODIES` (500) bodies and `MAX_WORKING_TOTAL_BYTES` (64 MiB) of unindexed or working text ([`src/search/ranking-bounds.rules.ts`](src/search/ranking-bounds.rules.ts)).

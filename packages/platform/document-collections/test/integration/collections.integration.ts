@@ -8,14 +8,10 @@ import { sql } from 'drizzle-orm';
 import { Client } from 'pg';
 import type { Db } from '@offscreen/db';
 import {
-  retireCollection,
-  commitManagedEdition,
-  createCollection,
-  createManagedCollection,
   prepareManagedEdition,
-  revokeGrant,
-  setGrantRole,
   type EditResult,
+  createDocumentCollectionServices,
+  createTransactionWriteServices,
 } from '../../src/index.js';
 
 import { canonicalDigest } from '../../src/operations/operation-digest.rules.js';
@@ -27,11 +23,7 @@ import {
   type CollectionsFixture,
 } from '../fixtures/postgres.js';
 import { chunkBounds } from '../../src/bodies/body.rules.js';
-import {
-  createDocumentCollectionServices,
-  createSnapshotReadServices,
-  createTransactionWriteServices,
-} from '../../src/document-collections.module.js';
+import { createSnapshotReadServices } from '../../src/document-collections.module.js';
 
 const { adoption } = createTransactionWriteServices();
 
@@ -55,10 +47,13 @@ const op = () => randomUUID();
 const NOT_AVAILABLE_RESULT = { kind: 'not-available' };
 
 async function newCollection(actor = alice, title = 'Story') {
-  const result = await createCollection(db, actor, {
-    operationId: op(),
-    title,
-  });
+  const result = await createDocumentCollectionServices(db).collections.create(
+    actor,
+    {
+      operationId: op(),
+      title,
+    },
+  );
   assert.equal(result.kind, 'created');
   return result.collectionId;
 }
@@ -131,19 +126,28 @@ const members = async (collectionId: string) =>
 test('DC-1 DC-30 creation makes a private collection at genesis edition 0 with the actor as only Owner; a repeat replays, a different title conflicts', async () => {
   const operationId = op();
   const title = '😀'.repeat(200); // the longest one, in characters (DC-86)
-  const first = await createCollection(db, alice, {
-    operationId,
-    title,
-  });
-  const again = await createCollection(db, alice, {
-    operationId,
-    title,
-  });
+  const first = await createDocumentCollectionServices(db).collections.create(
+    alice,
+    {
+      operationId,
+      title,
+    },
+  );
+  const again = await createDocumentCollectionServices(db).collections.create(
+    alice,
+    {
+      operationId,
+      title,
+    },
+  );
   assert.ok(first.kind === 'created' && again.kind === 'created');
   assert.equal(again.collectionId, first.collectionId);
   assert.equal(again.replayed, true);
   assert.deepEqual(
-    await createCollection(db, alice, { operationId, title: 'Two' }),
+    await createDocumentCollectionServices(db).collections.create(alice, {
+      operationId,
+      title: 'Two',
+    }),
     {
       kind: 'operation-conflict',
     },
@@ -165,7 +169,10 @@ test('DC-1 DC-30 creation makes a private collection at genesis edition 0 with t
   const shared = op();
   const raced = await Promise.all(
     [1, 2, 3].map(() =>
-      createCollection(db, bob, { operationId: shared, title: 'Race' }),
+      createDocumentCollectionServices(db).collections.create(bob, {
+        operationId: shared,
+        title: 'Race',
+      }),
     ),
   );
   assert.equal(
@@ -185,13 +192,13 @@ test('DC-73 a non-member and a missing collection get the same not-available ans
     );
   assert.deepEqual(await read(mallory, id), await read(mallory, missing));
   assert.deepEqual(
-    await setGrantRole(db, mallory, {
+    await createDocumentCollectionServices(db).grants.setRole(mallory, {
       collectionId: id,
       operationId: op(),
       userId: 'x',
       role: 'reader',
     }),
-    await setGrantRole(db, mallory, {
+    await createDocumentCollectionServices(db).grants.setRole(mallory, {
       collectionId: missing,
       operationId: op(),
       userId: 'x',
@@ -202,14 +209,14 @@ test('DC-73 a non-member and a missing collection get the same not-available ans
 
 test('DC-7 DC-75 demoting or revoking the last Owner returns last-owner and changes nothing, also under concurrent demotions', async () => {
   const id = await newCollection();
-  const self = await revokeGrant(db, alice, {
+  const self = await createDocumentCollectionServices(db).grants.revoke(alice, {
     collectionId: id,
     operationId: op(),
     userId: 'alice',
   });
   assert.deepEqual(self, { kind: 'last-owner' });
   assert.deepEqual(
-    await setGrantRole(db, alice, {
+    await createDocumentCollectionServices(db).grants.setRole(alice, {
       collectionId: id,
       operationId: op(),
       userId: 'alice',
@@ -222,23 +229,26 @@ test('DC-7 DC-75 demoting or revoking the last Owner returns last-owner and chan
     [['alice', 'owner']],
     'refusals change nothing',
   );
-  const added = await setGrantRole(db, alice, {
-    collectionId: id,
-    operationId: op(),
-    userId: 'bob',
-    role: 'owner',
-  });
+  const added = await createDocumentCollectionServices(db).grants.setRole(
+    alice,
+    {
+      collectionId: id,
+      operationId: op(),
+      userId: 'bob',
+      role: 'owner',
+    },
+  );
   assert.equal(added.kind, 'grant-added');
 
   // Each demotion alone is legal; together they would leave no owner.
   const results = await Promise.all([
-    setGrantRole(db, alice, {
+    createDocumentCollectionServices(db).grants.setRole(alice, {
       collectionId: id,
       operationId: op(),
       userId: 'bob',
       role: 'reader',
     }),
-    setGrantRole(db, bob, {
+    createDocumentCollectionServices(db).grants.setRole(bob, {
       collectionId: id,
       operationId: op(),
       userId: 'alice',
@@ -261,7 +271,12 @@ test('DC-7 DC-75 demoting or revoking the last Owner returns last-owner and chan
 test('DC-3 DC-4 DC-30 an Owner adds, changes and revokes a role; a repeat replays and a different input under the same id conflicts', async () => {
   const id = await newCollection();
   const grant = (operationId: string, userId: string, role: string) =>
-    setGrantRole(db, alice, { collectionId: id, operationId, userId, role });
+    createDocumentCollectionServices(db).grants.setRole(alice, {
+      collectionId: id,
+      operationId,
+      userId,
+      role,
+    });
   const operationId = op();
   assert.deepEqual(await grant(operationId, 'bob', 'editor'), {
     kind: 'grant-added',
@@ -288,7 +303,11 @@ test('DC-3 DC-4 DC-30 an Owner adds, changes and revokes a role; a repeat replay
   });
   const revokeId = op();
   const revoke = (userId: string, operationId = op()) =>
-    revokeGrant(db, alice, { collectionId: id, operationId, userId });
+    createDocumentCollectionServices(db).grants.revoke(alice, {
+      collectionId: id,
+      operationId,
+      userId,
+    });
   assert.deepEqual(await revoke('bob', revokeId), {
     kind: 'grant-revoked',
     replayed: false,
@@ -310,7 +329,7 @@ test('DC-5 DC-6 an Editor changes content; a non-Owner changing membership or a 
     ['bob', 'editor'],
     ['carl', 'reader'],
   ] as const) {
-    await setGrantRole(db, alice, {
+    await createDocumentCollectionServices(db).grants.setRole(alice, {
       collectionId: id,
       operationId: op(),
       userId,
@@ -320,7 +339,7 @@ test('DC-5 DC-6 an Editor changes content; a non-Owner changing membership or a 
   const before = await members(id);
   for (const actor of [bob, { userId: 'carl' }]) {
     assert.deepEqual(
-      await setGrantRole(db, actor, {
+      await createDocumentCollectionServices(db).grants.setRole(actor, {
         collectionId: id,
         operationId: op(),
         userId: 'carol',
@@ -329,7 +348,7 @@ test('DC-5 DC-6 an Editor changes content; a non-Owner changing membership or a 
       { kind: 'forbidden' },
     );
     assert.deepEqual(
-      await revokeGrant(db, actor, {
+      await createDocumentCollectionServices(db).grants.revoke(actor, {
         collectionId: id,
         operationId: op(),
         userId: 'alice',
@@ -354,7 +373,7 @@ test('DC-5 DC-6 an Editor changes content; a non-Owner changing membership or a 
 
 test('DC-31 a repeat resolves for a demoted member and after retirement; a former member gets not-available', async () => {
   const id = await newCollection();
-  await setGrantRole(db, alice, {
+  await createDocumentCollectionServices(db).grants.setRole(alice, {
     collectionId: id,
     operationId: op(),
     userId: 'bob',
@@ -367,7 +386,11 @@ test('DC-31 a repeat resolves for a demoted member and after retirement; a forme
     userId: 'carol',
     role: 'reader',
   };
-  assert.equal((await setGrantRole(db, bob, grantInput)).kind, 'grant-added');
+  assert.equal(
+    (await createDocumentCollectionServices(db).grants.setRole(bob, grantInput))
+      .kind,
+    'grant-added',
+  );
   const editInput = {
     collectionId: id,
     operationId: op(),
@@ -379,16 +402,19 @@ test('DC-31 a repeat resolves for a demoted member and after retirement; a forme
   );
 
   // Demoted to Reader: both repeats still resolve to the stored outcome.
-  await setGrantRole(db, alice, {
+  await createDocumentCollectionServices(db).grants.setRole(alice, {
     collectionId: id,
     operationId: op(),
     userId: 'bob',
     role: 'reader',
   });
-  assert.deepEqual(await setGrantRole(db, bob, grantInput), {
-    kind: 'grant-added',
-    replayed: true,
-  });
+  assert.deepEqual(
+    await createDocumentCollectionServices(db).grants.setRole(bob, grantInput),
+    {
+      kind: 'grant-added',
+      replayed: true,
+    },
+  );
   assert.deepEqual(
     await createDocumentCollectionServices(db).edits.applyBatch(bob, editInput),
     {
@@ -411,8 +437,12 @@ test('DC-31 a repeat resolves for a demoted member and after retirement; a forme
     ),
   );
   assert.equal(
-    (await retireCollection(db, alice, { collectionId: id, operationId: op() }))
-      .kind,
+    (
+      await createDocumentCollectionServices(db).lifecycle.retire(alice, {
+        collectionId: id,
+        operationId: op(),
+      })
+    ).kind,
     'collection-retired',
   );
   assert.deepEqual(
@@ -433,7 +463,7 @@ test('DC-31 a repeat resolves for a demoted member and after retirement; a forme
   // Revoked: a former member's repeat is not available.
   assert.equal(
     (
-      await revokeGrant(db, alice, {
+      await createDocumentCollectionServices(db).grants.revoke(alice, {
         collectionId: id,
         operationId: op(),
         userId: 'bob',
@@ -442,7 +472,7 @@ test('DC-31 a repeat resolves for a demoted member and after retirement; a forme
     'grant-revoked',
   );
   assert.deepEqual(
-    await setGrantRole(db, bob, grantInput),
+    await createDocumentCollectionServices(db).grants.setRole(bob, grantInput),
     NOT_AVAILABLE_RESULT,
   );
   assert.deepEqual(
@@ -932,13 +962,21 @@ test('DC-30 DC-32 DC-34 DC-35 managed creation and publication: scope, exact bas
   const manager = { scopeId: 'story-1', actorId: 'play' };
   const createInput = { operationId: op(), title: 'Managed' };
   const created = await db.transaction((tx) =>
-    createManagedCollection(tx, manager, createInput),
+    createTransactionWriteServices().managed.createCollection(
+      tx,
+      manager,
+      createInput,
+    ),
   );
   assert.ok(created.kind === 'created');
   const id = created.collectionId;
   assert.deepEqual(
     await db.transaction((tx) =>
-      createManagedCollection(tx, manager, createInput),
+      createTransactionWriteServices().managed.createCollection(
+        tx,
+        manager,
+        createInput,
+      ),
     ),
     { kind: 'created', collectionId: id, replayed: true },
   );
@@ -956,7 +994,7 @@ test('DC-30 DC-32 DC-34 DC-35 managed creation and publication: scope, exact bas
     kind: 'not-available',
   });
   assert.deepEqual(
-    await setGrantRole(db, alice, {
+    await createDocumentCollectionServices(db).grants.setRole(alice, {
       collectionId: id,
       operationId: op(),
       userId: 'alice',
@@ -991,7 +1029,12 @@ test('DC-30 DC-32 DC-34 DC-35 managed creation and publication: scope, exact bas
   const sentinel = new Error('rollback');
   await assert.rejects(
     db.transaction(async (tx) => {
-      const result = await commitManagedEdition(tx, manager, prepared.prepared);
+      const result =
+        await createTransactionWriteServices().managed.commitEdition(
+          tx,
+          manager,
+          prepared.prepared,
+        );
       assert.equal(result.kind, 'committed');
       throw sentinel;
     }),
@@ -1018,12 +1061,20 @@ test('DC-30 DC-32 DC-34 DC-35 managed creation and publication: scope, exact bas
 
   // Committing for real, then a stale base and a foreign scope are refused.
   const ok = await db.transaction((tx) =>
-    commitManagedEdition(tx, manager, prepared.prepared),
+    createTransactionWriteServices().managed.commitEdition(
+      tx,
+      manager,
+      prepared.prepared,
+    ),
   );
   assert.equal(committed(ok).edition, 1);
   assert.deepEqual(
     await db.transaction((tx) =>
-      commitManagedEdition(tx, manager, prepared.prepared),
+      createTransactionWriteServices().managed.commitEdition(
+        tx,
+        manager,
+        prepared.prepared,
+      ),
     ),
     { ...committed(ok), replayed: true },
   );
@@ -1036,7 +1087,11 @@ test('DC-30 DC-32 DC-34 DC-35 managed creation and publication: scope, exact bas
   assert.ok(stale.kind === 'ok');
   assert.deepEqual(
     await db.transaction((tx) =>
-      commitManagedEdition(tx, manager, stale.prepared),
+      createTransactionWriteServices().managed.commitEdition(
+        tx,
+        manager,
+        stale.prepared,
+      ),
     ),
     { kind: 'conflict', reason: 'base-edition' },
   );
@@ -1050,7 +1105,11 @@ test('DC-30 DC-32 DC-34 DC-35 managed creation and publication: scope, exact bas
   assert.ok(other.kind === 'ok');
   assert.deepEqual(
     await db.transaction((tx) =>
-      commitManagedEdition(tx, foreign, other.prepared),
+      createTransactionWriteServices().managed.commitEdition(
+        tx,
+        foreign,
+        other.prepared,
+      ),
     ),
     { kind: 'not-available' },
   );
@@ -1065,7 +1124,11 @@ test('DC-30 DC-32 DC-34 DC-35 managed creation and publication: scope, exact bas
   assert.equal(
     committed(
       await db.transaction((tx) =>
-        commitManagedEdition(tx, manager, empty.prepared),
+        createTransactionWriteServices().managed.commitEdition(
+          tx,
+          manager,
+          empty.prepared,
+        ),
       ),
     ).edition,
     2,
@@ -1341,18 +1404,21 @@ const stillPending = async (promise: Promise<unknown>, ms = 400) => {
 async function sharedReader() {
   const id = await newCollection();
   committed(await batch(id, [create('a.md', 'first')]));
-  const added = await setGrantRole(db, alice, {
-    collectionId: id,
-    operationId: op(),
-    userId: 'bob',
-    role: 'reader',
-  });
+  const added = await createDocumentCollectionServices(db).grants.setRole(
+    alice,
+    {
+      collectionId: id,
+      operationId: op(),
+      userId: 'bob',
+      role: 'reader',
+    },
+  );
   assert.equal(added.kind, 'grant-added');
   return id;
 }
 
 const revokeBob = (id: string) =>
-  revokeGrant(db, alice, {
+  createDocumentCollectionServices(db).grants.revoke(alice, {
     collectionId: id,
     operationId: op(),
     userId: 'bob',
@@ -1678,7 +1744,7 @@ test('DC-43 edition changes list added, removed, changed and moved documents in 
   // An empty managed checkpoint is an edition with no changes.
   const manager = { scopeId: 'changes-scope', actorId: 'play' };
   const managed = await db.transaction((tx) =>
-    createManagedCollection(tx, manager, {
+    createTransactionWriteServices().managed.createCollection(tx, manager, {
       operationId: op(),
       title: 'Managed',
     }),
@@ -1693,7 +1759,11 @@ test('DC-43 edition changes list added, removed, changed and moved documents in 
   assert.ok(empty.kind === 'ok');
   committed(
     await db.transaction((tx) =>
-      commitManagedEdition(tx, manager, empty.prepared),
+      createTransactionWriteServices().managed.commitEdition(
+        tx,
+        manager,
+        empty.prepared,
+      ),
     ),
   );
   assert.deepEqual(

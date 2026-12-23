@@ -1,7 +1,7 @@
 import { storedText } from '@offscreen/text-versioning/db';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
-import { collectionDocumentVersion } from '../db/tables.js';
+import { collectionDocumentVersion } from '../db/index.js';
 import type { NewVersion, OpenVersion } from './edit.types.js';
 
 const versionColumns = {

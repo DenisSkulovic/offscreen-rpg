@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { is } from 'drizzle-orm';
 import { PgTable, getTableConfig } from 'drizzle-orm/pg-core';
-import * as tables from '../../src/db/tables.js';
+import * as tables from '../../src/db/index.js';
 
 const shape = Object.fromEntries(
   Object.values(tables)

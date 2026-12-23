@@ -5,12 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { sql } from 'drizzle-orm';
 import { Client } from 'pg';
-import {
-  createDocumentCollectionServices,
-  createCollection,
-  revokeGrant,
-  setGrantRole,
-} from '@offscreen/document-collections';
+import { createDocumentCollectionServices } from '@offscreen/document-collections';
 import {
   createStorytellerPublishingServices,
   type SkillPublishingService,
@@ -101,10 +96,13 @@ async function newProfile(owner: string, skillVersionIds: string[] = []) {
   return { profileId: r.profileId, revisionId: r.revisionId };
 }
 async function newSource(owner = alice, title = 'Lore') {
-  const r = await createCollection(db, owner, {
-    operationId: randomUUID(),
-    title,
-  });
+  const r = await createDocumentCollectionServices(db).collections.create(
+    owner,
+    {
+      operationId: randomUUID(),
+      title,
+    },
+  );
   assert.equal(r.kind, 'created');
   return { collectionId: r.collectionId, edition: 0 };
 }
@@ -253,7 +251,7 @@ test('3 replay after the source was retired or revoked succeeds without re-adopt
   const src = await newSource(alice, 'Shared lore');
   assert.equal(
     (
-      await setGrantRole(db, alice, {
+      await createDocumentCollectionServices(db).grants.setRole(alice, {
         collectionId: src.collectionId,
         operationId: randomUUID(),
         userId: 'bob',
@@ -264,11 +262,14 @@ test('3 replay after the source was retired or revoked succeeds without re-adopt
   );
   const i = input(pin, { references: [src] });
   const first = await made(bob, i);
-  const revoked = await revokeGrant(db, alice, {
-    collectionId: src.collectionId,
-    operationId: randomUUID(),
-    userId: 'bob',
-  });
+  const revoked = await createDocumentCollectionServices(db).grants.revoke(
+    alice,
+    {
+      collectionId: src.collectionId,
+      operationId: randomUUID(),
+      userId: 'bob',
+    },
+  );
   assert.notEqual(revoked.kind, 'invalid-input');
   await retire(src.collectionId);
   const replay = await createStory(db, bob, i);
@@ -327,11 +328,13 @@ test('4 adoption racing a source retire and revoke resolves cleanly without dead
     const racer =
       round % 2 === 0
         ? retire(src.collectionId).then(() => 'retired')
-        : revokeGrant(db, alice, {
-            collectionId: src.collectionId,
-            operationId: randomUUID(),
-            userId: 'alice',
-          }).then((r) => r.kind);
+        : createDocumentCollectionServices(db)
+            .grants.revoke(alice, {
+              collectionId: src.collectionId,
+              operationId: randomUUID(),
+              userId: 'alice',
+            })
+            .then((r) => r.kind);
     const [saved] = await bounded(
       Promise.all([save(alice, s.storyId, 1, { references: [src] }), racer]),
     );

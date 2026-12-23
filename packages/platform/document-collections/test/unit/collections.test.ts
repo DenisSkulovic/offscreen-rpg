@@ -3,11 +3,7 @@ import { test } from 'node:test';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { lockedRoot } from '../fixtures/statements.js';
 import { canonicalDigest } from '../../src/operations/operation-digest.rules.js';
-import {
-  createCollection,
-  revokeGrant,
-  setGrantRole,
-} from '../../src/index.js';
+import { createDocumentCollectionServices } from '../../src/index.js';
 
 const uuid = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
 const alice = { userId: 'alice' };
@@ -63,7 +59,9 @@ test('DC-2 DC-86 an empty, overlong or NUL title or a non-UUID operation id is i
     { operationId: 'not-a-uuid', title: 'Folklore' },
   ]) {
     const fake = scriptedDatabase();
-    const result = await createCollection(fake.db, alice, input);
+    const result = await createDocumentCollectionServices(
+      fake.db,
+    ).collections.create(alice, input);
     assert.equal(result.kind, 'invalid-input', JSON.stringify(input));
     assert.deepEqual(fake.statements, []);
   }
@@ -81,7 +79,9 @@ test('DC-2 DC-86 an empty, overlong or NUL title or a non-UUID operation id is i
         values: ['alice', 'owner'],
       },
     ]);
-    const created = await createCollection(db, alice, {
+    const created = await createDocumentCollectionServices(
+      db,
+    ).collections.create(alice, {
       operationId: uuid,
       title,
     });
@@ -99,7 +99,12 @@ test('DC-3 a role other than owner, editor or reader is invalid-input and opens 
   for (const role of ['admin', 'Owner', '', 'public']) {
     const fake = scriptedDatabase();
     assert.equal(
-      (await setGrantRole(fake.db, alice, grant(role))).kind,
+      (
+        await createDocumentCollectionServices(fake.db).grants.setRole(
+          alice,
+          grant(role),
+        )
+      ).kind,
       'invalid-input',
       role,
     );
@@ -108,7 +113,12 @@ test('DC-3 a role other than owner, editor or reader is invalid-input and opens 
   for (const role of ['owner', 'editor', 'reader']) {
     const { db } = scriptedDatabase([lockedRoot(uuid, [])]);
     assert.equal(
-      (await setGrantRole(db, alice, grant(role))).kind,
+      (
+        await createDocumentCollectionServices(db).grants.setRole(
+          alice,
+          grant(role),
+        )
+      ).kind,
       'not-available',
       role,
     );
@@ -123,7 +133,12 @@ test('membership commands reject unknown members, bad ids and empty users before
   ]) {
     const fake = scriptedDatabase();
     assert.equal(
-      (await revokeGrant(fake.db, alice, input)).kind,
+      (
+        await createDocumentCollectionServices(fake.db).grants.revoke(
+          alice,
+          input,
+        )
+      ).kind,
       'invalid-input',
       JSON.stringify(input),
     );

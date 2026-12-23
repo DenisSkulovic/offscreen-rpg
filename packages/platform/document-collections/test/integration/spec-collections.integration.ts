@@ -8,18 +8,14 @@ import { sql } from 'drizzle-orm';
 import { Client } from 'pg';
 import type { Db } from '@offscreen/db';
 import {
-  createCollection,
-  listCollections,
-  restoreCollection,
-  retireCollection,
-  revokeGrant,
-  setGrantRole,
   type EditResult,
+  createDocumentCollectionServices,
+  type ListCollectionsOptions,
 } from '../../src/index.js';
+import type { GrantResult } from '../../src/collections/collection.types.js';
 import { must } from '../fixtures/must.js';
 import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
 import {
-  createDocumentCollectionServices,
   createSnapshotReadServices,
   createTransactionWriteServices,
 } from '../../src/document-collections.module.js';
@@ -51,10 +47,13 @@ const NOT_AVAILABLE = { kind: 'not-available' };
 const allow = (): Promise<void> => Promise.resolve();
 
 async function newCollection(owner: Actor, title = 'Story'): Promise<string> {
-  const result = await createCollection(db, owner, {
-    operationId: op(),
-    title,
-  });
+  const result = await createDocumentCollectionServices(db).collections.create(
+    owner,
+    {
+      operationId: op(),
+      title,
+    },
+  );
   assert.ok(result.kind === 'created', JSON.stringify(result));
   return result.collectionId;
 }
@@ -102,20 +101,26 @@ async function grant(
   member: Actor,
   role: 'owner' | 'editor' | 'reader',
 ): Promise<void> {
-  const result = await setGrantRole(db, owner, {
-    collectionId,
-    operationId: op(),
-    userId: member.userId,
-    role,
-  });
+  const result = await createDocumentCollectionServices(db).grants.setRole(
+    owner,
+    {
+      collectionId,
+      operationId: op(),
+      userId: member.userId,
+      role,
+    },
+  );
   assert.equal(result.kind, 'grant-added');
 }
 
 async function retire(owner: Actor, collectionId: string): Promise<void> {
-  const result = await retireCollection(db, owner, {
-    collectionId,
-    operationId: op(),
-  });
+  const result = await createDocumentCollectionServices(db).lifecycle.retire(
+    owner,
+    {
+      collectionId,
+      operationId: op(),
+    },
+  );
   assert.equal(result.kind, 'collection-retired', JSON.stringify(result));
 }
 
@@ -141,11 +146,11 @@ const footprint = async (collectionId: string) => ({
   ),
 });
 
-const catalogue = async (
-  actor: Actor,
-  options: Parameters<typeof listCollections>[2],
-) => {
-  const page = await listCollections(db, actor, options);
+const catalogue = async (actor: Actor, options: ListCollectionsOptions) => {
+  const page = await createDocumentCollectionServices(db).catalogue.list(
+    actor,
+    options,
+  );
   assert.ok(page.kind === 'ok', JSON.stringify(page));
   return page;
 };
@@ -271,7 +276,10 @@ test('DC-8 DC-30 an Owner retires and restores a collection; restoration keeps i
   const before = await footprint(id);
   const retiring = { collectionId: id, operationId: op() };
 
-  const retired = await retireCollection(db, owner, retiring);
+  const retired = await createDocumentCollectionServices(db).lifecycle.retire(
+    owner,
+    retiring,
+  );
   assert.deepEqual(retired, { kind: 'collection-retired', replayed: false });
   assert.deepEqual(
     await createDocumentCollectionServices(db).editions.getCurrentEdition(
@@ -281,15 +289,24 @@ test('DC-8 DC-30 an Owner retires and restores a collection; restoration keeps i
     NOT_AVAILABLE,
   );
   // A repeat returns the original outcome and has no new effect.
-  assert.deepEqual(await retireCollection(db, owner, retiring), {
-    kind: 'collection-retired',
-    replayed: true,
-  });
+  assert.deepEqual(
+    await createDocumentCollectionServices(db).lifecycle.retire(
+      owner,
+      retiring,
+    ),
+    {
+      kind: 'collection-retired',
+      replayed: true,
+    },
+  );
 
-  const restored = await restoreCollection(db, owner, {
-    collectionId: id,
-    operationId: op(),
-  });
+  const restored = await createDocumentCollectionServices(db).lifecycle.restore(
+    owner,
+    {
+      collectionId: id,
+      operationId: op(),
+    },
+  );
   assert.deepEqual(restored, { kind: 'collection-restored', replayed: false });
   assert.equal(await headOf(reader, id), 1);
   const listed = await createDocumentCollectionServices(
@@ -321,37 +338,42 @@ test('DC-8 DC-6 retiring a retired or restoring an active collection is unchange
   const id = await newCollection(owner);
   await grant(owner, id, editor, 'editor');
   const lifecycle = (
-    run: typeof retireCollection | typeof restoreCollection,
+    change: 'retire' | 'restore',
     actor: Actor,
     collectionId = id,
-  ) => run(db, actor, { collectionId, operationId: op() });
+  ) =>
+    createDocumentCollectionServices(db).lifecycle[change](actor, {
+      collectionId,
+      operationId: op(),
+    });
 
-  assert.deepEqual(await lifecycle(restoreCollection, owner), {
+  assert.deepEqual(await lifecycle('restore', owner), {
     kind: 'unchanged',
     replayed: false,
   });
-  assert.deepEqual(await lifecycle(retireCollection, editor), {
+  assert.deepEqual(await lifecycle('retire', editor), {
     kind: 'forbidden',
   });
+  assert.deepEqual(await lifecycle('retire', user('stranger')), NOT_AVAILABLE);
   assert.deepEqual(
-    await lifecycle(retireCollection, user('stranger')),
-    NOT_AVAILABLE,
-  );
-  assert.deepEqual(
-    await lifecycle(retireCollection, owner, randomUUID()),
+    await lifecycle('retire', owner, randomUUID()),
     NOT_AVAILABLE,
   );
   await retire(owner, id);
-  assert.deepEqual(await lifecycle(retireCollection, owner), {
+  assert.deepEqual(await lifecycle('retire', owner), {
     kind: 'unchanged',
     replayed: false,
   });
-  assert.deepEqual(await lifecycle(restoreCollection, editor), {
+  assert.deepEqual(await lifecycle('restore', editor), {
     kind: 'forbidden',
   });
   assert.equal(
-    (await retireCollection(db, owner, { collectionId: id, operationId: 'x' }))
-      .kind,
+    (
+      await createDocumentCollectionServices(db).lifecycle.retire(owner, {
+        collectionId: id,
+        operationId: 'x',
+      })
+    ).kind,
     'invalid-input',
   );
 });
@@ -417,7 +439,7 @@ test('DC-9 a retired collection: Owners read, other members get not-available, w
     );
   }
   assert.deepEqual(
-    await setGrantRole(db, owner, {
+    await createDocumentCollectionServices(db).grants.setRole(owner, {
       collectionId: id,
       operationId: op(),
       userId: 'someone',
@@ -426,7 +448,7 @@ test('DC-9 a retired collection: Owners read, other members get not-available, w
     { kind: 'retired' },
   );
   assert.deepEqual(
-    await revokeGrant(db, owner, {
+    await createDocumentCollectionServices(db).grants.revoke(owner, {
       collectionId: id,
       operationId: op(),
       userId: reader.userId,
@@ -651,19 +673,37 @@ test('DC-48 DC-88 the catalogue lists active ordinary collections as mine or sha
     [me, { scope: 'mine', q: 'a', cursor: first.nextCursor }],
     [me, { scope: 'mine', cursor: 'not-a-cursor' }],
   ] as const) {
-    assert.deepEqual(await listCollections(db, actor, options), invalidCursor);
+    assert.deepEqual(
+      await createDocumentCollectionServices(db).catalogue.list(actor, options),
+      invalidCursor,
+    );
   }
   assert.equal(
-    (await listCollections(db, me, { scope: 'mine', q: 'a\0' })).kind,
+    (
+      await createDocumentCollectionServices(db).catalogue.list(me, {
+        scope: 'mine',
+        q: 'a\0',
+      })
+    ).kind,
     'invalid-query',
   );
   // DC-88: the filter is at most 200 UTF-16 units.
   assert.equal(
-    (await listCollections(db, me, { scope: 'mine', q: 'q'.repeat(200) })).kind,
+    (
+      await createDocumentCollectionServices(db).catalogue.list(me, {
+        scope: 'mine',
+        q: 'q'.repeat(200),
+      })
+    ).kind,
     'ok',
   );
   assert.equal(
-    (await listCollections(db, me, { scope: 'mine', q: 'q'.repeat(201) })).kind,
+    (
+      await createDocumentCollectionServices(db).catalogue.list(me, {
+        scope: 'mine',
+        q: 'q'.repeat(201),
+      })
+    ).kind,
     'invalid-query',
   );
 });
@@ -689,10 +729,10 @@ test('DC-79 a committed adoption keeps reading its exact edition after a later e
 
   // Admission returns the named edition, never the newer one. A revocation that starts
   // while the admission is open waits for the consumer's commit.
-  let revocation: ReturnType<typeof revokeGrant> | undefined;
+  let revocation: Promise<GrantResult> | undefined;
   const admitted = await db.transaction(async (tx) => {
     const result = await adoption.requireAdoptableEdition(tx, reader, pin);
-    revocation = revokeGrant(db, owner, {
+    revocation = createDocumentCollectionServices(db).grants.revoke(owner, {
       collectionId: id,
       operationId: op(),
       userId: reader.userId,

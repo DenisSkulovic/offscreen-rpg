@@ -8,7 +8,6 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import type { Database } from '@offscreen/db';
 import {
   collectionsQuerySchema,
   documentRangeQuerySchema,
@@ -18,7 +17,6 @@ import {
   type DocumentRangeQuery,
   type DocumentsQuery,
 } from '@offscreen/document-collections/schemas';
-import { DATABASE } from '../../database-token.js';
 import { omit } from '../../http/omit.js';
 import { RefusalError } from '../../http/refusal-codes.js';
 import { uuidParam, VALIDATE } from '../../http/validation.js';
@@ -36,7 +34,6 @@ const PRIVATE = 'private, no-store';
 @UseGuards(OwnerTagGuard)
 export class CollectionsController {
   constructor(
-    @Inject(DATABASE) private readonly database: Database,
     @Inject(COLLECTION_OPERATIONS)
     private readonly operations: CollectionOperations,
   ) {}
@@ -49,7 +46,6 @@ export class CollectionsController {
     query: CollectionsQuery,
   ) {
     const result = await this.operations.listCollections(
-      this.database.db,
       { userId: request.user.id },
       omit(query, 'usableAsStoryReference'),
     );

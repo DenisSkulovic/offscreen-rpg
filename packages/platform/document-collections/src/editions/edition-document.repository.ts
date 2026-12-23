@@ -1,7 +1,7 @@
 import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import { storedText } from '@offscreen/text-versioning/db';
-import { collectionDocumentVersion } from '../db/tables.js';
+import { collectionDocumentVersion } from '../db/index.js';
 import { maskedOut } from '../search/mask.mapper.js';
 import { liveAt } from './edition-scope.mapper.js';
 import type { EditionRef } from './edition.types.js';

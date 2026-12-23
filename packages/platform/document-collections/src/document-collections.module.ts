@@ -1,5 +1,16 @@
 import type { WorkspaceFilesystem } from '@mastra/core/workspace';
 import type { Db } from '@offscreen/db';
+import { CatalogueRepository } from './collections/catalogue.repository.js';
+import { CollectionCatalogueService } from './collections/catalogue.service.js';
+import { CollectionCreationService } from './collections/collection-creation.service.js';
+import { CollectionRepository } from './collections/collection.repository.js';
+import { GrantRepository } from './collections/grant.repository.js';
+import { GrantService } from './collections/grant.service.js';
+import { CollectionLifecycleService } from './collections/lifecycle.service.js';
+import { OwnerWriteService } from './collections/owner-write.service.js';
+import { RootClaimService } from './collections/root-claim.service.js';
+import { ManagedCollectionService } from './managed/managed-collection.service.js';
+import { ManagedCollectionRepository } from './managed/managed.repository.js';
 import { AdoptionRepository } from './adoption/adoption.repository.js';
 import { AdoptionService } from './adoption/adoption.service.js';
 import { BodyStoreService } from './documents/body-store.service.js';
@@ -66,13 +77,25 @@ export function createIndexingServices() {
 
 /**
  * The writes that run in a transaction the caller holds: adoption admission and the locked
- * edition commit that ordinary edits and managed publication share.
+ * edition commit that ordinary edits and managed publication share, and the managed
+ * collections of a trusted consumer.
  */
 export function createTransactionWriteServices() {
   const { bodies, searchIndex } = createIndexingServices();
   const locks = new CollectionLockRepository();
   const receipts = new OperationReceiptRepository();
   const editionWrites = new EditionWriteRepository();
+  const editionCommits = new EditionCommitService(
+    new WriteAdmissionService(locks, receipts),
+    new ChangePlanService(new VersionStateRepository()),
+    new EditionWriterService(
+      receipts,
+      editionWrites,
+      new BodyStoreService(bodies),
+      searchIndex,
+    ),
+    editionWrites,
+  );
   return {
     adoption: new AdoptionService(
       locks,
@@ -80,24 +103,14 @@ export function createTransactionWriteServices() {
       new AdoptionRepository(),
       searchIndex,
     ),
-    editionCommits: new EditionCommitService(
-      new WriteAdmissionService(locks, receipts),
-      new ChangePlanService(new VersionStateRepository()),
-      new EditionWriterService(
-        receipts,
-        editionWrites,
-        new BodyStoreService(bodies),
-        searchIndex,
-      ),
-      editionWrites,
+    editionCommits,
+    managed: new ManagedCollectionService(
+      new RootClaimService(new CollectionRepository()),
+      new ManagedCollectionRepository(),
+      editionCommits,
     ),
   };
 }
-
-/** For the collection and managed writes, which are not services yet. */
-export const { editionCommits } = createTransactionWriteServices();
-export const locks = new CollectionLockRepository();
-export const operationReceipts = new OperationReceiptRepository();
 
 /** The reads that run in a transaction the caller holds, or need no database at all. */
 export function createSnapshotReadServices() {
@@ -155,8 +168,23 @@ export function createDocumentCollectionServices(db: Db) {
     bodies,
   );
   const transactions = new SnapshotTransactionService(db);
+  const collections = new CollectionRepository();
+  const grants = new GrantRepository();
+  const locks = new CollectionLockRepository();
+  const ownerWrites = new OwnerWriteService(
+    locks,
+    new OperationReceiptRepository(),
+  );
   return {
     ...snapshot,
+    collections: new CollectionCreationService(
+      db,
+      new RootClaimService(collections),
+      grants,
+    ),
+    grants: new GrantService(db, locks, grants, ownerWrites),
+    lifecycle: new CollectionLifecycleService(db, collections, ownerWrites),
+    catalogue: new CollectionCatalogueService(db, new CatalogueRepository()),
     edits: new DocumentEditService(
       db,
       createTransactionWriteServices().editionCommits,
