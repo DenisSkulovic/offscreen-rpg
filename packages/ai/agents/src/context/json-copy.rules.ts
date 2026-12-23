@@ -7,15 +7,12 @@ import { wellFormed } from './model-context.rules.js';
 export const reject = (reason: Rejection): never => {
   throw new ContextRejectedError(reason);
 };
-export function rejecting<T>(fn: () => T): T | Rejection {
-  try {
-    return fn();
-  } catch (error) {
-    if (error instanceof ContextRejectedError) {
-      return error.reason;
-    }
-    throw error;
+/** The reason of a rejection; anything else thrown goes on. */
+export function rejectionOf(error: unknown): Rejection {
+  if (error instanceof ContextRejectedError) {
+    return error.reason;
   }
+  throw error;
 }
 
 export type Plain = Record<string, unknown>;

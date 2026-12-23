@@ -1,6 +1,6 @@
-// Creates the services behind the tools an agent can call, and the tools a host owns.
+// Connects the services behind the tools an agent can call: a composed agent's bindings, the
+// workspace tools and the tools a host owns.
 import type { JSONValue } from 'ai';
-import { InvocationSettlementService } from '../tools/invocation-settlement.service.js';
 import type { LocalToolBinding } from '../tools/invocation.types.js';
 import {
   LocalTool,
@@ -8,17 +8,27 @@ import {
   type LocalToolDescriptor,
 } from '../tools/local.tool.js';
 import { WorkspaceToolService } from '../tools/workspace-tool.service.js';
+import { AgentBindingsService } from './agent-bindings.service.js';
+import { composeDefinition } from './composition.rules.js';
+import type { ComposeInput, CompositionResult } from './composition.types.js';
 
-const settlement = new InvocationSettlementService();
+const workspaceTools = new WorkspaceToolService();
+
+export function composeAgent(input: ComposeInput): CompositionResult {
+  const composed = composeDefinition(input);
+  return composed.ok
+    ? {
+        ok: true,
+        definition: composed.definition,
+        bindings: new AgentBindingsService(composed.bound),
+      }
+    : composed;
+}
 
 export function createToolServices(): Readonly<{
-  settlement: InvocationSettlementService;
   workspaceTools: WorkspaceToolService;
 }> {
-  return {
-    settlement,
-    workspaceTools: new WorkspaceToolService(settlement),
-  };
+  return { workspaceTools };
 }
 
 /** A host-owned tool (AGT-47). */
@@ -26,5 +36,5 @@ export function bindLocalTool<Input, Output extends JSONValue>(
   descriptor: LocalToolDescriptor<Input, Output>,
   operation: LocalOperation<Input, Output>,
 ): LocalToolBinding {
-  return new LocalTool(descriptor, operation, settlement);
+  return new LocalTool(descriptor, operation, workspaceTools);
 }

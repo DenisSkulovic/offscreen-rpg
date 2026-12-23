@@ -1,10 +1,10 @@
 // What the turn knows of its tool effects (AGT-16 to AGT-20, AGT-44): effect keys, the calls never
 // invoked, the applied and unresolved effects, and the tool-result byte limits.
 import type { JSONValue } from 'ai';
-import type { ToolDescriptor } from '../composition/definition.types.js';
-import type { TurnLimits } from './limits.types.js';
+import type { ToolDescriptor } from '../definition/definition.types.js';
+import type { TurnLimits } from './admission.types.js';
 import type { TurnCode, TurnOutcome } from './outcome.types.js';
-import type { ToolOutcome } from './ports.types.js';
+import type { ToolOutcome } from '../ports/ports.types.js';
 import { jsonBytes } from './step.rules.js';
 
 const STOPPING = {

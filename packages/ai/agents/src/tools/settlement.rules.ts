@@ -1,4 +1,4 @@
-import type { ToolOutcome } from '../turn/ports.types.js';
+import type { ToolOutcome } from '../ports/ports.types.js';
 import { recoverableOutcome } from './input-check.rules.js';
 import { LocalToolRefusal } from './invocation.errors.js';
 

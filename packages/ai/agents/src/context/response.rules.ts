@@ -2,14 +2,14 @@
 // shape the turn expects. Workflow-safe: types only from `ai`.
 import type { JSONValue, ModelMessage } from 'ai';
 import { canonicalJson } from '../canonical-json.mapper.js';
-import type { ProposedCall } from '../turn/ports.types.js';
+import type { ProposedCall } from '../ports/ports.types.js';
 import type { ContextCaps, Rejection } from './context.types.js';
 import {
   isPlain,
   jsonCopy,
   record,
   reject,
-  rejecting,
+  rejectionOf,
   type Plain,
 } from './json-copy.rules.js';
 import { wellFormed } from './model-context.rules.js';
@@ -102,7 +102,7 @@ export function acceptResponse(
   calls: readonly ProposedCall[],
   caps: ContextCaps,
 ): ModelMessage[] | Rejection {
-  return rejecting(() => {
+  try {
     if (!Array.isArray(messages)) {
       return reject('incompatible');
     }
@@ -121,5 +121,7 @@ export function acceptResponse(
       callParts.length === calls.length &&
       callParts.every((part, i) => sameCall(part, calls[i]));
     return exact ? accepted : reject('incompatible');
-  });
+  } catch (error) {
+    return rejectionOf(error);
+  }
 }

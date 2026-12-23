@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { VersionedTool } from './composition.types.js';
-import type { ToolDescriptor } from './definition.types.js';
+import type { ToolDescriptor } from '../definition/definition.types.js';
 
 const encoder = new TextEncoder();
 

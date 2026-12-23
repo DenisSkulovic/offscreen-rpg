@@ -1,8 +1,8 @@
 // The tool message of one batch (AGT-15). Workflow-safe: types only from `ai`.
 import type { ToolModelMessage, ToolResultPart } from 'ai';
-import type { ProposedCall, ToolOutcome } from '../turn/ports.types.js';
+import type { ProposedCall, ToolOutcome } from '../ports/ports.types.js';
 import type { ContextCaps, Rejection } from './context.types.js';
-import { jsonCopy, rejecting } from './json-copy.rules.js';
+import { jsonCopy, rejectionOf } from './json-copy.rules.js';
 
 type Continuing = Extract<ToolOutcome, { kind: 'ok' | 'recoverable' }>;
 
@@ -81,21 +81,25 @@ export function toolResultMessage(
   outcomes: readonly Continuing[],
   caps: ContextCaps,
 ): ToolModelMessage | Rejection {
-  return rejecting(() => ({
-    role: 'tool',
-    content: calls.map((call, i): ToolResultPart => {
-      const outcome = outcomes[i];
-      if (outcome === undefined) {
-        throw new TypeError(
-          'tool result outcomes must match the proposed calls',
-        );
-      }
-      return {
-        type: 'tool-result',
-        toolCallId: call.toolCallId,
-        toolName: call.toolName,
-        output: resultOutput(outcome, caps),
-      };
-    }),
-  }));
+  try {
+    return {
+      role: 'tool',
+      content: calls.map((call, i): ToolResultPart => {
+        const outcome = outcomes[i];
+        if (outcome === undefined) {
+          throw new TypeError(
+            'tool result outcomes must match the proposed calls',
+          );
+        }
+        return {
+          type: 'tool-result',
+          toolCallId: call.toolCallId,
+          toolName: call.toolName,
+          output: resultOutput(outcome, caps),
+        };
+      }),
+    };
+  } catch (error) {
+    return rejectionOf(error);
+  }
 }

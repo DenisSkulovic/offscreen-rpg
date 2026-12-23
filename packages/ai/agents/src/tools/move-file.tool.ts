@@ -2,7 +2,7 @@
 // filesystem's `moveFile`; the MastraBoundTool settles it like the Mastra tools.
 import type { WorkspaceFilesystem } from '@mastra/core/workspace';
 import { z } from 'zod';
-import type { MastraTool } from './mastra-tool.types.js';
+import type { MastraTool } from './mastra-tool.rules.js';
 
 function hasWorkspaceFilesystem(
   context: unknown,

@@ -1,7 +1,7 @@
 // The invocation contract every bound tool keeps (AGT-47 to AGT-57, AGT-76).
 import type { JSONValue, Tool } from 'ai';
 import type { z } from 'zod';
-import type { ToolOutcome } from '../turn/ports.types.js';
+import type { ToolOutcome } from '../ports/ports.types.js';
 
 export type EffectFact =
   | { kind: 'known-no-effect' }
@@ -47,4 +47,9 @@ export interface SettleInput {
   run: (observe: ObserveEffect) => Promise<unknown>;
   /** Parses and bounds the output after the fact is retained; `ok: false` is a projection failure. */
   project: (value: unknown) => { ok: true; output: JSONValue } | { ok: false };
+}
+
+/** Settles one operation into its result; `WorkspaceToolService` does it for every binding. */
+export interface InvocationSettlement {
+  settle(input: SettleInput): Promise<InvocationResult>;
 }

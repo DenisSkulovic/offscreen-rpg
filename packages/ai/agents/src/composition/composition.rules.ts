@@ -1,12 +1,13 @@
-// Composes an agent (AGT-39, AGT-41): code-owned bindings, a terminal and ceilings become the
-// Workflow-safe execution definition plus process-local bindings. No domain reads, no grants.
-import { AgentBindingsService } from './agent-bindings.service.js';
+// What a composed agent holds (AGT-39, AGT-41): code-owned bindings, a terminal and ceilings become
+// the Workflow-safe execution definition and the tools by name. No domain reads, no grants.
+import type { LocalToolBinding } from '../tools/invocation.types.js';
 import type {
   ComposeInput,
   CompositionResult,
   VersionedTool,
 } from './composition.types.js';
-import { validateExecutionDefinition } from './definition.rules.js';
+import { validateExecutionDefinition } from '../definition/definition.rules.js';
+import type { ExecutionDefinition } from '../definition/definition.types.js';
 import { toToolDescriptor } from './tool-descriptor.mapper.js';
 
 type Selection =
@@ -30,7 +31,13 @@ function selectTools({ tools, allowedTools }: ComposeInput): Selection {
   return { ok: true, tools: tools.filter((t) => allowed.has(t.binding.name)) };
 }
 
-export function composeAgent(input: ComposeInput): CompositionResult {
+export function composeDefinition(input: ComposeInput):
+  | {
+      ok: true;
+      definition: ExecutionDefinition;
+      bound: ReadonlyMap<string, LocalToolBinding>;
+    }
+  | Extract<CompositionResult, { ok: false }> {
   const selected = selectTools(input);
   if (!selected.ok) {
     return selected;
@@ -43,8 +50,9 @@ export function composeAgent(input: ComposeInput): CompositionResult {
   if (!validated.ok) {
     return validated;
   }
-  const bindings = new AgentBindingsService(
-    new Map(selected.tools.map((t) => [t.binding.name, t.binding])),
-  );
-  return { ok: true, definition: validated.definition, bindings };
+  return {
+    ok: true,
+    definition: validated.definition,
+    bound: new Map(selected.tools.map((t) => [t.binding.name, t.binding])),
+  };
 }

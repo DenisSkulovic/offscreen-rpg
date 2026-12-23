@@ -1,4 +1,4 @@
-// What a turn answers when a reply broke a turn rule it can correct (AGT-12, AGT-29, AGT-81, AGT-82).
+// Every sentence a turn itself writes to the model (AGT-12, AGT-29, AGT-31, AGT-81, AGT-82).
 import type { ModelMessage } from 'ai';
 
 /** AGT-29: what the result of each of several submissions says. */
@@ -22,3 +22,15 @@ export const toolReminder = (submission: string): ModelMessage => ({
   role: 'user',
   content: `Every reply must call a tool. To finish, call ${submission}.`,
 });
+
+/** The instructions of a final step: finish now, by submitting when the terminal is a tool. */
+export function finalInstructions(
+  instructions: string,
+  submission: string | undefined,
+): string {
+  const finishing =
+    submission === undefined
+      ? 'Produce the final result now from the known work. Do not call tools.'
+      : `Submit the final result now from the known work by calling ${submission}. Call no other tool.`;
+  return `${instructions}\n\n${finishing} State plainly what is incomplete.`;
+}

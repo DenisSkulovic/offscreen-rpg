@@ -1,11 +1,17 @@
-// The Mastra Workspace file and skill tools as bindings (AGT-58, AGT-59).
+// The Mastra Workspace file and skill tools as bindings (AGT-58, AGT-59), and the post-validation
+// half of every invocation (AGT-49 to AGT-57, AGT-76): a private per-call effect sink filled before
+// any projection, and the classification of what happened into one ToolOutcome.
 import type { AnyWorkspace } from '@mastra/core/workspace';
 import { createSkillTools, createWorkspaceTools } from '@mastra/core/workspace';
 import { LocalToolRefusal } from './invocation.errors.js';
-import type { InvocationSettlementService } from './invocation-settlement.service.js';
-import type { LocalToolBinding } from './invocation.types.js';
-import { isMastraTool } from './mastra-tool.rules.js';
-import type { MastraTool } from './mastra-tool.types.js';
+import { EffectSinkState } from './effect-sink.state.js';
+import type {
+  InvocationResult,
+  InvocationSettlement,
+  LocalToolBinding,
+  SettleInput,
+} from './invocation.types.js';
+import { isMastraTool, type MastraTool } from './mastra-tool.rules.js';
 import { MastraBoundTool } from './mastra.tool.js';
 import { MoveFileTool } from './move-file.tool.js';
 import {
@@ -13,6 +19,7 @@ import {
   findFilesystem,
   isPinnedWorkspace,
 } from './pinned-workspace.rules.js';
+import { thrownOutcome } from './settlement.rules.js';
 import type {
   BoundFileToolName,
   WorkspaceFileToolName,
@@ -26,9 +33,7 @@ const DEFAULT_MAX_OUTPUT_BYTES = 64 * 1024;
 const isFileToolName = (name: string): name is WorkspaceFileToolName =>
   Object.hasOwn(FILE_TOOLS, name);
 
-export class WorkspaceToolService {
-  constructor(private readonly settlement: InvocationSettlementService) {}
-
+export class WorkspaceToolService implements InvocationSettlement {
   /** The six Mastra file tools under plain names and `move_file`. */
   async bindFileTools(
     baseWorkspace: AnyWorkspace,
@@ -86,9 +91,45 @@ export class WorkspaceToolService {
           maxInputBytes: policy.maxInputBytes ?? DEFAULT_MAX_INPUT_BYTES,
           maxOutputBytes: policy.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES,
         },
-        this.settlement,
+        this,
       );
     });
+  }
+
+  /**
+   * An unproven effect is `unknown` whatever else happened; a cancelled call never delivers late
+   * output; projection never rewrites the effect.
+   */
+  async settle({
+    isWrite,
+    signal,
+    effectKey,
+    run,
+    project,
+  }: SettleInput): Promise<InvocationResult> {
+    const sink = new EffectSinkState(isWrite, effectKey);
+    let ran: { ok: true; value: unknown } | { ok: false; error: unknown };
+    try {
+      ran = { ok: true, value: await run(sink.observe) };
+    } catch (error) {
+      ran = { ok: false, error };
+    }
+    const effect = sink.known();
+    if (effect === undefined) {
+      return sink.unknown();
+    }
+    if (signal.aborted) {
+      return sink.result({ kind: 'cancelled', effect });
+    }
+    if (!ran.ok) {
+      return sink.result(thrownOutcome(ran.error, effect));
+    }
+    const projected = project(ran.value);
+    return sink.result(
+      projected.ok
+        ? { kind: 'ok', output: projected.output }
+        : { kind: 'failed', code: 'projection-failed', effect },
+    );
   }
 
   // Mastra types createWorkspaceTools for a workspace without mounts, though its own
@@ -123,7 +164,7 @@ export class WorkspaceToolService {
         maxInputBytes: policy?.maxInputBytes ?? DEFAULT_MAX_INPUT_BYTES,
         maxOutputBytes: policy?.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES,
       },
-      this.settlement,
+      this,
       {
         refusalOf: options.refusalOf,
         workspaceFor: async (call, calls) => {

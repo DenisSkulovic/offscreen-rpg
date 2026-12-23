@@ -4,15 +4,15 @@
 import type { AnyWorkspace } from '@mastra/core/workspace';
 import { jsonCopyOf } from '../canonical-json.mapper.js';
 import { byteLength } from './input-check.rules.js';
-import type { InvocationSettlementService } from './invocation-settlement.service.js';
 import type {
   InvocationContext,
   InvocationResult,
+  InvocationSettlement,
   LocalToolBinding,
   ObserveEffect,
 } from './invocation.types.js';
 import { checkInput, type Checked } from './mastra-input.rules.js';
-import type { MastraTool } from './mastra-tool.types.js';
+import type { MastraTool } from './mastra-tool.rules.js';
 import { ProviderCallsState } from './provider-calls.state.js';
 import type { ToolProvider } from './workspace-tool.types.js';
 
@@ -31,7 +31,7 @@ export class MastraBoundTool implements LocalToolBinding {
 
   constructor(
     private readonly spec: BindingSpec,
-    private readonly settlement: InvocationSettlementService,
+    private readonly settlement: InvocationSettlement,
     /** Absent for a tool that uses no workspace. */
     private readonly provider?: ToolProvider,
   ) {

@@ -20,7 +20,6 @@ export const FILE_TOOLS = {
   delete: { mastra: WORKSPACE_TOOLS.FILESYSTEM.DELETE, kind: 'write' },
   grep: { mastra: WORKSPACE_TOOLS.FILESYSTEM.GREP, kind: 'read' },
 } as const;
-export type WorkspaceFileToolName = keyof typeof FILE_TOOLS;
 
 /**
  * The code-owned Mastra tool configuration. Consumers pass it as `tools` when constructing the `Workspace`

@@ -1,5 +1,8 @@
-export { bindLocalTool, createToolServices } from './composition.module.js';
-export { composeAgent } from './composition.rules.js';
+export {
+  bindLocalTool,
+  composeAgent,
+  createToolServices,
+} from './composition.module.js';
 export type { AgentBindingsService } from './agent-bindings.service.js';
 export type {
   ComposeInput,
@@ -7,7 +10,6 @@ export type {
   CompositionResult,
   VersionedTool,
 } from './composition.types.js';
-export type { InvocationSettlementService } from '../tools/invocation-settlement.service.js';
 export type { WorkspaceToolService } from '../tools/workspace-tool.service.js';
 export { LocalToolRefusal } from '../tools/invocation.errors.js';
 export type {

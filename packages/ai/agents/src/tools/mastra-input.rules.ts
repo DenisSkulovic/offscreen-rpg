@@ -11,7 +11,7 @@ import type {
   InvocationCustody,
   InvocationResult,
 } from './invocation.types.js';
-import type { MastraTool } from './mastra-tool.types.js';
+import type { MastraTool } from './mastra-tool.rules.js';
 import { MASTRA_TOOL_VERSION } from './workspace-tool.types.js';
 
 export type Checked = Readonly<{

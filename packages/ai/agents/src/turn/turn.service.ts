@@ -1,32 +1,83 @@
-// The agent turn (AGT-5 to AGT-38, AGT-67, AGT-68): deterministic, Workflow-safe code over ports.
+// The agent turn (AGT-1, AGT-5 to AGT-38, AGT-67, AGT-68): deterministic, Workflow-safe code over
+// ports. Each step is planned and generated; its answer is taken, or its batch of proposed calls is
+// admitted whole or refused whole and run serially, the submission last.
 import type { ModelMessage } from 'ai';
 import type { Rejection } from '../context/context.types.js';
 import { serializedBytes } from '../context/model-context.rules.js';
 import { acceptResponse } from '../context/response.rules.js';
 import { toolResultMessage } from '../context/tool-result.mapper.js';
+import type {
+  ProposedCall,
+  StepObservation,
+  ToolOutcome,
+  TurnPorts,
+} from '../ports/ports.types.js';
 import { admit } from './admission.rules.js';
 import type { AdmittedTurn, TurnDefinition } from './admission.types.js';
-import { toolReminder } from './corrections.rules.js';
+import type { Step } from './budget.state.js';
 import type { TurnCode, TurnOutcome } from './outcome.types.js';
-import { answerMeaning, rejected } from './step.rules.js';
-import type {
-  Answer,
-  Planned,
-  Proposals,
-  StepService,
-} from './step.service.js';
-import type { ToolBatchService } from './tool-batch.service.js';
+import {
+  answerMeaning,
+  batchRefusal,
+  rejected,
+  unsuccessful,
+  type BatchRefusal,
+} from './step.rules.js';
+import {
+  attemptsExceeded,
+  finalInstructions,
+  heldBack,
+  severalSubmissions,
+  tooManyCalls,
+  toolReminder,
+} from './turn-wording.rules.js';
 import { TurnState } from './turn.state.js';
+
+type Planned = Step & Readonly<{ exposure: readonly string[] }>;
+type Answer = Extract<StepObservation, { kind: 'answer' }>;
+type Proposals = Extract<StepObservation, { kind: 'proposals' }>;
+
+type Continuing = Extract<ToolOutcome, { kind: 'ok' | 'recoverable' }>;
+type Refused = Extract<ToolOutcome, { kind: 'recoverable' }>;
+type OverLimit = 'too-many-calls' | 'tool-limit';
+type Ended = Readonly<{
+  code: TurnCode;
+  accepted?: Partial<Pick<TurnOutcome, 'submitted'>>;
+}>;
+
+/** The results to join the context with, or how the batch ended the turn. */
+type Ran = readonly Continuing[] | Ended;
+
+/** The batch as it runs: each call's result stands at its place in the proposal (AGT-29). */
+type Batch = Readonly<{
+  turn: TurnState;
+  calls: readonly ProposedCall[];
+  first: number;
+  results: Continuing[];
+}>;
+
+type Refusal = Readonly<{
+  /** The ordinal of the first call. */
+  first: number;
+  code: OverLimit | 'submission-not-run' | 'several-submissions';
+  detail: string;
+}>;
+
+/** The calls of the batch that did not succeed, each named in words. */
+const failedCalls = ({ calls, results }: Batch): string[] =>
+  calls.flatMap((call, i) => {
+    const result = results[i];
+    return result?.kind === 'recoverable'
+      ? [`${call.toolName} (call ${String(i + 1)}: ${result.code})`]
+      : [];
+  });
 
 type Accepted = Partial<Pick<TurnOutcome, 'answer' | 'object' | 'submitted'>>;
 /** What the turn does next: stop with an outcome, or carry on. */
 type Next = TurnOutcome | undefined;
 
 export class TurnService {
-  constructor(
-    private readonly steps: StepService,
-    private readonly batches: ToolBatchService,
-  ) {}
+  constructor(private readonly ports: TurnPorts) {}
 
   async takeTurn(
     definition: TurnDefinition,
@@ -43,11 +94,11 @@ export class TurnService {
     }
     const turn = new TurnState(admission);
     for (;;) {
-      const step = this.steps.planStep(turn);
+      const step = this.planStep(turn);
       if (typeof step === 'string') {
         return this.finish(turn, step);
       }
-      const observed = await this.steps.generate(turn, step);
+      const observed = await this.generate(turn, step);
       if (typeof observed === 'string') {
         return this.finish(turn, observed);
       }
@@ -111,7 +162,7 @@ export class TurnService {
     step: Planned,
   ): Promise<Next> {
     const { caps } = turn.admission;
-    const refusal = this.batches.admit(turn, calls, step);
+    const refusal = this.admitBatch(turn, calls, step);
     const correctable =
       refusal === 'too-many-calls' || refusal === 'tool-limit';
     if (refusal !== undefined && !correctable) {
@@ -124,8 +175,8 @@ export class TurnService {
     calls.forEach((call) => turn.seenCallIds.add(call.toolCallId));
     const ran =
       refusal === undefined
-        ? await this.batches.runCalls(turn, calls)
-        : this.batches.refuseOverLimit(turn, calls, refusal, step.final);
+        ? await this.runCalls(turn, calls)
+        : this.refuseOverLimit(turn, calls, refusal, step.final);
     if ('code' in ran) {
       return this.finish(turn, ran.code, ran.accepted);
     }
@@ -154,5 +205,219 @@ export class TurnService {
     return bytes > turn.admission.caps.stepBytes
       ? this.finish(turn, 'context-limit')
       : undefined;
+  }
+
+  /** Why the turn stops before its next port call, if it does. */
+  private findHalt(deadlineAt: number): TurnCode | undefined {
+    if (this.ports.isCancelled()) {
+      return 'cancelled';
+    }
+    return this.ports.now() >= deadlineAt ? 'deadline' : undefined;
+  }
+
+  /** The next step and the tools it exposes, or why the turn stops first (AGT-32, AGT-33). */
+  private planStep(turn: TurnState): Planned | TurnCode {
+    const step =
+      this.findHalt(turn.admission.limits.deadlineAt) ??
+      turn.budget.plan(this.ports.now());
+    if (typeof step === 'string') {
+      return step;
+    }
+    const exposure = step.final
+      ? [turn.submission].filter((name): name is string => name !== undefined)
+      : turn.admission.definition.tools.map((tool) => tool.name);
+    return { ...step, exposure };
+  }
+
+  /** AGT-5 to AGT-7: one generation request, its failures, and its counted usage. */
+  private async generate(
+    turn: TurnState,
+    step: Planned,
+  ): Promise<Answer | Proposals | TurnCode> {
+    const { instructions, limits, definition, turnId } = turn.admission;
+    let observed: StepObservation;
+    try {
+      observed = await this.ports.generateStep({
+        stepId: `${turnId}:s${String(step.number)}`,
+        instructions: step.final
+          ? finalInstructions(instructions, turn.submission)
+          : instructions,
+        messages: turn.messages,
+        exposure: step.exposure,
+        finalOnly: step.final,
+        terminal: definition.terminal,
+        remaining: {
+          deadlineAt: limits.deadlineAt,
+          inputTokens: step.inputOffered,
+          outputTokens: step.outputOffered,
+        },
+      });
+    } catch {
+      return 'generation-failed';
+    }
+    if (observed.kind !== 'answer' && observed.kind !== 'proposals') {
+      return unsuccessful(observed);
+    }
+    turn.budget.count(observed.usage, step);
+    return this.findHalt(limits.deadlineAt) ?? observed;
+  }
+
+  /** Why the batch is refused whole, or undefined when it is admitted (AGT-9 to AGT-13). */
+  private admitBatch(
+    turn: TurnState,
+    calls: unknown,
+    step: Planned,
+  ): BatchRefusal {
+    if (step.final && turn.submission === undefined) {
+      return 'invalid-proposal';
+    }
+    const { limits, caps } = turn.admission;
+    return batchRefusal(calls, {
+      maxCallsPerStep: limits.maxCallsPerStep,
+      maxIdBytes: caps.callIdBytes,
+      maxInputBytes: limits.maxToolInputBytes,
+      exposure: step.exposure,
+      seenCallIds: turn.seenCallIds,
+      attemptsLeft: turn.budget.attemptsLeft(step.final),
+    });
+  }
+
+  /** AGT-12, AGT-82: no attempt is reserved; each call is told with the ordinal it would have had. */
+  private refuseOverLimit(
+    turn: TurnState,
+    calls: readonly ProposedCall[],
+    code: OverLimit,
+    final: boolean,
+  ): readonly Continuing[] {
+    const detail =
+      code === 'too-many-calls'
+        ? tooManyCalls(calls.length, turn.admission.limits.maxCallsPerStep)
+        : attemptsExceeded(calls.length, turn.budget.attemptsLeft(final));
+    const first = turn.budget.toolAttempts;
+    return this.refuseEach(calls, { first, code, detail });
+  }
+
+  /** AGT-14, AGT-29: the other calls in proposal order, then the one submission if they all gave `ok`. */
+  private async runCalls(
+    turn: TurnState,
+    calls: readonly ProposedCall[],
+  ): Promise<Ran> {
+    const first = turn.budget.reserve(calls.length);
+    const batch: Batch = { turn, calls, first, results: [] };
+    const all = [...calls.entries()];
+    const submissions = all.filter(([, c]) => c.toolName === turn.submission);
+    const order = all.filter(([, c]) => c.toolName !== turn.submission);
+    if (submissions.length === 1) {
+      order.push(...submissions);
+    } else {
+      for (const [i] of submissions) {
+        const detail = severalSubmissions(submissions.length);
+        this.refuseSubmission(batch, i, 'several-submissions', detail);
+      }
+    }
+    for (const [done, [i, call]] of order.entries()) {
+      const failed =
+        call.toolName === turn.submission ? failedCalls(batch) : [];
+      if (failed.length > 0) {
+        const detail = heldBack(failed);
+        this.refuseSubmission(batch, i, 'submission-not-run', detail);
+        continue;
+      }
+      const ended = await this.runCall(batch, i, call);
+      if (ended !== undefined) {
+        for (const [later] of order.slice(done + 1)) {
+          turn.effects.skip(first + later, 1);
+        }
+        return ended;
+      }
+    }
+    return batch.results;
+  }
+
+  /** Runs one call into its place; returns how the turn ends, if it does. */
+  private async runCall(
+    { turn, first, results }: Batch,
+    i: number,
+    call: ProposedCall,
+  ): Promise<Ended | undefined> {
+    const outcome =
+      this.findHalt(turn.admission.limits.deadlineAt) ??
+      (await this.invoke(turn, call, first + i));
+    if (typeof outcome === 'string') {
+      turn.effects.skip(first + i, 1);
+      return { code: outcome };
+    }
+    const stop = turn.effects.settle(outcome, call.toolName, first + i);
+    if (stop !== undefined) {
+      return { code: stop };
+    }
+    if (outcome.kind !== 'ok' && outcome.kind !== 'recoverable') {
+      return { code: 'effect-failed' };
+    }
+    if (outcome.kind === 'ok' && call.toolName === turn.submission) {
+      return { code: 'ok', accepted: { submitted: outcome.output } };
+    }
+    results[i] = outcome;
+    return undefined;
+  }
+
+  /** One call through the port; a throw is an unknown effect (AGT-18). */
+  private async invoke(
+    turn: TurnState,
+    call: ProposedCall,
+    ordinal: number,
+  ): Promise<ToolOutcome> {
+    const effectKey = turn.effects.key(ordinal);
+    try {
+      return await this.ports.invokeTool({
+        ordinal,
+        effectKey,
+        toolName: call.toolName,
+        toolCallId: call.toolCallId,
+        input: call.input,
+      });
+    } catch {
+      return { kind: 'unknown', recoveryRef: `recover:${effectKey}` };
+    }
+  }
+
+  /** AGT-29, AGT-80: a submission that does not run is listed, told and answered in words. */
+  private refuseSubmission(
+    { turn, calls, first, results }: Batch,
+    i: number,
+    code: 'submission-not-run' | 'several-submissions',
+    detail: string,
+  ): void {
+    turn.effects.skip(first + i, 1);
+    const refused = calls.slice(i, i + 1);
+    for (const result of this.refuseEach(refused, {
+      first: first + i,
+      code,
+      detail,
+    })) {
+      results[i] = result;
+    }
+  }
+
+  /**
+   * AGT-29, AGT-80, AGT-82: the results of calls that do not run, each told to the consumer
+   * first. Its report never changes the turn.
+   */
+  private refuseEach(
+    calls: readonly ProposedCall[],
+    { first, code, detail }: Refusal,
+  ): Refused[] {
+    return calls.map((call, i) => {
+      try {
+        this.ports.callRefused?.({
+          ordinal: first + i,
+          toolName: call.toolName,
+          code,
+        });
+      } catch {
+        // A consumer's failure is its own.
+      }
+      return { kind: 'recoverable', code, detail };
+    });
   }
 }

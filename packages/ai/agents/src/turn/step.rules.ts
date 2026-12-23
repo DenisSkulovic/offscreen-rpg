@@ -2,10 +2,10 @@
 // batch of proposed calls is admitted (AGT-9 to AGT-13) and what an answer means (AGT-26 to AGT-30).
 import { jsonText } from '../canonical-json.mapper.js';
 import { utf8Bytes } from '../context/model-context.rules.js';
-import type { Terminal } from '../composition/definition.types.js';
+import type { Terminal } from '../definition/definition.types.js';
 import type { TurnCode } from './outcome.types.js';
 import type { Rejection } from '../context/context.types.js';
-import type { ProposedCall, StepObservation } from './ports.types.js';
+import type { ProposedCall, StepObservation } from '../ports/ports.types.js';
 
 /** Serialized bytes of a JSON value, or undefined when it is not JSON. */
 export function jsonBytes(value: unknown): number | undefined {
@@ -126,16 +126,4 @@ export function unsuccessful(
     case 'failed':
       return 'generation-failed';
   }
-}
-
-/** The instructions of a final step: finish now, by submitting when the terminal is a tool. */
-export function finalInstructions(
-  instructions: string,
-  submission: string | undefined,
-): string {
-  const finishing =
-    submission === undefined
-      ? 'Produce the final result now from the known work. Do not call tools.'
-      : `Submit the final result now from the known work by calling ${submission}. Call no other tool.`;
-  return `${instructions}\n\n${finishing} State plainly what is incomplete.`;
 }

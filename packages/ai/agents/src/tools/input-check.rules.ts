@@ -1,6 +1,6 @@
 // Checks before an operation (AGT-48, AGT-49): cancellation, unsafe keys, size.
 import { jsonText } from '../canonical-json.mapper.js';
-import type { ToolOutcome } from '../turn/ports.types.js';
+import type { ToolOutcome } from '../ports/ports.types.js';
 import type { InvocationResult } from './invocation.types.js';
 
 export const UNSAFE_KEYS: ReadonlySet<string> = new Set([

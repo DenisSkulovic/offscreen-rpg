@@ -2,8 +2,11 @@
 // definition types. Nothing here loads Node, `ai`, Zod or Mastra at runtime (AGT-69).
 export { createTurnService } from './turn.module.js';
 export type { TurnService } from './turn.service.js';
-export type { AdmittedTurn, TurnDefinition } from './admission.types.js';
-export type { TurnLimits } from './limits.types.js';
+export type {
+  AdmittedTurn,
+  TurnDefinition,
+  TurnLimits,
+} from './admission.types.js';
 export type { TurnCode, TurnOutcome } from './outcome.types.js';
 export type {
   ProposedCall,
@@ -13,7 +16,7 @@ export type {
   ToolInvocation,
   ToolOutcome,
   TurnPorts,
-} from './ports.types.js';
+} from '../ports/ports.types.js';
 export {
   assembleModelContext,
   CONTEXT_CAPS,
@@ -30,4 +33,4 @@ export type {
   ExecutionDefinition,
   Terminal,
   ToolDescriptor,
-} from '../composition/definition.types.js';
+} from '../definition/definition.types.js';

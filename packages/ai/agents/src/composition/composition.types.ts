@@ -5,7 +5,7 @@ import type {
   DefinitionRefusal,
   ExecutionDefinition,
   Terminal,
-} from './definition.types.js';
+} from '../definition/definition.types.js';
 
 export interface VersionedTool {
   binding: LocalToolBinding;
