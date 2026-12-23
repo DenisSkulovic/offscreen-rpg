@@ -9,7 +9,7 @@ import { lockStoryRoot } from '@offscreen/stories';
 import type {
   CloseInput,
   FinanceResult,
-  UsageOperations,
+  UsageServices,
 } from '@offscreen/usage/composition';
 import type { FundedTransaction } from './spending.service.js';
 
@@ -31,7 +31,7 @@ export type FundedStepOptions = Omit<
 export class AttemptOperationService {
   constructor(
     private readonly db: Db,
-    private readonly usage: UsageOperations,
+    private readonly usage: UsageServices,
     private readonly clock: () => Date,
   ) {}
 
@@ -42,7 +42,7 @@ export class AttemptOperationService {
       status: Exclude<FinanceResult<T>['status'], 'committed'>,
     ) => string,
   ): Promise<T> {
-    const result = await this.usage.financeTransaction(
+    const result = await this.usage.finance.financeTransaction(
       this.db,
       (tx, financeLock) => work({ tx, financeLock }),
     );
@@ -53,7 +53,9 @@ export class AttemptOperationService {
   }
 
   async read(attemptId: string, operationId: string) {
-    const operation = await this.usage.readOperation(this.db, { operationId });
+    const operation = await this.usage.reads.readOperation(this.db, {
+      operationId,
+    });
     // The attempt's foreign key guarantees its operation; a missing one is a defect, never `live`.
     if (operation === undefined) {
       throw new Error(`attempt ${attemptId} has no Usage operation`);
@@ -67,7 +69,7 @@ export class AttemptOperationService {
     operationId: string,
     execution: string,
   ): Promise<void> {
-    const bound = await this.usage.bindExecution(tx, financeLock, {
+    const bound = await this.usage.operations.bindExecution(tx, financeLock, {
       operationId,
       execution,
     });
@@ -104,15 +106,23 @@ export class AttemptOperationService {
     { tx, financeLock }: FundedTransaction,
     operationId: string,
   ) {
-    const { status } = await this.usage.deliverability(tx, financeLock, {
-      operationId,
-    });
+    const { status } = await this.usage.clearance.deliverability(
+      tx,
+      financeLock,
+      {
+        operationId,
+      },
+    );
     return status;
   }
 
   /** Ends the spending; what a refused close means is the caller's to say. */
   async close({ tx, financeLock }: FundedTransaction, close: CloseInput) {
-    const { status } = await this.usage.closeOperation(tx, financeLock, close);
+    const { status } = await this.usage.operations.closeOperation(
+      tx,
+      financeLock,
+      close,
+    );
     return status;
   }
 

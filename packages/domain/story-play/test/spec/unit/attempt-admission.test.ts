@@ -44,7 +44,7 @@ async function refusalWhen(tell: (usage: FakeUsage) => void, offered = routes) {
   const { db, statements } = serverOf({});
   const { config } = configOver(db, { usage, routes: offered });
   const { attempts } = admissionOver(config);
-  const refused: unknown = await config.usage
+  const refused: unknown = await config.usage.finance
     .financeTransaction(db, (tx, financeLock) =>
       attempts.admit(
         { tx, financeLock },

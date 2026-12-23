@@ -9,7 +9,7 @@ The provider-expense ledger: paying accounts, limits per mode, scope and window,
 | Subpath | Content | Consumers |
 | --- | --- | --- |
 | `@offscreen/usage` | `readOperation` and the shared types (`Mode`, `Outcome`, `DenyReason`, the result shapes) | Story Play (refusal-code types, reads) |
-| `@offscreen/usage/composition` | `financeTransaction`, `lockPayer`, `openOperation`, `checkHeadroom`, `bindExecution`, `reserveAttempt`, `authorizeAttempt`, `recordEffect`, `releaseAttempt`, `settleAttempt`, `claimReconciliations`, `correctAttempt`, `postponeReconciliation`, `closeOperation`, `deliverability`, `attemptClearance`, `readOperation`, `usageOf` | Story Play only; dependency-cruiser (`usage-composition-importers`) restricts importers |
+| `@offscreen/usage/composition` | `createUsageServices`: the services for funded work (`finance`, `payers`, `admission`, `operations`, `attempts`, `settlement`, `reconciliation`, `clearance`, `reads`) | Story Play only; dependency-cruiser (`usage-composition-importers`) restricts importers |
 | `@offscreen/usage/administration` | `financeTransaction`, `createAccount`, `setFreeze`, `readPlatformFreeze`, `listUsageAccounts`, `setLimit`, `retireLimit`, `readAccountUsage`, `readAccountSpending`, `readPlatformLimits`, `readOperation` | `@offscreen/admin` (account reads, lifetime limits and freezes); the local scripts in `infra/development/` load the built file |
 | `@offscreen/usage/db` | The twelve Drizzle tables and the constants `ATTEMPT_STATES`, `MODES`, `WINDOWS` | `tools/db-migrations` schema registry and its identity test |
 | `@offscreen/usage/testing` | `fakeUsage` for unit tests (USG-72); `createAccount`, `setFreeze`, `setLimit`, `retireLimit` for integration tests | Consumers' test files only (`testing-subpath-test-only`) |
@@ -25,25 +25,24 @@ Other consumers:
 
 | File | Responsibility |
 | --- | --- |
-| `src/transaction.ts` | `financeTransaction`: the lock, `busy`, `transaction_failed` and `commitUnknown`; the closed `DenyReason` list |
+| `src/usage.module.ts`, `src/usage-services.types.ts` | `createUsageServices` and the services a consumer takes as one argument (USG-54) |
+| `src/finance/` | `FinanceTransactionService.financeTransaction`: the lock, `busy`, `transaction_failed` and `commitUnknown`; the closed `DenyReason` list |
+| `src/ledger/` | The rows several operations lock and change, an allocation’s money moving with its meters, and whether a payer may spend |
+| `src/meters/` | Meter movement: the one place meters, meter days and elapsed windows change (USG-38); scope keys |
+| `src/counting/` | What each limit counts at one admission time: its meter, calendar sums and current elapsed window |
+| `src/admitting/` | Opening and the headroom check (USG-9 to USG-13), and the elapsed windows an admission counts in (USG-64) |
+| `src/operating/` | Bind and close |
+| `src/attempting/` | Reserve (including `expect: 'existing'`, the replay-only verification of USG-57), authorize and release |
+| `src/settling/` | `recordEffect` and `settleAttempt`: the effect’s identity, then the cost; the one correction of a cost; and the append of a settlement record (USG-22 to USG-29) |
+| `src/reconciling/` | Which estimates are due to be reconciled, their correction and their next read (USG-73 to USG-75), and how much spending still waits for one (USG-36) |
+| `src/clearing/` | `deliverability` (USG-58) and `attemptClearance`, the one-attempt read of USG-56 |
+| `src/limiting/`, `src/freezing/`, each feature’s `*.rules.ts` | Usage’s rules, each a function from what was read to a decision. The real services and the fake call the same ones |
 | `src/inputs.ts` | Every input's bounds (USG-46, USG-47) |
 | `src/accounts.ts` | Accounts and `lockPayer` |
 | `src/freeze.ts` | The versioned freeze changes of an account or the platform, and whether spending is frozen (USG-69) |
 | `src/account-list.ts` | The paged list of accounts with their totals (USG-71) |
-| `src/counting.ts` | What each limit counts at one admission time: its meter, calendar sums and current elapsed window |
-| `src/admission.ts` | Opening and the headroom check (USG-9 to USG-13) |
-| `src/windows.ts` | Records the elapsed windows an admission counts in (USG-64) |
-| `src/meters.ts` | Meter movement: the one place meters, meter days and elapsed windows change (USG-38) |
 | `src/calendar.ts` | The platform's calendar periods (USG-5) and what a meter settled in them |
 | `src/limits.ts` | `setLimit` and `retireLimit`: versioned, recorded limit changes, retirement and reactivation, the active-limit bound |
-| `src/operations.ts` | Bind and close; the row locks and allocation updates the other operations share |
-| `src/decisions/` | Usage's rules, each a function from what was read to a decision: admission, operations, attempts, settlement, reconciliation, clearance, limit and freeze changes. The real operations and the fake call the same ones |
-| `src/reservation-replay.ts` | Reads the recorded reservation a repeated call is compared with |
-| `src/attempts.ts` | Reserve (including `expect: 'existing'`, the replay-only verification of USG-57), authorize and release |
-| `src/clearance.ts` | `deliverability` (USG-58) and `attemptClearance`, the one-attempt read of USG-56 |
-| `src/settlement.ts` | `recordEffect` and `settleAttempt`: the effect's identity, then the cost; and the append of a settlement record (USG-22 to USG-29) |
-| `src/reconciliation.ts` | Which estimates are due to be reconciled, their correction and their next read (USG-73 to USG-75), and how much spending still waits for one (USG-36) |
-| `src/composition/operations.ts` | `usageOf`: Usage's operations as one argument a consumer takes (USG-54) |
 | `src/testing.ts`, `src/testing/` | The `testing` entry (USG-60) and the fake Usage in memory (USG-72): storage, told answers and transactions |
 | `src/reads.ts` | `readOperation` |
 | `src/account-usage.ts` | `readAccountUsage` (USG-36) and the paged `readAccountSpending` (USG-65) |
@@ -56,7 +55,7 @@ Starting symbols: `financeTransaction`, `openOperation`, `authorizeAttempt`, `se
 
 - **Deferred.** Sliding windows, participant-facing period ends (the read exposes them), finer-grained locking, and a budget-management screen.
 - **Failed work closed before it counted.** Operations closed as failed while an account's limits left their cost out keep those meters: what they had spent by then stays on the platform's only, a hold settled later counts on both, and reconciliation (USG-38) does not hold for the account. No migration restates them; development databases are disposable.
-- **Tidying owed (built-result review 01, M04, L03, L05).** One helper for the route key (three copies today in `inputs.ts`, `admission.ts`, `reads.ts`); `clockTime` beside admission; file-local types not exported; `scope_key` with `COLLATE "C"` and one owner of its encoding (`meters.ts` `scopeKeyOf` repeats the generated column: a divergence would count a limit as zero); `limits.ts` reads "no current limit" from `undefined !== null`.
+- **Tidying owed (built-result review 01, M04, L03, L05).** One helper for the route key (three copies today in `inputs.ts`, `admitting/`, `reads.ts`); file-local types not exported; `scope_key` with `COLLATE "C"` and one owner of its encoding (`meters/meter.rules.ts` `scopeKeyOf` repeats the generated column: a divergence would count a limit as zero); `limits.ts` reads "no current limit" from `undefined !== null`.
 - **Story Play reads a whole operation for one figure.** Development inspection calls `readOperation` (about six queries) per attempt for its settled cost, and `readAttempt` for its mode; a light read would serve both (review M03).
 - **One global lock.** All of Usage's changes serialize on advisory lock `714092631`.
 - **Production roles.** Database roles and grants for production are not selected; the runtime login's limits revoke is the only Usage-specific grant in the shipped migrations.

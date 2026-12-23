@@ -23,7 +23,7 @@ import {
 } from '../fixtures/provisional.js';
 import { assertReconciled } from '../fixtures/reconcile.js';
 import { fundedAccount, run, show } from '../fixtures/usage.js';
-import { bindExecution } from '../../src/composition/index.js';
+import { bindExecution } from '../fixtures/funded.js';
 
 let t: TestDatabase;
 before(async () => {

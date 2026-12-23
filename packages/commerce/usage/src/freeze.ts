@@ -2,15 +2,14 @@ import { desc, eq, isNull } from 'drizzle-orm';
 import type { Db, Executor, Tx } from '@offscreen/db';
 import { usageAccount, usageFreezeChange } from './db/tables/index.js';
 import { z } from 'zod';
-import { freezeRefusal, replayedFreeze } from './decisions/freeze.js';
+import { freezeRefusal, replayedFreeze } from './freezing/freeze.rules.js';
 import { limitRecord, uuid } from './inputs.js';
+import type { FinanceLock } from './finance/finance-lock.state.js';
 import {
-  assertActive,
   denied,
   type Conflict,
-  type FinanceLock,
   type Refusal,
-} from './transaction.js';
+} from './finance/refusal.rules.js';
 
 /* The operator's freeze of spending, of one account or of the platform (USG-69, USG-70). */
 
@@ -107,7 +106,7 @@ export async function setFreeze(
   | Refusal
   | Conflict
 > {
-  assertActive(fin, tx);
+  fin.assertHolds(tx);
   const parsed = setFreezeInput.safeParse(input);
   if (!parsed.success) {
     return denied('invalid_input');

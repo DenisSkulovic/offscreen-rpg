@@ -5,7 +5,7 @@ import {
   closeOperation,
   readOperation,
   settleAttempt,
-} from '../../src/composition/index.js';
+} from '../fixtures/funded.js';
 import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
 import { assertReconciled } from '../fixtures/reconcile.js';
 import { must } from '../fixtures/must.js';

@@ -15,10 +15,13 @@ import {
   usageAttempt,
   usageOperation,
 } from '../../src/db/tables/index.js';
-import { moveMeters } from '../../src/meters.js';
-import { recordEffect, settleAttempt } from '../../src/settlement.js';
 import type { Outcome } from '../../src/inputs.js';
-import { financeTransaction } from '../../src/transaction.js';
+import {
+  financeTransaction,
+  moveMeters,
+  recordEffect,
+  settleAttempt,
+} from '../fixtures/funded.js';
 
 const ATTEMPT = '00000000-0000-4000-8000-0000000000a1';
 const OPERATION = '00000000-0000-4000-8000-0000000000a2';

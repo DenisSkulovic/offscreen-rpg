@@ -1,6 +1,9 @@
 import { and, eq } from 'drizzle-orm';
 import type { Db, Executor, Tx } from '@offscreen/db';
-import { usageOf, type FinanceLock } from '@offscreen/usage/composition';
+import {
+  createUsageServices,
+  type FinanceLock,
+} from '@offscreen/usage/composition';
 import { modelCall } from './db/tables.js';
 import { settleAtReservation } from './settle.js';
 import { committed } from './store.js';
@@ -30,9 +33,9 @@ async function settleOpenCallIn(
   call: Row,
 ) {
   await input.scope.lock(tx);
-  const usage = usageOf(input);
+  const usage = input.usage ?? createUsageServices();
   const read = () =>
-    usage.attemptClearance(tx, fin, {
+    usage.clearance.attemptClearance(tx, fin, {
       operationId: input.operationId,
       attemptKey: call.reservationKey,
       binding: input.execution,
@@ -58,8 +61,9 @@ async function settleOpenCallIn(
 /** `settleOpenCallIn` in a finance transaction of its own. */
 export async function settleOpenCall(db: Db, input: RecoveryInput, call: Row) {
   return committed(
-    await usageOf(input).financeTransaction(db, (tx, fin) =>
-      settleOpenCallIn(tx, fin, input, call),
+    await (input.usage ?? createUsageServices()).finance.financeTransaction(
+      db,
+      (tx, fin) => settleOpenCallIn(tx, fin, input, call),
     ),
     'the recovery',
   );

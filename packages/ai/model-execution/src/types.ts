@@ -5,7 +5,7 @@ import type {
   StepRequest,
   UnitPrices,
 } from '@offscreen/models/execution';
-import type { UsageOperations } from '@offscreen/usage/composition';
+import type { UsageServices } from '@offscreen/usage/composition';
 import type { modelCall } from './db/tables.js';
 
 /** The consumer's text scope and the lock that serializes every write and erasure of it (TV-27). */
@@ -51,7 +51,7 @@ export interface ModelCallInput {
 
 /** Where the package reaches Usage: the real one unless a unit test gives its fake (USG-72). */
 export interface UsageSource {
-  readonly usage?: UsageOperations | undefined;
+  readonly usage?: UsageServices | undefined;
 }
 
 export interface ModelCallDeps extends UsageSource {

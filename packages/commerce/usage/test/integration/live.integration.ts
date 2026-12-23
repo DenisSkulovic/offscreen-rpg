@@ -7,7 +7,7 @@ import {
   bindExecution,
   financeTransaction,
   openOperation,
-} from '../../src/composition/index.js';
+} from '../fixtures/funded.js';
 import { assertReconciled } from '../fixtures/reconcile.js';
 import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
 import {

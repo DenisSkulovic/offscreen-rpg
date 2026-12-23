@@ -12,7 +12,7 @@ import {
   reserveAttempt,
   type FinanceLock,
   type Mode,
-} from '../../src/composition/index.js';
+} from './funded.js';
 
 export const show = (value: unknown): string =>
   JSON.stringify(value, (_key, v: unknown) =>

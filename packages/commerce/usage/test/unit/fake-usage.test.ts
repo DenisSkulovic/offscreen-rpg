@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { it } from 'node:test';
 import { scriptedDatabase } from '@offscreen/db/testing';
-import { usageOf } from '../../src/composition/index.js';
-import { ToldAnswers } from '../../src/testing/told-answers.js';
+import { createUsageServices } from '../../src/composition/index.js';
+import { ToldAnswers } from '../../src/testing/told-answers.state.js';
 import { fakeUsage } from '../../src/testing.js';
 import { usageContract } from '../fixtures/usage-contract.js';
 
@@ -18,7 +18,7 @@ usageContract(() => {
   });
   return {
     db,
-    usage: usage.operations,
+    usage: usage.services,
     payer: () => Promise.resolve({ userId: 'user-1', accountId: ACCOUNT }),
     setFrozen: (_accountId, frozen) => {
       usage.setFrozen(frozen);
@@ -52,13 +52,13 @@ it('USG-73 USG-75 USG-72 the fake’s reads fall due, are claimed and end by the
   const later = estimate('later', '2026-06-01T00:59:00.000Z');
   const first = estimate('first', '2026-06-01T00:10:00.000Z');
   const future = estimate('future', '2026-06-01T01:00:30.000Z');
-  const { operations } = fakeUsage({
+  const { services: operations } = fakeUsage({
     operations: [{ operationId: OPERATION, attempts: [later, first, future] }],
     now: () => new Date(at.now),
   });
   const claim = async (limit: number) => {
-    const claimed = await operations.financeTransaction(db, (tx, fin) =>
-      operations.claimReconciliations(tx, fin, {
+    const claimed = await operations.finance.financeTransaction(db, (tx, fin) =>
+      operations.reconciliation.claimReconciliations(tx, fin, {
         provider: 'provider',
         limit,
         claimSeconds: 60,
@@ -69,8 +69,8 @@ it('USG-73 USG-75 USG-72 the fake’s reads fall due, are claimed and end by the
     return claimed.value.attempts.map((a) => a.effectId);
   };
   const postpone = (attemptId: string) =>
-    operations.financeTransaction(db, (tx, fin) =>
-      operations.postponeReconciliation(tx, fin, { attemptId }),
+    operations.finance.financeTransaction(db, (tx, fin) =>
+      operations.reconciliation.postponeReconciliation(tx, fin, { attemptId }),
     );
   assert.deepEqual(await claim(1), ['first']);
   at.now += 1_000;
@@ -89,11 +89,12 @@ it('USG-73 USG-75 USG-72 the fake’s reads fall due, are claimed and end by the
   assert.deepEqual((await claim(5)).sort(), ['future', 'later']);
 });
 
-it('USG-54 a consumer that was given no Usage calls the real one', () => {
-  const { operations } = fakeUsage();
-  assert.equal(usageOf({ usage: operations }), operations);
-  assert.notEqual(usageOf({}), operations);
-  assert.equal(usageOf({}), usageOf({ usage: undefined }));
+it('USG-54 the real services are created apart from any fake', () => {
+  const { services } = fakeUsage();
+  assert.deepEqual(
+    Object.keys(createUsageServices()).sort(),
+    Object.keys(services).sort(),
+  );
 });
 
 it('USG-72 a told answer replaces the ledger’s as often as it was told to, and every call is seen', async () => {
@@ -102,12 +103,12 @@ it('USG-72 a told answer replaces the ledger’s as often as it was told to, and
     operations: [held],
     onCall: (name) => seen.push(name),
   });
-  const { operations } = usage;
+  const { services: operations } = usage;
   usage.answer('authorizeAttempt', refusal, 1);
   usage.answer('financeTransaction', { status: 'denied', reason: 'busy' }, 1);
   const authorize = () =>
-    operations.financeTransaction(db, (tx, fin) =>
-      operations.authorizeAttempt(tx, fin, ask),
+    operations.finance.financeTransaction(db, (tx, fin) =>
+      operations.attempts.authorizeAttempt(tx, fin, ask),
     );
   assert.deepEqual(await authorize(), { status: 'denied', reason: 'busy' });
   assert.deepEqual(await authorize(), { status: 'committed', value: refusal });
@@ -133,17 +134,18 @@ it('USG-72 a told answer replaces the ledger’s as often as it was told to, and
 
 it('USG-72 an answer may be an error, or depend on the input and on the fake’s own', async () => {
   const usage = fakeUsage({ operations: [held] });
-  const { operations } = usage;
+  const { services: operations } = usage;
   usage.answer('readOperation', new Error('unreadable'), 1);
   usage.answer('readOperation', async (by, proceed) => {
     await Promise.resolve();
     return 'taskKey' in by ? undefined : proceed();
   });
-  const read = () => operations.readOperation(db, { operationId: OPERATION });
+  const read = () =>
+    operations.reads.readOperation(db, { operationId: OPERATION });
   await assert.rejects(read(), /unreadable/);
   assert.equal((await read())?.operationId, OPERATION);
   assert.equal(
-    await operations.readOperation(db, { taskKey: `task/${OPERATION}` }),
+    await operations.reads.readOperation(db, { taskKey: `task/${OPERATION}` }),
     undefined,
   );
 });
@@ -168,10 +170,10 @@ it('USG-44 USG-72 a commit the case’s database loses is unknown and leaves not
     { statement: 'commit', answer: new Error('connection lost') },
   ]);
   const usage = fakeUsage({ operations: [held] });
-  const { operations } = usage;
+  const { services: operations } = usage;
   assert.deepEqual(
-    await operations.financeTransaction(lost.db, (tx, fin) =>
-      operations.authorizeAttempt(tx, fin, ask),
+    await operations.finance.financeTransaction(lost.db, (tx, fin) =>
+      operations.attempts.authorizeAttempt(tx, fin, ask),
     ),
     { status: 'commitUnknown' },
   );
@@ -187,13 +189,13 @@ it('USG-20 USG-72 a deadline passes only by the clock a case gives', async () =>
       { status: 'denied', reason: 'operation_expired' },
     ],
   ] as const) {
-    const { operations } = fakeUsage({
+    const { services: operations } = fakeUsage({
       operations: [{ ...held, deadline }],
       ...(now && { now }),
     });
     assert.deepEqual(
-      await operations.financeTransaction(db, (tx, fin) =>
-        operations.authorizeAttempt(tx, fin, ask),
+      await operations.finance.financeTransaction(db, (tx, fin) =>
+        operations.attempts.authorizeAttempt(tx, fin, ask),
       ),
       { status: 'committed', value: expected },
     );
@@ -209,7 +211,7 @@ it('USG-35 USG-72 seeded attempts of one route share its allocation, so their co
     amountMicrousd: 200n,
     costUsd: '0.0001',
   });
-  const { operations } = fakeUsage({
+  const { services: operations } = fakeUsage({
     operations: [
       {
         operationId: OPERATION,
@@ -217,7 +219,9 @@ it('USG-35 USG-72 seeded attempts of one route share its allocation, so their co
       },
     ],
   });
-  const view = await operations.readOperation(db, { operationId: OPERATION });
+  const view = await operations.reads.readOperation(db, {
+    operationId: OPERATION,
+  });
   assert.deepEqual(
     view?.allocations.map((a) => [a.item, a.capMicrousd, a.settledMicrousd]),
     [
@@ -250,18 +254,18 @@ it('USG-72 the fake learns an estimate’s identity, claims what falls due toget
     ],
     now: () => new Date('2026-06-01T01:00:00.000Z'),
   });
-  const { operations } = usage;
+  const { services: operations } = usage;
   assert.deepEqual(usage.inputsOf('settleAttempt'), []);
   for (const attemptId of ids) {
-    await operations.financeTransaction(db, (tx, fin) =>
-      operations.settleAttempt(tx, fin, {
+    await operations.finance.financeTransaction(db, (tx, fin) =>
+      operations.settlement.settleAttempt(tx, fin, {
         attemptId,
         outcome: { costUsd: '0', basis: 'estimated', effectId: attemptId },
       }),
     );
   }
-  const claimed = await operations.financeTransaction(db, (tx, fin) =>
-    operations.claimReconciliations(tx, fin, {
+  const claimed = await operations.finance.financeTransaction(db, (tx, fin) =>
+    operations.reconciliation.claimReconciliations(tx, fin, {
       provider: 'provider',
       limit: 5,
       claimSeconds: 60,
@@ -273,14 +277,14 @@ it('USG-72 the fake learns an estimate’s identity, claims what falls due toget
     claimed.value.attempts.map((a) => a.effectId),
     [...ids].sort(),
   );
-  const read = await operations.readOperation(db, {
+  const read = await operations.reads.readOperation(db, {
     taskKey: `task/${OPERATION}`,
   });
   assert.equal(read?.operationId, OPERATION);
 });
 
 it('USG-72 USG-73 a read that a case seeds as due without the provider’s identity fails the case', async () => {
-  const { operations } = fakeUsage({
+  const { services: operations } = fakeUsage({
     operations: [
       {
         operationId: OPERATION,
@@ -298,8 +302,8 @@ it('USG-72 USG-73 a read that a case seeds as due without the provider’s ident
     now: () => new Date('2026-06-01T01:00:00.000Z'),
   });
   await assert.rejects(
-    operations.financeTransaction(db, (tx, fin) =>
-      operations.claimReconciliations(tx, fin, {
+    operations.finance.financeTransaction(db, (tx, fin) =>
+      operations.reconciliation.claimReconciliations(tx, fin, {
         provider: 'provider',
         limit: 1,
         claimSeconds: 60,

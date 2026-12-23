@@ -1,4 +1,4 @@
-import { usageOf } from '@offscreen/usage/composition';
+import { createUsageServices } from '@offscreen/usage/composition';
 import { AttemptAdmissionService } from './admitting-an-attempt/attempt-admission.service.js';
 import { AttemptLaunchService } from './admitting-an-attempt/attempt-launch.service.js';
 import { AttemptRepository } from './admitting-an-attempt/attempt.repository.js';
@@ -50,7 +50,10 @@ export interface StoryPlayServices {
 export function createStoryPlayServices(
   config: StoryPlayConfig,
 ): StoryPlayServices {
-  const spending = new SpendingService(config.db, usageOf(config));
+  const spending = new SpendingService(
+    config.db,
+    config.usage ?? createUsageServices(),
+  );
   const attempts = new AttemptAdmissionService(
     spending,
     new AttemptRepository(),
@@ -119,7 +122,11 @@ export function createAttemptEndServices(
   config: AttemptEndConfig,
 ): AttemptEndServices {
   const { db, clock } = config;
-  const operations = new AttemptOperationService(db, usageOf(config), clock);
+  const operations = new AttemptOperationService(
+    db,
+    config.usage ?? createUsageServices(),
+    clock,
+  );
   const attempts = new AttemptRunRepository(db, clock);
   const reports = new AttemptReportService(
     attempts,

@@ -7,7 +7,7 @@ import { jsonSchema, tool } from 'ai';
 import { sql } from 'drizzle-orm';
 import type { StepOutcome } from '@offscreen/models/execution';
 import { eraseScope, readTexts } from '@offscreen/text-versioning/store';
-import { financeTransaction } from '@offscreen/usage/composition';
+import { createUsageServices } from '@offscreen/usage/composition';
 import { runModelCall } from '../../src/call.js';
 import { settleOpenCalls } from '../../src/recovery.js';
 import { ModelCallUnacknowledged } from '../../src/types.js';
@@ -23,6 +23,8 @@ import {
 import { funded, setPlatformFrozen } from '../fixtures/funded.js';
 import { provision, type Fixture } from '../fixtures/postgres.js';
 import { scripted, type Step } from '../fixtures/scripted.js';
+
+const usage = createUsageServices();
 
 let fx: Fixture;
 before(async () => {
@@ -479,7 +481,7 @@ describe('dispatch', () => {
     const inside = new Promise<void>((resolve) => {
       entered = resolve;
     });
-    const blocker = financeTransaction(fx.owner, async () => {
+    const blocker = usage.finance.financeTransaction(fx.owner, async () => {
       entered();
       await held;
     });

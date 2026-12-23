@@ -4,7 +4,10 @@ import { createHash } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { maximumObjectBytes } from '@offscreen/object-storage';
 import type { ChargeEvidence, ImageGenerator } from '@offscreen/images';
-import { usageOf, type AttemptView } from '@offscreen/usage/composition';
+import {
+  createUsageServices,
+  type AttemptView,
+} from '@offscreen/usage/composition';
 import { settleImageJob } from '../settle.js';
 import { modelImageJob } from '../db/tables.js';
 import { rearmDisposal } from './disposal.js';
@@ -79,7 +82,9 @@ async function deliver(
     if (refusal !== undefined) {
       return refusal;
     }
-    const ready = await usageOf(deps).deliverability(job.tx, job.fin, {
+    const ready = await (
+      deps.usage ?? createUsageServices()
+    ).clearance.deliverability(job.tx, job.fin, {
       operationId: row.operationId,
     });
     if (ready.status !== 'clear') {
@@ -99,7 +104,9 @@ async function deliver(
     if (delivered.length === 0) {
       return 'not_settled';
     }
-    const closed = await usageOf(deps).closeOperation(job.tx, job.fin, {
+    const closed = await (
+      deps.usage ?? createUsageServices()
+    ).operations.closeOperation(job.tx, job.fin, {
       operationId: row.operationId,
       execution: executionOf(row.id),
       outcome: 'delivered',
@@ -120,7 +127,7 @@ function settle(
   charge: ChargeEvidence | undefined,
 ): Promise<boolean> {
   return inJob(deps, row, 'the settlement', async ({ tx, fin }) => {
-    const usage = usageOf(deps);
+    const usage = deps.usage ?? createUsageServices();
     const settled = await settleImageJob(usage, tx, fin, {
       ...attempt,
       charge,

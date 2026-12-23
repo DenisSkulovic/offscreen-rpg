@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { sql } from 'drizzle-orm';
-import { financeTransaction } from '../../src/composition/index.js';
+import { financeTransaction } from '../fixtures/funded.js';
 import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
 
 let t: TestDatabase;

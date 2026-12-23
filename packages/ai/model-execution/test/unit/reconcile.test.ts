@@ -106,7 +106,7 @@ function setup(attempts: readonly SeededAttempt[], answers: Answers) {
     reconcileCosts(
       {
         db,
-        usage: usage.operations,
+        usage: usage.services,
         suppliers: over.suppliers ?? [supplier],
       },
       {

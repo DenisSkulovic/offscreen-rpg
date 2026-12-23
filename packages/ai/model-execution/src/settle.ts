@@ -2,10 +2,10 @@ import type { Tx } from '@offscreen/db';
 import type { ChargeEvidence } from '@offscreen/images';
 import { type StepOutcome } from '@offscreen/models/execution';
 import {
-  usageOf,
+  createUsageServices,
   type FinanceLock,
   type Outcome,
-  type UsageOperations,
+  type UsageServices,
 } from '@offscreen/usage/composition';
 import {
   prepareText,
@@ -19,12 +19,12 @@ import type { Call, ModelCallDeps, ModelCallResult } from './types.js';
 
 /** Settles an attempt; what Usage warns of is logged and holds nothing (MEX-13). */
 async function settleWarned(
-  usage: UsageOperations,
+  usage: UsageServices,
   tx: Tx,
   fin: FinanceLock,
   settlement: { readonly attemptId: string; readonly outcome: Outcome },
 ) {
-  const settled = await usage.settleAttempt(tx, fin, settlement);
+  const settled = await usage.settlement.settleAttempt(tx, fin, settlement);
   if (settled.status === 'settled' && settled.warnings.length > 0) {
     const { attemptId, outcome } = settlement;
     console.warn(
@@ -36,7 +36,7 @@ async function settleWarned(
 
 /** What a possibly sent call or job costs when nothing states it: what was reserved, as an estimate (MEX-18, MEX-40). */
 export function settleAtReservation(
-  usage: UsageOperations,
+  usage: UsageServices,
   tx: Tx,
   fin: FinanceLock,
   attempt: { readonly attemptId: string; readonly amountMicrousd: bigint },
@@ -60,7 +60,7 @@ export function earlyRecords(
   deps: Pick<ModelCallDeps, 'db' | 'usage'>,
   attemptId: string,
 ) {
-  const usage = usageOf(deps);
+  const usage = deps.usage ?? createUsageServices();
   const seen = new Set<string>();
   const pending: Promise<void>[] = [];
   const dropped = () => {
@@ -75,9 +75,9 @@ export function earlyRecords(
       }
       seen.add(effectId);
       pending.push(
-        usage
+        usage.finance
           .financeTransaction(deps.db, (tx, fin) =>
-            usage.recordEffect(tx, fin, { attemptId, effectId }),
+            usage.settlement.recordEffect(tx, fin, { attemptId, effectId }),
           )
           .then((result) => {
             if (
@@ -204,10 +204,15 @@ export async function settle(
       // Read under the lock: an erasure and the consumer's cancellation commit under it too (MEX-15).
       const stopped =
         (await scopeErased(tx, input.scope.id)) || !(await input.admit(tx));
-      const settled = await settleWarned(usageOf(deps), tx, fin, {
-        attemptId: usageAttemptId,
-        outcome: charge,
-      });
+      const settled = await settleWarned(
+        deps.usage ?? createUsageServices(),
+        tx,
+        fin,
+        {
+          attemptId: usageAttemptId,
+          outcome: charge,
+        },
+      );
       return settled.status === 'settled'
         ? closeRow(tx, call, { evidence, stopped, prepared })
         : ('usage-refused' as const);
@@ -225,7 +230,7 @@ export async function settle(
 
 /** MEX-40: an image job costs exactly what the provider states, zero included, or its reservation, also when Usage refuses that cost. */
 export async function settleImageJob(
-  usage: UsageOperations,
+  usage: UsageServices,
   tx: Tx,
   fin: FinanceLock,
   attempt: {

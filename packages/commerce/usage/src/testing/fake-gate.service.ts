@@ -1,0 +1,64 @@
+import type { Tx } from '@offscreen/db';
+import type { FinanceLock } from '../finance/finance-lock.state.js';
+import type {
+  Told,
+  ToldAnswers,
+  UsageAnswers,
+  UsageCallName,
+  UsageInputs,
+} from './told-answers.state.js';
+
+/** What every call of the fake passes: it is recorded, and answered as the case told or by the ledger. */
+export class FakeGateService {
+  constructor(
+    private readonly answers: ToldAnswers,
+    private readonly onCall: ((name: UsageCallName) => void) | undefined,
+  ) {}
+
+  /** Records the call; the told answer that applies, or none. */
+  take<K extends UsageCallName>(
+    name: K,
+    input: UsageInputs[K],
+  ): Told<K> | undefined {
+    this.onCall?.(name);
+    return this.answers.take(name, input);
+  }
+
+  /** Records the call and answers it. */
+  answered<K extends UsageCallName>(
+    name: K,
+    input: UsageInputs[K],
+    own: () => UsageAnswers[K],
+  ): Promise<UsageAnswers[K]> {
+    return this.resolve(this.take(name, input), input, own);
+  }
+
+  /** What a told answer says to `input`; `own` answers when nothing was told. */
+  async resolve<K extends UsageCallName>(
+    told: Told<K> | undefined,
+    input: UsageInputs[K],
+    own: () => UsageAnswers[K],
+  ): Promise<UsageAnswers[K]> {
+    if (told === undefined) {
+      return own();
+    }
+    if (told instanceof Error) {
+      throw told;
+    }
+    return typeof told === 'function' ? await told(input, own) : told;
+  }
+
+  /** An operation that runs only inside its own transaction (USG-45). */
+  locked<
+    K extends Exclude<UsageCallName, 'financeTransaction' | 'readOperation'>,
+  >(name: K, own: (input: UsageInputs[K]) => UsageAnswers[K]) {
+    return async (
+      tx: Tx,
+      fin: FinanceLock,
+      input: UsageInputs[K],
+    ): Promise<UsageAnswers[K]> => {
+      fin.assertHolds(tx);
+      return this.answered(name, input, () => own(input));
+    };
+  }
+}

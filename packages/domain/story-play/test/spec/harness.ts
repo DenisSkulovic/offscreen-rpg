@@ -37,11 +37,7 @@ import {
   setFreeze,
 } from '@offscreen/usage/testing';
 import {
-  bindExecution,
-  closeOperation,
-  financeTransaction,
-  openOperation,
-  readOperation,
+  createUsageServices,
   type FinanceLock,
 } from '@offscreen/usage/composition';
 import { provision as provisionDatabase } from '../fixtures/postgres.js';
@@ -70,6 +66,8 @@ import type {
   StorySummary,
   StorytellerTool,
 } from './target.js';
+
+const usage = createUsageServices();
 
 type ScriptedImageScript = Extract<
   ImageGeneratorConfig,
@@ -521,7 +519,7 @@ async function run<T>(
   db: Db,
   body: (tx: Tx, fin: FinanceLock) => Promise<T>,
 ): Promise<T> {
-  const result = await financeTransaction(db, body);
+  const result = await usage.finance.financeTransaction(db, body);
   if (result.status !== 'committed') {
     throw new Error(`harness Usage call: ${JSON.stringify(result)}`);
   }
@@ -629,7 +627,7 @@ async function newParticipant(
       await setUsageLimit(money, 'live', 'lifetime', accountId, PLATFORM_LIMIT);
       for (let i = 0; i < count; i += 1) {
         const opened = await run(money.runtime, (tx, fin) =>
-          openOperation(tx, fin, {
+          usage.admission.openOperation(tx, fin, {
             taskKey: `task/${randomUUID()}`,
             mode: 'live',
             accountId,
@@ -646,8 +644,11 @@ async function newParticipant(
         }
         const { operationId } = opened;
         await run(money.runtime, async (tx, fin) => {
-          await bindExecution(tx, fin, { operationId, execution: 'harness' });
-          return closeOperation(tx, fin, {
+          await usage.operations.bindExecution(tx, fin, {
+            operationId,
+            execution: 'harness',
+          });
+          return usage.operations.closeOperation(tx, fin, {
             operationId,
             execution: 'harness',
             outcome: 'delivered',
@@ -1085,7 +1086,7 @@ export async function provision(
         const row =
           link === undefined
             ? undefined
-            : await readOperation(fixture.runtime, {
+            : await usage.reads.readOperation(fixture.runtime, {
                 operationId: link.operation_id,
               });
         if (row === undefined) {

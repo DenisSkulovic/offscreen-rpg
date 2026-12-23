@@ -96,11 +96,7 @@ async function publish({
   );
   const usage = storyUsage({ execution: 'run-1' });
   tell?.(usage);
-  const operations = new AttemptOperationService(
-    db,
-    usage.operations,
-    () => NOW,
-  );
+  const operations = new AttemptOperationService(db, usage.services, () => NOW);
   const service = new PublishPassageService(
     operations,
     new SealedAttemptService(

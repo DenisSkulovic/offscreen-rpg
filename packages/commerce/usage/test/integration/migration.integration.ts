@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { closeOperation } from '../../src/composition/index.js';
+import { closeOperation } from '../fixtures/funded.js';
 import { createTestDatabase } from '../fixtures/database.js';
 import {
   seedAccount,

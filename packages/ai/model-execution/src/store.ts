@@ -3,7 +3,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import type { Executor, Db, Tx } from '@offscreen/db';
 import { prepareText, putTexts } from '@offscreen/text-versioning/store';
 import {
-  usageOf,
+  createUsageServices,
   type FinanceResult,
   type FinanceLock,
 } from '@offscreen/usage/composition';
@@ -29,8 +29,8 @@ export async function financeWhenFree<T>(
   deps: Pick<ModelCallDeps, 'db' | 'usage'>,
   body: (tx: Tx, fin: FinanceLock) => Promise<T>,
 ): Promise<FinanceResult<T>> {
-  const { financeTransaction } = usageOf(deps);
-  let result = await financeTransaction(deps.db, body);
+  const { finance } = deps.usage ?? createUsageServices();
+  let result = await finance.financeTransaction(deps.db, body);
   for (
     let tried = 1;
     tried < BUSY_TRIES &&
@@ -38,7 +38,7 @@ export async function financeWhenFree<T>(
     result.reason === 'busy';
     tried += 1
   ) {
-    result = await financeTransaction(deps.db, body);
+    result = await finance.financeTransaction(deps.db, body);
   }
   return result;
 }

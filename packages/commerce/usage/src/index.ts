@@ -12,4 +12,4 @@ export type {
   DenyReason,
   FinanceResult,
   Refusal,
-} from './transaction.js';
+} from './finance/refusal.rules.js';

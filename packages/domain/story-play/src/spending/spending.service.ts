@@ -2,7 +2,7 @@ import type { Db, Tx } from '@offscreen/db';
 import type {
   FinanceLock,
   OpenInput,
-  UsageOperations,
+  UsageServices,
 } from '@offscreen/usage/composition';
 import {
   Refused,
@@ -22,7 +22,7 @@ export interface FundedTransaction {
 export class SpendingService {
   constructor(
     private readonly db: Db,
-    private readonly usage: UsageOperations,
+    private readonly usage: UsageServices,
   ) {}
 
   /** Saves all of the work or none of it: a thrown refusal rolls it back and is the answer. */
@@ -31,8 +31,9 @@ export class SpendingService {
   ): Promise<T | Refusal> {
     let result;
     try {
-      result = await this.usage.financeTransaction(this.db, (tx, financeLock) =>
-        work({ tx, financeLock }),
+      result = await this.usage.finance.financeTransaction(
+        this.db,
+        (tx, financeLock) => work({ tx, financeLock }),
       );
     } catch (error) {
       if (error instanceof Refused) {
@@ -57,7 +58,11 @@ export class SpendingService {
     { tx, financeLock }: FundedTransaction,
     actor: Actor,
   ): Promise<string> {
-    const payer = await this.usage.lockPayer(tx, financeLock, actor.userId);
+    const payer = await this.usage.payers.lockPayer(
+      tx,
+      financeLock,
+      actor.userId,
+    );
     if (payer.status !== 'denied') {
       return payer.accountId;
     }
@@ -76,7 +81,11 @@ export class SpendingService {
     { tx, financeLock }: FundedTransaction,
     request: OpenInput,
   ): Promise<string> {
-    const opened = await this.usage.openOperation(tx, financeLock, request);
+    const opened = await this.usage.admission.openOperation(
+      tx,
+      financeLock,
+      request,
+    );
     if (opened.status === 'denied') {
       const refusal = spendingRefusal(opened.reason);
       if (refusal === undefined) {

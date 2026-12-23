@@ -48,5 +48,5 @@ export function configOver(
     },
     clock: () => NOW,
   });
-  return { config: { ...composed, usage: usage.operations }, storage, usage };
+  return { config: { ...composed, usage: usage.services }, storage, usage };
 }

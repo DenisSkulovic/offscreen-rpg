@@ -4,10 +4,10 @@ import { and, eq } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import type { ChargeEvidence } from '@offscreen/images';
 import {
-  usageOf,
+  createUsageServices,
   type AttemptView,
   type FinanceLock,
-  type UsageOperations,
+  type UsageServices,
 } from '@offscreen/usage/composition';
 import { settleImageJob } from '../settle.js';
 import { modelImageJob } from '../db/tables.js';
@@ -43,7 +43,7 @@ export interface EndingScope {
 }
 
 async function settleOrRelease(
-  usage: UsageOperations,
+  usage: UsageServices,
   { tx, fin }: EndingScope,
   row: ImageJobRow,
   { of, as, charge }: NonNullable<Ending['attempt']>,
@@ -56,7 +56,7 @@ async function settleOrRelease(
     }
     return;
   }
-  const released = await usage.releaseAttempt(tx, fin, {
+  const released = await usage.attempts.releaseAttempt(tx, fin, {
     attemptId: of.attemptId,
     execution: executionOf(row.id),
     ...(as === 'not_sent' && { notSent: true }),
@@ -77,8 +77,9 @@ export async function failIn(
   ending: Ending,
 ): Promise<void> {
   const { tx, fin } = scope;
+  const usage = deps.usage ?? createUsageServices();
   if (ending.attempt !== undefined) {
-    await settleOrRelease(usageOf(deps), scope, row, ending.attempt);
+    await settleOrRelease(usage, scope, row, ending.attempt);
   }
   const { failure, submission, requestId } = ending;
   const failed = await tx
@@ -97,7 +98,7 @@ export async function failIn(
   if (failed.length === 0) {
     return;
   }
-  const closed = await usageOf(deps).closeOperation(tx, fin, {
+  const closed = await usage.operations.closeOperation(tx, fin, {
     operationId: row.operationId,
     execution: executionOf(row.id),
     outcome: 'failed',

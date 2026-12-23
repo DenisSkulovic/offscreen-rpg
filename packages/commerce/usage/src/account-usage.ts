@@ -1,19 +1,21 @@
 import { and, asc, eq, gt } from 'drizzle-orm';
 import type { Db, Executor } from '@offscreen/db';
-import {
-  activeLimits,
-  clockTime,
-  countLimits,
-  type CountedLimit,
-} from './counting.js';
+import { LimitCountRepository } from './counting/limit-count.repository.js';
+import type { CountedLimit } from './counting/limit-count.rules.js';
+import { LimitCountingService } from './counting/limit-counting.service.js';
+import { LedgerRepository } from './ledger/ledger.repository.js';
 import { usageAccount, usageMeter, WINDOWS } from './db/tables/index.js';
 import { spendingInput, type Mode, type SpendingInput } from './inputs.js';
 import { latestFreeze, type FreezeState } from './freeze.js';
-import { scopeKeyOf, type Scope } from './meters.js';
-import { readProvisional } from './reconciliation.js';
-import { denied, type Refusal } from './transaction.js';
+import { scopeKeyOf, type Scope } from './meters/meter.rules.js';
+import { ReconciliationRepository } from './reconciling/reconciliation.repository.js';
+import { denied, type Refusal } from './finance/refusal.rules.js';
 
 /* The account read (USG-36): every active limit with what it counts now. */
+
+const counting = new LimitCountingService(new LimitCountRepository());
+const ledger = new LedgerRepository();
+const reconciliations = new ReconciliationRepository();
 
 export interface LimitUsage {
   /** The account the limit belongs to; none for the platform's. */
@@ -70,12 +72,16 @@ async function accountUsage(
   if (account === undefined) {
     return { status: 'account_missing' };
   }
-  const counted = await countLimits(
+  const counted = await counting.countLimits(
     db,
-    { mode: input.mode, accountId: account.id, at: await clockTime(db) },
-    await activeLimits(db, input.mode, account.id),
+    {
+      mode: input.mode,
+      accountId: account.id,
+      at: await ledger.readClockTime(db),
+    },
+    await counting.readActiveLimits(db, input.mode, account.id),
   );
-  const provisional = await readProvisional(db, [account.id]);
+  const provisional = await reconciliations.readProvisional(db, [account.id]);
   return {
     status: 'account',
     accountId: account.id,
@@ -127,11 +133,11 @@ export function readPlatformLimits(
 ): Promise<{ readonly mode: Mode; readonly limits: readonly LimitUsage[] }> {
   return db.transaction(
     async (tx) => {
-      const at = await clockTime(tx);
-      const counted = await countLimits(
+      const at = await ledger.readClockTime(tx);
+      const counted = await counting.countLimits(
         tx,
         { mode: input.mode, accountId: null, at },
-        await activeLimits(tx, input.mode, null),
+        await counting.readActiveLimits(tx, input.mode, null),
       );
       return { mode: input.mode, limits: usageOf(counted) };
     },

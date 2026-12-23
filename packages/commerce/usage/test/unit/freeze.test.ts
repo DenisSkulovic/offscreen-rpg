@@ -16,7 +16,7 @@ import {
   usageMeter,
 } from '../../src/db/tables/index.js';
 import { isFrozen, readPlatformFreeze, setFreeze } from '../../src/freeze.js';
-import { financeTransaction } from '../../src/transaction.js';
+import { financeTransaction } from '../fixtures/funded.js';
 
 const ACCOUNT = '00000000-0000-4000-8000-000000000001';
 const CHANGE = '00000000-0000-4000-8000-000000000002';

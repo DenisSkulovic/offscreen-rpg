@@ -7,7 +7,7 @@ import {
   decideSettlement,
   type SettlementDecision,
   type SettlingAttempt,
-} from '../../src/decisions/settlement.js';
+} from '../../src/settling/settlement.rules.js';
 import type { Outcome } from '../../src/inputs.js';
 
 const attempt = (values: Partial<SettlingAttempt> = {}): SettlingAttempt => ({

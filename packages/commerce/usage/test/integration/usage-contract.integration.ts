@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, afterEach, before } from 'node:test';
 import { setFreeze } from '../../src/freeze.js';
-import { usageOf } from '../../src/composition/index.js';
+import { services } from '../fixtures/funded.js';
 import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
 import { assertReconciled } from '../fixtures/reconcile.js';
 import { fundedAccount, run } from '../fixtures/usage.js';
@@ -22,7 +22,7 @@ afterEach(() => assertReconciled(t.admin));
 
 usageContract(() => ({
   db: t.db,
-  usage: usageOf({}),
+  usage: services,
   payer: () => fundedAccount(t),
   setFrozen: async (accountId, frozen) => {
     const set = await run(t.owner, (tx, fin) =>

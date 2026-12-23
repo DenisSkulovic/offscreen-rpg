@@ -471,7 +471,7 @@ export async function scenario(options: Options = {}) {
     input: inputOf(events, options.input),
     deps: {
       db: database.db,
-      usage: usage.operations,
+      usage: usage.services,
       invoker,
       clock: options.clock ?? (() => NOW),
     },

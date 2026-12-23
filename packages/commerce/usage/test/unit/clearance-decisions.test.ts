@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import {
   decideAttemptClearance,
   decideDeliverability,
-} from '../../src/decisions/clearance.js';
+} from '../../src/clearing/clearance.rules.js';
 import { inRouteOrder, totalsOf } from '../../src/reads.js';
 
 test('USG-58 an open operation is deliverable with nothing reserved or authorized, and every reason is named', () => {

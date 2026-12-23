@@ -1,4 +1,4 @@
-import type { LimitRow } from '../../src/counting.js';
+import type { LimitRow } from '../../src/counting/limit-count.rules.js';
 
 export const LIMIT_ACCOUNT = '00000000-0000-4000-8000-000000000001';
 

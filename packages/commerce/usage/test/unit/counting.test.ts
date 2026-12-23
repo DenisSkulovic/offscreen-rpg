@@ -6,17 +6,21 @@ import {
   scriptedDatabase,
   type ExpectedStatement,
 } from '@offscreen/db/testing';
+import { LimitCountRepository } from '../../src/counting/limit-count.repository.js';
 import {
-  activeLimits,
-  clockTime,
-  countLimits,
   countOne,
   type Basis,
   type LimitRow,
-} from '../../src/counting.js';
+} from '../../src/counting/limit-count.rules.js';
+import { LimitCountingService } from '../../src/counting/limit-counting.service.js';
+import { LedgerRepository } from '../../src/ledger/ledger.repository.js';
 import { readAccountUsage } from '../../src/account-usage.js';
-import { scopeKeyOf } from '../../src/meters.js';
+import { scopeKeyOf } from '../../src/meters/meter.rules.js';
 import { LIMIT_ACCOUNT as ACCOUNT, limitRow } from '../fixtures/limit-row.js';
+
+const counts = new LimitCountRepository();
+const counting = new LimitCountingService(counts);
+const ledger = new LedgerRepository();
 
 const METER = '00000000-0000-4000-8000-000000000003';
 const AT = '2026-12-22T10:00:00.000000Z';
@@ -203,7 +207,7 @@ const live = { mode: 'live', accountId: ACCOUNT, at: AT } as const;
 test('USG-6 USG-63 each limit is counted from what its own window needs, and nothing else is read', async () => {
   const counts = async (...limits: LimitRow[]) => {
     const { db, asked } = reads();
-    const counted = await countLimits(db, live, limits);
+    const counted = await counting.countLimits(db, live, limits);
     return { counted: counted.map((c) => c.countedMicrousd), asked };
   };
   const day = limit({ window: 'day' });
@@ -230,7 +234,9 @@ test('USG-6 USG-63 each limit is counted from what its own window needs, and not
 
 test('USG-63 no admission goes on without the database’s time', async () => {
   await assert.rejects(
-    clockTime(scriptedDatabase([{ statement: 'clock_timestamp()' }]).db),
+    ledger.readClockTime(
+      scriptedDatabase([{ statement: 'clock_timestamp()' }]).db,
+    ),
     /the clock was not read/,
   );
 });
@@ -253,7 +259,7 @@ test('USG-36 without an account only the platform’s limits are asked for', asy
     const { db, statements } = scriptedDatabase([
       { statement: 'from "usage_limit"', values: ['live'] },
     ]);
-    await activeLimits(db, 'live', accountId);
+    await counting.readActiveLimits(db, 'live', accountId);
     const [statement] = statements;
     assert.ok(statement);
     return {

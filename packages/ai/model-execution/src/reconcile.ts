@@ -7,10 +7,10 @@ import type {
   ChargeRecordService,
 } from '@offscreen/models/execution';
 import {
-  usageOf,
+  createUsageServices,
   type DueReconciliation,
   type FinanceLock,
-  type UsageOperations,
+  type UsageServices,
 } from '@offscreen/usage/composition';
 import { SCOPE } from './telemetry.js';
 import type { UsageSource } from './types.js';
@@ -28,7 +28,7 @@ type Outcome = 'corrected' | 'unchanged' | 'postponed' | 'ended' | 'failed';
 
 interface Pass {
   readonly db: Db;
-  readonly usage: UsageOperations;
+  readonly usage: UsageServices;
 }
 
 /** The body's value; anything but a commit is an error. */
@@ -36,7 +36,7 @@ async function inFinance<T>(
   { db, usage }: Pass,
   body: (tx: Tx, fin: FinanceLock) => Promise<T>,
 ): Promise<T> {
-  const result = await usage.financeTransaction(db, body);
+  const result = await usage.finance.financeTransaction(db, body);
   if (result.status !== 'committed') {
     throw new Error(`the transaction is ${result.status}`);
   }
@@ -55,7 +55,7 @@ async function correct(
 ): Promise<Outcome> {
   const { attemptId } = due;
   const answer = await inFinance(pass, (tx, fin) =>
-    pass.usage.correctAttempt(tx, fin, { attemptId, costUsd }),
+    pass.usage.reconciliation.correctAttempt(tx, fin, { attemptId, costUsd }),
   );
   switch (answer.status) {
     case 'corrected':
@@ -81,7 +81,7 @@ async function postpone(
   otherIdentity: boolean,
 ): Promise<Outcome> {
   const answer = await inFinance(pass, (tx, fin) =>
-    pass.usage.postponeReconciliation(tx, fin, {
+    pass.usage.reconciliation.postponeReconciliation(tx, fin, {
       attemptId: due.attemptId,
       ...(otherIdentity && { otherIdentity }),
     }),
@@ -180,7 +180,10 @@ export async function reconcileCosts(
   limits: { readonly rows: number; readonly budgetMs: number },
   signal: AbortSignal,
 ): Promise<void> {
-  const pass: Pass = { db: deps.db, usage: usageOf(deps) };
+  const pass: Pass = {
+    db: deps.db,
+    usage: deps.usage ?? createUsageServices(),
+  };
   const { rows, budgetMs } = limits;
   const until =
     budgetMs > 0
@@ -190,12 +193,14 @@ export async function reconcileCosts(
     if (until.aborted) {
       return;
     }
-    const claim = await pass.usage.financeTransaction(pass.db, (tx, fin) =>
-      pass.usage.claimReconciliations(tx, fin, {
-        provider: supplier.supplier,
-        limit: rows,
-        claimSeconds: Math.ceil((budgetMs + CLAIM_MARGIN_MS) / 1000),
-      }),
+    const claim = await pass.usage.finance.financeTransaction(
+      pass.db,
+      (tx, fin) =>
+        pass.usage.reconciliation.claimReconciliations(tx, fin, {
+          provider: supplier.supplier,
+          limit: rows,
+          claimSeconds: Math.ceil((budgetMs + CLAIM_MARGIN_MS) / 1000),
+        }),
     );
     // A refused or unacknowledged claim leaves its attempts to a later pass.
     if (claim.status === 'committed' && claim.value.status === 'claimed') {

@@ -87,7 +87,7 @@ function stepsWith(
   );
   const config = {
     db,
-    usage: storyUsage(operation).operations,
+    usage: storyUsage(operation).services,
     deployment: 'development' as const,
     allowlist: [USER],
     previews: createPreviewHub(),

@@ -1,7 +1,7 @@
 // What was recorded for a story's steps, as inspection reads it (SP-140); steps.ts shapes it.
 import { asc, eq, inArray } from 'drizzle-orm';
 import { modelCall } from '@offscreen/model-execution/db';
-import { usageOf } from '@offscreen/usage/composition';
+import { createUsageServices } from '@offscreen/usage/composition';
 import type { StoryPlayConfig } from '../story-play-config.types.js';
 import {
   storyAttempt,
@@ -19,10 +19,10 @@ async function withExpense(
   source: RecordsSource,
   attempts: readonly (typeof storyAttempt.$inferSelect)[],
 ) {
-  const usage = usageOf(source);
+  const usage = source.usage ?? createUsageServices();
   return Promise.all(
     attempts.map(async (attempt) => {
-      const operation = await usage.readOperation(source.db, {
+      const operation = await usage.reads.readOperation(source.db, {
         operationId: attempt.operationId,
       });
       if (operation === undefined) {

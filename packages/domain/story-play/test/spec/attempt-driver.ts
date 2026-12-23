@@ -11,7 +11,10 @@
 import { randomUUID } from 'node:crypto';
 import type { Db } from '@offscreen/db';
 import type { StepInvocationService } from '@offscreen/models/execution';
-import { usageOf, type UsageOperations } from '@offscreen/usage/composition';
+import {
+  createUsageServices,
+  type UsageServices,
+} from '@offscreen/usage/composition';
 import type { RecoveryRun } from '../../src/attempt/index.js';
 import type { PreviewSink } from '../../src/inspection/index.js';
 import {
@@ -214,17 +217,22 @@ export function createDriver(env: DriverEnvironment) {
   let bound: StorytellerState | undefined;
 
   let refusesSettlement = false;
+  const real = createUsageServices();
   /** Usage, refusing once the settlement of a call whose outcome the script leaves unknown (MEX-16). */
-  const usage = {
-    ...usageOf(env.config),
-    settleAttempt: (
-      ...asked: Parameters<UsageOperations['settleAttempt']>
-    ): ReturnType<UsageOperations['settleAttempt']> => {
-      if (refusesSettlement) {
-        refusesSettlement = false;
-        return Promise.resolve({ status: 'denied', reason: 'not_authorized' });
-      }
-      return usageOf(env.config).settleAttempt(...asked);
+  const usage: UsageServices = {
+    ...real,
+    settlement: {
+      recordEffect: (...asked) => real.settlement.recordEffect(...asked),
+      settleAttempt: (...asked) => {
+        if (refusesSettlement) {
+          refusesSettlement = false;
+          return Promise.resolve({
+            status: 'denied',
+            reason: 'not_authorized',
+          });
+        }
+        return real.settlement.settleAttempt(...asked);
+      },
     },
   };
 

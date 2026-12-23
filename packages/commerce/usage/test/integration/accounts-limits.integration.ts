@@ -13,7 +13,7 @@ import {
   closeOperation,
   openOperation,
   settleAttempt,
-} from '../../src/composition/index.js';
+} from '../fixtures/funded.js';
 import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
 import { freeze } from '../fixtures/freeze.js';
 import { assertReconciled } from '../fixtures/reconcile.js';

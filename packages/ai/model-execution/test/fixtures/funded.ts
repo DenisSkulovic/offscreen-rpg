@@ -3,19 +3,19 @@
 import { randomUUID } from 'node:crypto';
 import type { Db, Tx } from '@offscreen/db';
 import {
-  bindExecution,
-  financeTransaction,
-  openOperation,
+  createUsageServices,
   type FinanceLock,
 } from '@offscreen/usage/composition';
 import { createAccount, setLimit } from '@offscreen/usage/testing';
 import type { Fixture } from './postgres.js';
 
+const usage = createUsageServices();
+
 async function run<T>(
   db: Db,
   body: (tx: Tx, fin: FinanceLock) => Promise<T>,
 ): Promise<T> {
-  const result = await financeTransaction(db, body);
+  const result = await usage.finance.financeTransaction(db, body);
   if (result.status !== 'committed') {
     throw new Error(`usage call: ${JSON.stringify(result)}`);
   }
@@ -70,7 +70,7 @@ export async function funded(
   await limit(fx, 'day', null, 1_000_000_000n);
   await limit(fx, 'lifetime', accountId, 1_000_000_000n);
   const opened = await run(fx.runtime, (tx, fin) =>
-    openOperation(tx, fin, {
+    usage.admission.openOperation(tx, fin, {
       taskKey: `task/${randomUUID()}`,
       mode: 'scripted',
       accountId,
@@ -95,7 +95,7 @@ export async function funded(
   const { operationId } = opened;
   const execution = `exec-${randomUUID()}`;
   await run(fx.runtime, (tx, fin) =>
-    bindExecution(tx, fin, { operationId, execution }),
+    usage.operations.bindExecution(tx, fin, { operationId, execution }),
   );
   return { operationId, execution };
 }

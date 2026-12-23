@@ -2,12 +2,15 @@
 // USG-67, USG-69), decided from plain values.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { freezeRefusal, replayedFreeze } from '../../src/decisions/freeze.js';
+import {
+  freezeRefusal,
+  replayedFreeze,
+} from '../../src/freezing/freeze.rules.js';
 import {
   limitChangeRefusal,
   replayedLimitChange,
   type LimitChange,
-} from '../../src/decisions/limits.js';
+} from '../../src/limiting/limit-change.rules.js';
 import { LIMIT_ACCOUNT as ACCOUNT } from '../fixtures/limit-row.js';
 
 const scope = { source: 'llm', provider: 'openrouter', item: 'model-a' };

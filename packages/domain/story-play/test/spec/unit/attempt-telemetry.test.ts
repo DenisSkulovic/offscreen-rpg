@@ -196,7 +196,7 @@ function configOf(world: World, ended?: (report: AttemptEndReport) => unknown) {
     statements,
     config: {
       db,
-      usage: usageOf(world).operations,
+      usage: usageOf(world).services,
       clock: () => new Date(NOW),
       notify: () => undefined,
       ...(ended !== undefined && {

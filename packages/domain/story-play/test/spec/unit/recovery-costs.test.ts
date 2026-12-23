@@ -66,7 +66,7 @@ async function pass(
     clock: () => NOW,
   });
   const activities = createRecoveryActivities({
-    config: { ...config, usage: usage.operations },
+    config: { ...config, usage: usage.services },
     attemptEnds: createAttemptEndServices(config),
     lookupExecution: () => Promise.resolve('running'),
   });

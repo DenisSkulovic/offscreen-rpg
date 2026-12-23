@@ -2,7 +2,7 @@ import { eq, sql } from 'drizzle-orm';
 import { disposeImageJobs } from '@offscreen/model-execution';
 import { lockStoryRoot } from '@offscreen/stories';
 import { eraseScope } from '@offscreen/text-versioning/store';
-import { usageOf } from '@offscreen/usage/composition';
+import { createUsageServices } from '@offscreen/usage/composition';
 import { z } from 'zod';
 import type { AttemptEndServices } from '../story-play.module.js';
 import type { FundedTransaction } from '../spending/spending.service.js';
@@ -65,42 +65,41 @@ export async function eraseStory(
   config: StoryPlayConfig,
   storyId: string,
 ): Promise<void> {
-  const erasure = await usageOf(config).financeTransaction(
-    config.db,
-    async (tx, fin) => {
-      if ((await lockStoryRoot(tx, storyId)) === undefined) {
-        return [];
-      }
-      await eraseScope(tx, storyId);
-      const erased = await tx
-        .delete(storyIllustration)
-        .where(eq(storyIllustration.storyId, storyId))
-        .returning({ jobId: storyIllustration.jobId });
-      await disposeImageJobs(
-        tx,
-        erased.map(({ jobId }) => jobId),
-      );
-      const inStory = sql`step_id in (select id from story_step where story_id = ${storyId})`;
-      await tx.execute(sql`
+  const erasure = await (
+    config.usage ?? createUsageServices()
+  ).finance.financeTransaction(config.db, async (tx, fin) => {
+    if ((await lockStoryRoot(tx, storyId)) === undefined) {
+      return [];
+    }
+    await eraseScope(tx, storyId);
+    const erased = await tx
+      .delete(storyIllustration)
+      .where(eq(storyIllustration.storyId, storyId))
+      .returning({ jobId: storyIllustration.jobId });
+    await disposeImageJobs(
+      tx,
+      erased.map(({ jobId }) => jobId),
+    );
+    const inStory = sql`step_id in (select id from story_step where story_id = ${storyId})`;
+    await tx.execute(sql`
       update story_attempt set cancel_requested_at = now(), updated_at = now()
       where state = 'running' and cancel_requested_at is null and ${inStory}`);
-      const { rows } = await tx.execute(sql`
+    const { rows } = await tx.execute(sql`
       update story_attempt set state = 'failed', failure_reason = 'cancelled', updated_at = now()
       where state in (${nonFinal}) and state <> 'running' and ${inStory}
       returning id, operation_id, execution_ref`);
-      const reports = [];
-      for (const row of rows) {
-        reports.push(
-          await closeEnded(
-            { tx, financeLock: fin },
-            attemptEnds,
-            endedAttempt.parse(row),
-          ),
-        );
-      }
-      return reports;
-    },
-  );
+    const reports = [];
+    for (const row of rows) {
+      reports.push(
+        await closeEnded(
+          { tx, financeLock: fin },
+          attemptEnds,
+          endedAttempt.parse(row),
+        ),
+      );
+    }
+    return reports;
+  });
   if (erasure.status !== 'committed') {
     throw new Error(`the erasure was not recorded: ${erasure.status}`);
   }

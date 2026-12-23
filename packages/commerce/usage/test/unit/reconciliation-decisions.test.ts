@@ -5,11 +5,11 @@ import { test } from 'node:test';
 import {
   decidePostponement,
   nextReadAt,
-} from '../../src/decisions/reconciliation.js';
+} from '../../src/reconciling/reconciliation.rules.js';
 import {
   decideCorrection,
   type EstimatedAttempt,
-} from '../../src/decisions/settlement.js';
+} from '../../src/settling/settlement.rules.js';
 
 /** An attempt settled at an estimate of 0.0002 USD. */
 const estimate = (values: Partial<EstimatedAttempt> = {}) => ({

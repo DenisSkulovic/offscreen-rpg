@@ -1,0 +1,130 @@
+import type { z } from 'zod';
+import {
+  allocationToReserve,
+  decideAuthorization,
+  decideRelease,
+  replayedReservation,
+  verifiedReservation,
+  type Reservation,
+} from '../attempting/attempt.rules.js';
+import { denied, type Refusal } from '../finance/refusal.rules.js';
+import { attemptInput, releaseInput, reserveInput } from '../inputs.js';
+import { boundTo, payerRefusal } from '../operating/operation.rules.js';
+import {
+  attemptOf,
+  onRoute,
+  spendingOf,
+  type HeldAttempt,
+  type HeldOperation,
+} from './fake-ledger.mapper.js';
+import type { FakeLedgerState, Rules } from './fake-ledger.state.js';
+
+/** Provider calls over the ledger in memory, by the decisions the real ones make. */
+export class FakeAttemptService implements Rules<
+  'reserveAttempt' | 'authorizeAttempt' | 'releaseAttempt'
+> {
+  constructor(private readonly ledger: FakeLedgerState) {}
+
+  reserveAttempt: Rules['reserveAttempt'] = (input) => {
+    const parsed = reserveInput.safeParse(input);
+    return parsed.success ? this.reserve(parsed.data) : denied('invalid_input');
+  };
+
+  authorizeAttempt: Rules['authorizeAttempt'] = (input) => {
+    const parsed = attemptInput.safeParse(input);
+    if (!parsed.success) {
+      return denied('invalid_input');
+    }
+    const found = this.findOwnAttempt(parsed.data);
+    if ('status' in found) {
+      return found;
+    }
+    const { op, payer } = this.spendingFacts(found.op);
+    const { answer, write } = decideAuthorization(found.attempt, op, payer);
+    if (write) {
+      found.attempt.state = 'authorized';
+    }
+    return answer;
+  };
+
+  releaseAttempt: Rules['releaseAttempt'] = (input) => {
+    const parsed = releaseInput.safeParse(input);
+    if (!parsed.success) {
+      return denied('invalid_input');
+    }
+    const { notSent, ...asked } = parsed.data;
+    const found = this.findOwnAttempt(asked);
+    if ('status' in found) {
+      return found;
+    }
+    const { answer, write } = decideRelease(found.attempt, notSent === true);
+    if (write) {
+      found.attempt.state = 'released';
+    }
+    return answer;
+  };
+
+  /** What a spending decision asks of an operation, at the fake's own time. */
+  private spendingFacts(op: HeldOperation) {
+    return {
+      op: {
+        closedAt: op.closedAt,
+        expired: Date.parse(op.deadline) <= this.ledger.now().getTime(),
+        attemptCount: op.attempts.length,
+        maxAttempts: op.maxAttempts,
+      },
+      // The payer of an operation exists; it may be frozen (USG-70).
+      payer: payerRefusal({ exists: true, frozen: this.ledger.current.frozen }),
+    };
+  }
+
+  private reserve(call: Reservation) {
+    const held = this.ledger.operationOfId(call.operationId);
+    const used = held?.attempts.find((a) => a.attemptKey === call.attemptKey);
+    if (call.expect === 'existing') {
+      return verifiedReservation(used, held?.execution, call);
+    }
+    const op = boundTo(held, call.execution);
+    if ('status' in op) {
+      return op;
+    }
+    return replayedReservation(used, call) ?? this.reserveNew(op, call);
+  }
+
+  private reserveNew(op: HeldOperation, call: Reservation) {
+    const { source, provider, item, attemptKey, amountMicrousd } = call;
+    const route = op.allocations.find(onRoute(call));
+    const allocation = allocationToReserve({
+      ...this.spendingFacts(op),
+      allocation: route && spendingOf(op, route),
+      amountMicrousd,
+    });
+    if ('status' in allocation) {
+      return allocation;
+    }
+    const attemptId = this.ledger.newId();
+    op.attempts.push(
+      attemptOf({
+        ...{ attemptId, attemptKey, amountMicrousd },
+        ...{ source, provider, item, host: call.host ?? null },
+      }),
+    );
+    return { status: 'reserved', attemptId } as const;
+  }
+
+  /** The attempt and its operation, when `execution` is the operation's (USG-15). */
+  private findOwnAttempt({
+    attemptId,
+    execution,
+  }: z.output<typeof attemptInput>):
+    { op: HeldOperation; attempt: HeldAttempt } | Refusal {
+    for (const op of this.ledger.current.operations) {
+      const attempt = op.attempts.find((a) => a.attemptId === attemptId);
+      if (attempt !== undefined) {
+        const bound = boundTo(op, execution);
+        return 'status' in bound ? bound : { op, attempt };
+      }
+    }
+    return denied('attempt_missing');
+  }
+}

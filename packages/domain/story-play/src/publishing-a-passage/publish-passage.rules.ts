@@ -1,7 +1,4 @@
-import type {
-  closeOperation,
-  deliverability,
-} from '@offscreen/usage/composition';
+import type { UsageServices } from '@offscreen/usage/composition';
 import type { StepRow } from '../publication/publish-proposal.js';
 
 export type PublishOutcome =
@@ -35,7 +32,7 @@ export function settledOutcome(
  * is not clear is a defect.
  */
 export function decideDelivery(
-  status: StatusOf<typeof deliverability>,
+  status: StatusOf<UsageServices['clearance']['deliverability']>,
 ): 'publish' | 'cancel' {
   switch (status) {
     case 'clear':
@@ -52,7 +49,7 @@ export function decideDelivery(
 
 /** Whether the publication's own close stands; one that lost to another close undoes it all. */
 export function decideAfterClose(
-  status: StatusOf<typeof closeOperation>,
+  status: StatusOf<UsageServices['operations']['closeOperation']>,
 ): 'keep' | 'cancel' {
   if (status === 'conflict') {
     return 'cancel';

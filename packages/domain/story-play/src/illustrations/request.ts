@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, ne } from 'drizzle-orm';
-import { usageOf } from '@offscreen/usage/composition';
+import { createUsageServices } from '@offscreen/usage/composition';
 import type { ImageGenerator } from '@offscreen/images';
 import {
   IMAGE_JOB_LIFETIME_MS,
@@ -40,7 +40,11 @@ async function authorize(
   input: RequestIllustrationInput,
 ): Promise<string> {
   const { storyId, passage } = input;
-  const payer = await usageOf(config).lockPayer(tx, financeLock, actor.userId);
+  const payer = await (config.usage ?? createUsageServices()).payers.lockPayer(
+    tx,
+    financeLock,
+    actor.userId,
+  );
   if (payer.status === 'denied') {
     throw new Refused(refusalOf(payer.reason));
   }
@@ -83,7 +87,9 @@ async function open(
   { accountId, generator, ...input }: NewIllustration,
 ): Promise<{ illustrationId: string; jobId: string }> {
   const illustrationId = randomUUID();
-  const opened = await usageOf(config).openOperation(tx, financeLock, {
+  const opened = await (
+    config.usage ?? createUsageServices()
+  ).admission.openOperation(tx, financeLock, {
     taskKey: `story-play:illustration:${illustrationId}`,
     mode: await storyMode(tx, input.storyId),
     accountId,

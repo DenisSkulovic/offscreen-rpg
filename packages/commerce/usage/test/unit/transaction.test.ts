@@ -5,7 +5,7 @@ import {
   scriptedDatabase,
   type ExpectedStatement,
 } from '@offscreen/db/testing';
-import { assertActive, financeTransaction } from '../../src/transaction.js';
+import { financeTransaction } from '../fixtures/funded.js';
 
 const LOCK_SETTING = "current_setting('lock_timeout')";
 
@@ -108,11 +108,11 @@ test('USG-44 a transaction that cannot read its lock setting is a defect, not a 
 test('USG-44 a Usage call holds the lock only inside its own financeTransaction body', async () => {
   const check = await financeTransaction(granted(), (tx, fin) => {
     assert.doesNotThrow(() => {
-      assertActive(fin, tx);
+      fin.assertHolds(tx);
     });
     return Promise.resolve({
       afterwards: () => {
-        assertActive(fin, tx);
+        fin.assertHolds(tx);
       },
     });
   });

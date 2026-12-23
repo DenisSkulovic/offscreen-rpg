@@ -275,7 +275,7 @@ export function depsOf(
   const funded = options.usage ?? jobUsage();
   return {
     db,
-    usage: funded.operations,
+    usage: funded.services,
     /** The Usage these deps reach, to ask what it holds and was asked. */
     funded,
     clock: () => NOW,

@@ -3,7 +3,7 @@ import type { Db, Executor } from '@offscreen/db';
 import { usageAccount, usageLimit, usageMeter } from './db/tables/index.js';
 import { latestFreeze } from './freeze.js';
 import type { Mode } from './inputs.js';
-import { readProvisional } from './reconciliation.js';
+import { ReconciliationRepository } from './reconciling/reconciliation.repository.js';
 
 /* The operator's list of paying accounts (USG-71). */
 
@@ -21,6 +21,8 @@ export interface ListedAccount {
   readonly frozen: boolean;
   readonly modes: Readonly<Record<Mode, ModeTotals>>;
 }
+
+const reconciliations = new ReconciliationRepository();
 
 async function totalsOf(db: Executor, ids: readonly string[]) {
   const allowances = await db
@@ -47,7 +49,7 @@ async function totalsOf(db: Executor, ids: readonly string[]) {
         isNull(usageMeter.item),
       ),
     );
-  const provisional = await readProvisional(db, ids);
+  const provisional = await reconciliations.readProvisional(db, ids);
   return (accountId: string, mode: Mode): ModeTotals => ({
     allowanceMicrousd:
       allowances.find((l) => l.accountId === accountId && l.mode === mode)

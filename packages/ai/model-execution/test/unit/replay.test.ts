@@ -177,7 +177,7 @@ describe('recovery', () => {
       world: { calls: [callRow({ state: 'authorized' })] },
     });
     const { db, usage } = s.deps;
-    const committed = await usage.financeTransaction(db, (tx, fin) =>
+    const committed = await usage.finance.financeTransaction(db, (tx, fin) =>
       settleOpenCallsIn(tx, fin, {
         usage,
         operationId: OPERATION,

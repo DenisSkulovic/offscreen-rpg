@@ -8,7 +8,7 @@ import {
   decideRelease,
   replayedReservation,
   verifiedReservation,
-} from '../../src/decisions/attempts.js';
+} from '../../src/attempting/attempt.rules.js';
 import {
   boundTo,
   decideBinding,
@@ -16,9 +16,9 @@ import {
   payerRefusal,
   spendingRefusal,
   type OperationFacts,
-} from '../../src/decisions/operations.js';
+} from '../../src/operating/operation.rules.js';
 import { ATTEMPT_STATES } from '../../src/db/tables/index.js';
-import type { DenyReason } from '../../src/transaction.js';
+import type { DenyReason } from '../../src/finance/refusal.rules.js';
 
 const denied = (reason: DenyReason) => ({ status: 'denied', reason });
 const only = (answer: object) => ({ answer, write: false });

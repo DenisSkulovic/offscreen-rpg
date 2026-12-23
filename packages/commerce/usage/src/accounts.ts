@@ -3,12 +3,8 @@ import { eq } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import { usageAccount } from './db/tables/index.js';
 import { userInput } from './inputs.js';
-import {
-  assertActive,
-  denied,
-  type FinanceLock,
-  type Refusal,
-} from './transaction.js';
+import type { FinanceLock } from './finance/finance-lock.state.js';
+import { denied, type Refusal } from './finance/refusal.rules.js';
 
 /* Paying accounts (USG-1, USG-2): one per user. */
 
@@ -23,7 +19,7 @@ export async function lockPayer(
   fin: FinanceLock,
   userId: string,
 ): Promise<Payer | Refusal> {
-  assertActive(fin, tx);
+  fin.assertHolds(tx);
   if (!userInput.safeParse(userId).success) {
     return denied('invalid_input');
   }
@@ -50,7 +46,7 @@ export async function createAccount(
     }
   | Refusal
 > {
-  assertActive(fin, tx);
+  fin.assertHolds(tx);
   if (!userInput.safeParse(userId).success) {
     return denied('invalid_input');
   }

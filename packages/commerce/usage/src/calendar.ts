@@ -1,6 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm';
 import type { Executor } from '@offscreen/db';
-import { PLATFORM_TIME_ZONE } from './meters.js';
+import { PLATFORM_TIME_ZONE } from './meters/meter.rules.js';
 
 /* The platform's calendar periods (USG-5) and what a meter settled in them. */
 

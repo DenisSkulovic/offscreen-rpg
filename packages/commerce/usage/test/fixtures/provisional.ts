@@ -7,13 +7,9 @@ import { randomUUID } from 'node:crypto';
 import type { Client } from 'pg';
 import type { Db } from '@offscreen/db';
 import * as administration from '../../src/account-administration.js';
-import * as composition from '../../src/composition/index.js';
+import * as composition from './funded.js';
 import * as root from '../../src/index.js';
-import {
-  authorizeAttempt,
-  bindExecution,
-  settleAttempt,
-} from '../../src/composition/index.js';
+import { authorizeAttempt, bindExecution, settleAttempt } from './funded.js';
 import { run, show, tomorrow } from './usage.js';
 
 export interface Result {
@@ -144,10 +140,10 @@ export function opening(
  * PROVISIONAL admission-time seam (USG-D02-E1 construction decision). Each public admission
  * function reads `clock_timestamp()` once after the finance lock is held and passes it as `at` to
  * an internal step that reads no clock. Calendar and elapsed-window tests call that internal step
- * with a chosen `at`; nothing exported takes a clock. The module and its names
- * (`src/admission.js`, `openOperationAt`, `checkHeadroomAt`) are provisional.
+ * with a chosen `at`; nothing exported takes a clock. The names (`openOperationAt`,
+ * `checkHeadroomAt` of `AdmissionService`) are provisional.
  */
-const ADMISSION_MODULE = '../../src/admission.js';
+const ADMISSION_MODULE = './funded.js';
 export async function admissionStep(
   name: string,
 ): Promise<(...args: unknown[]) => Promise<Result>> {

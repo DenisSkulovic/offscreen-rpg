@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { and, count, eq, isNull, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { Tx } from '@offscreen/db';
-import { clockTime } from './counting.js';
+import { LedgerRepository } from './ledger/ledger.repository.js';
 import {
   usageAccount,
   usageLimit,
@@ -12,26 +12,27 @@ import {
   limitChangeRefusal,
   replayedLimitChange,
   type LimitChange,
-} from './decisions/limits.js';
+} from './limiting/limit-change.rules.js';
 import {
   retireLimitInput,
   setLimitInput,
   type RetireLimitInput,
   type SetLimitInput,
 } from './inputs.js';
+import type { FinanceLock } from './finance/finance-lock.state.js';
 import {
-  assertActive,
   denied,
   type Conflict,
-  type FinanceLock,
   type Refusal,
-} from './transaction.js';
+} from './finance/refusal.rules.js';
 
 /*
  * Changing a limit: setting, retiring and reactivating, versioned, recorded and replayable by
  * change identity (USG-4, USG-61, USG-67). One limit row per identity; its state is the
  * version and `retiredAt`.
  */
+
+const ledger = new LedgerRepository();
 
 const sameAs = (column: AnyPgColumn, value: string | number | null) =>
   value === null ? isNull(column) : eq(column, value);
@@ -194,13 +195,18 @@ async function changeLimit(
   if (refusal !== undefined) {
     return denied(refusal);
   }
-  const version = await writeLimit(tx, change, current, await clockTime(tx));
+  const version = await writeLimit(
+    tx,
+    change,
+    current,
+    await ledger.readClockTime(tx),
+  );
   return { status: change.kind === 'set' ? 'set' : 'retired', version };
 }
 
 /** USG-4: sets one limit against its expected version and records the change; reactivates a retired one (USG-61). */
 export async function setLimit(tx: Tx, fin: FinanceLock, input: SetLimitInput) {
-  assertActive(fin, tx);
+  fin.assertHolds(tx);
   const parsed = setLimitInput.safeParse(input);
   if (!parsed.success) {
     return denied('invalid_input');
@@ -214,7 +220,7 @@ export async function retireLimit(
   fin: FinanceLock,
   input: RetireLimitInput,
 ) {
-  assertActive(fin, tx);
+  fin.assertHolds(tx);
   const parsed = retireLimitInput.safeParse(input);
   if (!parsed.success) {
     return denied('invalid_input');

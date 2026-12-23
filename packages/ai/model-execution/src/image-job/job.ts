@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
 import type { ImageGenerator } from '@offscreen/images';
 import {
-  usageOf,
+  createUsageServices,
   type AttemptView,
   type FinanceLock,
   type FinanceResult,
@@ -56,7 +56,9 @@ export async function attemptOf(
   deps: ImageJobDeps,
   row: ImageJobRow,
 ): Promise<AttemptView | undefined> {
-  const operation = await usageOf(deps).readOperation(deps.db, {
+  const operation = await (
+    deps.usage ?? createUsageServices()
+  ).reads.readOperation(deps.db, {
     operationId: row.operationId,
   });
   return operation?.attempts.find(
@@ -85,21 +87,24 @@ export async function inJob<T>(
 ): Promise<T> {
   const told = { finished: false };
   const value = committed(
-    await usageOf(deps).financeTransaction(deps.db, async (tx, fin) => {
-      told.finished = false;
-      await deps.consumer.lock(tx, row.subject);
-      const job: Job = {
-        tx,
-        fin,
-        admit: () => deps.consumer.admit(tx, row.subject),
-        fail: (ending) => failIn(job, deps, row, ending),
-        finish: async (outcome) => {
-          await deps.consumer.finish(tx, row.subject, outcome);
-          told.finished = true;
-        },
-      };
-      return work(job);
-    }),
+    await (deps.usage ?? createUsageServices()).finance.financeTransaction(
+      deps.db,
+      async (tx, fin) => {
+        told.finished = false;
+        await deps.consumer.lock(tx, row.subject);
+        const job: Job = {
+          tx,
+          fin,
+          admit: () => deps.consumer.admit(tx, row.subject),
+          fail: (ending) => failIn(job, deps, row, ending),
+          finish: async (outcome) => {
+            await deps.consumer.finish(tx, row.subject, outcome);
+            told.finished = true;
+          },
+        };
+        return work(job);
+      },
+    ),
     what,
   );
   if (told.finished) {

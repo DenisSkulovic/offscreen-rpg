@@ -15,7 +15,7 @@ import {
   closeOperation,
   financeTransaction,
   settleAttempt,
-} from '../../src/composition/index.js';
+} from '../fixtures/funded.js';
 import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
 import {
   ROUTE_A,

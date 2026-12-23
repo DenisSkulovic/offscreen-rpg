@@ -2,13 +2,13 @@
 // USG-64), decided from plain values.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { CountedLimit } from '../../src/counting.js';
+import type { CountedLimit } from '../../src/counting/limit-count.rules.js';
 import {
   admissionRefusal,
   applicableLimits,
   replayedOpening,
   windowsToJoin,
-} from '../../src/decisions/admission.js';
+} from '../../src/admitting/admission.rules.js';
 import { openInput } from '../../src/inputs.js';
 import { LIMIT_ACCOUNT as ACCOUNT, limitRow } from '../fixtures/limit-row.js';
 
