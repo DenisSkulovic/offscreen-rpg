@@ -136,7 +136,6 @@ export class ApiHostService {
       authConfig.origin,
       {
         logger: this.logger,
-        onShutdown: this.flushTelemetry,
         httpsOptions,
         story: opened.story,
         admin: opened.admin,
@@ -163,15 +162,15 @@ export class ApiHostService {
     this.processEnd.onStopSignal(() => this.stop(app));
   }
 
-  /** A forced stop is logged, telemetry is flushed, and the process exits nonzero. */
+  /** Telemetry is flushed once everything has closed (API-58); a forced stop is logged and exits nonzero. */
   private async stop(app: App): Promise<void> {
     const result = await this.shutDownGracefully(app).catch(
       () => 'forced' as const,
     );
     if (result === 'forced') {
       this.logger.error('api shutdown forced');
-      await this.flushTelemetry().catch(() => undefined);
     }
+    await this.flushTelemetry().catch(() => undefined);
     this.processEnd.exitAfterOutput(result === 'drained' ? 0 : 1);
   }
 

@@ -62,6 +62,7 @@ export class StoryRuntimeService {
   ): Promise<StoryRuntimeDependencies> {
     // Parsed first: a refused inspection setting stops startup with or without story settings.
     const inspectors = readInspectionConfig(env).DEV_INSPECTORS ?? [];
+    const previewUrl = readPreviewSubscriberUrl(env);
     const config = readStoryConfig(env);
     if (!config) {
       return {};
@@ -92,7 +93,7 @@ export class StoryRuntimeService {
       ),
       // The Worker's previews, on the dedicated user: only with inspection and its own setting.
       previews: inspection
-        ? this.openPreviews(env, hints, inspection)
+        ? this.openPreviews(previewUrl, hints, inspection)
         : Promise.resolve(undefined),
     };
     return {
@@ -175,11 +176,10 @@ export class StoryRuntimeService {
   }
 
   private async openPreviews(
-    env: Environment,
+    url: string | undefined,
     hints: StoryHintsClient,
     inspection: NonNullable<StoryPlay['inspection']>,
   ): Promise<Stop> {
-    const url = readPreviewSubscriberUrl(env);
     if (url === undefined) {
       return undefined;
     }

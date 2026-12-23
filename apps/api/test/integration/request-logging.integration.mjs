@@ -28,10 +28,8 @@ test('API-48 API-62 completion logs carry only safe fields, for success, 404, re
     githubClientId: 'test',
     githubClientSecret: 'test',
   });
-  let flushed = 0;
   const app = await createApp(database, { auth, sessions }, ORIGIN, {
     logger,
-    onShutdown: async () => void flushed++,
   });
   const { fetch, url } = await inMemory(app);
   await fetch(`${url}/healthz/live`);
@@ -85,5 +83,4 @@ test('API-48 API-62 completion logs carry only safe fields, for success, 404, re
   ]) {
     assert.ok(!text.includes(secret), secret);
   }
-  assert.equal(flushed, 1);
 });

@@ -69,7 +69,6 @@ async function withApp({ admin, events = [] }, run) {
   };
   const app = await createApp(database, { auth, sessions: identity }, ORIGIN, {
     admin,
-    onShutdown: async () => void events.push('telemetry flushed'),
   });
   const { fetch, url } = await inMemory(app);
   const owner = deriveOwnerTag(auth.ownerTagKey, 'user-1', 's-1');
@@ -393,7 +392,6 @@ test('API-58 shutdown waits for admitted staff work, then closes both pools and 
       'audit saved',
       'admin pool closed',
       'runtime pool closed',
-      'telemetry flushed',
     ]);
     const after = await admin.operations.me({
       actorId: 'user-1',

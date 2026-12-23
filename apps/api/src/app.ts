@@ -38,8 +38,6 @@ export const SERVER_TIMEOUTS = {
 export type CreateAppOptions = Readonly<{
   /** Process logger; absent in tests that need no logging. */
   logger?: Logger;
-  /** Runs once after the database closes during native shutdown (telemetry flush). */
-  onShutdown?: () => Promise<void>;
   /** Native Nest HTTPS options for the checkout-local development host; absent means plain HTTP. */
   httpsOptions?: HostTlsOptions | undefined;
   /** The story routes; absent means they are not registered. */
@@ -97,7 +95,6 @@ export async function createApp(
         database,
         sessions: authn.sessions,
         logger: options.logger,
-        onShutdown: options.onShutdown,
         story: options.story,
         collectionOperations: options.collectionOperations,
         localInspection: options.localInspection,

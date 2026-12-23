@@ -29,7 +29,7 @@ export class ProcessRedisClient {
   }
 }
 
-/** The app closes the client it was given, after the story connections (a leaf module) close. */
+/** The app closes the client it was given. */
 @Injectable()
 export class ProcessRedisLifecycle implements OnApplicationShutdown {
   constructor(

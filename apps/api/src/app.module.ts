@@ -5,12 +5,7 @@ import type { RedisClient } from '@offscreen/cache';
 import type { Database } from '@offscreen/db';
 import type { SessionService } from '@offscreen/authn';
 import type { Logger } from '@offscreen/observability';
-import {
-  DATABASE,
-  LOCAL_ADMIN,
-  ON_SHUTDOWN,
-  PROCESS_REDIS,
-} from './host/host.providers.js';
+import { DATABASE, LOCAL_ADMIN, PROCESS_REDIS } from './host/host.providers.js';
 import { DatabaseLifecycle } from './host/database.providers.js';
 import { ProcessRedisLifecycle } from './host/redis.client.js';
 import { OperationTraceClient } from './observation/operation-trace.client.js';
@@ -46,7 +41,6 @@ export type BuildAppModuleInput = Readonly<{
   database: Database;
   sessions: SessionService;
   logger?: Logger | undefined;
-  onShutdown?: (() => Promise<void>) | undefined;
   /** Absent in hosts without story routes (auth and health tests). */
   story?: StoryRuntimeDependencies | undefined;
   /** Present only in the local development entry; absent means no Admin routes. */
@@ -109,7 +103,6 @@ export function buildAppModule(input: BuildAppModuleInput): DynamicModule {
       OperationTraceClient,
       DatabaseLifecycle,
       { provide: DATABASE, useValue: input.database },
-      { provide: ON_SHUTDOWN, useValue: input.onShutdown },
       { provide: LOCAL_ADMIN, useValue: input.admin },
       ProcessRedisLifecycle,
       { provide: PROCESS_REDIS, useValue: input.redis },
