@@ -6,6 +6,7 @@ import type {
   WorkspaceToolsConfig,
 } from '@mastra/core/workspace';
 import { canonicalJson } from '../canonical-json.mapper.js';
+import type { WorkspaceFileToolName } from './workspace-tool.types.js';
 
 /** The static filesystem, or undefined: Mastra types `AnyWorkspace.filesystem` as always present. */
 export const findFilesystem = (
@@ -20,6 +21,9 @@ export const FILE_TOOLS = {
   delete: { mastra: WORKSPACE_TOOLS.FILESYSTEM.DELETE, kind: 'write' },
   grep: { mastra: WORKSPACE_TOOLS.FILESYSTEM.GREP, kind: 'read' },
 } as const;
+
+export const isFileToolName = (name: string): name is WorkspaceFileToolName =>
+  Object.hasOwn(FILE_TOOLS, name);
 
 /**
  * The code-owned Mastra tool configuration. Consumers pass it as `tools` when constructing the `Workspace`

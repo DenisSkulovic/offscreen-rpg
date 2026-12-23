@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { operatorRecord, text, uuid } from '../../input/input-value.schema.js';
+import { text } from '../../input/input-value.rules.js';
+import { operatorRecord, uuid } from '../../input/input-value.schema.js';
 
 export const userInput = text();
 

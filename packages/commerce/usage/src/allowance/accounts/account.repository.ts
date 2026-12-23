@@ -6,12 +6,6 @@ import type { FreezeState } from './account.rules.js';
 
 type AccountRow = typeof usageAccount.$inferSelect;
 
-/** The freeze changes of one account, or of the platform for null. */
-const matchFreezeChanges = (accountId: string | null) =>
-  accountId === null
-    ? isNull(usageFreezeChange.accountId)
-    : eq(usageFreezeChange.accountId, accountId);
-
 /** The paying accounts and the record of the freezes. */
 export class AccountRepository {
   async findByUser(
@@ -71,7 +65,7 @@ export class AccountRepository {
     const [latest] = await db
       .select()
       .from(usageFreezeChange)
-      .where(matchFreezeChanges(accountId))
+      .where(this.matchFreezeChanges(accountId))
       .orderBy(desc(usageFreezeChange.version))
       .limit(1);
     if (latest === undefined) {
@@ -94,5 +88,12 @@ export class AccountRepository {
     change: typeof usageFreezeChange.$inferInsert,
   ): Promise<void> {
     await tx.insert(usageFreezeChange).values(change);
+  }
+
+  /** The freeze changes of one account, or of the platform for null. */
+  private matchFreezeChanges(accountId: string | null) {
+    return accountId === null
+      ? isNull(usageFreezeChange.accountId)
+      : eq(usageFreezeChange.accountId, accountId);
   }
 }

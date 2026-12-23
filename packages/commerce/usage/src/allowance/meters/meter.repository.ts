@@ -28,11 +28,6 @@ interface MeterDelta {
   readonly held: bigint;
 }
 
-const payerIs = (accountId: string | null): SQL =>
-  accountId === null
-    ? sql`m.account_id is null`
-    : sql`m.account_id = ${accountId}`;
-
 /** One allocation's change of position within an operation. */
 export interface Movement {
   readonly op: MovingOperation;
@@ -105,13 +100,19 @@ export class MeterRepository {
       set settled_microusd = m.settled_microusd + v.settled,
           held_microusd = m.held_microusd + v.held
       from (values ${values}) as v(scope_key, settled, held)
-      where m.mode = ${mode} and ${payerIs(accountId)} and m.scope_key = v.scope_key
+      where m.mode = ${mode} and ${this.matchPayer(accountId)} and m.scope_key = v.scope_key
       returning m.id::text as id, v.settled::text as settled`);
       moved.push(
         ...rows.map((r) => ({ id: r.id, settled: BigInt(r.settled) })),
       );
     }
     return moved;
+  }
+
+  private matchPayer(accountId: string | null): SQL {
+    return accountId === null
+      ? sql`m.account_id is null`
+      : sql`m.account_id = ${accountId}`;
   }
 
   private async addToDays(

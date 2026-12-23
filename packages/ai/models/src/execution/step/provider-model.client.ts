@@ -9,17 +9,14 @@ import {
   wrapLanguageModel,
 } from 'ai';
 import type { LanguageModelV4 } from '@ai-sdk/provider';
-import type { GenerateTextStepEndEvent, TextStreamPart, ToolSet } from 'ai';
+import type { TextStreamPart, ToolSet } from 'ai';
 import type { GuardedTransportClient } from '../transport/guarded-transport.client.js';
 import type { SendContext } from '../transport/transport.types.js';
 import { requireStrictRouting } from './routing.rules.js';
+import type { CompletedStep } from './step-result.types.js';
 import type { StreamGuard } from './stream-guard.state.js';
 import type { StepContext, StepRequest, StepTimeout } from './step.types.js';
 
-export type CompletedStep = GenerateTextStepEndEvent<
-  ToolSet,
-  Record<string, unknown>
->;
 export type StepStreamReader = ReadableStreamDefaultReader<
   TextStreamPart<ToolSet>
 >;
@@ -30,20 +27,6 @@ export interface StreamHooks {
   readonly onStepEnd?: (step: CompletedStep) => void;
   readonly onError: (error: unknown) => void;
 }
-
-const callOptions = (request: StepRequest, timeout?: StepTimeout) => ({
-  instructions: request.instructions,
-  messages: [...request.messages],
-  ...(request.tools === undefined ? {} : { tools: request.tools }),
-  toolChoice: request.toolChoice,
-  maxOutputTokens: request.maxOutputTokens,
-  ...(request.output === undefined ? {} : { output: request.output }),
-  stopWhen: isStepCount(1),
-  maxRetries: 0,
-  abortSignal: request.abortSignal,
-  ...(timeout === undefined ? {} : { timeout }),
-  include: { requestBody: false, requestMessages: false, rawChunks: false },
-});
 
 export class ProviderModelClient {
   constructor(
@@ -106,7 +89,7 @@ export class ProviderModelClient {
       middleware: [guard.middleware],
     });
     const result = streamTextLowMemory({
-      ...callOptions(request, timeout),
+      ...this.buildCallOptions(request, timeout),
       model,
       ...(onStepEnd && { onStepEnd }),
       onError: ({ error }) => {
@@ -114,6 +97,22 @@ export class ProviderModelClient {
       },
     });
     return result.stream.getReader();
+  }
+
+  private buildCallOptions(request: StepRequest, timeout?: StepTimeout) {
+    return {
+      instructions: request.instructions,
+      messages: [...request.messages],
+      ...(request.tools === undefined ? {} : { tools: request.tools }),
+      toolChoice: request.toolChoice,
+      maxOutputTokens: request.maxOutputTokens,
+      ...(request.output === undefined ? {} : { output: request.output }),
+      stopWhen: isStepCount(1),
+      maxRetries: 0,
+      abortSignal: request.abortSignal,
+      ...(timeout === undefined ? {} : { timeout }),
+      include: { requestBody: false, requestMessages: false, rawChunks: false },
+    };
   }
 
   private modelFor(send: SendContext): LanguageModelV4 {

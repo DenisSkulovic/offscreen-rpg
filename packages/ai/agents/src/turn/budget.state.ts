@@ -12,11 +12,6 @@ export type Step = Readonly<{
   outputOffered: number;
 }>;
 
-const tokenCount = (value: unknown): number | undefined =>
-  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
-    ? value
-    : undefined;
-
 export class BudgetState {
   private steps = 0;
   private attempts = 0;
@@ -90,9 +85,19 @@ export class BudgetState {
 
   /** AGT-36, AGT-37: an unreported count is everything the step was offered. */
   count(usage: StepUsage | undefined, step: Step): void {
-    this.latestInput = tokenCount(usage?.inputTokens) ?? step.inputOffered;
+    this.latestInput =
+      this.readTokenCount(usage?.inputTokens) ?? step.inputOffered;
     this.inputTokens += this.latestInput;
-    this.outputTokens += tokenCount(usage?.outputTokens) ?? step.outputOffered;
+    this.outputTokens +=
+      this.readTokenCount(usage?.outputTokens) ?? step.outputOffered;
+  }
+
+  private readTokenCount(value: unknown): number | undefined {
+    return typeof value === 'number' &&
+      Number.isSafeInteger(value) &&
+      value >= 0
+      ? value
+      : undefined;
   }
 
   /** How many more tool attempts a step may reserve (AGT-12). */

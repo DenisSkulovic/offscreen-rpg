@@ -7,11 +7,6 @@ import { usageLimit, usageLimitChange } from '../../db/tables/index.js';
 import type { Mode } from '../../input/input-value.schema.js';
 import type { CountedLimit, Limit, LimitChange } from './limit.rules.js';
 
-const sameAs = (column: AnyPgColumn, value: string | number | null) =>
-  value === null ? isNull(column) : eq(column, value);
-
-const at = (instant: string) => sql`${instant}::timestamptz`;
-
 /** The limits, the record of their changes and their elapsed windows. */
 export class LimitRepository {
   /** The limit the change names, or undefined while it does not exist. */
@@ -25,12 +20,12 @@ export class LimitRepository {
       .where(
         and(
           eq(usageLimit.mode, mode),
-          sameAs(usageLimit.accountId, accountId),
-          sameAs(usageLimit.source, scope.source),
-          sameAs(usageLimit.provider, scope.provider),
-          sameAs(usageLimit.item, scope.item),
+          this.matchValue(usageLimit.accountId, accountId),
+          this.matchValue(usageLimit.source, scope.source),
+          this.matchValue(usageLimit.provider, scope.provider),
+          this.matchValue(usageLimit.item, scope.item),
           eq(usageLimit.window, window),
-          sameAs(usageLimit.durationMinutes, durationMinutes),
+          this.matchValue(usageLimit.durationMinutes, durationMinutes),
         ),
       );
     return current;
@@ -46,7 +41,7 @@ export class LimitRepository {
       .where(
         and(
           eq(usageLimit.mode, mode),
-          sameAs(usageLimit.accountId, accountId),
+          this.matchValue(usageLimit.accountId, accountId),
           isNull(usageLimit.retiredAt),
         ),
       );
@@ -83,7 +78,7 @@ export class LimitRepository {
       durationMinutes,
       amountMicrousd: change.amountMicrousd,
       version: 1,
-      updatedAt: at(changedAt),
+      updatedAt: this.toTimestamp(changedAt),
     });
     return id;
   }
@@ -100,8 +95,9 @@ export class LimitRepository {
       .set({
         amountMicrousd: change.amountMicrousd ?? current.amountMicrousd,
         version: current.version + 1,
-        retiredAt: change.kind === 'retire' ? at(changedAt) : null,
-        updatedAt: at(changedAt),
+        retiredAt:
+          change.kind === 'retire' ? this.toTimestamp(changedAt) : null,
+        updatedAt: this.toTimestamp(changedAt),
       })
       .where(eq(usageLimit.id, current.id));
   }
@@ -125,7 +121,7 @@ export class LimitRepository {
       amountMicrousd: change.amountMicrousd,
       operatorId: change.operatorId,
       reason: change.reason,
-      changedAt: at(written.changedAt),
+      changedAt: this.toTimestamp(written.changedAt),
     });
   }
 
@@ -192,5 +188,13 @@ export class LimitRepository {
               ),
         ),
       );
+  }
+
+  private matchValue(column: AnyPgColumn, value: string | number | null) {
+    return value === null ? isNull(column) : eq(column, value);
+  }
+
+  private toTimestamp(instant: string) {
+    return sql`${instant}::timestamptz`;
   }
 }

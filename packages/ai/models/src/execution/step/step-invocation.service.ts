@@ -7,10 +7,7 @@ import { EffectIdPort } from '../transport/effect-id.state.js';
 import { Exchange } from './exchange.state.js';
 import { toNativeResult } from './native-result.mapper.js';
 import { PreviewHandoff } from './preview-handoff.state.js';
-import type {
-  CompletedStep,
-  ProviderModelClient,
-} from './provider-model.client.js';
+import type { ProviderModelClient } from './provider-model.client.js';
 import { StepCutoff } from './step-cutoff.state.js';
 import {
   describeUnsent,
@@ -18,7 +15,11 @@ import {
   toSentOutcome,
   toUnsentOutcome,
 } from './step-outcome.rules.js';
-import type { LaneNativeResult, Sent } from './step-result.types.js';
+import type {
+  CompletedStep,
+  LaneNativeResult,
+  Sent,
+} from './step-result.types.js';
 import { StepStream } from './step-stream.state.js';
 import type {
   InvokeContext,

@@ -41,18 +41,6 @@ const DEFAULT_MAX_INPUT_BYTES = 1024;
 const DEFAULT_MAX_OUTPUT_BYTES = 4096;
 const NAME_PATTERN = /^[a-z][a-z0-9_]{0,63}$/;
 
-function isStrictObject(schema: z.ZodType): boolean {
-  const { def } = schema;
-  if (def.type !== 'object') {
-    return false;
-  }
-  const catchall: unknown = Reflect.get(def, 'catchall');
-  return (
-    catchall instanceof Object &&
-    Reflect.get(Reflect.get(catchall, 'def') ?? {}, 'type') === 'never'
-  );
-}
-
 export class LocalTool<
   Input,
   Output extends JSONValue,
@@ -72,7 +60,7 @@ export class LocalTool<
     if (!NAME_PATTERN.test(name) || UNSAFE_KEYS.has(name)) {
       throw new Error(`invalid local tool name: ${name}`);
     }
-    if (!isStrictObject(inputSchema)) {
+    if (!this.isStrictObject(inputSchema)) {
       throw new Error(`input schema of ${name} must be a strict object`);
     }
     this.name = name;
@@ -107,6 +95,18 @@ export class LocalTool<
         this.operation(parsed.data, context.signal, observe, context),
       project: (value) => this.project(value),
     });
+  }
+
+  private isStrictObject(schema: z.ZodType): boolean {
+    const { def } = schema;
+    if (def.type !== 'object') {
+      return false;
+    }
+    const catchall: unknown = Reflect.get(def, 'catchall');
+    return (
+      catchall instanceof Object &&
+      Reflect.get(Reflect.get(catchall, 'def') ?? {}, 'type') === 'never'
+    );
   }
 
   private project(

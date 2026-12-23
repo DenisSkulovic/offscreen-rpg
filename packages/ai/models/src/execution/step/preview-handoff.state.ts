@@ -16,38 +16,6 @@ export interface PreviewHandoffOptions<C> {
   readonly sleep?: (ms: number, signal: AbortSignal) => Promise<boolean>;
 }
 
-function requireHandoffBounds({
-  maxChunks,
-  maxBytes,
-  drainMs,
-}: PreviewHandoffOptions<never>): void {
-  if (
-    !Number.isSafeInteger(maxChunks) ||
-    maxChunks <= 0 ||
-    !Number.isSafeInteger(maxBytes) ||
-    maxBytes <= 0 ||
-    !Number.isFinite(drainMs) ||
-    drainMs <= 0
-  ) {
-    throw new RangeError('invalid preview handoff options');
-  }
-}
-
-const timerSleep = (ms: number, signal: AbortSignal): Promise<boolean> =>
-  new Promise((resolve) => {
-    const timer = setTimeout(() => {
-      resolve(true);
-    }, ms);
-    signal.addEventListener(
-      'abort',
-      () => {
-        clearTimeout(timer);
-        resolve(false);
-      },
-      { once: true },
-    );
-  });
-
 export class PreviewHandoff<C> {
   private queue: { chunk: C; bytes: number }[] = [];
   private queuedBytes = 0;
@@ -55,7 +23,7 @@ export class PreviewHandoff<C> {
   private pump: Promise<void> | undefined;
 
   constructor(private readonly options: PreviewHandoffOptions<C>) {
-    requireHandoffBounds(options);
+    this.requireHandoffBounds(options);
   }
 
   /** O(1) and synchronous: queues the chunk, or drops it once preview is off. Never throws. */
@@ -90,8 +58,28 @@ export class PreviewHandoff<C> {
     return this.off ? 'off' : 'on';
   }
 
+  private requireHandoffBounds({
+    maxChunks,
+    maxBytes,
+    drainMs,
+  }: PreviewHandoffOptions<never>): void {
+    if (
+      !Number.isSafeInteger(maxChunks) ||
+      maxChunks <= 0 ||
+      !Number.isSafeInteger(maxBytes) ||
+      maxBytes <= 0 ||
+      !Number.isFinite(drainMs) ||
+      drainMs <= 0
+    ) {
+      throw new RangeError('invalid preview handoff options');
+    }
+  }
+
   private async waitBounded(active: Promise<void>): Promise<void> {
-    const sleep = this.options.sleep ?? timerSleep;
+    const {
+      sleep = (ms: number, signal: AbortSignal) =>
+        this.sleepOnTimer(ms, signal),
+    } = this.options;
     const timer = new AbortController();
     const ignore = () => undefined;
     await Promise.race([
@@ -99,6 +87,22 @@ export class PreviewHandoff<C> {
       sleep(this.options.drainMs, timer.signal).then(ignore, ignore),
     ]);
     timer.abort();
+  }
+
+  private sleepOnTimer(ms: number, signal: AbortSignal): Promise<boolean> {
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        resolve(true);
+      }, ms);
+      signal.addEventListener(
+        'abort',
+        () => {
+          clearTimeout(timer);
+          resolve(false);
+        },
+        { once: true },
+      );
+    });
   }
 
   private async publishQueued(): Promise<void> {

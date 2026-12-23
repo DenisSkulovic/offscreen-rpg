@@ -7,8 +7,8 @@ import type {
   StepResult,
   ToolSet,
 } from 'ai';
-import type { CompletedStep } from './provider-model.client.js';
 import type {
+  CompletedStep,
   LaneCost,
   LaneNativeResult,
   LanePart,

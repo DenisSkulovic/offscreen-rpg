@@ -63,15 +63,6 @@ type Refusal = Readonly<{
   detail: string;
 }>;
 
-/** The calls of the batch that did not succeed, each named in words. */
-const failedCalls = ({ calls, results }: Batch): string[] =>
-  calls.flatMap((call, i) => {
-    const result = results[i];
-    return result?.kind === 'recoverable'
-      ? [`${call.toolName} (call ${String(i + 1)}: ${result.code})`]
-      : [];
-  });
-
 type Accepted = Partial<Pick<TurnOutcome, 'answer' | 'object' | 'submitted'>>;
 /** What the turn does next: stop with an outcome, or carry on. */
 type Next = TurnOutcome | undefined;
@@ -317,7 +308,7 @@ export class TurnService {
     }
     for (const [done, [i, call]] of order.entries()) {
       const failed =
-        call.toolName === turn.submission ? failedCalls(batch) : [];
+        call.toolName === turn.submission ? this.listFailedCalls(batch) : [];
       if (failed.length > 0) {
         const detail = heldBack(failed);
         this.refuseSubmission(batch, i, 'submission-not-run', detail);
@@ -332,6 +323,16 @@ export class TurnService {
       }
     }
     return batch.results;
+  }
+
+  /** The calls of the batch that did not succeed, each named in words. */
+  private listFailedCalls({ calls, results }: Batch): string[] {
+    return calls.flatMap((call, i) => {
+      const result = results[i];
+      return result?.kind === 'recoverable'
+        ? [`${call.toolName} (call ${String(i + 1)}: ${result.code})`]
+        : [];
+    });
   }
 
   /** Runs one call into its place; returns how the turn ends, if it does. */

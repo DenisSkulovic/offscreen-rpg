@@ -17,11 +17,6 @@ const CLAIM_MARGIN_MS = 30_000;
 /** What became of one claimed attempt. */
 type Outcome = 'corrected' | 'unchanged' | 'postponed' | 'ended' | 'failed';
 
-/** A fixed text and the attempt's id, never a record or an error's text. */
-const warn = ({ attemptId }: DueReconciliation, text: string) => {
-  console.warn(`reconciliation: attempt ${attemptId}: ${text}`);
-};
-
 /** MEX-55: one bounded pass over the attempts due at each supplier. */
 export class CostReconciliationService {
   constructor(
@@ -115,7 +110,7 @@ export class CostReconciliationService {
         ? this.correct(due, record.costUsd)
         : this.postpone(due, record.kind === 'other_identity'));
     } catch {
-      warn(due, 'the answer was not recorded');
+      this.warn(due, 'the answer was not recorded');
       return 'failed';
     }
   }
@@ -131,17 +126,17 @@ export class CostReconciliationService {
     switch (answer.status) {
       case 'corrected':
         if (answer.costMicrousd > due.amountMicrousd) {
-          warn(due, 'the cost is above the reservation');
+          this.warn(due, 'the cost is above the reservation');
         }
         return 'corrected';
       case 'conflict':
-        warn(due, 'the record contradicts the cost already reported');
+        this.warn(due, 'the record contradicts the cost already reported');
         return 'unchanged';
       case 'existing':
         return 'unchanged';
       case 'denied':
         // Such as a cost larger than Usage holds: read again later, and never after a day (USG-75).
-        warn(due, 'the cost was refused');
+        this.warn(due, 'the cost was refused');
         return this.postpone(due, false);
     }
   }
@@ -160,9 +155,14 @@ export class CostReconciliationService {
       throw new Error(answer.reason);
     }
     if (otherIdentity) {
-      warn(due, 'the record is of another model or host');
+      this.warn(due, 'the record is of another model or host');
     }
     return answer.status;
+  }
+
+  /** A fixed text and the attempt's id, never a record or an error's text. */
+  private warn({ attemptId }: DueReconciliation, text: string) {
+    console.warn(`reconciliation: attempt ${attemptId}: ${text}`);
   }
 
   /** The body's value; anything but a commit is an error. */

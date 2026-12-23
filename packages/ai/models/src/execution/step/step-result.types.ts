@@ -1,4 +1,12 @@
 // The structural types of one native step's result, as classification and the outcome read them.
+import type { GenerateTextStepEndEvent, ToolSet } from 'ai';
+
+/** The SDK's one completed step, as the provider client hands it over. */
+export type CompletedStep = GenerateTextStepEndEvent<
+  ToolSet,
+  Record<string, unknown>
+>;
+
 /** What classification needs to know about the step that was asked. */
 export interface StepShape {
   /** No tools were offered. */

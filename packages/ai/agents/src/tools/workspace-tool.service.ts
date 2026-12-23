@@ -17,21 +17,18 @@ import { MoveFileTool } from './move-file.tool.js';
 import {
   FILE_TOOLS,
   findFilesystem,
+  isFileToolName,
   isPinnedWorkspace,
 } from './pinned-workspace.rules.js';
 import { thrownOutcome } from './settlement.rules.js';
 import type {
   BoundFileToolName,
-  WorkspaceFileToolName,
   WorkspaceToolOptions,
   WorkspaceToolPolicy,
 } from './workspace-tool.types.js';
 
 const DEFAULT_MAX_INPUT_BYTES = 1024;
 const DEFAULT_MAX_OUTPUT_BYTES = 64 * 1024;
-
-const isFileToolName = (name: string): name is WorkspaceFileToolName =>
-  Object.hasOwn(FILE_TOOLS, name);
 
 export class WorkspaceToolService implements InvocationSettlement {
   /** The six Mastra file tools under plain names and `move_file`. */

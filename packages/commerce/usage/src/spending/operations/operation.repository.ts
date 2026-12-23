@@ -29,15 +29,6 @@ interface MoneyChange {
   readonly reservedMicrousd?: bigint;
 }
 
-/** The one allocation of an operation and route. */
-const matchAllocation = (operationId: string, route: Route) =>
-  and(
-    eq(usageAllocation.operationId, operationId),
-    eq(usageAllocation.source, route.source),
-    eq(usageAllocation.provider, route.provider),
-    eq(usageAllocation.item, route.item),
-  );
-
 /** Operations and their allocations. An allocation's money changes only here, with its meters. */
 export class OperationRepository {
   constructor(private readonly meters: MeterRepository) {}
@@ -104,7 +95,7 @@ export class OperationRepository {
     const [allocation] = await tx
       .select()
       .from(usageAllocation)
-      .where(matchAllocation(operationId, route))
+      .where(this.matchAllocation(operationId, route))
       .for('update');
     return allocation;
   }
@@ -134,7 +125,7 @@ export class OperationRepository {
       const [updated] = await tx
         .update(usageAllocation)
         .set(money)
-        .where(matchAllocation(before.operationId, before))
+        .where(this.matchAllocation(before.operationId, before))
         .returning();
       if (updated === undefined) {
         throw new Error('the locked allocation was not updated');
@@ -221,6 +212,16 @@ export class OperationRepository {
       closed: op.closedAt !== null,
       states: states.map(({ state }) => state),
     };
+  }
+
+  /** The one allocation of an operation and route. */
+  private matchAllocation(operationId: string, route: Route) {
+    return and(
+      eq(usageAllocation.operationId, operationId),
+      eq(usageAllocation.source, route.source),
+      eq(usageAllocation.provider, route.provider),
+      eq(usageAllocation.item, route.item),
+    );
   }
 
   private async insertRows(

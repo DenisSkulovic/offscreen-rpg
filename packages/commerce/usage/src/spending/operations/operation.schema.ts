@@ -1,9 +1,11 @@
 import { z } from 'zod';
-import { mode, text, uuid } from '../../input/input-value.schema.js';
+import { text } from '../../input/input-value.rules.js';
+import { mode, uuid } from '../../input/input-value.schema.js';
 import { micro } from '../../money/money.schema.js';
 import { routePart } from '../../allowance/meters/scope.schema.js';
 import { buildRouteKey } from '../../allowance/meters/meter.rules.js';
 import { MAX_BIGINT } from '../../money/money.rules.js';
+import { toRouteOrder } from './operation-input.mapper.js';
 
 /** The bound of USG-67: a payer's operation has 1 to 8 allocations. */
 const MAX_ALLOCATIONS = 8;
@@ -32,22 +34,9 @@ const allocations = z
     'a cap within the bigint domain',
   );
 
-/** The allocations in route order, so two spellings of one set compare equal, and the cap they sum to. */
-const normalized = <T extends { allocations: z.output<typeof allocations> }>(
-  input: T,
-) => ({
-  ...input,
-  allocations: [...input.allocations].sort(
-    (a, b) =>
-      Number(buildRouteKey(a) > buildRouteKey(b)) -
-      Number(buildRouteKey(a) < buildRouteKey(b)),
-  ),
-  capMicrousd: input.allocations.reduce((sum, a) => sum + a.maxMicrousd, 0n),
-});
-
 export const headroomInput = z
   .strictObject({ accountId: uuid, mode, allocations })
-  .transform(normalized);
+  .transform(toRouteOrder);
 export type HeadroomInput = z.input<typeof headroomInput>;
 
 export const openInput = z
@@ -62,7 +51,7 @@ export const openInput = z
     purpose: text(),
     storyId: text().nullable(),
   })
-  .transform(normalized);
+  .transform(toRouteOrder);
 export type OpenInput = z.input<typeof openInput>;
 
 export const bindInput = z.strictObject({

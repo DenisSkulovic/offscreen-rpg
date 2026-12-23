@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { Change } from './feature.schema.js';
 import {
   FEATURES,
@@ -28,3 +29,10 @@ export const isSameChange = (
   recorded.held === change.held &&
   recorded.operatorId === change.operator &&
   recorded.reason === change.reason;
+
+/** ENT-17: a text of 1 to `max` UTF-8 bytes. */
+export const boundedText = (max: number) =>
+  z.string().refine((value) => {
+    const length = Buffer.byteLength(value, 'utf8');
+    return length >= 1 && length <= max;
+  });

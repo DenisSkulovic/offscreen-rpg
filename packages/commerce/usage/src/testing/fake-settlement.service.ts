@@ -17,25 +17,6 @@ import {
 import type { HeldAttempt } from './fake-ledger.mapper.js';
 import type { FakeLedgerState, Rules } from './fake-ledger.state.js';
 
-const dueAt = (attempt: HeldAttempt): number =>
-  attempt.reconcileAfter === null
-    ? Infinity
-    : Date.parse(attempt.reconcileAfter);
-
-/** Keeps in memory the reported cost that replaces the attempt's estimate (USG-74). */
-function correctHeld(
-  attempt: HeldAttempt,
-  { costUsd, costMicrousd }: Pick<HeldAttempt, 'costUsd' | 'costMicrousd'>,
-  measurements: HeldAttempt['measurements'] | undefined,
-): void {
-  Object.assign(attempt, {
-    ...{ costUsd, costMicrousd },
-    costBasis: 'reported',
-    reconcileAfter: null,
-    measurements: measurements ?? attempt.measurements,
-  } satisfies Partial<HeldAttempt>);
-}
-
 /** What provider calls cost, and the reconciling of estimates, over the ledger in memory. */
 export class FakeSettlementService implements Rules<
   | 'recordEffect'
@@ -107,7 +88,7 @@ export class FakeSettlementService implements Rules<
     if (decided.kind !== 'corrected') {
       return decided.kind === 'conflict' ? conflict : { status: 'existing' };
     }
-    correctHeld(attempt, decided, measurements);
+    this.correctHeld(attempt, decided, measurements);
     const { costMicrousd, deltaMicrousd } = decided;
     return { status: 'corrected', costMicrousd, deltaMicrousd };
   };
@@ -173,7 +154,7 @@ export class FakeSettlementService implements Rules<
     const now = this.ledger.now().toISOString();
     if (decided.kind === 'corrected') {
       attempt.effectId = decided.effectId;
-      correctHeld(attempt, decided, decided.outcome.measurements);
+      this.correctHeld(attempt, decided, decided.outcome.measurements);
     } else if (decided.kind === 'booked') {
       const { effectId, costUsd, costMicrousd, costBasis } = decided;
       Object.assign(attempt, {
@@ -189,6 +170,12 @@ export class FakeSettlementService implements Rules<
     }
   }
 
+  private readDueTime(attempt: HeldAttempt): number {
+    return attempt.reconcileAfter === null
+      ? Infinity
+      : Date.parse(attempt.reconcileAfter);
+  }
+
   private claim({
     provider,
     limit,
@@ -196,9 +183,11 @@ export class FakeSettlementService implements Rules<
   }: z.output<typeof claimInput>) {
     const now = this.ledger.now().getTime();
     const due = this.attempts()
-      .filter((a) => a.provider === provider && dueAt(a) <= now)
+      .filter((a) => a.provider === provider && this.readDueTime(a) <= now)
       .sort(
-        (a, b) => dueAt(a) - dueAt(b) || (a.attemptId < b.attemptId ? -1 : 1),
+        (a, b) =>
+          this.readDueTime(a) - this.readDueTime(b) ||
+          (a.attemptId < b.attemptId ? -1 : 1),
       )
       .slice(0, limit);
     const attempts = due.map((attempt) => {
@@ -218,5 +207,19 @@ export class FakeSettlementService implements Rules<
       };
     });
     return { status: 'claimed', attempts } as const;
+  }
+
+  /** Keeps in memory the reported cost that replaces the attempt's estimate (USG-74). */
+  private correctHeld(
+    attempt: HeldAttempt,
+    { costUsd, costMicrousd }: Pick<HeldAttempt, 'costUsd' | 'costMicrousd'>,
+    measurements: HeldAttempt['measurements'] | undefined,
+  ): void {
+    Object.assign(attempt, {
+      ...{ costUsd, costMicrousd },
+      costBasis: 'reported',
+      reconcileAfter: null,
+      measurements: measurements ?? attempt.measurements,
+    } satisfies Partial<HeldAttempt>);
   }
 }

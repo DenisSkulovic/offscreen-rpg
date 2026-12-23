@@ -13,28 +13,6 @@ import { SCOPE } from '../../telemetry/telemetry.types.js';
 import { ModelCallUnacknowledged, ScopeMismatch } from './model-call.errors.js';
 import type { ModelCallInput, ModelCallResult } from './model-call.types.js';
 
-/** A closed set of classes; an error's own name or text may be anything. */
-function classOf(error: unknown): string {
-  if (error instanceof ModelCallUnacknowledged) {
-    return 'ModelCallUnacknowledged';
-  }
-  return error instanceof ScopeMismatch ? 'ScopeMismatch' : 'exception';
-}
-
-const known = <T>(name: string, value: T | undefined) =>
-  value === undefined ? {} : { [name]: value };
-
-/** The reply's counts; a count it does not report is left out. */
-function tokensOf(evidence: StepOutcome['evidence']): Attributes {
-  const usage = evidence?.usage ?? {};
-  return {
-    ...known('gen_ai.usage.input_tokens', usage.input),
-    ...known('gen_ai.usage.output_tokens', usage.output),
-    ...known('gen_ai.usage.cache_read.input_tokens', usage.cachedInput),
-    ...known('gen_ai.usage.reasoning.output_tokens', usage.reasoning),
-  };
-}
-
 /** The span of one run of a call, and why that run is refused or held. */
 export class CallTraceState {
   /** What the run learned about why it is held, for the error type its span ends with. */
@@ -66,7 +44,7 @@ export class CallTraceState {
           return result;
         } catch (error) {
           span.setAttribute('offscreen.model_call.outcome', 'error');
-          this.failed(classOf(error));
+          this.failed(this.classifyError(error));
           throw error;
         } finally {
           span.end();
@@ -118,9 +96,12 @@ export class CallTraceState {
       ...('calls' in result && {
         'offscreen.model_call.proposed_calls': result.calls.length,
       }),
-      ...known('gen_ai.response.id', evidence?.effectIds[0]),
-      ...known('gen_ai.response.finish_reasons', reason && [reason]),
-      ...tokensOf(evidence),
+      ...this.describeKnown('gen_ai.response.id', evidence?.effectIds[0]),
+      ...this.describeKnown(
+        'gen_ai.response.finish_reasons',
+        reason && [reason],
+      ),
+      ...this.describeTokens(evidence),
     });
   }
 
@@ -147,6 +128,14 @@ export class CallTraceState {
     });
   }
 
+  /** A closed set of classes; an error's own name or text may be anything. */
+  private classifyError(error: unknown): string {
+    if (error instanceof ModelCallUnacknowledged) {
+      return 'ModelCallUnacknowledged';
+    }
+    return error instanceof ScopeMismatch ? 'ScopeMismatch' : 'exception';
+  }
+
   private ended(result: ModelCallResult) {
     this.span?.setAttribute('offscreen.model_call.outcome', result.kind);
     if (result.kind === 'failed') {
@@ -160,5 +149,26 @@ export class CallTraceState {
   private failed(errorType: string) {
     this.span?.setAttribute('error.type', errorType);
     this.span?.setStatus({ code: SpanStatusCode.ERROR });
+  }
+
+  /** The reply's counts; a count it does not report is left out. */
+  private describeTokens(evidence: StepOutcome['evidence']): Attributes {
+    const usage = evidence?.usage ?? {};
+    return {
+      ...this.describeKnown('gen_ai.usage.input_tokens', usage.input),
+      ...this.describeKnown('gen_ai.usage.output_tokens', usage.output),
+      ...this.describeKnown(
+        'gen_ai.usage.cache_read.input_tokens',
+        usage.cachedInput,
+      ),
+      ...this.describeKnown(
+        'gen_ai.usage.reasoning.output_tokens',
+        usage.reasoning,
+      ),
+    };
+  }
+
+  private describeKnown<T>(name: string, value: T | undefined) {
+    return value === undefined ? {} : { [name]: value };
   }
 }

@@ -7,12 +7,6 @@ import {
 import type { Change } from './feature.schema.js';
 import type { ChangeRecord, Feature, State } from './feature.types.js';
 
-const featureKey = (userId: string, name: Feature) =>
-  and(
-    eq(entitlementFeature.userId, userId),
-    eq(entitlementFeature.feature, name),
-  );
-
 export class FeatureRepository {
   async findState(
     db: Executor,
@@ -22,7 +16,7 @@ export class FeatureRepository {
     const [row] = await db
       .select()
       .from(entitlementFeature)
-      .where(featureKey(userId, name));
+      .where(this.matchFeature(userId, name));
     return row ?? null;
   }
 
@@ -46,7 +40,7 @@ export class FeatureRepository {
     const [row] = await tx
       .select()
       .from(entitlementFeature)
-      .where(featureKey(change.userId, change.feature))
+      .where(this.matchFeature(change.userId, change.feature))
       .for('update');
     return row ?? null;
   }
@@ -74,7 +68,7 @@ export class FeatureRepository {
     await tx
       .update(entitlementFeature)
       .set({ held: change.held, version, updatedAt: sql`now()` })
-      .where(featureKey(change.userId, change.feature));
+      .where(this.matchFeature(change.userId, change.feature));
   }
 
   async findChange(tx: Tx, changeId: string): Promise<ChangeRecord | null> {
@@ -107,5 +101,12 @@ export class FeatureRepository {
       .onConflictDoNothing({ target: entitlementChange.id })
       .returning({ id: entitlementChange.id });
     return inserted.length === 1;
+  }
+
+  private matchFeature(userId: string, name: Feature) {
+    return and(
+      eq(entitlementFeature.userId, userId),
+      eq(entitlementFeature.feature, name),
+    );
   }
 }
