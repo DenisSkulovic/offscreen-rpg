@@ -7,6 +7,7 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from './dropdown-menu';
 
@@ -19,6 +20,7 @@ describe('Dropdown menu', () => {
         <DropdownMenuContent>
           <DropdownMenuGroup>
             <DropdownMenuLabel>Route tools</DropdownMenuLabel>
+            <DropdownMenuSeparator />
             <DropdownMenuItem>Mark ferry stop</DropdownMenuItem>
           </DropdownMenuGroup>
         </DropdownMenuContent>
@@ -28,5 +30,6 @@ describe('Dropdown menu', () => {
     expect(
       await screen.findByRole('group', { name: 'Route tools' }),
     ).toBeInTheDocument();
+    expect(screen.getByRole('separator')).toBeInTheDocument();
   });
 });
