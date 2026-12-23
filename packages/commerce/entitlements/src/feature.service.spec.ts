@@ -178,6 +178,11 @@ for (const [what, expected, change] of [
     { ...input, expectedVersion: 1 },
   ],
   [
+    'a version above the current one',
+    [unrecorded(2), lockedState(1)],
+    { ...input, expectedVersion: 7 },
+  ],
+  [
     'a version of a feature never changed',
     [unrecorded(2), lockedState(null)],
     { ...input, expectedVersion: 1 },

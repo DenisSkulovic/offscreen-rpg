@@ -216,6 +216,17 @@ test('TV-10 a payload that is not a Buffer, or a result over the text limit, fai
   );
 });
 
+test('TV-20 a small compressed frame that expands over the text limit is stopped while it decodes', async () => {
+  const text = 'a'.repeat(8_388_609);
+  await assert.rejects(
+    decodeChain(
+      [{ encoding: 'zstd', payload: zlib.zstdCompressSync(text) }],
+      calculateDigest('a'),
+    ),
+    corruptFor('frame does not decode'),
+  );
+});
+
 test('TV-13 TV-14 four calls hold a permit, 64 wait, the next is refused and small ones never queue', async () => {
   const limited = new TextEncodingService({
     thresholdBytes: 10,

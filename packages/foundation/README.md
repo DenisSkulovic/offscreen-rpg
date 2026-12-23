@@ -5,11 +5,10 @@ Shared Node foundation workspaces under `packages/foundation/`. Each package kee
 ## Common source and test layout
 
 ```text
-src/                 production only
+src/                 production code, each unit spec beside the file it proves
 test/
-  unit/              deterministic offline suites
+  public/            checks of the built package
   integration/       component interaction suites
-  typecheck/         compile-time contracts
   fixtures/          test support and data
 ```
 
@@ -28,7 +27,7 @@ Only populated directories exist in a given package; omit empty buckets.
 
 - **Node built-in test runner** remains the default (`node --test`).
 - **TypeScript** is the default for new ordinary unit/integration tests in compiled packages (for example `@offscreen/db`, `@offscreen/cache`).
-- **Retain `.mjs` suites** that exercise compiled artifacts, hostile runtime inputs, or injected SDK clients. Do not blanket-convert existing `.mjs` files and do not introduce tsx, Vitest, or Jest for these foundations without an explicit decision.
+- **Retain `.mjs` suites** that exercise the built package. Do not blanket-convert existing `.mjs` files and do not introduce tsx, Vitest, or Jest for these foundations without an explicit decision.
 - **Public compiled output paths** stay as they are today (including `@offscreen/db` publishing under `dist/src/`).
 
 ## Packages

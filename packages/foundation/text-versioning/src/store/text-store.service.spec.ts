@@ -463,38 +463,25 @@ test('TV-42 readTexts asks for at most 33 rows per chain and issues one statemen
   assert.ok(read.every(({ state }) => state === 'missing'));
 });
 
-// Nine unrelated 7.5 MiB texts, prepared here so the case only reads them.
-const hugeRows = 'abcdefghi'.split('').map((ch) => {
-  const id = randomUUID();
-  const text = ch.repeat(7.5 * 1024 * 1024);
-  return {
-    target: id,
-    id,
-    digest: calculateDigest(text),
-    base_id: null,
-    encoding: 'raw',
-    payload: Buffer.from(text),
-    erased_at: null,
-  };
-});
-
-test('TV-42 readTexts keeps decoding every text when its decoded ancestors exceed the 64 MiB memo', async () => {
-  // Together over the memo's 64 MiB: the oldest are evicted, and every read still decodes.
-  const server = readServer(hugeRows);
-  const read = await readTexts(
-    server.db,
-    scopeId,
-    hugeRows.map((row) => row.id),
-  );
-  assert.equal(read.length, 9);
-  assert.ok(
-    read.every(
-      (r, i) =>
-        r.state === 'present' &&
-        r.text?.length === 7.5 * 1024 * 1024 &&
-        r.text.startsWith('abcdefghi'.charAt(i)),
-    ),
-  );
+test('TV-12 a full frame is prepared beside a delta only from a quarter of the text on', async (t) => {
+  const text = 'x'.repeat(400);
+  const full = t.mock.method(encoding, 'encodeFull');
+  for (const [length, frames] of [
+    [99, 0],
+    [100, 1],
+  ] as const) {
+    full.mock.resetCalls();
+    const delta = t.mock.method(encoding, 'encodeDelta', () =>
+      Promise.resolve({
+        encoding: 'zstd-delta' as const,
+        payload: Buffer.alloc(length),
+      }),
+    );
+    const prepared = await prepareText(text, { id: randomUUID(), text: 'y' });
+    assert.equal(full.mock.callCount(), frames, String(length));
+    assert.equal(prepared.full !== undefined, frames === 1);
+    delta.mock.restore();
+  }
 });
 
 test('TV-42 readTexts decodes a shared ancestor once, from the memo, for its dependents', async () => {

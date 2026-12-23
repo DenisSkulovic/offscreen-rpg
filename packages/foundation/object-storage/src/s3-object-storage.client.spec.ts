@@ -16,6 +16,10 @@ import { S3ObjectStorage } from './s3-object-storage.client.js';
 // in-memory store that answers as S3 does. The store's own atomicity is proven against a real
 // S3-compatible server in test/integration, not here.
 
+/** The storage failure of that code which kept what the SDK threw. */
+const causedBy = (expected: string, cause: unknown) => (error: unknown) =>
+  code(expected)(error) && error instanceof Error && error.cause === cause;
+
 const ceiling = 32 * 1024 * 1024;
 
 interface Options {
@@ -195,7 +199,7 @@ test('OBJ-10 OBJ-11 a first put stores the bytes and content type; a second leav
   assert.equal(Buffer.from(await s.get('objects/a.bin', 4)).toString(), 'wxyz');
 });
 
-test('OBJ-13 a refused, failed or unacknowledged put is unavailable, and reading the key settles it', async () => {
+test('OBJ-13 OBJ-25 a refused, failed or unacknowledged put is unavailable, and reading the key settles it', async () => {
   for (const thrown of [
     failure('Conflict', 409),
     failure('AccessDenied', 403),
@@ -206,7 +210,7 @@ test('OBJ-13 a refused, failed or unacknowledged put is unavailable, and reading
   ]) {
     await assert.rejects(
       () => throwing(thrown).putIfAbsent('a', new Uint8Array(1), 'text/plain'),
-      code('unavailable'),
+      causedBy('unavailable', thrown),
     );
   }
   // The store commits and the acknowledgement is lost: unavailable now; reading the key settles it.
@@ -293,10 +297,11 @@ test('OBJ-16 OBJ-17 get reads the answered body within the limit of the caller',
   await assert.rejects(() => s.get('a', 3), code('too-large'));
 });
 
-test('OBJ-18 NoSuchKey answered with 404 is missing; every other failure is unavailable', async () => {
+test('OBJ-18 OBJ-25 NoSuchKey answered with 404 is missing; every other failure is unavailable', async () => {
+  const absent = failure('NoSuchKey', 404);
   await assert.rejects(
-    () => throwing(failure('NoSuchKey', 404)).get('a', 8),
-    code('missing'),
+    () => throwing(absent).get('a', 8),
+    causedBy('missing', absent),
   );
   for (const thrown of [
     failure('NoSuchBucket', 404),
@@ -513,13 +518,14 @@ test('OBJ-34 delete removes the object once, and a key with no object also succe
   assert.deepEqual(sent[0]?.input, { Bucket: 'bucket', Key: 'p/a' });
 });
 
-test('OBJ-34 a failed or aborted delete is unavailable after one attempt; an invalid key sends nothing', async () => {
+test('OBJ-25 OBJ-34 a failed or aborted delete is unavailable after one attempt; an invalid key sends nothing', async () => {
   let sent = 0;
+  const refused = failure('InternalError', 500);
   const s = storageOf(() => {
     sent += 1;
-    throw failure('InternalError', 500);
+    throw refused;
   });
-  await assert.rejects(() => s.delete('a'), code('unavailable'));
+  await assert.rejects(() => s.delete('a'), causedBy('unavailable', refused));
   assert.equal(sent, 1);
   await assert.rejects(() => s.delete('../a'), code('invalid-key'));
   await assert.rejects(

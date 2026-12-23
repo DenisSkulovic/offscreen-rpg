@@ -26,7 +26,7 @@ test('CA-6 CA-7 CA-20 a command has a deadline also once sent, and nothing queue
   assert.equal(options.commandsQueueMaxLength, 256);
 });
 
-test('CA-22 the reconnection delay grows with each attempt, with jitter, to a cap', () => {
+test('CA-22 the reconnection delay grows with each attempt, with up to 200 ms of jitter, to a cap', (t) => {
   const strategy = create().options.socket?.reconnectStrategy;
   assert.ok(typeof strategy === 'function');
   const delay = (retries: number) =>
@@ -38,11 +38,15 @@ test('CA-22 the reconnection delay grows with each attempt, with jitter, to a ca
     [6, 2000],
     [1000, 2000],
   ] as const) {
-    const waited = delay(retries);
-    assert.ok(
-      waited >= base && waited < base + 200,
-      `retry ${String(retries)}`,
-    );
+    for (const [random, jitter] of [
+      [0, 0],
+      [0.5, 100],
+      [0.9999, 199],
+    ] as const) {
+      const drawn = t.mock.method(Math, 'random', () => random);
+      assert.equal(delay(retries), base + jitter, `retry ${String(retries)}`);
+      drawn.mock.restore();
+    }
   }
 });
 

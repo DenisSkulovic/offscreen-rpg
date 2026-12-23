@@ -239,7 +239,21 @@ const empty = () => [
   answered('order by created_at desc limit 1'),
 ];
 
-test('DB-29 an empty database takes the whole history, which its ledger then records', async (t) => {
+test('DB-29 a database whose ledger records the whole history is accepted and takes nothing more', async (t) => {
+  const last = must(recorded().at(-1));
+  const statements = await applied(t, [
+    identity(),
+    ...ACCEPTED,
+    answered(LEDGER, ...recorded()),
+    answered('CREATE SCHEMA IF NOT EXISTS'),
+    answered('CREATE TABLE IF NOT EXISTS'),
+    answered('order by created_at desc limit 1', { id: 1, ...last }),
+  ]);
+  assert.ok(!statements.some(({ text }) => /insert into|fixture/i.test(text)));
+});
+
+test('DB-29 DB-32 DB-38 an empty database takes the whole history, which its ledger then records, and no SQL is printed', async (t) => {
+  const printed = t.mock.method(console, 'log', () => undefined);
   const statements = await applied(t, [
     ...empty(),
     { statement: 'insert into "drizzle"' },
@@ -247,6 +261,7 @@ test('DB-29 an empty database takes the whole history, which its ledger then rec
     answered('to_regclass', { ledger: 'drizzle.__drizzle_migrations' }),
     answered(LEDGER, ...recorded()),
   ]);
+  assert.equal(printed.mock.callCount(), 0);
   const texts = statements.map(({ text }) => text.toLowerCase());
   assert.ok(
     texts.findIndex((text) => text.startsWith('begin')) <
@@ -295,6 +310,21 @@ test('DB-30 a ledger shorter than the history after the run is unconfirmed', asy
       answered('to_regclass', { ledger: null }),
     ]),
     MigrationUnconfirmedError,
+  );
+});
+
+test('DB-30 a ledger of the right length that records something else after the run is unconfirmed', async (t) => {
+  await assert.rejects(
+    applied(t, [
+      ...empty(),
+      { statement: 'insert into "drizzle"' },
+      { statement: /fixture/i },
+      answered('to_regclass', { ledger: 'drizzle.__drizzle_migrations' }),
+      answered(LEDGER, { ...must(recorded()[0]), hash: 'other' }),
+    ]),
+    (error: unknown) =>
+      error instanceof MigrationUnconfirmedError &&
+      refusal('ledger-mismatch', 0)(error.cause),
   );
 });
 

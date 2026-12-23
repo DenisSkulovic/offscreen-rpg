@@ -43,6 +43,15 @@ test('DB-31 each variable that is unset or empty refuses the command and is name
   }
 });
 
+test('DB-31 several missing variables are named together', () => {
+  assert.deepEqual(readMigrationTarget({ DATABASE_URL: env.DATABASE_URL }), {
+    refused: {
+      applied: false,
+      line: 'Migration not started: DB_MIGRATE_EXPECTED_DATABASE, DB_MIGRATE_EXPECTED_ROLE not set.',
+    },
+  });
+});
+
 test('DB-32 a refusal at a history entry is described with the entry', () => {
   assert.equal(
     describeMigrationFailure(new MigrationRefusedError('ledger-mismatch', 0)),
@@ -65,6 +74,8 @@ test('DB-32 a refusal is described by its reason and a driver failure by a fixed
     describeMigrationFailure(new MigrationRefusedError('lock-busy')),
     'Migration refused: lock-busy. Nothing was changed.',
   );
-  const line = describeMigrationFailure(new Error('password for user x'));
-  assert.doesNotMatch(line, /password|user x/);
+  assert.equal(
+    describeMigrationFailure(new Error('password for user x')),
+    'Migration failed before applying anything: the database could not be reached or did not answer.',
+  );
 });

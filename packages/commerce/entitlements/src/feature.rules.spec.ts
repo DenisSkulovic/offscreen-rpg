@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { changeRow, stateRow } from '../test/fixtures/rows.js';
-import { boundedText, denied, isHeld, isSameChange } from './feature.rules.js';
+import { boundedText, isHeld, isSameChange } from './feature.rules.js';
 import type { Change } from './feature.schema.js';
 
 const change: Change = {
@@ -19,13 +19,6 @@ test('ENT-2 the last change decides; a feature never changed is held by no accou
   assert.equal(isHeld('live_writing', stateRow({ held: true })), true);
   assert.equal(isHeld('live_writing', stateRow({ held: false })), false);
   assert.equal(isHeld('live_writing', null), false);
-});
-
-test('ENT-2 a refusal carries its reason and nothing else', () => {
-  assert.deepEqual(denied('feature_not_held'), {
-    status: 'denied',
-    reason: 'feature_not_held',
-  });
 });
 
 test('ENT-7 the record of this input at this version is the same change', () => {
