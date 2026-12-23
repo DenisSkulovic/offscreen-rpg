@@ -1,6 +1,6 @@
-import { replayedOpening } from '../admitting/admission.rules.js';
+import { replayedOpening } from '../operations/operation.rules.js';
 import { denied } from '../finance/refusal.types.js';
-import { openInput } from '../admitting/admission.schema.js';
+import { openInput } from '../operations/operation.schema.js';
 import { userInput } from '../accounts/account.schema.js';
 import { payerRefusal } from '../accounts/account.rules.js';
 import { operationOf } from './fake-ledger.mapper.js';

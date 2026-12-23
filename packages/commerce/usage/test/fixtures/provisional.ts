@@ -141,7 +141,7 @@ export function opening(
  * function reads `clock_timestamp()` once after the finance lock is held and passes it as `at` to
  * an internal step that reads no clock. Calendar and elapsed-window tests call that internal step
  * with a chosen `at`; nothing exported takes a clock. The names (`openOperationAt`,
- * `checkHeadroomAt` of `AdmissionService`) are provisional.
+ * `checkHeadroomAt` in `funded.ts`) are provisional.
  */
 const ADMISSION_MODULE = './funded.js';
 export async function admissionStep(

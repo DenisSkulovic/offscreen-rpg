@@ -8,14 +8,14 @@ import {
   decideRelease,
   replayedReservation,
   verifiedReservation,
-} from '../../src/attempting/attempt.rules.js';
+} from '../../src/attempts/attempt.rules.js';
 import {
   boundTo,
   decideBinding,
   decideClosing,
   spendingRefusal,
   type OperationFacts,
-} from '../../src/operating/operation.rules.js';
+} from '../../src/operations/operation.rules.js';
 import { payerRefusal } from '../../src/accounts/account.rules.js';
 import { ATTEMPT_STATES } from '../../src/db/tables/index.js';
 import type { DenyReason } from '../../src/finance/refusal.types.js';

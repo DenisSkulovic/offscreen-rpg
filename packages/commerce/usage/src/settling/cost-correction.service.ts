@@ -1,7 +1,6 @@
 import type { Tx } from '@offscreen/db';
-import type { AllocationMoneyService } from '../ledger/allocation-money.service.js';
-import type { LedgerRepository } from '../ledger/ledger.repository.js';
-import type { AttemptRow } from '../ledger/ledger.types.js';
+import type { AttemptRow } from '../attempts/attempt.repository.js';
+import type { OperationRepository } from '../operations/operation.repository.js';
 import type { SettlementRepository } from './settlement.repository.js';
 import type { Corrected } from './settlement.rules.js';
 
@@ -12,9 +11,8 @@ import type { Corrected } from './settlement.rules.js';
  */
 export class CostCorrectionService {
   constructor(
-    private readonly ledger: LedgerRepository,
+    private readonly operations: OperationRepository,
     private readonly settlements: SettlementRepository,
-    private readonly money: AllocationMoneyService,
   ) {}
 
   async writeCorrection(
@@ -23,8 +21,8 @@ export class CostCorrectionService {
     corrected: Corrected,
   ): Promise<void> {
     const { outcome, deltaMicrousd } = corrected;
-    const op = await this.ledger.lockOperation(tx, attempt.operationId);
-    const allocation = await this.ledger.lockAllocation(
+    const op = await this.operations.lockOperation(tx, attempt.operationId);
+    const allocation = await this.operations.lockAllocation(
       tx,
       attempt.operationId,
       attempt,
@@ -33,7 +31,7 @@ export class CostCorrectionService {
       throw new Error('an attempt without its operation or allocation');
     }
     await this.settlements.markCorrected(tx, attempt.id, corrected);
-    await this.money.changeAllocation(tx, op, allocation, {
+    await this.operations.changeAllocation(tx, op, allocation, {
       settledMicrousd: allocation.settledMicrousd + deltaMicrousd,
     });
     // A reported cost never changes, so an attempt has one correction, after its charge.

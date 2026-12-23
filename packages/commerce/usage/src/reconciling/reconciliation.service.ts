@@ -15,7 +15,7 @@ import {
   type CorrectInput,
   type PostponeInput,
 } from './reconciliation.schema.js';
-import type { LedgerRepository } from '../ledger/ledger.repository.js';
+import type { AttemptRepository } from '../attempts/attempt.repository.js';
 import type { CostCorrectionService } from '../settling/cost-correction.service.js';
 import { decideCorrection } from '../settling/settlement.rules.js';
 import type {
@@ -49,7 +49,7 @@ type CorrectionAnswer =
 export class ReconciliationService {
   constructor(
     private readonly reconciliations: ReconciliationRepository,
-    private readonly ledger: Pick<LedgerRepository, 'lockAttempt'>,
+    private readonly attempts: Pick<AttemptRepository, 'lockAttempt'>,
     private readonly corrections: CostCorrectionService,
     private readonly clock: Pick<DatabaseClockRepository, 'readTime'>,
   ) {}
@@ -92,7 +92,7 @@ export class ReconciliationService {
       return denied('invalid_input');
     }
     const { attemptId, measurements } = parsed.data;
-    const attempt = await this.ledger.lockAttempt(tx, attemptId);
+    const attempt = await this.attempts.lockAttempt(tx, attemptId);
     if (attempt === undefined) {
       return denied('attempt_missing');
     }
@@ -124,7 +124,7 @@ export class ReconciliationService {
     if (!parsed.success) {
       return denied('invalid_input');
     }
-    const attempt = await this.ledger.lockAttempt(tx, parsed.data.attemptId);
+    const attempt = await this.attempts.lockAttempt(tx, parsed.data.attemptId);
     if (attempt === undefined) {
       return denied('attempt_missing');
     }

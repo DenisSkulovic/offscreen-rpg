@@ -14,6 +14,10 @@ export interface Route {
   readonly item: string;
 }
 
+/** One route as one comparable text: equal for equal routes. */
+export const buildRouteKey = ({ source, provider, item }: Route): string =>
+  JSON.stringify([source, provider, item]);
+
 /** A consumption scope: an absent part is wider. */
 export interface Scope {
   readonly source: string | null;

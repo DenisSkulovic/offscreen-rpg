@@ -1,4 +1,5 @@
 import {
+  buildRouteKey,
   describePosition,
   type AllocationMoney,
   type Route,
@@ -28,6 +29,7 @@ export function totalAllocations(
 }
 
 export function sortByRoute<R extends Route>(routes: readonly R[]): R[] {
-  const name = (r: Route) => JSON.stringify([r.source, r.provider, r.item]);
-  return [...routes].sort((x, y) => name(x).localeCompare(name(y)));
+  return [...routes].sort((x, y) =>
+    buildRouteKey(x).localeCompare(buildRouteKey(y)),
+  );
 }

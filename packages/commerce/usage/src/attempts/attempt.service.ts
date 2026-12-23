@@ -6,25 +6,30 @@ import {
   type Refusal,
 } from '../finance/refusal.types.js';
 import {
+  attemptClearanceInput,
   attemptInput,
   releaseInput,
   reserveInput,
+  type AttemptClearanceInput,
   type AttemptInput,
   type ReleaseInput,
   type ReserveInput,
 } from './attempt.schema.js';
-import type { AllocationMoneyService } from '../ledger/allocation-money.service.js';
-import type { LedgerRepository } from '../ledger/ledger.repository.js';
-import type { AttemptRow, OperationRow } from '../ledger/ledger.types.js';
 import type { AccountService } from '../accounts/account.service.js';
-import { boundTo } from '../operating/operation.rules.js';
-import type { AttemptRepository } from './attempt.repository.js';
+import type {
+  OperationRepository,
+  OperationRow,
+} from '../operations/operation.repository.js';
+import { boundTo } from '../operations/operation.rules.js';
+import type { AttemptRepository, AttemptRow } from './attempt.repository.js';
 import {
   allocationToReserve,
+  decideAttemptClearance,
   decideAuthorization,
   decideRelease,
   replayedReservation,
   verifiedReservation,
+  type AttemptClearance,
   type Reservation,
 } from './attempt.rules.js';
 
@@ -39,15 +44,15 @@ interface Owned {
 }
 
 /**
- * One provider call: reserved inside the allocation of its route, authorized once, or
- * released (USG-16 to USG-21). Settlement is `SettlementService`'s.
+ * One provider call before its cost is known: reserved inside the allocation of its route,
+ * authorized once, or released (USG-16 to USG-21), and whether it is clear (USG-56). Settlement is
+ * `SettlementService`'s.
  */
 export class AttemptService {
   constructor(
     private readonly attempts: AttemptRepository,
-    private readonly ledger: LedgerRepository,
+    private readonly operations: OperationRepository,
     private readonly accounts: AccountService,
-    private readonly money: AllocationMoneyService,
   ) {}
 
   /** USG-16 to USG-18, USG-57: reserves the quoted amount for one provider call. */
@@ -131,6 +136,22 @@ export class AttemptService {
     return decided.answer;
   }
 
+  /** USG-56: whether one exact physical attempt is settled, and what is known of it. */
+  async attemptClearance(
+    tx: Tx,
+    fin: FinanceLock,
+    input: AttemptClearanceInput,
+  ): Promise<AttemptClearance | Refusal> {
+    fin.assertHolds(tx);
+    const parsed = attemptClearanceInput.safeParse(input);
+    if (!parsed.success) {
+      return denied('invalid_input');
+    }
+    return decideAttemptClearance(
+      await this.attempts.findBoundAttempt(tx, parsed.data),
+    );
+  }
+
   /** USG-57: the stored reservation when it is still reserved and matches the call, else a refusal. Allocates nothing. */
   private async verifyReservation(tx: Tx, call: Reservation) {
     const found = await this.attempts.findByKey(
@@ -138,9 +159,9 @@ export class AttemptService {
       call.operationId,
       call.attemptKey,
     );
-    const attempt = found && (await this.ledger.lockAttempt(tx, found.id));
+    const attempt = found && (await this.attempts.lockAttempt(tx, found.id));
     const op =
-      attempt && (await this.ledger.lockOperation(tx, attempt.operationId));
+      attempt && (await this.operations.lockOperation(tx, attempt.operationId));
     return verifiedReservation(
       attempt && { ...attempt, attemptId: attempt.id },
       op?.execution,
@@ -155,7 +176,7 @@ export class AttemptService {
   ): Promise<Reserved> {
     const allocation = allocationToReserve({
       op,
-      allocation: await this.ledger.lockAllocation(tx, op.id, call),
+      allocation: await this.operations.lockAllocation(tx, op.id, call),
       payer: await this.accounts.readSpendingRefusal(tx, op.accountId),
       amountMicrousd: call.amountMicrousd,
     });
@@ -163,7 +184,7 @@ export class AttemptService {
       return allocation;
     }
     const attemptId = await this.attempts.insertReserved(tx, op, call);
-    await this.money.changeAllocation(tx, op, allocation, {
+    await this.operations.changeAllocation(tx, op, allocation, {
       reservedMicrousd: allocation.reservedMicrousd + call.amountMicrousd,
     });
     await this.attempts.countAttempt(tx, op);
@@ -176,7 +197,10 @@ export class AttemptService {
     operationId: string,
     execution: string,
   ): Promise<OperationRow | Refusal> {
-    return boundTo(await this.ledger.lockOperation(tx, operationId), execution);
+    return boundTo(
+      await this.operations.lockOperation(tx, operationId),
+      execution,
+    );
   }
 
   /** The attempt and its bound operation, or why the caller may not act on them. */
@@ -184,7 +208,7 @@ export class AttemptService {
     tx: Tx,
     { attemptId, execution }: { attemptId: string; execution: string },
   ): Promise<Owned | Refusal> {
-    const attempt = await this.ledger.lockAttempt(tx, attemptId);
+    const attempt = await this.attempts.lockAttempt(tx, attemptId);
     if (attempt === undefined) {
       return denied('attempt_missing');
     }
@@ -201,11 +225,11 @@ export class AttemptService {
     { attempt, op }: Owned,
   ): Promise<void> {
     await this.attempts.markReleased(tx, attempt.id);
-    const allocation = await this.ledger.lockAllocation(tx, op.id, attempt);
+    const allocation = await this.operations.lockAllocation(tx, op.id, attempt);
     if (allocation === undefined) {
       throw new Error('an attempt without its allocation');
     }
-    await this.money.changeAllocation(tx, op, allocation, {
+    await this.operations.changeAllocation(tx, op, allocation, {
       reservedMicrousd: allocation.reservedMicrousd - attempt.amountMicrousd,
     });
   }

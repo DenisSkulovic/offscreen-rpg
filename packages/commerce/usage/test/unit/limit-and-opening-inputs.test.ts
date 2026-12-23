@@ -5,8 +5,8 @@ import { test } from 'node:test';
 import {
   headroomInput,
   openInput,
-} from '../../src/admitting/admission.schema.js';
-import { reserveInput } from '../../src/attempting/attempt.schema.js';
+} from '../../src/operations/operation.schema.js';
+import { reserveInput } from '../../src/attempts/attempt.schema.js';
 import {
   retireLimitInput,
   setLimitInput,

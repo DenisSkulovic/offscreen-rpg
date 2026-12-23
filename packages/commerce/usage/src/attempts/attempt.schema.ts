@@ -27,3 +27,11 @@ export const releaseInput = attemptInput.extend({
   notSent: z.literal(true).optional(),
 });
 export type ReleaseInput = z.input<typeof releaseInput>;
+
+export const attemptClearanceInput = z.strictObject({
+  operationId: uuid,
+  attemptKey: text(),
+  /** The execution the operation is bound to. */
+  binding: text(),
+});
+export type AttemptClearanceInput = z.input<typeof attemptClearanceInput>;

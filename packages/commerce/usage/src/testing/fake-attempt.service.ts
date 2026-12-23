@@ -6,15 +6,15 @@ import {
   replayedReservation,
   verifiedReservation,
   type Reservation,
-} from '../attempting/attempt.rules.js';
+} from '../attempts/attempt.rules.js';
 import { denied, type Refusal } from '../finance/refusal.types.js';
 import {
   attemptInput,
   releaseInput,
   reserveInput,
-} from '../attempting/attempt.schema.js';
+} from '../attempts/attempt.schema.js';
 import { payerRefusal } from '../accounts/account.rules.js';
-import { boundTo } from '../operating/operation.rules.js';
+import { boundTo } from '../operations/operation.rules.js';
 import {
   attemptOf,
   onRoute,

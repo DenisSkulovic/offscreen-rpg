@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { MAX_BIGINT } from '../money/money.rules.js';
 import {
   micro,
   mode,
@@ -7,6 +6,8 @@ import {
   text,
   uuid,
 } from '../finance/usage-value.schema.js';
+import { buildRouteKey } from '../meters/meter.rules.js';
+import { MAX_BIGINT } from '../money/money.rules.js';
 
 /** The bound of USG-67: a payer's operation has 1 to 8 allocations. */
 const MAX_ALLOCATIONS = 8;
@@ -21,16 +22,13 @@ const allocation = z.strictObject({
   maxMicrousd: micro.min(1n),
 });
 
-const routeKey = (a: { source: string; provider: string; item: string }) =>
-  JSON.stringify([a.source, a.provider, a.item]);
-
 /** 1 to 8 distinct routes whose sum is a valid cap. */
 const allocations = z
   .array(allocation)
   .min(1)
   .max(MAX_ALLOCATIONS)
   .refine(
-    (list) => new Set(list.map(routeKey)).size === list.length,
+    (list) => new Set(list.map(buildRouteKey)).size === list.length,
     'distinct routes',
   )
   .refine(
@@ -45,7 +43,8 @@ const normalized = <T extends { allocations: z.output<typeof allocations> }>(
   ...input,
   allocations: [...input.allocations].sort(
     (a, b) =>
-      Number(routeKey(a) > routeKey(b)) - Number(routeKey(a) < routeKey(b)),
+      Number(buildRouteKey(a) > buildRouteKey(b)) -
+      Number(buildRouteKey(a) < buildRouteKey(b)),
   ),
   capMicrousd: input.allocations.reduce((sum, a) => sum + a.maxMicrousd, 0n),
 });
@@ -69,3 +68,19 @@ export const openInput = z
   })
   .transform(normalized);
 export type OpenInput = z.input<typeof openInput>;
+
+export const bindInput = z.strictObject({
+  operationId: uuid,
+  execution: text(),
+});
+export type BindInput = z.input<typeof bindInput>;
+
+export const closeInput = z.strictObject({
+  operationId: uuid,
+  execution: text().nullable(),
+  outcome: z.enum(['delivered', 'failed']),
+});
+export type CloseInput = z.input<typeof closeInput>;
+
+export const deliverabilityInput = z.strictObject({ operationId: uuid });
+export type DeliverabilityInput = z.input<typeof deliverabilityInput>;

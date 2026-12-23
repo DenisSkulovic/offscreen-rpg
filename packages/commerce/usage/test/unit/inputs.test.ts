@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { attemptClearanceInput } from '../../src/clearing/clearance.schema.js';
 import {
+  attemptClearanceInput,
   releaseInput,
   reserveInput,
-} from '../../src/attempting/attempt.schema.js';
+} from '../../src/attempts/attempt.schema.js';
 import { settleInput } from '../../src/settling/settlement.schema.js';
 
 const attemptId = '00000000-0000-4000-8000-000000000001';

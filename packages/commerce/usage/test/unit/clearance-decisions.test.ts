@@ -2,10 +2,8 @@
 // USG-56, USG-58), decided from plain values.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import {
-  decideAttemptClearance,
-  decideDeliverability,
-} from '../../src/clearing/clearance.rules.js';
+import { decideAttemptClearance } from '../../src/attempts/attempt.rules.js';
+import { decideDeliverability } from '../../src/operations/operation.rules.js';
 import {
   sortByRoute,
   totalAllocations,

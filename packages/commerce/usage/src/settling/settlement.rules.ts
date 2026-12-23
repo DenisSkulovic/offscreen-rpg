@@ -10,8 +10,7 @@ import {
   type DenyReason,
   type Refusal,
 } from '../finance/refusal.types.js';
-import type { AttemptState } from '../attempting/attempt.rules.js';
-import type { Decided } from '../operating/operation.rules.js';
+import type { AttemptState, Decided } from '../operations/operation.rules.js';
 
 /*
  * What one report about a provider call does to its attempt (USG-22 to USG-28, USG-68, USG-74),

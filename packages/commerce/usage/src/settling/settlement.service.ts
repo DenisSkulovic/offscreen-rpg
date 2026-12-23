@@ -7,9 +7,11 @@ import {
   type EffectInput,
   type SettleInput,
 } from './settlement.schema.js';
-import type { AllocationMoneyService } from '../ledger/allocation-money.service.js';
-import type { LedgerRepository } from '../ledger/ledger.repository.js';
-import type { AttemptRow } from '../ledger/ledger.types.js';
+import type {
+  AttemptRepository,
+  AttemptRow,
+} from '../attempts/attempt.repository.js';
+import type { OperationRepository } from '../operations/operation.repository.js';
 import type { CostCorrectionService } from './cost-correction.service.js';
 import type { SettlementRepository } from './settlement.repository.js';
 import {
@@ -30,9 +32,9 @@ export interface Settled {
  */
 export class SettlementService {
   constructor(
-    private readonly ledger: LedgerRepository,
+    private readonly attempts: AttemptRepository,
+    private readonly operations: OperationRepository,
     private readonly settlements: SettlementRepository,
-    private readonly money: AllocationMoneyService,
     private readonly corrections: CostCorrectionService,
   ) {}
 
@@ -48,7 +50,7 @@ export class SettlementService {
       return denied('invalid_input');
     }
     const { attemptId, outcome } = parsed.data;
-    const attempt = await this.ledger.lockAttempt(tx, attemptId);
+    const attempt = await this.attempts.lockAttempt(tx, attemptId);
     if (attempt === undefined) {
       return denied('attempt_missing');
     }
@@ -77,7 +79,7 @@ export class SettlementService {
       return denied('invalid_input');
     }
     const { attemptId, effectId } = parsed.data;
-    const attempt = await this.ledger.lockAttempt(tx, attemptId);
+    const attempt = await this.attempts.lockAttempt(tx, attemptId);
     if (attempt === undefined) {
       return denied('attempt_missing');
     }
@@ -116,16 +118,16 @@ export class SettlementService {
     booked: Extract<SettlementDecision, { kind: 'booked' }>,
   ): Promise<void> {
     const { outcome, costMicrousd } = booked;
-    const op = await this.ledger.lockOperation(tx, attempt.operationId);
+    const op = await this.operations.lockOperation(tx, attempt.operationId);
     if (op === undefined) {
       throw new Error('an attempt without its operation');
     }
     await this.settlements.markSettled(tx, attempt.id, booked);
-    const allocation = await this.ledger.lockAllocation(tx, op.id, attempt);
+    const allocation = await this.operations.lockAllocation(tx, op.id, attempt);
     if (allocation === undefined) {
       throw new Error('an attempt without its allocation');
     }
-    await this.money.changeAllocation(tx, op, allocation, {
+    await this.operations.changeAllocation(tx, op, allocation, {
       settledMicrousd: allocation.settledMicrousd + costMicrousd,
       reservedMicrousd: allocation.reservedMicrousd - attempt.amountMicrousd,
     });

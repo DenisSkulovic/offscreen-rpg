@@ -1,4 +1,3 @@
-import type { ATTEMPT_STATES } from '../db/tables/index.js';
 import type { reserveInput } from './attempt.schema.js';
 import type { AllocationMoney, Route } from '../meters/meter.rules.js';
 import {
@@ -11,12 +10,14 @@ import {
 import {
   spendingRefusal,
   type Decided,
+  type AttemptState,
   type SpendingOperation,
-} from '../operating/operation.rules.js';
+} from '../operations/operation.rules.js';
 
-/* What may be done with one provider call, decided from what was read (USG-16 to USG-21, USG-57). */
-
-export type AttemptState = (typeof ATTEMPT_STATES)[number];
+/*
+ * What may be done with one provider call, decided from what was read (USG-16 to USG-21, USG-57),
+ * and whether it is clear (USG-56).
+ */
 
 export type Reservation = ReturnType<typeof reserveInput.parse>;
 
@@ -118,5 +119,42 @@ export function decideRelease(
   return {
     answer: { status: releases ? 'released' : 'not_reserved' },
     write: releases,
+  };
+}
+
+interface AttemptFacts {
+  readonly attemptId: string;
+  readonly state: AttemptState;
+  /** What was reserved for the attempt. */
+  readonly amountMicrousd: bigint;
+  readonly costMicrousd: bigint | null;
+  readonly effectId: string | null;
+}
+
+export type AttemptClearance =
+  | { readonly status: 'absent' }
+  | (Pick<AttemptFacts, 'attemptId' | 'state' | 'amountMicrousd'> & {
+      readonly status: 'clear' | 'pending';
+      /** The settled cost and the provider's effect identity; null until settled. */
+      readonly settlement: {
+        readonly costMicrousd: bigint;
+        readonly effectId: string | null;
+      } | null;
+    });
+
+/** USG-56: one attempt is clear once settled. */
+export function decideAttemptClearance(
+  attempt: AttemptFacts | undefined,
+): AttemptClearance {
+  if (attempt === undefined) {
+    return { status: 'absent' };
+  }
+  const { attemptId, state, amountMicrousd, costMicrousd, effectId } = attempt;
+  return {
+    status: state === 'settled' ? 'clear' : 'pending',
+    attemptId,
+    state,
+    amountMicrousd,
+    settlement: costMicrousd === null ? null : { costMicrousd, effectId },
   };
 }

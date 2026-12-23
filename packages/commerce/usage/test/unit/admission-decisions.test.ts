@@ -11,14 +11,14 @@ import {
 import {
   replayedOpening,
   windowsToJoin,
-} from '../../src/admitting/admission.rules.js';
-import { AdmissionRepository } from '../../src/admitting/admission.repository.js';
-import { AdmissionService } from '../../src/admitting/admission.service.js';
+} from '../../src/operations/operation.rules.js';
+import { OperationRepository } from '../../src/operations/operation.repository.js';
+import { OperationService } from '../../src/operations/operation.service.js';
 import { denied } from '../../src/finance/refusal.types.js';
 import { MeterRepository } from '../../src/meters/meter.repository.js';
 import { financeTransaction } from '../fixtures/funded.js';
 import { LOCK } from '../fixtures/scripted-ledger.js';
-import { openInput } from '../../src/admitting/admission.schema.js';
+import { openInput } from '../../src/operations/operation.schema.js';
 import { LIMIT_ACCOUNT as ACCOUNT, limitRow } from '../fixtures/limit-row.js';
 
 const TEXT = { source: 'llm', provider: 'openrouter', item: 'model-a' };
@@ -121,16 +121,16 @@ test('USG-8 a limit lowered below what it counts refuses the smallest opening', 
 
 test('USG-13 USG-70 a payer that cannot spend is refused before any limit', async () => {
   for (const payer of ['payer_missing', 'frozen'] as const) {
-    const admissions = new AdmissionService(
+    const operations = new OperationService(
+      new OperationRepository(new MeterRepository()),
       { readSpendingRefusal: () => Promise.resolve(payer) },
       { checkFit: () => Promise.resolve(denied('account_limit_exceeded')) },
-      new AdmissionRepository(new MeterRepository()),
       { readTime: () => Promise.resolve('2026-12-22T10:00:00.000000Z') },
     );
     const answer = await financeTransaction(
       scriptedDatabase([...LOCK]).db,
       (tx, fin) =>
-        admissions.checkHeadroom(tx, fin, {
+        operations.checkHeadroom(tx, fin, {
           accountId: ACCOUNT,
           mode: 'scripted',
           allocations: [alloc(TEXT, 1n)],

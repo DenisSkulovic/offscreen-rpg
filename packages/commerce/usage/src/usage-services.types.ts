@@ -1,9 +1,7 @@
 import type { AccountService } from './accounts/account.service.js';
-import type { AdmissionService } from './admitting/admission.service.js';
-import type { AttemptService } from './attempting/attempt.service.js';
-import type { ClearanceService } from './clearing/clearance.service.js';
+import type { AttemptService } from './attempts/attempt.service.js';
 import type { FinanceTransactionService } from './finance/finance-transaction.service.js';
-import type { OperationService } from './operating/operation.service.js';
+import type { OperationService } from './operations/operation.service.js';
 import type { LimitService } from './limits/limit.service.js';
 import type { AccountListService } from './reading/account-list.service.js';
 import type { AccountSpendingService } from './reading/account-spending.service.js';
@@ -17,7 +15,7 @@ import type { SettlementService } from './settling/settlement.service.js';
 export interface UsageServices {
   readonly finance: Pick<FinanceTransactionService, 'financeTransaction'>;
   readonly payers: Pick<AccountService, 'lockPayer'>;
-  readonly admission: Pick<AdmissionService, 'openOperation'>;
+  readonly admission: Pick<OperationService, 'openOperation'>;
   readonly operations: Pick<
     OperationService,
     'bindExecution' | 'closeOperation'
@@ -34,10 +32,8 @@ export interface UsageServices {
     ReconciliationService,
     'claimReconciliations' | 'correctAttempt' | 'postponeReconciliation'
   >;
-  readonly clearance: Pick<
-    ClearanceService,
-    'deliverability' | 'attemptClearance'
-  >;
+  readonly clearance: Pick<OperationService, 'deliverability'> &
+    Pick<AttemptService, 'attemptClearance'>;
   readonly reads: Pick<OperationViewService, 'readOperation'>;
 }
 
