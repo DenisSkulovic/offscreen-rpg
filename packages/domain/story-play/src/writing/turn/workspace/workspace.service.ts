@@ -1,0 +1,93 @@
+import { FileNotFoundError } from '@offscreen/agents/composition';
+import type { StoryAccessService } from '../../../story/story-access.service.js';
+import { StoryErased } from '../../../story/story-play.errors.js';
+import { WorkspaceRefusal } from './workspace.errors.js';
+import type { WorkspaceRepository } from './workspace.repository.js';
+import {
+  countAfter,
+  hasDirectory,
+  MAX_WORKSPACE_FILE_BYTES,
+  MAX_WORKSPACE_FILES,
+  normalize,
+} from './workspace.rules.js';
+import type { Change, CurrentFile, WriteCall } from './workspace.types.js';
+
+/** A step's private files (SP-43, SP-70 to SP-74, SP-196). Paths are relative to the workspace. */
+export class WorkspaceService {
+  constructor(
+    private readonly records: Pick<
+      WorkspaceRepository,
+      keyof WorkspaceRepository
+    >,
+    private readonly access: Pick<
+      StoryAccessService,
+      'inTransaction' | 'lockStory'
+    >,
+  ) {}
+
+  async listLive(stepId: string): Promise<CurrentFile[]> {
+    return await this.records.listLive(stepId);
+  }
+
+  async find(stepId: string, path: string): Promise<CurrentFile | undefined> {
+    const files = await this.records.listLive(stepId);
+    return files.find((f) => f.path === normalize(path));
+  }
+
+  async isDirectory(stepId: string, path: string): Promise<boolean> {
+    return (
+      normalize(path) === '' ||
+      hasDirectory(await this.records.listLive(stepId), path)
+    );
+  }
+
+  async readText(storyId: string, file: CurrentFile): Promise<string> {
+    const text = await this.records.readText(storyId, file.textId);
+    if (text === undefined) {
+      throw new FileNotFoundError(file.path);
+    }
+    return text;
+  }
+
+  /** Encodes outside the transaction, as a delta against the file's current text when it has one. */
+  async prepare(
+    { storyId, path }: { readonly storyId: string; readonly path: string },
+    content: string,
+    current: CurrentFile | undefined,
+  ): Promise<Change> {
+    if (Buffer.byteLength(content, 'utf8') > MAX_WORKSPACE_FILE_BYTES) {
+      throw new WorkspaceRefusal('file-too-large');
+    }
+    const base =
+      current === undefined
+        ? undefined
+        : { id: current.textId, text: await this.readText(storyId, current) };
+    return {
+      path: normalize(path),
+      text: await this.records.prepareText(content, base),
+    };
+  }
+
+  /** One transaction: the call row, then each revision. The step must not have published. */
+  async commit(call: WriteCall, changes: readonly Change[]): Promise<void> {
+    const { storyId, stepId } = call;
+    await this.access.inTransaction(async (tx) => {
+      await this.access.lockStory(tx, storyId);
+      if (await this.records.isStoryErased(tx, storyId)) {
+        throw new StoryErased(storyId);
+      }
+      const step = await this.records.lockStep(tx, stepId);
+      if (step?.published !== null) {
+        throw new WorkspaceRefusal('workspace-closed');
+      }
+      const files = await this.records.listLive(stepId, tx);
+      if (countAfter(files, changes) > MAX_WORKSPACE_FILES) {
+        throw new WorkspaceRefusal('too-many-files');
+      }
+      await this.records.saveCall(tx, call);
+      for (const change of changes) {
+        await this.records.saveRevision(tx, call, change.path, change.text);
+      }
+    });
+  }
+}

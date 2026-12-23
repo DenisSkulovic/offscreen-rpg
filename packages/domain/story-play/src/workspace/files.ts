@@ -1,61 +1,15 @@
 import { sql } from 'drizzle-orm';
-import { LocalToolRefusal } from '@offscreen/agents/composition';
 import type { Db, Tx } from '@offscreen/db';
+import type { CurrentFile } from '../writing/turn/workspace/workspace.types.js';
+import { normalize } from '../writing/turn/workspace/workspace.rules.js';
 
-/** SP-196: a workspace holds at most 512 files and 8 MiB per file. */
-export const MAX_WORKSPACE_FILES = 512;
-export const MAX_WORKSPACE_FILE_BYTES = 8 * 1024 * 1024;
-
-/** A change the workspace refuses; `code` is the refusal the tool reports. */
-export class WorkspaceRefusal extends Error {
-  constructor(
-    readonly code:
-      'workspace-closed' | 'too-many-files' | 'file-too-large' | 'unsupported',
-  ) {
-    super(code);
-    this.name = 'WorkspaceRefusal';
-  }
-}
-
-/** SP-57: what to do about each refusal of the workspace. */
-const WHAT_TO_DO = {
-  'workspace-closed': undefined,
-  'too-many-files':
-    'The workspace holds no more files; change or delete one instead of adding one.',
-  'file-too-large':
-    'The file would be too large; keep less in it, or split it into several files.',
-  unsupported:
-    'The workspace cannot do that. delete takes one file, and a directory goes away with its last file; change files with write_file, edit_file, move_file or delete.',
-} as const;
-
-/** The host's refusals of this filesystem, for `bindFileTools`' `refusalOf`. */
-export function workspaceRefusalOf(
-  error: unknown,
-): LocalToolRefusal | undefined {
-  if (!(error instanceof WorkspaceRefusal)) {
-    return undefined;
-  }
-  return new LocalToolRefusal(
-    error.code === 'workspace-closed' ? 'failed' : 'recoverable',
-    error.code,
-    WHAT_TO_DO[error.code],
-  );
-}
-
-export interface CurrentFile {
-  readonly path: string;
-  readonly revision: number;
-  readonly textId: string;
-  readonly byteLength: number;
-  readonly createdAt: Date;
-}
-
-/** A path in the workspace's own form: no leading or trailing slash, and `.` (the root) is empty. */
-export const normalize = (path: string): string =>
-  path
-    .split('/')
-    .filter((part) => part !== '' && part !== '.')
-    .join('/');
+export { WorkspaceRefusal } from '../writing/turn/workspace/workspace.errors.js';
+export {
+  MAX_WORKSPACE_FILE_BYTES,
+  MAX_WORKSPACE_FILES,
+  workspaceRefusalOf,
+} from '../writing/turn/workspace/workspace.rules.js';
+export { normalize, type CurrentFile };
 
 /** The live files of the step: each path's highest revision, unless it is a deletion. */
 export async function liveFiles(
