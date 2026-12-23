@@ -53,7 +53,7 @@ On 2026-12-23 the owner approved, for SERVICES-19, a second change: in `eslint.q
 
 On 2026-12-23 the owner approved, for SERVICES-20, a third change: in `.dependency-cruiser.cjs` the rules `usage-composition-importers` and `usage-administration-importers` name the entries' new built paths, `packages/commerce/usage/dist/src/public/composition.index.js` and `administration.index.js`. Who may import them does not change. The same approval adds the file name `src/public/<entry>.index.ts` for re-exporting entries with no folder of their own; a folder whose only file re-exports is not allowed.
 
-On 2026-12-23 the owner approved, for SERVICES-23, a fourth change: in `knip.json`, `*.spec.*` files of `packages/` are not production files, so Knip stops reporting them as unused. Nothing else it reports changes.
+On 2026-12-23 the owner approved, for SERVICES-23, a fourth change: in `knip.json`, `*.spec.ts` and `*.spec.tsx` files of `packages/` are not production files, so Knip stops reporting them as unused. Nothing else it reports changes.
 
 ## Recorded for later issues
 
