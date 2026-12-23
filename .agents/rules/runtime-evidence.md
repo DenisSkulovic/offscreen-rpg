@@ -29,7 +29,7 @@ It is not required for documentation, types, pure functions or anything a focuse
 
 1. **Have it on.** Start the group with `pnpm dev:service observability up` before the applications: the launcher turns export on only when the group is running. It prints a line when a configured group is not running, and nothing when the group was never set up: check with `pnpm dev:service observability ps`. Restart the Collector after its configuration changed; `up` keeps a running one on the old configuration.
 2. **Follow one identity.** Start from the story, attempt or request ID, find its record, open its trace, then the workflow history. Query from the terminal with `pnpm -s dev:service observability query` ([commands](../../docs/guides/development-observability.md)). For a Storyteller attempt, search spans by attempt ID: its end record may be missing or in another trace. The search runs about 30 seconds behind. Widen to metrics only to learn whether it is a pattern.
-3. **Drive the system through its API** when no screen is being judged. The endpoints the browser calls give the same journey without reading pages.
+3. **Drive the system through its API** when no screen is being judged. The endpoints the browser calls give the same journey without reading pages; find them and what they take in [`openapi.json`](../../docs/guides/api.md).
 4. **Quote it.** A finding names what was observed: the trace ID, the span or record, the counts. Say when a source had nothing.
 
 ## When the evidence is missing

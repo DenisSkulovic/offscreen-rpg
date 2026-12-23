@@ -76,11 +76,7 @@ Two things a trace does not tell you. A child span marked `returned` only came b
 
 ## Studying the API
 
-[`openapi.json`](openapi.json) describes every route: what it is for, what it takes and answers, each refusal, and whether it needs a session. It is generated from the routes and kept in the repository, so a pull request shows what it changes.
-
-To read and try it, start the local applications, sign in, and open `/api/docs` under the Web application's address (locally `http://localhost:3000/api/docs`, or this checkout's own port). Under that origin the browser sends your session cookie and the origin check passes. Routes on a user's data also need the owner tag: run `GET /api/me`, then enter its `ownerTag` under **Authorize**. A command you try really runs: a live story spends allowance.
-
-Only the local entry points serve the page, and it shows only the routes that process registered. The released API answers `404`.
+[`openapi.json`](openapi.json) describes every route and is generated from them. Browsing it as a page, trying a route and looking one up in the terminal: [study and try the API](../../docs/guides/api.md).
 
 ## Adding an endpoint
 

@@ -8,6 +8,7 @@ A guide is a procedure a contributor carries out in their own checkout or workst
 | --- | --- |
 | Write stories locally, with the scripted or a live model, and inspect them | [Write stories locally](story-play.md) |
 | Check and test a change | [Check and test a change](testing.md) |
+| Find out what the API offers, read a route's contract, and call it | [Study and try the API](api.md) |
 | See the tables, how they relate and what is in them | [See the database](database.md) |
 | Debug the API or Worker | [Debug the API or Worker](debugging.md) |
 | Give your account local Admin access | [Use local Admin](local-admin.md) |

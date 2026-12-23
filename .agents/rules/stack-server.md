@@ -28,17 +28,16 @@ apps/api/src/
 - **(B)** Nest classes hold HTTP work only (controllers, guards, filters, shutdown hooks). Product work is the injected services of the packages, created by each package's module and bound here through providers ([service structure](service-structure.md)). No injectable that only forwards to a package service.
 - **(D)** One Nest module per capability. Bind package services with native providers: `@Injectable()` classes when they carry real HTTP-adjacent responsibility; the service class itself, or a `Symbol` token, with `useValue` / `useFactory` for a package service. Straightforward one-off registrations stay in the feature module. Use `<capability>.providers.ts` when operation bindings, tokens and dependency types are shared across controllers or are substantial enough to distract from routing. Controllers are not the home of unrelated feature-wide provider configuration. Process-wide connection composition belongs in `host/` (for example `StoryRuntimeService`), not in feature modules. No dependency registries, command buses, or provider factories that exist only to hide a readable `useValue`.
 - **(D)** Use native Nest mechanisms by name: guards for authentication/coarse access, pipes for parsing, exception filters for error mapping, interceptors only for real cross-cutting response concerns, validated config parsed once outside packages, lifecycle hooks (`onModuleInit`, `beforeApplicationShutdown`, `enableShutdownHooks`) and `@nestjs/terminus` for health. Vocabulary: controller, guard, filter, provider, runtime, configuration, dependencies — not vague architecture nouns.
-- **(D)** Validation: Nest's built-in `StandardSchemaValidationPipe` (via `http/validation.ts` `VALIDATE` / `VALIDATE_SEMANTIC`) with the owning package's Zod schema. Zod implements Standard Schema; schemas live once in the package's browser-safe `./schemas` export. No parallel class-validator DTO for the same payload. The global Problem Details filter maps validation and domain refusals.
+- **(D)** Validation: Nest's built-in `StandardSchemaValidationPipe` (`VALIDATE` in `http/validation.pipe.ts`) with the owning package's Zod schema. Zod implements Standard Schema; schemas live once in the package's browser-safe `./schemas` export. No parallel class-validator DTO for the same payload. The global Problem Details filter maps validation and domain refusals.
 - **(D)** Tests: existing `createApp` option seams stay until a maintenance issue revises them. Future Nest tests should prefer native provider overrides when that avoids adding a production option whose only purpose is test substitution. This convention does not require installing `@nestjs/testing` or migrating the current suite.
-- **(A)** File names follow Nest suffixes (`*.module.ts`, `*.controller.ts`, `*.guard.ts`, `*.filter.ts`) plus honest job names (`*.providers.ts`, `story-runtime.ts`, `command-dependencies.ts`). These are vocabulary, not dumping grounds.
+- **(A)** File names follow Nest suffixes (`*.module.ts`, `*.controller.ts`, `*.guard.ts`, `*.filter.ts`) plus honest job names (`*.providers.ts`, `*.rules.ts`, `*.mapper.ts`). These are vocabulary, not dumping grounds.
 - **(A)** Review expectations: the controller delegates rather than implementing domain behavior; a new provider names a real responsibility; no layer only forwards; a human can find the route, dependency token and owning package operation from the module and controller; file names match contents.
 
 **Reference controllers (current source):**
 
-- List/read without side effects: `apps/api/src/modules/stories/stories.controller.ts` (`GET stories/home`, `GET stories`).
-- Quotes: `apps/api/src/modules/story-play/quotes.controller.ts`.
-- Observational reads and status: `apps/api/src/modules/story-play/reads.controller.ts`.
-- Catalogue previews: `apps/api/src/modules/collections/collections.controller.ts`.
+- Reads, with a list and its cursor: `apps/api/src/modules/story-play/story-reading.controller.ts`.
+- Commands, which carry a key and refuse by name: `apps/api/src/modules/story-play/story-play.controller.ts`.
+- A read across packages and its cache headers: `apps/api/src/modules/collections/collections.controller.ts`.
 
 A handler should be understandable from its decorators and function body alone.
 
@@ -48,7 +47,7 @@ A handler should be understandable from its decorators and function body alone.
 - **(D)** Error bodies use **RFC 9457 Problem Details** (`application/problem+json`, `type`, `title`, `status`, `detail`, plus a stable machine `code` extension) produced by one global exception filter. Never return stack traces, SQL, provider messages or internal identifiers in `detail`.
 - **(B)** Every request body, query and param is parsed at the boundary; size limits are explicit; unknown keys in mutation bodies are rejected (`.strict()`) unless the contract says otherwise.
 - **(D)** Lists are bounded: `limit` with a server maximum and an opaque cursor (see [stack data](stack-data.md#queries)). Mutations that a client may retry carry an idempotency key or a natural idempotent identity (`PUT` to a client-chosen UUID).
-- **(D)** OpenAPI is generated from the code, not hand-maintained. Deeper API decisions: [api-contract-design](../skills/api-contract-design/SKILL.md) skill.
+- **(D)** OpenAPI is generated from the code, not hand-maintained: describe a route with `@DescribeRoute`, then rewrite `apps/api/openapi.json`, which is also where to look a route up ([study and try the API](../../docs/guides/api.md)). Deeper API decisions: [api-contract-design](../skills/api-contract-design/SKILL.md) skill.
 
 ## Security and authorization
 
