@@ -34,20 +34,20 @@ const assertOffers = (service, names) => {
   }
 };
 
-test('MEX-22 the services of funded calls are calls, their recovery, reconciliation and the image job records', () => {
+test('MEX-22 the services of funded calls are calls, their budget, reconciliation and the image job records', () => {
   const services = main.createModelExecutionServices({
     db: {},
     usage: {},
     clock: () => new Date(),
   });
   assert.deepEqual(Object.keys(services).sort(), [
+    'budget',
     'calls',
     'imageJobs',
     'reconciliation',
-    'recovery',
   ]);
   assertOffers(services.calls, ['runModelCall', 'generateStep']);
-  assertOffers(services.recovery, ['settleOpenCalls', 'settleOpenCallsIn']);
+  assertOffers(services.budget, ['settleOpenCalls', 'settleOpenCallsIn']);
 });
 
 test('MEX-22 the services of an image job are submission and completion, and stored images are read and drained', () => {
