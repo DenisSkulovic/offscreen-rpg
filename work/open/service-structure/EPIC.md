@@ -31,7 +31,7 @@ Maintenance against the baseline: the requirements of each package stay valid an
 | SERVICES-14                  | Done: Billing, Entitlements and Pricing                                                                                                                                          | 02         |
 | SERVICES-15                  | Done: Images                                                                                                                                                                     | 10         |
 | SERVICES-16                  | Done: Authn 2 services, Text Versioning 2, Database 1; Cache, Object Storage, Observability and Temporal Payloads have none and are clients, rules and codecs                    | 06         |
-| SERVICES-04                  | The rest of Story Play to the 16 services and the folder tree the owner approved on 2026-12-23, below. In construction                                                           | 05 to 12   |
+| SERVICES-04                  | The rest of Story Play to the 20 services and the folder tree the owner approved on 2026-12-23, below. In construction                                                           | 05 to 12   |
 | SERVICES-17                  | The Worker to the 3 services the owner approved on 2026-12-23: `WorkerHost`, `TaskQueue`, `UnitObservation`. Building the models stays in the Worker                             | 04         |
 | SERVICES-03                  | A static check refuses a file without a kind and each kind's plain violations, in every server-side package. It comes last, so it needs no list of exceptions                    | all others |
 | SERVICES-18                  | Done, on `main`: Usage rebuilt to its approved list of seven services; the service list and the file list are binding rules and `check:trace` enforces both                      | 05         |
@@ -41,6 +41,7 @@ Maintenance against the baseline: the requirements of each package stay valid an
 | SERVICES-22                  | Done, on `main`: Usage's unit tests sit beside their files as `*.spec.ts`; the rule and its check. Other packages follow after the owner has judged Usage                        | 20         |
 | SERVICES-23                  | Done, on `main`: the frontend's and the API's files and where their tests sit; Admin Web as the frontend example; Knip knows spec files; Usage's shared input checks in `input/` | 22         |
 | SERVICES-24                  | The other nine packages of `packages/web/` to the same file and test rules, one landing each. On `main`: `http`, `authn`, `document-viewer`, `billing`, `library`                | 23         |
+| SERVICES-25                  | A service's constructor may have six parameters, every other function four; the `*.server.ts` kind                                                                               | 01         |
 
 **The owner read converted Usage on 2026-12-23 and rejected its shape:** 20 services and 84 files, most of them fragments. Conversion without a [service list](../../../.agents/rules/service-structure.md#the-service-list) produced it. No further package lands until the owner has approved its services and folders and its set specifies every file ([file list](../../../.agents/rules/service-structure.md#the-file-list)); packages already on `main` (Agents, Models, Storyteller, Document Collections, Story Play's converted part) get a list and are rebuilt to it where they differ.
 
@@ -56,34 +57,51 @@ On 2026-12-23 the owner approved, for SERVICES-20, a third change: in `.dependen
 
 On 2026-12-23 the owner approved, for SERVICES-23, a fourth change: in `knip.json`, `*.spec.ts` and `*.spec.tsx` files of `packages/` are not production files, so Knip stops reporting them as unused. Nothing else it reports changes.
 
+On 2026-12-23 the owner approved, for SERVICES-25, a fifth change: in `eslint.quality.config.mjs` the constructor of a class in a `*.service.ts` file may have six parameters. Every other function keeps four, in service files too. Story Play showed the need: designed strictly to four it became 27 services, some without a job of their own; with six, 20. Before that, the limit had shown that nobody owned an attempt, so four stays what a design aims for.
+
 ## Story Play's services and folders (SERVICES-04)
 
-The owner approved this tree on 2026-12-23. The `## Services` and `## Files` sections of [Story Play's requirement set](../../../packages/domain/story-play/REQUIREMENTS.md) specify it before any code; when construction finds that a service or folder must change, the owner decides first.
+The owner approved this tree on 2026-12-23, after a first list of 16 whose constructors needed up to nine dependencies. The `## Services` and `## Files` sections of [Story Play's requirement set](../../../packages/domain/story-play/REQUIREMENTS.md) specify it before any code; when construction finds that a service or folder must change, the owner decides first.
 
 ```text
 src/
   story/                  StoryAccess
   spending/               Spending
-  steps/
-    admission/            AttemptAdmission
-    start/                StartStory
-    next/                 NextStep
+  attempts/               Attempt: an admitted attempt's whole life
+  library/                Library: reads of the story's documents
+  steps/                  StoryCommand: start, choose, retry
+    admission/            StepAdmission
   writing/                WritePassage
+    briefing/             Briefing: what the Storyteller is told
     turn/                 StorytellerTurn
       model-step/         ModelStep
-      workspace/          Workspace
+      tool-calls/         ToolCall: runs and records each tool call
+      workspace/          Workspace: the Storyteller's files
     publication/          Publication
-    attempt-end/          AttemptEnd
     recovery/             Recovery
+  erasure/                StoryErasure
   reading/                StoryReading
   watching/
     progress/             Progress
     inspection/           Inspection
-  illustrations/          Illustration
-  db/  schemas/  worker/
+  illustrations/          Illustration, IllustrationAnswer
+  db/  schemas/  worker/  public/
 ```
 
 The specification and the code reach `main` together: `check:trace` refuses a set whose tables do not match the source, so half a conversion cannot land.
+
+## The Worker's services and folders (SERVICES-17)
+
+Approved by the owner on 2026-12-23; built after Story Play.
+
+```text
+apps/worker/src/
+  config/                 the settings and their refusals
+  host/                   WorkerHost: start, health, signals, exit
+    queue/                TaskQueue
+      observation/        UnitObservation
+  roles/                  what the Story Play role is built from
+```
 
 ## Recorded for later issues
 

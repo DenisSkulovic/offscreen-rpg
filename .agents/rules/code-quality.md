@@ -130,7 +130,7 @@ An issue that changes the gate or its controls also runs `node --test scripts/re
 
 **Do not game it.** Never edit a control to pass, split a cohesive file, hide logic or delete a needed test to satisfy a number. A Knip finding is a lead, not permission to delete: check consumers, runtime discovery, intended library interfaces and protected capabilities first. Meeting the numbers does not make a design good.
 
-**Size budgets.** Handwritten production modules aim for at most 300 lines, a service file (`*.service.ts`) for at most 500, and functions for 60 substantive lines; the gate enforces these mechanically, and anything above 500/100 needs a strong source-specific reason and a look at a simpler shape before it grows further.
+**Size budgets.** Handwritten production modules aim for at most 300 lines, a service file (`*.service.ts`) for at most 500, and functions for 60 substantive lines and four parameters, a service's constructor for [at most six](service-structure.md#how-a-service-is-written); the gate enforces these mechanically, and anything above 500/100 needs a strong source-specific reason and a look at a simpler shape before it grows further.
 
 ## Tests, barrels and production/test boundaries
 
