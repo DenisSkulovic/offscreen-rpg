@@ -9,7 +9,7 @@ import { memberStorySchema } from '../../src/schemas/stories.schema.js';
 import {
   decodeStoryCursor,
   encodeStoryCursor,
-} from '../../src/listing-stories/list-cursor.rules.js';
+} from '../../src/story/list-cursor.rules.js';
 
 const id = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -31,7 +31,7 @@ function listing(rows: Record<string, unknown>[], values: readonly unknown[]) {
 
 test('STY-28 STY-48 only the actor readable member rows; fallback title; DTO carries nothing else', async () => {
   const { db, statements } = listing([row(1), row(2, '   ')], ['u', true, 21]);
-  const result = await storyServices.listing.listForMember(
+  const result = await storyServices.stories.listForMember(
     db,
     { userId: 'u' },
     {},
@@ -47,7 +47,7 @@ test('STY-28 STY-48 only the actor readable member rows; fallback title; DTO car
 });
 
 test('a further row yields a cursor that resumes after the last returned position', async () => {
-  const first = await storyServices.listing.listForMember(
+  const first = await storyServices.stories.listForMember(
     listing([row(3), row(2), row(1)], ['u', true, 3]).db,
     { userId: 'u' },
     { limit: 2 },
@@ -55,7 +55,7 @@ test('a further row yields a cursor that resumes after the last returned positio
   assert.ok(first.kind === 'ok' && first.nextCursor !== undefined);
   assert.equal(first.items.length, 2);
   const next = listing([], ['u', true, at, id(2)]);
-  await storyServices.listing.listForMember(
+  await storyServices.stories.listForMember(
     next.db,
     { userId: 'u' },
     { cursor: first.nextCursor },
@@ -74,7 +74,7 @@ test('a cursor of another actor or a malformed one is refused before any query',
   });
   for (const cursor of [foreign, badDay, 'not-a-cursor']) {
     assert.deepEqual(
-      await storyServices.listing.listForMember(
+      await storyServices.stories.listForMember(
         untouched,
         { userId: 'u' },
         { cursor },
@@ -88,7 +88,7 @@ test('a cursor of another actor or a malformed one is refused before any query',
 test('limit is bounded and unknown input keys are refused', async () => {
   for (const input of [{ limit: 51 }, { limit: 0 }, { userId: 'x' }]) {
     await assert.rejects(
-      storyServices.listing.listForMember(
+      storyServices.stories.listForMember(
         scriptedDatabase().db,
         { userId: 'u' },
         input,
@@ -143,7 +143,7 @@ test('STY-4 readCreation replays a request that agrees on the fields it names, a
   for (const request of [undefined, promptRequest]) {
     assert.deepEqual(
       await db.transaction((tx) =>
-        storyServices.creationReplays.read(
+        storyServices.receipts.readCreation(
           tx,
           { userId: 'u' },
           'key-1',
@@ -163,7 +163,7 @@ test('STY-4 readCreation reports a conflict when a field differs', async () => {
   ]) {
     assert.deepEqual(
       await db.transaction((tx) =>
-        storyServices.creationReplays.read(
+        storyServices.receipts.readCreation(
           tx,
           { userId: 'u' },
           'key-1',
@@ -179,7 +179,7 @@ test('STY-4 readCreation never replays an intent stored in an earlier format', a
   const { db } = creationDb(true, storedIntent.replace('"v":2', '"v":1'));
   assert.deepEqual(
     await db.transaction((tx) =>
-      storyServices.creationReplays.read(
+      storyServices.receipts.readCreation(
         tx,
         { userId: 'u' },
         'key-1',
@@ -194,7 +194,7 @@ test('STY-4 readCreation is none for a removed member, an unused key and an inva
   const removed = creationDb(false);
   assert.deepEqual(
     await removed.db.transaction((tx) =>
-      storyServices.creationReplays.read(
+      storyServices.receipts.readCreation(
         tx,
         { userId: 'u' },
         'key-1',
@@ -208,14 +208,14 @@ test('STY-4 readCreation is none for a removed member, an unused key and an inva
   ]);
   assert.deepEqual(
     await unused.db.transaction((tx) =>
-      storyServices.creationReplays.read(tx, { userId: 'u' }, 'key-1'),
+      storyServices.receipts.readCreation(tx, { userId: 'u' }, 'key-1'),
     ),
     { kind: 'none' },
   );
   const invalid = scriptedDatabase();
   assert.deepEqual(
     await invalid.db.transaction((tx) =>
-      storyServices.creationReplays.read(tx, { userId: 'u' }, 'k\0'),
+      storyServices.receipts.readCreation(tx, { userId: 'u' }, 'k\0'),
     ),
     { kind: 'none' },
   );

@@ -73,7 +73,7 @@ export function createStoryPlayServices(
     (attemptId) => config.startAttempt(attemptId),
     new ChangeNoticeService((storyId) => config.notify(storyId)),
   );
-  const access = new StoryAccessService(stories.stories, stories.participants);
+  const access = new StoryAccessService(stories.stories, stories.members);
   const settings = new StorySettingRepository();
   const profiles = createProfilePinServices().capturedRevisions;
   return {
@@ -157,7 +157,7 @@ export function createAttemptEndServices(
     operations,
     new SealedAttemptService(
       attempts,
-      new StoryAccessService(stories.stories, stories.participants),
+      new StoryAccessService(stories.stories, stories.members),
       operations,
       new ProposalDeliveryService(new PassageRepository(clock), attempts),
     ),
@@ -198,7 +198,7 @@ export function createStoryPlayWorkerServices(
   const permission = new AttemptPermissionService(
     db,
     attempts,
-    new StoryAccessService(stories.stories, stories.participants),
+    new StoryAccessService(stories.stories, stories.members),
   );
   const storyteller = new StorytellerTurnService(
     new TurnPreparationService(

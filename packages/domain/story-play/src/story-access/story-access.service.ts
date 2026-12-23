@@ -1,7 +1,7 @@
 import type { Tx } from '@offscreen/db';
 import {
   AuthorityDenied,
-  type ParticipantService,
+  type MembershipService,
   type StoryReadingService,
 } from '@offscreen/stories';
 import { Refused } from '../story-play.errors.js';
@@ -13,7 +13,7 @@ type Capability = 'read' | 'play';
 export class StoryAccessService {
   constructor(
     private readonly stories: Pick<StoryReadingService, 'lockRoot'>,
-    private readonly participants: Pick<ParticipantService, 'readCurrent'>,
+    private readonly members: Pick<MembershipService, 'readCurrent'>,
   ) {}
 
   /** Serializes on the story until the transaction ends; none when it does not exist. */
@@ -48,7 +48,7 @@ export class StoryAccessService {
     capability: Capability,
   ): Promise<boolean> {
     try {
-      await this.participants.readCurrent(tx, { storyId, userId, capability });
+      await this.members.readCurrent(tx, { storyId, userId, capability });
       return true;
     } catch (error) {
       if (error instanceof AuthorityDenied) {

@@ -29,7 +29,7 @@ export interface ConfigurationCapture {
 }
 
 /** Captures a story's exact configuration for Play admission. */
-export class ConfigurationCaptureService {
+export class AdmissionCaptureService {
   constructor(
     private readonly stories: Pick<StoryRepository, 'readRoot'>,
     private readonly configurations: Pick<

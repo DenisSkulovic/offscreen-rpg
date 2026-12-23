@@ -3,7 +3,8 @@ import type {
   Actor,
   createTransactionWriteServices,
 } from '@offscreen/document-collections';
-import type { Tx } from '@offscreen/db';
+import type { Db, Tx } from '@offscreen/db';
+import type { ConfigurationService } from '../configuration/configuration.service.js';
 import {
   deriveManagedCollectionOperationId,
   deriveStoryId,
@@ -11,17 +12,16 @@ import {
   requestIntent,
   type ReceiptIntent,
 } from '../receipts/identity.rules.js';
-import type { ReceiptRepository } from '../receipts/receipt.repository.js';
+import type { RequestReceiptService } from '../receipts/request-receipt.service.js';
 import { issuesOf } from '../story/invalid-input.mapper.js';
 import { actorSchema, createStorySchema } from '../story/operation.schema.js';
 import { StoryCreationRefused } from '../story/story.errors.js';
+import type { StoryRepository } from '../story/story.repository.js';
 import {
   OPERATION_CONFLICT,
   type CreateStoryResult,
   type InvalidInput,
 } from '../story/story.types.js';
-import type { CreationReplayService } from './creation-replay.service.js';
-import type { StoryWritingService } from './story-writing.service.js';
 
 type ManagedCollections = ReturnType<
   typeof createTransactionWriteServices
@@ -36,14 +36,35 @@ interface Creation {
   readonly storyId: string;
 }
 
-/** The single implementation of Story creation, composable in a caller-owned transaction. */
+/** Creating a story once, all or nothing, alone or inside a caller's transaction. */
 export class StoryCreationService {
   constructor(
-    private readonly replays: Pick<CreationReplayService, 'replay'>,
+    private readonly receipts: Pick<
+      RequestReceiptService,
+      'replayCreation' | 'record'
+    >,
     private readonly collections: Pick<ManagedCollections, 'createCollection'>,
-    private readonly writer: Pick<StoryWritingService, 'write'>,
-    private readonly receipts: Pick<ReceiptRepository, 'insert'>,
+    private readonly stories: Pick<StoryRepository, 'insert'>,
+    private readonly configurations: Pick<ConfigurationService, 'writeFirst'>,
   ) {}
+
+  /** Creation in its own transaction on `db`, with a thrown refusal returned as a value. */
+  async create(
+    db: Pick<Db, 'transaction'>,
+    actor: Actor,
+    input: unknown,
+  ): Promise<CreateStoryResult> {
+    try {
+      return await db.transaction((tx) =>
+        this.createInTransaction(tx, actor, input),
+      );
+    } catch (error) {
+      if (error instanceof StoryCreationRefused) {
+        return error.outcome;
+      }
+      throw error;
+    }
+  }
 
   /**
    * Order:
@@ -107,7 +128,7 @@ export class StoryCreationService {
   }
 
   private replayEarlier(tx: Tx, actor: Actor, { input }: Creation) {
-    return this.replays.replay(tx, actor, input.operationId, input);
+    return this.receipts.replayCreation(tx, actor, input.operationId, input);
   }
 
   private async writeStory(
@@ -130,16 +151,8 @@ export class StoryCreationService {
       return await this.adoptWinner(tx, actor, creation);
     }
 
-    await this.writer.write(tx, actor, {
-      id: storyId,
-      title: input.title,
-      managedCollectionId: managed.collectionId,
-      profile: input.profile,
-      references: input.references,
-      direction: input.direction,
-      storytellerPrompt: input.storytellerPrompt ?? null,
-    });
-    const recorded = await this.receipts.insert(tx, actor, {
+    await this.writeOwnedStory(tx, actor, creation, managed.collectionId);
+    const recorded = await this.receipts.record(tx, actor, {
       key: input.operationId,
       action: 'create-story',
       request,
@@ -155,6 +168,27 @@ export class StoryCreationService {
       configurationRevision: 1,
       replayed: false,
     };
+  }
+
+  /** Lock order: story, member, profile roots, collection roots. */
+  private async writeOwnedStory(
+    tx: Tx,
+    actor: Actor,
+    { input, storyId }: Creation,
+    managedCollectionId: string,
+  ): Promise<void> {
+    await this.stories.insert(
+      tx,
+      { id: storyId, title: input.title, managedCollectionId },
+      actor.userId,
+    );
+    await this.configurations.writeFirst(tx, actor, {
+      storyId,
+      profile: input.profile,
+      references: input.references,
+      direction: input.direction,
+      storytellerPrompt: input.storytellerPrompt ?? null,
+    });
   }
 
   private createLibrary(tx: Tx, actor: Actor, { input, storyId }: Creation) {

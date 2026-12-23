@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { ConfigurationCaptureService } from '@offscreen/stories';
+import type { AdmissionCaptureService } from '@offscreen/stories';
 import type { AttemptAdmissionService } from '../admitting-an-attempt/attempt-admission.service.js';
 import type { ChooseInput } from '../schemas/shapes.js';
 import type { FundedTransaction } from '../spending/spending.service.js';
@@ -28,7 +28,7 @@ export class ContinuationStepService {
       'requireAdmissible' | 'admit'
     >,
     private readonly captures: Pick<
-      ConfigurationCaptureService,
+      AdmissionCaptureService,
       'readForAdmission'
     >,
   ) {}

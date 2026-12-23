@@ -9,10 +9,13 @@ import {
   type NotAvailable,
 } from '../story/story.types.js';
 import type { MemberRepository } from './member.repository.js';
+import { requireCapability, type CurrentParticipant } from './member.rules.js';
 import {
   capabilitiesSchema,
   memberTargetSchema,
+  participantSchema,
   type MemberTarget,
+  type ParticipantQuery,
 } from './participant.schema.js';
 
 export type MemberResult =
@@ -21,16 +24,48 @@ export type MemberResult =
   | NotAvailable
   | InvalidInput;
 
-/** An administrator's changes to a story's members. The last administrator stays one. */
+/** Who may administer, read or play a story. The last administrator stays one. */
 export class MembershipService {
   constructor(
-    private readonly db: Db,
+    private readonly db: Pick<Db, 'transaction'>,
     private readonly stories: Pick<StoryRepository, 'lock'>,
     private readonly members: Pick<
       MemberRepository,
-      'lock' | 'countAdmins' | 'delete' | 'updateCapabilities'
+      'lock' | 'find' | 'countAdmins' | 'delete' | 'updateCapabilities'
     >,
   ) {}
+
+  /**
+   * Serialization point for every model-facing read (R1-10): the member row is read
+   * `FOR SHARE` (no story-root lock), so a committed removal is seen by every later
+   * check and an in-flight check makes a removal wait. A refusal throws `AuthorityDenied`.
+   */
+  async requireCurrent(
+    tx: Tx,
+    input: ParticipantQuery,
+  ): Promise<CurrentParticipant> {
+    const { storyId, userId, capability } = participantSchema.parse(input);
+    return requireCapability(
+      await this.members.lock(tx, storyId, userId, 'share'),
+      capability,
+    );
+  }
+
+  /**
+   * The same check without a row lock, for a `REPEATABLE READ` snapshot that must not hold
+   * locks while it waits or matches (CHANGE "Read fence"). Authority is enforced by the
+   * locking effect transaction before any result returns.
+   */
+  async readCurrent(
+    tx: Tx,
+    input: ParticipantQuery,
+  ): Promise<CurrentParticipant> {
+    const { storyId, userId, capability } = participantSchema.parse(input);
+    return requireCapability(
+      await this.members.find(tx, storyId, userId),
+      capability,
+    );
+  }
 
   /** Removes a member; the last admin cannot be removed. */
   async remove(actor: Actor, input: unknown): Promise<MemberResult> {

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { and, count, eq } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import { storyMember } from '../db/stories.table.js';
@@ -55,18 +54,6 @@ export class MemberRepository {
       .from(storyMember)
       .where(memberOf(storyId, userId));
     return row?.id;
-  }
-
-  /** The creator's row, with all three capabilities. */
-  async insertOwner(tx: Tx, storyId: string, userId: string): Promise<void> {
-    await tx.insert(storyMember).values({
-      id: randomUUID(),
-      storyId,
-      userId,
-      canAdmin: true,
-      canRead: true,
-      canPlay: true,
-    });
   }
 
   async countAdmins(tx: Tx, storyId: string): Promise<number> {

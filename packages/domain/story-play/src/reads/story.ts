@@ -17,7 +17,7 @@ import { pinnedCaptureSchema } from './stored.js';
 import type { StepState } from '../schemas/shapes.js';
 import { notFound, passageOf, type Page, type Passage } from './passages.js';
 
-const { stories, listing } = createStoryTransactionServices();
+const { stories } = createStoryTransactionServices();
 
 const storyteller = createProfilePinServices();
 
@@ -110,7 +110,7 @@ export async function listStories(
   actor: Actor,
   cursor?: string,
 ): Promise<Page<StorySummary> | Refusal> {
-  const page = await listing.listForMember(tx, actor, { cursor });
+  const page = await stories.listForMember(tx, actor, { cursor });
   if (page.kind === 'invalid-cursor') {
     return { refused: 'invalid_input' };
   }

@@ -14,7 +14,7 @@ import type { Actor, Mode, StepKind } from '../story-play.types.js';
 import type { StoryPlayConfig } from '../story-play-config.types.js';
 import type { Tx } from '@offscreen/db';
 
-const { creationReplays } = createStoryTransactionServices();
+const { receipts } = createStoryTransactionServices();
 
 export type StartState =
   | { readonly state: 'not_found' }
@@ -76,7 +76,7 @@ async function stateIn(
   actor: Actor,
   clientKey: string,
 ): Promise<StartState> {
-  const creation = await creationReplays.read(tx, actor, clientKey);
+  const creation = await receipts.readCreation(tx, actor, clientKey);
   if (
     creation.kind !== 'replayed' ||
     !(await mayPlay(tx, actor, creation.storyId))

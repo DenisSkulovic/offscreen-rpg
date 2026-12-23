@@ -1,6 +1,7 @@
 import { and, asc, eq } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import {
+  story,
   storyConfiguration,
   storyConfigurationReference,
 } from '../db/stories.table.js';
@@ -36,7 +37,7 @@ const referenceColumns = {
   alias: storyConfigurationReference.alias,
 };
 
-/** The immutable configuration revisions and their reference rows. */
+/** The immutable configuration revisions, their reference rows and the story's current one. */
 export class ConfigurationRepository {
   async insert(tx: Tx, input: NewConfiguration): Promise<void> {
     await tx.insert(storyConfiguration).values({
@@ -59,6 +60,17 @@ export class ConfigurationRepository {
         alias: ref.alias,
       })),
     );
+  }
+
+  async setCurrentRevision(
+    tx: Tx,
+    storyId: string,
+    revision: number,
+  ): Promise<void> {
+    await tx
+      .update(story)
+      .set({ currentConfigurationRevision: revision })
+      .where(eq(story.id, storyId));
   }
 
   /** A revision with its direction as stored. */

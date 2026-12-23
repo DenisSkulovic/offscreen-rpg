@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { deriveAlias } from '../../src/configuration/alias.rules.js';
 import { requestIntent } from '../../src/receipts/identity.rules.js';
-import { agrees } from '../../src/creating-a-story/creation.rules.js';
+import { agrees } from '../../src/receipts/creation.rules.js';
 import { issuesOf } from '../../src/story/invalid-input.mapper.js';
 import { z } from 'zod';
 

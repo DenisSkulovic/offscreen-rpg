@@ -18,7 +18,7 @@ import {
   serverOf,
 } from './illustration-fixtures.js';
 
-const { stories, participants } = createStoryTransactionServices();
+const { stories, members } = createStoryTransactionServices();
 
 const attempt = {
   attemptId: ATTEMPT,
@@ -45,7 +45,7 @@ function permissionOver(state: string, asked: Date | null, canPlay: boolean) {
     story_member: [memberRow(canPlay)],
   });
   const attempts = new AttemptRunRepository(db, () => NOW);
-  const access = new StoryAccessService(stories, participants);
+  const access = new StoryAccessService(stories, members);
   return {
     permission: new AttemptPermissionService(db, attempts, access),
     statements,

@@ -31,10 +31,10 @@ const readCaptureForAdmission = (
   ...args: Parameters<typeof storyServices.captures.readForAdmission>
 ) => storyServices.captures.readForAdmission(...args);
 const requireCurrentParticipant = (
-  ...args: Parameters<typeof storyServices.participants.requireCurrent>
-) => storyServices.participants.requireCurrent(...args);
+  ...args: Parameters<typeof storyServices.members.requireCurrent>
+) => storyServices.members.requireCurrent(...args);
 const createStory = (db: Db, actor: Actor, input: unknown) =>
-  createStoryServices(db).creator.create(actor, input);
+  createStoryServices(db).creation.create(db, actor, input);
 const removeMember = (db: Db, actor: Actor, input: unknown) =>
   createStoryServices(db).members.remove(actor, input);
 const saveConfiguration = (db: Db, actor: Actor, input: unknown) =>

@@ -27,7 +27,7 @@ import {
   storyUsage,
 } from './illustration-fixtures.js';
 
-const { stories, participants } = createStoryTransactionServices();
+const { stories, members } = createStoryTransactionServices();
 
 const proposal = {
   title: 'Night',
@@ -125,7 +125,7 @@ async function publish({
           Promise.resolve(gone === undefined ? row : undefined),
         markFenced: (_tx, attemptId) => note('fenced', attemptId),
       },
-      new StoryAccessService(stories, participants),
+      new StoryAccessService(stories, members),
       operations,
       {
         deliver: async () => {

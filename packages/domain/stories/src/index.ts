@@ -9,29 +9,26 @@ export type {
   StoryTransactionServices,
 } from './stories.module.js';
 export type {
+  AdmissionCaptureService,
   ConfigurationCapture,
-  ConfigurationCaptureService,
-} from './configuration/capture.service.js';
-export type { SaveConfigurationService } from './configuration/save-configuration.service.js';
-export type { CreateStoryService } from './creating-a-story/create-story.service.js';
-export type {
-  CreationRead,
-  CreationReplayService,
-} from './creating-a-story/creation-replay.service.js';
-export type { CreationRequest } from './creating-a-story/creation.rules.js';
+} from './configuration/admission-capture.service.js';
+export type { ConfigurationService } from './configuration/configuration.service.js';
 export type { StoryCreationService } from './creating-a-story/story-creation.service.js';
-export type {
-  ListMemberStoriesResult,
-  StoryListService,
-} from './listing-stories/story-list.service.js';
 export type { CurrentParticipant } from './members/member.rules.js';
 export type {
   MemberResult,
   MembershipService,
 } from './members/membership.service.js';
 export { AuthorityDenied } from './members/participant.errors.js';
-export type { ParticipantService } from './members/participant.service.js';
-export type { StoryReadingService } from './story/story-reading.service.js';
+export type { CreationRequest } from './receipts/creation.rules.js';
+export type {
+  CreationRead,
+  RequestReceiptService,
+} from './receipts/request-receipt.service.js';
+export type {
+  ListMemberStoriesResult,
+  StoryReadingService,
+} from './story/story-reading.service.js';
 export { StoryCreationRefused } from './story/story.errors.js';
 export type {
   CreateStoryResult,

@@ -7,8 +7,8 @@ import { OpeningStepRepository } from '../starting-a-story/opening-step.reposito
 import { StorySettingRepository } from '../story-setting/story-setting.repository.js';
 import type { Actor } from '../story-play.types.js';
 
-const { stories, participants } = createStoryTransactionServices();
-const access = new StoryAccessService(stories, participants);
+const { stories, members } = createStoryTransactionServices();
+const access = new StoryAccessService(stories, members);
 
 /** Until the operations that call these are services that receive the access service. */
 export const mayPlay = (tx: Tx, actor: Actor, storyId: string) =>

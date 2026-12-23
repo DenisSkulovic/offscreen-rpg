@@ -242,7 +242,7 @@ test('requireCurrentParticipant validates its input before any query', async () 
   const { db } = scriptedDatabase();
   await db.transaction(async (tx) => {
     await assert.rejects(() =>
-      storyServices.participants.requireCurrent(tx, {
+      storyServices.members.requireCurrent(tx, {
         storyId: 'nope',
         userId: 'u',
         capability: 'read',
@@ -252,9 +252,7 @@ test('requireCurrentParticipant validates its input before any query', async () 
     await assert.rejects(() =>
       Promise.resolve(
         Reflect.apply(
-          storyServices.participants.requireCurrent.bind(
-            storyServices.participants,
-          ),
+          storyServices.members.requireCurrent.bind(storyServices.members),
           undefined,
           [
             tx,

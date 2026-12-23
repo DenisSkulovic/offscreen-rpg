@@ -1,14 +1,30 @@
-import type { Actor } from '@offscreen/document-collections';
+import type {
+  Actor,
+  createTransactionWriteServices,
+} from '@offscreen/document-collections';
 import type { ProfilePin, ProfilePinServices } from '@offscreen/storyteller';
 import type { Tx } from '@offscreen/db';
-import type { ReferenceResolutionService } from '../configuration/reference-resolution.service.js';
-import type { ResolvedReference } from '../configuration/reference.rules.js';
 import { StoryCreationRefused } from '../story/story.errors.js';
 import {
   COPY_FIRST,
+  NOT_AVAILABLE,
   PROFILE_NOT_AVAILABLE,
   refUnavailable,
+  type CopyFirst,
+  type NotAvailable,
 } from '../story/story.types.js';
+import {
+  assignAliases,
+  splitReferences,
+  type AdmittedSource,
+  type RequestedReference,
+  type ResolvedReference,
+} from './reference.rules.js';
+
+type SourceAdoption = Pick<
+  ReturnType<typeof createTransactionWriteServices>['adoption'],
+  'adoptCurrentEdition' | 'requireAdoptableEdition'
+>;
 
 /** A creation's choices as the caller made them: the profile and the reference collections. */
 export interface CreationChoices {
@@ -16,12 +32,8 @@ export interface CreationChoices {
   readonly references: readonly string[];
 }
 
-/**
- * Resolves a creation's choices to their stored results: the profile revision the caller named
- * (or the current default) and each reference at its current edition, both admitted for the
- * actor. Every refusal throws `StoryCreationRefused` so the caller's savepoint rolls back.
- */
-export class ChoiceResolutionService {
+/** Turns a chosen profile and chosen references into the exact versions a revision pins. */
+export class ConfigurationChoiceService {
   constructor(
     private readonly defaultProfile: Pick<
       ProfilePinServices['defaultProfile'],
@@ -31,16 +43,21 @@ export class ChoiceResolutionService {
       ProfilePinServices['selection'],
       'requireSelectable'
     >,
-    private readonly references: Pick<ReferenceResolutionService, 'resolve'>,
+    private readonly sources: SourceAdoption,
   ) {}
 
-  async resolve(
+  /**
+   * A new story's choices: the profile revision the caller named (or the current default) and
+   * each reference at its current edition, both admitted for the actor. Every refusal throws
+   * `StoryCreationRefused` so the caller's savepoint rolls back.
+   */
+  async resolveCreation(
     tx: Tx,
     actor: Actor,
     choices: CreationChoices,
   ): Promise<{ pin: ProfilePin; references: ResolvedReference[] }> {
-    const pin = await this.selectProfile(tx, actor, choices.profile);
-    const references = await this.adoptReferences(
+    const pin = await this.selectCreationProfile(tx, actor, choices.profile);
+    const references = await this.adoptCreationReferences(
       tx,
       actor,
       choices.references,
@@ -48,7 +65,52 @@ export class ChoiceResolutionService {
     return { pin, references };
   }
 
-  private async selectProfile(
+  /** A save keeps the current pin unless a different one is named. A refusal is returned. */
+  async choosePin(
+    tx: Tx,
+    actor: Actor,
+    named: ProfilePin | undefined,
+    current: ProfilePin,
+  ): Promise<ProfilePin | CopyFirst | NotAvailable> {
+    if (
+      named === undefined ||
+      (named.profileId === current.profileId &&
+        named.revisionId === current.revisionId)
+    ) {
+      return current;
+    }
+    const selection = await this.selection.requireSelectable(
+      tx,
+      actor.userId,
+      named,
+    );
+    if (selection.status === 'copy-first') {
+      return COPY_FIRST;
+    }
+    return selection.status === 'not-available' ? NOT_AVAILABLE : selection.pin;
+  }
+
+  /**
+   * Unchanged references (same collection and edition as `carried`) keep their edition and
+   * alias with no source recheck. New or changed ones are admitted with the adoption service
+   * under source-root locks taken in sorted collection-id order. Returns the request position
+   * of the first source that is not adoptable instead of references.
+   */
+  async resolveReferences(
+    tx: Tx,
+    actor: Actor,
+    requested: readonly RequestedReference[],
+    carried: ReadonlyMap<string, { edition: number; alias: string }>,
+  ): Promise<ResolvedReference[] | { readonly unavailableAt: number }> {
+    const { kept, fresh } = splitReferences(requested, carried);
+    const admitted = await this.admitSources(tx, actor, fresh);
+    if ('unavailable' in admitted) {
+      return { unavailableAt: requested.indexOf(admitted.unavailable) };
+    }
+    return assignAliases(requested, kept, admitted);
+  }
+
+  private async selectCreationProfile(
     tx: Tx,
     actor: Actor,
     profile: CreationChoices['profile'],
@@ -83,12 +145,12 @@ export class ChoiceResolutionService {
     return current.pin;
   }
 
-  private async adoptReferences(
+  private async adoptCreationReferences(
     tx: Tx,
     actor: Actor,
     collectionIds: readonly string[],
   ): Promise<ResolvedReference[]> {
-    const resolved = await this.references.resolve(
+    const resolved = await this.resolveReferences(
       tx,
       actor,
       collectionIds.map((collectionId) => ({
@@ -101,5 +163,40 @@ export class ChoiceResolutionService {
       throw new StoryCreationRefused(refUnavailable(resolved.unavailableAt));
     }
     return resolved;
+  }
+
+  /** Admits each reference in the given (sorted) order, or names the first one not adoptable. */
+  private async admitSources(
+    tx: Tx,
+    actor: Actor,
+    fresh: readonly RequestedReference[],
+  ): Promise<
+    Map<string, AdmittedSource> | { readonly unavailable: RequestedReference }
+  > {
+    const admitted = new Map<string, AdmittedSource>();
+    for (const ref of fresh) {
+      const adoption = await this.adopt(tx, actor, ref);
+      if (adoption.kind !== 'ok') {
+        return { unavailable: ref };
+      }
+      admitted.set(ref.collectionId, {
+        edition: adoption.pin.edition,
+        title: adoption.title,
+      });
+    }
+    return admitted;
+  }
+
+  private adopt(
+    tx: Tx,
+    actor: Actor,
+    { collectionId, edition }: RequestedReference,
+  ) {
+    return edition === 'current'
+      ? this.sources.adoptCurrentEdition(tx, actor, collectionId)
+      : this.sources.requireAdoptableEdition(tx, actor, {
+          collectionId,
+          edition,
+        });
   }
 }
