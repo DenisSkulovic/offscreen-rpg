@@ -80,7 +80,9 @@ export function usageAccountsOptions(ownerTag: string, after: string | null) {
     queryKey: ['admin', ownerTag, 'usage-accounts', after],
     queryFn: ({ signal }) => {
       const query =
-        after === null ? '' : `?${new URLSearchParams({ after }).toString()}`;
+        after === null
+          ? ''
+          : `?${new URLSearchParams({ cursor: after }).toString()}`;
       const path = `/api/admin/usage-accounts${query}`;
       return get(path, usageAccountsSchema, ownerTag, signal);
     },
@@ -126,7 +128,7 @@ export function readSpendingPage(
   mode: Mode,
   after: UsageScope,
 ) {
-  const query = new URLSearchParams({ mode, after: JSON.stringify(after) });
+  const query = new URLSearchParams({ mode, cursor: JSON.stringify(after) });
   return requestJson({
     path: `${accountPath(userId)}/usage/spending?${query.toString()}`,
     ownerTag,

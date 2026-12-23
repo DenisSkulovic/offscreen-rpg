@@ -61,7 +61,7 @@ const modeTotalsSchema = z.strictObject({
 });
 
 export const usageAccountsQuerySchema = z.strictObject({
-  after: userIdSchema.optional(),
+  cursor: userIdSchema.optional(),
 });
 export type UsageAccountsQuery = z.infer<typeof usageAccountsQuerySchema>;
 

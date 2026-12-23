@@ -152,12 +152,12 @@ export class AccountReadingService {
   readSpending(
     caller: AdminCaller,
     targetUserId: string,
-    { mode, after }: SpendingQuery,
+    { mode, cursor }: SpendingQuery,
   ): Promise<AdminResult<SpendingPage>> {
     return this.discloseAccount(caller, targetUserId, {
       schema: spendingPageSchema,
       read: async (observedAt) => {
-        const page = await this.readSpendingPage(targetUserId, mode, after);
+        const page = await this.readSpendingPage(targetUserId, mode, cursor);
         return page.status === 'page'
           ? { ...page, observedAt }
           : { status: 'missingAccount', observedAt };
@@ -182,7 +182,7 @@ export class AccountReadingService {
     const read = await this.access.readWhileGranted(
       caller,
       allowed.permission,
-      () => this.usage.listAccounts(parsed.data.after ?? null, PAGE_SIZE + 1),
+      () => this.usage.listAccounts(parsed.data.cursor ?? null, PAGE_SIZE + 1),
     );
     if (!read.ok) {
       return read;

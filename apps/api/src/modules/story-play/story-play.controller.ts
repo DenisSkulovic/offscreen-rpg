@@ -29,11 +29,12 @@ import {
   choiceBody,
   clientKeyParam,
   illustrationBody,
-  modeParam,
   numberParam,
+  offerQuery,
   retryBody,
   type ChoiceBody,
   type MaximumBody,
+  type OfferQuery,
 } from './story-play.schema.js';
 import { STORY_PLAY } from './story-play.providers.js';
 import { ApiTags } from '@nestjs/swagger';
@@ -103,9 +104,9 @@ export class StoryPlayController {
     refuses: ['mode_unavailable'],
   })
   startOffer(
-    @Query('mode', { schema: modeParam, pipes: [VALIDATE] }) mode: string,
+    @Query({ schema: offerQuery, pipes: [VALIDATE] }) query: OfferQuery,
   ): AnswerOf<typeof startOfferSchema> {
-    return served(this.play().reading.readStartOffer(mode));
+    return served(this.play().reading.readStartOffer(query.mode));
   }
 
   @Get('starts/:clientKey')

@@ -104,18 +104,10 @@ test('API-14 a document is addressed by its story, passage number and document',
   }
 });
 
-test('API-14 a document query takes a cursor and a version and nothing else', () => {
+test('API-14 a document query takes a version and nothing else', () => {
   const schema = parameterSchema(StoryLibraryController, 'libraryDocument', 2);
-  assert.equal(
-    schema.safeParse({ cursor: 'c', versionId: VERSION }).success,
-    true,
-  );
-  for (const query of [
-    { versionId: 'x' },
-    { cursor: '' },
-    { cursor: 'x'.repeat(513) },
-    { before: 'b' },
-  ]) {
+  assert.equal(schema.safeParse({ versionId: VERSION }).success, true);
+  for (const query of [{ versionId: 'x' }, { cursor: 'c' }, { before: 'b' }]) {
     assert.equal(schema.safeParse(query).success, false, JSON.stringify(query));
   }
 });

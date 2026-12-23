@@ -205,12 +205,12 @@ export const accountUsageSchema = z.discriminatedUnion('status', [
 ]);
 export type AccountUsage = z.infer<typeof accountUsageSchema>;
 
-/* ---------- GET .../usage/spending?mode=&after= ---------- */
+/* ---------- GET .../usage/spending?mode=&cursor= ---------- */
 
-/** A later page of one mode's spending; `after` is the previous page's `next`, as JSON text. */
+/** A later page of one mode's spending; `cursor` is the previous page's `next`, as JSON text. */
 export const spendingQuerySchema = z.strictObject({
   mode: modeSchema,
-  after: z
+  cursor: z
     .string()
     .max(2048)
     .transform((text, context) => {

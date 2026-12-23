@@ -1199,7 +1199,7 @@
             }
           },
           {
-            "name": "after",
+            "name": "cursor",
             "required": true,
             "in": "query",
             "schema": {
@@ -1490,7 +1490,7 @@
         "operationId": "AdminController_usageAccounts",
         "parameters": [
           {
-            "name": "after",
+            "name": "cursor",
             "required": false,
             "in": "query",
             "schema": {
@@ -4325,16 +4325,6 @@
             "schema": {
               "type": "string",
               "format": "uuid"
-            }
-          },
-          {
-            "name": "cursor",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 512
             }
           },
           {

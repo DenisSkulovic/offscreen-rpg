@@ -14,8 +14,8 @@ export const pageQuery = z.strictObject({
 export type PageQuery = z.infer<typeof pageQuery>;
 
 export const clientKeyParam = startInputSchema.shape.clientKey;
-export const modeParam = startInputSchema.shape.mode;
-export const offerQuery = z.unknown();
+export const offerQuery = z.strictObject({ mode: startInputSchema.shape.mode });
+export type OfferQuery = z.infer<typeof offerQuery>;
 
 // What each command's body holds beside its path.
 export const choiceBody = chooseInputSchema.omit({

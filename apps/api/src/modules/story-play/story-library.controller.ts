@@ -19,11 +19,10 @@ import {
   type AnswerOf,
 } from '../../openapi/route-description.mapper.js';
 
-const libraryQuery = z.strictObject({
-  cursor: z.string().min(1).max(512).optional(),
+const documentQuery = z.strictObject({
   versionId: z.uuid().optional(),
 });
-type LibraryQuery = z.infer<typeof libraryQuery>;
+type DocumentQuery = z.infer<typeof documentQuery>;
 
 const documentAt = z
   .object({ storyId: uuidParam, number: numberParam, documentId: uuidParam })
@@ -81,7 +80,7 @@ export class StoryLibraryController {
   async libraryDocument(
     @Req() request: AuthenticatedRequest,
     @Param(LOCATOR) at: DocumentAt,
-    @Query({ schema: libraryQuery, pipes: [VALIDATE] }) query: LibraryQuery,
+    @Query({ schema: documentQuery, pipes: [VALIDATE] }) query: DocumentQuery,
   ): Promise<AnswerOf<typeof libraryDocumentSchema>> {
     return served(
       await this.play().library.readForParticipant(
