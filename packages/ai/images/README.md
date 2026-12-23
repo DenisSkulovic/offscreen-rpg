@@ -57,5 +57,4 @@ The tests are offline: the live generator gets a stub `fetch` that throws on any
 ## Known gaps
 
 - No per-request billed amount from fal: a live job's cost is its quote, never compared with the supplier's period totals yet.
-- No cancellation of a queued job at its deadline (`PUT …/cancel`).
 - Webhooks and streaming status are not used.
