@@ -5,7 +5,6 @@ import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { z } from 'zod';
 import { bindLocalTool, composeAgent } from '../../dist/composition/index.js';
-import { runTurn } from '../../dist/turn/index.js';
 import {
   createCatalogInput,
   groupToolName,
@@ -16,6 +15,7 @@ import {
   answer,
   createAdmitted,
   createScriptedPorts,
+  takeTurn,
 } from '../fixtures/scripted-ports.mjs';
 
 const composed = (input = createCatalogInput()) => {
@@ -42,7 +42,7 @@ const writeTool = (name) =>
 /** Whether runTurn admits a carried definition (anything but invalid-admission). */
 async function admits(definition) {
   const ports = createScriptedPorts({ generate: [answer('done')] });
-  const outcome = await runTurn(
+  const outcome = await takeTurn(
     { ...definition, instructions: 'Be brief.' },
     createAdmitted(),
     ports.ports,

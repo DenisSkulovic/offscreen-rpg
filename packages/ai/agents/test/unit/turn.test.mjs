@@ -2,7 +2,6 @@
 // AGT-67 and AGT-68 of REQUIREMENTS.md, through the public `./turn` entry only.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { runTurn } from '../../dist/turn/index.js';
 import {
   DEADLINE,
   EDIT_TOOLS,
@@ -17,6 +16,7 @@ import {
   objectAnswer,
   ok,
   proposals,
+  takeTurn,
 } from '../fixtures/scripted-ports.mjs';
 
 async function run({
@@ -38,7 +38,7 @@ async function run({
           ...(definitionLimits ? { limits: definitionLimits } : {}),
         });
   const scripted = createScriptedPorts(script);
-  const outcome = await runTurn(def, createAdmitted(admitted), scripted.ports);
+  const outcome = await takeTurn(def, createAdmitted(admitted), scripted.ports);
   return { outcome, ...scripted };
 }
 const calls = (r) => [r.log.generate.length, r.log.invoke.length];
@@ -90,7 +90,7 @@ test('AGT-2 a malformed admission or definition ends with invalid-admission and 
   const nullLimits = createScriptedPorts();
   assert.equal(
     (
-      await runTurn(
+      await takeTurn(
         createDefinition(),
         { ...createAdmitted(), limits: null },
         nullLimits.ports,
@@ -102,7 +102,7 @@ test('AGT-2 a malformed admission or definition ends with invalid-admission and 
   const missing = createAdmitted();
   delete missing.limits.maxSteps;
   const scripted = createScriptedPorts();
-  const outcome = await runTurn(createDefinition(), missing, scripted.ports);
+  const outcome = await takeTurn(createDefinition(), missing, scripted.ports);
   assert.equal(outcome.code, 'invalid-admission');
   assert.deepEqual(scripted.log.events, []);
 });
@@ -830,7 +830,7 @@ test('AGT-31 AGT-33 a tool terminal has one final step per reserved submission, 
 test('AGT-32 cancellation is checked before each step, each call and each answer', async () => {
   const scripted = createScriptedPorts({ generate: [] });
   scripted.control.cancel();
-  const first = await runTurn(
+  const first = await takeTurn(
     createDefinition(),
     createAdmitted(),
     scripted.ports,
@@ -1076,7 +1076,7 @@ test('AGT-80 AGT-82 each call of an oversized batch is told to the port', async 
       answer('Done.'),
     ],
   });
-  await runTurn(createDefinition(), createAdmitted(), {
+  await takeTurn(createDefinition(), createAdmitted(), {
     ...scripted.ports,
     callRefused: (refused) => {
       told.push([refused.ordinal, refused.toolName, refused.code]);
@@ -1121,7 +1121,7 @@ test('AGT-80 each call refused without being invoked is told to the port, whose 
     ],
     invoke: [ok({ proposal: 'p1' })],
   });
-  const outcome = await runTurn(
+  const outcome = await takeTurn(
     createDefinition({ tools: SUBMIT_TOOLS, terminal: { tool: 'submit' } }),
     createAdmitted({ limits: { submissionAttempts: 1 } }),
     {

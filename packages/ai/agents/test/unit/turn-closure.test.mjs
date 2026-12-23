@@ -29,7 +29,9 @@ test('AGT-69 the ./turn entry loads no Node built-in and no runtime code of ai, 
       `loads a package at runtime: ${url}`,
     );
     assert.ok(
-      !/\/dist\/(tools\/|composition\/(compose|index)\.js)/.test(url),
+      !/\/dist\/(tools\/|composition\/(composition\.module|agent-bindings\.service|tool-descriptor\.mapper|index)\.js)/.test(
+        url,
+      ),
       `reaches Node-side code: ${url}`,
     );
   }

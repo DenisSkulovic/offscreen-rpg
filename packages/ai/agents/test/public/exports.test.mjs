@@ -8,7 +8,7 @@ test('AGT-77 the turn entry exposes exactly the three runtime names', async () =
   assert.deepEqual(Object.keys(api).sort(), [
     'CONTEXT_CAPS',
     'assembleModelContext',
-    'runTurn',
+    'createTurnService',
   ]);
 });
 
@@ -24,8 +24,6 @@ test('AGT-78 the composition entry exposes exactly its runtime names', async () 
     'Workspace',
     'bindLocalTool',
     'composeAgent',
-    'settleInvocation',
-    'skillToolBindings',
-    'workspaceToolBindings',
+    'createToolServices',
   ]);
 });

@@ -6,8 +6,11 @@ import { z } from 'zod';
 import {
   LocalToolRefusal,
   bindLocalTool,
-  settleInvocation,
+  createToolServices,
 } from '../../dist/composition/index.js';
+
+const settleInvocation = (input) =>
+  createToolServices().settlement.settle(input);
 
 const ctx = (
   signal = new AbortController().signal,

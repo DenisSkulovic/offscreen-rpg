@@ -13,6 +13,6 @@ export function invokerOf(bindings) {
   const { bindings: composedBindings } = composed;
   return {
     definitions: composedBindings.toolsFor(composedBindings.names),
-    invoke: composedBindings.invoke,
+    invoke: composedBindings.invoke.bind(composedBindings),
   };
 }

@@ -25,8 +25,7 @@ import {
   LocalToolRefusal,
   MASTRA_TOOL_VERSION,
   WORKSPACE_TOOLS_CONFIG,
-  skillToolBindings,
-  workspaceToolBindings,
+  createToolServices,
 } from '../../dist/composition/index.js';
 import { invokerOf } from '../fixtures/invoker.mjs';
 import {
@@ -35,6 +34,11 @@ import {
   createWorkspace,
 } from '../fixtures/mastra/memory-filesystem.mjs';
 
+const { workspaceTools } = createToolServices();
+const workspaceToolBindings = (workspace, options) =>
+  workspaceTools.bindFileTools(workspace, options);
+const skillToolBindings = (workspace, policy) =>
+  workspaceTools.bindSkillTools(workspace, policy);
 const sha = (text) => createHash('sha256').update(text).digest('hex');
 const ctx = (
   signal = new AbortController().signal,

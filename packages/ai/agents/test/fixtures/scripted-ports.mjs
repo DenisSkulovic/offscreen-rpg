@@ -1,6 +1,11 @@
 // Deterministic scripted TurnPorts and turn inputs. No timers, no I/O.
 // Every port call is logged so tests can assert exact port-call counts and order.
 
+import { createTurnService } from '../../dist/turn/index.js';
+
+export const takeTurn = (definition, admitted, ports) =>
+  createTurnService(ports).takeTurn(definition, admitted);
+
 export const DEADLINE = 100_000;
 export const DIGEST = 'a'.repeat(64);
 

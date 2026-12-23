@@ -2,11 +2,7 @@
 // through the public `./turn` entry only.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-  CONTEXT_CAPS,
-  assembleModelContext,
-  runTurn,
-} from '../../dist/turn/index.js';
+import { CONTEXT_CAPS, assembleModelContext } from '../../dist/turn/index.js';
 import {
   USAGE,
   answer,
@@ -16,6 +12,7 @@ import {
   createScriptedPorts,
   ok,
   proposals,
+  takeTurn,
 } from '../fixtures/scripted-ports.mjs';
 
 const read = (id, key = 'k') => call(id, 'read_doc', { key });
@@ -23,7 +20,7 @@ const bytes = (s) => new TextEncoder().encode(s).length;
 
 async function run({ terminal, caps, generate, invoke = [] }) {
   const scripted = createScriptedPorts({ generate, invoke });
-  const outcome = await runTurn(
+  const outcome = await takeTurn(
     createDefinition({ terminal, caps }),
     createAdmitted(),
     scripted.ports,
