@@ -42,6 +42,7 @@ Maintenance against the baseline: the requirements of each package stay valid an
 | SERVICES-23                  | Done, on `main`: the frontend's and the API's files and where their tests sit; Admin Web as the frontend example; Knip knows spec files; Usage's shared input checks in `input/`                                               | 22         |
 | SERVICES-24                  | The other nine packages of `packages/web/` to the same file and test rules, one landing each. On `main`: `http`, `authn`, `document-viewer`, `billing`, `library`, `story-workbench`, `stories`, `design-system`, `story-play` | 23         |
 | SERVICES-25                  | Done, on `main`: a service's constructor may have six parameters, every other function four; the `*.server.ts` kind                                                                                                            | 01         |
+| SERVICES-26                  | Document Collections, Usage and Model Execution in nested folders, to the trees the owner approved on 2026-12-23; only folders move. Document Collections and Usage first; Model Execution after Story Play                    | 04         |
 
 **The owner read converted Usage on 2026-12-23 and rejected its shape:** 20 services and 84 files, most of them fragments. Conversion without a [service list](../../../.agents/rules/service-structure.md#the-service-list) produced it. No further package lands until the owner has approved its services and folders and its set specifies every file ([file list](../../../.agents/rules/service-structure.md#the-file-list)); packages already on `main` (Agents, Models, Storyteller, Document Collections, Story Play's converted part) get a list and are rebuilt to it where they differ.
 
@@ -105,7 +106,7 @@ apps/worker/src/
 
 ## Recorded for later issues
 
-- **Flat folders elsewhere.** Document Collections (15 folders in `src/`), Usage (13) and Model Execution (11) are regrouped under [where a folder sits](../../../.agents/rules/service-structure.md#where-a-folder-sits) after Story Play. The owner sees each tree first.
+- **Flat folders elsewhere.** SERVICES-26 regroups Document Collections, Usage and Model Execution. The owner approved these trees on 2026-12-23; each folder holds the service it had. Document Collections: `collections/` with `adoption/`; `writing/` with `editions/` and `managed/`; `reading/` with `editions/`, `members/`, `search/`, `grep/` and `masks/`; beside them `texts/`, `versions/`, `operations/`, `db/`, `schemas/` and `adapters/`. Usage: `allowance/` with `accounts/`, `limits/` and `meters/`; `spending/` with `operations/`, `attempts/` and `settlement/`; beside them `reports/`, `transaction/`, `money/`, `input/`, `db/`, `public/` and `testing/`. Model Execution: `calls/` with `record/` and `budget/`; `reconciliation/`; `images/` with `submission/`, `completion/` and `storage/`; beside them `db/`, `money/` and `telemetry/`.
 
 - **When `apps/web` and `apps/api` change over.** `apps/web/src/test/` moves to `test/`; `apps/api/src/database-token.ts` only declares, so it becomes a `*.types.ts` file or part of its module. `*.tsx` files in a package's `test/` are reported by Knip as unused, `*.ts` ones are not.
 
