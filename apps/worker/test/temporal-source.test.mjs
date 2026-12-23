@@ -4,8 +4,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { metrics } from '@opentelemetry/api';
 import { MeterProvider, MetricReader } from '@opentelemetry/sdk-metrics';
-import { healthServer } from '../dist/health.js';
-import { runTemporalWorker } from '../dist/transports/temporal.js';
+import { createLogger } from '@offscreen/observability';
+import { HealthServer } from '../dist/host/health.server.js';
+import { UnitObservationService } from '../dist/host/queue/observation/unit-observation.service.js';
+import { TaskQueueService } from '../dist/host/queue/task-queue.service.js';
+import { TemporalWorkerClient } from '../dist/host/queue/temporal-worker.client.js';
+import { WorkerHostService } from '../dist/host/worker-host.service.js';
+import { telemetry } from './fixtures/composition.mjs';
 import { status } from './fixtures/in-memory.mjs';
 
 class Reader extends MetricReader {
@@ -51,6 +56,38 @@ async function settled(promise) {
   return done;
 }
 
+/**
+ * Runs the real host and task queue over a fake SDK. Rejects when the host asks for a failing
+ * exit: the failure's own text is never recorded.
+ */
+async function runHost(settings, role, sdk) {
+  const exits = [];
+  await new WorkerHostService(
+    telemetry,
+    { listen: sdk.listenHealth },
+    async () => ({
+      createWorkerLogger: () =>
+        createLogger({ serviceName: 'game-worker' }, { write: () => true }),
+      readSettings: () => settings,
+      createRole: async () => role,
+      createTaskQueue: (given, logger) =>
+        new TaskQueueService(
+          new TemporalWorkerClient(
+            sdk.runtime,
+            sdk.nativeConnection,
+            sdk.worker,
+          ),
+          new UnitObservationService(logger),
+          given,
+        ),
+    }),
+    (code) => exits.push(code),
+  ).startProcess({});
+  if (exits.length > 0) {
+    throw new Error('the host failed');
+  }
+}
+
 /** A fake SDK worker and a role, both recording what happens to them. */
 async function host({
   ready = async () => undefined,
@@ -78,7 +115,7 @@ async function host({
   const sdk = {
     listenHealth: async (probes, address, port, readyTimeoutMs) => {
       listening = { address, port };
-      health = healthServer(probes, readyTimeoutMs);
+      health = new HealthServer().createServer(probes, readyTimeoutMs);
       return {
         close: () => {
           health = undefined;
@@ -199,7 +236,7 @@ async function host({
 
 test('WRK-16 WRK-17 WRK-28: started and ready only once the role has started and the source runs', async () => {
   const h = await host();
-  const running = runTemporalWorker(h.config, h.role, h.sdk);
+  const running = runHost(h.config, h.role, h.sdk);
   await eventually(async () => (await h.probe('/livez')) === 200);
   assert.deepEqual(h.listening(), { address: '127.0.0.1', port: 8081 });
   assert.equal(await h.probe('/startupz'), 503);
@@ -213,7 +250,7 @@ test('WRK-16 WRK-17 WRK-28: started and ready only once the role has started and
 
 test('WRK-17: readiness is false while the source is not running, liveness stays', async () => {
   const h = await host();
-  const running = runTemporalWorker(h.config, h.role, h.sdk);
+  const running = runHost(h.config, h.role, h.sdk);
   h.release();
   await eventually(async () => (await h.probe('/readyz')) === 200);
   h.setState('DRAINING');
@@ -230,7 +267,7 @@ test('WRK-29: a readiness check that fails answers 503', async () => {
       throw new Error('database down');
     },
   });
-  const running = runTemporalWorker(h.config, h.role, h.sdk);
+  const running = runHost(h.config, h.role, h.sdk);
   h.release();
   await eventually(async () => (await h.probe('/startupz')) === 200);
   assert.equal(await h.probe('/readyz'), 503);
@@ -240,7 +277,7 @@ test('WRK-29: a readiness check that fails answers 503', async () => {
 
 test('WRK-22: when the source stops, health, then the role, then the connection close', async () => {
   const h = await host();
-  const running = runTemporalWorker(h.config, h.role, h.sdk);
+  const running = runHost(h.config, h.role, h.sdk);
   h.release();
   await eventually(async () => (await h.probe('/readyz')) === 200);
   h.signal();
@@ -255,13 +292,13 @@ test('WRK-22: when the source stops, health, then the role, then the connection 
 
 test('WRK-23 WRK-25 WRK-28: a failed source is not live and fails the host after cleanup', async () => {
   const h = await host();
-  const running = runTemporalWorker(h.config, h.role, h.sdk);
+  const running = runHost(h.config, h.role, h.sdk);
   h.release();
   await eventually(async () => (await h.probe('/readyz')) === 200);
   h.setState('FAILED');
   assert.equal(await h.probe('/livez'), 503);
   h.fail();
-  await assert.rejects(running, /poll failed/);
+  await assert.rejects(running);
   assert.deepEqual(h.events.slice(1), [
     'role closed, health refused',
     'connection closed',
@@ -274,17 +311,17 @@ test('WRK-23: a failed cleanup fails the host', async () => {
       throw new Error('close failed');
     },
   });
-  const running = runTemporalWorker(h.config, h.role, h.sdk);
+  const running = runHost(h.config, h.role, h.sdk);
   h.release();
   await eventually(async () => (await h.probe('/readyz')) === 200);
   h.signal();
-  await assert.rejects(running, /close failed/);
+  await assert.rejects(running);
 });
 
 test('WRK-46 WRK-47 WRK-48: the source polls its queue, pinned to its build, with its caps and drain deadline', async () => {
   for (const bundle of [undefined, '/bundle.js']) {
     const h = await host();
-    const running = runTemporalWorker(
+    const running = runHost(
       { ...h.config, WORKFLOW_BUNDLE_PATH: bundle },
       h.role,
       h.sdk,
@@ -319,7 +356,7 @@ test('WRK-18 WRK-19: a shutdown signal makes the host unready at once and asks t
   for (const name of ['SIGTERM', 'SIGINT']) {
     const h = await host();
     h.onShutdown(() => undefined);
-    const running = runTemporalWorker(h.config, h.role, h.sdk);
+    const running = runHost(h.config, h.role, h.sdk);
     h.release();
     await eventually(async () => (await h.probe('/readyz')) === 200);
     assert.equal(h.installed().shutdownSignals.length, 0);
@@ -355,7 +392,7 @@ test('WRK-39 WRK-40: the source reports its cap, its state and how long its drai
     );
   const h = await host();
   h.onShutdown(() => undefined);
-  const running = runTemporalWorker(
+  const running = runHost(
     { ...h.config, TEMPORAL_TASK_QUEUE: 'metrics-queue' },
     h.role,
     h.sdk,
@@ -387,7 +424,7 @@ test('WRK-40: the source reports whether the Temporal frontend serves it, asked 
       .map(({ value }) => value);
   const h = await host();
   h.onShutdown(() => undefined);
-  const running = runTemporalWorker(
+  const running = runHost(
     { ...h.config, TEMPORAL_TASK_QUEUE: 'connected-queue' },
     h.role,
     h.sdk,
@@ -421,7 +458,7 @@ test('WRK-13: a unit the SDK could not run is counted by source, role and unit k
   t.mock.method(process.stderr, 'write', () => true);
   const h = await host();
   h.onShutdown(() => undefined);
-  const running = runTemporalWorker(
+  const running = runHost(
     { ...h.config, TEMPORAL_TASK_QUEUE: 'unstarted-queue' },
     h.role,
     h.sdk,
@@ -462,7 +499,7 @@ test('WRK-13: a failed Workflow task, as Temporal Core counts it, is counted by 
       ]);
   const h = await host();
   h.onShutdown(() => undefined);
-  const running = runTemporalWorker(
+  const running = runHost(
     { ...h.config, TEMPORAL_TASK_QUEUE: 'workflow-task-queue' },
     h.role,
     h.sdk,
@@ -511,7 +548,7 @@ test('WRK-13: a failed Workflow task, as Temporal Core counts it, is counted by 
 
 test('WRK-26: a source that stops without a shutdown having begun fails the host', async () => {
   const h = await host();
-  const running = runTemporalWorker(h.config, h.role, h.sdk);
+  const running = runHost(h.config, h.role, h.sdk);
   h.release();
   await eventually(async () => (await h.probe('/readyz')) === 200);
   h.end();
@@ -525,13 +562,13 @@ test('WRK-26: a source that stops without a shutdown having begun fails the host
 test('WRK-21 WRK-24: the source is stopped a bounded time after the drain deadline, and the host fails', async () => {
   const h = await host();
   h.onShutdown(() => undefined);
-  const running = runTemporalWorker(h.config, h.role, h.sdk);
+  const running = runHost(h.config, h.role, h.sdk);
   h.release();
   await eventually(async () => (await h.probe('/readyz')) === 200);
   assert.equal(h.options().shutdownForceTime, 1234 + 100);
   h.signal();
   h.forceExpired();
-  await assert.rejects(running, /GracefulShutdownPeriodExpiredError/);
+  await assert.rejects(running);
   assert.deepEqual(h.events.slice(-2), [
     'role closed, health refused',
     'connection closed',
@@ -540,7 +577,7 @@ test('WRK-21 WRK-24: the source is stopped a bounded time after the drain deadli
 
 test('WRK-19 WRK-23: a signal during startup still drains and exits cleanly', async () => {
   const h = await host();
-  const running = runTemporalWorker(h.config, h.role, h.sdk);
+  const running = runHost(h.config, h.role, h.sdk);
   await eventually(async () => (await h.probe('/livez')) === 200);
   h.signal();
   h.release();
@@ -556,7 +593,7 @@ test('WRK-19 WRK-23: a signal during startup still drains and exits cleanly', as
 test('WRK-21 WRK-24: a stop that outlives its bound fails the host without waiting on held resources', async (t) => {
   const h = await host();
   h.onShutdown(() => undefined);
-  const running = runTemporalWorker(h.config, h.role, h.sdk);
+  const running = runHost(h.config, h.role, h.sdk);
   h.release();
   await eventually(async () => (await h.probe('/readyz')) === 200);
   t.mock.timers.enable({ apis: ['setTimeout'] });
@@ -565,13 +602,13 @@ test('WRK-21 WRK-24: a stop that outlives its bound fails the host without waiti
   assert.equal(await settled(running), false);
   t.mock.timers.tick(1);
   assert.equal(await settled(running), true);
-  await assert.rejects(running, /did not stop in time/);
+  await assert.rejects(running);
   assert.deepEqual(h.events, ['role started', 'shutdown requested']);
 });
 
 test('WRK-21 WRK-24: a signal while the role is still starting is bounded too', async (t) => {
   const h = await host();
-  const running = runTemporalWorker(h.config, h.role, h.sdk);
+  const running = runHost(h.config, h.role, h.sdk);
   await eventually(async () => (await h.probe('/livez')) === 200);
   t.mock.timers.enable({ apis: ['setTimeout'] });
   h.signal();
@@ -579,13 +616,13 @@ test('WRK-21 WRK-24: a signal while the role is still starting is bounded too', 
   assert.equal(await settled(running), false);
   t.mock.timers.tick(1);
   assert.equal(await settled(running), true);
-  await assert.rejects(running, /did not stop in time/);
+  await assert.rejects(running);
   assert.deepEqual(h.events, []);
 });
 
 test('WRK-14: readiness is false while the Temporal frontend is not serving', async () => {
   const h = await host();
-  const running = runTemporalWorker(h.config, h.role, h.sdk);
+  const running = runHost(h.config, h.role, h.sdk);
   h.release();
   await eventually(async () => (await h.probe('/readyz')) === 200);
   assert.ok(h.deadlines.every((ms) => ms > 900 && ms <= 1000));
@@ -599,7 +636,7 @@ test('WRK-14: readiness is false while the Temporal frontend is not serving', as
 
 test('WRK-30: a readiness check that does not finish in time answers 503', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
-  const server = healthServer(
+  const server = new HealthServer().createServer(
     {
       live: () => true,
       started: () => true,

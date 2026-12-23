@@ -4,8 +4,10 @@ import { fileURLToPath } from 'node:url';
 import { createLogger } from '@offscreen/observability';
 import { Connection } from '@temporalio/client';
 import { readWorkerConfig } from '../dist/config/env.rules.js';
-import { healthServer } from '../dist/health.js';
-import { hostWorker, roleWork } from '../dist/host.js';
+import { HealthServer } from '../dist/host/health.server.js';
+import { WorkerHostService } from '../dist/host/worker-host.service.js';
+import * as hosting from '../dist/hosting.module.js';
+import { telemetry } from './fixtures/composition.mjs';
 import { status } from './fixtures/in-memory.mjs';
 
 const script = fileURLToPath(new URL('fixtures/script.mjs', import.meta.url));
@@ -73,16 +75,21 @@ async function refusal(env, connections = 0) {
     { write: (line) => lines.push(line) },
   );
   const printed = mock.method(console, 'error', () => undefined);
-  let succeeded;
+  const exits = [];
   try {
-    succeeded = await hostWorker(logger, roleWork(env));
+    await new WorkerHostService(
+      telemetry,
+      new HealthServer(),
+      async () => ({ ...hosting, createWorkerLogger: () => logger }),
+      (code) => exits.push(code),
+    ).startProcess(env);
   } finally {
     printed.mock.restore();
   }
   const stderr = printed.mock.calls
     .map((call) => `${call.arguments.join(' ')}\n`)
     .join('');
-  assert.equal(succeeded, false);
+  assert.deepEqual(exits, [1]);
   assert.equal(connect.mock.callCount(), connections);
   assert.deepEqual(
     lines.map((line) => JSON.parse(line).msg),
@@ -246,7 +253,7 @@ test('WRK-32: a failed health response ends without an unhandled rejection', asy
   };
   process.on('unhandledRejection', onRejection);
   try {
-    const server = healthServer(
+    const server = new HealthServer().createServer(
       {
         live: () => true,
         started: () => true,
@@ -285,7 +292,7 @@ test('WRK-29 WRK-32: a failing readiness check answers 503 without an unhandled 
   };
   process.on('unhandledRejection', onRejection);
   try {
-    const server = healthServer(
+    const server = new HealthServer().createServer(
       {
         live: () => true,
         started: () => true,
@@ -304,7 +311,7 @@ test('WRK-29 WRK-32: a failing readiness check answers 503 without an unhandled 
 });
 
 test('WRK-27 WRK-29: the health paths follow their probes and other paths are 404', async () => {
-  const server = healthServer(
+  const server = new HealthServer().createServer(
     {
       live: () => true,
       started: () => false,

@@ -2,9 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createLogger } from '@offscreen/observability';
 import { ConfigurationError } from '../dist/config/env.errors.js';
-import { hostWorker } from '../dist/host.js';
+import { WorkerHostService } from '../dist/host/worker-host.service.js';
+import {
+  settledComposition,
+  telemetry,
+  unlistened,
+} from './fixtures/composition.mjs';
 
-/** Runs the host with captured log records and stderr. */
+/** Runs the host, with `work` as what composing its role does; captures records and stderr. */
 async function host(t, work) {
   const records = [];
   const logger = createLogger(
@@ -14,9 +19,20 @@ async function host(t, work) {
   const stderr = t.mock.method(globalThis.console, 'error', () => {
     void 0;
   });
-  const succeeded = await hostWorker(logger, work);
+  const exits = [];
+  await new WorkerHostService(
+    telemetry,
+    unlistened,
+    async () =>
+      settledComposition({
+        logger,
+        createRole: (_env, _settings, log, attemptEnded) =>
+          work(log, attemptEnded),
+      }),
+    (code) => exits.push(code),
+  ).startProcess({});
   return {
-    succeeded,
+    succeeded: exits.length === 0,
     records,
     stderr: stderr.mock.calls.map((call) => call.arguments),
   };
@@ -99,7 +115,7 @@ test('WRK-64: each attempt-end report is one record with exactly its fields, war
     stepKind: 'opening',
     mode: 'scripted',
   };
-  const { records } = await host(t, async (_log, _reportActivity, ended) => {
+  const { records } = await host(t, async (_log, ended) => {
     ended({ ...identity, outcome: 'published' });
     ended({ ...identity, outcome: 'failed', reason: 'model_failure' });
   });

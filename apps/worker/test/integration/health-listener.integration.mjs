@@ -1,10 +1,10 @@
 // The health surface on a real loopback listener; its answers are tested in memory by the unit tests.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { listenHealth } from '../../dist/health.js';
+import { HealthServer } from '../../dist/host/health.server.js';
 
 test('WRK-22 WRK-27: the health surface answers on its configured host until it closes', async () => {
-  const server = await listenHealth(
+  const server = await new HealthServer().listen(
     { live: () => true, started: () => true, ready: async () => true },
     '127.0.0.1',
     0,

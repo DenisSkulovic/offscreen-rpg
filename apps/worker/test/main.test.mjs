@@ -4,18 +4,20 @@ import assert from 'node:assert/strict';
 import { setImmediate } from 'node:timers/promises';
 import { mock, test } from 'node:test';
 import { startTelemetry } from '@offscreen/observability/startup';
-import { startWorker } from '../dist/start-worker.js';
+import { WorkerHostService } from '../dist/host/worker-host.service.js';
+import { settledComposition, unlistened } from './fixtures/composition.mjs';
+
+const silent = { info: () => undefined, error: () => undefined };
 
 /** Starts the Worker on `env`; returns, in order, what it did, and what it printed to stderr. */
-async function start({ env = {}, loadHost, telemetry }) {
+async function start({ env = {}, load, telemetry }) {
   const events = [];
   const printed = mock.method(console, 'error', (line) => {
     events.push(line);
   });
   try {
-    await startWorker(env, (code) => events.push(`exit ${code}`), {
-      startTelemetry:
-        telemetry ??
+    await new WorkerHostService(
+      telemetry ??
         (() => {
           events.push('telemetry started');
           return {
@@ -26,11 +28,13 @@ async function start({ env = {}, loadHost, telemetry }) {
             },
           };
         }),
-      loadHost: async () => {
+      unlistened,
+      async () => {
         events.push('host loaded');
-        return loadHost();
+        return load();
       },
-    });
+      (code) => events.push(`exit ${code}`),
+    ).startProcess(env);
   } finally {
     printed.mock.restore();
   }
@@ -38,16 +42,22 @@ async function start({ env = {}, loadHost, telemetry }) {
 }
 
 const secret = () => new Error('secret-canary');
-for (const [host, loadHost, end] of [
-  ['succeeds', () => ({ run: async () => true }), ['telemetry shut down']],
+const settled = (parts) => () =>
+  settledComposition({ logger: silent, ...parts });
+for (const [host, load, end] of [
+  ['succeeds', settled({}), ['telemetry shut down']],
   [
     'fails',
-    () => ({ run: async () => false }),
+    settled({ createRole: () => Promise.reject(secret()) }),
     ['telemetry shut down', 'exit 1'],
   ],
   [
     'throws',
-    () => ({ run: () => Promise.reject(secret()) }),
+    () => ({
+      createWorkerLogger: () => {
+        throw secret();
+      },
+    }),
     ['Worker host could not start', 'telemetry shut down', 'exit 1'],
   ],
   [
@@ -57,7 +67,7 @@ for (const [host, loadHost, end] of [
   ],
 ])
   test(`WRK-22 WRK-23: telemetry is flushed before the exit status: host ${host}`, async () => {
-    assert.deepEqual(await start({ loadHost }), [
+    assert.deepEqual(await start({ load }), [
       'telemetry started',
       'host loaded',
       ...end,
@@ -67,7 +77,7 @@ for (const [host, loadHost, end] of [
 test('WRK-63: the process exports the unit, Storyteller attempt and model-call scopes, and no other', async () => {
   let admitSpan;
   await start({
-    loadHost: () => ({ run: async () => true }),
+    load: settled({}),
     telemetry: (options) => {
       ({ admitSpan } = options);
       return { shutdown: async () => undefined };
@@ -97,7 +107,7 @@ test('WRK-33: a telemetry setting is refused before the host loads', async () =>
       await start({
         env,
         telemetry: startTelemetry,
-        loadHost: () => assert.fail('the host was loaded'),
+        load: () => assert.fail('the host was loaded'),
       }),
       [message, 'exit 1'],
     );
@@ -106,19 +116,32 @@ test('WRK-33: a telemetry setting is refused before the host loads', async () =>
 test('WRK-33: telemetry starts as the producer game-worker, and the host gets its level and environment', async () => {
   const env = { LOG_LEVEL: 'warn', WORKER_ROLE: 'story-play' };
   let service;
-  let received;
+  const received = [];
   await start({
     env,
     telemetry: ({ serviceName }) => {
       service = serviceName;
       return { shutdown: async () => undefined };
     },
-    loadHost: () => ({
-      run: async (...args) => {
-        received = args;
-        return true;
-      },
-    }),
+    load: () => {
+      const composition = settledComposition({
+        logger: silent,
+        readSettings: (given) => {
+          received.push(given);
+          return {
+            WORKER_SHUTDOWN_GRACE_MS: 1,
+            WORKER_SHUTDOWN_CANCEL_MS: 1,
+          };
+        },
+      });
+      return {
+        ...composition,
+        createWorkerLogger: (level) => {
+          received.push(level);
+          return silent;
+        },
+      };
+    },
   });
   assert.equal(service, 'game-worker');
   assert.deepEqual(received, ['warn', env]);
