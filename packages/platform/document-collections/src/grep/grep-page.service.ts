@@ -3,7 +3,7 @@ import { digestOf } from '@offscreen/text-versioning';
 import type { BodyReadService } from '../bodies/body-read.service.js';
 import { DecodeDeadlineError } from './grep.errors.js';
 import type { GrepPageRepository } from './grep-page.repository.js';
-import { decodeBatches, isOutOfTime } from './grep.rules.js';
+import { decodeBatches } from './grep.rules.js';
 import type {
   CandidateRow,
   PageFetcher,
@@ -50,9 +50,16 @@ export class GrepPageService {
       : this.decode(page, scope, q);
   }
 
+  /** Whether the operation was aborted or its `performance.now()` deadline has passed. */
+  private isOutOfTime(scope: PageScope): boolean {
+    return (
+      scope.signal?.aborted === true || performance.now() >= scope.deadlineAt
+    );
+  }
+
   /** Bounds the page's statements by the time that remains; none remaining stops before the query. */
   private async budget(page: Tx, scope: PageScope): Promise<void> {
-    if (isOutOfTime(scope)) {
+    if (this.isOutOfTime(scope)) {
       throw new DecodeDeadlineError();
     }
     const remaining = Math.max(
@@ -71,7 +78,7 @@ export class GrepPageService {
     const rows = await this.pages.findOnDemand(page, q);
     const texts = new Map<string, string>();
     for (const batch of decodeBatches(rows)) {
-      if (isOutOfTime(scope)) {
+      if (this.isOutOfTime(scope)) {
         throw new DecodeDeadlineError();
       }
       for (const [textId, text] of await this.bodies.readBodies(
@@ -107,7 +114,7 @@ export class GrepPageService {
     if (stale.length === 0) {
       return [...rows];
     }
-    if (isOutOfTime(scope)) {
+    if (this.isOutOfTime(scope)) {
       throw new DecodeDeadlineError();
     }
     const committed = await this.bodies.readBodies(

@@ -22,13 +22,3 @@ export function decodeBatches(
   }
   return batches;
 }
-
-/** Whether the operation was aborted or its `performance.now()` deadline has passed. */
-export function isOutOfTime(scope: {
-  readonly deadlineAt: number;
-  readonly signal?: AbortSignal | undefined;
-}): boolean {
-  return (
-    scope.signal?.aborted === true || performance.now() >= scope.deadlineAt
-  );
-}
