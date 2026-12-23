@@ -4,7 +4,8 @@ import {
   checkOwnerTag,
   deriveOwnerTag,
   deriveOwnerTagKey,
-} from '../src/index.js';
+  OWNER_TAG_HEADER,
+} from './owner-tag.rules.js';
 
 const SECRET = 'owner-tag-placeholder-secret-1234567890ab';
 const key = deriveOwnerTagKey(SECRET);
@@ -24,6 +25,11 @@ test('AN-23 one session has one tag; another session, user or secret has another
   ]) {
     assert.notEqual(other, tag);
   }
+});
+
+test('AN-23 a tag has the format of the interface and travels in x-offscreen-owner', () => {
+  assert.match(tag, /^v1\.player\.[0-9a-f]{64}$/);
+  assert.equal(OWNER_TAG_HEADER, 'x-offscreen-owner');
 });
 
 test('AN-25 the check classifies a missing, malformed, changed and matching tag', () => {
@@ -46,4 +52,6 @@ test('AN-25 the check classifies a missing, malformed, changed and matching tag'
     'changed',
   );
   assert.equal(checkOwnerTag([tag], tag), 'ok');
+  // A value in the format against an expected value of another length.
+  assert.equal(checkOwnerTag([tag], `${tag}0`), 'changed');
 });

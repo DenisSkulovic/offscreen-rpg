@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readAuthConfig } from '../src/index.js';
+import { readAuthConfig } from './auth-config.rules.js';
 
 const SECRET = 'a'.repeat(32);
 const valid = {
@@ -45,6 +45,7 @@ test('AN-1 the configuration comes from the given environment only', () => {
         .cookiePrefix,
       'offscreen-dev-1',
     );
+    refuses({ ...valid, APP_ORIGIN: undefined }, 'APP_ORIGIN');
   } finally {
     if (ambient === undefined) {
       delete process.env.APP_ORIGIN;

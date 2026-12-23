@@ -8,7 +8,7 @@ Server-side authentication: one native Better Auth instance (GitHub sign-in, dat
 
 The services and every source file are listed in [REQUIREMENTS.md](REQUIREMENTS.md#files). `src/db/auth.table.ts` is generated: `pnpm --filter @offscreen/authn schema:generate` (offline, placeholder credentials).
 
-`test/*.test.ts` are the specification tests without a database (`test:unit`). `test/integration/` holds the specification tests of the instance's own handler over a disposable PostgreSQL, with a GitHub stand-in on `fetch`.
+The specification tests without a database (`test:unit`) are the specs beside their files in `src/` and `test/public/`. `test/integration/` holds the specification tests of the instance's own handler over a disposable PostgreSQL, with a GitHub stand-in on `fetch`.
 
 ## Entries
 
