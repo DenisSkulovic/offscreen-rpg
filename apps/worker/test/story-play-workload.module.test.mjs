@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { StoryWorkflowClient } from '@offscreen/story-play/worker';
-import { storyPlayWorkload } from '../dist/roles/story-play-workload.js';
+import { createStoryPlayWorkload } from '../dist/roles/story-play-workload.module.js';
 
 function setup(create) {
   const created = [];
@@ -11,7 +11,7 @@ function setup(create) {
       return create?.() ?? Promise.resolve();
     },
   };
-  const workload = storyPlayWorkload({
+  const workload = createStoryPlayWorkload({
     workflows: new StoryWorkflowClient({ schedule }, 'story-play'),
     services: {
       writePassage: { write: () => Promise.reject(new Error('not used')) },
@@ -34,7 +34,7 @@ test('WRK-60: the attempt and recovery Activities and the Workflows file are reg
 test('WRK-62: illustration Activities are registered only where illustrations are offered', () => {
   const without = setup().workload;
   assert.equal(without.activities.imageJobAuthorize, undefined);
-  const workload = storyPlayWorkload({
+  const workload = createStoryPlayWorkload({
     workflows: {},
     services: {
       writePassage: { write: () => Promise.reject(new Error('unused')) },

@@ -7,7 +7,7 @@ import { TaskQueueService } from './host/queue/task-queue.service.js';
 import type { HostedRole } from './host/queue/task-queue.types.js';
 import { TemporalWorkerClient } from './host/queue/temporal-worker.client.js';
 import type { AttemptEnded, RoleLog } from './host/worker-host.types.js';
-import { createStoryPlayRole } from './roles/story-play.js';
+import { createStoryPlayRole } from './roles/story-play.module.js';
 
 export { readWorkerConfig as readSettings } from './config/env.rules.js';
 

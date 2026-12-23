@@ -20,7 +20,7 @@ export interface StoryPlayWorkload {
   readonly start: () => Promise<void>;
 }
 
-export function storyPlayWorkload(deps: {
+export function createStoryPlayWorkload(deps: {
   readonly services: StoryPlayWorkerServices;
   readonly workflows: Pick<StoryWorkflowClient, 'keepRecoverySchedule'>;
 }): StoryPlayWorkload {

@@ -132,7 +132,7 @@ Models is exactly these files ([what this section is](../../../.agents/rules/ser
 - **MOD-29** **Limit:** a step's stream is stopped, its source cancelled once and its result never accepted when it exceeds any of its caps: events, text UTF-16 code units, metadata bytes (non-text parts and response headers as UTF-8 JSON) or raw body bytes.
 - **MOD-30** **Limit:** once a step is stopped, `invoke` returns within the cleanup bound, whether or not the stream's source acknowledges its cancellation or the native call honours the abort. An unacknowledged cancellation leaves cleanup unconfirmed.
 - **MOD-31** **Limit:** a record read ends by the request bound or the caller's abort, whichever comes first, and a record larger than the record bound is not read.
-- **Policy:** the request, response and stream caps are chosen by the composition root ([Worker](../../../apps/worker/src/roles/story-play.ts)); the cleanup bound, the record's request bound and the record bound are constants in [`src/execution/`](src/execution/).
+- **Policy:** the request, response and stream caps are chosen by the composition root ([Worker](../../../apps/worker/src/roles/story-play-settings.rules.ts)); the cleanup bound, the record's request bound and the record bound are constants in [`src/execution/`](src/execution/).
 
 ## Best effort
 

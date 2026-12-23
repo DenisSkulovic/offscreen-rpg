@@ -8,7 +8,7 @@ One generation step through OpenRouter's chat completions API, by way of the AI 
 
 Every file and its job: [CONTRACT, Files](CONTRACT.md#files).
 
-`@offscreen/models/execution` is the only export. Workflow code never imports this Node package. The Worker creates the services of each route with `createModelServices` ([apps/worker/src/roles/story-play.ts](../../../apps/worker/src/roles/story-play.ts)), and Story Play's writer calls them.
+`@offscreen/models/execution` is the only export. Workflow code never imports this Node package. The Worker creates the services of each route with `createModelServices` ([apps/worker/src/roles/story-play.module.ts](../../../apps/worker/src/roles/story-play.module.ts)), and Story Play's writer calls them.
 
 ## How it works
 

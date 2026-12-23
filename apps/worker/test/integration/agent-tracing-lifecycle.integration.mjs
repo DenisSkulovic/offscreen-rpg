@@ -10,7 +10,7 @@ import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { Connection } from '@temporalio/client';
 import { readWorkerConfig } from '../../dist/config/env.rules.js';
-import { createStoryPlayRole } from '../../dist/roles/story-play.js';
+import { createStoryPlayRole } from '../../dist/roles/story-play.module.js';
 
 const cli = process.env.TEMPORAL_CLI;
 const ENDPOINT = 'http://127.0.0.1:59999/v1/traces';

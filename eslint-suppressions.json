@@ -32,16 +32,6 @@
       "count": 1
     }
   },
-  "apps/worker/src/config/env.schema.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "apps/worker/src/roles/story-play.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "packages/web/design-system/src/components/combobox.tsx": {
     "max-lines": {
       "count": 1
