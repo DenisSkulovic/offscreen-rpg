@@ -8,23 +8,20 @@ const require = createRequire(import.meta.url);
 const main = require('@offscreen/model-execution');
 const db = require('@offscreen/model-execution/db');
 
-test('MEX-22 the main entry exports the step adapter, recovery and the image job; ./db exports the tables', () => {
+test('MEX-22 the main entry exports the services of funded calls and the image job; ./db exports the tables', () => {
   assert.deepEqual(Object.keys(main).sort(), [
     'DISPOSAL_BUDGET_MS',
     'IMAGE_JOB_LIFETIME_MS',
     'RECONCILIATION_BUDGET_MS',
     'createImageJob',
+    'createModelExecutionServices',
     'disposeImageJobs',
     'drainImageDisposals',
-    'generateStep',
     'imageJobAllocation',
     'imageJobQuote',
     'openImageJob',
     'pendingImageJobs',
     'readJobImage',
-    'reconcileCosts',
-    'settleOpenCalls',
-    'settleOpenCallsIn',
   ]);
   assert.deepEqual(Object.keys(db).sort(), [
     'modelCall',
