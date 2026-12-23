@@ -40,6 +40,10 @@ Maintenance against the baseline: the requirements of each package stay valid an
 
 One package is converted at a time where they share files or callers; independent ones may run in parallel. A package lands whole, so no package keeps two structures for long.
 
+## Control change selected by the owner
+
+On 2026-12-23 the owner approved, for SERVICES-18, one change of a [quality control](../../../.agents/rules/code-quality.md#structure-gate): in `.dependency-cruiser.cjs` the rule `usage-administration-importers` names the entry's new built path, `packages/commerce/usage/dist/src/administration/index.js`. Who may import it does not change. Nothing else in a control changes. Witness: an import from Story Play is refused by that rule, Admin's passes.
+
 ## Recorded for later issues
 
 - **SERVICES-03, protected controls.** `eslint.config.mjs` forbids importing `settleAttempt` outside Model Execution's settlement file. Usage exports services now, so the rule matches nothing: replace it with one on the method name.
