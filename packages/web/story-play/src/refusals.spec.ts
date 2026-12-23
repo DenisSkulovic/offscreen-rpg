@@ -4,7 +4,7 @@ import { isDefinitive, isStoryRefusal, refusalNotice } from './refusals';
 
 describe('refusals', () => {
   it.each([
-    ['invalid_input', 400, 'refused'],
+    ['invalid_request', 400, 'refused'],
     ['allowance_used_up', 402, 'allowanceUsedUp'],
     ['not_found', 404, 'movedOn'],
     ['already_chosen', 409, 'movedOn'],

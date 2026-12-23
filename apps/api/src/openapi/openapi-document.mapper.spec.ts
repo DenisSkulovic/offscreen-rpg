@@ -88,12 +88,12 @@ test('API-42 API-45 API-80 a refusal is Problem Details with its codes, and stat
   assert.doesNotMatch(answer('unauthenticated'), /Retry-After|"maximum"/);
 });
 
-test('API-54 API-80 a public route needs no session, and a probe is refused only for its rate', () => {
+test('API-54 API-80 a public route needs no session, and a probe is refused for nothing', () => {
   const open = completed('/api/billing/webhook', 'post', { security: [{}] });
   assert.deepEqual(open.security, []);
   assert.deepEqual(Object.keys(codes(open)), ['429', '500']);
   const probe = completed('/healthz/live', 'get', { security: [{}] });
-  assert.deepEqual(codes(probe), { 429: ['rate_limited'] });
+  assert.deepEqual(probe.responses, {});
   assert.deepEqual(completed('/api/me', 'get').security, [{ session: [] }]);
 });
 

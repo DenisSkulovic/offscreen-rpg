@@ -56,10 +56,10 @@ describe('a refusal', () => {
         json(403, {
           type: 'about:blank',
           status: 403,
-          code: 'hold_not_permitted',
+          code: 'forbidden',
         }),
       ),
-    ).resolves.toMatchObject({ status: 403, code: 'hold_not_permitted' });
+    ).resolves.toMatchObject({ status: 403, code: 'forbidden' });
     await expect(
       refusalOf(
         json(404, {

@@ -94,6 +94,15 @@ test('IMG-4 the API image strips first-party source maps before the runtime stag
   assert.ok(turboBuild >= 0 && mapStrip > turboBuild && runtimeCopy > mapStrip);
 });
 
+test('IMG-4 the API image drops the assets of the description page once dependencies are final', () => {
+  const dropped = DOCKERFILES.api.indexOf(
+    'rm -rf node_modules/.pnpm/swagger-ui-dist@*',
+  );
+  const installed = DOCKERFILES.api.indexOf('--frozen-lockfile --prod');
+  assert.ok(dropped > installed && installed > 0);
+  assert.ok(dropped < DOCKERFILES.api.indexOf('AS runtime'));
+});
+
 test('IMG-4 IMG-5 the API image has production dependencies only and the migration command', () => {
   assert.match(DOCKERFILES.api, /pnpm install --frozen-lockfile --prod/);
   // The migration Job runs this exact path from /app (see the chart).

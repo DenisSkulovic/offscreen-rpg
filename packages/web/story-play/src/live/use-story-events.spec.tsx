@@ -155,7 +155,7 @@ describe('useStoryEvents', () => {
   it('SPW-26 another story starts a stream of its own, connecting again', () => {
     serveStory(() => first);
     server.use(
-      http.get(`*/api/stories/${OTHER}`, () => problem(400, 'invalid_input')),
+      http.get(`*/api/stories/${OTHER}`, () => problem(400, 'invalid_request')),
     );
     const { result, rerender } = watch();
     source().open();

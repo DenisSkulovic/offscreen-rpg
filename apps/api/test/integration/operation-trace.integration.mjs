@@ -40,7 +40,18 @@ const ID = '11111111-1111-4111-8111-111111111111';
 const OTHER = '22222222-2222-4222-8222-222222222222';
 const USER = { id: 'user-1', name: 'Ada', email: 'ada@example.com' };
 const admitted = { status: 'admitted', storyId: ID };
-const START = ['POST', 'stories', {}, ['story.start']];
+const START = [
+  'POST',
+  'stories',
+  { clientKey: 'k1', mode: 'live', maximum: '1', prompt: 'Begin.' },
+  ['story.start'],
+];
+const ILLUSTRATE = [
+  'POST',
+  `stories/${ID}/passages/1/illustration`,
+  { maximum: '1' },
+  ['story.illustrate'],
+];
 const CHOOSE = [
   'POST',
   `stories/${ID}/passages/1/choice`,
@@ -90,6 +101,7 @@ async function withApp(storyPlay, run) {
           retry: async () => admitted,
           ...storyPlay,
         },
+        illustrations: { request: async () => admitted },
         reading: { readStart: async () => ({ state: 'not_found' }) },
       },
     },
@@ -159,6 +171,7 @@ test('API-51 every instrumented route has its session check and its operation as
       START,
       CHOOSE,
       RETRY,
+      ILLUSTRATE,
     ]) {
       const result = await traceOf(() => call(method, path, body));
       assert.ok(result.status < 300, `${method} ${path} ${result.status}`);

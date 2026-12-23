@@ -25,3 +25,7 @@ export const illustrationBody = requestIllustrationInputSchema.omit({
   storyId: true,
   passage: true,
 });
+
+export const pageQuery = z.unknown();
+export const clientKeyParam = z.unknown();
+export const modeParam = z.unknown();

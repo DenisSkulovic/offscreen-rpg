@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ExecutionContextHost } from '@nestjs/core/helpers/execution-context-host.js';
 import type { StoryPlay } from '@offscreen/story-play';
+import type { StartInput } from '@offscreen/story-play/schemas';
 import {
   declared,
   handlerOf,
@@ -17,12 +18,11 @@ import { StoryPlayController } from './story-play.controller.js';
 const STORY = '11111111-1111-4111-8111-111111111111';
 const ATTEMPT = '22222222-2222-4222-8222-222222222222';
 const ACTOR = { userId: 'user-1' };
-// What a body cannot smuggle past the path.
-const FORGED = {
-  storyId: 'forged',
-  passage: 99,
-  attemptId: 'forged',
-  userId: 'forged',
+const START: StartInput = {
+  clientKey: 'k1',
+  mode: 'live',
+  maximum: '5',
+  prompt: 'Begin.',
 };
 const request = stub<AuthenticatedRequest>({
   user: { id: 'user-1', name: 'Ada', email: 'ada@example.com', ownerTag: 't' },
@@ -72,28 +72,27 @@ const command = (
 const ROUTES: Route[] = [
   command(
     'choose',
-    (c) => c.choose(request, STORY, 2, { option: 1, ...FORGED }),
+    (c) => c.choose(request, STORY, 2, { option: 1, maximum: '5' }),
     'commands',
     'choose',
     ACTOR,
-    { option: 1, ...FORGED, storyId: STORY, passage: 2 },
+    { option: 1, maximum: '5', storyId: STORY, passage: 2 },
   ),
   command(
     'retry',
-    (c) => c.retry(request, STORY, ATTEMPT, { maximum: '5', ...FORGED }),
+    (c) => c.retry(request, STORY, ATTEMPT, { maximum: '5' }),
     'commands',
     'retry',
     ACTOR,
-    { maximum: '5', ...FORGED, storyId: STORY, attemptId: ATTEMPT },
+    { maximum: '5', storyId: STORY, attemptId: ATTEMPT },
   ),
   command(
     'requestIllustration',
-    (c) =>
-      c.requestIllustration(request, STORY, 2, { maximum: '5', ...FORGED }),
+    (c) => c.requestIllustration(request, STORY, 2, { maximum: '5' }),
     'illustrating',
     'request',
     ACTOR,
-    { maximum: '5', ...FORGED, storyId: STORY, passage: 2 },
+    { maximum: '5', storyId: STORY, passage: 2 },
   ),
   command(
     'startOffer',
@@ -109,7 +108,7 @@ const refusal = (code: string) => (error: unknown) =>
 // A route that answers at once throws where the others reject.
 const called = async (call: () => unknown) => await call();
 
-test("API-1 API-20 API-31 API-34 each route calls one operation as the session's user, the path over the body", async () => {
+test("API-1 API-20 API-31 API-34 each route calls one operation as the session's user, with its path and body", async () => {
   for (const { name, call, from, expected } of ROUTES) {
     const all = stories();
     const answered = await call(all.controller);
@@ -121,23 +120,6 @@ test("API-1 API-20 API-31 API-34 each route calls one operation as the session's
 
 const calls = ({ commands, reading, illustrating }: Stories) =>
   commands.calls.length + reading.calls.length + illustrating.calls.length;
-
-test('API-14 a body that is no object passes only the path, for Story Play to refuse', async () => {
-  for (const body of [undefined, null, 'x', 3]) {
-    const { controller, commands, illustrating } = stories();
-    await controller.choose(request, STORY, 2, body);
-    await controller.retry(request, STORY, ATTEMPT, body);
-    await controller.requestIllustration(request, STORY, 2, body);
-    assert.deepEqual(
-      [...commands.calls, ...illustrating.calls].map((call) => call[2]),
-      [
-        { storyId: STORY, passage: 2 },
-        { storyId: STORY, attemptId: ATTEMPT },
-        { storyId: STORY, passage: 2 },
-      ],
-    );
-  }
-});
 
 test('API-21 every route throws the refusal Story Play returns, with the maximum when it changed', async () => {
   for (const { name, call, from } of ROUTES) {
@@ -154,7 +136,7 @@ test('API-21 every route throws the refusal Story Play returns, with the maximum
 test('API-4 without Story Play every route answers unavailable', async () => {
   const absent: Route['call'][] = [
     ...ROUTES.map((route) => route.call),
-    (c) => c.start(request, { clientKey: 'k' }),
+    (c) => c.start(request, START),
     (c) => c.readStart(request, 'k'),
   ];
   for (const call of absent) {
@@ -167,26 +149,20 @@ test('API-4 without Story Play every route answers unavailable', async () => {
 
 test("API-31 API-32 SP-18 a start passes the body whole and answers the start's state under its client key", async () => {
   const { controller, commands, reading } = stories();
-  const body = { clientKey: 'k1', userId: 'forged' };
   const state = { state: 'being_started', storyId: STORY };
   reading.reply.value = state;
-  assert.equal(await controller.start(request, body), state);
-  assert.deepEqual(commands.calls, [['start', ACTOR, body]]);
+  assert.equal(await controller.start(request, START), state);
+  assert.deepEqual(commands.calls, [['start', ACTOR, START]]);
   assert.deepEqual(reading.calls, [['readStart', ACTOR, 'k1']]);
-});
-
-test('API-32 an admitted start without a text key reads the empty key', async () => {
-  for (const body of [undefined, null, {}, { clientKey: 7 }]) {
-    const { controller, reading } = stories();
-    await controller.start(request, body);
-    assert.deepEqual(reading.calls, [['readStart', ACTOR, '']]);
-  }
 });
 
 test('API-21 a refused start reads no start state', async () => {
   const { controller, commands, reading } = stories();
-  commands.reply.value = { refused: 'invalid_input' };
-  await assert.rejects(controller.start(request, {}), refusal('invalid_input'));
+  commands.reply.value = { refused: 'profile_unavailable' };
+  await assert.rejects(
+    controller.start(request, START),
+    refusal('profile_unavailable'),
+  );
   assert.deepEqual(reading.calls, []);
 });
 

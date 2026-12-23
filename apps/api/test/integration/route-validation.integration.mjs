@@ -10,6 +10,8 @@ import { inMemory } from '../fixtures/in-memory.mjs';
 const ORIGIN = 'http://localhost:3000';
 const ID = '11111111-1111-4111-8111-111111111111';
 
+const START = { clientKey: 'k1', mode: 'live', maximum: '5', prompt: 'Begin.' };
+
 /** An object whose `members` record their names in `calls` and give that answer. */
 const recording = (calls, answer, members) =>
   Object.fromEntries(
@@ -80,7 +82,9 @@ async function withApp(run) {
     story: {
       storyPlay: {
         commands: notFound('start choose retry'),
-        reading: notFound('readStory readPassage listStories listPassages'),
+        reading: notFound(
+          'readStart readStartOffer readStory readPassage listStories listPassages',
+        ),
         library: notFound('listForParticipant readForParticipant readHistory'),
         illustrations: notFound('request readImage'),
         progress: notFound('subscribe'),
@@ -220,13 +224,31 @@ const ROUTES = [
     { ...edition, documentId: ID, ...query('') },
     { ...badEdition, documentId: 'x', ...query('versionId=x') },
   ),
-  route('GET', (v) => `stories?${v.query}`, query(''), query('cursor=')),
+  route(
+    'GET',
+    (v) => `stories?${v.query}`,
+    query('cursor=2'),
+    query('before=4'),
+  ),
+  route('POST', () => 'stories', {}, {}, [START, { ...START, mode: 'other' }]),
+  route(
+    'GET',
+    (v) => `stories/start-offer?${v.query}`,
+    query('mode=live'),
+    query('mode=other'),
+  ),
+  route(
+    'GET',
+    (v) => `stories/starts/${v.clientKey}`,
+    { clientKey: 'k1' },
+    { clientKey: 'k'.repeat(5000) },
+  ),
   route('GET', (v) => `stories/${v.storyId}`, story, badStory),
   route(
     'GET',
     (v) => `stories/${v.storyId}/passages?${v.query}`,
     { ...story, ...query('') },
-    { ...badStory, ...query('before=') },
+    { ...badStory, ...query('before=4') },
   ),
   route(
     'GET',
@@ -239,18 +261,24 @@ const ROUTES = [
     (v) => `stories/${v.storyId}/passages/${v.number}/choice`,
     passage,
     badPassage,
+    [
+      { option: 0, maximum: '5' },
+      { option: 0, maximum: 5 },
+    ],
   ),
   route(
     'POST',
     (v) => `stories/${v.storyId}/attempts/${v.attemptId}/retry`,
     { ...story, attemptId: ID },
     { ...badStory, attemptId: 'x' },
+    [{ maximum: '5' }, { maximum: '5', attemptId: ID }],
   ),
   route(
     'POST',
     (v) => `stories/${v.storyId}/passages/${v.number}/illustration`,
     passage,
     badPassage,
+    [{ maximum: '5' }, {}],
   ),
   route(
     'GET',

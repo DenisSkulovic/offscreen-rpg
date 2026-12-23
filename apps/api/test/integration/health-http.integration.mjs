@@ -44,6 +44,23 @@ test('API-54 liveness is outside /api and never touches the database', async () 
   );
 });
 
+test('API-28 a probe is never refused for its rate', async () => {
+  await withApp(
+    async () => {
+      void 0;
+    },
+    async ({ fetch, url }) => {
+      const statuses = new Set();
+      for (let asked = 0; asked <= 300; asked += 1) {
+        const answer = await fetch(`${url}/healthz/live`);
+        await answer.arrayBuffer();
+        statuses.add(answer.status);
+      }
+      assert.deepEqual([...statuses], [200]);
+    },
+  );
+});
+
 test('API-55 readiness reflects the database and recovers', async () => {
   let up = true;
   await withApp(

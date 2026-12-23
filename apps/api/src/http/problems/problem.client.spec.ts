@@ -19,16 +19,10 @@ const CODES_BY_STATUS = {
     'web_owner_malformed',
     'invalid_signature',
     'livemode_refused',
-    'invalid_input',
   ],
   401: ['unauthenticated'],
   402: ['allowance_used_up'],
-  403: [
-    'forbidden',
-    'inspection_not_permitted',
-    'hold_not_permitted',
-    'invalid_origin',
-  ],
+  403: ['forbidden', 'invalid_origin'],
   404: ['not_available', 'not_found'],
   409: [
     'already_subscribed',
@@ -63,7 +57,6 @@ const CODES_BY_STATUS = {
     'writing_paused',
     'unavailable',
     'outcome_unknown',
-    'content_unavailable',
     'content_busy',
   ],
 };

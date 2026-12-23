@@ -15,6 +15,12 @@ test('API-21 a Story Play refusal is thrown and a value is returned', () => {
   });
 });
 
+test('API-41 input Story Play finds malformed is invalid_request, as on every other route', () => {
+  assert.throws(() => served({ refused: 'invalid_input' }), {
+    code: 'invalid_request',
+  });
+});
+
 test('API-34 a value that only looks empty is served as it is', () => {
   for (const value of [null, undefined, 'refused', [], 0]) {
     assert.equal(served(value), value);

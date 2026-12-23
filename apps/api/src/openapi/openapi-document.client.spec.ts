@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { before, test } from 'node:test';
 import type { OpenAPIObject } from '@nestjs/swagger';
 import { everyRoute } from '../../test/fixtures/every-route.js';
+import { REFUSAL_STATUS } from '../http/problems/refusal.rules.js';
 import { OpenApiDocumentClient } from './openapi-document.client.js';
 
 let document: OpenAPIObject;
@@ -122,6 +123,11 @@ const codesOf = (name: string): string[] => {
       : [],
   );
 };
+
+test('API-41 API-80 every code of the refusal table is one some route can answer', () => {
+  const stated = new Set(operations().flatMap(({ name }) => codesOf(name)));
+  assert.deepEqual([...stated].sort(), Object.keys(REFUSAL_STATUS).sort());
+});
 
 test('API-80 a command that spends states that its outcome can be unknown', () => {
   for (const name of [

@@ -8,10 +8,6 @@ import { createApp } from '../../dist/src/app.js';
 import { RefusalError } from '../../dist/src/http/problems/refusal.errors.js';
 import { inMemory } from '../fixtures/in-memory.mjs';
 
-/** A stored body that could not be read, as a handler refuses it. */
-const contentRefusal = (outcome) =>
-  new RefusalError(outcome === 'busy' ? 'content_busy' : 'content_unavailable');
-
 const ORIGIN = 'http://localhost:3000';
 
 /** One probe route that throws whatever the case provides, through the real global filter. */
@@ -77,14 +73,7 @@ test('API-42 API-46 unknown outcomes and content outcomes are sanitized 503s', a
       503,
       'outcome_unknown',
     );
-    for (const outcome of ['erased', 'corrupt']) {
-      assertProblem(
-        await get(contentRefusal(outcome)),
-        503,
-        'content_unavailable',
-      );
-    }
-    const busy = await get(contentRefusal('busy'));
+    const busy = await get(new RefusalError('content_busy'));
     assertProblem(busy, 503, 'content_busy');
     assert.equal(busy.retryAfter, '1');
   });
@@ -156,7 +145,11 @@ test('API-43 each 5xx writes one diagnostic of its classification and request id
       status: 503,
       code: 'outcome_unknown',
     },
-    { thrown: contentRefusal('busy'), status: 503, code: 'content_busy' },
+    {
+      thrown: new RefusalError('content_busy'),
+      status: 503,
+      code: 'content_busy',
+    },
     { thrown: new AuthorityDenied(), status: 404, code: 'not_available' },
     {
       thrown: new HttpException({ code: 'secret-code' }, 409),

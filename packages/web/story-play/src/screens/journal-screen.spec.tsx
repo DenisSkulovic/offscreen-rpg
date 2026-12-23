@@ -19,10 +19,10 @@ const entry = (number: number, preview: string) => ({
 const render = (client = queryClient()) =>
   renderWithQuery(<JournalScreen storyId={STORY} ownerTag={OWNER} />, client);
 
-const serve = (answer: (before: string | null) => Response) => {
+const serve = (answer: (cursor: string | null) => Response) => {
   server.use(
     http.get(`${API}/passages`, ({ request }) =>
-      answer(new URL(request.url).searchParams.get('before')),
+      answer(new URL(request.url).searchParams.get('cursor')),
     ),
   );
 };
@@ -71,7 +71,7 @@ describe('Journal', () => {
 
   it('SPW-28 loads older passages only when asked, keeping those shown through a failure', async () => {
     const asked: (string | null)[] = [];
-    let older = () => problem(400, 'invalid_input') as Response;
+    let older = () => problem(400, 'invalid_request') as Response;
     serve((before) => {
       asked.push(before);
       return before === null
@@ -97,7 +97,7 @@ describe('Journal', () => {
     const older = held(() => HttpResponse.json({ items: [] }));
     server.use(
       http.get(`${API}/passages`, ({ request }) =>
-        request.url.includes('before')
+        request.url.includes('cursor')
           ? older.respond()
           : HttpResponse.json({ items: [entry(2, 'Newer.')], next: 'c1' }),
       ),
@@ -125,7 +125,7 @@ describe('Journal', () => {
   });
 
   it('SPW-31 a failed journal is never shown as empty, and Try again reads it', async () => {
-    let answer = () => problem(400, 'invalid_input') as Response;
+    let answer = () => problem(400, 'invalid_request') as Response;
     serve(() => answer());
     render();
     expect(

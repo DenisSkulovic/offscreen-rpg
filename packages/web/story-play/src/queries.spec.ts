@@ -113,11 +113,11 @@ describe('story queries', () => {
     const asked: (string | null)[] = [];
     server.use(
       http.get(`${API}/passages`, ({ request }) => {
-        const before = new URL(request.url).searchParams.get('before');
-        asked.push(before);
+        const cursor = new URL(request.url).searchParams.get('cursor');
+        asked.push(cursor);
         return HttpResponse.json({
           items: [],
-          ...(before === null && { next: 'c/1' }),
+          ...(cursor === null && { next: 'c/1' }),
         });
       }),
     );

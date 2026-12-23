@@ -4,7 +4,7 @@ import { isPreAdmissionRefusal, refusedOutcome } from './refusals';
 
 describe('what a failure means', () => {
   it.each([
-    ['invalid_input', 400],
+    ['invalid_request', 400],
     ['allowance_used_up', 402],
     ['not_found', 404],
     ['maximum_changed', 409],

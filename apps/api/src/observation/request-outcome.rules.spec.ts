@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { z } from 'zod';
 import { exchange } from '../../test/fixtures/observation-exchange.js';
 import {
   isAborted,
@@ -15,6 +17,20 @@ test('API-50 a route is listed only for the method it serves', () => {
   assert.equal(isListedRoute('HEAD', '/api/me'), false);
   assert.equal(isListedRoute('POST', '/api/me'), false);
   assert.equal(isListedRoute('GET', '/api/SECRET'), false);
+});
+
+test('API-50 every route the API describes is a listed one', () => {
+  const { paths } = z
+    .looseObject({ paths: z.record(z.string(), z.looseObject({})) })
+    .parse(JSON.parse(readFileSync('openapi.json', 'utf8')));
+  const unlisted = Object.entries(paths).flatMap(([path, item]) => {
+    const template = path.replaceAll(/\{(\w+)\}/g, ':$1');
+    return Object.keys(item)
+      .map((method) => method.toUpperCase())
+      .filter((method) => !isListedRoute(method, template))
+      .map((method) => `${method} ${template}`);
+  });
+  assert.deepEqual(unlisted, []);
 });
 
 test('API-50 the route is the matched listed template and never built from the URL', () => {

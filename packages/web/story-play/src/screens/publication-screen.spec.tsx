@@ -106,7 +106,7 @@ describe('past passage', () => {
 
   it('SPW-24 an outage is retried by asking', async () => {
     let answer: Passage | undefined = undefined;
-    serve(() => answer ?? problem(400, 'invalid_input'));
+    serve(() => answer ?? problem(400, 'invalid_request'));
     render();
     const retry = await screen.findByRole('button', { name: 'Try again' });
     answer = passage(1, 'The tide is out.');

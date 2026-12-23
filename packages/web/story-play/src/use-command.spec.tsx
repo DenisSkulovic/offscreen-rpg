@@ -343,7 +343,7 @@ describe('useCommand: an unknown outcome', () => {
     let answer = () => HttpResponse.json(first) as Response;
     serveStory(() => answer());
     servePost(CHOICE, () => {
-      answer = () => problem(400, 'invalid_input');
+      answer = () => problem(400, 'invalid_request');
       return HttpResponse.error();
     });
     const { result } = await commandOnScreen();
@@ -439,7 +439,7 @@ describe('useCommand: resolving a record', () => {
 
   it.each([
     ['a view that proves nothing', () => HttpResponse.json(first)],
-    ['a failed read', () => problem(400, 'invalid_input')],
+    ['a failed read', () => problem(400, 'invalid_request')],
   ])('SPW-12 checking with %s keeps the record', async (_name, answer) => {
     window.sessionStorage.setItem(RECORD, record);
     let next: () => Response = () => HttpResponse.json(first);

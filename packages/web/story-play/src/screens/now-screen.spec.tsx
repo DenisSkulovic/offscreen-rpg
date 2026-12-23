@@ -145,7 +145,7 @@ describe('Now: reading', () => {
 
   it('SPW-24 an outage reads as unavailable, and Try again reads the story', async () => {
     let answer: StoryView | undefined = undefined;
-    serve(() => answer ?? problem(400, 'invalid_input'));
+    serve(() => answer ?? problem(400, 'invalid_request'));
     renderNow();
     expect(
       await within(alerts()).findByText('The story is unavailable right now.'),
@@ -165,7 +165,7 @@ describe('Now: reading', () => {
     await waitFor(() => {
       expect(FakeEventSource.opened).toHaveLength(1);
     });
-    answer = problem(400, 'invalid_input');
+    answer = problem(400, 'invalid_request');
     FakeEventSource.opened[0]?.send({ storyId: STORY });
     expect(
       await within(alerts()).findByText(/could not be refreshed/),

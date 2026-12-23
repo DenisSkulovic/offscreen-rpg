@@ -38,7 +38,7 @@ test('SP-200 the start offer is served and refused by status', async () => {
     const invalid = await get('stories/start-offer?mode=other');
     assert.deepEqual(
       [invalid.status, invalid.body.code],
-      [400, 'invalid_input'],
+      [400, 'invalid_request'],
     );
   });
 });
@@ -48,7 +48,12 @@ test('API-32 a start answers the start state under its client key', async () => 
     const response = await raw('stories', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ clientKey: 'k1' }),
+      body: JSON.stringify({
+        clientKey: 'k1',
+        mode: 'live',
+        maximum: '5',
+        prompt: 'Begin.',
+      }),
     });
     assert.equal(response.status, 202);
     assert.deepEqual(await response.json(), {

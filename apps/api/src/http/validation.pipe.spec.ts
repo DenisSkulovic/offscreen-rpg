@@ -1,11 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import {
-  BadRequestException,
-  UnprocessableEntityException,
-} from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 import { z } from 'zod';
-import { VALIDATE, VALIDATE_SEMANTIC, uuidParam } from './validation.pipe.js';
+import { VALIDATE, uuidParam } from './validation.pipe.js';
 
 const body = {
   type: 'body',
@@ -13,19 +10,13 @@ const body = {
 } as const;
 
 test('API-14 a value inside its schema passes to the handler', async () => {
-  for (const pipe of [VALIDATE, VALIDATE_SEMANTIC]) {
-    assert.deepEqual(await pipe.transform({ n: 1 }, body), { n: 1 });
-  }
+  assert.deepEqual(await VALIDATE.transform({ n: 1 }, body), { n: 1 });
 });
 
-test('API-14 a value outside its schema answers 400, or 422 on a semantic route', async () => {
+test('API-14 a value outside its schema answers 400', async () => {
   await assert.rejects(
     async () => VALIDATE.transform({ n: 'x' }, body),
     BadRequestException,
-  );
-  await assert.rejects(
-    async () => VALIDATE_SEMANTIC.transform({ n: 'x' }, body),
-    UnprocessableEntityException,
   );
 });
 

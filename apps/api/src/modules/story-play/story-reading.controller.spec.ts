@@ -47,7 +47,7 @@ const ROUTES: readonly {
   },
   {
     name: 'passages',
-    call: (c) => c.passages(request, STORY, { before: '4' }),
+    call: (c) => c.passages(request, STORY, { cursor: '4' }),
     expected: ['listPassages', ACTOR, STORY, '4'],
   },
   {

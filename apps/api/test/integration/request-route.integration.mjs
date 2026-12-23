@@ -17,10 +17,7 @@ const IDS = [
   '22222222-2222-4222-8222-222222222222',
 ];
 
-/**
- * The routes telemetry may name (`ROUTES` in `src/observation/request-outcome.rules.ts`). Not
- * every registered route: the account spending and passage illustration routes are not listed.
- */
+/** The routes telemetry may name (`ROUTES` in `src/observation/request-outcome.rules.ts`). */
 const TEMPLATES = `
 GET /healthz/live
 GET /healthz/ready
@@ -30,6 +27,7 @@ GET /api/admin/me
 GET /api/admin/accounts
 GET /api/admin/accounts/:userId
 GET /api/admin/accounts/:userId/usage
+GET /api/admin/accounts/:userId/usage/spending
 GET /api/admin/usage-accounts
 GET /api/admin/freeze
 GET /api/billing
@@ -48,6 +46,7 @@ GET /api/stories/starts/:clientKey
 GET /api/stories/:storyId
 GET /api/stories/:storyId/passages
 GET /api/stories/:storyId/passages/:number
+GET /api/stories/:storyId/passages/:number/illustration
 GET /api/stories/:storyId/passages/:number/library
 GET /api/stories/:storyId/passages/:number/library/:documentId
 GET /api/stories/:storyId/passages/:number/library/:documentId/history
@@ -60,6 +59,7 @@ POST /api/billing/refresh
 POST /api/billing/webhook
 POST /api/stories
 POST /api/stories/:storyId/passages/:number/choice
+POST /api/stories/:storyId/passages/:number/illustration
 POST /api/stories/:storyId/attempts/:attemptId/retry
 PUT /api/admin/accounts/:userId/usage/allowance/:commandId
 PUT /api/admin/accounts/:userId/usage/freeze/:commandId
