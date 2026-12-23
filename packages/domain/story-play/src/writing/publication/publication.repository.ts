@@ -74,11 +74,7 @@ export class PublicationRepository {
     number: number,
   ): Promise<PassageRecord | undefined> {
     const [row] = await tx
-      .select({
-        number: storyPassage.number,
-        title: storyPassage.title,
-        textId: storyPassage.textId,
-      })
+      .select()
       .from(storyPassage)
       .where(
         and(eq(storyPassage.storyId, storyId), eq(storyPassage.number, number)),
