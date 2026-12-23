@@ -14,3 +14,17 @@ export function spendingRefusal(reason: string): Refusal | undefined {
       return undefined;
   }
 }
+
+/** Whose wording a refused payer or operation gets: the steps' or the illustrations'. */
+export type RefusalWording = 'step' | 'illustration';
+
+/** What a Usage reason that is no participant's refusal says (SP-36). */
+export function describeRefused(
+  wording: RefusalWording,
+  what: 'payer' | 'operation',
+  reason: string,
+): string {
+  return wording === 'step'
+    ? `Usage refused the ${what}: ${reason}`
+    : `Usage refused: ${reason}`;
+}

@@ -29,6 +29,7 @@ import { SealedAttemptService } from './publishing-a-passage/sealed-attempt.serv
 import { PublishPassageService } from './publishing-a-passage/publish-passage.service.js';
 import { AttemptOperationService } from './spending/attempt-operation.service.js';
 import { StoryAccessService } from './story-access/story-access.service.js';
+import { StoryAccessService as NewStoryAccessService } from './story/story-access.service.js';
 import { AttemptPermissionService } from './writing-a-passage/attempt-permission.service.js';
 import { AttemptReportService } from './writing-a-passage/attempt-report.service.js';
 import { AttemptRunRepository } from './writing-a-passage/attempt-run.repository.js';
@@ -57,7 +58,17 @@ export interface StoryPlayServices {
 export function createStoryPlayServices(
   config: StoryPlayConfig,
 ): StoryPlayServices {
-  const spending = new SpendingService(config.db, config.usage);
+  const spending = new SpendingService(
+    config.db,
+    config.usage,
+    createModelExecutionServices({
+      db: config.db,
+      usage: config.usage,
+      clock: config.clock,
+      suppliers: config.suppliers,
+    }),
+    new NewStoryAccessService(config.db, stories.stories, stories.members),
+  );
   const attempts = new AttemptAdmissionService(
     spending,
     new AttemptRepository(),
