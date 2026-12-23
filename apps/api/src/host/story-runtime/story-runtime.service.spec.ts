@@ -97,6 +97,23 @@ test('API-3 API-4 a refused inspection setting stops the open, with or without s
   );
 });
 
+test('API-5 a refused preview setting stops the open before anything is opened, with or without story settings', async (t) => {
+  const { done, redis, read, connect } = dependencies(t);
+  const story = new StoryRuntimeService(stub<Logger>({}));
+  for (const env of [ENV, { OFFSCREEN_DEPLOYMENT: 'development-poc' }]) {
+    await assert.rejects(
+      story.open(
+        { ...env, PREVIEW_SUBSCRIBER_REDIS_URL: 'not-a-url' },
+        redis,
+        db,
+      ),
+      { message: 'Invalid API configuration: PREVIEW_SUBSCRIBER_REDIS_URL' },
+    );
+  }
+  assert.equal(read.mock.callCount() + connect.mock.callCount(), 0);
+  assert.deepEqual(done, []);
+});
+
 test('API-29 story settings without the process Redis client refuse before anything is read', async (t) => {
   const { read, connect } = dependencies(t);
   await assert.rejects(

@@ -244,23 +244,18 @@ test('API-5 API-59 a startup opens in one order, listens where configured and th
   await started.seen.stop?.();
 });
 
-test('API-58 a stop signal drains, closes what was opened and exits zero', async (t) => {
+test('API-58 a stop signal drains, closes what was opened, flushes telemetry last and exits zero', async (t) => {
   const started = await start(t);
   started.events.length = 0;
   await started.seen.stop?.();
   const { events } = started;
   assert.equal(events[0], 'admin admission stopped');
-  assert.ok(
-    events.indexOf('admin closed') < events.indexOf('telemetry flushed'),
-  );
-  assert.equal(events.at(-1), 'exit 0');
-  assert.deepEqual([...events].sort(), [
-    'admin admission stopped',
+  assert.deepEqual(events.slice(1, -2).sort(), [
     'admin closed',
-    'exit 0',
     'story closed',
-    'telemetry flushed',
   ]);
+  // Last, so that what closing the connections reports is exported too.
+  assert.deepEqual(events.slice(-2), ['telemetry flushed', 'exit 0']);
   assert.deepEqual(await started.limits(), []);
 });
 
