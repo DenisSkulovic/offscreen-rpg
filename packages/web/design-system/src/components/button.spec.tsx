@@ -2,7 +2,7 @@ import { createRef } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { Button, Card, CardContent, CardHeader } from '../src';
+import { Button } from './button';
 
 describe('Button', () => {
   it('DS-34 renders a native button with forwarded type and ref', () => {
@@ -85,25 +85,5 @@ describe('Button', () => {
     expect(button.className).toContain('state-disabled');
     expect(button.className).not.toContain('state-enabled');
     expect(button.className).toContain('inline-flex');
-  });
-});
-
-describe('Card', () => {
-  it('renders children and data slots', () => {
-    render(
-      <Card data-testid="card">
-        <CardHeader>Head</CardHeader>
-        <CardContent>Body</CardContent>
-      </Card>,
-    );
-    expect(screen.getByTestId('card')).toHaveAttribute('data-slot', 'card');
-    expect(screen.getByText('Head')).toHaveAttribute(
-      'data-slot',
-      'card-header',
-    );
-    expect(screen.getByText('Body')).toHaveAttribute(
-      'data-slot',
-      'card-content',
-    );
   });
 });

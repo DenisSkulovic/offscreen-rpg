@@ -1,16 +1,18 @@
 // @vitest-environment node
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { must } from './must';
+import { must } from '../must';
 
 const css = readFileSync(
-  new URL('../src/styles/theme.css', import.meta.url),
+  new URL('../../src/styles/theme.css', import.meta.url),
   'utf8',
 );
-const componentDir = new URL('../src/components/', import.meta.url);
+const componentDir = new URL('../../src/components/', import.meta.url);
 const componentSource = (file: string) =>
   readFileSync(new URL(file, componentDir), 'utf8');
-const componentSources = readdirSync(componentDir).map(componentSource);
+const componentSources = readdirSync(componentDir)
+  .filter((file) => !file.includes('.spec.'))
+  .map(componentSource);
 
 const SURFACES = [
   'background',

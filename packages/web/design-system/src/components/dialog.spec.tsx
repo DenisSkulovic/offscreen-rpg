@@ -1,14 +1,14 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { Button } from '../src/components/button';
+import { Button } from './button';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogTitle,
   DialogTrigger,
-} from '../src/components/dialog';
+} from './dialog';
 
 describe('modal focus', () => {
   it('DS-21 moves focus in on open, closes the topmost on Escape and returns focus', async () => {

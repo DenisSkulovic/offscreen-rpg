@@ -1,10 +1,10 @@
 // @vitest-environment node
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import * as root from '../src';
-import { must } from './must';
+import * as root from '../../src';
+import { must } from '../must';
 
-const packageRoot = new URL('../', import.meta.url);
+const packageRoot = new URL('../../', import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, packageRoot), 'utf8');
 interface Manifest {
   exports: Record<string, string>;
@@ -37,9 +37,9 @@ const manifest: Manifest = {
     Reflect.get(parsedManifest, 'peerDependencies'),
   ),
 };
-const components = readdirSync(new URL('src/components/', packageRoot)).map(
-  (f) => f.replace(/\.tsx$/, ''),
-);
+const components = readdirSync(new URL('src/components/', packageRoot))
+  .filter((file) => !file.includes('.spec.'))
+  .map((f) => f.replace(/\.tsx$/, ''));
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(new URL(dir, packageRoot), {
@@ -48,7 +48,9 @@ function sourceFiles(dir: string): string[] {
     if (entry.isDirectory()) {
       return sourceFiles(`${dir}${entry.name}/`);
     }
-    return /\.(ts|tsx|css)$/.test(entry.name) ? [`${dir}${entry.name}`] : [];
+    return /\.(ts|tsx|css)$/.test(entry.name) && !entry.name.includes('.spec.')
+      ? [`${dir}${entry.name}`]
+      : [];
   });
 }
 

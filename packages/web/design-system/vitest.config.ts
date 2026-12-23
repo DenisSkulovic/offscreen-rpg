@@ -52,7 +52,7 @@ export default defineConfig({
           name: 'unit',
           environment: 'happy-dom',
           setupFiles: ['./test/setup.ts'],
-          include: ['test/**/*.test.{ts,tsx}'],
+          include: ['src/**/*.spec.{ts,tsx}', 'test/public/**/*.test.ts'],
         },
       },
       {
