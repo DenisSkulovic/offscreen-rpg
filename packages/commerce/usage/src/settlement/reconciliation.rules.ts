@@ -14,7 +14,7 @@ const READ_FOR_MS = 24 * 3_600_000;
  * USG-75: when the record of an attempt that ended at `endedAt` is next read, after a read at `now`
  * (both epoch milliseconds): at twice the time since it ended, the last time at 24 hours; null: never.
  */
-export function nextReadAt(endedAt: number, now: number): number | null {
+function nextReadAt(endedAt: number, now: number): number | null {
   const since = now - endedAt;
   return since >= READ_FOR_MS
     ? null

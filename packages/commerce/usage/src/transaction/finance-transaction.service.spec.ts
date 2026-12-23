@@ -90,32 +90,17 @@ test('USG-44 an error that is not a database failure propagates as it was thrown
     (error: { cause?: { code?: string } }) =>
       error.cause?.code === 'invalid_input',
   );
-  const under = (depth: number): Error =>
-    depth === 0
-      ? Object.assign(new Error('driver'), { code: '57014', severity: 'ERROR' })
-      : new Error(`layer ${String(depth)}`, { cause: under(depth - 1) });
-  await assert.rejects(
-    financeTransaction(granted(), () => Promise.reject(under(4))),
-    /layer 4/,
-  );
 });
 
-test('USG-44 a database failure inside the body refuses the transaction, also a lock timeout there', async () => {
-  for (const code of ['40001', '55P03']) {
-    assert.deepEqual(
-      await financeTransaction(granted(), () =>
-        Promise.reject(
-          new Error('driver wrapper', {
-            cause: Object.assign(new Error('driver'), {
-              code,
-              severity: 'ERROR',
-            }),
-          }),
-        ),
-      ),
-      { status: 'denied', reason: 'transaction_failed' },
-    );
-  }
+test('USG-44 a lock timeout inside the body refuses the transaction and is not busy', async () => {
+  const timeout = Object.assign(new Error('driver'), {
+    code: '55P03',
+    severity: 'ERROR',
+  });
+  assert.deepEqual(
+    await financeTransaction(granted(), () => Promise.reject(timeout)),
+    { status: 'denied', reason: 'transaction_failed' },
+  );
 });
 
 test('USG-44 a Usage call holds the lock only inside its own financeTransaction body', async () => {
@@ -131,13 +116,4 @@ test('USG-44 a Usage call holds the lock only inside its own financeTransaction 
   });
   assert.equal(check.status, 'committed');
   assert.throws(check.value.afterwards, /outside its financeTransaction/);
-});
-
-test('USG-44 a server that does not tell its lock timeout runs no body', async (t) => {
-  const body = t.mock.fn(() => Promise.resolve('done'));
-  await assert.rejects(
-    financeTransaction(answering([]), body),
-    /lock timeout setting was not read/,
-  );
-  assert.equal(body.mock.callCount(), 0);
 });

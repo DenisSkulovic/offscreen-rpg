@@ -2,31 +2,36 @@
 // plain values.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { decidePostponement, nextReadAt } from './reconciliation.rules.js';
+import { decidePostponement } from './reconciliation.rules.js';
 
 const HOUR = 3_600_000;
 
 const ENDED = Date.parse('2026-06-01T00:00:00.000Z');
-
-test('USG-75 the next read is at twice the time since the attempt ended, at most 24 hours after it, and none after that', () => {
-  const next = (since: number) => {
-    const at = nextReadAt(ENDED, ENDED + since);
-    return at === null ? null : at - ENDED;
-  };
-  assert.equal(next(1_000), 2_000);
-  assert.equal(next(3 * HOUR), 6 * HOUR);
-  assert.equal(next(12 * HOUR), 24 * HOUR);
-  assert.equal(next(20 * HOUR), 24 * HOUR);
-  assert.equal(next(24 * HOUR - 1), 24 * HOUR);
-  assert.equal(next(24 * HOUR), null);
-  assert.equal(next(72 * HOUR), null);
-});
 
 const waiting = {
   state: 'settled' as const,
   endedAt: '2026-06-01T00:00:00.000Z',
   reconcileAfter: '2026-06-01T01:00:00.000Z',
 };
+
+test('USG-75 the next read is at twice the time since the attempt ended, at most 24 hours after it, and none after that', () => {
+  const next = (since: number) => {
+    const { answer } = decidePostponement(waiting, {
+      now: ENDED + since,
+      otherIdentity: false,
+    });
+    return answer.status === 'postponed'
+      ? Date.parse(answer.readAfter) - ENDED
+      : answer.status;
+  };
+  assert.equal(next(1_000), 2_000);
+  assert.equal(next(3 * HOUR), 6 * HOUR);
+  assert.equal(next(12 * HOUR), 24 * HOUR);
+  assert.equal(next(20 * HOUR), 24 * HOUR);
+  assert.equal(next(24 * HOUR - 1), 24 * HOUR);
+  assert.equal(next(24 * HOUR), 'ended');
+  assert.equal(next(72 * HOUR), 'ended');
+});
 
 const ended = { status: 'ended' } as const;
 
