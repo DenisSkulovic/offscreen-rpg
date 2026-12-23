@@ -1,4 +1,4 @@
-import { onlineManager } from '@tanstack/react-query';
+import { InfiniteQueryObserver, onlineManager } from '@tanstack/react-query';
 import { act, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { startInputSchema } from '@offscreen/story-play/schemas';
@@ -9,6 +9,7 @@ import {
   RECORD_KEY,
   refusal,
   storedRecord,
+  story,
 } from '../test/fixtures/api';
 import { renderScopedHook } from '../test/fixtures/render';
 import { server } from '../test/server';
@@ -317,6 +318,8 @@ describe('useStart', () => {
       await waitFor(() => {
         expect(posts).toHaveLength(1);
       });
+      const { queryKey } = storyListQueryOptions(OWNER_TAG);
+      hook.client.setQueryData(queryKey, { pages: [], pageParams: [] });
       hook.unmount();
       held.resolve(null);
       await waitFor(() => {
@@ -324,16 +327,60 @@ describe('useStart', () => {
       });
       await settle();
       expect(push).not.toHaveBeenCalled();
+      expect(hook.client.getQueryState(queryKey)?.isInvalidated).toBe(true);
     },
   );
 
-  it('STW-49 a start that arrived has the story lists read again', async () => {
+  it('STW-49 whoever left and came back before the answer is taken to the start', async () => {
+    const held = Promise.withResolvers<null>();
+    onPost(async () => {
+      await held.promise;
+      return arrived();
+    });
+    const left = rendered();
+    act(() => {
+      left.result.current.start(request);
+    });
+    await waitFor(() => {
+      expect(posts).toHaveLength(1);
+    });
+    left.unmount();
+    const back = rendered();
+    expect(back.result.current.blocked).toBe(true);
+    held.resolve(null);
+    await waitFor(() => {
+      expect(push).toHaveBeenCalledTimes(1);
+    });
+    expect(push).toHaveBeenCalledWith(`/stories/starts/${firstKey()}`);
+  });
+
+  it('STW-49 a list whose read began before the start arrived is read again', async () => {
     onPost(arrived);
+    let listReads = 0;
+    server.use(
+      http.get('*/api/stories', async () => {
+        listReads += 1;
+        if (listReads === 1) {
+          await new Promise<never>(() => undefined);
+        }
+        return HttpResponse.json({ items: [story(1)] });
+      }),
+    );
     const hook = rendered();
-    const { queryKey } = storyListQueryOptions(OWNER_TAG);
-    hook.client.setQueryData(queryKey, { pages: [], pageParams: [] });
+    const list = new InfiniteQueryObserver(
+      hook.client,
+      storyListQueryOptions(OWNER_TAG),
+    );
+    const stop = list.subscribe(() => undefined);
+    await waitFor(() => {
+      expect(listReads).toBe(1);
+    });
     await started(hook);
-    expect(hook.client.getQueryState(queryKey)?.isInvalidated).toBe(true);
+    await waitFor(() => {
+      expect(list.getCurrentResult().data?.pages).toHaveLength(1);
+    });
+    expect(listReads).toBe(2);
+    stop();
   });
 
   it('STW-20 after a lost answer with the session scope over, nothing is read', async () => {
