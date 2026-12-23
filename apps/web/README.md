@@ -17,8 +17,9 @@ Routes, the screen each one mounts and the product page it realizes:
 | `/`                                                    | a placeholder until the public demonstration exists (WEB-59)     | [first contact](../../docs/product/experience/first-contact.md)                                        |
 | `/sign-in`                                             | `SignInScreen` (authn-web)                                       | [first contact](../../docs/product/experience/first-contact.md)                                        |
 | `/account`                                             | `AccountScreen` (authn-web)                                      | [settings](../../docs/product/experience/settings.md)                                                  |
+| `/account/billing` | `BillingScreen` (billing-web) | [membership](../../docs/product/experience/membership.md) |
 | `/home`, `/stories`                                    | `HomeScreen`, `MyStoriesScreen` (stories-web)                    | [stories home](../../docs/product/experience/stories-home.md)                                          |
-| `/stories/new`, `/stories/launches/[launchId]`         | `NewStoryScreen`, `LaunchStatusScreen` (stories-web)             | [story creation](../../docs/product/experience/story-creation.md)                                      |
+| `/stories/new`, `/stories/starts/[clientKey]`         | `NewStoryScreen`, `LaunchStatusScreen` (stories-web)             | [story creation](../../docs/product/experience/story-creation.md)                                      |
 | `/stories/[storyId]`                                   | `NowScreen` (story-play-web)                                     | [reading and choosing](../../docs/product/experience/reading-and-choosing.md)                          |
 | `/stories/[storyId]/history`, `.../history/[sequence]` | `JournalScreen`, `PublicationScreen` (story-play-web)            | [journal and return](../../docs/product/experience/journal-and-return.md)                              |
 | `/stories/[storyId]/archive`                           | `ArchiveScreen` (library-web)                                    | [library and workbench](../../docs/product/storyteller/library-and-workbench.md#what-participants-see) |
@@ -27,15 +28,13 @@ Routes, the screen each one mounts and the product page it realizes:
 | `/healthz/live`, `/healthz/ready`                      | the probes (`app/healthz/`)                                      |                                                                                                        |
 
 - `app/(authenticated)/` and `app/(control)/`: the private pages. Each calls `requireUser()` itself and wraps its screen in `PageIdentity`; there is no layout- or proxy-level gate.
-- `src/server/session.ts`: the server-only session read (`GET {API_INTERNAL_URL}/api/me` with the cookie only). `src/server/api-request.ts` hands a package's server loader the API origin and the cookie.
-- `src/config/api-internal-url.ts`: the API origin, `http://game-api:3001` in a deployment and `https://127.0.0.1:<port>` under `next dev`.
-- `src/story-host/`: the story and launch page hosts. `ordinary.tsx` is the default; `next.config.ts` swaps in `dev.tsx`, which adds the developer panels, only under `next dev` with `OFFSCREEN_DEV_WORKBENCH=1`.
+- `src/`: the host's own code, file by file in the [file list](REQUIREMENTS.md#files).
 - `app/globals.css`, `postcss.config.mjs`: the single Tailwind entry. It imports `@offscreen/design-system/theme.css` and registers each activated app directory and workspace package with an explicit `@source`. `next.config.ts` `transpilePackages` and the `apps/web` dependencies name those same packages: JIT workspace source, no build step, no second compiler.
 - `next.config.ts`: the security headers on every non-`/api` path, and under `next dev` only the `/api/:path*` rewrite to the loopback HTTPS API.
 - `instrumentation.ts`, `instrumentation-node.ts`: process startup (the Node-only part in its own module): refuses invalid configuration, exits on an unhandled failure, bounds shutdown, enrolls in telemetry as `game-web`, with Next's spans reduced to an attribute allowlist and the proxy's span left out.
-- `src/server/request-telemetry.ts`: each request's duration, its own trace (the parent of Next's and `fetch`'s spans) and its failure record, through Node's `http.server.request.start` channel; `onRequestError` adds the error's name and reference. `src/telemetry/routes.ts`: the route templates telemetry may name.
-- `src/telemetry/browser-reports.tsx`: each page's Core Web Vitals and unhandled errors, sent as beacons from the root layout, and the reference an error page shows for a failure in the browser. `app/browser-reports/route.ts` over `src/server/browser-reports.ts`: the report endpoint, with its size and rate limits, recording one observation or one `browser error` record per accepted report.
+- `app/browser-reports/route.ts`: the report endpoint, which records one observation or one `browser error` record for each accepted report.
 - `proxy.ts`: the per-request nonce Content Security Policy on pages.
+- `*.spec.ts(x)`: the unit tests, each beside the file it tests, in `src/`, `app/` and the root; `test/public/` holds the cases about the host as a whole.
 - `test/server/`: the built-server specification suite (Playwright, stub API, the e2e host alias and egress guard).
 - `e2e/`: the Playwright journey suite of the whole local stack (product and system journeys, not this set's specification tests). The header comment of each spec file says whether its cases have been run.
 
