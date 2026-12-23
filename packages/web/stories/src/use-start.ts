@@ -70,7 +70,11 @@ function useStartMutation(
         // The answer resolves the record; a dead scope reads nothing and moves nobody.
         if (!scope?.aborted) {
           const { queryKey } = storyListQueryOptions(ownerTag);
-          queryClient.invalidateQueries({ queryKey }).catch(() => undefined);
+          // A read already under way may predate the start, so it is not joined.
+          queryClient
+            .cancelQueries({ queryKey })
+            .then(() => queryClient.invalidateQueries({ queryKey }))
+            .catch(() => undefined);
           onSent(clientKey);
         }
         return 'sent';
@@ -96,6 +100,9 @@ function useStartMutation(
   });
 }
 
+/** New Story screens on the page: whoever left and came back is on it, though not on the one that sent. */
+let screensShown = 0;
+
 /**
  * Starting is one action: the click sends the start once with the maximum shown beside the
  * control as the participant's agreement (STW-34).
@@ -105,16 +112,15 @@ export function useStart({ ownerTag }: Readonly<{ ownerTag: string }>) {
   const queryClient = useQueryClient();
   const stored = useStoredStart(ownerTag);
   const sentRef = useRef(false);
-  const onPageRef = useRef(false);
   useEffect(() => {
-    onPageRef.current = true;
+    screensShown += 1;
     return () => {
-      onPageRef.current = false;
+      screensShown -= 1;
     };
   }, []);
   const start = useStartMutation(ownerTag, (clientKey) => {
-    // Whoever left the page meanwhile is not pulled away from where they are now (STW-49).
-    if (onPageRef.current) {
+    // Whoever is elsewhere by now is not pulled away from there (STW-49).
+    if (screensShown > 0) {
       router.push(`/stories/starts/${encodeURIComponent(clientKey)}`);
     }
   });
