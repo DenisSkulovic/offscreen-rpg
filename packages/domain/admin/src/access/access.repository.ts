@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import type { UserDirectoryService } from '@offscreen/authn';
 import type { Db, Executor } from '@offscreen/db';
 import { sql } from 'drizzle-orm';
 import { accessAudit } from '../db/access-audit.table.js';
@@ -20,8 +19,8 @@ export type AuditEntry = Pick<
 > & { id?: string };
 
 /**
- * The audit of one environment and AuthN's minimized user summaries, both through the
- * ordinary runtime database, and what the database clock says about a grant.
+ * The audit of one environment, through the ordinary runtime database, and what the
+ * database clock says about a grant.
  */
 export class AccessRepository {
   constructor(
@@ -29,10 +28,6 @@ export class AccessRepository {
     /** The `game_admin_allowance` login, whose clock decides when a read may start. */
     private readonly usageDb: Db,
     private readonly environment: string,
-    private readonly users: Pick<
-      UserDirectoryService,
-      'readSummary' | 'readSummaries'
-    >,
   ) {}
 
   /**
@@ -55,14 +50,6 @@ export class AccessRepository {
           ),
       ),
     );
-  }
-
-  findSummary(userId: string) {
-    return inStep('account-lookup', this.users.readSummary(userId));
-  }
-
-  findSummaries(userIds: string[]) {
-    return inStep('account-lookup', this.users.readSummaries(userIds));
   }
 
   /**

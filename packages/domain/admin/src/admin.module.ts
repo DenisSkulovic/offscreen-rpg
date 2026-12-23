@@ -49,16 +49,18 @@ export function createAdminServices({
   reportFailure?: ReportFailure;
 }): AdminOperationsService {
   const log = new FailureLog(reportFailure);
-  const records = new AccessRepository(
-    db,
-    usageDb,
-    environment,
-    createUserDirectory(db),
+  const users = createUserDirectory(db);
+  const records = new AccessRepository(db, usageDb, environment);
+  const access = new AccessService(
+    { environment, grants },
+    now,
+    log,
+    records,
+    users,
   );
-  const access = new AccessService({ environment, grants }, now, log, records);
   const usage = new UsageClient(usageDb, createAdministrationServices());
   return new AdminOperationsService(
-    new AccountReadingService(access, records, usage),
+    new AccountReadingService(access, usage, users),
     new SpendingControlService(access, usage, log),
     log,
   );

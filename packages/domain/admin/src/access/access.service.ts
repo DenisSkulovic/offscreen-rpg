@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { UserDirectoryService } from '@offscreen/authn';
 import type { Executor } from '@offscreen/db';
 import type { AdminGrant } from '../schemas/index.js';
 import type { FailureLog } from '../failures/failure-log.client.js';
@@ -37,6 +38,7 @@ export class AccessService {
     private readonly now: () => Date,
     private readonly log: FailureLog,
     private readonly records: AccessRepository,
+    private readonly users: Pick<UserDirectoryService, 'readSummary'>,
   ) {
     this.designation = trustGrants(designation);
   }
@@ -103,7 +105,11 @@ export class AccessService {
     if (!allowed.ok) {
       return allowed;
     }
-    if (!(await this.records.findSummary(targetUserId))) {
+    const found = await inStep(
+      'account-lookup',
+      this.users.readSummary(targetUserId),
+    );
+    if (!found) {
       return this.refuseTarget(action, allowed.shell);
     }
     return allowed;

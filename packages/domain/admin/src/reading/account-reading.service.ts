@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { UserDirectoryService } from '@offscreen/authn';
 import type { Mode } from '@offscreen/usage/administration';
 import {
   accountUsageSchema,
@@ -19,7 +20,6 @@ import {
   type UsageScope,
 } from '../schemas/index.js';
 import { ENTER_CONTROL, mapSummaryGrants } from '../access/access.rules.js';
-import type { AccessRepository } from '../access/access.repository.js';
 import type { AccessService } from '../access/access.service.js';
 import { refused, succeeded } from '../access/admin-result.mapper.js';
 import type { AdminCaller, AdminResult } from '../access/admin-result.types.js';
@@ -28,6 +28,7 @@ import {
   toListedEntries,
   toSummaryListEntries,
 } from '../access/audit.mapper.js';
+import { inStep } from '../failures/failures.mapper.js';
 import type { UsageClient } from '../usage/usage.client.js';
 import {
   toAccountPage,
@@ -54,8 +55,11 @@ interface AccountRead<T> {
 export class AccountReadingService {
   constructor(
     private readonly access: AccessService,
-    private readonly records: AccessRepository,
     private readonly usage: UsageClient,
+    private readonly users: Pick<
+      UserDirectoryService,
+      'readSummary' | 'readSummaries'
+    >,
   ) {}
 
   /** The caller's own actions; says nothing about any account. */
@@ -86,9 +90,10 @@ export class AccountReadingService {
     const summaryGrants = mapSummaryGrants(
       this.access.listUnexpiredGrants(caller.actorId),
     );
-    const accounts = await this.records.findSummaries([
-      ...summaryGrants.keys(),
-    ]);
+    const accounts = await inStep(
+      'account-lookup',
+      this.users.readSummaries([...summaryGrants.keys()]),
+    );
     const response = adminAccountsSchema.parse({
       accounts,
       observedAt: this.access.observedAt(),
@@ -114,7 +119,10 @@ export class AccountReadingService {
     if (!allowed.ok) {
       return allowed;
     }
-    const account = await this.records.findSummary(targetUserId);
+    const account = await inStep(
+      'account-lookup',
+      this.users.readSummary(targetUserId),
+    );
     if (!account) {
       return this.access.refuseTarget(action, allowed.shell);
     }
