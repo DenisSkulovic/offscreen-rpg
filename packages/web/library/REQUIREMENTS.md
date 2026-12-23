@@ -1,6 +1,6 @@
 # Library screen requirements
 
-Component requirements of `@offscreen/library-web`, ID prefix `LW`. **Owns:** the story archive screen: browsing a story's committed Library documents as of one passage, a document's version history, and what the screen shows while it reads, fails or is refused. **Does not own:** which documents a reader may see and their classification ([Story Play](../../domain/story-play/REQUIREMENTS.md), [Document Collections](../../platform/document-collections/REQUIREMENTS.md)); rendering a document's text ([document-viewer](../document-viewer/REQUIREMENTS.md)); the session fence ([AW-15 to AW-21](../authn/REQUIREMENTS.md)); the transport ([web-http](../http/REQUIREMENTS.md)). The source map and development notes are in the [README](README.md).
+Component requirements of `@offscreen/library-web`, ID prefix `LW`. **Owns:** the story archive screen: browsing a story's committed Library documents as of one passage, a document's version history, and what the screen shows while it reads, fails or is refused. **Does not own:** which documents a reader may see and their classification ([Story Play](../../domain/story-play/REQUIREMENTS.md), [Document Collections](../../platform/document-collections/REQUIREMENTS.md)); rendering a document's text ([document-viewer](../document-viewer/REQUIREMENTS.md)); the session fence ([AW-15 to AW-21](../authn/REQUIREMENTS.md)); the transport ([web-http](../http/REQUIREMENTS.md)). The files are listed [below](#files); development notes are in the [README](README.md).
 
 ## Purpose
 
@@ -43,6 +43,37 @@ Let a participant explore their story's committed supporting documents and their
 
 - **LW-21** `@offscreen/library-web` exports at runtime exactly `ArchiveScreen`, and nothing else.
 - **LW-22** `@offscreen/library-web/server` exports at runtime exactly `loadArchive`, and nothing else.
+
+## Files
+
+Library Web is exactly these files ([what this section is](../../../.agents/rules/service-structure.md#the-file-list), [the kinds of a web package](../../../.agents/rules/stack-web.md#web-package-shape)).
+
+| Folder        | Holds                                            | May import from     |
+| ------------- | ------------------------------------------------ | ------------------- |
+| `screens/`    | What the archive page mounts                     | `components/`, `./` |
+| `components/` | The regions and parts of the archive screen      | `./`                |
+| `server/`     | The server-only first read an archive route asks | `./`                |
+| `./`          | The public entry and the plain modules           | `screens/`          |
+
+| File                             | Its job                                                                                                                                                                                      | Must not hold                                                  |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `index.ts`                       | The root entry: exports exactly `ArchiveScreen` (LW-21).                                                                                                                                     | Anything but exports                                           |
+| `address.ts`                     | What the page's address means: the selection it names or that it is not valid, the addresses of the story and the archive, and the history entry for a new selection (LW-7 to LW-9, LW-14).  | What a read's failure means (`refusals.ts`)                    |
+| `queries.ts`                     | The archive reads as TanStack Query options with their cache keys, the browser's transport for them and the one retry of a transient failure (LW-1, LW-3, LW-4, LW-16, LW-19, LW-20, LW-23). | What a refusal means for the screen (`refusals.ts`)            |
+| `refusals.ts`                    | Which failures mean that what the address names is not available (LW-14).                                                                                                                    | What the screen shows for it (`components/not-available.tsx`)  |
+| `read-on-click.ts`               | Starts a read from a click without a rejected promise; the failure stays in the query's state (LW-12).                                                                                       | The retry button or its wording (`components/read-status.tsx`) |
+| `components/document-list.tsx`   | The documents region: its loading, failure, empty and listed states and the further pages (LW-11 to LW-13, LW-16).                                                                           | How paths become folders (`components/document-tree.tsx`)      |
+| `components/document-tree.tsx`   | The listed documents as a tree of their paths, each a selection link, the open one marked current (LW-1, LW-17).                                                                             | The read or its states (`components/document-list.tsx`)        |
+| `components/not-available.tsx`   | What the screen shows for something that is not available, with the latest passage offered where one can exist (LW-14).                                                                      | Which failure leads here (`refusals.ts`)                       |
+| `components/open-document.tsx`   | The open version: its loading and failure states, Markdown or plain text, and the notice for erased or corrupt text (LW-5, LW-11, LW-12).                                                    | The version list (`components/version-history.tsx`)            |
+| `components/passage-picker.tsx`  | The passages region: choosing the passage, older passages on request, the latest passage, loading and failure (LW-3, LW-9, LW-11, LW-12, LW-16).                                             | The meaning of the address (`address.ts`)                      |
+| `components/read-status.tsx`     | A region that is loading, a failed read with its retry, and the button for the next page (LW-11, LW-12, LW-16).                                                                              | Which state a read is in (the component or screen that reads)  |
+| `components/selection-link.tsx`  | A real link to another selection that a plain click follows by changing only the address (LW-8).                                                                                             | Which address a selection has (`address.ts`)                   |
+| `components/text-link.styles.ts` | The class names of a text link (LW-18).                                                                                                                                                      | Anything but class names                                       |
+| `components/version-history.tsx` | The history region: the open document's versions, newest first, and that there are no earlier ones (LW-4, LW-13).                                                                            | The version's text (`components/open-document.tsx`)            |
+| `screens/archive-screen.tsx`     | What the archive page mounts: reads the address, resolves the latest passage, runs the region reads and shows not available when one is refused (LW-2, LW-12, LW-14, LW-15, LW-17).          | A region's own states (the files in `components/`)             |
+| `server/load-archive.ts`         | `loadArchive`: the first view read on the server, once each, or the address of the latest passage (LW-2, LW-10).                                                                             | A retry, which is the browser's (`queries.ts`)                 |
+| `server/index.ts`                | The `server` entry: exports exactly `loadArchive` (LW-22).                                                                                                                                   | Anything but exports                                           |
 
 ## Invariants
 
