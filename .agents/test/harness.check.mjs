@@ -99,6 +99,17 @@ describe('Entry', () => {
     );
   });
 
+  test('AH-1 the service structure section names the file list each requirement set holds, and its rule defines it', () => {
+    const section = /^## Service structure[^\n]*\n([\s\S]*?)(?=^## )/m.exec(
+      source('AGENTS.md'),
+    );
+    assert.match(section?.[1] ?? '', /requirement set[^.]* every file/);
+    assert.match(
+      source('.agents/rules/service-structure.md'),
+      /^## The file list$/m,
+    );
+  });
+
   test('AH-1 AGENTS.md states that the rules stand above existing code, under its own heading', () => {
     assert.match(
       source('AGENTS.md'),
