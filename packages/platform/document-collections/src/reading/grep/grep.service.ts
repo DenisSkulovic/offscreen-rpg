@@ -48,10 +48,6 @@ type StoredRow = CandidateRow & {
   readonly digest: string;
 };
 
-/** A function, so a signal that aborts during an await is not narrowed to `false`. */
-const isAborted = (signal: AbortSignal | undefined): boolean =>
-  signal?.aborted === true;
-
 /**
  * Exact text search of one edition in the caller's snapshot: pages in a fixed order (path `C`,
  * document id), each within the time that remains, each body matched by the operation's worker
@@ -276,7 +272,7 @@ export class GrepService {
     scan: ScanOptions,
     after: PageCursor | undefined,
   ): Promise<readonly CandidateRow[] | IncompleteReason> {
-    if (isAborted(scan.signal)) {
+    if (this.isAborted(scan.signal)) {
       return 'aborted';
     }
     if (performance.now() >= scan.deadlineAt) {
@@ -286,10 +282,15 @@ export class GrepService {
       return await fetchPage(after, scan.pageSize, scan.pageMaxBytes);
     } catch (error) {
       if (isStatementTimeout(error)) {
-        return isAborted(scan.signal) ? 'aborted' : 'statement-timeout';
+        return this.isAborted(scan.signal) ? 'aborted' : 'statement-timeout';
       }
       throw error;
     }
+  }
+
+  /** A method, so a signal that aborts during an await is not narrowed to `false`. */
+  private isAborted(signal: AbortSignal | undefined): boolean {
+    return signal?.aborted === true;
   }
 
   /** Matches one page into the tally: `done` at the caller's cap, a reason at a scan bound. */

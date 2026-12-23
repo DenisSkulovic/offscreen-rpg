@@ -2,10 +2,10 @@ import { localizeLine } from './query.rules.js';
 import type { orderHits } from './ranked-hits.rules.js';
 import type {
   ContentRow,
+  FoundHits,
   MetadataRow,
   OnDemandRow,
-} from './search.repository.js';
-import type { FoundHits } from './search.types.js';
+} from './search.types.js';
 
 /** The rows of the content statement as hits, each with the key a cursor resumes after. */
 export function contentHits(

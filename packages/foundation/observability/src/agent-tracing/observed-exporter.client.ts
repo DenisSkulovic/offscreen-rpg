@@ -1,10 +1,5 @@
 import type { ReadableSpan, SpanExporter } from '@opentelemetry/sdk-trace-base';
 
-/** `ExportResultCode.SUCCESS` is 0; compared as a number so duplicate API enum copies do not clash. */
-function exportFailed(code: number): boolean {
-  return code !== 0;
-}
-
 /** The exporter it wraps, remembering whether any export failed, so shutdown can report it. */
 export class ObservedExporter implements SpanExporter {
   private anyFailed = false;
@@ -16,7 +11,10 @@ export class ObservedExporter implements SpanExporter {
     done: Parameters<SpanExporter['export']>[1],
   ): void {
     this.exporter.export(spans, (result) => {
-      if (exportFailed(result.code)) {
+      // `ExportResultCode.SUCCESS` is 0; compared as a number so duplicate API enum copies
+      // do not clash.
+      const code: number = result.code;
+      if (code !== 0) {
         this.anyFailed = true;
       }
       done(result);

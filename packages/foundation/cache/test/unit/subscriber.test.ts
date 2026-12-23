@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { test } from 'node:test';
-import { createRedisClient } from '../../src/command.client.js';
+import { createRedisClient } from '../../src/command.module.js';
 import { createSubscriber } from '../../src/subscriber.module.js';
 
 type Deliver = (message: string, channel: string) => void;

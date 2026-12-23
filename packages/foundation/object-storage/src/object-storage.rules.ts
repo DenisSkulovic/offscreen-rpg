@@ -72,3 +72,8 @@ export function declaredLength(
   }
   return declared;
 }
+
+/** A response body that cannot be read as the object, with the reason as its cause. */
+export function toUnavailableError(reason: string): ObjectStorageError {
+  return new ObjectStorageError('unavailable', { cause: new Error(reason) });
+}

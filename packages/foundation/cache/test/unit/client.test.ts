@@ -2,7 +2,7 @@
 // handling. What the SDK then does on a connection is in test/integration.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createRedisClient } from '../../src/command.client.js';
+import { createRedisClient } from '../../src/command.module.js';
 import { must } from '../fixtures/must.js';
 
 const URL = 'redis://cache:pw@redis.test:6379';

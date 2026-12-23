@@ -29,12 +29,9 @@ import {
   buildOnDemandSelection,
   buildWorkingStatement,
 } from './search-statement.mapper.js';
+import type { RankedChunkRow, SearchRepository } from './search.repository.js';
 import type {
   OnDemandRow,
-  RankedChunkRow,
-  SearchRepository,
-} from './search.repository.js';
-import type {
   FoundHits,
   RankedWorkingBody,
   RankWorkingResult,

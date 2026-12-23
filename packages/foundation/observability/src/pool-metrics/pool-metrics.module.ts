@@ -1,5 +1,5 @@
 import {
-  reportPool,
+  PoolReportClient,
   type PoolCounts,
   type PoolName,
 } from './pool-report.client.js';
@@ -20,7 +20,8 @@ export function withPoolMetrics<
     close(): Promise<void>;
   },
 >(database: Database, poolName: PoolName): Database {
-  const stop = reportPool(database.db.$client, poolName);
+  const report = new PoolReportClient(database.db.$client, poolName);
+  const stop = report.startReporting();
   return {
     ...database,
     close(): Promise<void> {

@@ -106,12 +106,6 @@ export interface EditionChange {
   readonly after: VersionAt | null;
 }
 
-const versionAt = (
-  versionId: string | null,
-  path: string | null,
-): VersionAt | null =>
-  versionId === null || path === null ? null : { versionId, path };
-
 /** At most this many versions per metadata lookup (the overlay mask bound). */
 const MAX_METADATA_VERSIONS = 5000;
 
@@ -127,9 +121,6 @@ export interface PinnedMetadata {
   readonly title: string;
   readonly labels: string[];
 }
-
-const pairKey = (pair: VersionOfDocument) =>
-  `${pair.documentId}/${pair.versionId}`;
 
 /** One file a read returned. */
 export interface ReadFile {
@@ -276,8 +267,8 @@ export class EditionReadingService {
       kind: 'ok',
       changes: rows.map((row) => ({
         documentId: row.documentId,
-        before: versionAt(row.beforeVersionId, row.beforePath),
-        after: versionAt(row.afterVersionId, row.afterPath),
+        before: this.toVersionAt(row.beforeVersionId, row.beforePath),
+        after: this.toVersionAt(row.afterVersionId, row.afterPath),
       })),
     };
   }
@@ -302,13 +293,13 @@ export class EditionReadingService {
     if (pairs.length === 0) {
       return new Map();
     }
-    const wanted = new Set(pairs.map(pairKey));
+    const wanted = new Set(pairs.map((pair) => this.toPairKey(pair)));
     const rows = await this.versions.listMetadata(tx, ref, [
       ...new Set(pairs.map((pair) => pair.versionId)),
     ]);
     return new Map(
       rows
-        .filter((row) => wanted.has(pairKey(row)))
+        .filter((row) => wanted.has(this.toPairKey(row)))
         .map((row) => [
           row.documentId,
           { versionId: row.versionId, title: row.title, labels: row.labels },
@@ -403,6 +394,17 @@ export class EditionReadingService {
 
   private openSnapshot<T>(db: Db, read: (tx: Tx) => Promise<T>): Promise<T> {
     return db.transaction(read, { isolationLevel: 'repeatable read' });
+  }
+
+  private toVersionAt(
+    versionId: string | null,
+    path: string | null,
+  ): VersionAt | null {
+    return versionId === null || path === null ? null : { versionId, path };
+  }
+
+  private toPairKey(pair: VersionOfDocument): string {
+    return `${pair.documentId}/${pair.versionId}`;
   }
 
   /** One keyset page over an edition's documents, ordered by path (C collation). */

@@ -33,9 +33,6 @@ export interface EditionFilesystemOptions {
   }) => void;
 }
 
-const refuse = (operation: string, path?: string): Promise<never> =>
-  Promise.reject(new PermissionError(path ?? '/', operation));
-
 /**
  * Read-only Mastra `WorkspaceFilesystem` over one exact edition (LIB E2 §4). Paths are
  * mount-relative logical paths. There is no `resolveAbsolutePath`, `realpath` or `walk`,
@@ -101,31 +98,31 @@ export class EditionFilesystem implements WorkspaceFilesystem {
   }
 
   writeFile(path?: string): Promise<never> {
-    return refuse('write', path);
+    return this.refuse('write', path);
   }
 
   appendFile(path?: string): Promise<never> {
-    return refuse('write', path);
+    return this.refuse('write', path);
   }
 
   deleteFile(path?: string): Promise<never> {
-    return refuse('delete', path);
+    return this.refuse('delete', path);
   }
 
   copyFile(path?: string): Promise<never> {
-    return refuse('copy', path);
+    return this.refuse('copy', path);
   }
 
   moveFile(path?: string): Promise<never> {
-    return refuse('move', path);
+    return this.refuse('move', path);
   }
 
   mkdir(path?: string): Promise<never> {
-    return refuse('mkdir', path);
+    return this.refuse('mkdir', path);
   }
 
   rmdir(path?: string): Promise<never> {
-    return refuse('rmdir', path);
+    return this.refuse('rmdir', path);
   }
 
   /**
@@ -140,5 +137,9 @@ export class EditionFilesystem implements WorkspaceFilesystem {
       }
       return read(tx);
     });
+  }
+
+  private refuse(operation: string, path?: string): Promise<never> {
+    return Promise.reject(new PermissionError(path ?? '/', operation));
   }
 }

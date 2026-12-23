@@ -10,13 +10,7 @@ import { STEP_DEADLINE_MS } from '@offscreen/story-play/worker';
 import { readKeyRing } from '@offscreen/temporal-payloads';
 import { z } from 'zod';
 
-const integer = (fallback: number, minimum: number, maximum: number) =>
-  z
-    .string()
-    .regex(/^\d+$/)
-    .transform(Number)
-    .pipe(z.number().int().min(minimum).max(maximum))
-    .prefault(String(fallback));
+const digits = z.string().regex(/^\d+$/).transform(Number);
 
 const text = z.string().min(1);
 
@@ -85,19 +79,31 @@ export const schema = z.object({
   ),
   MODELS_API_KEY: text.optional(),
   MODELS_SCRIPT_MODULE: text.optional(),
-  WORKER_ACTIVITY_SLOTS: integer(20, 1, 500),
+  WORKER_ACTIVITY_SLOTS: digits
+    .pipe(z.number().int().min(1).max(500))
+    .prefault('20'),
   // The Temporal SDK needs at least two Workflow task slots with its cache on.
-  WORKER_WORKFLOW_SLOTS: integer(40, 2, 500),
-  WORKER_SHUTDOWN_GRACE_MS: integer(
-    STEP_DEADLINE_MS + 60_000,
-    STEP_DEADLINE_MS + 1,
-    3_600_000,
-  ),
+  WORKER_WORKFLOW_SLOTS: digits
+    .pipe(z.number().int().min(2).max(500))
+    .prefault('40'),
+  WORKER_SHUTDOWN_GRACE_MS: digits
+    .pipe(
+      z
+        .number()
+        .int()
+        .min(STEP_DEADLINE_MS + 1)
+        .max(3_600_000),
+    )
+    .prefault(String(STEP_DEADLINE_MS + 60_000)),
   // Stopped units get this long to settle after the drain deadline before the process stops them.
-  WORKER_SHUTDOWN_CANCEL_MS: integer(30_000, 1_000, 600_000),
+  WORKER_SHUTDOWN_CANCEL_MS: digits
+    .pipe(z.number().int().min(1_000).max(600_000))
+    .prefault('30000'),
   HEALTH_HOST: text.default('127.0.0.1'),
-  HEALTH_READY_TIMEOUT_MS: integer(2_000, 100, 60_000),
-  HEALTH_PORT: integer(8081, 0, 65535),
+  HEALTH_READY_TIMEOUT_MS: digits
+    .pipe(z.number().int().min(100).max(60_000))
+    .prefault('2000'),
+  HEALTH_PORT: digits.pipe(z.number().int().min(0).max(65535)).prefault('8081'),
 });
 
 export interface WorkerConfig extends z.output<typeof schema> {

@@ -40,30 +40,11 @@ const bodyOfVersion = and(
   eq(storedText.id, collectionDocumentVersion.bodyTextId),
 );
 
-function narrowedBy(filter: DocumentFilter) {
-  const { path, pathPrefix, afterPath, excluded } = filter;
-  return and(
-    excluded === undefined
-      ? undefined
-      : maskedOut(collectionDocumentVersion.documentId, excluded),
-    path === undefined ? undefined : eq(collectionDocumentVersion.path, path),
-    pathPrefix === undefined
-      ? undefined
-      : sql`starts_with(${collectionDocumentVersion.path}, ${pathPrefix})`,
-    afterPath === undefined
-      ? undefined
-      : gt(collectionDocumentVersion.path, afterPath),
-  );
-}
-
 /** The edition that introduced the version, whose creation dates the file. */
 const introducedBy = and(
   eq(collectionEdition.collectionId, collectionDocumentVersion.collectionId),
   eq(collectionEdition.edition, collectionDocumentVersion.fromEdition),
 );
-
-const startsWith = (prefix: string) =>
-  sql`starts_with(${collectionDocumentVersion.path}, ${prefix})`;
 
 /** Reads of document versions: live at an exact edition, retained, or changed at one. */
 export class DocumentVersionRepository {
@@ -73,7 +54,7 @@ export class DocumentVersionRepository {
       .select({ ...summaryColumns, digest: storedText.digest })
       .from(collectionDocumentVersion)
       .innerJoin(storedText, bodyOfVersion)
-      .where(and(liveAt(ref), narrowedBy(filter)))
+      .where(and(liveAt(ref), this.narrowedBy(filter)))
       .orderBy(asc(collectionDocumentVersion.path))
       .limit(fetch);
   }
@@ -211,7 +192,9 @@ export class DocumentVersionRepository {
       .from(collectionDocumentVersion)
       .innerJoin(storedText, bodyOfVersion)
       .innerJoin(collectionEdition, introducedBy)
-      .where(and(liveAt(ref), prefix === '' ? undefined : startsWith(prefix)))
+      .where(
+        and(liveAt(ref), prefix === '' ? undefined : this.underPrefix(prefix)),
+      )
       .orderBy(asc(collectionDocumentVersion.path));
   }
 
@@ -219,7 +202,7 @@ export class DocumentVersionRepository {
     const rows = await tx
       .select({ path: collectionDocumentVersion.path })
       .from(collectionDocumentVersion)
-      .where(and(liveAt(ref), startsWith(prefix)))
+      .where(and(liveAt(ref), this.underPrefix(prefix)))
       .limit(1);
     return rows.length > 0;
   }
@@ -237,5 +220,23 @@ export class DocumentVersionRepository {
       .innerJoin(collectionEdition, introducedBy)
       .where(and(liveAt(ref), eq(collectionDocumentVersion.path, path)));
     return row;
+  }
+
+  private narrowedBy(filter: DocumentFilter) {
+    const { path, pathPrefix, afterPath, excluded } = filter;
+    return and(
+      excluded === undefined
+        ? undefined
+        : maskedOut(collectionDocumentVersion.documentId, excluded),
+      path === undefined ? undefined : eq(collectionDocumentVersion.path, path),
+      pathPrefix === undefined ? undefined : this.underPrefix(pathPrefix),
+      afterPath === undefined
+        ? undefined
+        : gt(collectionDocumentVersion.path, afterPath),
+    );
+  }
+
+  private underPrefix(prefix: string) {
+    return sql`starts_with(${collectionDocumentVersion.path}, ${prefix})`;
   }
 }

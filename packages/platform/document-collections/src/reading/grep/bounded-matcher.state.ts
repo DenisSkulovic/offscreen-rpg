@@ -19,10 +19,6 @@ interface Pending {
   readonly reject: (error: unknown) => void;
 }
 
-const isResourceFailure = (error: unknown): boolean =>
-  error instanceof RangeError ||
-  errorField(error, 'code') === 'ERR_WORKER_OUT_OF_MEMORY';
-
 /**
  * The matching of one grep operation in one worker thread; it streams one result per body,
  * so earlier results survive a stop.
@@ -131,7 +127,10 @@ export class BoundedMatcher {
   }
 
   private fail(error: unknown): void {
-    if (isResourceFailure(error)) {
+    if (
+      error instanceof RangeError ||
+      errorField(error, 'code') === 'ERR_WORKER_OUT_OF_MEMORY'
+    ) {
       this.stop('resource');
       return;
     }

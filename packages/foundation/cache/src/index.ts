@@ -1,5 +1,6 @@
 export { readRedisConfig } from './redis-config.rules.js';
-export { createRedisClient, type RedisClient } from './command.client.js';
+export type { RedisClient } from './command.client.js';
+export { createRedisClient } from './command.module.js';
 export { createSubscriber } from './subscriber.module.js';
 export type {
   PatternListener,

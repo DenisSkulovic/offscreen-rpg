@@ -109,3 +109,25 @@ export interface WorkingChunkRow {
   readonly ord: number;
   readonly chunk: string;
 }
+
+/** The rows of the search statements. */
+export interface ContentRow extends Record<string, unknown> {
+  document_id: string;
+  version_id: string;
+  path: string;
+  score: string;
+  chunk_text: string | null;
+  lines_before: string | number | null;
+  verified: boolean;
+}
+
+export interface MetadataRow extends Record<string, unknown> {
+  document_id: string;
+  version_id: string;
+  path: string;
+}
+
+export interface OnDemandRow extends MetadataRow {
+  text_id: string;
+  byte_length: number | string;
+}

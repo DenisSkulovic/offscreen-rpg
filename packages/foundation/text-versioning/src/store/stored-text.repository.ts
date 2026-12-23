@@ -3,9 +3,6 @@ import { sql } from 'drizzle-orm';
 import { storedText } from './stored-text.table.js';
 import type { ChainRow, NewStoredText, StoredBaseRow } from './store.types.js';
 
-const textArray = (values: readonly string[]) =>
-  sql`${sql.param([...values])}::text[]`;
-
 /** Every statement on `text_scope` and `stored_text`, on the caller's executor or transaction. */
 export class StoredTextRepository {
   async insertScope(tx: Tx, scopeId: string): Promise<void> {
@@ -48,7 +45,7 @@ export class StoredTextRepository {
       id: string;
     }>(sql`
     select distinct on (digest) digest, id from stored_text
-    where scope_id = ${scopeId} and erased_at is null and digest = any(${textArray(digests)})
+    where scope_id = ${scopeId} and erased_at is null and digest = any(${sql.param([...digests])}::text[])
     order by digest, created_at, id`);
     return rows;
   }

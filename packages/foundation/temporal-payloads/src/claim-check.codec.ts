@@ -19,9 +19,6 @@ const claimEncoding = 'offscreen/claim-v1';
 const text = new TextEncoder();
 const namespacePattern = /^[A-Za-z0-9._-]{1,128}$/;
 
-const sha256Hex = (bytes: Uint8Array) =>
-  createHash('sha256').update(bytes).digest('hex');
-
 /**
  * Moves already-encrypted payloads larger than the threshold into object storage under
  * content-addressed, story-free keys. Storage errors propagate so the task retries.
@@ -53,7 +50,7 @@ export class ClaimCheckCodec implements PayloadCodec {
       if (bytes.byteLength > maximumObjectBytes) {
         throw new PayloadTooLargeError();
       }
-      const hash = sha256Hex(bytes);
+      const hash = this.hashContent(bytes);
       // `already-exists` is acceptable: the key is the content hash.
       await this.storage.putIfAbsent(
         this.keyFor(hash),
@@ -87,7 +84,7 @@ export class ClaimCheckCodec implements PayloadCodec {
           }
           throw error;
         });
-      if (bytes.byteLength !== size || sha256Hex(bytes) !== sha256) {
+      if (bytes.byteLength !== size || this.hashContent(bytes) !== sha256) {
         throw new PayloadDecodeError(
           'claim check blob does not match its reference',
         );
@@ -95,5 +92,9 @@ export class ClaimCheckCodec implements PayloadCodec {
       out.push(decodePayload(bytes));
     }
     return out;
+  }
+
+  private hashContent(bytes: Uint8Array): string {
+    return createHash('sha256').update(bytes).digest('hex');
   }
 }

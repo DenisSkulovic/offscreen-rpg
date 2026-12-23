@@ -9,7 +9,7 @@ import { checkTransportSuppliers } from '@offscreen/story-play/schemas';
 import { providerRouting } from '@offscreen/story-play/worker';
 import { ConfigurationError } from '../config/env.errors.js';
 import type { WorkerConfig } from '../config/env.schema.js';
-import type { ScriptedAnswers } from './script-module.client.js';
+import type { ScriptedAnswers } from './script-module.types.js';
 
 type Routes = Pick<WorkerConfig, 'writerRoutes'>;
 

@@ -173,20 +173,20 @@ export class CollectionRepository {
           name === ''
             ? undefined
             : sql`${collectionEdition.title} like ${likeContains(name)} escape '\\'`,
-          after === undefined ? undefined : keysetAfter(after),
+          after === undefined ? undefined : this.keysetAfter(after),
         ),
       )
       .orderBy(asc(collectionEdition.title), asc(documentCollection.id))
       .limit(take);
   }
-}
 
-function keysetAfter(key: CursorKey) {
-  return or(
-    gt(collectionEdition.title, key.title),
-    and(
-      eq(collectionEdition.title, key.title),
-      gt(documentCollection.id, key.collectionId),
-    ),
-  );
+  private keysetAfter(key: CursorKey) {
+    return or(
+      gt(collectionEdition.title, key.title),
+      and(
+        eq(collectionEdition.title, key.title),
+        gt(documentCollection.id, key.collectionId),
+      ),
+    );
+  }
 }

@@ -1,16 +1,7 @@
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { GenerationScript, WireScript } from '@offscreen/models/execution';
 import { ConfigurationError } from '../config/env.errors.js';
-
-/** What a scripted provider answers: a request, and its record of a generation. */
-export interface ScriptedAnswers {
-  readonly script: WireScript;
-  readonly generation: GenerationScript;
-}
-
-const refusal = () =>
-  new ConfigurationError('Invalid Worker configuration: MODELS_SCRIPT_MODULE');
+import type { ScriptedAnswers } from './script-module.types.js';
 
 /** The configured module that answers in place of a provider (WRK-50). */
 export class ScriptModuleClient {
@@ -20,7 +11,7 @@ export class ScriptModuleClient {
         ? undefined
         : this.toAnswers(await this.importModule(module));
     if (answers === undefined) {
-      throw refusal();
+      throw this.refusal();
     }
     return answers;
   }
@@ -59,8 +50,14 @@ export class ScriptModuleClient {
 
   private asResponse(result: unknown): Response {
     if (!(result instanceof Response)) {
-      throw refusal();
+      throw this.refusal();
     }
     return result;
+  }
+
+  private refusal(): ConfigurationError {
+    return new ConfigurationError(
+      'Invalid Worker configuration: MODELS_SCRIPT_MODULE',
+    );
   }
 }

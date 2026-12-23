@@ -1,26 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
-
-export interface ContentRow extends Record<string, unknown> {
-  document_id: string;
-  version_id: string;
-  path: string;
-  score: string;
-  chunk_text: string | null;
-  lines_before: string | number | null;
-  verified: boolean;
-}
-
-export interface MetadataRow extends Record<string, unknown> {
-  document_id: string;
-  version_id: string;
-  path: string;
-}
-
-export interface OnDemandRow extends MetadataRow {
-  text_id: string;
-  byte_length: number | string;
-}
+import type { ContentRow, MetadataRow, OnDemandRow } from './search.types.js';
 
 export interface RankedChunkRow extends Record<string, unknown> {
   id: string;

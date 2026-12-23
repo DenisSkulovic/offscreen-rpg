@@ -1,13 +1,6 @@
 import { z } from 'zod';
 
-function positiveInteger(defaultValue: string, maximum: number) {
-  return z
-    .string()
-    .regex(/^\d+$/)
-    .transform(Number)
-    .pipe(z.number().int().min(1).max(maximum))
-    .prefault(defaultValue);
-}
+const digits = z.string().regex(/^\d+$/).transform(Number);
 
 export const databaseEnvSchema = z.object({
   DATABASE_URL: z.string().refine((value) => {
@@ -22,10 +15,16 @@ export const databaseEnvSchema = z.object({
       return false;
     }
   }),
-  DB_POOL_MAX: positiveInteger('5', 100),
-  DB_CONNECT_TIMEOUT_MS: positiveInteger('2000', 60000),
-  DB_STATEMENT_TIMEOUT_MS: positiveInteger('10000', 300000),
-  DB_IDLE_TRANSACTION_TIMEOUT_MS: positiveInteger('10000', 300000),
+  DB_POOL_MAX: digits.pipe(z.number().int().min(1).max(100)).prefault('5'),
+  DB_CONNECT_TIMEOUT_MS: digits
+    .pipe(z.number().int().min(1).max(60000))
+    .prefault('2000'),
+  DB_STATEMENT_TIMEOUT_MS: digits
+    .pipe(z.number().int().min(1).max(300000))
+    .prefault('10000'),
+  DB_IDLE_TRANSACTION_TIMEOUT_MS: digits
+    .pipe(z.number().int().min(1).max(300000))
+    .prefault('10000'),
 });
 
 export interface DatabaseConfig {

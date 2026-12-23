@@ -1,9 +1,6 @@
 import { sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 
-const uuidArray = (values: readonly string[]) =>
-  sql`${sql.param([...values])}::uuid[]`;
-
 /** A derived search text beside the digest of the live body it was made from. */
 export interface IndexedBody extends Record<string, unknown> {
   text_id: string;
@@ -43,7 +40,7 @@ export class SearchTextRepository {
   ): Promise<ReadonlySet<string>> {
     const { rows } = await tx.execute<{ text_id: string }>(sql`
       select text_id from collection_search_text
-      where collection_id = ${collectionId} and text_id = any(${uuidArray(textIds)})`);
+      where collection_id = ${collectionId} and text_id = any(${this.toUuidArray(textIds)})`);
     return new Set(rows.map((row) => row.text_id));
   }
 
@@ -89,7 +86,7 @@ export class SearchTextRepository {
     await tx.execute(sql`
       delete from collection_search_text t
       where t.collection_id = ${collectionId}
-        and t.text_id = any(${uuidArray(textIds)})
+        and t.text_id = any(${this.toUuidArray(textIds)})
         and not exists (
           select 1 from collection_document_version v
           where v.collection_id = t.collection_id
@@ -103,5 +100,9 @@ export class SearchTextRepository {
            and (v.to_edition is null or v.to_edition > e.edition)
           where v.collection_id = t.collection_id
             and v.body_text_id = t.text_id)`);
+  }
+
+  private toUuidArray(values: readonly string[]) {
+    return sql`${sql.param([...values])}::uuid[]`;
   }
 }

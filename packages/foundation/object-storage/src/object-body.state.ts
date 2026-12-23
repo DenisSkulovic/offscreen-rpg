@@ -1,7 +1,11 @@
 import { Readable } from 'node:stream';
 import { finished } from 'node:stream/promises';
 import { ObjectStorageError } from './object-storage.errors.js';
-import { assertNotAborted, declaredLength } from './object-storage.rules.js';
+import {
+  assertNotAborted,
+  declaredLength,
+  toUnavailableError,
+} from './object-storage.rules.js';
 
 type Settlement =
   Readonly<{ ok: true }> | Readonly<{ ok: false; error: unknown }>;
@@ -27,7 +31,7 @@ export class ObjectBody {
   ): Promise<Uint8Array> {
     const body = response.Body;
     if (!(body instanceof Readable)) {
-      throw unavailable('unsupported-object-body');
+      throw toUnavailableError('unsupported-object-body');
     }
     return new ObjectBody(body, maxBytes, signal).collect(
       response.ContentLength,
@@ -79,13 +83,13 @@ export class ObjectBody {
     known: number | undefined,
   ): void {
     if (!(chunk instanceof Uint8Array)) {
-      throw unavailable('invalid-body-chunk');
+      throw toUnavailableError('invalid-body-chunk');
     }
     if (this.offset + chunk.byteLength > this.maxBytes) {
       throw new ObjectStorageError('too-large');
     }
     if (known !== undefined && this.offset + chunk.byteLength > known) {
-      throw unavailable('body-exceeds-content-length');
+      throw toUnavailableError('body-exceeds-content-length');
     }
     destination.set(chunk, this.offset);
     this.offset += chunk.byteLength;
@@ -96,11 +100,7 @@ export class ObjectBody {
       throw new ObjectStorageError('unavailable', { cause: outcome.error });
     }
     if (known !== undefined && this.offset !== known) {
-      throw unavailable('body-shorter-than-content-length');
+      throw toUnavailableError('body-shorter-than-content-length');
     }
   }
-}
-
-function unavailable(reason: string): ObjectStorageError {
-  return new ObjectStorageError('unavailable', { cause: new Error(reason) });
 }

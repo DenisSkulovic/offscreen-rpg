@@ -1,17 +1,10 @@
 import { z } from 'zod';
 import { DOCUMENT_LIMITS } from '../../schemas/limits.types.js';
+import { buildTextSchema } from './field.rules.js';
 
-const text = (max: number) =>
-  z.string().refine(
-    (value) => {
-      const length = Array.from(value).length;
-      return length >= 1 && length <= max && !value.includes('\0');
-    },
-    `1..${String(max)} characters without NUL`,
-  );
-const title = text(DOCUMENT_LIMITS.titleCharacters);
-const mediaType = text(255);
-const labels = z.array(text(64)).max(32);
+const title = buildTextSchema(DOCUMENT_LIMITS.titleCharacters);
+const mediaType = buildTextSchema(255);
+const labels = z.array(buildTextSchema(64)).max(32);
 const path = z.string();
 
 const create = z.strictObject({
