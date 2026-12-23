@@ -36,8 +36,9 @@ Maintenance against the baseline: the requirements of each package stay valid an
 | SERVICES-03                  | A static check refuses a file without a kind and each kind's plain violations, in every server-side package. It comes last, so it needs no list of exceptions | all others |
 | SERVICES-18                  | Done, on `main`: Usage rebuilt to its approved list of seven services; the service list and the file list are binding rules and `check:trace` enforces both   | 05         |
 | SERVICES-19                  | Done, on `main`: a service file may have 500 lines; every other limit stays                                                                                   | 01         |
-| SERVICES-20                  | Usage's folders after the owner's questions: `public/` for the entries, `transaction/` for `finance/`, the database's time in `db/`                           | 18         |
+| SERVICES-20                  | Done, on `main`: Usage's folders after the owner's questions: `public/` for the entries, `transaction/` for `finance/`, the database's time in `db/`          | 18         |
 | SERVICES-21                  | Agents, Models, Storyteller and Document Collections again, to the short service lists the owner approved on 2026-12-23: 3, 2, 6 and 9 services. Done: Agents | 18         |
+| SERVICES-22                  | Usage's unit tests sit beside their files as `*.spec.ts`; the rule and its check. Other packages follow after the owner has judged Usage                      | 20         |
 
 **The owner read converted Usage on 2026-12-23 and rejected its shape:** 20 services and 84 files, most of them fragments. Conversion without a [service list](../../../.agents/rules/service-structure.md#the-service-list) produced it. No further package lands until the owner has approved its services and folders and its set specifies every file ([file list](../../../.agents/rules/service-structure.md#the-file-list)); packages already on `main` (Agents, Models, Storyteller, Document Collections, Story Play's converted part) get a list and are rebuilt to it where they differ.
 

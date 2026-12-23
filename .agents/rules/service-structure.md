@@ -45,7 +45,7 @@ The `## Files` section of `REQUIREMENTS.md` follows `## Services` and holds two 
 | Its job       | What the file is responsible for: the class, decisions, records or shapes it holds, and the statements it carries out where that helps                                                                                                             |
 | Must not hold | The nearest thing somebody would be tempted to put there, and the file where it belongs. Naming only the general limit of its [kind](#the-kinds-of-file) is not enough, except for an entry, a schema or a types file, where nothing nearer exists |
 
-- **Every source file has one row:** rules, mappers, types, tables, entries and `testing/` included. Test files have none.
+- **Every source file has one row:** rules, mappers, types, tables, entries and `testing/` included. Test files have none; a unit spec [sits beside its file](testing.md#where-a-test-file-sits) and needs no row.
 - **The list is written before the code.** Adding, removing, renaming, moving or repurposing a file starts with an edit here, in the requirement commit. The owner approves services and folders; files inside an approved folder are proposed by the developer and judged in review.
 - **A row must justify its file.** If its job cannot be told apart from its neighbour's, the two are one file. If the job needs "and" between unrelated things, it is two. "Shared types" or "helpers for X" is not a job.
 - **It specifies parts, not lines.** Private functions, local names and the steps of a method stay out, so a change inside a file needs no edit here.

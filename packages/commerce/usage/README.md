@@ -41,11 +41,11 @@ Starting symbols: `financeTransaction`, `openOperation`, `authorizeAttempt`, `se
 
 ## Scripts
 
-| Script                | Meaning                                                                                                                             |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `build` / `typecheck` | `tsc` / `tsc --noEmit`                                                                                                              |
-| `test:unit`           | Offline unit tests in `build/test/unit` and the export check in `test/public`, which reads the built `dist`; never needs a database |
-| `test:integration`    | The specification tests in `build/test/integration`, one file at a time                                                             |
+| Script                | Meaning                                                                                                                                  |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `build` / `typecheck` | `tsc` / `tsc --noEmit`                                                                                                                   |
+| `test:unit`           | The unit specs beside their files in `src/`, and the export check in `test/public`, which reads the built `dist`; never needs a database |
+| `test:integration`    | The specification tests in `build/test/integration`, one file at a time                                                                  |
 
 ## Specification tests
 
