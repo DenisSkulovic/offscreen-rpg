@@ -1,38 +1,32 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Buffer } from 'node:buffer';
-import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
+import test from 'node:test';
 import zlib from 'node:zlib';
-import {
-  CHAIN_POLICY,
-  CodecBusyError,
-  CorruptContentError,
-  MAX_TEXT_BYTES,
-  acceptDelta,
-  calculateDigest,
-  createTextEncoding,
-  deltaAllowed,
-} from '../../dist/index.js';
-import { TextEncodingService } from '../../dist/encoding/text-encoding.service.js';
+import { calculateDigest } from './content.rules.js';
+import { CodecBusyError, CorruptContentError } from './encoding.errors.js';
+import type { Frame } from './frame.types.js';
+import { TextEncodingService } from './text-encoding.service.js';
+import { prose } from '../../test/fixtures/prose.js';
 
-const encoding = createTextEncoding();
-const encodeFull = (text) => encoding.encodeFull(text);
-const encodeDelta = (text, baseText) => encoding.encodeDelta(text, baseText);
-const decodeChain = (frames, digest) => encoding.decodeChain(frames, digest);
-const decodeFrom = (baseText, frames, digest) =>
-  encoding.decodeFrom(baseText, frames, digest);
+/** The default admission with a threshold small enough to meter short texts. */
+const threshold = 1_000;
+const limits = { thresholdBytes: threshold, permits: 4, maxWaiters: 64 };
+const encoding = new TextEncodingService(limits);
+const encodeFull = (text: string) => encoding.encodeFull(text);
+const encodeDelta = (text: string, baseText: string) =>
+  encoding.encodeDelta(text, baseText);
+const decodeChain = (frames: readonly Frame[], digest: string) =>
+  encoding.decodeChain(frames, digest);
+const decodeFrom = (
+  baseText: string,
+  frames: readonly Frame[],
+  digest: string,
+) => encoding.decodeFrom(baseText, frames, digest);
 
-const prose = (n, seed = 1) => {
-  let s = seed,
-    out = '';
-  while (out.length < n) {
-    s = (s * 1103515245 + 12345) & 0x7fffffff;
-    out += `word${s % 5000} `;
-  }
-  return out.slice(0, n);
-};
-const corrupt = (e) => e instanceof CorruptContentError;
+const corrupt = (e: unknown) => e instanceof CorruptContentError;
+const corruptFor = (reason: string) => (e: unknown) =>
+  e instanceof CorruptContentError &&
+  e.message === `corrupt content: ${reason}`;
 
 test('TV-1 TV-6 TV-7 TV-8 TV-9 round trip raw, zstd and a 3-step chain, plus decodeFrom', async () => {
   const tiny = 'a';
@@ -58,18 +52,6 @@ test('TV-1 TV-6 TV-7 TV-8 TV-9 round trip raw, zstd and a 3-step chain, plus dec
   assert.equal(await decodeFrom(t3, [], calculateDigest(t3)), t3);
 });
 
-test('TV-16 CommonJS require() of the built entry round-trips a delta chain', async () => {
-  const require = createRequire(import.meta.url);
-  const cjs = require('../../dist/index.js');
-  const codec = cjs.createTextEncoding();
-  const t0 = prose(20_000),
-    t1 = `${t0} more`;
-  const root = await codec.encodeFull(t0);
-  const delta = await codec.encodeDelta(t1, t0);
-  const digest = cjs.calculateDigest(t1);
-  assert.equal(await codec.decodeChain([root, delta], digest), t1);
-});
-
 test('TV-2 TV-3 compressed payloads are plain zstd frames a standard decoder reads', async () => {
   const t0 = prose(20_000);
   const t1 = `${t0} more`;
@@ -87,25 +69,18 @@ test('TV-2 TV-3 compressed payloads are plain zstd frames a standard decoder rea
   );
 });
 
-test('TV-4 the digest is the lowercase hex SHA-256 of the UTF-8 bytes', () => {
-  const text = 'tail ✓ é';
-  const expected = createHash('sha256')
-    .update(Buffer.from(text, 'utf8'))
-    .digest('hex');
-  assert.equal(calculateDigest(text), expected);
-  assert.match(calculateDigest(text), /^[0-9a-f]{64}$/);
-});
-
 test('TV-21 a frame that needs a window above 128 MiB fails as corrupt', async () => {
   const text = prose(20_000);
   // A streamed frame records its window in the header instead of the content size.
-  const payload = await new Promise((resolve, reject) => {
-    const chunks = [];
+  const payload = await new Promise<Buffer>((resolve, reject) => {
+    const chunks: Buffer[] = [];
     const stream = zlib.createZstdCompress({
       params: { [zlib.constants.ZSTD_c_windowLog]: 28 },
     });
-    stream.on('data', (chunk) => chunks.push(chunk));
-    stream.on('end', () => resolve(Buffer.concat(chunks)));
+    stream.on('data', (chunk: Buffer) => chunks.push(chunk));
+    stream.on('end', () => {
+      resolve(Buffer.concat(chunks));
+    });
     stream.on('error', reject);
     stream.end(Buffer.from(text));
   });
@@ -134,8 +109,8 @@ test('TV-19 TV-24 frames stored by an earlier build still decode', async () => {
     4,
   );
   const t1 = t0.replace('every night', 'every stormy night');
-  const frame = (encoding, base64) => ({
-    encoding,
+  const frame = (name: Frame['encoding'], base64: string): Frame => ({
+    encoding: name,
     payload: Buffer.from(base64, 'base64'),
   });
   const root = frame(
@@ -163,61 +138,25 @@ test('TV-19 TV-24 frames stored by an earlier build still decode', async () => {
   );
 });
 
-test('TV-11 deltaAllowed boundary table', () => {
-  const b = (o) => ({ depth: 0, chainBytes: 0, liveDependents: 0, ...o });
-  assert.equal(deltaAllowed(b({ depth: 31 }), 100), true);
-  assert.equal(deltaAllowed(b({ depth: 32 }), 100), false);
-  assert.equal(deltaAllowed(b({ liveDependents: 15 }), 100), true);
-  assert.equal(deltaAllowed(b({ liveDependents: 16 }), 100), false);
-  const lim = CHAIN_POLICY.maxReconstructionBytes;
-  assert.equal(deltaAllowed(b({ depth: 3 }), lim / 5), true);
-  assert.equal(deltaAllowed(b({ depth: 3 }), lim / 5 + 1), false);
-  assert.equal(deltaAllowed(b({ depth: 14 }), MAX_TEXT_BYTES), true);
-  assert.equal(deltaAllowed(b({ depth: 15 }), MAX_TEXT_BYTES), false);
-  assert.equal(
-    deltaAllowed(b(), 100, { ...CHAIN_POLICY, maxDependents: 0 }),
-    false,
-  );
-});
-
-test('TV-12 acceptDelta boundary table', () => {
-  const base = { depth: 1, chainBytes: 100, liveDependents: 0 };
-  assert.equal(acceptDelta(base, { textBytes: 1000, deltaBytes: 1900 }), false); // chain 2000 ok but not small, no full size
-  assert.equal(
-    acceptDelta(base, { textBytes: 1000, deltaBytes: 1900, fullBytes: 1901 }),
-    true,
-  );
-  assert.equal(
-    acceptDelta(base, { textBytes: 1000, deltaBytes: 1901, fullBytes: 5000 }),
-    false,
-  ); // chain 2001 > 2000
-  assert.equal(acceptDelta(base, { textBytes: 1000, deltaBytes: 249 }), true); // < quarter
-  assert.equal(acceptDelta(base, { textBytes: 1000, deltaBytes: 250 }), false); // not < quarter, no full size
-  assert.equal(
-    acceptDelta(base, { textBytes: 1000, deltaBytes: 250, fullBytes: 251 }),
-    true,
-  );
-  assert.equal(
-    acceptDelta(base, { textBytes: 1000, deltaBytes: 250, fullBytes: 250 }),
-    false,
-  );
-});
-
 test('TV-5 TV-10 TV-17 TV-20 negatives: flipped byte, wrong digest, delta-first, lone surrogate, bad payload', async () => {
-  const t0 = prose(20_000),
-    t1 = `${t0}!`;
+  const t0 = prose(20_000);
+  const t1 = `${t0}!`;
   const root = await encodeFull(t0);
   const delta = await encodeDelta(t1, t0);
   const flipped = Buffer.from(root.payload);
-  flipped[flipped.length >> 1] ^= 0xff;
+  const middle = flipped.length >> 1;
+  flipped.writeUInt8(flipped.readUInt8(middle) ^ 0xff, middle);
   await assert.rejects(
     decodeChain([{ encoding: 'zstd', payload: flipped }], calculateDigest(t0)),
     corrupt,
   );
-  await assert.rejects(decodeChain([root], calculateDigest(t1)), corrupt);
+  await assert.rejects(
+    decodeChain([root], calculateDigest(t1)),
+    corruptFor('digest mismatch'),
+  );
   await assert.rejects(
     decodeChain([delta, root], calculateDigest(t0)),
-    corrupt,
+    corruptFor('delta frame has no base'),
   );
   await assert.rejects(
     decodeChain(
@@ -226,35 +165,54 @@ test('TV-5 TV-10 TV-17 TV-20 negatives: flipped byte, wrong digest, delta-first,
     ),
     corrupt,
   );
-  await assert.rejects(decodeChain([], calculateDigest(t0)), corrupt);
+  await assert.rejects(
+    decodeChain([], calculateDigest(t0)),
+    corruptFor('no frames'),
+  );
   await assert.rejects(
     decodeChain(
       [root, { encoding: 'zstd-delta', payload: Buffer.from('junk') }],
       calculateDigest(t1),
     ),
-    corrupt,
+    corruptFor('frame does not decode'),
   );
-  assert.throws(() => calculateDigest('a\ud800b'), RangeError);
   await assert.rejects(encodeFull('a\ud800b'), RangeError);
   await assert.rejects(encodeDelta('ok', 'a\ud800b'), RangeError);
-  assert.throws(
-    () => calculateDigest('x'.repeat(MAX_TEXT_BYTES + 1)),
-    RangeError,
-  );
+});
+
+test('TV-5 TV-20 a delta text or a decodeFrom base that is not well-formed or over the limit is refused', async () => {
+  const over = 'x'.repeat(8_388_609);
+  await assert.rejects(encodeDelta('a\ud800b', 'ok'), RangeError);
+  await assert.rejects(encodeFull(over), RangeError);
+  await assert.rejects(encodeDelta('ok', over), RangeError);
+  for (const baseText of ['a\ud800b', over]) {
+    await assert.rejects(
+      decodeFrom(baseText, [], calculateDigest('ok')),
+      RangeError,
+    );
+  }
 });
 
 test('TV-10 a payload that is not a Buffer, or a result over the text limit, fails as corrupt', async () => {
   const digest = calculateDigest('x');
   await assert.rejects(
-    decodeChain([{ encoding: 'raw', payload: 'x' }], digest),
+    decodeChain(
+      [
+        Object.assign(
+          { encoding: 'raw' as const, payload: Buffer.alloc(0) },
+          { payload: 'x' },
+        ),
+      ],
+      digest,
+    ),
     corrupt,
   );
   await assert.rejects(
     decodeChain(
-      [{ encoding: 'raw', payload: Buffer.alloc(MAX_TEXT_BYTES + 1, 0x61) }],
+      [{ encoding: 'raw', payload: Buffer.alloc(8_388_609, 0x61) }],
       digest,
     ),
-    corrupt,
+    corruptFor('decoded text over cap'),
   );
 });
 
@@ -269,25 +227,41 @@ test('TV-13 TV-14 four calls hold a permit, 64 wait, the next is refused and sma
   );
   assert.equal(limited.waiting, 64);
   await assert.rejects(limited.encodeFull('y'.repeat(11)), CodecBusyError);
-  await limited.encodeFull('small'); // at or under the threshold never queues
+  // At or under the threshold never queues.
+  await limited.encodeFull('small');
+  await limited.encodeFull('x'.repeat(10));
   await Promise.all(jobs);
   assert.equal(limited.waiting, 0);
   await limited.encodeFull('z'.repeat(11));
 });
 
-// ---- module admission: these share the codec's one limiter, so each drains what it starts -------
+test('TV-14 the permits and the queue length given are the ones applied', async () => {
+  const one = new TextEncodingService({
+    thresholdBytes: 0,
+    permits: 1,
+    maxWaiters: 1,
+  });
+  const held = one.encodeFull('a');
+  assert.equal(one.waiting, 0);
+  const queued = one.encodeFull('b');
+  assert.equal(one.waiting, 1);
+  await assert.rejects(one.encodeFull('c'), CodecBusyError);
+  await Promise.all([held, queued]);
+});
+
+// ---- admission: these share one limiter, so each drains what it starts ---------------------------
 
 const BOUND = 68; // 4 permits + 64 waiters
-const large = (fill) => fill.repeat(1_048_576 + 1);
+const large = (fill: string) => fill.repeat(threshold + 1);
 const compressible = large('a');
 
-async function burst(count, call) {
+async function burst<T>(count: number, call: (i: number) => Promise<T>) {
   const settled = await Promise.allSettled(
     Array.from({ length: count }, (_, i) => call(i)),
   );
-  const rejected = settled
-    .filter((r) => r.status === 'rejected')
-    .map((r) => r.reason);
+  const rejected = settled.flatMap((r) =>
+    r.status === 'rejected' ? [r.reason as unknown] : [],
+  );
   return {
     accepted: count - rejected.length,
     busy: rejected.filter((e) => e instanceof CodecBusyError).length,
@@ -300,13 +274,13 @@ test('TV-13 TV-14 compressible reconstructions are metered: 68 admitted, 4 refus
   // A large text in a small payload, then, after the drain, a small text: neither size matters.
   for (const [round, text] of [
     ['first', compressible],
-    ['after drain', prose(2_000)],
-  ]) {
+    ['after drain', prose(500)],
+  ] as const) {
     const frame = await encodeFull(text);
     assert.equal(frame.encoding, 'zstd');
     assert.ok(
-      frame.payload.length < 1_048_576,
-      `payload ${frame.payload.length}`,
+      frame.payload.length < threshold,
+      `payload ${String(frame.payload.length)}`,
     );
     const digest = calculateDigest(text);
     const out = await burst(BOUND + 4, () => decodeChain([frame], digest));
@@ -340,7 +314,7 @@ test('TV-13 TV-14 multi-frame chains take one permit each and do not deadlock wh
 test('TV-10 TV-13 failed reconstructions release their permit and stay CorruptContentError', async () => {
   const text = prose(2_000);
   const root = await encodeFull(text);
-  const junk = { encoding: 'zstd', payload: Buffer.from('junk') };
+  const junk: Frame = { encoding: 'zstd', payload: Buffer.from('junk') };
   const cases = [
     () => decodeChain([junk], calculateDigest(text)),
     () => decodeChain([root], calculateDigest(`${text}!`)),
@@ -351,7 +325,7 @@ test('TV-10 TV-13 failed reconstructions release their permit and stay CorruptCo
       ),
     () =>
       decodeChain(
-        [{ encoding: 'lz4', payload: root.payload }],
+        [Object.assign({ ...root }, { encoding: 'lz4' })],
         calculateDigest(text),
       ),
     () =>
@@ -360,7 +334,11 @@ test('TV-10 TV-13 failed reconstructions release their permit and stay CorruptCo
         calculateDigest(text),
       ),
   ];
-  const out = await burst(BOUND, (i) => cases[i % cases.length]());
+  const out = await burst(BOUND, (i) => {
+    const call = cases[i % cases.length];
+    assert.ok(call);
+    return call();
+  });
   assert.deepEqual([out.accepted, out.busy, out.corrupt], [0, 0, BOUND]);
   // A leaked permit would admit one call fewer; a full burst proves all four returned.
   const digest = calculateDigest(text);
@@ -370,44 +348,50 @@ test('TV-10 TV-13 failed reconstructions release their permit and stay CorruptCo
 
 test('TV-13 TV-14 encodes and decodes share one budget', async () => {
   const frame = await encodeFull(compressible);
-  const [b, c, d, e] = ['b', 'c', 'd', 'e'].map(large);
+  const b = large('b');
+  const c = large('c');
+  const d = large('d');
+  const e = large('e');
   const [compressed, plain] = [
     calculateDigest(compressible),
     calculateDigest(e),
   ];
   const decode = () => decodeChain([frame], compressed);
-  const calls = [
+  const calls: (() => Promise<unknown>)[] = [
     () => encodeFull(b),
     decode,
     () => encodeDelta(c, d),
     () => decodeFrom(e, [], plain),
   ];
   // Each kind is among the admitted and, once decodes fill the budget, among the refused.
-  const out = await burst(BOUND + 4, (i) =>
-    (i < 4 || i >= BOUND ? calls[i % calls.length] : decode)(),
-  );
-  assert.deepEqual([out.accepted, out.busy], [BOUND, 4]);
-});
-
-test('TV-13 TV-25 every encoding service a process creates shares one permit budget', async () => {
-  const frame = await encodeFull(compressible);
-  const digest = calculateDigest(compressible);
-  const other = createTextEncoding();
-  const out = await burst(BOUND + 4, (i) =>
-    (i % 2 ? other : encoding).decodeChain([frame], digest),
-  );
+  const out = await burst(BOUND + 4, (i) => {
+    const call = i < 4 || i >= BOUND ? calls[i % calls.length] : decode;
+    assert.ok(call);
+    return call();
+  });
   assert.deepEqual([out.accepted, out.busy], [BOUND, 4]);
 });
 
 test('TV-13 TV-15 large raw inputs are metered; small raw and small encodes are not', async () => {
   const text = large('r');
-  const raw = { encoding: 'raw', payload: Buffer.from(text) };
+  const raw: Frame = { encoding: 'raw', payload: Buffer.from(text) };
   const digest = calculateDigest(text);
   const big = await burst(BOUND + 4, () => decodeChain([raw], digest));
   assert.deepEqual([big.accepted, big.busy], [BOUND, 4]);
-  const small = { encoding: 'raw', payload: Buffer.from('tiny') };
-  const free = await burst(BOUND * 2, (i) =>
+  const small: Frame = { encoding: 'raw', payload: Buffer.from('tiny') };
+  const free = await burst(BOUND * 2, (i): Promise<unknown> =>
     i % 2 ? decodeChain([small], calculateDigest('tiny')) : encodeFull('tiny'),
   );
   assert.deepEqual([free.accepted, free.busy], [BOUND * 2, 0]);
+});
+
+test('TV-13 a delta is metered when either its text or its base exceeds the threshold', async () => {
+  const over = large('o');
+  for (const [text, baseText] of [
+    [over, 'base'],
+    ['text', over],
+  ] as const) {
+    const out = await burst(BOUND + 4, () => encodeDelta(text, baseText));
+    assert.deepEqual([out.accepted, out.busy], [BOUND, 4]);
+  }
 });

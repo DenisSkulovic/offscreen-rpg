@@ -49,3 +49,14 @@ test('TV-16 an ES-module consumer imports the named exports of every entry', asy
   assert.equal(typeof createTextStore().putTexts, 'function');
   assert.ok(storedText);
 });
+
+test('TV-16 CommonJS require() of the built entry round-trips a delta chain', async () => {
+  const cjs = require('@offscreen/text-versioning');
+  const codec = cjs.createTextEncoding();
+  const t0 = 'word '.repeat(4_000);
+  const t1 = `${t0} more`;
+  const root = await codec.encodeFull(t0);
+  const delta = await codec.encodeDelta(t1, t0);
+  const digest = cjs.calculateDigest(t1);
+  assert.equal(await codec.decodeChain([root, delta], digest), t1);
+});
