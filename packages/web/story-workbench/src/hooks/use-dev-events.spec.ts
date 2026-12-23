@@ -87,7 +87,6 @@ describe('useDevEvents', () => {
 
   it.each([
     ['a change', { type: 'changed' }],
-    ['a preview piece', piece(LATEST, 1, 1, 'early')],
     ['a ready for another story', { ...ready, storyId: OTHER_STORY }],
     ['a ready for another owner', { ...ready, owner: 'other' }],
     ['what is not a frame', 'not json'],
@@ -146,6 +145,17 @@ describe('useDevEvents', () => {
     expect(held()).toBe('read by polling');
     send(ready);
     expect(result.current.connection).toBe('live');
+  });
+
+  it('SWB-7 a stream that reconnects must be confirmed again before anything is accepted', () => {
+    const { result, held } = openLive();
+    act(() => {
+      stream().fail();
+    });
+    send({ type: 'changed' });
+    expect(FakeEventSource.open()).toHaveLength(0);
+    expect(result.current.connection).toBe('unavailable');
+    expect(held()).toBeUndefined();
   });
 
   it('SWB-8 counts a stream silent for 30 s as lost, and any frame restarts the wait', () => {

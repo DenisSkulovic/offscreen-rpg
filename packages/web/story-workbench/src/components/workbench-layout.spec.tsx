@@ -89,7 +89,7 @@ describe('WorkbenchLayout', () => {
     expect(documents).toHaveAttribute('aria-valuenow', '30');
   });
 
-  it('SWB-18 has no splitter on a narrow screen or with every panel closed', () => {
+  it('SWB-17 has a splitter only beside an open panel', () => {
     const { change } = show(ALL_CLOSED);
     expect(screen.queryByRole('separator')).not.toBeInTheDocument();
     change(ALL_OPEN);

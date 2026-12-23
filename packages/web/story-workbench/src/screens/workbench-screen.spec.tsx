@@ -59,16 +59,16 @@ function Player() {
 }
 
 function open(storyId: string | undefined) {
-  const view = (story: string | undefined) => (
-    <EmbeddedWorkbench storyId={story} ownerTag={OWNER_TAG}>
+  const view = (story: string | undefined, ownerTag = OWNER_TAG) => (
+    <EmbeddedWorkbench storyId={story} ownerTag={ownerTag}>
       <Player />
     </EmbeddedWorkbench>
   );
   const { client, rerender } = renderWithClient(view(storyId));
   return {
     client,
-    show: (story: string | undefined) => {
-      rerender(view(story));
+    show: (story: string | undefined, ownerTag?: string) => {
+      rerender(view(story, ownerTag));
     },
   };
 }
@@ -213,6 +213,24 @@ describe('EmbeddedWorkbench', () => {
     expect(screen.getByRole('button', { name: 'turns 0' })).toBeVisible();
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
   });
+
+  it.each([
+    ['another story', OTHER_STORY, OWNER_TAG],
+    ['another account', STORY, 'owner-2'],
+  ])(
+    'SWB-2 SWB-5 a refusal for one story and account does not conceal %s',
+    async (_, story, ownerTag) => {
+      api.answer(refusal(404, 'not_found'));
+      const { show } = open(STORY);
+      await click('Agent execution');
+      await waitFor(() => {
+        expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+      });
+      api.answer(() => HttpResponse.json(steps('other')));
+      show(story, ownerTag);
+      expect(await text('other-latest')).toBeVisible();
+    },
+  );
 
   it('SWB-19 SWB-2 moves focus to the content when the panel holding it is removed', async () => {
     open(STORY);
