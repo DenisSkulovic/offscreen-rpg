@@ -8,7 +8,7 @@ Turn one admitted illustration into a validated image, or into a truthful accoun
 
 ## Required behavior
 
-**Configuration.** The interface specification is `ImageGeneratorConfig` in [`src/types.ts`](src/types.ts).
+**Configuration.** The interface specification is `ImageGeneratorConfig` in [`src/image-job/image-generator.types.ts`](src/image-job/image-generator.types.ts).
 
 - **PIX-1** `createImageGenerator(config)` returns a generator of kind `fal` or `scripted`. A configuration with another kind, an empty credential, a model that is not a fal endpoint id (`owner/alias`, optionally followed by `/path` segments of letters, digits, `.`, `_` and `-`) or names the `workflows` or `comfy` namespace, or a unit price that is not a positive safe integer of micro-USD per megapixel throws `TypeError` and sends nothing.
 - **PIX-2** A generator reports its billing supplier, `fal` or `scripted`, and its configured model. Consumer: the caller's Usage route (source `image`, the supplier, the model).
@@ -20,28 +20,28 @@ Turn one admitted illustration into a validated image, or into a truthful accoun
 - **PIX-5** A prompt that is empty, longer than the prompt bound or contains a control character other than a line feed, or a width or height outside the dimension bounds or not a multiple of 16, throws `RangeError` and returns nothing.
 - **PIX-27** `fitPrompt(text)` returns the text made valid for `prepare`: every control character other than a line feed replaced by a space, then cut to the prompt bound (PIX-20) at a character boundary, never inside a UTF-8 sequence. It owns the bound for consumers that build a prompt from text they do not control; text that is already valid is returned unchanged, and a text of no characters returns no characters (which `prepare` refuses, PIX-5).
 
-**Submission.** Constrained by [each physical send is authorized individually and at most once](../../../docs/system/financial-integrity.md#required-behavior). Interface: `SubmitOutcome` in [`src/types.ts`](src/types.ts).
+**Submission.** Constrained by [each physical send is authorized individually and at most once](../../../docs/system/financial-integrity.md#required-behavior). Interface: `SubmitOutcome` in [`src/image-job/image-generator.types.ts`](src/image-job/image-generator.types.ts).
 
 - **PIX-6** `submit(prepared, { permit, signal })` passes the exact request bytes to the caller's synchronous permit before any I/O. If the permit does not return `true` or the signal is already aborted, nothing is sent and the outcome is `not_sent`. The bytes sent are exactly the bytes the permit saw.
 - **PIX-7** A submission makes at most one physical request, whatever its response: no retry, no other host and no redirect followed. Status, result and acquisition reads make one request each in the same way.
 - **PIX-23** A live submission goes to the configured model's queue endpoint on `queue.fal.run` with the credential only in the `Authorization` header and asks the provider not to retry it (`X-Fal-No-Retry: 1`), not to fall back to another endpoint (`x-app-fal-disable-fallback: true`), not to keep the request payload (`X-Fal-Store-IO: 0`) and to expire its output files after one hour and keep them private to the account (`X-Fal-Object-Lifecycle-Preference` with `initial_acl` default `forbid`).
 - **PIX-8** A successful response carrying a request id gives `accepted` with that id. Any other end after the request may have been sent (a transport failure, the call deadline, an abort during the request, an error status or a malformed body) gives `unknown`, with the request id when the response carried one, and is never `not_sent`.
 
-**Status and result.** Constrained by: a provider job reporting completion is not by itself success. Interfaces: `StatusOutcome` and `ResultOutcome` in [`src/types.ts`](src/types.ts).
+**Status and result.** Constrained by: a provider job reporting completion is not by itself success. Interfaces: `StatusOutcome` and `ResultOutcome` in [`src/image-job/image-generator.types.ts`](src/image-job/image-generator.types.ts).
 
 - **PIX-9** `status(requestId)` makes one read: `queued`, `running`, `completed`, or `failed` with the provider's error type when the provider reports the job completed with an error. The provider's answer that the request does not exist gives `not_found`; any other failure gives `unavailable`. It never sends a job.
 - **PIX-10** `result(requestId)` makes one read. A response with exactly one image, an `https:` URL and no other image gives `succeeded` with the image's URL, its declared type and dimensions, and whether the safety checker flagged it. A response that is not that shape gives `invalid`; the provider's answer that the result does not exist (expired or unknown) gives `expired`; any other failure gives `unavailable`.
 - **PIX-11** Every `succeeded`, `invalid` and `failed` outcome carries the charge evidence of its job: a live job's evidence is `unresolved` with the request id as the effect identity and the provider's billable units when it reported them, because fal reports no per-request billed amount; a scripted job's is `exact` with the request id, at its scripted cost for a result and at zero for a failure.
 - **PIX-12** A request id given to `status`, `result`, `cancel` or `dispose` that is not 1 to 128 letters, digits and `-` throws `TypeError` and sends nothing.
 
-**Cancellation and disposal.** Constrained by [erasure reaches every copy](../../../docs/system/privacy-and-data-lifecycle.md#erasure). Interfaces: `CancelOutcome` and `DisposeOutcome` in [`src/types.ts`](src/types.ts).
+**Cancellation and disposal.** Constrained by [erasure reaches every copy](../../../docs/system/privacy-and-data-lifecycle.md#erasure). Interfaces: `CancelOutcome` and `DisposeOutcome` in [`src/image-job/image-generator.types.ts`](src/image-job/image-generator.types.ts).
 
 - **PIX-25** `cancel(requestId)` makes one request asking the provider to stop the job (live: `PUT` on the job's `cancel` URL under its model's owner and app on `queue.fal.run`). It gives `cancelled` when the provider removed the queued job, `cancel_requested` when the job was running and may still complete, `finished` when it had already completed, `not_found` when the provider knows no such job, and `unavailable` otherwise. No outcome is evidence of what the job was charged.
 - **PIX-26** `dispose(requestId)` makes one request asking the provider to delete the job's stored request and output data, including its generated images (live: `DELETE https://api.fal.ai/v1/models/requests/<id>/payloads`). It gives `disposed` only when the provider confirms every output file deleted, `not_finished` when the job is still in progress, `not_found` when the provider knows no such job, and `unavailable` otherwise, including a deletion the provider reports as partial. A repeated call is safe.
 
 > **Needs clarification:** whether fal honors what a live job asks for (private output with `initial_acl` `forbid`, the one-hour expiry, and deletion of every output file, including what an empty deletion report means), and whether a cancelled queued job is billed. fal documents none of these fully; one live call qualifies them.
 
-**Acquisition.** Constrained by [untrusted input](../../../docs/system/security-boundaries.md) and [bounded reads](../../../docs/system/performance-and-capacity.md#required-behavior). Interface: `AcquireOutcome` in [`src/types.ts`](src/types.ts).
+**Acquisition.** Constrained by [untrusted input](../../../docs/system/security-boundaries.md) and [bounded reads](../../../docs/system/performance-and-capacity.md#required-behavior). Interface: `AcquireOutcome` in [`src/image-job/image-generator.types.ts`](src/image-job/image-generator.types.ts).
 
 - **PIX-13** `acquire(image, expected, { signal })` fetches a live image only from an `https:` URL whose host is `fal.media` or one of its subdomains, without following a redirect; any other URL gives `refused` and sends nothing. Because the output is private (PIX-23), it first exchanges the credential for a storage read token of at most five minutes and sends only that token with the download; a refused exchange gives `unavailable` and downloads nothing.
 - **PIX-14** The image is `acquired` with its bytes, SHA-256, content type and dimensions only when the response is successful, its declared type is `image/jpeg` or `image/png`, its bytes begin with that format's signature, its encoded dimensions equal the expected width and height, and it is at most the image bound. A larger body is abandoned when the bound is passed. Any other body gives `invalid`; the provider's answer that the file does not exist gives `expired`; any other failure gives `unavailable`.
@@ -66,9 +66,9 @@ Turn one admitted illustration into a validated image, or into a truthful accoun
 
 ## Bounds
 
-- **PIX-20** **Limit:** a prompt is 1 to 2,000 UTF-8 bytes; width and height are 256 to 1,024 pixels; one image per job. Policy: `PROMPT_MAX_BYTES`, `DIMENSION_MIN` and `DIMENSION_MAX` in [`src/request.ts`](src/request.ts).
-- **PIX-21** **Limit:** an acquired image is at most 8 MiB; a provider response body is at most 256 KiB. Policy: `IMAGE_MAX_BYTES` in [`src/acquire.ts`](src/acquire.ts), `RESPONSE_MAX_BYTES` in [`src/fal.ts`](src/fal.ts).
-- **PIX-22** **Limit:** every request ends within the call deadline of 30 s. Policy: `CALL_DEADLINE_MS` in [`src/http.ts`](src/http.ts). (inspection)
+- **PIX-20** **Limit:** a prompt is 1 to 2,000 UTF-8 bytes; width and height are 256 to 1,024 pixels; one image per job. Policy: `PROMPT_MAX_BYTES`, `DIMENSION_MIN` and `DIMENSION_MAX` in [`src/image-job/request.rules.ts`](src/image-job/request.rules.ts).
+- **PIX-21** **Limit:** an acquired image is at most 8 MiB; a provider response body is at most 256 KiB. Policy: `IMAGE_MAX_BYTES` in [`src/fal/fal-media.client.ts`](src/fal/fal-media.client.ts), `RESPONSE_MAX_BYTES` in [`src/fal/fal-queue.client.ts`](src/fal/fal-queue.client.ts).
+- **PIX-22** **Limit:** every request ends within the call deadline of 30 s. Policy: `CALL_DEADLINE_MS` in [`src/fal/single-send.client.ts`](src/fal/single-send.client.ts). (inspection)
 
 ## Not required
 

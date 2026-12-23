@@ -1,25 +1,12 @@
-import { isRecord, parseJson, sendOnce } from './http.js';
-import { checkRequestId } from './request.js';
-import type { Wire } from './fal.js';
-import type { CallOptions, CancelOutcome, DisposeOutcome } from './types.js';
+import type {
+  CancelOutcome,
+  DisposeOutcome,
+} from '../image-job/image-generator.types.js';
+import { isRecord, parseJson } from './http-body.mapper.js';
+import type { Sent } from './http.types.js';
 
-// Stopping a job and deleting its data (PIX-25, PIX-26): one request each, over fal's queue API
-// and Platform API.
-const PLATFORM = 'https://api.fal.ai/v1/models/requests';
-
-export async function requestCancel(
-  wire: Wire,
-  requestId: string,
-  options: CallOptions,
-): Promise<CancelOutcome> {
-  checkRequestId(requestId);
-  const sent = await sendOnce(wire.base, {
-    method: 'PUT',
-    url: `${wire.requests}/${requestId}/cancel`,
-    headers: wire.authorization,
-    maxBytes: wire.maxBytes,
-    signal: options.signal,
-  });
+/** PIX-25. */
+export function readCancelResponse(sent: Sent): CancelOutcome {
   if (sent.kind === 'failed') {
     return { kind: 'unavailable', reason: sent.reason };
   }
@@ -52,19 +39,8 @@ function allDeleted(bytes: Uint8Array): boolean {
   );
 }
 
-export async function requestDispose(
-  wire: Wire,
-  requestId: string,
-  options: CallOptions,
-): Promise<DisposeOutcome> {
-  checkRequestId(requestId);
-  const sent = await sendOnce(wire.base, {
-    method: 'DELETE',
-    url: `${PLATFORM}/${requestId}/payloads`,
-    headers: wire.authorization,
-    maxBytes: wire.maxBytes,
-    signal: options.signal,
-  });
+/** PIX-26. */
+export function readDisposeResponse(sent: Sent): DisposeOutcome {
   if (sent.kind === 'failed') {
     return { kind: 'unavailable', reason: sent.reason };
   }

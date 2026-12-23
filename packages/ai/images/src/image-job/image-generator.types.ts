@@ -143,7 +143,7 @@ export interface CallOptions {
   readonly signal?: AbortSignal;
 }
 
-interface SubmitOptions extends CallOptions {
+export interface SubmitOptions extends CallOptions {
   /** Called once with the exact bytes before any I/O; only `true` lets them be sent. */
   readonly permit: (body: string) => boolean;
 }

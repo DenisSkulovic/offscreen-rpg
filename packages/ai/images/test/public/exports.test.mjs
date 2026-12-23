@@ -12,6 +12,6 @@ test('PIX-17 the package exposes exactly the declared runtime names', async () =
 });
 
 test('PIX-17 the declared types add no runtime value', async () => {
-  const types = await import('../../dist/types.js');
+  const types = await import('../../dist/image-job/image-generator.types.js');
   assert.deepEqual(Object.keys(types), []);
 });

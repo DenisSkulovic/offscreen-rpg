@@ -1,5 +1,8 @@
 import { createHash } from 'node:crypto';
-import type { ImageRequest, PreparedImageJob } from './types.js';
+import type {
+  ImageRequest,
+  PreparedImageJob,
+} from './image-generator.types.js';
 
 /** PIX-20 policy. */
 const PROMPT_MAX_BYTES = 2000;

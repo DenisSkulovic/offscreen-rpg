@@ -9,22 +9,35 @@ One text-to-image job through fal's documented queue HTTP API, or through a scri
 ```text
 packages/ai/images/
   src/
-    index.ts          # createImageGenerator: the one public entry
-    types.ts          # configuration, outcomes and the ImageGenerator interface
-    request.ts        # prepare: bounds, the exact request bytes, the quote; id and model checks
-    fal.ts            # the live generator: submit, status and result over fal's queue HTTP API
-    fal-cleanup.ts    # the live cancel and dispose requests
-    http.ts           # sendOnce: one request, no redirect, deadline and bounded body
-    acquire.ts        # storage-token download from fal's media host, bounded
-    image-format.ts   # JPEG and PNG signature and dimension checks, digest
-    scripted.ts       # the scripted lifecycle and its generated PNG
+    index.ts                             # the public surface
+    images.module.ts                     # createImageGenerator: constructs the fal or scripted generator
+    image-job/
+      image-generator.types.ts           # configuration, outcomes and the ImageGenerator interface
+      request.rules.ts                   # prepare: bounds, the exact request bytes, the quote; id and model checks
+      send-permit.service.ts             # the caller's permit for one send
+      image-format.rules.ts              # JPEG and PNG signature and dimension checks, digest
+    fal/
+      fal-image-generator.service.ts     # the live generator: submit, status, result, cancel, dispose
+      fal-acquisition.service.ts         # storage-token download from fal's media host
+      fal-queue.client.ts                # fal's queue and Platform requests
+      fal-media.client.ts                # the token exchange and the bounded download
+      single-send.client.ts              # one request, no redirect, deadline and bounded body
+      fal-job.rules.ts                   # configuration check; submit, status and result answers
+      fal-cleanup.rules.ts               # cancel and dispose answers
+      fal-media.rules.ts                 # trusted URL, token and download answers
+      http.types.ts                      # one request and what it gave
+      http-body.mapper.ts                # response bytes as JSON
+    scripted/
+      scripted-image-generator.service.ts # the scripted lifecycle
+      scripted-job.rules.ts              # what a scripted job answers
+      scripted-png.mapper.ts             # its generated PNG
   test/unit/          # offline specification tests; stub-fetch.mjs stands in for fal
   test/public/        # the export map, after build
 ```
 
 ## How it works
 
-Every call is one `fetch` through `sendOnce`: no retry, no redirect followed, a 30 s deadline and a bounded body. The submission asks the caller's permit with the exact prepared bytes first, and any end after the request may have left (a transport failure, an error status, a malformed body) is `unknown`, never retried: fal has no idempotency key. Status and result are read under the app path (`owner/alias`), as fal documents; the error response's `x-fal-request-id` and the result's `x-fal-billable-units` are kept as evidence.
+Every call is one `fetch` through `SingleSendClient.sendOnce`: no retry, no redirect followed, a 30 s deadline and a bounded body. The submission asks the caller's permit with the exact prepared bytes first, and any end after the request may have left (a transport failure, an error status, a malformed body) is `unknown`, never retried: fal has no idempotency key. Status and result are read under the app path (`owner/alias`), as fal documents; the error response's `x-fal-request-id` and the result's `x-fal-billable-units` are kept as evidence.
 
 `cancel` is a `PUT` on the job's `cancel` URL under the app path (the full endpoint path answers 405); `dispose` is a `DELETE` on the Platform API's `requests/<id>/payloads`, and counts as `disposed` only when every `cdn_delete_results` entry has no exception. The caller retries `dispose` until it is `disposed` or `not_found`; a job still in progress is `not_finished`.
 
