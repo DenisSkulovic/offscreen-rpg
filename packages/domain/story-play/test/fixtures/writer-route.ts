@@ -1,0 +1,12 @@
+export const route = (over: Record<string, unknown> = {}) => ({
+  providerId: 'openai',
+  modelId: 'openai/gpt-4o-mini',
+  endpoint: 'https://openrouter.invalid/api/v1',
+  unitPrices: {
+    inputMicrousdPerMillionTokens: '150000',
+    outputMicrousdPerMillionTokens: '600000',
+  },
+  maxOutputTokensPerStep: 1000,
+  capMicrousd: { opening: '1000', continuation: '500' },
+  ...over,
+});

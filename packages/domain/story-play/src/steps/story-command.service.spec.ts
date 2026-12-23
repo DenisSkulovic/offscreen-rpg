@@ -1,0 +1,289 @@
+// Specification: what a participant's commands answer, and that only a new attempt is launched (SP-12,
+// SP-15, SP-16, SP-21 to SP-23, SP-33, SP-39, SP-40, SP-41, SP-50, SP-99). What a start writes is
+// proved in starting.integration.
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
+import type { Db } from '@offscreen/db';
+import { scriptedDatabase, storedRows } from '@offscreen/db/testing';
+import { createStoryServices } from '@offscreen/stories';
+import { UNTITLED_STORY_TITLE } from '@offscreen/stories/schemas';
+import { storyReceipt } from '@offscreen/stories/db';
+import { createStorytellerServices } from '@offscreen/storyteller';
+import { storyStep } from '../db/tables/progression.table.js';
+import { StepAdmissionRepository } from './admission/step-admission.repository.js';
+import { StepAdmissionService } from './admission/step-admission.service.js';
+import { StoryCommandService } from './story-command.service.js';
+import { StoryAccessService } from '../story/story-access.service.js';
+import {
+  configOver,
+  spendingOver,
+} from '../../test/fixtures/illustration-config.js';
+import {
+  ATTEMPT,
+  NOW,
+  STORY,
+  USER,
+  memberRow,
+  rowOf,
+  serverOf,
+  settingRow,
+  storyRow,
+} from '../../test/fixtures/illustration-fixtures.js';
+
+const { stories, members, creation, captures, receipts } =
+  createStoryServices();
+const { pins } = createStorytellerServices();
+
+/** The command service over the real services it names, and what it launched. */
+function commandsOver(db: Db, launched: (entry: unknown) => void) {
+  const { config } = configOver(db);
+  const spending = spendingOver(config);
+  const steps = new StepAdmissionService(
+    new StoryAccessService(db, stories, members, captures, receipts),
+    new StepAdmissionRepository(() => NOW),
+    spending,
+    config,
+  );
+  return new StoryCommandService(spending, creation, pins, steps, {
+    launchAttempt: (storyId, attemptId) => {
+      launched([storyId, attemptId]);
+      return Promise.resolve();
+    },
+  });
+}
+
+it('SP-12 SP-39 a malformed start and one that names a missing profile are refused, and nothing is written, launched or announced', async () => {
+  const done: string[] = [];
+  const { db, statements } = scriptedDatabase([
+    { statement: 'from "storyteller_profile_revision"', answer: [] },
+  ]);
+  const commands = commandsOver(db, (launch) => done.push(String(launch)));
+  const actor = { userId: USER };
+  assert.deepEqual(await commands.start(actor, {}), {
+    refused: 'invalid_input',
+  });
+  assert.equal(statements.length, 0);
+  const named = {
+    clientKey: 'k',
+    mode: 'scripted',
+    maximum: '1000',
+    prompt: 'A lamp',
+    profile: { id: STORY, revision: 2 },
+  };
+  assert.deepEqual(await commands.start(actor, named), {
+    refused: 'profile_unavailable',
+  });
+  assert.ok(!statements.some(({ text }) => text.startsWith('insert')));
+  assert.deepEqual(done, []);
+});
+
+const STEP = '00000000-0000-4000-8000-0000000000c1';
+const earlier = {
+  clientKey: 'k',
+  mode: 'scripted',
+  maximum: '1000',
+  prompt: 'A lamp',
+};
+
+/** What a start answers when its client key already made the story of `earlier`. */
+async function startAgain(
+  request: object,
+  { canPlay = true, stepExists = true } = {},
+) {
+  const intent = JSON.stringify({
+    v: 2,
+    input: {
+      title: UNTITLED_STORY_TITLE,
+      profile: 'default',
+      direction: earlier.prompt,
+      references: [],
+    },
+  });
+  const receipt = rowOf(storyReceipt, {
+    intent,
+    digest: '',
+    story_id: STORY,
+    result_configuration_revision: 1,
+  });
+  const { db, statements } = serverOf(
+    {
+      story: [storyRow()],
+      story_member: [memberRow(canPlay)],
+      story_setting: [settingRow()],
+    },
+    [
+      {
+        statement: 'from "story_receipt"',
+        values: [USER, 'k'],
+        answer: storedRows([receipt]),
+      },
+      {
+        statement: 'from "story_step" where ("story_step"."story_id" = $1',
+        values: [STORY, 0],
+        answer: storedRows(stepExists ? [rowOf(storyStep, { id: STEP })] : []),
+        optional: true,
+      },
+      {
+        statement: 'from "storyteller_profile_revision"',
+        answer: [{ id: STEP }],
+        optional: true,
+      },
+    ],
+  );
+  const commands = commandsOver(db, () =>
+    assert.fail('a repeated start launches nothing'),
+  );
+  const answer = await commands.start({ userId: USER }, request);
+  assert.ok(!statements.some(({ text }) => text.startsWith('insert')));
+  return answer;
+}
+
+it('SP-16 a start made before is answered with its story and step, and writes, launches and announces nothing', async () => {
+  const again = { storyId: STORY, stepId: STEP, replayed: true };
+  assert.deepEqual(await startAgain(earlier), again);
+  assert.deepEqual(await startAgain(earlier, { stepExists: false }), {
+    ...again,
+    stepId: null,
+  });
+});
+
+it('SP-16 SP-99 a start under a used key that asks for something else is a conflict, and one by a participant who may no longer play is not found', async () => {
+  for (const other of [
+    { prompt: 'A road' },
+    { mode: 'live' },
+    {
+      profile: { id: STORY, revision: 1 },
+      storytellerPrompt: 'Speak like a pirate.',
+    },
+  ]) {
+    assert.deepEqual(await startAgain({ ...earlier, ...other }), {
+      refused: 'start_conflict',
+    });
+  }
+  assert.deepEqual(await startAgain(earlier, { canPlay: false }), {
+    refused: 'not_found',
+  });
+});
+
+it('SP-12 SP-39 a creation Stories gives up halfway is rolled back and answered with why, and nothing is launched or announced', async () => {
+  const { db, statements } = scriptedDatabase([
+    { statement: 'from "story_receipt"', values: [USER, 'k'], answer: [] },
+    {
+      statement: 'insert into "document_collection"',
+      values: [USER],
+      answer: [{ id: STORY }],
+    },
+    { statement: 'insert into', optional: true },
+    { statement: 'select', answer: [], optional: true },
+  ]);
+  const commands = commandsOver(db, () =>
+    assert.fail('a refused start launches nothing'),
+  );
+  assert.deepEqual(await commands.start({ userId: USER }, earlier), {
+    refused: 'profile_unavailable',
+  });
+  const texts = statements.map(({ text }) => text);
+  assert.ok(texts.some((text) => text.startsWith('insert into "story"')));
+  assert.equal(texts.at(-1), 'rollback');
+  assert.ok(!texts.includes('commit'));
+});
+
+/** Commands over stubbed steps; `mayPlay` false refuses as the story lock does. */
+function commandsAround(
+  steps: Partial<ConstructorParameters<typeof StoryCommandService>[3]>,
+  created = { storyId: STORY, replayed: false },
+) {
+  const { db, statements } = scriptedDatabase();
+  const done: unknown[] = [];
+  const note = <T>(entry: unknown, answer: T) => {
+    done.push(entry);
+    return Promise.resolve(answer);
+  };
+  const commands = new StoryCommandService(
+    spendingOver(configOver(db).config),
+    {
+      createInTransaction: () =>
+        note('created', {
+          kind: 'created' as const,
+          configurationRevision: 1,
+          ...created,
+        }),
+    },
+    { findPin: () => note('profile', undefined) },
+    {
+      openFirst: () => assert.fail('no step is opened'),
+      findEarlierStart: () => assert.fail('the story is new'),
+      continueFrom: () => assert.fail('nothing is chosen'),
+      retry: () => assert.fail('nothing is retried'),
+      ...steps,
+    },
+    {
+      launchAttempt: (storyId, attemptId) => {
+        assert.equal(statements.at(-1)?.text, 'commit');
+        return note([storyId, attemptId], undefined);
+      },
+    },
+  );
+  return { commands, done, note };
+}
+
+const actor = { userId: USER };
+
+it('SP-15 SP-50 a new story gets its opening step in the transaction that creates it, and its attempt is launched once that has committed', async () => {
+  const opened: unknown[] = [];
+  const { commands, done } = commandsAround({
+    openFirst: (_funding, _actor, opening) => {
+      opened.push(opening);
+      return Promise.resolve({ stepId: STEP, attemptId: 'attempt' });
+    },
+  });
+  assert.deepEqual(await commands.start(actor, earlier), {
+    storyId: STORY,
+    stepId: STEP,
+    replayed: false,
+  });
+  const { mode, maximum } = earlier;
+  assert.deepEqual(opened, [{ storyId: STORY, mode, inspect: false, maximum }]);
+  assert.deepEqual(done, ['created', [STORY, 'attempt']]);
+});
+
+const choice = { storyId: STORY, passage: 3, option: 1, maximum: '500' };
+const failed = { storyId: STORY, attemptId: ATTEMPT, maximum: '500' };
+
+it('SP-22 SP-50 a new choice launches its attempt; the same choice again launches nothing', async () => {
+  for (const [step, replayed, launched] of [
+    [{ stepId: STEP, newAttemptId: ATTEMPT }, false, [[STORY, ATTEMPT]]],
+    [{ stepId: STEP }, true, []],
+  ] as const) {
+    const { commands, done } = commandsAround({
+      continueFrom: () => Promise.resolve(step),
+    });
+    assert.deepEqual(await commands.choose(actor, choice), {
+      stepId: STEP,
+      replayed,
+    });
+    assert.deepEqual(done, launched);
+  }
+});
+
+it('SP-41 SP-50 a retry launches its new attempt; the same retry again launches nothing', async () => {
+  for (const [replayed, launched] of [
+    [false, [[STORY, 'next']]],
+    [true, []],
+  ] as const) {
+    const next = { attemptId: 'next', replayed };
+    const { commands, done } = commandsAround({
+      retry: () => Promise.resolve(next),
+    });
+    assert.deepEqual(await commands.retry(actor, failed), next);
+    assert.deepEqual(done, launched);
+  }
+});
+
+it('SP-39 a malformed choice or retry touches nothing', async () => {
+  const { commands, done } = commandsAround({});
+  const refused = { refused: 'invalid_input' };
+  assert.deepEqual(await commands.choose(actor, {}), refused);
+  assert.deepEqual(await commands.retry(actor, {}), refused);
+  assert.deepEqual(done, []);
+});

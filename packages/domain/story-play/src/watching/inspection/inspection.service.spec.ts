@@ -1,0 +1,438 @@
+// Specification: SP-140 (differences), SP-148 (change stream), SP-149 (preview batches).
+// Specification: what an inspected attempt spent is what Usage holds as settled for its operation
+// (SP-140), and records whose text is gone say so. What the stored texts show is proved in
+// inspection.integration.
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { createStoryServices } from '@offscreen/stories';
+import { createTextStore } from '@offscreen/text-versioning/store';
+import { StoryAccessService } from '../../story/story-access.service.js';
+import { InspectionRepository } from './inspection.repository.js';
+import { InspectionService } from './inspection.service.js';
+import type { PreviewBatch } from './inspection.types.js';
+import { PREVIEW_PATTERN, PREVIEW_QUEUE_PIECES } from './preview.rules.js';
+import {
+  configOver,
+  spendingOver,
+} from '../../../test/fixtures/illustration-config.js';
+import {
+  STORY,
+  USER,
+  serverOf,
+  storyUsage,
+  ATTEMPT,
+  OPERATION,
+  ROUTE,
+  memberRow,
+  rowOf,
+  settingRow,
+  type Extra,
+} from '../../../test/fixtures/illustration-fixtures.js';
+import type { SeededOperation } from '@offscreen/usage/testing';
+import { storyAttempt, storyStep } from '../../db/tables/progression.table.js';
+import {
+  storyToolCall,
+  storyWorkspaceRevision,
+} from '../../db/tables/record.table.js';
+import { storedRows } from '@offscreen/db/testing';
+import {
+  developer,
+  inspectionOver,
+  previewOf,
+  iterate,
+} from '../../../test/fixtures/inspection-over.js';
+
+async function eventsOf(inspection: InspectionService, signal: AbortSignal) {
+  const opened = await inspection.events(developer, STORY, signal);
+  assert.ok(!('refused' in opened));
+  const events = iterate(opened);
+  assert.deepEqual((await events.next()).value, {
+    type: 'ready',
+    storyId: STORY,
+    developerId: USER,
+  });
+  return events;
+}
+
+const turn = () => new Promise((resolve) => setImmediate(resolve));
+
+/** The receiving side of a preview channel, subscribed; the result delivers one batch on it. */
+async function channelInto(inspection: InspectionService) {
+  let deliver: (message: string | null, channel: string | null) => void = () =>
+    assert.fail('not subscribed');
+  await inspection.receivePreviews({
+    subscribePattern: (pattern, listener) => {
+      assert.equal(pattern, PREVIEW_PATTERN);
+      deliver = listener;
+      return Promise.resolve(() => Promise.resolve());
+    },
+  });
+  return (attemptId: string, batch: PreviewBatch): void => {
+    deliver(JSON.stringify(batch), `preview:${attemptId}`);
+  };
+}
+
+describe('change stream', () => {
+  it('SP-148 delivers a hint for the story it follows, coalesced, and ends on abort', async () => {
+    const { inspection } = inspectionOver();
+    const controller = new AbortController();
+    const events = await eventsOf(inspection, controller.signal);
+    const first = events.next();
+    await turn();
+    inspection.announce('other');
+    inspection.announce(STORY);
+    inspection.announce(STORY);
+    assert.deepEqual((await first).value, { type: 'changed' });
+    const next = events.next();
+    await turn();
+    controller.abort();
+    assert.equal((await next).done, true);
+  });
+
+  it('SP-148 a reconnect tells every open stream', async () => {
+    const { inspection } = inspectionOver();
+    const controller = new AbortController();
+    const events = await eventsOf(inspection, controller.signal);
+    const next = events.next();
+    await turn();
+    inspection.announceAll();
+    assert.equal((await next).done, false);
+    controller.abort();
+  });
+
+  it('SP-148 SP-141 a change is permitted again, and a lost right ends the stream', async () => {
+    let allowed = true;
+    const { inspection, audited } = inspectionOver({
+      mayRead: () => Promise.resolve(allowed),
+    });
+    const events = await eventsOf(inspection, new AbortController().signal);
+    const next = events.next();
+    await turn();
+    allowed = false;
+    inspection.announce(STORY);
+    assert.equal((await next).done, true);
+    assert.deepEqual(audited, ['events', 'events']);
+  });
+});
+
+describe('preview batches', () => {
+  it('SP-149 names the first and last piece of each batch', async () => {
+    const { inspection: hub } = inspectionOver();
+    const receive = await channelInto(hub);
+    const controller = new AbortController();
+    const batches = await previewOf(hub, 'a', controller.signal);
+    await Promise.resolve();
+    receive('a', { from: 1, to: 1, text: 'x' });
+    receive('a', { from: 2, to: 2, text: 'y' });
+    const first = await batches.next();
+    assert.deepEqual(first.value, { from: 1, to: 2, text: 'xy' });
+    receive('a', { from: 3, to: 3, text: 'z' });
+    assert.deepEqual((await batches.next()).value, {
+      from: 3,
+      to: 3,
+      text: 'z',
+    });
+    controller.abort();
+  });
+
+  it('SP-149 a subscriber that lost pieces sees the gap in the numbers', async () => {
+    const { inspection: hub } = inspectionOver();
+    const receive = await channelInto(hub);
+    const controller = new AbortController();
+    const batches = await previewOf(hub, 'a', controller.signal);
+    for (let i = 0; i < PREVIEW_QUEUE_PIECES + 4; i += 1) {
+      receive('a', { from: i + 1, to: i + 1, text: 'p' });
+    }
+    const result = await batches.next();
+    assert.ok(result.done !== true);
+    const batch = result.value;
+    assert.ok(batch.from > 1);
+    assert.equal(batch.to, PREVIEW_QUEUE_PIECES + 4);
+    controller.abort();
+  });
+});
+
+describe('who a preview still reaches', () => {
+  const piece = { from: 1, to: 1, text: 'x' };
+
+  it('SP-141 a refused or failed read check before a batch withholds it and ends the stream', async () => {
+    for (const later of [
+      () => Promise.resolve(false),
+      () => Promise.reject(new Error('database gone')),
+    ]) {
+      let asked = 0;
+      const { inspection: hub } = inspectionOver({
+        mayRead: () => (asked++ === 0 ? Promise.resolve(true) : later()),
+      });
+      const receive = await channelInto(hub);
+      const { signal } = new AbortController();
+      const batches = await previewOf(hub, 'a', signal);
+      receive('a', piece);
+      assert.deepEqual(await batches.next(), { done: true, value: undefined });
+    }
+  });
+
+  it('SP-149 a waiting subscriber gets the next batch of its own attempt, and stops on abort', async () => {
+    const { inspection: hub } = inspectionOver();
+    const receive = await channelInto(hub);
+    const first = new AbortController();
+    const second = new AbortController();
+    const leaving = await previewOf(hub, 'a', first.signal);
+    const staying = await previewOf(hub, 'a', second.signal);
+    const [left, next] = [leaving.next(), staying.next()];
+    first.abort();
+    assert.equal((await left).done, true);
+    receive('other', piece);
+    receive('a', piece);
+    assert.deepEqual((await next).value, piece);
+    second.abort();
+    assert.equal((await staying.next()).done, true);
+  });
+
+  it('SP-148 a stream opened after its caller left ends at once', async () => {
+    const { inspection } = inspectionOver();
+    const signal = AbortSignal.abort();
+    const events = await eventsOf(inspection, signal);
+    assert.equal((await events.next()).done, true);
+    const batches = await previewOf(inspection, 'a', signal);
+    assert.equal((await batches.next()).done, true);
+  });
+});
+
+describe('published changes', () => {
+  const at = { passage: true, libraryId: 'library' };
+
+  it('SP-147 asks the Library for the passage’s edition of the story’s Library, audited', async () => {
+    const { inspection, audited, asked } = inspectionOver(at);
+    assert.deepEqual(await inspection.listChanges(developer, STORY, 2, 'doc'), {
+      items: [],
+    });
+    assert.deepEqual(asked, [[{ collectionId: 'library', edition: 4 }, 'doc']]);
+    assert.deepEqual(audited, ['changes:2']);
+  });
+
+  it('SP-141 SP-147 a missing passage or Library, a failed read and a developer not allowed are all not found', async () => {
+    for (const given of [
+      { libraryId: 'library' },
+      { passage: true },
+      { ...at, changes: () => Promise.resolve(undefined) },
+      { ...at, changes: () => Promise.reject(new Error('gone')) },
+      { ...at, allowlist: [] },
+    ]) {
+      const { inspection } = inspectionOver(given);
+      assert.deepEqual(await inspection.listChanges(developer, STORY, 2), {
+        refused: 'not_found',
+      });
+    }
+  });
+
+  it('SP-141 an attempt that is gone has no preview', async () => {
+    const { inspection } = inspectionOver();
+    const { signal } = new AbortController();
+    assert.deepEqual(await inspection.preview(developer, 'gone', signal), {
+      refused: 'not_found',
+    });
+  });
+});
+
+const STEP = '00000000-0000-4000-8000-0000000000c1';
+
+/** The records of one step with one attempt, a failed one unless a case says otherwise. */
+const recordsOf = (
+  step: Partial<typeof storyStep.$inferSelect> = {},
+  attempt: Partial<typeof storyAttempt.$inferSelect> = { state: 'failed' },
+): Extra => [
+  { statement: 'insert into "story_inspection_audit"', values: [USER, STORY] },
+  {
+    statement: 'from "story_step" where "story_step"."story_id" = $1',
+    values: [STORY],
+    answer: storedRows([
+      rowOf(storyStep, {
+        id: STEP,
+        story_id: STORY,
+        capture: {},
+        published_passage: step.publishedPassage ?? null,
+      }),
+    ]),
+  },
+  {
+    statement: 'from "story_attempt" where "story_attempt"."step_id" in ($1)',
+    values: [STEP],
+    answer: storedRows([
+      rowOf(storyAttempt, {
+        id: ATTEMPT,
+        step_id: STEP,
+        operation_id: OPERATION,
+        ...attempt,
+      }),
+    ]),
+  },
+];
+
+/** What is read once each attempt's expense is known. */
+const rest: Extra = [
+  { statement: 'from "model_call" inner join', values: [ATTEMPT] },
+  { statement: 'from "story_tool_call"', values: [ATTEMPT] },
+  { statement: 'from "story_workspace_revision"', values: [STEP] },
+  {
+    statement: 'from "story_passage" where "story_passage"."story_id" = $1',
+    values: [STORY],
+  },
+];
+
+const settledAt = (costUsd: string) => ({ state: 'settled', costUsd }) as const;
+
+function stepsWith(
+  operation?: Partial<SeededOperation>,
+  recorded: Extra = [...recordsOf(), ...rest],
+) {
+  const { db } = serverOf(
+    {
+      story_setting: [{ ...settingRow(), inspect: true }],
+      story_member: [memberRow(true)],
+    },
+    recorded,
+  );
+  const { stories, members, captures, receipts } = createStoryServices();
+  const inspection = new InspectionService(
+    new StoryAccessService(db, stories, members, captures, receipts),
+    new InspectionRepository(db),
+    createTextStore(),
+    spendingOver({
+      ...configOver(db).config,
+      usage: storyUsage(operation).services,
+    }),
+    { readChanges: () => assert.fail('no changes are read') },
+    [USER],
+  );
+  return inspection.listSteps({ userId: USER }, STORY);
+}
+
+it('SP-140 an attempt’s expense is what its operation has settled, without what it still holds', async () => {
+  const steps = await stepsWith({
+    allocations: [{ ...ROUTE, capMicrousd: 500_000n }],
+    attempts: [
+      { ...ROUTE, attemptId: 'a', attemptKey: '1', ...settledAt('0.25') },
+      { ...ROUTE, attemptId: 'b', attemptKey: '2', ...settledAt('0.05') },
+      { ...ROUTE, attemptId: 'c', attemptKey: '3', amountMicrousd: 9n },
+    ],
+  });
+  assert.ok(!('refused' in steps));
+  assert.deepEqual(
+    steps[0]?.attempts.map(({ attemptId, expense }) => [attemptId, expense]),
+    [[ATTEMPT, '300000']],
+  );
+});
+
+it('SP-140 an attempt whose operation Usage does not hold is an error, never an expense of nothing', async () => {
+  await assert.rejects(stepsWith(), /has no Usage operation/);
+});
+
+it('SP-140 a published attempt shows its call, tool call and files, and a text that is gone is never shown as an empty text that is there', async () => {
+  const text = '00000000-0000-4000-8000-0000000000d1';
+  const steps = await stepsWith({}, [
+    ...recordsOf(
+      { publishedPassage: 1 },
+      {
+        state: 'published',
+        proposal: { publish: [{ path: 'places/quay.md' }] },
+      },
+    ),
+    {
+      statement: 'from "model_call" inner join',
+      values: [ATTEMPT],
+      answer: [
+        { attemptId: ATTEMPT, input_text_id: text, result_text_id: null },
+        { attemptId: ATTEMPT, input_text_id: text, result_text_id: text },
+      ],
+    },
+    {
+      statement: 'from "story_tool_call"',
+      values: [ATTEMPT],
+      answer: storedRows([
+        rowOf(storyToolCall, {
+          attempt_id: ATTEMPT,
+          tool: 'write_file',
+          state: 'applied',
+        }),
+      ]),
+    },
+    {
+      statement: 'from "story_workspace_revision"',
+      values: [STEP],
+      answer: storedRows([
+        rowOf(storyWorkspaceRevision, {
+          step_id: STEP,
+          path: 'draft.md',
+          revision: 1,
+          text_id: null,
+        }),
+        rowOf(storyWorkspaceRevision, {
+          step_id: STEP,
+          path: 'draft.md',
+          revision: 2,
+          text_id: text,
+        }),
+      ]),
+    },
+    {
+      statement: 'from "story_passage" where "story_passage"."story_id" = $1',
+      values: [STORY],
+      answer: [{ number: 1, library_edition: 5 }],
+    },
+    { statement: 'from stored_text', values: [STORY], answer: [] },
+  ]);
+  assert.ok(!('refused' in steps));
+  const [step] = steps;
+  assert.ok(step);
+  assert.equal(step.passage, 1);
+  const [attempt] = step.attempts;
+  assert.ok(attempt);
+  assert.deepEqual(attempt.published, [{ path: 'places/quay.md', version: 5 }]);
+  assert.deepEqual(attempt.calls, [
+    {
+      input: '',
+      inputContent: 'corrupt',
+      output: null,
+      outputContent: null,
+    },
+    {
+      input: '',
+      inputContent: 'corrupt',
+      output: '',
+      outputContent: 'corrupt',
+    },
+  ]);
+  assert.deepEqual(attempt.toolCalls, [
+    { name: 'write_file', state: 'applied' },
+  ]);
+  assert.deepEqual(
+    step.workspace.map(({ revision, content }) => [revision, content]),
+    [
+      [1, 'present'],
+      [2, 'corrupt'],
+    ],
+  );
+});
+
+it('SP-141 a read that cannot be audited is denied, and shows nothing', async () => {
+  const steps = await stepsWith({}, [
+    {
+      statement: 'insert into "story_inspection_audit"',
+      answer: new Error('the audit is down'),
+    },
+  ]);
+  assert.deepEqual(steps, { refused: 'not_found' });
+});
+
+it('SP-140 an attempt that has not run says its calls are not there to be recorded yet', async () => {
+  const steps = await stepsWith({}, [
+    ...recordsOf({}, { state: 'admitted' }),
+    ...rest,
+  ]);
+  assert.ok(!('refused' in steps));
+  assert.deepEqual(steps[0]?.attempts[0]?.coverage, {
+    calls: 'not applicable',
+    toolCalls: 'not applicable',
+  });
+});

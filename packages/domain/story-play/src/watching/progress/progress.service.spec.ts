@@ -1,0 +1,186 @@
+// Specification: the open change subscriptions of one process. A notice reaches the subscribers of
+// its story who may still read it (SP-180), and their number is bounded (SP-198).
+import assert from 'node:assert/strict';
+import { it, mock } from 'node:test';
+import { storedRows } from '@offscreen/db/testing';
+import { createStoryServices } from '@offscreen/stories';
+import { StoryAccessService } from '../../story/story-access.service.js';
+import type { NoticeSource } from './notice.rules.js';
+import { SubscriptionLimitReached } from './progress.errors.js';
+import { ProgressService } from './progress.service.js';
+import {
+  memberRow,
+  serverOf,
+  storyRow,
+  STORY,
+  USER,
+} from '../../../test/fixtures/illustration-fixtures.js';
+
+type Listener = Parameters<NoticeSource['subscribePattern']>[1];
+
+const ACTOR = { userId: USER };
+const TOLD = { done: false, value: { storyId: STORY } };
+const ENDED = { done: true, value: undefined };
+
+const { stories, members, captures, receipts } = createStoryServices();
+
+/** Progress whose member row is what `rights.of` says now, and the listener of other processes. */
+async function composed() {
+  const rights = { of: 'reader' as 'reader' | 'none' | 'unreadable' };
+  const { db } = serverOf({ story: [storyRow()] }, [
+    {
+      statement:
+        'from "story_member" where ("story_member"."story_id" = $1 and "story_member"."user_id" = $2)',
+      values: [STORY, USER],
+      optional: true,
+      answer: (statement) => {
+        if (rights.of === 'unreadable') {
+          return new Error('the database is gone');
+        }
+        const rows = rights.of === 'reader' ? [memberRow(true)] : [];
+        return storedRows(rows)(statement);
+      },
+    },
+  ]);
+  const play = new ProgressService(
+    new StoryAccessService(db, stories, members, captures, receipts),
+  );
+  const listeners: Listener[] = [];
+  await play.receiveNotices({
+    subscribePattern: (_pattern, listener) => {
+      listeners.push(listener);
+      return Promise.resolve(() => Promise.resolve());
+    },
+  });
+  const open = async (signal = new AbortController().signal) => {
+    const opened = await play.subscribe(ACTOR, STORY, signal);
+    assert.ok(!('refused' in opened));
+    return opened[Symbol.asyncIterator]();
+  };
+  const notice = () => listeners[0]?.('1', `story:${STORY}:hint`);
+  const reconnect = () => listeners[0]?.(null, null);
+  return { play, rights, open, notice, reconnect };
+}
+
+it('SP-180 a notice and a reconnect reach the open subscriber, two at once as one, until it leaves', async () => {
+  const { open, notice, reconnect } = await composed();
+  const abort = new AbortController();
+  const notices = await open(abort.signal);
+  notice();
+  notice();
+  assert.deepEqual(await notices.next(), TOLD);
+  reconnect();
+  assert.deepEqual(await notices.next(), TOLD);
+  const waiting = notices.next();
+  abort.abort();
+  assert.deepEqual(await waiting, ENDED);
+  await notices.return?.();
+  assert.deepEqual(await notices.next(), ENDED);
+  const late = await open(abort.signal);
+  assert.deepEqual(await late.next(), ENDED);
+});
+
+it('SP-180 a subscriber that lost the right to read, or whose right cannot be checked, is ended', async () => {
+  for (const lost of ['none', 'unreadable'] as const) {
+    const { rights, open, notice } = await composed();
+    const notices = await open();
+    rights.of = lost;
+    notice();
+    assert.deepEqual(await notices.next(), ENDED);
+  }
+});
+
+it('SP-180 the periodic recheck of rights tells a subscriber nothing', async () => {
+  mock.timers.enable({ apis: ['setInterval'] });
+  try {
+    const { rights, open } = await composed();
+    const notices = await open();
+    mock.timers.tick(15_000);
+    await new Promise((resolve) => setImmediate(resolve));
+    rights.of = 'none';
+    mock.timers.tick(15_000);
+    assert.deepEqual(await notices.next(), ENDED);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+it('SP-198 who may not read subscribes to nothing, and one reader holds at most two streams of a story', async () => {
+  const { play, rights, open } = await composed();
+  await open();
+  await open();
+  await assert.rejects(open(), SubscriptionLimitReached);
+  rights.of = 'none';
+  assert.deepEqual(
+    await play.subscribe(ACTOR, STORY, new AbortController().signal),
+    { refused: 'not_found' },
+  );
+});
+
+/** A cache that keeps what was subscribed and whether it was released. */
+function fakeCache() {
+  let listener: Listener | undefined;
+  let pattern: string | undefined;
+  let released = false;
+  const source: NoticeSource = {
+    subscribePattern(given, on) {
+      pattern = given;
+      listener = on;
+      return Promise.resolve(() => {
+        released = true;
+        return Promise.resolve();
+      });
+    },
+  };
+  return {
+    source,
+    publish: (channel: string | null) => listener?.('1', channel),
+    reconnect: () => listener?.(null, null),
+    pattern: () => pattern,
+    released: () => released,
+  };
+}
+
+/** Progress whose announcements are only counted. */
+function told() {
+  const progress = new ProgressService(
+    new StoryAccessService(
+      serverOf({}).db,
+      stories,
+      members,
+      captures,
+      receipts,
+    ),
+  );
+  const announced: string[] = [];
+  const all = { count: 0 };
+  mock.method(progress, 'announce', (id: string) => announced.push(id));
+  mock.method(progress, 'announceAll', () => (all.count += 1));
+  return { progress, announced, all };
+}
+
+it('SP-180 receiveNotices announces the story named by a hint channel', async () => {
+  const cache = fakeCache();
+  const { progress, announced } = told();
+  await progress.receiveNotices(cache.source);
+  assert.equal(cache.pattern(), 'story:*:hint');
+  cache.publish('story:abc:hint');
+  cache.publish('story:other:thing');
+  cache.publish(null);
+  assert.deepEqual(announced, ['abc']);
+});
+
+it('SP-180 receiveNotices tells every subscription after a reconnect, since notices may be lost', async () => {
+  const cache = fakeCache();
+  const { progress, all } = told();
+  await progress.receiveNotices(cache.source);
+  cache.reconnect();
+  assert.equal(all.count, 1);
+});
+
+it('SP-180 receiveNotices returns the source release', async () => {
+  const cache = fakeCache();
+  const stop = await told().progress.receiveNotices(cache.source);
+  await stop();
+  assert.equal(cache.released(), true);
+});

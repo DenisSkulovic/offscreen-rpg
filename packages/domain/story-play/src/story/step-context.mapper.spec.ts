@@ -1,0 +1,22 @@
+// Specification: what a step's stored capture keeps of the two prompts (SP-222, SP-146).
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
+import { stepContext } from './step-context.mapper.js';
+import { capture } from '../../test/fixtures/step-capture.js';
+
+it('SP-53 the step’s context carries the direction and never the storyteller prompt, which goes in the instructions', () => {
+  const policy = { cap: '1', steps: 1, toolCalls: 1, tokens: 1, deadlineMs: 1 };
+  const opening = stepContext({
+    capture,
+    policy,
+    continuation: null,
+    atHand: [],
+  });
+  assert.equal(opening.direction, 'A lamp.');
+  assert.doesNotMatch(JSON.stringify(opening), /pirate/);
+  const continuation = { latestPassage: 'p', chosenOption: 'o' };
+  assert.equal(
+    stepContext({ capture, policy, continuation, atHand: [] }).task.kind,
+    'continuation',
+  );
+});

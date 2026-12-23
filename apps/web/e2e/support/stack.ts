@@ -95,7 +95,7 @@ export async function buildWorkspace(
   // The database fixture is a test source of Story Play.
   await run({
     command: 'pnpm',
-    args: ['exec', 'tsc', '-p', 'test/spec/tsconfig.json'],
+    args: ['exec', 'tsc', '-p', 'tsconfig.test.json'],
     cwd: join(REPO_ROOT, 'packages/domain/story-play'),
     env,
   });

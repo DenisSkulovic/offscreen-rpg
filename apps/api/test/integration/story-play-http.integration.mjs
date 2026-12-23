@@ -1,7 +1,7 @@
 // The API's HTTP surface of Story Play over a disposable PostgreSQL 18, scripted mode: the real
 // Nest app on the real Story Play package. Provider-free. Needs DB_TEST_ADMIN_URL (a disposable
 // superuser URL) and the Story Play specification harness built:
-//   pnpm --filter @offscreen/story-play exec tsc -p test/spec/tsconfig.json
+//   pnpm --filter @offscreen/story-play exec tsc -p tsconfig.test.json
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';
@@ -16,7 +16,7 @@ const ORIGIN = 'http://localhost:3000';
 const HARNESS = pathToFileURL(
   fileURLToPath(
     new URL(
-      '../../../../packages/domain/story-play/build/spec/test/spec/harness.js',
+      '../../../../packages/domain/story-play/build/test/fixtures/harness.js',
       import.meta.url,
     ),
   ),

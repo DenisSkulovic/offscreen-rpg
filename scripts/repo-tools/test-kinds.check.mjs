@@ -25,10 +25,9 @@ const SCRIPTS = {
     `${COMPILE}${COVER}${UNIT}'{build,scripts,test}/**/*.test.{js,mjs}'`,
     `${COMPILE}${COVER_SPECS}${UNIT}'{build,scripts,test}/**/*.{spec,test}.{js,mjs}'`,
     VITEST,
-    // Own needs: config, verification, Story Play, the design system and Web.
+    // Own needs: config, verification, the design system and Web.
     "node bin/unit-test.mjs 'test/**/*.test.mjs'",
     `${UNIT}'{runner,suites}/**/*.test.mjs'`,
-    `rm -rf build/spec && tsc -p test/spec/tsconfig.json && ${COVER}${UNIT}'build/spec/**/*.test.js'`,
     `${VITEST} --project=unit`,
     `${UNIT}'e2e/support/*.test.mjs' && ${VITEST}`,
   ],
@@ -37,8 +36,8 @@ const SCRIPTS = {
     `${COMPILE}${INTEGRATION}'{build,scripts}/**/*.integration.{js,mjs}'`,
     // Own needs: verification, Story Play, the API, the design system, Web and Temporal Payloads.
     "node --test 'runner/**/*.integration.mjs'",
-    "rm -rf build/spec && tsc -p test/spec/tsconfig.json && node --test --test-concurrency=4 'build/spec/**/*.integration.js'",
-    `pnpm -C ../../packages/domain/story-play exec tsc -p test/spec/tsconfig.json && ${INTEGRATION}'test/**/*.integration.{mjs,ts}'`,
+    `${COMPILE}node --test --test-concurrency=4 '{build,scripts}/**/*.integration.{js,mjs}'`,
+    `pnpm -C ../../packages/domain/story-play exec tsc -p tsconfig.test.json && ${INTEGRATION}'test/**/*.integration.{mjs,ts}'`,
     'vitest run --project browser --project stories-light --project stories-dark',
     "node --test 'e2e/support/*.integration.mjs' && playwright test -c test/server/playwright.config.ts",
     `timeout --kill-after=10s 300s unshare --user --map-root-user --net -- sh -c 'ip link set lo up && exec env -i TEMPORAL_CLI="$1" "$2" --test test/integration/*.integration.ts' sh "\${TEMPORAL_CLI:?}" "$(command -v node)"`,

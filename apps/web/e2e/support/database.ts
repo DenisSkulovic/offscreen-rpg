@@ -28,7 +28,7 @@ export async function createStackDatabase(
         readonly runtimeUrl: string;
         cleanup: () => Promise<void>;
       }>;
-    }>(STORY_PLAY, './build/spec/test/fixtures/postgres.js', ['provision']);
+    }>(STORY_PLAY, './build/test/fixtures/postgres.js', ['provision']);
     const fixture = await fixtures.provision();
     return {
       migratorUrl: fixture.migratorUrl,

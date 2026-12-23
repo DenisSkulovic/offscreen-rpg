@@ -1,0 +1,63 @@
+// Specification: whether the next step could carry a passage and the documents at hand (SP-231).
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import type { Proposal } from '../../schemas/proposal.schema.js';
+import { nextStepProblems } from './next-input.rules.js';
+
+const sound: Pick<Proposal, 'options'> = {
+  options: [{ label: 'Wait' }, { label: 'Go' }],
+};
+
+describe('the input the next step could carry', () => {
+  const next = {
+    capture: { direction: 'A lighthouse.', references: [] },
+    policy: { steps: 40, toolCalls: 80, tokens: 200_000 },
+    atHand: [] as { path: string; text: string }[],
+  };
+  /** The bytes a refusal says the next step would be given. */
+  const given = (problems: string[]) =>
+    Number(/would be given (\d+) bytes/.exec(problems[0] ?? '')?.[1]);
+
+  it('SP-231 the largest input that fits is taken, and one byte more is refused with its size and the bound', () => {
+    const at = (length: number) =>
+      nextStepProblems(next, sound.options, 'x'.repeat(length));
+    const fits = 98_304 - (given(at(98_304)) - 98_304);
+    assert.deepEqual(at(fits), []);
+    assert.match(
+      at(fits + 1)[0] ?? '',
+      /^passage: the next step would be given 98305 bytes .* can take 98304/,
+    );
+  });
+
+  it('SP-231 SP-62 an empty passage is judged by what else the next step is given', () => {
+    assert.deepEqual(nextStepProblems(next, sound.options, ''), []);
+    const heavy = { path: 'world/a.md', text: 'x'.repeat(98_304) };
+    assert.match(
+      nextStepProblems({ ...next, atHand: [heavy] }, sound.options, '')[0] ??
+        '',
+      /^atHand: /,
+    );
+  });
+
+  it('SP-231 the option with the most bytes stands for the one chosen', () => {
+    const size = (options: Proposal['options']) =>
+      given(nextStepProblems(next, options, 'x'.repeat(98_304)));
+    const long = { label: 'a'.repeat(100) };
+    const heavy = { label: 'é'.repeat(80), risk: 'é'.repeat(10) };
+    assert.equal(size([long, heavy]), size([heavy]));
+    assert.ok(size([long, heavy]) > size([long]));
+  });
+
+  it('SP-231 documents at hand that would not fit are named as the part to shorten', () => {
+    const text = 'x'.repeat(50_000);
+    const atHand = ['world/a.md', 'world/b.md'].map((path) => ({ path, text }));
+    const problems = (count: number) =>
+      nextStepProblems(
+        { ...next, atHand: atHand.slice(0, count) },
+        sound.options,
+        'Fog.',
+      );
+    assert.deepEqual(problems(1), []);
+    assert.match(problems(2)[0] ?? '', /^atHand: .* can take 98304/);
+  });
+});

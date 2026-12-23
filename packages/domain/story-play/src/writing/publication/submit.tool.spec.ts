@@ -1,0 +1,242 @@
+// Specification: a submission the story could not store, or cannot read as a proposal, is refused
+// before anything is read; a sound one is sealed once (SP-57, SP-61, SP-62, SP-204).
+// Specification: what the model is told about its tools (SP-229), read from the bytes of the
+// provider request that Models' real step invoker prepares. Nothing is sent and no tool runs.
+import assert from 'node:assert/strict';
+import { it, describe } from 'node:test';
+import type { RunningAttempt } from '../../story/running-attempt.types.js';
+import { StoryErased } from '../../story/story-play.errors.js';
+import type { ToolScope } from '../../tools/story-tool.types.js';
+import {
+  PublicationService,
+  type CheckedSubmission,
+} from './publication.service.js';
+import { SubmitTool } from './submit.tool.js';
+import {
+  type Schema,
+  sentTools,
+  field,
+} from '../../../test/fixtures/model-tools.js';
+
+const written = {
+  title: 'Night',
+  passage: { text: 'The tide turns.' },
+  options: [{ label: 'Wait' }, { label: 'Go' }],
+  publish: [],
+  remove: [],
+  atHand: [],
+};
+
+const attempt: RunningAttempt = {
+  attemptId: 'attempt',
+  storyId: 'story',
+  stepId: 'step',
+  kind: 'opening',
+  mode: 'scripted',
+  actorId: 'actor',
+  operationId: 'operation',
+  executionRef: 'run-1',
+  startedAt: new Date(0),
+  capMicrousd: 1,
+};
+
+const scope: ToolScope = {
+  attempt,
+  signal: new AbortController().signal,
+  own: { collectionId: 'library', edition: 0 },
+  references: [],
+  skillVersionIds: [],
+  nextPolicy: { steps: 1, toolCalls: 1, tokens: 1 },
+};
+
+/** A dependency that nothing may ask. */
+const untouched = (name: string) => () => {
+  throw new Error(`${name} was asked`);
+};
+
+/** Publication as built, over dependencies that fail when read. */
+const publication = new PublicationService(
+  { publishSealed: untouched('attempts') },
+  {
+    findSealed: untouched('records'),
+    findFileTextId: untouched('records'),
+    savePassage: untouched('records'),
+    findPassage: untouched('records'),
+    countSpoilers: untouched('records'),
+    saveDocumentClasses: untouched('records'),
+  },
+  {
+    prepareText: untouched('texts'),
+    isScopeErased: untouched('texts'),
+    putTexts: untouched('texts'),
+    readTexts: untouched('texts'),
+  },
+  { listLive: untouched('library'), readText: untouched('library') },
+  { getEdition: untouched('managed'), commitEdition: untouched('managed') },
+  {
+    inTransaction: untouched('access'),
+    readConfiguration: untouched('access'),
+  },
+);
+
+interface Case {
+  readonly checked?: CheckedSubmission | Error;
+  readonly sealed?: boolean;
+}
+
+async function submit(input: object, given: Case = {}) {
+  const seals: unknown[] = [];
+  const { checked } = given;
+  const tool = new SubmitTool(
+    checked === undefined
+      ? publication
+      : {
+          check: () =>
+            checked instanceof Error
+              ? Promise.reject(checked)
+              : Promise.resolve(checked),
+        },
+    {
+      seal: (id, proposal) => {
+        seals.push([id, proposal]);
+        return Promise.resolve(given.sealed ?? true);
+      },
+    },
+    { listLive: untouched('workspace') },
+  );
+  const [binding] = await tool.bind(scope);
+  assert.ok(binding);
+  const { outcome, disposition } = await binding.invoke(input, {
+    effectKey: 'turn:e0',
+    signal: new AbortController().signal,
+  });
+  return { outcome, disposition, seals };
+}
+
+const sound: CheckedSubmission = {
+  ok: true,
+  proposal: {
+    passage: written.passage,
+    options: written.options,
+    publish: [],
+    remove: [],
+    atHand: [],
+  },
+};
+
+it('SP-62 text with a NUL character is named and refused, and nothing is read', async () => {
+  const { outcome } = await submit({
+    ...written,
+    title: 'Night\0',
+    passage: { text: 'The tide\0 turns.' },
+  });
+  assert.ok(outcome.kind === 'recoverable');
+  assert.equal(outcome.code, 'invalid-proposal');
+  assert.deepEqual(outcome.detail?.split('; ').sort(), [
+    'passage.text: holds a NUL character',
+    'title: holds a NUL character',
+  ]);
+});
+
+it('SP-62 a submission that is no proposal at all is refused with what is wrong, and nothing is read', async () => {
+  const { outcome } = await submit({ passage: 7 });
+  assert.ok(outcome.kind === 'recoverable');
+  assert.match(outcome.detail ?? '', /passage/);
+});
+
+it('SP-57 SP-61 a sound submission is sealed, and the seal is known to have applied', async () => {
+  const made = await submit(written, { checked: sound });
+  assert.deepEqual(made.outcome, { kind: 'ok', output: { sealed: true } });
+  assert.deepEqual(made.disposition, {
+    kind: 'known-applied',
+    receiptRef: 'attempt',
+  });
+  assert.equal(made.seals.length, 1);
+});
+
+it('SP-204 an attempt that ended takes no submission', async () => {
+  const { outcome } = await submit(written, { checked: sound, sealed: false });
+  assert.equal(outcome.kind, 'failed');
+  assert.equal(Reflect.get(outcome, 'code'), 'attempt-ended');
+});
+
+it('SP-204 SP-57 nothing of an erased story is sealed; a write refused unobserved is unknown', async () => {
+  const made = await submit(written, { checked: new StoryErased('story') });
+  assert.equal(made.outcome.kind, 'unknown');
+  assert.deepEqual(made.seals, []);
+});
+
+const says = (schema: Schema, ...expected: RegExp[]) => {
+  for (const pattern of expected) {
+    assert.match(schema.description ?? '', pattern);
+  }
+};
+
+describe('the tool definitions the model receives', () => {
+  it('SP-229 says what publish, spoiler, remove and atHand do', async () => {
+    const submit = (await sentTools()).get('submit')?.parameters;
+    const publish = field(submit, 'publish');
+    says(publish, /Library/);
+    says(field(publish.items, 'file'), /workspace/);
+    says(field(publish.items, 'path'), /revises/, /creates/, /slash/);
+    says(field(publish.items, 'spoiler'), /ordinary/, /spoiler-sensitive/);
+    says(field(submit, 'remove'), /Library path/);
+    says(field(submit, 'atHand'), /next passage/, /replaces the whole list/);
+  });
+
+  it('SP-229 publish says that Library documents stay and only new or changed ones are published', async () => {
+    const schema = JSON.stringify((await sentTools()).get('submit'));
+    assert.match(
+      schema,
+      /already in the Library stay as they are.*only new or changed/,
+    );
+  });
+
+  it('SP-229 the passage is said to be exactly what the participant reads', async () => {
+    const schema = JSON.stringify((await sentTools()).get('submit'));
+    assert.match(
+      schema,
+      /exactly what the participant reads.*without a label or a heading/,
+    );
+  });
+
+  it('SP-229 publish says the passage is not published', async () => {
+    const schema = JSON.stringify((await sentTools()).get('submit'));
+    assert.match(schema, /passage is kept by itself and is not published/);
+  });
+
+  it('SP-231 submit states what the passage and the documents at hand may take together', async () => {
+    const schema = JSON.stringify((await sentTools()).get('submit'));
+    assert.equal(schema.match(/98304/g)?.length, 2);
+  });
+
+  it('SP-230 states the input bound of each tool that takes text', async () => {
+    const tools = await sentTools();
+    for (const name of ['write_file', 'edit_file', 'submit']) {
+      assert.match(tools.get(name)?.description ?? '', /\b262144\b/, name);
+    }
+  });
+
+  it('SP-229 states each bound a proposal is held to, without constraining the call', async () => {
+    const submit = (await sentTools()).get('submit')?.parameters;
+    const options = field(submit, 'options');
+    const publish = field(submit, 'publish');
+    const atHand = field(submit, 'atHand');
+    const title = field(submit, 'title');
+    says(field(submit, 'passage'), /\b100000\b/);
+    says(title, /\b200\b/);
+    says(options, /\b2\b/, /\b5\b/);
+    says(field(options.items, 'label'), /\b120\b/);
+    says(field(options.items, 'risk'), /\b500\b/);
+    says(field(publish.items, 'file'), /\b512\b/);
+    const path = field(publish.items, 'path');
+    says(path, /\b320\b/, /\b1024\b/, /\b16\b/, /\b200\b/);
+    assert.equal(path.maxLength, undefined);
+    says(atHand, /\b20\b/);
+    // SP-62: a count beyond its bound must still reach the check, as a correctable refusal.
+    assert.deepEqual(
+      [options.minItems, options.maxItems, atHand.maxItems, title.maxLength],
+      [undefined, undefined, undefined, undefined],
+    );
+  });
+});

@@ -42,7 +42,7 @@ flowchart LR
     G -->|red| I
 ```
 
-**One trace, end to end:** the product promises that [one choice produces one continuation](docs/product/story/options-and-choices.md#invariants), however often it is repeated or retried. Story Play's requirement set states it as [one step per choice](packages/domain/story-play/REQUIREMENTS.md#continuing-a-story), and a [specification test](packages/domain/story-play/test/spec/integration/continuing.integration.ts) fires twenty concurrent mixed choices at one passage against a real PostgreSQL and checks that exactly one is admitted.
+**One trace, end to end:** the product promises that [one choice produces one continuation](docs/product/story/options-and-choices.md#invariants), however often it is repeated or retried. Story Play's requirement set states it as [one step per choice](packages/domain/story-play/REQUIREMENTS.md#continuing-a-story), and a [specification test](packages/domain/story-play/test/integration/continuing.integration.ts) fires twenty concurrent mixed choices at one passage against a real PostgreSQL and checks that exactly one is admitted.
 
 ## Engineering highlights
 
