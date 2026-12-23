@@ -38,5 +38,5 @@ Only populated directories exist in a given package; omit empty buckets.
 | `@offscreen/db` | Specs beside their files, `test/public/` | Fixture migrations under `test/fixtures/`; `test/integration/` needs PostgreSQL |
 | `@offscreen/text-versioning` | Specs beside their files, `test/public/` | The store's `test/integration/` needs PostgreSQL |
 | `@offscreen/object-storage` | Specs beside their files, `test/public/` | Public checks run against `dist/`; `test/integration/` needs an S3-compatible store |
-| `@offscreen/observability` | `test/unit/` | `.mjs` against `dist/` |
+| `@offscreen/observability` | Specs beside their files, `test/public/` | `test/integration/`: two files need PostgreSQL |
 | `@offscreen/config` | — | Shared TS configs only |
