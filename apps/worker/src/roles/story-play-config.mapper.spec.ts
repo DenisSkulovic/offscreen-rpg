@@ -50,6 +50,7 @@ test('WRK-64 SP-180: Story Play is given the attempt-end sink, the hint and the 
   const { config, calls, db, attemptEnded } = configured();
   assert.equal(config.db, db);
   assert.equal(config.attemptEnded, attemptEnded);
+  assert.deepEqual(config.routes, settings().writerRoutes);
   const job = { illustrationId: 'i-1', jobId: 'j-1' };
   const attempt = { attemptId: 'a-1', executionRef: null };
   await config.notify('story-1');

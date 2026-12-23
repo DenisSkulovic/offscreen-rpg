@@ -48,5 +48,6 @@ No Worker image or Deployment exists.
 - `offscreen.worker.unit.unstarted` counts every failed attempt or Workflow task, retries included; whether the last one ended the unit is not reported. The SDK's own record of such a start goes to stderr (not exported) without the error's text.
 - The unit metrics and spans are proven against in-memory OpenTelemetry providers and a stand-in Activity context. Their delivery through the Collector from a running Worker is NOT RUN.
 - The Temporal frontend health check behind readiness (WRK-14) is proven beside a Temporal dev server in one started process; the SDK's forced stop (WRK-21) only against a fake SDK.
+- A Workflow bundle that fails to build is reported without its reason (WRK-35): build it with `pnpm --filter @offscreen/worker build` to see the errors. The SDK's records are held for 100 ms to be ordered, so an exit inside that time loses the last ones; an unhandled rejection the SDK ties to no Workflow run is printed by the SDK itself.
 - Attempt records and spans have not been seen delivered from a running Worker.
 - Shown only by demonstration or inspection and not demonstrated: competing processes (WRK-5), redelivery after a lost process (WRK-7) and cancellation reaching a handler (WRK-11) on a real Temporal server; the memory and event-loop objective has no numbers.

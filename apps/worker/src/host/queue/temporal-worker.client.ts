@@ -30,8 +30,7 @@ export class TemporalWorkerClient {
 
   /**
    * The SDK runtime with its own logger and Core's records through it, without errors and content
-   * (WRK-35), and Temporal Core's metrics, buffered. A unit
-   * the SDK could not run is reported (WRK-13): an Activity it could not start, which only its
+   * (WRK-35), and Temporal Core's metrics, buffered. A unit the SDK could not run is reported (WRK-13): an Activity it could not start, which only its
    * logger reports and its retry policy bounds; and a failed Workflow task, for any reason
    * including an input it could not decode, which only Core's metrics report and the Workflow's
    * run timeout bounds. Core's buffer is read once a second for the life of the process. The SDK
