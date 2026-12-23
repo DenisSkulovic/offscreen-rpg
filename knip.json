@@ -24,7 +24,11 @@
       ]
     },
     "apps/api": {
-      "entry": ["src/admin-dev-main.ts"]
+      "entry": ["src/admin-dev-main.ts"],
+      "project": [
+        "**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx}!",
+        "!**/*.spec.{ts,tsx}!"
+      ]
     },
     "packages/foundation/db": {
       "entry": ["src/migrations/cli.ts"],
