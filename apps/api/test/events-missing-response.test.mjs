@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { StoryEventsController } from '../dist/src/modules/story-play/story-events.controller.js';
-import { RefusalError } from '../dist/src/http/problems/refusal.rules.js';
+import { RefusalError } from '../dist/src/http/problems/refusal.errors.js';
 
 const STORY = '11111111-1111-4111-8111-111111111111';
 
@@ -16,8 +16,7 @@ test('API-39 SSE refuses before subscribing when the response object is missing'
         })();
       },
     },
-    { api: { getSession: async () => null } },
-    { sessionForUser: async () => null },
+    { stillStands: () => async () => false },
   );
 
   await assert.rejects(

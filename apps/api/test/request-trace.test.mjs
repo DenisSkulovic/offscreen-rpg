@@ -38,8 +38,13 @@ const { createApp } = await import('../dist/src/app.js');
 const { createLocalInspection } =
   await import('../dist/src/host/local-inspection.js');
 const { default: express } = await import('express');
-const { requestMetricsAndSpan } =
+const { RequestMetricsMiddleware } =
   await import('../dist/src/observation/request-metrics.middleware.js');
+
+const requestMetrics = () => {
+  const middleware = new RequestMetricsMiddleware();
+  return middleware.use.bind(middleware);
+};
 
 const ORIGIN = 'http://localhost:3000';
 const CALLER_TRACE = '4bf92f3577b34da6a3ce929d0e0e4736';
@@ -259,7 +264,7 @@ test('API-49 API-51 API-52 each request is one new server span, one observation 
 
 test('API-51 a request span joins the W3C trace context the request carries', async () => {
   const server = express();
-  server.use(requestMetricsAndSpan());
+  server.use(requestMetrics());
   server.get('/api/me', (_request, response) => response.end());
   const { fetch, url } = await inMemory(server);
   const before = ended.length;
@@ -294,7 +299,7 @@ const carried = (headers) =>
 
 test("API-69 a durable execution started in a request carries that request's trace", async () => {
   const server = express();
-  server.use(requestMetricsAndSpan());
+  server.use(requestMetrics());
   let headers;
   server.post('/api/stories/launches', (_request, response) => {
     void startedHeaders().then((started) => {
@@ -346,7 +351,7 @@ test('API-52 a response ended or abandoned amid another request keeps its own ID
   const own = {};
   const held = {};
   const server = express();
-  server.use(requestMetricsAndSpan());
+  server.use(requestMetrics());
   server.get('/:name', (request, response) => {
     const { name } = request.params;
     own[name] = active();

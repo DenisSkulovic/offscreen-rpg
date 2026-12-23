@@ -13,13 +13,16 @@ import {
 } from '@offscreen/authn';
 import { AuthGuard } from '../dist/src/modules/auth/auth.guard.js';
 import { AuthOperations } from '../dist/src/modules/auth/auth-operations.state.js';
+import { SessionCheckService } from '../dist/src/modules/auth/session-check.service.js';
 
 const KEY = deriveOwnerTagKey('auth-guard-placeholder-secret-1234567890');
 
 function guardFor(getSession) {
   return new AuthGuard(
-    new SessionService(() => ({ api: { getSession }, ownerTagKey: KEY })),
-    new AuthOperations(),
+    new SessionCheckService(
+      new SessionService(() => ({ api: { getSession }, ownerTagKey: KEY })),
+      new AuthOperations(),
+    ),
     new Reflector(),
   );
 }

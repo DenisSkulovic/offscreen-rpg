@@ -7,12 +7,13 @@ import { createLogger } from '@offscreen/observability';
 import { AuthorityDenied } from '@offscreen/stories';
 import { createApp } from '../dist/src/app.js';
 import { readConfig, readStoryConfig } from '../dist/src/config/env.schema.js';
-import {
-  REFUSAL_STATUS,
-  RefusalError,
-  contentRefusal,
-} from '../dist/src/http/problems/refusal.rules.js';
+import { REFUSAL_STATUS } from '../dist/src/http/problems/refusal.rules.js';
+import { RefusalError } from '../dist/src/http/problems/refusal.errors.js';
 import { inMemory } from './fixtures/in-memory.mjs';
+
+/** A stored body that could not be read, as a handler refuses it. */
+const contentRefusal = (outcome) =>
+  new RefusalError(outcome === 'busy' ? 'content_busy' : 'content_unavailable');
 
 const scriptedRoute = JSON.parse(
   readFileSync(

@@ -10,8 +10,8 @@ import {
 } from '@opentelemetry/sdk-metrics';
 import { createDatabase } from '@offscreen/db';
 import { scriptedDatabase } from '@offscreen/db/testing';
-import { openLocalAdmin } from '../dist/src/host/local-admin/local-admin.service.js';
-import { run } from '../dist/src/host/api-host.service.js';
+import { LocalAdminService } from '../dist/src/host/local-admin/local-admin.service.js';
+import { apiHost } from './fixtures/api-host.mjs';
 import { stubbedCheckout } from './fixtures/local-checkout.mjs';
 
 const { process } = globalThis;
@@ -58,32 +58,25 @@ const { ARGV, ENV, PROJECT, RIGHTS, files } = stubbedCheckout();
 
 /** The real startup check, over a real pool whose login check is answered here. */
 const openAdmin = (rights) =>
-  openLocalAdmin(
-    ARGV,
-    {
-      env: ENV,
-      runtimeDb: scriptedDatabase([{ statement: 'audit AS (' }]).db,
-      cookiePrefix: PROJECT,
-      logger: {
-        error: () => {
-          void 0;
-        },
-        warn: () => {
-          void 0;
-        },
+  new LocalAdminService(files, (config, onError) => {
+    const database = createDatabase(config, onError);
+    database.db.execute = async () => ({
+      rows: rights.map((line) => ({ line })),
+    });
+    return database;
+  }).open(ARGV, {
+    env: ENV,
+    runtimeDb: scriptedDatabase([{ statement: 'audit AS (' }]).db,
+    cookiePrefix: PROJECT,
+    logger: {
+      error: () => {
+        void 0;
+      },
+      warn: () => {
+        void 0;
       },
     },
-    {
-      files,
-      openDatabase: (config, onError) => {
-        const database = createDatabase(config, onError);
-        database.db.execute = async () => ({
-          rows: rights.map((line) => ({ line })),
-        });
-        return database;
-      },
-    },
-  );
+  });
 
 test('API-53 the Admin pool is reported once its login is accepted, until it closes', async () => {
   const collect = recording();
@@ -116,30 +109,28 @@ test('API-53 the runtime pool is reported from startup and no longer after a fai
   let whileStarting;
   try {
     // No Admin entry: this is the ordinary startup, stopped by the taken port.
-    await run(
-      { env, level: 'silent' },
-      async () => {
+    await apiHost({
+      flushTelemetry: async () => {
         void 0;
       },
-      {
-        openLocalAdmin: async () => {
-          whileStarting = await collect();
-          return {
-            operations: {
-              stopAdmission: () => {
-                void 0;
-              },
-              settled: async () => {
-                void 0;
-              },
-            },
-            close: async () => {
+    }).start(env, {
+      openLocalAdmin: async () => {
+        whileStarting = await collect();
+        return {
+          operations: {
+            stopAdmission: () => {
               void 0;
             },
-          };
-        },
+            settled: async () => {
+              void 0;
+            },
+          },
+          close: async () => {
+            void 0;
+          },
+        };
       },
-    );
+    });
     assert.equal(process.exitCode, 1);
     assert.deepEqual(limits(whileStarting), [['runtime', 7]]);
     assert.deepEqual(await collect(), [], 'closed with the failed startup');

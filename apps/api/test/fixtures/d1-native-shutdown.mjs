@@ -134,7 +134,7 @@ async function run(telemetryConfig, shutdownTelemetry) {
   const { createLogger } = await import('@offscreen/observability');
   const { createDatabase, readDatabaseConfig } = await import('@offscreen/db');
   const { createApp } = await import('../../dist/src/app.js');
-  const { readHostTlsOptions } =
+  const { HostTlsClient } =
     await import('../../dist/src/config/host-tls.client.js');
   const { readConfig } = await import('../../dist/src/config/env.schema.js');
   const { createAuthnServices, readAuthConfig } =
@@ -150,7 +150,7 @@ async function run(telemetryConfig, shutdownTelemetry) {
   let database;
   try {
     const config = readConfig(process.env);
-    const httpsOptions = readHostTlsOptions(process.env);
+    const httpsOptions = new HostTlsClient().read(process.env);
     const authConfig = readAuthConfig(process.env);
     const databaseConfig = readDatabaseConfig(process.env);
     // Drift from these values invalidates the held-borrower scenario. The probe's own 1000 ms

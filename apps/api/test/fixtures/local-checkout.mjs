@@ -17,6 +17,7 @@ GRANT UPDATE (version) ON usage_limit TO game_admin_allowance;
 export function stubbedCheckout() {
   const files = {
     asked: [],
+    checkout: CHECKOUT,
     realPath: () => CHECKOUT,
     readProfile: (...args) => {
       files.asked.push(args);

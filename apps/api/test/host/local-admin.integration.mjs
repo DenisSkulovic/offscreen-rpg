@@ -17,7 +17,8 @@ import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { expectedAllowanceRights } from '@offscreen/admin';
 import { scriptedDatabase } from '@offscreen/db/testing';
-import { openLocalAdmin } from '../../dist/src/host/local-admin/local-admin.service.js';
+import { CheckoutFilesClient } from '../../dist/src/host/local-admin/checkout-files.client.js';
+import { LocalAdminService } from '../../dist/src/host/local-admin/local-admin.service.js';
 
 const GRANT_FILE = 'infra/development/admin-allowance-grants.sql';
 const checkout = realpathSync(mkdtempSync(join(tmpdir(), 'admin-checkout-')));
@@ -81,18 +82,17 @@ async function open({ env = ENV, cookiePrefix = project } = {}) {
   };
   const log = (message) => pool.logs.push(message);
   try {
-    pool.admin = await openLocalAdmin(
-      ARGV,
-      {
-        env,
-        runtimeDb: scriptedDatabase([
-          { statement: RUNTIME_CHECK, optional: true, answer: [] },
-        ]).db,
-        cookiePrefix,
-        logger: { error: log, warn: log },
-      },
-      { checkout, openDatabase },
-    );
+    pool.admin = await new LocalAdminService(
+      new CheckoutFilesClient(checkout),
+      openDatabase,
+    ).open(ARGV, {
+      env,
+      runtimeDb: scriptedDatabase([
+        { statement: RUNTIME_CHECK, optional: true, answer: [] },
+      ]).db,
+      cookiePrefix,
+      logger: { error: log, warn: log },
+    });
   } catch (error) {
     pool.error = error;
   }

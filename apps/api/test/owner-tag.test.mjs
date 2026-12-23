@@ -11,6 +11,7 @@ import {
 import { AuthGuard } from '../dist/src/modules/auth/auth.guard.js';
 import { AuthOperations } from '../dist/src/modules/auth/auth-operations.state.js';
 import { OwnerTagGuard } from '../dist/src/modules/auth/owner-tag.guard.js';
+import { SessionCheckService } from '../dist/src/modules/auth/session-check.service.js';
 import { inMemory } from './fixtures/in-memory.mjs';
 
 const KEY = deriveOwnerTagKey('owner-tag-placeholder-secret-1234567890ab');
@@ -50,6 +51,7 @@ async function startApp() {
           AuthGuard,
           OwnerTagGuard,
           AuthOperations,
+          SessionCheckService,
           { provide: SessionService, useValue: new SessionService(() => auth) },
         ],
       }),

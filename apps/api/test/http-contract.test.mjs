@@ -6,10 +6,8 @@ import { NestFactory } from '@nestjs/core';
 import { createAuthnServices, deriveOwnerTag } from '@offscreen/authn';
 import { SubscriptionLimitReached } from '@offscreen/story-play';
 import { createApp } from '../dist/src/app.js';
-import {
-  DRAIN_DEADLINE_MS,
-  shutDownGracefully,
-} from '../dist/src/host/process-end.client.js';
+import { DRAIN_DEADLINE_MS } from '../dist/src/host/api-host.service.js';
+import { apiHost } from './fixtures/api-host.mjs';
 import { buildAppModule } from '../dist/src/app.module.js';
 import { inMemory, settle } from './fixtures/in-memory.mjs';
 
@@ -415,7 +413,9 @@ test('API-65 work still running at the drain deadline is abandoned and reported 
   await held;
   t.mock.timers.enable({ apis: ['setTimeout'] });
   let result;
-  const shutdown = shutDownGracefully(app).then((how) => (result = how));
+  const shutdown = apiHost()
+    .shutDownGracefully(app)
+    .then((how) => (result = how));
   await settle();
   t.mock.timers.tick(DRAIN_DEADLINE_MS - 1);
   await settle();

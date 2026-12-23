@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { createAuthnServices } from '@offscreen/authn';
 import { createApp } from '../../dist/src/app.js';
-import { readHostTlsOptions } from '../../dist/src/config/host-tls.client.js';
+import { HostTlsClient } from '../../dist/src/config/host-tls.client.js';
 import { tlsPair } from '../fixtures/tls-pair.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'api-host-tls-'));
@@ -29,7 +29,7 @@ const env = (p) => ({
 });
 
 test('API-9 valid pair is accepted', () => {
-  const options = readHostTlsOptions(env(a));
+  const options = new HostTlsClient().read(env(a));
   assert.ok(options.cert && options.key);
 });
 
@@ -53,7 +53,7 @@ test('API-6 API-9 unsafe, missing or mismatched files fail without echoing paths
   ];
   for (const input of cases) {
     assert.throws(
-      () => readHostTlsOptions(input),
+      () => new HostTlsClient().read(input),
       (error) =>
         !error.message.includes(dir) && !error.message.includes('secret-junk'),
     );
@@ -78,7 +78,7 @@ test('API-9 createApp serves native HTTPS on loopback without a database query',
     githubClientSecret: 'test',
   });
   const app = await createApp(database, { auth, sessions }, origin, {
-    httpsOptions: readHostTlsOptions(env(a)),
+    httpsOptions: new HostTlsClient().read(env(a)),
   });
   try {
     await app.listen(0, '127.0.0.1');

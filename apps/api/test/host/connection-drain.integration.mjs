@@ -8,7 +8,7 @@ import { after, test } from 'node:test';
 import { connect as tlsConnect } from 'node:tls';
 import { createAuthnServices } from '@offscreen/authn';
 import { createApp } from '../../dist/src/app.js';
-import { shutDownGracefully } from '../../dist/src/host/process-end.client.js';
+import { apiHost } from '../fixtures/api-host.mjs';
 import { tlsPair } from '../fixtures/tls-pair.mjs';
 
 const ORIGIN = 'http://localhost:3000';
@@ -111,7 +111,7 @@ for (const tls of [false, true]) {
       await held;
       const unused = await rawConnection(port, tls);
       try {
-        const draining = shutDownGracefully(app, 2_000);
+        const draining = apiHost().shutDownGracefully(app, 2_000);
         await eventually(() => !server.listening);
         release();
         assert.equal(await draining, 'drained');
@@ -153,7 +153,7 @@ test(
     connection.send('/api/me');
     connection.send('/api/me');
     await eventually(() => lookups === 2);
-    const draining = shutDownGracefully(app, 2_000);
+    const draining = apiHost().shutDownGracefully(app, 2_000);
     await eventually(() => !server.listening);
     // Answered synchronously by the router, before any later request listener runs.
     const late = new Promise((resolve) => server.once('request', resolve));

@@ -1,14 +1,14 @@
 // The refusals decided before a file is read; test/host reads real pairs and serves HTTPS.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readHostTlsOptions } from '../dist/src/config/host-tls.client.js';
+import { HostTlsClient } from '../dist/src/config/host-tls.client.js';
 
 const CERT = '/private/cert.pem';
 const KEY = '/private/key.pem';
 
 test('API-9 without the pair the host serves plain HTTP', () => {
-  assert.equal(readHostTlsOptions({}), undefined);
-  assert.equal(readHostTlsOptions({ NODE_ENV: 'production' }), undefined);
+  assert.equal(new HostTlsClient().read({}), undefined);
+  assert.equal(new HostTlsClient().read({ NODE_ENV: 'production' }), undefined);
 });
 
 test('API-6 API-9 a partial, production or relative pair is refused without echoing its paths', () => {
@@ -29,7 +29,7 @@ test('API-6 API-9 a partial, production or relative pair is refused without echo
     ],
   ]) {
     assert.throws(
-      () => readHostTlsOptions(env),
+      () => new HostTlsClient().read(env),
       (error) => reason.test(error.message) && !error.message.includes('.pem'),
     );
   }

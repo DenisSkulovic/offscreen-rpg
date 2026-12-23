@@ -5,7 +5,7 @@ import { Socket } from 'node:net';
 import { test } from 'node:test';
 import { trace } from '@opentelemetry/api';
 import { startTelemetry } from '@offscreen/observability/startup';
-import { apiTelemetryOptions } from '../dist/src/start-api.js';
+import { apiTelemetryOptions } from '../dist/src/observation/telemetry-options.mapper.js';
 import { readTelemetryConfig } from '../dist/src/config/telemetry.js';
 
 const options = (deployment) =>

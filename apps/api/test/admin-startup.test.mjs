@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { Server } from 'node:net';
 import { test } from 'node:test';
 import { scriptedDatabase } from '@offscreen/db/testing';
-import { openLocalAdmin } from '../dist/src/host/local-admin/local-admin.service.js';
-import { run } from '../dist/src/host/api-host.service.js';
+import { LocalAdminService } from '../dist/src/host/local-admin/local-admin.service.js';
+import { apiHost } from './fixtures/api-host.mjs';
 import { stubbedCheckout } from './fixtures/local-checkout.mjs';
 
 const { ARGV, ENV, PROJECT, PROFILE, RIGHTS, files } = stubbedCheckout();
@@ -36,7 +36,7 @@ async function open({
   };
   const log = (message) => pool.logs.push(message);
   try {
-    pool.admin = await openLocalAdmin(
+    pool.admin = await new LocalAdminService(readFiles, openDatabase).open(
       argv,
       {
         env,
@@ -50,7 +50,6 @@ async function open({
         cookiePrefix,
         logger: { error: log, warn: log },
       },
-      { files: readFiles, openDatabase },
     );
   } catch (error) {
     pool.error = error;
@@ -167,23 +166,21 @@ test('API-59 a startup that fails after the admin pool opened closes it', async 
   let closes = 0;
   let flushed = false;
   try {
-    await run(
-      { env: API_ENV, level: 'silent' },
-      async () => void (flushed = true),
-      {
-        openLocalAdmin: async () => ({
-          operations: {
-            stopAdmission: () => {
-              void 0;
-            },
-            settled: async () => {
-              void 0;
-            },
+    await apiHost({
+      flushTelemetry: async () => void (flushed = true),
+    }).start(API_ENV, {
+      openLocalAdmin: async () => ({
+        operations: {
+          stopAdmission: () => {
+            void 0;
           },
-          close: async () => void (closes += 1),
-        }),
-      },
-    );
+          settled: async () => {
+            void 0;
+          },
+        },
+        close: async () => void (closes += 1),
+      }),
+    });
     assert.equal(process.exitCode, 1);
     assert.ok(closes >= 1);
     assert.ok(flushed);

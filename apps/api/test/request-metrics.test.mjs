@@ -7,8 +7,13 @@ import { MeterProvider, MetricReader } from '@opentelemetry/sdk-metrics';
 import { createAuthnServices } from '@offscreen/authn';
 import { createLogger } from '@offscreen/observability';
 import { createApp } from '../dist/src/app.js';
-import { requestMetricsAndSpan } from '../dist/src/observation/request-metrics.middleware.js';
+import { RequestMetricsMiddleware } from '../dist/src/observation/request-metrics.middleware.js';
 import { inMemory } from './fixtures/in-memory.mjs';
+
+const requestMetrics = () => {
+  const middleware = new RequestMetricsMiddleware();
+  return middleware.use.bind(middleware);
+};
 
 class CollectingReader extends MetricReader {
   async onForceFlush() {
@@ -36,7 +41,7 @@ function recording() {
 async function observe(handler, client, method = 'GET') {
   const collect = recording();
   const server = express();
-  server.use(requestMetricsAndSpan());
+  server.use(requestMetrics());
   let handled;
   let closed;
   const reached = new Promise((resolve) => (handled = resolve));
@@ -177,7 +182,7 @@ test('API-63 a failing meter leaves the response alone', async () => {
     }),
   });
   const server = express();
-  server.use(requestMetricsAndSpan());
+  server.use(requestMetrics());
   server.get('/', (_request, response) => response.end('ok'));
   const { fetch, url } = await inMemory(server);
   for (let i = 0; i < 2; i++) {
@@ -208,7 +213,7 @@ for (const [name, startSpan] of [
     trace.setGlobalTracerProvider({ getTracer: () => ({ startSpan }) });
     t.after(() => trace.disable());
     const server = express();
-    server.use(requestMetricsAndSpan());
+    server.use(requestMetrics());
     server.get('/', (_request, response) => response.end('ok'));
     const { fetch, url } = await inMemory(server);
     assert.equal(await (await fetch(url)).text(), 'ok');
