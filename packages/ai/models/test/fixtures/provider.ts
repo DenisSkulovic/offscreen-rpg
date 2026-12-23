@@ -1,6 +1,6 @@
 // A synthetic OpenRouter installed as the global `fetch`, so the specification tests run the real live transport and
 // the real AI SDK adapter without any network. A request the fixture does not recognize fails the test run.
-import { streamedCompletion, type Json } from './sse.ts';
+import { streamedCompletion, type Json } from './sse.js';
 
 /** The value, or a failure naming what was missing. */
 export function must<T>(value: T | null | undefined, what = 'value'): T {
