@@ -30,6 +30,7 @@ const SET_NAMES = ['REQUIREMENTS.md', 'CONTRACT.md'];
 const SKIP = new Set([
   'node_modules',
   'dist',
+  'build',
   '.git',
   '.next',
   '.turbo',
