@@ -48,7 +48,7 @@ Billing lets an account start and manage the [monthly membership](../../../docs/
 
 **Reads.**
 
-- **BIL-21** `membership.readBilling(userId)` returns the account's own view from the projection alone, without calling Stripe: its membership (BIL-22), its current subscription's status, period end and cancel-at-period-end, its latest invoice's status, whether a checkout is in progress, whether it may subscribe (no subscription that has not ended) and whether it may manage (it has a Customer), and that the mode is `test`.
+- **BIL-21** `membership.readBilling(userId)` returns the account's own view from the projection alone, without calling Stripe: its membership (BIL-22), its current subscription's status, period end and cancel-at-period-end (of several that have not ended the one with the latest period end; when all have ended the one that ended last, whatever order they were synced in), its latest invoice's status, whether a checkout is in progress, whether it may subscribe (no subscription that has not ended) and whether it may manage (it has a Customer), and that the mode is `test`.
 - **BIL-22** An account is a `member` while it has a subscription of the membership offer whose status is `active` or `trialing`; otherwise it is `not_member`.
 
 **Refresh and reconciliation.** Constrained by [unknown outcomes](../../../docs/system/durability-and-recovery.md#required-behavior).
