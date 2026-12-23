@@ -1,7 +1,9 @@
 // The process's life over stand-ins for what it opens. The application and its database pool
 // are the real ones; the listener is answered here, so no port is taken and nothing connects.
 import assert from 'node:assert/strict';
-import { Server } from 'node:net';
+import { IncomingMessage, ServerResponse } from 'node:http';
+import { Server as HttpsServer } from 'node:https';
+import { Server, Socket } from 'node:net';
 import { test, type TestContext } from 'node:test';
 import type { INestApplication } from '@nestjs/common';
 import { NestApplicationContext } from '@nestjs/core';
@@ -10,10 +12,14 @@ import type { RedisClient } from '@offscreen/cache';
 import type { Db } from '@offscreen/db';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createLogger } from '@offscreen/observability';
+import type { Express } from 'express';
 import { recordPoolLimits } from '../../test/fixtures/host-pool-metrics.js';
 import { unconnectedRedis } from '../../test/fixtures/host-redis.js';
 import { stub } from '../../test/fixtures/stub.js';
-import type { HostTlsClient } from '../config/host-tls.client.js';
+import type {
+  HostTlsClient,
+  HostTlsOptions,
+} from '../config/host-tls.client.js';
 import type { LocalAdmin } from '../modules/admin/admin.module.js';
 import {
   ApiHostService,
@@ -63,15 +69,18 @@ type Scenario = Readonly<{
   /** What a close that must not stop the others does. */
   closing?: 'rejects' | undefined;
   adminClose?: (() => Promise<void>) | undefined;
+  tls?: HostTlsOptions | undefined;
   flush?: (() => Promise<void>) | undefined;
 }>;
 
 /** The listener answers at once, or as a taken port reports it. */
 function listener(t: TestContext, events: string[], fails: boolean) {
+  const servers: Server[] = [];
   t.mock.method(
     Server.prototype,
     'listen',
     function listen(this: Server, ...args: unknown[]) {
+      servers.push(this);
       events.push(`listen ${String(args[0])} ${String(args[1])}`);
       queueMicrotask(() => {
         const done = args.at(-1);
@@ -91,6 +100,7 @@ function listener(t: TestContext, events: string[], fails: boolean) {
     family: 'IPv4',
     port: 3001,
   }));
+  return servers;
 }
 
 /** One startup over recorded stand-ins; `events` holds what was opened and closed, in order. */
@@ -122,7 +132,7 @@ async function start(t: TestContext, scenario: Scenario = {}) {
   const hostTls = stub<HostTlsClient>({
     read: () => {
       events.push('tls read');
-      return fault === 'tls' ? broken() : undefined;
+      return fault === 'tls' ? broken() : scenario.tls;
     },
   });
   const storyRuntime = stub<Pick<StoryRuntimeService, 'open'>>({
@@ -185,12 +195,22 @@ async function start(t: TestContext, scenario: Scenario = {}) {
     hostTls,
     flush,
   );
-  listener(t, events, fault === 'listen');
+  const servers = listener(t, events, fault === 'listen');
   await host.start(env, local);
   const exitCode = process.exitCode ?? 0;
   process.exitCode = 0;
   pools.push(await limits());
-  return { events, records, seen, host, pools, exitCode, limits };
+  return {
+    events,
+    records,
+    seen,
+    host,
+    pools,
+    exitCode,
+    limits,
+    redis,
+    server: servers[0],
+  };
 }
 
 const messages = (records: readonly { msg: string }[]) =>
@@ -337,6 +357,61 @@ test('API-59 a close that fails does not stop the others', async (t) => {
   const listening = await start(t, { fault: 'listen', closing: 'rejects' });
   assert.equal(listening.events.at(-1), 'telemetry flushed');
   assert.equal(listening.exitCode, 1);
+});
+
+/** The Express application the listening server hands its requests to. */
+function served(server: Server | undefined) {
+  const app = server?.listeners('request').find(isExpress);
+  assert.ok(app);
+  return app;
+}
+
+const isExpress = (listener: unknown): listener is Express =>
+  typeof listener === 'function' && 'set' in listener;
+
+/** One request given to the application without a socket; its answered status. */
+async function answer(app: Express, url: string): Promise<number> {
+  const request = new IncomingMessage(new Socket());
+  Object.assign(request, { method: 'GET', url, headers: {} });
+  const response = new ServerResponse(request);
+  app(request, response);
+  for (let pass = 0; pass < 20 && !response.writableEnded; pass += 1) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  assert.ok(response.writableEnded);
+  response.emit('close');
+  return response.statusCode;
+}
+
+test('API-9 API-29 API-72 API-75 the application is given the TLS pair, the trusted hops, the billing settings, the logger and the Redis client', async (t) => {
+  const started = await start(t, {
+    env: {
+      ...ENV,
+      API_TRUSTED_PROXY_HOPS: '2',
+      STRIPE_SECRET_KEY: 'sk_test_abc',
+      STRIPE_WEBHOOK_SECRET: 'whsec_abc',
+      STRIPE_MEMBERSHIP_PRICE_ID: 'price_abc',
+    },
+    // No certificate is needed for the server to be the TLS one.
+    tls: {},
+  });
+  assert.ok(started.server instanceof HttpsServer);
+  const app = served(started.server);
+  assert.equal(app.get('trust proxy'), 2);
+  // Signed out, a billing route refuses the session; unregistered, it would not be found.
+  assert.equal(await answer(app, '/api/billing'), 401);
+  assert.equal(
+    messages(started.records).filter((msg) => msg.startsWith('request '))
+      .length,
+    1,
+  );
+  // The client was never connected: the application's shutdown sees it as open here.
+  t.mock.getter(started.redis, 'isOpen', () => true);
+  t.mock.method(started.redis, 'destroy', () => {
+    started.events.push('redis destroyed by the application');
+  });
+  await started.seen.stop?.();
+  assert.ok(started.events.includes('redis destroyed by the application'));
 });
 
 /** An application whose close is the case's to settle. */

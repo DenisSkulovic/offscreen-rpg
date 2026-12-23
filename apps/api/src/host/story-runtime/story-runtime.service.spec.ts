@@ -12,13 +12,18 @@ import {
   readObjectStorageConfig,
 } from '@offscreen/object-storage';
 import type { Logger } from '@offscreen/observability';
-import { Connection } from '@temporalio/client';
+import { StoryWorkflowClient } from '@offscreen/story-play/worker';
+import { Connection, type Client } from '@temporalio/client';
 import {
   redisPrototype,
   redisWithSubscriber,
 } from '../../../test/fixtures/host-redis.js';
-import { STORY_ENV } from '../../../test/fixtures/host-story-env.js';
+import {
+  scriptedRoute,
+  STORY_ENV,
+} from '../../../test/fixtures/host-story-env.js';
 import { stub } from '../../../test/fixtures/stub.js';
+import { traceIntoExecutions } from './execution-trace.client.js';
 import { StoryRuntimeService } from './story-runtime.service.js';
 
 const ENV: Record<string, string | undefined> = {
@@ -133,6 +138,135 @@ test('API-4 API-59 an open serves the starter release and Story Play, and closes
     ['unsubscribed', 'destroyed', 'object storage closed', 'temporal closed'],
   );
   assert.deepEqual(lines, []);
+});
+
+/** The private member a composed object keeps, which no public operation reaches without a database. */
+function member<T>(
+  owner: object,
+  name: string,
+  is: (found: unknown) => found is T,
+): T {
+  const value: unknown = Reflect.get(owner, name);
+  assert.ok(is(value));
+  return value;
+}
+
+/** Story Play's one boundary to its application: what recovery and a publication call. */
+type Host = Readonly<{
+  startAttempt: (attemptId: string) => Promise<void>;
+  startIllustration: (
+    job: Readonly<{ illustrationId: string; jobId: string }>,
+  ) => Promise<void>;
+  announce: (storyId: string) => Promise<void>;
+}>;
+
+const isHost = (found: unknown): found is Host =>
+  typeof found === 'object' && found !== null;
+
+const isClient = (found: unknown): found is Client =>
+  typeof found === 'object' && found !== null;
+
+test('API-33 SP-221 a start the engine refuses is swallowed and logged as its fixed text', async (t) => {
+  const { redis } = dependencies(t);
+  const refuse = () => Promise.reject(new Error('SECRET-CANARY'));
+  const attempt = t.mock.method(
+    StoryWorkflowClient.prototype,
+    'startAttempt',
+    refuse,
+  );
+  const illustration = t.mock.method(
+    StoryWorkflowClient.prototype,
+    'startIllustration',
+    refuse,
+  );
+  const { lines, logger } = recordingLogger();
+  const opened = await new StoryRuntimeService(logger).open(ENV, redis, db);
+  assert.ok(opened.storyPlay);
+  const host = member(opened.storyPlay.illustrations, 'host', isHost);
+  await host.startAttempt('attempt-1');
+  await host.startIllustration({ illustrationId: 'i-1', jobId: 'j-1' });
+  assert.deepEqual(
+    [attempt, illustration].map((start) => start.mock.calls[0]?.arguments),
+    [['attempt-1'], [{ illustrationId: 'i-1', jobId: 'j-1' }]],
+  );
+  assert.deepEqual(lines, [
+    'story play attempt start failed; left to recovery',
+    'story play illustration start failed; left to recovery',
+  ]);
+  await opened.close?.();
+});
+
+test('SP-180 a story notice is published as its content-free hint on the process client', async (t) => {
+  const { redis } = dependencies(t);
+  const publish = t.mock.method(redis, 'publish', () => Promise.resolve(1));
+  const opened = await new StoryRuntimeService(stub<Logger>({})).open(
+    ENV,
+    redis,
+    db,
+  );
+  assert.ok(opened.storyPlay);
+  await member(opened.storyPlay.illustrations, 'host', isHost).announce('s-1');
+  assert.deepEqual(
+    publish.mock.calls.map((call) => call.arguments),
+    [['story:s-1:hint', '1']],
+  );
+  await opened.close?.();
+});
+
+test('SP-140 a deployment that is not the development one opens no inspection', async (t) => {
+  const { redis } = dependencies(t);
+  const opened = await new StoryRuntimeService(stub<Logger>({})).open(
+    { ...STORY_ENV, WRITER_ROUTES: JSON.stringify({ live: scriptedRoute }) },
+    redis,
+    db,
+  );
+  assert.equal(opened.storyPlay?.inspection, null);
+  assert.equal(opened.dev, undefined);
+  await opened.close?.();
+});
+
+test('API-69 the Client that starts executions carries the trace and claim-checks under the configured namespace', async (t) => {
+  const { redis } = dependencies(t);
+  const clients: Client[] = [];
+  t.mock.method(
+    StoryWorkflowClient.prototype,
+    'startAttempt',
+    function started(this: StoryWorkflowClient) {
+      clients.push(member(this, 'temporal', isClient));
+      return Promise.resolve();
+    },
+  );
+  const stored: string[] = [];
+  const storage = createObjectStorage(readObjectStorageConfig(STORY_ENV));
+  const opened = await new StoryRuntimeService(stub<Logger>({})).open(
+    { ...ENV, TEMPORAL_NAMESPACE: 'story-space' },
+    redis,
+    db,
+  );
+  t.mock.method(
+    Object.getPrototypeOf(storage),
+    'putIfAbsent',
+    (key: string) => {
+      stored.push(key);
+      return Promise.resolve();
+    },
+  );
+  assert.ok(opened.storyPlay);
+  await member(opened.storyPlay.illustrations, 'host', isHost).startAttempt(
+    'a',
+  );
+  const [client] = clients;
+  assert.ok(client);
+  assert.deepEqual(client.options.interceptors.workflow, [traceIntoExecutions]);
+  const codecs = client.options.dataConverter.payloadCodecs ?? [];
+  let payloads: Parameters<(typeof codecs)[number]['encode']>[0] = [
+    { data: new Uint8Array(200_000) },
+  ];
+  for (const codec of codecs) {
+    payloads = await codec.encode(payloads);
+  }
+  assert.match(stored[0] ?? '', /^temporal\/story-space\//);
+  await opened.close?.();
 });
 
 test('API-74 with its own Redis user the previews are received too, and ended before the story notices', async (t) => {

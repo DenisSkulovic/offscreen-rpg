@@ -60,6 +60,22 @@ test('API-6 API-9 unsafe, missing or mismatched files fail without echoing paths
   }
 });
 
+test('API-9 a PEM file over the size limit is refused', () => {
+  const large = join(dir, 'large-cert.pem');
+  // A certificate that would be accepted, padded past 16 KiB.
+  writeFileSync(large, readFileSync(a.cert, 'utf8').padEnd(16385, '\n'), {
+    mode: 0o600,
+  });
+  assert.throws(
+    () =>
+      new HostTlsClient().read({
+        DEV_API_TLS_CERT_FILE: large,
+        DEV_API_TLS_KEY_FILE: a.key,
+      }),
+    { message: 'host certificate is too large' },
+  );
+});
+
 test('API-9 createApp serves native HTTPS on loopback without a database query', async () => {
   const database = {
     close: async () => {

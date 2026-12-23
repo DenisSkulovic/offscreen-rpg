@@ -1,12 +1,17 @@
 // Story settings that the configuration reader accepts, for specs of what reads or uses them.
-import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-
-const parsed: unknown = JSON.parse(
-  readFileSync('../../infra/development/scripted-route.json', 'utf8'),
-);
-assert.ok(typeof parsed === 'object' && parsed !== null);
-export const scriptedRoute: object = parsed;
+/** The least a route the writer-routes schema accepts. */
+export const scriptedRoute = {
+  supplier: 'scripted',
+  providerId: 'e2e-provider',
+  modelId: 'e2e/scripted',
+  endpoint: 'https://models.e2e.invalid/v1/chat/completions',
+  unitPrices: {
+    inputMicrousdPerMillionTokens: '1000000',
+    outputMicrousdPerMillionTokens: '1000000',
+  },
+  maxOutputTokensPerStep: 65536,
+  capMicrousd: { opening: '1000000', continuation: '1000000' },
+};
 
 export const STORY_ENV = {
   STARTER_CONTENT_DIR: '/srv/starter',

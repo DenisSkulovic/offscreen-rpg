@@ -127,14 +127,14 @@ test('API-7 SP-122 a scripted writer route is accepted only in the development d
 });
 
 test('API-6 API-7 writer routes that are not JSON, or point elsewhere than chat completions, are refused by name', () => {
+  const elsewhere = {
+    ...scriptedRoute,
+    endpoint: 'https://models.e2e.invalid/v1/secret-canary',
+  };
   for (const routes of [
     '{"secret-canary',
-    JSON.stringify({
-      scripted: {
-        ...scriptedRoute,
-        endpoint: 'https://models.e2e.invalid/v1/secret-canary',
-      },
-    }),
+    JSON.stringify({ scripted: elsewhere }),
+    JSON.stringify({ live: elsewhere }),
   ]) {
     assert.throws(
       () => readStoryConfig({ ...DEVELOPMENT, WRITER_ROUTES: routes }),
