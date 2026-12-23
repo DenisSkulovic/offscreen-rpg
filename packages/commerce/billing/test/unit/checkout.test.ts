@@ -324,7 +324,7 @@ describe('a session close to its expiry is checked with Stripe', () => {
     const refused = billing([], live);
     const made = await session(live);
     assert.deepEqual(
-      await refused.parts.checkoutSessions.applySession(
+      await refused.parts.checkout.applySession(
         await refused.stripe.checkout.sessions.retrieve(made.id),
       ),
       { state: 'open', outcome: 'livemode_refused' },
@@ -337,7 +337,7 @@ describe('a session close to its expiry is checked with Stripe', () => {
       fake,
     );
     assert.deepEqual(
-      await parts.checkoutSessions.applySession(
+      await parts.checkout.applySession(
         await stripe.checkout.sessions.retrieve(other.id),
       ),
       { state: 'complete', outcome: 'synced' },

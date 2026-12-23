@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { OperationRepository } from '../../src/operating/operation.repository.js';
+import { CheckoutRepository } from '../../src/checkout/checkout.repository.js';
 import { SAVED_SERVER_ERROR } from '../../src/stripe/stripe-error.rules.js';
 import { FakeStripe, ownerOf } from '../fixtures/fake-stripe.js';
 import {
@@ -17,7 +17,7 @@ import {
 } from '../fixtures/facts.js';
 
 const inFlightOf = ({ db }: ReturnType<typeof billing>) =>
-  new OperationRepository().findInFlight(db, USER, 'customer');
+  new CheckoutRepository(db).findInFlight(USER, 'customer');
 const mapped = {
   statement: /^insert into "billing_customer".*on conflict do nothing/,
 };
@@ -30,7 +30,7 @@ const resuming = (row: ReturnType<typeof operationRow>) => [
 
 test('BIL-3 a mapped account keeps its Customer without asking Stripe', async () => {
   const { parts, fake } = billing([mapping('cus_9')]);
-  assert.deepEqual(await parts.customers.ensureCustomer(USER), {
+  assert.deepEqual(await parts.checkout.ensureCustomer(USER), {
     status: 'customer',
     customerId: 'cus_9',
   });
@@ -47,7 +47,7 @@ test('BIL-3 BIL-4 a new account gets one Customer that carries only our user id,
     moves('succeeded', 'cus_1'),
     mapping('cus_1'),
   ]);
-  assert.deepEqual(await parts.customers.ensureCustomer(USER), {
+  assert.deepEqual(await parts.checkout.ensureCustomer(USER), {
     status: 'customer',
     customerId: 'cus_1',
   });
@@ -64,7 +64,7 @@ test('BIL-3 a Customer mapped by someone else under the lock is used', async () 
     inFlight(),
     { ...mapping('cus_2'), times: 2 },
   ]);
-  assert.deepEqual(await parts.customers.ensureCustomer(USER), {
+  assert.deepEqual(await parts.checkout.ensureCustomer(USER), {
     status: 'customer',
     customerId: 'cus_2',
   });
@@ -76,7 +76,7 @@ test('BIL-4 a lost response stays pending and is replayed with its key', async (
   fake.fail('/v1/customers', 'drop_after_effect');
   const row = operationRow('customer', { age: 60 });
   const lost = billing([...resuming(row), keepsPending(null)], fake);
-  assert.deepEqual(await lost.parts.customers.ensureCustomer(USER), {
+  assert.deepEqual(await lost.parts.checkout.ensureCustomer(USER), {
     status: 'retry_later',
   });
   const replayed = billing(
@@ -84,7 +84,7 @@ test('BIL-4 a lost response stays pending and is replayed with its key', async (
     fake,
   );
   assert.equal(
-    (await replayed.parts.customers.ensureCustomer(USER)).status,
+    (await replayed.parts.checkout.ensureCustomer(USER)).status,
     'customer',
   );
   assert.equal(fake.customers.size, 1);
@@ -97,7 +97,7 @@ test('BIL-4 a server error saved under the key is remembered, so the create is n
     [...resuming(operationRow('customer')), keepsPending(SAVED_SERVER_ERROR)],
     fake,
   );
-  assert.deepEqual(await parts.customers.ensureCustomer(USER), {
+  assert.deepEqual(await parts.checkout.ensureCustomer(USER), {
     status: 'retry_later',
   });
 });
@@ -120,7 +120,7 @@ for (const [name, values] of [
       ],
       fake,
     );
-    assert.deepEqual(await parts.customers.ensureCustomer(USER), {
+    assert.deepEqual(await parts.checkout.ensureCustomer(USER), {
       status: 'customer',
       customerId: 'cus_1',
     });
@@ -133,7 +133,7 @@ test('BIL-4 nothing found is trusted only 5 minutes after the last attempt, then
   const waiting = billing([inFlight(operationRow('customer', saved))]);
   const [recent] = await inFlightOf(waiting);
   assert.ok(recent);
-  assert.deepEqual(await waiting.parts.customers.resumeCustomer(recent), {
+  assert.deepEqual(await waiting.parts.checkout.resumeCustomer(recent), {
     status: 'retry_later',
   });
   const late = billing([
@@ -142,7 +142,7 @@ test('BIL-4 nothing found is trusted only 5 minutes after the last attempt, then
   ]);
   const [old] = await inFlightOf(late);
   assert.ok(old);
-  assert.deepEqual(await late.parts.customers.resumeCustomer(old), {
+  assert.deepEqual(await late.parts.checkout.resumeCustomer(old), {
     status: 'abandoned',
   });
 });
@@ -161,6 +161,6 @@ test('BIL-4 an abandoned operation makes way for a new one only for a caller tha
     moves('succeeded', 'cus_1'),
     mapping('cus_1'),
   ]);
-  assert.equal((await parts.customers.ensureCustomer(USER)).status, 'customer');
+  assert.equal((await parts.checkout.ensureCustomer(USER)).status, 'customer');
   assert.equal(fake.count('POST', '/v1/customers'), 1);
 });

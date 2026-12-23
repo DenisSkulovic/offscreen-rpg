@@ -32,7 +32,7 @@ const storedEvent = (isNew: boolean) => ({
 const process = (
   facts: Parameters<typeof billing>[0],
   fake = new FakeStripe(),
-) => billing(facts, fake).parts.eventProcessing.processEvent('evt_1');
+) => billing(facts, fake).parts.stripeEvents.processEvent('evt_1');
 
 /** A subscription in the fake, of our Customer unless told otherwise. */
 const subscriptionIn = (
@@ -63,12 +63,9 @@ describe('receiving', () => {
       [event.body.replace('sub_1', 'sub_2'), event.signature],
     ] as const) {
       const { parts } = billing([]);
-      assert.deepEqual(
-        await parts.eventReceipts.receiveEvent(body, signature),
-        {
-          status: 'invalid_signature',
-        },
-      );
+      assert.deepEqual(await parts.stripeEvents.receiveEvent(body, signature), {
+        status: 'invalid_signature',
+      });
     }
   });
 
@@ -76,7 +73,7 @@ describe('receiving', () => {
     const event = signed({ livemode: true });
     const { parts } = billing([]);
     assert.deepEqual(
-      await parts.eventReceipts.receiveEvent(event.body, event.signature),
+      await parts.stripeEvents.receiveEvent(event.body, event.signature),
       {
         status: 'livemode_refused',
       },
@@ -88,7 +85,7 @@ describe('receiving', () => {
     for (const isNew of [true, false]) {
       const { parts, statements } = billing([storedEvent(isNew)]);
       assert.deepEqual(
-        await parts.eventReceipts.receiveEvent(event.body, event.signature),
+        await parts.stripeEvents.receiveEvent(event.body, event.signature),
         {
           status: 'accepted',
           eventId: 'evt_1',
@@ -112,7 +109,7 @@ describe('receiving', () => {
       secret: SECRET,
     });
     await assert.rejects(
-      parts.eventReceipts.receiveEvent('not json', signature),
+      parts.stripeEvents.receiveEvent('not json', signature),
     );
   });
 });

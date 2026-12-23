@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { accountView } from '../../src/account/account-view.rules.js';
+import { accountView } from '../../src/membership/membership-view.rules.js';
 import { checkoutStep } from '../../src/checkout/checkout.rules.js';
 import {
   customerNotFound,
   customerStep,
-} from '../../src/customers/customer.rules.js';
+} from '../../src/checkout/customer.rules.js';
 import { afterEventError, eventObject } from '../../src/events/event.rules.js';
+import { subscriptionFacts } from '../../src/projection/projection.mapper.js';
 import {
   currentSubscription,
   projectionOwner,
-  subscriptionFacts,
 } from '../../src/projection/projection.rules.js';
 import { SAVED_SERVER_ERROR } from '../../src/stripe/stripe-error.rules.js';
 

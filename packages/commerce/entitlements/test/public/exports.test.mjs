@@ -14,6 +14,11 @@ test('ENT-19 the root exposes exactly the catalog and the services', () => {
   ]);
 });
 
+test('ENT-19 the services are the feature service', () => {
+  const { createEntitlementServices } = require('@offscreen/entitlements');
+  assert.deepEqual(Object.keys(createEntitlementServices()), ['features']);
+});
+
 test('ENT-20 the db entry exposes exactly the two tables', () => {
   const api = require('@offscreen/entitlements/db');
   assert.deepEqual(Object.keys(api).sort(), [

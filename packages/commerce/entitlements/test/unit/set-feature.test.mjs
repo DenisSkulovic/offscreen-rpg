@@ -7,7 +7,7 @@ import { scriptedDatabase } from '@offscreen/db/testing';
 // and what a repeat or a stale version answers. The locks are in test/integration.
 const require = createRequire(import.meta.url);
 const { createEntitlementServices } = require('@offscreen/entitlements');
-const { reads, changes } = createEntitlementServices();
+const { features } = createEntitlementServices();
 
 const CHANGE_ID = '00000000-0000-4000-8000-000000000001';
 const input = {
@@ -77,7 +77,7 @@ const record = (previousHeld, added = true) => ({
 
 async function set(expected, change = input) {
   const { db, statements } = scriptedDatabase(expected);
-  const result = await db.transaction((tx) => changes.setFeature(tx, change));
+  const result = await db.transaction((tx) => features.setFeature(tx, change));
   return { result, texts: statements.map((s) => s.text) };
 }
 
@@ -168,7 +168,7 @@ test('a database error inside the change rejects the call', async () => {
     unrecorded(),
     { ...firstState(true), answer: broken },
   ]);
-  await assert.rejects(db.transaction((tx) => changes.setFeature(tx, input)));
+  await assert.rejects(db.transaction((tx) => features.setFeature(tx, input)));
 });
 
 test('ENT-10 an account’s own change shows its operator, reason and time', async () => {
@@ -199,7 +199,7 @@ test('ENT-10 an account’s own change shows its operator, reason and time', asy
       times: 1,
     },
   ]);
-  assert.deepEqual(await reads.readFeatures(db, { userId: 'user-1' }), {
+  assert.deepEqual(await features.readFeatures(db, { userId: 'user-1' }), {
     status: 'features',
     features: [
       {

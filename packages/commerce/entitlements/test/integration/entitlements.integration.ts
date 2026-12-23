@@ -11,7 +11,7 @@ import {
   type TestDatabase,
 } from '../fixtures/database.js';
 
-const { reads, changes } = createEntitlementServices();
+const { features } = createEntitlementServices();
 
 let t: TestDatabase;
 before(async () => {
@@ -36,11 +36,11 @@ const change = (
 });
 
 const set = (input: SetFeatureInput) =>
-  t.db.transaction((tx) => changes.setFeature(tx, input));
+  t.db.transaction((tx) => features.setFeature(tx, input));
 const check = (userId: string, feature: string) =>
-  t.db.transaction((tx) => reads.checkFeature(tx, { userId, feature }));
+  t.db.transaction((tx) => features.checkFeature(tx, { userId, feature }));
 const read = (userId: string) =>
-  t.db.transaction((tx) => reads.readFeatures(tx, { userId }));
+  t.db.transaction((tx) => features.readFeatures(tx, { userId }));
 
 interface ChangeRow {
   id: string;

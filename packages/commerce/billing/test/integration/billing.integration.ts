@@ -53,14 +53,14 @@ async function deliver(
   options = {},
 ) {
   const event = fake.event(type, object, SECRET, options);
-  const received = await parts.eventReceipts.receiveEvent(
+  const received = await parts.stripeEvents.receiveEvent(
     Buffer.from(event.body),
     event.signature,
   );
   assert.equal(received.status, 'accepted');
   return {
     event,
-    processed: await parts.eventProcessing.processEvent(event.id),
+    processed: await parts.stripeEvents.processEvent(event.id),
   };
 }
 
@@ -237,7 +237,7 @@ describe('webhooks', () => {
       status: 'processed',
       outcome: 'synced',
     });
-    const again = await parts.eventReceipts.receiveEvent(
+    const again = await parts.stripeEvents.receiveEvent(
       Buffer.from(first.event.body),
       first.event.signature,
     );
@@ -246,7 +246,7 @@ describe('webhooks', () => {
       eventId: first.event.id,
       duplicate: true,
     });
-    assert.deepEqual(await parts.eventProcessing.processEvent(first.event.id), {
+    assert.deepEqual(await parts.stripeEvents.processEvent(first.event.id), {
       status: 'skipped',
     });
     assert.equal(
@@ -270,7 +270,7 @@ describe('webhooks', () => {
       [userId],
     );
     assert.equal(must(op).state, 'succeeded');
-    const view = await parts.accountViews.readBilling(userId);
+    const view = await parts.membership.readBilling(userId);
     assert.equal(view.membership, 'member');
     assert.equal(view.checkoutInProgress, false);
   });
@@ -310,21 +310,21 @@ describe('webhooks', () => {
       subscription,
       SECRET,
     );
-    await parts.eventReceipts.receiveEvent(
+    await parts.stripeEvents.receiveEvent(
       Buffer.from(early.body),
       early.signature,
     );
-    const slow = parts.eventProcessing.processEvent(early.id);
+    const slow = parts.stripeEvents.processEvent(early.id);
     await new Promise((resolve) => setTimeout(resolve, 30));
     subscription.status = 'past_due';
     await deliver('customer.subscription.updated', subscription);
     assert.equal(
-      (await parts.accountViews.readBilling(userId)).subscription?.status,
+      (await parts.membership.readBilling(userId)).subscription?.status,
       'past_due',
     );
     assert.deepEqual(await slow, { status: 'processed', outcome: 'synced' });
     assert.equal(
-      (await parts.accountViews.readBilling(userId)).subscription?.status,
+      (await parts.membership.readBilling(userId)).subscription?.status,
       'past_due',
     );
   });
@@ -335,7 +335,7 @@ describe('webhooks', () => {
       { id: 'sub_dead' },
       SECRET,
     );
-    await parts.eventReceipts.receiveEvent(
+    await parts.stripeEvents.receiveEvent(
       Buffer.from(event.body),
       event.signature,
     );
@@ -346,11 +346,11 @@ describe('webhooks', () => {
       );
     const reads = fake.requests.length;
     await claimedAgo('30 seconds');
-    assert.deepEqual(await parts.eventProcessing.processEvent(event.id), {
+    assert.deepEqual(await parts.stripeEvents.processEvent(event.id), {
       status: 'skipped',
     });
     await claimedAgo('2 minutes');
-    assert.deepEqual(await parts.eventProcessing.processEvent(event.id), {
+    assert.deepEqual(await parts.stripeEvents.processEvent(event.id), {
       status: 'processed',
       outcome: 'failed',
     });
@@ -376,10 +376,10 @@ describe('webhooks', () => {
       `update billing_event set received_at = now() - interval '2 minutes' where stripe_event_id = $1`,
       [event.id],
     );
-    const counts = await parts.reconciliation.reconcileBilling(500);
+    const counts = await parts.membership.reconcileBilling(500);
     assert.ok(counts.events >= 1);
     assert.equal(
-      (await parts.accountViews.readBilling(userId)).membership,
+      (await parts.membership.readBilling(userId)).membership,
       'member',
     );
   });
@@ -392,7 +392,7 @@ describe('projection', () => {
       'invoice.paid',
       must(fake.invoices.get(must(subscription.latest_invoice))),
     );
-    const view = await parts.accountViews.readBilling(userId);
+    const view = await parts.membership.readBilling(userId);
     assert.equal(view.membership, 'member');
     assert.equal(view.subscription?.offer, 'membership-monthly');
     assert.equal(
@@ -425,11 +425,11 @@ describe('ownership', () => {
       outcome: 'owner_mismatch',
     });
     assert.equal(
-      (await parts.accountViews.readBilling(a.userId)).membership,
+      (await parts.membership.readBilling(a.userId)).membership,
       'not_member',
     );
     assert.equal(
-      (await parts.accountViews.readBilling(b)).membership,
+      (await parts.membership.readBilling(b)).membership,
       'not_member',
     );
   });
@@ -438,14 +438,14 @@ describe('ownership', () => {
     const a = await subscribed();
     await deliver('customer.subscription.created', a.subscription);
     const b = user();
-    const view = await parts.accountViews.readBilling(b);
+    const view = await parts.membership.readBilling(b);
     assert.equal(view.subscription, null);
     assert.equal(view.canManage, false);
     assert.deepEqual(
-      await parts.portal.openPortal({ userId: b, returnUrl: RETURN_URL }),
+      await parts.checkout.openPortal({ userId: b, returnUrl: RETURN_URL }),
       { status: 'no_customer' },
     );
-    const portal = await parts.portal.openPortal({
+    const portal = await parts.checkout.openPortal({
       userId: a.userId,
       returnUrl: RETURN_URL,
     });
@@ -464,7 +464,7 @@ describe('reconciliation', () => {
     await redirect(userId);
     const calls = fake.requests.length;
     assert.equal(
-      (await parts.accountRefresh.refreshAccount(userId)).membership,
+      (await parts.membership.refreshAccount(userId)).membership,
       'not_member',
     );
     assert.equal(fake.requests.length, calls);
@@ -480,7 +480,7 @@ describe('reconciliation', () => {
       [userId],
     );
     assert.equal(
-      (await parts.accountRefresh.refreshAccount(userId)).membership,
+      (await parts.membership.refreshAccount(userId)).membership,
       'member',
     );
   });
@@ -494,7 +494,7 @@ describe('reconciliation', () => {
       `update billing_operation set expires_at = now() - interval '1 minute' where user_id = $1 and kind = 'checkout'`,
       [completed.userId],
     );
-    const counts = await parts.reconciliation.reconcileBilling(500);
+    const counts = await parts.membership.reconcileBilling(500);
     assert.ok(counts.operations >= 1 && counts.checkouts >= 1);
     assert.deepEqual(
       await rows(
@@ -515,9 +515,9 @@ describe('reconciliation', () => {
       `update billing_customer set synced_at = case when user_id = $1 then now() - interval '1 hour' else now() end`,
       [quiet.userId],
     );
-    assert.equal((await parts.reconciliation.reconcileBilling(1)).customers, 1);
+    assert.equal((await parts.membership.reconcileBilling(1)).customers, 1);
     assert.equal(
-      (await parts.accountViews.readBilling(quiet.userId)).membership,
+      (await parts.membership.readBilling(quiet.userId)).membership,
       'member',
     );
   });

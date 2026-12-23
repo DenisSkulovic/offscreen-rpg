@@ -6,7 +6,7 @@ import test from 'node:test';
 // test/integration/entitlements.integration.ts (NOT RUN without Docker).
 const require = createRequire(import.meta.url);
 const { createEntitlementServices } = require('@offscreen/entitlements');
-const { reads: features } = createEntitlementServices();
+const { features } = createEntitlementServices();
 
 /** An executor whose select chain resolves to `rows`, or rejects with `failure`. */
 function fakeDb({ rows = [], failure } = {}) {

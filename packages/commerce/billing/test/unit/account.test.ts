@@ -34,7 +34,7 @@ const NOTHING_VIEW = {
 
 describe('the portal', () => {
   const open = (facts: Facts, fake?: FakeStripe) =>
-    billing(facts, fake).parts.portal.openPortal({
+    billing(facts, fake).parts.checkout.openPortal({
       userId: USER,
       returnUrl: RETURN_URL,
     });
@@ -72,7 +72,7 @@ describe('refreshing', () => {
       fake,
     );
     assert.deepEqual(
-      await unknown.parts.accountRefresh.refreshAccount(USER),
+      await unknown.parts.membership.refreshAccount(USER),
       NOTHING_VIEW,
     );
     const recent = billing(
@@ -84,7 +84,7 @@ describe('refreshing', () => {
       ],
       fake,
     );
-    await recent.parts.accountRefresh.refreshAccount(USER);
+    await recent.parts.membership.refreshAccount(USER);
     assert.deepEqual(fake.requests, []);
   });
 
@@ -99,7 +99,7 @@ describe('refreshing', () => {
       subscriptions(),
       inFlight(),
     ]);
-    await parts.accountRefresh.refreshAccount(USER);
+    await parts.membership.refreshAccount(USER);
     assert.equal(fake.count('GET', '/v1/subscriptions'), 1);
   });
 
@@ -116,10 +116,7 @@ describe('refreshing', () => {
       ],
       fake,
     );
-    assert.equal(
-      (await parts.accountRefresh.refreshAccount(USER)).canManage,
-      true,
-    );
+    assert.equal((await parts.membership.refreshAccount(USER)).canManage, true);
   });
 });
 
@@ -136,14 +133,14 @@ describe('the sweep', () => {
   test('BIL-35 its limit is a whole number from 1 to 500, 25 by default', async () => {
     for (const limit of [0, 501, 1.5]) {
       await assert.rejects(
-        billing([]).parts.reconciliation.reconcileBilling(limit),
+        billing([]).parts.membership.reconcileBilling(limit),
         RangeError,
       );
     }
     const { parts } = billing(
       Object.values(due).map((statement) => ({ statement, values: [25] })),
     );
-    assert.deepEqual(await parts.reconciliation.reconcileBilling(), {
+    assert.deepEqual(await parts.membership.reconcileBilling(), {
       operations: 0,
       events: 0,
       checkouts: 0,
@@ -162,7 +159,7 @@ describe('the sweep', () => {
       { statement: due.checkouts },
       { statement: due.customers },
     ]);
-    assert.equal((await parts.reconciliation.reconcileBilling()).operations, 1);
+    assert.equal((await parts.membership.reconcileBilling()).operations, 1);
     assert.equal(fake.count('POST', '/v1/customers'), 0);
   });
 
@@ -208,7 +205,7 @@ describe('the sweep', () => {
       ],
       fake,
     );
-    assert.deepEqual(await parts.reconciliation.reconcileBilling(), {
+    assert.deepEqual(await parts.membership.reconcileBilling(), {
       operations: 2,
       events: 1,
       checkouts: 1,

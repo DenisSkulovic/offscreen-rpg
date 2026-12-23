@@ -13,6 +13,20 @@ test('BIL-26 the root exposes exactly the Billing services', () => {
   ]);
 });
 
+test('BIL-26 the services are the checkout, Stripe events and the membership', () => {
+  const { createBillingServices } = require('@offscreen/billing');
+  const services = createBillingServices({
+    db: {},
+    stripe: {},
+    config: { webhookSecret: 'whsec_x', offer: { stripePriceId: 'price_x' } },
+  });
+  assert.deepEqual(Object.keys(services).sort(), [
+    'checkout',
+    'membership',
+    'stripeEvents',
+  ]);
+});
+
 test('BIL-27 the db entry exposes exactly the tables and the sync sequence', () => {
   assert.deepEqual(Object.keys(require('@offscreen/billing/db')).sort(), [
     'billingCustomer',
