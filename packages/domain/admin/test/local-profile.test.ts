@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { parseLocalAdminProfile } from '../src/local-profile/local-profile.rules.js';
 import { expected, file, ID, PASSWORD, values } from './fixtures/profile.js';
 
-test('one designation expands into its grants: reading oneself, the Usage and allowance of every account and the platform freeze', () => {
+test('AD-4 AD-6 one designation expands into its grants: reading oneself, the Usage and allowance of every account and the platform freeze', () => {
   const profile = parseLocalAdminProfile(file(), expected);
   assert.deepEqual(
     profile.grants.map((grant) => [grant.action, grant.resourceUserId]),

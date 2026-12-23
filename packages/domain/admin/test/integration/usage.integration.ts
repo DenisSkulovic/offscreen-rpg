@@ -127,7 +127,7 @@ test('a user without a Usage account is missingAccount, never zeros', async () =
   assert.equal(result.value.status, 'missingAccount');
 });
 
-test('a change sets one mode lifetime limit, replays, and refuses stale or foreign input', async () => {
+test('AD-12 AD-13 AD-14 a change sets one mode lifetime limit, replays, and refuses stale or foreign input', async () => {
   const ops = operations();
   const caller = callerWith();
   const first = change();
@@ -281,7 +281,7 @@ test('a grant expired by the database clock refuses reads and saves nothing', as
   assert.deepEqual(await limitChanges(), unchanged);
 });
 
-test('after Usage wrote, a failed final check never says "not saved"', async () => {
+test('AD-15 AD-28 after Usage wrote, a failed final check never says "not saved"', async () => {
   for (const [session, expected] of [
     ['changed', 'web_owner_changed'],
     ['unavailable', 'outcome_unknown'],
@@ -431,7 +431,7 @@ test('a first allowance under a command ID already spent elsewhere conflicts and
   assert.equal(accounts.rowCount, 0);
 });
 
-test('freezing an account and the platform is recorded, replayed, refused when stale and audited', async () => {
+test('AD-27 freezing an account and the platform is recorded, replayed, refused when stale and audited', async () => {
   const ops = operations({ grants: everyAccount() });
   const caller = callerWith();
   const command = {

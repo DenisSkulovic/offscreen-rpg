@@ -152,7 +152,7 @@ test('an allowance change needs a plain reason and nothing extra', () => {
   assert.ok(!accepts(setAllowanceSchema, { ...change, scope: 'platform' }));
 });
 
-test('a change names exactly one mode and the expected limit version', () => {
+test('AD-10 a change names exactly one mode and the expected limit version', () => {
   assert.ok(accepts(setAllowanceSchema, { ...change, mode: 'scripted' }));
   assert.ok(accepts(setAllowanceSchema, { ...change, expectedVersion: '3' }));
   for (const mode of ['both', '', undefined, 'LIVE']) {
@@ -311,7 +311,7 @@ test('spending comes a page at a time and resumes from the last scope', () => {
   assert.ok(!accepts(spendingQuerySchema, { mode: 'other', after: '{}' }));
 });
 
-test('a missing account is not an account with no limits', () => {
+test('AD-11 a missing account is not an account with no limits', () => {
   assert.ok(
     accepts(accountUsageSchema, {
       status: 'missingAccount',

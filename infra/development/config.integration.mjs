@@ -1629,7 +1629,7 @@ test(
   { skip: !existsSync(ADMIN_PACKAGE) && '@offscreen/admin is not built' },
   async () => {
     const { createAdminLoginServices } = await import(ADMIN_PACKAGE);
-    const { profiles } = createAdminLoginServices();
+    const { localSetup } = createAdminLoginServices();
     const dir = configuredAdmin();
     const expected = {
       environment: projectName(dir),
@@ -1637,7 +1637,7 @@ test(
       runtimeDatabaseUrl: readRole(dir, 'api').DATABASE_URL,
     };
     const path = join(dir, '.env.admin');
-    const server = profiles.read(path, expected);
+    const server = localSetup.readProfile(path, expected);
     assert.equal(server.userId, ADMIN_USER);
     assert.equal(server.expiresAt, WEEK_LATER);
     assert.equal(server.databaseUrl, emitEnv(dir, 'admin').ADMIN_DATABASE_URL);
@@ -1646,7 +1646,7 @@ test(
     for (const [key, value] of BAD_ADMIN_LINES) {
       write(dir, '.env.admin', valid);
       withAdminLine(dir, key, value);
-      assert.throws(() => profiles.read(path, expected), `${key}`);
+      assert.throws(() => localSetup.readProfile(path, expected), `${key}`);
     }
   },
 );
@@ -1673,7 +1673,7 @@ function fakePackages({
     authn: {},
     admin: {
       expectedAllowanceRights: () => [],
-      logins: {
+      localSetup: {
         checkAllowanceDatabaseRole: async () => difference,
         checkRuntimeDatabaseRole: async () => problems,
       },
@@ -1790,7 +1790,7 @@ test('setup stops on any problem with the ordinary API login, and closes it', as
     /not as expected: public\.usage_admin_action can be written/,
   );
   const failing = fakePackages();
-  failing.admin.logins.checkRuntimeDatabaseRole = async () => {
+  failing.admin.localSetup.checkRuntimeDatabaseRole = async () => {
     throw Object.assign(new Error('secret SQL'), { code: '57014' });
   };
   await assert.rejects(

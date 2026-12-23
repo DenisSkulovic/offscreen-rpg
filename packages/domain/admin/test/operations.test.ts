@@ -156,10 +156,14 @@ function setup({
   return { operations, caller, events, audit, queried, failures };
 }
 
+test('AD-18 features of a granted account are read and changed under a grant', {
+  todo: 'not built',
+});
+
 const code = (result: { ok: boolean; code?: string }) =>
   result.ok ? 'ok' : result.code;
 
-test('me lists the caller actions and refuses anyone without Control', async () => {
+test('AD-7 me lists the caller actions and refuses anyone without Control', async () => {
   const staff = setup();
   assert.deepEqual(await staff.operations.me(staff.caller), {
     ok: true,
@@ -181,7 +185,7 @@ test('me lists the caller actions and refuses anyone without Control', async () 
   assert.deepEqual(outsider.events, []);
 });
 
-test('a grant on one user or action gives nothing on another', async () => {
+test('AD-5 AD-9 a grant on one user or action gives nothing on another', async () => {
   const grants = [
     enter,
     grant('account.summary.read', 'staff'),
@@ -209,7 +213,7 @@ test('a grant on one user or action gives nothing on another', async () => {
   }
 });
 
-test('without Control nothing is read or audited', async () => {
+test('AD-19 without Control nothing is read or audited', async () => {
   const { operations, caller, events } = setup({ grants: allOn('player') });
   assert.equal(code(await operations.readUsage(caller, 'player')), 'forbidden');
   assert.equal(
@@ -220,7 +224,7 @@ test('without Control nothing is read or audited', async () => {
   assert.deepEqual(events, []);
 });
 
-test('a grant is dead at the instant it expires', async () => {
+test('AD-20 a grant is dead at the instant it expires', async () => {
   const { operations, caller } = setup({
     grants: [
       enter,
@@ -235,7 +239,7 @@ test('a grant is dead at the instant it expires', async () => {
   );
 });
 
-test('grants of another environment are refused at startup', () => {
+test('AD-20 grants of another environment are refused at startup', () => {
   assert.throws(() =>
     setup({
       grants: [{ ...enter, environment: 'offscreen-ffffffffffffffff' }],
@@ -243,7 +247,7 @@ test('grants of another environment are refused at startup', () => {
   );
 });
 
-test('the list holds exactly the granted users, one audit row each', async () => {
+test('AD-8 the list holds exactly the granted users, one audit row each', async () => {
   const { operations, caller, queried, audit, events } = setup({
     grants: [
       enter,
@@ -266,7 +270,7 @@ test('the list holds exactly the granted users, one audit row each', async () =>
   );
 });
 
-test('an empty list queries nobody and still leaves one audit row', async () => {
+test('AD-24 an empty list queries nobody and still leaves one audit row', async () => {
   const { operations, caller, queried, audit } = setup({ grants: [enter] });
   assert.ok((await operations.listAccounts(caller)).ok);
   assert.deepEqual(queried, []);
@@ -277,7 +281,7 @@ test('an empty list queries nobody and still leaves one audit row', async () => 
   assert.equal(empty[0].coverage, 'empty-list');
 });
 
-test('a failed audit withholds reads and stops a change before Usage', async () => {
+test('AD-22 a failed audit withholds reads and stops a change before Usage', async () => {
   const { operations, caller, events, failures } = setup({ auditFails: true });
   for (const result of [
     await operations.listAccounts(caller),
@@ -297,7 +301,7 @@ test('a failed audit withholds reads and stops a change before Usage', async () 
   assert.deepEqual(events, ['authn', 'authn', 'authn', 'usage', 'authn']);
 });
 
-test('a session that ended or changed releases nothing', async () => {
+test('AD-21 a session that ended or changed releases nothing', async () => {
   for (const [session, expected] of [
     ['changed', 'web_owner_changed'],
     ['unauthenticated', 'unauthenticated'],
@@ -317,7 +321,7 @@ test('a session that ended or changed releases nothing', async () => {
   }
 });
 
-test('a grant expiring during a read withholds the response', async () => {
+test('AD-21 a grant expiring during a read withholds the response', async () => {
   let time = NOW;
   const { operations } = setup({ now: () => time });
   const result = await operations.readAccount(
@@ -333,7 +337,7 @@ test('a grant expiring during a read withholds the response', async () => {
   assert.equal(code(result), 'forbidden');
 });
 
-test('a change is audited and rechecked before Usage is reached', async () => {
+test('AD-25 a change is audited and rechecked before Usage is reached', async () => {
   const { operations, caller, events, audit, failures } = setup();
   // Usage is down here, so the change stops before writing: nothing was saved.
   assert.deepEqual(await operations.setAllowance(caller, command), {
@@ -372,7 +376,7 @@ test('an invalid change is refused before anything is audited', async () => {
   assert.deepEqual(events, []);
 });
 
-test('a reporter that throws changes no answer', async () => {
+test('AD-31 a reporter that throws changes no answer', async () => {
   const beforeWrite = setup({ reportThrows: true, auditFails: true });
   assert.equal(
     code(
@@ -383,7 +387,7 @@ test('a reporter that throws changes no answer', async () => {
   assert.ok(!beforeWrite.events.includes('usage'));
 });
 
-test('four requests run at once, and shutdown waits for them', async () => {
+test('AD-30 four requests run at once, and shutdown waits for them', async () => {
   let finish = () => {
     void 0;
   };
@@ -407,7 +411,7 @@ test('four requests run at once, and shutdown waits for them', async () => {
   assert.equal(code(await operations.me(caller)), 'unavailable');
 });
 
-test('Fail closed: a session recheck that throws refuses as unavailable, reports only the step, and releases nothing', async () => {
+test('AD-26 Fail closed: a session recheck that throws refuses as unavailable, reports only the step, and releases nothing', async () => {
   const read = setup({});
   const throwing: AdminCaller = {
     actorId: 'staff',

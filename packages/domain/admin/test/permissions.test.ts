@@ -21,7 +21,7 @@ const answering = (rows: Record<string, unknown>[]): Db =>
     { statement: 'WITH me AS (SELECT * FROM pg_roles', times: 1, answer: rows },
   ]).db;
 
-test('the allowance login may set limits and read figures, and change nothing else', () => {
+test('AD-32 the allowance login may set limits and read figures, and change nothing else', () => {
   const expected = expectedAllowanceRights(grantFile);
   assert.ok(expected.includes('column public.usage_limit.window INSERT'));
   assert.ok(

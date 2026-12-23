@@ -141,7 +141,7 @@ const platform = {
 const code = (result: { ok: boolean; code?: string }) =>
   result.ok ? 'ok' : result.code;
 
-test('the platform freeze is read and changed under its own grant', async () => {
+test('AD-16 the platform freeze is read and changed under its own grant', async () => {
   const staff = setup({ latest: 2 });
   const read = await staff.operations.readPlatformFreeze(staff.caller);
   assert.ok(read.ok);
@@ -196,7 +196,7 @@ test('an account that is not the user’s is not frozen', async () => {
   assert.equal(staff.written(), 0);
 });
 
-test('the Usage account list is paged and audited per disclosed account', async () => {
+test('AD-17 the Usage account list is paged and audited per disclosed account', async () => {
   const users = Array.from({ length: 51 }, (_, i) => `user-${String(i + 10)}`);
   const staff = setup({ accounts: users });
   const page = await staff.operations.listUsageAccounts(staff.caller, {});
@@ -225,7 +225,7 @@ test('the Usage account list is paged and audited per disclosed account', async 
   assert.ok(empty.audit[0]?.includes('empty-list'));
 });
 
-test('a grant expired by the database clock before or during a read releases and audits nothing', async () => {
+test('AD-29 a grant expired by the database clock before or during a read releases and audits nothing', async () => {
   for (const grantCurrent of [[false], [true, false]]) {
     const staff = setup({ grantCurrent, latest: 2, accounts: ['player'] });
     const answers = [
@@ -237,7 +237,7 @@ test('a grant expired by the database clock before or during a read releases and
   }
 });
 
-test('the list and the platform freeze are refused without the grant, with no denial row', async () => {
+test('AD-23 the list and the platform freeze are refused without the grant, with no denial row', async () => {
   const shell = setup({ grants: [grant('control.enter')] });
   assert.equal(
     code(await shell.operations.listUsageAccounts(shell.caller, {})),
