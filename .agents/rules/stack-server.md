@@ -82,7 +82,7 @@ A handler should be understandable from its decorators and function body alone.
 
 ## Configuration
 
-- **(B)** Configuration comes from environment variables, validated once at startup with a Zod schema in the composition root (`config/env.schema.ts`), failing fast with a message that names the variable but never echoes a secret. Packages receive typed values as function/constructor parameters; packages never read `process.env`.
+- **(B)** Configuration comes from environment variables, validated once at startup with a Zod schema in the composition root (`config/env.schema.ts`, read by a `*.rules.ts` beside it), failing fast with a message that names the variable but never echoes a secret. Packages receive typed values as function/constructor parameters; packages never read `process.env`.
 - **(D)** Names are `SCREAMING_SNAKE`, grouped by owner prefix (`DATABASE_URL`, `REDIS_URL`, `TEMPORAL_ADDRESS`, `AUTH_SECRET`). Defaults only for local development values that are safe; production-required values have no default. `.env.example` documents each variable; `.env*` files with real values are never committed.
 - **(D)** No configuration framework, layered config files or runtime feature-flag service until a real need; a boolean env var is a feature flag.
 
