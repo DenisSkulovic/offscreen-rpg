@@ -1,4 +1,4 @@
-import { PROFILE_LIMITS } from '../schemas.js';
+import { PROFILE_LIMITS } from '../schemas/storyteller.schema.js';
 import { pageLimitSchema, uuidSchema } from '../profiles/profile.schema.js';
 
 /*

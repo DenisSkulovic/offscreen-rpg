@@ -77,7 +77,7 @@ These belong to other owners:
 
 - Durable document storage and editions: [Document Collections](../../platform/document-collections/README.md).
 - Story creation, configuration, and provenance columns: [Stories](../stories/REQUIREMENTS.md).
-- Resolving and checking a profile release: [Storyteller](../storyteller/README.md) (`resolveBuiltinRelease`).
+- Resolving and checking a profile release: [Storyteller](../storyteller/README.md) (`builtinReleases.resolve`).
 - Catalogue HTTP reads and the `STARTER_CONTENT_DIR` setting: the API. Shipping `content/starter` in the image: the deployment owner.
 - Actor authorization, funding and entitlement: Stories, Usage and Entitlements. This package has no actor.
 - Editorial, IP and rights acceptance of authored content. A passing read is not legal clearance.

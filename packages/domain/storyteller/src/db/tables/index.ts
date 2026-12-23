@@ -16,9 +16,9 @@ export {
   storytellerProfileRevision,
   type MemberRole,
   type ProfileKind,
-} from './profiles.js';
+} from './profiles.table.js';
 export {
   skillBlob,
   skillVersion,
   storytellerProfileRevisionSkill,
-} from './skills.js';
+} from './skills.table.js';

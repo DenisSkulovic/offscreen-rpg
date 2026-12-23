@@ -2,7 +2,10 @@ import type { Executor } from '@offscreen/db';
 import { toPresentation } from '../profiles/content.mapper.js';
 import { bodySha256 } from '../profiles/profile-identity.rules.js';
 import type { RevisionRepository } from '../profiles/revision.repository.js';
-import { profilePinSchema, type ProfilePin } from '../schemas.js';
+import {
+  profilePinSchema,
+  type ProfilePin,
+} from '../schemas/storyteller.schema.js';
 
 export interface ProfileRevisionCapture {
   profileId: string;

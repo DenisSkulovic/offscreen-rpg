@@ -74,6 +74,18 @@ export class ProfileRepository {
     return inserted.length > 0;
   }
 
+  /** Does nothing when the id or the built-in key already has a root. */
+  async insertBuiltinRoot(
+    tx: Tx,
+    profileId: string,
+    key: string,
+  ): Promise<void> {
+    await tx
+      .insert(storytellerProfile)
+      .values({ id: profileId, kind: 'builtin', builtinKey: key })
+      .onConflictDoNothing();
+  }
+
   async insertOwner(tx: Tx, profileId: string, userId: string): Promise<void> {
     await tx
       .insert(storytellerProfileMember)
@@ -116,6 +128,23 @@ export class ProfileRepository {
       .update(storytellerProfile)
       .set({ isArchived })
       .where(eq(storytellerProfile.id, profileId));
+  }
+
+  /** Never changes a custom root. */
+  async setBuiltinArchived(
+    tx: Tx,
+    profileId: string,
+    isArchived: boolean,
+  ): Promise<void> {
+    await tx
+      .update(storytellerProfile)
+      .set({ isArchived })
+      .where(
+        and(
+          eq(storytellerProfile.id, profileId),
+          eq(storytellerProfile.kind, 'builtin'),
+        ),
+      );
   }
 
   async setPublic(tx: Tx, profileId: string, isPublic: boolean): Promise<void> {

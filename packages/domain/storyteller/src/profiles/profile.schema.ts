@@ -1,6 +1,9 @@
 import { z } from 'zod';
-import { PROFILE_LIMITS, profileBodySchema } from '../schemas.js';
-import { wellFormed } from '../well-formed.js';
+import {
+  PROFILE_LIMITS,
+  profileBodySchema,
+} from '../schemas/storyteller.schema.js';
+import { wellFormed } from '../well-formed.rules.js';
 
 export const uuidSchema = z.uuid();
 export const requestKeySchema = z

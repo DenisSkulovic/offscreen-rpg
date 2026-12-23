@@ -11,8 +11,8 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { hex64, ts } from './columns.js';
-import { storytellerProfileRevision } from './profiles.js';
+import { hex64, ts } from './columns.table.js';
+import { storytellerProfileRevision } from './profiles.table.js';
 
 /** One immutable published skill version; `digest` is its identity. */
 export const skillVersion = pgTable(

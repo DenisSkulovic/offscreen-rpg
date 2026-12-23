@@ -54,7 +54,7 @@ Keep reusable creative profiles and immutable writing skills, decide who may rea
 - **Unknown outcome.** An unknown outcome is resolved only by reading the exact `(key, sequence, digest)`; absence, a different digest or a failed read stays unknown and is never retried under another identity.
 - **Archive and restore** change only the root's archive flag: no revision or release is written, existing pins keep resolving, and repeating the current state is a no-op. An uncertain outcome is reported, never replayed, so it cannot overwrite an intervening opposite change.
 - **STL-4** Every checked-in built-in manifest in `content/storyteller` matches its release tree: each profile body has the manifest's UTF-8 length and SHA-256, and each listed skill's tree has the manifest's digest. A formatter pass that changes a skill or body byte fails this test; update the digest from its actual value.
-- **No implicit activation.** Publication runs only as an explicit command, never at startup or migration. The first release creates an active built-in; later releases never change its archive state. `resolveBuiltinRelease` maps an exact release to its revision, whatever the archive state.
+- **No implicit activation.** Publication runs only as an explicit command, never at startup or migration. The first release creates an active built-in; later releases never change its archive state. `builtinReleases.resolve` maps an exact release to its revision, whatever the archive state.
 
 **Skills and portrait**
 
@@ -119,8 +119,8 @@ Selected policy values. Changing one is a policy change through this package, wi
 
 ## How it is built
 
-- **Tables.** Eight tables in [`db/tables/`](src/db/tables): profile root, revision, member, receipt and built-in release in `profiles.ts`; skill version, skill blob and revision-skill link in `skills.ts`; `index.ts` is the `./db` entrypoint. Foreign keys restrict deletes, and the runtime role cannot update or delete revisions, revision-skill links or releases.
-- **Services.** [`storyteller.module.ts`](src/storyteller.module.ts) creates them: `createStorytellerServices` over a database, and `createProfilePinServices` for Stories and Story Play, which read profiles on their own transactions. Root, revision and receipt statements are in the repositories of [`profiles/`](src/profiles). History reads load the skill links of a whole page in one statement.
+- **Tables.** Eight tables in [`db/tables/`](src/db/tables): profile root, revision, member, receipt and built-in release in `profiles.table.ts`; skill version, skill blob and revision-skill link in `skills.table.ts`; `index.ts` is the `./db` entrypoint. Foreign keys restrict deletes, and the runtime role cannot update or delete revisions, revision-skill links or releases.
+- **Services.** [`storyteller.module.ts`](src/storyteller.module.ts) creates them: `createStorytellerServices` over a database, `createProfilePinServices` for Stories and Story Play, which read profiles on their own transactions, `createStorytellerPublishingServices` for the operator of built-ins and skills, and `createSkillPreparationServices`, which needs no database. Root, revision and receipt statements are in the repositories of [`profiles/`](src/profiles). History reads load the skill links of a whole page in one statement.
 - **Concurrency.** Every mutation of an existing profile locks the root row `FOR UPDATE`, then authorizes, then checks its receipt, then writes ([`profile-mutation.service.ts`](src/changing-a-profile/profile-mutation.service.ts)). Single-profile reads, new selection and copy sources lock it `FOR SHARE`. There is no head column: the head is the highest revision number, read under the lock.
 - **Receipts.** Create and copy receipts are keyed by actor, action and key; others also by profile. A new custom root's id is a UUID v5 over actor, action, key and request digest; a built-in root's id is a UUID v5 over its key.
 - **Catalogue.** [`catalogue.repository.ts`](src/browsing-profiles/catalogue.repository.ts): each page is one SQL statement at the default isolation level, with eligibility filtered and the head revision joined before the keyset limit. No explicit transaction or root lock. The opaque cursor is canonical Base64URL of `[created_at, id]` (the exact PostgreSQL timestamp text, so microseconds survive), at most 512 characters, validated before SQL in [`cursor.rules.ts`](src/browsing-profiles/cursor.rules.ts), which also owns the history cursor and the page-size rule.
@@ -128,7 +128,7 @@ Selected policy values. Changing one is a policy change through this package, wi
 - **Visibility.** `availability.setVisibility` is a profile mutation: under the root lock, enabling compares the expected revision with the head before writing `is_public` and its receipt.
 - **Receipt replay.** Create and copy replays lock the resulting root and require current history access to it (`canReadHistory`) before revealing the stored result or a conflict.
 - **Rules.** Who may do what is decided in [`profiles/sharing.rules.ts`](src/profiles/sharing.rules.ts). New selection requires the `OWNER` role, not just membership.
-- **Built-ins** are published, archived and restored from [`content/storyteller/`](../../../content/storyteller) by [`storyteller-publish`](../../../tools/storyteller-publish/README.md). Skills are prepared in [`skills/prepare.ts`](src/skills/prepare.ts) and stored in [`skills/persist.ts`](src/skills/persist.ts). Transaction outcomes are classified in [`builtins/transaction-outcome.ts`](src/builtins/transaction-outcome.ts), relying on the pinned Drizzle patch ([`patches/drizzle-orm@0.45.2.patch`](../../../patches/drizzle-orm@0.45.2.patch)): COMMIT is sent only after the callback returns, and an acknowledged rollback throws `TransactionRollbackError`.
+- **Built-ins** are published, archived and restored from [`content/storyteller/`](../../../content/storyteller) by [`storyteller-publish`](../../../tools/storyteller-publish/README.md). Skills are prepared in [`skill-preparation.service.ts`](src/skills/skill-preparation.service.ts) and stored in [`skill-publishing.service.ts`](src/skills/skill-publishing.service.ts). Transaction outcomes are classified in [`builtins/transaction-outcome.rules.ts`](src/builtins/transaction-outcome.rules.ts), relying on the pinned Drizzle patch ([`patches/drizzle-orm@0.45.2.patch`](../../../patches/drizzle-orm@0.45.2.patch)): COMMIT is sent only after the callback returns, and an acknowledged rollback throws `TransactionRollbackError`.
 - **Skills.** Skill trees and blobs live in PostgreSQL behind Mastra's `VersionedSkillSource` ([`skills/`](src/skills)); version numbering per name is serialized by an advisory lock. Each skill version commits with its blobs in its own Drizzle transaction; the profile revision and its revision-skill links (and, for a built-in, its release record) then commit together in the subsequent profile transaction. At runtime `skillSourceFor` mounts the pinned versions over the small `PostgresBlobStore`, which reads a blob only when a file is read and refuses deletion. Publication and reuse verify blob hashes and sizes; runtime reads through Mastra return the stored text without recomputing its hash. Limitation: a lone UTF-16 surrogate in skill text is stored as U+FFFD, the replacement node-postgres sends, and Mastra's `TextEncoder` hash covers the same replaced bytes, so nothing refuses it; only an in-memory source, not files on disk, can produce such text.
 - **Why this storage stays:** `@mastra/pg` cannot join the Drizzle transaction, has no digest identity, uses text ids that the `uuid` foreign keys cannot target and exposes public delete and update operations, so it would need custom integration to keep these contracts. Hydrating each mission's complete skill bundles eagerly cost about 30 MiB of retained heap for 16 and 94 MiB for 64 sources of maximum-size skills, against under 1 MiB lazily; a cache to offset that is not wanted.
 
@@ -136,11 +136,11 @@ Selected policy values. Changing one is a policy change through this package, wi
 
 | Export | Content | Callers in production code |
 | --- | --- | --- |
-| `@offscreen/storyteller` | Profile operations and reads, selection, built-in publication, skills | `apps/api` stories catalogue (`catalogue.listSelectable`, `defaultProfile.find`); Stories story creation and configuration save (`selection.requireSelectable`, `capturedRevisions.readRevision`); Story Play quotes, story list and writer context (`resolveBuiltinRelease`, `capturedRevisions.readRevision`, `skillSourceFor`); `tools/storyteller-publish` |
+| `@offscreen/storyteller` | Profile operations and reads, selection, built-in publication, skills | `apps/api` stories catalogue (`catalogue.listSelectable`, `defaultProfile.find`); Stories story creation and configuration save (`selection.requireSelectable`, `capturedRevisions.readRevision`); Story Play quotes, story list and writer context (`builtinReleases.resolve`, `capturedRevisions.readRevision`, `skillSourceFor`); `tools/storyteller-publish` |
 | `@offscreen/storyteller/db` | Drizzle tables | `tools/db-migrations`; read-only joins below |
 | `@offscreen/storyteller/schemas` | Browser-safe schema: `profilePinSchema` | Stories and Story Play schemas |
 
-The custom profile lifecycle (create, save, restore, copy, members, archive, visibility, profile reads and history) has no caller in production code yet; only tests use it. `setBuiltinAvailability` is called by `storyteller-publish archive` and `restore`.
+The custom profile lifecycle (create, save, restore, copy, members, archive, visibility, profile reads and history) has no caller in production code yet; only tests use it. `builtinAvailability.setArchived` is called by `storyteller-publish archive` and `restore`.
 
 **Documented read-only joins:**
 
@@ -156,7 +156,7 @@ The custom profile lifecycle (create, save, restore, copy, members, archive, vis
 | Profile, revision and history reads | [`reading-a-profile/`](src/reading-a-profile) |
 | Catalogue and default | [`browsing-profiles/`](src/browsing-profiles) |
 | Selection and captured-revision read | [`selecting-a-profile/`](src/selecting-a-profile) |
-| Archive or restore a built-in | [`builtins/availability.ts`](src/builtins/availability.ts) |
+| Archive or restore a built-in | [`builtin-availability.service.ts`](src/builtins/builtin-availability.service.ts) |
 | Built-ins and skills | [`builtins/`](src/builtins), [`skills/`](src/skills) |
 
 ## Status and known gaps
@@ -168,11 +168,11 @@ The custom profile lifecycle (create, save, restore, copy, members, archive, vis
 - Built-in publication, integrity refusals, truthful outcomes, exact recovery and archive/restore: [`storyteller-publish`](../../../tools/storyteller-publish/README.md).
 - New story selection, exact pins and captured-revision reads (`selection.requireSelectable`, `capturedRevisions.readRevision`, `profilePinSchema`): Stories creation and configuration save, Story Play quotes, story list and writer context.
 - The selectable catalogue and the default (`catalogue.listSelectable`, `defaultProfile.find`): `apps/api` stories catalogue, Story Play quotes.
-- Exact built-in release resolution (`resolveBuiltinRelease`) and pinned skills for the writer (`skillSourceFor`): Story Play.
+- Exact built-in release resolution (`builtinReleases.resolve`) and pinned skills for the writer (`skillSources.open`): Story Play.
 
 **2. Built and tested at package scope, not yet connected to production code**
 
-Intended product operations, kept although nothing calls them yet: create, save, restore, copy, members, custom archive and restore, public visibility, `reading.getProfile`, `reading.getRevision`, `reading.listHistory` and `catalogue.list` (active and archived). `publishSkill` is the prepare-and-store wrapper that Storyteller, Stories and Story Play tests use to seed skills. The structure check lists these and their result types as unused exports; that is expected until the management API calls them.
+Intended product operations, kept although nothing calls them yet: create, save, restore, copy, members, custom archive and restore, public visibility, `reading.getProfile`, `reading.getRevision`, `reading.listHistory` and `catalogue.list` (active and archived). `skillPublishing.publish` is the prepare-and-store operation that Storyteller, Stories and Story Play tests use to seed skills. The structure check lists these and their result types as unused exports; that is expected until the management API calls them.
 
 **3. Not built**
 

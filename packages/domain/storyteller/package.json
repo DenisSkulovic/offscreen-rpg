@@ -12,8 +12,8 @@
       "default": "./dist/src/db/tables/index.js"
     },
     "./schemas": {
-      "types": "./dist/src/schemas.d.ts",
-      "default": "./dist/src/schemas.js"
+      "types": "./dist/src/schemas/storyteller.schema.d.ts",
+      "default": "./dist/src/schemas/storyteller.schema.js"
     }
   },
   "scripts": {

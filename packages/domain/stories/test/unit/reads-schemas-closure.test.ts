@@ -14,7 +14,9 @@ const SPECIFIER =
 
 /** The one workspace entry allowed; its closure is walked too. */
 const STORYTELLER = '@offscreen/storyteller/schemas';
-const STORYTELLER_ENTRY = path.resolve('../storyteller/dist/src/schemas.js');
+const STORYTELLER_ENTRY = path.resolve(
+  '../storyteller/dist/src/schemas/storyteller.schema.js',
+);
 
 test('the built ./schemas closure reaches zod and its own pure modules only', () => {
   const pkg = pkgSchema.parse(JSON.parse(readFileSync('package.json', 'utf8')));

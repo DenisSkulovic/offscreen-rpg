@@ -1,9 +1,9 @@
-import { canonicalDigest, canonicalJson } from '../canonical.js';
+import { canonicalDigest, canonicalJson } from '../canonical.rules.js';
 import {
   PROFILE_ROOT_NAMESPACE,
   uuidV5,
 } from '../profiles/profile-identity.rules.js';
-import type { BuiltinManifest } from './manifest.js';
+import type { BuiltinManifest } from './builtin-manifest.schema.js';
 
 const BUILTIN_RELEASE_DIGEST_FORMAT = 'offscreen-builtin-profile-v1' as const;
 

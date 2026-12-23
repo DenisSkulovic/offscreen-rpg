@@ -1,4 +1,4 @@
-import { canonicalJson } from '../canonical.js';
+import { canonicalJson } from '../canonical.rules.js';
 import type { ProfileContent } from './profile.schema.js';
 
 /** Order of selected skills is not meaningful; the digest sorts it. */
@@ -15,7 +15,7 @@ export const isSameContent = (a: ProfileContent, b: ProfileContent): boolean =>
 
 /**
  * A captured skill set must exist and mount: stored versions with distinct
- * names, the rule `skillSourceFor` enforces. `names` are the stored names of
+ * names, the rule `SkillSourceService` enforces. `names` are the stored names of
  * the `selected` unique ids.
  */
 export function decideSkillSetRefusal(

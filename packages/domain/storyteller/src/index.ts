@@ -1,28 +1,38 @@
-export { builtinManifestSchema } from './builtins/manifest.js';
-export type { BuiltinManifest } from './builtins/manifest.js';
-export { builtinReleaseDigest } from './builtins/digest.js';
-export { publishBuiltinProfile } from './builtins/publish.js';
+export { builtinManifestSchema } from './builtins/builtin-manifest.schema.js';
+export type { BuiltinManifest } from './builtins/builtin-manifest.schema.js';
+export { builtinReleaseDigest } from './builtins/builtin-identity.rules.js';
 export type {
+  BuiltinReleasePin,
   PreparedBuiltinProfile,
   PublishBuiltinRefusalCode,
   PublishBuiltinResult,
   PublishFailure,
-} from './builtins/publish.js';
-export { setBuiltinAvailability } from './builtins/availability.js';
-export { sqlstateOf } from './builtins/transaction-outcome.js';
-export type { SetBuiltinAvailabilityResult } from './builtins/availability.js';
-export { readRelease, resolveBuiltinRelease } from './builtins/resolve.js';
-export type { BuiltinReleasePin } from './builtins/resolve.js';
-export { prepareSkill } from './skills/prepare.js';
-export type { PreparedSkill, SkillRefusal } from './skills/prepare.js';
+  SetBuiltinAvailabilityResult,
+} from './builtins/builtin.types.js';
+export { sqlstateOf } from './builtins/transaction-outcome.rules.js';
+export type {
+  PreparedSkill,
+  PublishResult,
+  SkillRefusal,
+} from './skills/skill.types.js';
 export {
   createProfilePinServices,
+  createSkillPreparationServices,
+  createStorytellerPublishingServices,
   createStorytellerServices,
 } from './storyteller.module.js';
 export type {
   ProfilePinServices,
+  SkillPreparationServices,
+  StorytellerPublishingServices,
   StorytellerServices,
 } from './storyteller.module.js';
+export type { PublishBuiltinService } from './builtins/publish-builtin.service.js';
+export type { BuiltinAvailabilityService } from './builtins/builtin-availability.service.js';
+export type { BuiltinReleaseService } from './builtins/builtin-release.service.js';
+export type { SkillPreparationService } from './skills/skill-preparation.service.js';
+export type { SkillPublishingService } from './skills/skill-publishing.service.js';
+export type { SkillSourceService } from './skills/skill-source.service.js';
 export type { CapturedRevisionService } from './selecting-a-profile/captured-revision.service.js';
 export type { ProfileRevisionCapture } from './selecting-a-profile/captured-revision.service.js';
 export type { SelectionResult } from './selecting-a-profile/profile-selection.service.js';
@@ -37,14 +47,11 @@ export {
   PROFILE_LIMITS,
   profileBodySchema,
   profilePinSchema,
-} from './schemas.js';
-export type { ProfilePin } from './schemas.js';
+} from './schemas/storyteller.schema.js';
+export type { ProfilePin } from './schemas/storyteller.schema.js';
 export type { ProfileContent } from './profiles/profile.schema.js';
-export { publishSkill } from './skills/persist.js';
-export type { PublishResult } from './skills/persist.js';
-export { skillSourceFor } from './skills/skill-source.js';
-export { composeOrientation } from './orientation/compose.js';
+export { composeOrientation } from './orientation/orientation.rules.js';
 export type {
   ProfileForOrientation,
   StepContext,
-} from './orientation/compose.js';
+} from './orientation/orientation.rules.js';

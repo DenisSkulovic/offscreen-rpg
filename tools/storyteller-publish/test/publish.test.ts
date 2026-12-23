@@ -4,11 +4,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { editFiles } from '@offscreen/config/edited-files';
-import type { Db } from '@offscreen/db';
-import { scriptedDatabase } from '@offscreen/db/testing';
 import { builtinReleaseDigest, PROFILE_LIMITS } from '@offscreen/storyteller';
 import { parseArgs } from '../src/args.js';
-import type { publicationSteps } from '../src/outcome.js';
+import type { PublicationSteps } from '../src/outcome.js';
 import {
   availabilityOutcome,
   publishAll,
@@ -292,8 +290,6 @@ function must<T>(value: T | null | undefined, what = 'value'): T {
 }
 
 /** The recovery tests inject every database step, so any statement is refused. */
-const fakeDb = (): Db => scriptedDatabase().db;
-
 test('the publish recovery path: an unknown outcome settles only on the exact release', async () => {
   const validated = await validateReleaseTree(contentRoot);
   assert.ok(validated.ok);
@@ -303,7 +299,6 @@ test('the publish recovery path: an unknown outcome settles only on the exact re
     ),
     'the novelist profile',
   );
-  const db = fakeDb();
   const context = { operator: 'ops', sourceRef: null };
   const unknown = () =>
     Promise.resolve({
@@ -311,13 +306,14 @@ test('the publish recovery path: an unknown outcome settles only on the exact re
       failure: { operation: 'profile', phase: 'commit', sqlstate: '08006' },
     } as const);
   const run = (
-    readRelease: (typeof publicationSteps)['readRelease'],
-    publish: (typeof publicationSteps)['publishBuiltinProfile'] = unknown,
+    read: PublicationSteps['builtinReleases']['read'],
+    publish: PublicationSteps['publication']['publish'] = unknown,
   ) =>
-    publishProfile(db, context, profile, {
-      publishBuiltinProfile: publish,
-      readRelease,
-    });
+    publishProfile(
+      { publication: { publish }, builtinReleases: { read } },
+      context,
+      profile,
+    );
   const found = (manifestDigest: string) => () =>
     Promise.resolve({
       profileId: 'p',
@@ -328,7 +324,7 @@ test('the publish recovery path: an unknown outcome settles only on the exact re
 
   assert.deepEqual(
     await run((...args) => {
-      reads.push(args.slice(1));
+      reads.push(args);
       return found(profile.manifestDigest)();
     }),
     {
@@ -386,13 +382,9 @@ test('an unexpected publication error prints no message, fails the run and does 
   const secret = 'SENTINEL-SECRET-postgres://admin:hunter2@db';
   const lines: string[] = [];
   const ok = await publishAll(
-    fakeDb(),
-    { operator: 'ops', sourceRef: null },
-    validated.profiles.slice(0, 2),
     {
-      report: (outcome) => lines.push(outcome.line),
-      steps: {
-        publishBuiltinProfile: (_db, _context, profile) => {
+      publication: {
+        publish: (_context, profile) => {
           if (profile.manifest.key === must(first).manifest.key) {
             return Promise.reject(
               new Error(`Failed query: insert ... params: ${secret}`, {
@@ -408,9 +400,14 @@ test('an unexpected publication error prints no message, fails the run and does 
             manifestDigest: 'd',
           });
         },
-        readRelease: () => Promise.reject(new Error('no readback')),
+      },
+      builtinReleases: {
+        read: () => Promise.reject(new Error('no readback')),
       },
     },
+    { operator: 'ops', sourceRef: null },
+    validated.profiles.slice(0, 2),
+    { report: (outcome) => lines.push(outcome.line) },
   );
   assert.equal(ok, false);
   assert.deepEqual(lines, [

@@ -3,6 +3,7 @@ import {
   type LocalToolBinding,
 } from '@offscreen/agents/composition';
 import type { Db } from '@offscreen/db';
+import type { SkillSourceService } from '@offscreen/storyteller';
 import { submitBinding } from '../attempt/submit.js';
 import type { ExecutionPolicy } from '../story-play.types.js';
 import { stepToolBindings } from '../workspace/step-tools.js';
@@ -26,6 +27,7 @@ export class TurnPreparationService {
     private readonly composeBriefing: (
       attempt: RunningAttempt,
     ) => Promise<Briefing>,
+    private readonly skillSources: Pick<SkillSourceService, 'open'>,
   ) {}
 
   /**
@@ -37,7 +39,13 @@ export class TurnPreparationService {
     const { storyId, stepId, attemptId, kind, mode } = attempt;
     const limits = this.policy[kind][mode];
     const bindings: LocalToolBinding[] = [
-      ...(await stepToolBindings({ db, storyId, stepId, attemptId })),
+      ...(await stepToolBindings({
+        db,
+        storyId,
+        stepId,
+        attemptId,
+        skillSources: this.skillSources,
+      })),
       // What a passage offers next must fit what the next step may spend.
       submitBinding(db, attempt, this.policy.continuation[mode]),
     ];

@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { scriptedDatabase } from '@offscreen/db/testing';
-import { canonicalDigest } from '../../src/canonical.js';
-import { builtinRootId } from '../../src/builtins/digest.js';
+import { canonicalDigest } from '../../src/canonical.rules.js';
+import { builtinRootId } from '../../src/builtins/builtin-identity.rules.js';
 import { createStorytellerServices } from '../../src/index.js';
 import { DefaultProfileService } from '../../src/browsing-profiles/default-profile.service.js';
 import { DEFAULT_BUILTIN_KEY } from '../../src/browsing-profiles/default-profile.rules.js';
-import { PROFILE_LIMITS } from '../../src/schemas.js';
+import { PROFILE_LIMITS } from '../../src/schemas/storyteller.schema.js';
 import {
   PROFILE_ROOT_NAMESPACE,
   bodySha256,

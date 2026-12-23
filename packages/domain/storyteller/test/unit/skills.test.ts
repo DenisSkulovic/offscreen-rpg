@@ -4,14 +4,20 @@ import { test } from 'node:test';
 import { InMemoryBlobStore } from '@mastra/core/storage';
 import { CompositeVersionedSkillSource } from '@mastra/core/workspace';
 import { scriptedDatabase, storedRow, storedRows } from '@offscreen/db/testing';
-import { canonicalDigest } from '../../src/canonical.js';
+import { canonicalDigest } from '../../src/canonical.rules.js';
 import { skillBlob } from '../../src/db/tables/index.js';
-import { persistPreparedSkill } from '../../src/skills/persist.js';
-import { prepareSkill, SKILL_LIMITS } from '../../src/skills/prepare.js';
+import { SKILL_LIMITS } from '../../src/skills/skill-profile.rules.js';
+import { PostgresBlobStore } from '../../src/skills/skill-blob-store.repository.js';
+import { SkillBlobRepository } from '../../src/skills/skill-blob.repository.js';
 import {
-  PostgresBlobStore,
-  verifySkillTreeBlobs,
-} from '../../src/skills/blob-store.js';
+  hasTreeDigest,
+  listBlobHashes,
+  matchesTreeBlobs,
+} from '../../src/skills/skill-tree.rules.js';
+import {
+  createSkillPreparationServices,
+  createStorytellerPublishingServices,
+} from '../../src/storyteller.module.js';
 import { must } from '../fixtures/must.js';
 import { memorySource, skillMd } from '../fixtures/skills/memory-source.js';
 
@@ -22,7 +28,11 @@ const bundle = (extra: Record<string, string> = {}, name = 'pacing') => ({
 });
 
 async function prepared(files: Record<string, string>, name = 'pacing') {
-  const result = await prepareSkill(memorySource(files), name);
+  const result =
+    await createSkillPreparationServices().skillPreparation.prepare(
+      memorySource(files),
+      name,
+    );
   assert.equal(result.status, 'prepared');
   return result.skill;
 }
@@ -65,14 +75,17 @@ test('the pinned tree reads back exact bytes through a blob store, and nothing e
   );
 });
 
-test('verifySkillTreeBlobs accepts an intact tree and refuses a tampered blob or tree', async () => {
+test('an intact tree matches its digest and blobs; a tampered blob or tree does not', async () => {
   const skill = await prepared(bundle());
   const blobs = new InMemoryBlobStore();
   await blobs.putMany(skill.blobs);
-  assert.equal(
-    await verifySkillTreeBlobs(blobs, skill.tree, skill.digest),
-    true,
-  );
+  const read = async (store: InMemoryBlobStore) =>
+    matchesTreeBlobs(
+      skill.tree,
+      await store.getMany(listBlobHashes(skill.tree)),
+    );
+  assert.equal(hasTreeDigest(skill.tree, skill.digest), true);
+  assert.equal(await read(blobs), true);
   const beats = must(skill.tree.entries['references/beats.md']);
   const wrongTree = {
     entries: {
@@ -83,8 +96,9 @@ test('verifySkillTreeBlobs accepts an intact tree and refuses a tampered blob or
       },
     },
   };
+  assert.equal(hasTreeDigest(wrongTree, skill.digest), false);
   assert.equal(
-    await verifySkillTreeBlobs(blobs, wrongTree, skill.digest),
+    matchesTreeBlobs(wrongTree, await blobs.getMany(listBlobHashes(wrongTree))),
     false,
   );
   const tampered = new InMemoryBlobStore();
@@ -95,16 +109,13 @@ test('verifySkillTreeBlobs accepts an intact tree and refuses a tampered blob or
         : blob,
     ),
   );
-  assert.equal(
-    await verifySkillTreeBlobs(tampered, skill.tree, skill.digest),
-    false,
-  );
+  assert.equal(await read(tampered), false);
 });
 
 test('a new skill version takes the next number of its name, and none is recorded over altered stored bytes', async () => {
   const skill = await prepared(bundle());
   const persist = (alter: (content: string) => string, recorded: boolean) =>
-    persistPreparedSkill(
+    createStorytellerPublishingServices(
       scriptedDatabase([
         { statement: 'pg_advisory_xact_lock' },
         { statement: 'from "skill_version"', values: [skill.digest] },
@@ -137,8 +148,7 @@ test('a new skill version takes the next number of its name, and none is recorde
             ]
           : []),
       ]).db,
-      skill,
-    );
+    ).skillPublishing.persist(skill);
   const result = await persist((content) => content, true);
   assert.ok(result.status === 'published' && result.created);
   assert.equal(result.version, 3);
@@ -179,7 +189,10 @@ test('persistPreparedSkill refuses reuse when the stored tree fails verification
       answer: [existing],
     },
   ]);
-  const result = await persistPreparedSkill(db, skill);
+  const result =
+    await createStorytellerPublishingServices(db).skillPublishing.persist(
+      skill,
+    );
   assert.deepEqual(result, { status: 'refused', code: 'integrity-mismatch' });
 });
 
@@ -222,26 +235,38 @@ test('skill integrity: a wrong tree digest or bytes that are not the tree are re
     },
   ]) {
     assert.deepEqual(
-      await persistPreparedSkill(scriptedDatabase().db, bad),
+      await createStorytellerPublishingServices(
+        scriptedDatabase().db,
+      ).skillPublishing.persist(bad),
       refused,
     );
   }
 });
 
 test('PostgresBlobStore has no deletion path', async () => {
-  const store = new PostgresBlobStore(scriptedDatabase().db);
+  const store = new PostgresBlobStore(
+    scriptedDatabase().db,
+    new SkillBlobRepository(),
+  );
   await assert.rejects(store.delete(), /never deleted/);
   await assert.rejects(store.dangerouslyClearAll(), /never cleared/);
 });
 
 test('storing or reading no blob asks the database nothing', async () => {
-  const store = new PostgresBlobStore(scriptedDatabase().db);
+  const store = new PostgresBlobStore(
+    scriptedDatabase().db,
+    new SkillBlobRepository(),
+  );
   await store.putMany([]);
   assert.equal((await store.getMany([])).size, 0);
 });
 
 async function refusal(files: Record<string, string>) {
-  const result = await prepareSkill(memorySource(files), 'pacing');
+  const result =
+    await createSkillPreparationServices().skillPreparation.prepare(
+      memorySource(files),
+      'pacing',
+    );
   assert.equal(result.status, 'refused');
   return result;
 }
@@ -286,10 +311,11 @@ test('a missing SKILL.md, a bad name and a binary file are refused', async () =>
     (await refusal({ 'pacing/references/a.md': 'x\n' })).code,
     'missing-skill-md',
   );
-  const badName = await prepareSkill(
-    memorySource({ 'Bad_Name/SKILL.md': skillMd('Bad_Name') }),
-    'Bad_Name',
-  );
+  const badName =
+    await createSkillPreparationServices().skillPreparation.prepare(
+      memorySource({ 'Bad_Name/SKILL.md': skillMd('Bad_Name') }),
+      'Bad_Name',
+    );
   assert.deepEqual(
     badName.status === 'refused' && badName.code,
     'invalid-name',
@@ -303,10 +329,16 @@ test('a skill whose files cannot be read is refused as unreadable, not as missin
     ...memorySource(bundle()),
     readFile: () => Promise.reject(new Error('EACCES')),
   };
-  assert.deepEqual(await prepareSkill(source, 'pacing'), {
-    status: 'refused',
-    code: 'unreadable-skill',
-  });
+  assert.deepEqual(
+    await createSkillPreparationServices().skillPreparation.prepare(
+      source,
+      'pacing',
+    ),
+    {
+      status: 'refused',
+      code: 'unreadable-skill',
+    },
+  );
 });
 
 test('Bounds, skill version: paths of at most 256 characters and 4 segments, safe segments only', async () => {
@@ -328,12 +360,13 @@ test('Bounds, skill version: SKILL.md of at most 64 KiB, and a nonblank descript
   });
   assert.equal(big.code, 'file-too-large');
   for (const description of ['   ', 'd'.repeat(1025)]) {
-    const result = await prepareSkill(
-      memorySource({
-        'pacing/SKILL.md': `---\nname: pacing\ndescription: "${description}"\n---\nBody\n`,
-      }),
-      'pacing',
-    );
+    const result =
+      await createSkillPreparationServices().skillPreparation.prepare(
+        memorySource({
+          'pacing/SKILL.md': `---\nname: pacing\ndescription: "${description}"\n---\nBody\n`,
+        }),
+        'pacing',
+      );
     assert.equal(
       result.status === 'refused' && result.code,
       'invalid-description',

@@ -1,6 +1,6 @@
 // Browser-safe Storyteller definitions. Zod only: no server module.
 import { z } from 'zod';
-import { wellFormed } from './well-formed.js';
+import { wellFormed } from '../well-formed.rules.js';
 
 /** STO E1 §3 initial bounds; not lifted. Name/description count UTF-16 units. */
 export const PROFILE_LIMITS = Object.freeze({

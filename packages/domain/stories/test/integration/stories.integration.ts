@@ -12,7 +12,8 @@ import {
   setGrantRole,
 } from '@offscreen/document-collections';
 import {
-  publishSkill,
+  createStorytellerPublishingServices,
+  type SkillPublishingService,
   type ProfileContent,
   createStorytellerServices,
 } from '@offscreen/storyteller';
@@ -677,7 +678,7 @@ test('STY-8 a capture holds the Library, the configuration of its revision and n
     'craft/SKILL.md':
       '---\nname: craft\ndescription: Craft guidance.\n---\nWrite with restraint.\n',
   };
-  const source: Parameters<typeof publishSkill>[1] = {
+  const source: Parameters<SkillPublishingService['publish']>[0] = {
     exists: (p: string) =>
       Promise.resolve(
         p in files || Object.keys(files).some((f) => f.startsWith(`${p}/`)),
@@ -714,7 +715,9 @@ test('STY-8 a capture holds the Library, the configuration of its revision and n
     },
     realpath: (p: string) => Promise.resolve(p),
   };
-  const published = await publishSkill(db, source, 'craft');
+  const published = await createStorytellerPublishingServices(
+    db,
+  ).skillPublishing.publish(source, 'craft');
   assert.equal(published.status, 'published');
   const pin = await newProfile('alice', [published.skillVersionId]);
   const src = await newSource(alice, 'Atlas');

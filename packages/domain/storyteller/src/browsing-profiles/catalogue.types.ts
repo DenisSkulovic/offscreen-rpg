@@ -1,5 +1,5 @@
 import type { MemberRole, ProfileKind } from '../db/tables/index.js';
-import type { ProfilePin } from '../schemas.js';
+import type { ProfilePin } from '../schemas/storyteller.schema.js';
 
 export interface ProfileListItem {
   id: string;

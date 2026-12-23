@@ -4,7 +4,7 @@ import {
   decodeHistoryCursor,
   encodeHistoryCursor,
 } from '../browsing-profiles/cursor.rules.js';
-import { PROFILE_LIMITS } from '../schemas.js';
+import { PROFILE_LIMITS } from '../schemas/storyteller.schema.js';
 import { pageLimitSchema, uuidSchema } from '../profiles/profile.schema.js';
 import type { ProfileRepository } from '../profiles/profile.repository.js';
 import type { ProfileRoot } from '../profiles/profile.types.js';

@@ -2,7 +2,10 @@ import type { Tx } from '@offscreen/db';
 import type { ProfileRepository } from '../profiles/profile.repository.js';
 import type { RevisionRepository } from '../profiles/revision.repository.js';
 import { accessOf, decideSelection } from '../profiles/sharing.rules.js';
-import { profilePinSchema, type ProfilePin } from '../schemas.js';
+import {
+  profilePinSchema,
+  type ProfilePin,
+} from '../schemas/storyteller.schema.js';
 
 export type SelectionResult =
   | { status: 'selectable'; pin: ProfilePin }

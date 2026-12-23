@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
-import { setBuiltinAvailability } from '@offscreen/storyteller';
+import { createStorytellerPublishingServices } from '@offscreen/storyteller';
 import { parseArgs, type Command } from './args.js';
 import { validateReleaseTree } from './validate-release-tree.js';
 import { ReleaseValidationError } from './read-bounded.js';
@@ -49,7 +49,7 @@ async function runPublish(
   }
   try {
     const ok = await publishAll(
-      database.db,
+      createStorytellerPublishingServices(database.db),
       { operator, sourceRef },
       validated.profiles,
       {
@@ -75,7 +75,10 @@ async function runAvailability(
     return 1;
   }
   try {
-    const result = await setBuiltinAvailability(database.db, key, archived);
+    const { builtinAvailability } = createStorytellerPublishingServices(
+      database.db,
+    );
+    const result = await builtinAvailability.setArchived(key, archived);
     const outcome = availabilityOutcome(key, operator, result);
     console.log(outcome.line);
     return outcome.ok ? 0 : 1;

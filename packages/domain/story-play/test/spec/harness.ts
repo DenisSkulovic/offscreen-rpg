@@ -24,10 +24,9 @@ import { MemoryObjectStorage } from '@offscreen/object-storage/testing';
 import { removeMember, saveConfiguration } from '@offscreen/stories';
 import {
   builtinManifestSchema,
-  prepareSkill,
+  createSkillPreparationServices,
+  createStorytellerPublishingServices,
   type PreparedSkill,
-  publishBuiltinProfile,
-  publishSkill,
   createStorytellerServices,
 } from '@offscreen/storyteller';
 import { createSeedingServices } from '@offscreen/usage/testing';
@@ -669,7 +668,11 @@ async function publishNovelist(db: Db, revised = false): Promise<void> {
   const source = new LocalSkillSource({ basePath: join(content, 'skills') });
   const skills: PreparedSkill[] = [];
   for (const entry of declared.skills) {
-    const prepared = await prepareSkill(source, entry.name);
+    const prepared =
+      await createSkillPreparationServices().skillPreparation.prepare(
+        source,
+        entry.name,
+      );
     if (prepared.status !== 'prepared') {
       throw new Error(`skill ${entry.name}: ${prepared.status}`);
     }
@@ -683,8 +686,9 @@ async function publishNovelist(db: Db, revised = false): Promise<void> {
         profileBodySha256: createHash('sha256').update(body).digest('hex'),
       }
     : declared;
-  const result = await publishBuiltinProfile(
+  const result = await createStorytellerPublishingServices(
     db,
+  ).publication.publish(
     { operator: 'harness', sourceRef: null },
     { manifest, body, skills },
   );
@@ -702,8 +706,9 @@ async function publishHarnessSkill(db: Db): Promise<string> {
       join(dir, 'harness-craft/SKILL.md'),
       '---\nname: harness-craft\ndescription: Craft guidance for the harness.\n---\nWrite plainly.\n',
     );
-    const published = await publishSkill(
+    const published = await createStorytellerPublishingServices(
       db,
+    ).skillPublishing.publish(
       new LocalSkillSource({ basePath: dir }),
       'harness-craft',
     );

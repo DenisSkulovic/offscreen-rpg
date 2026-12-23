@@ -1,4 +1,9 @@
 import type { Db } from '@offscreen/db';
+import { BuiltinAvailabilityService } from './builtins/builtin-availability.service.js';
+import { BuiltinReleaseRepository } from './builtins/builtin-release.repository.js';
+import { BuiltinReleaseService } from './builtins/builtin-release.service.js';
+import { PublishBuiltinService } from './builtins/publish-builtin.service.js';
+import { ReleaseRecordingService } from './builtins/release-recording.service.js';
 import { CatalogueRepository } from './browsing-profiles/catalogue.repository.js';
 import { DefaultProfileService } from './browsing-profiles/default-profile.service.js';
 import { ProfileCatalogueService } from './browsing-profiles/profile-catalogue.service.js';
@@ -18,12 +23,18 @@ import { RevisionRepository } from './profiles/revision.repository.js';
 import { ProfileReadingService } from './reading-a-profile/profile-reading.service.js';
 import { CapturedRevisionService } from './selecting-a-profile/captured-revision.service.js';
 import { ProfileSelectionService } from './selecting-a-profile/profile-selection.service.js';
+import { SkillBlobRepository } from './skills/skill-blob.repository.js';
+import { SkillPreparationService } from './skills/skill-preparation.service.js';
+import { SkillPublishingService } from './skills/skill-publishing.service.js';
+import { SkillSourceService } from './skills/skill-source.service.js';
+import { SkillVersionRepository } from './skills/skill-version.repository.js';
 
 /** What a story needs of a profile, always on the caller's own transaction or client. */
 export interface ProfilePinServices {
   readonly selection: ProfileSelectionService;
   readonly capturedRevisions: CapturedRevisionService;
   readonly defaultProfile: DefaultProfileService;
+  readonly skillSources: SkillSourceService;
 }
 
 export interface StorytellerServices extends ProfilePinServices {
@@ -42,6 +53,56 @@ export function createProfilePinServices(): ProfilePinServices {
     selection: new ProfileSelectionService(new ProfileRepository(), revisions),
     capturedRevisions: new CapturedRevisionService(revisions),
     defaultProfile: new DefaultProfileService(new CatalogueRepository()),
+    skillSources: new SkillSourceService(
+      new SkillVersionRepository(),
+      new SkillBlobRepository(),
+    ),
+  };
+}
+
+export interface SkillPreparationServices {
+  readonly skillPreparation: SkillPreparationService;
+}
+
+/** What preparing a skill from its files needs: no database. */
+export function createSkillPreparationServices(): SkillPreparationServices {
+  return { skillPreparation: new SkillPreparationService() };
+}
+
+/** What the operator of the built-ins and skills works with. */
+export interface StorytellerPublishingServices {
+  readonly publication: PublishBuiltinService;
+  readonly builtinAvailability: BuiltinAvailabilityService;
+  readonly builtinReleases: BuiltinReleaseService;
+  readonly skillPublishing: SkillPublishingService;
+}
+
+export function createStorytellerPublishingServices(
+  db: Db,
+): StorytellerPublishingServices {
+  const profiles = new ProfileRepository();
+  const revisions = new RevisionRepository();
+  const releases = new BuiltinReleaseRepository();
+  const skillPublishing = new SkillPublishingService(
+    db,
+    new SkillPreparationService(),
+    new SkillVersionRepository(),
+    new SkillBlobRepository(),
+  );
+  return {
+    publication: new PublishBuiltinService(
+      db,
+      skillPublishing,
+      new ReleaseRecordingService(
+        profiles,
+        releases,
+        revisions,
+        new ContentCheckService(revisions),
+      ),
+    ),
+    builtinAvailability: new BuiltinAvailabilityService(db, profiles),
+    builtinReleases: new BuiltinReleaseService(db, releases),
+    skillPublishing,
   };
 }
 

@@ -1,4 +1,4 @@
-import { canonicalJson } from '../canonical.js';
+import { canonicalJson } from '../canonical.rules.js';
 
 /**
  * STL-7: the fixed part of the instructions. It names only tools and places the

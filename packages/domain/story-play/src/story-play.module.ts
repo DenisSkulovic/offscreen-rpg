@@ -162,7 +162,12 @@ export function createStoryPlayWorkerServices(
     new StoryAccessService(),
   );
   const storyteller = new StorytellerTurnService(
-    new TurnPreparationService(db, policy, orientationOf(config)),
+    new TurnPreparationService(
+      db,
+      policy,
+      orientationOf(config),
+      createProfilePinServices().skillSources,
+    ),
     permission,
     new ModelStepService(
       operations,

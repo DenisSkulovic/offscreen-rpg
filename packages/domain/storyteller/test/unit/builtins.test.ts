@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { TransactionRollbackError } from 'drizzle-orm';
 import { scriptedDatabase, storedRow, storedRows } from '@offscreen/db/testing';
+import type { PreparedBuiltinProfile } from '../../src/builtins/builtin.types.js';
 import {
-  publishBuiltinProfile,
-  type PreparedBuiltinProfile,
-} from '../../src/builtins/publish.js';
+  createSkillPreparationServices,
+  createStorytellerPublishingServices,
+} from '../../src/storyteller.module.js';
 import {
   skillBlob,
   skillVersion,
@@ -13,17 +14,16 @@ import {
   storytellerProfile,
   storytellerProfileRevision,
 } from '../../src/db/tables/index.js';
-import { prepareSkill } from '../../src/skills/prepare.js';
 import { release, withFixtureSkills } from '../fixtures/builtin-content.js';
 import { must } from '../fixtures/must.js';
 import { memorySource, skillMd } from '../fixtures/skills/memory-source.js';
-import { builtinManifestSchema } from '../../src/builtins/manifest.js';
+import { builtinManifestSchema } from '../../src/builtins/builtin-manifest.schema.js';
 import {
   builtinReleaseDigest,
   builtinRootId,
-} from '../../src/builtins/digest.js';
-import { transactionFailure } from '../../src/builtins/transaction-outcome.js';
-import { canonicalDigest, canonicalJson } from '../../src/canonical.js';
+} from '../../src/builtins/builtin-identity.rules.js';
+import { transactionFailure } from '../../src/builtins/transaction-outcome.rules.js';
+import { canonicalDigest, canonicalJson } from '../../src/canonical.rules.js';
 import {
   PROFILE_ROOT_NAMESPACE,
   requestDigest,
@@ -156,7 +156,11 @@ test('manifest and custom content share name and description rules', () => {
 });
 
 async function preparedFrom(files: Record<string, string>, name: string) {
-  const prepared = await prepareSkill(memorySource(files), name);
+  const prepared =
+    await createSkillPreparationServices().skillPreparation.prepare(
+      memorySource(files),
+      name,
+    );
   assert.equal(prepared.status, 'prepared');
   return prepared.skill;
 }
@@ -224,11 +228,9 @@ test('publication integrity: an invalid body, or a body or skill set that does n
   ];
   for (const [label, prepared, code] of cases) {
     assert.deepEqual(
-      await publishBuiltinProfile(
+      await createStorytellerPublishingServices(
         scriptedDatabase().db,
-        { operator: 'op', sourceRef: null },
-        prepared,
-      ),
+      ).publication.publish({ operator: 'op', sourceRef: null }, prepared),
       { status: 'refused', code },
       label,
     );
@@ -283,7 +285,9 @@ test('a recorded release replays, other content under its sequence conflicts, an
   };
   const manifestDigest = builtinReleaseDigest(second.manifest);
   const publish = (...facts: Parameters<typeof scriptedDatabase>[0] & {}) =>
-    publishBuiltinProfile(scriptedDatabase(facts).db, operator, second);
+    createStorytellerPublishingServices(
+      scriptedDatabase(facts).db,
+    ).publication.publish(operator, second);
   assert.deepEqual(
     await publish(...rootHolding('novelist'), recorded(manifestDigest)),
     {
@@ -310,7 +314,7 @@ test('a recorded release replays, other content under its sequence conflicts, an
 
 test('a new release of unchanged content records the head revision; a lost COMMIT answer is unknown, not refused', async () => {
   const publish = (commit?: Error) =>
-    publishBuiltinProfile(
+    createStorytellerPublishingServices(
       scriptedDatabase([
         ...rootHolding('novelist'),
         highestRecorded(1),
@@ -339,9 +343,7 @@ test('a new release of unchanged content records the head revision; a lost COMMI
         },
         ...(commit ? [{ statement: /^commit/i, answer: commit }] : []),
       ]).db,
-      operator,
-      second,
-    );
+    ).publication.publish(operator, second);
   const published = await publish();
   assert.ok(published.status === 'published');
   assert.equal(published.revisionId, headId);
@@ -362,10 +364,16 @@ test('a skill that cannot be stored ends the publication before the profile, nam
       answer: Object.assign(new Error('lock timeout'), { code: '55P03' }),
     },
   ]);
-  assert.deepEqual(await publishBuiltinProfile(db, operator, withSkill), {
-    status: 'not-published',
-    failure: { operation: 'skill', skill: 'scene-beats', sqlstate: '55P03' },
-  });
+  assert.deepEqual(
+    await createStorytellerPublishingServices(db).publication.publish(
+      operator,
+      withSkill,
+    ),
+    {
+      status: 'not-published',
+      failure: { operation: 'skill', skill: 'scene-beats', sqlstate: '55P03' },
+    },
+  );
 });
 
 test('the first release of a profile appends revision 1 with its stored skill; a failure before COMMIT publishes nothing', async () => {
@@ -422,7 +430,9 @@ test('the first release of a profile appends revision 1 with its stored skill; a
     },
     { statement: 'insert into "storyteller_builtin_release"' },
   ]);
-  const result = await publishBuiltinProfile(db, operator, withSkill);
+  const result = await createStorytellerPublishingServices(
+    db,
+  ).publication.publish(operator, withSkill);
   assert.equal(result.status, 'published');
   const failing = scriptedDatabase([
     ...stored,
@@ -432,7 +442,10 @@ test('the first release of a profile appends revision 1 with its stored skill; a
     },
   ]);
   assert.deepEqual(
-    await publishBuiltinProfile(failing.db, operator, withSkill),
+    await createStorytellerPublishingServices(failing.db).publication.publish(
+      operator,
+      withSkill,
+    ),
     {
       status: 'not-published',
       failure: { operation: 'profile', phase: 'before-commit' },
@@ -448,10 +461,16 @@ test('stored skill bytes that are not the skill refuse the publication before th
     { statement: 'insert into "skill_blob"' },
     { statement: 'from "skill_blob"' },
   ]);
-  assert.deepEqual(await publishBuiltinProfile(db, operator, withSkill), {
-    status: 'refused',
-    code: 'integrity-mismatch',
-  });
+  assert.deepEqual(
+    await createStorytellerPublishingServices(db).publication.publish(
+      operator,
+      withSkill,
+    ),
+    {
+      status: 'refused',
+      code: 'integrity-mismatch',
+    },
+  );
 });
 
 test('a COMMIT the server answers with a rollback is settled: nothing was published', () => {

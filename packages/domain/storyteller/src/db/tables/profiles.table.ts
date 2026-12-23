@@ -13,7 +13,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { hex64, ts } from './columns.js';
+import { hex64, ts } from './columns.table.js';
 
 export type ProfileKind = 'custom' | 'builtin';
 export type MemberRole = 'OWNER' | 'EDITOR' | 'READER';

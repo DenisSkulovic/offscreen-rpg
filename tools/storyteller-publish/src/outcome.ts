@@ -1,10 +1,8 @@
-import type { Db } from '@offscreen/db';
 import {
-  publishBuiltinProfile,
-  readRelease,
   sqlstateOf,
   type PublishFailure,
   type SetBuiltinAvailabilityResult,
+  type StorytellerPublishingServices,
 } from '@offscreen/storyteller';
 import type { ValidatedProfile } from './validate-release-tree.js';
 
@@ -46,31 +44,38 @@ export const unexpected = (key: string, error: unknown): Outcome => ({
  * profile's failure never stops the others. True when every profile settled.
  */
 export async function publishAll(
-  db: Db,
+  services: PublicationSteps,
   context: { operator: string; sourceRef: string | null },
   profiles: ValidatedProfile[],
-  run: { report: (outcome: Outcome) => void; steps?: typeof publicationSteps },
+  run: { report: (outcome: Outcome) => void },
 ): Promise<boolean> {
   let ok = true;
   for (const profile of profiles) {
-    const outcome = await publishProfile(db, context, profile, run.steps);
+    const outcome = await publishProfile(services, context, profile);
     run.report(outcome);
     ok &&= outcome.ok;
   }
   return ok;
 }
 
-/** The steps a publication uses; tests replace them to reach the recovery path. */
-export const publicationSteps = { publishBuiltinProfile, readRelease };
+/** The services a publication uses. */
+export interface PublicationSteps {
+  readonly publication: Pick<
+    StorytellerPublishingServices['publication'],
+    'publish'
+  >;
+  readonly builtinReleases: Pick<
+    StorytellerPublishingServices['builtinReleases'],
+    'read'
+  >;
+}
 
 async function readbackOf(
-  db: Db,
+  services: PublicationSteps,
   profile: ValidatedProfile,
-  steps: typeof publicationSteps,
 ): Promise<'match' | 'absent' | 'mismatch' | 'failed'> {
   try {
-    const release = await steps.readRelease(
-      db,
+    const release = await services.builtinReleases.read(
       profile.manifest.key,
       profile.manifest.sourceSequence,
     );
@@ -91,15 +96,14 @@ async function readbackOf(
  * unknown and is never retried under another identity.
  */
 export async function publishProfile(
-  db: Db,
+  services: PublicationSteps,
   context: { operator: string; sourceRef: string | null },
   profile: ValidatedProfile,
-  steps = publicationSteps,
 ): Promise<Outcome> {
   const key = profile.manifest.key;
   let outcome;
   try {
-    outcome = await steps.publishBuiltinProfile(db, context, profile);
+    outcome = await services.publication.publish(context, profile);
   } catch (error) {
     return unexpected(key, error);
   }
@@ -121,7 +125,7 @@ export async function publishProfile(
       break;
   }
   const failure = failureFields(outcome.failure);
-  const readback = await readbackOf(db, profile, steps);
+  const readback = await readbackOf(services, profile);
   return readback === 'match'
     ? { line: `${key} replayed${fields({ ...failure, readback })}`, ok: true }
     : { line: `${key} unknown${fields({ ...failure, readback })}`, ok: false };

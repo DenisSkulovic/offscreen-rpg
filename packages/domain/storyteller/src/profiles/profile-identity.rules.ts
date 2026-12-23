@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { canonicalDigest } from '../canonical.js';
+import { canonicalDigest } from '../canonical.rules.js';
 
 export const bodySha256 = (body: string): string =>
   createHash('sha256').update(body, 'utf8').digest('hex');

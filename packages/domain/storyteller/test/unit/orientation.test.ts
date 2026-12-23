@@ -4,7 +4,7 @@ import {
   composeOrientation,
   type ProfileForOrientation,
   type StepContext,
-} from '../../src/orientation/compose.js';
+} from '../../src/orientation/orientation.rules.js';
 
 const INSTRUCTIONS = 'Write with patience.\n\n  Keep "quotes" and é exactly.';
 const profile: ProfileForOrientation = {

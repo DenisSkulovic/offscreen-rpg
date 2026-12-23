@@ -11,6 +11,7 @@ import { lockStoryRoot } from '@offscreen/stories';
 import { eraseScope } from '@offscreen/text-versioning/store';
 import { createAttemptEndServices } from '../../../src/story-play.module.js';
 import { commitChanges } from '../../../src/workspace/file-commit.js';
+import { createProfilePinServices } from '@offscreen/storyteller';
 import { stepToolBindings } from '../../../src/workspace/step-tools.js';
 import { createToolRuntime } from '../../../src/workspace/tool-runtime.js';
 import { prepareText, putText, StoryErased } from '../../../src/text.js';
@@ -239,6 +240,7 @@ describe('late work after erasure', () => {
         storyId,
         stepId: row.step_id,
         attemptId,
+        skillSources: createProfilePinServices().skillSources,
       }),
     });
     const [before] = await h.rows<{ n: string }>(

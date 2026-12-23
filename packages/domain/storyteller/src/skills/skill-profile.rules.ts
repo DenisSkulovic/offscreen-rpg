@@ -1,7 +1,5 @@
-import type { SkillSource } from '@mastra/core/workspace';
-import { collectSkillForPublish } from '@mastra/core/workspace';
-import type { SkillVersionTree, StorageBlobEntry } from '@mastra/core/storage';
-import { canonicalDigest } from '../canonical.js';
+import type { SkillVersionTree } from '@mastra/core/storage';
+import type { Refusal } from './skill.types.js';
 
 /**
  * Strict publication profile (rules carried from the Agents SKILL.md profile):
@@ -24,36 +22,6 @@ const SEGMENT = /^[a-z0-9][a-z0-9._-]*$/;
 const RESERVED_DEVICE = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/;
 const ALLOWED_EXTENSION = /\.(?:md|txt|json)$/;
 const RESOURCE_ROOTS: ReadonlySet<string> = new Set(['references', 'assets']);
-
-export type SkillRefusal =
-  | 'missing-skill-md'
-  | 'unreadable-skill'
-  | 'invalid-name'
-  | 'invalid-description'
-  | 'too-many-files'
-  | 'bundle-too-large'
-  | 'file-too-large'
-  | 'invalid-path'
-  | 'script-or-unsupported-file'
-  | 'binary-file'
-  | 'integrity-mismatch';
-
-export interface PreparedSkill {
-  name: string;
-  /** SHA-256 of the canonical tree JSON: the version identity a mission captures. */
-  digest: string;
-  tree: SkillVersionTree;
-  blobs: StorageBlobEntry[];
-}
-
-export type PrepareResult =
-  | { status: 'prepared'; skill: PreparedSkill }
-  | { status: 'refused'; code: SkillRefusal; path?: string };
-
-interface Refusal {
-  code: SkillRefusal;
-  path?: string;
-}
 
 function validPath(path: string): boolean {
   if (
@@ -86,7 +54,9 @@ function validPath(path: string): boolean {
  * path shape, allowed text types and per-file and total sizes. The first
  * offending entry, in manifest order, decides the refusal.
  */
-function fileSetRefusal(tree: SkillVersionTree): Refusal | undefined {
+export function findFileSetRefusal(
+  tree: SkillVersionTree,
+): Refusal | undefined {
   const entries = Object.entries(tree.entries);
   if (entries.length > SKILL_LIMITS.files) {
     return { code: 'too-many-files' };
@@ -118,7 +88,7 @@ function fileSetRefusal(tree: SkillVersionTree): Refusal | undefined {
 }
 
 /** Name and description from the SKILL.md frontmatter. */
-function frontmatterOf(snapshot: {
+export function readFrontmatter(snapshot: {
   name?: unknown;
   description?: unknown;
 }): { name: string } | Refusal {
@@ -138,42 +108,4 @@ function frontmatterOf(snapshot: {
     return { code: 'invalid-description' };
   }
   return { name };
-}
-
-/**
- * Collect with Mastra, then run the strict profile once, before anything is
- * stored: frontmatter first, then the file set. Pure over the source: no
- * database, no clock in the identity. Mastra hashes the bytes it returns;
- * persistence verifies them again before storing.
- */
-export async function prepareSkill(
-  source: SkillSource,
-  path: string,
-): Promise<PrepareResult> {
-  let collected;
-  try {
-    collected = await collectSkillForPublish(source, path);
-  } catch (error) {
-    const missing =
-      error instanceof Error && error.message.includes('SKILL.md not found');
-    return {
-      status: 'refused',
-      code: missing ? 'missing-skill-md' : 'unreadable-skill',
-    };
-  }
-  const { tree, blobs, snapshot } = collected;
-  const front = frontmatterOf(snapshot);
-  if ('code' in front) {
-    return { status: 'refused', ...front };
-  }
-  const fileSet = fileSetRefusal(tree);
-  if (fileSet) {
-    return { status: 'refused', ...fileSet };
-  }
-  // Identity is the canonical tree; absent optional fields are dropped.
-  const digest = canonicalDigest(tree);
-  return {
-    status: 'prepared',
-    skill: { name: front.name, digest, tree, blobs },
-  };
 }

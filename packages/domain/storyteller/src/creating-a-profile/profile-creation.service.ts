@@ -1,5 +1,5 @@
 import type { Tx } from '@offscreen/db';
-import { canonicalJson } from '../canonical.js';
+import { canonicalJson } from '../canonical.rules.js';
 import { normalizeContent } from '../profiles/content.rules.js';
 import {
   PROFILE_ROOT_NAMESPACE,

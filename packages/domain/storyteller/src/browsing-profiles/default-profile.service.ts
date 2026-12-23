@@ -1,5 +1,5 @@
 import type { Executor } from '@offscreen/db';
-import { builtinRootId } from '../builtins/digest.js';
+import { builtinRootId } from '../builtins/builtin-identity.rules.js';
 import type { CatalogueRepository } from './catalogue.repository.js';
 import type { DefaultProfileResult } from './catalogue.types.js';
 import {
