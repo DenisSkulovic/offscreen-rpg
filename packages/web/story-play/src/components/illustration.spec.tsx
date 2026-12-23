@@ -1,4 +1,5 @@
 import type { Passage } from '@offscreen/story-play/schemas';
+import { onlineManager } from '@tanstack/react-query';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -111,6 +112,20 @@ describe('Illustration', () => {
     expect(sent.map((call) => call.body)).toEqual([{ maximum: '40000' }]);
   });
 
+  it('SPW-8 SPW-47 asks at once or not at all: nothing waits for the connection', async () => {
+    const sent = servePost(POST, accept);
+    show(none);
+    onlineManager.setOnline(false);
+    try {
+      await ask();
+      await waitFor(() => {
+        expect(sent).toHaveLength(1);
+      });
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
   it.each([
     [
       'maximum_changed',
@@ -127,9 +142,13 @@ describe('Illustration', () => {
     'SPW-7 SPW-20 SPW-47 words the refusal %s like a choice refusal, and offers the request again',
     async (code, status, words) => {
       server.use(http.post(`${API}/${POST}`, () => problem(status, code)));
-      show(none);
+      const { client } = show(none);
+      const story = storyKeys.story(OWNER, STORY);
+      client.setQueryData(story, 'read before');
       await ask();
       expect(await screen.findByText(words)).toBeInTheDocument();
+      // Read again, so asking again sends what the server reports now.
+      expect(client.getQueryState(story)?.isInvalidated).toBe(true);
       expect(
         screen.getByRole('button', { name: 'Illustrate this passage' }),
       ).toBeEnabled();

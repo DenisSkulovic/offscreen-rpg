@@ -1,4 +1,8 @@
-import { type QueryClient, useQuery } from '@tanstack/react-query';
+import {
+  onlineManager,
+  type QueryClient,
+  useQuery,
+} from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { StrictMode } from 'react';
@@ -44,11 +48,9 @@ async function commandOnScreen(scope?: AbortSignal) {
     () => {
       const story = useQuery(storyViewOptions(OWNER, STORY));
       const shown = story.data?.kind === 'story' ? story.data.view : undefined;
-      const options = { storyId: STORY, ownerTag: OWNER, view: shown };
       return {
         story: story.data,
-        command: useCommand(options),
-        other: useCommand(options),
+        command: useCommand({ storyId: STORY, ownerTag: OWNER, view: shown }),
       };
     },
     {
@@ -156,24 +158,50 @@ describe('useCommand: sending', () => {
     expect(sent).toHaveLength(1);
   });
 
+  it('SPW-8 a choice is sent at once or not at all: nothing waits for the connection', async () => {
+    serveStory(() => first);
+    const sent = servePost(CHOICE, accepted);
+    const { result } = await commandOnScreen();
+    onlineManager.setOnline(false);
+    try {
+      send(result);
+      await waitFor(() => {
+        expect(sent).toHaveLength(1);
+      });
+    } finally {
+      act(() => {
+        onlineManager.setOnline(true);
+      });
+    }
+    await settled(result);
+    expect(sent).toHaveLength(1);
+  });
+
   it('SPW-8 a second screen of the tab sends nothing while the first has a command out', async () => {
     serveStory(() => first);
     const answer = held(accepted);
     const sent = servePost(CHOICE, answer.respond);
-    const { result } = await commandOnScreen();
+    const { result, client } = await commandOnScreen();
+    // Rendered apart, so only the record tells it what the first screen did.
+    const other = renderHook(
+      () => useCommand({ storyId: STORY, ownerTag: OWNER }),
+      { wrapper: queryWrapper(client) },
+    );
     act(() => {
       result.current.command.send(choose);
-      result.current.other.send(choose);
+      other.result.current.send(choose);
     });
     await waitFor(() => {
       expect(sent).toHaveLength(1);
     });
-    expect(result.current.other.blocked).toBe(true);
-    expect(result.current.other.pointer).toEqual(JSON.parse(record));
+    expect(other.result.current.blocked).toBe(true);
+    expect(other.result.current.pointer).toEqual(JSON.parse(record));
     answer.release();
     await settled(result);
     expect(sent).toHaveLength(1);
-    expect(result.current.other.blocked).toBe(false);
+    await waitFor(() => {
+      expect(other.result.current.blocked).toBe(false);
+    });
   });
 
   it('SPW-8 SPW-12 after a reload the record blocks, and nothing is sent again', async () => {

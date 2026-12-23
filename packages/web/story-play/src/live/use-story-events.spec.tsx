@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { http } from 'msw';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -55,6 +55,7 @@ const source = () => {
 describe('useStoryEvents', () => {
   beforeEach(stubEventSource);
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
@@ -103,6 +104,35 @@ describe('useStoryEvents', () => {
     source().fail();
     await waitFor(() => {
       expect(story.reads).toBe(3);
+    });
+  });
+
+  it('SPW-26 reads unsettled work again while no stream is live, and leaves it to a live one', async () => {
+    // Real time keeps passing, so answers arrive; the wait between two reads is skipped.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+    const story = serveStory(() =>
+      view(passage(1, 'x'), {
+        continuation: { state: 'writing', activity: 'drafting' },
+      }),
+    );
+    const { read } = watch();
+    await read();
+    await pass(2500);
+    await waitFor(() => {
+      expect(story.reads).toBe(2);
+    });
+    source().open();
+    await pass(30_000);
+    expect(story.reads).toBe(2);
+    source().fail();
+    // The one read of the loss, then the polling again.
+    await waitFor(() => {
+      expect(story.reads).toBe(3);
+    });
+    await pass(2500);
+    await waitFor(() => {
+      expect(story.reads).toBe(4);
     });
   });
 

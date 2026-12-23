@@ -33,6 +33,14 @@ const writing = view(first, {
   continuation: { state: 'writing', activity: 'drafting' },
 });
 
+const failedStep = view(null, {
+  continuation: {
+    state: 'failed',
+    reason: 'deadline',
+    retry: { attemptId: uuid(8), maximum: '15000' },
+  },
+});
+
 const serve = (read: () => StoryView | Response = () => view(first)) =>
   serveStory(read);
 const illustrated = (illustration: Passage['illustration']) =>
@@ -340,6 +348,36 @@ describe('Now: choosing', () => {
     expect(stored()).toBe('{not json');
   });
 
+  it('SPW-10 an unreadable record disables the retry of a failed step too', async () => {
+    window.sessionStorage.setItem(RECORD, '{not json');
+    serve(() => failedStep);
+    renderNow();
+    expect(
+      await screen.findByRole('button', { name: 'Try this step again' }),
+    ).toBeDisabled();
+  });
+
+  it('SPW-6 SPW-15 SPW-34 while a choice is being sent, says so and does not call it unconfirmed', async () => {
+    serve();
+    const answer = held(accepted);
+    const sent = servePost(CHOICE, answer.respond);
+    renderNow();
+    await press();
+    await waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    expect(announced()).toHaveTextContent('Sending your request.');
+    expect(screen.getAllByText(/Sending your request/)).toHaveLength(2);
+    expect(
+      screen.queryByRole('region', { name: 'Unconfirmed request' }),
+    ).toBeNull();
+    expect(option()).toBeDisabled();
+    answer.release();
+    await waitFor(() => {
+      expect(option()).toBeEnabled();
+    });
+  });
+
   it('SPW-8 never sends a record found at mount again, and forgets those of other sessions', async () => {
     window.sessionStorage.setItem(
       RECORD,
@@ -393,15 +431,7 @@ describe('Now: choosing', () => {
   });
 
   it('SPW-44 SPW-17 before passage 1 shows the opening step, and retries a failed one with its attempt', async () => {
-    serve(() =>
-      view(null, {
-        continuation: {
-          state: 'failed',
-          reason: 'deadline',
-          retry: { attemptId: uuid(8), maximum: '15000' },
-        },
-      }),
-    );
+    serve(() => failedStep);
     const sent = servePost(`attempts/${uuid(8)}/retry`, accepted);
     renderNow();
     expect(await screen.findByText(/ran out of time/)).toBeInTheDocument();

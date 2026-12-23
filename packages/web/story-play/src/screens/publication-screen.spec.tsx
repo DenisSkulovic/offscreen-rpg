@@ -45,8 +45,12 @@ describe('past passage', () => {
   });
 
   it('SPW-29 shows its exact text and its options as inert text', async () => {
-    serve(() => passage(1, 'The tide is <b>out</b>.'));
-    render();
+    server.use(
+      http.get(`${API}/passages/3`, () =>
+        HttpResponse.json(passage(3, 'The tide is <b>out</b>.')),
+      ),
+    );
+    render('3');
     expect(
       await screen.findByText('The tide is <b>out</b>.'),
     ).toBeInTheDocument();

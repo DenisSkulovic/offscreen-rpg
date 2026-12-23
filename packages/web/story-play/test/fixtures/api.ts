@@ -27,10 +27,7 @@ export function servePost(
       sent.push({
         url: request.url,
         body: await request.json(),
-        stored:
-          typeof window === 'undefined'
-            ? null
-            : window.sessionStorage.getItem(RECORD),
+        stored: window.sessionStorage.getItem(RECORD),
       });
       return respond();
     }),
