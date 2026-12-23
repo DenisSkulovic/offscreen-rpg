@@ -2,7 +2,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import type { ToolInvocation, ToolOutcome } from '@offscreen/agents/turn';
 import type { Db } from '@offscreen/db';
 import { createStoryServices } from '@offscreen/stories';
-import { putText, readTexts, storyTexts } from '../text.js';
+import { putText, readTexts, prepareText, storyTexts } from '../text.js';
 import { storyToolCall } from '../db/tables/records.js';
 import { recordedToolCall } from './tool-calls.js';
 
@@ -86,7 +86,7 @@ export async function recordCall(
   const prepared =
     outcome === undefined
       ? undefined
-      : await storyTexts.prepareText(JSON.stringify(outcome));
+      : await prepareText(JSON.stringify(outcome));
   return db.transaction(async (tx) => {
     await stories.lockRoot(tx, storyId);
     const erased = await storyTexts.isScopeErased(tx, storyId);

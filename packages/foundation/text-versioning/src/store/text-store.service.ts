@@ -1,7 +1,7 @@
 import type { Executor, Tx } from '@offscreen/db';
 import { calculateDigest, CorruptContentError } from '../index.js';
 import type { TextEncodingService } from '../index.js';
-import { decideChainState, keepsDelta, MAX_CHAIN_ROWS } from './chain.rules.js';
+import { decideChain, keepsDelta } from './chain.rules.js';
 import { ReadMemoState } from './read-memo.state.js';
 import {
   toBasesById,
@@ -10,13 +10,14 @@ import {
   toStoredRow,
 } from './stored-row.mapper.js';
 import type { StoredTextRepository } from './stored-text.repository.js';
-import type {
-  ChainRow,
-  NewStoredText,
-  PreparedText,
-  PutResult,
-  ReadText,
-  StoredBase,
+import {
+  MAX_CHAIN_ROWS,
+  type ChainRow,
+  type NewStoredText,
+  type PreparedText,
+  type PutResult,
+  type ReadText,
+  type StoredBase,
 } from './store.types.js';
 
 /**
@@ -213,12 +214,12 @@ export class TextStoreService {
     chain: readonly ChainRow[] | undefined,
     memo: ReadMemoState,
   ): Promise<ReadText> {
-    const state = decideChainState(id, chain);
-    if (state !== 'readable' || chain === undefined) {
-      return { id, state: state === 'readable' ? 'missing' : state };
+    const found = decideChain(id, chain);
+    if (typeof found === 'string') {
+      return { id, state: found };
     }
     try {
-      return { id, state: 'present', text: await this.decode(chain, memo) };
+      return { id, state: 'present', text: await this.decode(found, memo) };
     } catch (error) {
       if (!(error instanceof CorruptContentError)) {
         throw error;

@@ -13,7 +13,12 @@ import { commitChanges } from '../../../src/workspace/file-commit.js';
 import { createStorytellerServices } from '@offscreen/storyteller';
 import { stepToolBindings } from '../../../src/workspace/step-tools.js';
 import { createToolRuntime } from '../../../src/workspace/tool-runtime.js';
-import { putText, storyTexts, StoryErased } from '../../../src/text.js';
+import {
+  prepareText,
+  putText,
+  storyTexts,
+  StoryErased,
+} from '../../../src/text.js';
 import {
   provision,
   submitting,
@@ -173,11 +178,7 @@ describe('late work after erasure', () => {
     await assert.rejects(
       h.db.transaction(async (tx) => {
         await stories.lockRoot(tx, storyId);
-        return putText(
-          tx,
-          storyId,
-          await storyTexts.prepareText('written too late'),
-        );
+        return putText(tx, storyId, await prepareText('written too late'));
       }),
       StoryErased,
     );
@@ -290,7 +291,7 @@ describe('late work after erasure', () => {
         call: { effectKey: 'k', tool: 'write_file', inputDigest: 'd' },
       },
       () => undefined,
-      [{ path: 'a.md', text: await storyTexts.prepareText('late revision') }],
+      [{ path: 'a.md', text: await prepareText('late revision') }],
     );
     const refused = assert.rejects(commit, StoryErased);
     await lockWaiting();
@@ -378,7 +379,7 @@ describe('late work after erasure', () => {
         const id = await putText(
           tx,
           storyId,
-          await storyTexts.prepareText(text, previous),
+          await prepareText(text, previous),
         );
         ids.push(id);
         previous = { id, text };

@@ -2,6 +2,9 @@ import type { PgInsertValue } from 'drizzle-orm/pg-core';
 import type { DeltaBase, ContentEncoding, Frame } from '../index.js';
 import type { storedText } from './stored-text.table.js';
 
+/** A target plus up to 32 bases, the deepest chain the policy has ever allowed. */
+export const MAX_CHAIN_ROWS = 33;
+
 /** A text encoded before the transaction, so no codec work runs under a lock. */
 export interface PreparedText {
   readonly text: string;

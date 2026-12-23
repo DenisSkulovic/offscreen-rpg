@@ -8,6 +8,7 @@ export type { PreparedText };
 
 /** The one store of Story Play, whose stories are its scopes. */
 export const storyTexts = createTextStore();
+export const prepareText = storyTexts.prepareText.bind(storyTexts);
 
 /** The story was erased: work that meets it stores nothing and is cancelled (SP-204). */
 export class StoryErased extends Error {
@@ -64,14 +65,13 @@ export async function readTexts(
   storyId: string,
   ids: readonly string[],
 ): Promise<Map<string, StoredText>> {
+  const read = await storyTexts.readTexts(db, storyId, ids);
   return new Map(
-    (await storyTexts.readTexts(db, storyId, ids)).map(
-      ({ id, state, text }) => [
-        id,
-        state === 'present' && text !== undefined
-          ? { state, text }
-          : { state: state === 'present' ? 'corrupt' : state },
-      ],
-    ),
+    read.map(({ id, state, text }) => [
+      id,
+      state === 'present' && text !== undefined
+        ? { state, text }
+        : { state: state === 'present' ? 'corrupt' : state },
+    ]),
   );
 }

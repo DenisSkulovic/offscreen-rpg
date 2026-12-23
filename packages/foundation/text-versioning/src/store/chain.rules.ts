@@ -1,9 +1,6 @@
 import { acceptDelta, deltaAllowed } from '../index.js';
 import type { ChainRow, PreparedText, StoredBase } from './store.types.js';
 
-/** A target plus up to 32 bases, the deepest chain the policy has ever allowed. */
-export const MAX_CHAIN_ROWS = 33;
-
 /** Whether the prepared delta is kept: its base is live, matches and the policy accepts it. */
 export function keepsDelta(
   item: PreparedText,
@@ -22,11 +19,11 @@ export function keepsDelta(
   );
 }
 
-/** What the rows of an id say before any decoding; `chain` is root first. */
-export function decideChainState(
+/** What the rows of an id say before any decoding: its state, or the chain to decode, root first. */
+export function decideChain(
   id: string,
   chain: readonly ChainRow[] | undefined,
-): 'missing' | 'erased' | 'corrupt' | 'readable' {
+): 'missing' | 'erased' | 'corrupt' | readonly ChainRow[] {
   const target = chain?.at(-1);
   if (chain === undefined || target?.id !== id) {
     return 'missing';
@@ -35,5 +32,5 @@ export function decideChainState(
     return 'erased';
   }
   // The walk stops at 33 rows, so a longer chain ends in a row that still names a base.
-  return chain[0]?.base_id === null ? 'readable' : 'corrupt';
+  return chain[0]?.base_id === null ? chain : 'corrupt';
 }
