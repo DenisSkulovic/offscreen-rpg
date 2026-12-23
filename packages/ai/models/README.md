@@ -6,38 +6,7 @@ One generation step through OpenRouter's chat completions API, by way of the AI 
 
 ## Source map
 
-```text
-packages/ai/models/
-  src/execution/
-    index.ts                          # the one public entry, @offscreen/models/execution
-    models.module.ts                  # createModelServices: the services of one route
-    transport/
-      guarded-transport.service.ts    # the fetch of one exchange: pin, permit-first send, bounds, effect id
-      openrouter.client.ts            # OpenRouter: the send and the generation read
-      scripted-provider.client.ts     # a script in OpenRouter's place
-      transport.rules.ts              # which configuration and request are refused
-    step/
-      step-invocation.service.ts      # prepareWire and invoke: one send, proven-unsent, outcome with evidence
-      native-step.service.ts          # the one native call: stream, preview, effect id, cleanup
-      provider-model.client.ts        # the AI SDK stream over the pinned adapter
-      classify.rules.ts               # validation of a native result: answer, proposals, or why not
-      continuation.rules.ts           # which continuation state a response may carry
-      step-outcome.rules.ts           # the precedence that makes an uncertain exposure unknown
-      native.mapper.ts                # usage, cost, tool-call and content mapping from the AI SDK step
-      native-result.mapper.ts         # the completed SDK step, or its failure, as a native result
-      quote.rules.ts, routing.rules.ts # quoteMicrousd, openRouterRouting and the strict-routing refusal
-      stream-guard.state.ts           # stream caps: events, text, metadata, raw bytes; single cancel
-      preview-handoff.state.ts        # bounded, non-blocking preview of text deltas
-      step-cutoff.state.ts            # caller abort, deadline and the cleanup bound
-      step-stream.state.ts, exchange.state.ts
-    charge/
-      charge.rules.ts                 # chargeOf: the cost of a possibly sent step, stated at once
-      charge-record.service.ts        # readCharge: one bounded read of an earlier call's record
-      charge-record.rules.ts          # what a record says of a call; exact cost text
-      usd-decimal.rules.ts            # USD decimal text validation
-  test/unit/                          # offline specification and implementation tests
-  test/fixtures/provider.ts           # an OpenRouter stand-in behind global fetch; anything else throws
-```
+Every file and its job: [CONTRACT, Files](CONTRACT.md#files).
 
 `@offscreen/models/execution` is the only export. Workflow code never imports this Node package. The Worker creates the services of each route with `createModelServices` ([apps/worker/src/roles/story-play.ts](../../../apps/worker/src/roles/story-play.ts)), and Story Play's writer calls them.
 
