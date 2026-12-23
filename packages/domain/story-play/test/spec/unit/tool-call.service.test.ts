@@ -117,10 +117,12 @@ const invoke = async (given: Case, toolName?: string) => {
 
 it('SP-57 a call runs, and its result is kept with its row', async () => {
   const { outcome, saved, bound } = await invoke({});
+  const [record] = saved;
+  assert.ok(record);
   assert.deepEqual(outcome, { kind: 'ok', output: { said: 'hi' } });
   assert.deepEqual([...bound.names], ['echo']);
-  assert.equal(saved[0].state, 'applied');
-  assert.equal(saved[0].resultTextId, 'result-text');
+  assert.equal(record.state, 'applied');
+  assert.equal(record.resultTextId, 'result-text');
 });
 
 it('SP-57: a call with no stored result is answered by its state alone, and never runs again', async () => {
@@ -161,15 +163,19 @@ it('SP-57: a stored result is answered as it was, with a refusal’s named probl
 
 it('SP-57 a tool the turn does not have is recorded as not invoked and refused', async () => {
   const { outcome, saved } = await invoke({}, 'made_up');
+  const [record] = saved;
+  assert.ok(record);
   assert.deepEqual(outcome, { kind: 'recoverable', code: 'unknown-tool' });
-  assert.equal(saved[0].state, 'not_invoked');
-  assert.equal(saved[0].inputDigest, digestCall('made_up', { say: 'hi' }));
+  assert.equal(record.state, 'not_invoked');
+  assert.equal(record.inputDigest, digestCall('made_up', { say: 'hi' }));
 });
 
 it('SP-204 work of an erased story keeps its row without its text, and the agent gets no result', async () => {
   const late = await invoke({ erased: true });
+  const [kept] = late.saved;
+  assert.ok(kept);
   assert.deepEqual(late.outcome, { kind: 'cancelled', effect: 'applied' });
-  assert.equal(late.saved[0].resultTextId, null);
+  assert.equal(kept.resultTextId, null);
   const unknown = await invoke({ erased: true }, 'made_up');
   assert.deepEqual(unknown.outcome, { kind: 'cancelled', effect: 'none' });
 });
