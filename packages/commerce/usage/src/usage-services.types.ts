@@ -32,6 +32,12 @@ export interface UsageServices {
   readonly reports: Pick<UsageReportService, 'readOperation'>;
 }
 
+/** What `createUsageServices` returns: beyond what every consumer fakes, the headroom check (USG-12). */
+export interface FundedWorkServices extends UsageServices {
+  readonly operations: UsageServices['operations'] &
+    Pick<OperationService, 'checkHeadroom'>;
+}
+
 /** The read-only views (USG-52). */
 export interface UsageReadServices {
   readonly reports: Pick<UsageReportService, 'readOperation'>;

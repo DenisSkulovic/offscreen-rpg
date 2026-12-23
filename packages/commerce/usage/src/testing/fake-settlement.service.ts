@@ -14,13 +14,27 @@ import {
   decideSettlement,
   type SettlementDecision,
 } from '../settlement/settlement.rules.js';
-import { correctHeld, type HeldAttempt } from './fake-ledger.mapper.js';
+import type { HeldAttempt } from './fake-ledger.mapper.js';
 import type { FakeLedgerState, Rules } from './fake-ledger.state.js';
 
 const dueAt = (attempt: HeldAttempt): number =>
   attempt.reconcileAfter === null
     ? Infinity
     : Date.parse(attempt.reconcileAfter);
+
+/** Keeps in memory the reported cost that replaces the attempt's estimate (USG-74). */
+function correctHeld(
+  attempt: HeldAttempt,
+  { costUsd, costMicrousd }: Pick<HeldAttempt, 'costUsd' | 'costMicrousd'>,
+  measurements: HeldAttempt['measurements'] | undefined,
+): void {
+  Object.assign(attempt, {
+    ...{ costUsd, costMicrousd },
+    costBasis: 'reported',
+    reconcileAfter: null,
+    measurements: measurements ?? attempt.measurements,
+  } satisfies Partial<HeldAttempt>);
+}
 
 /** What provider calls cost, and the reconciling of estimates, over the ledger in memory. */
 export class FakeSettlementService implements Rules<

@@ -16,9 +16,9 @@ import { SettlementRepository } from './settlement/settlement.repository.js';
 import { SettlementService } from './settlement/settlement.service.js';
 import type {
   AdministrationServices,
+  FundedWorkServices,
   SeedingServices,
   UsageReadServices,
-  UsageServices,
 } from './usage-services.types.js';
 
 /** The services operators and funded work both call, over one set of repositories. */
@@ -44,13 +44,8 @@ function createCommonServices() {
   };
 }
 
-/**
- * Creates Usage's services for funded work. They hold no state: the database comes with each call.
- * Beyond what every consumer fakes, `operations` answers the headroom check (USG-12).
- */
-export function createUsageServices(): UsageServices & {
-  readonly operations: Pick<OperationService, 'checkHeadroom'>;
-} {
+/** Creates Usage's services for funded work. They hold no state: the database comes with each call. */
+export function createUsageServices(): FundedWorkServices {
   const { finance, accounts, limits, reports } = createCommonServices();
   const clock = new DatabaseClockRepository();
   const operationRepository = new OperationRepository(new MeterRepository());

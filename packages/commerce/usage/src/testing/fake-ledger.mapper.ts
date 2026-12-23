@@ -188,17 +188,3 @@ export function describeOperation(op: HeldOperation): OperationView {
     ),
   };
 }
-
-/** Keeps in memory the reported cost that replaces the attempt's estimate (USG-74). */
-export function correctHeld(
-  attempt: HeldAttempt,
-  { costUsd, costMicrousd }: Pick<HeldAttempt, 'costUsd' | 'costMicrousd'>,
-  measurements: HeldAttempt['measurements'] | undefined,
-): void {
-  Object.assign(attempt, {
-    ...{ costUsd, costMicrousd },
-    costBasis: 'reported',
-    reconcileAfter: null,
-    measurements: measurements ?? attempt.measurements,
-  } satisfies Partial<HeldAttempt>);
-}
