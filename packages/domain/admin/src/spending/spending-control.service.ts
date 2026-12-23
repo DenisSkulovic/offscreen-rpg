@@ -157,7 +157,9 @@ export class SpendingControlService {
         return refused('not_available');
       }
       this.log.report(change.step, error);
-      written = { status: 'commitUnknown' };
+      return this.releaseReceipt(caller, change, admitted, {
+        status: 'commitUnknown',
+      });
     }
     const failureCode = findFailureCode(written);
     if (failureCode !== undefined) {
