@@ -113,6 +113,73 @@ test('API-23 API-24 API-80 every other route but the identity read names the own
   );
 });
 
+/** The refusal codes one operation states. */
+const codesOf = (name: string): string[] => {
+  const found = operations().find((operation) => operation.name === name);
+  return Object.values(found?.operation.responses ?? {}).flatMap((response) =>
+    response !== undefined && '$ref' in response
+      ? response.$ref.replace(/^.*\//, '').split('-')
+      : [],
+  );
+};
+
+test('API-80 a command that spends states that its outcome can be unknown', () => {
+  for (const name of [
+    'post /api/stories',
+    'post /api/stories/{storyId}/passages/{number}/choice',
+    'post /api/stories/{storyId}/attempts/{attemptId}/retry',
+    'post /api/stories/{storyId}/passages/{number}/illustration',
+    'put /api/admin/accounts/{userId}/usage/allowance/{commandId}',
+    'put /api/admin/accounts/{userId}/usage/freeze/{commandId}',
+    'put /api/admin/freeze/{commandId}',
+  ]) {
+    assert.ok(codesOf(name).includes('outcome_unknown'), name);
+  }
+});
+
+test('API-45 API-80 a read of stored text states that the reader can be busy', () => {
+  for (const name of [
+    'get /api/stories/{storyId}',
+    'get /api/stories/{storyId}/passages',
+    'get /api/stories/{storyId}/passages/{number}',
+    'get /api/stories/{storyId}/passages/{number}/library/{documentId}',
+    'get /api/collections/{collectionId}/editions/{edition}/documents/{documentId}',
+    'get /api/dev/stories/{storyId}/steps',
+  ]) {
+    assert.ok(codesOf(name).includes('content_busy'), name);
+  }
+});
+
+test('API-80 every staff route but the entry read states that it can be concealed', () => {
+  const staff = operations()
+    .map(({ name }) => name)
+    .filter((name) => name.includes(' /api/admin/'));
+  assert.deepEqual(
+    staff.filter((name) => !codesOf(name).includes('not_available')),
+    ['get /api/admin/me'],
+  );
+});
+
+test('API-77 API-80 the webhook states its signature, its body and what they are refused for', () => {
+  const [webhook] = operations().filter(({ name }) =>
+    name.endsWith('/webhook'),
+  );
+  assert.ok(webhook?.operation.requestBody);
+  assert.match(
+    JSON.stringify(webhook.operation.parameters),
+    /"name":"Stripe-Signature","in":"header","required":true/i,
+  );
+  assert.deepEqual(codesOf(webhook.name).sort(), [
+    'body_too_large',
+    'internal_error',
+    'invalid_request',
+    'invalid_signature',
+    'livemode_refused',
+    'rate_limited',
+    'unsupported_media_type',
+  ]);
+});
+
 test('API-81 openapi.json is the description of this source: run `pnpm --filter @offscreen/api openapi`', () => {
   // The package script writes the copy here, where the whole application is described.
   if (process.env.UPDATE_OPENAPI === '1') {
