@@ -1,7 +1,8 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
+import { findDialog, findFreezeButton } from '../../test/fixtures/actions';
 import { problem } from '../../test/fixtures/answers';
 import { renderWithClient } from '../../test/fixtures/render';
 import { OBSERVED, OWNER_TAG, change } from '../../test/fixtures/usage';
@@ -19,8 +20,8 @@ describe('PlatformFreeze', () => {
     const user = show(() =>
       HttpResponse.json({ freeze: change(true, '1'), observedAt: OBSERVED }),
     );
-    await user.click(await screen.findByText('Unfreeze spending'));
-    expect(await screen.findByRole('dialog')).toHaveTextContent(
+    await user.click(await findFreezeButton('Unfreeze'));
+    expect(await findDialog('Unfreeze')).toHaveTextContent(
       /except for accounts that are frozen themselves/,
     );
   });
@@ -32,8 +33,13 @@ describe('PlatformFreeze', () => {
         'The platform’s freeze could not be read right now.',
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText('Try again')).toBeInTheDocument();
-    expect(screen.queryByText(/spending$/)).not.toBeInTheDocument();
+    const alert = within(screen.getByRole('alert'));
+    expect(
+      alert.getByRole('button', { name: 'Try again' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /spending$/ }),
+    ).not.toBeInTheDocument();
     expect(screen.queryByText(/is not frozen/)).not.toBeInTheDocument();
   });
 
@@ -42,6 +48,8 @@ describe('PlatformFreeze', () => {
     expect(
       await screen.findByText('The platform’s freeze is not available.'),
     ).toBeInTheDocument();
-    expect(screen.queryByText('Try again')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Try again' }),
+    ).not.toBeInTheDocument();
   });
 });

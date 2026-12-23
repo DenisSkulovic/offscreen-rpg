@@ -16,7 +16,9 @@ describe('read states', () => {
       'Usage could not be read right now.',
     );
     expect(onRetry).not.toHaveBeenCalled();
-    await userEvent.setup().click(screen.getByRole('button'));
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Try again' }));
     expect(onRetry).toHaveBeenCalledExactlyOnceWith({ cancelRefetch: false });
   });
 });

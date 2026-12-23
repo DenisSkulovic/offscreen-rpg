@@ -32,7 +32,10 @@ describe('UsageAccounts', () => {
       }),
     );
     const list = within(screen.getByRole('region', { name: 'Usage accounts' }));
-    expect(await list.findByText('me')).toHaveAttribute('href', '/control/me');
+    expect(await list.findByRole('link', { name: 'me' })).toHaveAttribute(
+      'href',
+      '/control/me',
+    );
     const rows = list.getAllByRole('listitem');
     expect(rows[0]).toHaveTextContent('(you)');
     expect(rows[0]).toHaveTextContent(
@@ -48,10 +51,10 @@ describe('UsageAccounts', () => {
     expect(rows[1]).toHaveTextContent('Frozen');
     expect(rows[1]).not.toHaveTextContent('(you)');
 
-    await user.click(list.getByText('Next page'));
-    await list.findByText('third');
-    await user.click(list.getByText('First page'));
-    await list.findByText('me');
+    await user.click(list.getByRole('button', { name: 'Next page' }));
+    await list.findByRole('link', { name: 'third' });
+    await user.click(list.getByRole('button', { name: 'First page' }));
+    await list.findByRole('link', { name: 'me' });
   });
 
   it('ADW-34 says a refused list is not available', async () => {

@@ -2,7 +2,13 @@ import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { changeFreeze, paste } from '../../test/fixtures/actions';
+import {
+  changeFreeze,
+  findDialog,
+  freezeButton,
+  paste,
+  retryButton,
+} from '../../test/fixtures/actions';
 import {
   onWrite,
   problem,
@@ -74,13 +80,15 @@ describe('FreezeChange', () => {
   it('ADW-35 ADW-36 requires a reason, sends it with the version just read, names the change and reads again', async () => {
     const writes = onWrite(ACCOUNT_FREEZE_WRITES, applied('1'));
     const { user, state } = show();
-    await user.click(
-      screen.getByText('Freeze spending', { selector: 'button' }),
-    );
-    const dialog = within(await screen.findByRole('dialog'));
-    const confirm = dialog.getByText('Freeze', { selector: 'button' });
+    await user.click(freezeButton('Freeze'));
+    const dialog = within(await findDialog('Freeze'));
+    const confirm = dialog.getByRole('button', { name: 'Freeze' });
     expect(confirm).toBeDisabled();
-    await paste(user, dialog.getByLabelText('Reason'), 'Runaway spending');
+    await paste(
+      user,
+      dialog.getByRole('textbox', { name: 'Reason' }),
+      'Runaway spending',
+    );
     await user.click(confirm);
     await screen.findByText(/Saved to this account’s freeze as version 1/);
     expect(writes[0]?.body).toEqual({
@@ -125,15 +133,31 @@ describe('FreezeChange', () => {
     const leave = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(leave);
     expect(leave.defaultPrevented).toBe(true);
-    await user.click(screen.getByText('Retry the same change'));
+    await user.click(retryButton());
     await screen.findByText(/Already saved to this account’s freeze/);
     expect(writes[2]).toEqual(writes[1]);
   });
 
+  it('ADW-27 opens and closes the dialog with the keyboard, and returns focus to its button', async () => {
+    const { user } = show();
+    await user.tab();
+    expect(freezeButton('Freeze')).toHaveFocus();
+    await user.keyboard('{Enter}');
+    const dialog = await findDialog('Freeze');
+    await waitFor(() => {
+      expect(dialog.contains(document.activeElement)).toBe(true);
+    });
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(dialog).not.toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(freezeButton('Freeze')).toHaveFocus();
+    });
+  });
+
   it('ADW-17 ADW-36 offers no change while the state is being read or could not be', () => {
     show({ stateIsCurrent: false });
-    expect(
-      screen.getByText('Freeze spending', { selector: 'button' }),
-    ).toBeDisabled();
+    expect(freezeButton('Freeze')).toBeDisabled();
   });
 });

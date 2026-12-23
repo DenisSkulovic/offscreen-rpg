@@ -4,12 +4,29 @@ import type { UserEvent } from '@testing-library/user-event';
 export const REASON = 'Test';
 
 export const amountField = () =>
-  screen.getByLabelText('New lifetime limit (USD)');
+  screen.getByRole('textbox', { name: 'New lifetime limit (USD)' });
 
-export const reasonField = () => screen.getByLabelText('Reason');
+export const reasonField = () =>
+  screen.getByRole('textbox', { name: 'Reason' });
 
 export const submitButton = () =>
-  screen.getByText('Set limit', { selector: 'button' });
+  screen.getByRole('button', { name: 'Set limit' });
+
+export const freezeButton = (action: 'Freeze' | 'Unfreeze') =>
+  screen.getByRole('button', { name: `${action} spending` });
+
+export const findFreezeButton = (action: 'Freeze' | 'Unfreeze') =>
+  screen.findByRole('button', { name: `${action} spending` });
+
+/** The open dialog of a freeze change, by its name. */
+export const findDialog = (action: 'Freeze' | 'Unfreeze') =>
+  screen.findByRole('dialog', { name: `${action} spending` });
+
+export const retryButton = () =>
+  screen.getByRole('button', { name: 'Retry the same change' });
+
+export const queryRetryButton = () =>
+  screen.queryByRole('button', { name: 'Retry the same change' });
 
 /** Puts a value into a field in one step: typing itself is not what these cases prove. */
 export async function paste(user: UserEvent, field: Element, value: string) {
@@ -32,10 +49,8 @@ export async function changeFreeze(
   action: 'Freeze' | 'Unfreeze',
   reason: string,
 ) {
-  await user.click(
-    await screen.findByText(`${action} spending`, { selector: 'button' }),
-  );
-  const dialog = within(await screen.findByRole('dialog'));
-  await paste(user, dialog.getByLabelText('Reason'), reason);
-  await user.click(dialog.getByText(action, { selector: 'button' }));
+  await user.click(await findFreezeButton(action));
+  const dialog = within(await findDialog(action));
+  await paste(user, dialog.getByRole('textbox', { name: 'Reason' }), reason);
+  await user.click(dialog.getByRole('button', { name: action }));
 }

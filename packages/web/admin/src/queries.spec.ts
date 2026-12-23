@@ -12,9 +12,24 @@ import {
   ALLOWANCE_WRITES,
   PLATFORM_FREEZE_WRITES,
 } from '../test/fixtures/answers';
-import { ACCOUNT_ID, OWNER_TAG } from '../test/fixtures/usage';
+import {
+  ACCOUNT_ID,
+  OBSERVED,
+  OWNER_TAG,
+  summary,
+  usage,
+} from '../test/fixtures/usage';
 import { server } from '../test/server';
-import { accountOptions, sendAllowance, sendFreeze } from './queries';
+import {
+  accountListOptions,
+  accountOptions,
+  accountUsageOptions,
+  platformFreezeOptions,
+  readSpendingPage,
+  sendAllowance,
+  sendFreeze,
+  usageAccountsOptions,
+} from './queries';
 
 const allowance = {
   commandId: 'command-1',
@@ -53,7 +68,84 @@ describe('change requests', () => {
   });
 });
 
+/** The paths asked, with their query strings, while every read is answered. */
+function onReads() {
+  const asked: string[] = [];
+  server.use(
+    http.get('*/api/admin/*', ({ request }) => {
+      const url = new URL(request.url);
+      asked.push(`${url.pathname}${url.search}`);
+      return HttpResponse.json(answerTo(url.pathname));
+    }),
+  );
+  return asked;
+}
+
+function answerTo(path: string) {
+  const observedAt = OBSERVED;
+  if (path.endsWith('/spending')) {
+    return { status: 'page', observedAt, scopes: [], next: null };
+  }
+  if (path.endsWith('/usage')) {
+    return usage();
+  }
+  if (path.endsWith('/freeze')) {
+    return { freeze: null, observedAt };
+  }
+  if (path.endsWith('/usage-accounts')) {
+    return { accounts: [], next: null, observedAt };
+  }
+  return path.endsWith('/accounts') ? { accounts: [], observedAt } : summary;
+}
+
 describe('reads', () => {
+  it('ADW-3 ADW-5 ADW-6 ADW-34 ADW-35 ask each read at its own address', async () => {
+    const asked = onReads();
+    const client = new QueryClient();
+    await client.query(accountListOptions(OWNER_TAG));
+    await client.query(accountOptions(OWNER_TAG, 'a/b'));
+    await client.query(accountUsageOptions(OWNER_TAG, 'a/b'));
+    await client.query(platformFreezeOptions(OWNER_TAG));
+    expect(asked).toEqual([
+      '/api/admin/accounts',
+      '/api/admin/accounts/a%2Fb',
+      '/api/admin/accounts/a%2Fb/usage',
+      '/api/admin/freeze',
+    ]);
+  });
+
+  it('ADW-34 asks the first page of Usage accounts, and the next after the user it names', async () => {
+    const asked = onReads();
+    const client = new QueryClient();
+    await client.query(usageAccountsOptions(OWNER_TAG, null));
+    await client.query(usageAccountsOptions(OWNER_TAG, 'a b&c'));
+    expect(asked).toEqual([
+      '/api/admin/usage-accounts',
+      '/api/admin/usage-accounts?after=a+b%26c',
+    ]);
+  });
+
+  it("ADW-6 asks a mode's next spending after the scope the page before named", async () => {
+    const asked = onReads();
+    const after = { source: 'llm', provider: 'openrouter', item: null };
+    await readSpendingPage(OWNER_TAG, 'u1', 'live', after);
+    const url = new URL(asked[0] ?? '', 'http://localhost');
+    expect(url.pathname).toBe('/api/admin/accounts/u1/usage/spending');
+    expect(url.searchParams.get('mode')).toBe('live');
+    expect(JSON.parse(url.searchParams.get('after') ?? '')).toEqual(after);
+  });
+
+  it('ADW-31 refuses an answer that does not fit its schema', async () => {
+    server.use(
+      http.get('*/api/admin/accounts', () =>
+        HttpResponse.json({ accounts: 'all' }),
+      ),
+    );
+    await expect(
+      new QueryClient().query(accountListOptions(OWNER_TAG)),
+    ).rejects.toThrow();
+  });
+
   it('ADW-29 reads once: no retry after a failure and no refetch on focus', async () => {
     let reads = 0;
     server.use(

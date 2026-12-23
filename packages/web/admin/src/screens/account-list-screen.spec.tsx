@@ -39,7 +39,12 @@ function show(userId: string, canFreezePlatform = false) {
 
 const two = [granted('me', 'Ada'), granted('other', 'Grace')];
 const findFilter = () =>
-  screen.findByLabelText('Filter by name or exact reference');
+  screen.findByRole('searchbox', {
+    name: 'Filter by name or exact reference',
+  });
+const link = (name: string) => screen.getByRole('link', { name });
+const queryLink = (name: string) => screen.queryByRole('link', { name });
+const findLink = (name: string) => screen.findByRole('link', { name });
 
 beforeEach(() => {
   server.use(
@@ -53,21 +58,18 @@ describe('AccountListScreen', () => {
   it('ADW-3 links granted accounts, offers My account and filters locally', async () => {
     answer(two);
     const user = show('me');
-    expect(await screen.findByText('My account')).toHaveAttribute(
-      'href',
-      '/control/me',
-    );
+    expect(await findLink('My account')).toHaveAttribute('href', '/control/me');
 
     const filter = await findFilter();
     await user.type(filter, 'gra');
-    expect(screen.getByText('Grace')).toBeInTheDocument();
-    expect(screen.queryByText('Ada')).not.toBeInTheDocument();
+    expect(link('Grace')).toBeInTheDocument();
+    expect(queryLink('Ada')).not.toBeInTheDocument();
     expect(window.location.search).toBe('?filter=gra');
 
     await user.clear(filter);
     expect(window.location.search).toBe('');
     await user.type(filter, 'me');
-    expect(screen.getByText('Ada')).toBeInTheDocument();
+    expect(link('Ada')).toBeInTheDocument();
   });
 
   it('ADW-3 the field follows the address when it changes from elsewhere', async () => {
@@ -79,16 +81,16 @@ describe('AccountListScreen', () => {
       window.history.pushState(null, '', '/control');
     });
     expect(filter).toHaveValue('');
-    expect(screen.getByText('Ada')).toBeInTheDocument();
+    expect(link('Ada')).toBeInTheDocument();
   });
 
   it('ADW-3 ADW-29 opens with the filter in the address and reads once', async () => {
     const list = answer(two);
     window.history.replaceState(null, '', '/control?filter=Ada');
     const user = show('me');
-    expect(await screen.findByText('Ada')).toBeInTheDocument();
+    expect(await findLink('Ada')).toBeInTheDocument();
     expect(await findFilter()).toHaveValue('Ada');
-    expect(screen.queryByText('Grace')).not.toBeInTheDocument();
+    expect(queryLink('Grace')).not.toBeInTheDocument();
     await user.type(await findFilter(), 'x');
     expect(list.reads).toBe(1);
   });
@@ -103,8 +105,8 @@ describe('AccountListScreen', () => {
   it('ADW-3 has no My account shortcut when the operator is not granted', async () => {
     answer([granted('other', 'Grace')]);
     show('me');
-    await screen.findByText('Grace');
-    expect(screen.queryByText('My account')).not.toBeInTheDocument();
+    await findLink('Grace');
+    expect(queryLink('My account')).not.toBeInTheDocument();
   });
 
   it('ADW-4 says so when nothing is granted', async () => {
@@ -123,7 +125,9 @@ describe('AccountListScreen', () => {
       ),
     );
     show('me');
-    expect(await screen.findByText('Try again')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Try again' }),
+    ).toBeInTheDocument();
   });
 
   it('ADW-5 says the accounts are not available, without saying why', async () => {
@@ -140,7 +144,9 @@ describe('AccountListScreen', () => {
     answer([]);
     show('me');
     await screen.findByText('No Usage account yet.');
-    expect(screen.queryByText('Freeze')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', { name: 'Freeze' }),
+    ).not.toBeInTheDocument();
   });
 
   it('ADW-35 ADW-36 freezes the platform with a reason', async () => {

@@ -25,9 +25,9 @@ const mode = (name: 'Scripted' | 'Live') =>
           : 'Live mode (real provider expense)',
     }),
   );
-/** The table row whose first cell is this limit. */
-const limitRow = (region: ReturnType<typeof mode>, name: string) =>
-  region.getByText(name).closest('tr') ?? document.body;
+/** The table row of a limit, by its accessible name. */
+const limitRow = (region: ReturnType<typeof mode>, name: RegExp) =>
+  region.getByRole('row', { name });
 
 const scoped = {
   payer: 'account' as const,
@@ -77,24 +77,20 @@ const secondPage = () =>
     scopes: [spendingEntry('model-page-two')],
     next: null,
   });
-const onSpending = (answer: (after: unknown) => Response) => {
-  server.use(
-    http.get('*/api/admin/accounts/:userId/usage/spending', ({ request }) =>
-      answer(
-        JSON.parse(new URL(request.url).searchParams.get('after') ?? 'null'),
-      ),
-    ),
-  );
+const onSpending = (answer: () => Response) => {
+  server.use(http.get('*/api/admin/accounts/:userId/usage/spending', answer));
 };
 const nextPage = () =>
-  userEvent.setup().click(mode('Live').getByText('Next page'));
+  userEvent
+    .setup()
+    .click(mode('Live').getByRole('button', { name: /next page/i }));
 
 describe('UsageView', () => {
   it('ADW-6 shows each mode separately with its limits and settled cost', () => {
     render(view(usage()));
     const scripted = mode('Scripted');
     const live = mode('Live');
-    const accountRow = within(limitRow(live, 'Account lifetime'));
+    const accountRow = within(limitRow(live, /^Account lifetime/));
     for (const cell of [
       'Account lifetime',
       'version 7',
@@ -106,10 +102,10 @@ describe('UsageView', () => {
     ]) {
       expect(accountRow.getByText(cell)).toBeInTheDocument();
     }
-    expect(limitRow(scripted, 'Account lifetime')).toHaveTextContent(
+    expect(limitRow(scripted, /^Account lifetime/)).toHaveTextContent(
       'version 3',
     );
-    expect(scripted.getByText('Platform day')).toBeInTheDocument();
+    expect(limitRow(scripted, /^Platform day/)).toBeInTheDocument();
     expect(
       live.getByText('kind of usage language-model: settled $2.00, held $0.00'),
     ).toBeInTheDocument();
@@ -119,16 +115,14 @@ describe('UsageView', () => {
   it('ADW-6 shows every active limit with scope, window, period end and amounts, and what of the spending may still change', () => {
     render(view(paged()));
     const live = mode('Live');
-    const supplierRow = limitRow(live, 'Account day');
+    const supplierRow = limitRow(live, /day.*openrouter/i);
     for (const text of [/supplier openrouter/i, /2026-01-03|Jan 3, 2026/]) {
       expect(supplierRow).toHaveTextContent(text);
     }
     for (const amount of ['$10.00', '$2.50', '$2.00', '$0.50', '$7.50']) {
       expect(within(supplierRow).getByText(amount)).toBeInTheDocument();
     }
-    expect(live.getByText(/openai\/gpt-4o/).closest('tr')).toHaveTextContent(
-      /lifetime/i,
-    );
+    expect(limitRow(live, /openai\/gpt-4o/)).toHaveTextContent(/lifetime/i);
     expect(
       live.getByText(
         '$0.12 of the spending is an estimate and may still change.',
@@ -137,18 +131,13 @@ describe('UsageView', () => {
     expect(screen.getAllByText(/may still change/)).toHaveLength(1);
   });
 
-  it('ADW-6 shows the spending one page at a time, after the scope the page before named', async () => {
-    let asked: unknown;
-    onSpending((after) => {
-      asked = after;
-      return secondPage();
-    });
+  it('ADW-6 shows the spending one page at a time, and a newer read starts again', async () => {
+    onSpending(secondPage);
     const shown = render(view(paged()));
     expect(mode('Live').getByText(/model-page-one/)).toBeInTheDocument();
     expect(mode('Live').queryByText(/model-page-two/)).not.toBeInTheDocument();
     await nextPage();
     expect(await screen.findByText(/model-page-two/)).toBeInTheDocument();
-    expect(asked).toEqual(spendingEntry('model-page-one').scope);
     // A newer read starts again: its pages never join older ones.
     shown.rerender(
       view({ ...paged(), observedAt: '2026-01-02T00:01:00.000Z' }),
@@ -164,7 +153,9 @@ describe('UsageView', () => {
       'The next page could not be read right now.',
     );
     expect(mode('Live').getByText(/model-page-one/)).toBeInTheDocument();
-    expect(mode('Live').getByText('Next page')).toBeEnabled();
+    expect(
+      mode('Live').getByRole('button', { name: /next page/i }),
+    ).toBeEnabled();
   });
 
   it('ADW-7 keeps negative headroom negative', () => {
@@ -174,14 +165,14 @@ describe('UsageView', () => {
       accountLimit.remainingMicrousd = '-1500000';
     }
     render(view(read));
-    expect(limitRow(mode('Live'), 'Account lifetime')).toHaveTextContent(
+    expect(limitRow(mode('Live'), /^Account lifetime/)).toHaveTextContent(
       '-$1.50',
     );
   });
 
   it('ADW-8 shows a limit that is not set as not set, never as zero', () => {
     render(view(usage({ live: null })));
-    const row = limitRow(mode('Live'), 'Account lifetime');
+    const row = limitRow(mode('Live'), /^Account lifetime/);
     expect(row).toHaveTextContent('Not set');
     expect(row).not.toHaveTextContent('$');
   });

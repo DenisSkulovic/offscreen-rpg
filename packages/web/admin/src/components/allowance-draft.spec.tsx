@@ -62,6 +62,21 @@ describe('AllowanceDraft', () => {
     });
   });
 
+  it('ADW-27 confirms and submits with the keyboard', async () => {
+    const { user, onSubmit } = show();
+    await fillDraft(user, '1');
+    await user.tab();
+    expect(
+      screen.getByRole('checkbox', { name: /Those amounts remain owed/ }),
+    ).toHaveFocus();
+    await user.keyboard(' ');
+    await user.click(reasonField());
+    await user.keyboard('{Enter}');
+    expect(onSubmit.mock.calls[0]?.[0].body).toMatchObject({
+      limitMicrousd: '1000000',
+    });
+  });
+
   it('ADW-18 gives every new change a new ID', async () => {
     const { user, onSubmit } = show();
     await fillDraft(user, '10');
@@ -77,7 +92,8 @@ describe('AllowanceDraft', () => {
     await fillDraft(user, '1');
     expect(screen.getByText(/-\$1\.50/)).toHaveTextContent('not a reservation');
     expect(submitButton()).toBeDisabled();
-    const confirmation = () => screen.getByRole('checkbox');
+    const confirmation = () =>
+      screen.getByRole('checkbox', { name: /Those amounts remain owed/ });
     await user.click(confirmation());
     expect(submitButton()).toBeEnabled();
     // Another amount is another limit: what was confirmed no longer is.

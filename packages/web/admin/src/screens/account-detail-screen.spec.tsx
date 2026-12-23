@@ -6,7 +6,12 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   amountField,
   changeFreeze,
+  findDialog,
+  findFreezeButton,
   paste,
+  queryRetryButton,
+  reasonField,
+  retryButton,
   submitButton,
   submitDraft,
 } from '../../test/fixtures/actions';
@@ -64,15 +69,15 @@ function show(canSetAllowance = true, canReadSummary = true) {
 /** Opens the screen and waits for the figures and, with the grant, the form. */
 async function open() {
   const user = show();
-  await screen.findByLabelText('New lifetime limit (USD)');
+  await screen.findByRole('textbox', { name: 'New lifetime limit (USD)' });
   return user;
 }
 
-const form = () => screen.queryByLabelText('New lifetime limit (USD)');
+const form = () => screen.queryByRole('form');
 
 const refresh = async (user: ReturnType<typeof userEvent.setup>) => {
   const before = usageReads;
-  await user.click(screen.getByText('Refresh figures'));
+  await user.click(screen.getByRole('button', { name: 'Refresh figures' }));
   await waitFor(() => {
     expect(usageReads).toBeGreaterThan(before);
   });
@@ -113,7 +118,7 @@ describe('reading an account', () => {
       }),
     );
     show(true, false);
-    await screen.findByLabelText('New lifetime limit (USD)');
+    await screen.findByRole('textbox', { name: 'New lifetime limit (USD)' });
     expect(
       screen.getByText('The account summary is not available.'),
     ).toBeInTheDocument();
@@ -162,7 +167,7 @@ describe('reading an account', () => {
     );
     const user = show();
     await screen.findByText('The account summary could not be read right now.');
-    await user.click(screen.getByText('Try again'));
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => {
       expect(reads).toBe(2);
     });
@@ -172,7 +177,8 @@ describe('reading an account', () => {
     show(false);
     await screen.findByText(`Usage account ${ACCOUNT_ID}`);
     expect(form()).not.toBeInTheDocument();
-    expect(screen.queryByText('Freeze spending')).not.toBeInTheDocument();
+    const freeze = screen.getByRole('region', { name: 'Freeze' });
+    expect(within(freeze).queryByRole('button')).not.toBeInTheDocument();
     expect(screen.getByText('This account is not frozen.')).toBeInTheDocument();
     window.dispatchEvent(new Event('focus'));
     window.dispatchEvent(new Event('online'));
@@ -228,6 +234,9 @@ describe('setting a lifetime limit', () => {
     const user = await open();
     await submitDraft(user, '12');
     await screen.findByText(`Usage account ${ACCOUNT_ID}`);
+    expect(
+      screen.getByRole('region', { name: 'Live mode (real provider expense)' }),
+    ).toBeInTheDocument();
     expect(screen.getByText(/Saved to the scripted mode/)).toBeInTheDocument();
     expect(amountField()).toHaveValue('');
   });
@@ -235,7 +244,7 @@ describe('setting a lifetime limit', () => {
   it('ADW-10 ADW-17 marks old figures with their read time and starts no change after a failed refresh', async () => {
     const user = await open();
     await paste(user, amountField(), '12');
-    await paste(user, screen.getByLabelText('Reason'), 'Test');
+    await paste(user, reasonField(), 'Test');
     expect(submitButton()).toBeEnabled();
     failNextReads();
     await refresh(user);
@@ -254,7 +263,7 @@ describe('setting a lifetime limit', () => {
     await refresh(user);
     await screen.findByText(/may be out of date/);
 
-    await user.click(screen.getByText('Retry the same change'));
+    await user.click(retryButton());
     await waitFor(() => {
       expect(writes).toHaveLength(2);
     });
@@ -291,9 +300,7 @@ describe('setting a lifetime limit', () => {
       await waitFor(() => {
         expect(notConfirmed()).not.toBeInTheDocument();
       });
-      expect(
-        screen.queryByText('Retry the same change'),
-      ).not.toBeInTheDocument();
+      expect(queryRetryButton()).not.toBeInTheDocument();
       expect(writes).toHaveLength(1);
     },
   );
@@ -340,7 +347,9 @@ describe('freezing an account', () => {
     const region = await freezeRegion();
     expect(region).toHaveTextContent('This account is frozen.');
     expect(region).toHaveTextContent('The whole platform is frozen.');
-    expect(within(region).getByText('Unfreeze spending')).toBeInTheDocument();
+    expect(
+      within(region).getByRole('button', { name: 'Unfreeze spending' }),
+    ).toBeInTheDocument();
   });
 
   it.each([
@@ -352,8 +361,8 @@ describe('freezing an account', () => {
       nextUsage = () =>
         usage({ accountFreeze: change(true, '4'), platformFreeze });
       const user = show();
-      await user.click(await screen.findByText('Unfreeze spending'));
-      expect(await screen.findByRole('dialog')).toHaveTextContent(words);
+      await user.click(await findFreezeButton('Unfreeze'));
+      expect(await findDialog('Unfreeze')).toHaveTextContent(words);
     },
   );
 });

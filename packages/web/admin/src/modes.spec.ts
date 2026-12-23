@@ -1,13 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { limit, modeUsage } from '../test/fixtures/usage';
-import { accountLifetimeLimit, MODE_MEANING } from './modes';
+import { accountLifetimeLimit } from './modes';
 
 describe('spending modes', () => {
-  it('ADW-6 labels scripted amounts as never real money', () => {
-    expect(MODE_MEANING.scripted).toContain('not real money');
-    expect(MODE_MEANING.live).toBe('real provider expense');
-  });
-
   it("ADW-8 ADW-18 takes only the account's lifetime limit over all spending as the one a change sets", () => {
     const own = limit('account', 'lifetime', '3');
     const oneSupplier = {

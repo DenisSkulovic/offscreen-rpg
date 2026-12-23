@@ -7,6 +7,8 @@ import type { AccountUsage } from '@offscreen/admin/schemas';
 import {
   amountField,
   paste,
+  queryRetryButton,
+  retryButton,
   submitButton,
   submitDraft,
 } from '../../test/fixtures/actions';
@@ -49,10 +51,11 @@ function show(read: AccountUsage = usage()) {
   };
 }
 
-const chooseLive = (user: ReturnType<typeof userEvent.setup>) =>
-  user.click(screen.getByText('Live', { selector: 'label' }));
+const radio = (name: 'Scripted' | 'Live') =>
+  screen.getByRole('radio', { name });
 
-const retryButton = () => screen.queryByText('Retry the same change');
+const chooseLive = (user: ReturnType<typeof userEvent.setup>) =>
+  user.click(radio('Live'));
 
 describe('AllowanceForm', () => {
   it('ADW-12 changes the chosen mode only and names it in the outcome', async () => {
@@ -94,9 +97,40 @@ describe('AllowanceForm', () => {
     await waitFor(() => {
       expect(figures).toHaveBeenCalledTimes(2);
     });
-    expect(retryButton()).not.toBeInTheDocument();
+    expect(queryRetryButton()).not.toBeInTheDocument();
     expect(writes).toHaveLength(1);
     expect(amountField()).toBeEnabled();
+  });
+
+  it('ADW-18 ADW-19 after a saved change and the read, submits a second one with a new ID and the version just read', async () => {
+    const writes = onWrite(ALLOWANCE_WRITES, saved);
+    const { user, figures, reread } = show();
+    await submitDraft(user, '10');
+    await screen.findByText(/Saved to the scripted mode/);
+    await waitFor(() => {
+      expect(figures).toHaveBeenCalledTimes(2);
+    });
+    reread(usage({ scripted: '4' }));
+    await submitDraft(user, '11');
+    await waitFor(() => {
+      expect(writes).toHaveLength(2);
+    });
+    expect(writes[1]?.commandId).not.toBe(writes[0]?.commandId);
+    expect(writes[1]?.body).toMatchObject({ expectedVersion: '4' });
+  });
+
+  it('ADW-27 chooses the mode with the keyboard', async () => {
+    const { user } = show();
+    await user.tab();
+    expect(radio('Scripted')).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
+    expect(radio('Live')).toBeChecked();
+    expect(radio('Live')).toHaveFocus();
+    expect(
+      screen.getByText(
+        "Sets the live mode's account lifetime limit (real provider expense).",
+      ),
+    ).toBeInTheDocument();
   });
 
   it('ADW-18 ADW-20 after a stale version waits for a new submit, with a new ID and the version just read', async () => {
@@ -136,7 +170,7 @@ describe('AllowanceForm', () => {
       expect(writes).toHaveLength(1);
       expect(figures).toHaveBeenCalledTimes(1);
 
-      await user.click(screen.getByText('Retry the same change'));
+      await user.click(retryButton());
       await screen.findByText('Saved to the scripted mode as version 9.');
       expect(writes).toHaveLength(2);
       expect(writes[1]).toEqual(writes[0]);
@@ -156,7 +190,9 @@ describe('AllowanceForm', () => {
   it("ADW-22 another version of the chosen mode's limit empties the draft and its confirmation", async () => {
     const { user, reread } = show();
     await paste(user, amountField(), '1');
-    await user.click(screen.getByRole('checkbox'));
+    await user.click(
+      screen.getByRole('checkbox', { name: /Those amounts remain owed/ }),
+    );
     reread(usage({ scripted: '4' }));
     expect(amountField()).toHaveValue('');
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
@@ -183,7 +219,7 @@ describe('AllowanceForm', () => {
     );
     reread(usage({ live: '8' }));
 
-    await user.click(screen.getByText('Retry the same change'));
+    await user.click(retryButton());
     await screen.findByText('Saved to the live mode as version 9.');
     expect(writes[1]).toEqual(writes[0]);
     expect(writes[1]?.body).toMatchObject({
