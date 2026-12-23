@@ -35,7 +35,9 @@ export class CallRecordService {
   }
 
   /** Fixes the deadline and durably records the exact input; a call whose input is not stored is not sent (MEX-2). */
-  private async record(input: ModelCallInput): Promise<Row | 'erased'> {
+  private async record(
+    input: ModelCallInput,
+  ): Promise<Row | 'deadline' | 'erased'> {
     try {
       await this.insert(input);
     } catch (error) {
@@ -44,7 +46,7 @@ export class CallRecordService {
       }
       throw error;
     }
-    return this.requireRecorded(input);
+    return this.readRecorded(input);
   }
 
   private async insert(input: ModelCallInput): Promise<void> {
@@ -72,20 +74,20 @@ export class CallRecordService {
     });
   }
 
-  private async resetForRetry(input: ModelCallInput, row: Row): Promise<Row> {
+  private async resetForRetry(
+    input: ModelCallInput,
+    row: Row,
+  ): Promise<Row | 'deadline'> {
     const reset = await this.rows.resetReleased(
       row.id,
       keyOf(row.id, attemptOf(row.reservationKey) + 1),
     );
-    return reset ?? this.requireRecorded(input);
+    return reset ?? this.readRecorded(input);
   }
 
-  private async requireRecorded(input: ModelCallInput): Promise<Row> {
-    const row = await this.rows.find(input);
-    if (row === undefined) {
-      throw new Error('a recorded call has no row');
-    }
-    return row;
+  /** The stored row; one erased with its story since then ends the call as its cutoff does. */
+  private async readRecorded(input: ModelCallInput): Promise<Row | 'deadline'> {
+    return (await this.rows.find(input)) ?? 'deadline';
   }
 
   /** The first call of an operation fixes its scope; any other scope is an error (MEX-3). */
