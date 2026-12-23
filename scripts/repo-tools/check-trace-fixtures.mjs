@@ -42,7 +42,7 @@ export const build = (units) => {
     'pnpm-workspace.yaml',
     'packages:\n  - packages/*\n  - apps/*\n  - tools/*\ncatalog:\n  a: 1\n',
   );
-  for (const [unit, { set, src = {} }] of Object.entries(units)) {
+  for (const [unit, { set, src = {}, tests = {} }] of Object.entries(units)) {
     write(`${unit}/package.json`, '{}');
     write(
       `${unit}/README.md`,
@@ -51,6 +51,8 @@ export const build = (units) => {
     write(`${unit}/REQUIREMENTS.md`, set);
     for (const [name, body] of Object.entries(src))
       write(`${unit}/src/${name}`, body);
+    for (const [name, body] of Object.entries(tests))
+      write(`${unit}/test/${name}`, body);
   }
   return root;
 };
