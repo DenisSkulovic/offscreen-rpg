@@ -3,10 +3,10 @@
 import type { ReactNode } from 'react';
 import type { BillingView } from '@offscreen/billing/schemas';
 import { Button } from '@offscreen/design-system';
-import type { BillingLoad } from './wire';
-import { useMembershipAction, useRefreshOnReturn } from './use-membership';
-
-const NEEDS_ATTENTION = ['past_due', 'unpaid', 'incomplete'];
+import type { BillingLoad } from '../billing.types';
+import { statusText } from '../membership-status';
+import { useMembershipAction } from '../use-membership-action';
+import { useRefreshOnReturn } from '../use-refresh-on-return';
 
 /** The participant's membership page (BLW-2 to BLW-5). */
 export function BillingScreen({
@@ -49,7 +49,7 @@ export function BillingScreen({
       <p aria-live="polite">
         {refresh.confirming
           ? 'Confirming your membership…'
-          : describe(refresh.view)}
+          : statusText(refresh.view)}
       </p>
       {message && <p role="alert">{message}</p>}
       {!refresh.confirming && (
@@ -102,30 +102,4 @@ function Page({ children }: { children: ReactNode }) {
       {children}
     </main>
   );
-}
-
-const day = (iso: string | null) =>
-  iso
-    ? new Date(iso).toLocaleDateString(undefined, { dateStyle: 'long' })
-    : 'an unknown date';
-
-function describe(view: BillingView): string {
-  const subscription = view.subscription;
-  if (view.membership === 'member' && subscription) {
-    return subscription.cancelAtPeriodEnd
-      ? `Your membership is active. It ends on ${day(subscription.currentPeriodEnd)}.`
-      : `Your membership is active. The current period ends on ${day(subscription.currentPeriodEnd)}.`;
-  }
-  if (subscription && NEEDS_ATTENTION.includes(subscription.status)) {
-    return 'Your membership needs attention: a payment failed or needs your action.';
-  }
-  if (view.checkoutInProgress) {
-    return 'You have a checkout in progress. Subscribe to continue it.';
-  }
-  if (subscription) {
-    return view.canSubscribe
-      ? 'Your membership has ended.'
-      : 'Your membership is not active.';
-  }
-  return 'You are not a member.';
 }

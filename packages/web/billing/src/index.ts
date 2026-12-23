@@ -1,1 +1,1 @@
-export { BillingScreen } from './billing-screen';
+export { BillingScreen } from './screens/billing-screen';

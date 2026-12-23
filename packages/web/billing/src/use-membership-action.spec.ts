@@ -1,0 +1,95 @@
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  CHECKOUT_URL,
+  holdPost,
+  PORTAL_URL,
+  refusal,
+} from '../test/fixtures/api';
+import { server } from '../test/server';
+import { useMembershipAction } from './use-membership-action';
+
+const OWNER = 'owner-tag-1';
+
+/** MSW cannot observe a navigation, so the browser's way out is replaced. */
+const leaving = () =>
+  vi.spyOn(window.location, 'assign').mockImplementation(() => undefined);
+
+const action = () => renderHook(() => useMembershipAction(OWNER)).result;
+
+describe('useMembershipAction', () => {
+  it('BLW-4 stays busy and on the page until the address arrives, then leaves for it', async () => {
+    const assign = leaving();
+    const post = holdPost('checkout', () =>
+      HttpResponse.json({ url: CHECKOUT_URL }),
+    );
+    const result = action();
+    act(() => {
+      result.current.go('checkout');
+    });
+    expect(result.current.busy).toBe(true);
+    await waitFor(() => {
+      expect(post.owners).toEqual([OWNER]);
+    });
+    expect(assign).not.toHaveBeenCalled();
+    post.release();
+    await waitFor(() => {
+      expect(assign).toHaveBeenCalledWith(CHECKOUT_URL);
+    });
+    // Still busy: the page is being left, so no second request may start.
+    expect(result.current.busy).toBe(true);
+    expect(result.current.message).toBeNull();
+  });
+
+  it('BLW-4 a refusal is reported, and the next attempt starts without it', async () => {
+    const assign = leaving();
+    server.use(
+      http.post('*/api/billing/portal', refusal(409, 'no_customer'), {
+        once: true,
+      }),
+    );
+    const result = action();
+    act(() => {
+      result.current.go('portal');
+    });
+    await waitFor(() => {
+      expect(result.current.message).toBe(
+        'There is no membership to manage yet.',
+      );
+    });
+    expect(result.current.busy).toBe(false);
+    expect(assign).not.toHaveBeenCalled();
+    const post = holdPost('portal', () =>
+      HttpResponse.json({ url: PORTAL_URL }),
+    );
+    act(() => {
+      result.current.go('portal');
+    });
+    expect(result.current.message).toBeNull();
+    post.release();
+    await waitFor(() => {
+      expect(assign).toHaveBeenCalledWith(PORTAL_URL);
+    });
+  });
+
+  it.each([
+    ['no answer', () => HttpResponse.error()],
+    [
+      'an address that is not https',
+      () => HttpResponse.json({ url: 'http://checkout.stripe.com/c/pay/x' }),
+    ],
+  ])('BLW-4 %s: the page stays and says so', async (_name, answer) => {
+    const assign = leaving();
+    server.use(http.post('*/api/billing/checkout', answer));
+    const result = action();
+    act(() => {
+      result.current.go('checkout');
+    });
+    await waitFor(() => {
+      expect(result.current.message).toBe('Something went wrong. Try again.');
+    });
+    expect(result.current.busy).toBe(false);
+    expect(assign).not.toHaveBeenCalled();
+  });
+});
