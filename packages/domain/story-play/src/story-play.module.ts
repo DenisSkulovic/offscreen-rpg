@@ -134,7 +134,6 @@ export function createAttemptEndServices(
   config: AttemptEndConfig,
 ): AttemptEndServices {
   const { db, usage, clock } = config;
-  const stories = createStoryTransactionServices();
   const modelExecution = createModelExecutionServices({
     db,
     usage,

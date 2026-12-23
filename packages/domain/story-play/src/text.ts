@@ -17,7 +17,7 @@ export class StoryErased extends Error {
   }
 }
 
-/** Throws `StoryErased` when the story is erased; the caller holds `lockStoryRoot`, so erasure cannot interleave. */
+/** Throws `StoryErased` when the story is erased; the caller holds `lockRoot`, so erasure cannot interleave. */
 export async function assertStoryLive(tx: Tx, storyId: string): Promise<void> {
   if (await scopeErased(tx, storyId)) {
     throw new StoryErased(storyId);
@@ -39,7 +39,7 @@ export const contentState = (text: StoredText | undefined): ContentState =>
 
 /**
  * Stores one text in the story's scope and returns its id. The caller holds the story's lock
- * (`lockStoryRoot`) and has checked the story is live; an erased write is never a live result,
+ * (`lockRoot`) and has checked the story is live; an erased write is never a live result,
  * so it throws `StoryErased` (the backstop of `assertStoryLive`).
  */
 export async function putText(
