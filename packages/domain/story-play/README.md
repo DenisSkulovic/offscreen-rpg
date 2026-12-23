@@ -3,7 +3,7 @@
 **Requirements:** [REQUIREMENTS.md](REQUIREMENTS.md) states what this package must do and guarantee.
 This README is the source map, realization notes and known gaps.
 
-**Source.** The services and the files are specified in [REQUIREMENTS.md](REQUIREMENTS.md#services) and [its file list](REQUIREMENTS.md#files); `src/story-play.module.ts` connects them.
+**Source.** The services and the files are specified in [REQUIREMENTS.md](REQUIREMENTS.md#services) and [its file list](REQUIREMENTS.md#files); `src/story-play.module.ts` and, for the Worker, `src/story-play-worker.module.ts` connect them.
 
 Playing a story: accept what the participant asked for, run the Storyteller's step, keep its workspace private, publish the result and show it back. The API host and the Worker host call this package; neither holds story logic of its own.
 
@@ -16,7 +16,7 @@ Playing a story: accept what the participant asked for, run the Storyteller's st
 
 ## When something is interrupted
 
-- **A lost workflow start.** The recovery schedule (`worker/story-workflow.client.ts`, `ensureRecoverySchedule`) runs `RecoveryService`, which starts or ends attempts without a running execution; `writing/recovery/recovery.rules.ts` holds its limits.
+- **A lost workflow start.** The recovery schedule (`worker/story-workflow.client.ts`, `StoryWorkflowClient.keepRecoverySchedule`) runs `RecoveryService`, which starts or ends attempts without a running execution; `writing/recovery/recovery.rules.ts` holds its limits.
 - **A lost model reply.** The call's row is its state; recovery in `model-call/` asks the database and sends again only when the call is proven unsent.
 - **An unknown cost or tool effect.** Nothing waits for it: the cost is settled at an estimate, and an attempt it stops fails and may be retried.
 - **A failed or cancelled step.** The last published passage stays current; a retry names the failed attempt and continues in the same workspace.
