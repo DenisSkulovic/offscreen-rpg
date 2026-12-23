@@ -55,7 +55,7 @@ Admin is exactly these files ([what this section is](../../../.agents/rules/serv
 | `failures/`    | What may be said about an unexpected failure         | none                                                        |
 | `access/`      | Who may do what now, and the audit row               | `schemas/`, `db/`, `failures/`                              |
 | `usage/`       | Admin's calls to Usage through the allowance login   | `db/`                                                       |
-| `reading/`     | What an operator may see                             | `schemas/`, `failures/`, `access/`, `usage/`                |
+| `reading/`     | What an operator may see                             | `schemas/`, `access/`, `usage/`                             |
 | `spending/`    | Setting allowances and freezes                       | `schemas/`, `failures/`, `access/`, `usage/`                |
 | `operations/`  | The API's entry point                                | `schemas/`, `failures/`, `access/`, `reading/`, `spending/` |
 | `local-setup/` | The private profile file and the two database logins | `schemas/`, `db/`                                           |
