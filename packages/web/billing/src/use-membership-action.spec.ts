@@ -73,6 +73,32 @@ describe('useMembershipAction', () => {
     });
   });
 
+  it('BLW-4 an answer that comes after the participant left the page takes them nowhere', async () => {
+    const assign = leaving();
+    const late = holdPost('checkout', () =>
+      HttpResponse.json({ url: CHECKOUT_URL }),
+    );
+    const left = renderHook(() => useMembershipAction(OWNER));
+    act(() => {
+      left.result.current.go('checkout');
+    });
+    await waitFor(() => {
+      expect(late.owners).toHaveLength(1);
+    });
+    left.unmount();
+    late.release();
+    // Asked later and answered later: when this one leaves, the late answer has been handled too.
+    holdPost('portal', () => HttpResponse.json({ url: PORTAL_URL })).release();
+    const result = action();
+    act(() => {
+      result.current.go('portal');
+    });
+    await waitFor(() => {
+      expect(assign).toHaveBeenCalledWith(PORTAL_URL);
+    });
+    expect(assign).not.toHaveBeenCalledWith(CHECKOUT_URL);
+  });
+
   it.each([
     ['no answer', () => HttpResponse.error()],
     [
