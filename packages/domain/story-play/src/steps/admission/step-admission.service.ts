@@ -1,0 +1,276 @@
+import { randomUUID } from 'node:crypto';
+import type { Tx } from '@offscreen/db';
+import type { StoryServices } from '@offscreen/stories';
+import type { ChooseInput, RetryInput } from '../../schemas/shapes.js';
+import type {
+  FundedTransaction,
+  SpendingService,
+} from '../../spending/spending.service.js';
+import type { StoryAccessService } from '../../story/story-access.service.js';
+import { Refused } from '../../story/story-play.errors.js';
+import type {
+  Actor,
+  Mode,
+  Result,
+  StepKind,
+} from '../../story/story-play.types.js';
+import {
+  choiceRefusal,
+  decideRetry,
+  findRepeatedStep,
+} from './next-step.rules.js';
+import type {
+  StepAdmissionRepository,
+  StorySetting,
+} from './step-admission.repository.js';
+import {
+  admissionRefusal,
+  modeRefusal,
+  modeSchema,
+  toUsageAllocation,
+  type AdmissionRequest,
+  type AdmissionSettings,
+  type StartOffer,
+} from './step-admission.rules.js';
+
+/** The story a start opens, as the participant asked for it. */
+export interface Opening extends StorySetting {
+  readonly storyId: string;
+  /** The most the participant agreed to spend on the step. */
+  readonly maximum: string;
+}
+
+/** The step a choice led to; it has a new attempt only when this call opened it. */
+export interface ContinuationStep {
+  readonly stepId: string;
+  readonly newAttemptId?: string;
+}
+
+export interface NextAttempt {
+  readonly attemptId: string;
+  /** True when this retry was made before and its attempt is the answer (SP-41). */
+  readonly replayed: boolean;
+}
+
+interface NewAttempt {
+  readonly storyId: string;
+  readonly stepId: string;
+  /** 1 for a new step, one more for each retry of it. */
+  readonly number: number;
+  readonly kind: StepKind;
+  readonly mode: Mode;
+}
+
+/**
+ * Opens a step of a story and admits an attempt at it, once, inside the caller's funded
+ * transaction: checks it is allowed, sets its cost aside and records it.
+ */
+export class StepAdmissionService {
+  constructor(
+    private readonly access: Pick<
+      StoryAccessService,
+      'lockStory' | 'lockForPlay'
+    >,
+    private readonly records: Pick<
+      StepAdmissionRepository,
+      keyof StepAdmissionRepository
+    >,
+    private readonly captures: Pick<
+      StoryServices['captures'],
+      'readForAdmission'
+    >,
+    private readonly spending: Pick<
+      SpendingService,
+      'lockPayer' | 'openOperation'
+    >,
+    private readonly settings: AdmissionSettings,
+  ) {}
+
+  /** A refusal is thrown, so the story just created is rolled back with everything else. */
+  async openFirst(
+    funding: FundedTransaction,
+    actor: Actor,
+    { storyId, mode, inspect, maximum }: Opening,
+  ): Promise<{ readonly stepId: string; readonly attemptId: string }> {
+    const { tx } = funding;
+    const kind = 'opening';
+    this.requireAdmissible({ kind, mode, maximum, inspect });
+
+    await this.access.lockStory(tx, storyId);
+    const configuration = await this.captures.readForAdmission(tx, storyId, 1);
+    await this.records.saveSetting(tx, storyId, { mode, inspect });
+    const stepId = randomUUID();
+    await this.records.saveOpeningStep(tx, { stepId, storyId, configuration });
+
+    const attemptId = await this.admit(funding, actor, {
+      storyId,
+      stepId,
+      number: 1,
+      kind,
+      mode,
+    });
+    return { stepId, attemptId };
+  }
+
+  /** What an earlier start gave the story; refused to a participant who may no longer play it (SP-99). */
+  async findEarlierStart(tx: Tx, actor: Actor, storyId: string) {
+    await this.access.lockForPlay(tx, actor, storyId);
+    const setting = await this.records.findSetting(tx, storyId);
+    const step = await this.records.findOpeningStep(tx, storyId);
+    return { setting, stepId: step?.id ?? null };
+  }
+
+  /** The same choice again finds its step before anything else is asked of it (SP-22). */
+  async continueFrom(
+    funding: FundedTransaction,
+    actor: Actor,
+    choice: ChooseInput,
+  ): Promise<ContinuationStep> {
+    const { tx } = funding;
+    const { storyId, passage } = choice;
+    await this.access.lockForPlay(tx, actor, storyId);
+    const made = await this.records.findChoice(tx, storyId, passage);
+    const repeatedStepId = findRepeatedStep(choice, made);
+    if (repeatedStepId !== undefined) {
+      return { stepId: repeatedStepId };
+    }
+
+    const latest = await this.records.findLatestPassage(tx, storyId);
+    const refusal = choiceRefusal(choice, latest, made);
+    if (refusal !== undefined) {
+      throw new Refused(refusal);
+    }
+    return await this.openContinuation(funding, actor, choice);
+  }
+
+  /** The new attempt starts from the step's own base and captured configuration (SP-40 to SP-44). */
+  async retry(
+    funding: FundedTransaction,
+    actor: Actor,
+    { storyId, attemptId, maximum }: RetryInput,
+  ): Promise<NextAttempt> {
+    const { tx } = funding;
+    await this.access.lockForPlay(tx, actor, storyId);
+    const found = await this.records.findRetried(tx, storyId, attemptId);
+    if (found === undefined) {
+      throw new Refused({ refused: 'not_found' });
+    }
+    const { attempt, step } = found;
+    const next = await this.records.findNumbered(
+      tx,
+      step.id,
+      attempt.number + 1,
+    );
+    const decision = decideRetry({ attempt, step, next });
+    if (decision.kind === 'repeated') {
+      return { attemptId: decision.attemptId, replayed: true };
+    }
+    if (decision.kind === 'refused') {
+      throw new Refused(decision.refusal);
+    }
+
+    const { number, step: kind } = decision;
+    const mode = await this.records.readMode(tx, storyId);
+    this.requireAdmissible({ kind, mode, maximum });
+    const newAttemptId = await this.admit(funding, actor, {
+      storyId,
+      stepId: step.id,
+      number,
+      kind,
+      mode,
+    });
+    return { attemptId: newAttemptId, replayed: false };
+  }
+
+  readMaximum(kind: StepKind, mode: Mode): string {
+    return this.settings.policy[kind][mode].cap;
+  }
+
+  /**
+   * SP-200: what a start would draw at most, read before the participant's first click. The
+   * maximum is the policy's cap, which the start's echo must meet (SP-32). Nothing is admitted,
+   * reserved or changed (SP-98).
+   */
+  readStartOffer(requested: unknown): Result<StartOffer> {
+    const parsed = modeSchema.safeParse(requested);
+    if (!parsed.success) {
+      return { refused: 'invalid_input' };
+    }
+    const mode = parsed.data;
+    const refusal = modeRefusal(this.settings, mode);
+    if (refusal !== undefined) {
+      return refusal;
+    }
+    return { maximum: this.readMaximum('opening', mode) };
+  }
+
+  private async openContinuation(
+    funding: FundedTransaction,
+    actor: Actor,
+    { storyId, passage, option, maximum }: ChooseInput,
+  ): Promise<ContinuationStep> {
+    const { tx } = funding;
+    const kind = 'continuation';
+    const mode = await this.records.readMode(tx, storyId);
+    this.requireAdmissible({ kind, mode, maximum });
+
+    const configuration = await this.captures.readForAdmission(tx, storyId);
+    const stepId = randomUUID();
+    const choice = { storyId, passage, option, actorId: actor.userId, stepId };
+    await this.records.saveChoice(tx, choice, configuration);
+
+    const newAttemptId = await this.admit(funding, actor, {
+      storyId,
+      stepId,
+      number: 1,
+      kind,
+      mode,
+    });
+    return { stepId, newAttemptId };
+  }
+
+  /** Asked before anything is written, so that a refusal comes before any other work. */
+  private requireAdmissible(request: AdmissionRequest): void {
+    const refusal = admissionRefusal(this.settings, request);
+    if (refusal !== undefined) {
+      throw new Refused(refusal);
+    }
+  }
+
+  /** Returns the attempt's id. The money comes first because the attempt's row refers to it. */
+  private async admit(
+    funding: FundedTransaction,
+    actor: Actor,
+    attempt: NewAttempt,
+  ): Promise<string> {
+    const { storyId, kind, mode } = attempt;
+    const limits = this.settings.policy[kind][mode];
+    const cap = BigInt(limits.cap);
+    const attemptId = randomUUID();
+    const startDeadline = this.records.now().getTime() + limits.deadlineMs;
+    const accountId = await this.spending.lockPayer(funding, actor);
+    const operationId = await this.spending.openOperation(funding, {
+      taskKey: `story-play:attempt:${attemptId}`,
+      mode,
+      accountId,
+      actorId: actor.userId,
+      allocations: [toUsageAllocation(this.settings.routes, mode, cap)],
+      maxAttempts: limits.steps,
+      // The operation outlives a late start by the time the work may take (SP-110).
+      deadline: new Date(startDeadline + limits.deadlineMs).toISOString(),
+      purpose: 'story-step',
+      storyId,
+    });
+    await this.records.saveAttempt(funding.tx, {
+      id: attemptId,
+      storyId,
+      stepId: attempt.stepId,
+      number: attempt.number,
+      actorId: actor.userId,
+      operationId,
+      capMicrousd: Number(cap),
+      startDeadline: new Date(startDeadline).toISOString(),
+    });
+    return attemptId;
+  }
+}
