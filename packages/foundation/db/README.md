@@ -6,34 +6,19 @@ One lazy native `pg` Pool per call and the native Drizzle client over it, the mi
 
 ## Source map
 
-```text
-packages/foundation/db/
-  src/
-    index.ts              # package root export
-    config.ts             # readDatabaseConfig: env → DatabaseConfig (defaults and ranges)
-    database.ts           # createDatabase: { db, checkConnection, close }; Db, Tx, Executor
-    migrations/
-      migrate.ts          # applyMigrations: target checks, lock, ledger, native migrate()
-      history.ts          # readHistory, assertLedgerPrefix
-      errors.ts           # MigrationRefusedError, MigrationUnconfirmedError, the operator line
-      cli.ts              # the `migrate` command
-  migrations/             # the application history: SQL + meta/_journal.json (append-only)
-  test/unit/              # offline specification tests (fake connections, temporary histories)
-  test/integration/       # specification tests against a disposable PostgreSQL
-  test/fixtures/          # a one-entry history for the runner's tests
-```
+The files under `src/`, and what each is for, are listed in [Files](REQUIREMENTS.md#files). Beside it: `migrations/` is the application history (SQL and `meta/_journal.json`, append-only), `test/unit/` holds offline specification tests, `test/integration/` those against a disposable PostgreSQL, and `test/fixtures/` a one-entry history for the runner's tests.
 
 | Export | Compiled path | Role |
 | --- | --- | --- |
 | `@offscreen/db` | `dist/src/index.js` | `createDatabase`, `readDatabaseConfig` and the types `Database`, `Db`, `Tx`, `Executor`, `DatabaseConfig` |
-| `@offscreen/db/migrate` | `dist/src/migrations/migrate.js` | `applyMigrations`, `MigrationTarget` and the two migration errors |
-| `pnpm --filter @offscreen/db migrate` | `dist/src/migrations/cli.js` | The `migrate` command; the release migration Job runs the same file |
+| `@offscreen/db/migrate` | `dist/src/migrations/index.js` | `createMigrationService`, `MigrationService`, `MigrationTarget` and the two migration errors |
+| `pnpm --filter @offscreen/db migrate` | `dist/src/migrations/migrate.entry.js` | The `migrate` command; the release migration Job runs the same file |
 
 ## How it works
 
 `createDatabase` passes the configuration to `new Pool()` and wraps it with `drizzle(pool, { logger: false })`. Statement and idle-in-transaction timeouts are startup parameters of every connection. node-postgres's client-side `query_timeout`, the statement timeout plus a margin, rejects a query on a connection that stopped answering, and the pool then discards that connection. `checkConnection` is `SELECT 1` with a shorter per-query `query_timeout`. Each host passes its name to `readDatabaseConfig` as the connections' `application_name`, and pg-pool's `maxLifetimeSeconds` recycles connections after 30 minutes, closing a busy one only when it is released. Transactions are Drizzle's own `db.transaction`, corrected by the patch below. Hosts report the pool from outside through `db.$client` ([pool metrics](../observability/README.md)).
 
-`applyMigrations` checks the URL and reads the history before connecting, then on one dedicated `pg` Client verifies `session_user`, `current_user`, `current_database()` and `pg_is_in_recovery()`, refuses a privileged role, sets `search_path` to `public`, takes `pg_try_advisory_lock(683291351)` (a session lock, released when the client ends), refuses foreign-owned or invalid objects, compares the ledger `drizzle.__drizzle_migrations` with the history, refuses an occupied database without a ledger, then calls Drizzle's public `migrate()`. Drizzle applies every pending entry in one transaction and decides what is pending by comparing timestamps, which is why the history's timestamps must strictly increase. Afterwards the ledger must equal the history.
+`MigrationService.applyMigrations` checks the URL and reads the history before connecting, then on one dedicated `pg` Client verifies `session_user`, `current_user`, `current_database()` and `pg_is_in_recovery()`, refuses a privileged role, sets `search_path` to `public`, takes `pg_try_advisory_lock(683291351)` (a session lock, released when the client ends), refuses foreign-owned or invalid objects, compares the ledger `drizzle.__drizzle_migrations` with the history, refuses an occupied database without a ledger, then calls Drizzle's public `migrate()`. Drizzle applies every pending entry in one transaction and decides what is pending by comparing timestamps, which is why the history's timestamps must strictly increase. Afterwards the ledger must equal the history.
 
 ## Drizzle transaction patch
 

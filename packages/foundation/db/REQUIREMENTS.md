@@ -8,7 +8,7 @@ Give each process that runs SQL against the authoritative PostgreSQL store a bou
 
 ## Required behavior
 
-**Configuration.** The interface specification is `DatabaseConfig` in [`src/config.ts`](src/config.ts).
+**Configuration.** The interface specification is `DatabaseConfig` in [`src/connection/database-config.schema.ts`](src/connection/database-config.schema.ts).
 
 - **DB-1** `readDatabaseConfig(env, applicationName)` returns the connection settings from `DATABASE_URL` and the optional pool and timeout variables; an optional variable that is unset takes its policy default.
 - **DB-2** If `DATABASE_URL` is not a `postgres:` or `postgresql:` URL that names a host and a database, or an optional variable is not a whole number within its range, the call throws an error that names the invalid variables and contains none of their values.
@@ -39,9 +39,9 @@ Give each process that runs SQL against the authoritative PostgreSQL store a bou
 
 - **DB-17** `Db`, `Tx` and `Executor` are the native types of `createDatabase`'s client, of the transaction its `transaction` passes to the callback, and of either, so consumers declare no copies. (inspection)
 
-**Applying migrations.** Constrained by [schema changes](../../../docs/system/compatibility-and-delivery.md#schema-changes) and the [separate migration identity](../../../docs/system/security-boundaries.md). The interface specification is `MigrationTarget` and the error classes in [`src/migrations/migrate.ts`](src/migrations/migrate.ts).
+**Applying migrations.** Constrained by [schema changes](../../../docs/system/compatibility-and-delivery.md#schema-changes) and the [separate migration identity](../../../docs/system/security-boundaries.md). The interface specification is `MigrationService` in [`src/migrations/migration.service.ts`](src/migrations/migration.service.ts), `MigrationTarget` in [`src/migrations/migration.types.ts`](src/migrations/migration.types.ts) and the error classes in [`src/migrations/migration.errors.ts`](src/migrations/migration.errors.ts). `createMigrationService()` creates the service.
 
-- **DB-18** `applyMigrations(target, folder)` applies, in history order, every migration of the history in `folder` that the database's ledger does not record, and records each one. When every migration is recorded, it changes nothing.
+- **DB-18** `MigrationService.applyMigrations(target, folder)` applies, in history order, every migration of the history in `folder` that the database's ledger does not record, and records each one. When every migration is recorded, it changes nothing.
 - **DB-19** The pending migrations apply in one transaction: either all of them and their ledger entries commit, or none does.
 - **DB-20** A refused run rejects with `MigrationRefusedError`, whose `reason` names the failed check, and has changed nothing in the database.
 - **DB-21** If the history in `folder` cannot be read, or its timestamps are not strictly increasing, the run is refused before connecting.
@@ -58,7 +58,7 @@ Give each process that runs SQL against the authoritative PostgreSQL store a bou
 - **DB-31** The `migrate` command reads the target from `DATABASE_URL`, `DB_MIGRATE_EXPECTED_DATABASE` and `DB_MIGRATE_EXPECTED_ROLE`, applies this package's history, and exits 0 on success and 1 on failure. A missing variable is a failure before connecting, and the output names it.
 - **DB-32** The `migrate` command's output says whether the run was refused (with its reason) or is unconfirmed, and contains no SQL, connection string, credential, database identifier or driver message.
 
-**The database stub.** `scriptedDatabase(expected)` stands in for this package's client in the unit tests of every package, under the [testing standard](../../../.agents/rules/testing.md#stubs). It serves cases whose logic is the orchestration itself: it never proves that a query is right. The interface specification is `ExpectedStatement` in [`src/testing/scripted-database.ts`](src/testing/scripted-database.ts).
+**The database stub.** `scriptedDatabase(expected)` stands in for this package's client in the unit tests of every package, under the [testing standard](../../../.agents/rules/testing.md#stubs). It serves cases whose logic is the orchestration itself: it never proves that a query is right. The interface specification is `ExpectedStatement` in [`src/testing/scripted-database.types.ts`](src/testing/scripted-database.types.ts).
 
 - **DB-46** `scriptedDatabase(expected)` returns the native client with production's SQL generation and transactions over a driver that never connects, and records every statement in order.
 - **DB-47** Each expected statement names its text (contained, or matched by a pattern, whatever the white space) and, where given, parameters that must all be among the statement's. The first that fits answers, however often it is asked and in any order, or exactly `times` times where given: with rows, a row count, an error, or a function of the statement, which may answer later.
@@ -68,7 +68,52 @@ Give each process that runs SQL against the authoritative PostgreSQL store a bou
 
 **Public surface.** The entries of the package's export map are the contract consumers import.
 
-- **DB-45** `@offscreen/db` exports at runtime exactly `createDatabase` and `readDatabaseConfig`, and the types `Database`, `Db`, `Executor`, `Tx` and `DatabaseConfig`; `@offscreen/db/migrate` exports exactly `applyMigrations`, `MigrationRefusedError` and `MigrationUnconfirmedError`, and the type `MigrationTarget`; `@offscreen/db/testing` exports exactly `scriptedDatabase`, `storedRow` and `storedRows`, and the types `ExpectedStatement`, `ScriptedAnswer`, `ScriptedDatabase` and `Statement`. Nothing else is exported.
+- **DB-45** `@offscreen/db` exports at runtime exactly `createDatabase` and `readDatabaseConfig`, and the types `Database`, `Db`, `Executor`, `Tx` and `DatabaseConfig`; `@offscreen/db/migrate` exports exactly `createMigrationService`, `MigrationRefusedError` and `MigrationUnconfirmedError`, and the types `MigrationService` and `MigrationTarget`; `@offscreen/db/testing` exports exactly `scriptedDatabase`, `storedRow` and `storedRows`, and the types `ExpectedStatement`, `ScriptedAnswer`, `ScriptedDatabase` and `Statement`. Nothing else is exported.
+
+## Services
+
+| Service            | Responsible for                                                                                                                | Statements                   | May call | Not its job                                                        |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------- | -------- | ------------------------------------------------------------------ |
+| `MigrationService` | Checking the target database and its ledger, refusing an unsafe one, applying the history, and the `migrate` command's outcome | DB-18 to DB-32, DB-41, DB-44 | none     | The pool and client that serve a process, or generating migrations |
+
+The other statements hold for the package as a whole: the pool, the transactions, the stub and the public surface are clients, rules and types with nothing to orchestrate.
+
+## Files
+
+Paths are relative to `src/`.
+
+| Folder        | Holds                                                            | May import from |
+| ------------- | ---------------------------------------------------------------- | --------------- |
+| `./`          | The package root export                                          | `connection/`   |
+| `connection/` | The pool and native client of one process                        | none            |
+| `migrations/` | Applying the history to one database, and its `./migrate` export | none            |
+| `testing/`    | The database stub of unit tests, the `./testing` export          | `connection/`   |
+
+| File                                       | Its job                                                                                                                              | Must not hold                                                                                            |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `index.ts`                                 | The package's public names (DB-45)                                                                                                   | Anything of `./migrate` or `./testing`: `migrations/index.ts`, `testing/index.ts`                        |
+| `connection/database-config.schema.ts`     | The environment schema with defaults and ranges, and `DatabaseConfig`                                                                | Building the settings: `connection/database-config.rules.ts`                                             |
+| `connection/database-config.rules.ts`      | `readDatabaseConfig`: the settings from the environment, or the refusal that names variables (DB-1, DB-2, DB-42)                     | The pool: `connection/database.client.ts`                                                                |
+| `connection/database.client.ts`            | `DatabaseClient`: the pool, the native client, the probe and the close; the types `Database`, `Db`, `Tx`, `Executor` (DB-3 to DB-17) | Reading the environment: `connection/database-config.rules.ts`                                           |
+| `connection/database.module.ts`            | `createDatabase`                                                                                                                     | Pool behavior: `connection/database.client.ts`                                                           |
+| `migrations/index.ts`                      | The `./migrate` export                                                                                                               | The wiring: `migrations/migration.module.ts`                                                             |
+| `migrations/migration.module.ts`           | `createMigrationService`                                                                                                             | Any check: `migrations/migration.service.ts`                                                             |
+| `migrations/migration.service.ts`          | `MigrationService`: the steps of one run in order, and the command's outcome                                                         | SQL: `migrations/target-database.repository.ts`; the driver and Drizzle: `migrations/migrator.client.ts` |
+| `migrations/target-database.repository.ts` | What the run asks of and sets on the target's session: identity, privilege, lock, ownership, ledger                                  | What an answer means: `migrations/migration.rules.ts`                                                    |
+| `migrations/migrator.client.ts`            | `MigratorClient`: the dedicated connection, Drizzle's history reader and native migrator                                             | Which history or target is acceptable: `migrations/migration.rules.ts`                                   |
+| `migrations/migration.rules.ts`            | Whether a URL, a history, an identity and a ledger are acceptable (DB-21 to DB-23, DB-26, DB-44)                                     | The command's variables and lines: `migrations/migrate-command.rules.ts`                                 |
+| `migrations/migrate-command.rules.ts`      | The target the command's variables name and the one line per outcome (DB-31, DB-32)                                                  | Applying: `migrations/migration.service.ts`                                                              |
+| `migrations/migration.errors.ts`           | `MigrationRefusedError`, `MigrationUnconfirmedError` and the refusal words                                                           | The printed lines: `migrations/migrate-command.rules.ts`                                                 |
+| `migrations/migration.types.ts`            | `MigrationTarget` and `LedgerRow`                                                                                                    | Connection settings: `migrations/migrator.client.ts`                                                     |
+| `migrations/migrate.entry.ts`              | The `migrate` command: runs the service and sets the exit code                                                                       | Messages: `migrations/migrate-command.rules.ts`                                                          |
+| `testing/index.ts`                         | The `./testing` export (DB-45)                                                                                                       | Behavior: the files beside it                                                                            |
+| `testing/scripted-database.module.ts`      | `scriptedDatabase`: one case's script, pool and client, verified when the case ends                                                  | How a statement is answered: `testing/script.state.ts`                                                   |
+| `testing/scripted-database.client.ts`      | The pg client and pool that never connect                                                                                            | Which answer fits: `testing/script.state.ts`                                                             |
+| `testing/script.state.ts`                  | One case's script: what was asked, refused and missed (DB-46 to DB-49)                                                               | Comparing a statement: `testing/statement.rules.ts`                                                      |
+| `testing/statement.rules.ts`               | Whether an expected statement fits, and how one is described                                                                         | Answering: `testing/script.state.ts`                                                                     |
+| `testing/query-result.mapper.ts`           | A driver call to a statement, and a scripted answer to a driver result                                                               | Deciding the answer: `testing/script.state.ts`                                                           |
+| `testing/stored-rows.mapper.ts`            | `storedRows` and `storedRow` (DB-50)                                                                                                 | The driver: `testing/scripted-database.client.ts`                                                        |
+| `testing/scripted-database.types.ts`       | `Statement`, `ExpectedStatement`, `ScriptedAnswer`, `ScriptedDatabase` and `Row`                                                     | Logic                                                                                                    |
 
 ## Owned data
 
@@ -89,7 +134,7 @@ The interface specification is the history in [`migrations/`](migrations) (its j
 - **DB-39** **Limit:** a pool holds at most its configured number of connections, and a caller waits at most the connect timeout for one.
 - **DB-40** **Limit:** `checkConnection()` settles within the probe deadline once it holds a connection.
 - **DB-41** **Limit:** a migration run bounds its connection attempt, each statement, idle time in a transaction and each wait for a table lock; a migration that exceeds a bound fails the run.
-- **Policy:** pool size and timeouts: the defaults and ranges in [`src/config.ts`](src/config.ts); the margin after the statement timeout and the maximum connection lifetime: `QUERY_DEADLINE_MARGIN_MS` and `MAX_LIFETIME_SECONDS` in [`src/config.ts`](src/config.ts); the probe deadline: `PROBE_TIMEOUT_MS` in [`src/database.ts`](src/database.ts); migration run bounds: `MIGRATION_SETTINGS` and `LOCK_TIMEOUT` in [`src/migrations/migrate.ts`](src/migrations/migrate.ts).
+- **Policy:** pool size and timeouts: the defaults and ranges in [`src/connection/database-config.schema.ts`](src/connection/database-config.schema.ts); the margin after the statement timeout and the maximum connection lifetime: `QUERY_DEADLINE_MARGIN_MS` and `MAX_LIFETIME_SECONDS` in [`src/connection/database-config.rules.ts`](src/connection/database-config.rules.ts); the probe deadline: `PROBE_TIMEOUT_MS` in [`src/connection/database.client.ts`](src/connection/database.client.ts); migration run bounds: `MIGRATION_SETTINGS` in [`src/migrations/migrator.client.ts`](src/migrations/migrator.client.ts) and `LOCK_TIMEOUT` in [`src/migrations/target-database.repository.ts`](src/migrations/target-database.repository.ts).
 
 > **Needs clarification:** the pool defaults are initial values, not measured capacity. The pool size of each process follows from [capacity admission](../../../docs/system/performance-and-capacity.md#required-behavior), which counts every consumer of the store; the owner decides the sizes when capacity is measured.
 
