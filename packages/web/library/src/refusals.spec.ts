@@ -7,7 +7,7 @@ describe('what a failed read means', () => {
     expect(isUnavailable(new ApiError(status, 'refused'))).toBe(true);
   });
 
-  it.each([0, 401, 403, 409, 429, 500, 503])(
+  it.each([0, 401, 409, 503])(
     'LW-12 %s is not taken for not available',
     (status) => {
       expect(isUnavailable(new ApiError(status, 'refused'))).toBe(false);

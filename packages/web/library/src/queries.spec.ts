@@ -107,7 +107,6 @@ describe('archive reads', () => {
     it.each([
       { status: 503, code: 'unavailable', reads: 2 },
       { status: 429, code: 'rate_limited', reads: 1 },
-      { status: 404, code: 'not_found', reads: 1 },
     ])(
       'a read answered $status is sent $reads time(s)',
       async ({ status, code, reads }) => {

@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { screen, within } from '@testing-library/react';
+import { screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -62,6 +62,11 @@ describe('passages region', () => {
 
   it('LW-3 keeps a passage selected that the loaded list does not hold', async () => {
     const user = show(7);
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('status', { name: 'Loading the passages' }),
+      ).toBeNull();
+    });
     await user.click(combobox());
     const options = await screen.findAllByRole('option');
     expect(options.map((option) => option.textContent)).toEqual([

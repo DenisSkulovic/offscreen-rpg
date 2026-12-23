@@ -57,6 +57,12 @@ describe('archive screen', () => {
     ).toBeVisible();
   });
 
+  it('LW-4 LW-7 shows the documents of passage 0, before the first passage', async () => {
+    visit('?passage=0');
+    show();
+    expect(await screen.findByText('a.txt')).toBeVisible();
+  });
+
   it('LW-3 choosing an earlier passage shows its documents', async () => {
     visit('?passage=2');
     const { user } = show();
@@ -192,19 +198,22 @@ describe('archive screen', () => {
     expect(methods.every((m) => m === 'GET')).toBe(true);
   });
 
-  it('LW-12 a failed documents read is an alert with a retry, and the passages stay usable', async () => {
+  it('LW-12 LW-23 a failed documents read is an alert with a retry, and the passages stay usable', async () => {
     visit('?passage=2');
     let fail = true;
+    let sent = 0;
     server.use(
-      http.get('*/passages/:number/library', () =>
-        fail
-          ? refusal(503, 'writing_unavailable')
-          : HttpResponse.json({ items: [entry(KEPT, 'notes/a.txt')] }),
-      ),
+      http.get('*/passages/:number/library', () => {
+        sent += 1;
+        return fail
+          ? refusal(503, 'unavailable')
+          : HttpResponse.json({ items: [entry(KEPT, 'notes/a.txt')] });
+      }),
     );
     const { user } = show();
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('The documents could not be read');
+    expect(sent).toBe(2);
     expect(screen.getByRole('combobox', { name: 'Passage' })).toBeVisible();
     fail = false;
     await user.click(within(alert).getByRole('button', { name: 'Try again' }));
