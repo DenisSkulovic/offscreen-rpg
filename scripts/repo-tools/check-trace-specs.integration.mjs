@@ -97,6 +97,7 @@ test('rule 8 takes a comment or a type import for no import', () => {
   for (const spec of [
     "// './two.rules.js'\n",
     "import type { Two } from './two.rules.js';\n",
+    "import { type Two } from './two.rules.js';\n",
   ])
     refuses(
       demo({ ...RULES, 'b/two.rules.ts': ONE, 'b/two.rules.spec.ts': spec }),
@@ -119,23 +120,55 @@ test('rule 8 wants a spec for every frontend file but exports, types and styles'
       'components/card.spec.tsx': "import { one } from './card';\n",
     }),
   );
-  const files = ['screens/now-screen.tsx', 'use-start.ts', 'queries.ts'];
+  const files = [
+    'screens/index.tsx',
+    'screens/now-screen.tsx',
+    'use-start.ts',
+    'queries.ts',
+  ];
   refuses(
     web(Object.fromEntries(files.map((file) => [file, ONE]))),
+    /screens\/index\.tsx has no index\.spec\.tsx beside it/,
     /now-screen\.tsx has no now-screen\.spec\.tsx beside it/,
     /use-start\.ts has no use-start\.spec\.ts beside it/,
     /queries\.ts has no queries\.spec\.ts beside it/,
   );
 });
 
-test("rule 8 wants a spec for each of Nest's kinds", () => {
-  const kinds = ['controller', 'guard', 'filter', 'http'];
-  const src = Object.fromEntries(kinds.map((k) => [`b/two.${k}.ts`, ONE]));
-  refuses(
-    demo({ ...RULES, ...src, 'b/two.providers.ts': ONE }),
-    ...kinds.map((k) => new RegExp(`two\\.${k}\\.ts has no two\\.${k}\\.spec`)),
-    /unit test elsewhere: 4\n/,
+test('rule 8 wants a spec for every API file but wiring and what starts the process', () => {
+  const api = (src) => run({ 'apps/api': { set: BASE, src } });
+  accepts(
+    api({
+      ...RULES,
+      'a/one.module.ts': ONE,
+      'a/one.providers.ts': ONE,
+      'a/one.types.ts': ONE,
+      'main.ts': ONE,
+      'dev-main.ts': ONE,
+      'app.ts': ONE,
+      'start-api.ts': ONE,
+    }),
   );
+  const files = ['b/two.controller.ts', 'b/two.guard.ts', 'http/omit.ts'];
+  refuses(
+    api({ ...RULES, ...Object.fromEntries(files.map((f) => [f, ONE])) }),
+    /two\.controller\.ts has no two\.controller\.spec/,
+    /two\.guard\.ts has no two\.guard\.spec/,
+    /omit\.ts has no omit\.spec/,
+  );
+});
+
+test('rule 8 takes a story of the same name for a design system file', () => {
+  const system = (tests) =>
+    run({
+      'packages/web/design-system': {
+        set: BASE,
+        src: { ...RULES, 'components/card.tsx': ONE },
+        tests,
+      },
+    });
+  accepts(system({ '../stories/card.stories.tsx': ONE }));
+  refuses(system({}), /card\.tsx has no card\.spec\.tsx beside it/);
 });
 
 test('rule 8 accepts a spec beside a route file and refuses one without its file', () => {
@@ -144,6 +177,9 @@ test('rule 8 accepts a spec beside a route file and refuses one without its file
     app({
       '../app/home/page.tsx': ONE,
       '../app/home/page.spec.tsx': "import Page from './page';\n",
+      '../instrumentation.ts': ONE,
+      '../instrumentation.spec.ts':
+        "import { register } from './instrumentation';\n",
       '../proxy.ts': ONE,
       '../proxy.spec.ts': "import { proxy } from './proxy';\n",
     }),

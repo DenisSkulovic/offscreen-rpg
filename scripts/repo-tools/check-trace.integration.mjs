@@ -61,7 +61,7 @@ test('a statement with a test, a method, or an expected failure passes', () => {
 
 test('the title of a table of cases counts as a test title', () => {
   const tests = (id) => ({
-    'a.test.mjs': `test.each([\n  ['one', () => call(1)],\n  ['two', () => call(2)],\n])(\n  '${id} works for %s',\n  () => {},\n);\n`,
+    'a.test.ts': `test.each<[string, () => void]>([\n  ['one', () => call(1)],\n  ['two', () => call(2)],\n])(\n  '${id} works for %s',\n  () => {},\n);\n`,
   });
   const works = run({ set: SET('DM-1** Works.'), tests: tests('DM-1') });
   assert.match(works.out, /rule 1 REPORT: [^\n]*: 0\n/);

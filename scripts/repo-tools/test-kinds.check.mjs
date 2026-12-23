@@ -128,18 +128,35 @@ test('every test file is named after a kind its unit has a script for', () => {
   assert.deepEqual(lost, []);
 });
 
+/** The first folder of each spec of a unit that keeps specs in its src/, `''` for its root. */
+const specFolders = (unit) =>
+  files
+    .filter(
+      (file) => file.startsWith(`${unit}/`) && /\.spec\.tsx?$/u.test(file),
+    )
+    .map((file) => file.slice(unit.length + 1))
+    .map((file) => (file.includes('/') ? file.split('/')[0] : ''))
+    .filter((folder) => folder !== 'e2e');
+
 test('a unit with specs in its src/ runs them', () => {
   const units = files
     .map(
       (file) => /^((?:apps|packages)\/.*?)\/src\/.*\.spec\./u.exec(file)?.[1],
     )
     .filter(Boolean);
-  // Vitest takes its files from its configuration, the other script from its pattern.
+  // Vitest takes its files from the test file lists of its configuration, the other script from
+  // its pattern.
   const runs = (unit) => {
     const script = scriptsOf(`${unit}/package.json`)['test:unit'] ?? '';
-    return script.includes('unit-test-vitest')
-      ? /'src\/\*\*\/\*\.spec\./u.test(read(`${unit}/vitest.config.ts`))
-      : script.includes('{spec,test}');
+    if (!script.includes('unit-test-vitest'))
+      return script.includes('{spec,test}');
+    const config = read(`${unit}/vitest.config.ts`).replace(/\/\/.*$/gmu, '');
+    const lists = [...config.matchAll(/\binclude: \[([^\]]*)\]/gu)]
+      .map(([, list]) => list)
+      .join();
+    return specFolders(unit).every((folder) =>
+      lists.includes(`'${folder && `${folder}/**/`}*.spec.{ts,tsx}'`),
+    );
   };
   const idle = [...new Set(units)].filter((unit) => !runs(unit));
   assert.deepEqual(idle, []);
