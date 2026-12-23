@@ -132,7 +132,7 @@ The HTTP host the browser talks to: it admits and authenticates each request, bo
 **Public surface.** The package's compiled entries, imported through its own name.
 
 - **API-72** `@offscreen/api/app` exports at runtime exactly `SERVER_TIMEOUTS` and `createApp`, and nothing else.
-- **API-73** `@offscreen/api/config` exports at runtime exactly `readConfig`, `readInspectionConfig`, `readPreviewSubscriberUrl`, `readStoryArchiveEnabled` and `readStoryConfig`, and nothing else.
+- **API-73** `@offscreen/api/config` exports at runtime exactly `readConfig`, `readInspectionConfig`, `readPreviewSubscriberUrl` and `readStoryConfig`, and nothing else.
 
 **Billing.** Constrained by [customer payments](../../docs/system/financial-integrity.md#required-behavior). [Billing](../../packages/commerce/billing/REQUIREMENTS.md) owns the operations.
 
