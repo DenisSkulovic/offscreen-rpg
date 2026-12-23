@@ -36,7 +36,7 @@ The HTTP host the browser talks to: it admits and authenticates each request, bo
 **Authentication.** Constrained by [authentication](../../docs/system/identity-and-access.md#authentication) and [authorization](../../docs/system/identity-and-access.md#authorization).
 
 - **API-16** Every route requires a verified session unless it is declared public. A route declared neither way requires a session.
-- **API-17** The public routes are exactly the health probes and three Better Auth operations: social sign-in, the GitHub callback and sign-out. No other path under `/api/auth` reaches the SDK.
+- **API-17** The public routes are exactly the health probes, three Better Auth operations (social sign-in, the GitHub callback and sign-out), the Stripe webhook (API-77) and, in the local entry points only, the API's description (API-82). No other path under `/api/auth` reaches the SDK.
 - **API-18** A missing, expired or revoked session answers `401`, and an unavailable identity store `503`. An unexpected failure of the session lookup never authenticates.
 - **API-19** Only the request's cookie header is passed to session verification.
 - **API-20** The operation receives only the verified session's user as the actor. An actor named in the body, a header or the query is never read.
@@ -138,7 +138,7 @@ The HTTP host the browser talks to: it admits and authenticates each request, bo
 
 - **API-80** One OpenAPI document describes every route the API can serve, in any deployment, and the three authentication operations. For each it states what the route is for, the area it belongs to, its parameters and body, each success answer with its status and shape, every refusal code it can answer grouped by status, and whether it needs a session and the owner tag. It is generated from the routes' own declarations: parameters from the schemas that validate them, answers from the owning packages' response schemas. A route that leaves any of this out fails the tests.
 - **API-81** The document of the current source is kept in [`openapi.json`](openapi.json), so that a change of the API's surface is seen in review. A copy that differs from the source fails the tests.
-- **API-82** Only the local entry points serve the document: as a page at `GET /api/docs` where each route can be read and tried, and as JSON at `GET /api/docs/json`. It describes the routes that process serves. The release entry point does not contain them, and there both paths answer `404` `not_available`.
+- **API-82** Only the local entry points serve the document: as a page at `GET /api/docs` where each route can be read and tried, and as JSON at `GET /api/docs/json`. It describes the routes that process serves. The release entry point does not contain them, and there both paths answer `404` `not_available`. They need no session: the description holds no user's data, and a route tried from the page is an ordinary request.
 
 **Billing.** Constrained by [customer payments](../../docs/system/financial-integrity.md#required-behavior). [Billing](../../packages/commerce/billing/REQUIREMENTS.md) owns the operations.
 
