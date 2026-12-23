@@ -38,6 +38,9 @@ describe('SignInButton', () => {
     const button = signInButton();
     await user.click(button);
     await user.click(button);
+    await waitFor(() => {
+      expect(signIn.sent).toHaveLength(1);
+    });
     await signIn.answer('accepted');
     expect(signIn.sent).toHaveLength(1);
     expect(signIn.sent[0]?.body).toEqual({
@@ -96,6 +99,9 @@ describe('SignInButton', () => {
     expect(button).toBeDisabled();
     await user.click(button);
     await user.keyboard('{Enter}');
+    await waitFor(() => {
+      expect(signIn.sent).toHaveLength(1);
+    });
     await act(() => signIn.answer('accepted'));
     expect(signIn.sent).toHaveLength(1);
     expect(button).toBeDisabled();
