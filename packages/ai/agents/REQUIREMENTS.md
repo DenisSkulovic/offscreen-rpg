@@ -195,7 +195,7 @@ Agents is exactly these files ([what this section is](../../../.agents/rules/ser
 | `tools/mastra-tool.rules.ts`            | The shape the bindings rely on in a Mastra tool, and its check                                               | Calling the tool, which is `tools/mastra.tool.ts`                                    |
 | `tools/mastra-refusal.rules.ts`         | Which of Mastra's own errors are refusals (AGT-64)                                                           | The host's mapping, which the host gives at binding                                  |
 | `tools/provider-calls.state.ts`         | What one Mastra call did to its provider: mutations entered and read refusals (AGT-63 to AGT-65)             | Settling the outcome, which is `tools/workspace-tool.service.ts`                     |
-| `tools/pinned-workspace.rules.ts`       | The pinned Workspace tool configuration and whether a workspace keeps it (AGT-60)                            | Binding the tools, which is `tools/workspace-tool.service.ts`                        |
+| `tools/pinned-workspace.rules.ts`       | The pinned Workspace tool configuration, its file tool names and whether a workspace keeps it (AGT-60)       | Binding the tools, which is `tools/workspace-tool.service.ts`                        |
 | `tools/workspace-tool.types.ts`         | The pinned version, binding options and the per-call provider                                                | The tool configuration, which is `tools/pinned-workspace.rules.ts`                   |
 
 ## Invariants
