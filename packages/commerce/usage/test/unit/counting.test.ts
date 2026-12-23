@@ -15,7 +15,7 @@ import {
 } from '../../src/limits/limit.rules.js';
 import { MeterRepository } from '../../src/meters/meter.repository.js';
 import { LimitService } from '../../src/limits/limit.service.js';
-import { DatabaseClockRepository } from '../../src/finance/database-clock.repository.js';
+import { DatabaseClockRepository } from '../../src/db/database-clock.repository.js';
 import { readAccountUsage } from '../fixtures/administration.js';
 import { buildScopeKey } from '../../src/meters/meter.rules.js';
 import { LIMIT_ACCOUNT as ACCOUNT, limitRow } from '../fixtures/limit-row.js';

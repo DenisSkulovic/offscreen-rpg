@@ -18,7 +18,7 @@ import {
 } from '../../src/operations/operation.rules.js';
 import { payerRefusal } from '../../src/accounts/account.rules.js';
 import { ATTEMPT_STATES } from '../../src/db/tables/index.js';
-import type { DenyReason } from '../../src/finance/refusal.rules.js';
+import type { DenyReason } from '../../src/transaction/refusal.rules.js';
 
 const denied = (reason: DenyReason) => ({ status: 'denied', reason });
 const only = (answer: object) => ({ answer, write: false });

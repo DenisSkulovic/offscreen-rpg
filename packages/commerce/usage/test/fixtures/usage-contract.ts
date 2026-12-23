@@ -8,7 +8,7 @@ import type {
   FinanceLock,
   Outcome,
   UsageServices,
-} from '../../src/composition/index.js';
+} from '../../src/public/composition.index.js';
 
 /** One Usage to hold to the contract. */
 export interface ContractSubject {

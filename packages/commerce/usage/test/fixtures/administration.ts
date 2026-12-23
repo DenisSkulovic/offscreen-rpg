@@ -1,7 +1,7 @@
 // The operator's services, one instance for the tests, with each operation callable by name.
-import { createAdministrationServices } from '../../src/administration/index.js';
+import { createAdministrationServices } from '../../src/public/administration.index.js';
 
-export type * from '../../src/administration/index.js';
+export type * from '../../src/public/administration.index.js';
 
 export const administration = createAdministrationServices();
 const { accounts, limits, reports } = administration;

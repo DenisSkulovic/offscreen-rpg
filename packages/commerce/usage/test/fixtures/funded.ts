@@ -7,8 +7,8 @@ import {
   type FinanceLock,
   type OpenInput,
   type UsageServices,
-} from '../../src/composition/index.js';
-import { DatabaseClockRepository } from '../../src/finance/database-clock.repository.js';
+} from '../../src/public/composition.index.js';
+import { DatabaseClockRepository } from '../../src/db/database-clock.repository.js';
 import { LimitRepository } from '../../src/limits/limit.repository.js';
 import { LimitService } from '../../src/limits/limit.service.js';
 import { MeterRepository } from '../../src/meters/meter.repository.js';
@@ -16,7 +16,7 @@ import { OperationRepository } from '../../src/operations/operation.repository.j
 import { OperationService } from '../../src/operations/operation.service.js';
 import type { HeadroomInput } from '../../src/operations/operation.schema.js';
 
-export type * from '../../src/composition/index.js';
+export type * from '../../src/public/composition.index.js';
 
 export const services = createUsageServices();
 const meters = new MeterRepository();

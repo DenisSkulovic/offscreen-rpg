@@ -14,7 +14,7 @@ import {
 } from '../../src/operations/operation.rules.js';
 import { OperationRepository } from '../../src/operations/operation.repository.js';
 import { OperationService } from '../../src/operations/operation.service.js';
-import { denied } from '../../src/finance/refusal.rules.js';
+import { denied } from '../../src/transaction/refusal.rules.js';
 import { MeterRepository } from '../../src/meters/meter.repository.js';
 import { financeTransaction } from '../fixtures/funded.js';
 import { LOCK } from '../fixtures/scripted-ledger.js';

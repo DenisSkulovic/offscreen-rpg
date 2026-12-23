@@ -4,9 +4,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { scriptedDatabase } from '@offscreen/db/testing';
+import { DatabaseClockRepository } from '../../src/db/database-clock.repository.js';
 import { MeterRepository } from '../../src/meters/meter.repository.js';
 
-const calendars = new MeterRepository();
+const clock = new DatabaseClockRepository();
+const meters = new MeterRepository();
 
 const row = {
   day: '2026-03-29',
@@ -28,7 +30,7 @@ test('USG-5 the day, week and month containing an instant are read in the platfo
   const scripted = scriptedDatabase([
     { statement: CALENDAR, values: [at, 'Europe/Vilnius'], answer: [row] },
   ]);
-  const calendar = await calendars.readCalendar(scripted.db, at);
+  const calendar = await clock.readCalendar(scripted.db, at);
   assert.deepEqual(calendar, {
     day: '2026-03-29',
     weekStart: '2026-03-23',
@@ -44,7 +46,7 @@ test('USG-5 the day, week and month containing an instant are read in the platfo
 test('USG-5 a calendar read that answers nothing is an error, never an empty period', async () => {
   const scripted = scriptedDatabase([{ statement: CALENDAR }]);
   await assert.rejects(
-    calendars.readCalendar(scripted.db, '2026-03-29T12:00:00.000000Z'),
+    clock.readCalendar(scripted.db, '2026-03-29T12:00:00.000000Z'),
     /the calendar was not read/,
   );
 });
@@ -55,7 +57,7 @@ test('USG-5 a calendar read missing a period bound is an error, never an empty p
     { statement: CALENDAR, answer: [partial] },
   ]);
   await assert.rejects(
-    calendars.readCalendar(scripted.db, '2026-03-29T12:00:00.000000Z'),
+    clock.readCalendar(scripted.db, '2026-03-29T12:00:00.000000Z'),
     /has no month_end/,
   );
 });
@@ -87,7 +89,7 @@ test('USG-6 a calendar limit counts its meter days in the current period, exactl
       ],
     },
   ]);
-  const sums = await calendars.readSettledSums(scripted.db, calendar, [meter]);
+  const sums = await meters.readSettledSums(scripted.db, calendar, [meter]);
   assert.deepEqual(sums.get(meter), {
     day: 150_000n,
     week: 9_223_372_036_854_775_807n,
@@ -98,7 +100,7 @@ test('USG-6 a calendar limit counts its meter days in the current period, exactl
 test('USG-6 with no meter, no meter day is read', async () => {
   const scripted = scriptedDatabase();
   assert.equal(
-    (await calendars.readSettledSums(scripted.db, calendar, [])).size,
+    (await meters.readSettledSums(scripted.db, calendar, [])).size,
     0,
   );
   assert.equal(scripted.statements.length, 0);

@@ -8,7 +8,7 @@ import type { Client } from 'pg';
 import type { Db } from '@offscreen/db';
 import * as administration from './administration.js';
 import * as composition from './funded.js';
-import * as root from '../../src/index.js';
+import * as root from '../../src/public/reads.index.js';
 import { authorizeAttempt, bindExecution, settleAttempt } from './funded.js';
 import { run, show, tomorrow } from './usage.js';
 

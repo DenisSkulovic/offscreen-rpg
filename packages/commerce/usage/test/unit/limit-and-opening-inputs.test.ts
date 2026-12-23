@@ -11,7 +11,7 @@ import {
   retireLimitInput,
   setLimitInput,
 } from '../../src/limits/limit.schema.js';
-import { scopeInput } from '../../src/finance/usage-value.schema.js';
+import { scopeInput } from '../../src/meters/scope.schema.js';
 
 const accountId = '00000000-0000-4000-8000-000000000001';
 const changeId = '00000000-0000-4000-8000-000000000002';

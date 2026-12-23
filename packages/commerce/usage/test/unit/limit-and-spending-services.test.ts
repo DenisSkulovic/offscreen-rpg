@@ -3,13 +3,13 @@ import { test } from 'node:test';
 import { scriptedDatabase, storedRow, storedRows } from '@offscreen/db/testing';
 import { AccountRepository } from '../../src/accounts/account.repository.js';
 import { usageAccount, usageMeter } from '../../src/db/tables/index.js';
-import { FinanceTransactionService } from '../../src/finance/finance-transaction.service.js';
+import { FinanceTransactionService } from '../../src/transaction/finance-transaction.service.js';
 import type { Limit } from '../../src/limits/limit.rules.js';
 import { MeterRepository } from '../../src/meters/meter.repository.js';
 import { LimitService } from '../../src/limits/limit.service.js';
 import { UsageReportRepository } from '../../src/reports/usage-report.repository.js';
 import { UsageReportService } from '../../src/reports/usage-report.service.js';
-import { DatabaseClockRepository } from '../../src/finance/database-clock.repository.js';
+import { DatabaseClockRepository } from '../../src/db/database-clock.repository.js';
 import { LimitRepository } from '../../src/limits/limit.repository.js';
 import { limitRow } from '../fixtures/limit-row.js';
 
@@ -54,7 +54,10 @@ function limits(current?: Partial<Limit>) {
     },
     new MeterRepository(),
     { accountExists: () => Promise.resolve(true) },
-    { readTime: () => Promise.resolve(AT) },
+    {
+      readTime: () => Promise.resolve(AT),
+      readCalendar: () => Promise.reject(new Error('no calendar is read')),
+    },
   );
   /** One call inside its own finance transaction. */
   const call = async <T>(
