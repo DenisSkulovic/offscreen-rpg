@@ -32,7 +32,7 @@ Build it as a serious company would build a Next.js App Router app, and nothing 
 
 The principle is [P1](../../docs/architecture/solution-strategy.md#p1-applications-are-composition-roots); this section is its code-level shape.
 
-**The app owns:** `main.ts` (bootstrap and nothing else), `app.module.ts` (composition root), `bootstrap/` (HTTP configuration, global pipes/filters/interceptors, OpenAPI), validated `config/`, `health/` (Terminus-style liveness/readiness/startup), HTTP cross-cutting (`guards`, `filters`, `interceptors`, `pipes`, `middleware`), per-capability **Nest modules** with controllers and request/response DTOs and mappers, graceful shutdown hooks.
+**The app owns:** `main.ts` (bootstrap and nothing else), `app.module.ts` (composition root), `host/` (the process's life and connections), `observation/` (request logs, metrics and traces), validated `config/`, `health/` (Terminus-style liveness/readiness/startup), HTTP cross-cutting in `http/` (guards, filters, pipes, middleware), per-capability **Nest modules** with controllers and request/response DTOs and mappers, graceful shutdown hooks.
 
 **A controller reads as authorize → parse → delegate → map result.** It never contains business rules, SQL, transaction control, retries or provider calls. It calls an injected package service and maps the outcome to HTTP.
 

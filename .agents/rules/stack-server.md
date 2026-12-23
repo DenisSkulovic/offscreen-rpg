@@ -11,12 +11,12 @@
 ```text
 apps/api/src/
   main.ts                    # telemetry then server bootstrap
-  server.ts                  # process wiring: database, auth, story runtime, listen
   app.ts / app.module.ts     # createApp() and dynamic root module for tests/hosts
   config/                    # env schema, host TLS, telemetry
-  bootstrap/                 # HTTP wiring, logging, database lifecycle, story-runtime composition
+  host/                      # the process: start, connections, drain and exit
+  observation/               # request logs, metrics and traces
   health/
-  http/                      # Problem Details filter, validation helpers, refusal codes
+  http/                      # middleware and its order, pipes; problems/ and limits/
   modules/<capability>/      # one folder per product capability, not per technical layer
     <capability>.module.ts
     <capability>.controller.ts       # one per route family; several when families differ
@@ -26,7 +26,7 @@ apps/api/src/
 
 - **(B)** Capability-oriented organization. Group by product capability (`story-play`, `collections`, `auth`), not by arbitrary technical layers (`services/`, `repositories/`, `entities/`) under each capability. A controller method reads **authorize → parse → delegate → map**. No SQL, transactions, retries, provider calls or business decisions in `apps/api` ([law](architecture-boundaries.md#appsapi--a-conventional-nestjs-foundation)).
 - **(B)** Nest classes hold HTTP work only (controllers, guards, filters, shutdown hooks). Product work is the injected services of the packages, created by each package's module and bound here through providers ([service structure](service-structure.md)). No injectable that only forwards to a package service.
-- **(D)** One Nest module per capability. Bind package services with native providers: `@Injectable()` classes when they carry real HTTP-adjacent responsibility; the service class itself, or a `Symbol` token, with `useValue` / `useFactory` for a package service. Straightforward one-off registrations stay in the feature module. Use `<capability>.providers.ts` when operation bindings, tokens and dependency types are shared across controllers or are substantial enough to distract from routing. Controllers are not the home of unrelated feature-wide provider configuration. Process-wide connection composition belongs in `bootstrap/` (for example `createStoryRuntime`), not in feature modules. No dependency registries, command buses, or provider factories that exist only to hide a readable `useValue`.
+- **(D)** One Nest module per capability. Bind package services with native providers: `@Injectable()` classes when they carry real HTTP-adjacent responsibility; the service class itself, or a `Symbol` token, with `useValue` / `useFactory` for a package service. Straightforward one-off registrations stay in the feature module. Use `<capability>.providers.ts` when operation bindings, tokens and dependency types are shared across controllers or are substantial enough to distract from routing. Controllers are not the home of unrelated feature-wide provider configuration. Process-wide connection composition belongs in `host/` (for example `StoryRuntimeService`), not in feature modules. No dependency registries, command buses, or provider factories that exist only to hide a readable `useValue`.
 - **(D)** Use native Nest mechanisms by name: guards for authentication/coarse access, pipes for parsing, exception filters for error mapping, interceptors only for real cross-cutting response concerns, validated config parsed once outside packages, lifecycle hooks (`onModuleInit`, `beforeApplicationShutdown`, `enableShutdownHooks`) and `@nestjs/terminus` for health. Vocabulary: controller, guard, filter, provider, runtime, configuration, dependencies — not vague architecture nouns.
 - **(D)** Validation: Nest's built-in `StandardSchemaValidationPipe` (via `http/validation.ts` `VALIDATE` / `VALIDATE_SEMANTIC`) with the owning package's Zod schema. Zod implements Standard Schema; schemas live once in the package's browser-safe `./schemas` export. No parallel class-validator DTO for the same payload. The global Problem Details filter maps validation and domain refusals.
 - **(D)** Tests: existing `createApp` option seams stay until a maintenance issue revises them. Future Nest tests should prefer native provider overrides when that avoids adding a production option whose only purpose is test substitution. This convention does not require installing `@nestjs/testing` or migrating the current suite.
