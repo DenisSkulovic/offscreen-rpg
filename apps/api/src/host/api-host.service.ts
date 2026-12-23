@@ -21,8 +21,8 @@ import type { ProcessRedisClient } from './redis.client.js';
 import type { StoryRuntimeService } from './story-runtime/story-runtime.service.js';
 
 /**
- * Policy (API-65): how long admitted work may take to drain. The pod was taken out of routing
- * before `SIGTERM` (the workloads' pre-stop delay), and both fit the 30 s termination grace period.
+ * Policy (API-65): how long admitted work may take to drain. The 30 s termination grace period
+ * also holds the workloads' pre-stop delay (5 s) and the telemetry flush after it (at most 5 s).
  */
 export const DRAIN_DEADLINE_MS = 20_000;
 

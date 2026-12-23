@@ -373,7 +373,7 @@ test('API-25 API-26 allowance: audit first, and a lost session stops the change 
   assert.ok(!unaudited.includes('usage'));
 });
 
-test('API-58 shutdown waits for admitted staff work, then closes both pools and telemetry', async () => {
+test('API-58 shutdown waits for admitted staff work, then closes both pools', async () => {
   const events = [];
   let release;
   const lookup = new Promise((resolve) => (release = resolve));

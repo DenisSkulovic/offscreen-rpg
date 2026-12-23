@@ -180,13 +180,17 @@ async function run(telemetryConfig, shutdownTelemetry) {
     observeAdmission(app.get(AuthOperations));
     // As ApiHostService stops: Nest's ordered close, telemetry last, then the signal's own end.
     const flush = observeTelemetry(shutdownTelemetry);
-    for (const signal of ['SIGTERM', 'SIGINT']) {
-      process.once(signal, async () => {
-        await app.close();
-        await flush().catch(() => undefined);
-        process.kill(process.pid, signal);
-      });
-    }
+    let stopping = false;
+    const stop = async (signal) => {
+      // A signal during the close changes nothing.
+      if (stopping) return;
+      stopping = true;
+      await app.close();
+      await flush().catch(() => undefined);
+      process.off('SIGTERM', stop).off('SIGINT', stop);
+      process.kill(process.pid, signal);
+    };
+    process.on('SIGTERM', stop).on('SIGINT', stop);
 
     const held = borrowers(database);
     process.on('message', (message) => {

@@ -97,7 +97,7 @@ test('API-3 API-4 a refused inspection setting stops the open, with or without s
   );
 });
 
-test('API-5 a refused preview setting stops the open before anything is opened, with or without story settings', async (t) => {
+test('API-5 a refused preview setting stops the open before any story connection, with or without story settings', async (t) => {
   const { done, redis, read, connect } = dependencies(t);
   const story = new StoryRuntimeService(stub<Logger>({}));
   for (const env of [ENV, { OFFSCREEN_DEPLOYMENT: 'development-poc' }]) {
