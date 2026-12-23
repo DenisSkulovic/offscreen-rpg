@@ -1,5 +1,7 @@
 import type { Tx } from '@offscreen/db';
 import type { Admission, ImageJobConsumer } from '@offscreen/model-execution';
+import type { TextStoreService } from '@offscreen/text-versioning/store';
+import { readText } from '../story/stored-text.rules.js';
 import type { StoryAccessService } from '../story/story-access.service.js';
 import type { StoryHostClient } from '../story/story-host.client.js';
 import type { IllustrationRepository } from './illustration.repository.js';
@@ -17,6 +19,10 @@ export class IllustrationAnswerService implements ImageJobConsumer {
       IllustrationRepository,
       keyof IllustrationRepository
     >,
+    private readonly texts: Pick<
+      TextStoreService,
+      'isScopeErased' | 'readTexts'
+    >,
     private readonly host: Pick<StoryHostClient, 'announceSilently'>,
   ) {}
 
@@ -32,7 +38,7 @@ export class IllustrationAnswerService implements ImageJobConsumer {
     const record = await this.records.find(tx, subject);
     if (
       record === undefined ||
-      (await this.records.isErased(tx, record.storyId))
+      (await this.texts.isScopeErased(tx, record.storyId))
     ) {
       return 'gone';
     }
@@ -47,12 +53,22 @@ export class IllustrationAnswerService implements ImageJobConsumer {
     const record = await this.records.find(tx, subject);
     return toPrompt(
       record &&
-        (await this.records.readPassageText(
-          tx,
-          record.storyId,
-          record.passageNumber,
-        )),
+        (await this.readPassageText(tx, record.storyId, record.passageNumber)),
     );
+  }
+
+  /** The words of a published passage; none when it is missing, erased or corrupt. */
+  private async readPassageText(
+    tx: Tx,
+    storyId: string,
+    passage: number,
+  ): Promise<string | undefined> {
+    const textId = await this.records.findPassageTextId(tx, storyId, passage);
+    if (textId === undefined) {
+      return undefined;
+    }
+    const [found] = await this.texts.readTexts(tx, storyId, [textId]);
+    return readText(found);
   }
 
   async finish(tx: Tx, subject: string, outcome: JobOutcome): Promise<void> {

@@ -4,7 +4,7 @@ import {
   type EditionRef,
 } from '@offscreen/document-collections';
 import type { Tx } from '@offscreen/db';
-import type { createStoryServices } from '@offscreen/stories';
+import type { TextStoreService } from '@offscreen/text-versioning/store';
 import { PublicationCancelled } from '../../attempts/attempt.errors.js';
 import type { StepRow } from '../../attempts/attempt.repository.js';
 import type { AttemptService } from '../../attempts/attempt.service.js';
@@ -15,6 +15,7 @@ import { checkProposal } from '../../schemas/proposal.rules.js';
 import { PASSAGE_UNITS, type Proposal } from '../../schemas/proposal.schema.js';
 import type { CallTally } from '../../story/attempt-end.types.js';
 import type { StoryAccessService } from '../../story/story-access.service.js';
+import { readText, storedTextId } from '../../story/stored-text.rules.js';
 import { StoryErased } from '../../story/story-play.errors.js';
 import { captureSchema } from '../../story/stored.schema.js';
 import { toLibraryChanges, toManager } from './library-change.mapper.js';
@@ -25,10 +26,7 @@ import {
   heldFiles,
   unstorableText,
 } from './proposal-problem.rules.js';
-import type {
-  PublicationRepository,
-  PublishedPassage,
-} from './publication.repository.js';
+import type { PublicationRepository } from './publication.repository.js';
 import {
   passageProblems,
   pastSpoilerLimit,
@@ -46,6 +44,13 @@ export interface SubmittingAttempt {
 export type CheckedSubmission =
   | { readonly ok: true; readonly proposal: Proposal }
   | { readonly ok: false; readonly problems: readonly string[] };
+
+/** A published passage and its words. */
+export interface PublishedPassage {
+  readonly number: number;
+  readonly title: string;
+  readonly text: string;
+}
 
 /** The passage's text and each published file's, by the name the proposal gives the file. */
 interface ProposalTexts {
@@ -72,16 +77,19 @@ export class PublicationService {
       PublicationRepository,
       keyof PublicationRepository
     >,
+    private readonly texts: Pick<
+      TextStoreService,
+      'prepareText' | 'putTexts' | 'readTexts' | 'isScopeErased'
+    >,
     private readonly library: Pick<LibraryService, 'listLive' | 'readText'>,
     private readonly managed: Pick<
       DocumentCollectionServices['managed'],
       'getEdition' | 'commitEdition'
     >,
-    private readonly captures: Pick<
-      ReturnType<typeof createStoryServices>['captures'],
-      'readForAdmission'
+    private readonly access: Pick<
+      StoryAccessService,
+      'inTransaction' | 'readConfiguration'
     >,
-    private readonly access: Pick<StoryAccessService, 'inTransaction'>,
   ) {}
 
   /**
@@ -141,9 +149,17 @@ export class PublicationService {
     storyId: string,
     number: number,
   ): Promise<PublishedPassage | undefined> {
-    return await this.access.inTransaction((tx) =>
-      this.records.findPassage(tx, storyId, number),
-    );
+    return await this.access.inTransaction(async (tx) => {
+      const row = await this.records.findPassage(tx, storyId, number);
+      if (row === undefined) {
+        return undefined;
+      }
+      const [stored] = await this.texts.readTexts(tx, storyId, [row.textId]);
+      const text = readText(stored);
+      return text === undefined
+        ? undefined
+        : { number: row.number, title: row.title, text };
+    });
   }
 
   /** None for an attempt that is not sealed; the locked row is checked again in the transaction. */
@@ -164,7 +180,7 @@ export class PublicationService {
       // SP-194 also binds a passage given as a workspace file; nothing is stored.
       throw new Error('the sealed passage exceeds the passage length limit');
     }
-    return { passage: await this.records.prepareText(passage), files };
+    return { passage: await this.texts.prepareText(passage), files };
   }
 
   private async readTexts(
@@ -173,13 +189,35 @@ export class PublicationService {
   ): Promise<ProposalTexts> {
     const files = new Map<string, string>();
     for (const p of proposal.publish) {
-      files.set(p.file, await this.records.readFile(step, p.file));
+      files.set(p.file, await this.readFile(step, p.file));
     }
     const passage =
       'file' in proposal.passage
-        ? await this.records.readFile(step, proposal.passage.file)
+        ? await this.readFile(step, proposal.passage.file)
         : proposal.passage.text;
     return { passage, files };
+  }
+
+  /** The words a path of the step's workspace holds; they must be there to read. */
+  private async readFile(
+    step: { readonly id: string; readonly storyId: string },
+    path: string,
+  ): Promise<string> {
+    const textId = await this.records.findFileTextId(step.id, path);
+    const [stored] =
+      textId === undefined
+        ? []
+        : await this.access.inTransaction((tx) =>
+            this.texts.readTexts(tx, step.storyId, [textId]),
+          );
+    if (stored?.state === 'erased') {
+      throw new StoryErased(step.storyId);
+    }
+    const text = readText(stored);
+    if (text === undefined) {
+      throw new Error(`sealed proposal file ${path} is not readable`);
+    }
+    return text;
   }
 
   private async findProblems(
@@ -259,7 +297,7 @@ export class PublicationService {
     storyId: string,
     actorId: string,
   ): Promise<EditionRef> {
-    const { libraryId } = await this.captures.readForAdmission(tx, storyId);
+    const { libraryId } = await this.access.readConfiguration(tx, storyId);
     const current = await this.managed.getEdition(
       tx,
       toManager(storyId, actorId),
@@ -282,7 +320,7 @@ export class PublicationService {
       texts,
     }: Omit<Judged, 'attempt'> & { readonly storyId: string },
   ): Promise<string[]> {
-    const capture = await this.captures.readForAdmission(tx, storyId);
+    const capture = await this.access.readConfiguration(tx, storyId);
     const atHand = [];
     for (const path of new Set(proposal.atHand)) {
       atHand.push({
@@ -328,7 +366,7 @@ export class PublicationService {
   ): Promise<number> {
     const { step, attempt } = row;
     // Checked under the story lock: nothing is written for an erased story (SP-204).
-    if (await this.records.isStoryErased(tx, step.storyId)) {
+    if (await this.texts.isScopeErased(tx, step.storyId)) {
       throw new PublicationCancelled();
     }
     await requireDeliverable();
@@ -347,7 +385,10 @@ export class PublicationService {
       storyId: step.storyId,
       number,
       title: proposal.title ?? '',
-      textId: await this.records.saveText(tx, step.storyId, texts.passage),
+      textId: storedTextId(
+        step.storyId,
+        await this.texts.putTexts(tx, step.storyId, [texts.passage]),
+      ),
       options: proposal.options,
       profileRevision: profile.revision,
       libraryEdition,

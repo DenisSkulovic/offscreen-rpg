@@ -1,8 +1,10 @@
 import type { Tx } from '@offscreen/db';
+import type { TextStoreService } from '@offscreen/text-versioning/store';
 import type { SpendingService } from '../../spending/spending.service.js';
 import type { StoryAccessService } from '../../story/story-access.service.js';
 import type { StoryListener } from '../../story/story-host.types.js';
 import type { Actor, Refusal, Result } from '../../story/story-play.types.js';
+import { readsById } from '../../story/stored-text.rules.js';
 import { ChangeSubscription } from './change-subscription.state.js';
 import { listTextIds, toInspectionSteps } from './inspection-step.mapper.js';
 import type { InspectionRepository } from './inspection.repository.js';
@@ -55,6 +57,7 @@ export class InspectionService implements StoryListener {
       InspectionRepository,
       keyof InspectionRepository
     >,
+    private readonly texts: Pick<TextStoreService, 'readTexts'>,
     private readonly spending: Pick<SpendingService, 'readOperation'>,
     private readonly library: EditionChanges,
     /** The developers (user ids) who may inspect. */
@@ -71,7 +74,11 @@ export class InspectionService implements StoryListener {
     const records = await this.records.loadSteps(storyId);
     const expenses = await this.readExpenses(records.attempts);
     const recorded = { ...records, expenses };
-    const texts = await this.records.readTexts(storyId, listTextIds(recorded));
+    const texts = readsById(
+      await this.access.inTransaction((tx) =>
+        this.texts.readTexts(tx, storyId, listTextIds(recorded)),
+      ),
+    );
     return toInspectionSteps(recorded, texts);
   }
 

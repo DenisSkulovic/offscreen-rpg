@@ -1,16 +1,6 @@
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
-import type {
-  createTextStore,
-  PreparedText,
-} from '@offscreen/text-versioning/store';
 import { storyToolCall } from '../../../db/tables/record.table.js';
-import { storedTextId } from '../../../story/stored-text.rules.js';
-
-type Texts = Pick<
-  ReturnType<typeof createTextStore>,
-  'prepareText' | 'putTexts' | 'readTexts' | 'isScopeErased'
->;
 
 /** A call that was never run. */
 export interface NotInvokedRow {
@@ -27,12 +17,9 @@ export interface CallRecord extends NotInvokedRow {
   readonly resultTextId: string | null;
 }
 
-/** Tool call records with their result texts. */
+/** Tool call records, with the id of a result text. */
 export class ToolCallRepository {
-  constructor(
-    private readonly db: Db,
-    private readonly texts: Texts,
-  ) {}
+  constructor(private readonly db: Db) {}
 
   /** One tool call's recorded row, read by its effect key `(attempt, key)` (SP-57). */
   async find(attemptId: string, effectKey: string) {
@@ -101,31 +88,5 @@ export class ToolCallRepository {
           isNull(storyToolCall.resultTextId),
         ),
       );
-  }
-
-  /** The stored result, or undefined when it is not there to read. */
-  async readResult(
-    storyId: string,
-    textId: string,
-  ): Promise<string | undefined> {
-    const [stored] = await this.texts.readTexts(this.db, storyId, [textId]);
-    return stored?.state === 'present' ? stored.text : undefined;
-  }
-
-  async prepareText(content: string): Promise<PreparedText> {
-    return await this.texts.prepareText(content);
-  }
-
-  async isStoryErased(tx: Tx, storyId: string): Promise<boolean> {
-    return await this.texts.isScopeErased(tx, storyId);
-  }
-
-  async saveResult(
-    tx: Tx,
-    storyId: string,
-    prepared: PreparedText,
-  ): Promise<string> {
-    const saved = await this.texts.putTexts(tx, storyId, [prepared]);
-    return storedTextId(storyId, saved);
   }
 }

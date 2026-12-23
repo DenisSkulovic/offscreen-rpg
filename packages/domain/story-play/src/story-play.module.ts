@@ -57,7 +57,13 @@ export function createParts(config: StoryPlayConfig): Parts {
     storage: illustrations?.storage,
   });
   const texts = createTextStore();
-  const access = new StoryAccessService(db, stories.stories, stories.members);
+  const access = new StoryAccessService(
+    db,
+    stories.stories,
+    stories.members,
+    stories.captures,
+    stories.receipts,
+  );
   return {
     stories,
     profiles: createStorytellerServices().pins,
@@ -72,7 +78,7 @@ export function createParts(config: StoryPlayConfig): Parts {
       new LibraryRepository(),
       access,
     ),
-    illustrationRecords: new IllustrationRepository(db, clock, texts),
+    illustrationRecords: new IllustrationRepository(db, clock),
   };
 }
 
@@ -86,7 +92,7 @@ export function createStoryParts(
   listeners: readonly StoryListener[],
 ) {
   const { db, clock, illustrations: images } = config;
-  const { access, spending, stories } = parts;
+  const { access, spending, texts } = parts;
   const host = new StoryHostClient(
     {
       ...config,
@@ -103,7 +109,6 @@ export function createStoryParts(
   const admission = new StepAdmissionService(
     access,
     new StepAdmissionRepository(clock),
-    stories.captures,
     spending,
     {
       policy: config.policy,
@@ -115,6 +120,7 @@ export function createStoryParts(
   const illustrations = new IllustrationService(
     access,
     parts.illustrationRecords,
+    texts,
     spending,
     parts.modelExecution.imageJobs,
     host,
@@ -134,7 +140,8 @@ export function createStoryPlay(config: StoryPlayConfig) {
     config.deployment === 'development'
       ? new InspectionService(
           access,
-          new InspectionRepository(config.db, texts),
+          new InspectionRepository(config.db),
+          texts,
           spending,
           library,
           config.inspectors ?? [],
@@ -156,10 +163,10 @@ export function createStoryPlay(config: StoryPlayConfig) {
     ),
     reading: new StoryReadingService(
       access,
-      new StoryReadingRepository(texts),
+      new StoryReadingRepository(),
+      texts,
       illustrations,
       admission,
-      stories.receipts,
       profiles,
     ),
     library,

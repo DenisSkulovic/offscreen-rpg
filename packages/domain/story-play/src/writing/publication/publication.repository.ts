@@ -1,9 +1,5 @@
 import { and, count, desc, eq } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
-import type {
-  createTextStore,
-  PreparedText,
-} from '@offscreen/text-versioning/store';
 import {
   storyAttempt,
   storyPassage,
@@ -13,20 +9,13 @@ import {
   storyDocumentClass,
   storyWorkspaceRevision,
 } from '../../db/tables/record.table.js';
-import { StoryErased } from '../../story/story-play.errors.js';
 import { normalize } from '../turn/workspace/workspace.rules.js';
-import { storedTextId } from '../../story/stored-text.rules.js';
 
-type Texts = Pick<
-  ReturnType<typeof createTextStore>,
-  'prepareText' | 'putTexts' | 'readTexts' | 'isScopeErased'
->;
-
-/** A published passage and its text, when there is a passage and it can be read. */
-export interface PublishedPassage {
+/** A published passage's row: the id of its text, not the words. */
+export interface PassageRecord {
   readonly number: number;
   readonly title: string;
-  readonly text: string;
+  readonly textId: string;
 }
 
 /** What publishing reads and writes: the sealed attempt, its files, passages and document classes. */
@@ -34,7 +23,6 @@ export class PublicationRepository {
   constructor(
     private readonly db: Db,
     private readonly clock: () => Date,
-    private readonly texts: Texts,
   ) {}
 
   /** The attempt with its step, as committed. */
@@ -47,51 +35,23 @@ export class PublicationRepository {
     return row;
   }
 
-  /** The text a path of the step's workspace holds; it must be there to read. */
-  async readFile(
-    step: { readonly id: string; readonly storyId: string },
+  /** The text id of the newest revision at a path of the step's workspace; none for a deletion. */
+  async findFileTextId(
+    stepId: string,
     path: string,
-  ): Promise<string> {
+  ): Promise<string | undefined> {
     const [rev] = await this.db
       .select({ textId: storyWorkspaceRevision.textId })
       .from(storyWorkspaceRevision)
       .where(
         and(
-          eq(storyWorkspaceRevision.stepId, step.id),
+          eq(storyWorkspaceRevision.stepId, stepId),
           eq(storyWorkspaceRevision.path, normalize(path)),
         ),
       )
       .orderBy(desc(storyWorkspaceRevision.revision))
       .limit(1);
-    const [stored] =
-      rev?.textId == null
-        ? []
-        : await this.texts.readTexts(this.db, step.storyId, [rev.textId]);
-    if (stored?.state === 'erased') {
-      throw new StoryErased(step.storyId);
-    }
-    if (stored?.state !== 'present' || stored.text === undefined) {
-      throw new Error(`sealed proposal file ${path} is not readable`);
-    }
-    return stored.text;
-  }
-
-  async prepareText(content: string): Promise<PreparedText> {
-    return await this.texts.prepareText(content);
-  }
-
-  async isStoryErased(tx: Tx, storyId: string): Promise<boolean> {
-    return await this.texts.isScopeErased(tx, storyId);
-  }
-
-  /** Stores one text in the story's scope; an erased write is never a live result. */
-  async saveText(
-    tx: Tx,
-    storyId: string,
-    prepared: PreparedText,
-  ): Promise<string> {
-    const saved = await this.texts.putTexts(tx, storyId, [prepared]);
-    return storedTextId(storyId, saved);
+    return rev?.textId ?? undefined;
   }
 
   /** The passage, and its number on the step that wrote it. */
@@ -112,20 +72,18 @@ export class PublicationRepository {
     tx: Tx,
     storyId: string,
     number: number,
-  ): Promise<PublishedPassage | undefined> {
+  ): Promise<PassageRecord | undefined> {
     const [row] = await tx
-      .select()
+      .select({
+        number: storyPassage.number,
+        title: storyPassage.title,
+        textId: storyPassage.textId,
+      })
       .from(storyPassage)
       .where(
         and(eq(storyPassage.storyId, storyId), eq(storyPassage.number, number)),
       );
-    if (row === undefined) {
-      return undefined;
-    }
-    const [stored] = await this.texts.readTexts(tx, storyId, [row.textId]);
-    return stored?.state === 'present' && stored.text !== undefined
-      ? { number: row.number, title: row.title, text: stored.text }
-      : undefined;
+    return row;
   }
 
   /** How many spoiler-sensitive documents the Library has had over its lifetime. */

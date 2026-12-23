@@ -53,10 +53,10 @@ export function createStoryPlayWorkerServices(
   const { host, attempts, illustrations } = createStoryParts(config, parts, []);
   const publication = new PublicationService(
     attempts,
-    new PublicationRepository(db, clock, parts.texts),
+    new PublicationRepository(db, clock),
+    parts.texts,
     parts.library,
     parts.content.managed,
-    parts.stories.captures,
     parts.access,
   );
   /** The image job's steps; absent where illustrations are not offered. */
@@ -71,6 +71,7 @@ export function createStoryPlayWorkerServices(
       consumer: new IllustrationAnswerService(
         parts.access,
         parts.illustrationRecords,
+        parts.texts,
         host,
       ),
     });
@@ -112,8 +113,8 @@ function createWritePassage(
   return new WritePassageService(
     attempts,
     new BriefingService(
-      new BriefingRepository(db, texts),
-      parts.stories.captures,
+      new BriefingRepository(db),
+      texts,
       profiles,
       library,
       access,
@@ -136,7 +137,8 @@ function createToolCalls(
   { attempts, publication }: Pick<WritingParts, 'attempts' | 'publication'>,
 ) {
   const workspace = new WorkspaceService(
-    new WorkspaceRepository(db, texts),
+    new WorkspaceRepository(db),
+    texts,
     access,
   );
   return new ToolCallService(
@@ -149,7 +151,8 @@ function createToolCalls(
       new FileTool(workspace, profiles, db),
       new SubmitTool(publication, attempts, workspace),
     ],
-    new ToolCallRepository(db, texts),
+    new ToolCallRepository(db),
+    texts,
     access,
   );
 }

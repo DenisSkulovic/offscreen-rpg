@@ -3,6 +3,7 @@ import {
   AuthorityDenied,
   type MembershipService,
   type StoryReadingService,
+  type StoryServices,
 } from '@offscreen/stories';
 import { Refused } from './story-play.errors.js';
 import type { Actor } from './story-play.types.js';
@@ -18,6 +19,11 @@ export class StoryAccessService {
       'lockRoot' | 'readTitle' | 'readLibraryId' | 'listForMember'
     >,
     private readonly members: Pick<MembershipService, 'readCurrent'>,
+    private readonly captures: Pick<
+      StoryServices['captures'],
+      'readForAdmission'
+    >,
+    private readonly receipts: Pick<StoryServices['receipts'], 'readCreation'>,
   ) {}
 
   async inTransaction<T>(work: (tx: Tx) => Promise<T>): Promise<T> {
@@ -73,6 +79,16 @@ export class StoryAccessService {
     input: Parameters<StoryReadingService['listForMember']>[2],
   ) {
     return await this.stories.listForMember(tx, actor, input);
+  }
+
+  /** The story's captured configuration, of the revision asked for or else the current one. */
+  async readConfiguration(tx: Tx, storyId: string, revision?: number) {
+    return await this.captures.readForAdmission(tx, storyId, revision);
+  }
+
+  /** What an earlier start under this client key created. */
+  async readCreation(tx: Tx, actor: Actor, clientKey: string) {
+    return await this.receipts.readCreation(tx, actor, clientKey);
   }
 
   private async hasCapability(

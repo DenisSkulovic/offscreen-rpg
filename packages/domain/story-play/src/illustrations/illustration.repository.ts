@@ -1,7 +1,6 @@
 import { and, desc, eq, ne } from 'drizzle-orm';
 import type { Db, Executor, Tx } from '@offscreen/db';
 import { modelImageJob } from '@offscreen/model-execution/db';
-import type { TextStoreService } from '@offscreen/text-versioning/store';
 import { storyIllustration } from '../db/tables/illustration.table.js';
 import { storyPassage, storySetting } from '../db/tables/progression.table.js';
 import type { Mode } from '../story/story-play.types.js';
@@ -14,18 +13,10 @@ export class IllustrationRepository {
   constructor(
     private readonly db: Db,
     private readonly clock: () => Date,
-    private readonly texts: Pick<
-      TextStoreService,
-      'isScopeErased' | 'readTexts'
-    >,
   ) {}
 
   now(): Date {
     return this.clock();
-  }
-
-  async isErased(tx: Tx, storyId: string): Promise<boolean> {
-    return await this.texts.isScopeErased(tx, storyId);
   }
 
   async isPublished(
@@ -40,8 +31,8 @@ export class IllustrationRepository {
     return row !== undefined;
   }
 
-  /** The text of a published passage; none when it is missing, erased or corrupt. */
-  async readPassageText(
+  /** The text id of a published passage; none when there is no such passage. */
+  async findPassageTextId(
     tx: Tx,
     storyId: string,
     passage: number,
@@ -50,11 +41,7 @@ export class IllustrationRepository {
       .select({ textId: storyPassage.textId })
       .from(storyPassage)
       .where(ofPassage(storyId, passage));
-    if (row === undefined) {
-      return undefined;
-    }
-    const [found] = await this.texts.readTexts(tx, storyId, [row.textId]);
-    return found?.state === 'present' ? found.text : undefined;
+    return row?.textId;
   }
 
   /** The mode of a story that was started; one without a setting is a defect. */

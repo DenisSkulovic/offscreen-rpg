@@ -1,4 +1,6 @@
 import { FileNotFoundError } from '@offscreen/agents/composition';
+import type { TextStoreService } from '@offscreen/text-versioning/store';
+import { readText, storedTextId } from '../../../story/stored-text.rules.js';
 import type { StoryAccessService } from '../../../story/story-access.service.js';
 import { StoryErased } from '../../../story/story-play.errors.js';
 import { WorkspaceRefusal } from './workspace.errors.js';
@@ -18,6 +20,10 @@ export class WorkspaceService {
     private readonly records: Pick<
       WorkspaceRepository,
       keyof WorkspaceRepository
+    >,
+    private readonly texts: Pick<
+      TextStoreService,
+      'prepareText' | 'putTexts' | 'readTexts' | 'isScopeErased'
     >,
     private readonly access: Pick<
       StoryAccessService,
@@ -42,7 +48,10 @@ export class WorkspaceService {
   }
 
   async readText(storyId: string, file: CurrentFile): Promise<string> {
-    const text = await this.records.readText(storyId, file.textId);
+    const [stored] = await this.access.inTransaction((tx) =>
+      this.texts.readTexts(tx, storyId, [file.textId]),
+    );
+    const text = readText(stored);
     if (text === undefined) {
       throw new FileNotFoundError(file.path);
     }
@@ -64,7 +73,7 @@ export class WorkspaceService {
         : { id: current.textId, text: await this.readText(storyId, current) };
     return {
       path: normalize(path),
-      text: await this.records.prepareText(content, base),
+      text: await this.texts.prepareText(content, base),
     };
   }
 
@@ -73,7 +82,7 @@ export class WorkspaceService {
     const { storyId, stepId } = call;
     await this.access.inTransaction(async (tx) => {
       await this.access.lockStory(tx, storyId);
-      if (await this.records.isStoryErased(tx, storyId)) {
+      if (await this.texts.isScopeErased(tx, storyId)) {
         throw new StoryErased(storyId);
       }
       const step = await this.records.lockStep(tx, stepId);
@@ -86,7 +95,14 @@ export class WorkspaceService {
       }
       await this.records.saveCall(tx, call);
       for (const change of changes) {
-        await this.records.saveRevision(tx, call, change.path, change.text);
+        const textId =
+          change.text === undefined
+            ? null
+            : storedTextId(
+                storyId,
+                await this.texts.putTexts(tx, storyId, [change.text]),
+              );
+        await this.records.saveRevision(tx, call, change.path, textId);
       }
     });
   }

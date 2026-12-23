@@ -1,5 +1,7 @@
 import type { LocalToolBinding } from '@offscreen/agents/composition';
 import type { ToolInvocation, ToolOutcome } from '@offscreen/agents/turn';
+import type { TextStoreService } from '@offscreen/text-versioning/store';
+import { readText, storedTextId } from '../../../story/stored-text.rules.js';
 import type { StoryAccessService } from '../../../story/story-access.service.js';
 import type { StoryTool, ToolScope } from '../../../tools/story-tool.types.js';
 import type { ToolCallRepository } from './tool-call.repository.js';
@@ -60,6 +62,10 @@ export class ToolCallService {
     private readonly records: Pick<
       ToolCallRepository,
       keyof ToolCallRepository
+    >,
+    private readonly texts: Pick<
+      TextStoreService,
+      'prepareText' | 'putTexts' | 'readTexts' | 'isScopeErased'
     >,
     private readonly access: Pick<
       StoryAccessService,
@@ -147,7 +153,10 @@ export class ToolCallService {
     if (textId === null) {
       return undefined;
     }
-    const text = await this.records.readResult(storyId, textId);
+    const [stored] = await this.access.inTransaction((tx) =>
+      this.texts.readTexts(tx, storyId, [textId]),
+    );
+    const text = readText(stored);
     return text === undefined ? undefined : parseStoredOutcome(text);
   }
 
@@ -217,14 +226,17 @@ export class ToolCallService {
     const prepared =
       outcome === undefined
         ? undefined
-        : await this.records.prepareText(JSON.stringify(outcome));
+        : await this.texts.prepareText(JSON.stringify(outcome));
     return await this.access.inTransaction(async (tx) => {
       await this.access.lockStory(tx, storyId);
-      const erased = await this.records.isStoryErased(tx, storyId);
+      const erased = await this.texts.isScopeErased(tx, storyId);
       const resultTextId =
         prepared === undefined || erased
           ? null
-          : await this.records.saveResult(tx, storyId, prepared);
+          : storedTextId(
+              storyId,
+              await this.texts.putTexts(tx, storyId, [prepared]),
+            );
       const identity = { attemptId, effectKey: call.effectKey };
       await this.records.save(tx, {
         ...identity,

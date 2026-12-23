@@ -1,28 +1,15 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
-import type {
-  createTextStore,
-  PreparedText,
-} from '@offscreen/text-versioning/store';
 import { storyStep } from '../../../db/tables/progression.table.js';
 import {
   storyToolCall,
   storyWorkspaceRevision,
 } from '../../../db/tables/record.table.js';
 import type { CurrentFile, WriteCall } from './workspace.types.js';
-import { storedTextId } from '../../../story/stored-text.rules.js';
 
-type Texts = Pick<
-  ReturnType<typeof createTextStore>,
-  'prepareText' | 'putTexts' | 'readTexts' | 'isScopeErased'
->;
-
-/** The live files of a step and their texts, and the revisions a call writes. */
+/** The live files of a step, and the revisions a call writes, by text id. */
 export class WorkspaceRepository {
-  constructor(
-    private readonly db: Db,
-    private readonly texts: Texts,
-  ) {}
+  constructor(private readonly db: Db) {}
 
   /** The live files of the step: each path's highest revision, unless it is a deletion. */
   async listLive(
@@ -52,24 +39,6 @@ export class WorkspaceRepository {
     }));
   }
 
-  /** The text, or undefined when it is not there to read. */
-  async readText(storyId: string, textId: string): Promise<string | undefined> {
-    const [stored] = await this.texts.readTexts(this.db, storyId, [textId]);
-    return stored?.state === 'present' ? stored.text : undefined;
-  }
-
-  /** Encodes a text, as a delta against its base when it has one. */
-  async prepareText(
-    content: string,
-    base?: { readonly id: string; readonly text: string },
-  ): Promise<PreparedText> {
-    return await this.texts.prepareText(content, base);
-  }
-
-  async isStoryErased(tx: Tx, storyId: string): Promise<boolean> {
-    return await this.texts.isScopeErased(tx, storyId);
-  }
-
   /** The step's row, locked until the transaction ends. */
   async lockStep(tx: Tx, stepId: string) {
     const [step] = await tx
@@ -92,12 +61,12 @@ export class WorkspaceRepository {
     });
   }
 
-  /** The next revision of a path: a text, or a deletion. The caller holds the story's lock. */
+  /** The next revision of a path: a stored text, or a deletion (null). The caller holds the story's lock. */
   async saveRevision(
     tx: Tx,
     call: WriteCall,
     path: string,
-    text: PreparedText | undefined,
+    textId: string | null,
   ): Promise<void> {
     const { storyId, stepId, attemptId, effectKey } = call;
     const [last] = await tx
@@ -111,8 +80,6 @@ export class WorkspaceRepository {
       )
       .orderBy(desc(storyWorkspaceRevision.revision))
       .limit(1);
-    const textId =
-      text === undefined ? null : await this.saveText(tx, storyId, text);
     await tx.insert(storyWorkspaceRevision).values({
       storyId,
       stepId,
@@ -123,15 +90,5 @@ export class WorkspaceRepository {
       attemptId,
       toolCallKey: effectKey,
     });
-  }
-
-  /** Stores one text in the story's scope; an erased write is never a live result. */
-  private async saveText(
-    tx: Tx,
-    storyId: string,
-    prepared: PreparedText,
-  ): Promise<string> {
-    const saved = await this.texts.putTexts(tx, storyId, [prepared]);
-    return storedTextId(storyId, saved);
   }
 }

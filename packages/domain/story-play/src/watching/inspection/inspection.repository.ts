@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
 import { modelCall } from '@offscreen/model-execution/db';
-import type { createTextStore } from '@offscreen/text-versioning/store';
 import {
   storyAttempt,
   storyPassage,
@@ -15,17 +14,9 @@ import {
   storyWorkspaceRevision,
 } from '../../db/tables/record.table.js';
 
-import type { TextRead } from '../../story/stored-text.rules.js';
-
 /** What inspection reads of a story's records and writes of who looked (SP-141). */
 export class InspectionRepository {
-  constructor(
-    private readonly db: Db,
-    private readonly texts: Pick<
-      ReturnType<typeof createTextStore>,
-      'readTexts'
-    >,
-  ) {}
+  constructor(private readonly db: Db) {}
 
   async saveAudit(audit: {
     readonly developerId: string;
@@ -98,14 +89,6 @@ export class InspectionRepository {
       );
     const { passages, mode } = await this.loadPublications(storyId);
     return { steps, attempts, calls, tools, revisions, passages, mode };
-  }
-
-  async readTexts(
-    storyId: string,
-    ids: readonly string[],
-  ): Promise<ReadonlyMap<string, TextRead>> {
-    const read = await this.texts.readTexts(this.db, storyId, ids);
-    return new Map(read.map((entry) => [entry.id, entry]));
   }
 
   /** The model calls of the attempts, through each attempt's operation. */

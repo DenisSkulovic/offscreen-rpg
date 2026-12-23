@@ -1,6 +1,6 @@
 import type { Tx } from '@offscreen/db';
-import type { StoryServices } from '@offscreen/stories';
 import type { ProfilePinService } from '@offscreen/storyteller';
+import type { TextStoreService } from '@offscreen/text-versioning/store';
 import type { Illustration } from '../schemas/responses.schema.js';
 import type { StepState } from '../schemas/shapes.schema.js';
 import type { StepAdmissionService } from '../steps/admission/step-admission.service.js';
@@ -13,6 +13,7 @@ import type {
   Result,
   StepKind,
 } from '../story/story-play.types.js';
+import { readsById } from '../story/stored-text.rules.js';
 import { pinnedCaptureSchema } from '../story/stored.schema.js';
 import type { StoryReadingRepository } from './story-reading.repository.js';
 import {
@@ -54,18 +55,23 @@ export class StoryReadingService {
   constructor(
     private readonly access: Pick<
       StoryAccessService,
-      'inTransaction' | 'mayRead' | 'mayPlay' | 'readTitle' | 'listForMember'
+      | 'inTransaction'
+      | 'mayRead'
+      | 'mayPlay'
+      | 'readTitle'
+      | 'listForMember'
+      | 'readCreation'
     >,
     private readonly records: Pick<
       StoryReadingRepository,
       keyof StoryReadingRepository
     >,
+    private readonly texts: Pick<TextStoreService, 'readTexts'>,
     private readonly illustration: IllustrationOffer,
     private readonly steps: Pick<
       StepAdmissionService,
       'readMaximum' | 'readStartOffer'
     >,
-    private readonly receipts: Pick<StoryServices['receipts'], 'readCreation'>,
     private readonly profiles: Pick<ProfilePinService, 'readRevision'>,
   ) {}
 
@@ -201,7 +207,9 @@ export class StoryReadingService {
   ): Promise<Passage> {
     const { storyId, number } = row;
     const illustration = await this.illustration.offerFor(tx, actor, row);
-    const texts = await this.records.readTexts(tx, storyId, [row.textId]);
+    const texts = readsById(
+      await this.texts.readTexts(tx, storyId, [row.textId]),
+    );
     const chosen = await this.records.findChosenOption(tx, storyId, number);
     const capture = await this.records.findStepCapture(tx, row.stepId);
     return toPassage({
@@ -220,10 +228,12 @@ export class StoryReadingService {
   ): Promise<Page<PassageSummary>> {
     const rows = await this.records.listPassages(tx, storyId, before, PAGE + 1);
     const page = rows.slice(0, PAGE);
-    const texts = await this.records.readTexts(
-      tx,
-      storyId,
-      page.map((r) => r.textId),
+    const texts = readsById(
+      await this.texts.readTexts(
+        tx,
+        storyId,
+        page.map((r) => r.textId),
+      ),
     );
     const items = page.map((r) => toPassageSummary(r, texts.get(r.textId)));
     const last = page.at(-1);
@@ -293,7 +303,7 @@ export class StoryReadingService {
     actor: Actor,
     clientKey: string,
   ): Promise<StartState> {
-    const creation = await this.receipts.readCreation(tx, actor, clientKey);
+    const creation = await this.access.readCreation(tx, actor, clientKey);
     if (
       creation.kind !== 'replayed' ||
       !(await this.access.mayPlay(tx, actor, creation.storyId))

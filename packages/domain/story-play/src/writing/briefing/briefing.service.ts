@@ -1,8 +1,8 @@
-import type { createStoryServices } from '@offscreen/stories';
 import {
   composeOrientation,
   type ProfilePinService,
 } from '@offscreen/storyteller';
+import type { TextStoreService } from '@offscreen/text-versioning/store';
 import { z } from 'zod';
 import type { LibraryService } from '../../library/library.service.js';
 import type { RunningAttempt } from '../../story/running-attempt.types.js';
@@ -12,6 +12,7 @@ import {
   chosenOptionText,
   stepContext,
 } from '../../story/step-context.mapper.js';
+import { readText } from '../../story/stored-text.rules.js';
 import type { BriefedToolContext } from '../../tools/story-tool.types.js';
 import type { BriefingRepository } from './briefing.repository.js';
 import type { Briefing } from './briefing.types.js';
@@ -40,13 +41,13 @@ export class BriefingService {
       BriefingRepository,
       keyof BriefingRepository
     >,
-    private readonly captures: Pick<
-      ReturnType<typeof createStoryServices>['captures'],
-      'readForAdmission'
-    >,
+    private readonly texts: Pick<TextStoreService, 'readTexts'>,
     private readonly profiles: Pick<ProfilePinService, 'readRevision'>,
     private readonly library: Pick<LibraryService, 'readAtHand'>,
-    private readonly access: Pick<StoryAccessService, 'inTransaction'>,
+    private readonly access: Pick<
+      StoryAccessService,
+      'inTransaction' | 'readConfiguration'
+    >,
     private readonly policy: ExecutionPolicy,
   ) {}
 
@@ -57,7 +58,7 @@ export class BriefingService {
   }: Pick<RunningAttempt, 'storyId' | 'stepId'>): Promise<boolean> {
     const step = await this.records.findStep(stepId);
     const current = await this.access.inTransaction((tx) =>
-      this.captures.readForAdmission(tx, storyId),
+      this.access.readConfiguration(tx, storyId),
     );
     return step?.revision === current.configurationRevision;
   }
@@ -91,7 +92,7 @@ export class BriefingService {
       throw new Error('the step to orient does not exist');
     }
     const capture = await this.access.inTransaction((tx) =>
-      this.captures.readForAdmission(tx, storyId, step.revision),
+      this.access.readConfiguration(tx, storyId, step.revision),
     );
     const { profileId, revisionId } = capture.profile;
     const profile = await this.access.inTransaction((tx) =>
@@ -122,7 +123,10 @@ export class BriefingService {
     }
     const choice = await this.records.findChoice(storyId, latest.number);
     const options = passageOptions.parse(latest.options);
-    const text = await this.records.readText(storyId, latest.textId);
+    const [stored] = await this.access.inTransaction((tx) =>
+      this.texts.readTexts(tx, storyId, [latest.textId]),
+    );
+    const text = readText(stored);
     const chosen = choice === undefined ? undefined : options[choice];
     if (text === undefined || chosen === undefined) {
       throw new Error('the passage to continue from cannot be read');

@@ -144,7 +144,9 @@ function readingOver(given: Given = {}) {
         Promise.resolve(
           ids.map((id) => ({
             id,
-            ...(given.text ?? { state: 'present', text: id }),
+            ...(given.text === undefined
+              ? { state: 'present', text: id }
+              : { state: given.text.state }),
           })),
         ),
     },

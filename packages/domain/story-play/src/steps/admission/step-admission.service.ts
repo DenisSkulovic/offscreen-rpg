@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import type { Tx } from '@offscreen/db';
-import type { StoryServices } from '@offscreen/stories';
 import type { ChooseInput, RetryInput } from '../../schemas/shapes.schema.js';
 import type {
   FundedTransaction,
@@ -69,15 +68,11 @@ export class StepAdmissionService {
   constructor(
     private readonly access: Pick<
       StoryAccessService,
-      'lockStory' | 'lockForPlay'
+      'lockStory' | 'lockForPlay' | 'readConfiguration'
     >,
     private readonly records: Pick<
       StepAdmissionRepository,
       keyof StepAdmissionRepository
-    >,
-    private readonly captures: Pick<
-      StoryServices['captures'],
-      'readForAdmission'
     >,
     private readonly spending: Pick<
       SpendingService,
@@ -97,7 +92,7 @@ export class StepAdmissionService {
     this.requireAdmissible({ kind, mode, maximum, inspect });
 
     await this.access.lockStory(tx, storyId);
-    const configuration = await this.captures.readForAdmission(tx, storyId, 1);
+    const configuration = await this.access.readConfiguration(tx, storyId, 1);
     await this.records.saveSetting(tx, storyId, { mode, inspect });
     const stepId = randomUUID();
     await this.records.saveOpeningStep(tx, { stepId, storyId, configuration });
@@ -214,7 +209,7 @@ export class StepAdmissionService {
     const mode = await this.records.readMode(tx, storyId);
     this.requireAdmissible({ kind, mode, maximum });
 
-    const configuration = await this.captures.readForAdmission(tx, storyId);
+    const configuration = await this.access.readConfiguration(tx, storyId);
     const stepId = randomUUID();
     const choice = { storyId, passage, option, actorId: actor.userId, stepId };
     await this.records.saveChoice(tx, choice, configuration);

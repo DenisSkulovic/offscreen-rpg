@@ -1,6 +1,5 @@
 import { and, asc, desc, eq, isNull, lt, ne } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
-import type { createTextStore } from '@offscreen/text-versioning/store';
 import {
   storyAttempt,
   storyChoice,
@@ -10,27 +9,10 @@ import {
 } from '../db/tables/progression.table.js';
 import { storyToolCall } from '../db/tables/record.table.js';
 import type { Mode } from '../story/story-play.types.js';
-import type { TextRead } from '../story/stored-text.rules.js';
 import type { PassageRow } from './story-view.mapper.js';
 
-/** The selects of the story view, lists, passages and a start's state, with their texts. */
+/** The selects of the story view, lists, passages and a start's state. */
 export class StoryReadingRepository {
-  constructor(
-    private readonly texts: Pick<
-      ReturnType<typeof createTextStore>,
-      'readTexts'
-    >,
-  ) {}
-
-  async readTexts(
-    tx: Tx,
-    storyId: string,
-    ids: readonly string[],
-  ): Promise<ReadonlyMap<string, TextRead>> {
-    const read = await this.texts.readTexts(tx, storyId, ids);
-    return new Map(read.map((entry) => [entry.id, entry]));
-  }
-
   /** The mode of a story that was started; one without a setting is a defect. */
   async readMode(tx: Tx, storyId: string): Promise<Mode> {
     const [row] = await tx

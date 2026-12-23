@@ -9,6 +9,12 @@ export interface TextRead {
   readonly text?: string | undefined;
 }
 
+/** The store's answers by the id each was asked for. */
+export const readsById = (
+  reads: readonly (TextRead & { readonly id: string })[],
+): ReadonlyMap<string, TextRead> =>
+  new Map(reads.map((read) => [read.id, read]));
+
 /** The words of a text the store has; none for any other state. */
 export const readText = (read: TextRead | undefined): string | undefined =>
   read?.state === 'present' ? read.text : undefined;

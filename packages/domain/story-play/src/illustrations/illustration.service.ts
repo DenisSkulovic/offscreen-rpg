@@ -4,6 +4,7 @@ import {
   IMAGE_JOB_LIFETIME_MS,
   type ModelExecutionServices,
 } from '@offscreen/model-execution';
+import type { TextStoreService } from '@offscreen/text-versioning/store';
 import type { Illustration } from '../schemas/responses.schema.js';
 import {
   requestIllustrationInputSchema,
@@ -55,6 +56,7 @@ export class IllustrationService {
       IllustrationRepository,
       keyof IllustrationRepository
     >,
+    private readonly texts: Pick<TextStoreService, 'isScopeErased'>,
     private readonly spending: Pick<
       SpendingService,
       'inTransaction' | 'lockPayer' | 'openOperation'
@@ -111,7 +113,7 @@ export class IllustrationService {
     const shown = await this.access.inTransaction(async (tx) => {
       if (
         !(await this.access.mayRead(tx, actor, storyId)) ||
-        (await this.records.isErased(tx, storyId))
+        (await this.texts.isScopeErased(tx, storyId))
       ) {
         return undefined;
       }
@@ -207,7 +209,7 @@ export class IllustrationService {
     );
     await this.access.lockForPlay(tx, actor, storyId);
     if (
-      (await this.records.isErased(tx, storyId)) ||
+      (await this.texts.isScopeErased(tx, storyId)) ||
       !(await this.records.isPublished(tx, storyId, passage))
     ) {
       throw new Refused({ refused: 'not_found' });
