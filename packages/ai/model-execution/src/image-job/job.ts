@@ -58,7 +58,7 @@ export async function attemptOf(
 ): Promise<AttemptView | undefined> {
   const operation = await (
     deps.usage ?? createUsageServices()
-  ).reads.readOperation(deps.db, {
+  ).reports.readOperation(deps.db, {
     operationId: row.operationId,
   });
   return operation?.attempts.find(

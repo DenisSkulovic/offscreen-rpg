@@ -32,7 +32,7 @@ export function settledOutcome(
  * is not clear is a defect.
  */
 export function decideDelivery(
-  status: StatusOf<UsageServices['clearance']['deliverability']>,
+  status: StatusOf<UsageServices['operations']['deliverability']>,
 ): 'publish' | 'cancel' {
   switch (status) {
     case 'clear':

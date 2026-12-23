@@ -84,7 +84,7 @@ async function deliver(
     }
     const ready = await (
       deps.usage ?? createUsageServices()
-    ).clearance.deliverability(job.tx, job.fin, {
+    ).operations.deliverability(job.tx, job.fin, {
       operationId: row.operationId,
     });
     if (ready.status !== 'clear') {

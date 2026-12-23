@@ -1,6 +1,15 @@
-import { denied } from '../finance/refusal.types.js';
-import { effectInput, settleInput } from '../settlement/settlement.schema.js';
+import type { z } from 'zod';
+import { conflict, denied } from '../finance/refusal.types.js';
+import { decidePostponement } from '../settlement/reconciliation.rules.js';
 import {
+  claimInput,
+  correctInput,
+  effectInput,
+  postponeInput,
+  settleInput,
+} from '../settlement/settlement.schema.js';
+import {
+  decideCorrection,
   decideEffect,
   decideSettlement,
   type SettlementDecision,
@@ -8,9 +17,18 @@ import {
 import { correctHeld, type HeldAttempt } from './fake-ledger.mapper.js';
 import type { FakeLedgerState, Rules } from './fake-ledger.state.js';
 
-/** The outcomes of provider calls over the ledger in memory. */
+const dueAt = (attempt: HeldAttempt): number =>
+  attempt.reconcileAfter === null
+    ? Infinity
+    : Date.parse(attempt.reconcileAfter);
+
+/** What provider calls cost, and the reconciling of estimates, over the ledger in memory. */
 export class FakeSettlementService implements Rules<
-  'recordEffect' | 'settleAttempt'
+  | 'recordEffect'
+  | 'settleAttempt'
+  | 'claimReconciliations'
+  | 'correctAttempt'
+  | 'postponeReconciliation'
 > {
   constructor(private readonly ledger: FakeLedgerState) {}
 
@@ -53,6 +71,62 @@ export class FakeSettlementService implements Rules<
     return { status: 'settled', warnings: decided.warnings };
   };
 
+  claimReconciliations: Rules['claimReconciliations'] = (input) => {
+    const parsed = claimInput.safeParse(input);
+    return parsed.success ? this.claim(parsed.data) : denied('invalid_input');
+  };
+
+  correctAttempt: Rules['correctAttempt'] = (input) => {
+    const parsed = correctInput.safeParse(input);
+    if (!parsed.success) {
+      return denied('invalid_input');
+    }
+    const { attemptId, costUsd, measurements } = parsed.data;
+    const attempt = this.findAttempt(attemptId);
+    if (attempt === undefined) {
+      return denied('attempt_missing');
+    }
+    const decided = decideCorrection(attempt, costUsd);
+    if (decided.kind === 'refused') {
+      return denied(decided.reason);
+    }
+    if (decided.kind !== 'corrected') {
+      return decided.kind === 'conflict' ? conflict : { status: 'existing' };
+    }
+    correctHeld(attempt, decided, measurements);
+    const { costMicrousd, deltaMicrousd } = decided;
+    return { status: 'corrected', costMicrousd, deltaMicrousd };
+  };
+
+  postponeReconciliation: Rules['postponeReconciliation'] = (input) => {
+    const parsed = postponeInput.safeParse(input);
+    if (!parsed.success) {
+      return denied('invalid_input');
+    }
+    const { attemptId, otherIdentity } = parsed.data;
+    const attempt = this.findAttempt(attemptId);
+    if (attempt === undefined) {
+      return denied('attempt_missing');
+    }
+    const { answer, write } = decidePostponement(attempt, {
+      now: this.ledger.now().getTime(),
+      otherIdentity: otherIdentity === true,
+    });
+    if (write) {
+      attempt.reconcileAfter =
+        answer.status === 'postponed' ? answer.readAfter : null;
+    }
+    return answer;
+  };
+
+  private attempts(): HeldAttempt[] {
+    return this.ledger.current.operations.flatMap((op) => op.attempts);
+  }
+
+  private findAttempt(attemptId: string): HeldAttempt | undefined {
+    return this.attempts().find((a) => a.attemptId === attemptId);
+  }
+
   /**
    * The attempt, and whether another one of its provider already has the identity named for its
    * effect (USG-26).
@@ -61,16 +135,13 @@ export class FakeSettlementService implements Rules<
     attemptId: string,
     effectId: string | null,
   ): { attempt: HeldAttempt; effectClaimed: boolean } | undefined {
-    const attempts = this.ledger.current.operations.flatMap(
-      (op) => op.attempts,
-    );
-    const attempt = attempts.find((a) => a.attemptId === attemptId);
+    const attempt = this.findAttempt(attemptId);
     return (
       attempt && {
         attempt,
         effectClaimed:
           effectId !== null &&
-          attempts.some(
+          this.attempts().some(
             (other) =>
               other !== attempt &&
               other.provider === attempt.provider &&
@@ -102,5 +173,36 @@ export class FakeSettlementService implements Rules<
       attempt.effectId = decided.learnedEffectId;
       attempt.reconcileAfter = now;
     }
+  }
+
+  private claim({
+    provider,
+    limit,
+    claimSeconds,
+  }: z.output<typeof claimInput>) {
+    const now = this.ledger.now().getTime();
+    const due = this.attempts()
+      .filter((a) => a.provider === provider && dueAt(a) <= now)
+      .sort(
+        (a, b) => dueAt(a) - dueAt(b) || (a.attemptId < b.attemptId ? -1 : 1),
+      )
+      .slice(0, limit);
+    const attempts = due.map((attempt) => {
+      const { attemptId, effectId, endedAt, amountMicrousd } = attempt;
+      if (effectId === null || endedAt === null) {
+        throw new Error(
+          'a read is due only of an ended attempt with its identity',
+        );
+      }
+      const { source, provider, item, host } = attempt;
+      attempt.reconcileAfter = new Date(
+        now + claimSeconds * 1000,
+      ).toISOString();
+      return {
+        ...{ attemptId, effectId, source, provider, item, host },
+        ...{ amountMicrousd, endedAt },
+      };
+    });
+    return { status: 'claimed', attempts } as const;
   }
 }

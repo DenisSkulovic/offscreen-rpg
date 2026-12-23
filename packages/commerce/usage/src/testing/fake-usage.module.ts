@@ -3,13 +3,16 @@ import { after } from 'node:test';
 import { FinanceTransactionService } from '../finance/finance-transaction.service.js';
 import type { OperationView } from '../reports/usage-report.types.js';
 import type { UsageServices } from '../usage-services.types.js';
-import { FakeAdmissionService } from './fake-admission.service.js';
+import { FakeAccountService } from './fake-account.service.js';
 import { FakeAttemptService } from './fake-attempt.service.js';
 import { FakeGateService } from './fake-gate.service.js';
-import { operationOf, type SeededOperation } from './fake-ledger.mapper.js';
+import {
+  buildHeldOperation,
+  type SeededOperation,
+} from './fake-ledger.mapper.js';
 import { FakeLedgerState } from './fake-ledger.state.js';
 import { FakeOperationService } from './fake-operation.service.js';
-import { FakeReconciliationService } from './fake-reconciliation.service.js';
+import { FakeReportService } from './fake-report.service.js';
 import { FakeSettlementService } from './fake-settlement.service.js';
 import { FakeTransactionService } from './fake-transaction.service.js';
 import {
@@ -57,20 +60,19 @@ function createFakeServices(
   gate: FakeGateService,
   finance: UsageServices['finance'],
 ): UsageServices {
-  const admissions = new FakeAdmissionService(ledger);
+  const accounts = new FakeAccountService(ledger);
   const operations = new FakeOperationService(ledger);
   const attempts = new FakeAttemptService(ledger);
-  const settlements = new FakeSettlementService(ledger);
-  const reconciliations = new FakeReconciliationService(ledger);
+  const settlement = new FakeSettlementService(ledger);
+  const reports = new FakeReportService(ledger);
   return {
     finance,
-    payers: { lockPayer: gate.locked('lockPayer', admissions.lockPayer) },
-    admission: {
-      openOperation: gate.locked('openOperation', admissions.openOperation),
-    },
+    accounts: { lockPayer: gate.locked('lockPayer', accounts.lockPayer) },
     operations: {
+      openOperation: gate.locked('openOperation', operations.openOperation),
       bindExecution: gate.locked('bindExecution', operations.bindExecution),
       closeOperation: gate.locked('closeOperation', operations.closeOperation),
+      deliverability: gate.locked('deliverability', operations.deliverability),
     },
     attempts: {
       reserveAttempt: gate.locked('reserveAttempt', attempts.reserveAttempt),
@@ -79,35 +81,27 @@ function createFakeServices(
         attempts.authorizeAttempt,
       ),
       releaseAttempt: gate.locked('releaseAttempt', attempts.releaseAttempt),
-    },
-    settlement: {
-      recordEffect: gate.locked('recordEffect', settlements.recordEffect),
-      settleAttempt: gate.locked('settleAttempt', settlements.settleAttempt),
-    },
-    reconciliation: {
-      claimReconciliations: gate.locked(
-        'claimReconciliations',
-        reconciliations.claimReconciliations,
-      ),
-      correctAttempt: gate.locked(
-        'correctAttempt',
-        reconciliations.correctAttempt,
-      ),
-      postponeReconciliation: gate.locked(
-        'postponeReconciliation',
-        reconciliations.postponeReconciliation,
-      ),
-    },
-    clearance: {
-      deliverability: gate.locked('deliverability', operations.deliverability),
       attemptClearance: gate.locked(
         'attemptClearance',
-        operations.attemptClearance,
+        attempts.attemptClearance,
       ),
     },
-    reads: {
+    settlement: {
+      recordEffect: gate.locked('recordEffect', settlement.recordEffect),
+      settleAttempt: gate.locked('settleAttempt', settlement.settleAttempt),
+      claimReconciliations: gate.locked(
+        'claimReconciliations',
+        settlement.claimReconciliations,
+      ),
+      correctAttempt: gate.locked('correctAttempt', settlement.correctAttempt),
+      postponeReconciliation: gate.locked(
+        'postponeReconciliation',
+        settlement.postponeReconciliation,
+      ),
+    },
+    reports: {
       readOperation: (_db, by) =>
-        gate.answered('readOperation', by, () => operations.readOperation(by)),
+        gate.answered('readOperation', by, () => reports.readOperation(by)),
     },
   };
 }
@@ -122,7 +116,7 @@ export function fakeUsage(options: FakeUsageOptions = {}): FakeUsage {
   const ledger = new FakeLedgerState(
     {
       accounts: [...(options.accounts ?? [])],
-      operations: (options.operations ?? []).map(operationOf),
+      operations: (options.operations ?? []).map(buildHeldOperation),
       frozen: false,
     },
     options.now ?? (() => new Date(0)),
@@ -133,7 +127,7 @@ export function fakeUsage(options: FakeUsageOptions = {}): FakeUsage {
   after(() => {
     answers.verify();
   });
-  const views = new FakeOperationService(ledger);
+  const reports = new FakeReportService(ledger);
   const gate = new FakeGateService(answers, options.onCall);
   const finance = new FakeTransactionService(
     gate,
@@ -149,7 +143,7 @@ export function fakeUsage(options: FakeUsageOptions = {}): FakeUsage {
       ledger.current.frozen = frozen;
     },
     calls: answers.calls,
-    inputsOf: (name) => answers.inputsOf(name),
-    operation: (operationId) => views.readOperation({ operationId }),
+    inputsOf: (name) => answers.listInputs(name),
+    operation: (operationId) => reports.readOperation({ operationId }),
   };
 }

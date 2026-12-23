@@ -20,18 +20,17 @@ export type * from '../../src/composition/index.js';
 
 export const services = createUsageServices();
 const meters = new MeterRepository();
-const { admission, operations, attempts, settlement } = services;
-const { reconciliation, clearance, payers, reads } = services;
+const { accounts, operations, attempts, settlement, reports } = services;
 
 export const financeTransaction = <T>(
   db: Db,
   body: (tx: Tx, fin: FinanceLock) => Promise<T>,
 ) => services.finance.financeTransaction(db, body);
 
-export const lockPayer: UsageServices['payers']['lockPayer'] =
-  payers.lockPayer.bind(payers);
-export const readOperation = reads.readOperation.bind(reads);
-export const openOperation = admission.openOperation.bind(admission);
+export const lockPayer: UsageServices['accounts']['lockPayer'] =
+  accounts.lockPayer.bind(accounts);
+export const readOperation = reports.readOperation.bind(reports);
+export const openOperation = operations.openOperation.bind(operations);
 
 /** An operation service on the given clock, for what consumers are not given: the headroom check and a chosen admission time. */
 function createOperations(
@@ -76,11 +75,10 @@ export const releaseAttempt = attempts.releaseAttempt.bind(attempts);
 export const recordEffect = settlement.recordEffect.bind(settlement);
 export const settleAttempt = settlement.settleAttempt.bind(settlement);
 export const claimReconciliations =
-  reconciliation.claimReconciliations.bind(reconciliation);
-export const correctAttempt =
-  reconciliation.correctAttempt.bind(reconciliation);
+  settlement.claimReconciliations.bind(settlement);
+export const correctAttempt = settlement.correctAttempt.bind(settlement);
 export const postponeReconciliation =
-  reconciliation.postponeReconciliation.bind(reconciliation);
-export const deliverability = clearance.deliverability.bind(clearance);
-export const attemptClearance = clearance.attemptClearance.bind(clearance);
+  settlement.postponeReconciliation.bind(settlement);
+export const deliverability = operations.deliverability.bind(operations);
+export const attemptClearance = attempts.attemptClearance.bind(attempts);
 export const moveMeters = meters.moveMeters.bind(meters);

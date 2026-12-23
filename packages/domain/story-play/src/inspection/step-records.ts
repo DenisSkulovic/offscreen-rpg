@@ -20,7 +20,7 @@ async function withExpense(
 ) {
   return Promise.all(
     attempts.map(async (attempt) => {
-      const operation = await source.usage.reads.readOperation(source.db, {
+      const operation = await source.usage.reports.readOperation(source.db, {
         operationId: attempt.operationId,
       });
       if (operation === undefined) {

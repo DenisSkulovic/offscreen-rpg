@@ -52,7 +52,7 @@ class Case {
 
   open({ maxAttempts = 3, taskKey = randomUUID() }: Opening = {}) {
     return this.run((tx, fin) =>
-      this.subject.usage.admission.openOperation(tx, fin, {
+      this.subject.usage.operations.openOperation(tx, fin, {
         taskKey,
         mode: 'scripted',
         accountId: this.accountId,
@@ -179,7 +179,7 @@ class Case {
     provider = ROUTE.provider,
   ) {
     const claimed = await this.run((tx, fin) =>
-      this.subject.usage.reconciliation.claimReconciliations(tx, fin, {
+      this.subject.usage.settlement.claimReconciliations(tx, fin, {
         provider,
         limit,
         claimSeconds,
@@ -196,7 +196,7 @@ class Case {
     measurements?: Record<string, number>,
   ) {
     return this.run((tx, fin) =>
-      this.subject.usage.reconciliation.correctAttempt(tx, fin, {
+      this.subject.usage.settlement.correctAttempt(tx, fin, {
         attemptId,
         costUsd,
         ...(measurements !== undefined && { measurements }),
@@ -206,7 +206,7 @@ class Case {
 
   postpone(attemptId: string, otherIdentity?: true) {
     return this.run((tx, fin) =>
-      this.subject.usage.reconciliation.postponeReconciliation(tx, fin, {
+      this.subject.usage.settlement.postponeReconciliation(tx, fin, {
         attemptId,
         ...(otherIdentity !== undefined && { otherIdentity }),
       }),
@@ -242,7 +242,7 @@ class Case {
 
   clearanceOf(operationId: string, attemptKey: string, binding = EXECUTION) {
     return this.run((tx, fin) =>
-      this.subject.usage.clearance.attemptClearance(tx, fin, {
+      this.subject.usage.attempts.attemptClearance(tx, fin, {
         operationId,
         attemptKey,
         binding,
@@ -252,12 +252,12 @@ class Case {
 
   deliverability(operationId: string) {
     return this.run((tx, fin) =>
-      this.subject.usage.clearance.deliverability(tx, fin, { operationId }),
+      this.subject.usage.operations.deliverability(tx, fin, { operationId }),
     );
   }
 
   read(operationId: string) {
-    return this.subject.usage.reads.readOperation(this.subject.db, {
+    return this.subject.usage.reports.readOperation(this.subject.db, {
       operationId,
     });
   }
@@ -285,12 +285,14 @@ export function usageContract(provide: () => ContractSubject): void {
       const { usage } = c.subject;
       assert.deepEqual(
         await c.run((tx, fin) =>
-          usage.payers.lockPayer(tx, fin, c.payer.userId),
+          usage.accounts.lockPayer(tx, fin, c.payer.userId),
         ),
         { status: 'payer', accountId: c.accountId },
       );
       assert.deepEqual(
-        await c.run((tx, fin) => usage.payers.lockPayer(tx, fin, randomUUID())),
+        await c.run((tx, fin) =>
+          usage.accounts.lockPayer(tx, fin, randomUUID()),
+        ),
         denied('payer_missing'),
       );
     });
@@ -444,7 +446,7 @@ export function usageContract(provide: () => ContractSubject): void {
       await c.subject.setFrozen(c.accountId, true);
       const { usage } = c.subject;
       const payer = await c.run((tx, fin) =>
-        usage.payers.lockPayer(tx, fin, c.payer.userId),
+        usage.accounts.lockPayer(tx, fin, c.payer.userId),
       );
       assert.equal(payer.status, 'payer', 'the freeze is not consulted');
       assert.deepEqual(await c.open(), denied('frozen'));
@@ -857,7 +859,7 @@ export function usageContract(provide: () => ContractSubject): void {
       const { usage } = c.subject;
       const handles = await c.run((tx, fin) => Promise.resolve({ tx, fin }));
       await assert.rejects(
-        usage.payers.lockPayer(handles.tx, handles.fin, c.payer.userId),
+        usage.accounts.lockPayer(handles.tx, handles.fin, c.payer.userId),
         /outside its financeTransaction/,
       );
     });

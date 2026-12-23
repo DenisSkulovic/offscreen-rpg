@@ -197,7 +197,7 @@ async function namesTheirAccount(
   }
   const account = await inStep(
     'account-lookup',
-    usage.accountUsage.readAccountUsage(usageDb, {
+    usage.reports.readAccountUsage(usageDb, {
       userId: targetUserId,
       mode: 'live',
     }),

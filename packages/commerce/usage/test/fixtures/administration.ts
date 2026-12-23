@@ -4,21 +4,15 @@ import { createAdministrationServices } from '../../src/account-administration.j
 export type * from '../../src/account-administration.js';
 
 export const administration = createAdministrationServices();
-const { accounts, limits, freezes, accountList } = administration;
-const { accountUsage, accountSpending, limitUsage, operationViews } =
-  administration;
+const { accounts, limits, reports } = administration;
 
 export const createAccount = accounts.createAccount.bind(accounts);
+export const setFreeze = accounts.setFreeze.bind(accounts);
 export const setLimit = limits.setLimit.bind(limits);
 export const retireLimit = limits.retireLimit.bind(limits);
-export const setFreeze = freezes.setFreeze.bind(freezes);
-export const readPlatformFreeze = freezes.readPlatformFreeze.bind(freezes);
-export const listUsageAccounts =
-  accountList.listUsageAccounts.bind(accountList);
-export const readAccountUsage =
-  accountUsage.readAccountUsage.bind(accountUsage);
-export const readAccountSpending =
-  accountSpending.readAccountSpending.bind(accountSpending);
-export const readPlatformLimits =
-  limitUsage.readPlatformLimits.bind(limitUsage);
-export const readOperation = operationViews.readOperation.bind(operationViews);
+export const readPlatformFreeze = reports.readPlatformFreeze.bind(reports);
+export const listUsageAccounts = reports.listUsageAccounts.bind(reports);
+export const readAccountUsage = reports.readAccountUsage.bind(reports);
+export const readAccountSpending = reports.readAccountSpending.bind(reports);
+export const readPlatformLimits = reports.readPlatformLimits.bind(reports);
+export const readOperation = reports.readOperation.bind(reports);

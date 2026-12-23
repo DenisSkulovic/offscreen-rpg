@@ -55,7 +55,7 @@ async function correct(
 ): Promise<Outcome> {
   const { attemptId } = due;
   const answer = await inFinance(pass, (tx, fin) =>
-    pass.usage.reconciliation.correctAttempt(tx, fin, { attemptId, costUsd }),
+    pass.usage.settlement.correctAttempt(tx, fin, { attemptId, costUsd }),
   );
   switch (answer.status) {
     case 'corrected':
@@ -81,7 +81,7 @@ async function postpone(
   otherIdentity: boolean,
 ): Promise<Outcome> {
   const answer = await inFinance(pass, (tx, fin) =>
-    pass.usage.reconciliation.postponeReconciliation(tx, fin, {
+    pass.usage.settlement.postponeReconciliation(tx, fin, {
       attemptId: due.attemptId,
       ...(otherIdentity && { otherIdentity }),
     }),
@@ -196,7 +196,7 @@ export async function reconcileCosts(
     const claim = await pass.usage.finance.financeTransaction(
       pass.db,
       (tx, fin) =>
-        pass.usage.reconciliation.claimReconciliations(tx, fin, {
+        pass.usage.settlement.claimReconciliations(tx, fin, {
           provider: supplier.supplier,
           limit: rows,
           claimSeconds: Math.ceil((budgetMs + CLAIM_MARGIN_MS) / 1000),

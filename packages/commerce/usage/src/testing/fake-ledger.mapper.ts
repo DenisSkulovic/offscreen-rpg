@@ -70,7 +70,7 @@ export interface Ledger {
 const OPENED = '2026-01-01T00:00:00.000Z';
 const FAR = '9999-12-31T00:00:00.000Z';
 
-export const attemptOf = ({
+export const buildHeldAttempt = ({
   basis = 'reported',
   ...seed
 }: SeededAttempt): HeldAttempt => {
@@ -95,7 +95,7 @@ export const attemptOf = ({
 };
 
 /** One allocation for each route of these attempts, of all they reserved. */
-function allocationsFor(attempts: readonly HeldAttempt[]): RouteCap[] {
+function buildAllocations(attempts: readonly HeldAttempt[]): RouteCap[] {
   const routes = attempts.filter(
     (attempt, index) => attempts.findIndex(onRoute(attempt)) === index,
   );
@@ -109,8 +109,8 @@ function allocationsFor(attempts: readonly HeldAttempt[]): RouteCap[] {
   }));
 }
 
-export function operationOf(seed: SeededOperation): HeldOperation {
-  const attempts = (seed.attempts ?? []).map(attemptOf);
+export function buildHeldOperation(seed: SeededOperation): HeldOperation {
+  const attempts = (seed.attempts ?? []).map(buildHeldAttempt);
   return {
     taskKey: `task/${seed.operationId}`,
     mode: 'scripted' satisfies Mode,
@@ -126,7 +126,7 @@ export function operationOf(seed: SeededOperation): HeldOperation {
     outcome: null,
     ...seed,
     attempts,
-    allocations: seed.allocations ?? allocationsFor(attempts),
+    allocations: seed.allocations ?? buildAllocations(attempts),
   };
 }
 
@@ -143,7 +143,10 @@ const sum = (amounts: readonly bigint[]) =>
 const HOLDING: ReadonlySet<string> = new Set(['reserved', 'authorized']);
 
 /** An allocation with what its attempts settled and still hold. */
-export function spendingOf(op: HeldOperation, allocation: RouteCap) {
+export function calculateAllocationSpending(
+  op: HeldOperation,
+  allocation: RouteCap,
+) {
   const attempts = op.attempts.filter(onRoute(allocation));
   return {
     ...allocation,
@@ -155,7 +158,7 @@ export function spendingOf(op: HeldOperation, allocation: RouteCap) {
 }
 
 /** The exact sum of decimal USD amounts. */
-function totalUsd(costs: readonly string[]): string {
+function sumUsd(costs: readonly string[]): string {
   const values = costs.map(parseDecimal);
   const exponent = Math.min(0, ...values.map((value) => value.exponent));
   const scaled = (value: Decimal) =>
@@ -167,14 +170,16 @@ function totalUsd(costs: readonly string[]): string {
 }
 
 /** USG-35: the operation as `readOperation` shows it. */
-export function viewOf(op: HeldOperation): OperationView {
+export function describeOperation(op: HeldOperation): OperationView {
   const allocations = sortByRoute(
-    op.allocations.map((allocation) => spendingOf(op, allocation)),
+    op.allocations.map((allocation) =>
+      calculateAllocationSpending(op, allocation),
+    ),
   );
   return {
     ...op,
     capMicrousd: sum(allocations.map((a) => a.capMicrousd)),
-    settledUsd: totalUsd(op.attempts.flatMap((a) => a.costUsd ?? [])),
+    settledUsd: sumUsd(op.attempts.flatMap((a) => a.costUsd ?? [])),
     ...totalAllocations(op.closedAt !== null, allocations),
     allocations,
     attempts: op.attempts.map(

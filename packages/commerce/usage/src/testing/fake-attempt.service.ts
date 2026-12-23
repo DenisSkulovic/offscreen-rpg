@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import {
   allocationToReserve,
+  decideAttemptClearance,
   decideAuthorization,
   decideRelease,
   replayedReservation,
@@ -9,6 +10,7 @@ import {
 } from '../attempts/attempt.rules.js';
 import { denied, type Refusal } from '../finance/refusal.types.js';
 import {
+  attemptClearanceInput,
   attemptInput,
   releaseInput,
   reserveInput,
@@ -16,9 +18,9 @@ import {
 import { payerRefusal } from '../accounts/account.rules.js';
 import { boundTo } from '../operations/operation.rules.js';
 import {
-  attemptOf,
+  buildHeldAttempt,
   onRoute,
-  spendingOf,
+  calculateAllocationSpending,
   type HeldAttempt,
   type HeldOperation,
 } from './fake-ledger.mapper.js';
@@ -26,7 +28,7 @@ import type { FakeLedgerState, Rules } from './fake-ledger.state.js';
 
 /** Provider calls over the ledger in memory, by the decisions the real ones make. */
 export class FakeAttemptService implements Rules<
-  'reserveAttempt' | 'authorizeAttempt' | 'releaseAttempt'
+  'reserveAttempt' | 'authorizeAttempt' | 'releaseAttempt' | 'attemptClearance'
 > {
   constructor(private readonly ledger: FakeLedgerState) {}
 
@@ -69,6 +71,20 @@ export class FakeAttemptService implements Rules<
     return answer;
   };
 
+  attemptClearance: Rules['attemptClearance'] = (input) => {
+    const parsed = attemptClearanceInput.safeParse(input);
+    if (!parsed.success) {
+      return denied('invalid_input');
+    }
+    const asked = parsed.data;
+    const op = this.ledger.findOperation(asked.operationId);
+    const attempt =
+      op?.execution === asked.binding
+        ? op.attempts.find((a) => a.attemptKey === asked.attemptKey)
+        : undefined;
+    return decideAttemptClearance(attempt);
+  };
+
   /** What a spending decision asks of an operation, at the fake's own time. */
   private spendingFacts(op: HeldOperation) {
     return {
@@ -84,7 +100,7 @@ export class FakeAttemptService implements Rules<
   }
 
   private reserve(call: Reservation) {
-    const held = this.ledger.operationOfId(call.operationId);
+    const held = this.ledger.findOperation(call.operationId);
     const used = held?.attempts.find((a) => a.attemptKey === call.attemptKey);
     if (call.expect === 'existing') {
       return verifiedReservation(used, held?.execution, call);
@@ -101,7 +117,7 @@ export class FakeAttemptService implements Rules<
     const route = op.allocations.find(onRoute(call));
     const allocation = allocationToReserve({
       ...this.spendingFacts(op),
-      allocation: route && spendingOf(op, route),
+      allocation: route && calculateAllocationSpending(op, route),
       amountMicrousd,
     });
     if ('status' in allocation) {
@@ -109,7 +125,7 @@ export class FakeAttemptService implements Rules<
     }
     const attemptId = this.ledger.newId();
     op.attempts.push(
-      attemptOf({
+      buildHeldAttempt({
         ...{ attemptId, attemptKey, amountMicrousd },
         ...{ source, provider, item, host: call.host ?? null },
       }),

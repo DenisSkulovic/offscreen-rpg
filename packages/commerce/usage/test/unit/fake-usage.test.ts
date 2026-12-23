@@ -58,7 +58,7 @@ it('USG-73 USG-75 USG-72 the fake’s reads fall due, are claimed and end by the
   });
   const claim = async (limit: number) => {
     const claimed = await operations.finance.financeTransaction(db, (tx, fin) =>
-      operations.reconciliation.claimReconciliations(tx, fin, {
+      operations.settlement.claimReconciliations(tx, fin, {
         provider: 'provider',
         limit,
         claimSeconds: 60,
@@ -70,7 +70,7 @@ it('USG-73 USG-75 USG-72 the fake’s reads fall due, are claimed and end by the
   };
   const postpone = (attemptId: string) =>
     operations.finance.financeTransaction(db, (tx, fin) =>
-      operations.reconciliation.postponeReconciliation(tx, fin, { attemptId }),
+      operations.settlement.postponeReconciliation(tx, fin, { attemptId }),
     );
   assert.deepEqual(await claim(1), ['first']);
   at.now += 1_000;
@@ -141,11 +141,13 @@ it('USG-72 an answer may be an error, or depend on the input and on the fake’s
     return 'taskKey' in by ? undefined : proceed();
   });
   const read = () =>
-    operations.reads.readOperation(db, { operationId: OPERATION });
+    operations.reports.readOperation(db, { operationId: OPERATION });
   await assert.rejects(read(), /unreadable/);
   assert.equal((await read())?.operationId, OPERATION);
   assert.equal(
-    await operations.reads.readOperation(db, { taskKey: `task/${OPERATION}` }),
+    await operations.reports.readOperation(db, {
+      taskKey: `task/${OPERATION}`,
+    }),
     undefined,
   );
 });
@@ -219,7 +221,7 @@ it('USG-35 USG-72 seeded attempts of one route share its allocation, so their co
       },
     ],
   });
-  const view = await operations.reads.readOperation(db, {
+  const view = await operations.reports.readOperation(db, {
     operationId: OPERATION,
   });
   assert.deepEqual(
@@ -265,7 +267,7 @@ it('USG-72 the fake learns an estimate’s identity, claims what falls due toget
     );
   }
   const claimed = await operations.finance.financeTransaction(db, (tx, fin) =>
-    operations.reconciliation.claimReconciliations(tx, fin, {
+    operations.settlement.claimReconciliations(tx, fin, {
       provider: 'provider',
       limit: 5,
       claimSeconds: 60,
@@ -277,7 +279,7 @@ it('USG-72 the fake learns an estimate’s identity, claims what falls due toget
     claimed.value.attempts.map((a) => a.effectId),
     [...ids].sort(),
   );
-  const read = await operations.reads.readOperation(db, {
+  const read = await operations.reports.readOperation(db, {
     taskKey: `task/${OPERATION}`,
   });
   assert.equal(read?.operationId, OPERATION);
@@ -303,7 +305,7 @@ it('USG-72 USG-73 a read that a case seeds as due without the provider’s ident
   });
   await assert.rejects(
     operations.finance.financeTransaction(db, (tx, fin) =>
-      operations.reconciliation.claimReconciliations(tx, fin, {
+      operations.settlement.claimReconciliations(tx, fin, {
         provider: 'provider',
         limit: 1,
         claimSeconds: 60,

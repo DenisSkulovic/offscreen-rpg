@@ -23,7 +23,7 @@ export class FakeLedgerState {
     readonly newId: () => string,
   ) {}
 
-  operationOfId(operationId: string): HeldOperation | undefined {
+  findOperation(operationId: string): HeldOperation | undefined {
     return this.current.operations.find((op) => op.operationId === operationId);
   }
 }

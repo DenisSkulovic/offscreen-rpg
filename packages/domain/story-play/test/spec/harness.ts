@@ -579,7 +579,7 @@ async function newParticipant(
         [accountId],
       );
       const result = await run(money.owner, (tx, fin) =>
-        seeding.freezes.setFreeze(tx, fin, {
+        seeding.accounts.setFreeze(tx, fin, {
           changeId: randomUUID(),
           accountId,
           frozen,
@@ -622,7 +622,7 @@ async function newParticipant(
       await setUsageLimit(money, 'live', 'lifetime', accountId, PLATFORM_LIMIT);
       for (let i = 0; i < count; i += 1) {
         const opened = await run(money.runtime, (tx, fin) =>
-          usage.admission.openOperation(tx, fin, {
+          usage.operations.openOperation(tx, fin, {
             taskKey: `task/${randomUUID()}`,
             mode: 'live',
             accountId,
@@ -1090,7 +1090,7 @@ export async function provision(
         const row =
           link === undefined
             ? undefined
-            : await usage.reads.readOperation(fixture.runtime, {
+            : await usage.reports.readOperation(fixture.runtime, {
                 operationId: link.operation_id,
               });
         if (row === undefined) {

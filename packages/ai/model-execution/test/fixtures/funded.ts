@@ -71,7 +71,7 @@ export async function funded(
   await limit(fx, 'day', null, 1_000_000_000n);
   await limit(fx, 'lifetime', accountId, 1_000_000_000n);
   const opened = await run(fx.runtime, (tx, fin) =>
-    usage.admission.openOperation(tx, fin, {
+    usage.operations.openOperation(tx, fin, {
       taskKey: `task/${randomUUID()}`,
       mode: 'scripted',
       accountId,

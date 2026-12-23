@@ -58,7 +58,7 @@ export class SpendingService {
     { tx, financeLock }: FundedTransaction,
     actor: Actor,
   ): Promise<string> {
-    const payer = await this.usage.payers.lockPayer(
+    const payer = await this.usage.accounts.lockPayer(
       tx,
       financeLock,
       actor.userId,
@@ -81,7 +81,7 @@ export class SpendingService {
     { tx, financeLock }: FundedTransaction,
     request: OpenInput,
   ): Promise<string> {
-    const opened = await this.usage.admission.openOperation(
+    const opened = await this.usage.operations.openOperation(
       tx,
       financeLock,
       request,

@@ -39,7 +39,7 @@ async function authorize(
   input: RequestIllustrationInput,
 ): Promise<string> {
   const { storyId, passage } = input;
-  const payer = await config.usage.payers.lockPayer(
+  const payer = await config.usage.accounts.lockPayer(
     tx,
     financeLock,
     actor.userId,
@@ -86,7 +86,7 @@ async function open(
   { accountId, generator, ...input }: NewIllustration,
 ): Promise<{ illustrationId: string; jobId: string }> {
   const illustrationId = randomUUID();
-  const opened = await config.usage.admission.openOperation(tx, financeLock, {
+  const opened = await config.usage.operations.openOperation(tx, financeLock, {
     taskKey: `story-play:illustration:${illustrationId}`,
     mode: await storyMode(tx, input.storyId),
     accountId,

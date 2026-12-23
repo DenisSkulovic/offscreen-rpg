@@ -1,28 +1,66 @@
-import { decideAttemptClearance } from '../attempts/attempt.rules.js';
-import { attemptClearanceInput } from '../attempts/attempt.schema.js';
+import { payerRefusal } from '../accounts/account.rules.js';
 import { denied } from '../finance/refusal.types.js';
 import {
   decideBinding,
   decideClosing,
   decideDeliverability,
+  replayedOpening,
 } from '../operations/operation.rules.js';
 import {
   bindInput,
   closeInput,
   deliverabilityInput,
+  openInput,
 } from '../operations/operation.schema.js';
-import { viewOf } from './fake-ledger.mapper.js';
+import { buildHeldOperation } from './fake-ledger.mapper.js';
 import type { FakeLedgerState, Rules } from './fake-ledger.state.js';
 
-/** One operation's binding, closing, clearance and view over the ledger in memory. */
+/** Opening, binding, closing and deliverability over the ledger in memory. */
 export class FakeOperationService implements Rules<
-  | 'bindExecution'
-  | 'closeOperation'
-  | 'deliverability'
-  | 'attemptClearance'
-  | 'readOperation'
+  'openOperation' | 'bindExecution' | 'closeOperation' | 'deliverability'
 > {
   constructor(private readonly ledger: FakeLedgerState) {}
+
+  openOperation: Rules['openOperation'] = (input) => {
+    const parsed = openInput.safeParse(input);
+    if (!parsed.success) {
+      return denied('invalid_input');
+    }
+    const asked = parsed.data;
+    const { operations, accounts, frozen } = this.ledger.current;
+    const { allocations, capMicrousd: _cap, ...facts } = asked;
+    const deadline = new Date(asked.deadline).toISOString();
+    const held = operations.find((op) => op.taskKey === asked.taskKey);
+    const replay = replayedOpening(
+      held && {
+        ...held,
+        sameDeadline: Date.parse(held.deadline) === Date.parse(deadline),
+      },
+      asked,
+    );
+    if (replay !== undefined) {
+      return replay;
+    }
+    const refusal = payerRefusal({
+      exists: accounts.some((a) => a.accountId === asked.accountId),
+      frozen,
+    });
+    if (refusal !== undefined) {
+      return denied(refusal);
+    }
+    const operationId = this.ledger.newId();
+    const openedAt = this.ledger.now().toISOString();
+    operations.push(
+      buildHeldOperation({
+        ...{ ...facts, operationId, deadline, openedAt },
+        allocations: allocations.map(({ maxMicrousd, ...route }) => ({
+          ...route,
+          capMicrousd: maxMicrousd,
+        })),
+      }),
+    );
+    return { status: 'opened', operationId };
+  };
 
   bindExecution: Rules['bindExecution'] = (input) => {
     const parsed = bindInput.safeParse(input);
@@ -30,7 +68,7 @@ export class FakeOperationService implements Rules<
       return denied('invalid_input');
     }
     const { operationId, execution } = parsed.data;
-    const op = this.ledger.operationOfId(operationId);
+    const op = this.ledger.findOperation(operationId);
     const { answer, write } = decideBinding(op, execution);
     if (op !== undefined && write) {
       op.execution = execution;
@@ -44,7 +82,7 @@ export class FakeOperationService implements Rules<
       return denied('invalid_input');
     }
     const { operationId, execution, outcome } = parsed.data;
-    const op = this.ledger.operationOfId(operationId);
+    const op = this.ledger.findOperation(operationId);
     const { answer, write } = decideClosing(op, { execution, outcome });
     if (op !== undefined && write) {
       for (const attempt of op.attempts) {
@@ -63,35 +101,12 @@ export class FakeOperationService implements Rules<
     if (!parsed.success) {
       return denied('invalid_input');
     }
-    const op = this.ledger.operationOfId(parsed.data.operationId);
+    const op = this.ledger.findOperation(parsed.data.operationId);
     return decideDeliverability(
       op && {
         closed: op.closedAt !== null,
         states: op.attempts.map((a) => a.state),
       },
     );
-  };
-
-  attemptClearance: Rules['attemptClearance'] = (input) => {
-    const parsed = attemptClearanceInput.safeParse(input);
-    if (!parsed.success) {
-      return denied('invalid_input');
-    }
-    const asked = parsed.data;
-    const op = this.ledger.operationOfId(asked.operationId);
-    const attempt =
-      op?.execution === asked.binding
-        ? op.attempts.find((a) => a.attemptKey === asked.attemptKey)
-        : undefined;
-    return decideAttemptClearance(attempt);
-  };
-
-  readOperation: Rules['readOperation'] = (by) => {
-    const op = this.ledger.current.operations.find((held) =>
-      'operationId' in by
-        ? held.operationId === by.operationId
-        : held.taskKey === by.taskKey,
-    );
-    return op && viewOf(op);
   };
 }

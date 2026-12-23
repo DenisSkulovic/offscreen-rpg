@@ -81,7 +81,7 @@ const scriptedAccountLimit = (accountId) => ({
 
 /** The platform's all-usage limits in one mode, by window, through Usage's platform read. */
 async function readPlatformLimits(usage, db, mode) {
-  const { limits } = await usage.limitUsage.readPlatformLimits(db, { mode });
+  const { limits } = await usage.reports.readPlatformLimits(db, { mode });
   return Object.fromEntries(
     limits
       .filter(
@@ -150,7 +150,7 @@ export function parseUsd(text) {
  * It never unfreezes spending.
  */
 export async function provisionLive(usage, db, userId, amountMicrousd) {
-  const before = await usage.accountUsage.readAccountUsage(db, {
+  const before = await usage.reports.readAccountUsage(db, {
     userId,
     mode: 'live',
   });

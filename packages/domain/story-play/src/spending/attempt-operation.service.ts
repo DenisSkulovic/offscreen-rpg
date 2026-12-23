@@ -53,7 +53,7 @@ export class AttemptOperationService {
   }
 
   async read(attemptId: string, operationId: string) {
-    const operation = await this.usage.reads.readOperation(this.db, {
+    const operation = await this.usage.reports.readOperation(this.db, {
       operationId,
     });
     // The attempt's foreign key guarantees its operation; a missing one is a defect, never `live`.
@@ -106,7 +106,7 @@ export class AttemptOperationService {
     { tx, financeLock }: FundedTransaction,
     operationId: string,
   ) {
-    const { status } = await this.usage.clearance.deliverability(
+    const { status } = await this.usage.operations.deliverability(
       tx,
       financeLock,
       {

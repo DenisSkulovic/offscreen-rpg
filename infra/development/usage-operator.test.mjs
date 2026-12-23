@@ -130,8 +130,10 @@ function fakeUsage({ accounts = [], limits = {}, retired = {} } = {}) {
     finance: { financeTransaction: operations.financeTransaction },
     accounts: { createAccount: operations.createAccount },
     limits: { setLimit: operations.setLimit },
-    limitUsage: { readPlatformLimits: operations.readPlatformLimits },
-    accountUsage: { readAccountUsage: operations.readAccountUsage },
+    reports: {
+      readPlatformLimits: operations.readPlatformLimits,
+      readAccountUsage: operations.readAccountUsage,
+    },
   };
   return { usage, db, state, key };
 }

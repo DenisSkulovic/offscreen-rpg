@@ -4,14 +4,11 @@ import type { UsageServices } from '../usage-services.types.js';
 /* What a case tells the fake Usage to answer, and what the fake was asked. */
 
 /** Every operation of the services, by its name. */
-type UsageOperations = UsageServices['payers'] &
-  UsageServices['admission'] &
+type UsageOperations = UsageServices['accounts'] &
   UsageServices['operations'] &
   UsageServices['attempts'] &
   UsageServices['settlement'] &
-  UsageServices['reconciliation'] &
-  UsageServices['clearance'] &
-  UsageServices['reads'];
+  UsageServices['reports'];
 
 type Asked = keyof UsageOperations;
 
@@ -64,7 +61,7 @@ export class ToldAnswers {
     Object.assign(this.entries, { [name]: entries });
   }
 
-  inputsOf<K extends UsageCallName>(name: K): readonly UsageInputs[K][] {
+  listInputs<K extends UsageCallName>(name: K): readonly UsageInputs[K][] {
     return this.inputs[name] ?? [];
   }
 

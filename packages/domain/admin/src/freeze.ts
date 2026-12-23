@@ -70,7 +70,7 @@ function change(
       refusals: REFUSALS,
       conflictCode: 'freeze_command_conflict',
       write: (tx, fin) =>
-        dependencies.usage.freezes.setFreeze(tx, fin, {
+        dependencies.usage.accounts.setFreeze(tx, fin, {
           changeId: commandId,
           accountId: target?.accountId ?? null,
           frozen: body.frozen,
@@ -131,7 +131,7 @@ export async function readPlatformFreeze(
     dependencies,
     caller,
     allowed.permission,
-    () => usage.freezes.readPlatformFreeze(usageDb),
+    () => usage.reports.readPlatformFreeze(usageDb),
   );
   if (!state.ok) {
     return state;
@@ -188,7 +188,7 @@ export async function listUsageAccounts(
     caller,
     allowed.permission,
     () =>
-      usage.accountList.listUsageAccounts(usageDb, {
+      usage.reports.listUsageAccounts(usageDb, {
         after: parsed.data.after ?? null,
         limit: PAGE_SIZE + 1,
       }),

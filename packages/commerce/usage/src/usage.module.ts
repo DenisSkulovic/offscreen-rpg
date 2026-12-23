@@ -21,50 +21,21 @@ import type {
   UsageServices,
 } from './usage-services.types.js';
 
-/** Creates Usage's services for funded work. They hold no state: the database comes with each call. */
-export function createUsageServices(): UsageServices {
-  const meters = new MeterRepository();
+/** The services operators and funded work both call, over one set of repositories. */
+function createCommonServices() {
   const clock = new DatabaseClockRepository();
   const accountRepository = new AccountRepository();
-  const accounts = new AccountService(accountRepository);
   const limits = new LimitService(
     new LimitRepository(),
-    meters,
+    new MeterRepository(),
     accountRepository,
-    clock,
-  );
-  const operationRepository = new OperationRepository(meters);
-  const operations = new OperationService(
-    operationRepository,
-    accounts,
-    limits,
-    clock,
-  );
-  const attemptRepository = new AttemptRepository();
-  const attempts = new AttemptService(
-    attemptRepository,
-    operationRepository,
-    accounts,
-  );
-  const settlement = new SettlementService(
-    new SettlementRepository(),
-    attemptRepository,
-    operationRepository,
     clock,
   );
   return {
     finance: new FinanceTransactionService(new FinanceLockRepository()),
-    payers: accounts,
-    admission: operations,
-    operations,
-    attempts,
-    settlement,
-    reconciliation: settlement,
-    clearance: {
-      deliverability: operations.deliverability.bind(operations),
-      attemptClearance: attempts.attemptClearance.bind(attempts),
-    },
-    reads: new UsageReportService(
+    accounts: new AccountService(accountRepository),
+    limits,
+    reports: new UsageReportService(
       new UsageReportRepository(),
       accountRepository,
       limits,
@@ -73,47 +44,49 @@ export function createUsageServices(): UsageServices {
   };
 }
 
-/** Creates the read-only views. */
-export function createUsageReadServices(): UsageReadServices {
-  const { operationViews } = createAdministrationServices();
-  return { operationViews };
-}
-
-/** Creates the services an operator works with: accounts, limits, freezes and their reads. */
-export function createAdministrationServices(): AdministrationServices {
+/** Creates Usage's services for funded work. They hold no state: the database comes with each call. */
+export function createUsageServices(): UsageServices {
+  const { finance, accounts, limits, reports } = createCommonServices();
   const clock = new DatabaseClockRepository();
-  const accountRepository = new AccountRepository();
-  const accounts = new AccountService(accountRepository);
-  const limits = new LimitService(
-    new LimitRepository(),
-    new MeterRepository(),
-    accountRepository,
-    clock,
-  );
-  const reports = new UsageReportService(
-    new UsageReportRepository(),
-    accountRepository,
-    limits,
-    clock,
-  );
+  const operationRepository = new OperationRepository(new MeterRepository());
+  const attemptRepository = new AttemptRepository();
   return {
-    finance: new FinanceTransactionService(new FinanceLockRepository()),
+    finance,
     accounts,
-    limits,
-    freezes: {
-      setFreeze: accounts.setFreeze.bind(accounts),
-      readPlatformFreeze: reports.readPlatformFreeze.bind(reports),
-    },
-    operationViews: reports,
-    accountList: reports,
-    accountUsage: reports,
-    accountSpending: reports,
-    limitUsage: reports,
+    operations: new OperationService(
+      operationRepository,
+      accounts,
+      limits,
+      clock,
+    ),
+    attempts: new AttemptService(
+      attemptRepository,
+      operationRepository,
+      accounts,
+    ),
+    settlement: new SettlementService(
+      new SettlementRepository(),
+      attemptRepository,
+      operationRepository,
+      clock,
+    ),
+    reports,
   };
 }
 
-/** Creates the operations that seed accounts, limits and freezes in integration tests (USG-60). */
+/** Creates the read-only views. */
+export function createUsageReadServices(): UsageReadServices {
+  const { reports } = createCommonServices();
+  return { reports };
+}
+
+/** Creates the services an operator works with: accounts and their freeze, limits and the reads. */
+export function createAdministrationServices(): AdministrationServices {
+  return createCommonServices();
+}
+
+/** Creates the services that seed accounts, limits and freezes in integration tests (USG-60). */
 export function createSeedingServices(): SeedingServices {
-  const { accounts, limits, freezes } = createAdministrationServices();
-  return { accounts, limits, freezes };
+  const { accounts, limits } = createCommonServices();
+  return { accounts, limits };
 }

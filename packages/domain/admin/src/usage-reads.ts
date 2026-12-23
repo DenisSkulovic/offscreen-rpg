@@ -73,7 +73,7 @@ async function spendingPageOf(
   mode: Mode,
   after: UsageScope | null,
 ) {
-  const page = await usage.accountSpending.readAccountSpending(usageDb, {
+  const page = await usage.reports.readAccountSpending(usageDb, {
     userId,
     mode,
     after,
@@ -100,10 +100,10 @@ async function spendingPageOf(
 
 /** One mode of the user's Usage account, or missingAccount. Throws on any failure. */
 async function readMode(source: UsageSource, userId: string, mode: Mode) {
-  const usage = await source.usage.accountUsage.readAccountUsage(
-    source.usageDb,
-    { userId, mode },
-  );
+  const usage = await source.usage.reports.readAccountUsage(source.usageDb, {
+    userId,
+    mode,
+  });
   const spending = await spendingPageOf(source, userId, mode, null);
   if (usage.status === 'account_missing' || spending.status !== 'page') {
     return undefined;
@@ -137,7 +137,7 @@ async function readBothModes(
   const scripted = await readMode(source, userId, 'scripted');
   const live = await readMode(source, userId, 'live');
   const platformFreeze = freezeOf(
-    await source.usage.freezes.readPlatformFreeze(source.usageDb),
+    await source.usage.reports.readPlatformFreeze(source.usageDb),
   );
   if (!scripted || !live) {
     return { status: 'missingAccount', platformFreeze, observedAt };

@@ -1,4 +1,4 @@
-// `@offscreen/usage/administration`: accounts, limits and freezes for operators.
+// `@offscreen/usage/administration`: accounts, limits, freezes and their reads for operators.
 // Importers are limited to Admin by dependency-cruiser (`pnpm lint:deps`);
 // the local provisioning scripts load the built module directly.
 export { createAdministrationServices } from './usage.module.js';

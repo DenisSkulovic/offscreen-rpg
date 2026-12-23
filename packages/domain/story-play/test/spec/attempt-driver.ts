@@ -233,6 +233,11 @@ export function createDriver(env: DriverEnvironment) {
         }
         return real.settlement.settleAttempt(...asked);
       },
+      claimReconciliations: (...asked) =>
+        real.settlement.claimReconciliations(...asked),
+      correctAttempt: (...asked) => real.settlement.correctAttempt(...asked),
+      postponeReconciliation: (...asked) =>
+        real.settlement.postponeReconciliation(...asked),
     },
   };
 

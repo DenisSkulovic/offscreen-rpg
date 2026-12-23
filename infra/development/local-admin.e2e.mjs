@@ -868,7 +868,7 @@ test('a grant that expires mid-request stops the answer, not a change already au
 async function addSettledAndUnresolvedSpend(accountId) {
   await withUsage(async ({ admin, composition, db, run }) => {
     // Room for both operations: the limit the earlier tests left is smaller than their caps.
-    const figures = await admin.accountUsage.readAccountUsage(db, {
+    const figures = await admin.reports.readAccountUsage(db, {
       userId,
       mode: 'scripted',
     });
@@ -892,7 +892,7 @@ async function addSettledAndUnresolvedSpend(accountId) {
     const route = { source: 'e2e', provider: 'scripted', item: 'e2e/scripted' };
     const send = async (task, capMicrousd, outcome) => {
       const opened = await run((tx, fin) =>
-        composition.admission.openOperation(tx, fin, {
+        composition.operations.openOperation(tx, fin, {
           taskKey: `e2e/${task}`,
           mode: 'scripted',
           accountId,
