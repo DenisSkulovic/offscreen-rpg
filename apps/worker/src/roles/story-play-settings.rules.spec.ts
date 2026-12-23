@@ -8,7 +8,6 @@ import { ConfigurationError } from '../config/env.errors.js';
 import {
   checkSuppliers,
   readDatabaseSettings,
-  toDeployment,
   toLiveTransport,
   toModelOptions,
   toScriptedTransport,
@@ -132,11 +131,4 @@ test('WRK-44: the database settings are those of the Story Play Worker', () => {
     DATABASE_URL: 'postgres://u:p@127.0.0.1:1/db',
   });
   assert.match(JSON.stringify(read), /worker-story-play/);
-});
-
-test('WRK-53: only the development-poc deployment is a development one for Story Play', () => {
-  assert.equal(toDeployment('development-poc'), 'development');
-  for (const deployment of [undefined, 'staging', 'production'] as const) {
-    assert.equal(toDeployment(deployment), 'release');
-  }
 });

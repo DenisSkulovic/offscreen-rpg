@@ -42,11 +42,11 @@ test('WRK-35: an SDK record drops every other field', () => {
 test('WRK-35: the error text after the colon of an SDK message is dropped', () => {
   assert.equal(
     sdkRecord('Error while processing ActivityTask.start: secret: more')
-      .message,
+      ?.message,
     'Error while processing ActivityTask.start',
   );
-  assert.equal(sdkRecord(': secret').message, '');
-  assert.equal(sdkRecord('').message, '');
+  assert.equal(sdkRecord(': secret')?.message, '');
+  assert.equal(sdkRecord('')?.message, '');
 });
 
 test('WRK-35: an SDK record without fields has none', () => {
@@ -54,4 +54,41 @@ test('WRK-35: an SDK record without fields has none', () => {
     message: 'Worker created',
     fields: {},
   });
+});
+
+test('WRK-35: a Core record says which part of Core it came from and nothing of its text', () => {
+  assert.deepEqual(
+    sdkRecord('gRPC call retried because secret', {
+      sdkComponent: 'core',
+      target: 'temporalio_client::retry',
+      spanContexts: ['secret'],
+      failure: 'secret',
+    }),
+    {
+      message: 'Temporal Core',
+      fields: { target: 'temporalio_client::retry' },
+    },
+  );
+});
+
+test('WRK-35: a failed call keeps only the name of its gRPC status', () => {
+  const status = (error: unknown) =>
+    sdkRecord('Worker failed', { error })?.fields;
+  assert.deepEqual(
+    status('Status { code: Unavailable, message: "secret", metadata: {} }'),
+    { grpcStatus: 'Unavailable' },
+  );
+  assert.deepEqual(status(new Error('Status { code: Unauthenticated, … }')), {
+    grpcStatus: 'Unauthenticated',
+  });
+  for (const other of ['code: Secret', new Error('secret'), { code: 14 }]) {
+    assert.deepEqual(status(other), {});
+  }
+});
+
+test('WRK-35: what a handler or a Workflow logs through the SDK is not written', () => {
+  for (const sdkComponent of ['activity', 'workflow']) {
+    assert.equal(sdkRecord('secret', { sdkComponent }), undefined);
+  }
+  assert.ok(sdkRecord('Activity failed', { sdkComponent: 'worker' }));
 });

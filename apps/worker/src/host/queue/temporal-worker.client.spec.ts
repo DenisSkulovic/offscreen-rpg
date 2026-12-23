@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { stub } from '../../../test/fixtures/stub.js';
 import { fakeSdk } from '../../../test/fixtures/temporal.js';
-import type { NativeConnection } from '@temporalio/worker';
+import { LogTimestamp, type NativeConnection } from '@temporalio/worker';
 import { TemporalWorkerClient } from './temporal-worker.client.js';
 
 /** The runtime installed for a case, and what it reports as unrunnable. */
@@ -77,6 +77,25 @@ test('WRK-35: what the SDK logs is written without an error or any content, at i
     /\[ERROR\] Error while processing ActivityTask\.start\n/,
   );
   assert.match(output, /\[INFO\] Worker state changed .*RUNNING/);
+});
+
+test("WRK-35: Temporal Core's records pass through the same logger, with their own time", (t) => {
+  const lines = written(t);
+  const { installed, logger } = install();
+  assert.deepEqual(installed.telemetryOptions?.logging, {
+    forward: {},
+    filter: { core: 'WARN', other: 'ERROR' },
+  });
+  logger.warn('gRPC call retried', {
+    sdkComponent: 'core',
+    target: 'temporalio_client::retry',
+    error: 'Status { code: Unavailable, message: "SECRET-TEXT" }',
+    [LogTimestamp]: 978_307_200_000_000_000n,
+  });
+  logger.info('SECRET-TEXT', { sdkComponent: 'activity' });
+  const output = lines.join('');
+  assert.match(output, /2001-01-01.*\[WARN\] Temporal Core .*Unavailable/s);
+  assert.doesNotMatch(output, /SECRET-TEXT/);
 });
 
 test("WRK-13: a failed Workflow task is reported from Temporal Core's count, read once a second", (t) => {
