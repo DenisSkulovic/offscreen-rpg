@@ -3,8 +3,9 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { test } from 'node:test';
-import { createRedisClient } from '../../src/command.module.js';
-import { createSubscriber } from '../../src/subscriber.module.js';
+import { createRedisClient } from './command.module.js';
+import { SubscriberClient } from './subscriber.client.js';
+import { createSubscriber } from './subscriber.module.js';
 
 type Deliver = (message: string, channel: string) => void;
 
@@ -14,6 +15,9 @@ class StubConnection extends EventEmitter {
   destroyed = false;
   refusal: Error | undefined;
   readonly channels = new Map<string, Set<Deliver>>();
+  readonly patterns = new Map<string, Set<Deliver>>();
+  /** While set, the server has not yet confirmed a subscription. */
+  confirmation: Promise<void> | undefined;
 
   connect() {
     this.reconnect();
@@ -25,31 +29,45 @@ class StubConnection extends EventEmitter {
     this.emit('ready');
   }
   subscribe(channel: string, on: Deliver) {
-    if (this.refusal) {
-      return Promise.reject(this.refusal);
-    }
-    const listeners = this.channels.get(channel) ?? new Set();
-    this.channels.set(channel, listeners.add(on));
-    return Promise.resolve();
+    return this.add(this.channels, channel, on);
   }
   unsubscribe(channel: string, on: Deliver) {
     this.channels.get(channel)?.delete(on);
     return Promise.resolve();
   }
   pSubscribe(pattern: string, on: Deliver) {
-    return this.subscribe(pattern, on);
+    return this.add(this.patterns, pattern, on);
   }
   pUnsubscribe(pattern: string, on: Deliver) {
-    return this.unsubscribe(pattern, on);
+    this.patterns.get(pattern)?.delete(on);
+    return Promise.resolve();
   }
   destroy() {
     this.destroyed = true;
     this.isReady = false;
   }
-  publish(subscribed: string, message: string, channel = subscribed) {
-    for (const on of this.channels.get(subscribed) ?? []) {
+  publish(channel: string, message: string) {
+    for (const on of this.channels.get(channel) ?? []) {
       on(message, channel);
     }
+  }
+  /** A message on `channel`, which matches the subscribed `pattern`. */
+  publishMatched(pattern: string, channel: string, message: string) {
+    for (const on of this.patterns.get(pattern) ?? []) {
+      on(message, channel);
+    }
+  }
+  private add(
+    subscribed: Map<string, Set<Deliver>>,
+    name: string,
+    on: Deliver,
+  ) {
+    if (this.refusal) {
+      return Promise.reject(this.refusal);
+    }
+    const listeners = subscribed.get(name) ?? new Set();
+    subscribed.set(name, listeners.add(on));
+    return this.confirmation ?? Promise.resolve();
   }
 }
 
@@ -66,6 +84,7 @@ function setUp(report: () => undefined = () => undefined) {
   return {
     connection,
     duplicated,
+    client,
     subscriber: createSubscriber(client, report),
   };
 }
@@ -79,7 +98,8 @@ async function connected(report?: () => undefined) {
 type Seen = (string | null)[];
 
 test('CA-10 CA-16 the subscriber has its own connection, without the command and idle deadlines', () => {
-  const { connection, duplicated } = setUp();
+  const { connection, duplicated, client, subscriber } = setUp();
+  assert.ok(subscriber instanceof SubscriberClient);
   assert.equal(connection.isReady, false);
   assert.equal(duplicated.length, 1);
   const [options] = duplicated;
@@ -89,6 +109,32 @@ test('CA-10 CA-16 the subscriber has its own connection, without the command and
   assert.ok(typeof options.socket === 'object' && options.socket !== null);
   assert.equal('socketTimeout' in options.socket, false);
   assert.ok('reconnectStrategy' in options.socket);
+  assert.ok('connectTimeout' in options.socket);
+  assert.equal(client.isOpen, false);
+});
+
+test('CA-10 connect opens the own connection and none of the client it was made from', async () => {
+  const { connection, subscriber, client } = setUp();
+  await subscriber.connect();
+  assert.equal(connection.isReady, true);
+  assert.equal(client.isOpen, false);
+});
+
+test('CA-11 CA-24 a subscription resolves only once the server has confirmed it', async () => {
+  const { connection, subscriber } = await connected();
+  let confirm: () => void = () => undefined;
+  connection.confirmation = new Promise((resolve) => (confirm = resolve));
+  let resolved = 0;
+  const count = () => (resolved += 1);
+  const channel = subscriber.subscribe('a', () => undefined).then(count);
+  const pattern = subscriber
+    .subscribePattern('a:*', () => undefined)
+    .then(count);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(resolved, 0);
+  confirm();
+  await Promise.all([channel, pattern]);
+  assert.equal(resolved, 2);
 });
 
 test('CA-11 each message is delivered as published', async () => {
@@ -126,6 +172,14 @@ test('CA-13 after a reconnect each listener gets null once, and none at the firs
   assert.deepEqual([first, second], [[], []]);
   connection.reconnect();
   assert.deepEqual([first, second], [[null], [null]]);
+  connection.reconnect();
+  assert.deepEqual(
+    [first, second],
+    [
+      [null, null],
+      [null, null],
+    ],
+  );
 });
 
 test('CA-14 a released listener receives nothing more; the same listener subscribed again still does', async () => {
@@ -171,6 +225,8 @@ test('CA-9 a subscriber error event calls the reporter with no arguments, and a 
   });
   assert.doesNotThrow(() => connection.emit('error', new Error('SECRET')));
   assert.deepEqual(calls, [[]]);
+  connection.emit('error', new Error('again'));
+  assert.deepEqual(calls, [[], []]);
 });
 
 test('CA-24 a pattern listener gets the channel name too, null after a reconnect, and is released alone', async () => {
@@ -181,10 +237,10 @@ test('CA-24 a pattern listener gets the channel name too, null after a reconnect
     seen.push([message, channel]),
   );
   await subscriber.subscribePattern('a:*', (message) => other.push(message));
-  connection.publish('a:*', '1', 'a:b');
+  connection.publishMatched('a:*', 'a:b', '1');
   connection.reconnect();
   await release();
-  connection.publish('a:*', '2', 'a:c');
+  connection.publishMatched('a:*', 'a:c', '2');
   assert.deepEqual(seen, [
     ['1', 'a:b'],
     [null, null],

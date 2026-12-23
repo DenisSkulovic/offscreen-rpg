@@ -7,7 +7,6 @@
   "include": [
     "src/**/*.ts",
     "test/fixtures/**/*.ts",
-    "test/unit/**/*.ts",
     "test/integration/**/*.ts"
   ]
 }

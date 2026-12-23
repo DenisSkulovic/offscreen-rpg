@@ -8,13 +8,13 @@ A thin layer over the official `redis` SDK (node-redis) for every process that u
 
 The files under `src/`, and what each is for, are listed in [Files](REQUIREMENTS.md#files). Beside it:
 
-| Path                             | Holds                                                                                                                   |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `test/unit/` | Specification tests of this package's logic, with the SDK connection stubbed |
+| Path                                                                  | Holds                                                                                          |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `src/**/*.spec.ts`                                                    | Unit tests beside their files, with the SDK connection stubbed                                 |
 | `test/integration/client.integration.ts`, `subscriber.integration.ts` | The same statements with the real SDK over a loopback RESP stub, `test/fixtures/stub-redis.ts` |
-| `test/integration/redis.integration.ts` | The client and subscriber statements against a real Redis                                                               |
-| `test/integration/acl.integration.ts`   | ACL isolation of the hint, preview and cache users (see known gaps)                                                     |
-| `test/public/`                   | Post-build checks of the export map and public declarations                                                             |
+| `test/integration/redis.integration.ts`                               | The client and subscriber statements against a real Redis                                      |
+| `test/integration/acl.integration.ts`                                 | ACL isolation of the hint, preview and cache users (see known gaps)                            |
+| `test/public/`                                                        | Post-build checks of the export map and public declarations                                    |
 
 ## Using it
 

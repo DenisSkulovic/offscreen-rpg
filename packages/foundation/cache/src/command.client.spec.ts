@@ -2,15 +2,16 @@
 // handling. What the SDK then does on a connection is in test/integration.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createRedisClient } from '../../src/command.module.js';
-import { must } from '../fixtures/must.js';
+import { CommandClient } from './command.client.js';
+import { must } from '../test/fixtures/must.js';
 
 const URL = 'redis://cache:pw@redis.test:6379';
 const create = (report: () => undefined = () => undefined) =>
-  createRedisClient(URL, report);
+  new CommandClient(URL, report).createDisconnected();
 
 test('CA-5 creating a client opens no connection', () => {
   const client = create();
+  assert.equal(must(client.options).url, URL);
   assert.equal(client.isOpen, false);
   assert.equal(client.isReady, false);
 });
@@ -55,4 +56,6 @@ test('CA-9 an error event calls the reporter with no arguments, and a throwing r
     client.emit('error', new Error('SDK-SECRET redis://u:p@h')),
   );
   assert.deepEqual(calls, [[]]);
+  client.emit('error', new Error('again'));
+  assert.deepEqual(calls, [[], []]);
 });

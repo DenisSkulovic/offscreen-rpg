@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readRedisConfig } from '../../src/redis-config.rules.js';
+import { readRedisConfig } from './redis-config.rules.js';
 
 const read = (redisUrl?: string) =>
   readRedisConfig(redisUrl === undefined ? {} : { REDIS_URL: redisUrl });
@@ -58,6 +58,7 @@ test('CA-4 any other value throws a fixed message with no value and no cause', (
     `redis://cache:${secret}@host:6379/0?`,
     `redis://:${secret}@host:6379`,
     `redis://default:${secret}@host:6379`,
+    `redis://%64efault:${secret}@host:6379`,
     'redis://cache@host:6379',
     'redis://cache:@host:6379',
     `redis://cache:%E0%A4%A@host:6379`,
