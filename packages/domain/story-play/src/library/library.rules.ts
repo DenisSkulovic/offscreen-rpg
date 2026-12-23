@@ -84,3 +84,6 @@ export function toPublishedChanges(
     ? { items, next: last.documentId }
     : { items };
 }
+
+/** Document Collections' authorization of a read the caller has already authorized. */
+export const allowRead = (): Promise<void> => Promise.resolve();

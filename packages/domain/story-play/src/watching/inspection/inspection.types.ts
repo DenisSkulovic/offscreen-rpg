@@ -1,6 +1,33 @@
+import type {
+  storyAttempt,
+  storyStep,
+} from '../../db/tables/progression.table.js';
+import type {
+  storyToolCall,
+  storyWorkspaceRevision,
+} from '../../db/tables/record.table.js';
 import type { Microusd } from '../../schemas/shapes.schema.js';
 import type { ContentState } from '../../story/stored-text.rules.js';
 import type { DiffLine } from './line-diff.rules.js';
+
+/** A story's records and each attempt's expense, which is its operation's settled total (USG-35). */
+export interface Records {
+  readonly steps: readonly (typeof storyStep.$inferSelect)[];
+  readonly attempts: readonly (typeof storyAttempt.$inferSelect)[];
+  readonly calls: readonly {
+    readonly attemptId: string;
+    readonly inputTextId: string;
+    readonly resultTextId: string | null;
+  }[];
+  readonly tools: readonly (typeof storyToolCall.$inferSelect)[];
+  readonly revisions: readonly (typeof storyWorkspaceRevision.$inferSelect)[];
+  readonly passages: readonly {
+    readonly number: number;
+    readonly edition: number | null;
+  }[];
+  readonly mode: string;
+  readonly expenses: ReadonlyMap<string, bigint | string | number>;
+}
 
 /** Whether a section of an attempt was recorded; an attempt that has not run has nothing yet. */
 export type Coverage = 'recorded' | 'not applicable';

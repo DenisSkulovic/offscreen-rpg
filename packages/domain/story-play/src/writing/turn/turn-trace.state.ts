@@ -6,10 +6,6 @@ import type { RunningAttempt } from '../../story/running-attempt.types.js';
 
 const SCOPE = 'offscreen.story-play';
 
-const errored = (span: Span) => {
-  span.setStatus({ code: SpanStatusCode.ERROR });
-};
-
 export class TurnTraceState {
   constructor(private readonly attempt: RunningAttempt) {}
 
@@ -28,7 +24,7 @@ export class TurnTraceState {
         'error.type': refused.code,
       },
     });
-    errored(span);
+    this.markErrored(span);
     span.end();
   }
 
@@ -60,11 +56,15 @@ export class TurnTraceState {
               'code' in outcome && { 'error.type': outcome.code }),
           });
           if (outcome?.kind !== 'ok') {
-            errored(span);
+            this.markErrored(span);
           }
           span.end();
         }
       });
+  }
+
+  private markErrored(span: Span): void {
+    span.setStatus({ code: SpanStatusCode.ERROR });
   }
 
   /** What every span of an attempt is found by (SP-225). */

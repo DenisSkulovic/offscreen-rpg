@@ -6,9 +6,8 @@ import {
 import type { Tx } from '@offscreen/db';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
 import { PublicationCancelled } from '../../attempts/attempt.errors.js';
-import type { StepRow } from '../../attempts/attempt.repository.js';
+import type { StepRow, PublishOutcome } from '../../attempts/attempt.types.js';
 import type { AttemptService } from '../../attempts/attempt.service.js';
-import type { PublishOutcome } from '../../attempts/attempt.types.js';
 import type { LibraryService } from '../../library/library.service.js';
 import type { LiveDocument } from '../../library/library.types.js';
 import { checkProposal } from '../../schemas/proposal.rules.js';

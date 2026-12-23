@@ -9,9 +9,9 @@ export { createIllustrationActivities } from './illustration.activities.js';
 export type { IllustrationActivities } from './illustration.activities.js';
 export {
   STORY_RECOVERY_SCHEDULE_ID,
-  storyAttemptWorkflowId,
   StoryWorkflowClient,
 } from './story-workflow.client.js';
+export { storyAttemptWorkflowId } from './story-workflow.rules.js';
 
 /** The file the Worker bundles for the Workflow sandbox. */
 export const attemptWorkflowsPath = join(__dirname, 'story-play.workflow.js');

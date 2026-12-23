@@ -1,6 +1,6 @@
 // SP-110 to SP-113: what recovery does with an attempt, decided from its row, the clock and the
 // engine's answer. The reads and writes are in the recovery service.
-import type { AttemptRow } from '../../attempts/attempt.repository.js';
+import type { AttemptRow } from '../../attempts/attempt.types.js';
 import type { FailureReason } from '../../schemas/shapes.schema.js';
 import type { ExecutionAnswer } from '../../story/story-host.types.js';
 import type { RecoveryLimits } from './recovery.types.js';

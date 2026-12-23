@@ -17,11 +17,7 @@ import type { Mode } from '../story/story-play.types.js';
 import type { AttemptCancellation } from './attempt-cancellation.state.js';
 import { calculateAttemptTotals } from './attempt-report.rules.js';
 import { PublicationCancelled } from './attempt.errors.js';
-import type {
-  AttemptRepository,
-  AttemptRow,
-  StepRow,
-} from './attempt.repository.js';
+import type { AttemptRepository } from './attempt.repository.js';
 import {
   canFail,
   decideAfterClose,
@@ -40,6 +36,8 @@ import type {
   FailedAttempt,
   FailingAttempt,
   PublishOutcome,
+  AttemptRow,
+  StepRow,
 } from './attempt.types.js';
 
 /** How an attempt ended, and the tool calls of its run where the run that ended it made them. */

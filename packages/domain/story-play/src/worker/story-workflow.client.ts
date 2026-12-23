@@ -15,14 +15,14 @@ import {
 } from '../writing/recovery/recovery.rules.js';
 import type { RecoveryLimits } from '../writing/recovery/recovery.types.js';
 
+import { storyAttemptWorkflowId } from './story-workflow.rules.js';
+
 const RECOVERY_WORKFLOW_TYPE = 'storyRecoveryWorkflow';
 export const STORY_RECOVERY_SCHEDULE_ID = 'story-play-recovery';
 
 /** The Workflow's type and id: one Workflow per attempt, started at most once. */
 const WORKFLOW_TYPE = 'storyAttemptWorkflow';
 const ILLUSTRATION_WORKFLOW_TYPE = 'storyIllustrationWorkflow';
-export const storyAttemptWorkflowId = (attemptId: string): string =>
-  `story-attempt-${attemptId}`;
 
 type LookupExecution = NonNullable<StoryHost['lookupExecution']>;
 

@@ -24,6 +24,7 @@ import { WorkspaceRefusal } from './workspace.errors.js';
 import {
   listEntries,
   normalize,
+  rejectUnsupported,
   workspaceRefusalOf,
 } from './workspace.rules.js';
 import type { WorkspaceService } from './workspace.service.js';
@@ -34,12 +35,6 @@ interface FileCall {
   readonly call: WriteCall;
   readonly observe: ObserveEffect;
 }
-
-const contentText = (content: string | Buffer | Uint8Array): string =>
-  typeof content === 'string' ? content : Buffer.from(content).toString();
-
-const refuse = (): (() => Promise<never>) => () =>
-  Promise.reject(new WorkspaceRefusal('unsupported'));
 
 /**
  * The file tools and the captured profile's skill tools (SP-54, SP-70 to SP-73). Each file call gets
@@ -128,10 +123,10 @@ export class FileTool implements StoryTool {
       getInfo: () => Promise.resolve(info),
       ...this.composeReads(serves.call),
       ...this.composeWrites(serves),
-      appendFile: refuse(),
-      copyFile: refuse(),
-      mkdir: refuse(),
-      rmdir: refuse(),
+      appendFile: rejectUnsupported,
+      copyFile: rejectUnsupported,
+      mkdir: rejectUnsupported,
+      rmdir: rejectUnsupported,
     };
   }
 
@@ -212,7 +207,14 @@ export class FileTool implements StoryTool {
         if (opts?.overwrite === false && (await find(path)) !== undefined) {
           throw new FileExistsError(path);
         }
-        await this.commit(serves, [await prepare(path, contentText(content))]);
+        await this.commit(serves, [
+          await prepare(
+            path,
+            typeof content === 'string'
+              ? content
+              : Buffer.from(content).toString(),
+          ),
+        ]);
       },
       deleteFile: async (path) => {
         const file = await find(path);

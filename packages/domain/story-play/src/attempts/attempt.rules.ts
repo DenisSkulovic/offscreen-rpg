@@ -1,14 +1,11 @@
 import type { UsageServices } from '@offscreen/usage/composition';
 import {
   FAILURE_REASONS,
-  type storyAttempt,
   type storyStep,
 } from '../db/tables/progression.table.js';
 import type { FailureReason } from '../schemas/shapes.schema.js';
 import type { StepKind } from '../story/story-play.types.js';
-import type { PublishOutcome } from './attempt.types.js';
-
-type AttemptRow = typeof storyAttempt.$inferSelect;
+import type { AttemptRow, PublishOutcome } from './attempt.types.js';
 
 /**
  * A sealed attempt is published, never failed (SP-82). One already failed only has its operation

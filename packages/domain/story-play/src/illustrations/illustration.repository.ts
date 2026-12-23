@@ -5,9 +5,6 @@ import { storyIllustration } from '../db/tables/illustration.table.js';
 import { storyPassage, storySetting } from '../db/tables/progression.table.js';
 import type { Mode } from '../story/story-play.types.js';
 
-const ofPassage = (storyId: string, passage: number) =>
-  and(eq(storyPassage.storyId, storyId), eq(storyPassage.number, passage));
-
 /** An illustration record, the published passage it illustrates and the story's mode. */
 export class IllustrationRepository {
   constructor(
@@ -27,7 +24,7 @@ export class IllustrationRepository {
     const [row] = await tx
       .select({ number: storyPassage.number })
       .from(storyPassage)
-      .where(ofPassage(storyId, passage));
+      .where(this.matchPassage(storyId, passage));
     return row !== undefined;
   }
 
@@ -40,7 +37,7 @@ export class IllustrationRepository {
     const [row] = await tx
       .select({ textId: storyPassage.textId })
       .from(storyPassage)
-      .where(ofPassage(storyId, passage));
+      .where(this.matchPassage(storyId, passage));
     return row?.textId;
   }
 
@@ -154,5 +151,12 @@ export class IllustrationRepository {
       .where(eq(storyIllustration.storyId, storyId))
       .returning({ jobId: storyIllustration.jobId });
     return deleted.map(({ jobId }) => jobId);
+  }
+
+  private matchPassage(storyId: string, passage: number) {
+    return and(
+      eq(storyPassage.storyId, storyId),
+      eq(storyPassage.number, passage),
+    );
   }
 }

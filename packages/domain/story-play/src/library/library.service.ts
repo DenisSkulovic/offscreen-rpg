@@ -6,10 +6,16 @@ import type {
 import type { StepContext } from '@offscreen/storyteller';
 import { pathsSchema } from '../story/stored.schema.js';
 import type { StoryAccessService } from '../story/story-access.service.js';
-import type { Actor, Page, Refusal } from '../story/story-play.types.js';
+import {
+  NOT_FOUND,
+  type Actor,
+  type Page,
+  type Refusal,
+} from '../story/story-play.types.js';
 import { refuse } from '../tools/tool-refusal.rules.js';
 import type { LibraryRepository } from './library.repository.js';
 import {
+  allowRead,
   chooseLibrary,
   chooseVersion,
   cutExcerpt,
@@ -31,8 +37,6 @@ import type {
 
 const PAGE = 50;
 const SEARCH_LIMIT = 20;
-const allow = (): Promise<void> => Promise.resolve();
-const notFound = (): Refusal => ({ refused: 'not_found' });
 
 type AtHand = StepContext['atHand'][number];
 
@@ -56,7 +60,7 @@ export class LibraryService {
     return await this.access.inTransaction(async (tx) => {
       const library = await this.findPassageLibrary(tx, actor, at);
       return library === undefined
-        ? notFound()
+        ? NOT_FOUND
         : await this.listUnmasked(tx, library, at.cursor);
     });
   }
@@ -71,7 +75,7 @@ export class LibraryService {
     return await this.access.inTransaction(async (tx) => {
       const library = await this.findOrdinary(tx, actor, at);
       if (library === undefined) {
-        return notFound();
+        return NOT_FOUND;
       }
       const versions = await this.listPassageVersions(
         tx,
@@ -80,7 +84,7 @@ export class LibraryService {
       );
       const chosen = chooseVersion(versions, at.versionId);
       return chosen === undefined
-        ? notFound()
+        ? NOT_FOUND
         : await this.readVersion(tx, library.libraryId, at.documentId, chosen);
     });
   }
@@ -92,7 +96,7 @@ export class LibraryService {
     return await this.access.inTransaction(async (tx) => {
       const library = await this.findOrdinary(tx, actor, at);
       if (library === undefined) {
-        return notFound();
+        return NOT_FOUND;
       }
       const versions = await this.listPassageVersions(
         tx,
@@ -100,7 +104,7 @@ export class LibraryService {
         at.documentId,
       );
       if (versions.length === 0) {
-        return notFound();
+        return NOT_FOUND;
       }
       const passages = await this.records.listPassageEditions(tx, at.storyId);
       return placeVersions(versions, passages);
@@ -120,7 +124,7 @@ export class LibraryService {
       const page = await this.reading.listDocumentsByPathAt(tx, {
         ref: this.requireLibrary(scope, input.library),
         limit: PAGE,
-        authorize: allow,
+        authorize: allowRead,
         ...(input.prefix === undefined ? {} : { pathPrefix: input.prefix }),
         ...(input.cursor === undefined ? {} : { afterPath: input.cursor }),
       });
@@ -165,7 +169,7 @@ export class LibraryService {
             : { collectionId: ref.collectionId, edition: chosen.fromEdition },
         documentId: current.documentId,
         versionId: chosen?.versionId ?? current.versionId,
-        authorize: allow,
+        authorize: allowRead,
       });
       return read.kind === 'ok'
         ? { path: read.path, version: read.versionId, text: read.text }
@@ -251,7 +255,7 @@ export class LibraryService {
       const page = await this.reading.listDocumentsAt(tx, {
         ref,
         ...(afterPath === undefined ? {} : { afterPath }),
-        authorize: allow,
+        authorize: allowRead,
       });
       if (page.kind !== 'ok') {
         throw new Error('the story Library edition is missing');
@@ -279,7 +283,7 @@ export class LibraryService {
       ref,
       documentId: found.documentId,
       versionId: found.versionId,
-      authorize: allow,
+      authorize: allowRead,
     });
     return read.kind === 'ok' ? read.text : null;
   }
@@ -340,10 +344,10 @@ export class LibraryService {
       ...(cursor === undefined ? {} : { afterPath: cursor }),
       limit: PAGE,
       maskedDocumentIds: new Set(masked),
-      authorize: allow,
+      authorize: allowRead,
     });
     if (page.kind !== 'ok') {
-      return notFound();
+      return NOT_FOUND;
     }
     const items = page.documents.map((d) => ({
       documentId: d.documentId,
@@ -395,10 +399,10 @@ export class LibraryService {
       ref: { collectionId: libraryId, edition: chosen.fromEdition },
       documentId,
       versionId: chosen.versionId,
-      authorize: allow,
+      authorize: allowRead,
     });
     if (read.kind !== 'ok') {
-      return notFound();
+      return NOT_FOUND;
     }
     return {
       documentId,
@@ -418,7 +422,7 @@ export class LibraryService {
       ref,
       path,
       limit: 1,
-      authorize: allow,
+      authorize: allowRead,
     });
     return page.kind === 'ok' ? page.documents[0] : undefined;
   }
@@ -438,7 +442,7 @@ export class LibraryService {
     let beforeEdition: number | undefined;
     do {
       const page = await this.reading.readDocumentHistory(tx, ref, documentId, {
-        authorize: allow,
+        authorize: allowRead,
         beforeEdition,
       });
       if (page.kind !== 'ok') {
@@ -470,7 +474,7 @@ export class LibraryService {
       ref,
       documentId: item.documentId,
       versionId: item.versionId,
-      authorize: allow,
+      authorize: allowRead,
     });
     return {
       path: item.path,

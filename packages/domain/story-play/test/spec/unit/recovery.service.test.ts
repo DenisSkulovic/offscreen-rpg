@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { scriptedDatabase } from '@offscreen/db/testing';
-import type { AttemptRow } from '../../../src/attempts/attempt.repository.js';
+import type { AttemptRow } from '../../../src/attempts/attempt.types.js';
 import type { ExecutionAnswer } from '../../../src/story/story-host.types.js';
 import {
   ATTEMPT_RUN_TIMEOUT_MS,

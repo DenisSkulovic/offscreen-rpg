@@ -5,13 +5,13 @@ import type { Illustration } from '../schemas/responses.schema.js';
 import type { StepState } from '../schemas/shapes.schema.js';
 import type { StepAdmissionService } from '../steps/admission/step-admission.service.js';
 import type { StoryAccessService } from '../story/story-access.service.js';
-import type {
-  Actor,
-  Page,
-  Mode,
-  Refusal,
-  Result,
-  StepKind,
+import {
+  NOT_FOUND,
+  type Actor,
+  type Page,
+  type Mode,
+  type Result,
+  type StepKind,
 } from '../story/story-play.types.js';
 import { readsById } from '../story/stored-text.rules.js';
 import { pinnedCaptureSchema } from '../story/stored.schema.js';
@@ -48,8 +48,6 @@ type OpeningStep = NonNullable<
   Awaited<ReturnType<StoryReadingRepository['findOpeningStep']>>
 >;
 
-const notFound = (): Refusal => ({ refused: 'not_found' });
-
 /** A participant's reads of a story, each authorized first. */
 export class StoryReadingService {
   constructor(
@@ -78,11 +76,11 @@ export class StoryReadingService {
   async readStory(actor: Actor, storyId: string): Promise<Result<StoryView>> {
     return await this.access.inTransaction(async (tx) => {
       if (!(await this.access.mayRead(tx, actor, storyId))) {
-        return notFound();
+        return NOT_FOUND;
       }
       const title = await this.access.readTitle(tx, storyId);
       if (title === undefined) {
-        return notFound();
+        return NOT_FOUND;
       }
       const mode = await this.records.readMode(tx, storyId);
       const latest = await this.records.findLatestPassage(tx, storyId);
@@ -133,7 +131,7 @@ export class StoryReadingService {
   ): Promise<Result<Page<PassageSummary>>> {
     return await this.access.inTransaction(async (tx) => {
       if (!(await this.access.mayRead(tx, actor, storyId))) {
-        return notFound();
+        return NOT_FOUND;
       }
       const limit = before === undefined ? undefined : Number(before);
       if (limit !== undefined && !Number.isInteger(limit)) {
@@ -150,11 +148,11 @@ export class StoryReadingService {
   ): Promise<Result<Passage>> {
     return await this.access.inTransaction(async (tx) => {
       if (!(await this.access.mayRead(tx, actor, storyId))) {
-        return notFound();
+        return NOT_FOUND;
       }
       const row = await this.records.findPassage(tx, storyId, number);
       return row === undefined
-        ? notFound()
+        ? NOT_FOUND
         : await this.readShownPassage(tx, actor, row);
     });
   }

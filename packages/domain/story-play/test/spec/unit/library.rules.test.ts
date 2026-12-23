@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import {
+  allowRead,
   chooseLibrary,
   chooseVersion,
   cutExcerpt,
@@ -77,4 +78,8 @@ it('SP-147 a page of changes names what was added, removed and replaced, and whe
   const page = toPublishedChanges(changes, 2);
   assert.equal(page.items.length, 2);
   assert.equal(page.next, 'b');
+});
+
+it('SP-55 a read the caller has authorized passes Document Collections’ authorization', async () => {
+  await assert.doesNotReject(allowRead());
 });

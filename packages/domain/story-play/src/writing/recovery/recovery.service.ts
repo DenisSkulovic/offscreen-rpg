@@ -1,4 +1,4 @@
-import type { AttemptRow } from '../../attempts/attempt.repository.js';
+import type { AttemptRow } from '../../attempts/attempt.types.js';
 import type { AttemptService } from '../../attempts/attempt.service.js';
 import type { StoryHostClient } from '../../story/story-host.client.js';
 import type { ExecutionPolicy } from '../../story/story-play.types.js';

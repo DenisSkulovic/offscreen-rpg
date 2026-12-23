@@ -27,6 +27,9 @@ export type Refusal =
   | { readonly refused: 'maximum_changed'; readonly maximum: Microusd };
 export type Result<T> = T | Refusal;
 
+/** What is not there, or is not the actor's to see: one answer for both. */
+export const NOT_FOUND: Refusal = { refused: 'not_found' };
+
 /** One page of a list, with the cursor of the rest while more remains. */
 export interface Page<T> {
   readonly items: readonly T[];

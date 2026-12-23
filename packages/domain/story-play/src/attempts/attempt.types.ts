@@ -2,7 +2,18 @@ import type { Tx } from '@offscreen/db';
 import type { FailureReason } from '../schemas/shapes.schema.js';
 import type { RunningAttempt } from '../story/running-attempt.types.js';
 import type { Mode, StepKind } from '../story/story-play.types.js';
-import type { StepRow } from './attempt.repository.js';
+import type {
+  storyAttempt,
+  storyStep,
+} from '../db/tables/progression.table.js';
+
+export type AttemptRow = typeof storyAttempt.$inferSelect;
+
+/** An attempt and the step it is an attempt at. */
+export interface StepRow {
+  readonly attempt: AttemptRow;
+  readonly step: typeof storyStep.$inferSelect;
+}
 
 export type PublishOutcome =
   | { readonly state: 'published'; readonly passage: number }

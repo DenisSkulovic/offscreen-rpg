@@ -1,15 +1,9 @@
 import { z } from 'zod';
 import { TOOL_CALL_STATES } from '../../db/tables/record.table.js';
 import { captureSchema } from '../../story/stored.schema.js';
-import type { InspectionRepository } from './inspection.repository.js';
 import { contentState, type TextRead } from '../../story/stored-text.rules.js';
-import type { Coverage, InspectionStep } from './inspection.types.js';
+import type { Coverage, InspectionStep, Records } from './inspection.types.js';
 import { lineDiff } from './line-diff.rules.js';
-
-/** A story's records and each attempt's expense, which is its operation's settled total (USG-35). */
-export type Records = Awaited<ReturnType<InspectionRepository['loadSteps']>> & {
-  readonly expenses: ReadonlyMap<string, bigint | string | number>;
-};
 
 type Texts = ReadonlyMap<string, TextRead>;
 

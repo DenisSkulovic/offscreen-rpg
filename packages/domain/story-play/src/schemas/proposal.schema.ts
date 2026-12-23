@@ -41,55 +41,59 @@ const ABOUT = {
   atHand: `Library paths of the documents whose full text you are given with the next passage, at most ${String(MAX_AT_HAND)}. It replaces the whole list each time, so name again every document that should stay. Each must be in the Library once this submission is published. ${NEXT_INPUT}`,
 } as const;
 
+const passageFileSchema = z.strictObject({
+  file: pathSchema.describe(ABOUT.passageFile),
+});
+const passageText = z.string().min(1);
+const title = z.string().min(1);
+const options = z.array(optionSchema);
+const atHand = z.array(libraryPathSchema);
+
 /**
- * The proposal's shape. `bounded` adds the counts and sizes a passage may have (SP-192, SP-194);
- * the Storyteller's `submit` is offered without them, so a proposal beyond a bound reaches the
- * check and is refused as a correctable proposal (SP-62), not rejected by the model's tool call.
+ * What `submit` accepts from the model, without the counts and sizes a passage may have, so a
+ * proposal beyond a bound reaches the check and is refused as a correctable proposal (SP-62), not
+ * rejected by the model's tool call. `checkProposal` applies the bounds.
  */
-function proposalShape(bounded: boolean) {
-  const text = z.string().min(1);
-  const title = z.string().min(1);
-  const options = z.array(optionSchema);
-  const atHand = z.array(libraryPathSchema);
-  return z.strictObject({
-    passage: z
-      .union([
-        z.strictObject({ file: pathSchema.describe(ABOUT.passageFile) }),
-        z.strictObject({
-          text: (bounded
-            ? text.refine((value) => value.length <= PASSAGE_UNITS, {
-                error: 'a passage is at most 100,000 UTF-16 code units',
-              })
-            : text
-          ).describe(ABOUT.passageText),
-        }),
-      ])
-      .describe(ABOUT.passage),
-    title: (bounded ? title.max(MAX_TITLE) : title)
-      .describe(ABOUT.title)
-      .optional(),
-    options: (bounded
-      ? options.min(MIN_OPTIONS).max(MAX_OPTIONS)
-      : options
-    ).describe(ABOUT.options),
-    publish: z
-      .array(
-        z.strictObject({
-          file: pathSchema.describe(ABOUT.publishFile),
-          path: libraryPathSchema.describe(ABOUT.publishPath),
-          spoiler: z.boolean().describe(ABOUT.spoiler).optional(),
-        }),
-      )
-      .describe(ABOUT.publish),
-    remove: z.array(libraryPathSchema).describe(ABOUT.remove),
-    atHand: (bounded ? atHand.max(MAX_AT_HAND) : atHand).describe(ABOUT.atHand),
-  });
-}
+export const submitInputSchema = z.strictObject({
+  passage: z
+    .union([
+      passageFileSchema,
+      z.strictObject({ text: passageText.describe(ABOUT.passageText) }),
+    ])
+    .describe(ABOUT.passage),
+  title: title.describe(ABOUT.title).optional(),
+  options: options.describe(ABOUT.options),
+  publish: z
+    .array(
+      z.strictObject({
+        file: pathSchema.describe(ABOUT.publishFile),
+        path: libraryPathSchema.describe(ABOUT.publishPath),
+        spoiler: z.boolean().describe(ABOUT.spoiler).optional(),
+      }),
+    )
+    .describe(ABOUT.publish),
+  remove: z.array(libraryPathSchema).describe(ABOUT.remove),
+  atHand: atHand.describe(ABOUT.atHand),
+});
 
-export const proposalSchema = proposalShape(true);
-
-/** What `submit` accepts from the model; `checkProposal` applies the bounds. */
-export const submitInputSchema = proposalShape(false);
+/** The proposal's shape with the counts and sizes a passage may have (SP-192, SP-194). */
+export const proposalSchema = submitInputSchema.extend({
+  passage: z
+    .union([
+      passageFileSchema,
+      z.strictObject({
+        text: passageText
+          .refine((value) => value.length <= PASSAGE_UNITS, {
+            error: 'a passage is at most 100,000 UTF-16 code units',
+          })
+          .describe(ABOUT.passageText),
+      }),
+    ])
+    .describe(ABOUT.passage),
+  title: title.max(MAX_TITLE).describe(ABOUT.title).optional(),
+  options: options.min(MIN_OPTIONS).max(MAX_OPTIONS).describe(ABOUT.options),
+  atHand: atHand.max(MAX_AT_HAND).describe(ABOUT.atHand),
+});
 
 export interface Proposal {
   readonly passage: { readonly file: string } | { readonly text: string };

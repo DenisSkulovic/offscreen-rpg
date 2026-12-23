@@ -8,14 +8,7 @@ import {
 } from '../db/tables/progression.table.js';
 import type { Proposal } from '../schemas/proposal.schema.js';
 import type { FailureReason } from '../schemas/shapes.schema.js';
-
-export type AttemptRow = typeof storyAttempt.$inferSelect;
-
-/** An attempt and the step it is an attempt at. */
-export interface StepRow {
-  readonly attempt: AttemptRow;
-  readonly step: typeof storyStep.$inferSelect;
-}
+import type { AttemptRow, StepRow } from './attempt.types.js';
 
 const nonFinal = sql.raw(
   NON_FINAL_ATTEMPT_STATES.map((s) => `'${s}'`).join(', '),
@@ -26,9 +19,6 @@ const endedRow = z.object({
   operation_id: z.string(),
   execution_ref: z.string().nullable(),
 });
-
-const inStory = (storyId: string) =>
-  sql`step_id in (select id from story_step where story_id = ${storyId})`;
 
 /** An attempt and how far it has come. */
 export class AttemptRepository {
@@ -159,14 +149,14 @@ export class AttemptRepository {
   async requestCancellation(tx: Tx, storyId: string): Promise<void> {
     await tx.execute(sql`
       update story_attempt set cancel_requested_at = now(), updated_at = now()
-      where state = 'running' and cancel_requested_at is null and ${inStory(storyId)}`);
+      where state = 'running' and cancel_requested_at is null and ${this.matchStory(storyId)}`);
   }
 
   /** Fails every non-final attempt of the story that nothing runs, as `cancelled`; returns them. */
   async failNotRunning(tx: Tx, storyId: string) {
     const { rows } = await tx.execute(sql`
       update story_attempt set state = 'failed', failure_reason = 'cancelled', updated_at = now()
-      where state in (${nonFinal}) and state <> 'running' and ${inStory(storyId)}
+      where state in (${nonFinal}) and state <> 'running' and ${this.matchStory(storyId)}
       returning id, operation_id, execution_ref`);
     return rows.map((row) => {
       const ended = endedRow.parse(row);
@@ -204,5 +194,9 @@ export class AttemptRepository {
       .update(storyAttempt)
       .set({ state, updatedAt: this.clock().toISOString() })
       .where(eq(storyAttempt.id, attemptId));
+  }
+
+  private matchStory(storyId: string) {
+    return sql`step_id in (select id from story_step where story_id = ${storyId})`;
   }
 }
