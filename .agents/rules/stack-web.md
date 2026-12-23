@@ -42,7 +42,7 @@ export default async function NowPage({
 
 ## Web package shape
 
-- **(B)** The package's requirement set names every folder and file with its job, allowed imports and what it must not hold, before the code ([file list](service-structure.md#the-file-list)). The kinds are the ones shown below: screens, components, queries, hooks and entries.
+- **(B)** The package's requirement set names every folder and file with its job, allowed imports and what it must not hold, before the code ([file list](service-structure.md#the-file-list)). The kinds are the ones in the table below; there is no other.
 
 `web/*` packages are **just-in-time internal packages** (Turborepo): `exports` point at TypeScript source, Next compiles them (each is listed in `transpilePackages`), no build step.
 
@@ -58,7 +58,8 @@ packages/web/story/                       # @offscreen/story-web
     components/choice-list.tsx
     queries.ts                            # queryOptions factories and fetchers for this feature
     use-submit-choice.ts                  # a mutation hook, when one exists
-  test/story-screen.test.tsx
+    screens/story-screen.spec.tsx         # every file with logic has its spec beside it
+  test/public/exports.test.ts             # the package's exports; test/ also holds setup and fixtures
 
 packages/web/design-system/               # @offscreen/design-system
   src/
@@ -72,6 +73,21 @@ packages/web/design-system/               # @offscreen/design-system
   test/
 ```
 
+- **(B)** Each file is one kind, and does only that:
+
+| File                                  | Its one job                                                                             | Must not                                                                |
+| ------------------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `screens/<name>-screen.tsx`           | What a page mounts: reads its data, decides which state to show and arranges components | Parse a response, build a request, or hold markup a component could own |
+| `components/<name>.tsx`               | Shows its props and reports what the person did                                         | Know the route, or read data its screen already has                     |
+| `use-<name>.ts`                       | One stateful behavior that outgrew its component: a command, a subscription             | Return markup, or hold a decision that needs no React (a plain module)  |
+| `queries.ts`                          | The feature's query options, cache keys and requests, each answer parsed by its schema  | Hold state or wording                                                   |
+| `wire.ts`                             | Schemas of answers the owning package does not export                                   | Repeat a schema the package exports                                     |
+| `<topic>.ts` (`money.ts`, `paths.ts`) | Pure functions of one named topic                                                       | Use React, the network or the clock                                     |
+| `server/<name>.ts`                    | A server-only read or check for a route; starts with `import 'server-only'`             | Be imported by browser code                                             |
+| `<name>.types.ts`, `<name>.styles.ts` | Shared types; shared class names                                                        | Hold logic                                                              |
+| `index.ts`, `server/index.ts`         | The package's exports                                                                   | Hold anything but exports                                               |
+
+- **(B)** Every one of them except the last two rows has its spec beside it ([where a test file sits](testing.md#where-a-test-file-sits)).
 - **(D)** Folder names here are the React community's: `screens/`, `components/`, `hooks/` (when more than two), `queries.ts`. Start flat; add a folder when it holds several files.
 - **(B)** Browser-reachable modules never import server packages, `server-only` modules, `node:*` or secrets (lint-enforced in `apps/web`; extend the same restrictions to `packages/web/*`). Server-only modules start with `import 'server-only'`.
 - **(D)** Capability UI stays in its `-web` package; only product-neutral primitives and tokens go to `design-system`. Its [public contract](../../packages/web/design-system/README.md#public-contract) lists the neutral families; Context Menu, Resizable Panel and Tree are demand-gated. Additional families require real reuse across capability or host consumers, or a necessary native interaction; feature-specific behavior remains feature-owned. Adopting primitives in existing features is its own work: do not fold it into unrelated in-flight issues. The design system has no Next, capability/domain/identity schema, API, authorization, store or server dependency; apply its own stricter direct-import lint rule rather than inheriting capability schema allowances.

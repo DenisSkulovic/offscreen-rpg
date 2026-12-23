@@ -39,6 +39,7 @@ Maintenance against the baseline: the requirements of each package stay valid an
 | SERVICES-20                  | Done, on `main`: Usage's folders after the owner's questions: `public/` for the entries, `transaction/` for `finance/`, the database's time in `db/`            | 18         |
 | SERVICES-21                  | Agents, Models, Storyteller and Document Collections again, to the short service lists the owner approved on 2026-12-23: 3, 2, 6 and 9 services. Done: all four | 18         |
 | SERVICES-22                  | Done, on `main`: Usage's unit tests sit beside their files as `*.spec.ts`; the rule and its check. Other packages follow after the owner has judged Usage       | 20         |
+| SERVICES-23                  | The frontend's and the API's files and where their tests sit; Admin Web as the frontend example; Knip knows spec files; Usage's shared input checks in `input/` | 22         |
 
 **The owner read converted Usage on 2026-12-23 and rejected its shape:** 20 services and 84 files, most of them fragments. Conversion without a [service list](../../../.agents/rules/service-structure.md#the-service-list) produced it. No further package lands until the owner has approved its services and folders and its set specifies every file ([file list](../../../.agents/rules/service-structure.md#the-file-list)); packages already on `main` (Agents, Models, Storyteller, Document Collections, Story Play's converted part) get a list and are rebuilt to it where they differ.
 
@@ -51,6 +52,8 @@ On 2026-12-23 the owner approved, for SERVICES-18, one change of a [quality cont
 On 2026-12-23 the owner approved, for SERVICES-19, a second change: in `eslint.quality.config.mjs` `max-lines` is 500 for `*.service.ts` files. It stays 300 for every other file, and the limits on constructor parameters, function length and complexity stay as they are. At 300 the limit moved logic out of the service that owns it. Witness: a service file of 301 lines passes and one of 501 is refused; a rules file of 301 is refused.
 
 On 2026-12-23 the owner approved, for SERVICES-20, a third change: in `.dependency-cruiser.cjs` the rules `usage-composition-importers` and `usage-administration-importers` name the entries' new built paths, `packages/commerce/usage/dist/src/public/composition.index.js` and `administration.index.js`. Who may import them does not change. The same approval adds the file name `src/public/<entry>.index.ts` for re-exporting entries with no folder of their own; a folder whose only file re-exports is not allowed.
+
+On 2026-12-23 the owner approved, for SERVICES-23, a fourth change: in `knip.json`, `*.spec.*` files of `packages/` are not production files, so Knip stops reporting them as unused. Nothing else it reports changes.
 
 ## Recorded for later issues
 

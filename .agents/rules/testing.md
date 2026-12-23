@@ -41,7 +41,25 @@ A case that uses a real dependency to prove logic is **misfiled**. Reshape it in
 | `src/testing/` (a package's fakes)                                                        | One spec beside the fake's module, running the contract cases that the real thing also passes                                                                         |
 | Scenarios across files, on a real dependency                                              | `test/integration/`, named for the behavior                                                                                                                           |
 
-React components and hooks and API controllers are not in the table: they follow their unit's present layout, and their row is written here before the first web unit or `apps/api` changes over.
+`apps/api` adds Nest's kinds:
+
+| Code                                                                 | Its test                                                                                                                                               |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `*.controller.ts`, `*.guard.ts`, `*.filter.ts`, `*.http.ts`          | Its own `*.spec.ts` beside it, always: created with a stubbed package service, it proves what is called, and which status and body each answer becomes |
+| Routing, validation pipes, guards and filters working together       | `test/integration/`: requests to the assembled application                                                                                             |
+| `*.module.ts`, `*.providers.ts`, `main.ts` and the other start files | None of their own                                                                                                                                      |
+
+**The frontend** (`packages/web/*` and `apps/web`) keeps React's file names, described in [web package shape](stack-web.md#web-package-shape). Every file in its `src/` has its own spec beside it, except the last row's:
+
+| Code                                                                    | Its test                                                                                                                                                                                                                               |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `screens/*-screen.tsx`                                                  | `*-screen.spec.tsx`: what a person sees and can do, with the screen's real components and hooks and only the network answered by MSW. It proves how the parts work together, not every variant of a part                               |
+| `components/*.tsx`                                                      | Its own `*.spec.tsx`: rendered with its props, each state it shows, what it reports back, and its accessible name and keyboard use. A component only one file uses, with nothing to prove alone, stays a private function in that file |
+| `use-*.ts`                                                              | Its own `*.spec.ts`, with `renderHook`: each transition, a race between two answers, and cleaning up when it unmounts                                                                                                                  |
+| `queries.ts`, `wire.ts`, `server/*.ts` and every other plain module     | Its own `*.spec.ts`: the request sent, the answer accepted and refused, the value calculated                                                                                                                                           |
+| Focus, layout, contrast and native input that only a real browser shows | A story, or `*.integration.tsx` in `test/browser/`                                                                                                                                                                                     |
+| Route files (`apps/web/app/**`, `proxy.ts`)                             | End-to-end tests: Vitest cannot render an async server component. A spec beside it is allowed for what the file itself decides, such as a redirect. More logic than that moves to `src/`                                               |
+| `index.ts` in any folder, `*.types.ts`, `*.styles.ts`, `*.d.ts`         | None of their own: they only export or declare. The package's exports are tested in `test/public/`                                                                                                                                     |
 
 - **One spec, one file.** A spec imports the file it is named after and tests that file's work. A case about another file belongs in that file's spec, also when both are reached through one call.
 - **Only through what the file already exports.** Never export a function, or open a private method, for a test. A private step is proven by the public method that uses it.
