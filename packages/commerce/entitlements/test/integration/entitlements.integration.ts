@@ -2,9 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import {
-  checkFeature,
-  readFeatures,
-  setFeature,
+  createEntitlementServices,
   type SetFeatureInput,
 } from '../../src/index.js';
 import {
@@ -12,6 +10,8 @@ import {
   must,
   type TestDatabase,
 } from '../fixtures/database.js';
+
+const { reads, changes } = createEntitlementServices();
 
 let t: TestDatabase;
 before(async () => {
@@ -36,11 +36,11 @@ const change = (
 });
 
 const set = (input: SetFeatureInput) =>
-  t.db.transaction((tx) => setFeature(tx, input));
+  t.db.transaction((tx) => changes.setFeature(tx, input));
 const check = (userId: string, feature: string) =>
-  t.db.transaction((tx) => checkFeature(tx, { userId, feature }));
+  t.db.transaction((tx) => reads.checkFeature(tx, { userId, feature }));
 const read = (userId: string) =>
-  t.db.transaction((tx) => readFeatures(tx, { userId }));
+  t.db.transaction((tx) => reads.readFeatures(tx, { userId }));
 
 interface ChangeRow {
   id: string;

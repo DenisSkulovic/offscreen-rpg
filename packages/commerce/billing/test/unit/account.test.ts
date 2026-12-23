@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { openPortal, refreshAccount } from '../../src/index.js';
-import { reconcileBilling } from '../../src/reconcile.js';
 import { FakeStripe } from '../fixtures/fake-stripe.js';
 import {
   billing,
@@ -36,7 +34,7 @@ const NOTHING_VIEW = {
 
 describe('the portal', () => {
   const open = (facts: Facts, fake?: FakeStripe) =>
-    openPortal(billing(facts, fake).deps, {
+    billing(facts, fake).parts.portal.openPortal({
       userId: USER,
       returnUrl: RETURN_URL,
     });
@@ -73,7 +71,10 @@ describe('refreshing', () => {
       [{ ...mapping(null), times: 2 }, subscriptions(), inFlight()],
       fake,
     );
-    assert.deepEqual(await refreshAccount(unknown.deps, USER), NOTHING_VIEW);
+    assert.deepEqual(
+      await unknown.parts.accountRefresh.refreshAccount(USER),
+      NOTHING_VIEW,
+    );
     const recent = billing(
       [
         { ...mapping(), times: 2 },
@@ -83,12 +84,12 @@ describe('refreshing', () => {
       ],
       fake,
     );
-    await refreshAccount(recent.deps, USER);
+    await recent.parts.accountRefresh.refreshAccount(USER);
     assert.deepEqual(fake.requests, []);
   });
 
   test('BIL-23 otherwise Stripe is asked and a checkout in flight is settled', async () => {
-    const { deps, fake } = billing([
+    const { parts, fake } = billing([
       { ...mapping(), times: 2 },
       lastSync(null),
       ticket,
@@ -98,14 +99,14 @@ describe('refreshing', () => {
       subscriptions(),
       inFlight(),
     ]);
-    await refreshAccount(deps, USER);
+    await parts.accountRefresh.refreshAccount(USER);
     assert.equal(fake.count('GET', '/v1/subscriptions'), 1);
   });
 
   test('BIL-23 a failing Stripe leaves the view as it was', async () => {
     const fake = new FakeStripe();
     fake.fail('/v1/subscriptions', 'server_error');
-    const { deps } = billing(
+    const { parts } = billing(
       [
         { ...mapping(), times: 2 },
         lastSync(inMinutes(-1)),
@@ -115,7 +116,10 @@ describe('refreshing', () => {
       ],
       fake,
     );
-    assert.equal((await refreshAccount(deps, USER)).canManage, true);
+    assert.equal(
+      (await parts.accountRefresh.refreshAccount(USER)).canManage,
+      true,
+    );
   });
 });
 
@@ -132,14 +136,14 @@ describe('the sweep', () => {
   test('BIL-35 its limit is a whole number from 1 to 500, 25 by default', async () => {
     for (const limit of [0, 501, 1.5]) {
       await assert.rejects(
-        reconcileBilling(billing([]).deps, { limit }),
+        billing([]).parts.reconciliation.reconcileBilling(limit),
         RangeError,
       );
     }
-    const { deps } = billing(
+    const { parts } = billing(
       Object.values(due).map((statement) => ({ statement, values: [25] })),
     );
-    assert.deepEqual(await reconcileBilling(deps), {
+    assert.deepEqual(await parts.reconciliation.reconcileBilling(), {
       operations: 0,
       events: 0,
       checkouts: 0,
@@ -148,7 +152,7 @@ describe('the sweep', () => {
   });
 
   test('BIL-4 BIL-24 a Customer create that can no longer be replayed is given up, never sent again', async () => {
-    const { deps, fake } = billing([
+    const { parts, fake } = billing([
       {
         statement: due.operations,
         answer: [operationRow('customer', { age: 24 * 60 })],
@@ -158,7 +162,7 @@ describe('the sweep', () => {
       { statement: due.checkouts },
       { statement: due.customers },
     ]);
-    assert.equal((await reconcileBilling(deps)).operations, 1);
+    assert.equal((await parts.reconciliation.reconcileBilling()).operations, 1);
     assert.equal(fake.count('POST', '/v1/customers'), 0);
   });
 
@@ -166,7 +170,7 @@ describe('the sweep', () => {
     const fake = new FakeStripe();
     fake.fail('/v1/customers', 'drop_after_effect');
     fake.fail('/v1/subscriptions', 'server_error');
-    const { deps } = billing(
+    const { parts } = billing(
       [
         {
           statement: due.operations,
@@ -204,7 +208,7 @@ describe('the sweep', () => {
       ],
       fake,
     );
-    assert.deepEqual(await reconcileBilling(deps), {
+    assert.deepEqual(await parts.reconciliation.reconcileBilling(), {
       operations: 2,
       events: 1,
       checkouts: 1,

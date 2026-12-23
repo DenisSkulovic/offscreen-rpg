@@ -1,17 +1,18 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
+import { accountView } from '../../src/account/account-view.rules.js';
+import { checkoutStep } from '../../src/checkout/checkout.rules.js';
 import {
-  accountView,
-  afterEventError,
-  checkoutStep,
-  currentSubscription,
   customerNotFound,
   customerStep,
-  eventObject,
+} from '../../src/customers/customer.rules.js';
+import { afterEventError, eventObject } from '../../src/events/event.rules.js';
+import {
+  currentSubscription,
   projectionOwner,
   subscriptionFacts,
-} from '../../src/decisions.js';
-import { SAVED_SERVER_ERROR } from '../../src/operations.js';
+} from '../../src/projection/projection.rules.js';
+import { SAVED_SERVER_ERROR } from '../../src/stripe/stripe-error.rules.js';
 
 const NOW = Date.parse('2026-12-22T12:00:00Z');
 const minutesAgo = (minutes: number) => new Date(NOW - minutes * 60_000);

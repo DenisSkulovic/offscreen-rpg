@@ -2,4 +2,4 @@ export {
   MEMBERSHIP_OFFER_ID,
   readMembershipOffer,
   type MembershipOffer,
-} from './offers.js';
+} from './offer.rules.js';

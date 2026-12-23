@@ -8,14 +8,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import {
-  openPortal,
-  readBilling,
-  refreshAccount,
-  startCheckout,
-  type CheckoutResult,
-  type PortalResult,
-} from '@offscreen/billing';
+import { type CheckoutResult, type PortalResult } from '@offscreen/billing';
 import { RefusalError } from '../../http/refusal-codes.js';
 import type { AuthenticatedRequest } from '../auth/auth.guard.js';
 import { OwnerTagGuard } from '../auth/owner-tag.guard.js';
@@ -32,14 +25,14 @@ export class BillingController {
   @Get()
   @Header('Cache-Control', PRIVATE)
   read(@Req() request: AuthenticatedRequest) {
-    return readBilling(this.billing.deps, request.user.id);
+    return this.billing.services.accountViews.readBilling(request.user.id);
   }
 
   @Post('checkout')
   @HttpCode(200)
   async checkout(@Req() request: AuthenticatedRequest) {
     return redirect(
-      await startCheckout(this.billing.deps, {
+      await this.billing.services.checkout.startCheckout({
         userId: request.user.id,
         returnUrl: this.billing.returnUrl,
       }),
@@ -50,7 +43,7 @@ export class BillingController {
   @HttpCode(200)
   async portal(@Req() request: AuthenticatedRequest) {
     return redirect(
-      await openPortal(this.billing.deps, {
+      await this.billing.services.portal.openPortal({
         userId: request.user.id,
         returnUrl: this.billing.returnUrl,
       }),
@@ -60,7 +53,7 @@ export class BillingController {
   @Post('refresh')
   @HttpCode(200)
   refresh(@Req() request: AuthenticatedRequest) {
-    return refreshAccount(this.billing.deps, request.user.id);
+    return this.billing.services.accountRefresh.refreshAccount(request.user.id);
   }
 }
 

@@ -1,6 +1,5 @@
 import { Controller, HttpCode, Inject, Post, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { processEvent, receiveEvent } from '@offscreen/billing';
 import { RefusalError } from '../../http/refusal-codes.js';
 import { Public } from '../auth/auth.guard.js';
 import { BILLING, type BillingRuntime } from './billing.providers.js';
@@ -24,8 +23,8 @@ export class BillingWebhookController {
     if (!Buffer.isBuffer(body)) {
       throw new RefusalError('unsupported_media_type');
     }
-    const result = await receiveEvent(
-      this.billing.deps,
+    const { eventReceipts, eventProcessing } = this.billing.services;
+    const result = await eventReceipts.receiveEvent(
       body,
       request.header('stripe-signature'),
     );
@@ -33,7 +32,7 @@ export class BillingWebhookController {
       throw new RefusalError(result.status);
     }
     response.once('finish', () => {
-      processEvent(this.billing.deps, result.eventId).catch(() => {
+      eventProcessing.processEvent(result.eventId).catch(() => {
         // The event stays stored and unprocessed; the reconcile sweep retries it.
         this.billing.logger?.warn('billing event processing failed');
       });

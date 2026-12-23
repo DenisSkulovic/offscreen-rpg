@@ -8,7 +8,7 @@
 
 | Entrypoint | Module | Contents |
 | --- | --- | --- |
-| `@offscreen/pricing` | `src/offers.ts` | `MEMBERSHIP_OFFER_ID`, `readMembershipOffer(env)` |
+| `@offscreen/pricing` | `src/offer.rules.ts` | `MEMBERSHIP_OFFER_ID`, `readMembershipOffer(env)` |
 
 Consumer: Billing.
 

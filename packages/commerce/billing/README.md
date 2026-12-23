@@ -21,22 +21,26 @@ readBilling ─► projection only
 
 ## Source map
 
+Decisions over facts already read (replay windows, which events apply, ownership, the account view) are in the `*.rules.ts` file of each folder.
+
 | Entrypoint | Module | Contents |
 | --- | --- | --- |
-| `@offscreen/billing` | `src/config.ts` | `readBillingConfig`: the three settings, test-mode keys only |
-| | `src/stripe-client.ts` | `STRIPE_API_VERSION`, `createStripeClient` |
-| | `src/checkout.ts` | `startCheckout`; session resolution shared with events |
-| | `src/customers.ts` | The Customer mapping and its operation |
-| | `src/portal.ts` | `openPortal` |
-| | `src/events.ts` | `receiveEvent`, `processEvent` |
-| | `src/projection.ts` | Subscription and invoice sync from Stripe objects |
-| | `src/reads.ts` | `readBilling` |
-| | `src/reconcile.ts` | `refreshAccount`, `reconcileBilling` |
-| | `src/operations.ts` | Operation rows, Stripe error classification |
-| | `src/decisions.ts` | The rules, as plain functions over facts already read: replay windows, which events apply, retries, ownership, the account view |
-| `@offscreen/billing/db` | `src/db/tables.ts` | Five tables and the ticket sequence; the migration registry imports them |
-| `@offscreen/billing/schemas` | `src/schemas.ts` | `billingViewSchema`, browser-safe |
-| `pnpm --filter @offscreen/billing reconcile` | `src/reconcile-command.ts` | One bounded sweep |
+| `@offscreen/billing` | `src/billing.module.ts` | `createBillingServices`: the services an application works with |
+|  | `src/configuration/billing-config.rules.ts` | `readBillingConfig`: the three settings, test-mode keys only |
+|  | `src/stripe/stripe-sdk.module.ts` | `STRIPE_API_VERSION`, `createStripeClient` |
+|  | `src/stripe/stripe.client.ts` | Every call to Stripe and its parameters |
+|  | `src/stripe/stripe-error.rules.ts` | Stripe error classification |
+|  | `src/checkout/` | `startCheckout`; creating, settling and resolving a Checkout Session |
+|  | `src/customers/` | The Customer mapping and its operation |
+|  | `src/portal/portal.service.ts` | `openPortal` |
+|  | `src/events/` | `receiveEvent`, `processEvent` |
+|  | `src/projection/` | Subscription and invoice sync from Stripe objects |
+|  | `src/account/` | `readBilling`, `refreshAccount`, the account view |
+|  | `src/operating/` | Operation rows: opening one under the account lock, recording its outcome |
+|  | `src/reconciling/` | The sweep |
+| `@offscreen/billing/db` | `src/db/tables/billing.table.ts` | Five tables and the ticket sequence; the migration registry imports them |
+| `@offscreen/billing/schemas` | `src/schemas/billing-view.schema.ts` | `billingViewSchema`, browser-safe |
+| `pnpm --filter @offscreen/billing reconcile` | `src/reconciling/reconcile.entry.ts` | One bounded sweep |
 
 Migration: `0025_billing` in [`@offscreen/db`](../../foundation/db/README.md). Consumers: the API's `BillingModule` ([API-75 to API-77](../../../apps/api/REQUIREMENTS.md)) and [`@offscreen/billing-web`](../../web/billing/README.md).
 

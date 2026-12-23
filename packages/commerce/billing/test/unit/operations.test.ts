@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { idOf } from '../../src/deps.js';
 import {
   errorCode,
   isAmbiguous,
   isMissing,
   isSavedServerError,
-} from '../../src/operations.js';
+} from '../../src/stripe/stripe-error.rules.js';
+import { idOf } from '../../src/stripe/stripe-object.rules.js';
 
 const stripeError = (fields: Record<string, unknown>) =>
   Object.assign(new Error('a message with secret details'), {

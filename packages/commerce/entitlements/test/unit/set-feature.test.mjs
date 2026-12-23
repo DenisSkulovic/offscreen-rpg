@@ -6,7 +6,8 @@ import { scriptedDatabase } from '@offscreen/db/testing';
 // The decisions of a change over a scripted database: which rows are written, in what order,
 // and what a repeat or a stale version answers. The locks are in test/integration.
 const require = createRequire(import.meta.url);
-const { setFeature } = require('@offscreen/entitlements');
+const { createEntitlementServices } = require('@offscreen/entitlements');
+const { reads, changes } = createEntitlementServices();
 
 const CHANGE_ID = '00000000-0000-4000-8000-000000000001';
 const input = {
@@ -76,7 +77,7 @@ const record = (previousHeld, added = true) => ({
 
 async function set(expected, change = input) {
   const { db, statements } = scriptedDatabase(expected);
-  const result = await db.transaction((tx) => setFeature(tx, change));
+  const result = await db.transaction((tx) => changes.setFeature(tx, change));
   return { result, texts: statements.map((s) => s.text) };
 }
 
@@ -167,11 +168,10 @@ test('a database error inside the change rejects the call', async () => {
     unrecorded(),
     { ...firstState(true), answer: broken },
   ]);
-  await assert.rejects(db.transaction((tx) => setFeature(tx, input)));
+  await assert.rejects(db.transaction((tx) => changes.setFeature(tx, input)));
 });
 
 test('ENT-10 an account’s own change shows its operator, reason and time', async () => {
-  const { readFeatures } = require('@offscreen/entitlements');
   const { db } = scriptedDatabase([
     {
       statement: /from "entitlement_feature" inner join "entitlement_change"/,
@@ -199,7 +199,7 @@ test('ENT-10 an account’s own change shows its operator, reason and time', asy
       times: 1,
     },
   ]);
-  assert.deepEqual(await readFeatures(db, { userId: 'user-1' }), {
+  assert.deepEqual(await reads.readFeatures(db, { userId: 'user-1' }), {
     status: 'features',
     features: [
       {

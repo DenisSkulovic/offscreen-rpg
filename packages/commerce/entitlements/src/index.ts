@@ -1,13 +1,14 @@
-export { FEATURES, type Feature, type FeatureKind } from './catalog.js';
+export { FEATURES, type Feature, type FeatureKind } from './feature.types.js';
 export {
-  checkFeature,
-  readFeatures,
-  type FeatureCheck,
-  type FeaturesRead,
-  type FeatureView,
-} from './features.js';
-export {
-  setFeature,
-  type SetFeatureInput,
-  type SetFeatureResult,
-} from './changes.js';
+  createEntitlementServices,
+  type EntitlementServices,
+} from './entitlements.module.js';
+export type { FeatureReadService } from './feature-read.service.js';
+export type { FeatureChangeService } from './feature-change.service.js';
+export type { SetFeatureInput } from './feature.schema.js';
+export type {
+  FeatureCheck,
+  FeaturesRead,
+  FeatureView,
+  SetFeatureResult,
+} from './feature.types.js';

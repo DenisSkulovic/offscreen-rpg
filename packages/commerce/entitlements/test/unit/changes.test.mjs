@@ -6,7 +6,8 @@ import test from 'node:test';
 // Unit checks of the change path's input bounds: an input outside them is refused before the
 // transaction is used. The database-backed behavior is in test/integration.
 const require = createRequire(import.meta.url);
-const { setFeature } = require('@offscreen/entitlements');
+const { createEntitlementServices } = require('@offscreen/entitlements');
+const { changes } = createEntitlementServices();
 
 /** A transaction that fails the test if the call reaches it. */
 const untouched = new Proxy(
@@ -41,9 +42,12 @@ const outside = {
 
 for (const [what, change] of Object.entries(outside)) {
   test(`ENT-17 ENT-1 ${what} is invalid_input before the transaction is used`, async () => {
-    assert.deepEqual(await setFeature(untouched, { ...valid, ...change }), {
-      status: 'denied',
-      reason: 'invalid_input',
-    });
+    assert.deepEqual(
+      await changes.setFeature(untouched, { ...valid, ...change }),
+      {
+        status: 'denied',
+        reason: 'invalid_input',
+      },
+    );
   });
 }

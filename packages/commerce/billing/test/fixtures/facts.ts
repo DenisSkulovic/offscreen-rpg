@@ -5,8 +5,11 @@ import {
   scriptedDatabase,
   type ExpectedStatement,
 } from '@offscreen/db/testing';
-import { billingEvent, billingOperation } from '../../src/db/tables.js';
-import type { BillingDeps } from '../../src/index.js';
+import {
+  billingEvent,
+  billingOperation,
+} from '../../src/db/tables/billing.table.js';
+import { createBillingParts } from '../../src/billing.module.js';
 import { must } from './must.js';
 import { FakeStripe } from './fake-stripe.js';
 
@@ -24,16 +27,17 @@ export function billing(
   const { db, statements } = scriptedDatabase(
     expected.map((statement) => ({ times: 1, ...statement })),
   );
-  const deps: BillingDeps = {
+  const stripe = fake.client();
+  const parts = createBillingParts({
     db,
-    stripe: fake.client(),
+    stripe,
     config: {
       secretKey: 'sk_test_fake',
       webhookSecret: SECRET,
       offer: must(readMembershipOffer({ STRIPE_MEMBERSHIP_PRICE_ID: PRICE })),
     },
-  };
-  return { deps, fake, statements };
+  });
+  return { parts, db, stripe, fake, statements };
 }
 
 type Row = Readonly<Record<string, unknown>>;

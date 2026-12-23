@@ -4,16 +4,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { readMembershipOffer } from '@offscreen/pricing';
-import {
-  openPortal,
-  processEvent,
-  readBilling,
-  receiveEvent,
-  refreshAccount,
-  startCheckout,
-  type BillingDeps,
-} from '../../src/index.js';
-import { reconcileBilling } from '../../src/reconcile.js';
+import { createBillingParts } from '../../src/billing.module.js';
 import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
 import { must } from '../fixtures/must.js';
 import { FakeStripe, ownerOf } from '../fixtures/fake-stripe.js';
@@ -24,7 +15,7 @@ const RETURN_URL = 'https://storyhand.test/account/billing';
 
 let t: TestDatabase;
 let fake: FakeStripe;
-let deps: BillingDeps;
+let parts: ReturnType<typeof createBillingParts>;
 
 before(async () => {
   t = await createTestDatabase();
@@ -34,7 +25,7 @@ after(async () => {
   await t.close();
 });
 beforeEach(() => {
-  deps = {
+  parts = createBillingParts({
     db: t.db,
     stripe: fake.client(),
     config: {
@@ -42,12 +33,12 @@ beforeEach(() => {
       webhookSecret: SECRET,
       offer: must(readMembershipOffer({ STRIPE_MEMBERSHIP_PRICE_ID: PRICE })),
     },
-  };
+  });
 });
 
 const user = () => `user_${randomUUID().replaceAll('-', '')}`;
 const checkout = (userId: string) =>
-  startCheckout(deps, { userId, returnUrl: RETURN_URL });
+  parts.checkout.startCheckout({ userId, returnUrl: RETURN_URL });
 const sessionId = (url: string) => must(url.split('/').pop());
 
 async function redirect(userId: string): Promise<string> {
@@ -62,13 +53,15 @@ async function deliver(
   options = {},
 ) {
   const event = fake.event(type, object, SECRET, options);
-  const received = await receiveEvent(
-    deps,
+  const received = await parts.eventReceipts.receiveEvent(
     Buffer.from(event.body),
     event.signature,
   );
   assert.equal(received.status, 'accepted');
-  return { event, processed: await processEvent(deps, event.id) };
+  return {
+    event,
+    processed: await parts.eventProcessing.processEvent(event.id),
+  };
 }
 
 function dateOf(value: unknown): Date {
@@ -244,8 +237,7 @@ describe('webhooks', () => {
       status: 'processed',
       outcome: 'synced',
     });
-    const again = await receiveEvent(
-      deps,
+    const again = await parts.eventReceipts.receiveEvent(
       Buffer.from(first.event.body),
       first.event.signature,
     );
@@ -254,7 +246,7 @@ describe('webhooks', () => {
       eventId: first.event.id,
       duplicate: true,
     });
-    assert.deepEqual(await processEvent(deps, first.event.id), {
+    assert.deepEqual(await parts.eventProcessing.processEvent(first.event.id), {
       status: 'skipped',
     });
     assert.equal(
@@ -278,7 +270,7 @@ describe('webhooks', () => {
       [userId],
     );
     assert.equal(must(op).state, 'succeeded');
-    const view = await readBilling(deps, userId);
+    const view = await parts.accountViews.readBilling(userId);
     assert.equal(view.membership, 'member');
     assert.equal(view.checkoutInProgress, false);
   });
@@ -318,18 +310,21 @@ describe('webhooks', () => {
       subscription,
       SECRET,
     );
-    await receiveEvent(deps, Buffer.from(early.body), early.signature);
-    const slow = processEvent(deps, early.id);
+    await parts.eventReceipts.receiveEvent(
+      Buffer.from(early.body),
+      early.signature,
+    );
+    const slow = parts.eventProcessing.processEvent(early.id);
     await new Promise((resolve) => setTimeout(resolve, 30));
     subscription.status = 'past_due';
     await deliver('customer.subscription.updated', subscription);
     assert.equal(
-      (await readBilling(deps, userId)).subscription?.status,
+      (await parts.accountViews.readBilling(userId)).subscription?.status,
       'past_due',
     );
     assert.deepEqual(await slow, { status: 'processed', outcome: 'synced' });
     assert.equal(
-      (await readBilling(deps, userId)).subscription?.status,
+      (await parts.accountViews.readBilling(userId)).subscription?.status,
       'past_due',
     );
   });
@@ -340,7 +335,10 @@ describe('webhooks', () => {
       { id: 'sub_dead' },
       SECRET,
     );
-    await receiveEvent(deps, Buffer.from(event.body), event.signature);
+    await parts.eventReceipts.receiveEvent(
+      Buffer.from(event.body),
+      event.signature,
+    );
     const claimedAgo = (age: string) =>
       t.admin.query(
         `update billing_event set attempts = 10, claimed_at = now() - $2::interval where stripe_event_id = $1`,
@@ -348,9 +346,11 @@ describe('webhooks', () => {
       );
     const reads = fake.requests.length;
     await claimedAgo('30 seconds');
-    assert.deepEqual(await processEvent(deps, event.id), { status: 'skipped' });
+    assert.deepEqual(await parts.eventProcessing.processEvent(event.id), {
+      status: 'skipped',
+    });
     await claimedAgo('2 minutes');
-    assert.deepEqual(await processEvent(deps, event.id), {
+    assert.deepEqual(await parts.eventProcessing.processEvent(event.id), {
       status: 'processed',
       outcome: 'failed',
     });
@@ -376,9 +376,12 @@ describe('webhooks', () => {
       `update billing_event set received_at = now() - interval '2 minutes' where stripe_event_id = $1`,
       [event.id],
     );
-    const counts = await reconcileBilling(deps, { limit: 500 });
+    const counts = await parts.reconciliation.reconcileBilling(500);
     assert.ok(counts.events >= 1);
-    assert.equal((await readBilling(deps, userId)).membership, 'member');
+    assert.equal(
+      (await parts.accountViews.readBilling(userId)).membership,
+      'member',
+    );
   });
 });
 
@@ -389,7 +392,7 @@ describe('projection', () => {
       'invoice.paid',
       must(fake.invoices.get(must(subscription.latest_invoice))),
     );
-    const view = await readBilling(deps, userId);
+    const view = await parts.accountViews.readBilling(userId);
     assert.equal(view.membership, 'member');
     assert.equal(view.subscription?.offer, 'membership-monthly');
     assert.equal(
@@ -421,22 +424,28 @@ describe('ownership', () => {
       status: 'processed',
       outcome: 'owner_mismatch',
     });
-    assert.equal((await readBilling(deps, a.userId)).membership, 'not_member');
-    assert.equal((await readBilling(deps, b)).membership, 'not_member');
+    assert.equal(
+      (await parts.accountViews.readBilling(a.userId)).membership,
+      'not_member',
+    );
+    assert.equal(
+      (await parts.accountViews.readBilling(b)).membership,
+      'not_member',
+    );
   });
 
   test('BIL-10 BIL-21 another account sees nothing and cannot open the portal of a Customer it does not own', async () => {
     const a = await subscribed();
     await deliver('customer.subscription.created', a.subscription);
     const b = user();
-    const view = await readBilling(deps, b);
+    const view = await parts.accountViews.readBilling(b);
     assert.equal(view.subscription, null);
     assert.equal(view.canManage, false);
     assert.deepEqual(
-      await openPortal(deps, { userId: b, returnUrl: RETURN_URL }),
+      await parts.portal.openPortal({ userId: b, returnUrl: RETURN_URL }),
       { status: 'no_customer' },
     );
-    const portal = await openPortal(deps, {
+    const portal = await parts.portal.openPortal({
       userId: a.userId,
       returnUrl: RETURN_URL,
     });
@@ -454,7 +463,10 @@ describe('reconciliation', () => {
     const userId = user();
     await redirect(userId);
     const calls = fake.requests.length;
-    assert.equal((await refreshAccount(deps, userId)).membership, 'not_member');
+    assert.equal(
+      (await parts.accountRefresh.refreshAccount(userId)).membership,
+      'not_member',
+    );
     assert.equal(fake.requests.length, calls);
     const [op] = await rows(
       `select stripe_object_id from billing_operation where user_id = $1 and kind = 'checkout'`,
@@ -467,7 +479,10 @@ describe('reconciliation', () => {
       `update billing_customer set synced_at = now() - interval '1 minute' where user_id = $1`,
       [userId],
     );
-    assert.equal((await refreshAccount(deps, userId)).membership, 'member');
+    assert.equal(
+      (await parts.accountRefresh.refreshAccount(userId)).membership,
+      'member',
+    );
   });
 
   test('BIL-9 BIL-24 the sweep recovers a lost Checkout response and a session completed before its expiry', async () => {
@@ -479,7 +494,7 @@ describe('reconciliation', () => {
       `update billing_operation set expires_at = now() - interval '1 minute' where user_id = $1 and kind = 'checkout'`,
       [completed.userId],
     );
-    const counts = await reconcileBilling(deps, { limit: 500 });
+    const counts = await parts.reconciliation.reconcileBilling(500);
     assert.ok(counts.operations >= 1 && counts.checkouts >= 1);
     assert.deepEqual(
       await rows(
@@ -500,8 +515,11 @@ describe('reconciliation', () => {
       `update billing_customer set synced_at = case when user_id = $1 then now() - interval '1 hour' else now() end`,
       [quiet.userId],
     );
-    assert.equal((await reconcileBilling(deps, { limit: 1 })).customers, 1);
-    assert.equal((await readBilling(deps, quiet.userId)).membership, 'member');
+    assert.equal((await parts.reconciliation.reconcileBilling(1)).customers, 1);
+    assert.equal(
+      (await parts.accountViews.readBilling(quiet.userId)).membership,
+      'member',
+    );
   });
 });
 

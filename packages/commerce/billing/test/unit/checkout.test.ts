@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { startCheckout } from '../../src/index.js';
-import { applySession } from '../../src/checkout.js';
 import { FakeStripe } from '../fixtures/fake-stripe.js';
 import {
   billing,
@@ -59,7 +57,7 @@ async function session(fake: FakeStripe) {
 
 describe('starting', () => {
   test('BIL-5 BIL-6 BIL-7 with nothing in flight Stripe is asked first, then the committed request is sent with its key', async () => {
-    const { deps, fake, statements } = billing([
+    const { parts, fake, statements } = billing([
       mapping(),
       { ...unended(), times: 2 },
       { ...inFlight(), times: 2 },
@@ -69,7 +67,7 @@ describe('starting', () => {
       stored(operationRow('checkout')),
       moves('open', 'cs_test_1'),
     ]);
-    const result = await startCheckout(deps, INPUT);
+    const result = await parts.checkout.startCheckout(INPUT);
     assert.deepEqual(result, {
       status: 'redirect',
       url: 'https://checkout.stripe.test/c/pay/cs_test_1',
@@ -103,15 +101,15 @@ describe('starting', () => {
   });
 
   test('BIL-6 an account with a subscription that has not ended cannot start another', async () => {
-    const { deps, fake } = billing([mapping(), unended(true)]);
-    assert.deepEqual(await startCheckout(deps, INPUT), {
+    const { parts, fake } = billing([mapping(), unended(true)]);
+    assert.deepEqual(await parts.checkout.startCheckout(INPUT), {
       status: 'already_subscribed',
     });
     assert.deepEqual(fake.requests, []);
   });
 
   test('BIL-6 a subscription found while the account is locked also refuses', async () => {
-    const { deps } = billing([
+    const { parts } = billing([
       mapping(),
       unended(),
       { ...inFlight(), times: 2 },
@@ -120,7 +118,7 @@ describe('starting', () => {
       lock,
       unended(true),
     ]);
-    assert.deepEqual(await startCheckout(deps, INPUT), {
+    assert.deepEqual(await parts.checkout.startCheckout(INPUT), {
       status: 'already_subscribed',
     });
   });
@@ -132,18 +130,18 @@ describe('starting', () => {
     test(`BIL-6 without Stripe's subscriptions (${fault}) no checkout starts`, async () => {
       const fake = new FakeStripe();
       fake.fail('/v1/subscriptions', fault);
-      const { deps } = billing(
+      const { parts } = billing(
         [mapping(), unended(), inFlight(), ticket],
         fake,
       );
-      assert.deepEqual(await startCheckout(deps, INPUT), expected);
+      assert.deepEqual(await parts.checkout.startCheckout(INPUT), expected);
     });
   }
 });
 
 describe('an operation in flight', () => {
   test('BIL-7 an open session is handed out again without asking Stripe', async () => {
-    const { deps, fake } = billing(
+    const { parts, fake } = billing(
       before(
         operationRow('checkout', {
           state: 'open',
@@ -152,7 +150,7 @@ describe('an operation in flight', () => {
         }),
       ),
     );
-    assert.deepEqual(await startCheckout(deps, INPUT), {
+    assert.deepEqual(await parts.checkout.startCheckout(INPUT), {
       status: 'redirect',
       url: 'https://open.test',
     });
@@ -164,7 +162,7 @@ describe('an operation in flight', () => {
     fake.fail(SESSIONS, 'drop_after_effect');
     const row = operationRow('checkout', { age: 1 });
     const lost = billing([...before(row), keepsPending(null)], fake);
-    assert.deepEqual(await startCheckout(lost.deps, INPUT), {
+    assert.deepEqual(await lost.parts.checkout.startCheckout(INPUT), {
       status: 'retry_later',
     });
     const replayed = billing(
@@ -172,7 +170,7 @@ describe('an operation in flight', () => {
       fake,
     );
     assert.equal(
-      (await startCheckout(replayed.deps, INPUT)).status,
+      (await replayed.parts.checkout.startCheckout(INPUT)).status,
       'redirect',
     );
     assert.equal(fake.sessions.size, 1);
@@ -185,11 +183,11 @@ describe('an operation in flight', () => {
   test('BIL-8 an error Stripe saved under the key abandons the operation', async () => {
     const fake = new FakeStripe();
     fake.fail(SESSIONS, 'server_error');
-    const { deps } = billing(
+    const { parts } = billing(
       [...before(operationRow('checkout')), moves('abandoned')],
       fake,
     );
-    assert.deepEqual(await startCheckout(deps, INPUT), {
+    assert.deepEqual(await parts.checkout.startCheckout(INPUT), {
       status: 'retry_later',
     });
   });
@@ -197,14 +195,14 @@ describe('an operation in flight', () => {
   test('BIL-8 a refusal fails the operation with its code', async () => {
     const fake = new FakeStripe();
     fake.fail(SESSIONS, 'invalid_request');
-    const { deps } = billing(
+    const { parts } = billing(
       [
         ...before(operationRow('checkout')),
         moves('failed', 'parameter_invalid_empty'),
       ],
       fake,
     );
-    assert.deepEqual(await startCheckout(deps, INPUT), {
+    assert.deepEqual(await parts.checkout.startCheckout(INPUT), {
       status: 'failed',
       code: 'parameter_invalid_empty',
     });
@@ -213,27 +211,27 @@ describe('an operation in flight', () => {
   test('BIL-17 a live-mode session is never handed out', async () => {
     const fake = new FakeStripe();
     fake.liveSessions = true;
-    const { deps } = billing(
+    const { parts } = billing(
       [
         ...before(operationRow('checkout')),
         moves('failed', 'unexpected_session'),
       ],
       fake,
     );
-    assert.deepEqual(await startCheckout(deps, INPUT), {
+    assert.deepEqual(await parts.checkout.startCheckout(INPUT), {
       status: 'failed',
       code: 'unexpected_session',
     });
   });
 
   test('BIL-8 past 25 minutes each stale operation is abandoned, and three rounds end in retry_later', async () => {
-    const { deps, fake } = billing([
+    const { parts, fake } = billing([
       mapping(),
       { ...unended(), times: 3 },
       { ...inFlight(operationRow('checkout', { age: 26 })), times: 3 },
       { ...moves('abandoned'), times: 3 },
     ]);
-    assert.deepEqual(await startCheckout(deps, INPUT), {
+    assert.deepEqual(await parts.checkout.startCheckout(INPUT), {
       status: 'retry_later',
     });
     assert.deepEqual(fake.requests, []);
@@ -250,7 +248,7 @@ describe('a session close to its expiry is checked with Stripe', () => {
     const fake = new FakeStripe();
     const { id } = await session(fake);
     const subscription = fake.completeCheckout(id, { priceId: PRICE });
-    const { deps } = billing(
+    const { parts } = billing(
       [
         ...before(expiring(id)),
         sessionOperation,
@@ -262,7 +260,7 @@ describe('a session close to its expiry is checked with Stripe', () => {
       ],
       fake,
     );
-    assert.deepEqual(await startCheckout(deps, INPUT), {
+    assert.deepEqual(await parts.checkout.startCheckout(INPUT), {
       status: 'already_subscribed',
     });
   });
@@ -270,8 +268,11 @@ describe('a session close to its expiry is checked with Stripe', () => {
   test('BIL-9 one still open is handed out', async () => {
     const fake = new FakeStripe();
     const { id, record } = await session(fake);
-    const { deps } = billing([...before(expiring(id)), sessionOperation], fake);
-    assert.deepEqual(await startCheckout(deps, INPUT), {
+    const { parts } = billing(
+      [...before(expiring(id)), sessionOperation],
+      fake,
+    );
+    assert.deepEqual(await parts.checkout.startCheckout(INPUT), {
       status: 'redirect',
       url: record.url,
     });
@@ -281,7 +282,7 @@ describe('a session close to its expiry is checked with Stripe', () => {
     const fake = new FakeStripe();
     const { id, record } = await session(fake);
     record.status = 'expired';
-    const { deps } = billing(
+    const { parts } = billing(
       [
         mapping(),
         { ...unended(), times: 3 },
@@ -299,7 +300,7 @@ describe('a session close to its expiry is checked with Stripe', () => {
       ],
       fake,
     );
-    assert.deepEqual(await startCheckout(deps, INPUT), {
+    assert.deepEqual(await parts.checkout.startCheckout(INPUT), {
       status: 'redirect',
       url: 'https://open.test',
     });
@@ -312,8 +313,8 @@ describe('a session close to its expiry is checked with Stripe', () => {
     test(`BIL-9 when Stripe cannot say (${fault}) the operation stays as it is`, async () => {
       const fake = new FakeStripe();
       fake.fail(SESSIONS, fault);
-      const { deps } = billing(before(expiring('cs_test_1')), fake);
-      assert.deepEqual(await startCheckout(deps, INPUT), expected);
+      const { parts } = billing(before(expiring('cs_test_1')), fake);
+      assert.deepEqual(await parts.checkout.startCheckout(INPUT), expected);
     });
   }
 
@@ -323,20 +324,21 @@ describe('a session close to its expiry is checked with Stripe', () => {
     const refused = billing([], live);
     const made = await session(live);
     assert.deepEqual(
-      await applySession(
-        refused.deps,
-        await refused.deps.stripe.checkout.sessions.retrieve(made.id),
+      await refused.parts.checkoutSessions.applySession(
+        await refused.stripe.checkout.sessions.retrieve(made.id),
       ),
       { state: 'open', outcome: 'livemode_refused' },
     );
     const fake = new FakeStripe();
     const other = await session(fake);
     Object.assign(other.record, { status: 'complete' });
-    const { deps } = billing([{ ...sessionOperation, answer: [] }], fake);
+    const { parts, stripe } = billing(
+      [{ ...sessionOperation, answer: [] }],
+      fake,
+    );
     assert.deepEqual(
-      await applySession(
-        deps,
-        await deps.stripe.checkout.sessions.retrieve(other.id),
+      await parts.checkoutSessions.applySession(
+        await stripe.checkout.sessions.retrieve(other.id),
       ),
       { state: 'complete', outcome: 'synced' },
     );

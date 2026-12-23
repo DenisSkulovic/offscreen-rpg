@@ -33,7 +33,7 @@ Entitlements answers "does this account hold this feature now?" for the product 
 
 ## Owned data
 
-The interface specification is the schema in [`src/db/tables.ts`](src/db/tables.ts); its migrations are in [`@offscreen/db`](../../foundation/db/README.md).
+The interface specification is the schema in [`src/db/tables/entitlements.table.ts`](src/db/tables/entitlements.table.ts); its migrations are in [`@offscreen/db`](../../foundation/db/README.md).
 
 - **ENT-11** Entitlements is the authority for each account's feature state and its change records. A feature state is identified by the user and the feature; a change by its change identity. (inspection)
 - **ENT-12** A feature's state always equals its last change. Change records are only ever added; none is rewritten or deleted.

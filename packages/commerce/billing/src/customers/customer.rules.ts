@@ -1,0 +1,29 @@
+import type { Operation } from '../operating/operation.types.js';
+import { SAVED_SERVER_ERROR } from '../stripe/stripe-error.rules.js';
+
+const MINUTE_MS = 60_000;
+/** Stripe keeps idempotency keys for at least 24 hours; replay a Customer create within 23. */
+const CUSTOMER_REPLAY_MS = 23 * 60 * MINUTE_MS;
+/** Stripe's search index may lag a create; trust "not found" only this long after the last attempt. */
+const SEARCH_LAG_MS = 5 * MINUTE_MS;
+
+/** A pending Customer create is replayed while its key is kept and holds no server error (BIL-4). */
+export function customerStep(
+  operation: Pick<Operation, 'errorCode' | 'createdAt'>,
+  now: number,
+): 'replay' | 'search' {
+  return now - operation.createdAt.getTime() < CUSTOMER_REPLAY_MS &&
+    operation.errorCode !== SAVED_SERVER_ERROR
+    ? 'replay'
+    : 'search';
+}
+
+/** What a search that found no Customer means, while Stripe's index may lag (BIL-4). */
+export function customerNotFound(
+  operation: Pick<Operation, 'updatedAt'>,
+  now: number,
+): 'retry_later' | 'abandoned' {
+  return now - operation.updatedAt.getTime() < SEARCH_LAG_MS
+    ? 'retry_later'
+    : 'abandoned';
+}

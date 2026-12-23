@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { processEvent, receiveEvent } from '../../src/index.js';
 import { FakeStripe } from '../fixtures/fake-stripe.js';
 import {
   billing,
@@ -33,7 +32,7 @@ const storedEvent = (isNew: boolean) => ({
 const process = (
   facts: Parameters<typeof billing>[0],
   fake = new FakeStripe(),
-) => processEvent(billing(facts, fake).deps, 'evt_1');
+) => billing(facts, fake).parts.eventProcessing.processEvent('evt_1');
 
 /** A subscription in the fake, of our Customer unless told otherwise. */
 const subscriptionIn = (
@@ -63,30 +62,39 @@ describe('receiving', () => {
       [event.body, signed({}, 'whsec_other').signature],
       [event.body.replace('sub_1', 'sub_2'), event.signature],
     ] as const) {
-      const { deps } = billing([]);
-      assert.deepEqual(await receiveEvent(deps, body, signature), {
-        status: 'invalid_signature',
-      });
+      const { parts } = billing([]);
+      assert.deepEqual(
+        await parts.eventReceipts.receiveEvent(body, signature),
+        {
+          status: 'invalid_signature',
+        },
+      );
     }
   });
 
   test('BIL-12 a live-mode event is refused and nothing is stored', async () => {
     const event = signed({ livemode: true });
-    const { deps } = billing([]);
-    assert.deepEqual(await receiveEvent(deps, event.body, event.signature), {
-      status: 'livemode_refused',
-    });
+    const { parts } = billing([]);
+    assert.deepEqual(
+      await parts.eventReceipts.receiveEvent(event.body, event.signature),
+      {
+        status: 'livemode_refused',
+      },
+    );
   });
 
   test('BIL-13 BIL-31 an event is stored by its identity alone, and a repeated one says so', async () => {
     const event = signed();
     for (const isNew of [true, false]) {
-      const { deps, statements } = billing([storedEvent(isNew)]);
-      assert.deepEqual(await receiveEvent(deps, event.body, event.signature), {
-        status: 'accepted',
-        eventId: 'evt_1',
-        duplicate: !isNew,
-      });
+      const { parts, statements } = billing([storedEvent(isNew)]);
+      assert.deepEqual(
+        await parts.eventReceipts.receiveEvent(event.body, event.signature),
+        {
+          status: 'accepted',
+          eventId: 'evt_1',
+          duplicate: !isNew,
+        },
+      );
       const [insert] = statements;
       assert.deepEqual(insert?.values.slice(0, 3), [
         'evt_1',
@@ -98,12 +106,14 @@ describe('receiving', () => {
   });
 
   test('BIL-11 a body that is not an event is an error, not a refused signature', async () => {
-    const { deps } = billing([]);
-    const signature = deps.stripe.webhooks.generateTestHeaderString({
+    const { parts, stripe } = billing([]);
+    const signature = stripe.webhooks.generateTestHeaderString({
       payload: 'not json',
       secret: SECRET,
     });
-    await assert.rejects(receiveEvent(deps, 'not json', signature));
+    await assert.rejects(
+      parts.eventReceipts.receiveEvent('not json', signature),
+    );
   });
 });
 

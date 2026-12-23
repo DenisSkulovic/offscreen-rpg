@@ -65,7 +65,7 @@ Billing lets an account start and manage the [monthly membership](../../../docs/
 
 ## Owned data
 
-The interface specification is [`src/db/tables.ts`](src/db/tables.ts); its migration is in [`@offscreen/db`](../../foundation/db/README.md).
+The interface specification is [`src/db/tables/billing.table.ts`](src/db/tables/billing.table.ts); its migration is in [`@offscreen/db`](../../foundation/db/README.md).
 
 - **BIL-29** Billing is the authority for the Customer mapping, its operations and its stored events. Its subscription and invoice rows are a projection of Stripe's and are rebuilt from Stripe by BIL-23 and BIL-24. (inspection)
 - **BIL-30** Every stored row has `livemode` false, enforced by the schema.

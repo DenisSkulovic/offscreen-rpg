@@ -7,7 +7,11 @@ import {
 import express from 'express';
 import type { HostTlsOptions } from './config/host-tls.js';
 import type { Logger } from '@offscreen/observability';
-import { createStripeClient, type BillingConfig } from '@offscreen/billing';
+import {
+  createBillingServices,
+  createStripeClient,
+  type BillingConfig,
+} from '@offscreen/billing';
 import type { Database } from '@offscreen/db';
 import type { Auth } from '@offscreen/authn';
 import { buildAppModule } from './app.module.js';
@@ -100,11 +104,11 @@ export async function createApp(
         redis: options.redis,
         billing: options.billing
           ? {
-              deps: {
+              services: createBillingServices({
                 db: database.db,
                 stripe: createStripeClient(options.billing),
                 config: options.billing,
-              },
+              }),
               returnUrl: `${origin}/account/billing`,
               logger: options.logger,
             }
