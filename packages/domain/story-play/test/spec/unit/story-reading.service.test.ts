@@ -89,12 +89,6 @@ const revision = {
 function readingOver(given: Given = {}) {
   const rows = given.passages ?? [];
   const records: ConstructorParameters<typeof StoryReadingService>[1] = {
-    readTexts: (_tx: Tx, _storyId: string, ids: readonly string[]) =>
-      Promise.resolve(
-        new Map(
-          ids.map((id) => [id, given.text ?? { state: 'present', text: id }]),
-        ),
-      ),
     readMode: () => Promise.resolve('scripted' as const),
     findLatestPassage: () => Promise.resolve(rows[0]),
     findPendingStep: () =>
@@ -121,6 +115,12 @@ function readingOver(given: Given = {}) {
       mayRead: () => Promise.resolve(given.readable ?? true),
       mayPlay: () => Promise.resolve(given.playable ?? true),
       readTitle: () => Promise.resolve('Lamp'),
+      readCreation: (_tx: unknown, _actor: unknown, key: string) =>
+        Promise.resolve(
+          key === 'made'
+            ? { kind: 'replayed', storyId: STORY }
+            : { kind: 'none' },
+        ),
       listForMember: (_tx, _actor, input) =>
         Promise.resolve(
           input.cursor === 'bad'
@@ -139,18 +139,19 @@ function readingOver(given: Given = {}) {
         ),
     },
     records,
+    {
+      readTexts: (_tx: unknown, _storyId: string, ids: readonly string[]) =>
+        Promise.resolve(
+          ids.map((id) => ({
+            id,
+            ...(given.text ?? { state: 'present', text: id }),
+          })),
+        ),
+    },
     { offerFor: () => Promise.resolve({ state: 'pending' }) },
     {
       readMaximum: () => '500',
       readStartOffer: (mode) => ({ maximum: String(mode) }),
-    },
-    {
-      readCreation: (_tx, _actor, key) =>
-        Promise.resolve(
-          key === 'made'
-            ? { kind: 'replayed', storyId: STORY }
-            : { kind: 'none' },
-        ),
     },
     { readRevision: () => Promise.resolve(revision) },
   );

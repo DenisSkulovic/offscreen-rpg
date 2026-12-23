@@ -2,6 +2,7 @@
 // SP-73, SP-196, SP-204). The repository and the story are stubs; the SQL is proved in integration.
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
+import type { Tx } from '@offscreen/db';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import type { WorkspaceRepository } from '../../../src/writing/turn/workspace/workspace.repository.js';
@@ -39,29 +40,48 @@ interface Case {
 
 function workspaceOver(given: Case = {}) {
   const done: string[] = [];
+  const saved: (string | null)[] = [];
   const records: Pick<WorkspaceRepository, keyof WorkspaceRepository> = {
     listLive: () => Promise.resolve(given.files ?? []),
-    readText: (_storyId, textId) =>
-      Promise.resolve(textId === 'text of lost' ? undefined : 'before'),
-    prepareText: (content, base) => texts.prepareText(content, base),
-    isStoryErased: () => Promise.resolve(given.erased ?? false),
     lockStep: () => {
       done.push('lock step');
       return Promise.resolve({ published: given.published ?? null });
     },
     saveCall: () => Promise.resolve(void done.push('call')),
-    saveRevision: (_tx, _call, path) =>
-      Promise.resolve(void done.push(`revision ${path}`)),
+    saveRevision: (_tx, _call, path, textId) => {
+      done.push(`revision ${path}`);
+      saved.push(textId);
+      return Promise.resolve();
+    },
   };
   const { db } = scriptedDatabase();
-  const workspace = new WorkspaceService(records, {
-    inTransaction: (work) => db.transaction(work),
+  const store: ConstructorParameters<typeof WorkspaceService>[1] = {
+    prepareText: (
+      content: string,
+      base?: { readonly id: string; readonly text: string },
+    ) => texts.prepareText(content, base),
+    isScopeErased: () => Promise.resolve(given.erased ?? false),
+    putTexts: () => {
+      done.push('text');
+      return Promise.resolve({ erased: false, ids: ['stored'] });
+    },
+    readTexts: (_tx: unknown, _storyId: string, ids: readonly string[]) =>
+      Promise.resolve(
+        ids.map((id) =>
+          id === 'text of lost'
+            ? { id, state: 'missing' }
+            : { id, state: 'present', text: 'before' },
+        ),
+      ),
+  };
+  const workspace = new WorkspaceService(records, store, {
+    inTransaction: <T>(work: (tx: Tx) => Promise<T>) => db.transaction(work),
     lockStory: () => {
       done.push('lock story');
       return Promise.resolve(undefined);
     },
   });
-  return { workspace, done };
+  return { workspace, done, saved };
 }
 
 it('SP-72 SP-73 the story and the step are locked, then the call and each revision are written', async () => {
@@ -74,6 +94,21 @@ it('SP-72 SP-73 the story and the step are locked, then the call and each revisi
     'revision a.md',
     'revision b.md',
   ]);
+});
+
+it('SP-72 a revision’s text is stored just before it, under the same locks, and a deletion stores none', async () => {
+  const { workspace, done, saved } = workspaceOver();
+  const text = await texts.prepareText('new');
+  await workspace.commit(call, [{ path: 'a.md', text }, { path: 'b.md' }]);
+  assert.deepEqual(done, [
+    'lock story',
+    'lock step',
+    'call',
+    'text',
+    'revision a.md',
+    'revision b.md',
+  ]);
+  assert.deepEqual(saved, ['stored', null]);
 });
 
 it('SP-204 SP-43 an erased story or a published step takes no write', async () => {

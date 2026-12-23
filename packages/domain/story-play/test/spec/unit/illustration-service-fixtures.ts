@@ -39,7 +39,7 @@ export function fakeAccess(db: Db, options: AccessOptions = {}) {
 }
 
 export const recordsOver = (db: Db) =>
-  new IllustrationRepository(db, () => NOW, createTextStore());
+  new IllustrationRepository(db, () => NOW);
 
 export interface JobsOptions {
   /** False: the composition offers no illustration. */
@@ -143,6 +143,7 @@ export function serviceOver(db: Db, options: ServiceOptions = {}) {
   const service = new IllustrationService(
     access,
     recordsOver(db),
+    createTextStore(),
     spending,
     jobs,
     host.client,

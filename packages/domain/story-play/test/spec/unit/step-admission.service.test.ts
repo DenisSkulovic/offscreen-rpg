@@ -118,6 +118,7 @@ function admissionOver(
   const steps = new StepAdmissionService(
     {
       lockStory: () => Promise.resolve(undefined),
+      readConfiguration: () => captureAnswer(),
       lockForPlay: () => {
         done.push('locked');
         return options.hidden
@@ -126,7 +127,6 @@ function admissionOver(
       },
     },
     Object.assign(new StepAdmissionRepository(() => NOW), options.records),
-    { readForAdmission: () => captureAnswer() },
     spending,
     settings,
   );

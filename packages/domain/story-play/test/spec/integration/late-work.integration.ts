@@ -72,8 +72,8 @@ async function boundTools(
   tools: readonly StoryTool[],
   attempt: { storyId: string; attemptId: string; stepId: string },
 ) {
-  const { calls, access } = partsOf(h.internals.config);
-  return await new ToolCallService(tools, calls, access).bind({
+  const { calls, texts, access } = partsOf(h.internals.config);
+  return await new ToolCallService(tools, calls, texts, access).bind({
     attempt: {
       ...attempt,
       kind: 'continuation',

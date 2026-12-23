@@ -91,10 +91,11 @@ function stepsWith(
     },
     recorded,
   );
-  const { stories, members } = createStoryServices();
+  const { stories, members, captures, receipts } = createStoryServices();
   const inspection = new InspectionService(
-    new StoryAccessService(db, stories, members),
-    new InspectionRepository(db, createTextStore()),
+    new StoryAccessService(db, stories, members, captures, receipts),
+    new InspectionRepository(db),
+    createTextStore(),
     spendingOver({
       ...configOver(db).config,
       usage: storyUsage(operation).services,

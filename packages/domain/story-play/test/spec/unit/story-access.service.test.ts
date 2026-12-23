@@ -1,6 +1,7 @@
 // Specification: who may read and play a story (SP-33, SP-99). Stories is stubbed.
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
+import type { Tx } from '@offscreen/db';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createStoryServices } from '@offscreen/stories';
 import { StoryAccessService } from '../../../src/story/story-access.service.js';
@@ -12,7 +13,7 @@ import {
   storyRow,
 } from './illustration-fixtures.js';
 
-const { stories, members } = createStoryServices();
+const { stories, members, captures, receipts } = createStoryServices();
 const actor = { userId: USER };
 
 function accessOver(canPlay: boolean, exists = true) {
@@ -20,7 +21,7 @@ function accessOver(canPlay: boolean, exists = true) {
     story: exists ? [storyRow()] : [],
     story_member: [memberRow(canPlay)],
   });
-  return new StoryAccessService(db, stories, members);
+  return new StoryAccessService(db, stories, members, captures, receipts);
 }
 
 it('SP-99 a member reads, and plays only with the play capability', async () => {
@@ -46,7 +47,13 @@ it('SP-33 SP-99 a missing story and a person who may not play are refused alike'
 
 it('SP-33 a read runs in one repeatable read snapshot', async () => {
   const { db, statements } = scriptedDatabase();
-  const access = new StoryAccessService(db, stories, members);
+  const access = new StoryAccessService(
+    db,
+    stories,
+    members,
+    captures,
+    receipts,
+  );
   await access.inSnapshot(() => Promise.resolve());
   assert.ok(statements.some(({ text }) => /repeatable read/i.test(text)));
 });
@@ -58,10 +65,82 @@ it('SP-99 a failed membership read is an error, never the answer that the story 
       answer: new Error('connection lost'),
     },
   ]);
-  const access = new StoryAccessService(db, stories, members);
+  const access = new StoryAccessService(
+    db,
+    stories,
+    members,
+    captures,
+    receipts,
+  );
   for (const check of ['mayRead', 'mayPlay'] as const) {
     await assert.rejects(
       access.inTransaction((tx) => access[check](tx, actor, STORY)),
     );
   }
+});
+
+/** The two reads this service makes of Stories for the services that need them. */
+interface StoryReads {
+  inTransaction<T>(work: (tx: Tx) => Promise<T>): Promise<T>;
+  readConfiguration(
+    tx: Tx,
+    storyId: string,
+    revision?: number,
+  ): Promise<{ readonly configurationRevision: number }>;
+  readCreation(
+    tx: Tx,
+    who: { readonly userId: string },
+    clientKey: string,
+  ): Promise<unknown>;
+}
+
+it('SP-33 a captured configuration is read from Stories in the caller’s transaction, at the revision asked for', async () => {
+  const asked: unknown[] = [];
+  const { db } = scriptedDatabase();
+  const answer = { configurationRevision: 3 };
+  const access: StoryReads = new StoryAccessService(
+    db,
+    stories,
+    members,
+    {
+      readForAdmission: (_tx: unknown, storyId: string, revision?: number) => {
+        asked.push([storyId, revision]);
+        return Promise.resolve(Object.assign(Object.create(null), answer));
+      },
+    },
+    receipts,
+  );
+  await access.inTransaction(async (tx) => {
+    assert.equal(
+      (await access.readConfiguration(tx, STORY, 3)).configurationRevision,
+      3,
+    );
+    await access.readConfiguration(tx, STORY);
+  });
+  assert.deepEqual(asked, [
+    [STORY, 3],
+    [STORY, undefined],
+  ]);
+});
+
+it('SP-18 the receipt of a start is read from Stories for the actor and client key', async () => {
+  const asked: unknown[] = [];
+  const { db } = scriptedDatabase();
+  const access: StoryReads = new StoryAccessService(
+    db,
+    stories,
+    members,
+    captures,
+    {
+      readCreation: (_tx: unknown, who: unknown, clientKey: string) => {
+        asked.push([who, clientKey]);
+        return Promise.resolve({ kind: 'replayed' as const, storyId: STORY });
+      },
+    },
+  );
+  const read = await access.inTransaction((tx) =>
+    access.readCreation(tx, actor, 'key'),
+  );
+  assert.deepEqual(read, { kind: 'replayed', storyId: STORY });
+  assert.deepEqual(asked, [[actor, 'key']]);
 });

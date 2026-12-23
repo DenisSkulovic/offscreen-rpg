@@ -61,11 +61,11 @@ export function spendingOver({
   usage,
   clock,
 }: ReturnType<typeof configOver>['config']) {
-  const { stories, members } = createStoryServices();
+  const { stories, members, captures, receipts } = createStoryServices();
   return new SpendingService(
     db,
     usage,
     createModelExecutionServices({ db, usage, clock }),
-    new StoryAccessService(db, stories, members),
+    new StoryAccessService(db, stories, members, captures, receipts),
   );
 }

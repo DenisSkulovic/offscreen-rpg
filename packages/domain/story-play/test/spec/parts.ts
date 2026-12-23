@@ -23,7 +23,13 @@ export function partsOf(config: StoryPlayConfig) {
   const stories = createStoryServices();
   const content = createDocumentCollectionServices();
   const texts = createTextStore();
-  const access = new StoryAccessService(db, stories.stories, stories.members);
+  const access = new StoryAccessService(
+    db,
+    stories.stories,
+    stories.members,
+    stories.captures,
+    stories.receipts,
+  );
   const spending = new SpendingService(
     db,
     usage,
@@ -38,7 +44,8 @@ export function partsOf(config: StoryPlayConfig) {
   );
   const publication = new PublicationService(
     attempts,
-    new PublicationRepository(db, clock, texts),
+    new PublicationRepository(db, clock),
+    texts,
     new LibraryService(
       content.reading,
       content.search,
@@ -46,7 +53,6 @@ export function partsOf(config: StoryPlayConfig) {
       access,
     ),
     content.managed,
-    stories.captures,
     access,
   );
   return {
@@ -54,7 +60,7 @@ export function partsOf(config: StoryPlayConfig) {
     access,
     attempts,
     publication,
-    calls: new ToolCallRepository(db, texts),
-    workspace: new WorkspaceService(new WorkspaceRepository(db, texts), access),
+    calls: new ToolCallRepository(db),
+    workspace: new WorkspaceService(new WorkspaceRepository(db), texts, access),
   };
 }

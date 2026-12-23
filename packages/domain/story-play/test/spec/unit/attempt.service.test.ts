@@ -39,7 +39,7 @@ import {
   writes,
 } from './illustration-fixtures.js';
 
-const { stories, members } = createStoryServices();
+const { stories, members, captures, receipts } = createStoryServices();
 const STEP = '00000000-0000-4000-8000-0000000000c1';
 
 interface Case {
@@ -127,7 +127,7 @@ function serviceOver(given: Case) {
   const service = new AttemptService(
     new AttemptRepository(db, () => NOW),
     spendingOver(config),
-    new StoryAccessService(db, stories, members),
+    new StoryAccessService(db, stories, members, captures, receipts),
     host,
   );
   return { service, statements, usage, done, reports };

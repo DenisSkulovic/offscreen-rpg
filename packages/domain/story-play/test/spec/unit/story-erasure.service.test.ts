@@ -9,7 +9,7 @@ import { StoryErasureService } from '../../../src/erasure/story-erasure.service.
 import { StoryAccessService } from '../../../src/story/story-access.service.js';
 import { STORY, serverOf, storyRow } from './illustration-fixtures.js';
 
-const { stories, members } = createStoryServices();
+const { stories, members, captures, receipts } = createStoryServices();
 
 function erasureOver(given: { gone?: boolean; refuse?: Error } = {}) {
   const done: string[] = [];
@@ -25,7 +25,7 @@ function erasureOver(given: { gone?: boolean; refuse?: Error } = {}) {
     },
   });
   const service = new StoryErasureService(
-    new StoryAccessService(db, stories, members),
+    new StoryAccessService(db, stories, members, captures, receipts),
     {
       failAllOfStory: async (storyId, eraseContent) => {
         await db.transaction(async (tx) => {

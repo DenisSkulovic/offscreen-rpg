@@ -27,7 +27,8 @@ import {
   storyRow,
 } from './illustration-fixtures.js';
 
-const { stories, members, creation, captures } = createStoryServices();
+const { stories, members, creation, captures, receipts } =
+  createStoryServices();
 const { pins } = createStorytellerServices();
 
 /** The command service over the real services it names, and what it launched. */
@@ -35,9 +36,8 @@ function commandsOver(db: Db, launched: (entry: unknown) => void) {
   const { config } = configOver(db);
   const spending = spendingOver(config);
   const steps = new StepAdmissionService(
-    new StoryAccessService(db, stories, members),
+    new StoryAccessService(db, stories, members, captures, receipts),
     new StepAdmissionRepository(() => NOW),
-    captures,
     spending,
     config,
   );

@@ -74,28 +74,19 @@ function serviceOver(given: Case = {}) {
             },
       ),
     findChoice: () => Promise.resolve(1),
-    readText: () =>
-      Promise.resolve(given.missing === 'text' ? undefined : 'The tide turns.'),
   };
   const { db } = scriptedDatabase();
   return new BriefingService(
     records,
     {
-      readForAdmission: () =>
-        Promise.resolve({
-          storyId: 'story',
-          configurationRevision: 7,
-          libraryId: 'library',
-          direction: 'A lighthouse.',
-          storytellerPrompt: 'Narrate in verse.',
-          profile: {
-            profileId: 'profile',
-            revisionId: 'revision',
-            revision: 1,
-            skillVersionIds: ['skill'],
-          },
-          references: [],
-        }),
+      readTexts: (_tx: unknown, _storyId: string, ids: readonly string[]) =>
+        Promise.resolve(
+          ids.map((id) =>
+            given.missing === 'text'
+              ? { id, state: 'missing' }
+              : { id, state: 'present', text: 'The tide turns.' },
+          ),
+        ),
     },
     {
       readRevision: () =>
@@ -115,7 +106,24 @@ function serviceOver(given: Case = {}) {
       readAtHand: () =>
         Promise.resolve([{ path: 'world/a.md', text: 'Harbour.' }]),
     },
-    { inTransaction: (work) => db.transaction(work) },
+    {
+      inTransaction: (work) => db.transaction(work),
+      readConfiguration: () =>
+        Promise.resolve({
+          storyId: 'story',
+          configurationRevision: 7,
+          libraryId: 'library',
+          direction: 'A lighthouse.',
+          storytellerPrompt: 'Narrate in verse.',
+          profile: {
+            profileId: 'profile',
+            revisionId: 'revision',
+            revision: 1,
+            skillVersionIds: ['skill'],
+          },
+          references: [],
+        }),
+    },
     policy,
   );
 }

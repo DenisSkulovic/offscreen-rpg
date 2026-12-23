@@ -52,19 +52,24 @@ const publication = new PublicationService(
   { publishSealed: untouched('attempts') },
   {
     findSealed: untouched('records'),
-    readFile: untouched('records'),
-    prepareText: untouched('records'),
-    isStoryErased: untouched('records'),
-    saveText: untouched('records'),
+    findFileTextId: untouched('records'),
     savePassage: untouched('records'),
     findPassage: untouched('records'),
     countSpoilers: untouched('records'),
     saveDocumentClasses: untouched('records'),
   },
+  {
+    prepareText: untouched('texts'),
+    isScopeErased: untouched('texts'),
+    putTexts: untouched('texts'),
+    readTexts: untouched('texts'),
+  },
   { listLive: untouched('library'), readText: untouched('library') },
   { getEdition: untouched('managed'), commitEdition: untouched('managed') },
-  { readForAdmission: untouched('captures') },
-  { inTransaction: untouched('access') },
+  {
+    inTransaction: untouched('access'),
+    readConfiguration: untouched('access'),
+  },
 );
 
 interface Case {

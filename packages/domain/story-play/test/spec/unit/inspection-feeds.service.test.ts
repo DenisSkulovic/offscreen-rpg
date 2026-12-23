@@ -34,30 +34,31 @@ interface Given {
 /** Inspection of a story that may be inspected, over stubbed records and Library. */
 function inspectionOver(given: Given = {}) {
   const { db } = serverOf({});
-  const { stories, members } = createStoryServices();
-  const access = Object.assign(new StoryAccessService(db, stories, members), {
-    mayRead: given.mayRead ?? (() => Promise.resolve(true)),
-    readLibraryId: () => Promise.resolve(given.libraryId),
-  });
-  const audited: string[] = [];
-  const records = Object.assign(
-    new InspectionRepository(db, createTextStore()),
+  const { stories, members, captures, receipts } = createStoryServices();
+  const access = Object.assign(
+    new StoryAccessService(db, stories, members, captures, receipts),
     {
-      findInspectSetting: () => Promise.resolve(true),
-      saveAudit: ({ subject }: { subject: string }) => {
-        audited.push(subject);
-        return Promise.resolve();
-      },
-      findAttemptStory: (attemptId: string) =>
-        Promise.resolve(attemptId === 'gone' ? undefined : STORY),
-      findPassageEdition: () =>
-        Promise.resolve(given.passage ? { edition: 4 } : undefined),
+      mayRead: given.mayRead ?? (() => Promise.resolve(true)),
+      readLibraryId: () => Promise.resolve(given.libraryId),
     },
   );
+  const audited: string[] = [];
+  const records = Object.assign(new InspectionRepository(db), {
+    findInspectSetting: () => Promise.resolve(true),
+    saveAudit: ({ subject }: { subject: string }) => {
+      audited.push(subject);
+      return Promise.resolve();
+    },
+    findAttemptStory: (attemptId: string) =>
+      Promise.resolve(attemptId === 'gone' ? undefined : STORY),
+    findPassageEdition: () =>
+      Promise.resolve(given.passage ? { edition: 4 } : undefined),
+  });
   const asked: unknown[] = [];
   const inspection = new InspectionService(
     access,
     records,
+    createTextStore(),
     spendingOver({
       ...configOver(db).config,
       usage: storyUsage().services,

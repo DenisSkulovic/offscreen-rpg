@@ -1024,10 +1024,12 @@ describe('documents already in the Library are not published again', () => {
     assert.ok(edit !== undefined);
     assert.equal(edit.state, 'not_invoked');
     assert.ok(edit.resultTextId !== null);
-    const kept = await partsOf(h.internals.config).calls.readResult(
-      storyId,
-      edit.resultTextId,
+    const { access, texts } = partsOf(h.internals.config);
+    const resultTextId = edit.resultTextId;
+    const [read] = await access.inTransaction((tx) =>
+      texts.readTexts(tx, storyId, [resultTextId]),
     );
+    const kept = read?.text;
     assert.ok(kept !== undefined);
     const replayed = decideRecordedAnswer(edit.state, parseStoredOutcome(kept));
     assert.equal(replayed.kind, 'recoverable');

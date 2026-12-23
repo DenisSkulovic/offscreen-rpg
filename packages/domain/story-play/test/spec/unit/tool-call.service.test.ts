@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { bindLocalTool } from '@offscreen/agents/composition';
+import type { Tx } from '@offscreen/db';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import { z } from 'zod';
@@ -71,10 +72,6 @@ function serviceOver(given: Case = {}) {
       Promise.resolve(void unrun.push(...calls)),
     save: (_tx, record) => Promise.resolve(void saved.push(record)),
     attachResult: () => Promise.resolve(),
-    readResult: () => Promise.resolve(given.stored),
-    prepareText: (content) => texts.prepareText(content),
-    isStoryErased: () => Promise.resolve(given.erased ?? false),
-    saveResult: () => Promise.resolve('result-text'),
   };
   const echo = bindLocalTool(
     {
@@ -94,7 +91,20 @@ function serviceOver(given: Case = {}) {
     [{ bind: () => Promise.resolve([echo]) }],
     records,
     {
-      inTransaction: (work) => db.transaction(work),
+      prepareText: (content: string) => texts.prepareText(content),
+      isScopeErased: () => Promise.resolve(given.erased ?? false),
+      putTexts: () => Promise.resolve({ erased: false, ids: ['result-text'] }),
+      readTexts: (_tx: unknown, _storyId: string, ids: readonly string[]) =>
+        Promise.resolve(
+          ids.map((id) =>
+            given.stored === undefined
+              ? { id, state: 'missing' }
+              : { id, state: 'present', text: given.stored },
+          ),
+        ),
+    },
+    {
+      inTransaction: <T>(work: (tx: Tx) => Promise<T>) => db.transaction(work),
       lockStory: () => Promise.resolve(undefined),
     },
   );

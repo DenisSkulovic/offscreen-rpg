@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import type { Tx } from '@offscreen/db';
+import { createTextStore } from '@offscreen/text-versioning/store';
 import { storyIllustration } from '../../../src/db/tables/illustration.table.js';
 import { IllustrationAnswerService } from '../../../src/illustrations/illustration-answer.service.js';
 import {
@@ -62,6 +63,7 @@ async function answerOver(
   const answer = new IllustrationAnswerService(
     access,
     recordsOver(db),
+    createTextStore(),
     host.client,
   );
   const inTx = <T>(work: (tx: Tx) => Promise<T>) => db.transaction(work);

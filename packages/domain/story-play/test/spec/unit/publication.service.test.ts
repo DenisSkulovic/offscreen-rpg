@@ -80,6 +80,9 @@ interface Case {
   readonly erased?: boolean;
   readonly spoilers?: number;
   readonly files?: Error;
+  readonly fileState?: 'erased' | 'missing' | 'corrupt' | 'present';
+  readonly noRevision?: boolean;
+  readonly publishedGone?: boolean;
 }
 
 /** Publishes once: the attempt's end is a stub that delivers, as AttemptService would. */
@@ -89,21 +92,49 @@ async function publish(given: Case = {}) {
   const { db } = scriptedDatabase();
   const records: Pick<PublicationRepository, keyof PublicationRepository> = {
     findSealed: () => Promise.resolve(row),
-    readFile: () =>
-      given.files === undefined
-        ? Promise.resolve('x'.repeat(PASSAGE_UNITS + 1))
-        : Promise.reject(given.files),
-    prepareText: (content) => texts.prepareText(content),
-    isStoryErased: () => Promise.resolve(given.erased ?? false),
-    saveText: () => Promise.resolve('passage-text'),
+    findFileTextId: (_stepId: string, path: string) =>
+      Promise.resolve(given.noRevision ? undefined : `file ${path}`),
     savePassage: (_tx, passage) => {
       saved.push(passage);
       return Promise.resolve();
     },
-    findPassage: () =>
-      Promise.resolve({ number: 1, title: 'Night', text: 'Fog.' }),
+    findPassage: (_tx: unknown, _storyId: string, number: number) =>
+      Promise.resolve(
+        number === 1
+          ? { number: 1, title: 'Night', textId: 'published' }
+          : undefined,
+      ),
     countSpoilers: () => Promise.resolve(given.spoilers ?? 0),
     saveDocumentClasses: () => Promise.resolve(),
+  };
+  const store: ConstructorParameters<typeof PublicationService>[2] = {
+    prepareText: (content: string) => texts.prepareText(content),
+    isScopeErased: () => Promise.resolve(given.erased ?? false),
+    putTexts: () => Promise.resolve({ erased: false, ids: ['passage-text'] }),
+    readTexts: (_tx: unknown, _storyId: string, ids: readonly string[]) => {
+      if (ids[0] === 'published') {
+        return Promise.resolve(
+          ids.map((id) =>
+            given.publishedGone
+              ? { id, state: 'erased' }
+              : { id, state: 'present', text: 'Fog.' },
+          ),
+        );
+      }
+      if (given.files !== undefined) {
+        return Promise.reject(given.files);
+      }
+      const state = given.fileState ?? 'present';
+      return Promise.resolve(
+        ids.map((id) => ({
+          id,
+          state,
+          ...(state === 'present' && {
+            text: 'x'.repeat(PASSAGE_UNITS + 1),
+          }),
+        })),
+      );
+    },
   };
   let delivered: unknown;
   const service = new PublicationService(
@@ -117,6 +148,7 @@ async function publish(given: Case = {}) {
       },
     },
     records,
+    store,
     {
       listLive: () => Promise.resolve(new Map()),
       readText: () => Promise.resolve(''),
@@ -133,7 +165,8 @@ async function publish(given: Case = {}) {
         Promise.resolve({ kind: 'no-op', edition: 3, replayed: false }),
     },
     {
-      readForAdmission: () =>
+      inTransaction: (work) => db.transaction(work),
+      readConfiguration: () =>
         Promise.resolve({
           storyId: STORY,
           configurationRevision: 1,
@@ -149,7 +182,6 @@ async function publish(given: Case = {}) {
           references: [],
         }),
     },
-    { inTransaction: (work) => db.transaction(work) },
   );
   const outcome = await service
     .publish(ATTEMPT, 'run-1')
@@ -223,6 +255,35 @@ it('SP-54 a published passage of the story is read for the tool', async () => {
     title: 'Night',
     text: 'Fog.',
   });
+  assert.equal(await service.readPublished(STORY, 2), undefined);
+  const gone = await publish({ publishedGone: true });
+  assert.equal(await gone.service.readPublished(STORY, 1), undefined);
+});
+
+const fromFile = () =>
+  sealedRow({ proposal: { ...proposal, passage: { file: 'p.md' } } });
+
+it('SP-204 a sealed file of an erased story cancels the publication', async () => {
+  const { outcome, delivered } = await publish({
+    row: fromFile(),
+    fileState: 'erased',
+  });
+  assert.deepEqual(outcome, { state: 'cancelled' });
+  assert.equal(delivered(), undefined);
+});
+
+it('SP-164 a sealed file with no revision or an unreadable text is an error', async () => {
+  for (const given of [
+    { noRevision: true },
+    { fileState: 'missing' },
+    { fileState: 'corrupt' },
+  ] as const) {
+    const { outcome } = await publish({ row: fromFile(), ...given });
+    assert.match(
+      failure(outcome),
+      /sealed proposal file p\.md is not readable/,
+    );
+  }
 });
 
 it('SP-61 SP-62 a submission is checked against the workspace’s paths and the Library', async () => {

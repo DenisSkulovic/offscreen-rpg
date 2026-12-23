@@ -22,7 +22,7 @@ const ACTOR = { userId: USER };
 const TOLD = { done: false, value: { storyId: STORY } };
 const ENDED = { done: true, value: undefined };
 
-const { stories, members } = createStoryServices();
+const { stories, members, captures, receipts } = createStoryServices();
 
 /** Progress whose member row is what `rights.of` says now, and the listener of other processes. */
 async function composed() {
@@ -43,7 +43,7 @@ async function composed() {
     },
   ]);
   const play = new ProgressService(
-    new StoryAccessService(db, stories, members),
+    new StoryAccessService(db, stories, members, captures, receipts),
   );
   const listeners: Listener[] = [];
   await play.receiveNotices({
@@ -144,7 +144,13 @@ function fakeCache() {
 /** Progress whose announcements are only counted. */
 function told() {
   const progress = new ProgressService(
-    new StoryAccessService(serverOf({}).db, stories, members),
+    new StoryAccessService(
+      serverOf({}).db,
+      stories,
+      members,
+      captures,
+      receipts,
+    ),
   );
   const announced: string[] = [];
   const all = { count: 0 };
