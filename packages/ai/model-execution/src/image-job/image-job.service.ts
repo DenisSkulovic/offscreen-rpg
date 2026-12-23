@@ -1,12 +1,13 @@
 import type { Db, Tx } from '@offscreen/db';
 import type { ChargeEvidence, ImageGenerator } from '@offscreen/images';
+import type { ObjectStorage } from '@offscreen/object-storage';
 import type {
   AttemptView,
   FinanceLock,
   Outcome,
   UsageServices,
 } from '@offscreen/usage/composition';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { ImageJobFailure } from '../db/image-job-failure.types.js';
 import {
   toReservationOutcome,
@@ -17,6 +18,8 @@ import { assertHooks } from './image-job-composition.rules.js';
 import {
   IMAGE_JOB_DEADLINE_MS,
   imageJobAllocation,
+  imageJobQuote,
+  toImageObjectKey,
   toJobAttemptKey,
   toJobExecution,
 } from './image-job-policy.rules.js';
@@ -26,11 +29,13 @@ import type { ImageJobRepository } from './image-job.repository.js';
 import type {
   Admission,
   AttemptEnding,
+  ImageGenerators,
   ImageJobConsumer,
   ImageJobOutcome,
   ImageJobRow,
   ImageJobStep,
   JobEnding,
+  JobImage,
   JobScope,
 } from './image-job.types.js';
 import { JobNoticeState } from './job-notice.state.js';
@@ -45,7 +50,8 @@ export interface NewImageJob {
 }
 
 /**
- * A job's records and, for a composition with the consumer's hooks, its one finance transaction, what
+ * A job's records, the quote and image a consumer asks of it and, for a composition with the
+ * consumer's hooks, its one finance transaction, what
  * it asks and tells the consumer in it, the job's money in Usage and how a job ends without an image:
  * the attempt is settled or released first, then the job and its operation close, then the consumer
  * is told (MEX-43).
@@ -60,10 +66,28 @@ export class ImageJobService {
     /** `records-only` composes without hooks, to open, list and queue jobs; no step of a job runs. */
     private readonly consumer: ImageJobConsumer | 'records-only',
     private readonly jobs: ImageJobRepository,
+    /** By route key; a composition without them quotes nothing. */
+    private readonly generators: ImageGenerators = {},
+    /** A composition without it reads no image. */
+    private readonly storage?: ObjectStorage,
   ) {
     if (consumer !== 'records-only') {
       assertHooks(consumer);
     }
+  }
+
+  /** MEX-28: what a job of the route costs and allocates; nothing without its generator. */
+  quote(route: string) {
+    const generator = Object.hasOwn(this.generators, route)
+      ? this.generators[route]
+      : undefined;
+    if (generator === undefined) {
+      return undefined;
+    }
+    return {
+      quoteMicrousd: imageJobQuote(generator),
+      allocation: imageJobAllocation(generator),
+    };
   }
 
   /**
@@ -101,6 +125,38 @@ export class ImageJobService {
         await this.jobs.queueDisposal(tx, { id, requestId, route });
       }
     }
+  }
+
+  /**
+   * MEX-46: the delivered image of a job, or `not_found` when the job has none, the object is
+   * absent or its digest differs from the recorded one.
+   */
+  async read(jobId: string): Promise<JobImage | 'not_found'> {
+    if (this.storage === undefined) {
+      return 'not_found';
+    }
+    const job = await this.jobs.find(jobId);
+    if (
+      job?.state !== 'delivered' ||
+      job.contentType === null ||
+      job.byteSize === null
+    ) {
+      return 'not_found';
+    }
+    let bytes: Uint8Array;
+    try {
+      bytes = await this.storage.get(toImageObjectKey(job.id), job.byteSize);
+    } catch {
+      console.error(`image job: the image of ${job.id} could not be read`);
+      return 'not_found';
+    }
+    if (createHash('sha256').update(bytes).digest('hex') !== job.imageSha256) {
+      console.error(
+        `image job: the image of ${job.id} does not match its digest`,
+      );
+      return 'not_found';
+    }
+    return { bytes, contentType: job.contentType };
   }
 
   /** Runs `work` in one finance transaction that holds the consumer's lock after Usage's. */

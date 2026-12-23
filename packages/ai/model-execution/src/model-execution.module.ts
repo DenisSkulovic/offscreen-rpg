@@ -25,13 +25,17 @@ interface ModelExecutionSetup {
   readonly clock: () => Date;
   /** Whose records correct estimated costs; without one, reconciliation does nothing. */
   readonly suppliers?: readonly CostSupplier[] | undefined;
+  /** By route key, to quote an image job; without them `imageJobs` quotes nothing (MEX-46). */
+  readonly generators?: ImageGenerators | undefined;
+  /** Where job images are read from; without it `imageJobs` reads nothing (MEX-46). */
+  readonly storage?: ObjectStorage | undefined;
 }
 
 export interface ModelExecutionServices {
   readonly calls: ModelCallService;
   readonly budget: CallBudgetService;
   readonly reconciliation: CostReconciliationService;
-  /** The consumer's records of image jobs. */
+  /** The consumer's records of image jobs, their quotes and their images. */
   readonly imageJobs: ImageJobService;
 }
 
@@ -41,6 +45,8 @@ export function createModelExecutionServices({
   usage,
   clock,
   suppliers = [],
+  generators,
+  storage,
 }: ModelExecutionSetup): ModelExecutionServices {
   const rows = new ModelCallRepository(db, createTextStore());
   const budget = new CallBudgetService(
@@ -58,6 +64,8 @@ export function createModelExecutionServices({
       usage,
       'records-only',
       new ImageJobRepository(db, clock),
+      generators,
+      storage,
     ),
   };
 }
@@ -87,7 +95,14 @@ export function createImageJobServices({
   consumer,
 }: ImageJobSetup): ImageJobServices {
   const jobs = new ImageJobRepository(db, clock);
-  const records = new ImageJobService(db, usage, consumer, jobs);
+  const records = new ImageJobService(
+    db,
+    usage,
+    consumer,
+    jobs,
+    generators,
+    storage,
+  );
   const completion = new ImageJobCompletionService(
     records,
     jobs,
