@@ -4,11 +4,9 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import {
-  checkAllowanceDatabaseRole,
-  checkRuntimeDatabaseRole,
-  createAdminOperations,
+  createAdminLoginServices,
+  createAdminServices,
   errorCode,
-  readLocalAdminProfile,
 } from '@offscreen/admin';
 import {
   createDatabase,
@@ -37,10 +35,13 @@ const THIS_CHECKOUT = fileURLToPath(
   new URL('../../../../../', import.meta.url),
 );
 
+const { logins, profiles } = createAdminLoginServices();
+
 /** The checkout's files this startup reads. */
 const checkoutFiles = {
   realPath: (path: string) => realpathSync(path),
-  readProfile: readLocalAdminProfile,
+  readProfile: (...args: Parameters<typeof profiles.read>) =>
+    profiles.read(...args),
   readGrants: (path: string) => readFileSync(path, 'utf8'),
 };
 
@@ -110,8 +111,9 @@ export async function openLocalAdmin(
 
   const checkFailed = (error: unknown) =>
     refuse(`could not check a database login (${errorCode(error)})`);
-  const runtimeProblems =
-    await checkRuntimeDatabaseRole(runtimeDb).catch(checkFailed);
+  const runtimeProblems = await logins
+    .checkRuntimeDatabaseRole(runtimeDb)
+    .catch(checkFailed);
   if (runtimeProblems.length > 0) {
     refuse(
       `the API database login is not as expected: [${runtimeProblems.join('; ')}]`,
@@ -134,12 +136,14 @@ export async function openLocalAdmin(
     },
   );
   try {
-    const { unexpected, missing } = await checkAllowanceDatabaseRole(
-      pool.db,
-      files.readGrants(
-        join(root, 'infra/development/admin-allowance-grants.sql'),
-      ),
-    ).catch(checkFailed);
+    const { unexpected, missing } = await logins
+      .checkAllowanceDatabaseRole(
+        pool.db,
+        files.readGrants(
+          join(root, 'infra/development/admin-allowance-grants.sql'),
+        ),
+      )
+      .catch(checkFailed);
     if (unexpected.length > 0 || missing.length > 0) {
       refuse(
         `the database login is not as expected; unexpected: [${unexpected.join('; ')}] missing: [${missing.join('; ')}]; run \`pnpm dev:admin setup <email>\`, then start again`,
@@ -152,7 +156,7 @@ export async function openLocalAdmin(
     // Reported only from here: a refused login never shows up as a pool.
     const reported = withPoolMetrics(pool, 'admin');
     return {
-      operations: createAdminOperations({
+      operations: createAdminServices({
         db: runtimeDb,
         usageDb: pool.db,
         environment,

@@ -9,12 +9,12 @@
       "default": "./dist/src/index.js"
     },
     "./schemas": {
-      "types": "./dist/src/schemas.d.ts",
-      "default": "./dist/src/schemas.js"
+      "types": "./dist/src/admin.schema.d.ts",
+      "default": "./dist/src/admin.schema.js"
     },
     "./db": {
-      "types": "./dist/src/db/tables.d.ts",
-      "default": "./dist/src/db/tables.js"
+      "types": "./dist/src/db/access-audit.table.d.ts",
+      "default": "./dist/src/db/access-audit.table.js"
     }
   },
   "scripts": {

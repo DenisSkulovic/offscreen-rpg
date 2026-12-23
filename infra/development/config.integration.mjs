@@ -1620,7 +1620,7 @@ test('a malformed, loose, linked, doubled or foreign admin profile is refused wi
 });
 
 const SERVER_PARSER = new URL(
-  '../../packages/domain/admin/dist/src/local-profile.js',
+  '../../packages/domain/admin/dist/src/local-profile/local-profile.rules.js',
   import.meta.url,
 );
 

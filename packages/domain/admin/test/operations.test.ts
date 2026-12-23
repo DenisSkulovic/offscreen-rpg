@@ -2,10 +2,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { z } from 'zod';
 import { scriptedDatabase } from '@offscreen/db/testing';
-import type { AdminCaller, SessionCheck } from '../src/authorization.js';
-import { errorCode } from '../src/failures.js';
-import { createAdminOperations } from '../src/operations.js';
-import type { AdminAction, AdminGrant } from '../src/schemas.js';
+import type {
+  AdminCaller,
+  SessionCheck,
+} from '../src/authorizing/admin-result.types.js';
+import { errorCode } from '../src/failures/failures.rules.js';
+import { createAdminServices } from '../src/admin.module.js';
+import type { AdminAction, AdminGrant } from '../src/admin.schema.js';
 
 const ENVIRONMENT = 'offscreen-0123456789abcdef';
 const ID = '3f0c6a52-8d1e-4b7a-9c53-1a2b3c4d5e6f';
@@ -130,7 +133,7 @@ function setup({
     },
   ]);
   const failures: string[] = [];
-  const operations = createAdminOperations({
+  const operations = createAdminServices({
     reportFailure: (step, error) => {
       failures.push(`${step} ${errorCode(error)}`);
       if (reportThrows) {
@@ -357,7 +360,7 @@ test('an invalid change is refused before anything is audited', async () => {
     // The command arrives from outside the type system; `mode: 'both'` is outside its type, so
     // the call goes through Reflect.apply to exercise the operation's own input validation.
     const answer: unknown = await Reflect.apply(
-      operations.setAllowance,
+      operations.setAllowance.bind(operations),
       undefined,
       [caller, bad],
     );

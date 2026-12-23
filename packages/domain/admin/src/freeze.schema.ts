@@ -7,7 +7,7 @@ import {
   reasonSchema,
   totalSchema,
   userIdSchema,
-} from './schema-values.js';
+} from './values.schema.js';
 
 /* The browser-safe shapes of freezing and of the list of Usage's accounts. */
 

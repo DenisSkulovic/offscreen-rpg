@@ -1,16 +1,13 @@
 import type { Executor } from '@offscreen/db';
 import { sql, type SQL } from 'drizzle-orm';
-import { drizzleOf } from './queries.js';
+import { toDrizzle } from '../db/drizzle.mapper.js';
+import { ALLOWANCE_ROLE, DATABASE, RUNTIME_ROLE } from './login.types.js';
 
 /*
  * Asks PostgreSQL what the two database logins of local administration really are and
- * may do, including what they get through PUBLIC, inheritance or ownership. Local setup
- * and the Admin API both run these before trusting a login. They change nothing.
+ * may do, including what they get through PUBLIC, inheritance or ownership. They change
+ * nothing.
  */
-
-const RUNTIME_ROLE = 'game_runtime';
-const ALLOWANCE_ROLE = 'game_admin_allowance';
-const DATABASE = 'game';
 
 /* Limits are changed only by the allowance login; the runtime login must not write them. */
 const LIMIT_TABLES = [
@@ -31,11 +28,6 @@ const names = (tables: readonly string[]) =>
     tables.map((table) => sql`${table}`),
     sql`, `,
   )}]`;
-
-async function column(db: Executor, query: SQL, name: string) {
-  const { rows } = await drizzleOf(db).execute(query);
-  return rows.map((row) => String(row[name]));
-}
 
 /*
  * The ordinary API login protects two boundaries: the audit, which it may only append
@@ -95,21 +87,6 @@ FROM pg_proc f JOIN pg_namespace s ON s.oid = f.pronamespace
 WHERE f.prosecdef AND s.nspname <> 'information_schema' AND s.nspname !~ '^pg_'
   AND has_function_privilege(f.oid, 'EXECUTE')
 `;
-
-/** What is wrong with the API's ordinary login; an empty list means nothing is. */
-export function checkRuntimeDatabaseRole(db: Executor): Promise<string[]> {
-  return column(db, RUNTIME_PROBLEMS, 'problem');
-}
-
-/** Whether the allowance login exists at all. */
-export async function allowanceRoleExists(db: Executor): Promise<boolean> {
-  const found = await column(
-    db,
-    sql`SELECT 1 AS found FROM pg_catalog.pg_roles WHERE rolname = ${ALLOWANCE_ROLE}`,
-    'found',
-  );
-  return found.length > 0;
-}
 
 /*
  * One line per thing the allowance login is or may do. The lines are compared exactly,
@@ -174,95 +151,33 @@ WHERE tgrelid IN (SELECT to_regclass(name) FROM unnest(${names([...LIMIT_TABLES,
   AND NOT tgisinternal
 `;
 
-const NAME = '[a-z_][a-z0-9_]*';
-/* A column may be quoted, as a reserved word such as "window" must be; lowercase only. */
-const COLUMN = `"?${NAME}"?`;
-const COLUMN_GRANT = new RegExp(
-  `^GRANT (SELECT|INSERT|UPDATE) \\((${COLUMN}(?:, ${COLUMN})*)\\) ON (${NAME}) TO ${ALLOWANCE_ROLE};$`,
-);
-const CONNECT = `database ${DATABASE} CONNECT`;
-const USAGE = 'schema public USAGE';
-/** The two whole-object statements, and the fact each grants. */
-const STATEMENTS = new Map([
-  [`GRANT CONNECT ON DATABASE ${DATABASE} TO ${ALLOWANCE_ROLE};`, [CONNECT]],
-  [`GRANT USAGE ON SCHEMA public TO ${ALLOWANCE_ROLE};`, [USAGE]],
-]);
-
-function unreadable(problem: string): never {
-  throw new Error(`admin-allowance-grants.sql ${problem}`);
-}
-
-/** The facts one line grants: none for a blank or comment line. */
-function factsOf(line: string): string[] {
-  if (line === '' || line.startsWith('--')) {
-    return [];
+/** The catalogs of the database the given login is connected to. */
+export class LoginRightsRepository {
+  /** What breaks the two boundaries of the API's ordinary login. */
+  listRuntimeProblems(db: Executor): Promise<string[]> {
+    return this.readColumn(db, RUNTIME_PROBLEMS, 'problem');
   }
-  const statement = STATEMENTS.get(line);
-  if (statement) {
-    return statement;
-  }
-  const [, verb, columns, table] = COLUMN_GRANT.exec(line) ?? [];
-  if (verb === undefined || columns === undefined || table === undefined) {
-    return unreadable('has a statement that cannot be checked');
-  }
-  return columns.split(', ').map((quoted) => {
-    const name = quoted.replace(/^"(.*)"$/, '$1');
-    if (name === quoted ? quoted.includes('"') : name.includes('"')) {
-      unreadable('has a column name with unbalanced quotes');
-    }
-    return `column public.${table}.${name} ${verb}`;
-  });
-}
 
-/*
- * PostgreSQL also ends a line at a lone CR, so a file read here as one comment line could
- * run as a comment and a statement. Only LF, CRLF, tab and printable text are accepted.
- */
-const FORBIDDEN_CONTROL = /[^\P{Cc}\t\n]/u;
-
-/** The rights the grant file gives, each exactly once. */
-function grantedFacts(grantSql: string): Set<string> {
-  const text = grantSql.replaceAll('\r\n', '\n');
-  if (FORBIDDEN_CONTROL.test(text)) {
-    unreadable('contains a control character other than tab or a line ending');
+  async allowanceRoleExists(db: Executor): Promise<boolean> {
+    const found = await this.readColumn(
+      db,
+      sql`SELECT 1 AS found FROM pg_catalog.pg_roles WHERE rolname = ${ALLOWANCE_ROLE}`,
+      'found',
+    );
+    return found.length > 0;
   }
-  const facts = new Set<string>();
-  for (const line of text.split('\n')) {
-    for (const fact of factsOf(line.trim())) {
-      if (facts.has(fact)) {
-        unreadable(`grants ${fact} twice`);
-      }
-      facts.add(fact);
-    }
-  }
-  if (!facts.has(CONNECT) || !facts.has(USAGE)) {
-    unreadable('must grant CONNECT on the database and USAGE on schema public');
-  }
-  return facts;
-}
 
-/**
- * The lines a correct allowance login produces. Reads only the grant file's own small
- * grammar (comments, CONNECT, USAGE and column SELECT, INSERT or UPDATE for this one role) and
- * throws on anything else, so nothing in the file goes unchecked.
- */
-export function expectedAllowanceRights(grantSql: string): string[] {
-  return [
-    `connected as ${ALLOWANCE_ROLE}/${ALLOWANCE_ROLE} to ${DATABASE}`,
-    'superuser=f inherit=f createrole=f createdb=f login=t replication=f bypassrls=f connections=2',
-    ...grantedFacts(grantSql),
-  ];
-}
+  /** One line per thing the connected allowance login is or may do. */
+  listAllowanceRights(db: Executor): Promise<string[]> {
+    return this.readColumn(db, ALLOWANCE_RIGHTS, 'line');
+  }
 
-/** What the allowance login has beyond, or lacks against, the grant file. */
-export async function checkAllowanceDatabaseRole(
-  db: Executor,
-  grantSql: string,
-): Promise<{ unexpected: string[]; missing: string[] }> {
-  const expected = new Set(expectedAllowanceRights(grantSql));
-  const actual = new Set(await column(db, ALLOWANCE_RIGHTS, 'line'));
-  return {
-    unexpected: [...actual].filter((line) => !expected.has(line)),
-    missing: [...expected].filter((line) => !actual.has(line)),
-  };
+  private async readColumn(
+    db: Executor,
+    query: SQL,
+    name: string,
+  ): Promise<string[]> {
+    const { rows } = await toDrizzle(db).execute(query);
+    return rows.map((row) => String(row[name]));
+  }
 }

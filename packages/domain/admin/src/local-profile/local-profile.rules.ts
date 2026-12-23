@@ -1,18 +1,17 @@
-import { closeSync, constants, fstatSync, openSync, readSync } from 'node:fs';
 import { z } from 'zod';
 import {
   adminGrantsSchema,
   environmentSchema,
   userIdSchema,
   type AdminGrant,
-} from './schemas.js';
+} from '../admin.schema.js';
 
 /*
- * The private `.env.admin` file of one checkout, written by the local setup
- * command. Server only. Error messages never contain file values.
+ * What the private `.env.admin` file of one checkout, written by the local setup
+ * command, must hold. Server only. Error messages never contain file values.
  */
 
-const MAX_PROFILE_BYTES = 64 * 1024;
+export const MAX_PROFILE_BYTES = 64 * 1024;
 
 /* The same rules as infra/development/config.mjs, which reads this file for the launcher. */
 const profileSchema = z.strictObject({
@@ -40,14 +39,14 @@ const PROBLEMS = new Map([
 ]);
 
 /** What the running API already knows; the file must agree with all of it. */
-type ExpectedLocalAdmin = Readonly<{
+export type ExpectedLocalAdmin = Readonly<{
   environment: string;
   cookiePrefix: string;
   /** The API's ordinary `DATABASE_URL`. */
   runtimeDatabaseUrl: string;
 }>;
 
-type LocalAdminProfile = Readonly<{
+export type LocalAdminProfile = Readonly<{
   environment: string;
   userId: string;
   designationId: string;
@@ -57,7 +56,7 @@ type LocalAdminProfile = Readonly<{
   grants: readonly AdminGrant[];
 }>;
 
-function refuse(problem: string): never {
+export function refuse(problem: string): never {
   throw new Error(`Local admin profile: ${problem}`);
 }
 
@@ -186,41 +185,16 @@ export function parseLocalAdminProfile(
   });
 }
 
-/** Reads only a regular file (not a link) owned by this user with mode 0600. */
-export function readLocalAdminProfile(
-  path: string,
-  expected: ExpectedLocalAdmin,
-): LocalAdminProfile {
-  let file: number;
-  try {
-    file = openSync(
-      path,
-      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
-    );
-  } catch {
-    refuse('must be a readable regular file');
+/** Why this file may not be trusted, or undefined. It must be private to this user. */
+export function findFileProblem(
+  stat: { isFile(): boolean; uid: number; mode: number },
+  userId: number | undefined,
+): string | undefined {
+  if (!stat.isFile()) {
+    return 'must be a regular file';
   }
-  try {
-    const stat = fstatSync(file);
-    if (!stat.isFile()) {
-      refuse('must be a regular file');
-    }
-    if (process.getuid && stat.uid !== process.getuid()) {
-      refuse('must be owned by this user');
-    }
-    if ((stat.mode & 0o777) !== 0o600) {
-      refuse('must have mode 0600');
-    }
-    // One spare byte shows that a file is over the limit.
-    const buffer = Buffer.alloc(MAX_PROFILE_BYTES + 1);
-    let length = 0;
-    let count: number;
-    do {
-      count = readSync(file, buffer, length, buffer.length - length, null);
-      length += count;
-    } while (count > 0 && length < buffer.length);
-    return parseLocalAdminProfile(buffer.toString('utf8', 0, length), expected);
-  } finally {
-    closeSync(file);
+  if (userId !== undefined && stat.uid !== userId) {
+    return 'must be owned by this user';
   }
+  return (stat.mode & 0o777) === 0o600 ? undefined : 'must have mode 0600';
 }

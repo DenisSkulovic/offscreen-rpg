@@ -1,11 +1,14 @@
 /* Server only. The browser imports `@offscreen/admin/schemas`. */
-export type { AdminCaller, AdminResult } from './authorization.js';
 export {
-  allowanceRoleExists,
-  checkAllowanceDatabaseRole,
-  checkRuntimeDatabaseRole,
-  expectedAllowanceRights,
-} from './db/permissions.js';
-export { errorCode } from './failures.js';
-export { readLocalAdminProfile } from './local-profile.js';
-export { createAdminOperations, type AdminOperations } from './operations.js';
+  createAdminLoginServices,
+  createAdminServices,
+} from './admin.module.js';
+export type {
+  AdminCaller,
+  AdminResult,
+} from './authorizing/admin-result.types.js';
+export { expectedAllowanceRights } from './database-logins/grant-file.rules.js';
+export type { DatabaseLoginService } from './database-logins/database-login.service.js';
+export { errorCode } from './failures/failures.rules.js';
+export type { LocalProfileService } from './local-profile/local-profile.service.js';
+export type { AdminOperationsService } from './requests/admin-operations.service.js';

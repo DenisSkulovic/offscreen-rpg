@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { freezeStateSchema } from './freeze-schemas.js';
+import { freezeStateSchema } from './freeze.schema.js';
 import {
   userIdSchema,
   lowercaseUuidSchema,
@@ -12,7 +12,7 @@ import {
   reasonSchema,
   boundedText,
   utf8Length,
-} from './schema-values.js';
+} from './values.schema.js';
 
 export {
   freezeReceiptSchema,
@@ -28,12 +28,12 @@ export {
   type SetPlatformFreeze,
   type UsageAccounts,
   type UsageAccountsQuery,
-} from './freeze-schemas.js';
+} from './freeze.schema.js';
 export {
   environmentSchema,
   lowercaseUuidSchema,
   userIdSchema,
-} from './schema-values.js';
+} from './values.schema.js';
 
 /*
  * Shapes shared by the Control web screens, the API and the server code. This file

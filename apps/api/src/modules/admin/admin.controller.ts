@@ -11,7 +11,7 @@ import {
 } from '@nestjs/common';
 import type {
   AdminCaller,
-  AdminOperations,
+  AdminOperationsService,
   AdminResult,
 } from '@offscreen/admin';
 import {
@@ -52,7 +52,7 @@ function valueOrRefusal<T>(result: AdminResult<T>): T {
 @UseGuards(OwnerTagGuard)
 export class AdminController {
   constructor(
-    @Inject(ADMIN_OPERATIONS) private readonly admin: AdminOperations,
+    @Inject(ADMIN_OPERATIONS) private readonly admin: AdminOperationsService,
     @Inject(AUTH) private readonly auth: Auth,
     private readonly authOperations: AuthOperations,
   ) {}

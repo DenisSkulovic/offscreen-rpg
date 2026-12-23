@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createAdminOperations } from '@offscreen/admin';
+import { createAdminServices } from '@offscreen/admin';
 import { createAuth, deriveOwnerTag } from '@offscreen/authn';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createApp } from '../dist/src/app.js';
@@ -150,7 +150,7 @@ function realAdmin({ events = [], auditFails = false, lookup } = {}) {
     },
   );
   return {
-    operations: createAdminOperations({
+    operations: createAdminServices({
       db,
       usageDb,
       environment: ENVIRONMENT,

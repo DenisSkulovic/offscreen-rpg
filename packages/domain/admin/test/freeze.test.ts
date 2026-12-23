@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { scriptedDatabase } from '@offscreen/db/testing';
-import type { AdminCaller, SessionCheck } from '../src/authorization.js';
-import { createAdminOperations } from '../src/operations.js';
-import type { AdminAction, AdminGrant } from '../src/schemas.js';
+import type {
+  AdminCaller,
+  SessionCheck,
+} from '../src/authorizing/admin-result.types.js';
+import { createAdminServices } from '../src/admin.module.js';
+import type { AdminAction, AdminGrant } from '../src/admin.schema.js';
 
 const ENVIRONMENT = 'offscreen-0123456789abcdef';
 const ID = '3f0c6a52-8d1e-4b7a-9c53-1a2b3c4d5e6f';
@@ -110,7 +113,7 @@ function setup({
       },
     ].map((statement) => ({ ...statement, optional: true })),
   );
-  const operations = createAdminOperations({
+  const operations = createAdminServices({
     db,
     usageDb: usage.db,
     environment: ENVIRONMENT,
