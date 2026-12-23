@@ -48,7 +48,7 @@ A codec and a store for versioned UTF-8 text. The codec, the root entry, is stor
 
 **Public surface.**
 
-- **TV-25** The root entry, `@offscreen/text-versioning`, exports at runtime exactly `CHAIN_POLICY`, `CodecBusyError`, `CorruptContentError`, `MAX_TEXT_BYTES`, `acceptDelta`, `calculateDigest`, `createTextEncoding` and `deltaAllowed`. `createTextEncoding()` gives the `TextEncodingService`; all that a process creates share its one admission limiter. The types `Frame`, `ContentEncoding` and `TextEncodingService` are part of the contract.
+- **TV-25** The root entry, `@offscreen/text-versioning`, exports at runtime exactly `CHAIN_POLICY`, `CodecBusyError`, `CorruptContentError`, `MAX_TEXT_BYTES`, `acceptDelta`, `calculateDigest`, `createTextEncoding` and `deltaAllowed`. `createTextEncoding()` gives the `TextEncodingService`; all that a process creates share its one admission limiter. The types `ContentEncoding`, `DeltaBase`, `Frame` and `TextEncodingService` are part of the contract.
 - **TV-45** Importing the root entry loads no database module; only `./store` and `./db` import `@offscreen/db` and `drizzle-orm` (inspection).
 - **TV-43** `@offscreen/text-versioning/store` exports at runtime exactly `createTextStore`, which gives the `TextStoreService`; the types `PreparedText` and `TextStoreService` are part of the contract.
 - **TV-44** `@offscreen/text-versioning/db` exports at runtime exactly `storedText` and `textScope`.
@@ -83,33 +83,33 @@ Whole package: TV-4, TV-5, TV-11, TV-12, TV-16 to TV-20, TV-22, TV-24, TV-25, TV
 
 Text Versioning is exactly these files ([what this section is](../../../.agents/rules/service-structure.md#the-file-list)).
 
-| Folder      | Holds                                                           | May import from |
-| ----------- | --------------------------------------------------------------- | --------------- |
-| `./`        | The root entry and the wiring                                   | every folder    |
-| `public/`   | The entry that has no folder of its own                         | `./`, `store/`  |
-| `encoding/` | Frames: digest, compression, decoding, chain policy, the permit | none            |
-| `store/`    | Stored texts in PostgreSQL                                      | `encoding/`     |
+| Folder      | Holds                                                                 | May import from |
+| ----------- | --------------------------------------------------------------------- | --------------- |
+| `./`        | The root entry and the codec's wiring                                 | `encoding/`     |
+| `public/`   | The entry that has no folder of its own                               | `store/`        |
+| `encoding/` | Frames: digest, compression, decoding, chain policy, the permit       | none            |
+| `store/`    | Stored texts in PostgreSQL, built on the root codec, and their wiring | `./`            |
 
-| File                                | Its job                                                                                            | Must not hold                                                                   |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `index.ts`                          | The root export (TV-25)                                                                            | Anything that loads a database module, which is `public/store.index.ts`         |
-| `public/store.index.ts`             | The `./store` export (TV-43)                                                                       | Wiring, which is `text-store.module.ts`                                         |
-| `text-encoding.module.ts`           | `createTextEncoding`, and the one encoding service, so one permit limiter, of the process          | The store's wiring, which is `text-store.module.ts`: the root loads no database |
-| `text-store.module.ts`              | `createTextStore`                                                                                  | The encoding's instance, which is `text-encoding.module.ts`                     |
-| `encoding/text-encoding.service.ts` | `TextEncodingService`: the zstd calls, chain replay and the permit queue                           | Which frames are metered or acceptable, which are the rules files               |
-| `encoding/content.rules.ts`         | Whether a text is valid, its UTF-8 length and its digest (TV-4, TV-5)                              | Compression settings, which are `encoding/compression.rules.ts`                 |
-| `encoding/compression.rules.ts`     | The zstd settings of a full frame, a delta and a decode (TV-21)                                    | The zstd calls, which are the service                                           |
-| `encoding/frame.rules.ts`           | Whether a stored frame can be decompressed, and whether a reconstruction is metered (TV-10, TV-13) | Delta admissibility, which is `encoding/chain-policy.rules.ts`                  |
-| `encoding/chain-policy.rules.ts`    | `CHAIN_POLICY`, `deltaAllowed` and `acceptDelta` (TV-11, TV-12)                                    | Which base a text has, which the consumer decides                               |
-| `encoding/frame.types.ts`           | The frame, the text limit and the admission limits                                                 | The chain policy, which is `encoding/chain-policy.rules.ts`                     |
-| `encoding/encoding.errors.ts`       | `CorruptContentError` and `CodecBusyError`                                                         | When they are thrown, which is the service and `encoding/frame.rules.ts`        |
-| `store/text-store.service.ts`       | `TextStoreService`: preparing, storing, reading and erasing texts                                  | SQL, which is `store/stored-text.repository.ts`                                 |
-| `store/stored-text.repository.ts`   | Every statement on the two tables, the recursive chain read included                               | Whether a delta is kept or a chain is readable, which is `store/chain.rules.ts` |
-| `store/chain.rules.ts`              | Whether a prepared delta is kept, and what a chain's rows say before decoding (TV-29, TV-31)       | Decoding, which is `store/text-store.service.ts`                                |
-| `store/stored-row.mapper.ts`        | Prepared texts to rows, and result rows to base facts and chains                                   | The decision which row to write, which is the service                           |
-| `store/read-memo.state.ts`          | The decoded texts one `readTexts` call keeps, within its byte bound (TV-42)                        | Reading or decoding, which is the service                                       |
-| `store/store.types.ts`              | The shapes the store's operations take, read and give                                              | Table declarations, which are `store/stored-text.table.ts`                      |
-| `store/stored-text.table.ts`        | The two tables, also the `./db` export (TV-44)                                                     | Grants and triggers, which are the migrations of `@offscreen/db`                |
+| File                                | Its job                                                                                            | Must not hold                                                                         |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `index.ts`                          | The root export (TV-25)                                                                            | Anything that loads a database module, which is `public/store.index.ts`               |
+| `public/store.index.ts`             | The `./store` export (TV-43)                                                                       | Wiring, which is `store/text-store.module.ts`                                         |
+| `text-encoding.module.ts`           | `createTextEncoding`, and the one encoding service, so one permit limiter, of the process          | The store's wiring, which is `store/text-store.module.ts`: the root loads no database |
+| `encoding/text-encoding.service.ts` | `TextEncodingService`: the zstd calls, chain replay and the permit queue                           | Which frames are metered or acceptable, which are the rules files                     |
+| `encoding/content.rules.ts`         | Whether a text is valid, its UTF-8 length and its digest (TV-4, TV-5)                              | Compression settings, which are `encoding/compression.rules.ts`                       |
+| `encoding/compression.rules.ts`     | The zstd settings of a full frame, a delta and a decode (TV-21)                                    | The zstd calls, which are the service                                                 |
+| `encoding/frame.rules.ts`           | Whether a stored frame can be decompressed, and whether a reconstruction is metered (TV-10, TV-13) | Delta admissibility, which is `encoding/chain-policy.rules.ts`                        |
+| `encoding/chain-policy.rules.ts`    | `CHAIN_POLICY`, `deltaAllowed` and `acceptDelta` (TV-11, TV-12)                                    | Which base a text has, which the consumer decides                                     |
+| `encoding/frame.types.ts`           | The frame, the text limit and the admission limits                                                 | The chain policy, which is `encoding/chain-policy.rules.ts`                           |
+| `encoding/encoding.errors.ts`       | `CorruptContentError` and `CodecBusyError`                                                         | When they are thrown, which is the service and `encoding/frame.rules.ts`              |
+| `store/text-store.service.ts`       | `TextStoreService`: preparing, storing, reading and erasing texts                                  | SQL, which is `store/stored-text.repository.ts`                                       |
+| `store/stored-text.repository.ts`   | Every statement on the two tables, the recursive chain read included                               | Whether a delta is kept or a chain is readable, which is `store/chain.rules.ts`       |
+| `store/chain.rules.ts`              | Whether a prepared delta is kept, and what a chain's rows say before decoding (TV-29, TV-31)       | Decoding, which is `store/text-store.service.ts`                                      |
+| `store/stored-row.mapper.ts`        | Prepared texts to rows, and result rows to base facts and chains                                   | The decision which row to write, which is the service                                 |
+| `store/read-memo.state.ts`          | The decoded texts one `readTexts` call keeps, within its byte bound (TV-42)                        | Reading or decoding, which is the service                                             |
+| `store/store.types.ts`              | The shapes the store's operations take, read and give                                              | Table declarations, which are `store/stored-text.table.ts`                            |
+| `store/text-store.module.ts`        | `createTextStore`                                                                                  | The encoding's instance, which is `text-encoding.module.ts`                           |
+| `store/stored-text.table.ts`        | The two tables, also the `./db` export (TV-44)                                                     | Grants and triggers, which are the migrations of `@offscreen/db`                      |
 
 ## Owned data
 
