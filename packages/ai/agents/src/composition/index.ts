@@ -1,17 +1,19 @@
-export { composeAgent } from './compose.js';
+export { bindLocalTool, createToolServices } from './composition.module.js';
+export { composeAgent } from './composition.rules.js';
+export type { AgentBindingsService } from './agent-bindings.service.js';
 export type {
-  AgentBindings,
   ComposeInput,
   CompositionRefusal,
   CompositionResult,
   VersionedTool,
-} from './compose.js';
-export { bindLocalTool } from '../tools/local-tool.js';
-export { LocalToolRefusal, settleInvocation } from '../tools/invocation.js';
+} from './composition.types.js';
+export type { InvocationSettlementService } from '../tools/invocation-settlement.service.js';
+export type { WorkspaceToolService } from '../tools/workspace-tool.service.js';
+export { LocalToolRefusal } from '../tools/invocation.errors.js';
 export type {
   LocalOperation,
   LocalToolDescriptor,
-} from '../tools/local-tool.js';
+} from '../tools/local.tool.js';
 export type {
   EffectFact,
   InvocationContext,
@@ -19,13 +21,9 @@ export type {
   InvocationResult,
   LocalToolBinding,
   ObserveEffect,
-} from '../tools/invocation.js';
-export {
-  workspaceToolBindings,
-  skillToolBindings,
-  MASTRA_TOOL_VERSION,
-} from '../tools/workspace-tools.js';
-export { WORKSPACE_TOOLS_CONFIG } from '../tools/mastra-provider.js';
+} from '../tools/invocation.types.js';
+export { MASTRA_TOOL_VERSION } from '../tools/workspace-tool.types.js';
+export { WORKSPACE_TOOLS_CONFIG } from '../tools/pinned-workspace.rules.js';
 // AGT-79: one module instance of Mastra's workspace for every domain filesystem.
 export {
   FileExistsError,
@@ -44,4 +42,4 @@ export type {
 export type {
   WorkspaceToolOptions,
   WorkspaceToolPolicy,
-} from '../tools/workspace-tools.js';
+} from '../tools/workspace-tool.types.js';

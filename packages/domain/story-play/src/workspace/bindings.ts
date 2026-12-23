@@ -2,8 +2,7 @@ import {
   Workspace,
   type AnyWorkspace,
   type SkillSource,
-  skillToolBindings,
-  workspaceToolBindings,
+  createToolServices,
   WORKSPACE_TOOLS_CONFIG,
   type LocalToolBinding,
 } from '@offscreen/agents/composition';
@@ -106,7 +105,8 @@ export async function workspaceBindings(
     intentSha256: '0'.repeat(64),
     observe: () => undefined,
   });
-  const files = await workspaceToolBindings(base, {
+  const { workspaceTools } = createToolServices();
+  const files = await workspaceTools.bindFileTools(base, {
     readTracker: new AttemptReadTracker(),
     refusalOf: workspaceRefusalOf,
     resolveWorkspace: workspaceFor,
@@ -123,6 +123,6 @@ export async function workspaceBindings(
         ? withStatedBound(binding)
         : binding,
     ),
-    ...(base.skills === undefined ? [] : skillToolBindings(base)),
+    ...(base.skills === undefined ? [] : workspaceTools.bindSkillTools(base)),
   ];
 }

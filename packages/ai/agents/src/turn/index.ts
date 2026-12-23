@@ -1,9 +1,10 @@
 // The Workflow-safe entry: the turn, its ports and outcome, the model context and the execution
 // definition types. Nothing here loads Node, `ai`, Zod or Mastra at runtime (AGT-69).
-export { runTurn } from './run-turn.js';
-export type { AdmittedTurn, TurnDefinition } from './admission.js';
-export type { TurnLimits } from './limits.js';
-export type { TurnCode, TurnOutcome } from './outcome.js';
+export { createTurnService } from './turn.module.js';
+export type { TurnService } from './turn.service.js';
+export type { AdmittedTurn, TurnDefinition } from './admission.types.js';
+export type { TurnLimits } from './limits.types.js';
+export type { TurnCode, TurnOutcome } from './outcome.types.js';
 export type {
   ProposedCall,
   StepObservation,
@@ -12,21 +13,21 @@ export type {
   ToolInvocation,
   ToolOutcome,
   TurnPorts,
-} from './ports.js';
+} from './ports.types.js';
 export {
   assembleModelContext,
   CONTEXT_CAPS,
-} from '../context/model-context.js';
+} from '../context/model-context.rules.js';
 export type {
   ContextCaps,
   ContextRefusalCode,
   ContextResult,
   ModelContext,
   ModelContextInput,
-} from '../context/model-context.js';
+} from '../context/context.types.js';
 export type {
   AgentLimits,
   ExecutionDefinition,
   Terminal,
   ToolDescriptor,
-} from '../composition/definition.js';
+} from '../composition/definition.types.js';

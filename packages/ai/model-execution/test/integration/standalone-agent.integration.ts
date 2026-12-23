@@ -1,10 +1,10 @@
 // Specification: a funded agent turn with no story (MEX-21, and the demonstration of MEX-04).
-// Agents' `runTurn` runs over `generateStep`, a local echo tool, the scripted provider and a scripted
+// Agents' turn runs over `generateStep`, a local echo tool, the scripted provider and a scripted
 // Usage operation. This file imports no Stories or Story Play package.
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { jsonSchema, tool } from 'ai';
-import { runTurn, type TurnDefinition } from '@offscreen/agents/turn';
+import { createTurnService, type TurnDefinition } from '@offscreen/agents/turn';
 import { generateStep } from '../../src/index.js';
 import { deps, newScope, wrapped } from '../fixtures/call.js';
 import { funded } from '../fixtures/funded.js';
@@ -105,7 +105,7 @@ describe('a funded agent turn without a story', () => {
       limits: limits(),
     };
 
-    const first = await runTurn(DEFINITION, task, ports);
+    const first = await createTurnService(ports).takeTurn(DEFINITION, task);
     assert.equal(first.code, 'ok');
     assert.equal(first.answer, 'Echoed: hi');
     assert.equal(provider.sends(), 2);
@@ -128,7 +128,7 @@ describe('a funded agent turn without a story', () => {
     );
     assert.equal(charged[0]?.n, 2);
 
-    const replay = await runTurn(DEFINITION, task, ports);
+    const replay = await createTurnService(ports).takeTurn(DEFINITION, task);
     assert.equal(replay.code, 'ok');
     assert.equal(replay.answer, 'Echoed: hi');
     assert.equal(provider.sends(), 2);

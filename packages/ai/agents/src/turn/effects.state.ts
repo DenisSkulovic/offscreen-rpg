@@ -1,11 +1,11 @@
 // What the turn knows of its tool effects (AGT-16 to AGT-20, AGT-44): effect keys, the calls never
 // invoked, the applied and unresolved effects, and the tool-result byte limits.
 import type { JSONValue } from 'ai';
-import type { ToolDescriptor } from '../composition/definition.js';
-import type { TurnLimits } from './limits.js';
-import type { TurnCode, TurnOutcome } from './outcome.js';
-import type { ToolOutcome } from './ports.js';
-import { jsonBytes } from './step-rules.js';
+import type { ToolDescriptor } from '../composition/definition.types.js';
+import type { TurnLimits } from './limits.types.js';
+import type { TurnCode, TurnOutcome } from './outcome.types.js';
+import type { ToolOutcome } from './ports.types.js';
+import { jsonBytes } from './step.rules.js';
 
 const STOPPING = {
   denied: 'effect-denied',
@@ -13,7 +13,7 @@ const STOPPING = {
   cancelled: 'cancelled',
 } as const satisfies Record<'denied' | 'failed' | 'cancelled', TurnCode>;
 
-export class Effects {
+export class EffectsState {
   private readonly applied: string[] = [];
   private readonly unresolved: string[] = [];
   private readonly notInvoked: number[] = [];

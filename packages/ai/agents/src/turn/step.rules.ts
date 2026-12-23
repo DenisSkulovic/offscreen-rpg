@@ -1,11 +1,11 @@
 // The turn's pure decisions on one step's observation: what an unsuccessful step means, whether a
 // batch of proposed calls is admitted (AGT-9 to AGT-13) and what an answer means (AGT-26 to AGT-30).
-import { jsonText } from '../canonical-json.js';
-import { utf8Bytes } from '../context/model-context.js';
-import type { Terminal } from '../composition/definition.js';
-import type { TurnCode } from './outcome.js';
-import type { Rejection } from '../context/response.js';
-import type { ProposedCall, StepObservation } from './ports.js';
+import { jsonText } from '../canonical-json.mapper.js';
+import { utf8Bytes } from '../context/model-context.rules.js';
+import type { Terminal } from '../composition/definition.types.js';
+import type { TurnCode } from './outcome.types.js';
+import type { Rejection } from '../context/context.types.js';
+import type { ProposedCall, StepObservation } from './ports.types.js';
 
 /** Serialized bytes of a JSON value, or undefined when it is not JSON. */
 export function jsonBytes(value: unknown): number | undefined {
@@ -55,11 +55,14 @@ export type BatchContext = CallBounds &
     attemptsLeft: number;
   }>;
 
+export type BatchRefusal =
+  TurnCode | 'too-many-calls' | 'tool-limit' | undefined;
+
 /** Why a proposed batch is refused whole, or undefined when it is admitted. */
 export function batchRefusal(
   calls: unknown,
   context: BatchContext,
-): TurnCode | 'too-many-calls' | 'tool-limit' | undefined {
+): BatchRefusal {
   if (!wellFormedBatch(calls, context)) {
     return 'invalid-proposal';
   }

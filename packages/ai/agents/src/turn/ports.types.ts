@@ -1,7 +1,7 @@
 // The turn's ports (AGT-1, AGT-6). Workflow-safe: types only from `ai`. Everything crossing them is
 // plain JSON (AGT-70). Ports return business outcomes; a throw is mapped by the turn (AGT-7, AGT-18).
 import type { JSONValue, ModelMessage } from 'ai';
-import type { Terminal } from '../composition/definition.js';
+import type { Terminal } from '../composition/definition.types.js';
 
 export type StepRequest = Readonly<{
   /** `<turnId>:s<n>`, from 1 (AGT-44). */

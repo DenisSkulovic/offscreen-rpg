@@ -1,27 +1,12 @@
-// The Workflow-safe execution definition: the authorized tool descriptors, the terminal and the
-// ceilings. Pure data and validation; no Node, I/O or `ai` runtime imports.
-
-export type AgentLimits = Readonly<{ maxSteps: number; maxToolCalls: number }>;
-
-export type Terminal = 'text' | 'object' | Readonly<{ tool: string }>;
-
-/** One authorized tool as the model sees it, identified by the digest of its native descriptor. */
-export type ToolDescriptor = Readonly<{
-  name: string;
-  /** Semantic version of the tool contract. */
-  version: string;
-  kind: 'read' | 'write';
-  /** SHA-256 of the version, kind and model-visible descriptor (name, description, input schema). */
-  digest: string;
-  /** UTF-8 bytes of the model-visible descriptor. */
-  bytes: number;
-}>;
-
-export type ExecutionDefinition = Readonly<{
-  tools: readonly ToolDescriptor[];
-  terminal: Terminal;
-  limits: AgentLimits;
-}>;
+// Validation of the execution definition; no Node, I/O or `ai` runtime imports.
+import { MalformedDefinitionError } from './definition.errors.js';
+import type {
+  DefinitionRefusal,
+  DefinitionValidation,
+  ExecutionDefinition,
+  Terminal,
+  ToolDescriptor,
+} from './definition.types.js';
 
 // The caps a tool definition may carry; the policy statement is in REQUIREMENTS.md. Export it if a
 // consumer, such as a client-side check, must apply the same limits.
@@ -32,29 +17,14 @@ const DEFINITION_CAPS = Object.freeze({
   serializedBytes: 64 * 1024,
 });
 
-export type DefinitionRefusal =
-  'malformed' | 'oversized' | 'duplicate' | 'invalid-terminal';
-export type DefinitionValidation =
-  | { ok: true; definition: ExecutionDefinition }
-  | { ok: false; code: DefinitionRefusal; detail: string };
-
 const TOOL_NAME_PATTERN = /^[a-z][a-z0-9_]{0,63}$/;
 /** Names that would collide with object machinery wherever a tool name becomes a key. */
 const UNSAFE_NAMES: ReadonlySet<string> = new Set(['constructor', 'prototype']);
 const VERSION_PATTERN = /^[0-9A-Za-z][0-9A-Za-z.+-]{0,31}$/;
 const DIGEST_PATTERN = /^[0-9a-f]{64}$/;
 
-class Malformed extends Error {
-  constructor(
-    readonly code: DefinitionRefusal,
-    detail: string,
-  ) {
-    super(detail);
-  }
-}
-
 const fail = (code: DefinitionRefusal, detail: string): never => {
-  throw new Malformed(code, detail);
+  throw new MalformedDefinitionError(code, detail);
 };
 
 /** A plain object with exactly `keys`. */
@@ -189,7 +159,7 @@ export function validateExecutionDefinition(
     }
     return { ok: true, definition };
   } catch (error) {
-    if (error instanceof Malformed) {
+    if (error instanceof MalformedDefinitionError) {
       return { ok: false, code: error.code, detail: error.message };
     }
     throw error;

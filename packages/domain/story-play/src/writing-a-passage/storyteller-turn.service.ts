@@ -1,5 +1,5 @@
 import {
-  runTurn,
+  createTurnService,
   type ToolInvocation,
   type ToolOutcome,
   type TurnCode,
@@ -62,15 +62,14 @@ export class StorytellerTurnService {
     const steps = new ModelStepsState();
     const tally = new ToolCallTally();
     const { toolsFor } = prepared;
-    const { code: turnCode } = await runTurn(
-      prepared.agent,
-      {
-        turnId: attempt.attemptId,
-        userInput: prepared.userInput,
-        limits: prepared.limits,
-      },
+    const turn = createTurnService(
       this.connect({ attempt, cancellation, steps, toolsFor, prepared, tally }),
     );
+    const { code: turnCode } = await turn.takeTurn(prepared.agent, {
+      turnId: attempt.attemptId,
+      userInput: prepared.userInput,
+      limits: prepared.limits,
+    });
     steps.rethrowCrash();
 
     const end = decideTurnEnd({

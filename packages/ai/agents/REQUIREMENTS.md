@@ -87,7 +87,7 @@ Let a domain package give a model a bounded task: alternate model steps with cal
 **Formats consumers persist.** Story Play stores these in its step and effect records and as an attempt's `failure_code`.
 
 - **AGT-44** Step `n` of a turn (from 1) has id `<turnId>:s<n>`. The call with ordinal `n` (from 0, counted across the task in proposal order) has effect key `<turnId>:e<n>`.
-- **AGT-45** The outcome's code is one of a closed set, each documented with its meaning at `TurnCode` in [`src/turn/outcome.ts`](src/turn/outcome.ts). A code is never renamed or given another meaning; a new meaning gets a new code. (inspection)
+- **AGT-45** The outcome's code is one of a closed set, each documented with its meaning at `TurnCode` in [`src/turn/outcome.types.ts`](src/turn/outcome.types.ts). A code is never renamed or given another meaning; a new meaning gets a new code. (inspection)
 
 **Outcome.**
 
@@ -142,7 +142,7 @@ All work limits come from trusted admission, never from the model ([work is boun
 - **AGT-73** **Limit:** per task: steps (including the final step), tool attempts, result bytes, input and output tokens with the final step's output reserve, and the deadline; per step: calls; per call: input bytes and output bytes. Each is enforced as stated above. The input-token limit is checked before each step against reported counts, so the step that crosses it is the last one sent. Verified through the tests of the statements that enforce each limit (AGT-3, AGT-10, AGT-12, AGT-17, AGT-31, AGT-33, AGT-36 to AGT-38). (analysis)
 - **AGT-74** **Limit:** the context: instructions bytes, input bytes, each step's serialized bytes, call-id bytes, and the depth and node count of every JSON value in it.
 - **AGT-75** **Limit:** the definition: tool count, descriptor bytes, ceiling values and serialized size.
-- **Policy:** context caps: `CONTEXT_CAPS` in [`src/context/model-context.ts`](src/context/model-context.ts), which a definition may lower; definition caps: `DEFINITION_CAPS` in [`src/composition/definition.ts`](src/composition/definition.ts); a binding's input and output limits default to its module's constants. Story Play's admitted values are its writer policy in `packages/domain/story-play/src/writing/policy.ts`.
+- **Policy:** context caps: `CONTEXT_CAPS` in [`src/context/model-context.rules.ts`](src/context/model-context.rules.ts), which a definition may lower; definition caps: `DEFINITION_CAPS` in [`src/composition/definition.rules.ts`](src/composition/definition.rules.ts); a binding's input and output limits default to its module's constants. Story Play's admitted values are its writer policy in `packages/domain/story-play/src/writing/policy.ts`.
 
 ## Not required
 

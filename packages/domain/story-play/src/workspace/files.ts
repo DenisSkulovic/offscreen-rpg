@@ -28,7 +28,7 @@ const WHAT_TO_DO = {
     'The workspace cannot do that. delete takes one file, and a directory goes away with its last file; change files with write_file, edit_file, move_file or delete.',
 } as const;
 
-/** The host's refusals of this filesystem, for `workspaceToolBindings`' `refusalOf`. */
+/** The host's refusals of this filesystem, for `bindFileTools`' `refusalOf`. */
 export function workspaceRefusalOf(
   error: unknown,
 ): LocalToolRefusal | undefined {

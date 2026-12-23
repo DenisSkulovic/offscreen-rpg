@@ -1,19 +1,13 @@
 // The task's model context (AGT-21 to AGT-25, AGT-74). Workflow-safe: types only from `ai`.
 // Over-cap or malformed context is refused, never truncated or sanitized.
 import type { ModelMessage } from 'ai';
-
-export type ContextCaps = Readonly<{
-  /** Instructions, UTF-8 bytes. */
-  instructionsBytes: number;
-  /** The task input, UTF-8 bytes. */
-  inputBytes: number;
-  /** One step's serialized `{ instructions, messages }`. */
-  stepBytes: number;
-  callIdBytes: number;
-  /** Depth and node count of every JSON value in the context. */
-  jsonDepth: number;
-  jsonNodes: number;
-}>;
+import type {
+  ContextCaps,
+  ContextRefusalCode,
+  ContextResult,
+  ModelContext,
+  ModelContextInput,
+} from './context.types.js';
 
 /** Policy: the ceiling; a definition may only lower a cap. */
 export const CONTEXT_CAPS: ContextCaps = Object.freeze({
@@ -24,24 +18,6 @@ export const CONTEXT_CAPS: ContextCaps = Object.freeze({
   jsonDepth: 16,
   jsonNodes: 4096,
 });
-
-export type ContextRefusalCode =
-  'invalid-input' | 'caps-invalid' | 'text-too-large' | 'invalid-unicode';
-
-export type ContextResult<T> =
-  { ok: true; value: T } | { ok: false; code: ContextRefusalCode };
-
-export type ModelContextInput = Readonly<{
-  instructions: string;
-  userInput: string;
-  /** Lower-only overrides of `CONTEXT_CAPS`. */
-  caps?: Partial<ContextCaps>;
-}>;
-
-export type ModelContext = Readonly<{
-  instructions: string;
-  messages: ModelMessage[];
-}>;
 
 const encoder = new TextEncoder();
 const LONE_SURROGATE = /\p{Cs}/u;

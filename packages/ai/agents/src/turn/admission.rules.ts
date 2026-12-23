@@ -1,41 +1,17 @@
 // Turn admission (AGT-1 to AGT-4): nothing reaches a port until the definition, the task and its
 // limits are valid and the initial context fits.
-import type { ModelMessage } from 'ai';
-import {
-  validateExecutionDefinition,
-  type ExecutionDefinition,
-} from '../composition/definition.js';
+import { validateExecutionDefinition } from '../composition/definition.rules.js';
 import {
   assembleModelContext,
   resolveCaps,
-  type ContextCaps,
-} from '../context/model-context.js';
-import { resolveTurnLimits, type TurnLimits } from './limits.js';
-import type { TurnCode } from './outcome.js';
-
-/** The trusted, versioned definition; never model-controlled. */
-export type TurnDefinition = ExecutionDefinition &
-  Readonly<{
-    instructions: string;
-    /** Lower-only overrides of the context caps. */
-    caps?: Partial<ContextCaps>;
-  }>;
-
-/** One admitted task. `limits` is validated before any port is called. */
-export type AdmittedTurn = Readonly<{
-  turnId: string;
-  userInput: string;
-  limits: unknown;
-}>;
-
-export type Admission = Readonly<{
-  turnId: string;
-  definition: ExecutionDefinition;
-  limits: TurnLimits;
-  caps: ContextCaps;
-  instructions: string;
-  messages: readonly ModelMessage[];
-}>;
+} from '../context/model-context.rules.js';
+import type {
+  Admission,
+  AdmittedTurn,
+  TurnDefinition,
+} from './admission.types.js';
+import { resolveTurnLimits } from './limits.rules.js';
+import type { TurnCode } from './outcome.types.js';
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object';

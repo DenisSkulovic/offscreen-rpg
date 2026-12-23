@@ -1,8 +1,8 @@
 // The turn's budget (AGT-31, AGT-33, AGT-36 to AGT-38): steps, tool attempts and reported tokens,
 // and whether the next step may be sent, as a final step or not, and what it is offered.
-import type { TurnLimits } from './limits.js';
-import type { TurnCode, TurnOutcome } from './outcome.js';
-import type { StepUsage } from './ports.js';
+import type { TurnLimits } from './limits.types.js';
+import type { TurnCode, TurnOutcome } from './outcome.types.js';
+import type { StepUsage } from './ports.types.js';
 
 /** The next step as planned: its number, whether it is final, and the tokens it is offered. */
 export type Step = Readonly<{
@@ -17,7 +17,7 @@ const tokenCount = (value: unknown): number | undefined =>
     ? value
     : undefined;
 
-export class Budget {
+export class BudgetState {
   private steps = 0;
   private attempts = 0;
   private inputTokens = 0;
