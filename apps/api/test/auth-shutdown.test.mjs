@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
 import { createApp } from '../dist/src/app.js';
 import { createAuthnServices } from '@offscreen/authn';
-import { AuthOperations } from '../dist/src/modules/auth/auth-operations.js';
+import { AuthOperations } from '../dist/src/modules/auth/auth-operations.state.js';
 import { inMemory, settle } from './fixtures/in-memory.mjs';
 
 const ORIGIN = 'http://localhost:3000';

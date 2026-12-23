@@ -8,7 +8,7 @@ import { after, test } from 'node:test';
 import { connect as tlsConnect } from 'node:tls';
 import { createAuthnServices } from '@offscreen/authn';
 import { createApp } from '../../dist/src/app.js';
-import { shutDownGracefully } from '../../dist/src/bootstrap/process-lifecycle.js';
+import { shutDownGracefully } from '../../dist/src/host/process-end.client.js';
 import { tlsPair } from '../fixtures/tls-pair.mjs';
 
 const ORIGIN = 'http://localhost:3000';

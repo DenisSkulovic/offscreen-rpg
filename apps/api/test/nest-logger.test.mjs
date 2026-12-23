@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { NestLogger } from '../dist/src/bootstrap/nest-logger.js';
+import { NestLogger } from '../dist/src/observation/nest-log.client.js';
 
 function capture() {
   const records = [];

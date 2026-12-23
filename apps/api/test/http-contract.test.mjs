@@ -9,7 +9,7 @@ import { createApp } from '../dist/src/app.js';
 import {
   DRAIN_DEADLINE_MS,
   shutDownGracefully,
-} from '../dist/src/bootstrap/process-lifecycle.js';
+} from '../dist/src/host/process-end.client.js';
 import { buildAppModule } from '../dist/src/app.module.js';
 import { inMemory, settle } from './fixtures/in-memory.mjs';
 

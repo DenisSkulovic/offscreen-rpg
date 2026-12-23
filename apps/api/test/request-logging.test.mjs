@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import express from 'express';
 import { createLogger } from '@offscreen/observability';
 import { createApp } from '../dist/src/app.js';
-import { requestLogging } from '../dist/src/bootstrap/request-logging.js';
-import { assignRequestId } from '../dist/src/bootstrap/request-id.js';
+import { requestLogging } from '../dist/src/observation/request-log.middleware.js';
+import { assignRequestId } from '../dist/src/http/request-id.middleware.js';
 import { createAuthnServices } from '@offscreen/authn';
 import { inMemory } from './fixtures/in-memory.mjs';
 

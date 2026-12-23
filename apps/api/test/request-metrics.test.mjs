@@ -7,7 +7,7 @@ import { MeterProvider, MetricReader } from '@opentelemetry/sdk-metrics';
 import { createAuthnServices } from '@offscreen/authn';
 import { createLogger } from '@offscreen/observability';
 import { createApp } from '../dist/src/app.js';
-import { requestMetricsAndSpan } from '../dist/src/bootstrap/request-metrics.js';
+import { requestMetricsAndSpan } from '../dist/src/observation/request-metrics.middleware.js';
 import { inMemory } from './fixtures/in-memory.mjs';
 
 class CollectingReader extends MetricReader {

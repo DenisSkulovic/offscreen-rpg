@@ -11,7 +11,7 @@ import {
   REFUSAL_STATUS,
   RefusalError,
   contentRefusal,
-} from '../dist/src/http/refusal-codes.js';
+} from '../dist/src/http/problems/refusal.rules.js';
 import { inMemory } from './fixtures/in-memory.mjs';
 
 const scriptedRoute = JSON.parse(

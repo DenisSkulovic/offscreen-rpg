@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { Server } from 'node:net';
 import { test } from 'node:test';
 import { scriptedDatabase } from '@offscreen/db/testing';
-import { openLocalAdmin } from '../dist/src/bootstrap/local-admin.js';
-import { run } from '../dist/src/server.js';
+import { openLocalAdmin } from '../dist/src/host/local-admin/local-admin.service.js';
+import { run } from '../dist/src/host/api-host.service.js';
 import { stubbedCheckout } from './fixtures/local-checkout.mjs';
 
 const { ARGV, ENV, PROJECT, PROFILE, RIGHTS, files } = stubbedCheckout();

@@ -10,8 +10,8 @@ import {
 } from '@opentelemetry/sdk-metrics';
 import { createDatabase } from '@offscreen/db';
 import { scriptedDatabase } from '@offscreen/db/testing';
-import { openLocalAdmin } from '../dist/src/bootstrap/local-admin.js';
-import { run } from '../dist/src/server.js';
+import { openLocalAdmin } from '../dist/src/host/local-admin/local-admin.service.js';
+import { run } from '../dist/src/host/api-host.service.js';
 import { stubbedCheckout } from './fixtures/local-checkout.mjs';
 
 const { process } = globalThis;

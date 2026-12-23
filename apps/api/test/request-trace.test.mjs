@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { startTelemetry } from '@offscreen/observability/startup';
-import { isRequestSpan } from '../dist/src/bootstrap/request-span-admission.js';
+import { isRequestSpan } from '../dist/src/observation/span-admission.rules.js';
 import { inMemory, settle } from './fixtures/in-memory.mjs';
 
 const ended = [];
@@ -28,7 +28,7 @@ const { context, metrics, ROOT_CONTEXT, SpanKind, SpanStatusCode, trace } =
   await import('@opentelemetry/api');
 const { defaultPayloadConverter } = await import('@temporalio/client');
 const { traceIntoExecutions } =
-  await import('../dist/src/bootstrap/execution-trace.js');
+  await import('../dist/src/host/story-runtime/execution-trace.client.js');
 const { MeterProvider, MetricReader } =
   await import('@opentelemetry/sdk-metrics');
 const { createAuthnServices, deriveOwnerTag } =
@@ -36,10 +36,10 @@ const { createAuthnServices, deriveOwnerTag } =
 const { createLogger } = await import('@offscreen/observability');
 const { createApp } = await import('../dist/src/app.js');
 const { createLocalInspection } =
-  await import('../dist/src/bootstrap/local-inspection.js');
+  await import('../dist/src/host/local-inspection.js');
 const { default: express } = await import('express');
 const { requestMetricsAndSpan } =
-  await import('../dist/src/bootstrap/request-metrics.js');
+  await import('../dist/src/observation/request-metrics.middleware.js');
 
 const ORIGIN = 'http://localhost:3000';
 const CALLER_TRACE = '4bf92f3577b34da6a3ce929d0e0e4736';

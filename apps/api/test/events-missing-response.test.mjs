@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { StoryEventsController } from '../dist/src/modules/story-play/story-events.controller.js';
-import { RefusalError } from '../dist/src/http/refusal-codes.js';
+import { RefusalError } from '../dist/src/http/problems/refusal.rules.js';
 
 const STORY = '11111111-1111-4111-8111-111111111111';
 

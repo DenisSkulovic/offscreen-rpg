@@ -9,11 +9,11 @@ import {
   isApiSpan,
   isOperationSpan,
   isRequestSpan,
-} from '../dist/src/bootstrap/request-span-admission.js';
+} from '../dist/src/observation/span-admission.rules.js';
 import {
   OPERATION_NAMES,
   traceOperation,
-} from '../dist/src/bootstrap/operation-tracing.js';
+} from '../dist/src/observation/operation-trace.client.js';
 import { inMemory, settle } from './fixtures/in-memory.mjs';
 
 const ended = [];

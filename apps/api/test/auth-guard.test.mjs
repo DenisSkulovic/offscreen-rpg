@@ -12,7 +12,7 @@ import {
   deriveOwnerTagKey,
 } from '@offscreen/authn';
 import { AuthGuard } from '../dist/src/modules/auth/auth.guard.js';
-import { AuthOperations } from '../dist/src/modules/auth/auth-operations.js';
+import { AuthOperations } from '../dist/src/modules/auth/auth-operations.state.js';
 
 const KEY = deriveOwnerTagKey('auth-guard-placeholder-secret-1234567890');
 

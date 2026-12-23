@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { createAuthnServices } from '@offscreen/authn';
 import { createApp } from '../../dist/src/app.js';
-import { readHostTlsOptions } from '../../dist/src/config/host-tls.js';
+import { readHostTlsOptions } from '../../dist/src/config/host-tls.client.js';
 import { tlsPair } from '../fixtures/tls-pair.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'api-host-tls-'));

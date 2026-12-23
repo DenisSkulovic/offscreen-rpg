@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createLogger } from '@offscreen/observability';
-import '../dist/src/server.js';
-import { exitOnFatalError } from '../dist/src/bootstrap/process-lifecycle.js';
+import '../dist/src/host/api-host.service.js';
+import { exitOnFatalError } from '../dist/src/host/process-end.client.js';
 import { startReleaseApi } from '../dist/src/start-release-api.js';
 
 test('API-59 a failed startup logs one static record and exits nonzero', async (t) => {

@@ -135,12 +135,12 @@ async function run(telemetryConfig, shutdownTelemetry) {
   const { createDatabase, readDatabaseConfig } = await import('@offscreen/db');
   const { createApp } = await import('../../dist/src/app.js');
   const { readHostTlsOptions } =
-    await import('../../dist/src/config/host-tls.js');
+    await import('../../dist/src/config/host-tls.client.js');
   const { readConfig } = await import('../../dist/src/config/env.schema.js');
   const { createAuthnServices, readAuthConfig } =
     await import('@offscreen/authn');
   const { AuthOperations } =
-    await import('../../dist/src/modules/auth/auth-operations.js');
+    await import('../../dist/src/modules/auth/auth-operations.state.js');
 
   const logger = createLogger({
     serviceName: 'game-api',

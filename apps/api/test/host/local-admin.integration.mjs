@@ -17,7 +17,7 @@ import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { expectedAllowanceRights } from '@offscreen/admin';
 import { scriptedDatabase } from '@offscreen/db/testing';
-import { openLocalAdmin } from '../../dist/src/bootstrap/local-admin.js';
+import { openLocalAdmin } from '../../dist/src/host/local-admin/local-admin.service.js';
 
 const GRANT_FILE = 'infra/development/admin-allowance-grants.sql';
 const checkout = realpathSync(mkdtempSync(join(tmpdir(), 'admin-checkout-')));

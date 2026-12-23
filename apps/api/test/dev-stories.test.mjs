@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createLocalInspection } from '../dist/src/bootstrap/local-inspection.js';
+import { createLocalInspection } from '../dist/src/host/local-inspection.js';
 import { readPreviewSubscriberUrl } from '../dist/src/config/env.schema.js';
 import { startReleaseApi } from '../dist/src/start-release-api.js';
 import { ID, withApp } from './fixtures/library-app.mjs';
