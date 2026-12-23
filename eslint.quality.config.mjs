@@ -60,7 +60,7 @@ export default [
         },
         {
           selector:
-            ':matches(FunctionDeclaration, ArrowFunctionExpression, :not(MethodDefinition[kind="constructor"]) > FunctionExpression)[params.length>4]',
+            ':matches(FunctionDeclaration, TSDeclareFunction, TSFunctionType, ArrowFunctionExpression, :not(MethodDefinition[kind="constructor"]) > FunctionExpression)[params.length>4]',
           message: 'A function has at most 4 parameters.',
         },
       ],
