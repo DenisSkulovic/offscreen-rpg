@@ -1,2 +1,5 @@
-export { createDataConverter, failureConverterPath } from './data-converter.js';
-export { KeyRing, readKeyRing } from './key-ring.js';
+export {
+  createDataConverter,
+  failureConverterPath,
+} from './data-converter.module.js';
+export { KeyRing, readKeyRing } from './key-ring.rules.js';

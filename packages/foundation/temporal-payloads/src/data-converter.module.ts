@@ -1,12 +1,13 @@
 import { fileURLToPath } from 'node:url';
 import type { DataConverter } from '@temporalio/common';
-import { ClaimCheckCodec, type ClaimCheckOptions } from './claim-check.js';
-import { EncryptionCodec } from './codec.js';
-import type { KeyRing } from './key-ring.js';
+import { ClaimCheckCodec } from './claim-check.codec.js';
+import { EncryptionCodec } from './encryption.codec.js';
+import type { KeyRing } from './key-ring.rules.js';
+import type { ClaimCheckOptions } from './payload.types.js';
 
 /** Resolved file path of the failure converter module; pass it as `failureConverterPath`. */
 export const failureConverterPath = fileURLToPath(
-  new URL('./failure-converter.js', import.meta.url),
+  new URL('./failure-converter.entry.js', import.meta.url),
 );
 
 /**
@@ -20,7 +21,10 @@ export function createDataConverter(options: {
   return {
     payloadCodecs: [
       new EncryptionCodec(options.keyRing),
-      new ClaimCheckCodec(options.claimCheck),
+      new ClaimCheckCodec(
+        options.claimCheck.storage,
+        options.claimCheck.namespace,
+      ),
     ],
     failureConverterPath,
   };

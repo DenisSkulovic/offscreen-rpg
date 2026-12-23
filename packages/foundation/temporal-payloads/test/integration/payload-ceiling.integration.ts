@@ -6,7 +6,7 @@ import { encode } from '@temporalio/common/lib/internal-non-workflow/codec-helpe
 import { maximumObjectBytes } from '@offscreen/object-storage';
 import { MemoryObjectStorage } from '@offscreen/object-storage/testing';
 import { createDataConverter, KeyRing } from '../../dist/index.js';
-import { PayloadTooLargeError } from '../../dist/claim-check.js';
+import { PayloadTooLargeError } from '../../dist/payload.errors.js';
 
 test('TP-14 TP-22 a payload over the object ceiling fails with non-retryable PayloadTooLargeError before any write', async (t) => {
   const storage = new MemoryObjectStorage();

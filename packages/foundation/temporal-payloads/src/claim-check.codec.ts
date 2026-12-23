@@ -1,46 +1,23 @@
 import { createHash } from 'node:crypto';
-import {
-  ApplicationFailure,
-  type Payload,
-  type PayloadCodec,
-} from '@temporalio/common';
+import type { Payload, PayloadCodec } from '@temporalio/common';
 import {
   maximumObjectBytes,
   ObjectStorageError,
   type ObjectStorage,
 } from '@offscreen/object-storage';
+import { parseClaim } from './claim-reference.rules.js';
+import { PayloadDecodeError, PayloadTooLargeError } from './payload.errors.js';
 import {
   decodePayload,
   encodePayload,
-  encodingKey,
   metadataString,
-  PayloadDecodeError,
-} from './codec.js';
-import { fieldOf } from './field.js';
-
-/** Encrypted payloads larger than this are stored in object storage. */
-export const CLAIM_THRESHOLD_BYTES = 131_072;
+} from './payload.mapper.js';
+import { CLAIM_THRESHOLD_BYTES, encodingKey } from './payload.types.js';
 
 const claimEncoding = 'offscreen/claim-v1';
 
 const text = new TextEncoder();
 const namespacePattern = /^[A-Za-z0-9._-]{1,128}$/;
-const sha256Pattern = /^[0-9a-f]{64}$/;
-
-export class PayloadTooLargeError extends ApplicationFailure {
-  constructor() {
-    super(
-      'Payload exceeds the object storage ceiling',
-      'PayloadTooLargeError',
-      true,
-    );
-  }
-}
-
-export interface ClaimCheckOptions {
-  storage: ObjectStorage;
-  namespace: string;
-}
 
 const sha256Hex = (bytes: Uint8Array) =>
   createHash('sha256').update(bytes).digest('hex');
@@ -50,17 +27,15 @@ const sha256Hex = (bytes: Uint8Array) =>
  * content-addressed, story-free keys. Storage errors propagate so the task retries.
  */
 export class ClaimCheckCodec implements PayloadCodec {
-  private readonly storage: ObjectStorage;
-  private readonly namespace: string;
-
-  constructor(options: ClaimCheckOptions) {
-    if (!namespacePattern.test(options.namespace)) {
+  constructor(
+    private readonly storage: ObjectStorage,
+    private readonly namespace: string,
+  ) {
+    if (!namespacePattern.test(namespace)) {
       throw new Error(
         'Claim check namespace must be 1-128 characters of [A-Za-z0-9._-]',
       );
     }
-    this.storage = options.storage;
-    this.namespace = options.namespace;
   }
 
   private keyFor(hash: string) {
@@ -121,28 +96,4 @@ export class ClaimCheckCodec implements PayloadCodec {
     }
     return out;
   }
-}
-
-function parseClaim(data: Uint8Array | null | undefined): {
-  sha256: string;
-  size: number;
-} {
-  try {
-    const claim: unknown = JSON.parse(Buffer.from(data ?? []).toString('utf8'));
-    const sha256 = fieldOf(claim, 'sha256');
-    const size = fieldOf(claim, 'size');
-    if (
-      typeof sha256 === 'string' &&
-      sha256Pattern.test(sha256) &&
-      typeof size === 'number' &&
-      Number.isSafeInteger(size) &&
-      size > 0 &&
-      size <= maximumObjectBytes
-    ) {
-      return { sha256, size };
-    }
-  } catch {
-    // fall through to the sanitized error
-  }
-  throw new PayloadDecodeError('malformed claim reference');
 }

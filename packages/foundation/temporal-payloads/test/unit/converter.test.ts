@@ -25,8 +25,8 @@ import {
   ObjectStorageError,
   type ObjectStorage,
 } from '@offscreen/object-storage';
-import { CLAIM_THRESHOLD_BYTES } from '../../dist/claim-check.js';
-import { PayloadDecodeError } from '../../dist/codec.js';
+import { CLAIM_THRESHOLD_BYTES } from '../../dist/payload.types.js';
+import { PayloadDecodeError } from '../../dist/payload.errors.js';
 import { createDataConverter, KeyRing } from '../../dist/index.js';
 import { must } from '../fixtures/must.ts';
 
