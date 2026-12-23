@@ -26,7 +26,7 @@ Maintenance against the baseline: the requirements of each package stay valid an
 | SERVICES-09                  | Done: Models                                                                                                                                                  | 02         |
 | SERVICES-10                  | Done: Model Execution                                                                                                                                         | 05, 09     |
 | SERVICES-11                  | Done: Storyteller                                                                                                                                             | 02         |
-| SERVICES-12                  | Stories and Content Packages                                                                                                                                  | 06, 11     |
+| SERVICES-12                  | Done: Stories and Content Packages                                                                                                                            | 06, 11     |
 | SERVICES-13                  | Done: Admin                                                                                                                                                   | 05         |
 | SERVICES-14                  | Done: Billing, Entitlements and Pricing                                                                                                                       | 02         |
 | SERVICES-15                  | Done: Images                                                                                                                                                  | 10         |
