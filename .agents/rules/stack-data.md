@@ -12,6 +12,8 @@ Stack: PostgreSQL, `pg`, and Drizzle 0.x (`drizzle-orm`, `drizzle-kit`); the exa
 - **(B)** Queries and writes live in a `*.repository.ts` class of the owning feature, constructed with the native `Db`; the service that carries out the operation opens the transaction and passes `tx` (an `Executor`/`Tx`) as the first parameter ([service structure](service-structure.md)). No wrapper around the database client itself.
 - **(D)** Organize folders by business responsibility, not by technical layer; the kinds of file sit side by side inside a feature. Share a mutation procedure only when it holds a real shared invariant, such as the order of lock, authorize and receipt; it is then a method of an injected service.
 
+**See before you change.** Read the tables you touch as they are in the running database, with what points to them: `pnpm -s dev:data query '\d <table>'` ([see the database](../../docs/guides/database.md)).
+
 ## Naming (D)
 
 Follow the PostgreSQL wiki's [Don't Do This](https://wiki.postgresql.org/wiki/Don't_Do_This) and the conventions already in the schema (Better Auth's generated tables, existing usage tables):

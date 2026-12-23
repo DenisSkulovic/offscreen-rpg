@@ -1,0 +1,65 @@
+# See the database
+
+**Type:** guide. **Task:** See this checkout's tables, how they relate and what is in them, as a map, in a database client or from the terminal. **Reader:** a contributor whose checkout [runs locally](fresh-clone-bootstrap.md).
+
+Each kind of data and the package that owns it are in the [information view](../architecture/information.md). What the commands guarantee is in the [development environment requirements](../../infra/development/REQUIREMENTS.md#required-behavior) (DEV-22 to DEV-25): their login can change nothing, and it cannot read the rows of `account`, `session` and `verification`, which hold live credentials.
+
+## Prerequisites
+
+- PostgreSQL running and migrated: `pnpm dev:db`, then `pnpm dev:migrate`.
+- For the map, network access on first use: it fetches one pinned container image and one pinned npm package.
+- For a client, [DBeaver Community](https://dbeaver.io/download/) or any other PostgreSQL client.
+
+## Steps
+
+Use whichever of the three answers your question.
+
+**The map: which tables exist and how they connect.**
+
+1. Run:
+
+   ```sh
+   pnpm dev:data map
+   ```
+
+   It reads the running database and serves the map until Ctrl-C. Add a port when 8791 is taken: `pnpm dev:data map <port>`.
+
+2. Open the address it prints and choose an area. Select a table for its columns and to light up what it connects to. **Show: Key Only** displays the columns that link tables.
+
+**A client: browse rows, filter, follow a reference.**
+
+1. Run:
+
+   ```sh
+   pnpm dev:data connect
+   ```
+
+   It prints the host, port, database, user and the file that holds the password.
+
+2. In DBeaver, create a PostgreSQL connection with those values. Copy the password from the file yourself. In the connection's settings, mark it read-only so the editor says so too.
+3. Open **Databases → game → Schemas → public → Tables** and double-click a table: **Data** shows its rows, **ER Diagram** its neighbours.
+
+**The terminal: one question, one answer.** Coding agents use this one.
+
+```sh
+pnpm -s dev:data query '\dt'
+pnpm -s dev:data query '\d story_step'
+pnpm -s dev:data query 'select kind, count(*) from story_step group by kind'
+```
+
+`\dt` lists the tables. `\d <table>` shows the columns, the constraints, and the tables it points to and is pointed to by. Anything else is one SQL statement; put a `limit` on a list.
+
+## Result
+
+- The map command prints `dev data: <n> tables drawn` and an address, and the address shows one card for each area.
+- The client lists the tables and refuses an edit.
+- The query prints a table, or PostgreSQL's own error.
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| `password authentication failed` in the client | The database volume was recreated, or the password was renewed | Run `pnpm dev:data connect` and copy the password again |
+| `permission denied for table session` | The rows are live credentials | Read the structure with `\d session`; the rows stay closed |
+| `permission denied` for another table | It is in a schema added after the login was created | Run `pnpm dev:data connect`, which renews the rights |
+| The map says a table is in no area | A new table's name matches no area | Add it to `AREAS` in [`data-map.mjs`](../../infra/development/data-map.mjs) |
