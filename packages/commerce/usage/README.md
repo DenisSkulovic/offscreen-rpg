@@ -8,11 +8,11 @@ The provider-expense ledger: paying accounts, limits per mode, scope and window,
 
 | Subpath | Content | Consumers |
 | --- | --- | --- |
-| `@offscreen/usage` | `readOperation` and the shared types (`Mode`, `Outcome`, `DenyReason`, the result shapes) | Story Play (refusal-code types, reads) |
+| `@offscreen/usage` | `createUsageReadServices` (`operationViews`) and the shared types (`Mode`, `Outcome`, `DenyReason`, the result shapes) | Story Play (refusal-code types, reads) |
 | `@offscreen/usage/composition` | `createUsageServices`: the services for funded work (`finance`, `payers`, `admission`, `operations`, `attempts`, `settlement`, `reconciliation`, `clearance`, `reads`) | Story Play only; dependency-cruiser (`usage-composition-importers`) restricts importers |
-| `@offscreen/usage/administration` | `financeTransaction`, `createAccount`, `setFreeze`, `readPlatformFreeze`, `listUsageAccounts`, `setLimit`, `retireLimit`, `readAccountUsage`, `readAccountSpending`, `readPlatformLimits`, `readOperation` | `@offscreen/admin` (account reads, lifetime limits and freezes); the local scripts in `infra/development/` load the built file |
+| `@offscreen/usage/administration` | `createAdministrationServices`: `finance`, `accounts`, `limits`, `freezes`, `accountList`, `accountUsage`, `accountSpending`, `limitUsage`, `operationViews` | `@offscreen/admin` (account reads, lifetime limits and freezes); the local scripts in `infra/development/` load the built file |
 | `@offscreen/usage/db` | The twelve Drizzle tables and the constants `ATTEMPT_STATES`, `MODES`, `WINDOWS` | `tools/db-migrations` schema registry and its identity test |
-| `@offscreen/usage/testing` | `fakeUsage` for unit tests (USG-72); `createAccount`, `setFreeze`, `setLimit`, `retireLimit` for integration tests | Consumers' test files only (`testing-subpath-test-only`) |
+| `@offscreen/usage/testing` | `fakeUsage` for unit tests (USG-72); `createSeedingServices` (`accounts`, `limits`, `freezes`) for integration tests | Consumers' test files only (`testing-subpath-test-only`) |
 
 Other consumers:
 
@@ -25,7 +25,7 @@ Other consumers:
 
 | File | Responsibility |
 | --- | --- |
-| `src/usage.module.ts`, `src/usage-services.types.ts` | `createUsageServices` and the services a consumer takes as one argument (USG-54) |
+| `src/usage.module.ts`, `src/usage-services.types.ts` | The create functions of the four entries and the services each returns |
 | `src/finance/` | `FinanceTransactionService.financeTransaction`: the lock, `busy`, `transaction_failed` and `commitUnknown`; the closed `DenyReason` list |
 | `src/ledger/` | The rows several operations lock and change, an allocation’s money moving with its meters, and whether a payer may spend |
 | `src/meters/` | Meter movement: the one place meters, meter days and elapsed windows change (USG-38); scope keys |
