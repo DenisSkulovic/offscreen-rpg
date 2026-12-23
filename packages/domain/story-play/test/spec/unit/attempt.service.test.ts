@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { storedRows, type ExpectedStatement } from '@offscreen/db/testing';
+import { modelCall } from '@offscreen/model-execution/db';
 import type { FakeUsage, SeededAttempt } from '@offscreen/usage/testing';
 import { AttemptCancellation } from '../../../src/attempts/attempt-cancellation.state.js';
 import { AttemptRepository } from '../../../src/attempts/attempt.repository.js';
@@ -598,5 +599,62 @@ it('SP-112 an unfinished attempt is described by its step and mode, and a gone o
   assert.equal(
     await serviceOver({ gone: 'at once' }).service.describe(row),
     undefined,
+  );
+});
+
+it('SP-50 the caller’s cancellation, before or during the turn, cancels it', () => {
+  const outer = new AbortController();
+  const during = new AttemptCancellation(outer.signal);
+  assert.equal(during.isCancelled, false);
+  outer.abort();
+  assert.equal(during.isCancelled, true);
+  assert.equal(new AttemptCancellation(outer.signal).isCancelled, true);
+});
+
+it('SP-224 a published continuation reports its kind and no reason', async () => {
+  const { reports } = await publish({ kind: 'choice' });
+  assert.equal(reports[0]?.stepKind, 'continuation');
+  assert.ok(reports.every((report) => !('reason' in report)));
+});
+
+it('SP-182 an attempt whose operation cannot be read gets no report and no error', async () => {
+  const { service, reports } = serviceOver({
+    state: 'admitted',
+    tell: (usage) => {
+      usage.answer('readOperation', new Error('unreadable'));
+    },
+  });
+  assert.deepEqual(await service.fail(unbound, 'deadline'), {
+    reason: 'deadline',
+  });
+  assert.deepEqual(reports, []);
+});
+
+it('SP-115 a model call Usage has no attempt for is an error', async () => {
+  const call = rowOf(modelCall, {
+    operation_id: OPERATION,
+    scope_id: STORY,
+    ordinal: 1,
+    reservation_key: 'key',
+    state: 'authorized',
+  });
+  const { service } = serviceOver({
+    boundTo: 'run-1',
+    extra: [
+      {
+        statement: 'from "model_call" where "model_call"."operation_id" = $1',
+        values: [OPERATION],
+        answer: storedRows([call]),
+      },
+    ],
+  });
+  await assert.rejects(
+    service.settleLostCalls({
+      id: ATTEMPT,
+      storyId: STORY,
+      operationId: OPERATION,
+      executionRef: 'run-1',
+    }),
+    /was not settled/,
   );
 });
