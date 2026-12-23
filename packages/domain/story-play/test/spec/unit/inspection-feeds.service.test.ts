@@ -6,7 +6,10 @@ import { createTextStore } from '@offscreen/text-versioning/store';
 import { StoryAccessService } from '../../../src/story/story-access.service.js';
 import { InspectionRepository } from '../../../src/watching/inspection/inspection.repository.js';
 import { InspectionService } from '../../../src/watching/inspection/inspection.service.js';
-import type { PublishedChanges } from '../../../src/watching/inspection/inspection.types.js';
+import type {
+  PublishedChanges,
+  PreviewBatch,
+} from '../../../src/watching/inspection/inspection.types.js';
 import { lineDiff } from '../../../src/watching/inspection/line-diff.rules.js';
 import { PreviewPublisherClient } from '../../../src/watching/inspection/preview-publisher.client.js';
 import {
@@ -95,15 +98,21 @@ async function eventsOf(inspection: InspectionService, signal: AbortSignal) {
 
 const turn = () => new Promise((resolve) => setImmediate(resolve));
 
-/** The receiving side of a preview channel: what the composition wires to the service. */
-const receiveFrom =
-  (inspection: InspectionService) =>
-  (message: string | null, channel: string | null): void => {
-    const read = readPreviewMessage(message, channel);
-    if (read !== undefined) {
-      inspection.receivePreview(read.attemptId, read.batch);
-    }
+/** The receiving side of a preview channel, subscribed; the result delivers one batch on it. */
+async function channelInto(inspection: InspectionService) {
+  let deliver: (message: string | null, channel: string | null) => void = () =>
+    assert.fail('not subscribed');
+  await inspection.receivePreviews({
+    subscribePattern: (pattern, listener) => {
+      assert.equal(pattern, PREVIEW_PATTERN);
+      deliver = listener;
+      return Promise.resolve(() => Promise.resolve());
+    },
+  });
+  return (attemptId: string, batch: PreviewBatch): void => {
+    deliver(JSON.stringify(batch), `preview:${attemptId}`);
   };
+}
 
 const iterate = <T>(feed: AsyncIterable<T>) => feed[Symbol.asyncIterator]();
 
@@ -173,14 +182,15 @@ describe('change stream', () => {
 describe('preview batches', () => {
   it('SP-149 names the first and last piece of each batch', async () => {
     const { inspection: hub } = inspectionOver();
+    const receive = await channelInto(hub);
     const controller = new AbortController();
     const batches = await previewOf(hub, 'a', controller.signal);
     await Promise.resolve();
-    hub.receivePreview('a', { from: 1, to: 1, text: 'x' });
-    hub.receivePreview('a', { from: 2, to: 2, text: 'y' });
+    receive('a', { from: 1, to: 1, text: 'x' });
+    receive('a', { from: 2, to: 2, text: 'y' });
     const first = await batches.next();
     assert.deepEqual(first.value, { from: 1, to: 2, text: 'xy' });
-    hub.receivePreview('a', { from: 3, to: 3, text: 'z' });
+    receive('a', { from: 3, to: 3, text: 'z' });
     assert.deepEqual((await batches.next()).value, {
       from: 3,
       to: 3,
@@ -191,10 +201,11 @@ describe('preview batches', () => {
 
   it('SP-149 a subscriber that lost pieces sees the gap in the numbers', async () => {
     const { inspection: hub } = inspectionOver();
+    const receive = await channelInto(hub);
     const controller = new AbortController();
     const batches = await previewOf(hub, 'a', controller.signal);
     for (let i = 0; i < PREVIEW_QUEUE_PIECES + 4; i += 1) {
-      hub.receivePreview('a', { from: i + 1, to: i + 1, text: 'p' });
+      receive('a', { from: i + 1, to: i + 1, text: 'p' });
     }
     const result = await batches.next();
     assert.ok(result.done !== true);
@@ -217,15 +228,17 @@ describe('who a preview still reaches', () => {
       const { inspection: hub } = inspectionOver({
         mayRead: () => (asked++ === 0 ? Promise.resolve(true) : later()),
       });
+      const receive = await channelInto(hub);
       const { signal } = new AbortController();
       const batches = await previewOf(hub, 'a', signal);
-      hub.receivePreview('a', piece);
+      receive('a', piece);
       assert.deepEqual(await batches.next(), { done: true, value: undefined });
     }
   });
 
   it('SP-149 a waiting subscriber gets the next batch of its own attempt, and stops on abort', async () => {
     const { inspection: hub } = inspectionOver();
+    const receive = await channelInto(hub);
     const first = new AbortController();
     const second = new AbortController();
     const leaving = await previewOf(hub, 'a', first.signal);
@@ -233,8 +246,8 @@ describe('who a preview still reaches', () => {
     const [left, next] = [leaving.next(), staying.next()];
     first.abort();
     assert.equal((await left).done, true);
-    hub.receivePreview('other', piece);
-    hub.receivePreview('a', piece);
+    receive('other', piece);
+    receive('a', piece);
     assert.deepEqual((await next).value, piece);
     second.abort();
     assert.equal((await staying.next()).done, true);
@@ -278,7 +291,7 @@ describe('preview across processes', () => {
   it('SP-181 SP-149 a piece published by the Worker reaches the hub, numbered, for its attempt only', async () => {
     const cache = fakeCache();
     const { inspection } = inspectionOver();
-    await cache.subscribePattern(PREVIEW_PATTERN, receiveFrom(inspection));
+    await inspection.receivePreviews(cache);
     const controller = new AbortController();
     const batches = await previewOf(inspection, 'a1', controller.signal);
     const publisher = new PreviewPublisherClient(cache);
@@ -297,7 +310,7 @@ describe('preview across processes', () => {
   it('SP-149 a piece lost between the Worker and the hub shows as a gap in the numbers', async () => {
     const cache = fakeCache();
     const { inspection } = inspectionOver();
-    await cache.subscribePattern(PREVIEW_PATTERN, receiveFrom(inspection));
+    await inspection.receivePreviews(cache);
     const controller = new AbortController();
     const batches = await previewOf(inspection, 'a1', controller.signal);
     let sent = 0;
