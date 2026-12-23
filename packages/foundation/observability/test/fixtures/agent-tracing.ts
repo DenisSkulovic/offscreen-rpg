@@ -1,0 +1,43 @@
+// The vocabulary and records of the agent tracing specs.
+import { randomUUID } from 'node:crypto';
+import type {
+  MetadataRecord,
+  TraceVocabulary,
+} from '../../src/agent-tracing/agent-tracing.types.js';
+
+export const VOCABULARY: TraceVocabulary = {
+  'demo.step': {
+    kind: 'LLM',
+    attributes: {
+      'session.id': { type: 'uuid' },
+      'demo.outcome': { type: 'enum', values: ['ok', 'failed'] },
+      'demo.count': { type: 'integer', min: 0, max: 100 },
+      'demo.cost': { type: 'decimal' },
+    },
+  },
+  'demo.other': {
+    kind: 'CHAIN',
+    attributes: { 'session.id': { type: 'uuid' } },
+  },
+};
+
+/** A record the demo vocabulary admits, unless changed. */
+export function step(
+  attributes: MetadataRecord['attributes'] = {},
+  overrides: Partial<MetadataRecord> = {},
+): MetadataRecord {
+  return {
+    name: 'demo.step',
+    startedAtMs: 1_700_000_000_000,
+    endedAtMs: 1_700_000_000_005,
+    failed: false,
+    attributes: {
+      'session.id': randomUUID(),
+      'demo.outcome': 'ok',
+      'demo.count': 3,
+      'demo.cost': '0.0125',
+      ...attributes,
+    },
+    ...overrides,
+  };
+}

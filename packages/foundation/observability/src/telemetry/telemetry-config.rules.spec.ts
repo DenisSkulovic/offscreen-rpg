@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readTelemetryConfig } from '../../dist/telemetry/telemetry-config.rules.js';
+import { readTelemetryConfig } from './telemetry-config.rules.js';
 
 test('OBS-3 export is off unless OTEL_SDK_DISABLED is false, and the variables map to the configuration', () => {
   assert.deepEqual(readTelemetryConfig({}), {
@@ -9,6 +9,10 @@ test('OBS-3 export is off unless OTEL_SDK_DISABLED is false, and the variables m
     endpoint: undefined,
     deployment: undefined,
   });
+  assert.equal(
+    readTelemetryConfig({ OTEL_SDK_DISABLED: 'true' }).enabled,
+    false,
+  );
   assert.deepEqual(
     readTelemetryConfig({
       LOG_LEVEL: 'warn',
@@ -25,6 +29,19 @@ test('OBS-3 export is off unless OTEL_SDK_DISABLED is false, and the variables m
   );
 });
 
+test('OBS-3 it reads only the environment it is given', (t) => {
+  const before = process.env.LOG_LEVEL;
+  process.env.LOG_LEVEL = 'trace';
+  t.after(() => {
+    if (before === undefined) {
+      delete process.env.LOG_LEVEL;
+    } else {
+      process.env.LOG_LEVEL = before;
+    }
+  });
+  assert.equal(readTelemetryConfig({}).level, 'info');
+});
+
 test('OBS-4 a refusal names the invalid variables and none of their values', () => {
   assert.throws(
     () =>
@@ -33,10 +50,10 @@ test('OBS-4 a refusal names the invalid variables and none of their values', () 
         OTEL_SDK_DISABLED: 'secret-canary',
         DEPLOYMENT_ENVIRONMENT: 'secret-canary'.repeat(10),
       }),
-    (error) =>
-      /LOG_LEVEL/.test(error.message) &&
-      /OTEL_SDK_DISABLED/.test(error.message) &&
-      /DEPLOYMENT_ENVIRONMENT/.test(error.message) &&
+    (error: Error) =>
+      error.message.includes('LOG_LEVEL') &&
+      error.message.includes('OTEL_SDK_DISABLED') &&
+      error.message.includes('DEPLOYMENT_ENVIRONMENT') &&
       !error.message.includes('secret-canary'),
   );
 });

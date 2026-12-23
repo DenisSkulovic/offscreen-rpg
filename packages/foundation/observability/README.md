@@ -17,7 +17,7 @@ The files under `src/`, and what each is for, are listed in [Files](REQUIREMENTS
 
 ## Tests
 
-- `pnpm test:unit --filter=@offscreen/observability`: the specification tests, offline, over `dist/`. Each file runs in its own process because telemetry is process-global; export tests read the bytes a fake OTLP endpoint receives (`test/otlp-receivers.mjs`).
+- `pnpm test:unit --filter=@offscreen/observability`: the specification tests, offline: a spec beside each file in `src/`, and `test/public/` over `dist/`. Each file runs in its own process because telemetry is process-global; the exporters are stubbed (`test/fixtures/stub-exporters.ts`).
 - `pnpm test:integration --filter=@offscreen/observability`: needs one disposable PostgreSQL in `DB_TEST_ADMIN_URL`.
 
 ## Known gaps
