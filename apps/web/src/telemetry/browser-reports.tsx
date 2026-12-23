@@ -1,8 +1,9 @@
 'use client';
 
 import { useReportWebVitals } from 'next/web-vitals';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect } from 'react';
 import { routeOf } from './routes';
+import { reportError, sendReport } from './send-report';
 
 const VITALS = new Set(['LCP', 'INP', 'CLS']);
 
@@ -27,41 +28,11 @@ const thisPageLoad = () =>
     sent: new Set(),
   });
 
-/** A new 16-hex-digit reference for a failure seen only by the browser. */
-const newReference = () => crypto.randomUUID().replaceAll('-', '').slice(0, 16);
-
-/** The error's `name` when it is an identifier: never its message, nor a name built from data. */
-const classOf = (error: unknown) =>
-  error instanceof Error && /^[A-Za-z_$][\w$]{0,63}$/.test(error.name)
-    ? error.name
-    : 'Error';
-
-/**
- * Sends one report to Web's endpoint (WEB-51) with a route template, or nothing when no template
- * names the page. Delivery never delays the page, and a lost report is not resent.
- */
-function send(report: Record<string, unknown>, route: string | undefined) {
-  if (route === undefined) {
-    return;
-  }
-  const body = new Blob([JSON.stringify({ ...report, route })], {
-    type: 'application/json',
-  });
-  navigator.sendBeacon('/browser-reports', body);
-}
-
-function reportError(error: unknown, reference = newReference()) {
-  send(
-    { type: 'error', errorClass: classOf(error), reference },
-    routeOf(window.location.pathname),
-  );
-}
-
 function reportVital({ name, value }: { name: string; value: number }) {
   const load = thisPageLoad();
   if (VITALS.has(name) && load.sampled && !load.sent.has(name)) {
     load.sent.add(name);
-    send({ type: 'vital', name, value }, load.route);
+    sendReport({ type: 'vital', name, value }, load.route);
   }
 }
 
@@ -85,21 +56,4 @@ export function BrowserReports() {
     };
   }, []);
   return null;
-}
-
-/**
- * The reference an error page shows (WEB-28): the digest of a failure on the server, which the
- * server recorded (WEB-43), or else a new reference, reported once with the error's class.
- */
-export function useFailureReference(error: Error & { digest?: string }) {
-  const [reference] = useState(() => error.digest ?? newReference());
-  // Once per error page: a later render of the same page is the same failure.
-  const reportedRef = useRef(false);
-  useEffect(() => {
-    if (error.digest === undefined && !reportedRef.current) {
-      reportedRef.current = true;
-      reportError(error, reference);
-    }
-  }, [error, reference]);
-  return reference;
 }

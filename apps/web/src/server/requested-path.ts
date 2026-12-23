@@ -1,3 +1,5 @@
+import 'server-only';
+
 /** The request header that carries the page the browser asked for to Web's server (WEB-57). */
 export const REQUESTED_PATH_HEADER = 'x-storyhand-requested-path';
 
