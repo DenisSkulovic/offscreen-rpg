@@ -122,3 +122,14 @@ test('DC-87 DC-92 one response range holds at most 32 Ki characters', () => {
   assert.equal(holds(32 * 1024), true);
   assert.equal(holds(32 * 1024 + 1), false);
 });
+
+test('DC-87 DC-88 a filter and a range are bounded in UTF-16 units, so an emoji counts as two', () => {
+  const filter = (q: string) =>
+    collectionsQuerySchema.safeParse({ ...catalogue, q }).success;
+  assert.equal(filter(`${'a'.repeat(198)}😀`), true);
+  assert.equal(filter(`${'a'.repeat(199)}😀`), false);
+  const range = (text: string) =>
+    collectionDocumentSchema.shape.text.safeParse(text).success;
+  assert.equal(range(`${'a'.repeat(32_766)}😀`), true);
+  assert.equal(range(`${'a'.repeat(32_767)}😀`), false);
+});

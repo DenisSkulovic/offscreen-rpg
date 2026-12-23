@@ -110,3 +110,15 @@ test('DC-48 a malformed continuation is not a position', () => {
     );
   }
 });
+
+test('DC-48 a page that ends on any title a collection may have can be continued', () => {
+  const at = (title: string) =>
+    decodeListCursor(
+      encodeListCursor('binding', { title, collectionId: ID }),
+      'binding',
+    );
+  // A title's bound is 200 characters (DC-86); each of these takes two UTF-16 units.
+  const longest = '😀'.repeat(200);
+  assert.deepEqual(at(longest), { title: longest, collectionId: ID });
+  assert.equal(at(`${longest}a`), undefined);
+});
