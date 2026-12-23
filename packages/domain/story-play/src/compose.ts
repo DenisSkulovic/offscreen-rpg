@@ -12,6 +12,7 @@ import {
 import type { RunningAttempt } from './writing-a-passage/running-attempt.types.js';
 import type { Briefing } from './writing-a-passage/turn-preparation.service.js';
 import type { ExecutionPolicy, Mode, StepPolicy } from './story-play.types.js';
+import { createUsageServices } from '@offscreen/usage/composition';
 import type { StoryPlayConfig } from './story-play-config.types.js';
 import { readTexts } from './text.js';
 import {
@@ -113,6 +114,7 @@ export function composeStoryPlayConfig(
   const { routes } = environment;
   return {
     db: environment.db,
+    usage: createUsageServices(),
     deployment: environment.deployment,
     policy: policyOf(routes),
     routes,

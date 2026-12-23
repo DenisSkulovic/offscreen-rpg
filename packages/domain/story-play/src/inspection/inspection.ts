@@ -11,8 +11,8 @@ import { readSteps, type InspectionStep } from './steps.js';
 
 export interface InspectionConfig {
   readonly db: Db;
-  /** Where Usage is reached: the real one unless a unit test gives its fake (USG-72). */
-  readonly usage?: StoryPlayConfig['usage'];
+  /** Where Usage is reached: the composer gives the real one, a unit test its fake (USG-72). */
+  readonly usage: StoryPlayConfig['usage'];
   readonly deployment: 'development' | 'release';
   /** The developers (user ids) who may inspect. */
   readonly allowlist: readonly string[];

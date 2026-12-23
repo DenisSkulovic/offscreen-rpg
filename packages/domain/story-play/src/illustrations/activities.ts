@@ -13,8 +13,8 @@ import { illustrationHooks } from './hooks.js';
 
 export interface IllustrationActivityDeps {
   readonly db: Db;
-  /** Where Usage is reached: the real one unless a unit test gives its fake (USG-72). */
-  readonly usage?: StoryPlayConfig['usage'];
+  /** Where Usage is reached: the composer gives the real one, a unit test its fake (USG-72). */
+  readonly usage: StoryPlayConfig['usage'];
   readonly illustrations: NonNullable<StoryPlayConfig['illustrations']>;
   readonly clock: () => Date;
   /** Told when a story's view changed; a lost notice is only a refresh hint. */

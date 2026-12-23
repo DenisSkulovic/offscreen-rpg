@@ -805,6 +805,7 @@ export async function provision(
     const routes = harnessRoutes(policy);
     const config: Parameters<typeof createStoryPlay>[0] = {
       db: fixture.runtime,
+      usage,
       policy,
       routes,
       modes: options.modes ?? MODES,
@@ -1220,6 +1221,7 @@ export async function provision(
         }
         return inspectionEntry.createInspection({
           db: fixture.runtime,
+          usage,
           deployment: options.deployment ?? 'development',
           allowlist: [developer.userId],
           previews,

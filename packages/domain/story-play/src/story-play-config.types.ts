@@ -12,8 +12,8 @@ type AttemptEndSink = (report: AttemptEndReport) => void | Promise<void>;
 
 export interface StoryPlayConfig {
   readonly db: Db;
-  /** Where Usage is reached: the real one unless a unit test gives its fake (USG-72). */
-  readonly usage?: UsageServices | undefined;
+  /** Where Usage is reached: the composer gives the real one, a unit test its fake (USG-72). */
+  readonly usage: UsageServices;
   readonly policy: ExecutionPolicy;
   /** The writer routes; admission declares the Usage route derived from the mode's route (SP-202). */
   readonly routes: WriterRoutes;

@@ -2,6 +2,7 @@
 // written as types so the specification tests compile before the package provides it.
 // Construction replaces this file with re-exports from the package's own entries.
 import type { Db } from '@offscreen/db';
+import type { UsageServices } from '@offscreen/usage/composition';
 import type { WriterRoutes } from '../../src/schemas/writer-routes.js';
 
 export type Microusd = string;
@@ -270,6 +271,7 @@ export interface ExecutionPolicy {
 
 export interface StoryPlayConfig {
   readonly db: Db;
+  readonly usage: UsageServices;
   readonly policy: ExecutionPolicy;
   /** The writer routes; admission derives the operation's allocation from the mode's route (SP-202). */
   readonly routes: WriterRoutes;
@@ -429,6 +431,7 @@ export interface Inspection {
 }
 export interface InspectionConfig {
   readonly db: Db;
+  readonly usage: UsageServices;
   readonly deployment: 'development' | 'release';
   readonly allowlist: readonly string[];
   /** Where attempts report previews (the hub of `createPreviewHub`). */

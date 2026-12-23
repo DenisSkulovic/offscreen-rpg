@@ -77,28 +77,28 @@ export async function createStoryRuntime(
   const start = startAttemptWith(client, taskQueue);
   const changes = createChangeHub();
   const previews = createPreviewHub();
+  const storyPlayConfig = composeStoryPlayConfig({
+    db,
+    deployment: deployment === 'development-poc' ? 'development' : 'release',
+    routes: config.writerRoutes,
+    changes,
+    illustrations: illustrationsOf(objects, client, taskQueue, logger),
+    // A failed start is left to recovery (API-33); only this fixed text is logged.
+    startAttempt: (attemptId) =>
+      start(attemptId).catch(() => {
+        logger.warn('story play attempt start failed; left to recovery');
+      }),
+    notify: hintOf(redis),
+  });
+  const storyPlay = createStoryPlay(storyPlayConfig);
   const inspection = createInspection({
     db,
+    usage: storyPlayConfig.usage,
     deployment: deployment === 'development-poc' ? 'development' : 'release',
     allowlist: inspectionConfig.DEV_INSPECTORS ?? [],
     previews,
     changes,
   });
-  const storyPlay = createStoryPlay(
-    composeStoryPlayConfig({
-      db,
-      deployment: deployment === 'development-poc' ? 'development' : 'release',
-      routes: config.writerRoutes,
-      changes,
-      illustrations: illustrationsOf(objects, client, taskQueue, logger),
-      // A failed start is left to recovery (API-33); only this fixed text is logged.
-      startAttempt: (attemptId) =>
-        start(attemptId).catch(() => {
-          logger.warn('story play attempt start failed; left to recovery');
-        }),
-      notify: hintOf(redis),
-    }),
-  );
   // Worker notices reach this process's readers; without them readers recover by the recheck.
   const stopNotices = connected
     .then(() => storyPlay.receiveNotices(subscriber))

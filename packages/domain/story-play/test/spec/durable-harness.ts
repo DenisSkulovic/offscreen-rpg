@@ -103,6 +103,7 @@ export async function provisionDurable(
       ? {}
       : createIllustrationActivities({
           db: config.db,
+          usage: config.usage,
           illustrations,
           clock: config.clock,
           notify: (storyId) => config.notify(storyId),
