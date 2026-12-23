@@ -26,7 +26,7 @@ Let any server-side consumer make a paid model call, or run an agent whose steps
 
 **The call and its record.** Constrained by [every side effect has a stable effect identity recorded before it happens](../../../docs/system/data-integrity.md#invariants).
 
-- **MEX-1** `runModelCall` identifies a logical call by its Usage operation and an ordinal of at least 1, which the consumer chooses. Running the same identity again is a replay of that call and never a new call.
+- **MEX-1** `ModelCallService.runModelCall` identifies a logical call by its Usage operation and an ordinal of at least 1, which the consumer chooses. Running the same identity again is a replay of that call and never a new call.
 - **MEX-2** Before anything of a call is reserved or sent, its exact input text is stored in the consumer's text scope and its deadline is fixed, in one transaction under the consumer's scope lock. A call whose input cannot be stored is not sent. A replay keeps the stored deadline.
 - **MEX-3** The first call of an operation fixes the operation's text scope. A call naming another scope for that operation, or a row whose scope differs from the caller's, fails with an error before any lock, write, read or send.
 
@@ -62,7 +62,7 @@ Let any server-side consumer make a paid model call, or run an agent whose steps
 
 **Public surface.**
 
-- **MEX-22** The package exports `generateStep`, `settleOpenCalls`, `settleOpenCallsIn`, `reconcileCosts`, its policy constant `RECONCILIATION_BUDGET_MS` and the type `ModelCallInput` from its main entry, and the `modelCall` table from `./db` for the migration registry and consumers' read-only joins. For image jobs it exports `createImageJob` (composes the job's functions from the consumer's hooks, MEX-30), `openImageJob`, `imageJobAllocation`, `imageJobQuote`, `readJobImage`, `disposeImageJobs`, `drainImageDisposals`, `pendingImageJobs`, the policy constants `IMAGE_JOB_DEADLINE_MS` and `DISPOSAL_BUDGET_MS`, and the types of the hooks and steps; and `modelImageJob` and `modelImageJobDisposal` from `./db`. A single funded call is a one-step turn through `generateStep`.
+- **MEX-22** The package exports from its main entry `createModelExecutionServices`, which creates the services of funded calls (`steps.generateStep`, `openCalls.settleOpenCalls` and `openCalls.settleOpenCallsIn`, `reconciliation.reconcileCosts`), its policy constant `RECONCILIATION_BUDGET_MS` and the types its callers use, `ModelCallInput` among them, and the `modelCall` table from `./db` for the migration registry and consumers' read-only joins. For image jobs it exports `createImageJob` (composes the job's functions from the consumer's hooks, MEX-30), `openImageJob`, `imageJobAllocation`, `imageJobQuote`, `readJobImage`, `disposeImageJobs`, `drainImageDisposals`, `pendingImageJobs`, the policy constants `IMAGE_JOB_DEADLINE_MS` and `DISPOSAL_BUDGET_MS`, and the types of the hooks and steps; and `modelImageJob` and `modelImageJobDisposal` from `./db`. A single funded call is a one-step turn through `generateStep`.
 
 ## Image jobs
 
@@ -128,7 +128,7 @@ The schema is `modelCall`, `modelImageJob` and `modelImageJobDisposal` in [`src/
 - **MEX-26** A logical call has at most one authorized, unsettled physical attempt at a time. Concurrent runs of one call obtain at most one send permit.
 - **MEX-27** A call or an image job that may have been sent is settled at once at a reported or an estimated cost (MEX-13, MEX-18, MEX-40), never at zero for want of evidence: none keeps a reservation waiting for the provider.
 
-- **MEX-56** **Limit:** a reconciliation pass takes at most 30 s, the last read included, and its claims end 30 s after the caller's budget, so no other pass reads an attempt this one still may. **Policy:** `RECONCILIATION_BUDGET_MS` in [`src/reconcile.ts`](src/reconcile.ts).
+- **MEX-56** **Limit:** a reconciliation pass takes at most 30 s, the last read included, and its claims end 30 s after the caller's budget, so no other pass reads an attempt this one still may. **Policy:** `RECONCILIATION_BUDGET_MS` in [`src/reconciling-costs/reconciliation.types.ts`](src/reconciling-costs/reconciliation.types.ts).
 
 ## Best effort
 
