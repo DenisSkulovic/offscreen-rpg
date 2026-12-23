@@ -278,6 +278,7 @@ export class OperationRepository {
     }
   }
 
+  /** Holds each allocation whole: nothing of a new operation is spent or reserved. */
   private async holdAllocations(
     tx: Tx,
     op: MovingOperation,
@@ -288,14 +289,7 @@ export class OperationRepository {
         op,
         route: a,
         before: undefined,
-        after: describePosition(
-          { closed: false },
-          {
-            capMicrousd: a.maxMicrousd,
-            settledMicrousd: 0n,
-            reservedMicrousd: 0n,
-          },
-        ),
+        after: { held: a.maxMicrousd, settled: 0n },
       });
     }
   }
