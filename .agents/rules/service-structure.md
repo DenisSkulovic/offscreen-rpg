@@ -78,8 +78,20 @@ Every source file is one kind, and its suffix says which. The suffix is a promis
 | `index.ts`, `public/*.index.ts` | The package's public surface; a re-exporting entry with no folder of its own is `public/<entry>.index.ts`                         | Named exports                                                         | Hold logic                                                              |
 
 - **No other kind exists.** When something fits none of them, first ask which two kinds it mixes and split it. If it is truly a new kind, raise it with the owner; do not invent a suffix or leave the file without one.
-- **Folders are nouns, files are kinds.** One folder per service, named for the thing it is about (`limits/`, `attempts/`), with its repository, rules and schema beside it. A folder without a service holds one shared mechanism (`money/`, `meters/`) or the entries (`public/`), never leftovers. **A folder whose only file re-exports is not allowed:** that entry is `public/<entry>.index.ts`. An entry with code of its own beside or in it, such as `testing/`, `schemas/` or `db/tables/`, keeps its folder. The one exception is `server/` in a web package, which keeps server code out of the browser. Folders never import each other in a circle. The few fixed folders are listed in [architecture boundaries](architecture-boundaries.md#packages--standard-internal-shape). No `services/`, `repositories/`, `helpers/` or `shared/` folder.
+- **Folders are nouns, files are kinds.** One folder per service, named for the thing it is about (`limits/`, `attempts/`), with its repository, rules and schema beside it; [where that folder sits](#where-a-folder-sits) follows from who uses the service. A folder without a service holds one shared mechanism (`money/`, `meters/`) or the entries (`public/`), never leftovers. **A folder whose only file re-exports is not allowed:** that entry is `public/<entry>.index.ts`. An entry with code of its own beside or in it, such as `testing/`, `schemas/` or `db/tables/`, keeps its folder. The one exception is `server/` in a web package, which keeps server code out of the browser. Folders never import each other in a circle. The few fixed folders are listed in [architecture boundaries](architecture-boundaries.md#packages--standard-internal-shape). No `services/`, `repositories/`, `helpers/` or `shared/` folder.
 - **A kind appears only when there is something in it.** A two-line decision stays in a private method, and one service normally has one repository, one rules file and one schema file. Do not create an empty mapper or a repository with nothing to read.
+
+### Where a folder sits
+
+The tree under `src/` shows how the services belong together. A reader who opens the package sees its few subjects, not every part in one flat row.
+
+- **Used by one parent only: inside the parent's folder.** When a single service, or a single group, calls a service, its folder is a subfolder there: `writing/turn/model-step/` is used by the turn and nothing else.
+- **Used by several: in their closest common folder.** What two services of one group share sits in that group (`steps/admission/`); what several groups share sits directly in `src/` (`spending/`).
+- **Services about one subject are grouped,** even when neither calls the other: `watching/` holds `progress/` and `inspection/`. The group's folder may hold the service that leads it (`writing/`) or only subfolders.
+- **A group is a subject a newcomer recognizes,** such as `writing/` or `steps/`. Never `shared/`, `common/`, `core/` or a layer. When no subject covers two services, they are not a group.
+- **Do not nest for its own sake.** A package with a handful of folders needs no groups, and a folder that would hold one subfolder and nothing else is left out.
+- **Each nested folder has its own row** in the folder table, with its own "May import from". An inner folder may be imported from outside its parent only when its row and the importer's row say so; when that becomes usual, the service has several users and moves up.
+- **The tree is approved with the service list.** Moving a service to another folder is a change to both sections, made before the code moves.
 
 ## How a service is written
 

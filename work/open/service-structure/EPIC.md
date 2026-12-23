@@ -31,8 +31,8 @@ Maintenance against the baseline: the requirements of each package stay valid an
 | SERVICES-14                  | Done: Billing, Entitlements and Pricing                                                                                                                                          | 02         |
 | SERVICES-15                  | Done: Images                                                                                                                                                                     | 10         |
 | SERVICES-16                  | Done: Authn 2 services, Text Versioning 2, Database 1; Cache, Object Storage, Observability and Temporal Payloads have none and are clients, rules and codecs                    | 06         |
-| SERVICES-04                  | The rest of Story Play, in slices, after the packages it uses                                                                                                                    | 05 to 12   |
-| SERVICES-17                  | The Worker's own logic                                                                                                                                                           | 04         |
+| SERVICES-04                  | The rest of Story Play to the 16 services and the folder tree the owner approved on 2026-12-23, below. In construction                                                           | 05 to 12   |
+| SERVICES-17                  | The Worker to the 3 services the owner approved on 2026-12-23: `WorkerHost`, `TaskQueue`, `UnitObservation`. Building the models stays in the Worker                             | 04         |
 | SERVICES-03                  | A static check refuses a file without a kind and each kind's plain violations, in every server-side package. It comes last, so it needs no list of exceptions                    | all others |
 | SERVICES-18                  | Done, on `main`: Usage rebuilt to its approved list of seven services; the service list and the file list are binding rules and `check:trace` enforces both                      | 05         |
 | SERVICES-19                  | Done, on `main`: a service file may have 500 lines; every other limit stays                                                                                                      | 01         |
@@ -55,7 +55,38 @@ On 2026-12-23 the owner approved, for SERVICES-20, a third change: in `.dependen
 
 On 2026-12-23 the owner approved, for SERVICES-23, a fourth change: in `knip.json`, `*.spec.ts` and `*.spec.tsx` files of `packages/` are not production files, so Knip stops reporting them as unused. Nothing else it reports changes.
 
+## Story Play's services and folders (SERVICES-04)
+
+The owner approved this tree on 2026-12-23. The `## Services` and `## Files` sections of [Story Play's requirement set](../../../packages/domain/story-play/REQUIREMENTS.md) specify it before any code; when construction finds that a service or folder must change, the owner decides first.
+
+```text
+src/
+  story/                  StoryAccess
+  spending/               Spending
+  steps/
+    admission/            AttemptAdmission
+    start/                StartStory
+    next/                 NextStep
+  writing/                WritePassage
+    turn/                 StorytellerTurn
+      model-step/         ModelStep
+      workspace/          Workspace
+    publication/          Publication
+    attempt-end/          AttemptEnd
+    recovery/             Recovery
+  reading/                StoryReading
+  watching/
+    progress/             Progress
+    inspection/           Inspection
+  illustrations/          Illustration
+  db/  schemas/  worker/
+```
+
+The specification and the code reach `main` together: `check:trace` refuses a set whose tables do not match the source, so half a conversion cannot land.
+
 ## Recorded for later issues
+
+- **Flat folders elsewhere.** Document Collections (15 folders in `src/`), Usage (13) and Model Execution (11) are regrouped under [where a folder sits](../../../.agents/rules/service-structure.md#where-a-folder-sits) after Story Play. The owner sees each tree first.
 
 - **When `apps/web` and `apps/api` change over.** `apps/web/src/test/` moves to `test/`; `apps/api/src/database-token.ts` only declares, so it becomes a `*.types.ts` file or part of its module. `*.tsx` files in a package's `test/` are reported by Knip as unused, `*.ts` ones are not.
 
