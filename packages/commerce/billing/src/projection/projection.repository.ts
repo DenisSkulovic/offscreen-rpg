@@ -1,4 +1,4 @@
-import { and, desc, eq, notInArray, sql } from 'drizzle-orm';
+import { and, eq, notInArray, sql } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
 import {
   billingCustomer,
@@ -64,8 +64,7 @@ export class ProjectionRepository {
     return this.db
       .select()
       .from(billingSubscription)
-      .where(eq(billingSubscription.userId, userId))
-      .orderBy(desc(billingSubscription.syncedAt));
+      .where(eq(billingSubscription.userId, userId));
   }
 
   async findInvoice(userId: string, invoiceId: string) {

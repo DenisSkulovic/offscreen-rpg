@@ -36,7 +36,7 @@ function made(facts: Parameters<typeof billing>[0], fake = new FakeStripe()) {
 }
 
 const subscriptions = () => ({
-  statement: /^select .* from "billing_subscription" where .* order by/,
+  statement: /^select .* from "billing_subscription" where/,
 });
 
 /** The view of an account that never subscribed. */
@@ -241,7 +241,7 @@ describe('reading', () => {
   test("BIL-21 BIL-22 the view is made of the account's own rows, without calling Stripe", async () => {
     const { membership, fake } = made([
       {
-        ...rowsOf(/^select .* from "billing_subscription" where .* order by/, [
+        ...rowsOf(/^select .* from "billing_subscription" where/, [
           subscriptionRow,
         ]),
         values: [USER],

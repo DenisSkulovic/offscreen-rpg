@@ -74,9 +74,24 @@ export function subscriptionFacts(
 export const hasEnded = (s: Pick<Subscription, 'status'>) =>
   ENDED_STATUSES.includes(s.status);
 
-/** The subscription an account sees: one that has not ended, else its latest (BIL-21). */
-export function currentSubscription<T extends Pick<Subscription, 'status'>>(
-  latestFirst: readonly T[],
+/** The subscription an account sees: of those not ended the latest to renew, else the last to end (BIL-21). */
+export function currentSubscription<
+  T extends Pick<Subscription, 'status' | 'endedAt' | 'currentPeriodEnd'>,
+>(subscriptions: readonly T[]): T | null {
+  const unended = subscriptions.filter((s) => !hasEnded(s));
+  return unended.length > 0
+    ? latestBy(unended, (s) => s.currentPeriodEnd)
+    : latestBy(subscriptions, (s) => s.endedAt);
+}
+
+function latestBy<T>(
+  items: readonly T[],
+  dateOf: (item: T) => Date | null,
 ): T | null {
-  return latestFirst.find((s) => !hasEnded(s)) ?? latestFirst[0] ?? null;
+  const timeOf = (item: T) => dateOf(item)?.getTime() ?? 0;
+  return items.reduce<T | null>(
+    (latest, item) =>
+      latest === null || timeOf(item) > timeOf(latest) ? item : latest,
+    null,
+  );
 }
