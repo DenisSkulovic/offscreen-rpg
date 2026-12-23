@@ -94,3 +94,10 @@ test('STY-3 ./schemas exposes exactly the browser-safe definitions', () => {
     'memberStorySchema',
   ]);
 });
+
+test('STY-25 AuthorityDenied is an error that carries the marker Agents reads', () => {
+  const error = new root.AuthorityDenied();
+  assert.equal(error.name, 'AuthorityDenied');
+  assert.ok(error instanceof Error);
+  assert.equal(error[Symbol.for('offscreen.authority-denied')], true);
+});

@@ -1,0 +1,340 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { scriptedDatabase } from '@offscreen/db/testing';
+import { createDocumentCollectionServices } from '@offscreen/document-collections';
+import { createStorytellerServices } from '@offscreen/storyteller';
+import {
+  adoptable,
+  administrator,
+  alice,
+  beginning,
+  creation,
+  chosen,
+  defaultHead,
+  id,
+  noCollection,
+  noRole,
+  profileRoot,
+  receipt,
+  root,
+  selectable,
+  steps,
+  storyId,
+  unused,
+} from '../../test/fixtures/scripted.js';
+import { ConfigurationChoiceService } from '../configuration/configuration-choice.service.js';
+import { ConfigurationRepository } from '../configuration/configuration.repository.js';
+import { ConfigurationService } from '../configuration/configuration.service.js';
+import { MemberRepository } from '../members/member.repository.js';
+import { requestIntent } from '../receipts/identity.rules.js';
+import { ReceiptRepository } from '../receipts/receipt.repository.js';
+import { RequestReceiptService } from '../receipts/request-receipt.service.js';
+import { StoryCreationRefused } from '../story/story.errors.js';
+import { StoryRepository } from '../story/story.repository.js';
+import { StoryCreationService } from './story-creation.service.js';
+
+const stories = new StoryRepository();
+const receipts = new RequestReceiptService(
+  new ReceiptRepository(),
+  stories,
+  new MemberRepository(),
+);
+const collections = createDocumentCollectionServices();
+const service = new StoryCreationService(
+  receipts,
+  collections.managed,
+  stories,
+  new ConfigurationService(
+    receipts,
+    new ConfigurationChoiceService(
+      createStorytellerServices().pins,
+      collections.adoption,
+    ),
+    new ConfigurationRepository(),
+    stories,
+  ),
+);
+
+const creationIntent = requestIntent('create-story', alice, creation);
+const input = { ...creation, operationId: 'k' };
+const pinned = { ...creation, profile: chosen, operationId: 'k' };
+
+test('STY-29 STY-31 a repeated creation replays its stored result for a current member and writes nothing', async () => {
+  const { db, statements } = scriptedDatabase([
+    receipt('create-story', creationIntent),
+    root(3),
+    administrator,
+  ]);
+  assert.deepEqual(await service.create(db, alice, input), {
+    kind: 'created',
+    storyId,
+    configurationRevision: 2,
+    replayed: true,
+  });
+  assert.equal(statements.length, 5);
+});
+
+test('STY-31 STY-44 Idempotency: a creation whose story is gone tells nothing, and one whose managed collection another request made conflicts', async () => {
+  const gone = scriptedDatabase([
+    receipt('create-story', creationIntent),
+    root(),
+  ]);
+  assert.deepEqual(await service.create(gone.db, alice, input), {
+    kind: 'not-available',
+  });
+  const foreign = scriptedDatabase([
+    unused('create-story'),
+    { statement: 'insert into "document_collection"' },
+    {
+      statement: 'from "document_collection"',
+      values: ['alice'],
+      answer: [{ id: id(6), digest: 'of another request' }],
+    },
+  ]);
+  assert.deepEqual(await service.create(foreign.db, alice, input), {
+    kind: 'operation-conflict',
+  });
+});
+
+test('STY-5 STY-14 STY-15 STY-39 a refused creation names the profile or the position of the reference, and rolls back', async () => {
+  for (const [facts, change, outcome] of [
+    [
+      [profileRoot()],
+      {},
+      { kind: 'not-available', subject: { kind: 'profile' } },
+    ],
+    [
+      [defaultHead(false)],
+      { profile: 'default' },
+      { kind: 'not-available', subject: { kind: 'profile' } },
+    ],
+    [[profileRoot('custom'), noRole], {}, { kind: 'copy-first' }],
+    [
+      [...selectable, noCollection(id(9))],
+      { references: [id(10), id(9)] },
+      { kind: 'not-available', subject: { kind: 'reference', position: 1 } },
+    ],
+    [
+      [...selectable, noCollection(id(9))],
+      { references: [id(9), id(10)] },
+      { kind: 'not-available', subject: { kind: 'reference', position: 0 } },
+    ],
+  ] as const) {
+    const { db, statements } = scriptedDatabase([...beginning, ...facts]);
+    assert.deepEqual(
+      await service.create(db, alice, { ...pinned, ...change }),
+      outcome,
+    );
+    assert.equal(statements.at(-1)?.text, 'rollback');
+  }
+});
+
+test('STY-14 STY-39 inside a caller transaction a refusal is thrown out of a savepoint that rolls back', async () => {
+  const { db, statements } = scriptedDatabase([...beginning, profileRoot()]);
+  await db.transaction(async (tx) => {
+    await assert.rejects(
+      service.createInTransaction(tx, alice, pinned),
+      StoryCreationRefused,
+    );
+  });
+  const words = statements.map(({ text }) => text.split(' ')[0]);
+  assert.equal(words.filter((word) => word === 'savepoint').length, 1);
+  assert.deepEqual(words.slice(-2), ['rollback', 'commit']);
+});
+
+test('STY-13 STY-41 a creation writes its library, story, owner, configuration and receipt in lock order, in one transaction', async () => {
+  const { db, statements } = scriptedDatabase([
+    ...beginning,
+    ...selectable,
+    { statement: 'insert into "story_configuration"' },
+    { statement: 'insert into "story_receipt"', answer: [{ key: 'k' }] },
+  ]);
+  await service.create(db, alice, pinned);
+  assert.deepEqual(steps(statements), [
+    'begin',
+    'select story_receipt',
+    'savepoint',
+    'insert document_collection',
+    'insert collection_edition',
+    'insert story',
+    'insert story_member',
+    'select storyteller_profile for share',
+    'select storyteller_profile_member',
+    'select storyteller_profile_revision',
+    'insert story_configuration',
+    'insert story_receipt',
+    'release',
+    'commit',
+  ]);
+});
+
+test('STY-16 Creation: default is the current default revision, and each reference its current edition under an alias of its own, in request order', async () => {
+  const referenced: unknown[] = [];
+  const { db } = scriptedDatabase([
+    ...beginning,
+    defaultHead(true),
+    ...selectable,
+    {
+      statement: "current_setting('transaction_isolation')",
+      answer: [{ level: 'read committed' }],
+    },
+    ...adoptable(id(10), 2, 'The Bell'),
+    ...adoptable(id(9), 5, 'The bell!'),
+    {
+      statement: 'insert into "story_configuration"',
+      values: [1, chosen.profileId, chosen.revisionId],
+    },
+    {
+      statement: 'insert into "story_configuration_reference"',
+      answer: ({ values }) => {
+        referenced.push(...values);
+        return [];
+      },
+    },
+    { statement: 'insert into "story_receipt"', answer: [{ key: 'k' }] },
+  ]);
+  const result = await service.create(db, alice, {
+    ...pinned,
+    profile: 'default',
+    references: [id(10), id(9)],
+  });
+  assert.ok(result.kind === 'created');
+  assert.deepEqual(referenced, [
+    ...[result.storyId, 1, id(10), 2, 'the-bell'],
+    ...[result.storyId, 1, id(9), 5, 'the-bell-2'],
+  ]);
+});
+
+test('STY-29 STY-32 Idempotency: a creation that loses to a concurrent identical one replays its story; a lost connection is no refusal', async () => {
+  let digest: unknown;
+  const { db } = scriptedDatabase([
+    { ...unused('create-story'), times: 1 },
+    {
+      statement: 'insert into "document_collection"',
+      answer: ({ values }) => {
+        digest = values.find((v) => /^[0-9a-f]{64}$/.test(String(v)));
+        return [];
+      },
+    },
+    {
+      statement: 'from "document_collection"',
+      answer: () => [{ id: id(6), digest }],
+    },
+    receipt('create-story', creationIntent),
+    root(2),
+    administrator,
+  ]);
+  assert.deepEqual(await service.create(db, alice, input), {
+    kind: 'created',
+    storyId,
+    configurationRevision: 2,
+    replayed: true,
+  });
+  const lost = new Error('connection lost');
+  await assert.rejects(
+    service.create(
+      scriptedDatabase([{ ...unused('create-story'), answer: lost }]).db,
+      alice,
+      pinned,
+    ),
+    (error: Error) => error.cause === lost,
+  );
+});
+
+test('STY-17 a managed collection that exists without a story receipt is an integrity failure', async () => {
+  let digest: unknown;
+  const { db } = scriptedDatabase([
+    unused('create-story'),
+    {
+      statement: 'insert into "document_collection"',
+      answer: ({ values }) => {
+        digest = values.find((v) => /^[0-9a-f]{64}$/.test(String(v)));
+        return [];
+      },
+    },
+    {
+      statement: 'from "document_collection"',
+      answer: () => [{ id: id(6), digest }],
+    },
+  ]);
+  await assert.rejects(service.create(db, alice, input), {
+    message: 'managed collection exists without a story receipt',
+  });
+});
+
+test('STY-29 STY-39 Idempotency: a creation commits under its key, and conflicts and rolls back when the key was taken meanwhile', async () => {
+  for (const [written, kind, end] of [
+    [[{ key: 'k' }], 'created', 'commit'],
+    [[], 'operation-conflict', 'rollback'],
+  ] as const) {
+    const { db, statements } = scriptedDatabase([
+      ...beginning,
+      ...selectable,
+      {
+        statement: 'insert into "story_configuration"',
+        values: [1, chosen.profileId, chosen.revisionId],
+      },
+      {
+        statement: 'insert into "story_receipt"',
+        values: ['alice', 'k', 'create-story', 1],
+        answer: written,
+      },
+    ]);
+    assert.equal((await service.create(db, alice, pinned)).kind, kind);
+    assert.equal(statements.at(-1)?.text, end);
+  }
+});
+
+/** Every creative field a request once could carry, and one nobody ever named. */
+const otherCreativeFields = [
+  { creativeSettings: { overrides: {}, inventionPreset: 'open-world' } },
+  { inventionPreset: 'open-world' },
+  { tone: 'wry' },
+  {
+    origin: {
+      kind: 'template',
+      pin: { key: 'bell', version: 1, digest: 'a'.repeat(64) },
+    },
+  },
+  { template_key: 'bell' },
+];
+
+test('STY-8 a creation that carries any other creative field is refused before any query', async () => {
+  const { db, statements } = scriptedDatabase();
+  for (const extra of otherCreativeFields) {
+    const created = await db.transaction((tx) =>
+      service.createInTransaction(tx, alice, { ...input, ...extra }),
+    );
+    assert.equal(created.kind, 'invalid-input', JSON.stringify(extra));
+  }
+  assert.deepEqual(
+    statements.filter(({ text }) => !/^(begin|commit)/.test(text)),
+    [],
+  );
+});
+
+test('STY-47 a creation by a malformed actor is invalid input before any query', async () => {
+  const { db, statements } = scriptedDatabase();
+  const refused = await service.create(db, { userId: '' }, input);
+  assert.equal(refused.kind, 'invalid-input');
+  assert.deepEqual(
+    statements.map(({ text }) => text.split(' ')[0]),
+    ['begin', 'commit'],
+  );
+});
+
+// Selected intent without an implementation; each becomes a test when it is built.
+test('STY-33 an account saves, reads, replaces and deletes a draft', {
+  todo: true,
+});
+test('STY-34 a draft keeps its text exactly and refuses one above the bound', {
+  todo: true,
+});
+test('STY-35 an account lists only its own drafts', { todo: true });
+test('STY-36 a repeated save replays and a stale one is refused', {
+  todo: true,
+});
+test('STY-37 starting from a draft removes it in the same transaction', {
+  todo: true,
+});
+test('STY-38 a draft is personal data', { todo: true });

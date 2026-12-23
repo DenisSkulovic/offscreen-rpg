@@ -1,0 +1,336 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { scriptedDatabase, type ScriptedAnswer } from '@offscreen/db/testing';
+import { createDocumentCollectionServices } from '@offscreen/document-collections';
+import { createStorytellerServices } from '@offscreen/storyteller';
+import {
+  adoptable,
+  alice,
+  carried,
+  carriedReference,
+  chosen,
+  current,
+  currentProfile,
+  defaultHead,
+  id,
+  member,
+  noCollection,
+  noRole,
+  profileRoot,
+  root,
+  save,
+  selectable,
+  steps,
+  storyId,
+  unused,
+} from '../../test/fixtures/scripted.js';
+import { MemberRepository } from '../members/member.repository.js';
+import { ReceiptRepository } from '../receipts/receipt.repository.js';
+import { RequestReceiptService } from '../receipts/request-receipt.service.js';
+import { StoryRepository } from '../story/story.repository.js';
+import { ConfigurationChoiceService } from './configuration-choice.service.js';
+import { ConfigurationRepository } from './configuration.repository.js';
+import { ConfigurationService } from './configuration.service.js';
+
+const stories = new StoryRepository();
+const service = new ConfigurationService(
+  new RequestReceiptService(
+    new ReceiptRepository(),
+    stories,
+    new MemberRepository(),
+  ),
+  new ConfigurationChoiceService(
+    createStorytellerServices().pins,
+    createDocumentCollectionServices().adoption,
+  ),
+  new ConfigurationRepository(),
+  stories,
+);
+
+/** The save up to the receipt it writes. */
+const saving = (written: ScriptedAnswer) =>
+  scriptedDatabase([
+    ...current,
+    carriedReference,
+    {
+      statement: 'insert into "story_configuration"',
+      values: [storyId, 2, id(4), id(5), 'Like a pirate.'],
+      times: 1,
+    },
+    { statement: 'update "story"', values: [2, storyId], times: 1 },
+    {
+      statement: 'insert into "story_receipt"',
+      values: ['alice', 'k', 'save-configuration', storyId, 2],
+      answer: written,
+    },
+  ]);
+
+test('STY-10 STY-18 a save that names no profile appends the next revision with the same pin and storyteller prompt', async () => {
+  assert.deepEqual(await service.save(saving([{ key: 'k' }]).db, alice, save), {
+    kind: 'saved',
+    storyId,
+    configurationRevision: 2,
+    replayed: false,
+  });
+});
+
+test('STY-18 STY-41 a save writes the revision, then the current pointer, then the receipt, in one transaction', async () => {
+  const { db, statements } = saving([{ key: 'k' }]);
+  await service.save(db, alice, save);
+  assert.deepEqual(steps(statements), [
+    'begin',
+    'select story for no key update',
+    'select story_member for share',
+    'select story_receipt',
+    'select story_configuration',
+    'select story_configuration_reference',
+    'insert story_configuration',
+    'update story',
+    'insert story_receipt',
+    'commit',
+  ]);
+});
+
+test('STY-29 the receipt of a save keeps the whole request, so its repeat replays and writes nothing', async () => {
+  const request = { ...save, profilePin: chosen, references: [carried] };
+  const first = scriptedDatabase([
+    ...current,
+    ...selectable,
+    carriedReference,
+    { statement: 'insert into "story_configuration"' },
+    { statement: 'insert into "story_configuration_reference"' },
+    { statement: 'update "story"' },
+    { statement: 'insert into "story_receipt"', answer: [{ key: 'k' }] },
+  ]);
+  await service.save(first.db, alice, request);
+  const written = first.statements.at(-2)?.values ?? [];
+  const intent = written.find((value) => String(value).startsWith('{'));
+  assert.deepEqual(JSON.parse(String(intent)), {
+    v: 2,
+    action: 'save-configuration',
+    actor: 'alice',
+    input: {
+      storyId,
+      expectedRevision: 1,
+      profilePin: chosen,
+      direction: 'Begin.',
+      references: [carried],
+    },
+  });
+  const repeat = scriptedDatabase([
+    root(2),
+    current[1] ?? member('alice'),
+    {
+      statement: 'from "story_receipt"',
+      answer: [
+        {
+          intent,
+          digest: written.find((value) => /^[0-9a-f]{64}$/.test(String(value))),
+          storyId,
+          resultConfigurationRevision: 2,
+        },
+      ],
+    },
+  ]);
+  assert.deepEqual(await service.save(repeat.db, alice, request), {
+    kind: 'saved',
+    storyId,
+    configurationRevision: 2,
+    replayed: true,
+  });
+});
+
+test('STY-18 STY-44 a save that is not admitted answers why and writes nothing', async () => {
+  for (const [facts, outcome] of [
+    [[root()], { kind: 'not-available' }],
+    [[root(1), member('alice')], { kind: 'not-available' }],
+    [
+      [root(1), member('alice', [false, true, true])],
+      { kind: 'not-available' },
+    ],
+    [
+      [root(3), current[1] ?? member('alice'), unused('save-configuration')],
+      { kind: 'stale-revision', currentRevision: 3 },
+    ],
+  ] as const) {
+    assert.deepEqual(
+      await service.save(scriptedDatabase(facts).db, alice, save),
+      outcome,
+    );
+  }
+});
+
+test('STY-29 STY-32 Idempotency: a save whose key a concurrent save took conflicts and rolls back; a lost connection is no refusal', async () => {
+  const taken = saving([]);
+  assert.deepEqual(await service.save(taken.db, alice, save), {
+    kind: 'operation-conflict',
+  });
+  assert.equal(taken.statements.at(-1)?.text, 'rollback');
+  const lost = new Error('connection lost');
+  await assert.rejects(
+    service.save(saving(lost).db, alice, save),
+    (error: Error) => error.cause === lost,
+  );
+});
+
+test('STY-23 a story without its current configuration is an integrity failure', async () => {
+  const { db } = scriptedDatabase([
+    ...current.slice(0, 3),
+    { statement: 'from "story_configuration" where', values: [storyId, 1] },
+  ]);
+  await assert.rejects(service.save(db, alice, save), {
+    message: 'story has no current configuration',
+  });
+});
+
+test('STY-19 STY-44 Configuration revisions: a changed profile or a new reference that is not eligible refuses the save', async () => {
+  for (const [facts, change, kind] of [
+    [[profileRoot()], { profilePin: chosen }, 'not-available'],
+    [[profileRoot('custom'), noRole], { profilePin: chosen }, 'copy-first'],
+    [
+      [carriedReference, noCollection(id(10))],
+      { references: [carried, { collectionId: id(10), edition: 0 }] },
+      'not-available',
+    ],
+  ] as const) {
+    // A write is none of these statements, so it would be refused.
+    const { db } = scriptedDatabase([...current, ...facts]);
+    assert.deepEqual(await service.save(db, alice, { ...save, ...change }), {
+      kind,
+    });
+  }
+});
+
+test('STY-19 an unadoptable source rolls the save back', async () => {
+  const { db, statements } = scriptedDatabase([
+    ...current,
+    carriedReference,
+    noCollection(id(10)),
+  ]);
+  await service.save(db, alice, {
+    ...save,
+    references: [{ collectionId: id(10), edition: 0 }],
+  });
+  assert.equal(statements.at(-1)?.text, 'rollback');
+});
+
+test('STY-10 STY-19 STY-20 Configuration revisions: a save with another profile drops the storyteller prompt and carries an unchanged reference under its alias without a recheck', async () => {
+  const { db } = scriptedDatabase([
+    ...current,
+    ...selectable,
+    carriedReference,
+    {
+      statement: 'insert into "story_configuration"',
+      values: [storyId, 2, chosen.profileId, chosen.revisionId, null],
+      times: 1,
+    },
+    {
+      statement: 'insert into "story_configuration_reference"',
+      values: [storyId, 2, carried.collectionId, carried.edition, 'the-bell'],
+    },
+    { statement: 'update "story"', values: [2, storyId] },
+    { statement: 'insert into "story_receipt"', answer: [{ key: 'k' }] },
+  ]);
+  const result = await service.save(db, alice, {
+    ...save,
+    profilePin: chosen,
+    references: [carried],
+  });
+  assert.equal(result.kind, 'saved');
+});
+
+test('STY-10 a save with a newer revision of the same profile keeps the storyteller prompt', async () => {
+  const { db } = scriptedDatabase([
+    ...current.slice(0, 3),
+    currentProfile(chosen.profileId, id(5)),
+    ...selectable,
+    carriedReference,
+    {
+      statement: 'insert into "story_configuration"',
+      values: [2, chosen.profileId, chosen.revisionId, 'Like a pirate.'],
+    },
+    { statement: 'update "story"', values: [2, storyId] },
+    { statement: 'insert into "story_receipt"', answer: [{ key: 'k' }] },
+  ]);
+  const result = await service.save(db, alice, {
+    ...save,
+    profilePin: chosen,
+  });
+  assert.equal(result.kind, 'saved');
+});
+
+test('STY-47 a save by a malformed actor is invalid input before any query', async () => {
+  const { db, statements } = scriptedDatabase();
+  const refused = await service.save(db, { userId: '' }, save);
+  assert.equal(refused.kind, 'invalid-input');
+  assert.equal(statements.length, 0);
+});
+
+/** Every creative field a request once could carry, and one nobody ever named. */
+const otherCreativeFields = [
+  { creativeSettings: { overrides: {}, inventionPreset: 'open-world' } },
+  { inventionPreset: 'open-world' },
+  { tone: 'wry' },
+  {
+    origin: {
+      kind: 'template',
+      pin: { key: 'bell', version: 1, digest: 'a'.repeat(64) },
+    },
+  },
+  { template_key: 'bell' },
+];
+
+test('STY-8 a save that carries any other creative field is refused before any query', async () => {
+  const { db, statements } = scriptedDatabase();
+  for (const extra of otherCreativeFields) {
+    const saved = await service.save(db, alice, { ...save, ...extra });
+    assert.equal(saved.kind, 'invalid-input', JSON.stringify(extra));
+  }
+  assert.equal(statements.length, 0);
+});
+
+test('STY-13 STY-16 STY-21 a first configuration is revision 1: default is the current default revision, and each reference its current edition under an alias of its own, in request order', async () => {
+  const referenced: unknown[] = [];
+  const { db } = scriptedDatabase([
+    defaultHead(true),
+    ...selectable,
+    {
+      statement: "current_setting('transaction_isolation')",
+      answer: [{ level: 'read committed' }],
+    },
+    ...adoptable(id(10), 2, 'The Bell'),
+    ...adoptable(id(9), 5, 'The bell!'),
+    {
+      statement: 'insert into "story_configuration"',
+      values: [1, chosen.profileId, chosen.revisionId],
+    },
+    {
+      statement: 'insert into "story_configuration_reference"',
+      answer: ({ values }) => {
+        referenced.push(...values);
+        return [];
+      },
+    },
+  ]);
+  await db.transaction((tx) =>
+    service.writeFirst(tx, alice, {
+      storyId,
+      profile: 'default',
+      references: [id(10), id(9)],
+      direction: 'Begin.',
+      storytellerPrompt: null,
+    }),
+  );
+  assert.deepEqual(referenced, [
+    ...[storyId, 1, id(10), 2, 'the-bell'],
+    ...[storyId, 1, id(9), 5, 'the-bell-2'],
+  ]);
+});
+
+// Selected intent without an implementation; each becomes a test when it is built.
+test('STY-22 a participant edits the configuration of a started story', {
+  todo: true,
+});
+test('STY-49 authorized erasure reaches every copy Stories holds', {
+  todo: true,
+});

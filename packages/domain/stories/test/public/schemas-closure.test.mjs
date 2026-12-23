@@ -2,12 +2,6 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { z } from 'zod';
-import { must } from '../fixtures/must.js';
-
-const pkgSchema = z.object({
-  exports: z.record(z.string(), z.object({ default: z.string() })),
-});
 
 const SPECIFIER =
   /\b(?:import|export)\s+(?:[^'";]*?\s+from\s+)?['"]([^'"]+)['"]|\b(?:import|require)\s*\(\s*['"]([^'"]+)['"]/g;
@@ -18,14 +12,14 @@ const STORYTELLER_ENTRY = path.resolve(
   '../storyteller/dist/src/schemas/storyteller.schema.js',
 );
 
-test('the built ./schemas closure reaches zod and its own pure modules only', () => {
-  const pkg = pkgSchema.parse(JSON.parse(readFileSync('package.json', 'utf8')));
-  const entry = path.resolve(must(pkg.exports['./schemas']).default);
+test('STY-3 the built ./schemas closure reaches zod and its own pure modules only', () => {
+  const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+  const entry = path.resolve(pkg.exports['./schemas'].default);
   assert.ok(existsSync(entry), 'build the package first');
-  const seen = new Set<string>();
+  const seen = new Set();
   const queue = [entry];
   while (queue.length > 0) {
-    const file = must(queue.pop());
+    const file = queue.pop();
     if (seen.has(file)) {
       continue;
     }
@@ -37,7 +31,7 @@ test('the built ./schemas closure reaches zod and its own pure modules only', ()
       '',
     );
     for (const match of source.matchAll(SPECIFIER)) {
-      const specifier = must(match[1] ?? match[2]);
+      const specifier = match[1] ?? match[2];
       // An allow list: drizzle, pg, node:* and every workspace server entry fail here.
       if (specifier.startsWith('.')) {
         queue.push(path.resolve(path.dirname(file), specifier));

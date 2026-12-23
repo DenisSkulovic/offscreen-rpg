@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core';
-import * as tables from '../../src/db/stories.table.js';
+import tables from '@offscreen/stories/db';
+import { getTableConfig } from 'drizzle-orm/pg-core';
 
-const cfg = (table: PgTable) => getTableConfig(table);
+// The built table declarations, through the package's own export map.
+
+const cfg = (table) => getTableConfig(table);
 
 test('STY-12 five relations', () => {
   const names = [
@@ -24,8 +26,8 @@ test('STY-12 five relations', () => {
   ]);
 });
 
-test('named constraints are present', () => {
-  const expected: [PgTable, string[]][] = [
+test('STY-13 named constraints are present', () => {
+  const expected = [
     [
       tables.story,
       [
@@ -69,7 +71,7 @@ test('named constraints are present', () => {
   ];
   for (const [table, names] of expected) {
     const c = cfg(table);
-    const present = new Set<string>([
+    const present = new Set([
       ...c.uniqueConstraints.map((u) => u.name ?? ''),
       ...c.foreignKeys.map((f) => f.getName()),
       ...c.checks.map((k) => k.name),
@@ -81,7 +83,7 @@ test('named constraints are present', () => {
   }
 });
 
-test('composite keys and restrict-only foreign keys', () => {
+test('STY-40 composite keys and restrict-only foreign keys', () => {
   const ref = cfg(tables.storyConfigurationReference);
   assert.deepEqual(
     ref.primaryKeys[0]?.columns.map((c) => c.name),
@@ -127,7 +129,7 @@ test('STY-8 a configuration holds the direction, the profile pin, the storytelle
   }
 });
 
-test('story has no foreign key from current_configuration_revision', () => {
+test('STY-40 story has no foreign key from current_configuration_revision', () => {
   const fks = cfg(tables.story).foreignKeys.map((f) =>
     f
       .reference()
@@ -137,10 +139,10 @@ test('story has no foreign key from current_configuration_revision', () => {
   assert.deepEqual(fks, ['managed_collection_id']);
 });
 
-test('no deep import of another package src', () => {
+test('STY-2 no deep import of another package src', () => {
   const root = join(process.cwd(), 'src');
-  const files: string[] = [];
-  const walk = (dir: string) => {
+  const files = [];
+  const walk = (dir) => {
     for (const entry of readdirSync(dir)) {
       const path = join(dir, entry);
       if (statSync(path).isDirectory()) {
