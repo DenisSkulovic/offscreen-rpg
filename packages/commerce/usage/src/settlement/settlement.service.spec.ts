@@ -1,6 +1,7 @@
-// Specification: what a decided settlement writes and that it fails as a whole (USG-22 to USG-27,
-// USG-38), over a scripted driver; `settlement-decision` proves what is decided. Statements
-// are asserted by what they write, never by exact text.
+// Specification: what recording an identity, settling, claiming, correcting and postponing write and
+// refuse, and that a settlement fails as a whole (USG-22 to USG-27, USG-38, USG-73 to USG-75), over
+// a scripted driver; the rules' specs prove what is decided. Statements are asserted by what they
+// write, never by exact text.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -10,24 +11,47 @@ import {
   type ExpectedStatement,
   type Statement,
 } from '@offscreen/db/testing';
+import { AttemptRepository } from '../attempts/attempt.repository.js';
+import { DatabaseClockRepository } from '../db/database-clock.repository.js';
 import {
   usageAllocation,
   usageAttempt,
   usageOperation,
-} from '../../src/db/tables/index.js';
-import type { Outcome } from '../../src/settlement/settlement.schema.js';
+} from '../db/tables/index.js';
+import { MeterRepository } from '../meters/meter.repository.js';
+import { OperationRepository } from '../operations/operation.repository.js';
+import { denied } from '../transaction/refusal.rules.js';
+import { SettlementRepository } from './settlement.repository.js';
+import type { Outcome } from './settlement.schema.js';
+import { SettlementService } from './settlement.service.js';
+import { financeTransaction } from '../../test/fixtures/funded.js';
 import {
-  financeTransaction,
-  moveMeters,
-  recordEffect,
-  settleAttempt,
-} from '../fixtures/funded.js';
+  ACCOUNT,
+  ATTEMPT,
+  CLOCK,
+  METER,
+  METERS,
+  OPERATION,
+  allocationRow,
+  attemptRow,
+  operationRow,
+  reads,
+  route,
+  under,
+  writtenTo,
+} from '../../test/fixtures/scripted-ledger.js';
 
-const ATTEMPT = '00000000-0000-4000-8000-0000000000a1';
-const OPERATION = '00000000-0000-4000-8000-0000000000a2';
-const ACCOUNT = '00000000-0000-4000-8000-0000000000a3';
-const METER = '00000000-0000-4000-8000-0000000000a4';
-const route = { source: 'llm', provider: 'openrouter', item: 'model' };
+const service = new SettlementService(
+  new SettlementRepository(),
+  new AttemptRepository(),
+  new OperationRepository(new MeterRepository()),
+  new DatabaseClockRepository(),
+);
+const recordEffect = service.recordEffect.bind(service);
+const settleAttempt = service.settleAttempt.bind(service);
+const claimReconciliations = service.claimReconciliations.bind(service);
+const correctAttempt = service.correctAttempt.bind(service);
+const postponeReconciliation = service.postponeReconciliation.bind(service);
 
 type Values = Record<string, unknown>;
 
@@ -188,10 +212,13 @@ const writesTo = (
   statements.filter((s) =>
     new RegExp(`^(update|insert into) "${table}"`).test(s.text),
   );
+
 const booked = (statements: readonly Statement[]) =>
   writesTo(statements, 'usage_attempt')[0];
+
 const holds = (statement: Statement | undefined, value: unknown) =>
   statement?.values.map(String).includes(String(value)) ?? false;
+
 /** The value a statement sets a column to; absent when it does not set it by parameter. */
 const setTo = (statement: Statement | undefined, column: string): unknown => {
   const place = statement?.text.match(
@@ -393,27 +420,166 @@ test('USG-38 a settlement that cannot move what it holds fails as a whole', asyn
   }
 });
 
-test('USG-38 a position that did not exist before counts whole in every scope', async () => {
-  const { db, statements } = scriptedDatabase([
-    { statement: 'insert into usage_meter' },
-    { statement: 'update usage_meter m' },
-  ]);
-  await db.transaction((tx) =>
-    moveMeters(tx, {
-      op: {
-        id: OPERATION,
-        mode: 'scripted',
-        accountId: OPERATION,
-        openedDay: '2026-06-01',
+const estimated = {
+  state: 'settled',
+  cost_usd: '0.0001',
+  cost_microusd: '100',
+  cost_basis: 'estimated',
+  effect_id: 'gen-1',
+  ended_at: '2026-12-22T09:00:00.000Z',
+  reconcile_after: '2026-12-22T09:30:00.000Z',
+};
+
+const theAttempt = (values = {}) =>
+  reads('usage_attempt', [ATTEMPT], [attemptRow({ ...estimated, ...values })]);
+
+const claim = { provider: 'openrouter', limit: 10, claimSeconds: 60 };
+
+const due = {
+  attemptId: ATTEMPT,
+  effectId: 'gen-1',
+  ...route,
+  host: null,
+  amount: '200',
+  endedAt: '2026-12-22T09:00:00.000000Z',
+};
+
+test('USG-73 a claim answers the due reads and moves them ahead of the next claim', async () => {
+  const { answer, writes } = await under(
+    [
+      {
+        statement: ' from "usage_attempt"',
+        values: ['openrouter', 10],
+        answer: [due],
       },
-      route,
-      before: undefined,
-      after: { held: 24000n, settled: 0n },
-    }),
+      { statement: 'update "usage_attempt"', values: [60, ATTEMPT] },
+    ],
+    (tx, fin) => claimReconciliations(tx, fin, claim),
   );
-  const moved = statements.filter((s) =>
-    s.text.includes('update usage_meter m'),
+  assert.deepEqual(answer, {
+    status: 'claimed',
+    attempts: [
+      {
+        attemptId: ATTEMPT,
+        effectId: 'gen-1',
+        ...route,
+        host: null,
+        amountMicrousd: 200n,
+        endedAt: due.endedAt,
+      },
+    ],
+  });
+  assert.equal(writes.length, 1);
+  const none = await under(
+    [{ statement: ' from "usage_attempt"', values: ['openrouter'] }],
+    (tx, fin) => claimReconciliations(tx, fin, claim),
   );
-  assert.equal(moved.length, 2);
-  assert.ok(moved.every((s) => holds(s, 24000)));
+  assert.deepEqual(none.answer, { status: 'claimed', attempts: [] });
+  assert.deepEqual(none.writes, []);
+});
+
+test('USG-74 a reported cost replaces the estimate and moves the total by the difference', async () => {
+  const { answer, writes } = await under(
+    [
+      theAttempt(),
+      reads('usage_operation', [OPERATION], [operationRow()]),
+      reads('usage_allocation', [OPERATION], [allocationRow()]),
+      { statement: 'update "usage_attempt"', values: [ATTEMPT] },
+      {
+        ...reads(
+          'usage_allocation',
+          [],
+          [allocationRow({ settled_microusd: '150' })],
+        ),
+        statement: 'update "usage_allocation"',
+      },
+      ...METERS,
+      { statement: 'update usage_limit_window', values: [OPERATION] },
+      { statement: 'insert into "usage_settlement"', values: [ATTEMPT] },
+    ],
+    (tx, fin) =>
+      correctAttempt(tx, fin, { attemptId: ATTEMPT, costUsd: '0.00015' }),
+  );
+  assert.deepEqual(answer, {
+    status: 'corrected',
+    costMicrousd: 150n,
+    deltaMicrousd: 50n,
+  });
+  assert.equal(writtenTo(writes, 'usage_attempt', 'cost_basis'), 'reported');
+  assert.equal(
+    writtenTo(writes, 'usage_allocation', 'settled_microusd'),
+    '150',
+  );
+});
+
+test('USG-74 a cost already reported is not corrected again, and an unsettled or unknown attempt never', async () => {
+  const correct = (facts: ReturnType<typeof theAttempt>, costUsd = '0.0001') =>
+    under([facts], (tx, fin) =>
+      correctAttempt(tx, fin, { attemptId: ATTEMPT, costUsd }),
+    );
+  const reported = theAttempt({ cost_basis: 'reported' });
+  const answers = [
+    await correct(reported),
+    await correct(reported, '0.5'),
+    await correct(theAttempt({ state: 'authorized', cost_basis: null })),
+    await correct(reads('usage_attempt', [ATTEMPT], [])),
+  ];
+  assert.deepEqual(
+    answers.map(({ answer }) => answer),
+    [
+      { status: 'existing' },
+      { status: 'conflict' },
+      denied('not_settled'),
+      denied('attempt_missing'),
+    ],
+  );
+  assert.deepEqual(
+    answers.flatMap(({ writes }) => writes),
+    [],
+  );
+});
+
+test('USG-75 a read without a cost is repeated later, and never for another identity', async () => {
+  const postpone = (input = {}) =>
+    under(
+      [
+        theAttempt(),
+        CLOCK,
+        { statement: 'update "usage_attempt"', values: [ATTEMPT] },
+      ],
+      (tx, fin) =>
+        postponeReconciliation(tx, fin, { attemptId: ATTEMPT, ...input }),
+    );
+  // One hour after the end, so the next read is two hours after it.
+  const later = await postpone();
+  const readAfter = '2026-12-22T11:00:00.000Z';
+  assert.deepEqual(later.answer, { status: 'postponed', readAfter });
+  assert.equal(
+    writtenTo(later.writes, 'usage_attempt', 'reconcile_after'),
+    readAfter,
+  );
+  const never = await postpone({ otherIdentity: true });
+  assert.deepEqual(never.answer, { status: 'ended' });
+  assert.equal(
+    writtenTo(never.writes, 'usage_attempt', 'reconcile_after'),
+    'null',
+  );
+});
+
+test('USG-73 input that is not valid is refused before anything is read', async () => {
+  const attemptId = 'not-an-id';
+  const answers = [
+    await under([], (tx, fin) =>
+      claimReconciliations(tx, fin, { ...claim, limit: 0 }),
+    ),
+    await under([], (tx, fin) =>
+      correctAttempt(tx, fin, { attemptId, costUsd: '1' }),
+    ),
+    await under([], (tx, fin) =>
+      postponeReconciliation(tx, fin, { attemptId }),
+    ),
+  ];
+  for (const { answer } of answers) {
+    assert.deepEqual(answer, denied('invalid_input'));
+  }
 });

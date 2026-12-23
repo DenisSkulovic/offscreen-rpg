@@ -1,13 +1,15 @@
-// Specification: what reserving, authorizing and releasing one provider call read, write and refuse
-// (USG-16 to USG-21, USG-57), over a scripted driver; `operation-decisions` proves the decisions.
+// Specification: what reserving, authorizing, releasing and clearing one provider call read, write
+// and refuse (USG-16 to USG-21, USG-56, USG-57), over a scripted driver; `attempt.rules.spec`
+// proves the decisions.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { denied } from '../../src/transaction/refusal.rules.js';
-import {
-  authorizeAttempt,
-  releaseAttempt,
-  reserveAttempt,
-} from '../fixtures/funded.js';
+import { AccountRepository } from '../accounts/account.repository.js';
+import { AccountService } from '../accounts/account.service.js';
+import { MeterRepository } from '../meters/meter.repository.js';
+import { OperationRepository } from '../operations/operation.repository.js';
+import { denied } from '../transaction/refusal.rules.js';
+import { AttemptRepository } from './attempt.repository.js';
+import { AttemptService } from './attempt.service.js';
 import {
   ATTEMPT,
   EXECUTION,
@@ -20,7 +22,17 @@ import {
   route,
   under,
   writtenTo,
-} from '../fixtures/scripted-ledger.js';
+} from '../../test/fixtures/scripted-ledger.js';
+
+const service = new AttemptService(
+  new AttemptRepository(),
+  new OperationRepository(new MeterRepository()),
+  new AccountService(new AccountRepository()),
+);
+const reserveAttempt = service.reserveAttempt.bind(service);
+const authorizeAttempt = service.authorizeAttempt.bind(service);
+const releaseAttempt = service.releaseAttempt.bind(service);
+const attemptClearance = service.attemptClearance.bind(service);
 
 const call = {
   operationId: OPERATION,
@@ -29,19 +41,25 @@ const call = {
   ...route,
   amountMicrousd: 200n,
 };
+
 const own = { attemptId: ATTEMPT, execution: EXECUTION };
+
 const theOperation = (values = {}) =>
   reads('usage_operation', [OPERATION], [operationRow(values)]);
+
 const theAllocation = (values = {}) =>
   reads(
     'usage_allocation',
     [OPERATION, ...Object.values(route)],
     [allocationRow(values)],
   );
+
 const theAttempt = (values = {}) =>
   reads('usage_attempt', [ATTEMPT], [attemptRow(values)]);
+
 const heldUnderKey = (rows: ReturnType<typeof attemptRow>[]) =>
   reads('usage_attempt', [OPERATION, 'call-1'], rows);
+
 const movedAllocation = (reserved: string) => ({
   ...reads(
     'usage_allocation',
@@ -228,4 +246,46 @@ test('USG-16 input that is not valid is refused before anything is read', async 
   ]) {
     assert.deepEqual((await ask).answer, denied('invalid_input'));
   }
+});
+
+test('USG-56 one attempt is clear once settled, found by its key and its operation’s execution', async () => {
+  const { answer } = await under(
+    [
+      reads(
+        'usage_attempt',
+        [OPERATION, 'call-1', EXECUTION],
+        [
+          attemptRow({
+            state: 'settled',
+            cost_microusd: '150',
+            effect_id: 'gen-1',
+          }),
+        ],
+      ),
+    ],
+    (tx, fin) =>
+      attemptClearance(tx, fin, {
+        operationId: OPERATION,
+        attemptKey: 'call-1',
+        binding: EXECUTION,
+      }),
+  );
+  assert.deepEqual(answer, {
+    status: 'clear',
+    attemptId: ATTEMPT,
+    state: 'settled',
+    amountMicrousd: 200n,
+    settlement: { costMicrousd: 150n, effectId: 'gen-1' },
+  });
+});
+
+test('USG-56 a clearance read of input that is not valid is refused before anything is read', async () => {
+  const { answer } = await under([], (tx, fin) =>
+    attemptClearance(tx, fin, {
+      operationId: 'not-an-id',
+      attemptKey: 'call-1',
+      binding: EXECUTION,
+    }),
+  );
+  assert.deepEqual(answer, denied('invalid_input'));
 });

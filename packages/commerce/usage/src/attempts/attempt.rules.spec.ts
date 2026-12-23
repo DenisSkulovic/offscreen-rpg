@@ -1,115 +1,28 @@
-// Specification: what may be done with an operation and its provider calls (USG-13 to USG-21,
-// USG-33, USG-57, USG-70), decided from plain values.
+// Specification: what may be done with one provider call (USG-16 to USG-21, USG-56, USG-57),
+// decided from plain values.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { ATTEMPT_STATES } from '../db/tables/index.js';
+import type { DenyReason } from '../transaction/refusal.rules.js';
 import {
   allocationToReserve,
+  decideAttemptClearance,
   decideAuthorization,
   decideRelease,
   replayedReservation,
   verifiedReservation,
-} from '../../src/attempts/attempt.rules.js';
-import {
-  boundTo,
-  decideBinding,
-  decideClosing,
-  spendingRefusal,
-  type OperationFacts,
-} from '../../src/operations/operation.rules.js';
-import { payerRefusal } from '../../src/accounts/account.rules.js';
-import { ATTEMPT_STATES } from '../../src/db/tables/index.js';
-import type { DenyReason } from '../../src/transaction/refusal.rules.js';
+} from './attempt.rules.js';
 
 const denied = (reason: DenyReason) => ({ status: 'denied', reason });
+
 const only = (answer: object) => ({ answer, write: false });
+
 const write = (answer: object) => ({ answer, write: true });
 
 const CLOSED = '2026-12-22T10:00:00.000Z';
-const operation = (values: Partial<OperationFacts> = {}): OperationFacts => ({
-  execution: null,
-  closedAt: null,
-  outcome: null,
-  ...values,
-});
-
-test('USG-14 an open operation is bound to one execution, once', () => {
-  const bound = { status: 'bound' };
-  assert.deepEqual(decideBinding(operation(), 'exec-1'), write(bound));
-  const held = operation({ execution: 'exec-1' });
-  assert.deepEqual(decideBinding(held, 'exec-1'), only(bound));
-  assert.deepEqual(decideBinding(held, 'exec-2'), only({ status: 'conflict' }));
-  assert.deepEqual(
-    decideBinding(undefined, 'exec-1'),
-    only(denied('operation_missing')),
-  );
-  assert.deepEqual(
-    decideBinding(operation({ closedAt: CLOSED }), 'exec-1'),
-    only(denied('operation_closed')),
-  );
-  // A repeated binding is answered after the closure as before it.
-  assert.deepEqual(
-    decideBinding({ ...held, closedAt: CLOSED }, 'exec-1'),
-    only(bound),
-  );
-});
-
-test('USG-15 only the bound execution acts on an operation; one never bound answers to none', () => {
-  const bound = operation({ execution: 'exec-1' });
-  const mismatch = denied('execution_mismatch');
-  assert.equal(boundTo(bound, 'exec-1'), bound);
-  assert.deepEqual(boundTo(bound, 'exec-2'), mismatch);
-  assert.deepEqual(boundTo(bound, null), mismatch);
-  assert.deepEqual(boundTo(operation(), 'exec-1'), mismatch);
-  assert.deepEqual(boundTo(operation(), null), operation());
-  assert.deepEqual(boundTo(undefined, 'exec-1'), denied('operation_missing'));
-});
-
-test('USG-33 an operation closes once, under its own execution, with one outcome', () => {
-  const closed = { status: 'closed' };
-  const ask = { execution: 'exec-1', outcome: 'failed' } as const;
-  const held = operation({ execution: 'exec-1' });
-  assert.deepEqual(decideClosing(held, ask), write(closed));
-  assert.deepEqual(
-    decideClosing(operation(), { ...ask, execution: null }),
-    write(closed),
-  );
-  assert.deepEqual(
-    decideClosing(held, { ...ask, execution: 'exec-2' }),
-    only(denied('execution_mismatch')),
-  );
-  assert.deepEqual(
-    decideClosing(undefined, ask),
-    only(denied('operation_missing')),
-  );
-  const done = { ...held, closedAt: CLOSED, outcome: 'failed' } as const;
-  assert.deepEqual(decideClosing(done, ask), only(closed));
-  assert.deepEqual(
-    decideClosing(done, { ...ask, outcome: 'delivered' }),
-    only({ status: 'conflict' }),
-  );
-});
-
-test('USG-13 USG-70 a missing account and then a freeze refuse spending', () => {
-  assert.equal(payerRefusal({ exists: true, frozen: false }), undefined);
-  assert.equal(payerRefusal({ exists: true, frozen: true }), 'frozen');
-  assert.equal(payerRefusal({ exists: false, frozen: true }), 'payer_missing');
-});
-
-test('USG-17 USG-20 a closed operation, a passed deadline and the payer refuse spending, in that order', () => {
-  const op = { closedAt: null, expired: false };
-  assert.equal(spendingRefusal(op, undefined), undefined);
-  assert.equal(spendingRefusal(op, 'frozen'), 'frozen');
-  assert.equal(
-    spendingRefusal({ ...op, expired: true }, 'frozen'),
-    'operation_expired',
-  );
-  assert.equal(
-    spendingRefusal({ closedAt: CLOSED, expired: true }, 'frozen'),
-    'operation_closed',
-  );
-});
 
 const route = { source: 'llm', provider: 'openrouter', item: 'model-a' };
+
 const call = {
   operationId: 'operation',
   execution: 'exec-1',
@@ -117,12 +30,14 @@ const call = {
   ...route,
   amountMicrousd: 100n,
 };
+
 const held = {
   attemptId: 'attempt',
   state: 'reserved',
   ...route,
   amountMicrousd: 100n,
 } as const;
+
 /** The call with each of its facts changed in turn. */
 const otherCalls = [
   { ...call, source: 'image' },
@@ -130,6 +45,7 @@ const otherCalls = [
   { ...call, item: 'model-b' },
   { ...call, amountMicrousd: 101n },
 ];
+
 const existing = { status: 'existing', attemptId: 'attempt' };
 
 test('USG-18 a used attempt key answers with its attempt, or conflicts when any fact differs', () => {
@@ -249,4 +165,28 @@ test('USG-21 an authorized attempt is released only on proof it was not sent and
   assert.deepEqual(decideRelease(of('authorized', 'gen-1'), true), kept);
   assert.deepEqual(decideRelease(of('settled'), true), kept);
   assert.deepEqual(decideRelease(of('released'), true), kept);
+});
+
+test('USG-56 one attempt is clear only once settled', () => {
+  const attempt = {
+    attemptId: 'attempt',
+    amountMicrousd: 100n,
+    costMicrousd: null,
+    effectId: 'gen-1',
+  };
+  for (const state of ['reserved', 'authorized', 'released'] as const) {
+    const facts = { ...attempt, state };
+    assert.deepEqual(decideAttemptClearance(facts), {
+      status: 'pending',
+      attemptId: 'attempt',
+      state,
+      amountMicrousd: 100n,
+      settlement: null,
+    });
+  }
+  const settled = { ...attempt, state: 'settled', costMicrousd: 0n } as const;
+  const answer = decideAttemptClearance(settled);
+  assert.ok(answer.status === 'clear');
+  assert.deepEqual(answer.settlement, { costMicrousd: 0n, effectId: 'gen-1' });
+  assert.deepEqual(decideAttemptClearance(undefined), { status: 'absent' });
 });

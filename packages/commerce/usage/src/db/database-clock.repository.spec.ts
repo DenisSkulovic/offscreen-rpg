@@ -1,14 +1,12 @@
-// The calendar periods of USG-5 as the database reads them in Europe/Vilnius, and the per-meter
-// sums over them. Scripted database: these tests check the statements sent and how the answers
-// are read; the Vilnius boundaries and DST weeks themselves are the integration tests'.
+// The calendar periods of USG-5 as the database reads them in Europe/Vilnius. Scripted database:
+// these tests check the statements sent and how the answers are read; the Vilnius boundaries and
+// DST weeks themselves are the integration tests'.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { scriptedDatabase } from '@offscreen/db/testing';
-import { DatabaseClockRepository } from '../../src/db/database-clock.repository.js';
-import { MeterRepository } from '../../src/meters/meter.repository.js';
+import { DatabaseClockRepository } from './database-clock.repository.js';
 
 const clock = new DatabaseClockRepository();
-const meters = new MeterRepository();
 
 const row = {
   day: '2026-03-29',
@@ -62,46 +60,9 @@ test('USG-5 a calendar read missing a period bound is an error, never an empty p
   );
 });
 
-const calendar = {
-  day: '2026-03-29',
-  weekStart: '2026-03-23',
-  monthStart: '2026-03-01',
-  periods: {
-    day: { start: row.day_start, end: row.day_end },
-    week: { start: row.week_begin, end: row.week_end },
-    month: { start: row.month_begin, end: row.month_end },
-  },
-};
-
-test('USG-6 a calendar limit counts its meter days in the current period, exactly', async () => {
-  const meter = '00000000-0000-4000-8000-000000000001';
-  const scripted = scriptedDatabase([
-    {
-      statement: 'from usage_meter_day',
-      values: [meter, calendar.weekStart, calendar.monthStart],
-      answer: [
-        {
-          meter_id: meter,
-          day_total: '150000',
-          week_total: '9223372036854775807',
-          month_total: '0',
-        },
-      ],
-    },
-  ]);
-  const sums = await meters.readSettledSums(scripted.db, calendar, [meter]);
-  assert.deepEqual(sums.get(meter), {
-    day: 150_000n,
-    week: 9_223_372_036_854_775_807n,
-    month: 0n,
-  });
-});
-
-test('USG-6 with no meter, no meter day is read', async () => {
-  const scripted = scriptedDatabase();
-  assert.equal(
-    (await meters.readSettledSums(scripted.db, calendar, [])).size,
-    0,
+test('USG-63 no admission goes on without the database’s time', async () => {
+  await assert.rejects(
+    clock.readTime(scriptedDatabase([{ statement: 'clock_timestamp()' }]).db),
+    /the clock was not read/,
   );
-  assert.equal(scripted.statements.length, 0);
 });

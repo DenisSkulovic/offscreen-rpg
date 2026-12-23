@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MoneyFormatError } from '../../src/money/money.errors.js';
+import { MoneyFormatError } from './money.errors.js';
 import {
   MAX_BIGINT,
   canonicalDecimal,
   microusdCeil,
   parseDecimal,
-} from '../../src/money/money.rules.js';
+} from './money.rules.js';
 
 const canonical = (text: string) => canonicalDecimal(parseDecimal(text));
 const micro = (text: string) => microusdCeil(parseDecimal(text));

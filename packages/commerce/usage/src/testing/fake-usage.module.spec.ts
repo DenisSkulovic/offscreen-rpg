@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { it } from 'node:test';
 import { scriptedDatabase } from '@offscreen/db/testing';
-import { createUsageServices } from '../../src/public/composition.index.js';
-import { ToldAnswers } from '../../src/testing/told-answers.state.js';
-import { fakeUsage } from '../../src/testing/index.js';
-import { usageContract } from '../fixtures/usage-contract.js';
+import { createUsageServices } from '../public/composition.index.js';
+import { ToldAnswers } from './told-answers.state.js';
+import { fakeUsage } from './fake-usage.module.js';
+import { usageContract } from '../../test/fixtures/usage-contract.js';
 
 const { db } = scriptedDatabase();
 const ACCOUNT = randomUUID();

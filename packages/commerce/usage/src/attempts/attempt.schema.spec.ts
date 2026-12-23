@@ -1,44 +1,16 @@
+// The input bounds of the calls about one attempt (USG-21, USG-46, USG-56, USG-57). Pure parsing:
+// no database.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   attemptClearanceInput,
   releaseInput,
   reserveInput,
-} from '../../src/attempts/attempt.schema.js';
-import { settleInput } from '../../src/settlement/settlement.schema.js';
+} from './attempt.schema.js';
 
 const attemptId = '00000000-0000-4000-8000-000000000001';
-const settle = (outcome: unknown) =>
-  settleInput.safeParse({ attemptId, outcome }).success;
-const charged = (extra: Record<string, unknown> = {}) => ({
-  costUsd: '0.01',
-  effectId: 'effect-1',
-  ...extra,
-});
-const measurementsOf = (count: number) =>
-  Object.fromEntries(
-    Array.from({ length: count }, (_, i) => [`measure_${String(i)}`, i]),
-  );
 
-test('USG-47 a settlement carries at most 20 measurements', () => {
-  assert.equal(settle(charged({ measurements: measurementsOf(20) })), true);
-  assert.equal(settle(charged({ measurements: measurementsOf(21) })), false);
-});
-
-test('USG-47 a cost is at most 64 characters and an exact decimal', () => {
-  assert.equal(settle(charged({ costUsd: `1e${'0'.repeat(62)}` })), true);
-  assert.equal(settle(charged({ costUsd: `1e${'0'.repeat(63)}` })), false);
-  assert.equal(settle(charged({ costUsd: 'abc' })), false);
-  assert.equal(settle(charged({ costUsd: '1e' })), false);
-});
-
-test('USG-22 a settlement always states a cost', () => {
-  assert.equal(settle(charged({ effectId: null })), true);
-  assert.equal(settle(charged({ costUsd: undefined })), false);
-  for (const kind of ['charged', 'not_charged', 'unknown']) {
-    assert.equal(settle(charged({ kind })), false);
-  }
-});
+const accountId = '00000000-0000-4000-8000-000000000001';
 
 test('USG-57 a reservation may name only the expected existing attempt', () => {
   const reserve = (extra: Record<string, unknown>) =>
@@ -80,4 +52,26 @@ test('USG-21 a release may carry only the proof that nothing was sent', () => {
   assert.equal(release({ notSent: false }), false);
   assert.equal(release({ notSent: 'yes' }), false);
   assert.equal(release({ other: true }), false);
+});
+
+test('USG-46 a call’s route parts are at most 256 bytes and its amount fits Usage’s range', () => {
+  const reserves = (over: Record<string, unknown>) =>
+    reserveInput.safeParse({
+      operationId: accountId,
+      execution: 'exec-1',
+      attemptKey: 'k',
+      source: 'llm',
+      provider: 'openrouter',
+      item: 'm',
+      amountMicrousd: 0n,
+      ...over,
+    }).success;
+  assert.equal(reserves({}), true);
+  for (const part of ['source', 'provider', 'item', 'attemptKey']) {
+    assert.equal(reserves({ [part]: 'x'.repeat(256) }), true, part);
+    assert.equal(reserves({ [part]: 'x'.repeat(257) }), false, part);
+  }
+  assert.equal(reserves({ amountMicrousd: 2n ** 63n - 1n }), true);
+  assert.equal(reserves({ amountMicrousd: 2n ** 63n }), false);
+  assert.equal(reserves({ amountMicrousd: -1n }), false);
 });

@@ -1,14 +1,16 @@
 // Specification: what one report about a provider call does to its attempt (USG-22 to USG-28,
-// USG-68), decided from plain values.
+// USG-68) and how an estimated cost is corrected (USG-74), decided from plain values.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { Outcome } from './settlement.schema.js';
 import {
+  decideCorrection,
   decideEffect,
   decideSettlement,
+  type EstimatedAttempt,
   type SettlementDecision,
   type SettlingAttempt,
-} from '../../src/settlement/settlement.rules.js';
-import type { Outcome } from '../../src/settlement/settlement.schema.js';
+} from './settlement.rules.js';
 
 const attempt = (values: Partial<SettlingAttempt> = {}): SettlingAttempt => ({
   state: 'authorized',
@@ -19,6 +21,7 @@ const attempt = (values: Partial<SettlingAttempt> = {}): SettlingAttempt => ({
   costBasis: null,
   ...values,
 });
+
 /** An attempt settled at 0.0002 USD. */
 const settled = (
   costBasis: 'reported' | 'estimated',
@@ -34,22 +37,27 @@ const charged = (values: Partial<Outcome> = {}): Outcome => ({
   effectId: 'gen-1',
   ...values,
 });
+
 const estimated = (values: Partial<Outcome> = {}) =>
   charged({ basis: 'estimated', ...values });
 
 const decide = (held: SettlingAttempt, outcome: Outcome, claimed = false) =>
   decideSettlement(held, outcome, claimed);
+
 function booked(held: SettlingAttempt, outcome: Outcome, claimed = false) {
   const decided = decide(held, outcome, claimed);
   assert.ok(decided.kind === 'booked', decided.kind);
   return decided;
 }
+
 const refused = (reason: string) => ({ kind: 'refused', reason });
+
 const kept: SettlementDecision = {
   kind: 'kept',
   learnedEffectId: null,
   warnings: [],
 };
+
 const ignored = { ...kept, warnings: ['report_ignored'] };
 
 test('USG-22 USG-41 a charge books its exact cost, rounded up once to whole micro-USD, and its basis', () => {
@@ -230,4 +238,53 @@ test('USG-46 a cost beyond the amounts Usage keeps is refused', () => {
       refused('invalid_input'),
     );
   }
+});
+
+/** An attempt settled at an estimate of 0.0002 USD. */
+const estimate = (values: Partial<EstimatedAttempt> = {}) => ({
+  state: 'settled' as const,
+  costUsd: '0.0002',
+  costMicrousd: 200n,
+  costBasis: 'estimated' as const,
+  ...values,
+});
+
+test('USG-74 USG-41 a correction moves the cost by the difference, up or down, rounded up once', () => {
+  for (const [costUsd, stored, costMicrousd, deltaMicrousd] of [
+    ['0.0003501', '0.0003501', 351n, 151n],
+    ['0.00005', '0.00005', 50n, -150n],
+    ['0', '0', 0n, -200n],
+    ['0.000200', '0.0002', 200n, 0n],
+  ] as const) {
+    assert.deepEqual(
+      decideCorrection(estimate(), costUsd),
+      { kind: 'corrected', costUsd: stored, costMicrousd, deltaMicrousd },
+      costUsd,
+    );
+  }
+});
+
+test('USG-74 a reported cost never changes: the same one is there already, another conflicts', () => {
+  const reported = estimate({ costBasis: 'reported' });
+  assert.deepEqual(decideCorrection(reported, '0.00020'), { kind: 'existing' });
+  assert.deepEqual(decideCorrection(reported, '0.0003'), { kind: 'conflict' });
+});
+
+test('USG-74 only a settled attempt is corrected, and only by a cost Usage can hold', () => {
+  for (const state of ['reserved', 'authorized', 'released'] as const) {
+    const attempt = estimate({
+      state,
+      costUsd: null,
+      costMicrousd: null,
+      costBasis: null,
+    });
+    assert.deepEqual(decideCorrection(attempt, '0.0003'), {
+      kind: 'refused',
+      reason: 'not_settled',
+    });
+  }
+  assert.deepEqual(decideCorrection(estimate(), '1e13'), {
+    kind: 'refused',
+    reason: 'invalid_input',
+  });
 });

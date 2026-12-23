@@ -1,24 +1,28 @@
-// Specification: what opening, binding, closing and clearing an operation read, write and refuse
-// (USG-9 to USG-14, USG-33, USG-56, USG-58, USG-64), over a scripted driver.
+// Specification: what opening, checking headroom, binding, closing and clearing an operation read,
+// write and refuse (USG-9 to USG-14, USG-33, USG-58, USG-64, USG-70), over a scripted driver.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { storedRow } from '@offscreen/db/testing';
-import { usageLimit } from '../../src/db/tables/index.js';
-import { denied } from '../../src/transaction/refusal.rules.js';
+import { scriptedDatabase, storedRow } from '@offscreen/db/testing';
+import { usageLimit } from '../db/tables/index.js';
+import { MeterRepository } from '../meters/meter.repository.js';
+import { denied } from '../transaction/refusal.rules.js';
+import { OperationRepository } from './operation.repository.js';
+import { OperationService } from './operation.service.js';
 import {
-  attemptClearance,
   bindExecution,
   checkHeadroom,
   closeOperation,
   deliverability,
+  financeTransaction,
   openOperation,
-} from '../fixtures/funded.js';
+} from '../../test/fixtures/funded.js';
+import { LIMIT_ACCOUNT } from '../../test/fixtures/limit-row.js';
 import {
   ACCOUNT,
-  ATTEMPT,
   AT,
   CLOCK,
   EXECUTION,
+  LOCK,
   METERS,
   OPERATION,
   allocationRow,
@@ -29,10 +33,12 @@ import {
   route,
   under,
   writtenTo,
-} from '../fixtures/scripted-ledger.js';
+} from '../../test/fixtures/scripted-ledger.js';
 
 const DEADLINE = '2026-12-23T10:00:00.000Z';
+
 const SAME_DEADLINE = '"deadline" = $1::timestamptz';
+
 const opening = {
   taskKey: 'task-1',
   mode: 'scripted' as const,
@@ -44,13 +50,17 @@ const opening = {
   purpose: 'opening',
   storyId: null,
 };
+
 const headroom = {
   accountId: ACCOUNT,
   mode: 'scripted' as const,
   allocations: opening.allocations,
 };
+
 const LIMIT = '00000000-0000-4000-8000-0000000000b1';
+
 const ELAPSED = '00000000-0000-4000-8000-0000000000b2';
+
 const limit = (values = {}) =>
   storedRow(usageLimit, {
     id: LIMIT,
@@ -61,8 +71,10 @@ const limit = (values = {}) =>
     version: 1,
     ...values,
   });
+
 const limits = (rows: ReturnType<typeof limit>[]) =>
   reads('usage_limit', [ACCOUNT, 'scripted'], rows);
+
 const meters = {
   statement: 'from usage_meter where',
   values: ['scripted', ACCOUNT],
@@ -76,8 +88,10 @@ const meters = {
     },
   ],
 };
+
 const heldTask = (rows: Record<string, unknown>[]) =>
   reads('usage_operation', ['task-1'], rows);
+
 const anOpenOperation = {
   ...reads('usage_operation', [], [operationRow()]),
   statement: 'insert into "usage_operation"',
@@ -281,37 +295,6 @@ test('USG-58 a result is deliverable only while nothing of its operation is rese
   assert.deepEqual(absent.answer, { status: 'absent' });
 });
 
-test('USG-56 one attempt is clear once settled, found by its key and its operation’s execution', async () => {
-  const { answer } = await under(
-    [
-      reads(
-        'usage_attempt',
-        [OPERATION, 'call-1', EXECUTION],
-        [
-          attemptRow({
-            state: 'settled',
-            cost_microusd: '150',
-            effect_id: 'gen-1',
-          }),
-        ],
-      ),
-    ],
-    (tx, fin) =>
-      attemptClearance(tx, fin, {
-        operationId: OPERATION,
-        attemptKey: 'call-1',
-        binding: EXECUTION,
-      }),
-  );
-  assert.deepEqual(answer, {
-    status: 'clear',
-    attemptId: ATTEMPT,
-    state: 'settled',
-    amountMicrousd: 200n,
-    settlement: { costMicrousd: 150n, effectId: 'gen-1' },
-  });
-});
-
 test('USG-9 input that is not valid is refused before a row is read', async () => {
   const operationId = 'not-an-id';
   const answers = [
@@ -328,15 +311,37 @@ test('USG-9 input that is not valid is refused before a row is read', async () =
       closeOperation(tx, fin, { ...closing, operationId }),
     ),
     await under([], (tx, fin) => deliverability(tx, fin, { operationId })),
-    await under([], (tx, fin) =>
-      attemptClearance(tx, fin, {
-        operationId,
-        attemptKey: 'call-1',
-        binding: EXECUTION,
-      }),
-    ),
   ];
   for (const { answer } of answers) {
     assert.deepEqual(answer, denied('invalid_input'));
+  }
+});
+
+const TEXT = { source: 'llm', provider: 'openrouter', item: 'model-a' };
+
+const alloc = (route: typeof TEXT, maxMicrousd: bigint) => ({
+  ...route,
+  maxMicrousd,
+});
+
+test('USG-13 USG-70 a payer that cannot spend is refused before any limit', async () => {
+  for (const payer of ['payer_missing', 'frozen'] as const) {
+    const operations = new OperationService(
+      new OperationRepository(new MeterRepository()),
+      { readSpendingRefusal: () => Promise.resolve(payer) },
+      { checkFit: () => Promise.reject(new Error('a limit was looked at')) },
+      { readTime: () => Promise.resolve('2026-12-22T10:00:00.000000Z') },
+    );
+    const answer = await financeTransaction(
+      scriptedDatabase([...LOCK]).db,
+      (tx, fin) =>
+        operations.checkHeadroom(tx, fin, {
+          accountId: LIMIT_ACCOUNT,
+          mode: 'scripted',
+          allocations: [alloc(TEXT, 1n)],
+        }),
+    );
+    assert.ok(answer.status === 'committed');
+    assert.deepEqual(answer.value, denied(payer));
   }
 });

@@ -1,11 +1,19 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Db } from '@offscreen/db';
+import type { Db, Tx } from '@offscreen/db';
 import {
   scriptedDatabase,
   type ExpectedStatement,
 } from '@offscreen/db/testing';
-import { financeTransaction } from '../fixtures/funded.js';
+import { FinanceLockRepository } from './finance-lock.repository.js';
+import type { FinanceLock } from './finance-lock.state.js';
+import { FinanceTransactionService } from './finance-transaction.service.js';
+
+const service = new FinanceTransactionService(new FinanceLockRepository());
+const financeTransaction = <T>(
+  db: Db,
+  body: (tx: Tx, fin: FinanceLock) => Promise<T>,
+) => service.financeTransaction(db, body);
 
 const LOCK_SETTING = "current_setting('lock_timeout')";
 
@@ -71,21 +79,7 @@ test('USG-44 a lock timeout is busy, and an error thrown by the caller rolls bac
   );
 });
 
-test('USG-44 another database error before the body finished is transaction_failed, also when its code is on the cause', async () => {
-  assert.deepEqual(
-    await financeTransaction(
-      answering(
-        Object.assign(new Error('driver wrapper'), {
-          cause: { code: '40001', severity: 'ERROR' },
-        }),
-      ),
-      () => Promise.resolve('never'),
-    ),
-    { status: 'denied', reason: 'transaction_failed' },
-  );
-});
-
-test('USG-44 an error with a code but no driver severity is not a database failure and propagates', async () => {
+test('USG-44 an error that is not a database failure propagates as it was thrown', async () => {
   await assert.rejects(
     financeTransaction(
       answering(
@@ -96,13 +90,32 @@ test('USG-44 an error with a code but no driver severity is not a database failu
     (error: { cause?: { code?: string } }) =>
       error.cause?.code === 'invalid_input',
   );
+  const under = (depth: number): Error =>
+    depth === 0
+      ? Object.assign(new Error('driver'), { code: '57014', severity: 'ERROR' })
+      : new Error(`layer ${String(depth)}`, { cause: under(depth - 1) });
+  await assert.rejects(
+    financeTransaction(granted(), () => Promise.reject(under(4))),
+    /layer 4/,
+  );
 });
 
-test('USG-44 a transaction that cannot read its lock setting is a defect, not a refusal', async () => {
-  await assert.rejects(
-    financeTransaction(answering([]), () => Promise.resolve('never')),
-    /lock timeout setting was not read/,
-  );
+test('USG-44 a database failure inside the body refuses the transaction, also a lock timeout there', async () => {
+  for (const code of ['40001', '55P03']) {
+    assert.deepEqual(
+      await financeTransaction(granted(), () =>
+        Promise.reject(
+          new Error('driver wrapper', {
+            cause: Object.assign(new Error('driver'), {
+              code,
+              severity: 'ERROR',
+            }),
+          }),
+        ),
+      ),
+      { status: 'denied', reason: 'transaction_failed' },
+    );
+  }
 });
 
 test('USG-44 a Usage call holds the lock only inside its own financeTransaction body', async () => {
@@ -127,18 +140,4 @@ test('USG-44 a server that does not tell its lock timeout runs no body', async (
     /lock timeout setting was not read/,
   );
   assert.equal(body.mock.callCount(), 0);
-});
-
-test('USG-44 a driver error is looked for four causes deep; anything further is a defect and propagates', async () => {
-  const under = (depth: number): Error =>
-    depth === 0
-      ? Object.assign(new Error('driver'), { code: '57014', severity: 'ERROR' })
-      : new Error(`layer ${String(depth)}`, { cause: under(depth - 1) });
-  const failing = (depth: number) =>
-    financeTransaction(granted(), () => Promise.reject(under(depth)));
-  assert.deepEqual(await failing(3), {
-    status: 'denied',
-    reason: 'transaction_failed',
-  });
-  await assert.rejects(failing(4), /layer 4/);
 });
