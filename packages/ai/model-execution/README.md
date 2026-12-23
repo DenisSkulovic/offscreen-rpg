@@ -6,13 +6,13 @@ Makes one paid model call, or runs an agent whose steps are paid model calls, un
 
 ## Entries
 
-- `@offscreen/model-execution`: `createModelExecutionServices` (`calls`, `recovery`, `reconciliation`), `RECONCILIATION_BUDGET_MS` and the types its callers use.
+- `@offscreen/model-execution`: `createModelExecutionServices` (`calls`, `budget`, `reconciliation`), `RECONCILIATION_BUDGET_MS` and the types its callers use.
 - Image jobs: `createImageJobServices` (`submission` and `completion`, composed with the consumer's hooks), `createStoredImageServices` (reading and disposing of stored images), `createModelExecutionServices(...).imageJobs` (open, list pending by consumer key, queue disposals), `imageJobAllocation`, `imageJobQuote` and the policy constants. The consumer's Workflow adapter calls the steps; this package has no Temporal dependency.
 - `@offscreen/model-execution/db`: the `modelCall`, `modelImageJob` and `modelImageJobDisposal` tables, for the migration registry and read-only joins. Only this package writes them.
 
 ## Source map
 
-The services and every file are listed in [Services](REQUIREMENTS.md#services) and [Files](REQUIREMENTS.md#files). Start reading at `ModelCallService` in `src/funded-call/model-call.service.ts`, then `CallSendingService` in `src/sending/`. The specification tests in real PostgreSQL with a scripted provider are in `test/integration/`.
+The services and every file are listed in [Services](REQUIREMENTS.md#services) and [Files](REQUIREMENTS.md#files). Start reading at `ModelCallService` in `src/funded-call/model-call.service.ts`, then `CallBudgetService` in `src/call-budget/`. The specification tests in real PostgreSQL with a scripted provider are in `test/integration/`.
 
 ## Refuses
 
