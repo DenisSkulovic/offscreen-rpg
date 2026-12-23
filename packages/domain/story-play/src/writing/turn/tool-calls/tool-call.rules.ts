@@ -1,0 +1,70 @@
+import { createHash } from 'node:crypto';
+import type { LocalToolBinding } from '@offscreen/agents/composition';
+import type { ToolOutcome } from '@offscreen/agents/turn';
+
+/** What a stored result holds: only a success or a refusal the model sees is kept. */
+export interface StoredOutcome {
+  kind: 'ok' | 'recoverable';
+  output: Extract<ToolOutcome, { kind: 'ok' }>['output'];
+  code: string;
+  detail?: string;
+}
+
+type Invoked = Awaited<ReturnType<LocalToolBinding['invoke']>>;
+
+const SYNTHESIZED: ToolOutcome = { kind: 'ok', output: 'done' };
+
+export const digestCall = (tool: string, input: unknown): string =>
+  createHash('sha256').update(JSON.stringify({ tool, input })).digest('hex');
+
+const isStoredOutcome = (value: unknown): value is StoredOutcome =>
+  typeof value === 'object' &&
+  value !== null &&
+  'kind' in value &&
+  (value.kind === 'ok' || value.kind === 'recoverable');
+
+export function parseStoredOutcome(text: string): StoredOutcome | undefined {
+  const kept: unknown = JSON.parse(text);
+  return isStoredOutcome(kept) ? kept : undefined;
+}
+
+/** The recorded answer of a call whose effect is known, from its row's state and the result it kept. */
+export function decideRecordedAnswer(
+  state: string,
+  kept: StoredOutcome | undefined,
+): ToolOutcome {
+  // SP-57: a refused write is recorded as not invoked, and its refusal is what was answered.
+  if (kept?.kind === 'recoverable') {
+    const { code, detail } = kept;
+    return {
+      kind: 'recoverable',
+      code,
+      ...(detail === undefined ? {} : { detail }),
+    };
+  }
+  if (state === 'not_invoked') {
+    return { kind: 'cancelled', effect: 'none' };
+  }
+  return kept === undefined ? SYNTHESIZED : { kind: 'ok', output: kept.output };
+}
+
+/** What is kept of a call that ran to a known end: whether it took effect, and its answer (SP-57). */
+export function describeResult(
+  kind: LocalToolBinding['kind'],
+  { outcome, disposition }: Pick<Invoked, 'outcome' | 'disposition'>,
+) {
+  const ran = kind === 'read' || disposition.kind === 'known-applied';
+  const kept = outcome.kind === 'ok' || outcome.kind === 'recoverable';
+  return {
+    state: ran ? ('applied' as const) : ('not_invoked' as const),
+    outcome: kept ? outcome : undefined,
+  };
+}
+
+/** SP-204: the agent gets no result of work that finished after its story was erased. */
+export const decideErasedAnswer = (
+  state: 'applied' | 'not_invoked',
+): ToolOutcome => ({
+  kind: 'cancelled',
+  effect: state === 'applied' ? 'applied' : 'none',
+});
