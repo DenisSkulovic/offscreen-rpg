@@ -149,6 +149,27 @@ test.describe('a running server', () => {
     expect(response.headers()['cache-control']).toBe('no-store');
   });
 
+  test('WEB-60 every header link of a signed-in page is a 44 px touch target', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto(`${web.origin}/account`);
+    const nav = page.getByRole('navigation', { name: 'Primary' });
+    for (const name of [
+      'Storyhand',
+      'Home',
+      'My stories',
+      'New story',
+      'Account',
+    ]) {
+      const link = nav.getByRole('link', { name, exact: true });
+      await expect(link).toBeInViewport({ ratio: 1 });
+      const box = await link.boundingBox();
+      expect(box?.height, name).toBeGreaterThanOrEqual(44);
+      expect(box?.width, name).toBeGreaterThanOrEqual(44);
+    }
+  });
+
   test('WEB-46 a private page forbids storage by any cache', async ({
     request,
   }) => {
