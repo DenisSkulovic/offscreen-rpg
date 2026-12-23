@@ -7,23 +7,18 @@ import schemas from '@offscreen/storyteller/schemas';
 // Post-build check of the public surface through the package's own export map. The package
 // is CommonJS, so each default import is the whole module.
 
-test('STL-1 the root exposes exactly the profile, release and skill operations', () => {
+test('STL-1 the root exposes exactly the service factories, the pure functions and the schemas', () => {
   assert.deepEqual(Object.keys(root).sort(), [
     'PROFILE_LIMITS',
     'builtinManifestSchema',
     'builtinReleaseDigest',
     'composeOrientation',
     'createProfilePinServices',
+    'createSkillPreparationServices',
+    'createStorytellerPublishingServices',
     'createStorytellerServices',
-    'prepareSkill',
     'profileBodySchema',
     'profilePinSchema',
-    'publishBuiltinProfile',
-    'publishSkill',
-    'readRelease',
-    'resolveBuiltinRelease',
-    'setBuiltinAvailability',
-    'skillSourceFor',
     'sqlstateOf',
   ]);
 });
