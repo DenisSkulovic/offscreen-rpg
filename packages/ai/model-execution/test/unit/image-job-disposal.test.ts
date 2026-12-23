@@ -2,12 +2,8 @@
 // the provider confirms (MEX-47 to MEX-49).
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { modelImageJob, modelImageJobDisposal } from '../../src/db/tables.js';
-import {
-  disposeImageJobs,
-  drainImageDisposals,
-} from '../../src/image-job/disposal.js';
-import { DISPOSAL_BUDGET_MS } from '../../src/image-job/policy.js';
+import { modelImageJob, modelImageJobDisposal } from '../../src/db/index.js';
+import { DISPOSAL_BUDGET_MS } from '../../src/image-job/image-job-policy.rules.js';
 import {
   JOB,
   depsOf,
@@ -17,6 +13,8 @@ import {
   rowOf,
   serverOf,
   writes,
+  recordsOf,
+  storedOf,
 } from './image-job-fixtures.js';
 
 const KEY = `image-jobs/${JOB}`;
@@ -61,9 +59,7 @@ async function drain(
   const logged: unknown[][] = [];
   console.error = (...args: unknown[]) => void logged.push(args);
   try {
-    await drainImageDisposals(
-      db,
-      deps,
+    await storedOf(deps).disposals.drain(
       { rows: 5, budgetMs: options.budgetMs ?? DISPOSAL_BUDGET_MS },
       options.signal ?? new AbortController().signal,
     );
@@ -129,9 +125,7 @@ it('MEX-48: a pass reads the oldest first by last attempt (else queueing) then i
     );
     return deleteObject(key, signal);
   };
-  await drainImageDisposals(
-    db,
-    deps,
+  await storedOf(deps).disposals.drain(
     { rows: 5, budgetMs: DISPOSAL_BUDGET_MS },
     new AbortController().signal,
   );
@@ -166,7 +160,7 @@ it('MEX-47: a queued disposal holds the job id, the request id and the route, an
       ],
     ),
   ]);
-  await db.transaction((tx) => disposeImageJobs(tx, [OTHER]));
+  await db.transaction((tx) => recordsOf(db).queueDisposals(tx, [OTHER]));
   const [insert] = writes(
     statements,
     'insert into',
@@ -181,7 +175,7 @@ it('MEX-47: a queued disposal holds the job id, the request id and the route, an
 
 it('MEX-47: no job to dispose of asks nothing of the database', async () => {
   const { db, statements } = serverOf({});
-  await db.transaction((tx) => disposeImageJobs(tx, []));
+  await db.transaction((tx) => recordsOf(db).queueDisposals(tx, []));
   assert.equal(
     writes(statements, 'insert into', 'model_image_job_disposal').length,
     0,

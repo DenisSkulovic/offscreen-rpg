@@ -5,7 +5,7 @@ import {
   IMAGE_JOB_LIFETIME_MS,
   imageJobAllocation,
   imageJobQuote,
-  openImageJob,
+  type ModelExecutionServices,
 } from '@offscreen/model-execution';
 import { ILLUSTRATION_CONSUMER } from './hooks.js';
 import { scopeErased } from '@offscreen/text-versioning/store';
@@ -24,6 +24,14 @@ import { lockAndAuthorize, storyMode } from '../commands/story.js';
 import { Refused } from '../story-play.errors.js';
 import type { Actor, Refusal, Result } from '../story-play.types.js';
 import type { StoryPlayConfig } from '../story-play-config.types.js';
+
+type ImageJobs = ModelExecutionServices['imageJobs'];
+
+/** Who asks, and what for. */
+interface Asked<T> {
+  readonly actor: Actor;
+  readonly input: T;
+}
 
 export interface IllustrationRequested {
   readonly illustrationId: string;
@@ -74,6 +82,7 @@ function refusalOf(reason: string): Refusal {
 
 /** The illustration to open: of which passage, who pays and what makes it. */
 type NewIllustration = Pick<RequestIllustrationInput, 'storyId' | 'passage'> & {
+  readonly actor: Actor;
   readonly accountId: string;
   readonly generator: ImageGenerator;
 };
@@ -81,9 +90,9 @@ type NewIllustration = Pick<RequestIllustrationInput, 'storyId' | 'passage'> & {
 /** SP-212: the one funded operation and the illustration record, in the finance transaction. */
 async function open(
   { tx, financeLock }: FundedTransaction,
+  imageJobs: ImageJobs,
   config: StoryPlayConfig,
-  actor: Actor,
-  { accountId, generator, ...input }: NewIllustration,
+  { actor, accountId, generator, ...input }: NewIllustration,
 ): Promise<{ illustrationId: string; jobId: string }> {
   const illustrationId = randomUUID();
   const opened = await config.usage.operations.openOperation(tx, financeLock, {
@@ -106,7 +115,7 @@ async function open(
   if (opened.status !== 'opened') {
     throw new Error(`unexpected operation outcome: ${opened.status}`);
   }
-  const jobId = await openImageJob(tx, {
+  const jobId = await imageJobs.open(tx, {
     operationId: opened.operationId,
     consumer: ILLUSTRATION_CONSUMER,
     subject: illustrationId,
@@ -126,9 +135,9 @@ async function open(
 /** SP-208 to SP-212 inside the finance transaction. */
 async function admit(
   funding: FundedTransaction,
+  imageJobs: ImageJobs,
   config: StoryPlayConfig,
-  actor: Actor,
-  input: RequestIllustrationInput,
+  { actor, input }: Asked<RequestIllustrationInput>,
 ): Promise<IllustrationRequested & { readonly jobId: string }> {
   const { tx } = funding;
   const accountId = await authorize(funding, config, actor, input);
@@ -152,7 +161,8 @@ async function admit(
   if (BigInt(input.maximum) !== quote) {
     throw new Refused({ refused: 'maximum_changed', maximum: String(quote) });
   }
-  const opened = await open(funding, config, actor, {
+  const opened = await open(funding, imageJobs, config, {
+    actor,
     storyId: input.storyId,
     passage: input.passage,
     accountId,
@@ -170,9 +180,9 @@ const liveOf = (storyId: string, passage: number) =>
 
 export async function requestIllustration(
   spending: SpendingService,
+  imageJobs: ImageJobs,
   config: StoryPlayConfig,
-  actor: Actor,
-  raw: unknown,
+  { actor, input: raw }: Asked<unknown>,
 ): Promise<Result<IllustrationRequested>> {
   const parsed = requestIllustrationInputSchema.safeParse(raw);
   if (!parsed.success) {
@@ -180,7 +190,7 @@ export async function requestIllustration(
   }
   const input = parsed.data;
   const outcome = await spending.inTransaction((funding) =>
-    admit(funding, config, actor, input),
+    admit(funding, imageJobs, config, { actor, input }),
   );
   if ('refused' in outcome) {
     return outcome;

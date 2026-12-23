@@ -7,7 +7,7 @@ Makes one paid model call, or runs an agent whose steps are paid model calls, un
 ## Entries
 
 - `@offscreen/model-execution`: `createModelExecutionServices` (`steps.generateStep`, `openCalls`, `reconciliation`), `RECONCILIATION_BUDGET_MS` and the types its callers use.
-- Image jobs: `createImageJob` (the job's steps, composed with the consumer's hooks), `openImageJob`, `readJobImage`, `disposeImageJobs`, `drainImageDisposals`, `pendingImageJobs` (by consumer key), `imageJobAllocation`, `imageJobQuote` and the policy constants. The consumer's Workflow adapter calls the steps; this package has no Temporal dependency.
+- Image jobs: `createImageJobServices` (the job's steps, composed with the consumer's hooks), `createStoredImageServices` (reading and disposing of stored images), `createModelExecutionServices(...).imageJobs` (open, list pending by consumer key, queue disposals), `imageJobAllocation`, `imageJobQuote` and the policy constants. The consumer's Workflow adapter calls the steps; this package has no Temporal dependency.
 - `@offscreen/model-execution/db`: the `modelCall`, `modelImageJob` and `modelImageJobDisposal` tables, for the migration registry and read-only joins. Only this package writes them.
 
 ## Source map
@@ -22,9 +22,9 @@ src/
   open-calls/       # OpenCallService: calls a run never saw the end of
   reconciling-costs/  # estimated costs corrected from the suppliers' records
   telemetry/        # the spans of funded calls
-  image-job/        # the funded image job: types (consumer hooks), policy, open/read, authorize,
-                    # send, status, finish (store and deliver), fail, disposal, activities
-  db/tables.ts      # model_call, model_image_job, model_image_job_disposal
+  image-job/        # the funded image job: submission (authorize, dispatch, send), tracking and
+                    # completion (deliver), endings, records, stored images and their disposal
+  db/               # model_call, model_image_job, model_image_job_disposal
 test/integration/   # specification tests in real PostgreSQL with a scripted provider
 ```
 

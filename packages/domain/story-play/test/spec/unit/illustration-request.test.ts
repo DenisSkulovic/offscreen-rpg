@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { SpendingService } from '../../../src/spending/spending.service.js';
 import type { IllustrationJob } from '../../../src/story-play-config.types.js';
+import { createModelExecutionServices } from '@offscreen/model-execution';
 import { fakeUsage, type FakeUsage } from '@offscreen/usage/testing';
 import { storyIllustration } from '../../../src/db/tables/illustrations.js';
 import { requestIllustration } from '../../../src/illustrations/request.js';
@@ -36,6 +37,13 @@ const base = (): Tables => ({
   story_illustration: [],
 });
 
+const imageJobsOf = ({
+  db,
+  usage,
+  clock,
+}: ReturnType<typeof configOver>['config']) =>
+  createModelExecutionServices({ db, usage, clock }).imageJobs;
+
 async function requestOver(
   change: (tables: Tables) => Tables = (t) => t,
   options: {
@@ -63,9 +71,9 @@ async function requestOver(
   });
   const result = await requestIllustration(
     new SpendingService(config.db, config.usage),
+    imageJobsOf(config),
     config,
-    { userId: USER },
-    input,
+    { actor: { userId: USER }, input },
   );
   return { result, statements, started, usage };
 }
@@ -188,12 +196,11 @@ async function admitted(
   });
   const result = await requestIllustration(
     new SpendingService(config.db, config.usage),
+    imageJobsOf(config),
     config,
-    { userId: USER },
     {
-      storyId: STORY,
-      passage: PASSAGE,
-      maximum: QUOTE,
+      actor: { userId: USER },
+      input: { storyId: STORY, passage: PASSAGE, maximum: QUOTE },
     },
   );
   return { result, statements, started, notified, usage };

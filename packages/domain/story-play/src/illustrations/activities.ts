@@ -3,7 +3,7 @@
 // MEX-50); this file holds none.
 import { Context } from '@temporalio/activity';
 import {
-  createImageJob,
+  createImageJobServices,
   type ImageJobEnd,
   type ImageJobStep,
 } from '@offscreen/model-execution';
@@ -38,7 +38,7 @@ const signal = (): AbortSignal => Context.current().cancellationSignal;
 export function createIllustrationActivities(
   deps: IllustrationActivityDeps,
 ): IllustrationActivities {
-  const job = createImageJob({
+  const { submission, tracking } = createImageJobServices({
     db: deps.db,
     usage: deps.usage,
     clock: deps.clock,
@@ -47,10 +47,10 @@ export function createIllustrationActivities(
     consumer: illustrationHooks(deps),
   });
   return {
-    imageJobAuthorize: ({ jobId }) => job.authorize(jobId),
-    imageJobSubmit: ({ jobId }) => job.submit(jobId, signal()),
-    imageJobStatus: ({ jobId }) => job.status(jobId, signal()),
-    imageJobCancel: ({ jobId }) => job.cancel(jobId, signal()),
-    imageJobFinish: ({ jobId, end }) => job.finish(jobId, end, signal()),
+    imageJobAuthorize: ({ jobId }) => submission.authorize(jobId),
+    imageJobSubmit: ({ jobId }) => submission.submit(jobId, signal()),
+    imageJobStatus: ({ jobId }) => tracking.status(jobId, signal()),
+    imageJobCancel: ({ jobId }) => tracking.cancel(jobId, signal()),
+    imageJobFinish: ({ jobId, end }) => tracking.finish(jobId, end, signal()),
   };
 }

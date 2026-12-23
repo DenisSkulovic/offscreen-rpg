@@ -22,7 +22,7 @@ import {
   type FakeUsage,
   type SeededAttempt,
 } from '@offscreen/usage/testing';
-import { modelCall } from '../../src/db/tables.js';
+import { modelCall } from '../../src/db/index.js';
 import type {
   CallScope,
   ModelCallInput,

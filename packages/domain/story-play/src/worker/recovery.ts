@@ -1,9 +1,9 @@
 import { Context } from '@temporalio/activity';
 import { ScheduleAlreadyRunning, type Client } from '@temporalio/client';
 import {
+  createStoredImageServices,
   DISPOSAL_BUDGET_MS,
-  drainImageDisposals,
-  pendingImageJobs,
+  type StoredImageServices,
   RECONCILIATION_BUDGET_MS,
 } from '@offscreen/model-execution';
 import { ILLUSTRATION_CONSUMER } from '../illustrations/hooks.js';
@@ -45,8 +45,8 @@ async function recoverIllustrations(
   if (illustrations === undefined) {
     return;
   }
-  const pending = await pendingImageJobs(
-    deps.config.db,
+  const { imageJobs } = deps.attemptEnds.modelExecution;
+  const pending = await imageJobs.listPending(
     ILLUSTRATION_CONSUMER,
     deps.limits?.rows ?? DEFAULT_RECOVERY_LIMITS.rows,
   );
@@ -71,21 +71,17 @@ async function recoverIllustrations(
 
 /** SP-218: disposed jobs' stored images and provider jobs are deleted, oldest first up to the row limit. */
 async function disposeIllustrations(
-  deps: RecoveryActivityDeps,
+  disposals: StoredImageServices['disposals'] | undefined,
+  rows: number | undefined,
   signal: AbortSignal,
 ): Promise<void> {
-  const { illustrations, db } = deps.config;
-  if (illustrations !== undefined) {
-    await drainImageDisposals(
-      db,
-      illustrations,
-      {
-        rows: deps.limits?.rows ?? DEFAULT_RECOVERY_LIMITS.rows,
-        budgetMs: DISPOSAL_BUDGET_MS,
-      },
-      signal,
-    );
-  }
+  await disposals?.drain(
+    {
+      rows: rows ?? DEFAULT_RECOVERY_LIMITS.rows,
+      budgetMs: DISPOSAL_BUDGET_MS,
+    },
+    signal,
+  );
 }
 
 /** SP-221: estimated costs are corrected from the records of the suppliers the host gives. */
@@ -105,6 +101,9 @@ function correctCosts(
 export function createRecoveryActivities(
   deps: RecoveryActivityDeps,
 ): RecoveryActivities {
+  const { db, illustrations } = deps.config;
+  const stored =
+    illustrations && createStoredImageServices({ db, ...illustrations });
   return {
     async recoveryPass() {
       const context = Context.current();
@@ -123,7 +122,7 @@ export function createRecoveryActivities(
             signal,
           }),
           recoverIllustrations(deps, signal),
-          disposeIllustrations(deps, signal),
+          disposeIllustrations(stored?.disposals, deps.limits?.rows, signal),
           correctCosts(deps, signal),
         ]);
         const failed = passes.flatMap((pass) =>

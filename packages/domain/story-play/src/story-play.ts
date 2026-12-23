@@ -28,6 +28,7 @@ import {
 } from './reads/story.js';
 import { readStartOffer, type StartOffer } from './reads/start-offer.js';
 import type { StartedStory } from './starting-a-story/start-story.service.js';
+import { createStoredImageServices } from '@offscreen/model-execution';
 import { createStoryPlayServices } from './story-play.module.js';
 import { eraseStory } from './progress/erase-story.js';
 import { receiveNotices, type NoticeSource } from './progress/notices.js';
@@ -137,10 +138,7 @@ export function createStoryPlay(given: StoryPlayConfig): StoryPlay {
     choose: (actor, input) =>
       services.chooseOption.choose(toActor(actor), input),
     retry: (actor, input) => services.retryStep.retry(toActor(actor), input),
-    requestIllustration: (actor, input) =>
-      requestIllustration(services.spending, config, toActor(actor), input),
-    readIllustration: (actor, at) =>
-      readIllustration(config, toActor(actor), at),
+    ...illustrationCommands(config, services),
     readStory: (actor, id) =>
       config.db.transaction((tx) => readStory(tx, config, toActor(actor), id)),
     listStories: (actor, cursor) =>
@@ -163,5 +161,25 @@ export function createStoryPlay(given: StoryPlayConfig): StoryPlay {
       ),
     readLibraryHistory: (actor, at) =>
       config.db.transaction((tx) => readLibraryHistory(tx, toActor(actor), at)),
+  };
+}
+
+/** Asking for an illustration and reading its image. */
+function illustrationCommands(
+  config: StoryPlayConfig,
+  { spending, attemptEnds }: ReturnType<typeof createStoryPlayServices>,
+): Pick<StoryPlay, 'requestIllustration' | 'readIllustration'> {
+  const stored =
+    config.illustrations &&
+    createStoredImageServices({ db: config.db, ...config.illustrations });
+  const { imageJobs } = attemptEnds.modelExecution;
+  return {
+    requestIllustration: (actor, input) =>
+      requestIllustration(spending, imageJobs, config, {
+        actor: toActor(actor),
+        input,
+      }),
+    readIllustration: (actor, at) =>
+      readIllustration(config, stored?.images, toActor(actor), at),
   };
 }

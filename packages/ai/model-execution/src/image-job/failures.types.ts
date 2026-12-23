@@ -1,4 +1,4 @@
-/** MEX-45: why a job ended without an image; the closed set. */
+/** MEX-45: why a job ended without an image; the closed set, which the table's check repeats. */
 export const IMAGE_JOB_FAILURES = [
   'no_generator',
   'not_reserved',
@@ -24,3 +24,5 @@ export const IMAGE_JOB_FAILURES = [
   'delivery_blocked',
   'not_settled',
 ] as const;
+
+export type ImageJobFailure = (typeof IMAGE_JOB_FAILURES)[number];

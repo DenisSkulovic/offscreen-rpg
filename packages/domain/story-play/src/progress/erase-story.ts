@@ -1,5 +1,4 @@
 import { eq, sql } from 'drizzle-orm';
-import { disposeImageJobs } from '@offscreen/model-execution';
 import { lockStoryRoot } from '@offscreen/stories';
 import { eraseScope } from '@offscreen/text-versioning/store';
 import { z } from 'zod';
@@ -75,7 +74,7 @@ export async function eraseStory(
         .delete(storyIllustration)
         .where(eq(storyIllustration.storyId, storyId))
         .returning({ jobId: storyIllustration.jobId });
-      await disposeImageJobs(
+      await attemptEnds.modelExecution.imageJobs.queueDisposals(
         tx,
         erased.map(({ jobId }) => jobId),
       );

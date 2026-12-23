@@ -39,6 +39,7 @@ test('WRK-62: illustration Activities are registered only where illustrations ar
   assert.equal(without.activities.imageJobAuthorize, undefined);
   const config = {
     db: {},
+    usage: {},
     clock: () => new Date(),
     notify: () => undefined,
     illustrations: {

@@ -32,14 +32,19 @@ export function imageJobAllocation(generator: ImageGenerator) {
 }
 
 /** The execution a job's operation is bound to. */
-export const executionOf = (jobId: string): string => `image-job/${jobId}`;
+export const toJobExecution = (jobId: string): string => `image-job/${jobId}`;
 
 /** A job's one Usage attempt key. */
-export const attemptKeyOf = (jobId: string): string => `image-job:${jobId}`;
+export const toJobAttemptKey = (jobId: string): string => `image-job:${jobId}`;
 
 /** Where a job's image is stored: one key per job, so a repeat finds its own bytes (MEX-42). */
-export const objectKeyOf = (jobId: string): string => `image-jobs/${jobId}`;
+export const toImageObjectKey = (jobId: string): string =>
+  `image-jobs/${jobId}`;
+
+/** MEX-29: a job's time runs from its record, so a restart never extends it. */
+export const readDeadlineMs = (row: { readonly deadline: string }): number =>
+  Date.parse(row.deadline);
 
 /** How often a job is asked for its status. */
-export const pollMsOf = (generator: ImageGenerator | undefined): number =>
+export const decidePollMs = (generator: ImageGenerator | undefined): number =>
   generator?.supplier === 'scripted' ? 2_000 : 5_000;

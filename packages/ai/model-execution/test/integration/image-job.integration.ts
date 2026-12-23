@@ -6,18 +6,18 @@ import { createImageGenerator, type ImageGenerator } from '@offscreen/images';
 import { MemoryObjectStorage } from '@offscreen/object-storage/testing';
 import {
   DISPOSAL_BUDGET_MS,
-  disposeImageJobs,
-  drainImageDisposals,
-  openImageJob,
-  pendingImageJobs,
+  createStoredImageServices,
 } from '../../src/index.js';
-import { rearmDisposal } from '../../src/image-job/disposal.js';
+import { ImageJobDisposalRepository } from '../../src/image-job/disposal.repository.js';
+import { servicesOf } from '../fixtures/services.js';
 import { funded } from '../fixtures/funded.js';
 import { provision, type Fixture } from '../fixtures/postgres.js';
 
 let fx: Fixture;
+let records: ReturnType<typeof servicesOf>['imageJobs'];
 before(async () => {
   fx = await provision();
+  records = servicesOf({ db: fx.runtime }).imageJobs;
 });
 after(async () => {
   await fx.cleanup();
@@ -54,7 +54,7 @@ const generator = (dispose: ImageGenerator['dispose']): ImageGenerator => {
 async function job(subject: string, requestId: string | null) {
   const { operationId } = await funded(fx);
   const id = await fx.runtime.transaction((tx) =>
-    openImageJob(tx, {
+    records.open(tx, {
       operationId,
       consumer: 'tests',
       subject,
@@ -73,15 +73,11 @@ async function job(subject: string, requestId: string | null) {
 
 const limits = { rows: 10, budgetMs: DISPOSAL_BUDGET_MS };
 const run = (dispose: ImageGenerator['dispose']) =>
-  drainImageDisposals(
-    fx.runtime,
-    {
-      generators: { scripted: generator(dispose) },
-      storage: new MemoryObjectStorage(),
-    },
-    limits,
-    new AbortController().signal,
-  );
+  createStoredImageServices({
+    db: fx.runtime,
+    generators: { scripted: generator(dispose) },
+    storage: new MemoryObjectStorage(),
+  }).disposals.drain(limits, new AbortController().signal);
 
 describe('MEX-28, MEX-50, MEX-51 the job record', () => {
   it('a job is pending with its route and deadline, listed for recovery, and one per operation', async () => {
@@ -97,13 +93,13 @@ describe('MEX-28, MEX-50, MEX-51 the job record', () => {
       subject: 'subject-a',
     });
     assert.ok(
-      (await pendingImageJobs(fx.runtime, 'tests', 100)).some(
+      (await records.listPending('tests', 100)).some(
         (p) => p.jobId === id && p.subject === 'subject-a',
       ),
     );
     await assert.rejects(
       fx.runtime.transaction((tx) =>
-        openImageJob(tx, {
+        records.open(tx, {
           operationId,
           consumer: 'tests',
           subject: 'again',
@@ -116,9 +112,7 @@ describe('MEX-28, MEX-50, MEX-51 the job record', () => {
       id,
     ]);
     assert.ok(
-      !(await pendingImageJobs(fx.runtime, 'tests', 100)).some(
-        (p) => p.jobId === id,
-      ),
+      !(await records.listPending('tests', 100)).some((p) => p.jobId === id),
     );
   });
 });
@@ -128,7 +122,7 @@ describe('MEX-47 to MEX-49, MEX-52 the disposal queue', () => {
     const reached = await job('subject-b', 'req-b');
     const unsent = await job('subject-c', null);
     await fx.runtime.transaction((tx) =>
-      disposeImageJobs(tx, [reached.id, unsent.id]),
+      records.queueDisposals(tx, [reached.id, unsent.id]),
     );
     const queued = await fx.sql(
       `select id, request_id, route from model_image_job_disposal where id in ($1, $2)`,
@@ -177,12 +171,11 @@ describe('MEX-47 to MEX-49, MEX-52 the disposal queue', () => {
       );
     };
     const pass = () =>
-      drainImageDisposals(
-        fx.runtime,
-        {
-          generators: { scripted: generator(dispose) },
-          storage: new MemoryObjectStorage(),
-        },
+      createStoredImageServices({
+        db: fx.runtime,
+        generators: { scripted: generator(dispose) },
+        storage: new MemoryObjectStorage(),
+      }).disposals.drain(
         { rows: 2, budgetMs: DISPOSAL_BUDGET_MS },
         new AbortController().signal,
       );
@@ -209,12 +202,12 @@ describe('MEX-47 to MEX-49, MEX-52 the disposal queue', () => {
   it('MEX-49 an entry re-armed during a drain in flight is kept for the next drain', async () => {
     await fx.sql('delete from model_image_job_disposal');
     const { id } = await job('late', 'req-late');
-    await fx.runtime.transaction((tx) => disposeImageJobs(tx, [id]));
+    await fx.runtime.transaction((tx) => records.queueDisposals(tx, [id]));
     let first = true;
     await run(async () => {
       if (first) {
         first = false;
-        await rearmDisposal(fx.runtime, id);
+        await new ImageJobDisposalRepository(fx.runtime).rearm(id);
       }
       return { kind: 'disposed' };
     });

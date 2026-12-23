@@ -4,10 +4,12 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { it } from 'node:test';
-import { modelImageJob } from '../../src/db/tables.js';
-import { finishJob } from '../../src/image-job/finish.js';
-import { readJobImage } from '../../src/image-job/open.js';
-import { cancelJob, statusOf } from '../../src/image-job/status.js';
+import { modelImageJob } from '../../src/db/index.js';
+import type {
+  ImageJobEnd,
+  ImageJobRow,
+  ImageJobStatus,
+} from '../../src/image-job/image-job.types.js';
 import {
   JOB,
   NOW,
@@ -30,14 +32,34 @@ import {
   writes,
   type ConsumerOptions,
   delegatingTo,
+  found,
+  stepsOf,
+  storedOf,
+  written,
+  type JobDeps,
 } from './image-job-fixtures.js';
 import { captureLog, refusal, setOf } from './harness.js';
 
 const KEY = `image-jobs/${JOB}`;
 
+/** One status read of a job, as the answer the Workflow's next step carries. */
+async function statusOf(
+  deps: JobDeps,
+  row: ImageJobRow | undefined,
+  abort: AbortSignal,
+): Promise<ImageJobStatus> {
+  const server = serverOf(RECORDED, row ? [found(row)] : []);
+  const db = row ? server.db : serverOf({}).db;
+  const step = await stepsOf({ ...deps, db }).tracking.status(JOB, abort);
+  if (step.next === 'finish') {
+    return step.end;
+  }
+  return { kind: step.next === 'cancel' ? 'timeout' : 'waiting' };
+}
+
 /** The job's end, run against one state of Usage; what was written, stored and told is returned. */
 async function finish(
-  end: Parameters<typeof finishJob>[2],
+  end: ImageJobEnd,
   options: ConsumerOptions & {
     script?: Parameters<typeof generatorWith>[0];
     usage?: ReturnType<typeof jobUsage>;
@@ -46,15 +68,15 @@ async function finish(
   } = {},
 ) {
   const generator = generatorWith(options.script);
-  const { db, statements } = serverOf(RECORDED);
-  const deps = depsOf(db, generator, options);
   const requestId =
     options.requestId === false ? null : await requestIdOf(generator);
+  const row = jobOf({ requestId, submission: 'accepted' });
+  const { db, statements } = serverOf(RECORDED, [found(row)]);
+  const deps = depsOf(db, generator, options);
   if (options.preStore) {
     await deps.storage.putIfAbsent(KEY, options.preStore, 'image/png');
   }
-  const row = jobOf({ requestId, submission: 'accepted' });
-  await finishJob(deps, row, end, signal());
+  await stepsOf(deps).tracking.finish(JOB, end, signal());
   const failure = setOf(failedWrite(statements)).failure;
   return {
     statements,
@@ -332,12 +354,15 @@ it('MEX-39: a submitted job past its deadline is cancelled once; one with no req
       return generator.cancel(id);
     },
   });
-  const { db, statements } = serverOf(RECORDED);
+  const { db, statements } = serverOf(RECORDED, [
+    found(jobOf({ requestId: 'req-1' })),
+  ]);
   const deps = depsOf(db, spy);
-  await cancelJob(deps, jobOf({ requestId: 'req-1' }), signal());
-  await cancelJob(deps, jobOf({ requestId: null }), signal());
+  await stepsOf(deps).tracking.cancel(JOB, signal());
+  const unsent = serverOf(RECORDED, [found(jobOf({ requestId: null }))]);
+  await stepsOf(depsOf(unsent.db, spy)).tracking.cancel(JOB, signal());
   assert.deepEqual(calls, ['req-1']);
-  assert.equal(statements.length, 0);
+  assert.deepEqual(written([...statements, ...unsent.statements]), []);
 });
 
 it('MEX-46: a delivered image is read with its type; no delivered job, an absent object or a digest that differs is not_found', async () => {
@@ -361,7 +386,7 @@ it('MEX-46: a delivered image is read with its type; no delivered job, an absent
     const log = console.error;
     console.error = () => undefined;
     try {
-      return await readJobImage(db, deps.storage, JOB);
+      return await storedOf(deps).images.read(JOB);
     } finally {
       console.error = log;
     }

@@ -1,5 +1,8 @@
 import { desc, and, eq } from 'drizzle-orm';
-import { imageJobQuote, readJobImage } from '@offscreen/model-execution';
+import {
+  imageJobQuote,
+  type StoredImageServices,
+} from '@offscreen/model-execution';
 import { modelImageJob } from '@offscreen/model-execution/db';
 import { scopeErased } from '@offscreen/text-versioning/store';
 import type { Actor, Refusal } from '../story-play.types.js';
@@ -86,12 +89,12 @@ export interface IllustrationImage {
  */
 export async function readIllustration(
   config: StoryPlayConfig,
+  images: StoredImageServices['images'] | undefined,
   actor: Actor,
   input: unknown,
 ): Promise<IllustrationImage | Refusal> {
-  const storage = config.illustrations?.storage;
   const address = addressSchema.safeParse(input);
-  if (storage === undefined || !address.success) {
+  if (images === undefined || !address.success) {
     return { refused: 'not_found' };
   }
   const { storyId, passage } = address.data;
@@ -117,6 +120,6 @@ export async function readIllustration(
   if (shown === undefined) {
     return { refused: 'not_found' };
   }
-  const image = await readJobImage(config.db, storage, shown.jobId);
+  const image = await images.read(shown.jobId);
   return image === 'not_found' ? { refused: 'not_found' } : image;
 }

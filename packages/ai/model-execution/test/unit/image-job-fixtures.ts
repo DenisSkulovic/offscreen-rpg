@@ -1,7 +1,7 @@
 // Shared fixtures of the image job unit tests: a scripted database that answers each statement
 // from the rows of the image job tables, Usage's fake holding the job's operation, the job's record
 // and its dependencies. Statements are asserted by what they write, never by their exact text.
-import type { Table } from 'drizzle-orm';
+import { getTableColumns, type Table } from 'drizzle-orm';
 import {
   scriptedDatabase,
   storedRow,
@@ -15,11 +15,16 @@ import { MemoryObjectStorage } from '@offscreen/object-storage/testing';
 import type {
   Admission,
   ImageJobConsumer,
-  ImageJobDeps,
   ImageJobOutcome,
   ImageJobRow,
-} from '../../src/image-job/types.js';
-import { modelImageJob } from '../../src/db/tables.js';
+} from '../../src/image-job/image-job.types.js';
+import {
+  createImageJobServices,
+  createModelExecutionServices,
+  createStoredImageServices,
+} from '../../src/index.js';
+import type { Db } from '@offscreen/db';
+import { modelImageJob } from '../../src/db/index.js';
 import { setOf } from './harness.js';
 
 export const SUBJECT = '00000000-0000-4000-8000-000000000001';
@@ -281,7 +286,7 @@ export function consumerOf(options: ConsumerOptions = {}): {
 }
 
 export function depsOf(
-  db: ImageJobDeps['db'],
+  db: Db,
   generator: ImageGenerator | undefined,
   options: ConsumerOptions & {
     consumer?: ImageJobConsumer;
@@ -326,3 +331,42 @@ export const failedWrite = (statements: readonly Statement[]) =>
       s.text.startsWith('update "model_image_job"') &&
       setOf(s).state === 'failed',
   );
+
+export type JobDeps = ReturnType<typeof depsOf>;
+
+/** The services of the job's steps, composed from one test's dependencies. */
+export const stepsOf = (deps: JobDeps) => createImageJobServices(deps);
+
+export const storedOf = (deps: JobDeps) => createStoredImageServices(deps);
+
+/** A consumer's record service over the scripted database. */
+export const recordsOf = (db: Db) =>
+  createModelExecutionServices({
+    db,
+    usage: jobUsage().services,
+    clock: () => NOW,
+  }).imageJobs;
+
+/** The database row of a job record. */
+export const storedJob = (row: ImageJobRow): Values =>
+  rowOf(
+    modelImageJob,
+    Object.fromEntries(
+      Object.entries(getTableColumns(modelImageJob)).map(([key, column]) => [
+        column.name,
+        Reflect.get(row, key) as unknown,
+      ]),
+    ),
+  );
+
+/** Answers the read of the job's record with this row, before the tables do. */
+export const found = (row: ImageJobRow): ExpectedStatement =>
+  listing(
+    'from "model_image_job" where "model_image_job"."id" = $1',
+    [JOB],
+    [storedJob(row)],
+  );
+
+/** The statements that write; reading the job's record is not one. */
+export const written = (statements: readonly Statement[]) =>
+  statements.filter((s) => !s.text.startsWith('select'));

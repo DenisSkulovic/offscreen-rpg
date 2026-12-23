@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { createImageJob } from '../../src/index.js';
+import { createImageJobServices } from '../../src/index.js';
 import {
   consumerOf,
   depsOf,
@@ -14,21 +14,23 @@ import {
   serverOf,
   signal,
   jobUsage,
-  RECORDED,
   closedAs,
+  stepsOf,
+  storedJob,
+  JOB,
+  type JobDeps,
 } from './image-job-fixtures.js';
-import { finishJob } from '../../src/image-job/finish.js';
 
 it('MEX-30: a composition without a hook, a generator map or a storage fails at composition, never in the middle of a job', () => {
   const bare = (over: object) => () =>
-    Reflect.apply(createImageJob, undefined, [
+    Reflect.apply(createImageJobServices, undefined, [
       { ...depsOf(serverOf({}).db, generatorWith()), ...over },
     ]);
   assert.throws(bare({ generators: undefined }), /no generator map/u);
   assert.throws(bare({ storage: undefined }), /no object storage/u);
   const { db } = serverOf({});
   const complete = depsOf(db, generatorWith());
-  createImageJob(complete);
+  createImageJobServices(complete);
   for (const hook of ['lock', 'admit', 'prompt', 'finish', 'notify'] as const) {
     const { consumer } = consumerOf();
     const partial = Object.fromEntries(
@@ -36,7 +38,7 @@ it('MEX-30: a composition without a hook, a generator map or a storage fails at 
     );
     assert.throws(
       () =>
-        Reflect.apply(createImageJob, undefined, [
+        Reflect.apply(createImageJobServices, undefined, [
           { ...complete, consumer: partial },
         ]),
       /no .* hook/u,
@@ -44,18 +46,21 @@ it('MEX-30: a composition without a hook, a generator map or a storage fails at 
   }
 });
 
+/** The database holding one accepted job. */
+const accepted = (requestId: string) =>
+  serverOf({
+    model_image_job: [storedJob(jobOf({ requestId, submission: 'accepted' }))],
+  }).db;
+
+const complete = (deps: JobDeps) =>
+  stepsOf(deps).tracking.finish(JOB, { kind: 'completed' }, signal());
+
 /** Finishes a completed job whose consumer answers `admit` as given. */
 async function end(admit: Parameters<typeof consumerOf>[0]) {
   const generator = generatorWith();
-  const { db } = serverOf(RECORDED);
+  const db = accepted(await requestIdOf(generator));
   const deps = depsOf(db, generator, admit);
-  const requestId = await requestIdOf(generator);
-  await finishJob(
-    deps,
-    jobOf({ requestId, submission: 'accepted' }),
-    { kind: 'completed' },
-    signal(),
-  );
+  await complete(deps);
   return { closed: closedAs(deps.funded), calls: deps.calls };
 }
 
@@ -81,16 +86,11 @@ it('MEX-43: a subject that is gone is closed failed and finished with nothing', 
 
 it('MEX-43: a delivery that is not clear is closed failed and finished as failed, never delivered', async () => {
   const generator = generatorWith();
-  const { db } = serverOf(RECORDED);
+  const db = accepted(await requestIdOf(generator));
   const usage = jobUsage();
   usage.answer('deliverability', { status: 'closed' });
   const deps = depsOf(db, generator, { usage });
-  await finishJob(
-    deps,
-    jobOf({ requestId: await requestIdOf(generator), submission: 'accepted' }),
-    { kind: 'completed' },
-    signal(),
-  );
+  await complete(deps);
   assert.equal(closedAs(deps.funded), 'failed');
   assert.deepEqual(deps.calls.outcomes, [
     { kind: 'failed', reason: 'delivery_blocked' },
@@ -99,7 +99,7 @@ it('MEX-43: a delivery that is not clear is closed failed and finished as failed
 
 it('MEX-44: a notice that fails never fails the job', async () => {
   const generator = generatorWith();
-  const { db } = serverOf(RECORDED);
+  const db = accepted(await requestIdOf(generator));
   const base = consumerOf();
   const deps = depsOf(db, generator, {
     consumer: {
@@ -107,12 +107,7 @@ it('MEX-44: a notice that fails never fails the job', async () => {
       notify: () => Promise.reject(new Error('x')),
     },
   });
-  await finishJob(
-    deps,
-    jobOf({ requestId: await requestIdOf(generator), submission: 'accepted' }),
-    { kind: 'completed' },
-    signal(),
-  );
+  await complete(deps);
   assert.deepEqual(base.calls.outcomes, [{ kind: 'delivered' }]);
 });
 
@@ -124,7 +119,7 @@ it('MEX-45: the closed set of failure reasons is the one the requirement lists',
   const line = text.split('\n').find((l) => l.startsWith('- **MEX-45**')) ?? '';
   const listed = [...line.matchAll(/`([a-z_]+)`/gu)].map((m) => m[1]);
   const source = readFileSync(
-    path.join(__dirname, '../../../src/image-job/failures.ts'),
+    path.join(__dirname, '../../../src/image-job/failures.types.ts'),
     'utf8',
   );
   const union = /IMAGE_JOB_FAILURES = \[([^\]]*)\]/u.exec(source)?.[1] ?? '';

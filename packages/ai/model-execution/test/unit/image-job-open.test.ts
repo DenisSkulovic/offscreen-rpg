@@ -2,15 +2,9 @@
 // ended, and the composed steps answer for a job that does not exist (MEX-28, MEX-30, MEX-50).
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import {
-  createImageJob,
-  imageJobAllocation,
-  imageJobQuote,
-  openImageJob,
-  pendingImageJobs,
-} from '../../src/index.js';
-import { IMAGE_JOB_DEADLINE_MS } from '../../src/image-job/policy.js';
-import { modelImageJob } from '../../src/db/tables.js';
+import { imageJobAllocation, imageJobQuote } from '../../src/index.js';
+import { IMAGE_JOB_DEADLINE_MS } from '../../src/image-job/image-job-policy.rules.js';
+import { modelImageJob } from '../../src/db/index.js';
 import {
   JOB,
   NOW,
@@ -23,12 +17,14 @@ import {
   serverOf,
   signal,
   writes,
+  recordsOf,
+  stepsOf,
 } from './image-job-fixtures.js';
 
 it('MEX-28: a job is recorded with its operation, subject, route and a deadline 10 minutes from now', async () => {
   const { db, statements } = serverOf({});
   const id = await db.transaction((tx) =>
-    openImageJob(tx, {
+    recordsOf(db).open(tx, {
       operationId: OPERATION,
       consumer: 'tests',
       subject: SUBJECT,
@@ -69,7 +65,7 @@ it('MEX-50: the jobs not yet ended are listed oldest first, up to the limit', as
       [rowOf(modelImageJob, { id: JOB, subject: SUBJECT })],
     ),
   ]);
-  assert.deepEqual(await pendingImageJobs(db, 'tests', 7), [
+  assert.deepEqual(await recordsOf(db).listPending('tests', 7), [
     { jobId: JOB, subject: SUBJECT },
   ]);
   const select = statements.find((s) => s.text.startsWith('select'));
@@ -95,9 +91,9 @@ it('MEX-38, MEX-39: a status past the deadline answers cancel, and the cancellat
     ],
   });
   const late = { ...depsOf(db, generatorWith()), clock: () => NOW };
-  const steps = createImageJob(late);
-  assert.deepEqual(await steps.status(JOB, signal()), { next: 'cancel' });
-  assert.deepEqual(await steps.cancel(JOB, signal()), {
+  const { tracking } = stepsOf(late);
+  assert.deepEqual(await tracking.status(JOB, signal()), { next: 'cancel' });
+  assert.deepEqual(await tracking.cancel(JOB, signal()), {
     next: 'finish',
     end: { kind: 'timeout' },
   });
@@ -105,14 +101,14 @@ it('MEX-38, MEX-39: a status past the deadline answers cancel, and the cancellat
 
 it('MEX-30: the steps of a job that does not exist end, read as lost and send nothing', async () => {
   const { db, statements } = serverOf({});
-  const steps = createImageJob(depsOf(db, generatorWith()));
-  assert.deepEqual(await steps.authorize(JOB), { next: 'end' });
-  assert.deepEqual(await steps.submit(JOB, signal()), { next: 'end' });
-  assert.deepEqual(await steps.status(JOB, signal()), {
+  const { submission, tracking } = stepsOf(depsOf(db, generatorWith()));
+  assert.deepEqual(await submission.authorize(JOB), { next: 'end' });
+  assert.deepEqual(await submission.submit(JOB, signal()), { next: 'end' });
+  assert.deepEqual(await tracking.status(JOB, signal()), {
     next: 'finish',
     end: { kind: 'lost' },
   });
-  assert.deepEqual(await steps.cancel(JOB, signal()), { next: 'end' });
-  await steps.finish(JOB, { kind: 'lost' }, signal());
+  assert.deepEqual(await tracking.cancel(JOB, signal()), { next: 'end' });
+  await tracking.finish(JOB, { kind: 'lost' }, signal());
   assert.equal(writes(statements, 'update', 'model_image_job').length, 0);
 });

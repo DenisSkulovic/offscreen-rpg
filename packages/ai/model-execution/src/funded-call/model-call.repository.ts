@@ -1,6 +1,6 @@
 import { and, eq, sql } from 'drizzle-orm';
 import type { Db, Executor, Tx } from '@offscreen/db';
-import { modelCall } from '../db/tables.js';
+import { modelCall } from '../db/index.js';
 import type { ModelCallInput, Row } from '../model-call.types.js';
 
 /** The calls of this package, one row each. */

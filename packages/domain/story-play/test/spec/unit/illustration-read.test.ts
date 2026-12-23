@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { it } from 'node:test';
+import { createStoredImageServices } from '@offscreen/model-execution';
 import { createAttemptEndServices } from '../../../src/story-play.module.js';
 import { modelImageJob } from '@offscreen/model-execution/db';
 import { storyIllustration } from '../../../src/db/tables/illustrations.js';
@@ -136,8 +137,12 @@ async function readOver(options: {
       'image/png',
     );
   }
+  const images =
+    config.illustrations &&
+    createStoredImageServices({ db, ...config.illustrations }).images;
   const result = await readIllustration(
     config,
+    images,
     actor,
     options.input ?? { storyId: STORY, passage: PASSAGE },
   );
