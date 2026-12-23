@@ -1,4 +1,4 @@
-import type { SpendingQuery, UsageAccountsQuery } from '../admin.schema.js';
+import type { SpendingQuery, UsageAccountsQuery } from '../schemas.js';
 import type { AccountsService } from '../accounts/accounts.service.js';
 import type { AdminCaller } from '../authorizing/admin-result.types.js';
 import type {

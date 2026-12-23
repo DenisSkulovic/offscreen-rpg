@@ -2,7 +2,7 @@ import type { Db } from '@offscreen/db';
 import { createAdministrationServices } from '@offscreen/usage/administration';
 import { AccountLookupService } from './accounts/account-lookup.service.js';
 import { AccountsService } from './accounts/accounts.service.js';
-import type { AdminGrant } from './admin.schema.js';
+import type { AdminGrant } from './schemas.js';
 import { AccessService } from './authorizing/access.service.js';
 import { AuditRepository } from './authorizing/audit.repository.js';
 import { DatabaseClockRepository } from './authorizing/database-clock.repository.js';

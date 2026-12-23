@@ -12,7 +12,7 @@ import {
   createAdminLoginServices,
   createAdminServices,
 } from '../../src/admin.module.js';
-import type { AdminAction, AdminGrant } from '../../src/admin.schema.js';
+import type { AdminAction, AdminGrant } from '../../src/schemas.js';
 import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
 
 const ENVIRONMENT = 'offscreen-0123456789abcdef';

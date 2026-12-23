@@ -10,7 +10,7 @@ import {
   type SpendingQuery,
   type UsageAccounts,
   type UsageAccountsQuery,
-} from '../admin.schema.js';
+} from '../schemas.js';
 import { refused } from '../authorizing/admin-result.mapper.js';
 import type {
   AdminCaller,

@@ -6,7 +6,7 @@ import {
   type AdminAccounts,
   type AdminGrant,
   type AdminMe,
-} from '../admin.schema.js';
+} from '../schemas.js';
 import { ENTER_CONTROL } from '../authorizing/access.rules.js';
 import type { AccessService } from '../authorizing/access.service.js';
 import { refused, succeeded } from '../authorizing/admin-result.mapper.js';

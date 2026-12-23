@@ -1,4 +1,4 @@
-import type { AdminGrant } from '../admin.schema.js';
+import type { AdminGrant } from '../schemas.js';
 import type { AuditEntry } from './audit.repository.js';
 
 /** The grant is the caller's own: grants are only ever looked up by actor. */

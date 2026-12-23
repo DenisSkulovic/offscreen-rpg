@@ -25,7 +25,7 @@ Local-development administration: which staff member may see or change which acc
 | `src/local-profile/` | The private `.env.admin` file and its grants |
 | `src/database-logins/` | What the two database logins really are and may do, read from PostgreSQL's catalogs; the allowance login is compared with [`admin-allowance-grants.sql`](../../../infra/development/admin-allowance-grants.sql), whose small grammar it reads strictly; also whether the allowance login exists |
 | `src/failures/` | Names the step and error code of an unexpected failure; a failing reporter changes no answer |
-| `src/admin.schema.ts` | The shapes shared with the API and the browser, with `freeze.schema.ts` and `values.schema.ts` |
+| `src/schemas.ts` | The shapes shared with the API and the browser, with `freeze.schema.ts` and `values.schema.ts` |
 | `src/db/` | The `admin.access_audit` table and the Drizzle type narrowing |
 
 Host: `apps/api/src/admin-dev-main.ts`, `apps/api/src/bootstrap/local-admin.ts` and `apps/api/src/modules/admin/`. Setup and use: [local Admin access](../../../docs/guides/local-admin.md). Local setup and API startup both run the two login checks.

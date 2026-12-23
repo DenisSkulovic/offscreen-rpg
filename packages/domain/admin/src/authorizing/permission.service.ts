@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { AdminGrant } from '../admin.schema.js';
+import type { AdminGrant } from '../schemas.js';
 import type { AccountLookupService } from '../accounts/account-lookup.service.js';
 import {
   ENTER_CONTROL,

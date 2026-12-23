@@ -4,7 +4,7 @@ import type {
   ListedAccount,
   ScopeSpending,
 } from '@offscreen/usage/administration';
-import { usageAccountsSchema, type UsageAccounts } from '../admin.schema.js';
+import { usageAccountsSchema, type UsageAccounts } from '../schemas.js';
 
 /* Usage's figures in the wire's shape. */
 

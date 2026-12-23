@@ -3,7 +3,7 @@ import type {
   AdministrationServices,
   Mode,
 } from '@offscreen/usage/administration';
-import type { UsageScope } from '../admin.schema.js';
+import type { UsageScope } from '../schemas.js';
 import { toFreeze, toLimit, toScope } from './usage-figures.mapper.js';
 
 /** Scopes shown in one page of spending, and accounts shown in one page of the list. */

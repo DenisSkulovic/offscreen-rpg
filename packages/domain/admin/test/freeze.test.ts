@@ -6,7 +6,7 @@ import type {
   SessionCheck,
 } from '../src/authorizing/admin-result.types.js';
 import { createAdminServices } from '../src/admin.module.js';
-import type { AdminAction, AdminGrant } from '../src/admin.schema.js';
+import type { AdminAction, AdminGrant } from '../src/schemas.js';
 
 const ENVIRONMENT = 'offscreen-0123456789abcdef';
 const ID = '3f0c6a52-8d1e-4b7a-9c53-1a2b3c4d5e6f';

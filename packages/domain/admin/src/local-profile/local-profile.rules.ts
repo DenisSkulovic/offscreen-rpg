@@ -4,7 +4,7 @@ import {
   environmentSchema,
   userIdSchema,
   type AdminGrant,
-} from '../admin.schema.js';
+} from '../schemas.js';
 
 /*
  * What the private `.env.admin` file of one checkout, written by the local setup

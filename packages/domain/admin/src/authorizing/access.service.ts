@@ -1,5 +1,5 @@
 import type { Executor } from '@offscreen/db';
-import type { AdminGrant } from '../admin.schema.js';
+import type { AdminGrant } from '../schemas.js';
 import type { FailureReporter } from '../failures/failure-reporter.service.js';
 import {
   coversPermission,
