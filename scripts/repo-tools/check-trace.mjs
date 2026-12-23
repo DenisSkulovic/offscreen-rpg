@@ -16,6 +16,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { serviceListFindings } from './check-trace-services.mjs';
 
 const args = process.argv.slice(2);
 const targetAt = args.indexOf('--target');
@@ -203,6 +204,9 @@ for (const unit of units) {
     );
 }
 
+for (const f of serviceListFindings({ root, files, setFiles, statements }))
+  report(5, f.unit, f.text);
+
 const key = (f) => `${f.rule}|${f.text}`;
 if (process.env.TRACE_JSON) {
   console.log(JSON.stringify(findings.map(key)));
@@ -248,7 +252,7 @@ if (target) {
 }
 
 const BLOCKING = new Set(
-  (process.env.TRACE_BLOCKING ?? '2').split(',').map(Number),
+  (process.env.TRACE_BLOCKING ?? '2,5').split(',').map(Number),
 );
 const byRule = (rule) => findings.filter((f) => f.rule === rule);
 const TITLES = {
@@ -256,6 +260,7 @@ const TITLES = {
   2: 'test cites a missing ID, or an ID is declared twice',
   3: '(not built) and expected-failure test disagree',
   4: 'unit without a set, or README without the set link',
+  5: 'service list and service files disagree',
 };
 function printRule(rule) {
   const list = byRule(rule);
@@ -272,7 +277,7 @@ function printRule(rule) {
   return BLOCKING.has(rule) ? list.length : 0;
 }
 let blocked = 0;
-for (const rule of [1, 2, 3, 4]) blocked += printRule(rule);
+for (const rule of [1, 2, 3, 4, 5]) blocked += printRule(rule);
 const lead = [...untraced].sort();
 console.log(
   `untraced tests (leads, not errors): ${lead.reduce((n, [, c]) => n + c, 0)} in ${lead.length} units`,
