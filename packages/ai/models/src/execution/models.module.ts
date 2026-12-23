@@ -1,10 +1,9 @@
 import { ChargeRecordService } from './charge/charge-record.service.js';
-import { NativeStepService } from './step/native-step.service.js';
 import { ProviderModelClient } from './step/provider-model.client.js';
 import { StepInvocationService } from './step/step-invocation.service.js';
 import type { StepTimeout } from './step/step.types.js';
 import type { StreamGuardCaps } from './step/stream-guard.types.js';
-import { GuardedTransportService } from './transport/guarded-transport.service.js';
+import { GuardedTransportClient } from './transport/guarded-transport.client.js';
 import { OpenRouterClient } from './transport/openrouter.client.js';
 import { ScriptedProviderClient } from './transport/scripted-provider.client.js';
 import { requireTransportConfig } from './transport/transport.rules.js';
@@ -42,21 +41,20 @@ export function createModelServices(
     settings.kind === 'live'
       ? new OpenRouterClient(settings)
       : new ScriptedProviderClient(settings);
-  const transport = new GuardedTransportService(settings, endpoint);
+  const transport = new GuardedTransportClient(settings, endpoint);
   const provider = new ProviderModelClient(
     transport,
     config.model,
     config.routing,
   );
-  const cleanupMs = config.cleanupMs ?? CLEANUP_MS;
-  const nativeStep = new NativeStepService(
+  const steps = new StepInvocationService(
     provider,
     caps,
-    cleanupMs,
+    config.cleanupMs ?? CLEANUP_MS,
     config.timeout,
   );
   return {
-    steps: new StepInvocationService(nativeStep, provider, caps, cleanupMs),
+    steps,
     charges: new ChargeRecordService(transport),
   };
 }

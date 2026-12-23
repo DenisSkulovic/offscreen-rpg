@@ -10,7 +10,7 @@ import {
 } from 'ai';
 import type { LanguageModelV4 } from '@ai-sdk/provider';
 import type { GenerateTextStepEndEvent, TextStreamPart, ToolSet } from 'ai';
-import type { GuardedTransportService } from '../transport/guarded-transport.service.js';
+import type { GuardedTransportClient } from '../transport/guarded-transport.client.js';
 import type { SendContext } from '../transport/transport.types.js';
 import { requireStrictRouting } from './routing.rules.js';
 import type { StreamGuard } from './stream-guard.state.js';
@@ -48,7 +48,7 @@ const callOptions = (request: StepRequest, timeout?: StepTimeout) => ({
 export class ProviderModelClient {
   constructor(
     private readonly transport: Pick<
-      GuardedTransportService,
+      GuardedTransportClient,
       'fetchFor' | 'providerSettings'
     >,
     /** The provider model id, for example `openai/gpt-4o-mini`. */

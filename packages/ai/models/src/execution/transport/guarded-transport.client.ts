@@ -15,7 +15,7 @@ import type {
   TransportBounds,
 } from './transport.types.js';
 
-export class GuardedTransportService {
+export class GuardedTransportClient {
   constructor(
     private readonly bounds: TransportBounds,
     private readonly provider: ProviderEndpoint,

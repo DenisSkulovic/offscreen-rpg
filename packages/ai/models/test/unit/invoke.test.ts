@@ -2,7 +2,7 @@
 // against the synthetic provider. Nothing here reaches a network.
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
-import { tokensFromUsage } from '../../dist/execution/step/native.mapper.js';
+import { tokensFromUsage } from '../../dist/execution/step/native-result.mapper.js';
 import {
   answer,
   BOUNDS,

@@ -4,7 +4,7 @@ import test from 'node:test';
 import {
   costFromMetadata,
   quantityFromUsage,
-} from '../../dist/execution/step/native.mapper.js';
+} from '../../dist/execution/step/native-result.mapper.js';
 import {
   isLaneJson,
   sanitizeCost,

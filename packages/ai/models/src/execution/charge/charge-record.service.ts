@@ -1,6 +1,6 @@
 // The supplier's record of one earlier call (CONTRACT, Supplier evidence): one bounded read, taken as
 // its cost only when the record is of that call, its model and its host.
-import type { GuardedTransportService } from '../transport/guarded-transport.service.js';
+import type { GuardedTransportClient } from '../transport/guarded-transport.client.js';
 import { judgeRecord, unavailable } from './charge-record.rules.js';
 import type { ChargedCall, ChargeRecord } from './charge-record.types.js';
 
@@ -13,13 +13,13 @@ const utf8 = new TextDecoder('utf-8', { fatal: true });
 export class ChargeRecordService {
   constructor(
     private readonly transport: Pick<
-      GuardedTransportService,
+      GuardedTransportClient,
       'supplier' | 'readGeneration'
     >,
   ) {}
 
   /** Whose records these are: the supplier the calls were billed by (MOD-38). */
-  get supplier(): GuardedTransportService['supplier'] {
+  get supplier(): GuardedTransportClient['supplier'] {
     return this.transport.supplier;
   }
 
