@@ -1,13 +1,13 @@
 # Agents
 
-**Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).** Cross-package policy: [security boundaries](../../../docs/system/security-boundaries.md#model-tools-and-agent-execution). This README is the source map, realization and known gaps; it is not a second requirement owner.
+**Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).** Cross-package policy: [security boundaries](../../../docs/system/security-boundaries.md#model-tools-and-agent-execution). This README is the public surface, consumers, realization and known gaps; it is not a second requirement owner.
 
-`@offscreen/agents` runs one admitted agent task over injected ports and returns a closed outcome. It has no root export. The source map below was inspected at `cdfa111c1` plus AGT-SIMP-04.
+`@offscreen/agents` runs one admitted agent task over injected ports and returns a closed outcome. It has no root export.
 
 | Subpath | Safe in | Public surface |
 | --- | --- | --- |
 | `./turn` | Temporal Workflow and Node | `createTurnService` (`TurnService.takeTurn`) and its definition, admission, limit, port and outcome types; `assembleModelContext`, `CONTEXT_CAPS` and the context types; the execution definition types |
-| `./composition` | Node only | `composeAgent` and its input, result and binding types; `bindLocalTool`, `createToolServices` (`settlement`, `workspaceTools`), `LocalToolRefusal` and the invocation types; `WORKSPACE_TOOLS_CONFIG`, `MASTRA_TOOL_VERSION` |
+| `./composition` | Node only | `composeAgent` and its input, result and binding types; `bindLocalTool`, `createToolServices` (`workspaceTools`), `LocalToolRefusal` and the invocation types; `WORKSPACE_TOOLS_CONFIG`, `MASTRA_TOOL_VERSION` |
 
 Tool invocation takes structured JSON input only: the generation port delivers parsed `JSONValue` arguments, and there is no raw-text entry point.
 
@@ -15,26 +15,7 @@ Dependencies: `ai` (types only in `./turn`), `zod`, `@mastra/core` 1.82.0 (compo
 
 ## Source map
 
-| Mechanism | Start at |
-| --- | --- |
-| Turn loop: answers, batch acceptance, context growth | `src/turn/turn.service.ts` `TurnService` |
-| Planning a step and the generation request | `src/turn/step.service.ts` `StepService` |
-| Admitting and running a batch through the tool port | `src/turn/tool-batch.service.ts` `ToolBatchService` |
-| Wiring of the turn | `src/turn/turn.module.ts` `createTurnService` |
-| State of one turn; budget and final-step planning; effects and result byte limits | `src/turn/turn.state.ts`, `budget.state.ts`, `effects.state.ts` |
-| Admission of definition, task, limits and initial context | `src/turn/admission.rules.ts`, `limits.rules.ts` |
-| Batch refusal, answer meaning, failure codes, corrections of a broken turn rule | `src/turn/step.rules.ts`, `corrections.rules.ts` |
-| Outcome codes and shape; port types | `src/turn/outcome.types.ts`, `ports.types.ts` |
-| Initial context and caps | `src/context/model-context.rules.ts` `assembleModelContext`, `CONTEXT_CAPS` |
-| Response acceptance and tool-result messages | `src/context/response.rules.ts`, `json-copy.rules.ts`, `tool-result.mapper.ts` |
-| Execution definition and its validation | `src/composition/definition.types.ts`, `definition.rules.ts` |
-| Composition: collisions, narrowing, descriptor identity, own-name lookup | `src/composition/composition.rules.ts` `composeAgent`, `tool-descriptor.mapper.ts`, `agent-bindings.service.ts` |
-| Invocation contract: settlement, effect sink, refusals, input checks | `src/tools/invocation-settlement.service.ts`, `effect-sink.state.ts`, `settlement.rules.ts`, `input-check.rules.ts` |
-| Local tool | `src/tools/local.tool.ts` `LocalTool`, created by `bindLocalTool` |
-| Mastra Workspace file and skill bindings | `src/tools/workspace-tool.service.ts`, `mastra.tool.ts`, `mastra-input.rules.ts` |
-| The `move_file` tool on the filesystem's `moveFile` | `src/tools/move-file.tool.ts` |
-| Pinned Workspace configuration, provider tracking, Mastra refusals | `src/tools/pinned-workspace.rules.ts`, `provider-calls.state.ts`, `mastra-refusal.rules.ts` |
-| Canonical JSON (comparison and digests) | `src/canonical-json.mapper.ts` |
+The files and the services are specified in [REQUIREMENTS.md](REQUIREMENTS.md#files).
 
 **Effect keys.** A turn names the effect of call `n` as `<turnId>:e<n>` and step `n` as `<turnId>:s<n>` (AGT-44). Story Play persists both and parses the ordinal back from the key.
 
