@@ -7,7 +7,7 @@ Makes one paid model call, or runs an agent whose steps are paid model calls, un
 ## Entries
 
 - `@offscreen/model-execution`: `createModelExecutionServices` (`calls`, `budget`, `reconciliation`), `RECONCILIATION_BUDGET_MS` and the types its callers use.
-- Image jobs: `createImageJobServices` (`submission` and `completion`, composed with the consumer's hooks), `createStoredImageServices` (disposing of stored images), `createModelExecutionServices(...).imageJobs` (quote a route, open, list pending by consumer key, queue disposals, read a delivered image; quoting and reading need the generators and storage passed in), `imageJobAllocation`, `imageJobQuote` and the policy constants. The consumer's Workflow adapter calls the steps; this package has no Temporal dependency.
+- Image jobs: `createImageJobServices` (`submission` and `completion`, composed with the consumer's hooks), `createStoredImageServices` (disposing of stored images), `createModelExecutionServices(...).imageJobs` (quote a route, open, list pending by consumer key, queue disposals, read a delivered image; quoting and reading need the generators and storage passed in) and the policy constants. The consumer's Workflow adapter calls the steps; this package has no Temporal dependency.
 - `@offscreen/model-execution/db`: the `modelCall`, `modelImageJob` and `modelImageJobDisposal` tables, for the migration registry and read-only joins. Only this package writes them.
 
 ## Source map

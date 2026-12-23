@@ -38,8 +38,18 @@ type AtHand = StepContext['atHand'][number];
 /** Every read of a story's Libraries, by a participant and by the Storyteller. */
 export class LibraryService {
   constructor(
-    private readonly reading: DocumentCollectionServices['reading'],
-    private readonly search: DocumentCollectionServices['search'],
+    private readonly reading: Pick<
+      DocumentCollectionServices['reading'],
+      | 'readDocumentAt'
+      | 'listDocumentsAt'
+      | 'listDocumentsByPathAt'
+      | 'readDocumentHistory'
+      | 'readEditionChanges'
+    >,
+    private readonly search: Pick<
+      DocumentCollectionServices['search'],
+      'searchDocumentsAt'
+    >,
     private readonly records: Pick<LibraryRepository, keyof LibraryRepository>,
     private readonly access: Pick<
       StoryAccessService,
