@@ -211,6 +211,23 @@ test('rule 5 refuses one ID in two rows, also through a range', () => {
   );
 });
 
+test('rule 5 refuses a second row for the same service', () => {
+  refuses(
+    run({
+      set: LISTED(ROW('`FirstService`', 'DM-1'), ROW('`FirstService`', 'DM-3')),
+      src: { 'first.service.ts': SERVICE('FirstService') },
+    }),
+    /names FirstService in more than one row/,
+  );
+});
+
+test('rule 5 refuses a reversed ID range', () => {
+  refuses(
+    run({ set: LISTED(ROW('`FirstService` (not built)', 'DM-5 to DM-3')) }),
+    /cites the reversed range DM-5 to DM-3/,
+  );
+});
+
 test('rule 5 does not check a set without the section', () => {
   passes(
     run({
