@@ -115,12 +115,18 @@ test('rule 6 counts import = require and require()', () => {
 });
 
 test('rule 6 wants a row for .cts and JavaScript files too', () => {
-  const names = ['a/c.cts', 'a/j.js', 'a/m.mjs', 'a/n.cjs', 'a/x.jsx'];
+  const names = [
+    'a/c.types.cts',
+    'a/j.types.js',
+    'a/m.types.mjs',
+    'a/n.types.cjs',
+    'a/x.types.jsx',
+  ];
   const src = Object.fromEntries(names.map((name) => [name, '\n']));
   refuses(
     demo([folder('a/')], [], src),
     ...names.map(
-      (name) => new RegExp(`${name.replace('.', '\\.')} has no row`),
+      (name) => new RegExp(`${name.replaceAll('.', '\\.')} has no row`),
     ),
   );
   passes(

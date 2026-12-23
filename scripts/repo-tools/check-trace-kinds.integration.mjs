@@ -47,6 +47,14 @@ test('rule 9 refuses a file without a kind, in packages, apps and tools', () => 
     );
 });
 
+test('rule 9 judges JavaScript as it judges TypeScript', () => {
+  refuses(
+    demo({ 'a/helpers.mjs': FUNCTION, 'a/one.service.js': FUNCTION }),
+    /src\/a\/helpers\.mjs has no kind/,
+    /src\/a\/one\.service\.js declares no class/,
+  );
+});
+
 test('rule 9 accepts process entries, and Nest kinds only in the API', () => {
   const entries = { 'main.ts': ONE, 'cli.ts': ONE };
   const nest = Object.fromEntries(

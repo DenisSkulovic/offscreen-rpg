@@ -24,13 +24,13 @@ test('rule 8 accepts a file with its spec, and files that need none', () => {
   accepts(
     demo({
       ...RULES,
-      'a/one.repository.ts': ONE,
+      'a/one.repository.ts': 'export class One {}\n',
       'a/one.types.ts': ONE,
       'a/one.table.ts': ONE,
       'a/one.errors.ts': ONE,
       'demo.module.ts': ONE,
       'index.ts': ONE,
-      'testing/fake-one.service.ts': ONE,
+      'testing/fake-one.service.ts': 'export class One {}\n',
     }),
   );
 });

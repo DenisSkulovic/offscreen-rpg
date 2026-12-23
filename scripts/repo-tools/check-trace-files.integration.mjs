@@ -24,21 +24,21 @@ const ONE = 'export const one = 1;\nexport type One = number;\n';
 const crossing = (body, may = 'none') =>
   demo(
     [folder('a/'), folder('b/', may)],
-    [file('a/one.ts'), file('b/two.ts')],
-    { 'a/one.ts': ONE, 'b/two.ts': body },
+    [file('a/one.types.ts'), file('b/two.types.ts')],
+    { 'a/one.types.ts': ONE, 'b/two.types.ts': body },
   );
 const DISALLOWED =
-  /b\/two\.ts imports a\/one\.ts, and the `b\/` row of .*REQUIREMENTS\.md does not allow `a\/`/;
+  /b\/two\.types\.ts imports a\/one\.types\.ts, and the `b\/` row of .*REQUIREMENTS\.md does not allow `a\/`/;
 
 test('rule 6 passes a file list and code that agree', () => {
   passes(
     demo(
       [folder('./', 'every folder'), folder('a/')],
-      [file('index.ts'), file('a/one.ts'), file('a/two.mts')],
+      [file('index.ts'), file('a/one.types.ts'), file('a/two.types.mts')],
       {
-        'index.ts': "export * from './a/one.js';\n",
-        'a/one.ts': ONE,
-        'a/two.mts': ONE,
+        'index.ts': "export * from './a/one.types.js';\n",
+        'a/one.types.ts': ONE,
+        'a/two.types.mts': ONE,
       },
     ),
   );
@@ -46,11 +46,11 @@ test('rule 6 passes a file list and code that agree', () => {
 
 test('rule 6 refuses a file that no row names', () => {
   refuses(
-    demo([folder('a/')], [file('a/one.ts')], {
-      'a/one.ts': ONE,
-      'a/stray.ts': ONE,
+    demo([folder('a/')], [file('a/one.types.ts')], {
+      'a/one.types.ts': ONE,
+      'a/stray.types.ts': ONE,
     }),
-    /a\/stray\.ts has no row in .*REQUIREMENTS\.md/,
+    /a\/stray\.types\.ts has no row in .*REQUIREMENTS\.md/,
   );
 });
 
@@ -63,10 +63,10 @@ test('rule 6 refuses a row whose file does not exist', () => {
 
 test('rule 6 refuses a file named by two rows', () => {
   refuses(
-    demo([folder('a/')], [file('a/one.ts'), file('a/one.ts')], {
-      'a/one.ts': ONE,
+    demo([folder('a/')], [file('a/one.types.ts'), file('a/one.types.ts')], {
+      'a/one.types.ts': ONE,
     }),
-    /REQUIREMENTS\.md names a\/one\.ts in more than one row/,
+    /REQUIREMENTS\.md names a\/one\.types\.ts in more than one row/,
   );
 });
 
@@ -75,74 +75,93 @@ test('rule 6 refuses a row with an empty cell, in either table', () => {
     demo(
       [['`a/`', '', 'none']],
       [
-        ['`a/one.ts`', 'A job', ''],
-        ['`a/two.ts`', 'A job'],
+        ['`a/one.types.ts`', 'A job', ''],
+        ['`a/two.types.ts`', 'A job'],
       ],
-      { 'a/one.ts': ONE, 'a/two.ts': ONE },
+      { 'a/one.types.ts': ONE, 'a/two.types.ts': ONE },
     ),
     /row a\/ of .*REQUIREMENTS\.md has an empty cell/,
-    /row a\/one\.ts of .*REQUIREMENTS\.md has an empty cell/,
-    /row a\/two\.ts of .*REQUIREMENTS\.md has an empty cell/,
+    /row a\/one\.types\.ts of .*REQUIREMENTS\.md has an empty cell/,
+    /row a\/two\.types\.ts of .*REQUIREMENTS\.md has an empty cell/,
   );
 });
 
 test('rule 6 refuses a file in a folder the section does not describe', () => {
   refuses(
-    demo([folder('a/')], [file('b/one.ts'), file('top.ts')], {
-      'b/one.ts': ONE,
+    demo([folder('a/')], [file('b/one.types.ts'), file('top.ts')], {
+      'b/one.types.ts': ONE,
       'top.ts': ONE,
     }),
-    /b\/one\.ts is in no folder that .*REQUIREMENTS\.md describes/,
+    /b\/one\.types\.ts is in no folder that .*REQUIREMENTS\.md describes/,
     /top\.ts is in no folder that .*REQUIREMENTS\.md describes/,
   );
 });
 
 test('rule 6 refuses a value import from a folder not allowed', () => {
-  refuses(crossing("import { one } from '../a/one.js';\n"), DISALLOWED);
+  refuses(crossing("import { one } from '../a/one.types.js';\n"), DISALLOWED);
 });
 
 test('rule 6 refuses a type-only import from a folder not allowed', () => {
-  refuses(crossing("import type { One } from '../a/one.js';\n"), DISALLOWED);
-  refuses(crossing("export type T = import('../a/one.js').One;\n"), DISALLOWED);
+  refuses(
+    crossing("import type { One } from '../a/one.types.js';\n"),
+    DISALLOWED,
+  );
+  refuses(
+    crossing("export type T = import('../a/one.types.js').One;\n"),
+    DISALLOWED,
+  );
 });
 
 test('rule 6 refuses a re-export from a folder not allowed', () => {
-  refuses(crossing("export * from '../a/one';\n"), DISALLOWED);
-  refuses(crossing("export type { One } from '../a/one.js';\n"), DISALLOWED);
+  refuses(crossing("export * from '../a/one.types';\n"), DISALLOWED);
+  refuses(
+    crossing("export type { One } from '../a/one.types.js';\n"),
+    DISALLOWED,
+  );
 });
 
 test('rule 6 refuses a dynamic import from a folder not allowed', () => {
   refuses(
-    crossing("export const load = () => import('../a/one.js');\n"),
+    crossing("export const load = () => import('../a/one.types.js');\n"),
     DISALLOWED,
   );
 });
 
 test('rule 6 resolves a folder import to its index', () => {
   refuses(
-    demo([folder('a/'), folder('b/')], [file('a/index.ts'), file('b/two.ts')], {
-      'a/index.ts': ONE,
-      'b/two.ts': "import '../a';\n",
-    }),
-    /b\/two\.ts imports a\/index\.ts, and the `b\/` row/,
+    demo(
+      [folder('a/'), folder('b/')],
+      [file('a/index.ts'), file('b/two.types.ts')],
+      {
+        'a/index.ts': ONE,
+        'b/two.types.ts': "import '../a';\n",
+      },
+    ),
+    /b\/two\.types\.ts imports a\/index\.ts, and the `b\/` row/,
   );
 });
 
 test('rule 6 passes an import from a listed folder', () => {
-  passes(crossing("import { one } from '../a/one.js';\n", '`a/`'));
+  passes(crossing("import { one } from '../a/one.types.js';\n", '`a/`'));
 });
 
 test('rule 6 passes a row marked (not built) that has no file', () => {
-  passes(demo([folder('a/')], [file('a/later.ts', ' (not built)')]));
+  passes(demo([folder('a/')], [file('a/later.types.ts', ' (not built)')]));
 });
 
 test('rule 6 lets a folder of every folder import any, and none import itself', () => {
-  passes(crossing("import { one } from '../a/one.js';\n", 'every folder'));
   passes(
-    demo([folder('a/', 'none')], [file('a/one.ts'), file('a/two.ts')], {
-      'a/one.ts': ONE,
-      'a/two.ts': "import { one } from './one.js';\n",
-    }),
+    crossing("import { one } from '../a/one.types.js';\n", 'every folder'),
+  );
+  passes(
+    demo(
+      [folder('a/', 'none')],
+      [file('a/one.types.ts'), file('a/two.types.ts')],
+      {
+        'a/one.types.ts': ONE,
+        'a/two.types.ts': "import { one } from './one.types.js';\n",
+      },
+    ),
   );
 });
 
@@ -150,10 +169,10 @@ test('rule 6 gives a file to the longest listed folder that contains it', () => 
   const nested = (may) =>
     demo(
       [folder('a/'), folder('db/', '`a/`'), folder('db/tables/', may)],
-      [file('a/one.ts'), file('db/tables/deep/t.ts')],
+      [file('a/one.types.ts'), file('db/tables/deep/t.table.ts')],
       {
-        'a/one.ts': ONE,
-        'db/tables/deep/t.ts': "import '../../../a/one.js';\n",
+        'a/one.types.ts': ONE,
+        'db/tables/deep/t.table.ts': "import '../../../a/one.types.js';\n",
       },
     );
   refuses(nested('none'), /the `db\/tables\/` row .* does not allow `a\/`/);
@@ -162,8 +181,8 @@ test('rule 6 gives a file to the longest listed folder that contains it', () => 
 
 test('rule 6 ignores test files and declaration files', () => {
   listAgrees(
-    demo([folder('a/')], [file('a/one.ts')], {
-      'a/one.ts': ONE,
+    demo([folder('a/')], [file('a/one.types.ts')], {
+      'a/one.types.ts': ONE,
       'a/one.test.ts': "import '../b/x.js';\n",
       'a/one.spec.tsx': ONE,
       'a/one.integration.ts': ONE,
@@ -174,21 +193,23 @@ test('rule 6 ignores test files and declaration files', () => {
 
 test('rule 6 counts .tsx files', () => {
   refuses(
-    demo([folder('a/')], [], { 'a/view.tsx': 'export const v = <p />;\n' }),
-    /a\/view\.tsx has no row/,
+    demo([folder('a/')], [], {
+      'a/view.types.tsx': 'export const v = <p />;\n',
+    }),
+    /a\/view\.types\.tsx has no row/,
   );
   passes(
-    demo([folder('a/')], [file('a/view.tsx'), file('a/use.ts')], {
-      'a/view.tsx': "export const v = <p>don't</p>;\n",
-      'a/use.ts': "import { v } from './view.jsx';\n",
+    demo([folder('a/')], [file('a/view.types.tsx'), file('a/use.types.ts')], {
+      'a/view.types.tsx': "export const v = <p>don't</p>;\n",
+      'a/use.types.ts': "import { v } from './view.types.jsx';\n",
     }),
   );
 });
 
 test('rule 6 ignores imports of packages', () => {
   passes(
-    demo([folder('a/')], [file('a/one.ts')], {
-      'a/one.ts': "import 'node:fs';\nimport '@offscreen/db';\n",
+    demo([folder('a/')], [file('a/one.types.ts')], {
+      'a/one.types.ts': "import 'node:fs';\nimport '@offscreen/db';\n",
     }),
   );
 });
