@@ -98,6 +98,7 @@ test('rule 8 takes a comment or a type import for no import', () => {
     "// './two.rules.js'\n",
     "import type { Two } from './two.rules.js';\n",
     "import { type Two } from './two.rules.js';\n",
+    "import { type Two as Other } from './two.rules.js';\n",
   ])
     refuses(
       demo({ ...RULES, 'b/two.rules.ts': ONE, 'b/two.rules.spec.ts': spec }),
@@ -187,6 +188,17 @@ test('rule 8 accepts a spec beside a route file and refuses one without its file
   refuses(
     app({ '../app/home/page.spec.tsx': ONE }),
     /app\/home\/page\.spec\.tsx has no file page beside it/,
+  );
+});
+
+test('rule 8 finds a value import after a type import of the same file', () => {
+  accepts(
+    demo({
+      ...RULES,
+      'b/two.rules.ts': ONE,
+      'b/two.rules.spec.ts':
+        "import { type Two } from './two.rules.js';\nimport { one } from './two.rules.js';\n",
+    }),
   );
 });
 
