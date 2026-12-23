@@ -15,6 +15,7 @@ Beginning a story should take one step: play something ready-made, or say in you
 - Story presets and Storyteller profiles are each chosen in a window over the form, which lets the participant read about one before choosing it. Opening the window, looking around and closing it change nothing.
 - The form holds one text, the Story Prompt. The Storyteller's instructions are read and edited in the Storyteller window, and the form says when they were edited.
 - Library collections are attached and detached in a window over the form, each at once.
+- In that window the participant can look inside a collection before attaching it: see which documents it holds and read any of them. Looking attaches nothing. `(not built)`
 - Choosing a preset replaces the text in the field. When that would replace the participant's own words, the window says so before they choose.
 - The form always shows which Storyteller will write the story and which collections are attached, and an attached collection can be removed there.
 - The Story Prompt field accepts at least 24,000 characters ([configuration](../story/configuration.md#bounds)) and keeps the text exactly as typed.

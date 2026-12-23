@@ -58,7 +58,7 @@ Requirements, failing tests, code, independent review, then landing on `main`.
 
 ## Progress
 
-Built and reviewed. Open: the signed-in journey, and the point below.
+Built and reviewed. Open: the signed-in journey.
 
 ## Review
 
@@ -82,6 +82,6 @@ Then fixed on the owner's word of 2026-12-23, each requirement first:
 - **The refusal codes** are listed under API-41, and a test holds every one to a route. Three that nothing could answer are gone, and so is a validation pipe answering `422` that no route used.
 - **The release image** holds none of the page's assets (IMG-4). It was built once, and the application loads in it.
 
-Open:
+Decided by the owner on 2026-12-23:
 
-- **Two routes nobody calls:** the documents of a collection, and one of them. They serve a preview of a collection before it is attached. No product specification asks for that preview yet, so whether it is built is the owner's decision.
+- **Two routes nobody calls**, the documents of a collection and one of them, stay. Their caller is required and not built yet: looking inside a collection before attaching it ([STW-50](../../../packages/web/stories/REQUIREMENTS.md#required-behavior)).

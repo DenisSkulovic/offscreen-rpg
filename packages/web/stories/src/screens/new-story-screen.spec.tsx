@@ -427,6 +427,8 @@ describe('Beginning a story', () => {
     expect(posts[0]).not.toHaveProperty('inspect');
   });
 
+  it.todo('STW-50 a collection can be looked into before it is attached');
+
   it.todo(
     'STW-35 an unfinished prompt is saved as a draft with an honest outcome',
   );
