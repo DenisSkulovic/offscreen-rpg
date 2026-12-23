@@ -2,7 +2,7 @@
 // carry are corroborated by the native content (MOD-15).
 import { isDeepStrictEqual } from 'node:util';
 
-import type { LanePart } from './result.js';
+import type { LanePart } from './step-result.types.js';
 
 export const isObject = (value: unknown): value is object =>
   typeof value === 'object' && value !== null;

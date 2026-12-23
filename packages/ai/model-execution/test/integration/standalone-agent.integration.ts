@@ -57,7 +57,7 @@ describe('a funded agent turn without a story', () => {
   it('MEX-21 a turn of two funded steps commits its answer with one reservation, authorization and settlement per step, and its replay sends and charges nothing more', async () => {
     const f = await funded(fx);
     const scope = newScope();
-    const provider = await scripted([
+    const provider = scripted([
       { kind: 'tools', calls: [{ name: 'echo_text', input: { text: 'hi' } }] },
       { kind: 'answer', text: 'Echoed: hi' },
     ]);
@@ -175,7 +175,7 @@ describe('a funded agent turn without a story', () => {
 
   it('MEX-21 a call proven unsent is retried at most three times within one step, then the step fails as unsent', async () => {
     const f = await funded(fx);
-    const provider = await scripted([]);
+    const provider = scripted([]);
     const invoker = wrapped(provider.invoker, {
       invoke: (req, ctx) =>
         provider.invoker.invoke(req, { ...ctx, consume: () => false }),
@@ -197,7 +197,7 @@ describe('a funded agent turn without a story', () => {
 
   it('MEX-21 a failed call is a failed observation and a held call an unknown one', async () => {
     const refused = await funded(fx);
-    const provider = await scripted([]);
+    const provider = scripted([]);
     assert.deepEqual(
       await generateStep(
         deps(fx, provider.invoker),

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { invokeStep } from '../../dist/execution/invoke.js';
+import { StepInvocationService } from '../../dist/execution/step/step-invocation.service.js';
 
 const CLEANUP_MS = 2_000;
 const tick = () => new Promise((resolve) => setImmediate(resolve));
@@ -48,17 +48,21 @@ const proposal = (calls = [call()], over = {}) =>
 function step(answer, { deadlineIn = 10_000, ...over } = {}) {
   const caller = new AbortController();
   const run = { caller, sends: 0 };
-  run.outcome = invokeStep(
-    {
-      cleanupMs: CLEANUP_MS,
-      invokeNative: async (request, ports) => {
-        run.sends += 1;
-        ports.consume(new Uint8Array(1));
-        return typeof answer === 'function'
-          ? answer(request.abortSignal, caller)
-          : answer;
-      },
+  const nativeStep = {
+    invokeNative: async (request, ports) => {
+      run.sends += 1;
+      ports.consume(new Uint8Array(1));
+      return typeof answer === 'function'
+        ? answer(request.abortSignal, caller)
+        : answer;
     },
+  };
+  run.outcome = new StepInvocationService(
+    nativeStep,
+    undefined,
+    undefined,
+    CLEANUP_MS,
+  ).invoke(
     {
       instructions: 'be brief',
       messages: [{ role: 'user', content: 'x' }],
@@ -326,16 +330,20 @@ test('MOD-30: a native call that ignores the stop is unknown exactly at the clea
 test('MOD-17: a native call that ends without asking the permit is proven unsent, whatever ended it', async () => {
   const unasked = async (abort) => {
     const caller = new AbortController();
-    const outcome = await invokeStep(
-      {
-        cleanupMs: CLEANUP_MS,
-        invokeNative: async () => {
-          if (abort) {
-            caller.abort();
-          }
-          return text('x');
-        },
+    const nativeStep = {
+      invokeNative: async () => {
+        if (abort) {
+          caller.abort();
+        }
+        return text('x');
       },
+    };
+    const outcome = await new StepInvocationService(
+      nativeStep,
+      undefined,
+      undefined,
+      CLEANUP_MS,
+    ).invoke(
       { toolChoice: 'none', messages: [], abortSignal: caller.signal },
       { deadlineAt: Date.now() + 10_000, consume: () => true },
     );

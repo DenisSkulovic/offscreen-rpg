@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import {
-  createStreamGuard,
-  StreamGuardError,
-} from '../../dist/execution/stream-guard.js';
+import { StreamGuardError } from '../../dist/execution/step/stream-guard.errors.js';
+import { StreamGuard } from '../../dist/execution/step/stream-guard.state.js';
 
 const CAPS = {
   events: 8192,
@@ -87,7 +85,7 @@ const text = (...d) => [
 ];
 
 test('a stream exactly at every cap passes through untouched', async () => {
-  const guard = createStreamGuard(
+  const guard = new StreamGuard(
     small({ events: 8, textUnits: 5, metadataBytes: 1000 }),
   );
   const parts = text(...deltas(1, 'abcde')); // 5 events + 1 delta...
@@ -100,9 +98,9 @@ test('a stream exactly at every cap passes through untouched', async () => {
 });
 
 test('event cap: N accepted, N+1 refused before the SDK with one source cancel', async () => {
-  const ok = createStreamGuard(small({ events: 5, metadataBytes: 1000 }));
+  const ok = new StreamGuard(small({ events: 5, metadataBytes: 1000 }));
   assert.equal((await run(ok, text(...deltas(1)))).error, undefined);
-  const guard = createStreamGuard(small({ events: 5, metadataBytes: 1000 }));
+  const guard = new StreamGuard(small({ events: 5, metadataBytes: 1000 }));
   const { seen, error, log } = await run(guard, text(...deltas(2)));
   assert.ok(error instanceof StreamGuardError);
   assert.equal(error.code, 'event-limit');
@@ -114,12 +112,12 @@ test('event cap: N accepted, N+1 refused before the SDK with one source cancel',
 });
 
 test('text cap: T code units accepted, one over refused (UTF-16 units, not code points)', async () => {
-  const at = createStreamGuard(small({ textUnits: 4, metadataBytes: 1000 }));
+  const at = new StreamGuard(small({ textUnits: 4, metadataBytes: 1000 }));
   assert.equal(
     (await run(at, text(...deltas(1, '\u{1F600}\u{1F600}')))).error,
     undefined,
   );
-  const guard = createStreamGuard(small({ textUnits: 4, metadataBytes: 1000 }));
+  const guard = new StreamGuard(small({ textUnits: 4, metadataBytes: 1000 }));
   const { seen, error, log } = await run(
     guard,
     text(...deltas(1, '\u{1F600}\u{1F600}'), ...deltas(1, 'x')),
@@ -131,9 +129,7 @@ test('text cap: T code units accepted, one over refused (UTF-16 units, not code 
 });
 
 test('text-delta length counts toward text units, not metadata bytes', async () => {
-  const guard = createStreamGuard(
-    small({ textUnits: 100, metadataBytes: 1000 }),
-  );
+  const guard = new StreamGuard(small({ textUnits: 100, metadataBytes: 1000 }));
   const { error } = await run(
     guard,
     text(...deltas(1, 'a'), ...deltas(1, 'bbbb')),
@@ -143,7 +139,7 @@ test('text-delta length counts toward text units, not metadata bytes', async () 
   const shortText = guard.state().textUnits;
   assert.equal(shortText, 5);
 
-  const longer = createStreamGuard(
+  const longer = new StreamGuard(
     small({ textUnits: 100, metadataBytes: 1000 }),
   );
   assert.equal(
@@ -157,7 +153,7 @@ test('text-delta length counts toward text units, not metadata bytes', async () 
 
 test('extra text-delta metadata fields increase metadata accounting', async () => {
   const roomy = { metadataBytes: 10_000, textUnits: 100, rawBytes: 10_000 };
-  const base = createStreamGuard(small(roomy));
+  const base = new StreamGuard(small(roomy));
   const minimal = [
     { type: 'text-start', id: '1' },
     { type: 'text-delta', id: '1', delta: 'a' },
@@ -166,7 +162,7 @@ test('extra text-delta metadata fields increase metadata accounting', async () =
   assert.equal((await run(base, minimal)).error, undefined);
   const baseBytes = base.state().metadataBytes;
 
-  const annotated = createStreamGuard(small(roomy));
+  const annotated = new StreamGuard(small(roomy));
   const withMeta = [
     { type: 'text-start', id: '1' },
     {
@@ -185,9 +181,9 @@ test('extra text-delta metadata fields increase metadata accounting', async () =
 test('metadata cap: bytes at the limit accepted, one over refused', async () => {
   const part = { type: 'response-metadata', id: 'abc' };
   const bytes = new TextEncoder().encode(JSON.stringify(part)).byteLength;
-  const at = createStreamGuard(small({ metadataBytes: bytes, rawBytes: 1000 }));
+  const at = new StreamGuard(small({ metadataBytes: bytes, rawBytes: 1000 }));
   assert.equal((await run(at, [part])).error, undefined);
-  const guard = createStreamGuard(
+  const guard = new StreamGuard(
     small({ metadataBytes: bytes - 1, rawBytes: 1000 }),
   );
   const { seen, error, log } = await run(guard, [part]);
@@ -199,7 +195,7 @@ test('metadata cap: bytes at the limit accepted, one over refused', async () => 
 
 test('response headers count toward the metadata cap', async () => {
   const response = { headers: { a: 'bbbbbbbbbb' } };
-  const guard = createStreamGuard(small({ metadataBytes: 10, rawBytes: 1000 }));
+  const guard = new StreamGuard(small({ metadataBytes: 10, rawBytes: 1000 }));
   const { stream, log } = makeSource([]);
   await assert.rejects(
     guard.middleware.wrapStream({
@@ -214,7 +210,7 @@ test('response headers count toward the metadata cap', async () => {
 });
 
 test('raw body cap: B accepted, one over stops and cancels the source', async () => {
-  const guard = createStreamGuard(
+  const guard = new StreamGuard(
     small({ rawBytes: 100, metadataBytes: 50, events: 10, textUnits: 5 }),
   );
   const { stream, log } = makeSource(text(...deltas(1)));
@@ -237,7 +233,7 @@ test('raw body cap: B accepted, one over stops and cancels the source', async ()
 });
 
 test('doStream is called at most once; a second invocation is denied without touching the source', async () => {
-  const guard = createStreamGuard(small());
+  const guard = new StreamGuard(small());
   const first = await run(guard, text(...deltas(1)));
   assert.equal(first.calls(), 1);
   let second = 0;
@@ -262,7 +258,7 @@ test('reasoning parts pass the guard under the metadata cap and an over-cap reas
     { type: 'reasoning-delta', id: 'r', delta: 'thinking hard about it' },
     { type: 'reasoning-end', id: 'r' },
   ];
-  const guard = createStreamGuard(small({ metadataBytes: 1000 }));
+  const guard = new StreamGuard(small({ metadataBytes: 1000 }));
   const ok = await run(guard, reasoning);
   assert.equal(ok.error, undefined);
   assert.deepEqual(
@@ -273,7 +269,7 @@ test('reasoning parts pass the guard under the metadata cap and an over-cap reas
     guard.state().metadataBytes > 30,
     'reasoning bytes count toward the metadata cap',
   );
-  const tight = createStreamGuard(small({ metadataBytes: 60 }));
+  const tight = new StreamGuard(small({ metadataBytes: 60 }));
   assert.equal((await run(tight, reasoning)).error.code, 'metadata-limit');
 });
 
@@ -284,7 +280,7 @@ test('tool-call step parts pass the guard and count against the metadata cap', a
     { type: 'tool-input-end', id: 't' },
     { type: 'tool-call', toolCallId: 't', toolName: 'n', input: '{"a":1}' },
   ];
-  const guard = createStreamGuard(small({ metadataBytes: 1000 }));
+  const guard = new StreamGuard(small({ metadataBytes: 1000 }));
   const { seen, error } = await run(guard, toolParts);
   assert.equal(error, undefined);
   assert.deepEqual(
@@ -292,7 +288,7 @@ test('tool-call step parts pass the guard and count against the metadata cap', a
     toolParts.map((part) => part.type),
   );
   assert.ok(guard.state().metadataBytes > 0);
-  const tight = createStreamGuard(small({ metadataBytes: 40 }));
+  const tight = new StreamGuard(small({ metadataBytes: 40 }));
   assert.equal((await run(tight, toolParts)).error.code, 'metadata-limit');
 });
 
@@ -306,7 +302,7 @@ test('unsupported parts are refused, including reasoning, one-over reasoning cas
     { type: 'source', sourceType: 'url', id: 's', url: 'https://x.invalid' },
   ];
   for (const bad of kinds) {
-    const guard = createStreamGuard(small({ metadataBytes: 1000 }));
+    const guard = new StreamGuard(small({ metadataBytes: 1000 }));
     const { seen, error, log } = await run(guard, [
       { type: 'text-start', id: '1' },
       bad,
@@ -321,7 +317,7 @@ test('unsupported parts are refused, including reasoning, one-over reasoning cas
     assert.equal(log.cancels, 1);
   }
   // a valid stream with exactly one extra unsupported part
-  const guard = createStreamGuard(small({ metadataBytes: 1000 }));
+  const guard = new StreamGuard(small({ metadataBytes: 1000 }));
   const parts = text(...deltas(1));
   parts.splice(2, 0, {
     type: 'source',
@@ -331,7 +327,7 @@ test('unsupported parts are refused, including reasoning, one-over reasoning cas
   });
   assert.equal((await run(guard, parts)).error.code, 'unsupported-part');
   // multi-ID text
-  const multi = createStreamGuard(small({ metadataBytes: 1000 }));
+  const multi = new StreamGuard(small({ metadataBytes: 1000 }));
   const result = await run(multi, [
     { type: 'text-start', id: '1' },
     { type: 'text-delta', id: '2', delta: 'x' },
@@ -340,7 +336,7 @@ test('unsupported parts are refused, including reasoning, one-over reasoning cas
 });
 
 test('sticky stop: later reads fail and no further source reads occur', async () => {
-  const guard = createStreamGuard(small({ events: 2, metadataBytes: 1000 }));
+  const guard = new StreamGuard(small({ events: 2, metadataBytes: 1000 }));
   const { stream, log } = makeSource(text(...deltas(3)));
   const result = await guard.middleware.wrapStream({
     doStream: async () => ({ stream }),
@@ -361,7 +357,7 @@ test('sticky stop: later reads fail and no further source reads occur', async ()
 });
 
 test('owner stop and downstream cancel each produce exactly one tracked source cancel', async () => {
-  const a = createStreamGuard(small());
+  const a = new StreamGuard(small());
   const sa = makeSource(text(...deltas(1)), { cancelDelay: 5 });
   await a.middleware.wrapStream({
     doStream: async () => ({ stream: sa.stream }),
@@ -373,7 +369,7 @@ test('owner stop and downstream cancel each produce exactly one tracked source c
   await a.sourceCancellation();
   assert.equal(sa.log.cancels, 1);
 
-  const b = createStreamGuard(small());
+  const b = new StreamGuard(small());
   const sb = makeSource(text(...deltas(1)));
   const result = await b.middleware.wrapStream({
     doStream: async () => ({ stream: sb.stream }),
@@ -387,7 +383,7 @@ test('owner stop and downstream cancel each produce exactly one tracked source c
 });
 
 test('a stop while doStream is pending cancels the late source before any read', async () => {
-  const guard = createStreamGuard(small());
+  const guard = new StreamGuard(small());
   const { stream, log } = makeSource(text(...deltas(1)));
   let release;
   const pending = guard.middleware.wrapStream({
@@ -427,17 +423,17 @@ test('invalid or unsafe caps are refused with zero SDK calls', () => {
   ];
   for (const caps of bad) {
     assert.throws(
-      () => createStreamGuard(caps),
+      () => new StreamGuard(caps),
       (error) => error.code === 'invalid-caps',
       JSON.stringify(caps),
     );
   }
-  assert.doesNotThrow(() => createStreamGuard(CAPS));
-  assert.doesNotThrow(() => createStreamGuard(RESTRICTIVE));
+  assert.doesNotThrow(() => new StreamGuard(CAPS));
+  assert.doesNotThrow(() => new StreamGuard(RESTRICTIVE));
 });
 
 test('selected profile: 8k code units in token-sized events fit within the caps', async () => {
-  const guard = createStreamGuard(CAPS);
+  const guard = new StreamGuard(CAPS);
   const parts = text(...deltas(2048, 'abcd'));
   const { seen, error } = await run(guard, parts);
   assert.equal(error, undefined);

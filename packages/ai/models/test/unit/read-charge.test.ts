@@ -5,23 +5,31 @@ import test from 'node:test';
 import {
   answer,
   BOUNDS,
+  CAPS,
   GENERATION_ID,
   KEY,
   MODEL,
   reads,
   record,
+  ROUTING,
 } from '../fixtures/provider.ts';
-import { createTransport, readCharge } from '../../dist/execution/index.js';
+import { createModelServices } from '../../dist/execution/index.js';
+import { ChargeRecordService } from '../../dist/execution/charge/charge-record.service.js';
 
 const CALL = { effectId: GENERATION_ID, model: MODEL, host: 'openai' };
-const live = await createTransport({ ...BOUNDS, kind: 'live', apiKey: KEY });
+const live = createModelServices({
+  transport: { ...BOUNDS, kind: 'live', apiKey: KEY },
+  model: MODEL,
+  routing: ROUTING,
+  caps: CAPS,
+}).charges;
 
 const read = (
   response: () => Response | Promise<Response>,
   call: Omit<typeof CALL, 'host'> & { host: string | null } = CALL,
 ) => {
   answer(() => new Response(null, { status: 500 }), response);
-  return readCharge(live, call, new AbortController().signal);
+  return live.readCharge(call, new AbortController().signal);
 };
 const unavailable = (reason: string) => ({ kind: 'unavailable', reason });
 
@@ -96,29 +104,25 @@ test('MOD-24 a failed read is unavailable, asked once and never thrown', async (
     assert.equal(reads().length, 1, reason);
   }
   assert.deepEqual(
-    await readCharge(
-      { readGeneration: () => undefined },
-      CALL,
-      new AbortController().signal,
-    ),
+    await new ChargeRecordService({
+      supplier: 'scripted',
+      readGeneration: () => undefined,
+    }).readCharge(CALL, new AbortController().signal),
     unavailable('no-provider'),
   );
 });
 
 test('MOD-31 an abort ends the read, and a record above the bound is not taken', async () => {
   const controller = new AbortController();
-  const pending = readCharge(
-    {
-      readGeneration: (_id, signal) =>
-        new Promise((_resolve, reject) => {
-          signal.addEventListener('abort', () => {
-            reject(new Error('aborted'));
-          });
-        }),
-    },
-    CALL,
-    controller.signal,
-  );
+  const pending = new ChargeRecordService({
+    supplier: 'scripted',
+    readGeneration: (_id, signal) =>
+      new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => {
+          reject(new Error('aborted'));
+        });
+      }),
+  }).readCharge(CALL, controller.signal);
   controller.abort();
   assert.deepEqual(await pending, unavailable('read-failed'));
   assert.deepEqual(

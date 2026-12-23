@@ -1,7 +1,7 @@
 import type { Db, Tx } from '@offscreen/db';
 import type {
   PreparedWire,
-  StepInvoker,
+  StepInvocationService,
   StepRequest,
   UnitPrices,
 } from '@offscreen/models/execution';
@@ -56,7 +56,7 @@ export interface UsageSource {
 
 export interface ModelCallDeps extends UsageSource {
   readonly db: Db;
-  readonly invoker: Pick<StepInvoker, 'prepareWire' | 'invoke'>;
+  readonly invoker: Pick<StepInvocationService, 'prepareWire' | 'invoke'>;
   readonly clock: () => Date;
 }
 

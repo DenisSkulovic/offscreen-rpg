@@ -5,22 +5,24 @@ import {
   isLaneJson,
   sanitizeCost,
   sanitizeQuantity,
-  type LaneCost,
-  type LaneJson,
-  type LaneNativeResult,
-  type LaneQuantity,
-  type LaneToolCall,
-  type LaneVerdict,
-  type Sent,
-  type StepShape,
-} from './result.js';
+} from './result-values.rules.js';
+import type {
+  LaneCost,
+  LaneJson,
+  LaneNativeResult,
+  LaneQuantity,
+  LaneToolCall,
+  LaneVerdict,
+  Sent,
+  StepShape,
+} from './step-result.types.js';
 import {
   corroborated,
   field,
   isObject,
   repliesOf,
   type Reply,
-} from './continuation.js';
+} from './continuation.rules.js';
 
 type NativeOk<Msg, Obj> = Extract<LaneNativeResult<Msg, Obj>, { kind: 'ok' }>;
 

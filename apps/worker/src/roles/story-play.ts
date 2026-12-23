@@ -5,10 +5,10 @@ import { createRedisClient } from '@offscreen/cache';
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
 import { withPoolMetrics } from '@offscreen/observability/pool-metrics';
 import {
-  createStepInvoker,
-  createTransport,
+  createModelServices,
   type GenerationScript,
-  type Transport,
+  type ModelServices,
+  type TransportConfig,
   type WireScript,
 } from '@offscreen/models/execution';
 import { createObjectStorage } from '@offscreen/object-storage';
@@ -53,15 +53,15 @@ function required<T>(value: T | undefined, name: string): T {
   return value;
 }
 
-async function liveTransport(config: WorkerConfig) {
+function liveTransport(config: WorkerConfig): TransportConfig {
   const liveRoute = required(config.writerRoutes.live, 'WRITER_ROUTES');
-  return createTransport({
+  return {
     ...EXCHANGE,
     kind: 'live',
     baseURL: liveRoute.endpoint.slice(0, -SEND_PATH.length),
     endpointPath: SEND_PATH,
     apiKey: required(config.MODELS_API_KEY, 'MODELS_API_KEY'),
-  });
+  };
 }
 
 function isCallable(value: unknown): value is (...args: unknown[]) => unknown {
@@ -99,7 +99,9 @@ function scriptFromModule(
   };
 }
 
-async function scriptedTransport(config: WorkerConfig) {
+async function scriptedTransport(
+  config: WorkerConfig,
+): Promise<TransportConfig> {
   let scripted: ReturnType<typeof scriptFromModule>;
   try {
     const loaded: unknown = await import(
@@ -117,18 +119,22 @@ async function scriptedTransport(config: WorkerConfig) {
     );
   }
   const scriptedRoute = required(config.writerRoutes.scripted, 'WRITER_ROUTES');
-  return createTransport({
+  return {
     ...EXCHANGE,
     kind: 'scripted',
     baseURL: scriptedRoute.endpoint.slice(0, -SEND_PATH.length),
     endpointPath: SEND_PATH,
     ...scripted,
-  });
+  };
 }
 
-function invokerFor(mode: Mode, transport: Transport, config: WorkerConfig) {
+function modelServicesFor(
+  mode: Mode,
+  transport: TransportConfig,
+  config: WorkerConfig,
+): ModelServices {
   const route = required(config.writerRoutes[mode], 'WRITER_ROUTES');
-  return createStepInvoker({
+  return createModelServices({
     transport,
     model: route.modelId,
     routing: providerRouting(route, mode),
@@ -136,38 +142,34 @@ function invokerFor(mode: Mode, transport: Transport, config: WorkerConfig) {
   });
 }
 
-/** The transports this Worker's routes use; a route naming a supplier other than its transport's stops it before any work (SP-203). */
-async function transportsFor(config: WorkerConfig) {
-  const transports: Partial<Record<Mode, Transport>> = {};
+/** The models of this Worker's routes; a route naming a supplier other than its transport's stops it before any work (SP-203). */
+async function modelsFor(config: WorkerConfig) {
+  const models: Partial<Record<Mode, ModelServices>> = {};
   if (config.writerRoutes.live) {
-    transports.live = await liveTransport(config);
+    models.live = modelServicesFor('live', liveTransport(config), config);
   }
   if (config.writerRoutes.scripted) {
-    transports.scripted = await scriptedTransport(config);
+    const transport = await scriptedTransport(config);
+    models.scripted = modelServicesFor('scripted', transport, config);
   }
   try {
-    checkTransportSuppliers(config.writerRoutes, transports);
+    checkTransportSuppliers(config.writerRoutes, {
+      ...(models.live && { live: models.live.charges }),
+      ...(models.scripted && { scripted: models.scripted.charges }),
+    });
   } catch (error) {
     throw new ConfigurationError(
       `Invalid Worker configuration: WRITER_ROUTES (${error instanceof Error ? error.message : 'supplier'})`,
     );
   }
-  return transports;
-}
-
-function invokersFor(
-  transports: Partial<Record<Mode, Transport>>,
-  config: WorkerConfig,
-) {
-  const invokers: Partial<Record<Mode, ReturnType<typeof createStepInvoker>>> =
-    {};
-  for (const mode of ['live', 'scripted'] as const) {
-    const transport = transports[mode];
-    if (transport) {
-      invokers[mode] = invokerFor(mode, transport, config);
-    }
-  }
-  return invokers;
+  const { live, scripted } = models;
+  return {
+    steps: {
+      ...(live && { live: live.steps }),
+      ...(scripted && { scripted: scripted.steps }),
+    },
+    suppliers: Object.values(models).map((model) => model.charges),
+  };
 }
 
 /** The database package's refusal names variables only, so it is safe to print. */
@@ -215,8 +217,7 @@ export async function createStoryPlayRole(
   attemptEnded: NonNullable<StoryPlayConfig['attemptEnded']>,
 ) {
   const databaseConfig = databaseSettings(env);
-  const transports = await transportsFor(config);
-  const invokers = invokersFor(transports, config);
+  const models = await modelsFor(config);
   const objects = createObjectStorage(config.objectStorage);
   const dataConverter = createDataConverter({
     keyRing: config.PAYLOAD_CODEC_KEYS,
@@ -256,7 +257,7 @@ export async function createStoryPlayRole(
         config.TEMPORAL_TASK_QUEUE,
       ),
     },
-    suppliers: Object.values(transports),
+    suppliers: models.suppliers,
     // Content-free and best effort (SP-180).
     notify: (storyId) =>
       cache?.publish(`story:${storyId}:hint`, '1').then(
@@ -266,7 +267,7 @@ export async function createStoryPlayRole(
   });
   const services = createStoryPlayWorkerServices(
     storyPlay,
-    toWriterModels(config.writerRoutes, invokers),
+    toWriterModels(config.writerRoutes, models.steps),
     previews && publishPreviewsTo(previews),
   );
 

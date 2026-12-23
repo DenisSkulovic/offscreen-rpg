@@ -9,6 +9,7 @@ import {
   SimpleSpanProcessor,
 } from '@opentelemetry/sdk-trace-base';
 import { scriptedDatabase } from '@offscreen/db/testing';
+import { createModelServices } from '@offscreen/models/execution';
 import { fakeUsage, type SeededAttempt } from '@offscreen/usage/testing';
 import {
   RECONCILIATION_BUDGET_MS,
@@ -63,15 +64,36 @@ function setup(attempts: readonly SeededAttempt[], answers: Answers) {
     onCall: (name) => events.push(name),
   });
   const { db } = scriptedDatabase();
+  const { charges } = createModelServices({
+    transport: {
+      kind: 'scripted',
+      baseURL: 'https://scripted.invalid/api/v1',
+      endpointPath: '/chat/completions',
+      maxRequestBytes: 1,
+      maxResponseBytes: 1,
+      effectIdHeaders: [],
+      script: () => new Response('unused', { status: 500 }),
+      generation: (id) => {
+        events.push(`read ${id}`);
+        const answer = answers[id];
+        return answer === undefined
+          ? Promise.reject(new Error(`no record scripted for ${id}`))
+          : answer();
+      },
+    },
+    model: 'model-a',
+    routing: {
+      only: ['host-a'],
+      allow_fallbacks: false,
+      require_parameters: true,
+      data_collection: 'deny',
+      zdr: true,
+    },
+    caps: { events: 1, textUnits: 1, metadataBytes: 1, rawBytes: 1 },
+  });
   const supplier: CostSupplier = {
     supplier: 'openrouter',
-    readGeneration: (id) => {
-      events.push(`read ${id}`);
-      const answer = answers[id];
-      return answer === undefined
-        ? Promise.reject(new Error(`no record scripted for ${id}`))
-        : Promise.resolve(answer());
-    },
+    readCharge: (call, signal) => charges.readCharge(call, signal),
   };
   const pass = (
     over: {

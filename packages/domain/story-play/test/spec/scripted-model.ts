@@ -4,9 +4,8 @@
 // request; a request whose exact bytes were seen before is a resend of that request.
 import { createHash } from 'node:crypto';
 import {
-  createStepInvoker,
-  createTransport,
-  type StepInvoker,
+  createModelServices,
+  type StepInvocationService,
 } from '@offscreen/models/execution';
 import type {
   ModelRequest,
@@ -229,31 +228,30 @@ export function register(state: StorytellerState, wire: Uint8Array): number {
 }
 
 /** The scripted invoker: Models' real transport and step invoker over the script. */
-export async function scriptedInvoker(
+export function scriptedInvoker(
   state: StorytellerState,
-): Promise<Pick<StepInvoker, 'prepareWire' | 'invoke'>> {
-  const transport = await createTransport({
-    kind: 'scripted',
-    baseURL: BASE,
-    endpointPath: '/chat/completions',
-    maxRequestBytes: 4 * 1024 * 1024,
-    maxResponseBytes: 8 * 1024 * 1024,
-    effectIdHeaders: ['x-generation-id'],
-    script(wire) {
-      const index = register(state, wire);
-      state.sends[index] = (state.sends[index] ?? 0) + 1;
-      return answer(state, state.wires[index]?.step ?? 0, index);
+): Pick<StepInvocationService, 'prepareWire' | 'invoke'> {
+  return createModelServices({
+    transport: {
+      kind: 'scripted',
+      baseURL: BASE,
+      endpointPath: '/chat/completions',
+      maxRequestBytes: 4 * 1024 * 1024,
+      maxResponseBytes: 8 * 1024 * 1024,
+      effectIdHeaders: ['x-generation-id'],
+      script(wire) {
+        const index = register(state, wire);
+        state.sends[index] = (state.sends[index] ?? 0) + 1;
+        return answer(state, state.wires[index]?.step ?? 0, index);
+      },
+      generation(id) {
+        const found = KIND_OF_EFFECT.get(id);
+        if (found === undefined || found.cost === null) {
+          return new Response('unavailable', { status: 500 });
+        }
+        return record(id, found.cost);
+      },
     },
-    generation(id) {
-      const found = KIND_OF_EFFECT.get(id);
-      if (found === undefined || found.cost === null) {
-        return new Response('unavailable', { status: 500 });
-      }
-      return record(id, found.cost);
-    },
-  });
-  return createStepInvoker({
-    transport,
     model: MODEL,
     routing: {
       only: ['openai'],
@@ -269,7 +267,7 @@ export async function scriptedInvoker(
       rawBytes: 8 * 1024 * 1024,
     },
     cleanupMs: 300,
-  });
+  }).steps;
 }
 
 function answer(

@@ -38,7 +38,7 @@ async function setup(steps: readonly Step[] = [ANSWER, ANSWER]) {
   return {
     f: await funded(fx),
     scope: newScope(),
-    provider: await scripted(steps),
+    provider: scripted(steps),
   };
 }
 

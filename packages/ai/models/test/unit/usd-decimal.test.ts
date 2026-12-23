@@ -1,10 +1,8 @@
 // MOD-22: a supplier cost is accepted only as a nonnegative exact decimal lexeme.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import {
-  DecimalLexemeError,
-  validateUsdDecimalLexeme,
-} from '../../dist/execution/usd-decimal.js';
+import { DecimalLexemeError } from '../../dist/execution/charge/usd-decimal.errors.js';
+import { validateUsdDecimalLexeme } from '../../dist/execution/charge/usd-decimal.rules.js';
 
 test('MOD-22 a cost lexeme that is empty, too long, malformed, negative, or beyond the exponent or digit bounds is refused', () => {
   const refused = (lexeme: string, reason: string) => {

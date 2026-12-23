@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  createTransport,
+  createModelServices,
   TransportRefused,
 } from '../../dist/execution/index.js';
 // Implementation detail of `prepareWire` (MOD-7), not exported.
-import { WireCaptured } from '../../dist/execution/transport.js';
+import { WireCaptured } from '../../dist/execution/transport/transport.errors.js';
+import { transportOf } from '../fixtures/transport.mjs';
 
 const BASE = 'https://provider.invalid/api/v1';
 const URL_OK = `${BASE}/chat/completions`;
@@ -23,7 +24,7 @@ const post = (body = '{"a":1}', init = {}) => ({
   ...init,
 });
 const scripted = (script, over = {}) =>
-  createTransport({ kind: 'scripted', script, ...bounds, ...over });
+  transportOf({ kind: 'scripted', script, ...bounds, ...over });
 const ctx = (over = {}) => ({
   consume: () => true,
   onEffectId: () => undefined,
@@ -35,9 +36,7 @@ const text = (response) => response.text();
 test('MOD-3 MOD-6: the scripted transport receives exactly the bytes the permit port saw', async () => {
   const seen = [];
   const consumed = [];
-  const transport = await scripted(
-    (wire) => (seen.push(wire), new Response('ok')),
-  );
+  const transport = scripted((wire) => (seen.push(wire), new Response('ok')));
   const response = await transport.fetchFor(
     ctx({ consume: (b) => (consumed.push(b), true) }),
   )(URL_OK, post());
@@ -54,7 +53,7 @@ test('MOD-3 MOD-6: the scripted transport receives exactly the bytes the permit 
 
 test('MOD-3: a refused permit sends nothing', async () => {
   let calls = 0;
-  const transport = await scripted(() => ((calls += 1), new Response('x')));
+  const transport = scripted(() => ((calls += 1), new Response('x')));
   await assert.rejects(
     transport.fetchFor(ctx({ consume: () => false }))(URL_OK, post()),
     (error) => error instanceof TransportRefused && error.reason === 'permit',
@@ -65,7 +64,7 @@ test('MOD-3: a refused permit sends nothing', async () => {
 test('MOD-2: URL, method and oversize request are refused before the permit and the send', async () => {
   let calls = 0;
   let consumed = 0;
-  const transport = await scripted(() => ((calls += 1), new Response('x')));
+  const transport = scripted(() => ((calls += 1), new Response('x')));
   const f = transport.fetchFor(ctx({ consume: () => ((consumed += 1), true) }));
   const reason = (p) =>
     p.then(
@@ -83,7 +82,7 @@ test('MOD-2: URL, method and oversize request are refused before the permit and 
 });
 
 test('MOD-4: a redirect response is refused and never followed', async () => {
-  const transport = await scripted(
+  const transport = scripted(
     () =>
       new Response(null, {
         status: 302,
@@ -101,7 +100,7 @@ test('MOD-6: live sends through the global fetch with redirect error and the cal
     new Response('ok')
   );
   try {
-    const transport = await createTransport({
+    const transport = transportOf({
       kind: 'live',
       apiKey: 'dummy',
       ...bounds,
@@ -127,7 +126,7 @@ test('MOD-6: live sends through the global fetch with redirect error and the cal
 
 test('MOD-5: a response over the response bound errors the body', async () => {
   const counted = [];
-  const transport = await scripted(() => new Response('0123456789'.repeat(2)));
+  const transport = scripted(() => new Response('0123456789'.repeat(2)));
   const response = await transport.fetchFor(
     ctx({ guard: { recordRawBytes: (n) => counted.push(n) } }),
   )(URL_OK, post());
@@ -144,7 +143,7 @@ test('MOD-5: a response over the response bound errors the body', async () => {
 
 test('MOD-20: the header effect id is delivered once, first non-empty header wins, and never delays the body', async () => {
   const ids = [];
-  const transport = await scripted(
+  const transport = scripted(
     () =>
       new Response('ok', {
         headers: { 'x-generation-id': '  ', 'x-request-id': 'gen-1' },
@@ -163,7 +162,7 @@ test('MOD-20: the header effect id is delivered once, first non-empty header win
 });
 
 test('MOD-20: a throwing or rejecting effect-id port never reaches the consumer; no header means no call', async () => {
-  const withHeader = await scripted(
+  const withHeader = scripted(
     () => new Response('ok', { headers: { 'x-generation-id': 'g' } }),
   );
   const a = await withHeader.fetchFor(
@@ -179,7 +178,7 @@ test('MOD-20: a throwing or rejecting effect-id port never reaches the consumer;
   )(URL_OK, post());
   assert.equal(await text(b), 'ok');
   let calls = 0;
-  const bare = await scripted(() => new Response('ok'));
+  const bare = scripted(() => new Response('ok'));
   assert.equal(
     await text(
       await bare.fetchFor(
@@ -199,7 +198,7 @@ test('MOD-20: a throwing or rejecting effect-id port never reaches the consumer;
 test('capture stores the exact bytes, throws WireCaptured and makes no send or permit call', async () => {
   let calls = 0;
   let consumed = 0;
-  const transport = await scripted(() => ((calls += 1), new Response('x')));
+  const transport = scripted(() => ((calls += 1), new Response('x')));
   const capture = {};
   await assert.rejects(
     transport.fetchFor(
@@ -211,33 +210,29 @@ test('capture stores the exact bytes, throws WireCaptured and makes no send or p
   assert.deepEqual([calls, consumed], [0, 0]);
 });
 
-test('MOD-1: an unknown kind and invalid bounds throw', async () => {
-  await assert.rejects(createTransport({ kind: 'mock', ...bounds }), TypeError);
-  await assert.rejects(
-    createTransport({
-      kind: 'live',
-      apiKey: 'k',
-      ...bounds,
-      maxRequestBytes: 0,
-    }),
-    TypeError,
-  );
-  await assert.rejects(
-    createTransport({
-      kind: 'live',
-      apiKey: 'k',
-      ...bounds,
-      endpointPath: '/other',
-    }),
-    TypeError,
-  );
-  await assert.rejects(
-    createTransport({
-      kind: 'live',
-      apiKey: 'k',
-      ...bounds,
-      baseURL: 'file:///x',
-    }),
-    TypeError,
-  );
+const create = (transport) =>
+  createModelServices({
+    transport,
+    model: 'openai/gpt-4o-mini',
+    routing: {
+      only: ['openai'],
+      allow_fallbacks: false,
+      require_parameters: true,
+      data_collection: 'deny',
+      zdr: true,
+    },
+    caps: { events: 1, textUnits: 1, metadataBytes: 1, rawBytes: 1 },
+  });
+
+test('MOD-1: an unknown kind and invalid bounds throw', () => {
+  const live = { kind: 'live', apiKey: 'k', ...bounds };
+  assert.doesNotThrow(() => create(live));
+  for (const refused of [
+    { kind: 'mock', ...bounds },
+    { ...live, maxRequestBytes: 0 },
+    { ...live, endpointPath: '/other' },
+    { ...live, baseURL: 'file:///x' },
+  ]) {
+    assert.throws(() => create(refused), TypeError);
+  }
 });

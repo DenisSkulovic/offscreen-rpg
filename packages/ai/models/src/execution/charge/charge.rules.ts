@@ -1,7 +1,7 @@
 // MOD-42: what a possibly sent step cost, stated at once from the reply and the route's prices. Nothing is read from
 // the supplier; an estimate is corrected later from its record.
-import type { UnitPrices } from './quote.js';
-import { validateUsdDecimalLexeme } from './usd-decimal.js';
+import type { UnitPrices } from '../step/quote.rules.js';
+import { validateUsdDecimalLexeme } from './usd-decimal.rules.js';
 
 export interface SupplierReply {
   /** The response's HTTP status, when there was a response. */

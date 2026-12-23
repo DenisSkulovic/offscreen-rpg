@@ -42,57 +42,6 @@
       "count": 1
     }
   },
-  "packages/ai/models/src/execution/native-mapping.ts": {
-    "complexity": {
-      "count": 2
-    }
-  },
-  "packages/ai/models/src/execution/preview-handoff.ts": {
-    "max-depth": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/ai/models/src/execution/step-invoker.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
-    },
-    "max-params": {
-      "count": 1
-    }
-  },
-  "packages/ai/models/src/execution/stream-guard.ts": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/ai/models/src/execution/transport.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 3
-    }
-  },
-  "packages/ai/models/src/execution/usd-decimal.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "packages/commerce/usage/src/money.ts": {
     "complexity": {
       "count": 1

@@ -2,9 +2,8 @@
 // a real prepared wire, one permit and at most one send. Send N answers with step N of the script;
 // there is no network and no provider call.
 import {
-  createStepInvoker,
-  createTransport,
-  type StepInvoker,
+  createModelServices,
+  type StepInvocationService,
 } from '@offscreen/models/execution';
 
 const BASE = 'https://scripted.invalid/api/v1';
@@ -28,7 +27,7 @@ export type Step =
   | { readonly kind: 'lost_response' };
 
 export interface Scripted {
-  readonly invoker: Pick<StepInvoker, 'prepareWire' | 'invoke'>;
+  readonly invoker: Pick<StepInvocationService, 'prepareWire' | 'invoke'>;
   /** Wires the provider received. */
   sends(): number;
   /** Reads of the supplier's generation record. */
@@ -145,46 +144,45 @@ function record(id: string, cost: string): Response {
   );
 }
 
-export async function scripted(steps: readonly Step[]): Promise<Scripted> {
+export function scripted(steps: readonly Step[]): Scripted {
   const ids: string[] = [];
   let reads = 0;
   const costs = new Map<string, string | null>();
-  const transport = await createTransport({
-    kind: 'scripted',
-    baseURL: BASE,
-    endpointPath: '/chat/completions',
-    maxRequestBytes: 4 * 1024 * 1024,
-    maxResponseBytes: 1024 * 1024,
-    effectIdHeaders: ['x-generation-id'],
-    script() {
-      const step = steps[ids.length];
-      const effectId = `gen-${String(ids.length + 1)}-${crypto.randomUUID().slice(0, 8)}`;
-      ids.push(effectId);
-      if (step === undefined) {
-        return new Response('upstream error', { status: 500 });
-      }
-      costs.set(
-        effectId,
-        step.kind === 'unknown_outcome' || step.kind === 'lost_response'
-          ? null
-          : COST,
-      );
-      return completion(
-        effectId,
-        step,
-        step.kind === 'conflicting_ids' ? `${effectId}-other` : effectId,
-      );
+  const invoker = createModelServices({
+    transport: {
+      kind: 'scripted',
+      baseURL: BASE,
+      endpointPath: '/chat/completions',
+      maxRequestBytes: 4 * 1024 * 1024,
+      maxResponseBytes: 1024 * 1024,
+      effectIdHeaders: ['x-generation-id'],
+      script() {
+        const step = steps[ids.length];
+        const effectId = `gen-${String(ids.length + 1)}-${crypto.randomUUID().slice(0, 8)}`;
+        ids.push(effectId);
+        if (step === undefined) {
+          return new Response('upstream error', { status: 500 });
+        }
+        costs.set(
+          effectId,
+          step.kind === 'unknown_outcome' || step.kind === 'lost_response'
+            ? null
+            : COST,
+        );
+        return completion(
+          effectId,
+          step,
+          step.kind === 'conflicting_ids' ? `${effectId}-other` : effectId,
+        );
+      },
+      generation(id) {
+        reads += 1;
+        const cost = costs.get(id);
+        return cost === undefined || cost === null
+          ? new Response('unavailable', { status: 500 })
+          : record(id, cost);
+      },
     },
-    generation(id) {
-      reads += 1;
-      const cost = costs.get(id);
-      return cost === undefined || cost === null
-        ? new Response('unavailable', { status: 500 })
-        : record(id, cost);
-    },
-  });
-  const invoker = createStepInvoker({
-    transport,
     model: MODEL,
     routing: {
       only: ['openai'],
@@ -200,7 +198,7 @@ export async function scripted(steps: readonly Step[]): Promise<Scripted> {
       rawBytes: 2 * 1024 * 1024,
     },
     cleanupMs: 300,
-  });
+  }).steps;
   return {
     invoker,
     sends: () => ids.length,

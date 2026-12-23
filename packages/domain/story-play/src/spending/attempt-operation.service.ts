@@ -4,7 +4,7 @@ import {
   settleOpenCallsIn,
   type ModelCallInput,
 } from '@offscreen/model-execution';
-import type { StepInvoker } from '@offscreen/models/execution';
+import type { StepInvocationService } from '@offscreen/models/execution';
 import { lockStoryRoot } from '@offscreen/stories';
 import type {
   CloseInput,
@@ -79,7 +79,7 @@ export class AttemptOperationService {
   /** The model calls of an attempt, each paid for from its operation (SP-58). */
   fundModelSteps(
     attempt: AttemptSpending,
-    invoker: Pick<StepInvoker, 'prepareWire' | 'invoke'>,
+    invoker: Pick<StepInvocationService, 'prepareWire' | 'invoke'>,
     options: FundedStepOptions,
   ): ReturnType<typeof generateStep> {
     const { db, usage, clock } = this;

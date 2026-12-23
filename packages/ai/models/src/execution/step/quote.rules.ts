@@ -1,4 +1,4 @@
-import type { PreparedWire } from './step-invoker.js';
+import type { PreparedWire } from './step.types.js';
 
 /** Whole micro-USD per million tokens, as decimal strings (MOD-39). */
 export interface UnitPrices {
@@ -29,27 +29,5 @@ export function quoteMicrousd(
     const size = wire.bytes.byteLength;
     const inputTokens = BigInt(Math.min(bounds.maxInputTokens ?? size, size));
     return roundedUp(inputTokens, input) + outputPart;
-  };
-}
-
-/** MOD-40: OpenRouter's provider routing for exactly one provider, with an optional price cap. */
-export function openRouterRouting(
-  providerId: string,
-  maxPrice?: UnitPrices,
-): Readonly<Record<string, unknown>> {
-  const usdPerMillion = (microusd: string): number => Number(microusd) / 1e6;
-  return {
-    only: [providerId],
-    allow_fallbacks: false,
-    require_parameters: true,
-    data_collection: 'deny',
-    zdr: true,
-    ...(maxPrice && {
-      max_price: {
-        prompt: usdPerMillion(maxPrice.inputMicrousdPerMillionTokens),
-        completion: usdPerMillion(maxPrice.outputMicrousdPerMillionTokens),
-        request: 0,
-      },
-    }),
   };
 }

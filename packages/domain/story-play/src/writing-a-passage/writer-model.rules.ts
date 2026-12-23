@@ -1,5 +1,8 @@
 import type { ModelCallInput } from '@offscreen/model-execution';
-import { quoteMicrousd, type StepInvoker } from '@offscreen/models/execution';
+import {
+  quoteMicrousd,
+  type StepInvocationService,
+} from '@offscreen/models/execution';
 import {
   usageRouteOf,
   type WriterRoute,
@@ -9,7 +12,7 @@ import type { Mode } from '../story-play.types.js';
 
 /** The model that writes in one mode: how it is called, where its cost is booked and what it costs. */
 export interface WriterModel {
-  readonly invoker: Pick<StepInvoker, 'prepareWire' | 'invoke'>;
+  readonly invoker: Pick<StepInvocationService, 'prepareWire' | 'invoke'>;
   readonly route: ModelCallInput['route'];
   readonly quote: ModelCallInput['quote'];
   readonly prices: ModelCallInput['prices'];

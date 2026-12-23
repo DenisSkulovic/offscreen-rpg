@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createTransport } from '../../dist/execution/index.js';
 import {
   costFromMetadata,
   quantityFromUsage,
-} from '../../dist/execution/native-mapping.js';
+} from '../../dist/execution/step/native.mapper.js';
 import {
   isLaneJson,
   sanitizeCost,
   sanitizeQuantity,
-} from '../../dist/execution/result.js';
-import { createStreamGuard } from '../../dist/execution/stream-guard.js';
+} from '../../dist/execution/step/result-values.rules.js';
+import { StreamGuard } from '../../dist/execution/step/stream-guard.state.js';
+import { transportOf } from '../fixtures/transport.mjs';
 
 const BASE = 'https://provider.invalid/api/v1';
 const URL_OK = `${BASE}/chat/completions`;
@@ -91,7 +91,7 @@ test('MOD-27: an outcome is plain data: only finite JSON within depth 32 is acce
 });
 
 test('MOD-29: an unmeasurable raw byte count stops the stream and a later invocation is refused as stopped', async () => {
-  const guard = createStreamGuard({
+  const guard = new StreamGuard({
     events: 10,
     textUnits: 5,
     metadataBytes: 400,
@@ -110,17 +110,17 @@ test('MOD-29: an unmeasurable raw byte count stops the stream and a later invoca
 });
 
 test('MOD-6: a scripted transport needs a script function that returns a Response, and refuses a redirect', async () => {
-  await assert.rejects(
-    createTransport({ kind: 'scripted', script: 'x', ...bounds }),
+  assert.throws(
+    () => transportOf({ kind: 'scripted', script: 'x', ...bounds }),
     TypeError,
   );
-  const bad = await createTransport({
+  const bad = transportOf({
     kind: 'scripted',
     script: () => ({}),
     ...bounds,
   });
   await assert.rejects(bad.fetchFor(ctx())(URL_OK, post), /Response/);
-  const redirect = await createTransport({
+  const redirect = transportOf({
     kind: 'scripted',
     script: () => new Response(null, { status: 302 }),
     ...bounds,

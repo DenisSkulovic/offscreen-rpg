@@ -19,27 +19,20 @@ import {
 } from '../fixtures/provider.ts';
 import { Output, tool, type ToolSet } from 'ai';
 import { z } from 'zod';
-import {
-  createStepInvoker,
-  createTransport,
-} from '../../dist/execution/index.js';
+import { createModelServices } from '../../dist/execution/index.js';
 import type {
   InvokeContext,
   StepOutcome,
   StepRequest,
 } from '../../dist/execution/index.js';
 
-const invoker = createStepInvoker({
-  transport: await createTransport({
-    kind: 'live',
-    ...BOUNDS,
-    apiKey: KEY,
-  }),
+const invoker = createModelServices({
+  transport: { kind: 'live', ...BOUNDS, apiKey: KEY },
   model: MODEL,
   routing: ROUTING,
   caps: CAPS,
   cleanupMs: 300,
-});
+}).steps;
 const tools: ToolSet = {
   submit: tool({
     description: 'Submit.',
@@ -146,23 +139,26 @@ test('MOD-35: a cutoff or an abort before the send is never sent, never asks the
 test('MOD-35: the step module graph holds no financial port', () => {
   const root = new URL('../../src/execution/', import.meta.url);
   const seen = new Set<string>();
-  const walk = (file: string): void => {
-    if (seen.has(file)) {
+  const walk = (file: URL): void => {
+    if (seen.has(file.href)) {
       return;
     }
-    seen.add(file);
-    const source = readFileSync(new URL(file, root), 'utf8');
+    seen.add(file.href);
+    const source = readFileSync(file, 'utf8');
     assert.doesNotMatch(
       source,
       /reserveAttempt|authorizeDispatch|settleAttempt/,
-      file,
+      file.href,
     );
-    for (const [, next] of source.matchAll(/from '\.\/([\w-]+)\.js'/g)) {
-      walk(`${String(next)}.ts`);
+    for (const [, next] of source.matchAll(/from '(\.{1,2}\/[\w./-]+)\.js'/g)) {
+      walk(new URL(`${String(next)}.ts`, file));
     }
   };
-  walk('step-invoker.ts');
-  assert.ok(seen.has('invoke.ts'));
+  walk(new URL('models.module.ts', root));
+  assert.ok(
+    seen.has(new URL('step/step-invocation.service.ts', root).href) &&
+      seen.has(new URL('step/step-outcome.rules.ts', root).href),
+  );
 });
 
 test('MOD-36: the supplier facts are given whether the output is valid, invalid or refused', async () => {

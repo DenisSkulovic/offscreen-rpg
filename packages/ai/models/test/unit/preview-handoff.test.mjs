@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createPreviewHandoff } from '../../dist/execution/preview-handoff.js';
+import { PreviewHandoff } from '../../dist/execution/step/preview-handoff.state.js';
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 const make = (publish, extra = {}) =>
-  createPreviewHandoff({
+  new PreviewHandoff({
     maxChunks: 3,
     maxBytes: 100,
     drainMs: 20,

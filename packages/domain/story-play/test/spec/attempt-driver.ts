@@ -10,7 +10,7 @@
 // crashed execution) and the harness reports the attempt as `interrupted`.
 import { randomUUID } from 'node:crypto';
 import type { Db } from '@offscreen/db';
-import type { StepInvoker } from '@offscreen/models/execution';
+import type { StepInvocationService } from '@offscreen/models/execution';
 import { usageOf, type UsageOperations } from '@offscreen/usage/composition';
 import type { RecoveryRun } from '../../src/attempt/index.js';
 import type { PreviewSink } from '../../src/inspection/index.js';
@@ -182,7 +182,7 @@ export function createDriver(env: DriverEnvironment) {
   let triggers = false;
   const invokers = new WeakMap<
     StorytellerState,
-    Promise<Pick<StepInvoker, 'prepareWire' | 'invoke'>>
+    Pick<StepInvocationService, 'prepareWire' | 'invoke'>
   >();
 
   const invokerOf = (state: StorytellerState) => {
@@ -230,11 +230,11 @@ export function createDriver(env: DriverEnvironment) {
 
   /** The scripted invoker with the fault of one run applied around its sends. */
   function faulted(
-    base: Pick<StepInvoker, 'prepareWire' | 'invoke'>,
+    base: Pick<StepInvocationService, 'prepareWire' | 'invoke'>,
     state: StorytellerState,
     fault: Fault | undefined,
     cancel: () => void,
-  ): Pick<StepInvoker, 'prepareWire' | 'invoke'> {
+  ): Pick<StepInvocationService, 'prepareWire' | 'invoke'> {
     let unsentProven = false;
     let injected = false;
     return {
@@ -291,12 +291,12 @@ export function createDriver(env: DriverEnvironment) {
 
     /** Durable runs: a writer whose model transport follows the bound, or the latest, script. */
     passageWriter(): WritePassageService {
-      const current = async () => {
+      const current = () => {
         const state = bound ?? latest;
         if (state === undefined) {
           throw new Error('harness: no storyteller was made');
         }
-        return invokerOf(state);
+        return Promise.resolve(invokerOf(state));
       };
       return createStoryPlayWorkerServices(
         { ...env.config, usage },
@@ -340,7 +340,7 @@ export function createDriver(env: DriverEnvironment) {
           env.db,
           operations,
           attempts,
-          modelsOver(await invokerOf(state)),
+          modelsOver(invokerOf(state)),
         ).begin(attemptId, `execution-${attemptId}`);
       }
       if (!triggers) {
@@ -362,7 +362,7 @@ export function createDriver(env: DriverEnvironment) {
           [fault.at],
         );
       }
-      const invoker = faulted(await invokerOf(state), state, fault, () => {
+      const invoker = faulted(invokerOf(state), state, fault, () => {
         controller.abort();
       });
       const db =

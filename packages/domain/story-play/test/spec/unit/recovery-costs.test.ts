@@ -19,12 +19,8 @@ const NOW = new Date('2026-06-01T01:00:00.000Z');
 const suppliers: StoryPlayConfig['suppliers'] = [
   {
     supplier: 'scripted',
-    readGeneration: () =>
-      Promise.resolve(
-        new Response(
-          '{"data":{"id":"gen-1","model":"scripted/model","provider_name":"scripted","is_byok":false,"total_cost":0.0003}}',
-        ),
-      ),
+    readCharge: () =>
+      Promise.resolve({ kind: 'cost' as const, costUsd: '0.0003' }),
   },
 ];
 

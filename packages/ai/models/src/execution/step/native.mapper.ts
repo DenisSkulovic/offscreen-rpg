@@ -1,4 +1,4 @@
-// The native mapping helpers of the step invoker.
+// The native mapping helpers of a step.
 // Pure and type-only against `ai`: no runtime SDK import, so the offline guard in an importing test
 // still runs before any SDK module loads.
 import type {
@@ -13,7 +13,7 @@ import type {
   LaneQuantity,
   LaneTokens,
   LaneToolCall,
-} from './result.js';
+} from './step-result.types.js';
 
 /**
  * The ONE usage to quantity mapping. Only present, finite SDK usage is counted:
@@ -42,15 +42,19 @@ export function quantityFromUsage(
   if (!Number.isSafeInteger(total) || total < 0) {
     return { state: 'unresolved' };
   }
-  if (
-    total === 0 &&
-    usage?.raw === undefined &&
-    usage?.inputTokenDetails?.noCacheTokens === undefined
-  ) {
+  if (isAdapterZero(total, usage)) {
     return { state: 'absent' };
   }
   return { state: 'known', value: total };
 }
+
+const isAdapterZero = (
+  total: number,
+  usage: Parameters<typeof quantityFromUsage>[0],
+): boolean =>
+  total === 0 &&
+  usage?.raw === undefined &&
+  usage?.inputTokenDetails?.noCacheTokens === undefined;
 
 /**
  * Input and output counts from the provider's own usage block (`raw`). The SDK's `inputTokens`/`outputTokens` are not
@@ -60,23 +64,20 @@ export function tokensFromUsage(
   usage: Pick<LanguageModelUsage, 'raw'> | undefined,
 ): LaneTokens {
   const raw: unknown = usage?.raw;
-  const input = countAt(raw, 'prompt_tokens');
-  const output = countAt(raw, 'completion_tokens');
-  const cachedInput = countAt(
-    fieldOf(raw, 'prompt_tokens_details'),
-    'cached_tokens',
-  );
-  const reasoning = countAt(
-    fieldOf(raw, 'completion_tokens_details'),
-    'reasoning_tokens',
-  );
+  const prompt = fieldOf(raw, 'prompt_tokens_details');
+  const completion = fieldOf(raw, 'completion_tokens_details');
   return {
-    ...(input === undefined ? {} : { input }),
-    ...(output === undefined ? {} : { output }),
-    ...(cachedInput === undefined ? {} : { cachedInput }),
-    ...(reasoning === undefined ? {} : { reasoning }),
+    ...counted('input', countAt(raw, 'prompt_tokens')),
+    ...counted('output', countAt(raw, 'completion_tokens')),
+    ...counted('cachedInput', countAt(prompt, 'cached_tokens')),
+    ...counted('reasoning', countAt(completion, 'reasoning_tokens')),
   };
 }
+
+const counted = (
+  name: keyof LaneTokens,
+  count: number | undefined,
+): LaneTokens => (count === undefined ? {} : { [name]: count });
 
 const fieldOf = (source: unknown, key: string): unknown =>
   typeof source === 'object' && source !== null
@@ -97,11 +98,7 @@ function countAt(source: unknown, key: string): number | undefined {
 export function costFromMetadata(
   metadata: ProviderMetadata | undefined,
 ): LaneCost {
-  const usage = metadata?.openrouter?.usage;
-  if (typeof usage !== 'object' || usage === null || Array.isArray(usage)) {
-    return { state: 'absent' };
-  }
-  const cost = Object.entries(usage).find(([key]) => key === 'cost')?.[1];
+  const cost = statedCost(metadata?.openrouter?.usage);
   if (cost === undefined || cost === null) {
     return { state: 'absent' };
   }
@@ -109,6 +106,11 @@ export function costFromMetadata(
     return { state: 'known', value: String(cost) };
   }
   return { state: 'unresolved' };
+}
+
+/** The cost field of the adapter's usage block, if the block states one. */
+function statedCost(usage: unknown): unknown {
+  return Array.isArray(usage) ? undefined : fieldOf(usage, 'cost');
 }
 
 /** Native tool calls to the step's structural calls. Never reads a result, approval or output. */

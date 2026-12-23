@@ -2,10 +2,9 @@
 // runs the pass; Usage keeps which attempts are due and applies what a record says.
 import { SpanKind, trace } from '@opentelemetry/api';
 import type { Db, Tx } from '@offscreen/db';
-import {
-  readCharge,
-  type ChargeRecord,
-  type Transport,
+import type {
+  ChargeRecord,
+  ChargeRecordService,
 } from '@offscreen/models/execution';
 import {
   usageOf,
@@ -21,8 +20,8 @@ export const RECONCILIATION_BUDGET_MS = 30_000;
 /** What a claim outlasts the pass by: time to record the last answer (MEX-56). */
 const CLAIM_MARGIN_MS = 30_000;
 
-/** A supplier whose records can be read: the transport its calls were sent through. */
-export type CostSupplier = Pick<Transport, 'supplier' | 'readGeneration'>;
+/** A supplier whose records can be read: those of the transport its calls were sent through. */
+export type CostSupplier = Pick<ChargeRecordService, 'supplier' | 'readCharge'>;
 
 /** What became of one claimed attempt. */
 type Outcome = 'corrected' | 'unchanged' | 'postponed' | 'ended' | 'failed';
@@ -132,7 +131,7 @@ async function readAll(
       break;
     }
     const { effectId, item: model, host } = due;
-    const record = await readCharge(supplier, { effectId, model, host }, until);
+    const record = await supplier.readCharge({ effectId, model, host }, until);
     // A read cut short says nothing of the record: the attempt is due again when its claim ends.
     if (record.kind === 'unavailable' && stopped()) {
       break;

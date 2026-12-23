@@ -22,10 +22,7 @@ import {
 } from '@opentelemetry/sdk-trace-base';
 import { registerTelemetry, tool, type ToolSet } from 'ai';
 import { z } from 'zod';
-import {
-  createStepInvoker,
-  createTransport,
-} from '../../dist/execution/index.js';
+import { createModelServices } from '../../dist/execution/index.js';
 import type { StepRequest } from '../../dist/execution/index.js';
 
 // As in production, where the Worker's tracing registers a context manager.
@@ -39,17 +36,13 @@ registerTelemetry(
   }),
 );
 
-const transport = await createTransport({
-  kind: 'live',
-  ...BOUNDS,
-  apiKey: KEY,
-});
-const invoker = createStepInvoker({
-  transport,
+const LIVE = { kind: 'live', ...BOUNDS, apiKey: KEY } as const;
+const invoker = createModelServices({
+  transport: LIVE,
   model: MODEL,
   routing: ROUTING,
   caps: CAPS,
-});
+}).steps;
 const tools: ToolSet = {
   read_record: tool({
     description: 'Read one record.',
@@ -152,8 +145,8 @@ test('MOD-9: routing that could fall back, collect or retain data, or has no all
   for (const over of unsafe) {
     assert.throws(
       () =>
-        createStepInvoker({
-          transport,
+        createModelServices({
+          transport: LIVE,
           model: MODEL,
           routing: { ...ROUTING, ...over },
           caps: CAPS,
@@ -165,7 +158,14 @@ test('MOD-9: routing that could fall back, collect or retain data, or has no all
 });
 
 test('MOD-33: a step invoker offers exactly prepareWire and invoke', () => {
-  assert.deepEqual(Object.keys(invoker).sort(), ['invoke', 'prepareWire']);
+  const methods = Object.getOwnPropertyNames(Object.getPrototypeOf(invoker));
+  // `sendOnce` is private to the type: nothing outside the service can name it.
+  assert.deepEqual(methods.sort(), [
+    'constructor',
+    'invoke',
+    'prepareWire',
+    'sendOnce',
+  ]);
 });
 
 test('MOD-10: tools go as schemas with tool_choice auto; a step without tools sends neither', async () => {

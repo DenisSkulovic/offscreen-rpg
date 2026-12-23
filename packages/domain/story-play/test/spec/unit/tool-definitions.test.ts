@@ -4,10 +4,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { composeAgent } from '@offscreen/agents/composition';
 import { scriptedDatabase } from '@offscreen/db/testing';
-import {
-  createStepInvoker,
-  createTransport,
-} from '@offscreen/models/execution';
+import { createModelServices } from '@offscreen/models/execution';
 import { skillSourceFor } from '@offscreen/storyteller';
 import { z } from 'zod';
 import { submitBinding } from '../../../src/attempt/submit.js';
@@ -87,8 +84,8 @@ async function sentTools({ withSkills = false } = {}): Promise<
     limits: { maxSteps: 2, maxToolCalls: 2 },
   });
   assert.ok(composed.ok);
-  const invoker = createStepInvoker({
-    transport: await createTransport({
+  const { steps: invoker } = createModelServices({
+    transport: {
       kind: 'scripted',
       baseURL: 'https://scripted.invalid/api/v1',
       endpointPath: '/chat/completions',
@@ -97,7 +94,7 @@ async function sentTools({ withSkills = false } = {}): Promise<
       effectIdHeaders: ['x-generation-id'],
       script: () => new Response('unused', { status: 500 }),
       generation: () => new Response('unused', { status: 500 }),
-    }),
+    },
     model: 'openai/gpt-4o-mini',
     routing: {
       only: ['openai'],

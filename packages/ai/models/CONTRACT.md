@@ -8,7 +8,7 @@ Turn one admitted generation step into either a validated result or a truthful a
 
 ## Required behavior
 
-**Transport.** The interface specification is `TransportConfig` and `Transport` in [`src/execution/transport.ts`](src/execution/transport.ts).
+**Transport.** The interface specification is `TransportConfig` in [`transport.types.ts`](src/execution/transport/transport.types.ts) and `fetchFor` of [`GuardedTransportService`](src/execution/transport/guarded-transport.service.ts).
 
 - **MOD-1** `createModelServices` refuses a configuration with an unknown kind, a base URL that is not HTTP(S), an endpoint other than `/chat/completions`, or a byte bound that is not a positive safe integer, before any I/O.
 - **MOD-38** A transport reports the billing supplier it sends through, independent of any route configuration: a live transport `openrouter`, a scripted transport `scripted`. Consumer: Story Play's start-up check ([SP-203](../../domain/story-play/REQUIREMENTS.md#required-behavior)).
@@ -25,7 +25,7 @@ Turn one admitted generation step into either a validated result or a truthful a
 - **MOD-9** `createModelServices` refuses routing that allows fallbacks, does not require the parameters, allows data collection, does not require zero data retention, or does not name a non-empty provider allowlist.
 - **MOD-10** Tools are sent as schemas only, with `tool_choice: auto`. A step with no tools sends neither tools nor a tool choice.
 
-**Invocation.** Constrained by [unknown tools and invalid inputs are refused](../../../docs/system/security-boundaries.md#model-tools-and-agent-execution). The interface specification is `StepRequest`, `InvokeContext` and `StepOutcome` in [`src/execution/step-invoker.ts`](src/execution/step-invoker.ts).
+**Invocation.** Constrained by [unknown tools and invalid inputs are refused](../../../docs/system/security-boundaries.md#model-tools-and-agent-execution). The interface specification is `StepRequest`, `InvokeContext` and `StepOutcome` in [`src/execution/step/step.types.ts`](src/execution/step/step.types.ts).
 
 - **MOD-11** `invoke(request, context)` makes at most one physical send: no retry, resend, repair or regeneration, whatever the failure.
 - **MOD-12** A step that finishes with `stop`, no tool calls and non-empty text is an answer carrying that text. With an output specification it is an answer carrying the parsed object; an object that does not parse fails the step.

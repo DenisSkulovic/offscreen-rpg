@@ -2,7 +2,7 @@
 // observations of the rows the call leaves in Usage.
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import type { StepInvoker } from '@offscreen/models/execution';
+import type { StepInvocationService } from '@offscreen/models/execution';
 import type {
   CallScope,
   ModelCallDeps,
@@ -11,7 +11,7 @@ import type {
 import type { Funded } from './funded.js';
 import type { Fixture } from './postgres.js';
 
-export type Invoker = Pick<StepInvoker, 'prepareWire' | 'invoke'>;
+export type Invoker = Pick<StepInvocationService, 'prepareWire' | 'invoke'>;
 
 /** A scope whose lock is a transaction-level advisory lock on its id. */
 export function newScope(): CallScope {

@@ -2,7 +2,7 @@
 // against the synthetic provider. Nothing here reaches a network.
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
-import { tokensFromUsage } from '../../dist/execution/native-mapping.js';
+import { tokensFromUsage } from '../../dist/execution/step/native.mapper.js';
 import {
   answer,
   BOUNDS,
@@ -22,10 +22,7 @@ import {
 } from '../fixtures/provider.ts';
 import { Output, tool, type ToolSet } from 'ai';
 import { z } from 'zod';
-import {
-  createStepInvoker,
-  createTransport,
-} from '../../dist/execution/index.js';
+import { createModelServices } from '../../dist/execution/index.js';
 import type {
   InvokeContext,
   StepOutcome,
@@ -33,21 +30,16 @@ import type {
 } from '../../dist/execution/index.js';
 
 const CLEANUP_MS = 300;
-async function invokerWith(caps = CAPS) {
-  const transport = await createTransport({
-    kind: 'live',
-    ...BOUNDS,
-    apiKey: KEY,
-  });
-  return createStepInvoker({
-    transport,
+function invokerWith(caps = CAPS) {
+  return createModelServices({
+    transport: { kind: 'live', ...BOUNDS, apiKey: KEY },
     model: MODEL,
     routing: ROUTING,
     caps,
     cleanupMs: CLEANUP_MS,
-  });
+  }).steps;
 }
-const invoker = await invokerWith();
+const invoker = invokerWith();
 
 const tools: ToolSet = {
   read_record: tool({
@@ -544,7 +536,7 @@ test('MOD-29: each stream cap stops the stream, once, and the result is not acce
   };
   answer(padded);
   assert.equal(
-    kind(await (await invokerWith(fits)).invoke(request(), context())),
+    kind(await invokerWith(fits).invoke(request(), context())),
     'answer',
   );
   const over = [
@@ -555,7 +547,7 @@ test('MOD-29: each stream cap stops the stream, once, and the result is not acce
   ];
   for (const caps of over) {
     answer(padded);
-    notAccepted(await (await invokerWith(caps)).invoke(request(), context()));
+    notAccepted(await invokerWith(caps).invoke(request(), context()));
     assert.equal(posts().length, 1, JSON.stringify(caps));
   }
 });
