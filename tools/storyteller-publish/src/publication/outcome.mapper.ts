@@ -5,7 +5,10 @@ import {
   type SetBuiltinAvailabilityResult,
 } from '@offscreen/storyteller';
 import { ReleaseValidationError } from '../release-tree/release-tree.errors.js';
-import type { ValidatedProfile } from '../release-tree/release-tree.types.js';
+import type {
+  ReleaseTreeResult,
+  ValidatedProfile,
+} from '../release-tree/release-tree.types.js';
 
 /** One stdout line per key, and whether the command's intent is settled. */
 export interface Outcome {
@@ -46,13 +49,18 @@ export const releaseRefusal = (error: Error): string =>
     ? `${error.code}: ${error.message}`
     : error.message;
 
-/** The line `check` prints for one profile. */
-export const checkedLine = (profile: ValidatedProfile): string =>
+const checkedLine = (profile: ValidatedProfile): string =>
   JSON.stringify({
     key: profile.manifest.key,
     sourceSequence: profile.manifest.sourceSequence,
     manifestDigest: profile.manifestDigest,
   });
+
+/** What `check` prints: a line for each profile, or why the tree is refused. */
+export const checkResult = (tree: ReleaseTreeResult) =>
+  tree.ok
+    ? { settled: true, lines: tree.profiles.map(checkedLine).join('\n') }
+    : { settled: false, refusal: releaseRefusal(tree.error) };
 
 /** What a primary read of an unknown publication found. */
 export type Readback = 'match' | 'absent' | 'mismatch' | 'failed';
