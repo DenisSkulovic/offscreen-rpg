@@ -1,5 +1,5 @@
 import { constants, type Stats } from 'node:fs';
-import { lstat, open, realpath, type FileHandle } from 'node:fs/promises';
+import { lstat, open, realpath } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import {
   assertRelativeWithinRoot,
@@ -7,8 +7,33 @@ import {
   rejectPath,
 } from './source-path.rules.js';
 
+type FileFacts = Pick<
+  Stats,
+  'isFile' | 'isDirectory' | 'isSymbolicLink' | 'size' | 'dev' | 'ino'
+>;
+
+interface OpenFile {
+  stat(): Promise<FileFacts>;
+  read(
+    buffer: Buffer,
+    offset: number,
+    length: number,
+    position: number,
+  ): Promise<{ readonly bytesRead: number }>;
+  close(): Promise<void>;
+}
+
+/** What is used of the file system. */
+export interface FileSystem {
+  lstat(path: string): Promise<FileFacts>;
+  realpath(path: string): Promise<string>;
+  open(path: string, flags: number): Promise<OpenFile>;
+}
+
 /** Bounded reads of regular files inside a source directory, without following links. */
 export class SourceFileClient {
+  constructor(private readonly files: FileSystem = { lstat, open, realpath }) {}
+
   async readFile(
     root: string,
     logicalPath: string,
@@ -26,7 +51,7 @@ export class SourceFileClient {
     await this.requireCanonical(root, candidate, logicalPath);
     this.requireWithinLimit(found, maximumBytes, logicalPath);
 
-    const handle = await open(candidate, this.readOpenFlags());
+    const handle = await this.files.open(candidate, this.readOpenFlags());
     try {
       const opened = await this.requireSameFile(handle, found, logicalPath);
       this.requireWithinLimit(opened, maximumBytes, logicalPath);
@@ -40,12 +65,12 @@ export class SourceFileClient {
     root: string,
     components: readonly string[],
     logicalPath: string,
-  ): Promise<Stats> {
+  ): Promise<FileFacts> {
     let current = root;
-    let finalMetadata: Stats | undefined;
+    let finalMetadata: FileFacts | undefined;
     for (const [index, component] of components.entries()) {
       const next = resolve(current, component);
-      const metadata = await lstat(next);
+      const metadata = await this.files.lstat(next);
       if (metadata.isSymbolicLink()) {
         rejectPath(logicalPath, 'rejects symbolic link');
       }
@@ -72,7 +97,7 @@ export class SourceFileClient {
     candidate: string,
     logicalPath: string,
   ): Promise<void> {
-    const canonical = await realpath(candidate);
+    const canonical = await this.files.realpath(candidate);
     if (canonical !== candidate) {
       rejectPath(logicalPath, 'path escapes source directory');
     }
@@ -80,7 +105,7 @@ export class SourceFileClient {
   }
 
   private requireWithinLimit(
-    { size }: Stats,
+    { size }: FileFacts,
     maximumBytes: number,
     logicalPath: string,
   ): void {
@@ -101,10 +126,10 @@ export class SourceFileClient {
   }
 
   private async requireSameFile(
-    handle: FileHandle,
-    found: Stats,
+    handle: OpenFile,
+    found: FileFacts,
     logicalPath: string,
-  ): Promise<Stats> {
+  ): Promise<FileFacts> {
     const opened = await handle.stat();
     if (!opened.isFile()) {
       rejectPath(logicalPath, 'requires a regular file');
@@ -117,7 +142,7 @@ export class SourceFileClient {
 
   /** One byte past the opened size detects a file that grew after it was opened. */
   private async readWhole(
-    handle: FileHandle,
+    handle: OpenFile,
     size: number,
     logicalPath: string,
   ): Promise<Buffer> {
