@@ -172,7 +172,7 @@ Storyteller is exactly these files ([what this section is](../../../.agents/rule
 - **STL-42** **No origin relationship.** A copy depends on nothing about its source after it commits.
 - **STL-43** **Built-in identity.** A built-in's identity is stable for its key; a custom profile never becomes a built-in, and built-ins are never edited through user operations.
 - **STL-44** **Inert skills.** A skill version contains only bounded `.md`, `.txt` and `.json` files, never scripts or binaries. Reusing a stored version verifies its bytes and refuses tampering. The skills of one revision have distinct names. Skills grant no tools, permissions or authority.
-- **STL-45** **Creative neutrality.** Nothing in a profile or skill grants story authority, permissions beyond profile roles, model access, tools or spending. The package never calls a model, provider or Usage.
+- **STL-45** **Creative neutrality.** Nothing in a profile or skill grants story authority, permissions beyond profile roles, model access, tools or spending. The package never calls a model, provider or Usage. (inspection)
 
 ## Bounds
 
