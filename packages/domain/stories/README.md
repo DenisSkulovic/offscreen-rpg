@@ -9,7 +9,7 @@ with frozen collection references, and idempotency receipts.
 - `./db` exports the Drizzle tables (`src/db/stories.table.ts`). Cross-package foreign
   keys use only the public `./db` exports of `@offscreen/document-collections`
   and `@offscreen/storyteller`.
-- The root exports the two factories of `src/stories.module.ts`, the
+- The root exports the two factories, the
   `AuthorityDenied` and `StoryCreationRefused` refusals, and the service, input,
   capture and result types. `createStoryTransactionServices` creates what runs in a
   caller's transaction; `createStoryServices(db)` adds the operations that own
@@ -30,7 +30,7 @@ with frozen collection references, and idempotency receipts.
 - **Revisions.** `story.current_configuration_revision` has no foreign key (the
   story row precedes its first configuration in one transaction); it is read and
   advanced under the story root lock. A save is a compare-and-set on it.
-- **Save transaction.** `SaveConfigurationService` validates, builds the intent and runs
+- **Save transaction.** `ConfigurationService` validates, builds the intent and runs
   the revision append in one native transaction (no savepoint). Refusals decided
   before the first write return. The two that can come after it throw the private
   `SaveRefused` and are returned outside the transaction, which rolls back
@@ -52,8 +52,8 @@ with frozen collection references, and idempotency receipts.
   JSON intent (`v: 2`) and its SHA-256. Equal digest and equal text replay.
 - **Serialization.** Membership changes and saves take the story root
   `FOR NO KEY UPDATE`, like Story Play's `stories.lockRoot`.
-  `participants.requireCurrent` share-locks the member row, so a removal waits for
-  checks in progress. `participants.readCurrent` takes no lock: it is for a
+  `members.requireCurrent` share-locks the member row, so a removal waits for
+  checks in progress. `members.readCurrent` takes no lock: it is for a
   `REPEATABLE READ` snapshot, and the consumer's locking effect transaction
   enforces authority before any result is released.
 - **Immutability.** The runtime role has no UPDATE or DELETE on
@@ -64,21 +64,7 @@ with frozen collection references, and idempotency receipts.
 
 ## Where to look
 
-| Task | Source |
-| --- | --- |
-| Create a story | [`creating-a-story/create-story.service.ts`](src/creating-a-story/create-story.service.ts), [`creating-a-story/story-creation.service.ts`](src/creating-a-story/story-creation.service.ts), [`creating-a-story/story-writing.service.ts`](src/creating-a-story/story-writing.service.ts) |
-| Replay or compare an earlier creation | [`creating-a-story/creation-replay.service.ts`](src/creating-a-story/creation-replay.service.ts) |
-| Derived story identity and request intent | [`receipts/identity.rules.ts`](src/receipts/identity.rules.ts), [`receipts/receipt.repository.ts`](src/receipts/receipt.repository.ts) |
-| Story root and member rows and their locks | [`story/story.repository.ts`](src/story/story.repository.ts), [`members/member.repository.ts`](src/members/member.repository.ts) |
-| Change or remove members | [`members/membership.service.ts`](src/members/membership.service.ts) |
-| Check a current participant | [`members/participant.service.ts`](src/members/participant.service.ts) |
-| Save a configuration revision | [`configuration/save-configuration.service.ts`](src/configuration/save-configuration.service.ts), [`configuration/save-admission.service.ts`](src/configuration/save-admission.service.ts), [`configuration/next-revision.service.ts`](src/configuration/next-revision.service.ts) |
-| Collection references and aliases | [`configuration/reference-resolution.service.ts`](src/configuration/reference-resolution.service.ts), [`configuration/reference.rules.ts`](src/configuration/reference.rules.ts), [`configuration/alias.rules.ts`](src/configuration/alias.rules.ts) |
-| Configuration capture for Play admission | [`configuration/capture.service.ts`](src/configuration/capture.service.ts) |
-| Story title and Library id | [`story/story-reading.service.ts`](src/story/story-reading.service.ts) |
-| List a member's stories | [`listing-stories/story-list.service.ts`](src/listing-stories/story-list.service.ts) |
-| Wiring | [`stories.module.ts`](src/stories.module.ts) |
-| Tables and public exports | [`db/stories.table.ts`](src/db/stories.table.ts), [`index.ts`](src/index.ts), [`schemas/stories.schema.ts`](src/schemas/stories.schema.ts) |
+The requirement set names every service and file: [Services](REQUIREMENTS.md#services) and [Files](REQUIREMENTS.md#files).
 
 ## Known gaps
 

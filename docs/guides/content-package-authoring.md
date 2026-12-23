@@ -2,7 +2,7 @@
 
 **Type:** guide. **Task:** Add or change a prompt template in the starter release under `content/starter`, and check it. **Reader:** a contributor writing starter content.
 
-The [`@offscreen/content-packages` README](../../packages/domain/content-packages/README.md#requirements) owns the formats, limits, digests and the inventory rule; read it before you edit. Product intent is in the [product documentation](../product/README.md).
+The [`@offscreen/content-packages` requirement set](../../packages/domain/content-packages/REQUIREMENTS.md) owns the formats, limits, digests and the inventory rule; read it before you edit. Product intent is in the [product documentation](../product/README.md).
 
 ## Prerequisites
 

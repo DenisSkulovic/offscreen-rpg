@@ -12,87 +12,156 @@ Stories owns a story's persistent identity, who may administer, read or play it,
 
 **Story creation.**
 
-- An authenticated actor creates a story with one request: a client key, a title, the profile (a named exact revision, or the literal `default`), a direction (the Story Prompt), a bounded number of reference collection ids and, optionally, a storyteller prompt.
-- A story keeps the text it was begun with, never the preset or template that offered it: no origin of any kind is stored or compared.
-- On success the story (lifecycle `active`), its first member (the actor, with administer, read and play), its first configuration, its own managed collection (owned by Document Collections, one per story) and the creation receipt exist together, or none of them does.
-- Creation composes into a caller-owned transaction; Story Play's launch uses it that way. Outcomes decided before any write are returned as values. A refusal after a provisional write leaves none of the creation's writes committable, even if the caller catches it, and reaches the caller as the exported `StoryCreationRefused`.
-- The profile revision must be selectable by the actor now. Another user's custom profile is refused as `copy-first`; an unavailable one as `not-available`.
-- Stories resolves `default` to the current default profile revision and each reference collection to its current edition when the story is created, and stores the results as the configuration's pins. Each reference is adopted through Document Collections' adoption of the current edition (DC-101), which reads the edition and its title under the source's lock for the actor; Stories reads none of Document Collections' tables to learn either. A refusal, or a collection with no edition, is `not-available` and creates nothing.
-- The story's identity is stable for the actor's client key: a retried request, including after an uncertain acknowledgement, names the same story and never creates a second one.
-- **STY-4** `creationReplays.read(tx, actor, key, request?)` compares, inside a caller-owned transaction, the caller's request with the intent the actor's creation under that client key stored, without resolving anything and without writing. A request names the title, the profile as chosen, the direction, the reference collection ids and the storyteller prompt, if any. After the current-membership check it answers `replayed` with the story id, `conflict`, or `none` when no creation used the key, the key is not valid or the actor is no longer a member. Without a request it answers only whether the key was used (`replayed`) or not. Its consumer is Story Play's start ([SP-18, SP-22](../story-play/REQUIREMENTS.md#starting-a-story)).
+- **STY-11** An authenticated actor creates a story with one request: a client key, a title, the profile (a named exact revision, or the literal `default`), a direction (the Story Prompt), a bounded number of reference collection ids and, optionally, a storyteller prompt.
+- **STY-12** A story keeps the text it was begun with, never the preset or template that offered it: no origin of any kind is stored or compared.
+- **STY-13** On success the story (lifecycle `active`), its first member (the actor, with administer, read and play), its first configuration, its own managed collection (owned by Document Collections, one per story) and the creation receipt exist together, or none of them does.
+- **STY-14** Creation composes into a caller-owned transaction; Story Play's launch uses it that way. Outcomes decided before any write are returned as values. A refusal after a provisional write leaves none of the creation's writes committable, even if the caller catches it, and reaches the caller as the exported `StoryCreationRefused`.
+- **STY-15** The profile revision must be selectable by the actor now. Another user's custom profile is refused as `copy-first`; an unavailable one as `not-available`.
+- **STY-16** Stories resolves `default` to the current default profile revision and each reference collection to its current edition when the story is created, and stores the results as the configuration's pins. Each reference is adopted through Document Collections' adoption of the current edition (DC-101), which reads the edition and its title under the source's lock for the actor; Stories reads none of Document Collections' tables to learn either. A refusal, or a collection with no edition, is `not-available` and creates nothing.
+- **STY-17** The story's identity is stable for the actor's client key: a retried request, including after an uncertain acknowledgement, names the same story and never creates a second one.
+- **STY-4** `receipts.readCreation(tx, actor, key, request?)` compares, inside a caller-owned transaction, the caller's request with the intent the actor's creation under that client key stored, without resolving anything and without writing. A request names the title, the profile as chosen, the direction, the reference collection ids and the storyteller prompt, if any. After the current-membership check it answers `replayed` with the story id, `conflict`, or `none` when no creation used the key, the key is not valid or the actor is no longer a member. Without a request it answers only whether the key was used (`replayed`) or not. Its consumer is Story Play's start ([SP-18, SP-22](../story-play/REQUIREMENTS.md#starting-a-story)).
 - **STY-5** A creation refused as `not-available` names what was not available: the `profile`, or a `reference` with its position in the request. A removed member's replay names neither. Its consumer is Story Play's refusal mapping ([SP-12, SP-39](../story-play/REQUIREMENTS.md#starting-a-story)).
 - **STY-6** `stories.readTitle(tx, storyId)` answers, inside the caller's transaction, the story's title (a blank title reads as `Untitled story`) or `undefined` when no such story exists. It decides no authority: the caller checks current participation first (see Participation). Its consumer is Story Play's story view ([SP-90](../story-play/REQUIREMENTS.md#reading-a-story)), which gives the story's title.
 - **STY-7** `stories.readLibraryId(tx, storyId)` answers, inside the caller's transaction, the id of the story's Library (its managed collection) or `undefined` when no such story exists. It takes no lock and decides no authority: the caller checks current participation first (see Participation). Its consumer is Story Play's Library reads ([SP-96](../story-play/REQUIREMENTS.md#reading-a-story)), which find the Library to read and answer not found for a story erased meanwhile.
 
 **Configuration revisions.**
 
-- A current administrator saves a new configuration by naming the revision it is based on, a client key, the direction, the references and, optionally, a new profile revision. The save succeeds only if that revision is still current; otherwise it is `stale-revision` and reports the current one. Every saved configuration is a new immutable revision, and a story always has exactly one current revision.
-- An unchanged profile revision and an unchanged reference (same collection and edition) carry forward without an upstream recheck. A changed profile or a new or changed reference needs current eligibility, as at creation.
-- Removing a reference detaches its source from later configurations only. A reference held by an earlier revision is not permission to reattach that source or to move its pinned edition into another story.
-- Each reference has a server-chosen, path-safe alias, unique within its revision and unchanged for as long as the reference is carried.
-- A creative change governs only work admitted after it, and an admission keeps the revision it captured ([adjusting a story](../../../docs/product/storyteller/profiles-and-settings.md#adjusting-a-story)). Configuration editing is an intended capability with no participant route (not built).
+- **STY-18** A current administrator saves a new configuration by naming the revision it is based on, a client key, the direction, the references and, optionally, a new profile revision. The save succeeds only if that revision is still current; otherwise it is `stale-revision` and reports the current one. Every saved configuration is a new immutable revision, and a story always has exactly one current revision.
+- **STY-19** An unchanged profile revision and an unchanged reference (same collection and edition) carry forward without an upstream recheck. A changed profile or a new or changed reference needs current eligibility, as at creation.
+- **STY-20** Removing a reference detaches its source from later configurations only. A reference held by an earlier revision is not permission to reattach that source or to move its pinned edition into another story.
+- **STY-21** Each reference has a server-chosen, path-safe alias, unique within its revision and unchanged for as long as the reference is carried.
+- **STY-22** A creative change governs only work admitted after it, and an admission keeps the revision it captured ([adjusting a story](../../../docs/product/storyteller/profiles-and-settings.md#adjusting-a-story)). Configuration editing is an intended capability with no participant route (not built).
 
 - **STY-8** A configuration holds the direction, the profile pin, the storyteller prompt if the participant edited one, and the references, and nothing else that shapes the writing. A request that carries any other creative field is refused.
 
 - **STY-9** The storyteller prompt is the text that replaces the pinned profile's body for this story. It is kept exactly and never truncated or repaired; it is within the bound of a profile body ([Storyteller](../storyteller/README.md#bounds)), and a text outside it is refused as `invalid-input` before any write. Absent means the profile's own body. A creation without one has the same intent as before this field existed, so receipts stored earlier still replay.
 - **STY-10** A saved configuration carries the storyteller prompt forward unchanged while its profile is the same, including a newer revision of it, and drops it when another profile is chosen.
 
-**Admission capture.** Inside a Story Play transaction that already holds the story's serialization, Stories returns the exact configuration of the current revision or of a named admitted revision:
+**Admission capture.**
 
-- the direction verbatim;
-- the profile revision with exactly its skill versions;
-- the storyteller prompt, or that there is none;
-- the story's Library id, the managed collection that holds its documents;
-- each reference with its edition, alias and adoption identity.
+- **STY-23** Inside a Story Play transaction that already holds the story's serialization, Stories returns the exact configuration of the current revision or of a named admitted revision:
 
-Inconsistent stored data is an integrity failure, never a client outcome.
+  - the direction verbatim;
+  - the profile revision with exactly its skill versions;
+  - the storyteller prompt, or that there is none;
+  - the story's Library id, the managed collection that holds its documents;
+  - each reference with its edition, alias and adoption identity.
+
+  Inconsistent stored data is an integrity failure, never a client outcome.
 
 **Participation.**
 
-- Administer, read and play are distinct capabilities of a member. Membership is not a grant to spend or to choose for another member.
-- The current-participant check for `read` or `play` refuses an absent member and a member without the capability identically, as `AuthorityDenied`.
-- A current administrator may set a member's capabilities or remove a member. A missing story, a non-member, a non-administrator actor and a missing target all get `not-available`. The last administrator can be neither removed nor stripped of administration (`last-admin`).
-- Only creation adds a member today. Invitations are held. Capability changes and removal have no participant route (not built).
+- **STY-24** Administer, read and play are distinct capabilities of a member. Membership is not a grant to spend or to choose for another member.
+- **STY-25** The current-participant check for `read` or `play` refuses an absent member and a member without the capability identically, as `AuthorityDenied`.
+- **STY-26** A current administrator may set a member's capabilities or remove a member. A missing story, a non-member, a non-administrator actor and a missing target all get `not-available`. The last administrator can be neither removed nor stripped of administration (`last-admin`).
+- **STY-27** Only creation adds a member today. Invitations are held. Capability changes and removal have no participant route (not built).
 
-**Discovery.** An actor lists the stories they may read, newest membership first, in pages. The cursor is opaque and bound to the actor. It is a position only, never a grant; a malformed cursor or one issued to another actor is `invalid-cursor`. An item carries the story id, the title (a blank title reads as `Untitled story`) and the actor's read and play capabilities.
+**Discovery.**
+
+- **STY-28** An actor lists the stories they may read, newest membership first, in pages. The cursor is opaque and bound to the actor. It is a position only, never a grant; a malformed cursor or one issued to another actor is `invalid-cursor`. An item carries the story id, the title (a blank title reads as `Untitled story`) and the actor's read and play capabilities.
 
 **Idempotency.**
 
-- Each creation and each save is identified by actor, action and client key. A repeat with an equal complete request intent replays the original result (story and revision), marked as replayed. A different intent under the same key is `operation-conflict`, including when the two requests run concurrently. A creation's replay uses the comparator of STY-4 on the whole request. A creation's intent is the request as the caller made it: the title, the profile as chosen (a named pin or `default`), the reference collection ids in order, the direction and the storyteller prompt, if any. The pins and editions Stories resolved are stored results, not part of the intent, so a later change to the default profile or to a source's current edition never turns a repeat into a conflict. The same key under the other action is an independent operation.
-- Replay equality is decided on the complete intent. A shortcut such as a digest may only speed up a comparison, never decide it.
-- A replay comes only after current authority: a creation replay needs current membership, a save replay current administration. A removed member learns nothing, not even a conflict. The membership check precedes the replay answer and the replay precedes every resolution of `default`, edition and eligibility.
-- Concurrent identical creations produce one story. Concurrent saves on one story produce at most one new revision per base revision.
+- **STY-29** Each creation and each save is identified by actor, action and client key. A repeat with an equal complete request intent replays the original result (story and revision), marked as replayed. A different intent under the same key is `operation-conflict`, including when the two requests run concurrently. A creation's replay uses the comparator of STY-4 on the whole request. A creation's intent is the request as the caller made it: the title, the profile as chosen (a named pin or `default`), the reference collection ids in order, the direction and the storyteller prompt, if any. The pins and editions Stories resolved are stored results, not part of the intent, so a later change to the default profile or to a source's current edition never turns a repeat into a conflict. The same key under the other action is an independent operation.
+- **STY-30** Replay equality is decided on the complete intent. A shortcut such as a digest may only speed up a comparison, never decide it.
+- **STY-31** A replay comes only after current authority: a creation replay needs current membership, a save replay current administration. A removed member learns nothing, not even a conflict. The membership check precedes the replay answer and the replay precedes every resolution of `default`, edition and eligibility.
+- **STY-32** Concurrent identical creations produce one story. Concurrent saves on one story produce at most one new revision per base revision.
 
 **Drafts.** (not built) Constrained by [drafts](../../../docs/product/experience/story-creation.md#drafts) and [stories home](../../../docs/product/experience/stories-home.md#my-stories).
 
-- A participant can save an unfinished Story Prompt as a draft of their own account, and later read, replace or delete it. A draft is never a story: it has no passage, no member other than its owner and no spending.
-- A draft keeps its text exactly, within the Story Prompt bound, and is refused, unchanged, above it.
-- A participant lists only their own drafts; another account's draft, or a missing one, gets the same not-found answer.
-- Saving a draft twice with the same client key replays the first save; a save based on an older version of the draft is refused, never merged.
-- Starting a story from a draft removes the draft in the same transaction as the story's creation, so one start never leaves both or neither.
-- Drafts are personal data within [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md).
+- **STY-33** (not built) A participant can save an unfinished Story Prompt as a draft of their own account, and later read, replace or delete it. A draft is never a story: it has no passage, no member other than its owner and no spending.
+- **STY-34** (not built) A draft keeps its text exactly, within the Story Prompt bound, and is refused, unchanged, above it.
+- **STY-35** (not built) A participant lists only their own drafts; another account's draft, or a missing one, gets the same not-found answer.
+- **STY-36** (not built) Saving a draft twice with the same client key replays the first save; a save based on an older version of the draft is refused, never merged.
+- **STY-37** (not built) Starting a story from a draft removes the draft in the same transaction as the story's creation, so one start never leaves both or neither.
+- **STY-38** (not built) Drafts are personal data within [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md).
 
 **Public surface.**
 
 - **STY-1** `@offscreen/stories` exports at runtime exactly `AuthorityDenied`, `StoryCreationRefused`, `createStoryServices` and `createStoryTransactionServices`. Nothing else is exported. The operations are methods of the created services:
-  - `createStoryTransactionServices()`, for a caller's own transaction or client: `creation.createInTransaction`, `creationReplays.read`, `captures.readForAdmission`, `participants.requireCurrent` and `participants.readCurrent`, `stories.lockRoot`, `stories.readTitle` and `stories.readLibraryId`, `listing.listForMember`;
-  - `createStoryServices(db)`, which holds all of those and the operations that own their transaction: `creator.create`, `configurations.save`, `members.remove` and `members.setCapabilities`.
+  - `createStoryTransactionServices()`, for a caller's own transaction or client: `creation.createInTransaction`, `receipts.readCreation`, `captures.readForAdmission`, `members.requireCurrent` and `members.readCurrent`, `stories.lockRoot`, `stories.readTitle`, `stories.readLibraryId` and `stories.listForMember`. It has no database: an operation that opens its own transaction is not in these services' types and is refused if called;
+  - `createStoryServices(db)`, which holds all of those and the operations that open a transaction: `creation.create(db, actor, input)` on the database it is given, and `configurations.save`, `members.remove` and `members.setCapabilities` on the factory's.
 - **STY-2** `@offscreen/stories/db` exports at runtime exactly the tables `story`, `storyConfiguration`, `storyConfigurationReference`, `storyMember` and `storyReceipt`, and the constants `MAX_DIRECTION_UNITS`, `MAX_ENCODED_DIRECTION_CHARS`, `RECEIPT_ACTIONS` and `STORY_LIFECYCLES`. Nothing else is exported.
 - **STY-3** `@offscreen/stories/schemas` exports at runtime exactly `STORY_LIMITS`, `STORY_LIST_LIMITS`, `UNTITLED_STORY_TITLE`, `listStoriesQuerySchema`, `memberStoryPageSchema` and `memberStorySchema`. Nothing else is exported.
 
+## Services
+
+Stories is these seven services, and an eighth when drafts are built ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)). More than four, because a receipt, a settings revision, the choice behind it and the capture a turn reads each have their own consumer or transaction, and no four of them fit one reader's head or four constructor parameters. A statement no row names holds for the package as a whole, as do the bounds.
+
+| Service                      | Responsible for                                                     | Statements                            | May call                                              | Not its job                   |
+| ---------------------------- | ------------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------------- | ----------------------------- |
+| `StoryCreationService`       | Creating a story, all or nothing                                    | STY-11 to STY-14                      | `RequestReceiptService`, `ConfigurationService`       | Later configuration changes   |
+| `RequestReceiptService`      | Recognising a repeated request and returning its first result       | STY-4, STY-17, STY-29 to STY-32       | none                                                  | Writing a story or a revision |
+| `ConfigurationService`       | Saving a story's settings as a new revision, the first one included | STY-8 to STY-10, STY-18, STY-20       | `RequestReceiptService`, `ConfigurationChoiceService` | Creating the story            |
+| `ConfigurationChoiceService` | Turning the chosen profile and references into exact versions       | STY-5, STY-15, STY-16, STY-19, STY-21 | none                                                  | Writing the revision          |
+| `AdmissionCaptureService`    | Giving a turn the exact settings it runs with                       | STY-22, STY-23                        | none                                                  | Choosing or changing settings |
+| `MembershipService`          | Who may administer, read or play                                    | STY-24 to STY-27                      | none                                                  | Invitations                   |
+| `StoryReadingService`        | A story's title, Library, story list and lock                       | STY-6, STY-7, STY-28                  | none                                                  | Deciding who may read         |
+| `DraftService` (not built)   | Unfinished Story Prompts                                            | STY-33 to STY-38                      | none                                                  | Started stories               |
+
+Whole package: STY-1 to STY-3 and STY-39 to STY-49.
+
+## Files
+
+Stories is exactly these files ([what this section is](../../../.agents/rules/service-structure.md#the-file-list)).
+
+| Folder              | Holds                                                                                          | May import from                         |
+| ------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `./`                | The public surface and the wiring                                                              | every folder                            |
+| `db/`               | The table declarations                                                                         | none                                    |
+| `schemas/`          | The browser-safe definitions                                                                   | none                                    |
+| `story/`            | The story root: its rows, its reads and list, and the values every operation on a story shares | `db/`, `schemas/`                       |
+| `members/`          | Who may administer, read or play a story                                                       | `db/`, `story/`                         |
+| `receipts/`         | What a request left on record, and recognising it again                                        | `db/`, `story/`, `members/`             |
+| `configuration/`    | A story's settings: its revisions and what a turn captures of one                              | `db/`, `story/`, `receipts/`            |
+| `creating-a-story/` | Bringing a new story into being                                                                | `story/`, `receipts/`, `configuration/` |
+
+| File                                            | Its job                                                                                                              | Must not hold                                                                           |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `index.ts`                                      | The package's public surface                                                                                         | Wiring, which is `stories.module.ts`                                                    |
+| `stories.module.ts`                             | The two factories, and the database that refuses a transaction for the one without                                   | Operations, which are the services                                                      |
+| `db/stories.table.ts`                           | The five tables, their constraints and persisted constants                                                           | Queries, which are the repositories                                                     |
+| `schemas/stories.schema.ts`                     | Story limits, the fallback title and the story list shapes, Zod only                                                 | Server request shapes, which are `story/operation.schema.ts`                            |
+| `story/story.repository.ts`                     | The story root rows, the owner row written with a new root, and the member's story list query                        | Changes to members, which are `members/member.repository.ts`                            |
+| `story/story-reading.service.ts`                | `StoryReadingService`: title, Library id, root lock and story list                                                   | Deciding who may read, which is `members/membership.service.ts`                         |
+| `story/list-cursor.rules.ts`                    | The opaque list position bound to its actor                                                                          | The page query, which is `story/story.repository.ts`                                    |
+| `story/story-title.rules.ts`                    | What title a blank one reads as                                                                                      | Title limits, which are `story/operation.schema.ts`                                     |
+| `story/story.types.ts`                          | The result values of creation and save, and the refusals they share                                                  | Errors that are thrown, which are `story/story.errors.ts`                               |
+| `story/story.errors.ts`                         | `StoryCreationRefused`                                                                                               | A save's refusal, which is `configuration/configuration.errors.ts`                      |
+| `story/operation.schema.ts`                     | The accepted shapes of a creation, a save, a client key and an actor                                                 | Member change shapes, which are `members/participant.schema.ts`                         |
+| `story/invalid-input.mapper.ts`                 | A schema error as the issues a refusal lists                                                                         | Validation, which is `story/operation.schema.ts`                                        |
+| `members/membership.service.ts`                 | `MembershipService`: capability checks, capability changes and removal, never the last administrator                 | Writing the first member, which is `story/story.repository.ts`                          |
+| `members/member.repository.ts`                  | Reads, locks and changes of member rows                                                                              | The list of a member's stories, which is `story/story.repository.ts`                    |
+| `members/member.rules.ts`                       | Whether a member row grants a capability                                                                             | Locking the row, which is `members/membership.service.ts`                               |
+| `members/participant.errors.ts`                 | `AuthorityDenied`                                                                                                    | Result values, which are `members/membership.service.ts`                                |
+| `members/participant.schema.ts`                 | The accepted shapes of a capability check and a member change                                                        | Creation and save shapes, which are `story/operation.schema.ts`                         |
+| `receipts/request-receipt.service.ts`           | `RequestReceiptService`: replay or conflict of a creation or a save after current authority, and writing its receipt | Building the intent of a new request, which the operation's own service does            |
+| `receipts/receipt.repository.ts`                | Reads and writes of receipt rows                                                                                     | Comparing intents, which is `receipts/identity.rules.ts`                                |
+| `receipts/identity.rules.ts`                    | Derived identifiers, canonical intent, digest and intent equality                                                    | Comparing a partial request, which is `receipts/creation.rules.ts`                      |
+| `receipts/creation.rules.ts`                    | Whether a creation request agrees with a stored intent, field by field                                               | Whole-intent equality, which is `receipts/identity.rules.ts`                            |
+| `configuration/configuration.service.ts`        | `ConfigurationService`: a save as one transaction, the next revision and a story's first                             | Resolving profiles or sources, which is `configuration/configuration-choice.service.ts` |
+| `configuration/configuration.repository.ts`     | Revision and reference rows, and the story's pointer to its current revision                                         | Story root locks, which are `story/story.repository.ts`                                 |
+| `configuration/configuration-choice.service.ts` | `ConfigurationChoiceService`: the profile pin and reference editions a choice means, admitted for the actor          | Writing revisions, which is `configuration/configuration.service.ts`                    |
+| `configuration/admission-capture.service.ts`    | `AdmissionCaptureService`: the exact configuration of one revision                                                   | Changing a revision, which is `configuration/configuration.service.ts`                  |
+| `configuration/reference.rules.ts`              | Which references are carried, which are new, and their order                                                         | Alias spelling, which is `configuration/alias.rules.ts`                                 |
+| `configuration/alias.rules.ts`                  | A path-safe alias from a title, unique within a revision                                                             | Which references get one, which is `configuration/reference.rules.ts`                   |
+| `configuration/direction.mapper.ts`             | The direction to and from its stored text                                                                            | Its length bound, which is `story/operation.schema.ts`                                  |
+| `configuration/configuration.errors.ts`         | The refusal that rolls a written save back                                                                           | The creation refusal, which is `story/story.errors.ts`                                  |
+| `creating-a-story/story-creation.service.ts`    | `StoryCreationService`: the order of one creation, its savepoint and its own transaction                             | Receipt comparison, which is `receipts/request-receipt.service.ts`                      |
+
 ## Invariants
 
-- **No partial story.** No part of a creation is committed without all the others, in either a Stories-owned or a caller-owned transaction.
-- **Immutable history.** Configuration revisions, their references and receipts are ordinary historical records: never edited and never removed by ordinary operation, subject only to separately authorized erasure and retention obligations. The current revision is always one of the story's own revisions. Story and membership state change only through the owning operations.
-- **Serialized changes.** Membership changes and configuration saves are serialized with each other and with Story Play's admission and publication on the same story. An admission therefore captures one consistent configuration and one current authority. **Policy:** every caller takes its locks in the [cross-unit lock order](../../../docs/system/data-integrity.md#invariants).
-- **Revocation.** Once a removal or capability loss commits, no later authoritative participant check grants that authority, and a check whose grant an effect relies on is ordered before or after the revocation, never across it. A non-locking check that reads from a snapshot may scope a read, but a consumer must not release a result or apply an effect on its basis; the authoritative check runs in the effect's own transaction. Stories never revives a removed authority.
-- **Execution after revocation.** Removing participation also invalidates the affected unfinished execution under the story and attempt serialization ([story membership](../../../docs/system/identity-and-access.md#story-membership)). Stories owns only the membership change and its ordering. The execution fence, and its proof, belong to Story Play: a membership change alone does not prove the complete guarantee.
-- **Indistinguishable refusal.** A missing story, a non-member and a member without the capability get the same outcome from every operation.
-- **Frozen adoption.** A reference pins one exact edition and is never re-resolved to a newer one. Adoption grants nothing on the source.
-- **Exact text.** The direction round-trips exactly, including NUL; text that is not well-formed Unicode is refused, never repaired. Nothing is truncated.
-- **Trusted inputs stay trusted.** The actor never comes from a client body.
-- **Private configuration.** The direction, the storyteller prompt and the receipts are given only to trusted consumers. Discovery returns no configuration, and story read access does not grant the raw private prompt ([privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#what-a-response-carries)).
-- **Erasure reaches Stories (not built).** Once erasure is authorized:
+- **STY-39** **No partial story.** No part of a creation is committed without all the others, in either a Stories-owned or a caller-owned transaction.
+- **STY-40** **Immutable history.** Configuration revisions, their references and receipts are ordinary historical records: never edited and never removed by ordinary operation, subject only to separately authorized erasure and retention obligations. The current revision is always one of the story's own revisions. Story and membership state change only through the owning operations.
+- **STY-41** **Serialized changes.** Membership changes and configuration saves are serialized with each other and with Story Play's admission and publication on the same story. An admission therefore captures one consistent configuration and one current authority. **Policy:** every caller takes its locks in the [cross-unit lock order](../../../docs/system/data-integrity.md#invariants).
+- **STY-42** **Revocation.** Once a removal or capability loss commits, no later authoritative participant check grants that authority, and a check whose grant an effect relies on is ordered before or after the revocation, never across it. A non-locking check that reads from a snapshot may scope a read, but a consumer must not release a result or apply an effect on its basis; the authoritative check runs in the effect's own transaction. Stories never revives a removed authority.
+- **STY-43** **Execution after revocation.** Removing participation also invalidates the affected unfinished execution under the story and attempt serialization ([story membership](../../../docs/system/identity-and-access.md#story-membership)). Stories owns only the membership change and its ordering. The execution fence, and its proof, belong to Story Play: a membership change alone does not prove the complete guarantee.
+- **STY-44** **Indistinguishable refusal.** A missing story, a non-member and a member without the capability get the same outcome from every operation.
+- **STY-45** **Frozen adoption.** A reference pins one exact edition and is never re-resolved to a newer one. Adoption grants nothing on the source.
+- **STY-46** **Exact text.** The direction round-trips exactly, including NUL; text that is not well-formed Unicode is refused, never repaired. Nothing is truncated.
+- **STY-47** **Trusted inputs stay trusted.** The actor never comes from a client body. (inspection)
+- **STY-48** **Private configuration.** The direction, the storyteller prompt and the receipts are given only to trusted consumers. Discovery returns no configuration, and story read access does not grant the raw private prompt ([privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#what-a-response-carries)).
+- **STY-49** **Erasure reaches Stories (not built).** Once erasure is authorized:
   - it must reach every applicable copy Stories holds: the direction and the storyteller prompt of every revision and the free text that receipts retain;
   - it keeps only the evidence permitted to remain, such as identities, digests, states and recovery or financial records;
   - it states honestly what remains, rather than claiming completeness;
