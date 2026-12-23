@@ -27,6 +27,13 @@ Let a developer run the whole system from one checkout: the API, Web and Worker 
 - **DEV-9** When the database volume is empty, first start creates the application database with a migration role and a runtime role; the bootstrap credential reaches no application.
 - **DEV-10** The schema is applied only by the migrate command ([schema changes](../../docs/system/compatibility-and-delivery.md#schema-changes)). (inspection)
 
+**Looking at the data.** For the developer and for coding agents, on this checkout's own database.
+
+- **DEV-22** `pnpm dev:data query <statement>` runs one `psql` statement, SQL or a description such as `\d story`, and prints its result.
+- **DEV-23** Every way of looking uses the login `game_viewer`, which can change nothing. It sees the structure of every table, and the rows of every table except `account`, `session` and `verification`, which hold live credentials. A statement of it ends after 30 seconds, and it holds at most six connections, so it cannot starve the applications.
+- **DEV-24** `pnpm dev:data map [port]` draws the tables and their relations as they are in the running database, one map of all and one for each area, and serves them on `127.0.0.1` until it is stopped. An area's map also shows the tables it points to. A table that belongs to no area is in the map of all, and the command names it.
+- **DEV-25** `pnpm dev:data connect` creates the login, or renews its rights and password, and prints what a database client needs: host, port, database, login and the file that holds the password, never the password itself. `query` and `map` create the login when it is absent.
+
 **Object storage.**
 
 - **DEV-11** Object storage uses one generated credential for this checkout, and the setup for story writing creates its bucket when it is absent and never deletes or empties one.
