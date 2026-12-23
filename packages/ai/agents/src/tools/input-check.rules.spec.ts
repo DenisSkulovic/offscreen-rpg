@@ -15,8 +15,13 @@ const unsafe = {
   code: 'invalid-input',
   detail: 'unsafe-key',
 };
-const nested = (depth: number): unknown =>
-  depth === 0 ? 1 : [nested(depth - 1)];
+function nested(depth: number) {
+  let value: unknown = 1;
+  for (let level = 0; level < depth; level += 1) {
+    value = [value];
+  }
+  return value;
+}
 
 test('AGT-48 an aborted signal cancels with no effect, whatever the input', () => {
   const aborted = new AbortController();
@@ -33,12 +38,10 @@ test('AGT-48 a prototype, constructor or symbol key is unsafe at any depth', () 
     { a: [{ prototype: 1 }] },
     { a: { constructor: 1 } },
     { [Symbol('s')]: 1 },
-    nested(18),
   ];
   for (const input of inputs) {
     assert.deepEqual(outcome(input), unsafe);
   }
-  assert.equal(outcome(nested(16)), undefined);
 });
 
 test('AGT-48 an input may be exactly the limit in UTF-8 bytes and not one more', () => {
@@ -51,12 +54,17 @@ test('AGT-48 an input may be exactly the limit in UTF-8 bytes and not one more',
   });
 });
 
-test('AGT-48 an input with no JSON form is refused', () => {
-  assert.deepEqual(outcome({ text: 1n }), {
-    kind: 'recoverable',
-    code: 'invalid-input',
-    detail: 'not-json',
-  });
+test('AGT-48 an input with no JSON form is refused, and depth alone refuses none', () => {
+  const cyclic: { self?: unknown } = {};
+  cyclic.self = cyclic;
+  for (const input of [{ text: 1n }, cyclic, nested(100_000)]) {
+    assert.deepEqual(outcome(input, 1024 * 1024), {
+      kind: 'recoverable',
+      code: 'invalid-input',
+      detail: 'not-json',
+    });
+  }
+  assert.equal(outcome(nested(18)), undefined);
 });
 
 test('AGT-48 schema issues are named by path and code within 200 characters', () => {
