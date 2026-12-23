@@ -4,19 +4,7 @@ import { sql } from 'drizzle-orm';
 import { accessAudit } from '../db/access-audit.table.js';
 import { toDrizzle } from '../db/drizzle.mapper.js';
 import { inStep } from '../failures/failures.mapper.js';
-
-type Row = typeof accessAudit.$inferInsert;
-
-export type AuditEntry = Pick<
-  Row,
-  | 'actorUserId'
-  | 'action'
-  | 'outcome'
-  | 'coverage'
-  | 'designationId'
-  | 'subjectUserId'
-  | 'correlationId'
-> & { id?: string };
+import type { AuditEntry } from './audit.types.js';
 
 /**
  * The audit of one environment, through the ordinary runtime database, and what the

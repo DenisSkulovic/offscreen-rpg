@@ -9,7 +9,6 @@ import {
   COPY_FIRST,
   NOT_AVAILABLE,
   PROFILE_NOT_AVAILABLE,
-  refUnavailable,
   type CopyFirst,
   type NotAvailable,
 } from '../story/story.types.js';
@@ -156,7 +155,10 @@ export class ConfigurationChoiceService {
       new Map(),
     );
     if ('unavailableAt' in resolved) {
-      throw new StoryCreationRefused(refUnavailable(resolved.unavailableAt));
+      throw new StoryCreationRefused({
+        kind: 'not-available',
+        subject: { kind: 'reference', position: resolved.unavailableAt },
+      });
     }
     return resolved;
   }

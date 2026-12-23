@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { freezeStateSchema } from './freeze.schema.js';
+import { boundedText, utf8Length } from './values.rules.js';
 import {
   userIdSchema,
   lowercaseUuidSchema,
@@ -10,8 +11,6 @@ import {
   totalSchema,
   signedTotalSchema,
   reasonSchema,
-  boundedText,
-  utf8Length,
 } from './values.schema.js';
 
 /*

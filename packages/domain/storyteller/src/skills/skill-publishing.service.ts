@@ -19,18 +19,6 @@ import type {
   PublishResult,
 } from './skill.types.js';
 
-const toPublished = (
-  row: { id: string; name: string; version: number; digest: string },
-  created: boolean,
-): PublishResult => ({
-  status: 'published',
-  skillVersionId: row.id,
-  name: row.name,
-  version: row.version,
-  digest: row.digest,
-  created,
-});
-
 /**
  * Prepares and publishes one skill version: blobs and version in one
  * transaction. The digest is the identity, so republishing identical content
@@ -126,7 +114,7 @@ export class SkillPublishingService {
       return { status: 'refused', code: 'integrity-mismatch' };
     }
     return existing
-      ? toPublished(existing, false)
+      ? this.describePublished(existing, false)
       : this.appendVersion(tx, skill);
   }
 
@@ -156,6 +144,20 @@ export class SkillPublishingService {
       tree: skill.tree,
     };
     await this.skills.insertVersion(tx, row);
-    return toPublished(row, true);
+    return this.describePublished(row, true);
+  }
+
+  private describePublished(
+    row: { id: string; name: string; version: number; digest: string },
+    created: boolean,
+  ): PublishResult {
+    return {
+      status: 'published',
+      skillVersionId: row.id,
+      name: row.name,
+      version: row.version,
+      digest: row.digest,
+      created,
+    };
   }
 }

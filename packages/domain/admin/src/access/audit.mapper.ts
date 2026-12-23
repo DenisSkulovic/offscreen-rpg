@@ -1,6 +1,6 @@
 import type { AdminGrant } from '../schemas/index.js';
 import type { GrantedAction } from './access.rules.js';
-import type { AuditEntry } from './access.repository.js';
+import type { AuditEntry } from './audit.types.js';
 
 type ReadAction = 'account.summary.read' | 'account.usage.read';
 

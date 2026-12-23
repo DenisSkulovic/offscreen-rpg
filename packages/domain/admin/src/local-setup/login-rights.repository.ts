@@ -1,6 +1,6 @@
 import type { Executor } from '@offscreen/db';
 import { sql, type SQL } from 'drizzle-orm';
-import { toDrizzle } from '../db/drizzle.mapper.js';
+import { toDrizzle, toSqlArray } from '../db/drizzle.mapper.js';
 import { ALLOWANCE_ROLE, DATABASE, RUNTIME_ROLE } from './login.types.js';
 
 /*
@@ -23,11 +23,6 @@ const LEDGER_TABLES = [
   'public.usage_meter_day',
   'public.usage_operation_window',
 ];
-const names = (tables: readonly string[]) =>
-  sql`ARRAY[${sql.join(
-    tables.map((table) => sql`${table}`),
-    sql`, `,
-  )}]`;
 
 /*
  * The ordinary API login protects two boundaries: the audit, which it may only append
@@ -41,11 +36,11 @@ WITH me AS (SELECT * FROM pg_roles WHERE rolname = current_user),
 audit AS (SELECT to_regclass('admin.access_audit')::oid AS id),
 finance AS (
   SELECT name, to_regclass(name)::oid AS id
-  FROM unnest(${names(LIMIT_TABLES)}) AS name
+  FROM unnest(${toSqlArray(LIMIT_TABLES)}) AS name
 ),
 ledger AS (
   SELECT name, to_regclass(name)::oid AS id
-  FROM unnest(${names(LEDGER_TABLES)}) AS name
+  FROM unnest(${toSqlArray(LEDGER_TABLES)}) AS name
 )
 SELECT ${`not connected as ${RUNTIME_ROLE} to ${DATABASE}`}::text AS problem
 WHERE session_user <> ${RUNTIME_ROLE} OR current_user <> ${RUNTIME_ROLE}
@@ -147,7 +142,7 @@ FROM pg_proc f JOIN user_schemas s ON s.oid = f.pronamespace
 WHERE f.prosecdef AND has_function_privilege(f.oid, 'EXECUTE')
 UNION ALL
 SELECT 'trigger on ' || tgrelid::regclass::text FROM pg_trigger
-WHERE tgrelid IN (SELECT to_regclass(name) FROM unnest(${names([...LIMIT_TABLES, ...LEDGER_TABLES])}) AS name)
+WHERE tgrelid IN (SELECT to_regclass(name) FROM unnest(${toSqlArray([...LIMIT_TABLES, ...LEDGER_TABLES])}) AS name)
   AND NOT tgisinternal
 `;
 

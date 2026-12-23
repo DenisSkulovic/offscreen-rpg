@@ -9,9 +9,6 @@ export interface Capabilities {
   readonly canPlay: boolean;
 }
 
-const memberOf = (storyId: string, userId: string) =>
-  and(eq(storyMember.storyId, storyId), eq(storyMember.userId, userId));
-
 /** The story member rows. */
 export class MemberRepository {
   /** Lock rank 2: one member row. Absent when the user is not a member. */
@@ -25,7 +22,7 @@ export class MemberRepository {
         canPlay: storyMember.canPlay,
       })
       .from(storyMember)
-      .where(memberOf(storyId, userId))
+      .where(this.matchMember(storyId, userId))
       .for(mode);
     return row;
   }
@@ -40,7 +37,7 @@ export class MemberRepository {
         canPlay: storyMember.canPlay,
       })
       .from(storyMember)
-      .where(memberOf(storyId, userId));
+      .where(this.matchMember(storyId, userId));
     return row;
   }
 
@@ -52,7 +49,7 @@ export class MemberRepository {
     const [row] = await tx
       .select({ id: storyMember.id })
       .from(storyMember)
-      .where(memberOf(storyId, userId));
+      .where(this.matchMember(storyId, userId));
     return row?.id;
   }
 
@@ -79,5 +76,12 @@ export class MemberRepository {
       .update(storyMember)
       .set({ canAdmin, canRead, canPlay })
       .where(eq(storyMember.id, memberId));
+  }
+
+  private matchMember(storyId: string, userId: string) {
+    return and(
+      eq(storyMember.storyId, storyId),
+      eq(storyMember.userId, userId),
+    );
   }
 }

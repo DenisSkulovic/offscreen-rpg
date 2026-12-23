@@ -2,12 +2,7 @@ import { profilePinSchema } from '@offscreen/storyteller';
 import { profileBodySchema } from '@offscreen/storyteller/schemas';
 import { z } from 'zod';
 import { STORY_LIMITS } from '../schemas/stories.schema.js';
-
-const LONE_SURROGATE = /\p{Cs}/u;
-const wellFormedScalar = (value: string): boolean =>
-  !LONE_SURROGATE.test(value);
-const wellFormed = (value: string): boolean =>
-  wellFormedScalar(value) && !value.includes('\0');
+import { wellFormed, wellFormedScalar } from './well-formed.rules.js';
 
 export const keySchema = z
   .string()

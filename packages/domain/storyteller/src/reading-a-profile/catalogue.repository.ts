@@ -20,23 +20,6 @@ const p = storytellerProfile;
 const r = storytellerProfileRevision;
 const m = storytellerProfileMember;
 
-function headRevisionJoin() {
-  return and(
-    eq(r.profileId, p.id),
-    eq(
-      r.revision,
-      sql`(select max(h.revision) from ${r} h where h.profile_id = ${p.id})`,
-    ),
-  );
-}
-
-const actorMembership = (actorId: string) =>
-  and(eq(m.profileId, p.id), eq(m.userId, actorId));
-
-const afterPosition = (after: PageInput['after']): SQL | undefined =>
-  after &&
-  sql`(${p.createdAt}, ${p.id}) > (${after[0]}::timestamptz, ${after[1]}::uuid)`;
-
 /** The catalogue's statements; every page reads one row more than its limit. */
 export class CatalogueRepository {
   /**
@@ -73,9 +56,9 @@ export class CatalogueRepository {
         description: r.description,
       })
       .from(p)
-      .leftJoin(m, actorMembership(actorId))
-      .innerJoin(r, headRevisionJoin())
-      .where(and(eligible, afterPosition(page.after)))
+      .leftJoin(m, this.matchActorMembership(actorId))
+      .innerJoin(r, this.joinHeadRevision())
+      .where(and(eligible, this.startAfter(page.after)))
       .orderBy(asc(p.createdAt), asc(p.id))
       .limit(page.limit + 1);
   }
@@ -96,13 +79,13 @@ export class CatalogueRepository {
         presentation: r.presentation,
       })
       .from(p)
-      .leftJoin(m, actorMembership(actorId))
-      .innerJoin(r, headRevisionJoin())
+      .leftJoin(m, this.matchActorMembership(actorId))
+      .innerJoin(r, this.joinHeadRevision())
       .where(
         and(
           eq(p.isArchived, false),
           or(eq(p.kind, 'builtin'), eq(m.role, 'OWNER')),
-          afterPosition(page.after),
+          this.startAfter(page.after),
         ),
       )
       .orderBy(asc(p.createdAt), asc(p.id))
@@ -125,9 +108,30 @@ export class CatalogueRepository {
         presentation: r.presentation,
       })
       .from(p)
-      .innerJoin(r, headRevisionJoin())
+      .innerJoin(r, this.joinHeadRevision())
       .where(and(eq(p.id, profileId), eq(p.builtinKey, key)))
       .limit(1);
     return row;
+  }
+
+  private matchActorMembership(actorId: string) {
+    return and(eq(m.profileId, p.id), eq(m.userId, actorId));
+  }
+
+  private joinHeadRevision() {
+    return and(
+      eq(r.profileId, p.id),
+      eq(
+        r.revision,
+        sql`(select max(h.revision) from ${r} h where h.profile_id = ${p.id})`,
+      ),
+    );
+  }
+
+  private startAfter(after: PageInput['after']): SQL | undefined {
+    return (
+      after &&
+      sql`(${p.createdAt}, ${p.id}) > (${after[0]}::timestamptz, ${after[1]}::uuid)`
+    );
   }
 }

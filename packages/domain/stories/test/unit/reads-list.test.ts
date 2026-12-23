@@ -10,6 +10,10 @@ import {
   decodeStoryCursor,
   encodeStoryCursor,
 } from '../../src/story/list-cursor.rules.js';
+import {
+  wellFormed,
+  wellFormedScalar,
+} from '../../src/story/well-formed.rules.js';
 
 const id = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -263,4 +267,12 @@ test('STY-37 starting from a draft removes it in the same transaction', {
 test('STY-38 a draft is personal data', { todo: true });
 test('STY-49 authorized erasure reaches every copy Stories holds', {
   todo: true,
+});
+
+test('STY-46: a lone surrogate is never well formed, and NUL only as a scalar', () => {
+  assert.equal(wellFormed('a \u{1F600}'), true);
+  assert.equal(wellFormed('a\uD800'), false);
+  assert.equal(wellFormedScalar('a\uD800'), false);
+  assert.equal(wellFormed('a\0'), false);
+  assert.equal(wellFormedScalar('a\0'), true);
 });

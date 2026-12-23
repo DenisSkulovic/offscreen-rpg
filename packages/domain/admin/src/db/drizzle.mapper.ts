@@ -1,5 +1,5 @@
 import type { Executor } from '@offscreen/db';
-import { is } from 'drizzle-orm';
+import { is, sql } from 'drizzle-orm';
 import { NodePgDatabase, NodePgTransaction } from 'drizzle-orm/node-postgres';
 
 /*
@@ -15,3 +15,10 @@ export const toDrizzle = (db: Executor) => {
   }
   return db;
 };
+
+/** The values as one bound PostgreSQL array. */
+export const toSqlArray = (values: readonly string[]) =>
+  sql`ARRAY[${sql.join(
+    values.map((value) => sql`${value}`),
+    sql`, `,
+  )}]`;

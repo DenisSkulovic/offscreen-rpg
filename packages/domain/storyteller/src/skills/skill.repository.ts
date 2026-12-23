@@ -5,22 +5,6 @@ import { skillBlob, skillVersion } from '../db/tables/index.js';
 
 type BlobRow = typeof skillBlob.$inferSelect;
 
-const toEntry = (row: BlobRow): StorageBlobEntry => ({
-  hash: row.hash,
-  content: row.content,
-  size: row.size,
-  ...(row.mimeType === null ? {} : { mimeType: row.mimeType }),
-  createdAt: new Date(row.createdAt),
-});
-
-const toRow = (entry: StorageBlobEntry) => ({
-  hash: entry.hash,
-  content: entry.content,
-  size: entry.size,
-  mimeType: entry.mimeType ?? null,
-  createdAt: entry.createdAt.toISOString(),
-});
-
 /**
  * The `skill_version` and `skill_blob` tables. Versions are immutable and
  * numbered per name. Blobs are immutable and shared between versions, so there
@@ -70,7 +54,10 @@ export class SkillRepository {
     if (entries.length === 0) {
       return;
     }
-    await ex.insert(skillBlob).values(entries.map(toRow)).onConflictDoNothing();
+    await ex
+      .insert(skillBlob)
+      .values(entries.map((entry) => this.buildRow(entry)))
+      .onConflictDoNothing();
   }
 
   async findBlobs(
@@ -84,6 +71,26 @@ export class SkillRepository {
       .select()
       .from(skillBlob)
       .where(inArray(skillBlob.hash, hashes));
-    return new Map(rows.map((row) => [row.hash, toEntry(row)]));
+    return new Map(rows.map((row) => [row.hash, this.readEntry(row)]));
+  }
+
+  private buildRow(entry: StorageBlobEntry) {
+    return {
+      hash: entry.hash,
+      content: entry.content,
+      size: entry.size,
+      mimeType: entry.mimeType ?? null,
+      createdAt: entry.createdAt.toISOString(),
+    };
+  }
+
+  private readEntry(row: BlobRow): StorageBlobEntry {
+    return {
+      hash: row.hash,
+      content: row.content,
+      size: row.size,
+      ...(row.mimeType === null ? {} : { mimeType: row.mimeType }),
+      createdAt: new Date(row.createdAt),
+    };
   }
 }

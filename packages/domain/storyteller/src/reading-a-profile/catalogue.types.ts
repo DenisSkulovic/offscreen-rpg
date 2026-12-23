@@ -38,3 +38,36 @@ export interface SelectableProfilePage {
   /** Opaque keyset cursor; undefined on the last page. */
   nextCursor?: string;
 }
+
+/** A row of the catalogue page. */
+export interface ProfileRow extends ProfileListItem {
+  createdAt: string;
+}
+
+/** A row of the selectable page, its presentation as stored. */
+export interface SelectableRow {
+  id: string;
+  createdAt: string;
+  headRevisionId: string;
+  headRevision: number;
+  kind: ProfileKind;
+  builtinKey: string | null;
+  name: string;
+  description: string;
+  instructions: string;
+  presentation: unknown;
+}
+
+/** The head of a built-in, as stored. */
+export interface BuiltinHead {
+  profileId: string;
+  kind: ProfileKind;
+  builtinKey: string | null;
+  isArchived: boolean;
+  headRevisionId: string;
+  name: string;
+  description: string;
+  body: string;
+  bodySha256: string;
+  presentation: unknown;
+}

@@ -4,7 +4,8 @@ import type { Executor } from '@offscreen/db';
 import type { AdminGrant } from '../schemas/index.js';
 import type { FailureLog } from '../failures/failure-log.client.js';
 import { inStep } from '../failures/failures.mapper.js';
-import type { AccessRepository, AuditEntry } from './access.repository.js';
+import type { AccessRepository } from './access.repository.js';
+import type { AuditEntry } from './audit.types.js';
 import {
   coversPermission,
   ENTER_CONTROL,

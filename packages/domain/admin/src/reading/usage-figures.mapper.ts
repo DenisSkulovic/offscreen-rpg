@@ -5,7 +5,10 @@ import type {
   ScopeSpending,
 } from '@offscreen/usage/administration';
 import { usageAccountsSchema, type UsageAccounts } from '../schemas/index.js';
-import type { UsageClient } from '../usage/usage.client.js';
+import type {
+  AccountSpendingAnswer,
+  AccountUsageAnswer,
+} from '../usage/usage.types.js';
 
 /* Usage's figures in the wire's shape. */
 
@@ -74,10 +77,8 @@ export function toAccountPage(
   });
 }
 
-type Usage = Awaited<ReturnType<UsageClient['readAccountUsage']>>;
-type Spending = Awaited<ReturnType<UsageClient['readAccountSpending']>>;
 type FoundSpending = Exclude<
-  Spending,
+  AccountSpendingAnswer,
   { status: 'denied' } | { status: 'account_missing' }
 >;
 
@@ -98,7 +99,7 @@ export function toSpendingPage(page: FoundSpending, pageSize: number) {
 
 /** One mode's figures, or undefined when the user has no Usage account there. */
 export function toModeFigures(
-  usage: Usage,
+  usage: AccountUsageAnswer,
   spending: ReturnType<typeof toSpendingPage> | { status: 'account_missing' },
 ) {
   if (usage.status === 'account_missing' || spending.status !== 'page') {

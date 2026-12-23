@@ -1,16 +1,10 @@
 import { toPresentation } from '../profiles/content.mapper.js';
-import type { CatalogueRepository } from './catalogue.repository.js';
 import type {
   ProfileListItem,
+  ProfileRow,
   SelectableProfileListItem,
+  SelectableRow,
 } from './catalogue.types.js';
-
-type ProfileRow = Awaited<
-  ReturnType<CatalogueRepository['listProfiles']>
->[number];
-type SelectableRow = Awaited<
-  ReturnType<CatalogueRepository['listSelectable']>
->[number];
 
 export function toListItem(row: ProfileRow): ProfileListItem {
   return {

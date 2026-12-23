@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import {
-  humanTextSchema,
   releaseVersionSchema,
   starterKeySchema,
 } from '../descriptors/descriptor.schema.js';
+import { humanTextSchema } from '../descriptors/descriptor.rules.js';
 
 export const starterTemplatesFormat = 'offscreen.starter-templates.v1';
 

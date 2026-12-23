@@ -7,17 +7,6 @@ import {
   rejectPath,
 } from './source-path.rules.js';
 
-function openReadFlags(): number {
-  let flags = constants.O_RDONLY;
-  if (typeof constants.O_NOFOLLOW === 'number') {
-    flags |= constants.O_NOFOLLOW;
-  }
-  if (typeof constants.O_NONBLOCK === 'number') {
-    flags |= constants.O_NONBLOCK;
-  }
-  return flags;
-}
-
 /** Bounded reads of regular files inside a source directory, without following links. */
 export class SourceFileClient {
   async readFile(
@@ -37,7 +26,7 @@ export class SourceFileClient {
     await this.requireCanonical(root, candidate, logicalPath);
     this.requireWithinLimit(found, maximumBytes, logicalPath);
 
-    const handle = await open(candidate, openReadFlags());
+    const handle = await open(candidate, this.readOpenFlags());
     try {
       const opened = await this.requireSameFile(handle, found, logicalPath);
       this.requireWithinLimit(opened, maximumBytes, logicalPath);
@@ -98,6 +87,17 @@ export class SourceFileClient {
     if (size > maximumBytes) {
       rejectPath(logicalPath, `exceeds byte limit of ${String(maximumBytes)}`);
     }
+  }
+
+  private readOpenFlags(): number {
+    let flags = constants.O_RDONLY;
+    if (typeof constants.O_NOFOLLOW === 'number') {
+      flags |= constants.O_NOFOLLOW;
+    }
+    if (typeof constants.O_NONBLOCK === 'number') {
+      flags |= constants.O_NONBLOCK;
+    }
+    return flags;
   }
 
   private async requireSameFile(

@@ -1,21 +1,11 @@
 import { z } from 'zod';
+import {
+  bigintText,
+  boundedText,
+  hasControlCharacter,
+} from './values.rules.js';
 
 /* The values Admin's browser-safe shapes are built from: identifiers, money and reasons. */
-
-const MAX_BIGINT = 9223372036854775807n;
-
-export const utf8Length = (value: string) =>
-  new TextEncoder().encode(value).length;
-export const hasControlCharacter = (value: string) => /\p{Cc}/u.test(value);
-
-export const boundedText = (maxBytes: number) =>
-  z.string().refine(
-    (value) => {
-      const length = utf8Length(value);
-      return length >= 1 && length <= maxBytes;
-    },
-    `1..${String(maxBytes)} UTF-8 bytes`,
-  );
 
 /* ---------- Identifiers ---------- */
 
@@ -31,15 +21,6 @@ export const instantSchema = z.iso.datetime();
 
 /* ---------- Money and revisions ---------- */
 
-/* `abort` stops BigInt() from ever seeing text that is not a whole number. */
-const bigintText = (min: bigint) =>
-  z
-    .string()
-    .regex(/^(0|[1-9][0-9]{0,18})$/, { abort: true })
-    .refine((value) => {
-      const parsed = BigInt(value);
-      return parsed >= min && parsed <= MAX_BIGINT;
-    }, 'out of bigint range');
 export const capSchema = bigintText(0n);
 export const positiveRevisionSchema = bigintText(1n);
 

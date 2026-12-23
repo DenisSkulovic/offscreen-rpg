@@ -4,17 +4,6 @@ import type {
   TemplateSummary,
 } from './starter-release.types.js';
 
-/** Freezes plain prepared data and everything it holds. */
-function deepFreeze<T>(value: T): T {
-  if (typeof value === 'object' && value !== null && !Object.isFrozen(value)) {
-    Object.freeze(value);
-    for (const child of Object.values(value)) {
-      deepFreeze(child);
-    }
-  }
-  return value;
-}
-
 /** One release as it was read: its listed templates, frozen before anyone sees them. */
 export class ListedStarterRelease implements StarterRelease {
   private readonly summaries: readonly TemplateSummary[];
@@ -27,7 +16,7 @@ export class ListedStarterRelease implements StarterRelease {
       title: t.title,
       summary: t.summary,
     }));
-    deepFreeze([templates, this.summaries]);
+    this.deepFreeze([templates, this.summaries]);
     Object.freeze(this);
   }
 
@@ -37,5 +26,19 @@ export class ListedStarterRelease implements StarterRelease {
 
   getTemplate(key: string): PreparedTemplate | undefined {
     return this.templates.find((t) => t.key === key);
+  }
+
+  /** Freezes plain prepared data and everything it holds. */
+  private deepFreeze(value: unknown): void {
+    if (
+      typeof value === 'object' &&
+      value !== null &&
+      !Object.isFrozen(value)
+    ) {
+      Object.freeze(value);
+      for (const child of Object.values(value)) {
+        this.deepFreeze(child);
+      }
+    }
   }
 }

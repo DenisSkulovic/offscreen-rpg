@@ -18,18 +18,6 @@ export interface NewConfiguration {
   readonly references: readonly ResolvedReference[];
 }
 
-const revisionOf = (storyId: string, revision: number) =>
-  and(
-    eq(storyConfiguration.storyId, storyId),
-    eq(storyConfiguration.revision, revision),
-  );
-
-const referencesAt = (storyId: string, revision: number) =>
-  and(
-    eq(storyConfigurationReference.storyId, storyId),
-    eq(storyConfigurationReference.configurationRevision, revision),
-  );
-
 const referenceColumns = {
   collectionId: storyConfigurationReference.collectionId,
   edition: storyConfigurationReference.edition,
@@ -71,7 +59,7 @@ export class ConfigurationRepository {
         storytellerPrompt: storyConfiguration.storytellerPrompt,
       })
       .from(storyConfiguration)
-      .where(revisionOf(storyId, revision));
+      .where(this.matchRevision(storyId, revision));
     return row;
   }
 
@@ -84,7 +72,7 @@ export class ConfigurationRepository {
         storytellerPrompt: storyConfiguration.storytellerPrompt,
       })
       .from(storyConfiguration)
-      .where(revisionOf(storyId, revision));
+      .where(this.matchRevision(storyId, revision));
     return row;
   }
 
@@ -93,7 +81,7 @@ export class ConfigurationRepository {
     return await tx
       .select(referenceColumns)
       .from(storyConfigurationReference)
-      .where(referencesAt(storyId, revision))
+      .where(this.matchReferences(storyId, revision))
       .orderBy(asc(storyConfigurationReference.alias));
   }
 
@@ -106,9 +94,23 @@ export class ConfigurationRepository {
     const rows = await tx
       .select(referenceColumns)
       .from(storyConfigurationReference)
-      .where(referencesAt(storyId, revision));
+      .where(this.matchReferences(storyId, revision));
     return new Map(
       rows.map((r) => [r.collectionId, { edition: r.edition, alias: r.alias }]),
+    );
+  }
+
+  private matchRevision(storyId: string, revision: number) {
+    return and(
+      eq(storyConfiguration.storyId, storyId),
+      eq(storyConfiguration.revision, revision),
+    );
+  }
+
+  private matchReferences(storyId: string, revision: number) {
+    return and(
+      eq(storyConfigurationReference.storyId, storyId),
+      eq(storyConfigurationReference.configurationRevision, revision),
     );
   }
 }
