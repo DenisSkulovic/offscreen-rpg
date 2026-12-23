@@ -23,6 +23,8 @@ export class EventStream {
       void (async () => {
         for await (const item of items) {
           if (!(await stillCurrent())) {
+            // Leaving closes the source, which may only return once its signal has fired.
+            abort.abort();
             break;
           }
           subscriber.next({ data: data(item) });
