@@ -14,8 +14,6 @@ test('DC-95 the root exposes exactly the declared runtime names', () => {
     'MAX_BATCH_CHANGES',
     'MAX_WORKING_BODIES',
     'createDocumentCollectionServices',
-    'createSnapshotReadServices',
-    'createTransactionWriteServices',
     'decodePathCursor',
     'encodePathCursor',
     'pathSetCollision',
@@ -24,6 +22,24 @@ test('DC-95 the root exposes exactly the declared runtime names', () => {
     'rankingPrefix',
     'windowUtf16',
   ]);
+});
+
+test('DC-95 the one factory creates the listed services and mounts an edition', () => {
+  assert.deepEqual(
+    Object.keys(root.createDocumentCollectionServices()).sort(),
+    [
+      'adoption',
+      'collections',
+      'grep',
+      'managed',
+      'members',
+      'mountEdition',
+      'reading',
+      'search',
+      'texts',
+      'writing',
+    ],
+  );
 });
 
 test('DC-96 ./schemas exposes exactly the declared runtime names', () => {
