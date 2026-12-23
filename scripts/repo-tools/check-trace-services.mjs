@@ -2,6 +2,7 @@
 // Part of check-trace.mjs, which finds the sets and statements and decides what blocks.
 import { readFileSync } from 'node:fs';
 import { dirname, relative } from 'node:path';
+import ts from 'typescript';
 import { sectionRows } from './check-trace-sections.mjs';
 
 const CITED = /\b([A-Z]{2,5})-(\d+)(?:\s+to\s+\1-(\d+))?/g;
@@ -32,8 +33,44 @@ function citedIds(cell, { unit, set }, statements, report) {
   }
   return ids;
 }
+const isError = (node) =>
+  node.heritageClauses?.some(
+    (clause) =>
+      clause.token === ts.SyntaxKind.ExtendsKeyword &&
+      /Error$/.test(clause.types[0].expression.getText()),
+  );
+// The classes a top-level statement makes: a declaration, or a class expression it binds.
+const classesOf = (statement) => {
+  if (ts.isClassDeclaration(statement))
+    return [[statement.name?.text ?? 'default', statement]];
+  if (ts.isExportAssignment(statement))
+    return ts.isClassExpression(statement.expression)
+      ? [['default', statement.expression]]
+      : [];
+  if (!ts.isVariableStatement(statement)) return [];
+  return statement.declarationList.declarations
+    .filter((d) => d.initializer && ts.isClassExpression(d.initializer))
+    .map((d) => [d.name.getText(), d.initializer]);
+};
+// Every top-level class of the file that is not an error, and whether its declaration exports it.
+function declaredClasses(file) {
+  const source = ts.createSourceFile(
+    file,
+    readFileSync(file, 'utf8'),
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  return source.statements.flatMap((statement) => {
+    const exported = statement.modifiers?.some(
+      (m) => m.kind === ts.SyntaxKind.ExportKeyword,
+    );
+    return classesOf(statement)
+      .filter(([, node]) => !isError(node))
+      .map(([name]) => ({ name, verb: exported ? 'exports' : 'declares' }));
+  });
+}
 function serviceClasses(unit, { files, rel }, report) {
-  const found = new Map(); // class -> file
+  const found = new Map(); // class -> {file, verb}
   const sources = files.filter(
     (f) =>
       f.endsWith('.service.ts') &&
@@ -41,14 +78,34 @@ function serviceClasses(unit, { files, rel }, report) {
       !rel(f).startsWith(`${unit}/src/testing/`),
   );
   for (const file of sources) {
-    const names = [
-      ...readFileSync(file, 'utf8').matchAll(/export class (\w+Service)\b/g),
-    ];
-    if (names.length === 0)
+    const classes = declaredClasses(file);
+    if (!classes.some(({ name }) => name.endsWith('Service')))
       report(unit, `${rel(file)} exports no class named *Service`);
-    for (const [, name] of names) found.set(name, rel(file));
+    for (const { name, verb } of classes)
+      found.set(name, { file: rel(file), verb });
   }
   return found;
+}
+// Each row by itself and against the rows before it: its name, its class and its statements.
+function checkRows(rows, { unit, set, classes, statements }, report) {
+  const seen = new Set();
+  const named = new Set();
+  for (const row of rows) {
+    if (named.has(row.name))
+      report(unit, `${set} names ${row.name} in more than one row`);
+    named.add(row.name);
+    if (!row.notBuilt && !classes.has(row.name))
+      report(unit, `${set} names ${row.name}, which no service file exports`);
+    if (row.notBuilt && classes.has(row.name))
+      report(
+        unit,
+        `${set} marks ${row.name} (not built), and a service file declares it`,
+      );
+    for (const id of citedIds(row.ids, { unit, set }, statements, report)) {
+      if (seen.has(id)) report(unit, `${set} has ${id} in more than one row`);
+      seen.add(id);
+    }
+  }
 }
 function checkServiceList(file, repository, report) {
   const { rel, statements } = repository;
@@ -58,22 +115,10 @@ function checkServiceList(file, repository, report) {
   const set = rel(file);
   const classes = serviceClasses(unit, repository, report);
   const listed = new Set(rows.map((row) => row.name));
-  for (const [name, source] of classes)
+  for (const [name, { file: source, verb }] of classes)
     if (!listed.has(name))
-      report(unit, `${source} exports ${name}, which no row of ${set} names`);
-  const seen = new Set();
-  const named = new Set();
-  for (const row of rows) {
-    if (named.has(row.name))
-      report(unit, `${set} names ${row.name} in more than one row`);
-    named.add(row.name);
-    if (!row.notBuilt && !classes.has(row.name))
-      report(unit, `${set} names ${row.name}, which no service file exports`);
-    for (const id of citedIds(row.ids, { unit, set }, statements, report)) {
-      if (seen.has(id)) report(unit, `${set} has ${id} in more than one row`);
-      seen.add(id);
-    }
-  }
+      report(unit, `${source} ${verb} ${name}, which no row of ${set} names`);
+  checkRows(rows, { unit, set, classes, statements }, report);
 }
 
 export function serviceListFindings({ root, files, setFiles, statements }) {
