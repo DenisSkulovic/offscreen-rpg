@@ -1022,7 +1022,7 @@ test('the browser tells frozen, held, over-spent and missing apart', async () =>
     assert.equal(next, null);
     const scope = scopes.at(-1).scope;
     const later = await call(
-      `/accounts/${userId}/usage/spending?mode=scripted&after=${encodeURIComponent(JSON.stringify(scope))}`,
+      `/accounts/${userId}/usage/spending?mode=scripted&cursor=${encodeURIComponent(JSON.stringify(scope))}`,
     );
     assert.equal(later.body.status, 'page');
     assert.deepEqual(later.body.scopes, []);
@@ -1035,7 +1035,7 @@ test('the browser tells frozen, held, over-spent and missing apart', async () =>
     // The form stays: its change would create the account (ADW-8).
     assert.equal(await form.count(), 1);
     const missing = await call(
-      `/accounts/${userId}/usage/spending?mode=scripted&after=${encodeURIComponent(JSON.stringify(scope))}`,
+      `/accounts/${userId}/usage/spending?mode=scripted&cursor=${encodeURIComponent(JSON.stringify(scope))}`,
     );
     assert.equal(missing.body.status, 'missingAccount');
     asSuperuser(
