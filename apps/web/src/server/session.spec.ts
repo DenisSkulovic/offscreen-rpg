@@ -1,10 +1,22 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { REQUESTED_PATH_HEADER } from './requested-path';
-import { SessionBackendError, fetchSessionUser, requireUser } from './session';
+import {
+  SessionBackendError,
+  fetchSessionUser,
+  findUser,
+  requireUser,
+} from './session';
 
-const requestHeaders = vi.hoisted(() => ({ current: new Headers() }));
+const requestHeaders = vi.hoisted(() => ({
+  current: new Headers(),
+  failure: undefined as Error | undefined,
+}));
 vi.mock('next/headers', () => ({
-  headers: () => Promise.resolve(requestHeaders.current),
+  headers: () =>
+    requestHeaders.failure
+      ? Promise.reject(requestHeaders.failure)
+      : Promise.resolve(requestHeaders.current),
 }));
 vi.mock('next/navigation', () => ({
   redirect: (url: string) => {
@@ -49,6 +61,28 @@ describe('fetchSessionUser', () => {
     expect(init.cache).toBe('no-store');
     expect(init.redirect).toBe('error');
     expect(init.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('WEB-12 WEB-48 gives up at the deadline and treats the session as unresolved', async () => {
+    const deadline = new AbortController();
+    const timeout = vi
+      .spyOn(AbortSignal, 'timeout')
+      .mockReturnValue(deadline.signal);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_url: string, init: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            init.signal?.addEventListener('abort', () => {
+              reject(new Error('deadline'));
+            });
+          }),
+      ),
+    );
+    const read = fetchSessionUser('session=1');
+    deadline.abort();
+    await expect(read).rejects.toBeInstanceOf(SessionBackendError);
+    expect(timeout).toHaveBeenCalledExactlyOnceWith(10_000);
   });
 
   it('WEB-11 returns null only for an exact 401', async () => {
@@ -179,5 +213,42 @@ describe('fetchSessionUser', () => {
     } finally {
       requestHeaders.current = new Headers();
     }
+  });
+});
+
+describe('findUser', () => {
+  beforeEach(() => {
+    vi.stubEnv('API_INTERNAL_URL', 'http://game-api:3001');
+    requestHeaders.current = new Headers({ cookie: 'session=1' });
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    requestHeaders.current = new Headers();
+    requestHeaders.failure = undefined;
+  });
+
+  it("WEB-58 WEB-59 answers the person signed in under this request's cookie", async () => {
+    const fetchMock = fetchDouble();
+    vi.stubGlobal('fetch', fetchMock);
+    expect(await findUser()).toEqual(user);
+    expect(firstCall(fetchMock)[1].headers).toEqual({ cookie: 'session=1' });
+  });
+
+  it.each([
+    ['signed out', 401],
+    ['the session cannot be read', 503],
+  ])('WEB-58 WEB-59 answers nobody when %s', async (_name, status) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(null, { status }))),
+    );
+    expect(await findUser()).toBeNull();
+  });
+
+  it('WEB-59 passes on any other error, such as the framework leaving a static render', async () => {
+    const signal = new Error('dynamic server usage');
+    requestHeaders.failure = signal;
+    await expect(findUser()).rejects.toBe(signal);
   });
 });

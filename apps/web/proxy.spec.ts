@@ -2,8 +2,8 @@
 import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server';
 import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { config, proxy } from '../../proxy';
-import { REQUESTED_PATH_HEADER } from '../server/requested-path';
+import { config, proxy } from './proxy';
+import { REQUESTED_PATH_HEADER } from './src/server/requested-path';
 
 const TRACE_HEADERS = ['traceparent', 'tracestate', 'baggage'];
 

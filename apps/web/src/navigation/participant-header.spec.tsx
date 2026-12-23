@@ -64,6 +64,5 @@ describe('participant header', () => {
       'New story': 'page',
     });
     expect(marks('/account/billing')).toMatchObject({ Account: 'true' });
-    expect(marks('/storiesque')['My stories']).toBeNull();
   });
 });

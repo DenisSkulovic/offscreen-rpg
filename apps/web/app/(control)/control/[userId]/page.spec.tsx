@@ -1,7 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import ControlAccountPage from '@/app/(control)/control/[userId]/page';
-import ControlLayout from '@/app/(control)/control/layout';
-import ControlPage from '@/app/(control)/control/page';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  adminAnswers,
+  ownerTag,
+  refused,
+} from '../../../../test/fixtures/admin-api';
+import ControlAccountPage from './page';
 
 vi.mock('next/headers', () => ({
   headers: () => Promise.resolve(new Headers({ cookie: 'session=1' })),
@@ -15,48 +18,14 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
-const ownerTag = `v1.player.${'a'.repeat(64)}`;
-const user = { id: 'u1', name: 'N', email: 'n@example.com', ownerTag };
-
-let requested: string[];
-
-/** `/api/me` always succeeds; the argument answers `/api/admin/me`. */
-function adminAnswers(status: number, body: unknown) {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url: string) => {
-      requested.push(new URL(url).pathname);
-      return Promise.resolve(
-        url.endsWith('/api/admin/me')
-          ? new Response(JSON.stringify(body), { status })
-          : new Response(JSON.stringify(user), { status: 200 }),
-      );
-    }),
-  );
-}
-
-const refused = (status: number, code: string) => {
-  adminAnswers(status, { type: 'about:blank', title: 'x', status, code });
-};
-
-const routes = [
-  ['layout', () => ControlLayout({ children: 'private' })],
-  ['list page', () => ControlPage()],
-  [
-    'account page',
-    () =>
-      ControlAccountPage({
-        params: Promise.resolve({ userId: 'u2' }),
-        searchParams: Promise.resolve({}),
-      }),
-  ],
-] as const;
+const account = (userId: string) =>
+  ControlAccountPage({
+    params: Promise.resolve({ userId }),
+    searchParams: Promise.resolve({}),
+  });
+const render = () => account('u2');
 
 describe('Control account page', () => {
-  beforeEach(() => {
-    requested = [];
-    vi.stubEnv('API_INTERNAL_URL', 'http://game-api:3001');
-  });
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
@@ -72,33 +41,37 @@ describe('Control account page', () => {
         environment: 'offscreen-0123456789abcdef',
         actions: ['control.enter', 'account.summary.read'],
       });
-      const page = await ControlAccountPage({
-        params: Promise.resolve({ userId }),
-        searchParams: Promise.resolve({}),
-      });
+      const page = await account(userId);
       expect(page.props).toMatchObject({
         children: { props: { targetUserId: userId, canReadSummary } },
       });
     },
   );
-});
 
-describe.each(routes)('Control %s', (_name, render) => {
-  beforeEach(() => {
-    requested = [];
-    vi.stubEnv('API_INTERNAL_URL', 'http://game-api:3001');
-  });
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    vi.unstubAllGlobals();
-  });
+  it.each([
+    [['control.enter'], false],
+    [['control.enter', 'account.allowance.set'], true],
+  ])(
+    'WEB-14 WEB-16 with the grants %j the account belongs to this session and offers the allowance: %s',
+    async (actions, canSetAllowance) => {
+      adminAnswers(200, { environment: 'offscreen-0123456789abcdef', actions });
+      // The operator's own account: without the grant even its summary is not asked for.
+      expect((await account('u1')).props).toMatchObject({
+        ownerTag,
+        children: {
+          key: 'u1',
+          props: { ownerTag, canSetAllowance, canReadSummary: false },
+        },
+      });
+    },
+  );
 
   it.each([
     [403, 'forbidden'],
     // A release host has no Admin routes.
     [404, 'not_available'],
   ])('WEB-17 is not found when the API answers %i', async (status, code) => {
-    refused(status, code);
+    const requested = refused(status, code);
     await expect(render()).rejects.toThrow('NEXT_NOT_FOUND');
     expect(requested).toEqual(['/api/me', '/api/admin/me']);
   });
@@ -114,7 +87,7 @@ describe.each(routes)('Control %s', (_name, render) => {
   });
 
   it('WEB-16 renders once the API admits the session, checked by this route itself', async () => {
-    adminAnswers(200, {
+    const requested = adminAnswers(200, {
       environment: 'offscreen-0123456789abcdef',
       actions: ['control.enter'],
     });

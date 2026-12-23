@@ -10,15 +10,20 @@ export default defineConfig({
     },
     // happy-dom keeps Node's fetch so msw/node can intercept; jsdom's fetch bypasses it.
     environment: 'happy-dom',
-    setupFiles: ['./src/test/setup.ts'],
-    include: ['src/**/*.test.{ts,tsx}'],
+    setupFiles: ['./test/setup.ts'],
+    include: [
+      'src/**/*.spec.{ts,tsx}',
+      'app/**/*.spec.{ts,tsx}',
+      '*.spec.{ts,tsx}',
+      'test/public/**/*.test.ts',
+    ],
     clearMocks: true,
     restoreMocks: true,
   },
   resolve: {
     alias: {
       '@': path.resolve(__dirname),
-      'server-only': path.resolve(__dirname, './src/test/server-only-stub.ts'),
+      'server-only': path.resolve(__dirname, './test/server-only-stub.ts'),
     },
   },
 });

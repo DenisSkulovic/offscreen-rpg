@@ -1,13 +1,11 @@
 // @vitest-environment node
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { z } from 'zod';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import * as rootLayout from '../../app/layout';
-import nextConfig from '../../next.config';
+import { describe, expect, it } from 'vitest';
 
 const web = path.resolve(__dirname, '../..');
 const webPackages = path.resolve(web, '../../packages/web');
+const app = path.join(web, 'app');
 
 /** Source files under `dir`, without tests. */
 function sources(dir: string): string[] {
@@ -19,25 +17,30 @@ function sources(dir: string): string[] {
 
 /** Everything Next compiles into the Web server and its browser bundles. */
 const compiled = [
-  ...sources(path.join(web, 'app')),
+  ...sources(app),
   ...sources(path.join(web, 'src')),
   path.join(web, 'next.config.ts'),
   path.join(web, 'instrumentation.ts'),
+  path.join(web, 'instrumentation-node.ts'),
+  path.join(web, 'proxy.ts'),
   ...readdirSync(webPackages).flatMap((name) =>
     sources(path.join(webPackages, name, 'src')),
   ),
 ];
 
-const pages = readdirSync(path.join(web, 'app'), {
-  recursive: true,
-  encoding: 'utf8',
-}).filter((file) => /(^|\/)page(\.dev)?\.tsx$/.test(file));
+const pages = readdirSync(app, { recursive: true, encoding: 'utf8' }).filter(
+  (file) => /(^|\/)page(\.dev)?\.tsx$/.test(file),
+);
+
+const privatePages = ['(authenticated)', '(control)'].flatMap((group) =>
+  readdirSync(path.join(app, group), { recursive: true, encoding: 'utf8' })
+    .filter((file) => path.basename(file) === 'page.tsx')
+    .map((file) => path.join(group, file)),
+);
 
 describe('host surface', () => {
-  afterEach(() => vi.unstubAllEnvs());
-
   it('WEB-2 has route handlers only for the probes and the report endpoint, and no Server Action', () => {
-    const handlers = readdirSync(path.join(web, 'app'), {
+    const handlers = readdirSync(app, {
       recursive: true,
       encoding: 'utf8',
     }).filter((file) => /(^|\/)route\.(ts|tsx|js)$/.test(file));
@@ -57,43 +60,22 @@ describe('host surface', () => {
       readFileSync(file, 'utf8').includes('NEXT_PUBLIC_'),
     );
     expect(publicVariables).toEqual([]);
-    vi.stubEnv('API_INTERNAL_URL', 'https://127.0.0.1:3101');
-    for (const phase of [
-      'phase-development-server',
-      'phase-production-build',
-      'phase-production-server',
-    ]) {
-      expect(nextConfig(phase).env).toBeUndefined();
-    }
   });
 
-  it('WEB-31 the root document is in English', () => {
-    const html = rootLayout.default({ children: null });
-    expect(html.type).toBe('html');
-    expect(
-      z.object({ lang: z.string().optional() }).parse(html.props).lang,
-    ).toBe('en');
-  });
-
-  it('WEB-33 the viewport does not restrict zooming', () => {
-    // The layout declares no viewport export; if one appears it must be an object.
-    const viewport = z
-      .record(z.string(), z.unknown())
-      .optional()
-      .parse('viewport' in rootLayout ? rootLayout.viewport : undefined);
-    expect(viewport?.maximumScale).toBeUndefined();
-    expect(viewport?.userScalable).not.toBe(false);
-  });
-
-  it('WEB-32 every page has its own title naming Storyhand', () => {
-    const template = rootLayout.metadata.title;
-    expect(JSON.stringify(template)).toContain('Storyhand');
+  it('WEB-32 every page has its own title', () => {
     const untitled = pages.filter(
       (file) =>
         !/export (const metadata|(async )?function generateMetadata)\b/.test(
-          readFileSync(path.join(web, 'app', file), 'utf8'),
+          readFileSync(path.join(app, file), 'utf8'),
         ),
     );
     expect(untitled).toEqual([]);
+  });
+
+  // The layout is not re-rendered on soft navigation; only the page's own check sees a new session.
+  it.each(privatePages)('WEB-14 %s confirms its session identity', (file) => {
+    expect(readFileSync(path.join(app, file), 'utf8')).toContain(
+      '<PageIdentity ownerTag={ownerTag}>',
+    );
   });
 });

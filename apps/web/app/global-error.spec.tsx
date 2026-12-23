@@ -1,0 +1,59 @@
+import { cleanup, render, screen } from '@testing-library/react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  openStoryPage,
+  sendBeacon,
+  sentReports,
+} from '../test/fixtures/beacon';
+import GlobalError from './global-error';
+
+describe('root layout error page', () => {
+  beforeEach(openStoryPage);
+  afterEach(cleanup);
+
+  it('WEB-29 a failing root layout still gets an error page with retry', async () => {
+    const reset = vi.fn();
+    render(<GlobalError error={new Error('x')} reset={reset} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(reset).toHaveBeenCalledTimes(1);
+  });
+
+  it('WEB-28 WEB-43 shows the digest of a failure on the server and nothing from the error itself, and reports nothing: the server recorded it', () => {
+    const error = Object.assign(new Error('secret detail'), {
+      digest: '1234567890',
+    });
+    render(<GlobalError error={error} reset={vi.fn()} />);
+    expect(screen.queryByText(/secret detail/)).toBeNull();
+    expect(screen.getByText('Reference: 1234567890')).toBeInTheDocument();
+    expect(sendBeacon).not.toHaveBeenCalled();
+  });
+
+  it('WEB-31 WEB-32 is its own document, in English and with a title naming Storyhand', () => {
+    const html = renderToStaticMarkup(
+      <GlobalError error={new Error('x')} reset={vi.fn()} />,
+    );
+    expect(html).toMatch(/^<html lang="en">/);
+    expect(html).toMatch(/<title>[^<]+ · Storyhand<\/title>/);
+  });
+
+  it('WEB-28 reports a failure in the browser once and shows the reference its report records', async () => {
+    const page = () => (
+      <GlobalError error={new TypeError('private detail')} reset={vi.fn()} />
+    );
+    const { rerender } = render(page());
+    rerender(page());
+    const reports = await sentReports();
+    expect(reports).toHaveLength(1);
+    expect(reports[0]).toMatchObject({
+      type: 'error',
+      errorClass: 'TypeError',
+      route: '/stories/[storyId]',
+    });
+    expect(
+      screen.getByText(`Reference: ${String(reports[0]?.reference)}`),
+    ).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('private detail');
+  });
+});

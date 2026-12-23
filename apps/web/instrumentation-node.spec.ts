@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { register } from '../../instrumentation';
+import { registerNodeServer } from './instrumentation-node';
 
 const startTelemetry = vi.fn<(options: unknown) => unknown>();
 const fatal = vi.fn();
@@ -22,10 +22,9 @@ vi.mock('@offscreen/observability/config', () => ({
   },
 }));
 
-describe('server startup', () => {
+describe('Node server startup', () => {
   beforeEach(() => {
     configError = undefined;
-    vi.stubEnv('NEXT_RUNTIME', 'nodejs');
     vi.stubEnv('API_INTERNAL_URL', 'http://game-api:3001');
     // The process hooks are proven on the built server (test/server); keep them off this runner.
     vi.spyOn(process, 'prependListener').mockReturnValue(process);
@@ -37,7 +36,7 @@ describe('server startup', () => {
     'WEB-39 enrolls the Node server as game-web with export enabled=%s as configured',
     async (enabled) => {
       config.enabled = enabled;
-      await register();
+      await registerNodeServer();
       expect(startTelemetry).toHaveBeenCalledWith(
         expect.objectContaining({ serviceName: 'game-web', enabled }),
       );
@@ -52,7 +51,7 @@ describe('server startup', () => {
     const exit = vi.spyOn(process, 'exit').mockImplementation(() => {
       throw new Error('exit');
     });
-    await expect(register()).rejects.toThrow('exit');
+    await expect(registerNodeServer()).rejects.toThrow('exit');
     expect(exit).toHaveBeenCalledWith(1);
     expect(fatal).toHaveBeenCalledWith(
       {
@@ -66,13 +65,5 @@ describe('server startup', () => {
     );
     expect(JSON.stringify(fatal.mock.calls)).not.toContain('evil.example');
     expect(startTelemetry).not.toHaveBeenCalled();
-  });
-
-  it('does nothing while Next builds', async () => {
-    vi.stubEnv('NEXT_PHASE', 'phase-production-build');
-    vi.stubEnv('API_INTERNAL_URL', '');
-    await register();
-    expect(startTelemetry).not.toHaveBeenCalled();
-    expect(fatal).not.toHaveBeenCalled();
   });
 });
