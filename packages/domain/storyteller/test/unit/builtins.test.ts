@@ -105,7 +105,7 @@ test('the release digest keeps the version 1 layout, the creative-defaults place
   );
 });
 
-test('builtinRootId differs from a custom root id with the same key text', () => {
+test('STL-43 builtinRootId differs from a custom root id with the same key text', () => {
   const key = 'novelist';
   const customId = uuidV5(
     PROFILE_ROOT_NAMESPACE,

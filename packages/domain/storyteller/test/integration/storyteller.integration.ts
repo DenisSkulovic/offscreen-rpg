@@ -113,7 +113,7 @@ const share = async (
     }),
   );
 
-test('create: root, first owner and revision 1; a same-key retry replays, a different body conflicts', async () => {
+test('STL-10 create: root, first owner and revision 1; a same-key retry replays, a different body conflicts', async () => {
   const k = key();
   const first = applied(
     await createStorytellerServices(db).creation.create({
@@ -153,7 +153,7 @@ test('create: root, first owner and revision 1; a same-key retry replays, a diff
   assert.equal(roots.length, 1);
 });
 
-test('two competing saves from one expected revision: exactly one wins, the head is revision 2', async () => {
+test('STL-11 STL-34 two competing saves from one expected revision: exactly one wins, the head is revision 2', async () => {
   const p = await newProfile('u-cas');
   const [a, b] = await Promise.all([
     createStorytellerServices(db).revisions.save({
@@ -180,7 +180,7 @@ test('two competing saves from one expected revision: exactly one wins, the head
   assert.deepEqual(rows.map((r) => r.revision).sort(), [1, 2]);
 });
 
-test('last owner: a sole owner cannot demote or leave; a concurrent mutual removal leaves one owner', async () => {
+test('STL-14 STL-38 last owner: a sole owner cannot demote or leave; a concurrent mutual removal leaves one owner', async () => {
   const p = await newProfile('u-last');
   const demote = await createStorytellerServices(db).members.setMember({
     actorId: 'u-last',
@@ -219,7 +219,7 @@ test('last owner: a sole owner cannot demote or leave; a concurrent mutual remov
   assert.equal(owners.rows[0]?.n, 1);
 });
 
-test('clone: independent private copy; replay survives unshare, revocation of the copier and archive of the source', async () => {
+test('STL-16 STL-37 STL-42 clone: independent private copy; replay survives unshare, revocation of the copier and archive of the source', async () => {
   const src = await newProfile('u-src', 'Source body.');
   await share('u-src', src.profileId, 'u-copier', 'READER');
   const k = key();
@@ -280,7 +280,7 @@ test('clone: independent private copy; replay survives unshare, revocation of th
   assert.ok(!cols.rows.some((c) => /source|origin/.test(c.column_name)));
 });
 
-test('concurrent clone with one key creates exactly one copy', async () => {
+test('STL-36 concurrent clone with one key creates exactly one copy', async () => {
   const src = await newProfile('u-csrc');
   await share('u-csrc', src.profileId, 'u-cc', 'READER');
   const input = {
@@ -300,7 +300,7 @@ test('concurrent clone with one key creates exactly one copy', async () => {
   assert.equal(owned.rows[0]?.n, 1);
 });
 
-test('selection: owner selects; editor, reader and public reader copy first; foreign and archived are not-available', async () => {
+test('STL-20 STL-40 selection: owner selects; editor, reader and public reader copy first; foreign and archived are not-available', async () => {
   const p = await newProfile('u-sel');
   await share('u-sel', p.profileId, 'e-sel', 'EDITOR');
   await share('u-sel', p.profileId, 'r-sel', 'READER');
@@ -362,7 +362,7 @@ test('selection: owner selects; editor, reader and public reader copy first; for
   });
 });
 
-test('public reader: head only, no history, old revision is stale', async () => {
+test('STL-41 public reader: head only, no history, old revision is stale', async () => {
   const p = await newProfile('u-pub');
   const second = revisionOf(
     await createStorytellerServices(db).revisions.save({
@@ -429,7 +429,7 @@ test('public reader: head only, no history, old revision is stale', async () => 
   assert.ok('items' in page && page.items.length <= 2);
 });
 
-test('restore appends the old content as a new revision; history is never rewritten', async () => {
+test('STL-12 restore appends the old content as a new revision; history is never rewritten', async () => {
   const p = await newProfile('u-rst', 'Version one.');
   const second = revisionOf(
     await createStorytellerServices(db).revisions.save({
@@ -482,7 +482,7 @@ test('restore appends the old content as a new revision; history is never rewrit
   );
 });
 
-test('revision-skill rows and revisions are immutable to the runtime role; skills pin exactly', async () => {
+test('STL-32 revision-skill rows and revisions are immutable to the runtime role; skills pin exactly', async () => {
   const published = await createStorytellerPublishingServices(
     db,
   ).skillPublishing.publish(
@@ -548,7 +548,7 @@ test('revision-skill rows and revisions are immutable to the runtime role; skill
   assert.equal(unknown.status, 'unknown-skill');
 });
 
-test('STO-Q1: same digest gives the same tree and bytes through PostgresBlobStore; only pinned versions are readable', async () => {
+test('STL-30 STO-Q1: same digest gives the same tree and bytes through PostgresBlobStore; only pinned versions are readable', async () => {
   const files = {
     'craft/SKILL.md': skillMd('craft'),
     'craft/references/a.md': '# A\nExact bytes: é 😀\n',
@@ -621,7 +621,7 @@ test('STO-Q1: same digest gives the same tree and bytes through PostgresBlobStor
   assert.ok(Array.isArray(links));
 });
 
-test('R01 two selected skill versions sharing one name are refused before any revision row is written', async () => {
+test('STL-44 R01 two selected skill versions sharing one name are refused before any revision row is written', async () => {
   const publish = async (extra: string) => {
     const result = await createStorytellerPublishingServices(
       db,
@@ -705,7 +705,7 @@ const within = <T>(promise: Promise<T>, ms: number) =>
     }),
   ]);
 
-test('R01 a membership removal in flight serializes with single-profile reads; the catalogue reads its committed snapshot', async () => {
+test('STL-35 STL-39 R01 a membership removal in flight serializes with single-profile reads; the catalogue reads its committed snapshot', async () => {
   const p = await newProfile('u-own');
   await share('u-own', p.profileId, 'u-rdr', 'READER');
   assert.equal(
@@ -795,7 +795,7 @@ const isPublicNow = async (profileId: string) => {
   return root?.isPublic;
 };
 
-test('visibility: an owner enables against the exact head; stale, nonowner and archived refuse; replay, conflict and disable', async () => {
+test('STL-15 visibility: an owner enables against the exact head; stale, nonowner and archived refuse; replay, conflict and disable', async () => {
   const p = await newProfile('u-vis');
   await share('u-vis', p.profileId, 'u-vis-ed', 'EDITOR');
   const second = revisionOf(
@@ -936,7 +936,7 @@ test('visibility: enabling serializes with a concurrent save and never exposes a
   assert.equal(await isPublicNow(p.profileId), false);
 });
 
-test('history: complete pages by revision number, stable under an append, reauthorized per page', async () => {
+test('STL-13 history: complete pages by revision number, stable under an append, reauthorized per page', async () => {
   const p = await newProfile('u-hist', 'Revision 1.');
   await share('u-hist', p.profileId, 'u-hr', 'READER');
   let head = p.revisionId;
@@ -1310,7 +1310,7 @@ async function selectable(actorId: string, limit?: number) {
   return page;
 }
 
-test('G02 first publication: 4 roots, revisions and releases, no skill, no member; a second run replays', async () => {
+test('STL-29 STL-43 STL-22 G02 first publication: 4 roots, revisions and releases, no skill, no member; a second run replays', async () => {
   await emptyStoryteller();
   const content = await loadBuiltinContent();
   assert.equal(content.length, 4);
@@ -1341,7 +1341,7 @@ test('G02 first publication: 4 roots, revisions and releases, no skill, no membe
   assert.deepEqual(await rowCounts(), counts);
 });
 
-test('G02 concurrent publishers: one root, revision and release; a changed body at the same sequence conflicts', async () => {
+test('STL-24 G02 concurrent publishers: one root, revision and release; a changed body at the same sequence conflicts', async () => {
   await emptyStoryteller();
   const novelist = await builtin('novelist');
   const results = await Promise.all([
@@ -1376,7 +1376,7 @@ test('G02 concurrent publishers: one root, revision and release; a changed body 
   assert.deepEqual(await rowCounts(), counts);
 });
 
-test('G02 sequences: no-op release keeps the revision, a description change appends one, old replays, skipped is stale, archive is untouched', async () => {
+test('STL-23 STL-29 G02 sequences: no-op release keeps the revision, a description change appends one, old replays, skipped is stale, archive is untouched', async () => {
   await emptyStoryteller();
   const novelist = await builtin('novelist');
   const one = await publish(novelist);
@@ -1439,7 +1439,7 @@ test('G02 sequences: no-op release keeps the revision, a description change appe
   assert.equal(await isArchived(first.profileId), false);
 });
 
-test('G02 integrity: the novelist key held by another root id refuses and writes nothing', async () => {
+test('STL-25 G02 integrity: the novelist key held by another root id refuses and writes nothing', async () => {
   await emptyStoryteller();
   const novelist = await builtinWithSkills('novelist');
   const rogue = crypto.randomUUID();
@@ -1477,7 +1477,7 @@ test('G02 integrity: the novelist key held by another root id refuses and writes
   assert.deepEqual(await rowCounts(), counts);
 });
 
-test('G02 integrity: an altered blob under a reused skill refuses before any profile write and is not rewritten', async () => {
+test('STL-25 G02 integrity: an altered blob under a reused skill refuses before any profile write and is not rewritten', async () => {
   await emptyStoryteller();
   const novelist = await builtinWithSkills('novelist');
   const skill = must(novelist.skills[0], 'novelist skill');
@@ -1518,7 +1518,7 @@ test('G02 integrity: an altered blob under a reused skill refuses before any pro
   assert.equal(blob.rows[0]?.content, corrupt);
 });
 
-test('G02 unknown acknowledgement: a connection killed after COMMIT resolves by readRelease, with no second revision', async () => {
+test('STL-27 G02 unknown acknowledgement: a connection killed after COMMIT resolves by readRelease, with no second revision', async () => {
   await emptyStoryteller();
   const novelist = await builtin('novelist');
   const publisher = fx.connectRuntime();
@@ -1634,7 +1634,7 @@ test('skill integrity: a corrupted stored blob reused by a different new tree re
   assert.equal(blob.rows[0]?.content, corrupt);
 });
 
-test('publication outcome: a failure inside the profile transaction is definitive nonpublication with its SQLSTATE', async () => {
+test('STL-26 publication outcome: a failure inside the profile transaction is definitive nonpublication with its SQLSTATE', async () => {
   await emptyStoryteller();
   const novelist = await builtinWithSkills('novelist');
   const publisher = fx.connectRuntime();
@@ -1717,7 +1717,7 @@ test('publication outcome: a COMMIT answered by ROLLBACK is definitive nonpublic
   assert.equal((await publish(novelist)).status, 'published');
 });
 
-test('built-in archive and restore change only the root flag; repeating the current state is a no-op', async () => {
+test('STL-28 built-in archive and restore change only the root flag; repeating the current state is a no-op', async () => {
   await emptyStoryteller();
   const published = await publish(await builtin('novelist'));
   const counts = await rowCounts();
@@ -1750,7 +1750,7 @@ test('built-in archive and restore change only the root flag; repeating the curr
   );
 });
 
-test('G02 selection and default: an archived novelist is unavailable and unlisted; another built-in pin stays selectable', async () => {
+test('STL-19 G02 selection and default: an archived novelist is unavailable and unlisted; another built-in pin stays selectable', async () => {
   await emptyStoryteller();
   const pins = new Map<string, ProfilePin>();
   for (const prepared of await loadBuiltinContent()) {
@@ -1976,7 +1976,7 @@ const archive = async (owner: string, profileId: string) =>
     }),
   );
 
-test('catalogue: archived mode lists only archived custom profiles the actor owns or co-owns', async () => {
+test('STL-17 STL-18 catalogue: archived mode lists only archived custom profiles the actor owns or co-owns', async () => {
   await emptyStoryteller();
   await publish(await builtin('novelist'));
   await createStorytellerPublishingServices(db).builtinAvailability.setArchived(

@@ -107,7 +107,7 @@ test('a public reader reads the current head by its revision id and no older one
   );
 });
 
-test('a captured revision that is missing or does not match its digest is an integrity failure', async () => {
+test('STL-21 STL-33 a captured revision that is missing or does not match its digest is an integrity failure', async () => {
   const pin = { profileId, revisionId: id(2) };
   await assert.rejects(
     createProfilePinServices().capturedRevisions.readRevision(

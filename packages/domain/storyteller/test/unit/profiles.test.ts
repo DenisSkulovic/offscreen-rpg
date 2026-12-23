@@ -194,3 +194,8 @@ test('STL-9 a selectable entry carries the instructions of its head revision', a
   assert.ok('items' in next && next.nextCursor === undefined);
   assert.equal(next.items[0]?.instructions, 'Narrate plainly.');
 });
+
+test(
+  'STL-31 a profile revision carries an optional immutable portrait, copied with the profile',
+  { todo: true },
+);

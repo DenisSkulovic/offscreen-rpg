@@ -271,7 +271,7 @@ async function refusal(files: Record<string, string>) {
   return result;
 }
 
-test('a script file is refused', async () => {
+test('STL-44 a script file is refused', async () => {
   const result = await refusal(
     bundle({ 'pacing/scripts/run.sh': 'echo hi\n' }),
   );

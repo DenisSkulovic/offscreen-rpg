@@ -29,7 +29,7 @@ test('selection: owner or built-in only; editor, reader and public reader copy f
   assert.equal(decideSelection(custom({ isPublic: true })), 'copy-first');
 });
 
-test("another user's unshared profile is indistinguishable from a missing one", () => {
+test("STL-40 another user's unshared profile is indistinguishable from a missing one", () => {
   assert.equal(decideSelection(custom({})), 'not-available');
   assert.equal(
     decideSelection(custom({ role: 'OWNER', isArchived: true })),
