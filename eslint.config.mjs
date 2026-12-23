@@ -72,6 +72,12 @@ const NO_DOUBLE_ASSERTION = {
   message:
     'A double assertion (`as unknown as T`) or `as never` bypasses the type checker. Validate or narrow the value, or type the dependency (code quality: the compiler is a correctness boundary).',
 };
+const NO_SETTLE_ATTEMPT = {
+  selector:
+    "MemberExpression[object.property.name='settlement'][property.name='settleAttempt']",
+  message:
+    'Only CallBudgetService or ImageJobService settles an attempt: call one of them.',
+};
 const NO_EXPORT_ALL = {
   selector: 'ExportAllDeclaration',
   message:
@@ -639,21 +645,20 @@ export default ts.config(
     },
   },
   {
+    // Two services own a settlement: the call budget and the image job.
     files: ['packages/ai/model-execution/src/**/*.ts'],
-    ignores: ['packages/ai/model-execution/src/settle.ts'],
+    ignores: [
+      ...ENTRY_POINTS,
+      'packages/ai/model-execution/src/calls/budget/call-budget.service.ts',
+      'packages/ai/model-execution/src/images/image-job.service.ts',
+      '**/*.spec.ts',
+    ],
     rules: {
-      '@typescript-eslint/no-restricted-imports': [
+      'no-restricted-syntax': [
         'error',
-        {
-          paths: [
-            {
-              name: '@offscreen/usage/composition',
-              importNames: ['settleAttempt'],
-              message:
-                'Only settle.ts (transaction B and the early report) may import settleAttempt.',
-            },
-          ],
-        },
+        NO_ENUM,
+        NO_DOUBLE_ASSERTION,
+        NO_SETTLE_ATTEMPT,
       ],
     },
   },
