@@ -3,7 +3,10 @@
 // story's rows.
 // Statements are asserted by what they write, never by their exact text.
 import type { Table } from 'drizzle-orm';
-import { digestOf, encodeFull } from '@offscreen/text-versioning';
+import {
+  createTextEncoding,
+  calculateDigest,
+} from '@offscreen/text-versioning';
 import {
   scriptedDatabase,
   storedRow,
@@ -14,6 +17,8 @@ import {
 import { story, storyMember } from '@offscreen/stories/db';
 import { fakeUsage, type SeededOperation } from '@offscreen/usage/testing';
 import { storySetting } from '../../../src/db/tables/progression.js';
+
+const textEncoding = createTextEncoding();
 
 export const STORY = '00000000-0000-4000-8000-000000000001';
 export const ILLUSTRATION = '00000000-0000-4000-8000-000000000002';
@@ -184,11 +189,11 @@ export async function passageOf(
   text: string,
   options: { erased?: boolean | undefined } = {},
 ): Promise<{ tables: Tables; extra: Extra }> {
-  const frame = await encodeFull(text);
+  const frame = await textEncoding.encodeFull(text);
   const chain = {
     target: TEXT,
     id: TEXT,
-    digest: digestOf(text),
+    digest: calculateDigest(text),
     base_id: null,
     encoding: frame.encoding,
     payload: options.erased ? null : frame.payload,

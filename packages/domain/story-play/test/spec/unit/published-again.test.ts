@@ -1,14 +1,14 @@
 // Specification: documents already in the Library are not published again (SP-62).
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { digestOf } from '@offscreen/text-versioning';
+import { calculateDigest } from '@offscreen/text-versioning';
 import { publishedAgain } from '../../../src/publication/unchanged.js';
 
 // Texts are compared by their digests: the check is given no way to read a document.
 const library = new Map([
   [
     'world/a.md',
-    { documentId: 'd', versionId: 'v', digest: digestOf('123456789') },
+    { documentId: 'd', versionId: 'v', digest: calculateDigest('123456789') },
   ],
 ]);
 const files = new Map([

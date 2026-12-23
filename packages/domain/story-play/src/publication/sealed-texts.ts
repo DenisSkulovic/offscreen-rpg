@@ -2,9 +2,9 @@ import { and, desc, eq } from 'drizzle-orm';
 import type { Executor } from '@offscreen/db';
 import {
   readTexts,
-  prepareText,
   StoryErased,
   type PreparedText,
+  storyTexts,
 } from '../text.js';
 import { storyWorkspaceRevision } from '../db/tables/records.js';
 import { normalize } from '../workspace/files.js';
@@ -74,5 +74,5 @@ export async function readSealedTexts(
     // SP-194 also binds a passage given as a workspace file; nothing is stored.
     throw new Error('the sealed passage exceeds the passage length limit');
   }
-  return { passage: await prepareText(passage), files };
+  return { passage: await storyTexts.prepareText(passage), files };
 }

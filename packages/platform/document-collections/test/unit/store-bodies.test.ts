@@ -12,14 +12,16 @@ import {
   storingTexts,
 } from '../fixtures/statements.js';
 import {
+  createTextEncoding,
   CorruptContentError,
-  digestOf,
-  encodeFull,
+  calculateDigest,
 } from '@offscreen/text-versioning';
 
 import { requireBodyTextId } from '../../src/documents/edit-plan.rules.js';
 import { prepareBody } from '../../src/texts/body.rules.js';
 import { createDocumentCollectionServices } from '../../src/document-collections.module.js';
+
+const textEncoding = createTextEncoding();
 
 const { texts } = createDocumentCollectionServices();
 
@@ -34,11 +36,11 @@ function bodyOf(text: string) {
 }
 
 async function chainRow(id: string, text: string, erased = false) {
-  const frame = await encodeFull(text);
+  const frame = await textEncoding.encodeFull(text);
   return {
     target: id,
     id,
-    digest: digestOf(text),
+    digest: calculateDigest(text),
     base_id: null,
     encoding: frame.encoding,
     payload: erased ? null : frame.payload,
@@ -111,7 +113,7 @@ test('DC-67: a body edited from a readable base is stored as a delta of it', asy
       answer: [
         {
           id: ID_B,
-          digest: digestOf(base),
+          digest: calculateDigest(base),
           depth: 0,
           chain_bytes: 10,
           live_dependents: 0,
@@ -145,8 +147,12 @@ test('DC-76: a body is read from its derived search text only when it hashes to 
       COLLECTION,
       [ID_A, ID_B],
       [
-        { text_id: ID_A, text: 'verified', digest: digestOf('verified') },
-        { text_id: ID_B, text: 'tampered', digest: digestOf('other') },
+        {
+          text_id: ID_A,
+          text: 'verified',
+          digest: calculateDigest('verified'),
+        },
+        { text_id: ID_B, text: 'tampered', digest: calculateDigest('other') },
       ],
     ),
     storedChains(COLLECTION, [ID_B], []),
@@ -165,7 +171,7 @@ test('DC-76: a body the search text does not cover is read through the store', a
     indexedTexts(
       COLLECTION,
       [ID_A, ID_B],
-      [{ text_id: ID_A, text: 'derived', digest: digestOf('derived') }],
+      [{ text_id: ID_A, text: 'derived', digest: calculateDigest('derived') }],
     ),
     storedChains(COLLECTION, [ID_B], [stored]),
   ]);

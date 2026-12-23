@@ -1,5 +1,6 @@
 import type { Db } from '@offscreen/db';
 import type { ObjectStorage } from '@offscreen/object-storage';
+import { createTextStore } from '@offscreen/text-versioning/store';
 import type { UsageServices } from '@offscreen/usage/composition';
 import { CallBudgetService } from './call-budget/call-budget.service.js';
 import { ImageJobCompletionService } from './completion/image-job-completion.service.js';
@@ -41,7 +42,7 @@ export function createModelExecutionServices({
   clock,
   suppliers = [],
 }: ModelExecutionSetup): ModelExecutionServices {
-  const rows = new ModelCallRepository(db);
+  const rows = new ModelCallRepository(db, createTextStore());
   const budget = new CallBudgetService(
     db,
     usage,

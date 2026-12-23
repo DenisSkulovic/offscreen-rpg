@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, test } from 'node:test';
 import { Client } from 'pg';
-import { digestOf } from '@offscreen/text-versioning';
+import { calculateDigest } from '@offscreen/text-versioning';
 import type { Db } from '@offscreen/db';
 import {
   prepareManagedEdition,
@@ -73,8 +73,8 @@ test('DC-47 a consumer listing gives each text digest; the listing for members d
   );
   assert.ok(page.kind === 'ok');
   assert.partialDeepStrictEqual(page.documents, [
-    { path: 'a.md', digest: digestOf('alpha') },
-    { path: 'b.md', digest: digestOf('beta') },
+    { path: 'a.md', digest: calculateDigest('alpha') },
+    { path: 'b.md', digest: calculateDigest('beta') },
   ]);
 
   const own = await newCollection(db);

@@ -23,7 +23,12 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import pg from 'pg';
 import { applyMigrations } from '@offscreen/db/migrate';
-import { digestOf, encodeDelta, encodeFull } from '@offscreen/text-versioning';
+import {
+  createTextEncoding,
+  calculateDigest,
+} from '@offscreen/text-versioning';
+
+const textEncoding = createTextEncoding();
 
 export const HISTORY = path.resolve(
   __dirname,
@@ -255,10 +260,10 @@ export interface Frame {
 }
 
 export async function rootFrame(text: string): Promise<Frame> {
-  const frame = await encodeFull(text);
+  const frame = await textEncoding.encodeFull(text);
   return {
     text,
-    digest: digestOf(text),
+    digest: calculateDigest(text),
     byteLength: Buffer.byteLength(text),
     encoding: frame.encoding,
     payload: frame.payload,
@@ -268,10 +273,10 @@ export async function rootFrame(text: string): Promise<Frame> {
 }
 
 export async function deltaFrame(text: string, base: Frame): Promise<Frame> {
-  const frame = await encodeDelta(text, base.text);
+  const frame = await textEncoding.encodeDelta(text, base.text);
   return {
     text,
-    digest: digestOf(text),
+    digest: calculateDigest(text),
     byteLength: Buffer.byteLength(text),
     encoding: frame.encoding,
     payload: frame.payload,

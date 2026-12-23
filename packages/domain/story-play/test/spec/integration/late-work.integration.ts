@@ -8,13 +8,12 @@ import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '@offscreen/db';
 import { createStoryServices } from '@offscreen/stories';
-import { eraseScope } from '@offscreen/text-versioning/store';
 import { createAttemptEndServices } from '../../../src/story-play.module.js';
 import { commitChanges } from '../../../src/workspace/file-commit.js';
 import { createStorytellerServices } from '@offscreen/storyteller';
 import { stepToolBindings } from '../../../src/workspace/step-tools.js';
 import { createToolRuntime } from '../../../src/workspace/tool-runtime.js';
-import { prepareText, putText, StoryErased } from '../../../src/text.js';
+import { putText, storyTexts, StoryErased } from '../../../src/text.js';
 import {
   provision,
   submitting,
@@ -60,7 +59,7 @@ async function admitted() {
 
 /** What erasure does under the lock, without the lock: the scope, then a request on each attempt. */
 async function eraseInline(tx: Tx, storyId: string, withRequest = true) {
-  await eraseScope(tx, storyId);
+  await storyTexts.eraseScope(tx, storyId);
   if (withRequest) {
     await tx.execute(sql`
       update story_attempt set cancel_requested_at = now()
@@ -174,7 +173,11 @@ describe('late work after erasure', () => {
     await assert.rejects(
       h.db.transaction(async (tx) => {
         await stories.lockRoot(tx, storyId);
-        return putText(tx, storyId, await prepareText('written too late'));
+        return putText(
+          tx,
+          storyId,
+          await storyTexts.prepareText('written too late'),
+        );
       }),
       StoryErased,
     );
@@ -287,7 +290,7 @@ describe('late work after erasure', () => {
         call: { effectKey: 'k', tool: 'write_file', inputDigest: 'd' },
       },
       () => undefined,
-      [{ path: 'a.md', text: await prepareText('late revision') }],
+      [{ path: 'a.md', text: await storyTexts.prepareText('late revision') }],
     );
     const refused = assert.rejects(commit, StoryErased);
     await lockWaiting();
@@ -375,7 +378,7 @@ describe('late work after erasure', () => {
         const id = await putText(
           tx,
           storyId,
-          await prepareText(text, previous),
+          await storyTexts.prepareText(text, previous),
         );
         ids.push(id);
         previous = { id, text };

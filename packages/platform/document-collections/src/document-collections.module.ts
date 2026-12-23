@@ -1,5 +1,6 @@
 import type { WorkspaceFilesystem } from '@mastra/core/workspace';
 import type { Db } from '@offscreen/db';
+import { createTextStore } from '@offscreen/text-versioning/store';
 import {
   EditionFilesystem,
   type EditionFilesystemOptions,
@@ -39,7 +40,11 @@ export function createDocumentCollectionServices() {
   const versions = new DocumentVersionRepository();
   const locks = new CollectionLockRepository();
   const receipts = new OperationReceiptRepository();
-  const texts = new DocumentTextService(new SearchTextRepository(), versions);
+  const texts = new DocumentTextService(
+    new SearchTextRepository(),
+    versions,
+    createTextStore(),
+  );
   const collections = new CollectionService(
     new CollectionRepository(),
     locks,

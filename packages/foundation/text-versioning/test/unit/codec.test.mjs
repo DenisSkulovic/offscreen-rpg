@@ -14,6 +14,7 @@ import {
   createTextEncoding,
   deltaAllowed,
 } from '../../dist/index.js';
+import { TextEncodingService } from '../../dist/encoding/text-encoding.service.js';
 
 const encoding = createTextEncoding();
 const encodeFull = (text) => encoding.encodeFull(text);
@@ -255,6 +256,23 @@ test('TV-10 a payload that is not a Buffer, or a result over the text limit, fai
     ),
     corrupt,
   );
+});
+
+test('TV-13 TV-14 four calls hold a permit, 64 wait, the next is refused and small ones never queue', async () => {
+  const limited = new TextEncodingService({
+    thresholdBytes: 10,
+    permits: 4,
+    maxWaiters: 64,
+  });
+  const jobs = Array.from({ length: 68 }, () =>
+    limited.encodeFull('x'.repeat(11)),
+  );
+  assert.equal(limited.waiting, 64);
+  await assert.rejects(limited.encodeFull('y'.repeat(11)), CodecBusyError);
+  await limited.encodeFull('small'); // at or under the threshold never queues
+  await Promise.all(jobs);
+  assert.equal(limited.waiting, 0);
+  await limited.encodeFull('z'.repeat(11));
 });
 
 // ---- module admission: these share the codec's one limiter, so each drains what it starts -------

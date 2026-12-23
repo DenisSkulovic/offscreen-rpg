@@ -478,7 +478,7 @@ test('TV-42 readTexts decodes a shared ancestor once, from the memo, for its dep
 
 // scope
 
-test('TV-34 scopeErased reports the scope erased flag, and false for a scope never written', async () => {
+test('TV-34 isScopeErased reports the scope erased flag, and false for a scope never written', async () => {
   for (const [rows, expected] of [
     [[{ erased: true }], true],
     [[{ erased: false }], false],
@@ -496,12 +496,12 @@ test('TV-34 scopeErased reports the scope erased flag, and false for a scope nev
   }
 });
 
-test('TV-33 liveTextsByDigest of no digests issues no statement', async () => {
+test('TV-33 findLiveTextsByDigest of no digests issues no statement', async () => {
   const { db } = scriptedDatabase();
   assert.equal((await findLiveTextsByDigest(db, scopeId, [])).size, 0);
 });
 
-test('TV-33 liveTextsByDigest maps each digest the store reports to its id in one statement and omits the rest', async () => {
+test('TV-33 findLiveTextsByDigest maps each digest the store reports to its id in one statement and omits the rest', async () => {
   const id = randomUUID();
   const server = scriptedDatabase([
     {

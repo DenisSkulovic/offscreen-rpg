@@ -1,13 +1,13 @@
 import type { Executor, Tx } from '@offscreen/db';
 import {
-  prepareText,
-  putTexts,
-  scopeErased,
-  readTexts as readStoreTexts,
+  createTextStore,
   type PreparedText,
 } from '@offscreen/text-versioning/store';
 
-export { prepareText, type PreparedText };
+export type { PreparedText };
+
+/** The one store of Story Play, whose stories are its scopes. */
+export const storyTexts = createTextStore();
 
 /** The story was erased: work that meets it stores nothing and is cancelled (SP-204). */
 export class StoryErased extends Error {
@@ -19,7 +19,7 @@ export class StoryErased extends Error {
 
 /** Throws `StoryErased` when the story is erased; the caller holds `lockRoot`, so erasure cannot interleave. */
 export async function assertStoryLive(tx: Tx, storyId: string): Promise<void> {
-  if (await scopeErased(tx, storyId)) {
+  if (await storyTexts.isScopeErased(tx, storyId)) {
     throw new StoryErased(storyId);
   }
 }
@@ -47,7 +47,7 @@ export async function putText(
   storyId: string,
   prepared: PreparedText,
 ): Promise<string> {
-  const { erased, ids } = await putTexts(tx, storyId, [prepared]);
+  const { erased, ids } = await storyTexts.putTexts(tx, storyId, [prepared]);
   if (erased) {
     throw new StoryErased(storyId);
   }
@@ -65,11 +65,13 @@ export async function readTexts(
   ids: readonly string[],
 ): Promise<Map<string, StoredText>> {
   return new Map(
-    (await readStoreTexts(db, storyId, ids)).map(({ id, state, text }) => [
-      id,
-      state === 'present' && text !== undefined
-        ? { state, text }
-        : { state: state === 'present' ? 'corrupt' : state },
-    ]),
+    (await storyTexts.readTexts(db, storyId, ids)).map(
+      ({ id, state, text }) => [
+        id,
+        state === 'present' && text !== undefined
+          ? { state, text }
+          : { state: state === 'present' ? 'corrupt' : state },
+      ],
+    ),
   );
 }

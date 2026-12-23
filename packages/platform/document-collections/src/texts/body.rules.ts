@@ -1,4 +1,4 @@
-import { digestOf } from '@offscreen/text-versioning';
+import { calculateDigest } from '@offscreen/text-versioning';
 import { MAX_BODY_BYTES } from '../db/index.js';
 
 /** Maximum Unicode code points of one search chunk (PostgreSQL `substr` unit). */
@@ -38,7 +38,7 @@ export function prepareBody(text: string): BodyCheck {
   if (text.includes('\0')) {
     return { kind: 'invalid', reason: 'nul' };
   }
-  const sha256 = digestOf(text);
+  const sha256 = calculateDigest(text);
   return { kind: 'ok', body: { sha256, utf8Bytes, text } };
 }
 

@@ -1,5 +1,5 @@
 // SP-62: documents already in the Library stay as they are; a publication does not copy one.
-import { digestOf } from '@offscreen/text-versioning';
+import { calculateDigest } from '@offscreen/text-versioning';
 import type { Proposal } from '../schemas/proposal.js';
 import type { Live } from './publish-proposal.js';
 
@@ -14,7 +14,7 @@ function holderOf(
   { path, text }: { path: string; text: string },
   leaving: (path: string, text: string) => boolean,
 ): string | undefined {
-  const digest = digestOf(text);
+  const digest = calculateDigest(text);
   if (library.get(path)?.digest === digest) {
     return undefined;
   }

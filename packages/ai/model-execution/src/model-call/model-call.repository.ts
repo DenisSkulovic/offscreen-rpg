@@ -1,19 +1,18 @@
 import { and, eq, sql } from 'drizzle-orm';
 import type { Db, Executor, Tx } from '@offscreen/db';
-import {
-  putTexts,
-  readTexts,
-  scopeErased,
-  type prepareText,
+import type {
+  PreparedText,
+  TextStoreService,
 } from '@offscreen/text-versioning/store';
 import { modelCall } from '../db/index.js';
 import type { ModelCallInput, Row } from './model-call.types.js';
 
-type PreparedText = Awaited<ReturnType<typeof prepareText>>;
-
 /** The calls of this package, one row each, and the texts of a call in its scope. */
 export class ModelCallRepository {
-  constructor(private readonly db: Db) {}
+  constructor(
+    private readonly db: Db,
+    private readonly texts: TextStoreService,
+  ) {}
 
   async find(input: Pick<ModelCallInput, 'operationId' | 'ordinal'>) {
     const [row] = await this.db
@@ -95,19 +94,24 @@ export class ModelCallRepository {
       .where(and(eq(modelCall.id, callId), eq(modelCall.state, 'authorized')));
   }
 
+  /** Encodes a text of a call with no database work, before the scope is locked. */
+  prepareText(text: string): Promise<PreparedText> {
+    return this.texts.prepareText(text);
+  }
+
   /** Stores one text of a call in its scope; `erased` when the scope takes no more. */
   async storeText(tx: Tx, scopeId: string, text: PreparedText) {
-    const { erased, ids } = await putTexts(tx, scopeId, [text]);
+    const { erased, ids } = await this.texts.putTexts(tx, scopeId, [text]);
     return { erased, id: ids[0] };
   }
 
   isErased(tx: Tx, scopeId: string): Promise<boolean> {
-    return scopeErased(tx, scopeId);
+    return this.texts.isScopeErased(tx, scopeId);
   }
 
   /** A stored text of the call's scope; none when it is missing or erased. */
   async readText(scopeId: string, textId: string): Promise<string | undefined> {
-    const [found] = await readTexts(this.db, scopeId, [textId]);
+    const [found] = await this.texts.readTexts(this.db, scopeId, [textId]);
     return found?.state === 'present' ? found.text : undefined;
   }
 }

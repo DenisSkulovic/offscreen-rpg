@@ -50,14 +50,6 @@
       "count": 1
     }
   },
-  "packages/foundation/text-versioning/src/index.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 1
-    }
-  },
   "packages/web/design-system/src/components/combobox.tsx": {
     "max-lines": {
       "count": 1

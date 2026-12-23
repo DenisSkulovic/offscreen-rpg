@@ -6,10 +6,10 @@ import { after, test } from 'node:test';
 import { sql } from 'drizzle-orm';
 import { Client } from 'pg';
 import {
+  createTextEncoding,
   CodecBusyError,
   CorruptContentError,
-  digestOf,
-  encodeFull,
+  calculateDigest,
 } from '@offscreen/text-versioning';
 import type { Db } from '@offscreen/db';
 import {
@@ -31,6 +31,8 @@ import {
   runGrep,
 } from '../fixtures/search.js';
 import { must } from '../fixtures/must.js';
+
+const textEncoding = createTextEncoding();
 
 const { adoption } = createDocumentCollectionServices();
 
@@ -359,17 +361,17 @@ test('an edit indexes the new digest and prunes the old one', async () => {
   const first = await commit(db, id, [create('a.md', 'edit one text')]);
   assert.deepEqual(
     [...(await indexedDigests(id))],
-    [digestOf('edit one text')],
+    [calculateDigest('edit one text')],
   );
   const { documentId, versionId } = must(first.changed[0]);
   await commit(db, id, [update(versionId, documentId, 'edit two text')]);
   assert.deepEqual(
     [...(await indexedDigests(id))],
-    [digestOf('edit two text')],
+    [calculateDigest('edit two text')],
   );
   assert.equal(
     await count(
-      sql`select count(*) n from stored_text where scope_id = ${id} and digest = ${digestOf('edit one text')}`,
+      sql`select count(*) n from stored_text where scope_id = ${id} and digest = ${calculateDigest('edit one text')}`,
     ),
     1,
     'the pruned text keeps its stored text',
@@ -390,7 +392,7 @@ test('adopting an older edition indexes its digests and a later edit does not pr
   assert.equal(await indexedMode(id, 1), undefined);
   assert.deepEqual(
     [...(await indexedDigests(id))],
-    [digestOf('adopt two text')],
+    [calculateDigest('adopt two text')],
   );
 
   const adopted = await adopt(id, 1);
@@ -399,7 +401,10 @@ test('adopting an older edition indexes its digests and a later edit does not pr
   assert.equal(await indexedMode(id, 1), 'eager');
   assert.deepEqual(
     [...(await indexedDigests(id))].sort(),
-    [digestOf('adopt one text'), digestOf('adopt two text')].sort(),
+    [
+      calculateDigest('adopt one text'),
+      calculateDigest('adopt two text'),
+    ].sort(),
   );
 
   await commit(db, id, [
@@ -411,7 +416,10 @@ test('adopting an older edition indexes its digests and a later edit does not pr
   ]);
   assert.deepEqual(
     [...(await indexedDigests(id))].sort(),
-    [digestOf('adopt one text'), digestOf('adopt three text')].sort(),
+    [
+      calculateDigest('adopt one text'),
+      calculateDigest('adopt three text'),
+    ].sort(),
     'the adopted edition keeps its text; the unadopted closed one is pruned',
   );
 
@@ -462,7 +470,7 @@ test('restoring an unindexed version indexes it', async () => {
   await commit(db, id, [{ kind: 'restore', documentId }]);
   assert.deepEqual(
     [...(await indexedDigests(id))],
-    [digestOf('restore me text')],
+    [calculateDigest('restore me text')],
   );
   const found = await search(id, 3, 'restore');
   assert.ok(found.kind === 'ok');
@@ -486,7 +494,7 @@ async function saturateCodec(): Promise<() => Promise<void>> {
   const workers = Array.from({ length: 200 }, async () => {
     while (!stop && Date.now() < expires) {
       try {
-        await encodeFull(payload);
+        await textEncoding.encodeFull(payload);
       } catch (error) {
         if (!(error instanceof CodecBusyError)) {
           throw error;
@@ -526,7 +534,7 @@ test('DC-81 a CodecBusyError while indexing an adopted edition rolls back the ca
   const frame = must(
     (
       await rowsOf<{ encoding: string; payload_bytes: number }>(
-        sql`select encoding, octet_length(payload) payload_bytes from stored_text where scope_id = ${id} and digest = ${digestOf(big)}`,
+        sql`select encoding, octet_length(payload) payload_bytes from stored_text where scope_id = ${id} and digest = ${calculateDigest(big)}`,
       )
     )[0],
   );
@@ -535,7 +543,7 @@ test('DC-81 a CodecBusyError while indexing an adopted edition rolls back the ca
     frame.payload_bytes > 1_048_576,
     'the decode of the historical body needs a codec permit',
   );
-  assert.equal((await indexedDigests(id)).has(digestOf(big)), false);
+  assert.equal((await indexedDigests(id)).has(calculateDigest(big)), false);
 
   const marker = `marker-${randomUUID()}`;
   const stopSaturating = await saturateCodec();
@@ -578,12 +586,12 @@ test('DC-81 a CodecBusyError while indexing an adopted edition rolls back the ca
     'nothing the caller wrote earlier in the transaction persists',
   );
   assert.equal(await indexedMode(id, 1), undefined);
-  assert.equal((await indexedDigests(id)).has(digestOf(big)), false);
+  assert.equal((await indexedDigests(id)).has(calculateDigest(big)), false);
 
   // Positive control: without saturation the same adoption succeeds and indexes the body.
   assert.equal((await adopt(id, 1)).kind, 'ok');
   assert.equal(await indexedMode(id, 1), 'eager');
-  assert.ok((await indexedDigests(id)).has(digestOf(big)));
+  assert.ok((await indexedDigests(id)).has(calculateDigest(big)));
 });
 
 const MIB = 1024 * 1024;
@@ -684,7 +692,7 @@ test('DC-77 a concurrent edit that commits and prunes does not change the old he
   );
   const head = made.edition;
   const oldDigests = [1, 2, 3, 4, 5].map((i) =>
-    digestOf(`oldmatch line ${String(i)}\nfiller ${String(i)}\n`),
+    calculateDigest(`oldmatch line ${String(i)}\nfiller ${String(i)}\n`),
   );
   const expectedPaths = [1, 2, 3, 4, 5].map((i) => `c${String(i)}.md`);
 

@@ -2,8 +2,13 @@
 // changed, and where a piece of content is stored. They read every base table through
 // `h.rows`; the one exception is the store's text table, whose bytes are compressed or delta
 // encoded, so text in it is found by decoding its chains, as the package reads them.
-import { decodeChain, type ContentEncoding } from '@offscreen/text-versioning';
+import {
+  createTextEncoding,
+  type ContentEncoding,
+} from '@offscreen/text-versioning';
 import type { Harness } from '../harness.js';
+
+const textEncoding = createTextEncoding();
 
 interface TableName {
   readonly table_schema: string;
@@ -72,7 +77,7 @@ async function storedTextContains(
     ) {
       chain.unshift(next);
     }
-    const text = await decodeChain(
+    const text = await textEncoding.decodeChain(
       chain.map((frame) => ({
         encoding: frame.encoding,
         payload: Buffer.from(frame.payload, 'hex'),

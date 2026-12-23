@@ -2,7 +2,7 @@ import {
   FileExistsError,
   FileNotFoundError,
 } from '@offscreen/agents/composition';
-import { prepareText } from '../text.js';
+import { storyTexts } from '../text.js';
 import type {
   ObserveEffect,
   FilesystemInfo,
@@ -53,7 +53,10 @@ async function prepare(
     current === undefined
       ? undefined
       : { id: current.textId, text: await reads.textOf(current) };
-  return { path: normalize(path), text: await prepareText(content, base) };
+  return {
+    path: normalize(path),
+    text: await storyTexts.prepareText(content, base),
+  };
 }
 
 /** The mutating operations: each commits its changes with the call's row (SP-72, SP-73). */

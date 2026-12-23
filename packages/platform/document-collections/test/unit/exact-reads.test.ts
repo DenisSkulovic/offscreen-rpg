@@ -12,7 +12,10 @@ import {
   membership,
   storedChains,
 } from '../fixtures/statements.js';
-import { CorruptContentError, digestOf } from '@offscreen/text-versioning';
+import {
+  CorruptContentError,
+  calculateDigest,
+} from '@offscreen/text-versioning';
 import { createDocumentCollectionServices } from '../../src/document-collections.module.js';
 
 const snapshot = createDocumentCollectionServices();
@@ -53,7 +56,7 @@ const indexed = (rows: Record<string, unknown>[]) =>
 const readOf = (text: string): ExpectedStatement[] => [
   editionCheck(ref),
   liveVersion,
-  indexed([{ text_id: 'text-1', digest: digestOf(text), text }]),
+  indexed([{ text_id: 'text-1', digest: calculateDigest(text), text }]),
 ];
 
 /** A collection a member reads, before its edition is looked up. */
@@ -163,7 +166,7 @@ test('DC-47 the listing for consumers names each text digest and the one for mem
     labels: [],
     utf8Bytes: 1,
   };
-  const listed = { ...summary, digest: digestOf('a') };
+  const listed = { ...summary, digest: calculateDigest('a') };
   const consumer = await fakeTx(
     editionCheck(ref),
     liveDocuments(ref, [listed]),
@@ -308,7 +311,11 @@ test('DC-67 DC-76 indexed text that does not match its digest is never returned;
     liveVersion,
     // The search text row claims the digest of another body.
     indexed([
-      { text_id: 'text-1', digest: digestOf('original'), text: 'tampered' },
+      {
+        text_id: 'text-1',
+        digest: calculateDigest('original'),
+        text: 'tampered',
+      },
     ]),
     storedChains(ref.collectionId, ['text-1'], []),
   ];

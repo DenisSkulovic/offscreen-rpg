@@ -3,7 +3,7 @@
 // One submission through a whole attempt is proved in publication.integration.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { digestOf } from '@offscreen/text-versioning';
+import { calculateDigest } from '@offscreen/text-versioning';
 import {
   everyProblem,
   heldFiles,
@@ -25,7 +25,7 @@ import {
 const documentOf = (n: number, text: string) => ({
   documentId: `00000000-0000-4000-8000-00000000000${String(n)}`,
   versionId: `00000000-0000-4000-8000-00000000001${String(n)}`,
-  digest: digestOf(text),
+  digest: calculateDigest(text),
 });
 const HARBOUR = 'The harbour.';
 const state = {

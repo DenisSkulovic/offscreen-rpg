@@ -1,12 +1,12 @@
 import { eq, sql } from 'drizzle-orm';
 import { createStoryServices } from '@offscreen/stories';
-import { eraseScope } from '@offscreen/text-versioning/store';
 import { z } from 'zod';
 import type { AttemptEndServices } from '../story-play.module.js';
 import type { FundedTransaction } from '../spending/spending.service.js';
 import type { StoryPlayConfig } from '../story-play-config.types.js';
 import { storyIllustration } from '../db/tables/illustrations.js';
 import { NON_FINAL_ATTEMPT_STATES } from '../db/tables/progression.js';
+import { storyTexts } from '../text.js';
 
 const { stories } = createStoryServices();
 
@@ -71,7 +71,7 @@ export async function eraseStory(
       if ((await stories.lockRoot(tx, storyId)) === undefined) {
         return [];
       }
-      await eraseScope(tx, storyId);
+      await storyTexts.eraseScope(tx, storyId);
       const erased = await tx
         .delete(storyIllustration)
         .where(eq(storyIllustration.storyId, storyId))

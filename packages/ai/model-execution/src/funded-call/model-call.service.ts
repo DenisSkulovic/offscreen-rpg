@@ -5,7 +5,7 @@ import type {
   StepRequest as TurnStepRequest,
 } from '@offscreen/agents/turn';
 import type { PreparedWire, StepOutcome } from '@offscreen/models/execution';
-import { prepareText } from '@offscreen/text-versioning/store';
+import type { PreparedText } from '@offscreen/text-versioning/store';
 import type { Outcome } from '@offscreen/usage/composition';
 import type { CallBudgetService } from '../call-budget/call-budget.service.js';
 import {
@@ -52,7 +52,7 @@ interface SentCall {
 interface Closing {
   readonly evidence: object;
   readonly stopped: boolean;
-  readonly prepared: Awaited<ReturnType<typeof prepareText>> | undefined;
+  readonly prepared: PreparedText | undefined;
 }
 
 /** One funded model call: recorded, then sent once or resolved from its record; see `db/model-call.table.ts`. */
@@ -139,7 +139,7 @@ export class ModelCallService {
   }
 
   private async insert(input: ModelCallInput): Promise<void> {
-    const prepared = await prepareText(input.inputText);
+    const prepared = await this.rows.prepareText(input.inputText);
     await this.db.transaction(async (tx) => {
       await input.scope.lock(tx);
       await this.rows.lockOperation(tx, input.operationId);
@@ -345,7 +345,7 @@ export class ModelCallService {
     const { input, row, usageAttemptId } = call;
     const resultText = JSON.stringify(outcome.result);
     const prepared = isAcceptable(outcome, cancelled)
-      ? await prepareText(resultText)
+      ? await this.rows.prepareText(resultText)
       : undefined;
     const evidence = { ...outcome.evidence, cleanup: outcome.cleanup };
     const done = await this.budget.commitWhenFree(

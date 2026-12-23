@@ -6,7 +6,7 @@ import { after, before, describe, it } from 'node:test';
 import { jsonSchema, tool } from 'ai';
 import { sql } from 'drizzle-orm';
 import type { StepOutcome } from '@offscreen/models/execution';
-import { eraseScope, readTexts } from '@offscreen/text-versioning/store';
+import { createTextStore } from '@offscreen/text-versioning/store';
 import { createUsageServices } from '@offscreen/usage/composition';
 import { runModelCall, settleOpenCalls } from '../fixtures/services.js';
 import { ModelCallUnacknowledged } from '../../src/model-call/model-call.errors.js';
@@ -22,6 +22,8 @@ import {
 import { funded, setPlatformFrozen } from '../fixtures/funded.js';
 import { provision, type Fixture } from '../fixtures/postgres.js';
 import { scripted, type Step } from '../fixtures/scripted.js';
+
+const textStore = createTextStore();
 
 const usage = createUsageServices();
 
@@ -84,7 +86,7 @@ describe('the call and its record', () => {
     await runModelCall(deps(fx, provider.invoker), input);
     const row = await rowOf(fx, f.operationId);
     const inputTextId = String(row?.input_text_id);
-    const read = await readTexts(fx.runtime, scope.id, [inputTextId]);
+    const read = await textStore.readTexts(fx.runtime, scope.id, [inputTextId]);
     assert.deepEqual(read[0], {
       id: inputTextId,
       state: 'present',
@@ -104,7 +106,7 @@ describe('the call and its record', () => {
     const { f, scope, provider } = await setup();
     await fx.runtime.transaction(async (tx) => {
       await scope.lock(tx);
-      await eraseScope(tx, scope.id);
+      await textStore.eraseScope(tx, scope.id);
     });
     const result = await runModelCall(
       deps(fx, provider.invoker),
@@ -612,7 +614,7 @@ describe('provider identity and settlement', () => {
         const outcome = await provider.invoker.invoke(request, ctx);
         await fx.runtime.transaction(async (tx) => {
           await scope.lock(tx);
-          await eraseScope(tx, scope.id);
+          await textStore.eraseScope(tx, scope.id);
         });
         return outcome;
       },
@@ -666,7 +668,7 @@ describe('provider identity and settlement', () => {
     );
     await fx.runtime.transaction(async (tx) => {
       await scope.lock(tx);
-      await eraseScope(tx, scope.id);
+      await textStore.eraseScope(tx, scope.id);
     });
     assert.deepEqual(await runModelCall(deps(fx, provider.invoker), input), {
       kind: 'held',

@@ -15,7 +15,7 @@ import type {
   StepEvidence,
   StepOutcome,
 } from '@offscreen/models/execution';
-import { prepareText } from '@offscreen/text-versioning/store';
+import { createTextStore } from '@offscreen/text-versioning/store';
 import type { DenyReason } from '@offscreen/usage/composition';
 import {
   fakeUsage,
@@ -29,6 +29,8 @@ import type {
   Row,
 } from '../../src/model-call/model-call.types.js';
 import type { ModelCallDeps } from '../fixtures/services.js';
+
+const textStore = createTextStore();
 
 export const OPERATION = '00000000-0000-4000-8000-0000000000a1';
 const EXECUTION = 'execution-1';
@@ -91,7 +93,7 @@ export const newWorld = (over: Partial<World> = {}): World => ({
 });
 
 async function chainRow(text: string, erased: boolean) {
-  const prepared = await prepareText(text);
+  const prepared = await textStore.prepareText(text);
   const frame = prepared.full;
   return {
     target: RESULT_TEXT,

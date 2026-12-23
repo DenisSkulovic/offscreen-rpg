@@ -1,10 +1,8 @@
-import { CorruptContentError, digestOf } from '@offscreen/text-versioning';
 import {
-  liveTextsByDigest,
-  prepareText,
-  putTexts,
-  readTexts,
-} from '@offscreen/text-versioning/store';
+  CorruptContentError,
+  calculateDigest,
+} from '@offscreen/text-versioning';
+import type { TextStoreService } from '@offscreen/text-versioning/store';
 import type { Tx } from '@offscreen/db';
 import { NOT_AVAILABLE } from '../operations/operation.types.js';
 import type { DocumentVersionRepository } from '../versions/document-version.repository.js';
@@ -37,6 +35,10 @@ export class DocumentTextService {
       | 'deleteUnheld'
     >,
     private readonly versions: Pick<DocumentVersionRepository, 'findLive'>,
+    private readonly store: Pick<
+      TextStoreService,
+      'findLiveTextsByDigest' | 'prepareText' | 'putTexts' | 'readTexts'
+    >,
   ) {}
 
   /**
@@ -56,7 +58,7 @@ export class DocumentTextService {
     }
     const texts = await this.readIndexed(tx, collectionId, wanted);
     const misses = wanted.filter((id) => !texts.has(id));
-    for (const read of await readTexts(tx, collectionId, misses)) {
+    for (const read of await this.store.readTexts(tx, collectionId, misses)) {
       if (read.state !== 'present' || read.text === undefined) {
         throw new CorruptContentError(`body is ${read.state}`);
       }
@@ -120,7 +122,7 @@ export class DocumentTextService {
     const distinct = [
       ...new Map(planned.map((b) => [b.body.sha256, b])).values(),
     ];
-    const ids = await liveTextsByDigest(
+    const ids = await this.store.findLiveTextsByDigest(
       tx,
       collectionId,
       distinct.map(({ body }) => body.sha256),
@@ -189,7 +191,7 @@ export class DocumentTextService {
     const rows = await this.searchTexts.findIndexed(tx, collectionId, wanted);
     return new Map(
       rows
-        .filter((row) => digestOf(row.text) === row.digest)
+        .filter((row) => calculateDigest(row.text) === row.digest)
         .map((row) => [row.text_id, row.text]),
     );
   }
@@ -210,7 +212,7 @@ export class DocumentTextService {
       fresh.map(({ body, baseTextId }) => {
         const baseText =
           baseTextId === undefined ? undefined : baseTexts.get(baseTextId);
-        return prepareText(
+        return this.store.prepareText(
           body.text,
           baseTextId === undefined || baseText === undefined
             ? undefined
@@ -218,7 +220,7 @@ export class DocumentTextService {
         );
       }),
     );
-    const put = await putTexts(tx, collectionId, prepared);
+    const put = await this.store.putTexts(tx, collectionId, prepared);
     if (put.erased) {
       throw new Error('Collection content is erased');
     }

@@ -13,7 +13,7 @@ import {
   type Db,
   type Tx,
 } from '@offscreen/db';
-import { readTexts } from '@offscreen/text-versioning/store';
+import { createTextStore } from '@offscreen/text-versioning/store';
 import { BEFORE_CHECKS } from './text-store-preflight-checks';
 
 export type Mode = 'before' | 'after';
@@ -103,13 +103,14 @@ async function tallyPage(
   rows: IdRow[],
   tallies: Record<'story' | 'collection', Tally>,
 ): Promise<void> {
+  const texts = createTextStore();
   const byScope = new Map<string, IdRow[]>();
   for (const row of rows) {
     byScope.set(row.scope_id, [...(byScope.get(row.scope_id) ?? []), row]);
   }
   for (const [scope, members] of byScope) {
     const tally = tallies[members[0]?.is_story ? 'story' : 'collection'];
-    for (const read of await readTexts(
+    for (const read of await texts.readTexts(
       tx,
       scope,
       members.map((m) => m.id),

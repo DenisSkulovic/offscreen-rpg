@@ -3,7 +3,10 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { Client } from 'pg';
-import { CorruptContentError, digestOf } from '@offscreen/text-versioning';
+import {
+  CorruptContentError,
+  calculateDigest,
+} from '@offscreen/text-versioning';
 import type { Db } from '@offscreen/db';
 
 import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
@@ -117,7 +120,7 @@ test('DC-67 DC-76 grep over indexed text that does not match its digest matches 
   try {
     const { rowCount } = await admin.query(
       'update collection_search_text set text = upper(text) where collection_id = $1 and text_id = (select id from stored_text where scope_id = $1 and digest = $2)',
-      [id, digestOf(body)],
+      [id, calculateDigest(body)],
     );
     assert.equal(rowCount, 1);
   } finally {

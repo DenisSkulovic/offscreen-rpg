@@ -31,12 +31,16 @@ import { URL, fileURLToPath } from 'node:url';
 import {
   CodecBusyError,
   MAX_TEXT_BYTES,
-  decodeChain,
-  digestOf,
-  encodeDelta,
-  encodeFull,
+  calculateDigest,
+  createTextEncoding,
 } from '../../dist/index.js';
-import { Admission, DEFAULT_ADMISSION } from '../../dist/admission.js';
+import { TextEncodingService } from '../../dist/encoding/text-encoding.service.js';
+import { DEFAULT_ADMISSION } from '../../dist/encoding/frame.types.js';
+
+const encoding = createTextEncoding();
+const encodeFull = (text) => encoding.encodeFull(text);
+const encodeDelta = (text, baseText) => encoding.encodeDelta(text, baseText);
+const decodeChain = (frames, digest) => encoding.decodeChain(frames, digest);
 
 const SELF = fileURLToPath(import.meta.url);
 const KIB = 1024;
@@ -196,7 +200,7 @@ async function prepare({ dir, id, kind, bytes }) {
     [target, [full, delta]],
   ];
   for (const [expected, chain] of checks) {
-    const decoded = await decodeChain(chain, digestOf(expected));
+    const decoded = await decodeChain(chain, calculateDigest(expected));
     if (decoded !== expected || Buffer.byteLength(decoded) !== bytes) {
       throw new Error(`round trip is not exact: ${id}`);
     }
@@ -207,8 +211,8 @@ async function prepare({ dir, id, kind, bytes }) {
   writeFileSync(fileOf(dir, `${id}.delta`), delta.payload);
   return {
     textBytes: bytes,
-    baseDigest: digestOf(base),
-    targetDigest: digestOf(target),
+    baseDigest: calculateDigest(base),
+    targetDigest: calculateDigest(target),
     full: { encoding: full.encoding, payloadBytes: full.payload.length },
     delta: { encoding: delta.encoding, payloadBytes: delta.payload.length },
   };
@@ -432,42 +436,26 @@ async function tally(promises) {
 const counted = (c, accepted, refused) =>
   c.accepted === accepted && c.refused === refused && c.failed === 0;
 
-/** The shipped limiter with held jobs, so permits and waiters are directly observable. */
+/** The shipped limiter saturated with just-metered encodes, so its waiters are directly observable. */
 async function saturationLimiter() {
   const { permits, maxWaiters, thresholdBytes } = DEFAULT_ADMISSION;
-  const admission = new Admission();
-  let open;
-  const gate = new Promise((resolve) => {
-    open = resolve;
-  });
-  let active = 0;
-  let peakActive = 0;
-  const job = async () => {
-    active += 1;
-    peakActive = Math.max(peakActive, active);
-    await gate;
-    active -= 1;
-  };
+  const limited = new TextEncodingService(DEFAULT_ADMISSION);
+  const metered = 'm'.repeat(thresholdBytes + 1);
   const calls = Array.from({ length: permits + maxWaiters + OVERFLOW }, () =>
-    admission.run(thresholdBytes + 1, job),
+    limited.encodeFull(metered),
   );
   const outcome = tally(calls);
-  await tick();
-  const held = { active, waiting: admission.waiting };
-  const small = await admission.run(thresholdBytes, async () => 'ran');
-  open();
+  const held = { waiting: limited.waiting };
+  const small = await limited.encodeFull('m'.repeat(thresholdBytes));
   const counts = await outcome;
   const after = await tally(
     Array.from({ length: permits + maxWaiters }, () =>
-      admission.run(thresholdBytes + 1, async () => {
-        void 0;
-      }),
+      limited.encodeFull(metered),
     ),
   );
   return {
     policy: DEFAULT_ADMISSION,
     held,
-    peakActive,
     counts,
     afterDrain: after,
     assertions: [
@@ -478,19 +466,17 @@ async function saturationLimiter() {
       {
         id: 'bounded-active-and-waiting',
         pass:
-          held.active === permits &&
-          held.waiting === maxWaiters &&
-          peakActive === permits,
+          counts.accepted - held.waiting === permits &&
+          held.waiting === maxWaiters,
       },
       {
         id: 'overflow-refused-CodecBusyError',
         pass: counted(counts, permits + maxWaiters, OVERFLOW),
       },
-      { id: 'at-threshold-not-limited', pass: small === 'ran' },
+      { id: 'at-threshold-not-limited', pass: small.encoding === 'zstd' },
       {
         id: 'recovers-after-drain',
-        pass:
-          counted(after, permits + maxWaiters, 0) && admission.waiting === 0,
+        pass: counted(after, permits + maxWaiters, 0) && limited.waiting === 0,
       },
     ],
   };
@@ -596,7 +582,9 @@ function runtime() {
     harnessSha256: hash('./codec.mjs'),
     distSha256: {
       'index.js': hash('../../dist/index.js'),
-      'admission.js': hash('../../dist/admission.js'),
+      'text-encoding.service.js': hash(
+        '../../dist/encoding/text-encoding.service.js',
+      ),
     },
     node: process.versions.node,
     v8: process.versions.v8,

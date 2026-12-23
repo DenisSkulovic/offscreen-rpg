@@ -4,7 +4,6 @@ import {
   type StoredImageServices,
 } from '@offscreen/model-execution';
 import { modelImageJob } from '@offscreen/model-execution/db';
-import { scopeErased } from '@offscreen/text-versioning/store';
 import type { Actor, Refusal } from '../story-play.types.js';
 import type { StoryPlayConfig } from '../story-play-config.types.js';
 import type { Tx } from '@offscreen/db';
@@ -12,6 +11,7 @@ import { mayPlay, mayRead, storyMode } from '../commands/story.js';
 import { storyIllustration } from '../db/tables/illustrations.js';
 import type { Illustration } from '../schemas/responses.js';
 import { requestIllustrationInputSchema } from '../schemas/shapes.js';
+import { storyTexts } from '../text.js';
 
 /**
  * SP-213: what a passage's illustration offers or shows to this actor; absent when the story's
@@ -101,7 +101,7 @@ export async function readIllustration(
   const shown = await config.db.transaction(async (tx) => {
     if (
       !(await mayRead(tx, actor, storyId)) ||
-      (await scopeErased(tx, storyId))
+      (await storyTexts.isScopeErased(tx, storyId))
     ) {
       return undefined;
     }

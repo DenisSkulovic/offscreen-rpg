@@ -6,8 +6,11 @@ import {
   scriptedDatabase,
   type ExpectedStatement,
 } from '@offscreen/db/testing';
-import { digestOf, encodeFull } from '@offscreen/text-versioning';
-import { prepareText } from '@offscreen/text-versioning/store';
+import {
+  createTextEncoding,
+  calculateDigest,
+} from '@offscreen/text-versioning';
+import { createTextStore } from '@offscreen/text-versioning/store';
 import { readSealedTexts } from '../../../src/publication/sealed-texts.js';
 import {
   assertStoryLive,
@@ -17,6 +20,10 @@ import {
   StoryErased,
 } from '../../../src/text.js';
 import { PASSAGE_UNITS, type Proposal } from '../../../src/schemas/proposal.js';
+
+const textStore = createTextStore();
+
+const textEncoding = createTextEncoding();
 
 const STORY = '00000000-0000-4000-8000-000000000001';
 const STEP = '00000000-0000-4000-8000-000000000002';
@@ -34,11 +41,11 @@ const proposalOf = (
 });
 
 async function chainRow(text: string, erased = false) {
-  const frame = await encodeFull(text);
+  const frame = await textEncoding.encodeFull(text);
   return {
     target: TEXT_ID,
     id: TEXT_ID,
-    digest: digestOf(text),
+    digest: calculateDigest(text),
     base_id: null,
     encoding: frame.encoding,
     payload: erased ? null : frame.payload,
@@ -192,7 +199,7 @@ it('SP-164: the store states read as present, erased or corrupt', async () => {
 });
 
 it('SP-204: a live story stores a text and returns its id; an erased one throws StoryErased', async () => {
-  const prepared = await prepareText('a passage');
+  const prepared = await textStore.prepareText('a passage');
   for (const erased of [false, true]) {
     const { db, statements } = scriptedDatabase([
       { statement: 'insert into text_scope', values: [STORY] },

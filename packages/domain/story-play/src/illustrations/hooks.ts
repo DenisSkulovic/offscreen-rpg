@@ -6,11 +6,10 @@ import type { Db, Tx } from '@offscreen/db';
 import { fitPrompt } from '@offscreen/images';
 import type { Admission, ImageJobConsumer } from '@offscreen/model-execution';
 import { createStoryServices } from '@offscreen/stories';
-import { scopeErased } from '@offscreen/text-versioning/store';
 import { mayPlay } from '../commands/story.js';
 import { storyIllustration } from '../db/tables/illustrations.js';
 import { storyPassage } from '../db/tables/progression.js';
-import { readTexts } from '../text.js';
+import { readTexts, storyTexts } from '../text.js';
 
 const { stories } = createStoryServices();
 
@@ -51,7 +50,10 @@ async function passageText(
 /** SP-214: continue while the record, its live story, the passage and the requester's play capability all stand. */
 async function admitOf(tx: Tx, subject: string): Promise<Admission> {
   const record = await recordOf(tx, subject);
-  if (record === undefined || (await scopeErased(tx, record.storyId))) {
+  if (
+    record === undefined ||
+    (await storyTexts.isScopeErased(tx, record.storyId))
+  ) {
     return 'gone';
   }
   const [passage] = await tx

@@ -1,6 +1,6 @@
 import { UnsupportedGrepPatternError } from '@mastra/core/workspace';
 import type { Tx } from '@offscreen/db';
-import { digestOf } from '@offscreen/text-versioning';
+import { calculateDigest } from '@offscreen/text-versioning';
 import { normalizeMaskedIds } from '../masks/mask.rules.js';
 import {
   NOT_AVAILABLE,
@@ -249,7 +249,7 @@ export class GrepService {
     rows: readonly StoredRow[],
   ): Promise<CandidateRow[]> {
     const stale = rows
-      .filter((row) => digestOf(row.text) !== row.digest)
+      .filter((row) => calculateDigest(row.text) !== row.digest)
       .map((row) => row.textId);
     if (stale.length === 0) {
       return [...rows];

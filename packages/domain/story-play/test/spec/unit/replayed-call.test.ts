@@ -3,8 +3,13 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { scriptedDatabase } from '@offscreen/db/testing';
-import { digestOf, encodeFull } from '@offscreen/text-versioning';
+import {
+  createTextEncoding,
+  calculateDigest,
+} from '@offscreen/text-versioning';
 import { answerOf } from '../../../src/workspace/tool-results.js';
+
+const textEncoding = createTextEncoding();
 
 const row = (state: 'applied' | 'not_invoked' | 'unknown') => ({
   storyId: 'story',
@@ -43,7 +48,7 @@ async function replayed(
   erased = false,
 ) {
   const text = JSON.stringify(stored);
-  const frame = await encodeFull(text);
+  const frame = await textEncoding.encodeFull(text);
   const scripted = scriptedDatabase([
     {
       statement: 'with recursive c(',
@@ -52,7 +57,7 @@ async function replayed(
         {
           target: TEXT_ID,
           id: TEXT_ID,
-          digest: digestOf(text),
+          digest: calculateDigest(text),
           base_id: null,
           encoding: frame.encoding,
           payload: erased ? null : frame.payload,

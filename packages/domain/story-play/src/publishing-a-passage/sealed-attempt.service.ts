@@ -1,4 +1,3 @@
-import { scopeErased } from '@offscreen/text-versioning/store';
 import type { StepRow } from '../publication/publish-proposal.js';
 import type { SealedTexts } from '../publication/sealed-texts.js';
 import { checkProposal } from '../schemas/proposal.js';
@@ -14,6 +13,7 @@ import {
   settledOutcome,
   type PublishOutcome,
 } from './publish-passage.rules.js';
+import { storyTexts } from '../text.js';
 
 /** How a sealed attempt stands once its publication has been tried. */
 export interface EndedAttempt {
@@ -107,7 +107,7 @@ export class SealedAttemptService {
     const { tx } = funding;
     const { operationId, proposal } = row.attempt;
     // Checked under the story lock: nothing is written for an erased story (SP-204).
-    if (await scopeErased(tx, row.step.storyId)) {
+    if (await storyTexts.isScopeErased(tx, row.step.storyId)) {
       throw new PublicationCancelled();
     }
     const ready = await this.operations.readDeliverability(

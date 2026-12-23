@@ -12,7 +12,10 @@ import {
   storedChains,
 } from '../fixtures/statements.js';
 import { FileNotFoundError, PermissionError } from '@mastra/core/workspace';
-import { CorruptContentError, digestOf } from '@offscreen/text-versioning';
+import {
+  CorruptContentError,
+  calculateDigest,
+} from '@offscreen/text-versioning';
 import { createDocumentCollectionServices } from '../../src/document-collections.module.js';
 
 const ref = {
@@ -59,7 +62,7 @@ const fileRead = (text: string, indexed = text): ExpectedStatement[] => [
   indexedTexts(
     ref.collectionId,
     ['text-1'],
-    [{ text_id: 'text-1', digest: digestOf(text), text: indexed }],
+    [{ text_id: 'text-1', digest: calculateDigest(text), text: indexed }],
   ),
 ];
 

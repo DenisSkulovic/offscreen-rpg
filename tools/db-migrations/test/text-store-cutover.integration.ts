@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import type pg from 'pg';
 import { createDatabase, readDatabaseConfig, type Db } from '@offscreen/db';
-import { digestOf } from '@offscreen/text-versioning';
-import { eraseScope, readTexts } from '@offscreen/text-versioning/store';
+import { calculateDigest } from '@offscreen/text-versioning';
+import { createTextStore } from '@offscreen/text-versioning/store';
 import {
   historyCopy,
   NEW_ONLY,
@@ -26,6 +26,8 @@ import {
   type Row,
   type Seed,
 } from './text-store-fixture';
+
+const textStore = createTextStore();
 
 let seed: Seed;
 before(async () => {
@@ -63,7 +65,7 @@ test('0027 migrates legacy data: every text reads back exactly, in its own scope
 
   const stories = [seed.s1, seed.s2, seed.erasedWithTexts, seed.erasedByBoth];
   for (const story of stories) {
-    const reads = await readTexts(
+    const reads = await textStore.readTexts(
       opened.db,
       story.id,
       story.texts.map((t) => t.id),
@@ -75,13 +77,13 @@ test('0027 migrates legacy data: every text reads back exactly, in its own scope
       if (source.erasedAt === null) {
         assert.equal(read.state, 'present', source.id);
         assert.equal(read.text, source.frame.text);
-        assert.equal(digestOf(read.text ?? ''), source.frame.digest);
+        assert.equal(calculateDigest(read.text ?? ''), source.frame.digest);
       } else {
         assert.equal(read.state, 'erased', source.id);
       }
     }
     // The text is not readable under another scope.
-    const wrong = await readTexts(opened.db, seed.c1, [
+    const wrong = await textStore.readTexts(opened.db, seed.c1, [
       story.texts[0]?.id ?? '',
     ]);
     assert.equal(wrong[0]?.state, 'missing');
@@ -100,7 +102,7 @@ test('0027 migrates legacy data: every text reads back exactly, in its own scope
         r.scope_id === content.collection && r.digest === content.frame.digest,
     );
     assert.ok(row, 'every collection body has a text');
-    const [read] = await readTexts(opened.db, content.collection, [
+    const [read] = await textStore.readTexts(opened.db, content.collection, [
       String(row.id),
     ]);
     assert.equal(read?.state, 'present');
@@ -199,7 +201,7 @@ test('0027 erases the scope of every erased story, including one that never had 
   );
   assert.equal(live, '0', 'live scopes stay live');
   for (const story of [seed.erasedWithTexts, seed.erasedByBoth]) {
-    const reads = await readTexts(
+    const reads = await textStore.readTexts(
       migrated.db,
       story.id,
       story.texts.map((t) => t.id),
@@ -314,8 +316,8 @@ test('erasing a migrated multilevel chain tombstones every level and keeps its d
     [story.id],
   );
   assert.equal(Math.max(...before.map((r) => Number(r.depth))), 32);
-  await migrated.db.transaction((tx) => eraseScope(tx, story.id));
-  const reads = await readTexts(
+  await migrated.db.transaction((tx) => textStore.eraseScope(tx, story.id));
+  const reads = await textStore.readTexts(
     migrated.db,
     story.id,
     story.texts.map((t) => t.id),

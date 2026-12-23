@@ -8,7 +8,6 @@ import {
   type ModelExecutionServices,
 } from '@offscreen/model-execution';
 import { ILLUSTRATION_CONSUMER } from './hooks.js';
-import { scopeErased } from '@offscreen/text-versioning/store';
 import { storyIllustration } from '../db/tables/illustrations.js';
 import { storyPassage } from '../db/tables/progression.js';
 import {
@@ -24,6 +23,7 @@ import { lockAndAuthorize, storyMode } from '../commands/story.js';
 import { Refused } from '../story-play.errors.js';
 import type { Actor, Refusal, Result } from '../story-play.types.js';
 import type { StoryPlayConfig } from '../story-play-config.types.js';
+import { storyTexts } from '../text.js';
 
 type ImageJobs = ModelExecutionServices['imageJobs'];
 
@@ -56,7 +56,7 @@ async function authorize(
     throw new Refused(refusalOf(payer.reason));
   }
   await lockAndAuthorize(tx, actor, storyId);
-  if (await scopeErased(tx, storyId)) {
+  if (await storyTexts.isScopeErased(tx, storyId)) {
     throw new Refused({ refused: 'not_found' });
   }
   const [published] = await tx
