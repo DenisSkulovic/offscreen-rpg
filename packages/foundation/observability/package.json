@@ -12,20 +12,20 @@
       "default": "./dist/index.js"
     },
     "./config": {
-      "types": "./dist/config.d.ts",
-      "default": "./dist/config.js"
+      "types": "./dist/telemetry/telemetry-config.rules.d.ts",
+      "default": "./dist/telemetry/telemetry-config.rules.js"
     },
     "./startup": {
-      "types": "./dist/startup.d.ts",
-      "default": "./dist/startup.js"
+      "types": "./dist/telemetry/telemetry.module.d.ts",
+      "default": "./dist/telemetry/telemetry.module.js"
     },
     "./pool-metrics": {
-      "types": "./dist/pool-metrics.d.ts",
-      "default": "./dist/pool-metrics.js"
+      "types": "./dist/pool-metrics/pool-metrics.module.d.ts",
+      "default": "./dist/pool-metrics/pool-metrics.module.js"
     },
     "./agent-tracing": {
-      "types": "./dist/agent-tracing.d.ts",
-      "default": "./dist/agent-tracing.js"
+      "types": "./dist/agent-tracing/agent-tracing.module.d.ts",
+      "default": "./dist/agent-tracing/agent-tracing.module.js"
     }
   },
   "scripts": {

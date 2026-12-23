@@ -1,7 +1,7 @@
 // One application process for the export specification tests: starts telemetry with the
 // options in argv[2], writes a log record, ends a span, shuts down and prints what was sent.
 import { createRequire } from 'node:module';
-import { startTelemetry } from '../dist/startup.js';
+import { startTelemetry } from '../dist/telemetry/telemetry.module.js';
 import { grpcReceiver } from './otlp-receivers.mjs';
 
 const options = JSON.parse(process.argv[2]);

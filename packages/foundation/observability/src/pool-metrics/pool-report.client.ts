@@ -22,7 +22,7 @@ const isCount = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 
 /** Starts reading the pool at every metric export. Returns the function that stops it. */
-function reportPool(pool: PoolCounts, poolName: PoolName): () => void {
+export function reportPool(pool: PoolCounts, poolName: PoolName): () => void {
   try {
     const meter = metrics.getMeter('offscreen.db.pool');
     const instrument = (name: string, unit: string) =>
@@ -81,28 +81,4 @@ function reportPool(pool: PoolCounts, poolName: PoolName): () => void {
       void 0;
     };
   }
-}
-
-/**
- * The same database, with its pool reported until `close` is called. Call after telemetry
- * has started: a meter taken earlier stays a no-op, which is also what it is with
- * telemetry off.
- *
- * The SDK keeps exporting the last value of a series it has seen, also after `close`, so
- * a process that closes a pool and lives on still shows it.
- */
-export function withPoolMetrics<
-  Database extends {
-    readonly db: { readonly $client: PoolCounts };
-    close(): Promise<void>;
-  },
->(database: Database, poolName: PoolName): Database {
-  const stop = reportPool(database.db.$client, poolName);
-  return {
-    ...database,
-    close(): Promise<void> {
-      stop();
-      return database.close();
-    },
-  };
 }

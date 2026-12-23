@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
-import { startTelemetry } from '../../dist/startup.js';
+import { startTelemetry } from '../../dist/telemetry/telemetry.module.js';
 import { grpcReceiver } from '../otlp-receivers.mjs';
 
 const url = process.env.DB_TEST_ADMIN_URL;

@@ -1,7 +1,7 @@
 // Needs ONE disposable PostgreSQL in DB_TEST_ADMIN_URL. Runs only `SELECT 1`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { withPoolMetrics } from '../../dist/pool-metrics.js';
+import { withPoolMetrics } from '../../dist/pool-metrics/pool-metrics.module.js';
 import { database, recording } from '../pool-metrics-support.mjs';
 
 const URL_VARIABLE = process.env.DB_TEST_ADMIN_URL;

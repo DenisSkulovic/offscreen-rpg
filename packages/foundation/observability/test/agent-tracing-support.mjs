@@ -1,6 +1,6 @@
 // The caller and vocabulary of the agent tracing tests.
 import { randomUUID } from 'node:crypto';
-import { startAgentTracing } from '../dist/agent-tracing.js';
+import { startAgentTracing } from '../dist/agent-tracing/agent-tracing.module.js';
 
 export const KEY = 'test-key-canary';
 const VOCABULARY = {

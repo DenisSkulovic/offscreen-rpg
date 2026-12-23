@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
-import { boundedShutdown } from '../../dist/shutdown.js';
-import { startTelemetry } from '../../dist/startup.js';
+import { BoundedShutdown } from '../../dist/shutdown/bounded-shutdown.state.js';
+import { startTelemetry } from '../../dist/telemetry/telemetry.module.js';
 import { createLogger } from '../../dist/index.js';
 import { stubExporters } from '../stub-exporters.mjs';
 
@@ -95,16 +95,18 @@ test('OBS-13 telemetry that cannot start returns with export off, one fixed stde
 });
 
 test('OBS-14 a stop that never finishes resolves false at the bound; one that fails resolves false; one that finishes resolves true', async (t) => {
-  assert.equal(await boundedShutdown(async () => void 0), true);
+  assert.equal(await new BoundedShutdown(async () => void 0).finished(), true);
   assert.equal(
-    await boundedShutdown(async () => {
+    await new BoundedShutdown(async () => {
       throw new Error('stop failed');
-    }),
+    }).finished(),
     false,
   );
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const settled = [];
-  const stopping = boundedShutdown(() => new Promise(() => void 0));
+  const stopping = new BoundedShutdown(
+    () => new Promise(() => void 0),
+  ).finished();
   stopping.then((value) => settled.push(value));
   t.mock.timers.tick(4_999);
   await Promise.resolve();

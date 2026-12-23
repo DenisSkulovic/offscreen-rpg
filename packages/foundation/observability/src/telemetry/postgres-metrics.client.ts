@@ -11,7 +11,7 @@ import {
 
 const METER = '@opentelemetry/instrumentation-pg';
 
-/** The instrumentation's own pool metrics. `pool-metrics.ts` reports the pools. */
+/** The instrumentation's own pool metrics. `pool-metrics/` reports the pools. */
 const DROPPED = [
   'db.client.connection.count',
   'db.client.connection.max',

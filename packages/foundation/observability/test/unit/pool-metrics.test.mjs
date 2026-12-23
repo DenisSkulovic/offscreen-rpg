@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { metrics } from '@opentelemetry/api';
-import { withPoolMetrics } from '../../dist/pool-metrics.js';
+import { withPoolMetrics } from '../../dist/pool-metrics/pool-metrics.module.js';
 import { database, recording, SECRET } from '../pool-metrics-support.mjs';
 
 test('OBS-18 an unused pool reports no connections, its limit and no waiting callers, and nothing of its connection string', async () => {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readTelemetryConfig } from '../../dist/config.js';
+import { readTelemetryConfig } from '../../dist/telemetry/telemetry-config.rules.js';
 
 test('OBS-3 export is off unless OTEL_SDK_DISABLED is false, and the variables map to the configuration', () => {
   assert.deepEqual(readTelemetryConfig({}), {

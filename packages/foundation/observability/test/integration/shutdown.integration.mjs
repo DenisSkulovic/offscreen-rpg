@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import net from 'node:net';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
-import { startTelemetry } from '../../dist/startup.js';
+import { startTelemetry } from '../../dist/telemetry/telemetry.module.js';
 
 // The API instance the SDK registers its global providers in.
 const sdkRequire = createRequire(

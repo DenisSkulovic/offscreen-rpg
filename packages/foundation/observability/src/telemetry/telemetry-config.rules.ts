@@ -1,17 +1,8 @@
-import { z } from 'zod';
-
-const schema = z.object({
-  LOG_LEVEL: z
-    .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace'])
-    .default('info'),
-  OTEL_SDK_DISABLED: z.enum(['true', 'false']).default('true'),
-  OTEL_EXPORTER_OTLP_ENDPOINT: z.string().min(1).optional(),
-  DEPLOYMENT_ENVIRONMENT: z.string().min(1).max(64).optional(),
-});
+import { telemetryEnvSchema } from './telemetry-config.schema.js';
 
 /** Standard OpenTelemetry settings. Export stays off unless `OTEL_SDK_DISABLED=false`. */
 export function readTelemetryConfig(env: Record<string, string | undefined>) {
-  const parsed = schema.safeParse(env);
+  const parsed = telemetryEnvSchema.safeParse(env);
   if (!parsed.success) {
     // Field names only; values may be sensitive.
     throw new Error(

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
-import { startTelemetry } from '../../dist/startup.js';
+import { startTelemetry } from '../../dist/telemetry/telemetry.module.js';
 import { stubExporters } from '../stub-exporters.mjs';
 
 // Own process (node --test runs each file separately): the ESM import hook is process-global.

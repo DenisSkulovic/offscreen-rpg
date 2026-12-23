@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
-import { startTelemetry } from '../../dist/startup.js';
+import { startTelemetry } from '../../dist/telemetry/telemetry.module.js';
 import { stubExporters, textOf } from '../stub-exporters.mjs';
 
 // Own process (node --test runs each file separately): telemetry is process-global.
