@@ -3,8 +3,12 @@ import assert from 'node:assert/strict';
 import { EventEmitter, once } from 'node:events';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { ConnectionDrain } from '../dist/src/host/connection-drain.state.js';
+import { ProcessEndClient } from '../dist/src/host/process-end.client.js';
+import { StoryRuntimeService } from '../dist/src/host/story-runtime/story-runtime.service.js';
+import { StoryHintsClient } from '../dist/src/host/story-runtime/story-hints.client.js';
+import { CheckoutFilesClient } from '../dist/src/host/local-admin/checkout-files.client.js';
 
-const built = (path) => import(`../dist/src/host/${path}.js`);
 const logger = (lines) => ({
   info: (message) => lines.push(message),
   warn: (message) => lines.push(message),
@@ -12,7 +16,6 @@ const logger = (lines) => ({
 });
 
 test('API-58 a drain closes an idle connection at once and a busy one after its last response', async () => {
-  const { ConnectionDrain } = await built('connection-drain.state');
   const server = new EventEmitter();
   let closed = false;
   server.close = () => ((closed = true), server);
@@ -44,7 +47,6 @@ test('API-58 a drain closes an idle connection at once and a busy one after its 
 });
 
 test('API-60 either stop signal is taken once, and a stop that rejects exits nonzero', async (t) => {
-  const { ProcessEndClient } = await built('process-end.client');
   const handlers = {};
   t.mock.method(process, 'once', (event, handler) => {
     handlers[event] = handler;
@@ -68,15 +70,11 @@ test('API-60 either stop signal is taken once, and a stop that rejects exits non
 });
 
 test('API-4 without story settings nothing is opened', async () => {
-  const { StoryRuntimeService } = await built(
-    'story-runtime/story-runtime.service',
-  );
   const story = new StoryRuntimeService(logger([]));
   assert.deepEqual(await story.open({}, undefined, {}), {});
 });
 
 test('API-74 a hint is content-free and its failure is swallowed', async () => {
-  const { StoryHintsClient } = await built('story-runtime/story-hints.client');
   const published = [];
   const redis = {
     publish: async (...sent) => {
@@ -91,9 +89,6 @@ test('API-74 a hint is content-free and its failure is swallowed', async () => {
 });
 
 test('API-67 the checkout is the folder that holds apps/', async () => {
-  const { CheckoutFilesClient } = await built(
-    'local-admin/checkout-files.client',
-  );
   assert.equal(
     new CheckoutFilesClient().checkout,
     fileURLToPath(new URL('../../../', import.meta.url)),
