@@ -15,31 +15,31 @@ Maintenance against the baseline: the requirements of each package stay valid an
 
 ## Issues, in order
 
-| Issue                        | Outcome                                                                                                                                                         | Depends on |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| SERVICES-01                  | Done: the rule is binding and nothing contradicts it                                                                                                            | none       |
-| SERVICES-02                  | Done, on `main`: Story Play's start, choose, retry, write and publish are services                                                                              | 01         |
-| Owner reads SERVICES-02 cold | Open, on `main`, and not a gate since the owner ordered the whole conversion on 2026-12-23. A correction to the shape is applied to every converted package     | 02         |
-| SERVICES-05                  | Done: Usage                                                                                                                                                     | 02         |
-| SERVICES-06                  | Done: Document Collections                                                                                                                                      | 02         |
-| SERVICES-08                  | Done: Agents                                                                                                                                                    | 02         |
-| SERVICES-09                  | Done: Models                                                                                                                                                    | 02         |
-| SERVICES-10                  | Done: Model Execution                                                                                                                                           | 05, 09     |
-| SERVICES-11                  | Done: Storyteller                                                                                                                                               | 02         |
-| SERVICES-12                  | Done: Stories and Content Packages                                                                                                                              | 06, 11     |
-| SERVICES-13                  | Done: Admin                                                                                                                                                     | 05         |
-| SERVICES-14                  | Done: Billing, Entitlements and Pricing                                                                                                                         | 02         |
-| SERVICES-15                  | Done: Images                                                                                                                                                    | 10         |
-| SERVICES-16                  | Authn, Text Versioning and the foundation packages                                                                                                              | 06         |
-| SERVICES-04                  | The rest of Story Play, in slices, after the packages it uses                                                                                                   | 05 to 12   |
-| SERVICES-17                  | The Worker's own logic                                                                                                                                          | 04         |
-| SERVICES-03                  | A static check refuses a file without a kind and each kind's plain violations, in every server-side package. It comes last, so it needs no list of exceptions   | all others |
-| SERVICES-18                  | Done, on `main`: Usage rebuilt to its approved list of seven services; the service list and the file list are binding rules and `check:trace` enforces both     | 05         |
-| SERVICES-19                  | Done, on `main`: a service file may have 500 lines; every other limit stays                                                                                     | 01         |
-| SERVICES-20                  | Done, on `main`: Usage's folders after the owner's questions: `public/` for the entries, `transaction/` for `finance/`, the database's time in `db/`            | 18         |
-| SERVICES-21                  | Agents, Models, Storyteller and Document Collections again, to the short service lists the owner approved on 2026-12-23: 3, 2, 6 and 9 services. Done: all four | 18         |
-| SERVICES-22                  | Done, on `main`: Usage's unit tests sit beside their files as `*.spec.ts`; the rule and its check. Other packages follow after the owner has judged Usage       | 20         |
-| SERVICES-23                  | The frontend's and the API's files and where their tests sit; Admin Web as the frontend example; Knip knows spec files; Usage's shared input checks in `input/` | 22         |
+| Issue                        | Outcome                                                                                                                                                                          | Depends on |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| SERVICES-01                  | Done: the rule is binding and nothing contradicts it                                                                                                                             | none       |
+| SERVICES-02                  | Done, on `main`: Story Play's start, choose, retry, write and publish are services                                                                                               | 01         |
+| Owner reads SERVICES-02 cold | Open, on `main`, and not a gate since the owner ordered the whole conversion on 2026-12-23. A correction to the shape is applied to every converted package                      | 02         |
+| SERVICES-05                  | Done: Usage                                                                                                                                                                      | 02         |
+| SERVICES-06                  | Done: Document Collections                                                                                                                                                       | 02         |
+| SERVICES-08                  | Done: Agents                                                                                                                                                                     | 02         |
+| SERVICES-09                  | Done: Models                                                                                                                                                                     | 02         |
+| SERVICES-10                  | Done: Model Execution                                                                                                                                                            | 05, 09     |
+| SERVICES-11                  | Done: Storyteller                                                                                                                                                                | 02         |
+| SERVICES-12                  | Done: Stories and Content Packages                                                                                                                                               | 06, 11     |
+| SERVICES-13                  | Done: Admin                                                                                                                                                                      | 05         |
+| SERVICES-14                  | Done: Billing, Entitlements and Pricing                                                                                                                                          | 02         |
+| SERVICES-15                  | Done: Images                                                                                                                                                                     | 10         |
+| SERVICES-16                  | Authn, Text Versioning and the foundation packages                                                                                                                               | 06         |
+| SERVICES-04                  | The rest of Story Play, in slices, after the packages it uses                                                                                                                    | 05 to 12   |
+| SERVICES-17                  | The Worker's own logic                                                                                                                                                           | 04         |
+| SERVICES-03                  | A static check refuses a file without a kind and each kind's plain violations, in every server-side package. It comes last, so it needs no list of exceptions                    | all others |
+| SERVICES-18                  | Done, on `main`: Usage rebuilt to its approved list of seven services; the service list and the file list are binding rules and `check:trace` enforces both                      | 05         |
+| SERVICES-19                  | Done, on `main`: a service file may have 500 lines; every other limit stays                                                                                                      | 01         |
+| SERVICES-20                  | Done, on `main`: Usage's folders after the owner's questions: `public/` for the entries, `transaction/` for `finance/`, the database's time in `db/`                             | 18         |
+| SERVICES-21                  | Agents, Models, Storyteller and Document Collections again, to the short service lists the owner approved on 2026-12-23: 3, 2, 6 and 9 services. Done: all four                  | 18         |
+| SERVICES-22                  | Done, on `main`: Usage's unit tests sit beside their files as `*.spec.ts`; the rule and its check. Other packages follow after the owner has judged Usage                        | 20         |
+| SERVICES-23                  | Done, on `main`: the frontend's and the API's files and where their tests sit; Admin Web as the frontend example; Knip knows spec files; Usage's shared input checks in `input/` | 22         |
 
 **The owner read converted Usage on 2026-12-23 and rejected its shape:** 20 services and 84 files, most of them fragments. Conversion without a [service list](../../../.agents/rules/service-structure.md#the-service-list) produced it. No further package lands until the owner has approved its services and folders and its set specifies every file ([file list](../../../.agents/rules/service-structure.md#the-file-list)); packages already on `main` (Agents, Models, Storyteller, Document Collections, Story Play's converted part) get a list and are rebuilt to it where they differ.
 
@@ -56,6 +56,8 @@ On 2026-12-23 the owner approved, for SERVICES-20, a third change: in `.dependen
 On 2026-12-23 the owner approved, for SERVICES-23, a fourth change: in `knip.json`, `*.spec.ts` and `*.spec.tsx` files of `packages/` are not production files, so Knip stops reporting them as unused. Nothing else it reports changes.
 
 ## Recorded for later issues
+
+- **When `apps/web` and `apps/api` change over.** `apps/web/src/test/` moves to `test/`; `apps/api/src/database-token.ts` only declares, so it becomes a `*.types.ts` file or part of its module. `*.tsx` files in a package's `test/` are reported by Knip as unused, `*.ts` ones are not.
 
 - **SERVICES-03, protected controls.** `eslint.config.mjs` forbids importing `settleAttempt` outside Model Execution's settlement file. Usage exports services now, so the rule matches nothing: replace it with one on the method name.
 - **List check, known limit.** A file that imports its own package by name (`@offscreen/usage/db`) passes the folder check; `docs/system/engineering-environment.md` states neither that nor that `Error` subclasses in a service file need no row.
