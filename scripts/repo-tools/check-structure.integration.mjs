@@ -551,3 +551,41 @@ test('a service file may have 500 lines and any other file 300', async () => {
   assert.equal(await isRefused('a.rules.ts', 300), false);
   assert.equal(await isRefused('a.rules.ts', 301), true);
 });
+
+test("a service's constructor may have six parameters and every other function four", async () => {
+  const root = new URL('../..', import.meta.url).pathname;
+  const eslint = new ESLint({
+    cwd: root,
+    overrideConfigFile: join(root, 'eslint.quality.config.mjs'),
+  });
+  const refusals = async (file, code) => {
+    const [{ messages }] = await eslint.lintText(code, {
+      filePath: join(root, 'packages/domain/admin/src', file),
+    });
+    return messages.length;
+  };
+  const names = (count) =>
+    Array.from({ length: count }, (_, index) => `p${index}`).join(', ');
+  const constructed = (count) =>
+    `export class A { constructor(${names(count)
+      .split(', ')
+      .map((name) => `private readonly ${name}: string`)
+      .join(', ')}) {} }\n`;
+  const others = (count) => [
+    `export class A { run(${names(count)}) {} }\n`,
+    `export class A { static run(${names(count)}) {} }\n`,
+    `export class A { run = (${names(count)}) => 1; }\n`,
+    `export function run(${names(count)}) {}\n`,
+    `export const run = function (${names(count)}) {};\n`,
+    `export class A { constructor() { const run = (${names(count)}) => 1; } }\n`,
+  ];
+  assert.equal(await refusals('a.service.ts', constructed(6)), 0);
+  assert.equal(await refusals('a.service.ts', constructed(7)), 1);
+  assert.equal(await refusals('a.repository.ts', constructed(4)), 0);
+  assert.equal(await refusals('a.repository.ts', constructed(5)), 1);
+  for (const file of ['a.service.ts', 'a.rules.ts']) {
+    for (const code of others(4)) assert.equal(await refusals(file, code), 0);
+    for (const code of others(5))
+      assert.equal(await refusals(file, code), 1, `${file}: ${code}`);
+  }
+});
