@@ -27,7 +27,12 @@ it('SP-232 SP-55 answers one page of the version asked for, with where the rest 
   const { binding, call } = await bound(tool);
   assert.equal(binding.name, 'library_read');
   assert.equal(binding.kind, 'read');
-  const input = { path: 'a.md', version: 'v'.repeat(200) };
+  // Every argument at its own bound, in the characters that take the most bytes.
+  const input = {
+    path: '😀'.repeat(1000),
+    library: '😀'.repeat(200),
+    version: '😀'.repeat(200),
+  };
   assert.deepEqual(await call(input), {
     kind: 'ok',
     output: {

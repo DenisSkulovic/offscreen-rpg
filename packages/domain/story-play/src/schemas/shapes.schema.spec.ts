@@ -21,10 +21,9 @@ it('SP-11 a prompt start names a profile revision', () => {
 it('SP-11 a prompt of 24,000 code units is accepted as it is, and one more is refused', () => {
   const prompt = `${'a'.repeat(23_998)}\u{1F600}`;
   assert.equal(startInputSchema.parse({ ...base, prompt }).prompt, prompt);
-  assert.ok(
-    !startInputSchema.safeParse({ ...base, prompt: 'a'.repeat(24_001) })
-      .success,
-  );
+  for (const long of ['a'.repeat(24_001), `${'a'.repeat(23_999)}\u{1F600}`]) {
+    assert.ok(!startInputSchema.safeParse({ ...base, prompt: long }).success);
+  }
 });
 
 const profile = { id: '00000000-0000-4000-8000-000000000001', revision: 2 };

@@ -56,8 +56,9 @@ const scope: ToolScope = {
   nextPolicy: { steps: 1, toolCalls: 1, tokens: 1 },
 };
 
-/** The file tools over a workspace holding `notes/a.md`; `refusal` is what a commit throws. */
-async function toolsOver(refusal?: Error) {
+/** The file tools over a workspace holding `notes/a.md`; `refusal` is what a commit throws, `tooLarge` what
+ * preparing a change does. */
+async function toolsOver(refusal?: Error, tooLarge?: Error) {
   const committed: [WriteCall, readonly Change[]][] = [];
   const file: CurrentFile = {
     path: 'notes/a.md',
@@ -75,6 +76,9 @@ async function toolsOver(refusal?: Error) {
       Promise.resolve(['', 'notes'].includes(normalize(path))),
     readText: () => Promise.resolve('old'),
     prepare: async ({ path }, content) => {
+      if (tooLarge !== undefined) {
+        throw tooLarge;
+      }
       const text = await texts.prepareText(content);
       return {
         path: normalize(path),
@@ -138,6 +142,29 @@ it('SP-57 SP-73 SP-204 a commit the workspace refuses is known to have had no ef
     const result = await run('write_file', { path: 'b.md', content: 'x' });
     assert.equal(result.outcome.kind, kind, refusal.name);
     assert.equal(result.disposition.kind, 'known-no-effect', refusal.name);
+  }
+});
+
+it('SP-57 a write refused before its commit is known to have had no effect, and says why', async () => {
+  const existing = { path: 'notes/a.md', content: 'x', overwrite: false };
+  const tooLarge = new WorkspaceRefusal('file-too-large');
+  for (const [name, input, code, thrown] of [
+    ['move_file', { source: 'none.md', destination: 'c.md' }, 'file-not-found'],
+    [
+      'move_file',
+      { source: 'notes/a.md', destination: 'notes/a.md' },
+      'file-exists',
+    ],
+    ['write_file', existing, 'file-exists'],
+    ['write_file', { path: 'b.md', content: 'x' }, 'file-too-large', tooLarge],
+  ] as const) {
+    const { run, committed } = await toolsOver(undefined, thrown);
+    await run('read_file', { path: 'notes/a.md' });
+    const { outcome, disposition } = await run(name, input);
+    assert.ok(outcome.kind === 'recoverable', `${name} ${outcome.kind}`);
+    assert.equal(outcome.code, code);
+    assert.equal(disposition.kind, 'known-no-effect');
+    assert.deepEqual(committed, []);
   }
 });
 

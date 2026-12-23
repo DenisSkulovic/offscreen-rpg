@@ -4,7 +4,7 @@ import { it } from 'node:test';
 import { LibrarySearchTool } from './library-search.tool.js';
 import { bound, toolScope } from '../../test/fixtures/bound-tool.js';
 
-it('SP-54 SP-56 searches for this turn’s scope, finding nothing is an empty list, and a blank or over-long query is refused', async () => {
+it('SP-54 SP-56 SP-232 searches for this turn’s scope, finding nothing is an empty list, and a blank or over-long query is refused', async () => {
   const asked: unknown[] = [];
   const { binding, call } = await bound(
     new LibrarySearchTool({
@@ -16,7 +16,8 @@ it('SP-54 SP-56 searches for this turn’s scope, finding nothing is an empty li
   );
   assert.equal(binding.name, 'library_search');
   assert.equal(binding.kind, 'read');
-  const input = { query: 'q'.repeat(1000) };
+  // SP-232: every argument at its own bound, in the characters that take the most bytes.
+  const input = { query: '😀'.repeat(1000), library: '😀'.repeat(200) };
   assert.deepEqual(await call(input), {
     kind: 'ok',
     output: { matches: [] },

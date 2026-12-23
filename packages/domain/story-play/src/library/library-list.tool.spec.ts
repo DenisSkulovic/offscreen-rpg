@@ -4,7 +4,7 @@ import { it } from 'node:test';
 import { LibraryListTool } from './library-list.tool.js';
 import { bound, toolScope } from '../../test/fixtures/bound-tool.js';
 
-it('SP-54 SP-55 lists for this turn’s scope with what was asked, and refuses an argument past its bound', async () => {
+it('SP-54 SP-55 SP-232 lists for this turn’s scope with what was asked, and refuses an argument past its bound', async () => {
   const asked: unknown[] = [];
   const page = { entries: [{ path: 'a', version: 'v' }], next: 'a' };
   const { binding, call } = await bound(
@@ -17,11 +17,14 @@ it('SP-54 SP-55 lists for this turn’s scope with what was asked, and refuses a
   );
   assert.equal(binding.name, 'library_list');
   assert.equal(binding.kind, 'read');
-  // One argument at a time: together they pass the call's size bound.
+  // SP-232: every argument at its own bound, in the characters that take the most bytes.
   const inputs = [
-    { library: 'l'.repeat(200) },
-    { prefix: 'p'.repeat(1000) },
-    { cursor: 'c'.repeat(1000) },
+    {
+      library: '😀'.repeat(200),
+      prefix: '😀'.repeat(1000),
+      cursor: '😀'.repeat(1000),
+    },
+    {},
   ];
   for (const input of inputs) {
     assert.deepEqual(await call(input), { kind: 'ok', output: page });
