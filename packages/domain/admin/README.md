@@ -16,7 +16,7 @@ Local-development administration: which staff member may see or change which acc
 
 [Services](REQUIREMENTS.md#services) and [files](REQUIREMENTS.md#files) are listed in the requirement set. The allowance login is compared with [`admin-allowance-grants.sql`](../../../infra/development/admin-allowance-grants.sql), whose small grammar the package reads strictly.
 
-Host: `apps/api/src/admin-dev-main.ts`, `apps/api/src/bootstrap/local-admin.ts` and `apps/api/src/modules/admin/`. Setup and use: [local Admin access](../../../docs/guides/local-admin.md). Local setup and API startup both run the two login checks.
+Host: `apps/api/src/admin-dev-main.ts`, `apps/api/src/host/local-admin/` and `apps/api/src/modules/admin/`. Setup and use: [local Admin access](../../../docs/guides/local-admin.md). Local setup and API startup both run the two login checks.
 
 `src/db/drizzle.mapper.ts` holds the package's one type conversion. Cause: `@offscreen/db` is compiled as CommonJS and this package as an ES module, and TypeScript then reports Drizzle's declarations as incompatible. AuthN's `src/db/queries.ts` has the same one. Removing it belongs to the Foundation DB and AuthN boundary; building `@offscreen/db` as an ES module is one candidate fix, not an established requirement, and no module-format migration is commissioned.
 
