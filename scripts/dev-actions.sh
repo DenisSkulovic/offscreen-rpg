@@ -330,11 +330,72 @@ phoenix_action() {
 check_db() {
   local state
   state="$(db_state)"
-  [ "$state" = "present running healthy" ] || refuse "PostgreSQL is not this checkout's running healthy container; run: pnpm dev:db"
+  [ "$state" = "present running healthy" ] || refuse "PostgreSQL is not this checkout's running healthy container; run: pnpm dev:up"
   (
     load_role compose
     [ "$(compose port postgres 5432)" = "127.0.0.1:$POSTGRES_PORT" ] || refuse "PostgreSQL is published on a different port"
   )
+}
+
+# Every backing service at once (DEV-26, DEV-27), each through its own action and at the same time.
+OPTIONAL_SERVICES=(redis temporal objects observability phoenix)
+
+is_set_up() { [ "$1" = postgres ] || [ -e "$ROOT/.env.$1.ports" ] || [ -L "$ROOT/.env.$1.ports" ]; }
+
+service_line() { printf '%-13s  %s\n' "$1" "$2"; }
+
+# all_services <up|stop> <word for success> <service>...
+all_services() {
+  local verb="$1" done_word="$2" service failed=0 answers
+  shift 2
+  answers="$(mktemp -d)"
+  for service in "$@"; do
+    is_set_up "$service" || continue
+    if [ "$service" = postgres ]; then
+      if [ "$verb" = up ]; then set -- db; else set -- stop; fi
+    else
+      set -- service "$service" "$verb"
+    fi
+    { bash "$ROOT/scripts/dev-actions.sh" "$@" >"$answers/$service.log" 2>&1 && touch "$answers/$service.ok"; } &
+  done
+  wait || true
+  for service in postgres "${OPTIONAL_SERVICES[@]}"; do
+    [ -e "$answers/$service.log" ] || continue
+    if [ -e "$answers/$service.ok" ]; then
+      service_line "$service" "$done_word"
+    else
+      failed=1
+      service_line "$service" failed
+      tail -n 5 "$answers/$service.log" >&2
+    fi
+  done
+  rm -rf "$answers"
+  return "$failed"
+}
+
+# One word on a service, from the lines or words the service's own state query prints.
+state_word() {
+  local state
+  case "$1" in
+    postgres) state="$(db_state 2>/dev/null)" ;;
+    observability) state="$( (observability_roles; observability_members) 2>/dev/null)" ;;
+    phoenix) state="$( (phoenix_roles; phoenix_members) 2>/dev/null)" ;;
+    *) state="$(service_state "$1" 2>/dev/null)" ;;
+  esac || { echo unknown; return; }
+  if [ -z "$state" ] || grep -qv ' running ' <<<"$state"; then
+    echo stopped
+  elif grep -qE ' (starting|unhealthy)$' <<<"$state"; then
+    echo 'not healthy'
+  else
+    echo up
+  fi
+}
+
+services_status() {
+  local service
+  for service in postgres "${OPTIONAL_SERVICES[@]}"; do
+    if is_set_up "$service"; then service_line "$service" "$(state_word "$service")"; else service_line "$service" 'not set up'; fi
+  done
 }
 
 # Looking at the data (DEV-22 to DEV-25): the login game_viewer can change nothing. Its password goes to the
@@ -525,13 +586,13 @@ admit() { ( load_role "$1" ) || exit 1; }
 
 action="${1:-}"
 [ "$#" -gt 0 ] && shift
-arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | api-dev | api-start | api-watch | check-db | web | play <prepare|provision-scripted|provision-live|worker> | admin <setup|disable> | data <query|map|connect> | service <redis|temporal|objects|observability|phoenix> <setup|up|ps|logs|stop|restart> | service observability query <kind> <expression>"; }
+arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | api-dev | api-start | api-watch | check-db | web | play <prepare|provision-scripted|provision-live|worker> | admin <setup|disable> | data <query|map|connect> | up [grafana] | stop-all | status | service <redis|temporal|objects|observability|phoenix> <setup|up|ps|logs|stop|restart> | service observability query <kind> <expression>"; }
 
 check_play_services() {
   local service state
   for service in redis temporal objects; do
     state="$(service_state "$service")"
-    [ "$state" = "present running healthy" ] || refuse "$service is not running healthy; run: pnpm dev:service $service up"
+    [ "$state" = "present running healthy" ] || refuse "$service is not running healthy; run: pnpm dev:up"
   done
 }
 
@@ -599,6 +660,17 @@ case "$action" in
     load_role compose
     exec docker --context "$DOCKER_CONTEXT" compose --project-name "$COMPOSE_PROJECT_NAME" \
       --project-directory "$ROOT" --env-file "$ROOT/.env.compose" -f "$ROOT/compose.yaml" stop postgres ;;
+  up)
+    [ "$#" -eq 0 ] || { [ "$#" -eq 1 ] && [ "$1" = grafana ]; } || refuse "usage: dev.sh up [grafana]"
+    [ "$#" -eq 0 ] || is_set_up observability \
+      || refuse "Grafana is not set up; run: pnpm dev:service observability setup <otlp-port> <grafana-port>"
+    all_services up up postgres redis temporal objects ${1:+observability} || exit 1 ;;
+  stop-all)
+    arity 0 "$@"
+    all_services stop stopped postgres "${OPTIONAL_SERVICES[@]}" || exit 1 ;;
+  status)
+    arity 0 "$@"
+    services_status ;;
   service)
     service="${1:-}"
     case "$service" in
@@ -776,5 +848,5 @@ case "$action" in
     observability_export
     exec pnpm exec next dev --hostname 127.0.0.1 --port "$PORT" ;;
   *)
-    refuse "usage: dev.sh setup|host-identity|db|stop|migrate|dev|api-dev|api-start|api-watch|check-db|web|service|play|admin" ;;
+    refuse "usage: dev.sh setup|host-identity|db|stop|migrate|dev|api-dev|api-start|api-watch|check-db|web|service|play|admin|data|up|stop-all|status" ;;
 esac

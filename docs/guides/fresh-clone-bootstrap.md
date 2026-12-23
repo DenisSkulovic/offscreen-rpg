@@ -62,12 +62,14 @@ The local system is the development environment of the [deployment view](../arch
 
 | Command | Use it to |
 | --- | --- |
-| `pnpm dev:db` | Start this checkout's PostgreSQL after a reboot |
+| `pnpm dev:up` | Start everything `pnpm dev` needs, after a reboot or a Docker restart |
+| `pnpm dev:up:grafana` | The same, with [Grafana, logs, metrics and traces](development-observability.md) once they are set up |
+| `pnpm dev:status` | See which services are up |
 | `pnpm dev:migrate` | Apply migrations after pulling new ones |
 | `pnpm dev` | Run the applications; leave it running while you edit, Ctrl-C stops everything |
 | `pnpm --filter @offscreen/api dev` | Run the API alone, with its dependencies rebuilt on edit |
 | `pnpm build --force` | Rebuild every unit without the task cache. A build removes output its sources no longer produce, but a cache hit restores files over `dist/` and leaves older extras in place. |
-| `pnpm dev:stop` | Stop this checkout's PostgreSQL; the data is kept |
+| `pnpm dev:stop` | Stop every service of this checkout; the data is kept |
 
 While `pnpm dev` runs, an edit rebuilds the packages that depend on it and the API restarts on the new output. A compile error prints and writes nothing, so the last good build keeps running. Restart `pnpm dev` yourself after changing dependencies, `.env.*` files, migrations, `turbo.json`, or Worker and Story Play code.
 

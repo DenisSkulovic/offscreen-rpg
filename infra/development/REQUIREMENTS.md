@@ -62,7 +62,7 @@ Let a developer run the whole system from one checkout: the API, Web and Worker 
 
 - **DEV-14** Stopping keeps every volume; deleting a checkout's data is a separate reset command that names the project and asks for confirmation. (demonstration)
 - **DEV-26** `pnpm dev:up` starts everything `pnpm dev` needs: PostgreSQL and each of Redis, Temporal and object storage that is set up in this checkout. `pnpm dev:up:grafana` starts the observability group as well. A service that is already running stays as it is; one that does not start is named, with its reason, and the others start all the same. The refusal of `pnpm dev` for a service that is not running names `pnpm dev:up`.
-- **DEV-27** `pnpm dev:stop` stops every backing service of this checkout, and `pnpm dev:status` prints one line for each: up, stopped, not set up, or that its state is unknown.
+- **DEV-27** `pnpm dev:stop` stops every backing service of this checkout, and `pnpm dev:status` prints one line for each: up, not healthy, stopped, not set up or unknown.
 
 ## Not required
 

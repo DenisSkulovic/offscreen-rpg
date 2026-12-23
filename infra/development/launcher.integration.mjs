@@ -1066,6 +1066,13 @@ test('DEV-27 status prints one line for each service and only reads', async () =
     }),
   );
   assert.match(stopped.stdout, /^postgres +stopped$/m);
+  const unhealthy = await run(
+    ['status'],
+    mutate((s) => {
+      s.container.health = { Status: 'unhealthy' };
+    }),
+  );
+  assert.match(unhealthy.stdout, /^postgres +not healthy$/m);
 });
 
 test('DEV-26 DEV-27 up and stop name the service that fails and still handle the others', async () => {

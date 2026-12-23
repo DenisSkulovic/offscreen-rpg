@@ -27,7 +27,7 @@ Story writing adds three services to the checkout (Redis, a Temporal dev server 
    pnpm dev:service objects up
    ```
 
-   Each service also takes `ps`, `logs`, `stop` and `restart`. `stop` keeps the data; the Redis cache holds none.
+   From then on `pnpm dev:up` starts all of them with the database, and `pnpm dev:status` shows them. Each service also takes `ps`, `logs`, `stop` and `restart`. `stop` keeps the data; the Redis cache holds none.
 
 3. Prepare story writing:
 

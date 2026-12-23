@@ -6,7 +6,7 @@ Each kind of data and the package that owns it are in the [information view](../
 
 ## Prerequisites
 
-- PostgreSQL running and migrated: `pnpm dev:db`, then `pnpm dev:migrate`.
+- PostgreSQL running and migrated: `pnpm dev:up`, then `pnpm dev:migrate`.
 - For the map, network access on first use: it fetches one pinned container image and one pinned npm package.
 - For a client, [DBeaver Community](https://dbeaver.io/download/) or any other PostgreSQL client.
 
