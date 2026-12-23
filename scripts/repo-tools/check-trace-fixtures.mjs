@@ -65,6 +65,8 @@ export const passes = (r) => {
   assert.equal(r.status, 0, r.out);
   assert.match(r.out, AGREE);
 };
+/** Rule 6 alone finds nothing; another rule may refuse the same sample. */
+export const listAgrees = (r) => assert.match(r.out, AGREE);
 export const refuses = (r, ...findings) => {
   assert.equal(r.status, 1, r.out);
   for (const finding of findings) assert.match(r.out, finding);

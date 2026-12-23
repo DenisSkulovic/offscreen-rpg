@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { fileListFindings } from './check-trace-files.mjs';
 import { missingSections } from './check-trace-sections.mjs';
 import { serviceListFindings } from './check-trace-services.mjs';
+import { specFindings } from './check-trace-specs.mjs';
 
 const args = process.argv.slice(2);
 const targetAt = args.indexOf('--target');
@@ -211,6 +212,8 @@ for (const f of serviceListFindings({ root, files, setFiles, statements }))
 for (const f of fileListFindings({ root, setFiles })) report(6, f.unit, f.text);
 for (const f of missingSections({ root, files, setFiles }))
   report(7, f.unit, f.text);
+const specs = specFindings({ root, files, units });
+for (const f of specs.findings) report(8, f.unit, f.text);
 
 const key = (f) => `${f.rule}|${f.text}`;
 if (process.env.TRACE_JSON) {
@@ -257,7 +260,7 @@ if (target) {
 }
 
 const BLOCKING = new Set(
-  (process.env.TRACE_BLOCKING ?? '2,5,6').split(',').map(Number),
+  (process.env.TRACE_BLOCKING ?? '2,5,6,8').split(',').map(Number),
 );
 const byRule = (rule) => findings.filter((f) => f.rule === rule);
 const TITLES = {
@@ -268,6 +271,7 @@ const TITLES = {
   5: 'service list and service files disagree',
   6: 'file list and code disagree',
   7: 'set without the `## Files` or `## Services` section',
+  8: 'file with logic without its spec beside it, or a unit test elsewhere',
 };
 function printRule(rule) {
   const list = byRule(rule);
@@ -284,13 +288,16 @@ function printRule(rule) {
   return BLOCKING.has(rule) ? list.length : 0;
 }
 let blocked = 0;
-for (const rule of [1, 2, 3, 4, 5, 6, 7]) blocked += printRule(rule);
+for (const rule of [1, 2, 3, 4, 5, 6, 7, 8]) blocked += printRule(rule);
 const lead = [...untraced].sort();
 console.log(
   `untraced tests (leads, not errors): ${lead.reduce((n, [, c]) => n + c, 0)} in ${lead.length} units`,
 );
 if (process.env.TRACE_VERBOSE)
   for (const [unit, n] of lead) console.log(`  ${unit}: ${n}`);
+console.log(
+  `unit tests not beside their files yet (leads, not errors): ${specs.pending.length} units: ${specs.pending.join(', ')}`,
+);
 blocked += added.filter((f) => !BLOCKING.has(f.rule)).length;
 console.log(blocked === 0 ? 'PASS' : `FAIL: ${blocked} blocking finding(s)`);
 process.exit(blocked === 0 ? 0 : 1);

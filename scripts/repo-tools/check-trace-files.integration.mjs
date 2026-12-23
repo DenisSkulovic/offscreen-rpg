@@ -12,6 +12,7 @@ import {
   demo,
   file,
   folder,
+  listAgrees,
   passes,
   refuses,
   run,
@@ -160,7 +161,7 @@ test('rule 6 gives a file to the longest listed folder that contains it', () => 
 });
 
 test('rule 6 ignores test files and declaration files', () => {
-  passes(
+  listAgrees(
     demo([folder('a/')], [file('a/one.ts')], {
       'a/one.ts': ONE,
       'a/one.test.ts': "import '../b/x.js';\n",
@@ -211,7 +212,7 @@ test('rule 7 names a package or app without a section and does not fail', () => 
   passes(r);
   assert.match(
     r.out,
-    /rule 7 REPORT: [^\n]*: 3\n {2}apps\/bare: 1\n {2}packages\/bare: 2\nuntraced/,
+    /rule 7 REPORT: [^\n]*: 3\n {2}apps\/bare: 1\n {2}packages\/bare: 2\nrule 8/,
   );
 });
 

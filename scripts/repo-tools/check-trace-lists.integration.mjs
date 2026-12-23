@@ -7,6 +7,7 @@ import {
   demo,
   file,
   folder,
+  listAgrees,
   passes,
   refuses,
   run,
@@ -80,7 +81,7 @@ test('rule 6 exempts test files only by the end of their name', () => {
     demo([folder('a/')], [], { 'a/stripe.integration.client.ts': ONE }),
     /a\/stripe\.integration\.client\.ts has no row/,
   );
-  passes(
+  listAgrees(
     demo([folder('a/')], [], {
       'a/x.test.tsx': ONE,
       'a/x.spec.mts': ONE,

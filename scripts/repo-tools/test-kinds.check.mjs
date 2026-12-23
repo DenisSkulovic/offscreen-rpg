@@ -11,6 +11,8 @@ import { parse } from 'yaml';
 const COMPILE = 'rm -rf build && tsc -p tsconfig.test.json && ';
 const COVER =
   'c8 --reporter=json-summary --reporter=json --reporter=text-summary --report-dir coverage ';
+// c8 leaves out *.test.* files by itself, not *.spec.*; naming one exclusion drops its own list.
+const COVER_SPECS = `${COVER}--exclude='test/**' --exclude='**/*.spec.*' `;
 const UNIT = 'node node_modules/@offscreen/config/bin/unit-test.mjs ';
 const VITEST =
   'node node_modules/@offscreen/config/bin/unit-test-vitest.mjs --coverage.enabled --coverage.reporter=json-summary --coverage.reporter=json';
@@ -21,6 +23,7 @@ const SCRIPTS = {
   'test:unit': [
     `${COVER}${UNIT}'test/**/*.test.{mjs,ts}'`,
     `${COMPILE}${COVER}${UNIT}'{build,scripts,test}/**/*.test.{js,mjs}'`,
+    `${COMPILE}${COVER_SPECS}${UNIT}'{build,scripts,test}/**/*.{spec,test}.{js,mjs}'`,
     VITEST,
     // Own needs: config, verification, Story Play, the design system and Web.
     "node bin/unit-test.mjs 'test/**/*.test.mjs'",
@@ -105,6 +108,10 @@ test('every test script is one of the listed ones', () => {
 
 test('every test file is named after a kind its unit has a script for', () => {
   const kinds = { test: 'test:unit', integration: 'test:integration' };
+  const kindOf = (file, suffix) =>
+    suffix === 'spec' && !file.includes('/e2e/')
+      ? 'test:unit'
+      : (kinds[suffix] ?? 'test:e2e');
   // The root scripts run the tests of every other folder.
   const units = files
     .filter((file) =>
@@ -116,9 +123,7 @@ test('every test file is named after a kind its unit has a script for', () => {
       /\.(test|integration|e2e|spec)\.m?[jt]sx?$/u.exec(file) ?? [];
     if (!suffix) return false;
     const unit = units.find((each) => file.startsWith(`${each}/`));
-    return (
-      unit && !scriptsOf(`${unit}/package.json`)[kinds[suffix] ?? 'test:e2e']
-    );
+    return unit && !scriptsOf(`${unit}/package.json`)[kindOf(file, suffix)];
   });
   assert.deepEqual(lost, []);
 });
