@@ -397,7 +397,7 @@ test('AD-15 AD-26 an unexpected failure around the write is outcome_unknown, nev
     code(await stack.controls.setPlatformFreeze(stack.caller, platform)),
     'outcome_unknown',
   );
-  assert.equal(stack.failures[0], 'freeze-write unknown');
+  assert.deepEqual(stack.failures, ['freeze-write unknown']);
 });
 
 test('AD-15 AD-21 a session that ended after the write withholds the receipt as itself', async () => {
