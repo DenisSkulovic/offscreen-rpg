@@ -41,18 +41,23 @@ export function operationFailure(
   readonly errorCode: string | null;
   readonly result: Failure;
 } {
-  if (!isAmbiguous(error)) {
-    const code = errorCode(error);
-    return {
-      state: 'failed',
-      errorCode: code,
-      result: { status: 'failed', code },
-    };
-  }
   const saved = isSavedServerError(error);
   const result = { status: 'retry_later' } as const;
-  // Replaying the key would return the same error; the session, if any, was never handed out.
-  return saved && kind === 'checkout'
-    ? { state: 'abandoned', errorCode: null, result }
-    : { state: null, errorCode: saved ? SAVED_SERVER_ERROR : null, result };
+  if (saved && kind === 'checkout') {
+    // Replaying the key would return the same error; the session, if any, was never handed out.
+    return { state: 'abandoned', errorCode: null, result };
+  }
+  if (isAmbiguous(error)) {
+    return {
+      state: null,
+      errorCode: saved ? SAVED_SERVER_ERROR : null,
+      result,
+    };
+  }
+  const code = errorCode(error);
+  return {
+    state: 'failed',
+    errorCode: code,
+    result: { status: 'failed', code },
+  };
 }
