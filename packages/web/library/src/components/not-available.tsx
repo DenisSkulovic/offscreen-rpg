@@ -6,7 +6,7 @@ import {
   EmptyTitle,
 } from '@offscreen/design-system';
 import { archiveHref } from '../address';
-import { TEXT_LINK } from './text-link';
+import { TEXT_LINK } from './text-link.styles';
 
 /** What the address names cannot be read; no retry is offered, because none can succeed (LW-14). */
 export function NotAvailable({

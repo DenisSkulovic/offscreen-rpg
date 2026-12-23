@@ -13,10 +13,7 @@ The story archive screen: a story's Library documents as of a chosen passage, wi
 
 ## Where to start
 
-- `src/address.ts`: the selection lives only in the address (`passage`, `document`, `version`); a new selection is a history entry (`pushState`, which Next keeps in step with `useSearchParams`).
-- `src/screens/archive-screen.tsx`: reads the address and composes the regions; any read answering 400 or 404 shows "not available".
-- `src/queries.ts`: the archive reads as TanStack Query options, shared by the browser and `src/server/index.ts`.
-- `src/components/`: one component per region (passages, documents, open document, version history), each with its loading, failure, empty and populated states.
+Every file and its job: [Files](REQUIREMENTS.md#files).
 
 Documents render through [`@offscreen/document-viewer`](../document-viewer/README.md).
 

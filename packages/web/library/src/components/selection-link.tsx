@@ -1,6 +1,6 @@
 import type { MouseEvent, ReactNode } from 'react';
 import { showSelection } from '../address';
-import { TEXT_LINK } from './text-link';
+import { TEXT_LINK } from './text-link.styles';
 
 function isPlainClick(event: MouseEvent) {
   return (

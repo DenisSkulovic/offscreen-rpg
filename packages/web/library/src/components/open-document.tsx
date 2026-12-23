@@ -1,7 +1,8 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import { DocumentViewer } from '@offscreen/document-viewer';
 import type { LibraryDocument } from '@offscreen/story-play/schemas';
-import { ReadFailure, Loading, readOnClick } from './read-status';
+import { readOnClick } from '../read-on-click';
+import { ReadFailure, Loading } from './read-status';
 
 const CONTENT_NOTICE = {
   erased: 'The text of this version was erased.',

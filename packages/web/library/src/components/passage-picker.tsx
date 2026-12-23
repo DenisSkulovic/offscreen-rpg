@@ -14,8 +14,9 @@ import {
 } from '@offscreen/design-system';
 import type { PassagePage } from '@offscreen/story-play/schemas';
 import { archiveHref, showSelection } from '../address';
-import { Loading, NextPage, ReadFailure, readOnClick } from './read-status';
-import { TEXT_LINK } from './text-link';
+import { readOnClick } from '../read-on-click';
+import { Loading, NextPage, ReadFailure } from './read-status';
+import { TEXT_LINK } from './text-link.styles';
 
 type Passages = UseInfiniteQueryResult<InfiniteData<PassagePage>>;
 type Passage = PassagePage['items'][number];

@@ -20,19 +20,20 @@ import { DocumentList } from '../components/document-list';
 import { NotAvailable } from '../components/not-available';
 import { OpenDocument } from '../components/open-document';
 import { PassagePicker } from '../components/passage-picker';
-import { Loading, ReadFailure, readOnClick } from '../components/read-status';
-import { TEXT_LINK } from '../components/text-link';
+import { Loading, ReadFailure } from '../components/read-status';
+import { TEXT_LINK } from '../components/text-link.styles';
 import { VersionHistory } from '../components/version-history';
 import {
   browserArchive,
   documentOptions,
   documentsOptions,
   historyOptions,
-  isUnavailable,
   latestPassageOptions,
   passagesOptions,
   type StoryArchive,
 } from '../queries';
+import { readOnClick } from '../read-on-click';
+import { isUnavailable } from '../refusals';
 
 export interface ArchiveScreenProps {
   storyId: string;

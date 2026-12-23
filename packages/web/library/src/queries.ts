@@ -45,13 +45,6 @@ export function browserArchive(
   };
 }
 
-/** A read the address can never satisfy: it is malformed (400) or names nothing this reader may see (404). */
-export function isUnavailable(error: unknown): boolean {
-  return (
-    error instanceof ApiError && (error.status === 400 || error.status === 404)
-  );
-}
-
 /** At most one retry of a safe GET: a lost connection or deadline unless the server had refused (4xx), or a valid server error. */
 function retryTransientOnce(failureCount: number, error: Error): boolean {
   if (failureCount >= 1 || !(error instanceof ApiError)) {

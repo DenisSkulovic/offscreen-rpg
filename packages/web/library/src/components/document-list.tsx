@@ -4,8 +4,9 @@ import type {
 } from '@tanstack/react-query';
 import type { LibraryPage } from '@offscreen/story-play/schemas';
 import type { OpenDocument } from '../address';
+import { readOnClick } from '../read-on-click';
 import { DocumentTree } from './document-tree';
-import { Loading, NextPage, ReadFailure, readOnClick } from './read-status';
+import { Loading, NextPage, ReadFailure } from './read-status';
 
 export type Documents = UseInfiniteQueryResult<InfiniteData<LibraryPage>>;
 
