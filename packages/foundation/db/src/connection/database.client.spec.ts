@@ -1,18 +1,71 @@
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { test } from 'node:test';
+import { sql, TransactionRollbackError } from 'drizzle-orm';
+
+import { must } from '../../test/fixtures/must.js';
+import { readDatabaseConfig } from './database-config.rules.js';
+import { DatabaseClient, type Db } from './database.client.js';
+import { createDatabase } from './database.module.js';
+
+// Port 1 refuses connections at once: nothing here reaches a database.
+const config = readDatabaseConfig({
+  DATABASE_URL: 'postgresql://u:p@127.0.0.1:1/x',
+});
+
+test('DB-3 DB-9 creating a database opens no connection and exposes the pool counts', async () => {
+  const database = new DatabaseClient(config, () => {
+    void 0;
+  });
+  const pool = database.db.$client;
+  assert.equal(pool.totalCount, 0);
+  assert.equal(pool.idleCount, 0);
+  assert.equal(pool.waitingCount, 0);
+  await database.close();
+});
+
+test('DB-5 an idle connection error reaches the sink, and a throwing sink is ignored', async () => {
+  const seen: Error[] = [];
+  const database = createDatabase(config, (error) => {
+    seen.push(error);
+    throw new Error('the sink failed');
+  });
+  const failure = new Error('connection lost');
+  database.db.$client.emit('error', failure, undefined);
+  assert.deepEqual(seen, [failure]);
+  await database.close();
+});
+
+test('DB-8 close is idempotent and the pool refuses work after close', async () => {
+  const database = new DatabaseClient(config, () => {
+    void 0;
+  });
+  const first = database.close();
+  assert.equal(database.close(), first);
+  await first;
+  await assert.rejects(database.checkConnection());
+});
+
+test('DB-3 the operations are properties of the database, so a copy of it keeps them', async () => {
+  const database = new DatabaseClient(config, () => {
+    void 0;
+  });
+  // A host copies the database with spread to add its own cleanup to close (OBS-18).
+  assert.deepEqual(
+    Object.keys(database).filter((name) =>
+      ['db', 'checkConnection', 'close'].includes(name),
+    ),
+    ['db', 'checkConnection', 'close'],
+  );
+  await database.close();
+});
+
 /**
  * `db.transaction` on the pooled client, with an injected connection: what the server
  * answers is scripted, so no PostgreSQL is needed. The behavior on a real server is in
  * test/integration. The pooled client is corrected by the repository's pinned Drizzle patch
  * (see the README); these tests fail if the patch is lost.
  */
-import assert from 'node:assert/strict';
-import { EventEmitter } from 'node:events';
-import { test } from 'node:test';
-import { sql, TransactionRollbackError } from 'drizzle-orm';
-import { createDatabase } from '../../src/connection/database.module';
-import { readDatabaseConfig } from '../../src/connection/database-config.rules';
-import { must } from '../fixtures/must';
-import type { Db } from '../../src/connection/database.client';
-
 interface Script {
   failBegin?: boolean;
   failRollback?: boolean;
@@ -56,7 +109,7 @@ async function transact(script: Script = {}) {
     release: (destroy?: unknown) => releases.push(Boolean(destroy)),
   });
 
-  const database = createDatabase(
+  const database = new DatabaseClient(
     readDatabaseConfig({ DATABASE_URL: 'postgresql://u:p@127.0.0.1:1/x' }),
     () => {
       void 0;
@@ -161,4 +214,47 @@ test('DB-15 DB-16 a connection error during the callback prevents the commit and
   assert.ok(r.outcome.error instanceof Error);
   assert.match(r.outcome.error.message, /socket closed/);
   assert.deepEqual(r.releases, [true]);
+});
+
+test('DB-3 DB-4 DB-39 the pool runs with the given connection settings', async () => {
+  const given = readDatabaseConfig(
+    {
+      DATABASE_URL: 'postgresql://u:p@127.0.0.1:1/x',
+      DB_POOL_MAX: '7',
+      DB_CONNECT_TIMEOUT_MS: '500',
+      DB_STATEMENT_TIMEOUT_MS: '300',
+      DB_IDLE_TRANSACTION_TIMEOUT_MS: '400',
+    },
+    'api',
+  );
+  const database = createDatabase(given, () => {
+    void 0;
+  });
+  const options: object = database.db.$client.options;
+  for (const [name, value] of Object.entries(given)) {
+    assert.equal(Reflect.get(options, name), value, name);
+  }
+  await database.close();
+});
+
+test('DB-6 DB-40 the check asks one read-only query under the probe deadline and rejects with its failure', async (t) => {
+  const database = new DatabaseClient(config, () => {
+    void 0;
+  });
+  const failure = new Error('no answer');
+  const asked: unknown[] = [];
+  t.mock.method(database.db.$client, 'query', (query: unknown) => {
+    asked.push(query);
+    return asked.length === 1 ? Promise.resolve() : Promise.reject(failure);
+  });
+  await database.checkConnection();
+  await assert.rejects(database.checkConnection(), failure);
+  assert.deepEqual(asked[0], { text: 'SELECT 1', query_timeout: 1000 });
+  await database.close();
+});
+
+test('DB-38 a transaction logs no SQL', async (t) => {
+  const log = t.mock.method(console, 'log', () => undefined);
+  await transact();
+  assert.equal(log.mock.callCount(), 0);
 });

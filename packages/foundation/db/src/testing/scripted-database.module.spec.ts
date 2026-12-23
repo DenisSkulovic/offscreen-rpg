@@ -7,13 +7,13 @@ import nodeTest, { test } from 'node:test';
 import { and, eq, sql } from 'drizzle-orm';
 import { integer, pgTable, text } from 'drizzle-orm/pg-core';
 import {
-  scriptedDatabase,
   storedRow,
   storedRows,
   type ExpectedStatement,
   type ScriptedDatabase,
-} from '../../src/testing';
-import type { Db } from '../../src/connection/database.client';
+} from './index.js';
+import { scriptedDatabase } from './scripted-database.module.js';
+import type { Db } from '../connection/database.client.js';
 
 const items = pgTable('items', {
   id: integer('id').primaryKey(),

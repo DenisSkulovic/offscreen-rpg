@@ -2,18 +2,20 @@ import assert from 'node:assert/strict';
 import { join, resolve } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { editFiles } from '@offscreen/config/edited-files';
-import { Client } from 'pg';
-import { must } from '../fixtures/must';
-import { readJournal } from '../fixtures/journal';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
-import { createMigrationService } from '../../src/migrations/migration.module';
-import { assertLedgerPrefix } from '../../src/migrations/migration.rules';
-import { scriptedDatabase, type ExpectedStatement } from '../../src/testing';
-import { describeMigrationFailure } from '../../src/migrations/migrate-command.rules';
+import { Client } from 'pg';
+
+import { readJournal } from '../../test/fixtures/journal.js';
+import { must } from '../../test/fixtures/must.js';
+import { scriptedDatabase, type ExpectedStatement } from '../testing/index.js';
 import {
   MigrationRefusedError,
   MigrationUnconfirmedError,
-} from '../../src/migrations/migration.errors';
+} from './migration.errors.js';
+import { createMigrationService } from './migration.module.js';
+import { MigrationService } from './migration.service.js';
+import { MigratorClient } from './migrator.client.js';
+import { TargetDatabaseRepository } from './target-database.repository.js';
 
 // Port 1 refuses connections at once: a run that tried to connect would fail with a
 // connection error, not a refusal.
@@ -24,6 +26,11 @@ const target = {
 };
 const FIXTURE = resolve(__dirname, '../../../test/fixtures/migrations');
 const migrations = createMigrationService();
+
+/** Counts connection attempts, to show that a refused run made none. */
+function connects(t: TestContext) {
+  return t.mock.method(Client.prototype, 'connect', () => Promise.resolve());
+}
 
 function refusal(reason: string, entry?: number) {
   return (error: unknown) => {
@@ -50,7 +57,8 @@ function secondEntry(t: TestContext, when: number): void {
   });
 }
 
-test('DB-20 DB-22 a URL that is not PostgreSQL is refused before connecting', async () => {
+test('DB-20 DB-22 a URL that is not PostgreSQL is refused before connecting', async (t) => {
+  const connect = connects(t);
   for (const connectionString of [
     'mysql://game_migrate:x@h/game',
     'not a url',
@@ -60,9 +68,11 @@ test('DB-20 DB-22 a URL that is not PostgreSQL is refused before connecting', as
       refusal('url'),
     );
   }
+  assert.equal(connect.mock.callCount(), 0);
 });
 
-test('DB-20 DB-22 a URL parameter that could change the role, schema or bounds is refused before connecting', async () => {
+test('DB-20 DB-22 a URL parameter that could change the role, schema or bounds is refused before connecting', async (t) => {
+  const connect = connects(t);
   for (const parameter of [
     'options=-c%20role%3Dpostgres',
     'role=postgres',
@@ -79,23 +89,28 @@ test('DB-20 DB-22 a URL parameter that could change the role, schema or bounds i
       refusal('url-option'),
     );
   }
+  assert.equal(connect.mock.callCount(), 0);
 });
 
-test('DB-20 DB-21 an unreadable history is refused before connecting', async () => {
+test('DB-20 DB-21 an unreadable history is refused before connecting', async (t) => {
+  const connect = connects(t);
   await assert.rejects(
     migrations.applyMigrations(target, '/no-such-history'),
     refusal('history'),
   );
+  assert.equal(connect.mock.callCount(), 0);
 });
 
 test('DB-21 a history whose timestamps do not strictly increase is refused before connecting', async (t) => {
   for (const when of [1, 0]) {
     await t.test(`second timestamp ${String(when)}`, async (edited) => {
       secondEntry(edited, when);
+      const connect = connects(edited);
       await assert.rejects(
         migrations.applyMigrations(target, FIXTURE),
         refusal('history', 1),
       );
+      assert.equal(connect.mock.callCount(), 0);
     });
   }
 });
@@ -237,6 +252,28 @@ test('DB-29 an empty database takes the whole history, which its ledger then rec
     texts.findIndex((text) => text.startsWith('begin')) <
       texts.findIndex((text) => text.startsWith('commit')),
   );
+  // Every check comes before the first write, and the ledger is read again after the commit.
+  const order = [
+    'select session_user',
+    'pg_has_role',
+    "set_config('search_path'",
+    'pg_try_advisory_lock',
+    "set_config('lock_timeout'",
+    'nspowner',
+    'to_regclass',
+    'limit 1',
+    'create schema',
+    'begin',
+    'insert into "drizzle"."__drizzle_migrations"',
+    'commit',
+    'to_regclass',
+    'from drizzle.__drizzle_migrations',
+  ];
+  let at = -1;
+  for (const step of order) {
+    at = texts.findIndex((text, i) => i > at && text.includes(step));
+    assert.notEqual(at, -1, step);
+  }
 });
 
 test('DB-30 a failure once applying began is unconfirmed, whatever the server said', async (t) => {
@@ -261,46 +298,6 @@ test('DB-30 a ledger shorter than the history after the run is unconfirmed', asy
   );
 });
 
-// Implementation test of the ledger comparison; DB-26 itself is proved against PostgreSQL.
-test('the ledger must be an exact prefix of the history', (t) => {
-  secondEntry(t, 2);
-  const history = readMigrationFiles({ migrationsFolder: FIXTURE });
-  const rows = history.map((m) => ({
-    hash: m.hash,
-    created_at: String(m.folderMillis),
-  }));
-  assertLedgerPrefix(history, []);
-  assertLedgerPrefix(history, rows.slice(0, 1));
-  assertLedgerPrefix(history, rows);
-  assert.throws(
-    () => {
-      assertLedgerPrefix(history, [...rows, must(rows[0])]);
-    },
-    refusal('ledger-mismatch', 2),
-  );
-  assert.throws(
-    () => {
-      assertLedgerPrefix(history, [{ ...must(rows[0]), hash: 'x' }]);
-    },
-    refusal('ledger-mismatch', 0),
-  );
-  assert.throws(
-    () => {
-      assertLedgerPrefix(history, [
-        must(rows[0]),
-        { ...must(rows[1]), created_at: null },
-      ]);
-    },
-    refusal('ledger-mismatch', 1),
-  );
-  assert.throws(
-    () => {
-      assertLedgerPrefix(history, [must(rows[1])]);
-    },
-    refusal('ledger-mismatch', 0),
-  );
-});
-
 const env = {
   DATABASE_URL: target.connectionString,
   DB_MIGRATE_EXPECTED_DATABASE: target.expectedDatabase,
@@ -308,7 +305,10 @@ const env = {
 };
 
 test('DB-31 the command applies the history to the target its three variables name', async (t) => {
-  const service = createMigrationService();
+  const service = new MigrationService(
+    new MigratorClient(),
+    new TargetDatabaseRepository(),
+  );
   const apply = t.mock.method(service, 'applyMigrations', () =>
     Promise.resolve(),
   );
@@ -324,7 +324,10 @@ test('DB-31 the command applies the history to the target its three variables na
 });
 
 test('DB-31 a missing variable fails the command before connecting and is named', async (t) => {
-  const service = createMigrationService();
+  const service = new MigrationService(
+    new MigratorClient(),
+    new TargetDatabaseRepository(),
+  );
   t.mock.method(service, 'applyMigrations', () =>
     assert.fail('nothing is applied'),
   );
@@ -339,7 +342,10 @@ test('DB-31 a missing variable fails the command before connecting and is named'
 });
 
 test('DB-31 DB-32 a failed command says so in one line that carries no URL, credential or driver message', async (t) => {
-  const service = createMigrationService();
+  const service = new MigrationService(
+    new MigratorClient(),
+    new TargetDatabaseRepository(),
+  );
   t.mock.method(service, 'applyMigrations', () =>
     Promise.reject(
       new Error('connect ECONNREFUSED 127.0.0.1:1 for game_migrate'),
@@ -357,23 +363,4 @@ test('DB-31 DB-32 a failed command says so in one line that carries no URL, cred
     applied: false,
     line: 'Migration refused: url-option. Nothing was changed.',
   });
-});
-
-test('DB-30 DB-32 an unconfirmed run keeps its cause and is described without it', () => {
-  const cause = new Error('connection to postgresql://u:secret@host/db lost');
-  const error = new MigrationUnconfirmedError(cause);
-  assert.equal(error.name, 'MigrationUnconfirmedError');
-  assert.equal(error.cause, cause);
-  const line = describeMigrationFailure(error);
-  assert.match(line, /read the migration ledger before running again/);
-  assert.doesNotMatch(line, /secret|postgresql|host/);
-});
-
-test('DB-32 a refusal is described by its reason and a driver failure by a fixed line', () => {
-  assert.equal(
-    describeMigrationFailure(new MigrationRefusedError('lock-busy')),
-    'Migration refused: lock-busy. Nothing was changed.',
-  );
-  const line = describeMigrationFailure(new Error('password for user x'));
-  assert.doesNotMatch(line, /password|user x/);
 });

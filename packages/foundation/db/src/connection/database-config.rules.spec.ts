@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readDatabaseConfig } from '../../src/connection/database-config.rules';
+import { readDatabaseConfig } from './database-config.rules.js';
 
 const url = 'postgresql://user:supersecret@localhost/secret_db';
 
@@ -72,4 +72,24 @@ test('DB-2 pool and timeout values outside their range are refused by name, neve
       },
     );
   }
+});
+
+test('DB-42 without an application name the settings carry none', () => {
+  assert.ok(!('application_name' in readDatabaseConfig({ DATABASE_URL: url })));
+});
+
+test('DB-1 the query deadline follows the configured statement timeout by the margin', () => {
+  const config = readDatabaseConfig({
+    DATABASE_URL: url,
+    DB_STATEMENT_TIMEOUT_MS: '300',
+    DB_IDLE_TRANSACTION_TIMEOUT_MS: '400',
+  });
+  assert.equal(config.query_timeout, 1300);
+});
+
+test('DB-2 every invalid variable is named', () => {
+  assert.throws(
+    () => readDatabaseConfig({ DATABASE_URL: 'x', DB_POOL_MAX: '0' }),
+    { message: 'Invalid database configuration: DATABASE_URL, DB_POOL_MAX' },
+  );
 });

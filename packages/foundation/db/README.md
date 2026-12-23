@@ -6,7 +6,7 @@ One lazy native `pg` Pool per call and the native Drizzle client over it, the mi
 
 ## Source map
 
-The files under `src/`, and what each is for, are listed in [Files](REQUIREMENTS.md#files). Beside it: `migrations/` is the application history (SQL and `meta/_journal.json`, append-only), `test/unit/` holds offline specification tests, `test/integration/` those against a disposable PostgreSQL, and `test/fixtures/` a one-entry history for the runner's tests.
+The files under `src/`, and what each is for, are listed in [Files](REQUIREMENTS.md#files). Beside it: `migrations/` is the application history (SQL and `meta/_journal.json`, append-only), each `*.spec.ts` beside its source holds that file's offline specification tests, `test/integration/` those against a disposable PostgreSQL, and `test/fixtures/` a one-entry history for the runner's tests.
 
 | Export | Compiled path | Role |
 | --- | --- | --- |
@@ -22,7 +22,7 @@ The files under `src/`, and what each is for, are listed in [Files](REQUIREMENTS
 
 ## Drizzle transaction patch
 
-`patches/drizzle-orm@0.45.2.patch` (pnpm `patchedDependencies`, CJS and ESM) corrects only the top-level `NodePgSession.transaction`: a pooled connection is reused only after an acknowledged BEGIN and COMMIT or ROLLBACK with no client error, otherwise it is destroyed; a `ROLLBACK` answer to COMMIT rejects with `TransactionRollbackError`; the callback's original error is never masked. Drizzle 0.45.3 and 0.45.4 ship an identical `session.cjs`, so there is no upstream fix to take instead. [test/unit/transaction.test.ts](test/unit/transaction.test.ts) fails if the patch is lost. Drop the patch when upstream fixes the seam.
+`patches/drizzle-orm@0.45.2.patch` (pnpm `patchedDependencies`, CJS and ESM) corrects only the top-level `NodePgSession.transaction`: a pooled connection is reused only after an acknowledged BEGIN and COMMIT or ROLLBACK with no client error, otherwise it is destroyed; a `ROLLBACK` answer to COMMIT rejects with `TransactionRollbackError`; the callback's original error is never masked. Drizzle 0.45.3 and 0.45.4 ship an identical `session.cjs`, so there is no upstream fix to take instead. [src/connection/database.client.spec.ts](src/connection/database.client.spec.ts) fails if the patch is lost. Drop the patch when upstream fixes the seam.
 
 ## Migration artifacts
 
