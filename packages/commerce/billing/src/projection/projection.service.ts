@@ -44,8 +44,8 @@ export class ProjectionService {
   /** List every subscription of one Customer from Stripe and project each (BIL-6, BIL-23). */
   async syncCustomer(customerId: string): Promise<void> {
     const ticket = await this.projections.nextTicket();
-    const list = await this.stripe.listSubscriptions(customerId);
-    for (const subscription of list.data) {
+    const subscriptions = await this.stripe.listSubscriptions(customerId);
+    for (const subscription of subscriptions) {
       await this.writeSubscription(subscription, ticket);
     }
     await this.projections.markCustomerSynced(customerId);
@@ -94,7 +94,7 @@ export class ProjectionService {
     invoice: Stripe.Invoice,
     ticket: bigint,
   ): Promise<SyncOutcome> {
-    const owner = await this.findOwner({ ...invoice, metadata: null });
+    const owner = await this.findOwner(invoice);
     if (!('userId' in owner)) {
       return owner.outcome;
     }

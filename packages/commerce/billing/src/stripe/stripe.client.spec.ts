@@ -124,8 +124,8 @@ test('BIL-16 subscriptions of every status are read with their latest invoice', 
   });
   const one = await client.retrieveSubscription(id);
   const all = await client.listSubscriptions('cus_1');
-  assert.equal(all.data.length, 1);
-  for (const read of [one, ...all.data]) {
+  assert.equal(all.length, 1);
+  for (const read of [one, ...all]) {
     assert.ok(typeof read.latest_invoice === 'object' && read.latest_invoice);
     assert.equal(read.latest_invoice.id, latest_invoice);
   }

@@ -58,15 +58,18 @@ export class BillingStripeClient {
     });
   }
 
-  listSubscriptions(
-    customer: string,
-  ): Promise<Stripe.ApiList<Stripe.Subscription>> {
-    return this.stripe.subscriptions.list({
+  /** Every subscription of the Customer, however many answers Stripe spreads them over. */
+  async listSubscriptions(customer: string): Promise<Stripe.Subscription[]> {
+    const subscriptions: Stripe.Subscription[] = [];
+    for await (const subscription of this.stripe.subscriptions.list({
       customer,
       status: 'all',
       limit: 20,
       expand: ['data.latest_invoice'],
-    });
+    })) {
+      subscriptions.push(subscription);
+    }
+    return subscriptions;
   }
 
   retrieveInvoice(invoiceId: string): Promise<Stripe.Invoice> {
