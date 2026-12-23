@@ -3,7 +3,7 @@ import type { ChargeEvidence } from '@offscreen/images';
 import type { Outcome } from '@offscreen/usage/composition';
 
 /** Micro-USD as exact decimal USD. */
-export const usdOf = (micro: bigint) => {
+const usdOf = (micro: bigint) => {
   const digits = micro.toString().padStart(7, '0');
   return `${digits.slice(0, -6)}.${digits.slice(-6)}000000`;
 };
