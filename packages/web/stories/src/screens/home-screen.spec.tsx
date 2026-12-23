@@ -89,30 +89,38 @@ describe('Home', () => {
     expect(link('Continue')).toBeInTheDocument();
   });
 
-  it('STW-5 shows a failed read as unavailable, never as empty, and retries on request', async () => {
-    let calls = 0;
-    server.use(
-      http.get('*/api/stories', () => {
-        calls += 1;
-        return refusal(503, 'unavailable');
-      }),
-    );
-    show();
-    const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('does not mean you have none');
-    expect(calls).toBe(2);
-    expect(screen.queryByText('No stories yet')).not.toBeInTheDocument();
-    expect(link('Begin')).not.toBeInTheDocument();
+  it.each([
+    ['a server failure', () => refusal(503, 'unavailable'), 2],
+    ['a transport failure', () => HttpResponse.error(), 2],
+    ['a refusal', () => new HttpResponse(null, { status: 404 }), 1],
+    ['a malformed body', () => HttpResponse.json({ view: 'begin' }), 1],
+  ])(
+    'STW-5 shows %s as unavailable, never as empty, and retries on request',
+    async (...[, failure, attempts]) => {
+      let calls = 0;
+      server.use(
+        http.get('*/api/stories', () => {
+          calls += 1;
+          return failure();
+        }),
+      );
+      show();
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent('does not mean you have none');
+      expect(calls).toBe(attempts);
+      expect(screen.queryByText('No stories yet')).not.toBeInTheDocument();
+      expect(link('Begin')).not.toBeInTheDocument();
 
-    answer({ items: [story(1), story(2)] });
-    await userEvent.click(
-      within(alert).getByRole('button', { name: 'Try again' }),
-    );
-    expect(
-      await screen.findByRole('link', { name: 'My Stories' }),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  });
+      answer({ items: [story(1), story(2)] });
+      await userEvent.click(
+        within(alert).getByRole('button', { name: 'Try again' }),
+      );
+      expect(
+        await screen.findByRole('link', { name: 'My Stories' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    },
+  );
 
   it.todo(
     'STW-36 Home offers Resume the draft with no story and a draft; drafts listed apart',

@@ -17,6 +17,7 @@ import {
 } from '../../test/fixtures/api';
 import { closed, renderScoped, write } from '../../test/fixtures/render';
 import { server } from '../../test/server';
+import { PREMISE_LIMIT } from '../premise';
 import { NewStoryScreen } from './new-story-screen';
 
 const push = vi.fn();
@@ -81,18 +82,56 @@ describe('Beginning a story', () => {
         return HttpResponse.json(playable);
       }),
     );
-    const user = await typed();
+    const user = await typed('  Fish ');
     await user.dblClick(begin());
     await waitFor(() => {
       expect(push).toHaveBeenCalledTimes(1);
     });
     expect(posts).toHaveLength(1);
     const sent = startInputSchema.parse(posts[0]);
-    expect(sent).toMatchObject({ prompt: 'Fish' });
+    // Exactly as typed, and nothing the participant did not choose.
+    expect(posts[0]).toEqual({
+      clientKey: sent.clientKey,
+      mode: 'live',
+      maximum: '1500000',
+      prompt: '  Fish ',
+    });
     // The record is the client key, the maximum and the selection, written before sending.
     expect(JSON.parse(String(storedAtPost))).toEqual(sent);
     expect(push).toHaveBeenCalledWith(`/stories/starts/${sent.clientKey}`);
     expect(stored()).toBeNull();
+  });
+
+  it('STW-11 Begin waits for a prompt that is neither blank nor over the bound', async () => {
+    const user = await typed();
+    await user.clear(prompt());
+    await write(user, prompt(), '   ');
+    expect(begin()).toBeDisabled();
+    await user.clear(prompt());
+    await write(user, prompt(), 'x'.repeat(PREMISE_LIMIT));
+    expect(begin()).toBeEnabled();
+    await write(user, prompt(), 'x');
+    expect(begin()).toBeDisabled();
+  });
+
+  it('STW-17 a start that cannot be recorded is not sent, and the participant is told', async () => {
+    onStart();
+    const user = await typed();
+    const spy = vi
+      .spyOn(window.sessionStorage, 'setItem')
+      .mockImplementation(() => {
+        throw new Error('full');
+      });
+    try {
+      await user.click(begin());
+      expect(
+        await screen.findByText(/cannot keep a record of the start/),
+      ).toBeVisible();
+    } finally {
+      spy.mockRestore();
+    }
+    expect(posts).toHaveLength(0);
+    expect(push).not.toHaveBeenCalled();
   });
 
   it('STW-34 shows no amount and sends the offered maximum with the start, with no cost step', async () => {
@@ -244,6 +283,9 @@ describe('Beginning a story', () => {
       'href',
       `/stories/starts/${startInputSchema.parse(posts[0]).clientKey}`,
     );
+    expect(
+      screen.getByText(/The server has no record of that start yet/),
+    ).toBeVisible();
     expect(begin()).toBeDisabled();
     await user.dblClick(again);
     await waitFor(() => {
@@ -365,6 +407,24 @@ describe('Beginning a story', () => {
       expect(posts).toHaveLength(1);
     });
     expect(posts[0]).toMatchObject({ inspect: true });
+  });
+
+  it('STW-12 an Inspect left unticked is not sent', async () => {
+    server.use(
+      http.get('*/api/dev/capabilities', () =>
+        HttpResponse.json({ inspect: true }),
+      ),
+    );
+    onStart();
+    const user = await typed();
+    expect(
+      await screen.findByRole('checkbox', { name: 'Inspect (developer)' }),
+    ).not.toBeChecked();
+    await user.click(begin());
+    await waitFor(() => {
+      expect(posts).toHaveLength(1);
+    });
+    expect(posts[0]).not.toHaveProperty('inspect');
   });
 
   it.todo(

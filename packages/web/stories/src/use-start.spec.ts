@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query';
 import { act, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { startInputSchema } from '@offscreen/story-play/schemas';
@@ -77,6 +78,10 @@ async function sendAgain(hook: Hook, count: number) {
   });
 }
 
+/** Long enough for a start that should not happen to be recorded and sent. */
+const settle = () =>
+  act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
+
 const firstKey = () => startInputSchema.parse(posts[0]).clientKey;
 
 describe('useStart', () => {
@@ -98,6 +103,7 @@ describe('useStart', () => {
     act(() => {
       hook.result.current.start(request);
     });
+    await settle();
     expect(posts).toHaveLength(1);
     expect(JSON.parse(String(storedAtPost))).toEqual(posts[0]);
     expect(push).toHaveBeenCalledTimes(1);
@@ -155,7 +161,11 @@ describe('useStart', () => {
     act(() => {
       hook.result.current.start(request);
     });
+    await settle();
     expect(posts).toHaveLength(1);
+    expect(startInputSchema.parse(JSON.parse(String(storedRecord())))).toEqual(
+      posts[0],
+    );
     expect(push).not.toHaveBeenCalled();
   });
 
@@ -250,7 +260,8 @@ describe('useStart', () => {
     expect(posts).toHaveLength(0);
   });
 
-  it('STW-18 keeps an unreadable record and sends nothing', () => {
+  it('STW-18 keeps an unreadable record and sends nothing', async () => {
+    onPost(arrived);
     window.sessionStorage.setItem(RECORD_KEY, '{"nonsense":true}');
     const hook = rendered();
     expect(hook.result.current.unreadable).toBe(true);
@@ -259,7 +270,8 @@ describe('useStart', () => {
       hook.result.current.start(request);
       hook.result.current.sendAgain();
     });
-    expect(hook.result.current.sending).toBe(false);
+    await settle();
+    expect(posts).toHaveLength(0);
     expect(storedRecord()).toBe('{"nonsense":true}');
   });
 
@@ -296,6 +308,30 @@ describe('useStart', () => {
     expect(hook.result.current.outcome).toBe('unknown');
     expect(reads).toHaveLength(0);
     expect(storedRecord()).not.toBeNull();
+  });
+
+  it('STW-21 an owner refusal of the read after a lost answer reaches the session scope and keeps the record', async () => {
+    onPost(lost);
+    onRead(() => refusal(409, 'web_owner_changed'));
+    const hook = await started();
+    expect(hook.client.getMutationCache().getAll()[0]?.state).toMatchObject({
+      status: 'error',
+      error: { code: 'web_owner_changed' },
+    });
+    expect(hook.result.current.outcome).toBe('unknown');
+    expect(storedRecord()).not.toBeNull();
+  });
+
+  it('STW-16 a start is never held back until the browser says it is online', async () => {
+    onPost(arrived);
+    onlineManager.setOnline(false);
+    try {
+      const hook = await started();
+      expect(hook.result.current.outcome).toBe('sent');
+      expect(posts).toHaveLength(1);
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it('STW-21 an owner refusal keeps the record and reads nothing', async () => {

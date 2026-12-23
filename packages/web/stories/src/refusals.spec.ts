@@ -3,10 +3,22 @@ import { describe, expect, it } from 'vitest';
 import { isPreAdmissionRefusal, refusedOutcome } from './refusals';
 
 describe('what a failure means', () => {
+  it.each([
+    ['invalid_input', 400],
+    ['allowance_used_up', 402],
+    ['not_found', 404],
+    ['maximum_changed', 409],
+    ['profile_unavailable', 422],
+    ['mode_unavailable', 422],
+    ['inspection_unavailable', 422],
+    ['not_offered', 422],
+    ['writing_unavailable', 503],
+    ['writing_paused', 503],
+  ])('STW-21 %s at %i was refused before admission', (code, status) => {
+    expect(isPreAdmissionRefusal(new ApiError(status, code))).toBe(true);
+  });
+
   it('STW-21 a code on another status is not a refusal made before admission', () => {
-    expect(isPreAdmissionRefusal(new ApiError(402, 'allowance_used_up'))).toBe(
-      true,
-    );
     expect(isPreAdmissionRefusal(new ApiError(500, 'allowance_used_up'))).toBe(
       false,
     );

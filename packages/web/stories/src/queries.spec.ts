@@ -2,42 +2,14 @@ import { http, HttpResponse } from 'msw';
 import { QueryClient } from '@tanstack/react-query';
 import type { StartState } from '@offscreen/story-play/schemas';
 import { describe, expect, it } from 'vitest';
-import { id, OWNER_TAG, refusal } from '../test/fixtures/api';
+import { id, OWNER_TAG } from '../test/fixtures/api';
 import { server } from '../test/server';
 import {
   postRetry,
   postStart,
   referenceCatalogueOptions,
   startStateOptions,
-  storyListQueryOptions,
 } from './queries';
-
-const client = () =>
-  new QueryClient({ defaultOptions: { queries: { retryDelay: 1 } } });
-
-describe('the story list read', () => {
-  it.each([
-    ['a server failure', () => refusal(503, 'unavailable'), 2],
-    ['a transport failure', () => HttpResponse.error(), 2],
-    ['a refusal', () => new HttpResponse(null, { status: 404 }), 1],
-    ['a malformed body', () => HttpResponse.json({ view: 'begin' }), 1],
-  ])(
-    'STW-5 fails on %s after its attempts',
-    async (...[, answer, attempts]) => {
-      let calls = 0;
-      server.use(
-        http.get('*/api/stories', () => {
-          calls += 1;
-          return answer();
-        }),
-      );
-      await expect(
-        client().infiniteQuery(storyListQueryOptions(OWNER_TAG)),
-      ).rejects.toBeInstanceOf(Error);
-      expect(calls).toBe(attempts);
-    },
-  );
-});
 
 /** The interval the options choose after `answers` answers of `state`. */
 function intervalAfter(answers: number, state: StartState, failed = false) {
@@ -119,7 +91,7 @@ describe('the commands', () => {
         });
       }),
     );
-    await client().infiniteQuery({
+    await new QueryClient().infiniteQuery({
       ...referenceCatalogueOptions(OWNER_TAG, 'shared'),
       pages: 2,
     });
