@@ -52,14 +52,15 @@ Paths are relative to `src/`.
 | ------ | ----------------------------------- | --------------- |
 | `./`   | The Redis connection of one process | none            |
 
-| File                    | Its job                                                                                                                                          | Must not hold                                                 |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
-| `index.ts`              | The package's public names (CA-23)                                                                                                               | Behavior: the files beside it                                 |
-| `redis-config.rules.ts` | `readRedisConfig`: whether the setting names an acceptable Redis (CA-1 to CA-4)                                                                  | Connecting: `command.client.ts`                               |
-| `command.client.ts`     | `createRedisClient`: the SDK client with the fail-fast policy values, its error report and the `RedisClient` type (CA-5 to CA-9, CA-20 to CA-22) | Anything of the subscriber connection: `subscriber.client.ts` |
-| `subscriber.client.ts`  | `SubscriberClient`: the one Pub/Sub connection, its listeners, restoring and release (CA-10 to CA-18, CA-24)                                     | The command policy: `command.client.ts`                       |
-| `subscriber.module.ts`  | `createSubscriber`                                                                                                                               | Listener behavior: `subscriber.client.ts`                     |
-| `subscriber.types.ts`   | `RedisSubscriber`, `SubscriberListener`, `PatternListener`                                                                                       | Behavior: `subscriber.client.ts`                              |
+| File                    | Its job                                                                                                                                      | Must not hold                                                 |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `index.ts`              | The package's public names (CA-23)                                                                                                           | Behavior: the files beside it                                 |
+| `redis-config.rules.ts` | `readRedisConfig`: whether the setting names an acceptable Redis (CA-1 to CA-4)                                                              | Connecting: `command.client.ts`                               |
+| `command.client.ts`     | `CommandClient`: the SDK client with the fail-fast policy values, its error report and the `RedisClient` type (CA-5 to CA-9, CA-20 to CA-22) | Anything of the subscriber connection: `subscriber.client.ts` |
+| `command.module.ts`     | `createRedisClient` (CA-5)                                                                                                                   | Client behavior: `command.client.ts`                          |
+| `subscriber.client.ts`  | `SubscriberClient`: the one Pub/Sub connection, its listeners, restoring and release (CA-10 to CA-18, CA-24)                                 | The command policy: `command.client.ts`                       |
+| `subscriber.module.ts`  | `createSubscriber`                                                                                                                           | Listener behavior: `subscriber.client.ts`                     |
+| `subscriber.types.ts`   | `RedisSubscriber`, `SubscriberListener`, `PatternListener`                                                                                   | Behavior: `subscriber.client.ts`                              |
 
 ## Invariants
 
