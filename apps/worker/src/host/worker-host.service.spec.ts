@@ -1,0 +1,730 @@
+// The host's life over the real task queue and health surface; telemetry, the Temporal SDK, the
+// health listener and the exit are stand-ins. test/integration/process.integration.mjs runs the
+// real process.
+import assert from 'node:assert/strict';
+import { setImmediate } from 'node:timers/promises';
+import { test, type TestContext } from 'node:test';
+import type { Server } from 'node:http';
+import { startTelemetry } from '@offscreen/observability/startup';
+import type { startTelemetry as StartTelemetry } from '@offscreen/observability/startup';
+import { status } from '../../test/fixtures/in-memory.js';
+import { recordingLogger } from '../../test/fixtures/logger.js';
+import { settings } from '../../test/fixtures/settings.js';
+import { fakeSdk } from '../../test/fixtures/temporal.js';
+import { eventually, settled } from '../../test/fixtures/turns.js';
+import { ConfigurationError } from '../config/env.errors.js';
+import { HealthServer, type HealthProbes } from './health.server.js';
+import { UnitObservationService } from './queue/observation/unit-observation.service.js';
+import { TaskQueueService } from './queue/task-queue.service.js';
+import type { HostedRole } from './queue/task-queue.types.js';
+import { WorkerHostService } from './worker-host.service.js';
+import type {
+  AttemptEnded,
+  HostComposition,
+  RoleLog,
+} from './worker-host.types.js';
+
+type Telemetry = typeof StartTelemetry;
+
+const quietTelemetry: Telemetry = () => ({
+  shutdown: () => Promise.resolve(),
+});
+
+/** Telemetry whose flush settles only later: an exit that does not await it comes first. */
+const slowTelemetry =
+  (events: string[]): Telemetry =>
+  () => {
+    events.push('telemetry started');
+    return {
+      async shutdown() {
+        await setImmediate();
+        events.push('telemetry shut down');
+      },
+    };
+  };
+
+interface Scenario {
+  readonly env?: Record<string, string | undefined>;
+  readonly telemetry?: Telemetry;
+  /** Records the telemetry's start and flush among the events, the flush settling late. */
+  readonly slowTelemetry?: boolean;
+  /** The event the loading of the host records. */
+  readonly loadedAs?: string;
+  readonly load?: () => Promise<HostComposition>;
+  /** What composing the role does. */
+  readonly compose?: (
+    log: RoleLog,
+    ended: AttemptEnded,
+  ) => void | Promise<void>;
+  /** How the role starts; unset, it waits for `release`. */
+  readonly start?: () => Promise<void>;
+  readonly ready?: () => Promise<void>;
+  readonly close?: () => Promise<void>;
+  readonly listen?: () => Promise<never>;
+}
+
+/** A host over a fake SDK and role, everything they do recorded in order. */
+function host(scenario: Scenario = {}) {
+  const events: string[] = [];
+  const sdk = fakeSdk(events);
+  const log = recordingLogger();
+  const exits: number[] = [];
+  const config = settings();
+  const loaded: unknown[] = [];
+  // The health surface: its own server, answered in memory while it is open.
+  let health: Server | undefined;
+  let listening: unknown[] = [];
+  const probe = async (path: string) =>
+    health === undefined ? 'refused' : status(health, path);
+  let release: () => void = () => undefined;
+  const started = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const role: HostedRole = {
+    activities: {},
+    dataConverter: { payloadConverterPath: '/converter' },
+    workflowsPath: '/workflows',
+    start: async () => {
+      await (scenario.start ? scenario.start() : started);
+      events.push('role started');
+    },
+    checkReady: scenario.ready ?? (() => undefined),
+    close: async () => {
+      events.push(`role closed, health ${String(await probe('/livez'))}`);
+      await scenario.close?.();
+    },
+  };
+  const composition: HostComposition = {
+    createWorkerLogger: (level) => {
+      loaded.push(level);
+      return log.logger;
+    },
+    readSettings: (env) => {
+      loaded.push(env);
+      return config;
+    },
+    createRole: async (_env, _settings, roleLog, ended) => {
+      await scenario.compose?.(roleLog, ended);
+      return role;
+    },
+    createTaskQueue: (given, logger) =>
+      new TaskQueueService(
+        sdk.client,
+        new UnitObservationService(logger),
+        given,
+      ),
+  };
+  const service = new WorkerHostService(
+    scenario.slowTelemetry
+      ? slowTelemetry(events)
+      : (scenario.telemetry ?? quietTelemetry),
+    {
+      listen:
+        scenario.listen ??
+        ((probes: HealthProbes, address, port, readyTimeoutMs) => {
+          listening = [address, port, readyTimeoutMs];
+          const server = new HealthServer().createServer(
+            probes,
+            readyTimeoutMs,
+          );
+          health = server;
+          server.close = () => {
+            health = undefined;
+            return server;
+          };
+          return Promise.resolve(server);
+        }),
+    },
+    () => {
+      if (scenario.loadedAs !== undefined) {
+        events.push(scenario.loadedAs);
+      }
+      return scenario.load?.() ?? Promise.resolve(composition);
+    },
+    (code) => {
+      exits.push(code);
+      events.push(`exit ${String(code)}`);
+    },
+  );
+  const run = () => service.startProcess(scenario.env ?? {});
+  return {
+    sdk,
+    events,
+    exits,
+    log,
+    loaded,
+    config,
+    composition,
+    release,
+    probe,
+    run,
+    listening: () => listening,
+    signal: (name: 'SIGTERM' | 'SIGINT' = 'SIGTERM') => process.emit(name),
+  };
+}
+
+const listeners = () => [
+  process.listenerCount('SIGTERM'),
+  process.listenerCount('SIGINT'),
+];
+
+/** Starts a host and waits until it is ready. */
+async function ready(scenario: Scenario = {}) {
+  const h = host(scenario);
+  const running = h.run();
+  h.release();
+  await eventually(async () => (await h.probe('/readyz')) === 200);
+  return { ...h, running };
+}
+
+/** What the host printed, outside its records. */
+function printed(t: TestContext, events?: string[]) {
+  const stderr: unknown[][] = [];
+  t.mock.method(console, 'error', (...line: unknown[]) => {
+    stderr.push(line);
+    events?.push(line.join(' '));
+  });
+  return stderr;
+}
+
+const levelsAndMessages = (records: Readonly<Record<string, unknown>>[]) =>
+  records.map(({ level, msg }) => [level, msg]);
+
+test('WRK-16 WRK-17 WRK-28: started and ready only once the role has started and the source runs', async () => {
+  const h = host();
+  const running = h.run();
+  await eventually(async () => (await h.probe('/livez')) === 200);
+  assert.deepEqual(h.listening(), ['127.0.0.2', 8082, 1000]);
+  assert.equal(await h.probe('/startupz'), 503);
+  assert.equal(await h.probe('/readyz'), 503);
+  h.release();
+  await eventually(async () => (await h.probe('/startupz')) === 200);
+  assert.equal(await h.probe('/readyz'), 200);
+  h.signal();
+  await running;
+});
+
+test('WRK-17: readiness is false while the source is not running, liveness stays', async () => {
+  const h = await ready();
+  h.sdk.setState('DRAINING');
+  assert.equal(await h.probe('/readyz'), 503);
+  assert.equal(await h.probe('/livez'), 200);
+  h.sdk.setState('RUNNING');
+  h.signal();
+  await h.running;
+});
+
+test('WRK-29: a readiness check that fails answers 503', async () => {
+  const h = host({
+    ready: () => Promise.reject(new Error('database down')),
+  });
+  const running = h.run();
+  h.release();
+  await eventually(async () => (await h.probe('/startupz')) === 200);
+  assert.equal(await h.probe('/readyz'), 503);
+  assert.equal(await h.probe('/livez'), 200);
+  h.signal();
+  await running;
+});
+
+test('WRK-14: readiness is false while the Temporal frontend is not serving', async (t) => {
+  t.mock.method(Date, 'now', () => 5_000);
+  let checks = 0;
+  const h = await ready({
+    ready: () => {
+      checks += 1;
+      return Promise.resolve();
+    },
+  });
+  assert.ok(h.sdk.deadlines.length > 0);
+  assert.ok(h.sdk.deadlines.every((ms) => ms === 1000));
+  h.sdk.setServing(false);
+  const before = checks;
+  assert.equal(await h.probe('/readyz'), 503);
+  // The role's own check is not asked while the frontend does not serve.
+  assert.equal(checks, before);
+  assert.equal(await h.probe('/livez'), 200);
+  h.sdk.setServing(true);
+  assert.equal(await h.probe('/readyz'), 200);
+  h.signal();
+  await h.running;
+});
+
+test('WRK-22: when the source stops, health, then the role, then the connection close', async () => {
+  const h = await ready();
+  h.signal();
+  await h.running;
+  assert.deepEqual(h.events, [
+    'role started',
+    'shutdown requested',
+    'role closed, health refused',
+    'connection closed',
+  ]);
+  assert.deepEqual(h.exits, []);
+});
+
+test('WRK-40: the drain is timed from the signal until the source and its resources stopped', async (t) => {
+  let now = 0;
+  t.mock.method(performance, 'now', () => now);
+  const drains: number[] = [];
+  t.mock.method(TaskQueueService.prototype, 'recordDrain', (ms: number) => {
+    drains.push(ms);
+  });
+  const h = await ready({
+    close: () => {
+      now += 20;
+      return Promise.resolve();
+    },
+  });
+  h.sdk.onShutdown(() => undefined);
+  h.signal();
+  now += 30;
+  h.sdk.end();
+  await h.running;
+  assert.deepEqual(drains, [50]);
+});
+
+test('WRK-23 WRK-25 WRK-28: a failed source is not live and fails the host after cleanup', async () => {
+  const h = await ready();
+  h.sdk.setState('FAILED');
+  assert.equal(await h.probe('/livez'), 503);
+  h.sdk.fail();
+  await h.running;
+  assert.deepEqual(h.events.slice(1), [
+    'role closed, health refused',
+    'connection closed',
+    'exit 1',
+  ]);
+});
+
+test('WRK-23: a failed cleanup fails the host', async () => {
+  const h = await ready({
+    close: () => Promise.reject(new Error('close failed')),
+  });
+  const before = listeners();
+  h.signal();
+  await h.running;
+  assert.deepEqual(h.exits, [1]);
+  assert.deepEqual(
+    listeners(),
+    before.map((count) => count - 1),
+  );
+});
+
+test('WRK-26: a source that stops without a shutdown having begun fails the host', async () => {
+  const h = await ready();
+  h.sdk.end();
+  await h.running;
+  assert.deepEqual(h.events.slice(1), [
+    'role closed, health refused',
+    'connection closed',
+    'exit 1',
+  ]);
+});
+
+test('WRK-18 WRK-19: a shutdown signal makes the host unready at once and asks the source to drain', async () => {
+  for (const name of ['SIGTERM', 'SIGINT'] as const) {
+    const h = await ready();
+    h.sdk.onShutdown(() => undefined);
+    h.signal(name);
+    assert.equal(await h.probe('/readyz'), 503);
+    // Still unready while the source itself has not yet left its running state.
+    h.sdk.setState('RUNNING');
+    assert.equal(await h.probe('/readyz'), 503);
+    assert.equal(await h.probe('/livez'), 200);
+    assert.deepEqual(h.events, ['role started', 'shutdown requested']);
+    h.sdk.end();
+    await h.running;
+    assert.deepEqual(h.exits, []);
+  }
+});
+
+test('WRK-18 WRK-19: a second signal neither asks again nor ends the process early, also during cleanup', async () => {
+  let release: () => void = () => undefined;
+  const closing = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const before = listeners();
+  const h = await ready({ close: () => closing });
+  h.sdk.onShutdown(() => undefined);
+  h.signal();
+  h.signal('SIGINT');
+  h.sdk.setState('RUNNING');
+  h.signal();
+  h.sdk.end();
+  await eventually(() => h.events.includes('role closed, health refused'));
+  // The host still listens, so the signal does not reach Node's default.
+  assert.deepEqual(
+    listeners(),
+    before.map((count) => count + 1),
+  );
+  h.signal();
+  release();
+  await h.running;
+  assert.deepEqual(h.events, [
+    'role started',
+    'shutdown requested',
+    'role closed, health refused',
+    'connection closed',
+  ]);
+  assert.deepEqual(listeners(), before);
+});
+
+test('WRK-21 WRK-24: the source is stopped a bounded time after the drain deadline, and the host fails', async () => {
+  const h = await ready();
+  h.sdk.onShutdown(() => undefined);
+  h.signal();
+  h.sdk.fail('GracefulShutdownPeriodExpiredError');
+  await h.running;
+  assert.deepEqual(h.events.slice(-3), [
+    'role closed, health refused',
+    'connection closed',
+    'exit 1',
+  ]);
+});
+
+test('WRK-19 WRK-23: a signal during startup still drains and exits cleanly', async () => {
+  const h = host();
+  const running = h.run();
+  await eventually(async () => (await h.probe('/livez')) === 200);
+  h.signal();
+  h.release();
+  await running;
+  assert.deepEqual(h.events, [
+    'role started',
+    'shutdown requested',
+    'role closed, health refused',
+    'connection closed',
+  ]);
+});
+
+test('WRK-21 WRK-24: a stop that outlives its bound fails the host without waiting on held resources', async (t) => {
+  const h = await ready();
+  h.sdk.onShutdown(() => undefined);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  h.signal();
+  t.mock.timers.tick(1234 + 100 - 1);
+  assert.equal(await settled(h.running), false);
+  t.mock.timers.tick(1);
+  assert.equal(await settled(h.running), true);
+  await h.running;
+  assert.deepEqual(h.events, ['role started', 'shutdown requested', 'exit 1']);
+  assert.equal(await h.probe('/livez'), 'refused');
+});
+
+test('WRK-21 WRK-24: a signal while the role is still starting is bounded too', async (t) => {
+  const h = host();
+  const running = h.run();
+  await eventually(async () => (await h.probe('/livez')) === 200);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  h.signal();
+  t.mock.timers.tick(1234 + 100 - 1);
+  assert.equal(await settled(running), false);
+  t.mock.timers.tick(1);
+  assert.equal(await settled(running), true);
+  await running;
+  assert.deepEqual(h.events, ['exit 1']);
+});
+
+test('WRK-16 WRK-23: a role that fails to start is closed and fails the host without polling', async (t) => {
+  printed(t);
+  const h = host({ start: () => Promise.reject(new Error('secret-start')) });
+  const before = listeners();
+  await h.run();
+  assert.deepEqual(h.events, ['role closed, health refused', 'exit 1']);
+  assert.deepEqual(listeners(), before);
+  assert.doesNotMatch(h.log.lines.join(''), /secret-/);
+});
+
+test('WRK-23: a health surface that cannot listen fails the host and closes the role', async () => {
+  const h = host({ listen: () => Promise.reject(new Error('EADDRINUSE')) });
+  const before = listeners();
+  await h.run();
+  assert.deepEqual(h.events, ['role closed, health refused', 'exit 1']);
+  assert.deepEqual(listeners(), before);
+});
+
+test('WRK-34 WRK-35 WRK-36: a settled role records fixed text and succeeds', async (t) => {
+  const stderr = printed(t);
+  const h = await ready({
+    compose: (log) => {
+      log('secret-message', new Error('secret-error'));
+    },
+  });
+  h.signal();
+  await h.running;
+  assert.deepEqual(levelsAndMessages(h.log.records()), [
+    ['info', 'worker starting'],
+    ['error', 'worker diagnostic'],
+    ['info', 'worker stopped'],
+  ]);
+  for (const record of h.log.records()) {
+    assert.deepEqual(Object.keys(record).sort(), [
+      'level',
+      'msg',
+      'service',
+      'time',
+    ]);
+  }
+  assert.deepEqual(h.exits, []);
+  assert.deepEqual(stderr, []);
+});
+
+/** Composes a role that throws, so the host settles at once. */
+const failing = (error: Error) => ({
+  compose: () => {
+    throw error;
+  },
+});
+
+test('WRK-34 WRK-35: a failed role reports failure without anything from its error', async (t) => {
+  const stderr = printed(t);
+  const h = host(
+    failing(
+      Object.assign(new Error('secret-message'), {
+        name: 'secret-name',
+        stack: 'secret-stack',
+        detail: 'secret-property',
+      }),
+    ),
+  );
+  await h.run();
+  assert.deepEqual(levelsAndMessages(h.log.records()), [
+    ['info', 'worker starting'],
+    ['error', 'worker failed'],
+  ]);
+  assert.deepEqual(h.exits, [1]);
+  assert.deepEqual(stderr, []);
+  assert.doesNotMatch(h.log.lines.join(''), /secret-/);
+});
+
+test('WRK-2 WRK-35: a configuration refusal is printed locally and not logged', async (t) => {
+  const stderr = printed(t);
+  const h = host(
+    failing(
+      new ConfigurationError('Invalid Worker configuration: WORKER_ROLE'),
+    ),
+  );
+  await h.run();
+  assert.deepEqual(stderr, [['Invalid Worker configuration: WORKER_ROLE']]);
+  assert.doesNotMatch(h.log.lines.join(''), /WORKER_ROLE/);
+});
+
+test('WRK-36: declared role messages keep their text and others become worker diagnostic', async (t) => {
+  printed(t);
+  const known = [
+    'database connection error',
+    'redis error',
+    'redis connection error',
+    'agent_tracing_config_invalid',
+    'agent_tracing_span_rejected',
+    'agent_tracing_shutdown_failed',
+    'agent_tracing_start_failed',
+  ];
+  const h = host({
+    compose: (log) => {
+      for (const message of known) {
+        log(message, new Error('secret-error'));
+      }
+      log('redis error: secret-suffix');
+      throw new Error('stop here');
+    },
+  });
+  await h.run();
+  assert.deepEqual(levelsAndMessages(h.log.records().slice(1, -1)), [
+    ...known.map((message) => ['error', message]),
+    ['error', 'worker diagnostic'],
+  ]);
+  assert.doesNotMatch(h.log.lines.join(''), /secret-/);
+});
+
+test('WRK-64: each attempt-end report is one record with exactly its fields, warn unless published', async (t) => {
+  printed(t);
+  const identity = {
+    storyId: '6f1b3c1e-1111-4222-8333-444455556666',
+    attemptId: '6f1b3c1e-7777-4222-8333-444455556666',
+    stepKind: 'opening',
+    mode: 'scripted',
+  } as const;
+  const h = host({
+    compose: async (_log, ended) => {
+      await ended({ ...identity, outcome: 'published' });
+      await ended({ ...identity, outcome: 'failed', reason: 'model_failure' });
+      throw new Error('stop here');
+    },
+  });
+  await h.run();
+  const written = h.log
+    .records()
+    .slice(1, -1)
+    .map((record) =>
+      Object.fromEntries(
+        Object.entries(record).filter(
+          ([name]) => name !== 'service' && name !== 'time',
+        ),
+      ),
+    );
+  const record = (level: string, fields: object) => ({
+    level,
+    msg: 'story attempt ended',
+    ...identity,
+    ...fields,
+  });
+  assert.deepEqual(written, [
+    record('info', { outcome: 'published' }),
+    record('warn', { outcome: 'failed', reason: 'model_failure' }),
+  ]);
+});
+
+const secret = () => new Error('secret-canary');
+
+/** The process's start and end around each way the host can go. */
+for (const [outcome, scenario, end] of [
+  ['succeeds', {}, ['telemetry shut down']],
+  ['fails', failing(secret()), ['telemetry shut down', 'exit 1']],
+  [
+    'throws',
+    {
+      load: () =>
+        Promise.resolve({
+          ...host().composition,
+          createWorkerLogger: () => {
+            throw secret();
+          },
+        }),
+    },
+    ['Worker host could not start', 'telemetry shut down', 'exit 1'],
+  ],
+  [
+    'unloadable',
+    { load: () => Promise.reject(secret()) },
+    ['Worker host could not start', 'telemetry shut down', 'exit 1'],
+  ],
+] as const) {
+  test(`WRK-22 WRK-23: telemetry is flushed before the exit status: host ${outcome}`, async (t) => {
+    const h = host({
+      ...scenario,
+      slowTelemetry: true,
+      loadedAs: 'host loaded',
+    });
+    printed(t, h.events);
+    const running = h.run();
+    h.release();
+    if (outcome === 'succeeds') {
+      await eventually(async () => (await h.probe('/readyz')) === 200);
+      h.signal();
+      await running;
+      assert.deepEqual(h.events, [
+        'telemetry started',
+        'host loaded',
+        'role started',
+        'shutdown requested',
+        'role closed, health refused',
+        'connection closed',
+        ...end,
+      ]);
+    } else {
+      await running;
+      assert.deepEqual(
+        h.events.filter((event) => !/^(role|connection|shutdown) /.test(event)),
+        ['telemetry started', 'host loaded', ...end],
+      );
+    }
+    assert.doesNotMatch(h.events.join(' '), /secret-/);
+  });
+}
+
+test('WRK-33: a telemetry setting is refused before the host loads', async (t) => {
+  const stderr = printed(t);
+  for (const [env, message] of [
+    [
+      { OTEL_SDK_DISABLED: 'secret-canary' },
+      'Invalid telemetry configuration: OTEL_SDK_DISABLED',
+    ],
+    [{ OTEL_SDK_DISABLED: 'false' }, 'Worker telemetry could not start'],
+  ] as const) {
+    stderr.length = 0;
+    const h = host({
+      env,
+      telemetry: startTelemetry,
+      load: () => assert.fail('the host was loaded'),
+    });
+    await h.run();
+    assert.deepEqual(stderr, [[message]]);
+    assert.deepEqual(h.exits, [1]);
+  }
+});
+
+test('WRK-33: telemetry starts as the producer game-worker, and the host gets its level and environment', async () => {
+  const env = { LOG_LEVEL: 'warn', WORKER_ROLE: 'story-play' };
+  const started: Parameters<Telemetry>[0][] = [];
+  const telemetry: Telemetry = (options) => {
+    started.push(options);
+    return { shutdown: () => Promise.resolve() };
+  };
+  const h = await ready({ env, telemetry });
+  h.signal();
+  await h.running;
+  assert.equal(started.length, 1);
+  const [options] = started;
+  assert.equal(options?.serviceName, 'game-worker');
+  assert.equal(options.traces, true);
+  assert.equal(options.enabled, false);
+  assert.equal(options.postgres, false);
+  assert.deepEqual(h.loaded, ['warn', env]);
+});
+
+test('WRK-33 WRK-41: the telemetry settings reach the SDK, and only development records queries', async () => {
+  for (const [deployment, postgres] of [
+    ['development', true],
+    ['production', false],
+  ] as const) {
+    const started: Parameters<Telemetry>[0][] = [];
+    const h = host({
+      ...failing(new Error('stop here')),
+      env: {
+        OTEL_SDK_DISABLED: 'false',
+        OTEL_EXPORTER_OTLP_ENDPOINT: 'http://127.0.0.1:4318',
+        DEPLOYMENT_ENVIRONMENT: deployment,
+      },
+      telemetry: (options) => {
+        started.push(options);
+        return { shutdown: () => Promise.resolve() };
+      },
+    });
+    await h.run();
+    const [options] = started;
+    assert.equal(options?.enabled, true);
+    assert.equal(options.endpoint, 'http://127.0.0.1:4318');
+    assert.equal(options.deployment, deployment);
+    assert.equal(options.postgres, postgres);
+  }
+});
+
+test('WRK-63: the process exports the unit, Storyteller attempt and model-call scopes, and no other', async (t) => {
+  printed(t);
+  let admitSpan: Parameters<Telemetry>[0]['admitSpan'];
+  const h = host({
+    ...failing(new Error('stop here')),
+    telemetry: (options) => {
+      ({ admitSpan } = options);
+      return { shutdown: () => Promise.resolve() };
+    },
+  });
+  await h.run();
+  assert.ok(admitSpan);
+  const admit = admitSpan;
+  assert.deepEqual(
+    [
+      'offscreen.worker',
+      'offscreen.story-play',
+      'offscreen.model-execution',
+      '@opentelemetry/instrumentation-pg',
+      'ai',
+    ].filter((name) => {
+      const span: unknown = { instrumentationScope: { name } };
+      return Reflect.apply(admit, undefined, [span]) === true;
+    }),
+    ['offscreen.worker', 'offscreen.story-play', 'offscreen.model-execution'],
+  );
+});

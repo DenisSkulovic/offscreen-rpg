@@ -1,8 +1,9 @@
 {
   "extends": "@offscreen/config/typescript/node",
   "compilerOptions": {
-    "rootDir": "src",
-    "outDir": "dist"
+    "outDir": "dist",
+    "types": ["node"]
   },
-  "include": ["src/**/*.ts"]
+  "include": ["src/**/*.ts", "test/**/*.ts"],
+  "exclude": ["build", "dist", "node_modules"]
 }
