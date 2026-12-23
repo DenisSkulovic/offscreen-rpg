@@ -1,5 +1,6 @@
 import type { Db, Tx } from '@offscreen/db';
 import type { PreparedWire } from '@offscreen/models/execution';
+import type { TextStoreService } from '@offscreen/text-versioning/store';
 import type {
   FinanceLock,
   FinanceResult,
@@ -66,6 +67,7 @@ export class CallBudgetService {
     >,
     private readonly rows: ModelCallRepository,
     private readonly telemetry: CallTelemetryClient,
+    private readonly texts: Pick<TextStoreService, 'readTexts'>,
   ) {}
 
   /** T1: reserve at the quoted amount, or only verify the stored reservation of a replay (MEX-5). */
@@ -269,7 +271,7 @@ export class CallBudgetService {
     const resultText =
       resultTextId === null
         ? undefined
-        : await this.rows.readText(input.scope.id, resultTextId);
+        : await this.readText(input.scope.id, resultTextId);
     if (resultDigest === null || resultText === undefined) {
       trace.noteUnresolved('result-unavailable');
       return { kind: 'held' };
@@ -280,6 +282,15 @@ export class CallBudgetService {
       digest: resultDigest,
       resultText,
     };
+  }
+
+  /** A stored text of the call's scope; none when it is missing or erased. */
+  private async readText(
+    scopeId: string,
+    textId: string,
+  ): Promise<string | undefined> {
+    const [found] = await this.texts.readTexts(this.db, scopeId, [textId]);
+    return found?.state === 'present' ? found.text : undefined;
   }
 
   /** Closes one open call in a finance transaction of its own. */

@@ -5,7 +5,10 @@ import type {
   StepRequest as TurnStepRequest,
 } from '@offscreen/agents/turn';
 import type { PreparedWire, StepOutcome } from '@offscreen/models/execution';
-import type { PreparedText } from '@offscreen/text-versioning/store';
+import type {
+  PreparedText,
+  TextStoreService,
+} from '@offscreen/text-versioning/store';
 import type { Outcome } from '@offscreen/usage/composition';
 import type { CallBudgetService } from './budget/call-budget.service.js';
 import {
@@ -62,6 +65,10 @@ export class ModelCallService {
     private readonly rows: ModelCallRepository,
     private readonly budget: CallBudgetService,
     private readonly clock: () => Date,
+    private readonly texts: Pick<
+      TextStoreService,
+      'prepareText' | 'isScopeErased' | 'putTexts'
+    >,
   ) {}
 
   /** MEX-1: the operation and ordinal identify the call, and running it again is its replay. */
@@ -139,16 +146,15 @@ export class ModelCallService {
   }
 
   private async insert(input: ModelCallInput): Promise<void> {
-    const prepared = await this.rows.prepareText(input.inputText);
+    const prepared = await this.texts.prepareText(input.inputText);
     await this.db.transaction(async (tx) => {
       await input.scope.lock(tx);
       await this.rows.lockOperation(tx, input.operationId);
       await this.requireScope(tx, input);
-      const { erased, id: inputTextId } = await this.rows.storeText(
-        tx,
-        input.scope.id,
-        prepared,
-      );
+      const {
+        erased,
+        ids: [inputTextId],
+      } = await this.texts.putTexts(tx, input.scope.id, [prepared]);
       if (erased || inputTextId === undefined) {
         throw new ScopeErased(input.scope.id);
       }
@@ -345,7 +351,7 @@ export class ModelCallService {
     const { input, row, usageAttemptId } = call;
     const resultText = JSON.stringify(outcome.result);
     const prepared = isAcceptable(outcome, cancelled)
-      ? await this.rows.prepareText(resultText)
+      ? await this.texts.prepareText(resultText)
       : undefined;
     const evidence = { ...outcome.evidence, cleanup: outcome.cleanup };
     const done = await this.budget.commitWhenFree(
@@ -354,7 +360,7 @@ export class ModelCallService {
         await input.scope.lock(tx);
         // Read under the lock: an erasure and the consumer's cancellation commit under it too (MEX-15).
         const stopped =
-          (await this.rows.isErased(tx, input.scope.id)) ||
+          (await this.texts.isScopeErased(tx, input.scope.id)) ||
           !(await input.admit(tx));
         const settled = await this.budget.settle(tx, fin, {
           attemptId: usageAttemptId,
@@ -387,11 +393,9 @@ export class ModelCallService {
       });
       return stopped ? 'stopped' : 'settled';
     }
-    const { id: resultTextId } = await this.rows.storeText(
-      tx,
-      input.scope.id,
-      prepared,
-    );
+    const {
+      ids: [resultTextId],
+    } = await this.texts.putTexts(tx, input.scope.id, [prepared]);
     if (resultTextId === undefined) {
       throw new Error('the text store returned no id');
     }

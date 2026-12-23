@@ -48,15 +48,17 @@ export function createModelExecutionServices({
   generators,
   storage,
 }: ModelExecutionSetup): ModelExecutionServices {
-  const rows = new ModelCallRepository(db, createTextStore());
+  const texts = createTextStore();
+  const rows = new ModelCallRepository(db);
   const budget = new CallBudgetService(
     db,
     usage,
     rows,
     new CallTelemetryClient(),
+    texts,
   );
   return {
-    calls: new ModelCallService(db, rows, budget, clock),
+    calls: new ModelCallService(db, rows, budget, clock, texts),
     budget,
     reconciliation: new CostReconciliationService(db, usage, suppliers),
     imageJobs: new ImageJobService(
