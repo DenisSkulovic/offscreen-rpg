@@ -5,16 +5,11 @@ import test from 'node:test';
 
 const require = createRequire(import.meta.url);
 
-test('BIL-26 the root exposes exactly the Billing operations', () => {
+test('BIL-26 the root exposes exactly the Billing services', () => {
   assert.deepEqual(Object.keys(require('@offscreen/billing')).sort(), [
+    'createBillingServices',
     'createStripeClient',
-    'openPortal',
-    'processEvent',
-    'readBilling',
     'readBillingConfig',
-    'receiveEvent',
-    'refreshAccount',
-    'startCheckout',
   ]);
 });
 
@@ -48,6 +43,6 @@ test('BIL-25 the reconcile command is the package bin', () => {
     readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
   );
   assert.deepEqual(manifest.bin, {
-    'storyhand-billing-reconcile': './dist/src/reconcile-command.js',
+    'storyhand-billing-reconcile': './dist/src/reconciling/reconcile.entry.js',
   });
 });

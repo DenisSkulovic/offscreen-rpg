@@ -6,13 +6,11 @@ import test from 'node:test';
 // The package compiles to CommonJS; `require` lists its own exports without the interop names.
 const require = createRequire(import.meta.url);
 
-test('ENT-19 the root exposes exactly the four runtime names', () => {
+test('ENT-19 the root exposes exactly the catalog and the services', () => {
   const api = require('@offscreen/entitlements');
   assert.deepEqual(Object.keys(api).sort(), [
     'FEATURES',
-    'checkFeature',
-    'readFeatures',
-    'setFeature',
+    'createEntitlementServices',
   ]);
 });
 
