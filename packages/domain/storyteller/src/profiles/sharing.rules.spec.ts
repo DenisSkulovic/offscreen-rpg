@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  accessOf,
   canChangeVisibility,
+  canCopy,
   canEdit,
   canManage,
   canReadCurrent,
   canReadHistory,
   decideSelection,
   type ProfileAccess,
-} from '../../src/profiles/sharing.rules.js';
+} from './sharing.rules.js';
 
 const custom = (patch: Partial<ProfileAccess>): ProfileAccess => ({
   kind: 'custom',
@@ -18,7 +20,7 @@ const custom = (patch: Partial<ProfileAccess>): ProfileAccess => ({
   ...patch,
 });
 
-test('selection: owner or built-in only; editor, reader and public reader copy first', () => {
+test('STL-20 selection: owner or built-in only; editor, reader and public reader copy first', () => {
   assert.equal(decideSelection(custom({ role: 'OWNER' })), 'selectable');
   assert.equal(
     decideSelection({ ...custom({}), kind: 'builtin' }),
@@ -41,7 +43,7 @@ test("STL-40 another user's unshared profile is indistinguishable from a missing
   );
 });
 
-test('edit and manage rules', () => {
+test('STL-11 STL-14 STL-41 edit and manage rules', () => {
   assert.ok(canEdit(custom({ role: 'EDITOR' })));
   assert.ok(!canEdit(custom({ role: 'READER' })));
   assert.ok(!canEdit(custom({ isPublic: true })));
@@ -53,7 +55,7 @@ test('edit and manage rules', () => {
   assert.ok(canReadHistory(custom({ role: 'READER' })));
 });
 
-test('visibility: only an owner of an active custom profile', () => {
+test('STL-15 visibility: only an owner of an active custom profile', () => {
   assert.equal(canChangeVisibility(custom({ role: 'OWNER' })), true);
   assert.equal(canChangeVisibility(custom({ role: 'EDITOR' })), false);
   assert.equal(canChangeVisibility(custom({ role: 'READER' })), false);
@@ -68,7 +70,7 @@ test('visibility: only an owner of an active custom profile', () => {
   );
 });
 
-test('reading the head: collaborators, and anyone when public or built-in; an archived profile only its owner', () => {
+test('STL-13 STL-17 reading the head: collaborators, and anyone when public or built-in; an archived profile only its owner', () => {
   assert.ok(canReadCurrent(custom({ role: 'READER' })));
   assert.ok(canReadCurrent(custom({ isPublic: true })));
   assert.ok(canReadCurrent({ ...custom({}), kind: 'builtin' }));
@@ -78,5 +80,30 @@ test('reading the head: collaborators, and anyone when public or built-in; an ar
     !canReadCurrent(
       custom({ role: 'EDITOR', isPublic: true, isArchived: true }),
     ),
+  );
+});
+
+test('STL-16 STL-17 a copy needs a reader of an active profile', () => {
+  assert.ok(canCopy(custom({ role: 'READER' })));
+  assert.ok(canCopy(custom({ isPublic: true })));
+  assert.ok(canCopy({ ...custom({}), kind: 'builtin' }));
+  assert.ok(!canCopy(custom({})));
+  assert.ok(!canCopy(custom({ role: 'OWNER', isArchived: true })));
+});
+
+test('STL-35 access is the root state with the actor role', () => {
+  assert.deepEqual(
+    accessOf(
+      {
+        id: 'p',
+        kind: 'custom',
+        builtinKey: null,
+        isPublic: true,
+        isArchived: true,
+        createdAt: '',
+      },
+      'EDITOR',
+    ),
+    { kind: 'custom', isPublic: true, isArchived: true, role: 'EDITOR' },
   );
 });

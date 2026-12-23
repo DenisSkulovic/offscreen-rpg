@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core';
-import { must } from '../fixtures/must.js';
-import * as tables from '../../src/db/tables/index.js';
+import tables from '@offscreen/storyteller/db';
+import { getTableConfig } from 'drizzle-orm/pg-core';
 
-const columns = (table: PgTable) =>
+// The built table declarations, through the package's own export map.
+
+const columns = (table) =>
   getTableConfig(table)
     .columns.map((column) => column.name)
     .sort();
 
-test('eight relations with the specified columns', () => {
-  const expected = new Map<PgTable, [string, string[]]>([
+test('STL-2 eight relations with the specified columns', () => {
+  const expected = new Map([
     [
       tables.storytellerProfile,
       [
@@ -101,12 +102,12 @@ test('eight relations with the specified columns', () => {
   }
 });
 
-test('no current-head column on the root; head is the maximum revision', () => {
+test('STL-34 no current-head column on the root; head is the maximum revision', () => {
   const root = columns(tables.storytellerProfile);
   assert.ok(!root.some((name) => /head|current|revision|owner/.test(name)));
 });
 
-test('revision is unique per profile and the revision-skill key covers both columns', () => {
+test('STL-34 STL-44 revision is unique per profile and the revision-skill key covers both columns', () => {
   const revision = getTableConfig(tables.storytellerProfileRevision);
   assert.ok(
     revision.uniqueConstraints.some(
@@ -121,9 +122,8 @@ test('revision is unique per profile and the revision-skill key covers both colu
   assert.equal(link.foreignKeys.length, 2);
 });
 
-test('builtin_key presence, role and digest shape are database checks', () => {
-  const names = (table: PgTable) =>
-    getTableConfig(table).checks.map((c) => c.name);
+test('STL-38 STL-43 builtin_key presence, role and digest shape are database checks', () => {
+  const names = (table) => getTableConfig(table).checks.map((c) => c.name);
   assert.ok(
     names(tables.storytellerProfile).includes(
       'storyteller_profile_builtin_key_check',
@@ -141,7 +141,7 @@ test('builtin_key presence, role and digest shape are database checks', () => {
   );
 });
 
-test('builtin release keys and checks are named in the schema', () => {
+test('STL-23 STL-32 builtin release keys and checks are named in the schema', () => {
   const release = getTableConfig(tables.storytellerBuiltinRelease);
   assert.equal(
     release.primaryKeys[0]?.name,
@@ -160,12 +160,10 @@ test('builtin release keys and checks are named in the schema', () => {
     assert.equal(fk.onDelete, 'restrict', fk.getName());
     assert.equal(fk.onUpdate, 'restrict', fk.getName());
   }
-  const revisionFk = must(
-    release.foreignKeys.find(
-      (f) =>
-        f.getName() === 'storyteller_builtin_release_profile_revision_fkey',
-    ),
+  const revisionFk = release.foreignKeys.find(
+    (f) => f.getName() === 'storyteller_builtin_release_profile_revision_fkey',
   );
+  assert.ok(revisionFk);
   assert.deepEqual(
     revisionFk.reference().columns.map((c) => c.name),
     ['profile_id', 'revision_id'],
@@ -181,4 +179,15 @@ test('builtin release keys and checks are named in the schema', () => {
     'storyteller_builtin_release_source_ref_check',
     'storyteller_builtin_release_source_sequence_check',
   ]);
+});
+
+test('STL-32 no foreign key of the eight tables cascades a delete or an update', () => {
+  const keys = Object.values(tables).flatMap(
+    (table) => getTableConfig(table).foreignKeys,
+  );
+  assert.equal(keys.length, 9);
+  for (const key of keys) {
+    assert.equal(key.onDelete, 'restrict', key.getName());
+    assert.equal(key.onUpdate, 'restrict', key.getName());
+  }
 });

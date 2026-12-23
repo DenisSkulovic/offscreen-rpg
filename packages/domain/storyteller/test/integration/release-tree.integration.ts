@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { test } from 'node:test';
 import { loadBuiltinContent } from '../fixtures/builtin-content.js';
 
-// build/test/unit -> repository root.
+// build/test/integration -> repository root.
 const CONTENT = resolve(__dirname, '../../../../../../content/storyteller');
 
 // STL-4: the checked-in built-in release tree is internally true. Regenerate a

@@ -7,5 +7,5 @@
     "declaration": false
   },
   "include": ["src/**/*.ts", "test/**/*.ts"],
-  "exclude": ["dist", "node_modules"]
+  "exclude": ["build", "dist", "node_modules"]
 }

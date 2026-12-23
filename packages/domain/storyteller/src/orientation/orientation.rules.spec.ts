@@ -4,7 +4,7 @@ import {
   composeOrientation,
   type ProfileForOrientation,
   type StepContext,
-} from '../../src/orientation/orientation.rules.js';
+} from './orientation.rules.js';
 
 const INSTRUCTIONS = 'Write with patience.\n\n  Keep "quotes" and é exactly.';
 const profile: ProfileForOrientation = {
@@ -152,4 +152,56 @@ test('STL-6 a continuation with nothing at hand points to the Library', () => {
     atHand: [],
   });
   assert.match(userInput, /At hand: none \(library_list shows everything/);
+});
+
+test('STL-6 STL-7 a continuation is exactly the premise, last passage, chosen intention, task, documents, references and limits, in that order, and nothing else', () => {
+  const composed = composeOrientation(profile, {
+    ...continuation,
+    atHand: [
+      { path: 'b.md', text: 'B.' },
+      { path: 'a.md', text: 'A.' },
+    ],
+    references: ['tides', 'coast'],
+  });
+  assert.equal(
+    composed.userInput,
+    [
+      `<premise>\n${opening.direction}\n</premise>`,
+      '<last-passage>\nThe lamp turned.\n</last-passage>',
+      '<chosen-intention>\nRow out to the wreck.\n</chosen-intention>',
+      CONTINUATION_TASK,
+      `${HELD}\n- b.md\n<document>\nB.\n</document>\n- a.md\n<document>\nA.\n</document>`,
+      'References: tides, coast',
+      '<limits>\n{"modelCalls":6,"toolCalls":40}\n</limits>',
+    ].join('\n\n'),
+  );
+  // The same instructions as the opening: the step changes only the first message.
+  assert.equal(
+    composed.instructions,
+    composeOrientation(profile, opening).instructions,
+  );
+  assert.deepEqual(Object.keys(composed), ['instructions', 'userInput']);
+});
+
+test('STL-45 composing writes nothing to the console, and a refusal names no story text', (t) => {
+  const written = (['log', 'info', 'warn', 'error', 'debug'] as const).map(
+    (name) => t.mock.method(console, name, () => undefined),
+  );
+  composeOrientation(profile, continuation);
+  assert.throws(
+    () =>
+      composeOrientation(profile, {
+        ...opening,
+        task: {
+          kind: 'continuation',
+          latestPassage: 'SECRET PASSAGE',
+          chosenOption: '',
+        },
+      }),
+    { message: 'a continuation needs its chosen option' },
+  );
+  assert.deepEqual(
+    written.flatMap((each) => each.mock.calls),
+    [],
+  );
 });
