@@ -1,0 +1,121 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { OpenAPIObject } from '@nestjs/swagger';
+import { completeDocument } from './openapi-document.mapper.js';
+
+type Operation = NonNullable<OpenAPIObject['paths'][string]['get']>;
+
+const OWNED = [{ session: [], ownerTag: [] }];
+
+/** The document of one route, completed; its operation is `operation` with no answer of its own. */
+function completed(
+  path: string,
+  method: 'get' | 'post',
+  operation: Partial<Operation> & { 'x-refusals'?: string[] } = {},
+): Operation {
+  const document = completeDocument({
+    openapi: '3.0.0',
+    info: { title: 't', version: '1' },
+    paths: { [path]: { [method]: { responses: {}, ...operation } } },
+    components: {},
+  });
+  const found = document.paths[path]?.[method];
+  assert.ok(found);
+  return found;
+}
+
+/** The refusal codes the operation states, by status. */
+function codes({ responses }: Operation) {
+  return Object.fromEntries(
+    Object.entries(responses).map(([status, response]) => {
+      const text = JSON.stringify(response);
+      const [, list = ''] =
+        /"code":\{[^}]*"enum":\[([^\]]*)\]/.exec(text) ?? [];
+      return [status, list.replaceAll('"', '').split(',')];
+    }),
+  );
+}
+
+test('API-41 API-80 a read behind a session states the refusals every such route shares', () => {
+  assert.deepEqual(codes(completed('/api/me', 'get')), {
+    401: ['unauthenticated'],
+    429: ['rate_limited'],
+    500: ['internal_error'],
+    503: ['unavailable'],
+  });
+});
+
+test('API-23 API-80 a route behind the owner tag states the three refusals of the tag', () => {
+  const stated = codes(completed('/api/stories', 'get', { security: OWNED }));
+  assert.deepEqual(stated[400], ['web_owner_malformed']);
+  assert.deepEqual(stated[409], ['web_owner_changed']);
+  assert.deepEqual(stated[428], ['web_owner_required']);
+});
+
+test('API-11 API-12 API-14 API-80 a command with a body states what its body and origin are refused for', () => {
+  const stated = codes(
+    completed('/api/stories', 'post', { requestBody: { content: {} } }),
+  );
+  assert.deepEqual(stated[400], ['invalid_request']);
+  assert.deepEqual(stated[403], ['invalid_origin']);
+  assert.deepEqual(stated[413], ['body_too_large']);
+  assert.deepEqual(stated[415], ['unsupported_media_type']);
+});
+
+test('API-80 the refusals of the route itself join the shared ones of the same status, once each', () => {
+  const operation = completed('/api/stories', 'get', {
+    security: OWNED,
+    'x-refusals': ['maximum_changed', 'web_owner_changed', 'not_found'],
+  });
+  const stated = codes(operation);
+  assert.deepEqual(stated[409], ['maximum_changed', 'web_owner_changed']);
+  assert.deepEqual(stated[404], ['not_found']);
+  assert.equal(Reflect.has(operation, 'x-refusals'), false);
+});
+
+test('API-42 API-45 API-80 a refusal states the maximum and the wait it carries', () => {
+  const { responses } = completed('/api/stories', 'get', {
+    'x-refusals': ['maximum_changed'],
+  });
+  assert.match(JSON.stringify(responses['409']), /"maximum"/);
+  assert.match(JSON.stringify(responses['429']), /"Retry-After"/);
+  assert.doesNotMatch(JSON.stringify(responses['401']), /Retry-After|maximum/);
+});
+
+test('API-54 API-80 a public route needs no session, and a probe answers no Problem Details', () => {
+  const open = completed('/api/billing/webhook', 'post', { security: [{}] });
+  assert.deepEqual(open.security, []);
+  assert.deepEqual(Object.keys(codes(open)), ['429', '500']);
+  const probe = completed('/healthz/live', 'get', { security: [{}] });
+  assert.deepEqual(probe.responses, {});
+  assert.deepEqual(completed('/api/me', 'get').security, [{ session: [] }]);
+});
+
+test('API-14 API-80 an identifier reads as a UUID, not as the pattern that checks it', () => {
+  const uuid = {
+    type: 'string',
+    format: 'uuid',
+    pattern: '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-more)$',
+  };
+  const lowercase = {
+    type: 'string',
+    format: 'lowercase',
+    allOf: [
+      { type: 'string', pattern: uuid.pattern },
+      { type: 'string', pattern: '^[^A-Z]*$' },
+    ],
+  };
+  const { parameters } = completed('/api/me', 'get', {
+    parameters: [uuid, lowercase].map((schema) => ({
+      name: 'id',
+      in: 'query' as const,
+      schema,
+    })),
+  });
+  for (const parameter of parameters ?? []) {
+    assert.deepEqual(Reflect.get(parameter, 'schema'), {
+      type: 'string',
+      format: 'uuid',
+    });
+  }
+});

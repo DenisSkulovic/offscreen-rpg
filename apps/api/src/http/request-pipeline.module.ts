@@ -19,6 +19,11 @@ export type ConfigureHttpInput = Readonly<{
   logger?: Logger | undefined;
 }>;
 
+/** Every route is under `/api`, except the probes (API-54, API-55). */
+export const ROUTE_PREFIX: Parameters<
+  NestExpressApplication['setGlobalPrefix']
+> = ['api', { exclude: ['healthz/live', 'healthz/ready'] }];
+
 /** The JSON parsers of every route the auth mount and the raw webhook do not serve. */
 function mountJsonParsers(
   app: NestExpressApplication,
@@ -65,5 +70,5 @@ export function configureHttp(
   app.useGlobalFilters(
     new ProblemDetailsFilter(app.getHttpAdapter(), problems),
   );
-  app.setGlobalPrefix('api', { exclude: ['healthz/live', 'healthz/ready'] });
+  app.setGlobalPrefix(...ROUTE_PREFIX);
 }
