@@ -4,7 +4,7 @@ import {
   choiceBody,
   clientKeyParam,
   illustrationBody,
-  modeParam,
+  offerQuery,
   numberParam,
   pageQuery,
   retryBody,
@@ -33,9 +33,9 @@ test('API-14 a page query takes a bounded cursor and nothing else', () => {
 test('API-14 the start key and the mode of an offer are those a start accepts', () => {
   assert.equal(clientKeyParam.safeParse('k1').success, true);
   assert.equal(clientKeyParam.safeParse('k'.repeat(10_000)).success, false);
-  assert.equal(modeParam.safeParse('live').success, true);
-  for (const mode of [undefined, '', 'other']) {
-    assert.equal(modeParam.safeParse(mode).success, false);
+  assert.equal(offerQuery.safeParse({ mode: 'live' }).success, true);
+  for (const query of [{}, { mode: 'other' }, { mode: 'live', other: '1' }]) {
+    assert.equal(offerQuery.safeParse(query).success, false);
   }
 });
 

@@ -218,7 +218,7 @@ test('AD-17 the Usage account list is paged and audited per disclosed account', 
 
   const empty = setup();
   const none = await empty.operations.listUsageAccounts(empty.caller, {
-    after: 'user-99',
+    cursor: 'user-99',
   });
   assert.ok(none.ok);
   assert.equal(none.value.next, null);
@@ -254,7 +254,9 @@ test('AD-23 the list and the platform freeze are refused without the grant, with
   assert.equal(shell.audit.length, 0);
   const staff = setup();
   assert.equal(
-    code(await staff.operations.listUsageAccounts(staff.caller, { after: '' })),
+    code(
+      await staff.operations.listUsageAccounts(staff.caller, { cursor: '' }),
+    ),
     'invalid_request',
   );
 });

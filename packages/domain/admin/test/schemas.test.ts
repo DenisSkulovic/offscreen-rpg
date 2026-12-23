@@ -295,10 +295,10 @@ test('spending comes a page at a time and resumes from the last scope', () => {
   assert.ok(
     accepts(spendingPageSchema, { status: 'missingAccount', observedAt: AT }),
   );
-  const query = (after: string) => ({ mode: 'live', after });
+  const query = (after: string) => ({ mode: 'live', cursor: after });
   assert.deepEqual(
     spendingQuerySchema.parse(query(JSON.stringify(spent.scope))),
-    { mode: 'live', after: spent.scope },
+    { mode: 'live', cursor: spent.scope },
   );
   for (const after of [
     'not json',
@@ -308,7 +308,7 @@ test('spending comes a page at a time and resumes from the last scope', () => {
   ]) {
     assert.ok(!accepts(spendingQuerySchema, query(after)), after);
   }
-  assert.ok(!accepts(spendingQuerySchema, { mode: 'other', after: '{}' }));
+  assert.ok(!accepts(spendingQuerySchema, { mode: 'other', cursor: '{}' }));
 });
 
 test('AD-11 a missing account is not an account with no limits', () => {

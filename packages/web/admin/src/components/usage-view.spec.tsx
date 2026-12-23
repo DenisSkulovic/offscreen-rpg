@@ -85,7 +85,7 @@ const onSpending = (answer: () => Response) => {
       const query = new URL(request.url).searchParams;
       asked.push({
         mode: query.get('mode'),
-        after: JSON.parse(query.get('after') ?? 'null'),
+        after: JSON.parse(query.get('cursor') ?? 'null'),
       });
       return answer();
     }),

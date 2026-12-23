@@ -121,7 +121,7 @@ describe('reads', () => {
     await client.query(usageAccountsOptions(OWNER_TAG, 'a b&c'));
     expect(asked).toEqual([
       '/api/admin/usage-accounts',
-      '/api/admin/usage-accounts?after=a+b%26c',
+      '/api/admin/usage-accounts?cursor=a+b%26c',
     ]);
   });
 
@@ -132,7 +132,7 @@ describe('reads', () => {
     const url = new URL(asked[0] ?? '', 'http://localhost');
     expect(url.pathname).toBe('/api/admin/accounts/u1/usage/spending');
     expect(url.searchParams.get('mode')).toBe('live');
-    expect(JSON.parse(url.searchParams.get('after') ?? '')).toEqual(after);
+    expect(JSON.parse(url.searchParams.get('cursor') ?? '')).toEqual(after);
   });
 
   it('ADW-31 refuses an answer that does not fit its schema', async () => {

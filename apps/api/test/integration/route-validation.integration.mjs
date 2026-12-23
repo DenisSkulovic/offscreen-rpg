@@ -170,8 +170,8 @@ const ROUTES = [
   route(
     'GET',
     (v) => `${account(v)}/usage/spending?${v.query}`,
-    { ...user, ...query(`mode=live&after=${after}`) },
-    { ...badUser, ...query(`mode=other&after=${after}`) },
+    { ...user, ...query(`mode=live&cursor=${after}`) },
+    { ...badUser, ...query(`mode=other&cursor=${after}`) },
   ),
   route(
     'PUT',
@@ -198,7 +198,7 @@ const ROUTES = [
     'GET',
     (v) => `admin/usage-accounts?${v.query}`,
     query(''),
-    query('other=1'),
+    query('after=user-1'),
   ),
   route(
     'GET',
@@ -235,7 +235,7 @@ const ROUTES = [
     'GET',
     (v) => `stories/start-offer?${v.query}`,
     query('mode=live'),
-    query('mode=other'),
+    query('mode=live&other=1'),
   ),
   route(
     'GET',

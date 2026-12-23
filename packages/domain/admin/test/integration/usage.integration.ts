@@ -223,7 +223,7 @@ test('spending comes one page at a time, resumed from the last scope', async () 
 
   const second = await ops.readSpending(callerWith(), 'player', {
     mode: 'scripted',
-    after: page.next,
+    cursor: page.next,
   });
   assert.ok(second.ok && second.value.status === 'page');
   assert.deepEqual(
@@ -233,7 +233,7 @@ test('spending comes one page at a time, resumed from the last scope', async () 
   assert.equal(second.value.next, null);
   const none = await ops.readSpending(callerWith(), 'other', {
     mode: 'live',
-    after: page.next,
+    cursor: page.next,
   });
   assert.ok(none.ok && none.value.status === 'missingAccount');
 });

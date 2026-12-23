@@ -15,9 +15,9 @@ import { AdminController } from './admin.controller.js';
 const COMMAND = '22222222-2222-4222-8222-222222222222';
 const SPENDING = {
   mode: 'live',
-  after: { source: 'src', provider: null, item: null },
+  cursor: { source: 'src', provider: null, item: null },
 } as const;
-const ACCOUNTS = { after: 'user-0' };
+const ACCOUNTS = { cursor: 'user-0' };
 const ALLOWANCE = {
   mode: 'live',
   accountId: null,

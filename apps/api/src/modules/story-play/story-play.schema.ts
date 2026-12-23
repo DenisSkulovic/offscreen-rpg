@@ -15,6 +15,7 @@ export type PageQuery = z.infer<typeof pageQuery>;
 
 export const clientKeyParam = startInputSchema.shape.clientKey;
 export const modeParam = startInputSchema.shape.mode;
+export const offerQuery = z.unknown();
 
 // What each command's body holds beside its path.
 export const choiceBody = chooseInputSchema.omit({

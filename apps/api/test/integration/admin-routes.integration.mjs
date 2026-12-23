@@ -19,7 +19,7 @@ const BODY = {
   reason: 'local development',
 };
 const AFTER = { source: 'src', provider: null, item: null };
-const SPENDING = `accounts/user-1/usage/spending?mode=live&after=${encodeURIComponent(JSON.stringify(AFTER))}`;
+const SPENDING = `accounts/user-1/usage/spending?mode=live&cursor=${encodeURIComponent(JSON.stringify(AFTER))}`;
 const ROUTES = [
   ['GET', 'me'],
   ['GET', 'accounts'],
@@ -224,7 +224,7 @@ test('API-14 API-20 the routes pass the session user and validated input to the 
       ['listAccounts', 'user-1'],
       ['readAccount', 'user-1', 'user-1'],
       ['readUsage', 'user-1', 'user-1'],
-      ['readSpending', 'user-1', 'user-1', { mode: 'live', after: AFTER }],
+      ['readSpending', 'user-1', 'user-1', { mode: 'live', cursor: AFTER }],
       [
         'setAllowance',
         'user-1',

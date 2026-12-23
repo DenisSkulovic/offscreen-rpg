@@ -11,7 +11,7 @@ import { UsageAccounts } from './usage-accounts';
 function show(answer: (after: string | null) => Response) {
   server.use(
     http.get('*/api/admin/usage-accounts', ({ request }) =>
-      answer(new URL(request.url).searchParams.get('after')),
+      answer(new URL(request.url).searchParams.get('cursor')),
     ),
   );
   renderWithClient(<UsageAccounts ownerTag={OWNER_TAG} userId="me" />);

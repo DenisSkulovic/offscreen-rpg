@@ -96,7 +96,7 @@ const ROUTES: Route[] = [
   ),
   command(
     'startOffer',
-    (c) => c.startOffer('live'),
+    (c) => c.startOffer({ mode: 'live' }),
     'reading',
     'readStartOffer',
     'live',
