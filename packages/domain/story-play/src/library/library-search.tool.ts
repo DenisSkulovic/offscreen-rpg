@@ -4,7 +4,7 @@ import {
 } from '@offscreen/agents/composition';
 import { z } from 'zod';
 import type { StoryTool, ToolScope } from '../tools/story-tool.types.js';
-import { libraryArgument } from './library-list.tool.js';
+import { LIBRARY_INPUT_BYTES, libraryArgument } from './library-list.tool.js';
 import type { LibraryService } from './library.service.js';
 
 const searchOutput = z.object({
@@ -42,7 +42,7 @@ export class LibrarySearchTool implements StoryTool {
             library: libraryArgument,
           }),
           outputSchema: searchOutput,
-          maxInputBytes: 4096,
+          maxInputBytes: LIBRARY_INPUT_BYTES,
           maxOutputBytes: 32 * 1024,
         },
         (input) => this.library.searchDocuments(scope, input),

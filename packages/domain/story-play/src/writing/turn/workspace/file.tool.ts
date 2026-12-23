@@ -30,6 +30,14 @@ import {
 import type { WorkspaceService } from './workspace.service.js';
 import type { Change, WriteCall } from './workspace.types.js';
 
+/** What a write throws only when it changed nothing. */
+const REFUSALS = [
+  WorkspaceRefusal,
+  StoryErased,
+  FileExistsError,
+  FileNotFoundError,
+] as const;
+
 /** What a filesystem serves: the call that uses it, and who is told of its effect. */
 interface FileCall {
   readonly call: WriteCall;
@@ -203,52 +211,58 @@ export class FileTool implements StoryTool {
     const prepare = async (path: string, content: string) =>
       workspace.prepare({ storyId, path }, content, await find(path));
     return {
-      writeFile: async (path, content, opts) => {
-        if (opts?.overwrite === false && (await find(path)) !== undefined) {
-          throw new FileExistsError(path);
-        }
-        await this.commit(serves, [
-          await prepare(
-            path,
-            typeof content === 'string'
-              ? content
-              : Buffer.from(content).toString(),
-          ),
-        ]);
-      },
-      deleteFile: async (path) => {
-        const file = await find(path);
-        if (file === undefined) {
-          throw new FileNotFoundError(path);
-        }
-        await this.commit(serves, [{ path: file.path }]);
-      },
-      moveFile: async (src, dest, opts) => {
-        const from = await find(src);
-        if (from === undefined) {
-          throw new FileNotFoundError(src);
-        }
-        if (opts?.overwrite !== true && (await find(dest)) !== undefined) {
-          throw new FileExistsError(dest);
-        }
-        const moved = await prepare(
-          dest,
-          await workspace.readText(storyId, from),
-        );
-        await this.commit(serves, [moved, { path: from.path }]);
-      },
+      writeFile: (path, content, opts) =>
+        this.commit(serves, async () => {
+          if (opts?.overwrite === false && (await find(path)) !== undefined) {
+            throw new FileExistsError(path);
+          }
+          return [
+            await prepare(
+              path,
+              typeof content === 'string'
+                ? content
+                : Buffer.from(content).toString(),
+            ),
+          ];
+        }),
+      deleteFile: (path) =>
+        this.commit(serves, async () => {
+          const file = await find(path);
+          if (file === undefined) {
+            throw new FileNotFoundError(path);
+          }
+          return [{ path: file.path }];
+        }),
+      moveFile: (src, dest, opts) =>
+        this.commit(serves, async () => {
+          const from = await find(src);
+          if (from === undefined) {
+            throw new FileNotFoundError(src);
+          }
+          if (opts?.overwrite !== true && (await find(dest)) !== undefined) {
+            throw new FileExistsError(dest);
+          }
+          const moved = await prepare(
+            dest,
+            await workspace.readText(storyId, from),
+          );
+          return [moved, { path: from.path }];
+        }),
     };
   }
 
-  /** Commits and reports the effect: `known-applied` once written, `known-no-effect` on a refusal. */
+  /**
+   * Commits the changes `plan` gives and reports the effect: `known-applied` once written,
+   * `known-no-effect` on a refusal, of the plan or of the commit (SP-57).
+   */
   private async commit(
     { call, observe }: FileCall,
-    changes: readonly Change[],
+    plan: () => Promise<readonly Change[]>,
   ): Promise<void> {
     try {
-      await this.workspace.commit(call, changes);
+      await this.workspace.commit(call, await plan());
     } catch (error) {
-      if (error instanceof WorkspaceRefusal || error instanceof StoryErased) {
+      if (REFUSALS.some((refusal) => error instanceof refusal)) {
         observe({ kind: 'known-no-effect' });
       }
       throw error;

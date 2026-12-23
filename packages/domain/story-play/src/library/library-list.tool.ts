@@ -15,6 +15,9 @@ export const libraryArgument = z
   )
   .optional();
 
+/** SP-232: what one call of a Library tool takes: every argument at its own limit fits. */
+export const LIBRARY_INPUT_BYTES = 16 * 1024;
+
 const listOutput = z.object({
   entries: z.array(z.object({ path: z.string(), version: z.string() })),
   next: z.string().optional(),
@@ -50,6 +53,7 @@ export class LibraryListTool implements StoryTool {
               .optional(),
           }),
           outputSchema: listOutput,
+          maxInputBytes: LIBRARY_INPUT_BYTES,
           maxOutputBytes: 32 * 1024,
         },
         (input) => this.library.listDocuments(scope, input),

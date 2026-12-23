@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { cutPage, MAX_PAGE_BYTES } from '../tools/paged-text.rules.js';
 import { offsetArgument, PAGED } from '../tools/paged-text.schema.js';
 import type { StoryTool, ToolScope } from '../tools/story-tool.types.js';
-import { libraryArgument } from './library-list.tool.js';
+import { LIBRARY_INPUT_BYTES, libraryArgument } from './library-list.tool.js';
 import type { LibraryService } from './library.service.js';
 
 export const documentPathArgument = z
@@ -48,6 +48,7 @@ export class LibraryReadTool implements StoryTool {
             offset: offsetArgument,
           }),
           outputSchema: readOutput,
+          maxInputBytes: LIBRARY_INPUT_BYTES,
           maxOutputBytes: MAX_PAGE_BYTES,
         },
         async (input) => {
