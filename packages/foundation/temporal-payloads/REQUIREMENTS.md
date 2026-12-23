@@ -8,7 +8,7 @@ Keep story content out of Temporal: everything a Client or Worker hands to Tempo
 
 ## Required behavior
 
-**Configuration.** The interface specification is the key format in [`src/key-ring.ts`](src/key-ring.ts).
+**Configuration.** The interface specification is the key format in [`src/key-ring.schema.ts`](src/key-ring.schema.ts).
 
 - **TP-1** `readKeyRing(env)` returns the key ring in `PAYLOAD_CODEC_KEYS`: a current key and any previous keys, each an id and 32 key bytes.
 - **TP-2** If `PAYLOAD_CODEC_KEYS` is missing or does not hold a valid key ring, `readKeyRing` throws an error that names the variable and contains none of its value.
@@ -34,7 +34,7 @@ Keep story content out of Temporal: everything a Client or Worker hands to Tempo
 - **TP-13** If object storage fails otherwise, encoding or decoding fails with the storage error, which is retryable: the task retries, and no reference is emitted before its object is written.
 - **TP-14** If an encrypted payload exceeds the object storage ceiling, encoding fails with the non-retryable `PayloadTooLargeError` before anything is written.
 
-**Assembly.** The interface specification is the option type of `createDataConverter` in [`src/data-converter.ts`](src/data-converter.ts).
+**Assembly.** The interface specification is the option type of `createDataConverter` in [`src/data-converter.module.ts`](src/data-converter.module.ts).
 
 - **TP-15** `createDataConverter({ keyRing, claimCheck: { storage, namespace } })` returns a data converter that encrypts first and moves large payloads second, so object storage only ever receives ciphertext.
 - **TP-16** If `namespace` is not 1 to 128 characters of `A-Z a-z 0-9 . _ -`, `createDataConverter` throws before any I/O.
@@ -47,10 +47,36 @@ Keep story content out of Temporal: everything a Client or Worker hands to Tempo
 
 ## Owned data
 
-Constrained by [durable execution compatibility](../../../docs/system/compatibility-and-delivery.md#durable-execution). The interface specification of the formats is the labels and layout in [`src/codec.ts`](src/codec.ts) and [`src/claim-check.ts`](src/claim-check.ts).
+Constrained by [durable execution compatibility](../../../docs/system/compatibility-and-delivery.md#durable-execution). The interface specification of the formats is the labels in [`src/payload.types.ts`](src/payload.types.ts), the layout in [`src/encryption.codec.ts`](src/encryption.codec.ts) and the reference in [`src/claim-check.codec.ts`](src/claim-check.codec.ts).
 
 - **TP-18** The payload formats are persisted for as long as a history or object holds them: the encryption label, key id label and layout (nonce, ciphertext, tag), and the reference label and shape. A payload written in the documented format decodes; a format is never changed in place, and a new format gets a new label while the old one stays decodable.
 - **TP-19** Stored objects live under `temporal/<namespace>/<sha256 of the stored bytes>`. The key holds no content, identifier or key id ([no private data in keys](../../../docs/system/privacy-and-data-lifecycle.md#invariants)). Objects are written once and never changed or deleted by this package.
+
+## Services
+
+This package has no service, because it only plugs into Temporal's client and worker: two payload codecs, the failure converter and the key ring, with no operation of its own to orchestrate.
+
+## Files
+
+Paths are relative to `src/`.
+
+| Folder | Holds                                         | May import from |
+| ------ | --------------------------------------------- | --------------- |
+| `./`   | The one data converter and what it is made of | none            |
+
+| File                         | Its job                                                                                                          | Must not hold                                                                       |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `index.ts`                   | The package's public names (TP-24)                                                                               | Behavior: the files beside it                                                       |
+| `data-converter.module.ts`   | `createDataConverter` in codec order, and `failureConverterPath` (TP-15)                                         | Any encoding: the codecs                                                            |
+| `failure-converter.entry.ts` | The failure converter Temporal loads by path into the Worker and the workflow sandbox (TP-8, TP-9)               | Any Node import, which the sandbox refuses                                          |
+| `encryption.codec.ts`        | `EncryptionCodec`: encrypt and decrypt under the key ring (TP-4 to TP-7, TP-18)                                  | Object storage: `claim-check.codec.ts`                                              |
+| `claim-check.codec.ts`       | `ClaimCheckCodec`: move a large payload to object storage and read it back (TP-10 to TP-14, TP-16, TP-19, TP-22) | Encrypting: `encryption.codec.ts`; checking a reference: `claim-reference.rules.ts` |
+| `claim-reference.rules.ts`   | Whether stored reference bytes are a valid claim (TP-11)                                                         | Reading the object: `claim-check.codec.ts`                                          |
+| `key-ring.rules.ts`          | `KeyRing` and `readKeyRing`: which keys are acceptable and which one an id names (TP-1 to TP-3)                  | The shape of the variable: `key-ring.schema.ts`                                     |
+| `key-ring.schema.ts`         | The format of `PAYLOAD_CODEC_KEYS` and `PayloadKey`                                                              | Checking ids, lengths and duplicates: `key-ring.rules.ts`                           |
+| `payload.mapper.ts`          | A payload to and from its protobuf bytes and metadata text                                                       | Labels: `payload.types.ts`                                                          |
+| `payload.types.ts`           | The metadata key, the claim threshold and the claim check's options                                              | Behavior: the codecs                                                                |
+| `payload.errors.ts`          | `PayloadDecodeError` and `PayloadTooLargeError` (TP-6, TP-14)                                                    | When to throw them: the codecs and rules                                            |
 
 ## Invariants
 
@@ -60,7 +86,7 @@ Constrained by [durable execution compatibility](../../../docs/system/compatibil
 ## Bounds
 
 - **TP-22** **Limit:** an inline payload in history is at most the claim threshold; a stored object is at most the object storage ceiling; decoding a reference reads at most the referenced size.
-- **Policy:** the claim threshold: `CLAIM_THRESHOLD_BYTES` in [`src/claim-check.ts`](src/claim-check.ts); the ceiling: `maximumObjectBytes` of [object storage](../object-storage/REQUIREMENTS.md#bounds) (OBJ-30).
+- **Policy:** the claim threshold: `CLAIM_THRESHOLD_BYTES` in [`src/payload.types.ts`](src/payload.types.ts); the ceiling: `maximumObjectBytes` of [object storage](../object-storage/REQUIREMENTS.md#bounds) (OBJ-30).
 
 ## Not required
 

@@ -6,18 +6,7 @@ The one data converter of every Temporal Client and Worker: payload encryption, 
 
 ## Source map
 
-```text
-packages/foundation/temporal-payloads/
-  src/
-    index.ts              # package root export
-    key-ring.ts           # KeyRing; readKeyRing: PAYLOAD_CODEC_KEYS → KeyRing (format comment)
-    codec.ts              # EncryptionCodec, PayloadDecodeError, the encryption labels and layout
-    claim-check.ts        # ClaimCheckCodec, PayloadTooLargeError, CLAIM_THRESHOLD_BYTES, the reference format
-    data-converter.ts     # createDataConverter, failureConverterPath
-    failure-converter.ts  # failureConverter, loaded by path into the workflow sandbox
-  test/unit/              # offline specification tests through createDataConverter and the SDK's codec helpers
-  test/integration/       # specification tests against a test-owned Temporal server
-```
+The files under `src/`, and what each is for, are listed in [Files](REQUIREMENTS.md#files). Beside it, `test/unit/` holds offline specification tests through `createDataConverter` and the SDK's codec helpers, and `test/integration/` those against a test-owned Temporal server.
 
 | Export                         | Compiled path   | Role                                                                                                                                                                                            |
 | ------------------------------ | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
