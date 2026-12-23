@@ -6,7 +6,7 @@ import { test } from 'node:test';
 // The package is CommonJS, so it is read with require to see only its own names.
 const require = createRequire(import.meta.url);
 
-test('TV-25 the root exposes exactly the eleven runtime names', () => {
+test('TV-25 the root exposes exactly its eight runtime names', () => {
   const api = require('@offscreen/text-versioning');
   assert.deepEqual(Object.keys(api).sort(), [
     'CHAIN_POLICY',
@@ -14,25 +14,15 @@ test('TV-25 the root exposes exactly the eleven runtime names', () => {
     'CorruptContentError',
     'MAX_TEXT_BYTES',
     'acceptDelta',
-    'decodeChain',
-    'decodeFrom',
+    'calculateDigest',
+    'createTextEncoding',
     'deltaAllowed',
-    'digestOf',
-    'encodeDelta',
-    'encodeFull',
   ]);
 });
 
-test('TV-43 the store entry exposes exactly its six operations', () => {
+test('TV-43 the store entry exposes exactly its factory', () => {
   const api = require('@offscreen/text-versioning/store');
-  assert.deepEqual(Object.keys(api).sort(), [
-    'eraseScope',
-    'liveTextsByDigest',
-    'prepareText',
-    'putTexts',
-    'readTexts',
-    'scopeErased',
-  ]);
+  assert.deepEqual(Object.keys(api).sort(), ['createTextStore']);
 });
 
 test('TV-44 the db entry exposes exactly the two tables', () => {
@@ -43,20 +33,19 @@ test('TV-44 the db entry exposes exactly the two tables', () => {
 test('TV-16 a CommonJS consumer can require the db and store entries', () => {
   const db = require('@offscreen/text-versioning/db');
   assert.deepEqual(Object.keys(db).sort(), ['storedText', 'textScope']);
-  const store = require('@offscreen/text-versioning/store');
+  const { createTextStore } = require('@offscreen/text-versioning/store');
+  const store = createTextStore();
   assert.equal(typeof store.putTexts, 'function');
   assert.equal(typeof store.readTexts, 'function');
 });
 
 test('TV-16 an ES-module consumer imports the named exports of every entry', async () => {
-  const { CorruptContentError, digestOf } =
+  const { CorruptContentError, calculateDigest } =
     await import('@offscreen/text-versioning');
-  const { putTexts, readTexts } =
-    await import('@offscreen/text-versioning/store');
+  const { createTextStore } = await import('@offscreen/text-versioning/store');
   const { storedText } = await import('@offscreen/text-versioning/db');
   assert.equal(typeof CorruptContentError, 'function');
-  assert.equal(typeof digestOf, 'function');
-  assert.equal(typeof putTexts, 'function');
-  assert.equal(typeof readTexts, 'function');
+  assert.equal(typeof calculateDigest, 'function');
+  assert.equal(typeof createTextStore().putTexts, 'function');
   assert.ok(storedText);
 });

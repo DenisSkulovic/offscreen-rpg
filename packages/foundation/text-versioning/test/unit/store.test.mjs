@@ -7,18 +7,23 @@ import { test } from 'node:test';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import {
   CHAIN_POLICY,
-  digestOf,
-  encodeDelta,
-  encodeFull,
+  calculateDigest,
+  createTextEncoding,
 } from '../../dist/index.js';
-import {
-  eraseScope,
-  liveTextsByDigest,
-  prepareText,
-  putTexts,
-  readTexts,
-  scopeErased,
-} from '../../dist/store/index.js';
+import { createTextStore } from '@offscreen/text-versioning/store';
+
+const encoding = createTextEncoding();
+const encodeFull = (text) => encoding.encodeFull(text);
+const encodeDelta = (text, baseText) => encoding.encodeDelta(text, baseText);
+
+const store = createTextStore();
+const prepareText = (text, base) => store.prepareText(text, base);
+const putTexts = (tx, scope, prepared) => store.putTexts(tx, scope, prepared);
+const readTexts = (db, scope, ids) => store.readTexts(db, scope, ids);
+const eraseScope = (tx, scope) => store.eraseScope(tx, scope);
+const isScopeErased = (db, scope) => store.isScopeErased(db, scope);
+const findLiveTextsByDigest = (db, scope, digests) =>
+  store.findLiveTextsByDigest(db, scope, digests);
 
 const scopeId = randomUUID();
 
@@ -74,7 +79,7 @@ const inserts = (server) =>
 
 const baseRow = (id, text, overrides = {}) => ({
   id,
-  digest: digestOf(text),
+  digest: calculateDigest(text),
   depth: 0,
   chain_bytes: 0,
   live_dependents: '0',
@@ -84,7 +89,7 @@ const baseRow = (id, text, overrides = {}) => ({
 test('TV-28 prepareText of a text with no base prepares the full frame, digest and byte length without a database', async () => {
   const text = 'héllo wörld';
   const prepared = await prepareText(text);
-  assert.equal(prepared.digest, digestOf(text));
+  assert.equal(prepared.digest, calculateDigest(text));
   assert.equal(prepared.byteLength, Buffer.byteLength(text, 'utf8'));
   assert.equal(prepared.base, undefined);
   assert.deepEqual(prepared.full, await encodeFull(text));
@@ -102,7 +107,7 @@ test('TV-28 prepareText of a small edit keeps the delta alone, and of a large ed
   const base = prose(40_000);
   const small = await prepareText(`${base}!`, { id, text: base });
   assert.equal(small.base?.id, id);
-  assert.equal(small.base?.digest, digestOf(base));
+  assert.equal(small.base?.digest, calculateDigest(base));
   assert.equal(small.full, undefined);
 
   const large = await prepareText(randomBytes(20_000).toString('hex'), {
@@ -128,7 +133,7 @@ test('TV-29 putTexts stores a text without a base as a full frame in one insert 
   const insert = inserts(server)[0];
   assert.ok(insert.values.includes(result.ids[0]));
   assert.ok(insert.values.includes(result.ids[1]));
-  assert.ok(insert.values.includes(digestOf('one')));
+  assert.ok(insert.values.includes(calculateDigest('one')));
 });
 
 async function deltaPrepared(baseId) {
@@ -249,7 +254,7 @@ test('TV-30 TV-34 putTexts into an erased scope stores tombstones with no frame 
 test('TV-30 a tombstone of a text prepared with neither frame keeps the raw encoding', async () => {
   const server = putServer({ erased: true });
   const result = await put(server, [
-    { text: 't', digest: digestOf('t'), byteLength: 1 },
+    { text: 't', digest: calculateDigest('t'), byteLength: 1 },
   ]);
   assert.equal(result.erased, true);
   assert.ok(inserts(server)[0].values.includes('raw'));
@@ -265,7 +270,7 @@ async function chainRows(texts, ids) {
       i === 0 ? await encodeFull(text) : await encodeDelta(text, texts[i - 1]);
     rows.push({
       id: ids[i],
-      digest: digestOf(text),
+      digest: calculateDigest(text),
       base_id: i === 0 ? null : ids[i - 1],
       encoding: frame.encoding,
       payload: frame.payload,
@@ -299,7 +304,7 @@ test('TV-31 TV-32 readTexts decodes a chain root first and reads present texts, 
     {
       target: empty,
       id: empty,
-      digest: digestOf(''),
+      digest: calculateDigest(''),
       base_id: null,
       encoding: emptyFrame.encoding,
       payload: emptyFrame.payload,
@@ -347,7 +352,7 @@ test('TV-31 readTexts reads an erased target as erased without decoding', async 
     {
       target: id,
       id,
-      digest: digestOf('x'),
+      digest: calculateDigest('x'),
       base_id: null,
       encoding: 'raw',
       payload: null,
@@ -378,7 +383,7 @@ test('TV-31 readTexts reads a text with a wrong digest, a broken chain or an era
   );
   const server = readServer([
     ...withTarget(good, [goodRow]),
-    ...withTarget(badDigest, [{ ...badRow, digest: digestOf('other') }]),
+    ...withTarget(badDigest, [{ ...badRow, digest: calculateDigest('other') }]),
     // A delta whose root frame is garbage: its chain does not decode.
     ...withTarget(brokenTarget, [
       { ...rootRow, encoding: 'raw', payload: Buffer.from('not the root') },
@@ -433,7 +438,7 @@ test('TV-42 readTexts keeps decoding every text when its decoded ancestors excee
     rows.push({
       target: ids[i],
       id: ids[i],
-      digest: digestOf(text),
+      digest: calculateDigest(text),
       base_id: null,
       encoding: 'raw',
       payload: Buffer.from(text),
@@ -487,13 +492,13 @@ test('TV-34 scopeErased reports the scope erased flag, and false for a scope nev
         answer: rows,
       },
     ]);
-    assert.equal(await scopeErased(server.db, scopeId), expected);
+    assert.equal(await isScopeErased(server.db, scopeId), expected);
   }
 });
 
 test('TV-33 liveTextsByDigest of no digests issues no statement', async () => {
   const { db } = scriptedDatabase();
-  assert.equal((await liveTextsByDigest(db, scopeId, [])).size, 0);
+  assert.equal((await findLiveTextsByDigest(db, scopeId, [])).size, 0);
 });
 
 test('TV-33 liveTextsByDigest maps each digest the store reports to its id in one statement and omits the rest', async () => {
@@ -506,7 +511,7 @@ test('TV-33 liveTextsByDigest maps each digest the store reports to its id in on
       answer: [{ digest: 'd1', id }],
     },
   ]);
-  const found = await liveTextsByDigest(server.db, scopeId, ['d1', 'd2']);
+  const found = await findLiveTextsByDigest(server.db, scopeId, ['d1', 'd2']);
   assert.deepEqual([...found], [['d1', id]]);
 });
 

@@ -5,10 +5,14 @@ import { Buffer } from 'node:buffer';
 import { randomBytes } from 'node:crypto';
 import {
   MAX_TEXT_BYTES,
-  decodeFrom,
-  digestOf,
-  encodeDelta,
+  calculateDigest,
+  createTextEncoding,
 } from '../../dist/index.js';
+
+const encoding = createTextEncoding();
+const encodeDelta = (text, baseText) => encoding.encodeDelta(text, baseText);
+const decodeFrom = (baseText, frames, digest) =>
+  encoding.decodeFrom(baseText, frames, digest);
 
 const prose = (n, seed = 1) => {
   let s = seed,
@@ -27,7 +31,7 @@ test('TV-20 TV-22 8 MiB text with a 200-character edit gives a delta under 4 KiB
   assert.equal(Buffer.byteLength(text), MAX_TEXT_BYTES);
   const delta = await encodeDelta(text, base);
   assert.ok(delta.payload.length < 4096, `delta ${delta.payload.length}`);
-  assert.equal(await decodeFrom(base, [delta], digestOf(text)), text);
+  assert.equal(await decodeFrom(base, [delta], calculateDigest(text)), text);
 });
 
 test('TV-22 8 MiB high-entropy text with a small edit still gives a small delta', async () => {
@@ -39,5 +43,5 @@ test('TV-22 8 MiB high-entropy text with a small edit still gives a small delta'
   const text = base.slice(0, 4_000_000) + ' EDITED ' + base.slice(4_000_000);
   const delta = await encodeDelta(text, base);
   assert.ok(delta.payload.length < 65536, `delta ${delta.payload.length}`);
-  assert.equal(await decodeFrom(base, [delta], digestOf(text)), text);
+  assert.equal(await decodeFrom(base, [delta], calculateDigest(text)), text);
 });
