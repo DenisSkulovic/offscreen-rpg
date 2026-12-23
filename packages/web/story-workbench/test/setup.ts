@@ -14,9 +14,16 @@ beforeAll(() => {
 });
 afterEach(() => {
   cleanup();
+  server.events.removeAllListeners();
   server.resetHandlers();
-  window.localStorage.clear();
-  window.history.replaceState(null, '', '/');
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  // The server files' specs run without a browser.
+  if (typeof window !== 'undefined') {
+    window.localStorage.clear();
+    window.history.replaceState(null, '', '/');
+    document.body.replaceChildren();
+  }
 });
 afterAll(() => {
   server.close();

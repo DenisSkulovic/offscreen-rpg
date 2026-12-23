@@ -10,7 +10,7 @@ export default defineConfig({
     environment: 'happy-dom',
     environmentOptions: { happyDOM: { url: 'http://localhost:3000' } },
     setupFiles: ['./test/setup.ts'],
-    include: ['test/**/*.test.ts', 'test/**/*.test.tsx'],
+    include: ['src/**/*.spec.{ts,tsx}', 'test/public/**/*.test.ts'],
     clearMocks: true,
     restoreMocks: true,
   },

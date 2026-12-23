@@ -1,7 +1,8 @@
+// @vitest-environment node
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
-import { loadCanInspect } from '../src/server/index';
-import { server } from './server';
+import { server } from '../../test/server';
+import { loadCanInspect } from './capabilities';
 
 vi.mock('server-only', () => ({}));
 
@@ -16,8 +17,17 @@ const answer = (response: () => Response) => {
 
 describe('capability check', () => {
   it('SWB-1 exists only for a 200 that grants inspection', async () => {
-    answer(() => HttpResponse.json({ inspect: true }));
+    const asked: (string | null)[] = [];
+    server.use(
+      http.get('http://api.test/api/dev/capabilities', ({ request }) => {
+        asked.push(request.headers.get('cookie'));
+        asked.push(...request.headers.values());
+        return HttpResponse.json({ inspect: true });
+      }),
+    );
     await expect(loadCanInspect(input)).resolves.toBe(true);
+    expect(asked[0]).toBe('session=1');
+    expect(asked).toContain('tag-1');
   });
 
   it('SWB-1 a 404 means absent', async () => {

@@ -1,15 +1,13 @@
 'use client';
 
-import { type ReactNode, type Ref, useSyncExternalStore } from 'react';
+import type { ReactNode, Ref } from 'react';
 import {
   Button,
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
 } from '@offscreen/design-system';
-
-export type PanelName = 'documents' | 'agent';
-export type OpenPanels = Record<PanelName, boolean>;
+import type { OpenPanels, PanelName } from '../panels';
 
 const PANEL_NAMES: readonly PanelName[] = ['documents', 'agent'];
 const LABELS: Record<PanelName, string> = {
@@ -32,25 +30,6 @@ const STACKED =
   'flex-col! *:data-panel:flex-none! [&>#workbench-center-panel]:order-last';
 /** With nothing to drag, touch scrolling and zooming stay as on any page. */
 const NORMAL_TOUCH = 'touch-auto!';
-
-const NARROW_QUERY = '(max-width: 1023px)';
-
-function watchWidth(onChange: () => void) {
-  const query = window.matchMedia(NARROW_QUERY);
-  query.addEventListener('change', onChange);
-  return () => {
-    query.removeEventListener('change', onChange);
-  };
-}
-
-/** Too narrow for columns: one side panel at a time, above the center. */
-export function useIsNarrow(): boolean {
-  return useSyncExternalStore(
-    watchWidth,
-    () => window.matchMedia(NARROW_QUERY).matches,
-    () => false,
-  );
-}
 
 /** The buttons that open and close the side panels. */
 function PanelToggles({

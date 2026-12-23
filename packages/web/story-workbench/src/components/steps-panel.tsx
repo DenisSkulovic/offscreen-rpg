@@ -1,20 +1,15 @@
 import type { ReactNode } from 'react';
 import type { InspectionSteps } from '@offscreen/story-play/schemas';
 import { Badge, Label } from '@offscreen/design-system';
-import type { DevConnection, Preview } from '../live/use-dev-events';
+import { type Attempt, attemptsOf, chosenAttempt } from '../attempts';
+import type { Preview } from '../frames';
+import type { DevConnection } from '../hooks/use-dev-events';
 import { ReadFailed } from './read-state';
 
 type Step = InspectionSteps[number];
-export type Attempt = Step['attempts'][number];
 type Coverage = Attempt['coverage']['calls'];
 type ContentState = Attempt['calls'][number]['inputContent'];
 
-/** Every attempt of the story, oldest first, with the step it belongs to. */
-export const attemptsOf = (steps: InspectionSteps) =>
-  steps.flatMap((step) => step.attempts.map((attempt) => ({ step, attempt })));
-
-/** An attempt is still moving until it reaches one of these. */
-const SETTLED = new Set(['published', 'failed', 'cancelled']);
 /** Entries carry no id, so a key is the content plus how many identical entries came before. */
 function keyed<T>(items: readonly T[], content: (item: T) => string) {
   const seen = new Map<string, number>();
@@ -26,11 +21,9 @@ function keyed<T>(items: readonly T[], content: (item: T) => string) {
   });
 }
 
-export const isSettled = (attempt: Attempt) => SETTLED.has(attempt.state);
-
 /**
- * The picked attempt, or the latest one when there is no pick or the pick is not in the story
- * (SWB-6). Evidence text is always literal text (SWB-14).
+ * The chosen attempt of the story: its state, calls and configuration, and the live preview.
+ * Evidence text is always literal text (SWB-14).
  */
 export function StepsPanel({
   steps,
@@ -63,7 +56,7 @@ export function StepsPanel({
   if (all.length === 0) {
     return <p>The Storyteller has not worked on this story yet.</p>;
   }
-  const chosen = all.find((a) => a.attempt.attemptId === picked) ?? all.at(-1);
+  const chosen = chosenAttempt(all, picked);
   return (
     <div className="space-y-3">
       <AttemptSelect

@@ -4,19 +4,14 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import type { InspectionSteps } from '@offscreen/story-play/schemas';
 import { useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { useDevEvents } from '../live/use-dev-events';
-import {
-  changesOptions,
-  isConcealed,
-  startRead,
-  stepsOptions,
-} from '../queries';
+import { attemptsOf, chosenAttempt } from '../attempts';
+import { useDevEvents } from '../hooks/use-dev-events';
+import { pollInterval } from '../poll-interval';
+import { changesOptions, stepsOptions } from '../queries';
+import { isConcealed } from '../refusals';
+import { startRead } from '../start-read';
 import { FilesPanel } from './files-panel';
-import { isSettled, StepsPanel, attemptsOf } from './steps-panel';
-
-const POLL_RUNNING_MS = 2_000;
-const POLL_OTHER_MS = 15_000;
-const POLL_MAX_MS = 30_000;
+import { StepsPanel } from './steps-panel';
 
 function passageOf(
   steps: InspectionSteps | undefined,
@@ -25,9 +20,7 @@ function passageOf(
   if (steps === undefined) {
     return null;
   }
-  const all = attemptsOf(steps);
-  const chosen = all.find((a) => a.attempt.attemptId === attempt) ?? all.at(-1);
-  return chosen?.step.passage ?? null;
+  return chosenAttempt(attemptsOf(steps), attempt)?.step.passage ?? null;
 }
 
 /** The steps read, polled with backing-off intervals while there is no live stream (SWB-9). */
@@ -38,11 +31,7 @@ function useSteps(ownerTag: string, storyId: string, polling: boolean) {
       if (!polling) {
         return false;
       }
-      const { data, errorUpdateCount } = query.state;
-      const latest = data && attemptsOf(data).at(-1);
-      const base =
-        latest && !isSettled(latest.attempt) ? POLL_RUNNING_MS : POLL_OTHER_MS;
-      return Math.min(base * 2 ** errorUpdateCount, POLL_MAX_MS);
+      return pollInterval(query.state.data, query.state.errorUpdateCount);
     },
   });
   // A failed re-read may mean the grant changed: show nothing until one succeeds.

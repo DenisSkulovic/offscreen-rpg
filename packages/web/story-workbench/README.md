@@ -13,10 +13,7 @@ The Storyteller's workspace for a story, for designated developers: a full scree
 
 ## Where to start
 
-- `src/screens/workbench-screen.tsx`: panels, the address-owned selection and concealment.
-- `src/live/use-dev-events.ts`: the developer event stream.
-- `src/queries.ts`: inspection reads.
-- `src/server/capabilities.ts`: the capability check.
+The files and the job of each are listed in [REQUIREMENTS.md](REQUIREMENTS.md#files).
 
 ## Development
 
@@ -27,5 +24,4 @@ The Storyteller's workspace for a story, for designated developers: a full scree
 - SWB-19 is not built for the embedded layout: the documents panel precedes the player's `h1` in DOM order (expected-failure test).
 - Loading is announced through one persistent polite status region beside the panel toggles; no screen reader was run against it.
 - SWB-21 is unverified in a real browser: no journey picks an attempt or tab and goes back.
-- The poll backoff is kept in a ref, and the row and expense reads are re-read by effects keyed on the manifest's `dataUpdatedAt`.
-- `InspectionSession`, `useDevEvents`, `WorkbenchShell`, `DocumentPanel`, `UsageView` and `WorkbenchLayout` are over the function size or complexity budget (suppressed debt).
+- `InspectionSession`, `WorkbenchShell` and `WorkbenchLayout` are over the function size or complexity budget (suppressed debt).

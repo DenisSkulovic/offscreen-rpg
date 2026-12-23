@@ -8,7 +8,7 @@ import type {
 } from '@offscreen/story-play/schemas';
 import { Badge } from '@offscreen/design-system';
 import { ReadFailed } from './read-state';
-import { type Attempt, attemptsOf } from './steps-panel';
+import { type Attempt, attemptsOf, chosenAttempt } from '../attempts';
 
 type Workspace = InspectionSteps[number]['workspace'][number];
 export type Changes = UseInfiniteQueryResult<
@@ -38,7 +38,7 @@ export function FilesPanel({
     return <p role="status">Loading the files…</p>;
   }
   const all = attemptsOf(steps);
-  const chosen = all.find((a) => a.attempt.attemptId === picked) ?? all.at(-1);
+  const chosen = chosenAttempt(all, picked);
   if (chosen === undefined) {
     return <p>There are no files to show yet.</p>;
   }

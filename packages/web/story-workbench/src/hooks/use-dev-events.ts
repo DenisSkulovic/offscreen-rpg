@@ -2,21 +2,11 @@
 
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import {
-  type InspectionFrame,
-  inspectionFrameSchema,
-} from '@offscreen/story-play/schemas';
-import { devKeys, startRead } from '../queries';
+import { isReadyFor, nextPreview, parseFrame, type Preview } from '../frames';
+import { devKeys } from '../queries';
+import { startRead } from '../start-read';
 
 export type DevConnection = 'connecting' | 'live' | 'unavailable';
-
-/** Provisional model text of one attempt. It is never replayed and never a result. */
-export interface Preview {
-  attemptId: string;
-  lastPiece: number;
-  text: string;
-  interrupted: boolean;
-}
 
 /** A stream that sends no valid frame for this long counts as lost (SWB-8). */
 export const SILENCE_LIMIT_MS = 30_000;
@@ -54,32 +44,6 @@ function listen(
   };
 }
 
-function parseFrame(data: unknown): InspectionFrame | undefined {
-  if (typeof data !== 'string') {
-    return undefined;
-  }
-  try {
-    return inspectionFrameSchema.safeParse(JSON.parse(data)).data;
-  } catch {
-    return undefined;
-  }
-}
-
-/** A gap in the numbered pieces clears the attempt's text (SWB-10); a new attempt starts again. */
-function nextPreview(
-  current: Preview | undefined,
-  frame: Extract<InspectionFrame, { type: 'preview' }>,
-): Preview {
-  const { attemptId, from, to, text } = frame;
-  if (current?.attemptId !== attemptId) {
-    return { attemptId, lastPiece: to, text, interrupted: false };
-  }
-  if (current.interrupted || from !== current.lastPiece + 1) {
-    return { attemptId, lastPiece: to, text: '', interrupted: true };
-  }
-  return { ...current, lastPiece: to, text: current.text + text };
-}
-
 interface Setters {
   setConnection: (c: DevConnection) => void;
   setPreview: (update: (p: Preview | undefined) => Preview | undefined) => void;
@@ -90,17 +54,6 @@ interface Setters {
 interface Link {
   accepted: boolean;
   lost: boolean;
-}
-
-function isReadyFor(
-  frame: InspectionFrame | undefined,
-  who: { storyId: string; ownerTag: string },
-): boolean {
-  return (
-    frame?.type === 'ready' &&
-    frame.owner === who.ownerTag &&
-    frame.storyId === who.storyId
-  );
 }
 
 /** What one connection does on loss, recovery and silence. */

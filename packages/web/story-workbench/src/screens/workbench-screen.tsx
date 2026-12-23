@@ -2,14 +2,12 @@
 
 import Link from 'next/link';
 import { notFound, useSearchParams } from 'next/navigation';
-import { type ReactNode, useRef, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { InspectionSession } from '../components/inspection-session';
-import {
-  type OpenPanels,
-  type PanelName,
-  useIsNarrow,
-  WorkbenchLayout,
-} from '../components/workbench-layout';
+import { WorkbenchLayout } from '../components/workbench-layout';
+import { useIsNarrow } from '../hooks/use-is-narrow';
+import { usePanelChoice } from '../hooks/use-panel-choice';
+import { type PanelName, panelsAfterToggle, panelsShown } from '../panels';
 
 export interface WorkbenchScreenProps {
   storyId: string;
@@ -46,67 +44,6 @@ export function WorkbenchScreen(props: WorkbenchScreenProps) {
       </WorkbenchShell>
     </main>
   );
-}
-
-const ALL_CLOSED: OpenPanels = { documents: false, agent: false };
-const ALL_OPEN: OpenPanels = { documents: true, agent: true };
-
-/** Only which panels are open is remembered. Nothing read from a story is stored. */
-const SAVED_PANELS_KEY = 'offscreen.workbench.panels';
-function subscribeToSavedPanels(listener: () => void) {
-  window.addEventListener('storage', listener);
-  return () => {
-    window.removeEventListener('storage', listener);
-  };
-}
-
-function readSavedPanels(): string | null {
-  try {
-    return window.localStorage.getItem(SAVED_PANELS_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function parsePanels(saved: string | null): OpenPanels {
-  try {
-    const parsed: unknown = JSON.parse(saved ?? 'null');
-    const isOpen = (name: keyof OpenPanels) =>
-      typeof parsed === 'object' &&
-      parsed !== null &&
-      Reflect.get(parsed, name) === true;
-    return { documents: isOpen('documents'), agent: isOpen('agent') };
-  } catch {
-    return ALL_CLOSED;
-  }
-}
-
-function savePanels(open: OpenPanels) {
-  try {
-    window.localStorage.setItem(SAVED_PANELS_KEY, JSON.stringify(open));
-  } catch {
-    // Storage is full or blocked: the choice lasts while this screen is shown.
-  }
-}
-
-/**
- * Which panels are open. The deep link starts with both; embedded panels follow the saved
- * choice (none on the server render, which has no storage) until one is made here.
- */
-function usePanelChoice(
-  standalone: boolean,
-): [OpenPanels, (next: OpenPanels) => void] {
-  const [chosen, setChosen] = useState<OpenPanels>();
-  const saved = parsePanels(
-    useSyncExternalStore(subscribeToSavedPanels, readSavedPanels, () => null),
-  );
-  const choose = (next: OpenPanels) => {
-    setChosen(next);
-    if (!standalone) {
-      savePanels(next);
-    }
-  };
-  return [chosen ?? (standalone ? ALL_OPEN : saved), choose];
 }
 
 /**
@@ -160,16 +97,9 @@ function WorkbenchShell({
   const [open, setOpen] = usePanelChoice(standalone);
 
   const narrow = useIsNarrow();
-  const shown =
-    narrow && open.documents && open.agent
-      ? { documents: false, agent: true }
-      : open;
+  const shown = panelsShown(open, narrow);
   const toggle = (name: PanelName) => {
-    const next = {
-      ...(narrow ? ALL_CLOSED : open),
-      [name]: !shown[name],
-    };
-    setOpen(next);
+    setOpen(panelsAfterToggle(open, name, narrow));
   };
 
   const [documentsElement, setDocumentsElement] = useState<HTMLElement | null>(
