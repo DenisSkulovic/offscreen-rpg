@@ -101,7 +101,7 @@ Every package uses this **fixed vocabulary**. Pick the name that matches what th
 | Temporal activities                      | `*.activities.ts` in `src/activities/`: each calls one service method; exported through `./activities`; registered by the worker app                                                                     |
 | External integrations                    | `*.client.ts` in `src/adapters/<named-integration>/` or a clearly named integration folder                                                                                                               |
 | Wiring                                   | One `src/<package>.module.ts` that creates and connects the services                                                                                                                                     |
-| Tests                                    | Unit tests as `*.spec.ts` beside the file they test; `test/integration/`, `test/fixtures/` and `test/public/` for the rest ([where a test file sits](testing.md#where-a-test-file-sits))                 |
+| Tests                                    | [Where a test file sits](testing.md#where-a-test-file-sits); `test/integration/`, `test/fixtures/` and `test/public/` for what has no place beside its file                                              |
 
 **Rules:**
 

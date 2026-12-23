@@ -35,16 +35,20 @@ A case that uses a real dependency to prove logic is **misfiled**. Reshape it in
 | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `*.service.ts`, `*.rules.ts`, `*.mapper.ts`, `*.schema.ts`, `*.state.ts`, `*.tool.ts`     | Its own `*.spec.ts` beside it, always                                                                                                                                 |
 | `*.repository.ts`, `*.client.ts`                                                          | Integration tests against the real dependency: a stub cannot show that a query or a provider call is right. A spec beside it is allowed for what it calculates itself |
+| `*.workflow.ts`, `*.activities.ts`                                                        | Integration tests against a Temporal test server: order, retries and cancellation are Temporal's work and ours together                                               |
+| `*.entry.ts`                                                                              | None of its own: the integration test that starts it                                                                                                                  |
 | `*.types.ts`, `*.table.ts`, `*.errors.ts`, `*.module.ts`, `index.ts`, `public/*.index.ts` | None of their own: they declare or connect. The built package's exports are tested in `test/public/`                                                                  |
 | `src/testing/` (a package's fakes)                                                        | One spec beside the fake's module, running the contract cases that the real thing also passes                                                                         |
 | Scenarios across files, on a real dependency                                              | `test/integration/`, named for the behavior                                                                                                                           |
+
+React components and hooks and API controllers are not in the table: they follow their unit's present layout, and their row is written here before the first web unit or `apps/api` changes over.
 
 - **One spec, one file.** A spec imports the file it is named after and tests that file's work. A case about another file belongs in that file's spec, also when both are reached through one call.
 - **Only through what the file already exports.** Never export a function, or open a private method, for a test. A private step is proven by the public method that uses it.
 - **A case is named for a behavior and its statement, not for a method.** One method may need ten cases and a small file one. Do not write a case per function, and do not write one that only repeats the code: if a file has nothing to get wrong, ask whether it should be a file.
 - **A service's spec replaces its collaborators only at the package's edge** (the database, another package). Its own rules and schemas run for real, so moving a decision between them breaks no test. It does not repeat the variants their specs prove.
 - **Shared builders and data** stay in `test/fixtures/`. They hold no cases.
-- **A package changes over whole.** Once one spec sits in its `src/`, `pnpm check:trace` refuses a listed kind of file without its spec, a spec without its file or that does not import it, and any `*.test.*` file outside `test/public/`. Packages not changed over keep `*.test.*` files and are named by the check; new unit tests there follow the package's present layout until its turn.
+- **A package changes over whole.** Once one spec sits in its `src/`, `pnpm check:trace` refuses a listed kind of file without its spec, a spec without its file or that does not import it, and any other `*.spec.*` or `*.test.*` file outside `test/public/` and `e2e/`. Its `test:unit` script must run the specs. Packages not changed over keep `*.test.*` files and are named by the check; new unit tests there follow the package's present layout until its turn.
 
 ## Separate deciding from fetching
 
