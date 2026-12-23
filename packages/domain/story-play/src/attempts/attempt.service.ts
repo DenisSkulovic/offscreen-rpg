@@ -1,0 +1,496 @@
+import type { Tx } from '@offscreen/db';
+import type {
+  FundedTransaction,
+  SpendingService,
+} from '../spending/spending.service.js';
+import type { Proposal } from '../schemas/proposal.js';
+import type { FailureReason } from '../schemas/shapes.js';
+import type {
+  AttemptEndReport,
+  CallTally,
+} from '../story/attempt-end.types.js';
+import type { RunningAttempt } from '../story/running-attempt.types.js';
+import type { StoryAccessService } from '../story/story-access.service.js';
+import type { StoryHostClient } from '../story/story-host.client.js';
+import { StoryErased } from '../story/story-play.errors.js';
+import type { Mode } from '../story/story-play.types.js';
+import type { AttemptCancellation } from './attempt-cancellation.state.js';
+import { calculateAttemptTotals } from './attempt-report.rules.js';
+import { PublicationCancelled } from './attempt.errors.js';
+import type {
+  AttemptRepository,
+  AttemptRow,
+  StepRow,
+} from './attempt.repository.js';
+import {
+  canFail,
+  decideAfterClose,
+  decideDelivery,
+  decideFailureReason,
+  describeUncommitted,
+  settledOutcome,
+  toStepKind,
+  type AttemptDescription,
+  type AttemptExecution,
+  type BegunAttempt,
+  type Delivery,
+  type EndedAttempt,
+  type FailedAttempt,
+  type FailingAttempt,
+  type PublishOutcome,
+} from './attempt.rules.js';
+
+/** How an attempt ended, and the tool calls of its run where the run that ended it made them. */
+type AttemptEnding = Pick<AttemptEndReport, 'outcome' | 'reason'> & {
+  readonly tally?: Readonly<CallTally> | undefined;
+};
+
+/** What one publication's transaction works with. */
+interface Publication {
+  readonly attemptId: string;
+  readonly execution: string;
+  readonly deliver: Delivery;
+}
+
+/** An admitted attempt's whole life: one execution, permission to go on, its end and the report of it. */
+export class AttemptService {
+  constructor(
+    private readonly records: Pick<AttemptRepository, keyof AttemptRepository>,
+    private readonly spending: Pick<SpendingService, keyof SpendingService>,
+    private readonly access: Pick<StoryAccessService, keyof StoryAccessService>,
+    private readonly host: Pick<
+      StoryHostClient,
+      'announceSilently' | 'reportAttemptEnd'
+    >,
+  ) {}
+
+  /** The same execution delivered again finds its attempt running and continues it (SP-175). */
+  async begin(
+    { attemptId, executionRef }: AttemptExecution,
+    requireWriter: (mode: Mode) => void,
+  ): Promise<BegunAttempt> {
+    const found = await this.records.find(attemptId);
+    if (found === undefined) {
+      return { kind: 'other', state: 'no attempt' };
+    }
+    const { operationId } = found.attempt;
+    const { mode } = await this.spending.readOperation(attemptId, operationId);
+    requireWriter(mode);
+
+    const otherState = await this.spending.inCommittedTransaction(
+      (funding) => this.bindToExecution(funding, attemptId, executionRef),
+      (status) => `the attempt was not begun: ${status}`,
+    );
+    return otherState === undefined
+      ? await this.readRunning(attemptId, executionRef)
+      : { kind: 'other', state: otherState };
+  }
+
+  /** Asked between the steps of a turn: stops the turn once the attempt may not go on (SP-64, SP-131). */
+  async stopIfWithdrawn(
+    attempt: RunningAttempt,
+    cancellation: AttemptCancellation,
+  ): Promise<void> {
+    if (cancellation.wasStopped) {
+      return;
+    }
+    const allowed = await this.access.inTransaction((tx) =>
+      this.mayContinue(tx, attempt),
+    );
+    if (!allowed) {
+      cancellation.stop();
+    }
+  }
+
+  /** Asked under the story's lock as each model call is sent and settled, so a revocation or erasure is seen (SP-207). */
+  async mayContinue(tx: Tx, attempt: RunningAttempt): Promise<boolean> {
+    const progress = await this.records.findProgress(tx, attempt.attemptId);
+    if (progress?.state !== 'running' || progress.cancelRequestedAt !== null) {
+      return false;
+    }
+    const actor = { userId: attempt.actorId };
+    return await this.access.mayPlay(tx, actor, attempt.storyId);
+  }
+
+  /** Stores the proposal of a running attempt; false when it ended. An attempt already sealed stays so. */
+  async seal(attemptId: string, proposal: Proposal): Promise<boolean> {
+    if (await this.records.seal(attemptId, proposal)) {
+      return true;
+    }
+    return (await this.records.findState(attemptId)) === 'sealed';
+  }
+
+  /** Publishes a sealed attempt's submission once (SP-80 to SP-85); `tally` is this run's tool calls (SP-227). */
+  async publishSealed(
+    attemptId: string,
+    execution: string,
+    deliver: Delivery,
+    tally?: Readonly<CallTally>,
+  ): Promise<PublishOutcome> {
+    const ended = await this.commitPublication({
+      attemptId,
+      execution,
+      deliver,
+    });
+    if (ended === 'cancelled') {
+      return { state: 'cancelled' };
+    }
+    await this.tellPublication(attemptId, ended, tally);
+    return ended.outcome;
+  }
+
+  /** Records that an attempt failed and ends its spending (SP-46, SP-172). */
+  async fail(
+    attempt: FailingAttempt,
+    reason: FailureReason,
+    tally?: Readonly<CallTally>,
+  ): Promise<FailedAttempt> {
+    const failed = await this.spending.inCommittedTransaction(
+      (funding) => this.failInTransaction(funding, attempt, reason),
+      (status) => `the failure was not recorded: ${status}`,
+    );
+    if (failed !== 'other') {
+      await this.reportEnd(attempt.attemptId, {
+        outcome: 'failed',
+        reason: failed.reason,
+        tally,
+      });
+    }
+    return failed;
+  }
+
+  /**
+   * SP-130, SP-131: in one finance transaction, `eraseContent` locks the story and erases what it
+   * holds (false: no such story); then running attempts are asked to stop and every other non-final
+   * attempt fails as `cancelled`, its calls settled and its operation closed. The ends are reported
+   * after the commit; when it cannot commit, nothing is erased and the caller repeats it.
+   */
+  async failAllOfStory(
+    storyId: string,
+    eraseContent: (tx: Tx) => Promise<boolean>,
+  ): Promise<void> {
+    const reports = await this.spending.inCommittedTransaction(
+      (funding) => this.endAllInTransaction(funding, storyId, eraseContent),
+      (status) => `the erasure was not recorded: ${status}`,
+    );
+    for (const report of reports) {
+      await report();
+    }
+  }
+
+  /** SP-115: settles the calls an ended execution left open. */
+  async settleLostCalls(
+    row: Pick<AttemptRow, 'id' | 'storyId' | 'operationId'> & {
+      readonly executionRef: string;
+    },
+  ): Promise<void> {
+    await this.spending.settleLostCalls({
+      attemptId: row.id,
+      storyId: row.storyId,
+      operationId: row.operationId,
+      executionRef: row.executionRef,
+    });
+  }
+
+  async listUnfinished(rows: number): Promise<AttemptRow[]> {
+    return await this.records.listUnfinished(rows);
+  }
+
+  async markExamined(attemptId: string): Promise<void> {
+    await this.records.markExamined(attemptId);
+  }
+
+  /** The step an unfinished attempt is at and its mode; undefined when it is gone. */
+  async describe(
+    row: Pick<AttemptRow, 'id' | 'operationId'>,
+  ): Promise<AttemptDescription | undefined> {
+    const found = await this.records.find(row.id);
+    if (found === undefined) {
+      return undefined;
+    }
+    const { mode } = await this.spending.readOperation(row.id, row.operationId);
+    const { storyId, kind } = found.step;
+    return { storyId, kind: toStepKind(kind), mode };
+  }
+
+  /** Answers the attempt's state when it is not this execution's to run. */
+  private async bindToExecution(
+    funding: FundedTransaction,
+    attemptId: string,
+    executionRef: string,
+  ): Promise<string | undefined> {
+    const locked = await this.records.lock(funding.tx, attemptId);
+    if (locked === undefined) {
+      return 'missing';
+    }
+    if (locked.state === 'running' && locked.executionRef === executionRef) {
+      return undefined;
+    }
+    if (locked.state !== 'admitted') {
+      return locked.state;
+    }
+    const { operationId } = locked;
+    await this.spending.bindExecution(funding, operationId, executionRef);
+    await this.records.markRunning(funding.tx, attemptId, executionRef);
+    return undefined;
+  }
+
+  private async readRunning(
+    attemptId: string,
+    executionRef: string,
+  ): Promise<BegunAttempt> {
+    const found = await this.records.find(attemptId);
+    if (found === undefined) {
+      return { kind: 'other', state: 'missing' };
+    }
+    const { attempt, step } = found;
+    const { operationId } = attempt;
+    const { mode } = await this.spending.readOperation(attemptId, operationId);
+    if (attempt.startedAt === null) {
+      throw new Error('a running attempt has no start time');
+    }
+    return {
+      kind: 'running',
+      attempt: {
+        attemptId,
+        storyId: step.storyId,
+        stepId: step.id,
+        kind: toStepKind(step.kind),
+        mode,
+        actorId: attempt.actorId,
+        operationId,
+        executionRef,
+        startedAt: new Date(attempt.startedAt),
+        capMicrousd: attempt.capMicrousd,
+      },
+    };
+  }
+
+  private async commitPublication(
+    publication: Publication,
+  ): Promise<EndedAttempt | 'cancelled'> {
+    try {
+      return await this.spending.inCommittedTransaction(
+        (funding) => this.endSealed(funding, publication),
+        describeUncommitted,
+      );
+    } catch (error) {
+      if (
+        error instanceof PublicationCancelled ||
+        error instanceof StoryErased
+      ) {
+        return 'cancelled';
+      }
+      throw error;
+    }
+  }
+
+  /** The story is locked before the attempt, and nothing is decided before both are (SP-80, SP-85). */
+  private async endSealed(
+    funding: FundedTransaction,
+    { attemptId, execution, deliver }: Publication,
+  ): Promise<EndedAttempt> {
+    const { tx } = funding;
+    const storyId = await this.records.findStoryId(tx, attemptId);
+    if (storyId === undefined) {
+      return { outcome: { state: 'refused' }, endedAttempt: false };
+    }
+    await this.access.lockStory(tx, storyId);
+    const row = await this.records.lockWithStep(tx, attemptId);
+    if (row === undefined) {
+      return { outcome: { state: 'refused' }, storyId, endedAttempt: false };
+    }
+
+    const settled = settledOutcome(row.attempt, row.step, execution);
+    if (settled !== undefined) {
+      return { outcome: settled, storyId, endedAttempt: false };
+    }
+    const actor = { userId: row.attempt.actorId };
+    if (!(await this.access.mayPlay(tx, actor, storyId))) {
+      await this.fence(funding, row, execution);
+      return { outcome: { state: 'fenced' }, storyId, endedAttempt: true };
+    }
+    const passage = await this.publishInTransaction(funding, row, {
+      attemptId,
+      execution,
+      deliver,
+    });
+    const outcome = { state: 'published', passage } as const;
+    return { outcome, storyId, endedAttempt: true };
+  }
+
+  /** The participant may no longer play: nothing is published and the money is closed as failed (SP-85). */
+  private async fence(
+    funding: FundedTransaction,
+    { attempt }: StepRow,
+    execution: string,
+  ): Promise<void> {
+    await this.records.markFenced(funding.tx, attempt.id);
+    const closed = await this.spending.close(funding, {
+      operationId: attempt.operationId,
+      execution,
+      outcome: 'failed',
+    });
+    if (closed !== 'closed') {
+      throw new Error(`fenced close refused: ${closed}`);
+    }
+  }
+
+  /** Saves the passage and closes the money as delivered, both or neither (SP-80). */
+  private async publishInTransaction(
+    funding: FundedTransaction,
+    row: StepRow,
+    { execution, deliver }: Publication,
+  ): Promise<number> {
+    const { operationId } = row.attempt;
+    const passage = await deliver(funding.tx, row, () =>
+      this.requireDeliverable(funding, operationId),
+    );
+    await this.records.markPublished(funding.tx, row.attempt.id);
+    const closed = await this.spending.close(funding, {
+      operationId,
+      execution,
+      outcome: 'delivered',
+    });
+    if (decideAfterClose(closed) === 'cancel') {
+      throw new PublicationCancelled();
+    }
+    return passage;
+  }
+
+  private async requireDeliverable(
+    funding: FundedTransaction,
+    operationId: string,
+  ): Promise<void> {
+    const ready = await this.spending.readDeliverability(funding, operationId);
+    if (decideDelivery(ready) === 'cancel') {
+      throw new PublicationCancelled();
+    }
+  }
+
+  /** A published or fenced step changes what the readers see (SP-180); its end is reported once (SP-224). */
+  private async tellPublication(
+    attemptId: string,
+    { outcome, storyId, endedAttempt }: EndedAttempt,
+    tally: Readonly<CallTally> | undefined,
+  ): Promise<void> {
+    const { state } = outcome;
+    if (
+      storyId !== undefined &&
+      (state === 'published' || state === 'fenced')
+    ) {
+      await this.host.announceSilently(storyId);
+    }
+    if (endedAttempt) {
+      await this.reportEnd(
+        attemptId,
+        state === 'fenced'
+          ? { outcome: 'failed', reason: 'cancelled', tally }
+          : { outcome: 'published', tally },
+      );
+    }
+  }
+
+  private async failInTransaction(
+    funding: FundedTransaction,
+    { attemptId, operationId, executionRef }: FailingAttempt,
+    reason: FailureReason,
+  ): Promise<FailedAttempt> {
+    const { tx } = funding;
+    const storyId = await this.records.findStoryId(tx, attemptId);
+    if (storyId === undefined) {
+      return 'other';
+    }
+    // The story before the attempt, as every settlement locks them.
+    await this.access.lockStory(tx, storyId);
+    const locked = await this.records.lock(tx, attemptId);
+    if (locked === undefined || !canFail(locked)) {
+      return 'other';
+    }
+
+    const recorded = decideFailureReason(locked, reason);
+    if (locked.state !== 'failed') {
+      await this.records.markFailed(tx, attemptId, recorded);
+    }
+    if (executionRef !== null) {
+      const calls = { storyId, operationId, executionRef };
+      await this.spending.settleOpenCalls(funding, calls);
+    }
+    const closed = await this.spending.close(funding, {
+      operationId,
+      execution: executionRef,
+      outcome: 'failed',
+    });
+    if (closed !== 'closed') {
+      throw new Error(`failed close refused: ${closed}`);
+    }
+    return { reason: recorded };
+  }
+
+  /** Answers what to report of each attempt it ended, once that has committed. */
+  private async endAllInTransaction(
+    funding: FundedTransaction,
+    storyId: string,
+    eraseContent: (tx: Tx) => Promise<boolean>,
+  ): Promise<(() => Promise<void>)[]> {
+    const { tx } = funding;
+    if (!(await eraseContent(tx))) {
+      return [];
+    }
+    await this.records.requestCancellation(tx, storyId);
+    const reports = [];
+    for (const attempt of await this.records.failNotRunning(tx, storyId)) {
+      reports.push(await this.closeEnded(funding, attempt));
+    }
+    return reports;
+  }
+
+  /** SP-131: settles what an ended attempt left open and closes its operation. */
+  private async closeEnded(
+    funding: FundedTransaction,
+    attempt: FailingAttempt,
+  ): Promise<() => Promise<void>> {
+    const failed = await this.failInTransaction(funding, attempt, 'cancelled');
+    return async () => {
+      if (failed !== 'other') {
+        await this.reportEnd(attempt.attemptId, {
+          outcome: 'failed',
+          reason: failed.reason,
+        });
+      }
+    };
+  }
+
+  /** The host gets identities and codes, never content (SP-224). */
+  private async reportEnd(
+    attemptId: string,
+    ending: AttemptEnding,
+  ): Promise<void> {
+    await this.host.reportAttemptEnd(() => this.readReport(attemptId, ending));
+  }
+
+  private async readReport(
+    attemptId: string,
+    { outcome, reason, tally }: AttemptEnding,
+  ): Promise<AttemptEndReport | undefined> {
+    const found = await this.records.find(attemptId);
+    if (found === undefined) {
+      return undefined;
+    }
+    const { attempt, step } = found;
+    const operation = await this.spending.readOperation(
+      attemptId,
+      attempt.operationId,
+    );
+    return {
+      storyId: step.storyId,
+      attemptId,
+      stepKind: toStepKind(step.kind),
+      mode: operation.mode,
+      outcome,
+      ...(reason !== undefined && { reason }),
+      ...calculateAttemptTotals(operation.attempts),
+      ...tally,
+    };
+  }
+}
