@@ -59,3 +59,9 @@ test('WRK-50: an answer that is no Response is refused when it is asked for', as
   await assert.rejects(async () => wrong.script(wire), refused);
   await assert.rejects(async () => wrong.generation('id', signal), refused);
 });
+
+test('WRK-50 MOD-22: a read of a generation that is stopped is told so', async () => {
+  const answers = await client.load(fixture('script-echo.mjs'));
+  const stopped = await answers.generation('gen-7', AbortSignal.abort());
+  assert.equal(await stopped.text(), 'gen-7 stopped');
+});
