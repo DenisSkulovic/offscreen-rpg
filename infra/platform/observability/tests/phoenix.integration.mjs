@@ -24,7 +24,10 @@ const run = promisify(execFile);
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
 const PHOENIX = join(ROOT, 'infra/development/phoenix.mjs');
 const { startAgentTracing } = await import(
-  join(ROOT, 'packages/foundation/observability/dist/agent-tracing.js')
+  join(
+    ROOT,
+    'packages/foundation/observability/dist/agent-tracing/agent-tracing.module.js',
+  )
 );
 const PROJECT = `phx-spec-${randomBytes(4).toString('hex')}`;
 const PASSWORD = `Init-${randomBytes(24).toString('base64url')}`;

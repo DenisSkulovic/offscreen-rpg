@@ -8,7 +8,9 @@ import { fileURLToPath } from 'node:url';
 const PACKAGE = fileURLToPath(
   new URL('../../../../packages/foundation/observability/', import.meta.url),
 );
-const { startTelemetry } = await import(`${PACKAGE}dist/startup.js`);
+const { startTelemetry } = await import(
+  `${PACKAGE}dist/telemetry/telemetry.module.js`
+);
 const options = JSON.parse(process.argv[2]);
 const markers = options.markers;
 
