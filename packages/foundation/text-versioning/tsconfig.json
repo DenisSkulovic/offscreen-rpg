@@ -2,7 +2,6 @@
   "extends": "@offscreen/config/typescript/node",
   "compilerOptions": {
     "outDir": "dist",
-    "rootDir": ".",
     "lib": ["ES2024"],
     "declaration": false
   },
