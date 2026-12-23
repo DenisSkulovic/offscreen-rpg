@@ -11,7 +11,7 @@ import {
   type Worker,
   type WorkerOptions,
 } from '@temporalio/worker';
-import { sdkRecord } from '../worker-record.rules.js';
+import { sdkRecord } from './sdk-record.rules.js';
 
 // Core's metric names, without the SDK's default `temporal_` prefix.
 const WORKFLOW_TASK_FAILED = 'workflow_task_execution_failed';

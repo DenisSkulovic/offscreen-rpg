@@ -40,7 +40,8 @@ export class ScriptModuleClient {
     }
     return {
       script: async (wire) => this.asResponse(await script(wire)),
-      generation: async (id) => this.asResponse(await generation(id)),
+      generation: async (id, signal) =>
+        this.asResponse(await generation(id, signal)),
     };
   }
 

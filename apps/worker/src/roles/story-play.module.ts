@@ -1,4 +1,3 @@
-import { createRedisClient } from '@offscreen/cache';
 import { createDatabase } from '@offscreen/db';
 import { withPoolMetrics } from '@offscreen/observability/pool-metrics';
 import {
@@ -23,9 +22,11 @@ import type { WorkerConfig } from '../config/env.schema.js';
 import type { HostedRole } from '../host/queue/task-queue.types.js';
 import type { AttemptEnded, RoleLog } from '../host/worker-host.types.js';
 import { ScriptModuleClient } from './script-module.client.js';
+import { StoryNoticesClient } from './story-notices.client.js';
 import {
   checkSuppliers,
   readDatabaseSettings,
+  toDeployment,
   toLiveTransport,
   toModelOptions,
   toScriptedTransport,
@@ -63,30 +64,6 @@ async function createModels(config: WorkerConfig) {
   };
 }
 
-/** The cache client and the development previews' own client, each connecting in the background (WRK-52). */
-function openRedis(config: WorkerConfig, log: RoleLog) {
-  const cache =
-    config.REDIS_URL === undefined
-      ? undefined
-      : createRedisClient(config.REDIS_URL, () => {
-          log('redis error');
-        });
-  cache?.connect().catch(() => {
-    log('redis connection error');
-  });
-  // Development previews travel on their own Redis user, never on the cache's (WRK-52).
-  const previews =
-    config.PREVIEW_REDIS_URL === undefined
-      ? undefined
-      : createRedisClient(config.PREVIEW_REDIS_URL, () => {
-          log('redis error');
-        });
-  previews?.connect().catch(() => {
-    log('redis connection error');
-  });
-  return { cache, previews };
-}
-
 /** Every connection the role holds, opened in this order; Temporal's is the only one waited for. */
 async function openResources(
   databaseConfig: ReturnType<typeof readDatabaseSettings>,
@@ -112,17 +89,15 @@ async function openResources(
     }),
     'runtime',
   );
-  const { cache, previews } = openRedis(config, log);
+  const notices = new StoryNoticesClient(config, log);
   return {
     objects,
     dataConverter,
     client,
     database,
-    cache,
-    previews,
+    notices,
     async close(): Promise<void> {
-      cache?.destroy();
-      previews?.destroy();
+      notices.close();
       await connection.close();
       await database.close();
       objects.destroy();
@@ -134,7 +109,7 @@ type Resources = Awaited<ReturnType<typeof openResources>>;
 
 /** Story Play's settings over the role's connections. */
 function createStoryPlayConfig(
-  { objects, database, cache, previews }: Resources,
+  { objects, database, notices }: Resources,
   config: WorkerConfig,
   told: Pick<StoryPlayConfig, 'suppliers'> & {
     readonly workflows: StoryWorkflowClient;
@@ -142,13 +117,11 @@ function createStoryPlayConfig(
   },
 ): StoryPlayConfig {
   const { workflows, attemptEnded, suppliers } = told;
-  const publisher = previews && new PreviewPublisherClient(previews);
+  const publisher =
+    notices.previews && new PreviewPublisherClient(notices.previews);
   return composeStoryPlayConfig({
     db: database.db,
-    deployment:
-      config.OFFSCREEN_DEPLOYMENT === 'development-poc'
-        ? 'development'
-        : 'release',
+    deployment: toDeployment(config.OFFSCREEN_DEPLOYMENT),
     routes: config.writerRoutes,
     startAttempt: (attemptId) => workflows.startAttempt(attemptId),
     lookupExecution: (attempt) => workflows.lookupExecution(attempt),
@@ -162,12 +135,7 @@ function createStoryPlayConfig(
       startIllustration: (job) => workflows.startIllustration(job),
     },
     suppliers,
-    // Content-free and best effort (SP-180).
-    notify: (storyId) =>
-      cache?.publish(`story:${storyId}:hint`, '1').then(
-        () => undefined,
-        () => undefined,
-      ),
+    notify: (storyId) => notices.publishHint(storyId),
   });
 }
 
