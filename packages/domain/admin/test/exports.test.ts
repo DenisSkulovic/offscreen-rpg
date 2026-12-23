@@ -12,13 +12,10 @@ const names = (api: object): string[] =>
 
 test('AD-1 @offscreen/admin exports exactly its declared runtime names', () => {
   assert.deepEqual(names(api1), [
-    'allowanceRoleExists',
-    'checkAllowanceDatabaseRole',
-    'checkRuntimeDatabaseRole',
-    'createAdminOperations',
+    'createAdminLoginServices',
+    'createAdminServices',
     'errorCode',
     'expectedAllowanceRights',
-    'readLocalAdminProfile',
   ]);
 });
 
