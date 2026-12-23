@@ -164,3 +164,25 @@ test('OBS-14 shutdown returns the same promise on every call, also passed on by 
   assert.equal(shutdown(), first);
   await assert.doesNotReject(first);
 });
+
+test('OBS-13 telemetry that cannot start returns with export off, one fixed stderr line and no throw', async (t) => {
+  trace.disable();
+  metrics.disable();
+  const written: string[] = [];
+  const stderr = t.mock.method(process.stderr, 'write', (chunk: string) => {
+    written.push(chunk);
+    return true;
+  });
+  const telemetry = new NodeSdkClient(
+    Object.assign<TelemetryOptions, { spanAttributes: number }>(
+      { serviceName: 's', traces: true, esmHook: false },
+      { spanAttributes: 42 },
+    ),
+    ENDPOINT,
+    1,
+  ).start();
+  stderr.mock.restore();
+  assert.deepEqual(written, ['telemetry failed to start; export is off\n']);
+  assert.equal(trace.getTracer('probe').startSpan('x').isRecording(), false);
+  await assert.doesNotReject(telemetry.shutdown());
+});
