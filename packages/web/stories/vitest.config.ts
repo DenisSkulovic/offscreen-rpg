@@ -9,7 +9,7 @@ export default defineConfig({
     },
     environment: 'happy-dom',
     setupFiles: ['./test/setup.ts'],
-    include: ['test/**/*.test.ts', 'test/**/*.test.tsx'],
+    include: ['src/**/*.spec.{ts,tsx}', 'test/public/**/*.test.ts'],
     clearMocks: true,
     restoreMocks: true,
   },

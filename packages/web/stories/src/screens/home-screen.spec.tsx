@@ -1,15 +1,18 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { afterEach, describe, expect, it } from 'vitest';
-import { HomeScreen } from '../src';
-import { id, OWNER_TAG, startMockServer, startRecord, story } from './msw';
-import { renderScoped } from './render';
-
-const server = startMockServer();
-afterEach(() => {
-  window.sessionStorage.clear();
-});
+import { describe, expect, it } from 'vitest';
+import {
+  id,
+  OWNER_TAG,
+  RECORD_KEY,
+  refusal,
+  startRecord,
+  story,
+} from '../../test/fixtures/api';
+import { renderScoped } from '../../test/fixtures/render';
+import { server } from '../../test/server';
+import { HomeScreen } from './home-screen';
 
 const answer = (body: object) => {
   server.use(http.get('*/api/stories', () => HttpResponse.json(body)));
@@ -46,7 +49,7 @@ describe('Home', () => {
 
   it('STW-3 offers the status check, not Begin, over an unresolved start', async () => {
     window.sessionStorage.setItem(
-      `offscreen.start.${OWNER_TAG}`,
+      RECORD_KEY,
       JSON.stringify(startRecord(id(7))),
     );
     answer({ items: [] });
@@ -54,9 +57,9 @@ describe('Home', () => {
     expect(
       await screen.findByRole('link', { name: 'Check status' }),
     ).toHaveAttribute('href', `/stories/starts/${id(7)}`);
-    await waitFor(() =>
-      expect(screen.queryByRole('status')).not.toBeInTheDocument(),
-    );
+    await waitFor(() => {
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    });
     expect(link('Begin')).not.toBeInTheDocument();
     expect(screen.queryByText('No stories yet')).not.toBeInTheDocument();
   });
@@ -86,39 +89,32 @@ describe('Home', () => {
     expect(link('Continue')).toBeInTheDocument();
   });
 
-  it.each([
-    ['a server failure', () => refusalBody(503, 'unavailable'), 2],
-    ['a transport failure', () => HttpResponse.error(), 2],
-    ['a refusal', () => new HttpResponse(null, { status: 404 }), 1],
-    ['a malformed body', () => HttpResponse.json({ view: 'begin' }), 1],
-  ])(
-    'STW-5 shows %s as unavailable, never as empty, and retries on request',
-    async (...[, failure, attempts]) => {
-      let calls = 0;
-      server.use(
-        http.get('*/api/stories', () => {
-          calls += 1;
-          return failure();
-        }),
-      );
-      show();
-      expect(await screen.findByRole('alert')).toHaveTextContent(
-        'does not mean you have none',
-      );
-      expect(calls).toBe(attempts);
-      expect(screen.queryByText('No stories yet')).not.toBeInTheDocument();
-      expect(link('Begin')).not.toBeInTheDocument();
+  it('STW-5 shows a failed read as unavailable, never as empty, and retries on request', async () => {
+    let calls = 0;
+    server.use(
+      http.get('*/api/stories', () => {
+        calls += 1;
+        return refusal(503, 'unavailable');
+      }),
+    );
+    show();
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('does not mean you have none');
+    expect(calls).toBe(2);
+    expect(screen.queryByText('No stories yet')).not.toBeInTheDocument();
+    expect(link('Begin')).not.toBeInTheDocument();
 
-      answer({ items: [story(1), story(2)] });
-      await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
-      expect(
-        await screen.findByRole('link', { name: 'My Stories' }),
-      ).toBeInTheDocument();
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    },
+    answer({ items: [story(1), story(2)] });
+    await userEvent.click(
+      within(alert).getByRole('button', { name: 'Try again' }),
+    );
+    expect(
+      await screen.findByRole('link', { name: 'My Stories' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it.todo(
+    'STW-36 Home offers Resume the draft with no story and a draft; drafts listed apart',
   );
 });
-
-function refusalBody(status: number, code: string) {
-  return HttpResponse.json({ type: 'about:blank', status, code }, { status });
-}

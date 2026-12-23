@@ -1,0 +1,309 @@
+import { act, waitFor } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+import { startInputSchema } from '@offscreen/story-play/schemas';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  id,
+  OWNER_TAG,
+  RECORD_KEY,
+  refusal,
+  storedRecord,
+} from '../test/fixtures/api';
+import { renderScopedHook } from '../test/fixtures/render';
+import { server } from '../test/server';
+import { useStart } from './use-start';
+
+const push = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
+
+const playable = { state: 'playable', storyId: id(3) };
+const request = { mode: 'live' as const, maximum: '1500000', prompt: 'Fish' };
+
+let posts: unknown[] = [];
+let reads: string[] = [];
+beforeEach(() => {
+  posts = [];
+  reads = [];
+});
+
+/** Each POST is answered by the next of `answers`, the last one repeating. */
+function onPost(...answers: (() => Response | Promise<Response>)[]) {
+  server.use(
+    http.post('*/api/stories', async ({ request: sent }) => {
+      posts.push(await sent.json());
+      const answer = answers[posts.length - 1] ?? answers.at(-1);
+      return answer ? answer() : HttpResponse.error();
+    }),
+  );
+}
+function onRead(answer: (clientKey: string) => Response) {
+  server.use(
+    http.get('*/api/stories/starts/:clientKey', ({ params }) => {
+      reads.push(String(params.clientKey));
+      return answer(String(params.clientKey));
+    }),
+  );
+}
+const lost = () => HttpResponse.error();
+const arrived = () => HttpResponse.json(playable);
+const nothing = () => HttpResponse.json({ state: 'not_found' });
+
+function rendered(scope?: AbortSignal, strict = false) {
+  return renderScopedHook(
+    () => useStart({ ownerTag: OWNER_TAG }),
+    scope && { scope },
+    strict,
+  );
+}
+type Hook = ReturnType<typeof rendered>;
+
+async function started(hook: Hook = rendered()) {
+  act(() => {
+    hook.result.current.start(request);
+  });
+  await waitFor(() => {
+    expect(hook.result.current.outcome).not.toBeNull();
+  });
+  return hook;
+}
+
+async function sendAgain(hook: Hook, count: number) {
+  act(() => {
+    hook.result.current.sendAgain();
+  });
+  await waitFor(() => {
+    expect(posts).toHaveLength(count);
+    expect(hook.result.current.sending).toBe(false);
+  });
+}
+
+const firstKey = () => startInputSchema.parse(posts[0]).clientKey;
+
+describe('useStart', () => {
+  it('STW-16 STW-17 STW-19 records first and sends one POST for two activations', async () => {
+    let storedAtPost: string | null = null;
+    onPost(() => {
+      storedAtPost = storedRecord();
+      return arrived();
+    });
+    const hook = rendered();
+    act(() => {
+      hook.result.current.start(request);
+      hook.result.current.start(request);
+    });
+    await waitFor(() => {
+      expect(hook.result.current.outcome).toBe('sent');
+    });
+    // A sent start stays sent: nothing more leaves before the screen navigates.
+    act(() => {
+      hook.result.current.start(request);
+    });
+    expect(posts).toHaveLength(1);
+    expect(JSON.parse(String(storedAtPost))).toEqual(posts[0]);
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledWith(`/stories/starts/${firstKey()}`);
+    expect(storedRecord()).toBeNull();
+  });
+
+  it('STW-16 STW-20 reads the start by its client key once after a lost response and never resends', async () => {
+    onPost(lost);
+    onRead(lost);
+    const hook = await started();
+    expect(hook.result.current.outcome).toBe('unknown');
+    expect([posts.length, reads.length]).toEqual([1, 1]);
+    expect(reads[0]).toBe(firstKey());
+    expect(storedRecord()).not.toBeNull();
+    expect(hook.result.current.blocked).toBe(true);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('STW-25 a read that is refused keeps the record: the start stays uncertain', async () => {
+    onPost(lost);
+    onRead(() => refusal(404, 'unknown_route'));
+    const hook = await started();
+    expect(hook.result.current.outcome).toBe('unknown');
+    expect(storedRecord()).not.toBeNull();
+  });
+
+  it('STW-20 moves to the start when the read finds what a lost response hid', async () => {
+    onPost(lost);
+    onRead(() => HttpResponse.json({ state: 'being_started', storyId: id(3) }));
+    const hook = await started();
+    expect(hook.result.current.outcome).toBe('sent');
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(storedRecord()).toBeNull();
+  });
+
+  it('STW-19 STW-25 a read that finds nothing keeps the record while the lost start commits later', async () => {
+    const committed = new Set<string>();
+    onPost(lost);
+    // The response is lost and the transaction commits only after the browser has read.
+    onRead((clientKey) => {
+      const answer = committed.has(clientKey)
+        ? HttpResponse.json({ state: 'being_started', storyId: id(3) })
+        : nothing();
+      committed.add(clientKey);
+      return answer;
+    });
+    const hook = await started();
+    expect(hook.result.current.outcome).toBe('not_found');
+    expect(committed.size).toBe(1);
+    expect(startInputSchema.parse(JSON.parse(String(storedRecord())))).toEqual(
+      posts[0],
+    );
+    expect(hook.result.current.blocked).toBe(true);
+    act(() => {
+      hook.result.current.start(request);
+    });
+    expect(posts).toHaveLength(1);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('STW-16 STW-25 a start that never arrived is sent again only by the participant, with the same key and request', async () => {
+    onPost(lost, arrived);
+    onRead(nothing);
+    const hook = await started();
+    expect([posts.length, reads.length]).toEqual([1, 1]);
+    act(() => {
+      hook.result.current.sendAgain();
+      hook.result.current.sendAgain();
+    });
+    await waitFor(() => {
+      expect(push).toHaveBeenCalledTimes(1);
+    });
+    expect(posts).toHaveLength(2);
+    expect(posts[1]).toEqual(posts[0]);
+    expect(hook.result.current.resent).toBe(true);
+    expect(push).toHaveBeenCalledWith(`/stories/starts/${firstKey()}`);
+    expect(storedRecord()).toBeNull();
+  });
+
+  it('STW-16 STW-19 a reload during an uncertain start keeps its identity, and repeated sends never use another key', async () => {
+    onPost(lost);
+    onRead(lost);
+    const before = await started();
+    const kept = storedRecord();
+    before.unmount();
+    const hook = rendered();
+    expect(storedRecord()).toBe(kept);
+    expect(hook.result.current.record).toEqual(posts[0]);
+    expect(hook.result.current.blocked).toBe(true);
+    await sendAgain(hook, 2);
+    await sendAgain(hook, 3);
+    expect(new Set(posts.map((p) => JSON.stringify(p))).size).toBe(1);
+    expect(storedRecord()).toBe(kept);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('STW-21 STW-25 a refusal before admission of the same start sent again removes the record and names its reason', async () => {
+    onPost(lost, () => refusal(409, 'maximum_changed', { maximum: '2000000' }));
+    onRead(nothing);
+    const hook = await started();
+    await sendAgain(hook, 2);
+    expect(posts[1]).toEqual(posts[0]);
+    expect(storedRecord()).toBeNull();
+    expect(hook.result.current.outcome).toEqual({
+      refused: 'maximum_changed',
+      maximum: '2000000',
+    });
+    expect(hook.result.current.sentMode).toBe('live');
+  });
+
+  it('STW-21 STW-14 a refusal before admission removes the record and another start may be sent', async () => {
+    onPost(() => refusal(503, 'writing_paused'));
+    const hook = await started();
+    expect(hook.result.current.outcome).toEqual({ refused: 'writing_paused' });
+    expect(storedRecord()).toBeNull();
+    expect(hook.result.current.blocked).toBe(false);
+    act(() => {
+      hook.result.current.start(request);
+    });
+    await waitFor(() => {
+      expect(posts).toHaveLength(2);
+    });
+  });
+
+  it('STW-16 sends one POST for two activations under StrictMode', async () => {
+    onPost(arrived);
+    const hook = rendered(undefined, true);
+    act(() => {
+      hook.result.current.start(request);
+      hook.result.current.start(request);
+    });
+    await waitFor(() => {
+      expect(hook.result.current.outcome).toBe('sent');
+    });
+    expect(posts).toHaveLength(1);
+    expect(push).toHaveBeenCalledTimes(1);
+  });
+
+  it('STW-17 sends nothing when the record cannot be written', async () => {
+    onPost(arrived);
+    const spy = vi
+      .spyOn(window.sessionStorage, 'setItem')
+      .mockImplementation(() => {
+        throw new Error('full');
+      });
+    const hook = await started();
+    spy.mockRestore();
+    expect(hook.result.current.outcome).toBe('storage_unavailable');
+    expect(posts).toHaveLength(0);
+  });
+
+  it('STW-18 keeps an unreadable record and sends nothing', () => {
+    window.sessionStorage.setItem(RECORD_KEY, '{"nonsense":true}');
+    const hook = rendered();
+    expect(hook.result.current.unreadable).toBe(true);
+    expect(hook.result.current.blocked).toBe(true);
+    act(() => {
+      hook.result.current.start(request);
+      hook.result.current.sendAgain();
+    });
+    expect(hook.result.current.sending).toBe(false);
+    expect(storedRecord()).toBe('{"nonsense":true}');
+  });
+
+  it('STW-16 a session scope that is already over sends and records nothing', async () => {
+    const hook = rendered(AbortSignal.abort());
+    await act(async () => {
+      hook.result.current.start(request);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    expect(hook.result.current.outcome).toBeNull();
+    expect(storedRecord()).toBeNull();
+  });
+
+  it('STW-19 an answer that arrives after the session scope is over resolves the record and moves nobody', async () => {
+    const scope = new AbortController();
+    onPost(() => {
+      scope.abort();
+      return arrived();
+    });
+    const hook = await started(rendered(scope.signal));
+    expect(hook.result.current.outcome).toBe('sent');
+    expect(storedRecord()).toBeNull();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('STW-20 after a lost answer with the session scope over, nothing is read', async () => {
+    const scope = new AbortController();
+    onPost(() => {
+      scope.abort();
+      return lost();
+    });
+    onRead(nothing);
+    const hook = await started(rendered(scope.signal));
+    expect(hook.result.current.outcome).toBe('unknown');
+    expect(reads).toHaveLength(0);
+    expect(storedRecord()).not.toBeNull();
+  });
+
+  it('STW-21 an owner refusal keeps the record and reads nothing', async () => {
+    onPost(() => refusal(409, 'web_owner_changed'));
+    onRead(nothing);
+    const hook = await started();
+    expect(hook.result.current.outcome).toBe('unknown');
+    expect(reads).toHaveLength(0);
+    expect(storedRecord()).not.toBeNull();
+  });
+});

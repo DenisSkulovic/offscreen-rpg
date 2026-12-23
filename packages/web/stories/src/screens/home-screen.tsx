@@ -9,12 +9,14 @@ import {
   EmptyTitle,
 } from '@offscreen/design-system';
 import type { StoryPage, StorySummary } from '@offscreen/story-play/schemas';
-import { PRIMARY_LINK, TEXT_LINK } from '../components/link-styles';
-import { ReadFailure, readAgain } from '../components/read-failure';
+import { PRIMARY_LINK, TEXT_LINK } from '../components/link.styles';
+import { ReadFailure } from '../components/read-failure';
 import { StoriesPage } from '../components/stories-page';
 import { StoriesSkeleton } from '../components/stories-skeleton';
 import { storyListQueryOptions } from '../queries';
-import { useStartRecord, type StartRecord } from '../use-start';
+import { readAgain } from '../read-again';
+import type { StartRecord } from '../start.types';
+import { useStartRecord } from '../use-start-record';
 
 /** The one dominant action the read supports: Continue, My Stories or Begin (STW-2). */
 function HomeEntry({

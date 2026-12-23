@@ -5,18 +5,12 @@ import {
 } from '@offscreen/storyteller/schemas';
 import { Button, Label, Textarea } from '@offscreen/design-system';
 import { useId, useState } from 'react';
+import {
+  isEdited,
+  type StorytellerChoice,
+  type StorytellerProfile,
+} from '../storyteller-choice';
 import { PickerDialog, type PickerItem } from './picker-dialog';
-
-export type StorytellerProfile = CatalogueProfiles['items'][number];
-
-/** A Storyteller taken for the start: the revision that filled the text, and the text. */
-export interface StorytellerChoice {
-  profile: StorytellerProfile;
-  prompt: string;
-}
-
-export const isEdited = ({ profile, prompt }: StorytellerChoice) =>
-  prompt !== profile.instructions;
 
 /** Who will write; without a choice, the server's default (STW-43). */
 function writerText(

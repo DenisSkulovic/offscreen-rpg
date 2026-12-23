@@ -2,29 +2,25 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { PremiseField, PREMISE_LIMIT } from '../components/premise-field';
+import { PremiseField } from '../components/premise-field';
 import {
   ReferencePicker,
   type ChosenReference,
 } from '../components/reference-picker';
-import {
-  DeveloperOption,
-  StartControl,
-  StartProblems,
-  UnresolvedStart,
-} from '../components/start-form-parts';
+import { DeveloperOption } from '../components/developer-option';
+import { StartControl } from '../components/start-control';
+import { StartProblems } from '../components/start-problems';
+import { UnresolvedStart } from '../components/unresolved-start';
 import { StoryPresetPicker } from '../components/story-preset-picker';
-import {
-  isEdited,
-  StorytellerPicker,
-  type StorytellerChoice,
-} from '../components/storyteller-picker';
+import { StorytellerPicker } from '../components/storyteller-picker';
 import {
   devCapabilitiesOptions,
   profilesOptions,
   startOfferOptions,
   templatesOptions,
 } from '../queries';
+import { PREMISE_LIMIT } from '../premise';
+import { isEdited, type StorytellerChoice } from '../storyteller-choice';
 import { useStart } from '../use-start';
 
 /** The start offer of the mode the developer's checkbox chooses: live unless ticked (STW-48). */

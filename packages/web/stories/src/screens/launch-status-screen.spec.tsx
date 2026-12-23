@@ -1,17 +1,18 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { afterEach, describe, expect, it } from 'vitest';
-import { LaunchStatusScreen } from '../src';
-import { id, OWNER_TAG, startMockServer, startRecord } from './msw';
-import { renderScoped } from './render';
+import { describe, expect, it } from 'vitest';
+import {
+  id,
+  OWNER_TAG,
+  RECORD_KEY as KEY,
+  refusal,
+  startRecord,
+} from '../../test/fixtures/api';
+import { renderScoped } from '../../test/fixtures/render';
+import { server } from '../../test/server';
+import { LaunchStatusScreen } from './launch-status-screen';
 
-const server = startMockServer();
-afterEach(() => {
-  window.sessionStorage.clear();
-});
-
-const KEY = `offscreen.start.${OWNER_TAG}`;
 const answer = (body: object) => {
   server.use(
     http.get('*/api/stories/starts/:clientKey', () => HttpResponse.json(body)),
@@ -79,6 +80,39 @@ describe('Start status', () => {
       expect(sent).toEqual({ maximum: '1000' });
     });
   });
+
+  it.each([
+    ['maximum_changed', 'Retry the opening again.'],
+    ['not_offered', 'The retry was refused.'],
+  ])(
+    'STW-24 STW-30 alerts a retry refused as %s, and reads the start again',
+    async (code, words) => {
+      let reads = 0;
+      server.use(
+        http.get('*/api/stories/starts/:clientKey', () => {
+          reads += 1;
+          return HttpResponse.json({
+            state: 'failed',
+            storyId: id(3),
+            step: {
+              state: 'failed',
+              reason: 'deadline',
+              retry: { attemptId: id(4), maximum: '1000' },
+            },
+          });
+        }),
+        http.post('*/api/stories/:storyId/attempts/:attemptId/retry', () =>
+          refusal(409, code),
+        ),
+      );
+      show();
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Retry the opening' }),
+      );
+      expect(await screen.findByRole('alert')).toHaveTextContent(words);
+      expect(reads).toBe(2);
+    },
+  );
 
   it('STW-25 a read that finds nothing shows the start as not found yet, keeps the record and can be checked again', async () => {
     window.sessionStorage.setItem(KEY, JSON.stringify(startRecord(id(9))));

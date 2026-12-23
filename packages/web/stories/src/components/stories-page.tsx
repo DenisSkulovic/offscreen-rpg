@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { TEXT_LINK } from './link-styles';
+import { TEXT_LINK } from './link.styles';
 
 /** The shared frame of Home and My Stories. New story is offered in every state. */
 export function StoriesPage({

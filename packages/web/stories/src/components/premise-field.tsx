@@ -1,8 +1,5 @@
 import { Label, Textarea } from '@offscreen/design-system';
-import { STORY_LIMITS } from '@offscreen/stories/schemas';
-
-/** The Stories bound on a Story Prompt, in UTF-16 code units. */
-export const PREMISE_LIMIT = STORY_LIMITS.directionUnits;
+import { PREMISE_LIMIT } from '../premise';
 
 /** The counter is in UTF-16 units; typing is never blocked. */
 export function PremiseField({

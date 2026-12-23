@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Badge, Card, CardContent } from '@offscreen/design-system';
 import type { StorySummary } from '@offscreen/story-play/schemas';
-import { TEXT_LINK } from './link-styles';
+import { TEXT_LINK } from './link.styles';
 
 const STATE_LABEL: Record<StorySummary['state'], string> = {
   being_started: 'Being started',

@@ -1,71 +1,70 @@
-import { cleanup, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { startInputSchema } from '@offscreen/story-play/schemas';
-import { NewStoryScreen } from '../src';
-import { isPreAdmissionRefusal } from '../src/use-start';
-import { ApiError } from '@offscreen/web-http';
-import { id, OWNER_TAG, refusal, startMockServer } from './msw';
-import { renderScoped } from './render';
+import {
+  catalogue,
+  collectionsAnswer,
+  id,
+  OWNER_TAG,
+  profile,
+  profilesAnswer,
+  RECORD_KEY,
+  refusal,
+  storedRecord as stored,
+  templates,
+} from '../../test/fixtures/api';
+import { closed, renderScoped, write } from '../../test/fixtures/render';
+import { server } from '../../test/server';
+import { NewStoryScreen } from './new-story-screen';
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 
-const server = startMockServer();
-const KEY = `offscreen.start.${OWNER_TAG}`;
-const stored = () => window.sessionStorage.getItem(KEY);
-
 let posts: unknown[] = [];
 let reads = 0;
 beforeEach(() => {
-  window.sessionStorage.clear();
-  push.mockClear();
   posts = [];
   reads = 0;
   server.use(
     http.get('*/api/stories/start-offer', () =>
       HttpResponse.json({ maximum: '1500000' }),
     ),
-    http.get('*/api/storyteller/profiles', () =>
-      HttpResponse.json({
-        default: null,
-        items: [
-          {
-            profileId: id(1),
-            headRevisionId: id(2),
-            headRevision: 3,
-            kind: 'builtin',
-            builtinKey: 'novelist',
-            name: 'Novelist',
-            description: null,
-            instructions: 'Write.',
-            presentation: {},
-          },
-        ],
-      }),
-    ),
+    profilesAnswer(catalogue()),
     http.get('*/api/dev/capabilities', () => refusal(404, 'not_found')),
-    http.get('*/api/starter/templates', () => HttpResponse.json({ items: [] })),
-    http.get('*/api/collections', () => HttpResponse.json({ items: [] })),
+    http.get('*/api/starter/templates', () =>
+      HttpResponse.json({ items: templates() }),
+    ),
+    collectionsAnswer,
   );
-});
-afterEach(() => {
-  window.sessionStorage.clear();
-  vi.restoreAllMocks();
 });
 
 const playable = { state: 'playable', storyId: id(3) };
 const show = () => renderScoped(<NewStoryScreen ownerTag={OWNER_TAG} />);
 const begin = () => screen.getByRole('button', { name: 'Begin' });
+const prompt = () =>
+  screen.getByRole('textbox', { name: 'What is your story about?' });
+const button = (name: string) => screen.findByRole('button', { name });
+const dialogNamed = async (name: string) =>
+  within(await screen.findByRole('dialog', { name }));
+/** Answers each start with `answer`, and records its body. */
+const onStart = (
+  answer: () => Response = () => HttpResponse.json(playable),
+) => {
+  server.use(
+    http.post('*/api/stories', async ({ request }) => {
+      posts.push(await request.json());
+      return answer();
+    }),
+  );
+};
 
+/** The form with a Story Prompt, ready to begin. */
 async function typed(text = 'Fish') {
   const user = userEvent.setup();
   show();
-  await user.type(
-    await screen.findByLabelText(/what is your story about/i),
-    text,
-  );
+  await write(user, prompt(), text);
   await waitFor(() => {
     expect(begin()).toBeEnabled();
   });
@@ -124,9 +123,11 @@ describe('Beginning a story', () => {
     );
     const user = await typed();
     await user.click(begin());
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Something changed, so nothing was started.',
-    );
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Something changed, so nothing was started.',
+      );
+    });
     expect(document.body.textContent).not.toMatch(/\$/);
     expect(push).not.toHaveBeenCalled();
     expect(stored()).toBeNull();
@@ -174,6 +175,7 @@ describe('Beginning a story', () => {
     expect(screen.queryByText(/invention/i)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
     expect(screen.getAllByRole('textbox')).toHaveLength(1);
+    expect(prompt()).toBeVisible();
   });
 
   it('STW-12 STW-34 a chosen Storyteller is sent as its profile and revision number', async () => {
@@ -184,10 +186,11 @@ describe('Beginning a story', () => {
       }),
     );
     const user = await typed();
-    await user.click(
-      await screen.findByRole('button', { name: 'Choose a storyteller' }),
-    );
-    await user.click(await screen.findByRole('button', { name: 'Select' }));
+    await user.click(await button('Choose a storyteller'));
+    const dialog = await dialogNamed('Storytellers');
+    await user.click(await dialog.findByRole('button', { name: 'Novelist' }));
+    await user.click(dialog.getByRole('button', { name: 'Select' }));
+    await closed();
     await user.click(begin());
     await waitFor(() => {
       expect(posts).toHaveLength(1);
@@ -195,7 +198,7 @@ describe('Beginning a story', () => {
     const sent = startInputSchema.parse(posts[0]);
     expect(sent).toMatchObject({
       prompt: 'Fish',
-      profile: { id: id(1), revision: 3 },
+      profile: { id: id(1), revision: 1 },
     });
   });
 
@@ -205,113 +208,14 @@ describe('Beginning a story', () => {
     );
     const user = await typed('My prompt');
     await user.click(begin());
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'allowance is not enough',
-    );
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'allowance is not enough',
+      );
+    });
     expect(stored()).toBeNull();
-    expect(screen.getByLabelText(/what is your story about/i)).toHaveValue(
-      'My prompt',
-    );
+    expect(prompt()).toHaveValue('My prompt');
     expect(begin()).toBeEnabled();
-  });
-
-  it('STW-14 names writing that is paused', async () => {
-    server.use(
-      http.post('*/api/stories', () => refusal(503, 'writing_paused')),
-    );
-    const user = await typed('My prompt');
-    await user.click(begin());
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Writing is paused for now.',
-    );
-    expect(stored()).toBeNull();
-  });
-
-  it('STW-21 a code on another status is not a refusal made before admission', () => {
-    expect(isPreAdmissionRefusal(new ApiError(402, 'allowance_used_up'))).toBe(
-      true,
-    );
-    expect(isPreAdmissionRefusal(new ApiError(500, 'allowance_used_up'))).toBe(
-      false,
-    );
-    expect(isPreAdmissionRefusal(new ApiError(409, 'start_conflict'))).toBe(
-      false,
-    );
-    expect(isPreAdmissionRefusal(new Error('x'))).toBe(false);
-  });
-
-  it('STW-16 STW-20 reads the start by its client key once after a lost response and never resends', async () => {
-    let key = '';
-    server.use(
-      http.post('*/api/stories', async ({ request }) => {
-        posts.push(await request.json());
-        return HttpResponse.error();
-      }),
-      http.get('*/api/stories/starts/:clientKey', ({ params }) => {
-        reads += 1;
-        key = String(params.clientKey);
-        return HttpResponse.error();
-      }),
-    );
-    const user = await typed();
-    await user.click(begin());
-    await screen.findByRole('link', { name: 'Check status' });
-    expect([posts.length, reads]).toEqual([1, 1]);
-    expect(key).toBe(startInputSchema.parse(posts[0]).clientKey);
-    expect(stored()).not.toBeNull();
-    expect(begin()).toBeDisabled();
-    expect(push).not.toHaveBeenCalled();
-  });
-
-  it('STW-20 moves to the start when the read finds what a lost response hid', async () => {
-    server.use(
-      http.post('*/api/stories', () => HttpResponse.error()),
-      http.get('*/api/stories/starts/:clientKey', () =>
-        HttpResponse.json({ state: 'being_started', storyId: id(3) }),
-      ),
-    );
-    const user = await typed();
-    await user.click(begin());
-    await waitFor(() => {
-      expect(push).toHaveBeenCalledTimes(1);
-    });
-    expect(stored()).toBeNull();
-  });
-
-  it('STW-19 STW-25 a read that finds nothing keeps the record while the lost start commits later', async () => {
-    const committed = new Set<string>();
-    server.use(
-      http.post('*/api/stories', async ({ request }) => {
-        const sent = startInputSchema.parse(await request.json());
-        posts.push(sent);
-        // The response is lost and the transaction commits after the browser has read.
-        setTimeout(() => committed.add(sent.clientKey), 30);
-        return HttpResponse.error();
-      }),
-      http.get('*/api/stories/starts/:clientKey', ({ params }) =>
-        HttpResponse.json(
-          committed.has(String(params.clientKey))
-            ? { state: 'being_started', storyId: id(3) }
-            : { state: 'not_found' },
-        ),
-      ),
-    );
-    const user = await typed();
-    await user.click(begin());
-    expect(
-      await screen.findByText(/no record of that start yet/),
-    ).toBeVisible();
-    await waitFor(() => {
-      expect(committed.size).toBe(1);
-    });
-    expect(screen.queryByText(/not started|never started/)).toBeNull();
-    expect(startInputSchema.parse(JSON.parse(String(stored())))).toEqual(
-      posts[0],
-    );
-    expect(begin()).toBeDisabled();
-    await user.click(begin());
-    expect(posts).toHaveLength(1);
-    expect(push).not.toHaveBeenCalled();
   });
 
   it('STW-16 STW-25 a start that never arrived is sent again only by the participant, with the same key and request', async () => {
@@ -336,6 +240,11 @@ describe('Beginning a story', () => {
       name: 'Send the same start again',
     });
     expect([posts.length, reads]).toEqual([1, 1]);
+    expect(screen.getByRole('link', { name: 'Check status' })).toHaveAttribute(
+      'href',
+      `/stories/starts/${startInputSchema.parse(posts[0]).clientKey}`,
+    );
+    expect(begin()).toBeDisabled();
     await user.dblClick(again);
     await waitFor(() => {
       expect(push).toHaveBeenCalledTimes(1);
@@ -347,106 +256,11 @@ describe('Beginning a story', () => {
     expect(stored()).toBeNull();
   });
 
-  it('STW-16 STW-19 a reload during an uncertain start keeps its identity, and repeated sends never use another key', async () => {
-    server.use(
-      http.post('*/api/stories', async ({ request }) => {
-        posts.push(await request.json());
-        return HttpResponse.error();
-      }),
-      http.get('*/api/stories/starts/:clientKey', () => HttpResponse.error()),
-    );
-    const user = await typed();
-    await user.click(begin());
-    await screen.findByRole('link', { name: 'Check status' });
-    const before = stored();
-    cleanup();
-    show();
-    const again = await screen.findByRole('button', {
-      name: 'Send the same start again',
-    });
-    expect(stored()).toBe(before);
-    expect(screen.getByRole('button', { name: 'Begin' })).toBeDisabled();
-    await user.click(again);
-    await waitFor(() => {
-      expect(posts).toHaveLength(2);
-    });
-    await user.click(
-      await screen.findByRole('button', { name: 'Send the same start again' }),
-    );
-    await waitFor(() => {
-      expect(posts).toHaveLength(3);
-    });
-    expect(new Set(posts.map((p) => JSON.stringify(p))).size).toBe(1);
-    expect(stored()).toBe(before);
-    expect(push).not.toHaveBeenCalled();
-  });
-
-  it('STW-21 STW-25 a refusal before admission of the same start sent again removes the record and names its reason', async () => {
-    server.use(
-      http.post('*/api/stories', async ({ request }) => {
-        posts.push(await request.json());
-        return posts.length === 1
-          ? HttpResponse.error()
-          : refusal(409, 'maximum_changed', { maximum: '2000000' });
-      }),
-      http.get('*/api/stories/starts/:clientKey', () =>
-        HttpResponse.json({ state: 'not_found' }),
-      ),
-    );
-    const user = await typed();
-    await user.click(begin());
-    await user.click(
-      await screen.findByRole('button', { name: 'Send the same start again' }),
-    );
-    await waitFor(() => {
-      expect(stored()).toBeNull();
-    });
-    expect(posts[1]).toEqual(posts[0]);
-    expect(screen.getByRole('alert')).toHaveTextContent(/Something changed/);
-  });
-
-  it('STW-25 a failed read keeps the record: the start stays uncertain', async () => {
-    server.use(
-      http.post('*/api/stories', () => HttpResponse.error()),
-      http.get('*/api/stories/starts/:clientKey', () =>
-        refusal(404, 'unknown_route'),
-      ),
-    );
-    const user = await typed();
-    await user.click(begin());
-    await screen.findByRole('link', { name: 'Check status' });
-    expect(stored()).not.toBeNull();
-  });
-
-  it('STW-17 sends nothing and tells the participant when the record cannot be written', async () => {
-    server.use(
-      http.post('*/api/stories', async ({ request }) => {
-        posts.push(await request.json());
-        return HttpResponse.json(playable);
-      }),
-    );
-    const user = await typed();
-    const spy = vi
-      .spyOn(window.sessionStorage, 'setItem')
-      .mockImplementation(() => {
-        throw new Error('full');
-      });
-    await user.click(begin());
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'cannot keep a record',
-    );
-    expect(posts).toHaveLength(0);
-    spy.mockRestore();
-  });
-
   it('STW-18 keeps an unreadable record, sends nothing and says so', async () => {
-    window.sessionStorage.setItem(KEY, '{"nonsense":true}');
+    window.sessionStorage.setItem(RECORD_KEY, '{"nonsense":true}');
     const user = userEvent.setup();
     show();
-    await user.type(
-      await screen.findByLabelText(/what is your story about/i),
-      'Fish',
-    );
+    await write(user, prompt(), 'Fish');
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'cannot read its record',
     );
@@ -468,6 +282,248 @@ describe('Beginning a story', () => {
     await user.click(begin());
     await waitFor(() => {
       expect(posts.length).toBeGreaterThan(0);
+    });
+  });
+
+  it('STW-42 STW-45 a preset fills the Story Prompt, which stays editable; Escape changes nothing', async () => {
+    const user = userEvent.setup();
+    show();
+    await user.click(await button('Pick a story preset'));
+    await dialogNamed('Story presets');
+    await user.keyboard('{Escape}');
+    await closed();
+    expect(prompt()).toHaveValue('');
+    await user.click(await button('Pick a story preset'));
+    const dialog = await dialogNamed('Story presets');
+    await user.click(await dialog.findByRole('button', { name: 'Lighthouse' }));
+    await user.click(dialog.getByRole('button', { name: 'Select' }));
+    await closed();
+    expect(prompt()).toHaveValue('A keeper waits.');
+    await write(user, prompt(), ' Squidward is a giant.');
+    expect(prompt()).toHaveValue('A keeper waits. Squidward is a giant.');
+    await user.click(await button('Pick a story preset'));
+    const again = await dialogNamed('Story presets');
+    expect(again.getByText(/replaces what you have written/)).toBeVisible();
+  });
+
+  it('STW-42 STW-43 STW-30 alerts in each dialog when its catalogue cannot be read', async () => {
+    server.use(
+      http.get('*/api/starter/templates', () => refusal(404, 'not_available')),
+      http.get('*/api/storyteller/profiles', () =>
+        refusal(404, 'not_available'),
+      ),
+    );
+    const user = userEvent.setup();
+    show();
+    await user.click(await button('Pick a story preset'));
+    const presets = await dialogNamed('Story presets');
+    expect(await presets.findByRole('alert')).toHaveTextContent(
+      /could not be read/,
+    );
+    await user.keyboard('{Escape}');
+    await closed();
+    await user.click(await button('Choose a storyteller'));
+    const storytellers = await dialogNamed('Storytellers');
+    expect(await storytellers.findByRole('alert')).toHaveTextContent(
+      /could not be read/,
+    );
+  });
+
+  it('STW-44 attached collections are sent with the start, without those removed', async () => {
+    onStart();
+    const user = await typed();
+    await user.click(await button('Add collections'));
+    const dialog = await dialogNamed('Library collections');
+    await user.click(await dialog.findByRole('checkbox', { name: 'Lore 11' }));
+    await user.click(dialog.getByRole('checkbox', { name: 'Lore 21' }));
+    await user.click(dialog.getByRole('button', { name: 'Done' }));
+    await closed();
+    await user.click(await button('Remove Lore 11'));
+    expect(
+      screen.getByRole('button', { name: 'Add collections' }),
+    ).toHaveFocus();
+    await user.click(begin());
+    await waitFor(() => {
+      expect(posts).toHaveLength(1);
+    });
+    expect(posts[0]).toMatchObject({ references: [id(21)] });
+  });
+
+  it('STW-12 offers Inspect only where the server reports it, and sends it when ticked', async () => {
+    server.use(
+      http.get('*/api/dev/capabilities', () =>
+        HttpResponse.json({ inspect: true }),
+      ),
+    );
+    onStart();
+    const user = await typed();
+    await user.click(
+      await screen.findByRole('checkbox', { name: 'Inspect (developer)' }),
+    );
+    await user.click(begin());
+    await waitFor(() => {
+      expect(posts).toHaveLength(1);
+    });
+    expect(posts[0]).toMatchObject({ inspect: true });
+  });
+
+  it.todo(
+    'STW-35 an unfinished prompt is saved as a draft with an honest outcome',
+  );
+});
+
+type Shown = Awaited<ReturnType<typeof dialogNamed>>;
+
+describe('The storyteller of the start', () => {
+  it('STW-43 keeps and sends a chosen profile that a later read no longer lists', async () => {
+    let sent: unknown;
+    server.use(
+      http.post('*/api/stories', async ({ request }) => {
+        sent = await request.json();
+        return refusal(422, 'profile_unavailable');
+      }),
+    );
+    const user = userEvent.setup();
+    const { client } = show();
+    await user.click(await button('Choose a storyteller'));
+    const dialog = await dialogNamed('Storytellers');
+    await user.click(await dialog.findByRole('button', { name: 'Novelist' }));
+    await user.click(dialog.getByRole('button', { name: 'Select' }));
+    await closed();
+    server.use(
+      http.get('*/api/storyteller/profiles', () =>
+        HttpResponse.json({
+          default: { profileId: id(2), revisionId: id(52) },
+          items: [profile(2, 'Observer')],
+        }),
+      ),
+    );
+    await client.refetchQueries();
+    expect(screen.getByText('Storyteller: Novelist')).toBeVisible();
+    await write(user, prompt(), 'Fish');
+    await user.click(await button('Begin'));
+    await waitFor(() => {
+      expect(sent).toMatchObject({ profile: { id: id(1), revision: 1 } });
+    });
+    expect(
+      await screen.findByText(
+        'That Storyteller is unavailable; choose another.',
+      ),
+    ).toBeVisible();
+  });
+
+  const box = (dialog: Shown) =>
+    dialog.findByRole('textbox', { name: 'Storyteller prompt' });
+  const select = (dialog: Shown) =>
+    dialog.getByRole('button', { name: 'Select' });
+  const view = (
+    user: ReturnType<typeof userEvent.setup>,
+    dialog: Shown,
+    name: string,
+  ) => user.click(dialog.getByRole('button', { name }));
+  const reopen = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(await button('Choose a storyteller'));
+    return dialogNamed('Storytellers');
+  };
+  /** Every start the form sends, refused so that the form stays. */
+  const sentStarts = () => {
+    const sent: unknown[] = [];
+    server.use(
+      http.post('*/api/stories', async ({ request }) => {
+        sent.push(await request.json());
+        return refusal(422, 'profile_unavailable');
+      }),
+    );
+    return sent;
+  };
+  const beginWith = async (
+    user: ReturnType<typeof userEvent.setup>,
+    sent: unknown[],
+  ) => {
+    await write(user, prompt(), 'Fish');
+    await user.click(await button('Begin'));
+    await waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    return sent[0];
+  };
+
+  /** The dialog of a freshly shown form. */
+  const openStorytellers = async () => {
+    const user = userEvent.setup();
+    const { client } = show();
+    await user.click(await button('Choose a storyteller'));
+    const dialog = await dialogNamed('Storytellers');
+    return { user, client, dialog };
+  };
+
+  it('STW-43 STW-46 STW-47 Select takes the edited instructions, the form says so, and the start sends them with that revision', async () => {
+    const sent = sentStarts();
+    const { user, dialog } = await openStorytellers();
+    expect(await box(dialog)).toHaveValue('Observer instructions');
+    await view(user, dialog, 'Novelist');
+    expect(await box(dialog)).toHaveValue('Novelist instructions');
+    await write(user, await box(dialog), ' AND SPEAKS LIKE A PIRATE');
+    await user.click(select(dialog));
+    await closed();
+    expect(
+      screen.getByText('Storyteller: Novelist, prompt edited'),
+    ).toBeVisible();
+    const again = await reopen(user);
+    expect(await box(again)).toHaveValue(
+      'Novelist instructions AND SPEAKS LIKE A PIRATE',
+    );
+    expect(select(again)).toBeDisabled();
+    await write(user, await box(again), '!');
+    expect(select(again)).toBeEnabled();
+    await user.keyboard('{Escape}');
+    await closed();
+    expect(await beginWith(user, sent)).toMatchObject({
+      profile: { id: id(1), revision: 1 },
+      storytellerPrompt: 'Novelist instructions AND SPEAKS LIKE A PIRATE',
+    });
+  });
+
+  it('STW-47 sends no storyteller prompt while the text is the storyteller’s own', async () => {
+    const sent = sentStarts();
+    const { user, dialog } = await openStorytellers();
+    await user.click(await dialog.findByRole('button', { name: 'Select' }));
+    await closed();
+    expect(screen.getByText('Storyteller: Observer')).toBeVisible();
+    const body = await beginWith(user, sent);
+    expect(body).toMatchObject({ profile: { id: id(2), revision: 1 } });
+    expect(body).not.toHaveProperty('storytellerPrompt');
+  });
+
+  it('STW-43 STW-47 an edited text stays with the revision that filled it when the list moves on', async () => {
+    const sent = sentStarts();
+    const { user, client, dialog } = await openStorytellers();
+    await write(user, await box(dialog), ' one');
+    await user.click(select(dialog));
+    await closed();
+    server.use(
+      http.get('*/api/storyteller/profiles', () =>
+        HttpResponse.json({
+          default: { profileId: id(2), revisionId: id(60) },
+          items: [
+            {
+              ...profile(2, 'Observer'),
+              headRevisionId: id(60),
+              headRevision: 2,
+              instructions: 'Newer instructions',
+            },
+          ],
+        }),
+      ),
+    );
+    await client.refetchQueries();
+    const again = await reopen(user);
+    expect(await box(again)).toHaveValue('Observer instructions one');
+    await user.click(again.getByRole('button', { name: 'Close' }));
+    await closed();
+    expect(await beginWith(user, sent)).toMatchObject({
+      profile: { id: id(2), revision: 1 },
+      storytellerPrompt: 'Observer instructions one',
     });
   });
 });
@@ -509,10 +565,7 @@ async function sentOnBegin(user: ReturnType<typeof userEvent.setup>) {
 async function filled() {
   const user = userEvent.setup();
   show();
-  await user.type(
-    await screen.findByLabelText(/what is your story about/i),
-    'Fish',
-  );
+  await write(user, prompt(), 'Fish');
   return user;
 }
 
@@ -659,6 +712,10 @@ describe('The developer\u2019s scripted run', () => {
       expect(begin()).toBeEnabled();
     });
     await user.click(begin());
+    expect(await screen.findByText('Starting your story.')).toHaveAttribute(
+      'role',
+      'status',
+    );
     await tick(user);
     release();
     await waitFor(() => {
@@ -682,7 +739,7 @@ describe('The developer\u2019s scripted run', () => {
         maximum: '600000',
         prompt: 'Fish',
       };
-      window.sessionStorage.setItem(KEY, JSON.stringify(record));
+      window.sessionStorage.setItem(RECORD_KEY, JSON.stringify(record));
       offers('1500000', '700000');
       server.use(
         http.post('*/api/stories', async ({ request }) => {

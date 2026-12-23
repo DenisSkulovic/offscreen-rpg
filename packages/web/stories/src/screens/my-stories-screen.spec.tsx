@@ -2,11 +2,11 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
-import { MyStoriesScreen } from '../src';
-import { id, OWNER_TAG, story, startMockServer } from './msw';
-import { renderScoped } from './render';
+import { id, OWNER_TAG, story } from '../../test/fixtures/api';
+import { renderScoped } from '../../test/fixtures/render';
+import { server } from '../../test/server';
+import { MyStoriesScreen } from './my-stories-screen';
 
-const server = startMockServer();
 const show = () => renderScoped(<MyStoriesScreen ownerTag={OWNER_TAG} />);
 const loadMore = () => screen.getByRole('button', { name: 'Load more' });
 

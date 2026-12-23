@@ -12,14 +12,19 @@ import {
   type StartState,
   type StoryPage,
 } from '@offscreen/story-play/schemas';
-import { ApiError, requestJson, type JsonParser } from '@offscreen/web-http';
+import { requestJson, type JsonParser } from '@offscreen/web-http';
 import {
   readStartPath,
   startOfferPath,
   startPath,
   storyListPath,
 } from './paths';
-import { acknowledgementSchema, problemSchema } from './wire';
+import { retryTransientOnce } from './read-retry';
+import {
+  acknowledgementSchema,
+  devCapabilitiesSchema,
+  problemSchema,
+} from './wire';
 
 interface Call {
   ownerTag: string;
@@ -44,24 +49,6 @@ function call<T>(
   });
 }
 
-function flagOf(value: unknown, key: string): boolean {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    Reflect.get(value, key) === true
-  );
-}
-
-const devCapabilitiesSchema = {
-  safeParse: (value: unknown) => ({
-    success: true as const,
-    data: {
-      inspect: flagOf(value, 'inspect'),
-      hold: flagOf(value, 'hold'),
-    },
-  }),
-};
-
 /** The developer controls (DWB). A 404 or any failed read leaves them absent. */
 export const devCapabilitiesOptions = (ownerTag: string) =>
   queryOptions({
@@ -83,23 +70,6 @@ export function fetchStoryPage(
     ownerTag,
     ...(signal ? { signal } : {}),
   });
-}
-
-/** At most one retry of a safe GET, for a transport failure or a valid server error. */
-function retryTransientOnce(failureCount: number, error: Error): boolean {
-  return failureCount < 1 && isTransient(error);
-}
-
-function isTransient(error: unknown): boolean {
-  if (!(error instanceof ApiError)) {
-    return false;
-  }
-  // A lost connection or deadline, unless the server had already refused (4xx).
-  const refused = error.status >= 400 && error.status < 500;
-  const lost =
-    (error.code === 'transport' || error.code === 'timeout') && !refused;
-  const serverFailure = error.status >= 500 && error.code !== 'invalid_problem';
-  return lost || serverFailure;
 }
 
 const STALE_TIME_MS = 30_000;
@@ -168,13 +138,6 @@ export function referenceCatalogueOptions(
     staleTime: STALE_TIME_MS,
     retry: retryTransientOnce,
   });
-}
-
-/** A 4xx answer is the server's refusal, named by its code; anything else is not. */
-export function refusalCode(error: unknown): string | null {
-  return error instanceof ApiError && error.status >= 400 && error.status < 500
-    ? error.code
-    : null;
 }
 
 /** The start, sent once by its client key (SP-16); the answer is the start's state. */

@@ -1,12 +1,12 @@
 // @vitest-environment node
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
-import { fetchStoryPage, loadFirstStoryPage } from '../src/server';
-import { OWNER_TAG, story, startMockServer } from './msw';
+import { OWNER_TAG, story } from '../../test/fixtures/api';
+import { server } from '../../test/server';
+import { fetchStoryPage, loadFirstStoryPage } from './story-loader';
 
 vi.mock('server-only', () => ({}));
 
-const server = startMockServer();
 const input = {
   apiOrigin: 'http://api.test',
   cookie: 'session=1',
@@ -41,7 +41,7 @@ describe('server loaders', () => {
     await expect(loadFirstStoryPage(input)).resolves.toBeUndefined();
   });
 
-  it('fetchStoryPage throws the numeric status and problem code', async () => {
+  it('STW-28 fetchStoryPage throws the numeric status and problem code', async () => {
     server.use(
       http.get('http://api.test/api/stories', () =>
         HttpResponse.json(

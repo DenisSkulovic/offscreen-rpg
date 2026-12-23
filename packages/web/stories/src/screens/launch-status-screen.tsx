@@ -6,10 +6,11 @@ import { ApiError } from '@offscreen/web-http';
 import { useEffect, type ReactNode } from 'react';
 import { Button } from '@offscreen/design-system';
 import type { StartState } from '@offscreen/story-play/schemas';
-import { TEXT_LINK } from '../components/link-styles';
+import { TEXT_LINK } from '../components/link.styles';
 import { StoriesPage } from '../components/stories-page';
 import { postRetry, startStateKey, startStateOptions } from '../queries';
-import { clearStartRecord, useStartRecord } from '../use-start';
+import { clearStartRecord } from '../start-record';
+import { useStartRecord } from '../use-start-record';
 
 const ACTIVITY_LABEL: Record<string, string> = {
   orienting: 'getting oriented',
