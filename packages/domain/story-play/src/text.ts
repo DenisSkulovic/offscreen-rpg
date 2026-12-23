@@ -3,20 +3,14 @@ import {
   createTextStore,
   type PreparedText,
 } from '@offscreen/text-versioning/store';
+import { StoryErased } from './story/story-play.errors.js';
 
 export type { PreparedText };
+export { StoryErased };
 
 /** The one store of Story Play, whose stories are its scopes. */
 export const storyTexts = createTextStore();
 export const prepareText = storyTexts.prepareText.bind(storyTexts);
-
-/** The story was erased: work that meets it stores nothing and is cancelled (SP-204). */
-export class StoryErased extends Error {
-  constructor(storyId: string) {
-    super(`story ${storyId} is erased`);
-    this.name = 'StoryErased';
-  }
-}
 
 /** Throws `StoryErased` when the story is erased; the caller holds `lockRoot`, so erasure cannot interleave. */
 export async function assertStoryLive(tx: Tx, storyId: string): Promise<void> {

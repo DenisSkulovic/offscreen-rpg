@@ -1,0 +1,42 @@
+import type { AttemptEndReport } from './attempt-end.types.js';
+
+/**
+ * The engine's answer about an execution. `ended`: it closed, or (for an attempt never bound) no
+ * execution exists. `running`: it has not ended. `unknown`: the engine does not know the run.
+ */
+export type ExecutionAnswer = 'ended' | 'running' | 'unknown';
+
+/** What starts an illustration's Workflow: the record and the image job that makes it. */
+export interface IllustrationStart {
+  readonly illustrationId: string;
+  readonly jobId: string;
+}
+
+/** An attempt and the execution it is bound to; null when it never began. */
+export interface BoundExecution {
+  readonly attemptId: string;
+  readonly executionRef: string | null;
+}
+
+/** What the application around Story Play supplies; each app gives what it has. */
+export interface StoryHost {
+  startAttempt(attemptId: string): Promise<void>;
+  notify(storyId: string): void | Promise<void>;
+  /** Absent where illustrations are not offered. */
+  readonly startIllustration?: (job: IllustrationStart) => Promise<void>;
+  /** The Worker's, for recovery. A failed lookup throws. */
+  readonly lookupExecution?: (
+    attempt: BoundExecution,
+  ) => Promise<ExecutionAnswer>;
+  /** A piece of model output, as it arrives (SP-181). */
+  readonly preview?: (attemptId: string, text: string) => void | Promise<void>;
+  /** Told of each end an attempt reaches (SP-224). */
+  readonly attemptEnded?: (report: AttemptEndReport) => void | Promise<void>;
+}
+
+/** A listener of this process, told of a changed story before the host is. */
+export interface StoryListener {
+  announce(storyId: string): void;
+  /** Notices may have been missed. */
+  announceAll(): void;
+}
