@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as api1 from '@offscreen/admin';
+import { createAdminLoginServices } from '@offscreen/admin';
 import * as api2 from '@offscreen/admin/schemas';
 import * as api3 from '@offscreen/admin/db';
-import { createAdminLoginServices } from '../src/admin.module.js';
 
 // The compiled CommonJS interop adds `default`; it is not a declared export.
 const names = (api: object): string[] =>

@@ -2,24 +2,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
-import type { Db } from '@offscreen/db';
-import { scriptedDatabase } from '@offscreen/db/testing';
-import { createAdminLoginServices } from '../src/admin.module.js';
-import { expectedAllowanceRights } from '../src/local-setup/grant-file.rules.js';
+import { compareRights, expectedAllowanceRights } from './grant-file.rules.js';
 
 // Tests run from the package folder.
 const grantFile = readFileSync(
   resolve('../../../infra/development/admin-allowance-grants.sql'),
   'utf8',
 );
-
-const { localSetup } = createAdminLoginServices();
-
-/** A connection whose one catalog query answers with these rows. */
-const answering = (rows: Record<string, unknown>[]): Db =>
-  scriptedDatabase([
-    { statement: 'WITH me AS (SELECT * FROM pg_roles', times: 1, answer: rows },
-  ]).db;
 
 test('AD-32 the allowance login may set limits and read figures, and change nothing else', () => {
   const expected = expectedAllowanceRights(grantFile);
@@ -68,7 +57,7 @@ test('AD-32 the allowance login may set limits and read figures, and change noth
   assert.ok(!expected.some((line) => line.startsWith('table ')));
 });
 
-test('a grant file with anything the check cannot read is refused', () => {
+test('AD-32 a grant file with anything the check cannot read is refused', () => {
   const role = 'game_admin_allowance';
   const base = `GRANT CONNECT ON DATABASE game TO ${role};\nGRANT USAGE ON SCHEMA public TO ${role};\n`;
   const column = `GRANT SELECT (id) ON usage_account TO ${role};`;
@@ -102,7 +91,7 @@ test('a grant file with anything the check cannot read is refused', () => {
   }
 });
 
-test('LF and CRLF grant files give the same rights', () => {
+test('AD-32 LF and CRLF grant files give the same rights', () => {
   assert.ok(grantFile.includes('\n') && !grantFile.includes('\r'));
   assert.deepEqual(
     expectedAllowanceRights(grantFile.replaceAll('\n', '\r\n')),
@@ -110,7 +99,7 @@ test('LF and CRLF grant files give the same rights', () => {
   );
 });
 
-test('a control character that could hide a statement is refused', () => {
+test('AD-32 a control character that could hide a statement is refused', () => {
   const role = 'game_admin_allowance';
   const base = `GRANT CONNECT ON DATABASE game TO ${role};\nGRANT USAGE ON SCHEMA public TO ${role};\n`;
   for (const [name, text] of Object.entries({
@@ -132,37 +121,20 @@ test('a control character that could hide a statement is refused', () => {
   assert.ok(expectedAllowanceRights(`${base}\t-- indented note\n`));
 });
 
-test('anything extra or missing is reported, once', async () => {
-  const expected = expectedAllowanceRights(grantFile);
-  const compare = (lines: string[]) =>
-    localSetup.checkAllowanceDatabaseRole(
-      answering(lines.map((line) => ({ line }))),
-      grantFile,
-    );
-  assert.deepEqual(await compare(expected), { unexpected: [], missing: [] });
-  assert.deepEqual(
-    await compare([
-      ...expected.filter((line) => line !== 'schema public USAGE'),
-      'table public.usage_account SELECT',
-      'role membership',
-      'role membership',
-    ]),
-    {
-      unexpected: ['table public.usage_account SELECT', 'role membership'],
-      missing: ['schema public USAGE'],
-    },
-  );
+test('AD-32 the expected lines start with who is connected and what the role may be', () => {
+  assert.deepEqual(expectedAllowanceRights(grantFile).slice(0, 2), [
+    'connected as game_admin_allowance/game_admin_allowance to game',
+    'superuser=f inherit=f createrole=f createdb=f login=t replication=f bypassrls=f connections=2',
+  ]);
 });
 
-test('the runtime check returns each problem the database reports', async () => {
-  assert.deepEqual(
-    await localSetup.checkRuntimeDatabaseRole(answering([])),
-    [],
-  );
-  assert.deepEqual(
-    await localSetup.checkRuntimeDatabaseRole(
-      answering([{ problem: 'public.usage_limit can be written' }]),
-    ),
-    ['public.usage_limit can be written'],
-  );
+test('AD-32 anything extra or missing is reported, once', () => {
+  assert.deepEqual(compareRights(['a', 'b', 'b'], ['a', 'c', 'c', 'd']), {
+    unexpected: ['c', 'd'],
+    missing: ['b'],
+  });
+  assert.deepEqual(compareRights(['a', 'b'], ['b', 'a']), {
+    unexpected: [],
+    missing: [],
+  });
 });

@@ -6,11 +6,11 @@ Local-development administration: which staff member may see or change which acc
 
 ## Entry points
 
-| Entry | Contents | Consumers |
-| --- | --- | --- |
-| `@offscreen/admin` | Server only: `createAdminServices` (the API's operations) and `createAdminLoginServices` (`localSetup`: the two database login checks, the allowance role lookup and the private profile reader); the service and `AdminCaller`/`AdminResult` types; `expectedAllowanceRights`; `errorCode`. Only this package may import `@offscreen/usage/administration` | `apps/api` local Admin entry; `infra/development/admin-setup.mjs` (built files) |
-| `@offscreen/admin/schemas` | Browser-safe request, response and grant shapes | `apps/api` Admin controller, `@offscreen/admin-web` |
-| `@offscreen/admin/db` | The `admin.access_audit` table | `tools/db-migrations` schema registry |
+| Entry                      | Contents                                                                                                                                                                                                                                                                                                                                                    | Consumers                                                                       |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `@offscreen/admin`         | Server only: `createAdminServices` (the API's operations) and `createAdminLoginServices` (`localSetup`: the two database login checks, the allowance role lookup and the private profile reader); the service and `AdminCaller`/`AdminResult` types; `expectedAllowanceRights`; `errorCode`. Only this package may import `@offscreen/usage/administration` | `apps/api` local Admin entry; `infra/development/admin-setup.mjs` (built files) |
+| `@offscreen/admin/schemas` | Browser-safe request, response and grant shapes                                                                                                                                                                                                                                                                                                             | `apps/api` Admin controller, `@offscreen/admin-web`                             |
+| `@offscreen/admin/db`      | The `admin.access_audit` table                                                                                                                                                                                                                                                                                                                              | `tools/db-migrations` schema registry                                           |
 
 ## Source map
 
@@ -28,7 +28,7 @@ pnpm test:unit --filter=@offscreen/admin
 DB_TEST_ADMIN_URL=postgres://postgres:<pw>@127.0.0.1:<port>/postgres pnpm test:integration --filter=@offscreen/admin
 ```
 
-The unit tests cover everything before Usage is called. The integration tests (`test/integration/usage.integration.ts`) run the Usage read and the change against a fresh migrated database as the real `game_admin_allowance` login with the grant file applied: figures per mode, spending pages, replay, conflict, stale version, foreign account, database-clock expiry, answers after Usage wrote, and that the runtime login cannot write limits or delete Usage ledger rows. The API's `admin-startup` and `admin-routes` tests, the setup tests in `infra/development/config.integration.mjs` and the local Admin journey (`infra/development/local-admin.e2e.mjs`) cover the rest.
+The unit tests sit beside the files they test and run Usage's statements against a scripted database, which proves nothing about the queries themselves. The integration tests (`test/integration/usage.integration.ts`) run the Usage read and the change against a fresh migrated database as the real `game_admin_allowance` login with the grant file applied: figures per mode, spending pages, replay, conflict, stale version, foreign account, database-clock expiry, answers after Usage wrote, and that the runtime login cannot write limits or delete Usage ledger rows. The API's `admin-startup` and `admin-routes` tests, the setup tests in `infra/development/config.integration.mjs` and the local Admin journey (`infra/development/local-admin.e2e.mjs`) cover the rest.
 
 ## Known gaps
 
