@@ -59,6 +59,17 @@ test('a statement with a test, a method, or an expected failure passes', () => {
   assert.equal(r.status, 0, r.out);
 });
 
+test('the title of a table of cases counts as a test title', () => {
+  const tests = (id) => ({
+    'a.test.mjs': `test.each([\n  ['one', () => call(1)],\n  ['two', () => call(2)],\n])(\n  '${id} works for %s',\n  () => {},\n);\n`,
+  });
+  const works = run({ set: SET('DM-1** Works.'), tests: tests('DM-1') });
+  assert.match(works.out, /rule 1 REPORT: [^\n]*: 0\n/);
+  const missing = run({ set: SET('DM-1** Works.'), tests: tests('DM-9') });
+  assert.equal(missing.status, 1);
+  assert.match(missing.out, /cites DM-9, which does not exist/);
+});
+
 test('rule 1 reports a statement with no test and no method', () => {
   const r = run({ set: SET('DM-1** Works.'), env: { TRACE_BLOCKING: '1' } });
   assert.equal(r.status, 1);
