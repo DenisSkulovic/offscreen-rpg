@@ -2,20 +2,6 @@
  * What a route is in the meters and what an allocation puts into them (USG-38, USG-62).
  */
 
-/** The calendar of `day`, `week` and `month` windows (USG-5). */
-export const PLATFORM_TIME_ZONE = 'Europe/Vilnius';
-
-/** The platform's calendar periods around an instant (USG-5). */
-export interface Calendar {
-  readonly day: string;
-  readonly weekStart: string;
-  readonly monthStart: string;
-  readonly periods: Record<
-    'day' | 'week' | 'month',
-    { readonly start: string; readonly end: string }
-  >;
-}
-
 /** The separator of a scope key; no scope part contains it. */
 const SEPARATOR = '\u001f';
 

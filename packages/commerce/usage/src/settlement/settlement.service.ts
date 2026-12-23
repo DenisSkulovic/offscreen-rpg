@@ -3,14 +3,14 @@ import type {
   AttemptRepository,
   AttemptRow,
 } from '../attempts/attempt.repository.js';
-import type { DatabaseClockRepository } from '../finance/database-clock.repository.js';
-import type { FinanceLock } from '../finance/finance-lock.state.js';
+import type { DatabaseClockRepository } from '../db/database-clock.repository.js';
+import type { FinanceLock } from '../transaction/finance-lock.state.js';
 import {
   conflict,
   denied,
   type Conflict,
   type Refusal,
-} from '../finance/refusal.rules.js';
+} from '../transaction/refusal.rules.js';
 import type { OperationRepository } from '../operations/operation.repository.js';
 import { decidePostponement, type Postponed } from './reconciliation.rules.js';
 import type {

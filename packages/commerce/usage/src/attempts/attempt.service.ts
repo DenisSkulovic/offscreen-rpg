@@ -1,10 +1,10 @@
 import type { Tx } from '@offscreen/db';
-import type { FinanceLock } from '../finance/finance-lock.state.js';
+import type { FinanceLock } from '../transaction/finance-lock.state.js';
 import {
   denied,
   type Conflict,
   type Refusal,
-} from '../finance/refusal.rules.js';
+} from '../transaction/refusal.rules.js';
 import {
   attemptClearanceInput,
   attemptInput,
@@ -187,7 +187,7 @@ export class AttemptService {
     await this.operations.changeAllocation(tx, op, allocation, {
       reservedMicrousd: allocation.reservedMicrousd + call.amountMicrousd,
     });
-    await this.attempts.countAttempt(tx, op);
+    await this.operations.countAttempt(tx, op);
     return { status: 'reserved', attemptId };
   }
 

@@ -292,7 +292,7 @@ module.exports = {
           '^packages/(domain/story-play|ai/model-execution|commerce/usage)/',
       },
       to: {
-        path: '^packages/commerce/usage/dist/src/composition/index\\.js$',
+        path: '^packages/commerce/usage/dist/src/public/composition\\.index\\.js$',
       },
     },
     {
@@ -302,7 +302,7 @@ module.exports = {
       severity: 'error',
       from: { pathNot: '^packages/(domain/admin|commerce/usage)/' },
       to: {
-        path: '^packages/commerce/usage/dist/src/administration/index\\.js$',
+        path: '^packages/commerce/usage/dist/src/public/administration\\.index\\.js$',
       },
     },
   ],

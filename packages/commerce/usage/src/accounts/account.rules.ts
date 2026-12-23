@@ -2,7 +2,7 @@ import {
   conflict,
   type Conflict,
   type DenyReason,
-} from '../finance/refusal.rules.js';
+} from '../transaction/refusal.rules.js';
 import type { SetFreezeInput } from './account.schema.js';
 
 /* Whether a payer may spend, and whether a change of a freeze is recorded, decided from what was read. */

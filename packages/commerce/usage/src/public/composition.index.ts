@@ -2,21 +2,21 @@
 // dependency-cruiser limits importers to Story Play and model execution (`pnpm lint:deps`).
 export { createUsageServices } from '../usage.module.js';
 export type { UsageServices } from '../usage-services.types.js';
-export type { FinanceTransactionService } from '../finance/finance-transaction.service.js';
+export type { FinanceTransactionService } from '../transaction/finance-transaction.service.js';
 export type { OperationService } from '../operations/operation.service.js';
 export type { AttemptService } from '../attempts/attempt.service.js';
 export type {
   Settled,
   SettlementService,
 } from '../settlement/settlement.service.js';
-export type { FinanceLock } from '../finance/finance-lock.state.js';
+export type { FinanceLock } from '../transaction/finance-lock.state.js';
 export type {
   CommitUnknown,
   Conflict,
   DenyReason,
   FinanceResult,
   Refusal,
-} from '../finance/refusal.rules.js';
+} from '../transaction/refusal.rules.js';
 export type { AttemptClearance } from '../attempts/attempt.rules.js';
 export type { DueReconciliation } from '../settlement/settlement.repository.js';
 export type {
@@ -39,4 +39,4 @@ export type {
   Outcome,
   PostponeInput,
 } from '../settlement/settlement.schema.js';
-export type { Mode } from '../finance/usage-value.schema.js';
+export type { Mode } from '../transaction/input-value.schema.js';

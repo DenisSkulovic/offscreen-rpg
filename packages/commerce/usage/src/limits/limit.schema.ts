@@ -1,12 +1,12 @@
 import { z } from 'zod';
 import { WINDOWS } from '../db/tables/index.js';
 import {
-  micro,
   mode,
   operatorRecord,
-  scopeInput,
   uuid,
-} from '../finance/usage-value.schema.js';
+} from '../transaction/input-value.schema.js';
+import { micro } from '../money/money.schema.js';
+import { scopeInput } from '../meters/scope.schema.js';
 
 /** The bounds of USG-67: an elapsed window lasts 60 to 527,040 whole minutes. */
 const MIN_ELAPSED_MINUTES = 60;

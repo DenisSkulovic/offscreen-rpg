@@ -57,13 +57,6 @@ export class AttemptRepository {
     return attemptId;
   }
 
-  async countAttempt(tx: Tx, op: OperationRow): Promise<void> {
-    await tx
-      .update(usageOperation)
-      .set({ attemptCount: op.attemptCount + 1 })
-      .where(eq(usageOperation.id, op.id));
-  }
-
   async markAuthorized(tx: Tx, attemptId: string): Promise<void> {
     await tx
       .update(usageAttempt)

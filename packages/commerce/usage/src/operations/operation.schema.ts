@@ -1,11 +1,7 @@
 import { z } from 'zod';
-import {
-  micro,
-  mode,
-  routePart,
-  text,
-  uuid,
-} from '../finance/usage-value.schema.js';
+import { mode, text, uuid } from '../transaction/input-value.schema.js';
+import { micro } from '../money/money.schema.js';
+import { routePart } from '../meters/scope.schema.js';
 import { buildRouteKey } from '../meters/meter.rules.js';
 import { MAX_BIGINT } from '../money/money.rules.js';
 

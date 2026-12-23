@@ -5,7 +5,7 @@ import {
   type Conflict,
   type DenyReason,
   type Refusal,
-} from '../finance/refusal.rules.js';
+} from '../transaction/refusal.rules.js';
 import type { CountedLimit } from '../limits/limit.rules.js';
 import { buildRouteKey, type Route } from '../meters/meter.rules.js';
 import type { openInput } from './operation.schema.js';

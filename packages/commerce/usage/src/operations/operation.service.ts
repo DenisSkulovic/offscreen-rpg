@@ -1,12 +1,12 @@
 import type { Tx } from '@offscreen/db';
 import type { AccountService } from '../accounts/account.service.js';
-import type { DatabaseClockRepository } from '../finance/database-clock.repository.js';
-import type { FinanceLock } from '../finance/finance-lock.state.js';
+import type { DatabaseClockRepository } from '../db/database-clock.repository.js';
+import type { FinanceLock } from '../transaction/finance-lock.state.js';
 import {
   denied,
   type Conflict,
   type Refusal,
-} from '../finance/refusal.rules.js';
+} from '../transaction/refusal.rules.js';
 import type { LimitService } from '../limits/limit.service.js';
 import type { OperationRepository } from './operation.repository.js';
 import {

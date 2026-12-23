@@ -11,11 +11,8 @@ import type {
   MeterRepository,
   MovingOperation,
 } from '../meters/meter.repository.js';
-import {
-  describePosition,
-  PLATFORM_TIME_ZONE,
-  type Route,
-} from '../meters/meter.rules.js';
+import { describePosition, type Route } from '../meters/meter.rules.js';
+import { PLATFORM_TIME_ZONE } from '../db/calendar.types.js';
 import type { JoinedWindow, Opening } from './operation.rules.js';
 
 export type OperationRow = typeof usageOperation.$inferSelect & {
@@ -158,6 +155,14 @@ export class OperationRepository {
       .update(usageOperation)
       .set({ execution })
       .where(eq(usageOperation.id, operationId));
+  }
+
+  /** Counts one more attempt of the locked operation. */
+  async countAttempt(tx: Tx, op: OperationRow): Promise<void> {
+    await tx
+      .update(usageOperation)
+      .set({ attemptCount: op.attemptCount + 1 })
+      .where(eq(usageOperation.id, op.id));
   }
 
   /** Releases every reserved attempt of the operation and returns what each one held. */

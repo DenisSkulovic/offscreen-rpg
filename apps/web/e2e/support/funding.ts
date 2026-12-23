@@ -19,7 +19,7 @@ async function withUsage<T>(
   // The administration entry is restricted to Admin (no export): the built module is loaded by path.
   const usage = loadFrom<{
     createAdministrationServices: () => UsageAdministration;
-  }>('packages/commerce/usage', './dist/src/administration/index.js', [
+  }>('packages/commerce/usage', './dist/src/public/administration.index.js', [
     'createAdministrationServices',
   ]).createAdministrationServices();
   const database = openDatabase(migratorUrl);

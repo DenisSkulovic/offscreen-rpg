@@ -34,7 +34,7 @@ export async function openUsage(root) {
     'packages/foundation/db/dist/src/index.js',
   );
   const { createAdministrationServices } = await load(
-    'packages/commerce/usage/dist/src/administration/index.js',
+    'packages/commerce/usage/dist/src/public/administration.index.js',
   );
   const usage = createAdministrationServices();
   const database = createDatabase(

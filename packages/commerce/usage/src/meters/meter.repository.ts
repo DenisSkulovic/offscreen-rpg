@@ -1,14 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { sql, type SQL } from 'drizzle-orm';
 import type { Executor, Tx } from '@offscreen/db';
-import { iso } from '../db/instant-text.mapper.js';
-import type { Mode } from '../finance/usage-value.schema.js';
+import type { Calendar } from '../db/calendar.types.js';
+import type { Mode } from '../transaction/input-value.schema.js';
 import {
   buildMeterKey,
   buildScopeKey,
   listScopes,
-  PLATFORM_TIME_ZONE,
-  type Calendar,
   type MeterMoney,
   type Position,
   type Route,
@@ -192,41 +190,6 @@ export class MeterRepository {
         { id: row.id, settled: BigInt(row.settled), held: BigInt(row.held) },
       ]),
     );
-  }
-
-  /** The Vilnius day, ISO week and month containing `at`, as dates and as instants. */
-  async readCalendar(db: Executor, at: string): Promise<Calendar> {
-    const instant = (date: SQL) =>
-      iso(sql`(${date})::timestamp at time zone ${PLATFORM_TIME_ZONE}`);
-    const { rows } = await db.execute<Record<string, string>>(sql`
-    select d::text as day, wk::text as week_start, mo::text as month_start,
-      ${instant(sql`d`)} as day_start, ${instant(sql`d + 1`)} as day_end,
-      ${instant(sql`wk`)} as week_begin, ${instant(sql`wk + 7`)} as week_end,
-      ${instant(sql`mo`)} as month_begin, ${instant(sql`mo + interval '1 month'`)} as month_end
-    from (select (${at}::timestamptz at time zone ${PLATFORM_TIME_ZONE})::date as d) p,
-      lateral (select date_trunc('week', d::timestamp)::date as wk,
-                      date_trunc('month', d::timestamp)::date as mo) b`);
-    const [row] = rows;
-    if (row === undefined) {
-      throw new Error('the calendar was not read');
-    }
-    const text = (name: string): string => {
-      const value = row[name];
-      if (value === undefined) {
-        throw new Error(`the calendar read has no ${name}`);
-      }
-      return value;
-    };
-    return {
-      day: text('day'),
-      weekStart: text('week_start'),
-      monthStart: text('month_start'),
-      periods: {
-        day: { start: text('day_start'), end: text('day_end') },
-        week: { start: text('week_begin'), end: text('week_end') },
-        month: { start: text('month_begin'), end: text('month_end') },
-      },
-    };
   }
 
   /** The settled money of each meter in the current day, week and month (at most 31 rows each). */

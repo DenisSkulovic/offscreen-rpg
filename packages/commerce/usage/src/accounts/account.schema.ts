@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { operatorRecord, text, uuid } from '../finance/usage-value.schema.js';
+import {
+  operatorRecord,
+  text,
+  uuid,
+} from '../transaction/input-value.schema.js';
 
 export const userInput = text();
 

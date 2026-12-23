@@ -1,6 +1,6 @@
 import type { AccountService } from './accounts/account.service.js';
 import type { AttemptService } from './attempts/attempt.service.js';
-import type { FinanceTransactionService } from './finance/finance-transaction.service.js';
+import type { FinanceTransactionService } from './transaction/finance-transaction.service.js';
 import type { LimitService } from './limits/limit.service.js';
 import type { OperationService } from './operations/operation.service.js';
 import type { UsageReportService } from './reports/usage-report.service.js';

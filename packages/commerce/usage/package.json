@@ -4,16 +4,16 @@
   "private": true,
   "exports": {
     ".": {
-      "types": "./dist/src/index.d.ts",
-      "default": "./dist/src/index.js"
+      "types": "./dist/src/public/reads.index.d.ts",
+      "default": "./dist/src/public/reads.index.js"
     },
     "./administration": {
-      "types": "./dist/src/administration/index.d.ts",
-      "default": "./dist/src/administration/index.js"
+      "types": "./dist/src/public/administration.index.d.ts",
+      "default": "./dist/src/public/administration.index.js"
     },
     "./composition": {
-      "types": "./dist/src/composition/index.d.ts",
-      "default": "./dist/src/composition/index.js"
+      "types": "./dist/src/public/composition.index.d.ts",
+      "default": "./dist/src/public/composition.index.js"
     },
     "./db": {
       "types": "./dist/src/db/tables/index.d.ts",

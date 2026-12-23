@@ -1,5 +1,5 @@
 import { userInput } from '../accounts/account.schema.js';
-import { denied } from '../finance/refusal.rules.js';
+import { denied } from '../transaction/refusal.rules.js';
 import type { FakeLedgerState, Rules } from './fake-ledger.state.js';
 
 /** The payer over the ledger in memory. */

@@ -1,20 +1,20 @@
 import type { Executor, Tx } from '@offscreen/db';
 import type { AccountRepository } from '../accounts/account.repository.js';
-import type { DatabaseClockRepository } from '../finance/database-clock.repository.js';
-import type { FinanceLock } from '../finance/finance-lock.state.js';
+import type { DatabaseClockRepository } from '../db/database-clock.repository.js';
+import type { FinanceLock } from '../transaction/finance-lock.state.js';
 import {
   denied,
   type Conflict,
   type Refusal,
-} from '../finance/refusal.rules.js';
-import type { Mode } from '../finance/usage-value.schema.js';
+} from '../transaction/refusal.rules.js';
+import type { Mode } from '../transaction/input-value.schema.js';
 import type { MeterRepository } from '../meters/meter.repository.js';
 import {
   buildMeterKey,
   buildScopeKey,
-  type Calendar,
   type MeterMoney,
 } from '../meters/meter.rules.js';
+import { type Calendar } from '../db/calendar.types.js';
 import type { LimitRepository } from './limit.repository.js';
 import {
   admissionRefusal,
@@ -65,10 +65,13 @@ export class LimitService {
     >,
     private readonly meters: Pick<
       MeterRepository,
-      'readMeters' | 'readCalendar' | 'readSettledSums'
+      'readMeters' | 'readSettledSums'
     >,
     private readonly accounts: Pick<AccountRepository, 'accountExists'>,
-    private readonly clock: Pick<DatabaseClockRepository, 'readTime'>,
+    private readonly clock: Pick<
+      DatabaseClockRepository,
+      'readTime' | 'readCalendar'
+    >,
   ) {}
 
   /** USG-4: sets one limit against its expected version and records the change; reactivates a retired one (USG-61). */
@@ -222,7 +225,7 @@ export class LimitService {
     const calendar = limits.some((l) =>
       ['day', 'week', 'month'].includes(l.window),
     )
-      ? await this.meters.readCalendar(db, at)
+      ? await this.clock.readCalendar(db, at)
       : undefined;
     const sums = await this.readSums(db, calendar, meters, limits);
     const windows = await this.limits.readNewestWindows(

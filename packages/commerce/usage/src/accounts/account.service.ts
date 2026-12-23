@@ -1,11 +1,11 @@
 import type { Tx } from '@offscreen/db';
-import type { FinanceLock } from '../finance/finance-lock.state.js';
+import type { FinanceLock } from '../transaction/finance-lock.state.js';
 import {
   denied,
   type Conflict,
   type DenyReason,
   type Refusal,
-} from '../finance/refusal.rules.js';
+} from '../transaction/refusal.rules.js';
 import type { AccountRepository } from './account.repository.js';
 import {
   freezeRefusal,

@@ -297,10 +297,10 @@ async function holdTable(table, mode = 'exclusive') {
 async function withUsage(body) {
   const usageModule = load('packages/commerce/usage');
   const admin = usageModule(
-    './dist/src/administration/index.js',
+    './dist/src/public/administration.index.js',
   ).createAdministrationServices();
   const composition = usageModule(
-    './dist/src/composition/index.js',
+    './dist/src/public/composition.index.js',
   ).createUsageServices();
   const { createDatabase, readDatabaseConfig } = load('packages/foundation/db')(
     './dist/src/index.js',

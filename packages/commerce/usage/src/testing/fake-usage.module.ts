@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { after } from 'node:test';
-import { FinanceTransactionService } from '../finance/finance-transaction.service.js';
+import { FinanceTransactionService } from '../transaction/finance-transaction.service.js';
 import type { OperationView } from '../reports/usage-report.types.js';
 import type { UsageServices } from '../usage-services.types.js';
 import { FakeAccountService } from './fake-account.service.js';

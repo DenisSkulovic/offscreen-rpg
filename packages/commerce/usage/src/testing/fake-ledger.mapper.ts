@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Mode } from '../finance/usage-value.schema.js';
+import type { Mode } from '../transaction/input-value.schema.js';
 import type { Route } from '../meters/meter.rules.js';
 import {
   canonicalDecimal,

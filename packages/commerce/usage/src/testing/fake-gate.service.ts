@@ -1,5 +1,5 @@
 import type { Tx } from '@offscreen/db';
-import type { FinanceLock } from '../finance/finance-lock.state.js';
+import type { FinanceLock } from '../transaction/finance-lock.state.js';
 import type {
   Told,
   ToldAnswers,

@@ -1,5 +1,5 @@
 import { payerRefusal } from '../accounts/account.rules.js';
-import { denied } from '../finance/refusal.rules.js';
+import { denied } from '../transaction/refusal.rules.js';
 import {
   decideBinding,
   decideClosing,

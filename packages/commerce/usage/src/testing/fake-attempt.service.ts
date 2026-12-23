@@ -8,7 +8,7 @@ import {
   verifiedReservation,
   type Reservation,
 } from '../attempts/attempt.rules.js';
-import { denied, type Refusal } from '../finance/refusal.rules.js';
+import { denied, type Refusal } from '../transaction/refusal.rules.js';
 import {
   attemptClearanceInput,
   attemptInput,

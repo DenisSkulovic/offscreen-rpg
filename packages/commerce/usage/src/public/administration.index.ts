@@ -3,17 +3,17 @@
 // the local provisioning scripts load the built module directly.
 export { createAdministrationServices } from '../usage.module.js';
 export type { AdministrationServices } from '../usage-services.types.js';
-export type { FinanceTransactionService } from '../finance/finance-transaction.service.js';
+export type { FinanceTransactionService } from '../transaction/finance-transaction.service.js';
 export type { AccountService } from '../accounts/account.service.js';
 export type { LimitService } from '../limits/limit.service.js';
 export type { UsageReportService } from '../reports/usage-report.service.js';
-export type { FinanceLock } from '../finance/finance-lock.state.js';
-export type { FinanceResult } from '../finance/refusal.rules.js';
+export type { FinanceLock } from '../transaction/finance-lock.state.js';
+export type { FinanceResult } from '../transaction/refusal.rules.js';
 export type {
   CommitUnknown,
   Conflict,
   Refusal,
-} from '../finance/refusal.rules.js';
+} from '../transaction/refusal.rules.js';
 export type {
   AccountSpending,
   AccountUsage,
@@ -28,4 +28,4 @@ export type {
   SetLimitInput,
 } from '../limits/limit.schema.js';
 export type { SpendingInput } from '../reports/usage-report.schema.js';
-export type { Mode } from '../finance/usage-value.schema.js';
+export type { Mode } from '../transaction/input-value.schema.js';
