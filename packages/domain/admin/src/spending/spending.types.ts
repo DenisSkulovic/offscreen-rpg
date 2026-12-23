@@ -3,8 +3,27 @@ import type {
   FinanceLock,
   FinanceResult,
 } from '@offscreen/usage/administration';
-import type { GrantedAction } from '../authorizing/access.rules.js';
-import type { AdminRefusalCode } from '../authorizing/admin-result.types.js';
+import type {
+  SetAllowance,
+  SetFreeze,
+  SetPlatformFreeze,
+} from '../schemas/index.js';
+import type { GrantedAction } from '../access/access.rules.js';
+import type { AdminRefusalCode } from '../access/admin-result.types.js';
+
+export type SetAllowanceCommand = SetAllowance &
+  Readonly<{ targetUserId: string; commandId: string }>;
+export type SetFreezeCommand = SetFreeze &
+  Readonly<{ targetUserId: string; commandId: string }>;
+export type SetPlatformFreezeCommand = SetPlatformFreeze &
+  Readonly<{ commandId: string }>;
+
+/** One freeze change: the account, or none for the platform, and what to set. */
+export interface FreezeChange {
+  readonly target: { userId: string; accountId: string } | null;
+  readonly commandId: string;
+  readonly body: SetPlatformFreeze;
+}
 
 /** What Usage's change methods answer. */
 export type UsageAnswer =

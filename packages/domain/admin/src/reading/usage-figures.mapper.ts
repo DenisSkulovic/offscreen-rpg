@@ -1,0 +1,140 @@
+import type {
+  FreezeState,
+  LimitUsage,
+  ListedAccount,
+  ScopeSpending,
+} from '@offscreen/usage/administration';
+import { usageAccountsSchema, type UsageAccounts } from '../schemas/index.js';
+import type { UsageClient } from '../usage/usage.client.js';
+
+/* Usage's figures in the wire's shape. */
+
+const toScope = ({
+  source,
+  provider,
+  item,
+}: Pick<ScopeSpending, 'source' | 'provider' | 'item'>) => ({
+  source,
+  provider,
+  item,
+});
+
+const toLimit = (limit: LimitUsage) => ({
+  payer: limit.accountId === null ? 'platform' : 'account',
+  scope: toScope(limit.scope),
+  window: limit.window,
+  durationMinutes: limit.durationMinutes,
+  limitMicrousd: limit.limitMicrousd.toString(),
+  version: String(limit.version),
+  periodStart: limit.periodStart,
+  periodEnd: limit.periodEnd,
+  countedMicrousd: limit.countedMicrousd.toString(),
+  settledMicrousd: limit.settledMicrousd.toString(),
+  heldMicrousd: limit.heldMicrousd.toString(),
+  remainingMicrousd: limit.remainingMicrousd.toString(),
+});
+
+/** A freeze change in the wire's shape. */
+export const toFreeze = (state: FreezeState | null) =>
+  state && {
+    ...state,
+    version: String(state.version),
+    changedAt: new Date(state.changedAt).toISOString(),
+  };
+
+const toTotals = (totals: {
+  allowanceMicrousd: bigint | null;
+  spentMicrousd: bigint;
+  provisionalMicrousd: bigint;
+}) => ({
+  allowanceMicrousd: totals.allowanceMicrousd?.toString() ?? null,
+  spentMicrousd: totals.spentMicrousd.toString(),
+  provisionalMicrousd: totals.provisionalMicrousd.toString(),
+});
+
+/** Usage was asked for one row more than the page, so `next` is set only when more exist. */
+export function toAccountPage(
+  rows: readonly ListedAccount[],
+  pageSize: number,
+  observedAt: string,
+): UsageAccounts {
+  const shown = rows.slice(0, pageSize);
+  return usageAccountsSchema.parse({
+    accounts: shown.map((account) => ({
+      userId: account.userId,
+      createdAt: new Date(account.createdAt).toISOString(),
+      frozen: account.frozen,
+      modes: {
+        scripted: toTotals(account.modes.scripted),
+        live: toTotals(account.modes.live),
+      },
+    })),
+    next: rows.length > pageSize ? (shown.at(-1)?.userId ?? null) : null,
+    observedAt,
+  });
+}
+
+type Usage = Awaited<ReturnType<UsageClient['readAccountUsage']>>;
+type Spending = Awaited<ReturnType<UsageClient['readAccountSpending']>>;
+type FoundSpending = Exclude<
+  Spending,
+  { status: 'denied' } | { status: 'account_missing' }
+>;
+
+/** Usage was asked for one scope more than the page, so `next` is set only when more exist. */
+export function toSpendingPage(page: FoundSpending, pageSize: number) {
+  const shown = page.scopes.slice(0, pageSize);
+  const last = shown.at(-1);
+  return {
+    status: 'page' as const,
+    scopes: shown.map((spent) => ({
+      scope: toScope(spent),
+      settledMicrousd: spent.settledMicrousd.toString(),
+      heldMicrousd: spent.heldMicrousd.toString(),
+    })),
+    next: page.scopes.length > pageSize && last ? toScope(last) : null,
+  };
+}
+
+/** One mode's figures, or undefined when the user has no Usage account there. */
+export function toModeFigures(
+  usage: Usage,
+  spending: ReturnType<typeof toSpendingPage> | { status: 'account_missing' },
+) {
+  if (usage.status === 'account_missing' || spending.status !== 'page') {
+    return undefined;
+  }
+  const { scopes, next } = spending;
+  return {
+    accountId: usage.accountId,
+    freeze: usage.freeze,
+    mode: {
+      limits: usage.limits.map(toLimit),
+      provisionalMicrousd: usage.provisionalMicrousd.toString(),
+      spending: { scopes, next },
+    },
+  };
+}
+
+type ModeFigures = ReturnType<typeof toModeFigures>;
+
+/** Both modes of the user's Usage account, or missingAccount. */
+export function toBothModes(
+  scripted: ModeFigures,
+  live: ModeFigures,
+  platform: FreezeState | null,
+  observedAt: string,
+) {
+  const platformFreeze = toFreeze(platform);
+  if (!scripted || !live) {
+    return { status: 'missingAccount', platformFreeze, observedAt };
+  }
+  return {
+    status: 'account',
+    accountId: live.accountId,
+    accountFreeze: toFreeze(live.freeze),
+    platformFreeze,
+    observedAt,
+    modes: { scripted: scripted.mode, live: live.mode },
+  };
+}

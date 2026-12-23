@@ -10,7 +10,7 @@ import {
   setAllowanceSchema,
   spendingPageSchema,
   spendingQuerySchema,
-} from '../src/schemas.js';
+} from '../src/schemas/index.js';
 
 const ID = '3f0c6a52-8d1e-4b7a-9c53-1a2b3c4d5e6f';
 const OTHER_ID = '7b9d2e14-5c3a-4f8e-a1b2-0c9d8e7f6a5b';

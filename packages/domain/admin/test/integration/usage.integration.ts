@@ -7,12 +7,12 @@ import { createAdministrationServices } from '@offscreen/usage/administration';
 import type {
   AdminCaller,
   SessionCheck,
-} from '../../src/authorizing/admin-result.types.js';
+} from '../../src/access/admin-result.types.js';
 import {
   createAdminLoginServices,
   createAdminServices,
 } from '../../src/admin.module.js';
-import type { AdminAction, AdminGrant } from '../../src/schemas.js';
+import type { AdminAction, AdminGrant } from '../../src/schemas/index.js';
 import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
 
 const ENVIRONMENT = 'offscreen-0123456789abcdef';
@@ -20,7 +20,7 @@ const DESIGNATION = '3f0c6a52-8d1e-4b7a-9c53-1a2b3c4d5e6f';
 const FAR = '2999-01-01T00:00:00.000Z';
 
 const usage = createAdministrationServices();
-const { logins } = createAdminLoginServices();
+const { localSetup } = createAdminLoginServices();
 let testDb: TestDatabase;
 let accountId: string;
 
@@ -44,7 +44,7 @@ const allOn = (userId: string, expiresAt = FAR) => [
   grant('account.allowance.set', userId, expiresAt),
 ];
 
-/** Operations on the test database, with the real runtime and allowance logins. */
+/** Operations on the test database, with the real runtime and allowance localSetup. */
 function operations({
   grants = [...allOn('player'), grant('account.usage.read', 'other')],
   now = () => new Date(),
@@ -349,7 +349,7 @@ test('the ordinary runtime login cannot write limits or delete Usage ledger rows
 });
 
 test('the startup check finds nothing wrong with the runtime login but the database name', async () => {
-  assert.deepEqual(await logins.checkRuntimeDatabaseRole(testDb.db), [
+  assert.deepEqual(await localSetup.checkRuntimeDatabaseRole(testDb.db), [
     'not connected as game_runtime to game',
   ]);
 });
@@ -358,7 +358,7 @@ test('the startup check reports a runtime login that may delete from a new Usage
   await testDb.admin.query('grant delete on usage_meter to game_runtime');
   try {
     assert.ok(
-      (await logins.checkRuntimeDatabaseRole(testDb.db)).includes(
+      (await localSetup.checkRuntimeDatabaseRole(testDb.db)).includes(
         'public.usage_meter can be deleted from, emptied or given triggers',
       ),
     );

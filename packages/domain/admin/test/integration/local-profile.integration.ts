@@ -13,7 +13,7 @@ import { after, test } from 'node:test';
 import { createAdminLoginServices } from '../../src/admin.module.js';
 import { expected, file } from '../fixtures/profile.js';
 
-const { profiles } = createAdminLoginServices();
+const { localSetup } = createAdminLoginServices();
 
 const folder = mkdtempSync(join(tmpdir(), 'admin-profile-'));
 after(() => {
@@ -24,17 +24,17 @@ test('only a private regular file is read', () => {
   const path = join(folder, '.env.admin');
   writeFileSync(path, file(), { mode: 0o600 });
   chmodSync(path, 0o600);
-  assert.equal(profiles.read(path, expected).userId, 'owner-1');
+  assert.equal(localSetup.readProfile(path, expected).userId, 'owner-1');
 
   const link = join(folder, 'link');
   symlinkSync(path, link);
-  assert.throws(() => profiles.read(link, expected));
-  assert.throws(() => profiles.read(folder, expected));
+  assert.throws(() => localSetup.readProfile(link, expected));
+  assert.throws(() => localSetup.readProfile(folder, expected));
 
   chmodSync(path, 0o640);
-  assert.throws(() => profiles.read(path, expected), /0600/);
+  assert.throws(() => localSetup.readProfile(path, expected), /0600/);
 
   chmodSync(path, 0o600);
   writeFileSync(path, 'x'.repeat(64 * 1024 + 1));
-  assert.throws(() => profiles.read(path, expected), /too large/);
+  assert.throws(() => localSetup.readProfile(path, expected), /too large/);
 });

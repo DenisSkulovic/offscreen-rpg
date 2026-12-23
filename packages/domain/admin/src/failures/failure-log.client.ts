@@ -3,13 +3,13 @@ import { StepFailed } from './failures.errors.js';
 /** Called with the raw error; log only the step and `errorCode(error)`. */
 export type ReportFailure = (step: string, error: unknown) => void;
 
-/** Reporting is best effort: a reporter that throws never changes an answer. */
-export class FailureReporter {
-  constructor(private readonly log: ReportFailure) {}
+/** The host's log. Reporting is best effort: a log that throws never changes an answer. */
+export class FailureLog {
+  constructor(private readonly write: ReportFailure) {}
 
   report(step: string, error: unknown): void {
     try {
-      this.log(step, error);
+      this.write(step, error);
     } catch {
       // Nothing else can be done with a failure to report a failure.
     }

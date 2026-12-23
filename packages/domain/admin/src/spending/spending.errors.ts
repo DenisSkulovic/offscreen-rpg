@@ -1,4 +1,4 @@
-import type { UsageAnswer } from './change.types.js';
+import type { UsageAnswer } from './spending.types.js';
 
 /* Thrown inside Usage's transaction to roll the change back. */
 export class GrantExpired extends Error {}

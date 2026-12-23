@@ -3,7 +3,7 @@ import {
   environmentSchema,
   type AdminAction,
   type AdminGrant,
-} from '../schemas.js';
+} from '../schemas/index.js';
 import type { AdminRefusalCode, SessionCheck } from './admin-result.types.js';
 
 /* Which grant covers what, and what a lapsed one or an ended session answers. */
@@ -82,3 +82,15 @@ export function toSessionRefusal(
 
 export const toLapsedRefusal = ({ action }: Permission): AdminRefusalCode =>
   action === 'control.enter' ? 'forbidden' : 'not_available';
+
+/** The summary grants by the one user each names. */
+export const mapSummaryGrants = (
+  grants: readonly AdminGrant[],
+): Map<string, AdminGrant> =>
+  new Map(
+    grants.flatMap((grant) =>
+      grant.action === 'account.summary.read' && grant.resourceUserId !== null
+        ? [[grant.resourceUserId, grant] as const]
+        : [],
+    ),
+  );

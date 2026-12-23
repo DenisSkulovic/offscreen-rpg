@@ -3,12 +3,8 @@ export {
   createAdminLoginServices,
   createAdminServices,
 } from './admin.module.js';
-export type {
-  AdminCaller,
-  AdminResult,
-} from './authorizing/admin-result.types.js';
-export { expectedAllowanceRights } from './database-logins/grant-file.rules.js';
-export type { DatabaseLoginService } from './database-logins/database-login.service.js';
+export type { AdminCaller, AdminResult } from './access/admin-result.types.js';
+export { expectedAllowanceRights } from './local-setup/grant-file.rules.js';
 export { errorCode } from './failures/failures.rules.js';
-export type { LocalProfileService } from './local-profile/local-profile.service.js';
-export type { AdminOperationsService } from './requests/admin-operations.service.js';
+export type { LocalSetupService } from './local-setup/local-setup.service.js';
+export type { AdminOperationsService } from './operations/admin-operations.service.js';

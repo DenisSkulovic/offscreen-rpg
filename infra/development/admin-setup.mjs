@@ -114,8 +114,8 @@ async function loadPackages(root) {
     load('packages/platform/authn/dist/src/index.js'),
     load('packages/domain/admin/dist/src/index.js'),
   ]);
-  const { logins } = admin.createAdminLoginServices();
-  return { db, authn, admin: { ...admin, logins } };
+  const { localSetup } = admin.createAdminLoginServices();
+  return { db, authn, admin: { ...admin, localSetup } };
 }
 
 /**
@@ -170,7 +170,7 @@ export function localDatabase(root, io = {}) {
     /** The audit table is there, and the ordinary API login is not more than it should be. */
     async checkMigrated() {
       const problems = await asRuntime((db, { admin }) =>
-        admin.logins.checkRuntimeDatabaseRole(db),
+        admin.localSetup.checkRuntimeDatabaseRole(db),
       );
       if (problems.length > 0)
         throw new Error(
@@ -184,7 +184,7 @@ export function localDatabase(root, io = {}) {
       ),
 
     adminRoleExists: () =>
-      asRuntime((db, { admin }) => admin.logins.allowanceRoleExists(db)),
+      asRuntime((db, { admin }) => admin.localSetup.allowanceRoleExists(db)),
 
     /** The login stays disabled until the role, its grants and its password are all in place. */
     async createAdminRole(password) {
@@ -222,7 +222,7 @@ COMMIT;
     /** Logs in with the stored password and requires exactly the expected rights. */
     async checkAdminLogin(url) {
       const { unexpected, missing } = await withDatabase(url, (db, { admin }) =>
-        admin.logins.checkAllowanceDatabaseRole(db, grantSql()),
+        admin.localSetup.checkAllowanceDatabaseRole(db, grantSql()),
       );
       if (unexpected.length > 0 || missing.length > 0)
         throw new Error(

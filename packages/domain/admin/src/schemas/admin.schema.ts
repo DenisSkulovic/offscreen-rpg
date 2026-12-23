@@ -14,27 +14,6 @@ import {
   utf8Length,
 } from './values.schema.js';
 
-export {
-  freezeReceiptSchema,
-  platformFreezeSchema,
-  setFreezeSchema,
-  setPlatformFreezeSchema,
-  usageAccountsQuerySchema,
-  usageAccountsSchema,
-  type FreezeReceipt,
-  type FreezeState,
-  type PlatformFreeze,
-  type SetFreeze,
-  type SetPlatformFreeze,
-  type UsageAccounts,
-  type UsageAccountsQuery,
-} from './freeze.schema.js';
-export {
-  environmentSchema,
-  lowercaseUuidSchema,
-  userIdSchema,
-} from './values.schema.js';
-
 /*
  * Shapes shared by the Control web screens, the API and the server code. This file
  * runs in the browser, so it imports Zod only. Money and revisions are decimal

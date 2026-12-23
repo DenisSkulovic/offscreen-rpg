@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseLocalAdminProfile } from '../src/local-profile/local-profile.rules.js';
+import { parseLocalAdminProfile } from '../src/local-setup/local-profile.rules.js';
 import { expected, file, ID, PASSWORD, values } from './fixtures/profile.js';
 
 test('AD-4 AD-6 one designation expands into its grants: reading oneself, the Usage and allowance of every account and the platform freeze', () => {

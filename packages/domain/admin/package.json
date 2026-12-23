@@ -9,8 +9,8 @@
       "default": "./dist/src/index.js"
     },
     "./schemas": {
-      "types": "./dist/src/schemas.d.ts",
-      "default": "./dist/src/schemas.js"
+      "types": "./dist/src/schemas/index.d.ts",
+      "default": "./dist/src/schemas/index.js"
     },
     "./db": {
       "types": "./dist/src/db/access-audit.table.d.ts",

@@ -35,13 +35,13 @@ const THIS_CHECKOUT = fileURLToPath(
   new URL('../../../../../', import.meta.url),
 );
 
-const { logins, profiles } = createAdminLoginServices();
+const { localSetup } = createAdminLoginServices();
 
 /** The checkout's files this startup reads. */
 const checkoutFiles = {
   realPath: (path: string) => realpathSync(path),
-  readProfile: (...args: Parameters<typeof profiles.read>) =>
-    profiles.read(...args),
+  readProfile: (...args: Parameters<typeof localSetup.readProfile>) =>
+    localSetup.readProfile(...args),
   readGrants: (path: string) => readFileSync(path, 'utf8'),
 };
 
@@ -111,7 +111,7 @@ export async function openLocalAdmin(
 
   const checkFailed = (error: unknown) =>
     refuse(`could not check a database login (${errorCode(error)})`);
-  const runtimeProblems = await logins
+  const runtimeProblems = await localSetup
     .checkRuntimeDatabaseRole(runtimeDb)
     .catch(checkFailed);
   if (runtimeProblems.length > 0) {
@@ -136,7 +136,7 @@ export async function openLocalAdmin(
     },
   );
   try {
-    const { unexpected, missing } = await logins
+    const { unexpected, missing } = await localSetup
       .checkAllowanceDatabaseRole(
         pool.db,
         files.readGrants(

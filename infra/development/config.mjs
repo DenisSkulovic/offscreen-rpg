@@ -149,7 +149,7 @@ const FILE_KEYS = {
 const OPT_IN_KEYS = { api: 'DEV_INSPECTORS', web: 'OFFSCREEN_DEV_WORKBENCH' };
 /**
  * Local Admin access (`pnpm dev:admin`). Only the active file makes the API start with Admin. The API
- * reads the same file with packages/domain/admin/src/local-profile/local-profile.rules.ts, so the two must accept the same
+ * reads the same file with packages/domain/admin/src/local-setup/local-profile.rules.ts, so the two must accept the same
  * keys and formats.
  */
 export const ADMIN_FILES = {

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import type { Db } from '@offscreen/db';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createAdminLoginServices } from '../src/admin.module.js';
-import { expectedAllowanceRights } from '../src/database-logins/grant-file.rules.js';
+import { expectedAllowanceRights } from '../src/local-setup/grant-file.rules.js';
 
 // Tests run from the package folder.
 const grantFile = readFileSync(
@@ -13,7 +13,7 @@ const grantFile = readFileSync(
   'utf8',
 );
 
-const { logins } = createAdminLoginServices();
+const { localSetup } = createAdminLoginServices();
 
 /** A connection whose one catalog query answers with these rows. */
 const answering = (rows: Record<string, unknown>[]): Db =>
@@ -135,7 +135,7 @@ test('a control character that could hide a statement is refused', () => {
 test('anything extra or missing is reported, once', async () => {
   const expected = expectedAllowanceRights(grantFile);
   const compare = (lines: string[]) =>
-    logins.checkAllowanceDatabaseRole(
+    localSetup.checkAllowanceDatabaseRole(
       answering(lines.map((line) => ({ line }))),
       grantFile,
     );
@@ -155,9 +155,12 @@ test('anything extra or missing is reported, once', async () => {
 });
 
 test('the runtime check returns each problem the database reports', async () => {
-  assert.deepEqual(await logins.checkRuntimeDatabaseRole(answering([])), []);
   assert.deepEqual(
-    await logins.checkRuntimeDatabaseRole(
+    await localSetup.checkRuntimeDatabaseRole(answering([])),
+    [],
+  );
+  assert.deepEqual(
+    await localSetup.checkRuntimeDatabaseRole(
       answering([{ problem: 'public.usage_limit can be written' }]),
     ),
     ['public.usage_limit can be written'],
