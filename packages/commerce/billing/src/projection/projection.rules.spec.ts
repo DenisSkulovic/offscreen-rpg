@@ -91,12 +91,38 @@ test('BIL-6 only a canceled or incomplete_expired subscription has ended', () =>
   }
 });
 
+const ended = {
+  status: 'canceled',
+  endedAt: new Date('2026-12-01'),
+  currentPeriodEnd: new Date('2027-03-01'),
+};
+const older = {
+  status: 'incomplete_expired',
+  endedAt: new Date('2026-06-01'),
+  currentPeriodEnd: null,
+};
+const late = {
+  status: 'past_due',
+  endedAt: null,
+  currentPeriodEnd: new Date('2027-01-01'),
+};
+
 test('BIL-21 a subscription that has not ended is shown before a newer one that has', () => {
-  const ended = { status: 'canceled' };
-  const older = { status: 'incomplete_expired' };
-  const late = { status: 'past_due' };
   assert.equal(currentSubscription([ended, late]), late);
-  assert.equal(currentSubscription([ended, older]), ended);
+  assert.equal(currentSubscription([late, ended]), late);
   assert.equal(currentSubscription([ended]), ended);
   assert.equal(currentSubscription([]), null);
+});
+
+test('BIL-21 when all have ended the one that ended last is shown, in whatever order they come', () => {
+  const never = { ...ended, endedAt: null };
+  assert.equal(currentSubscription([older, ended]), ended);
+  assert.equal(currentSubscription([ended, older]), ended);
+  assert.equal(currentSubscription([never, older]), older);
+});
+
+test('BIL-21 of several that have not ended the one with the latest period end is shown', () => {
+  const next = { ...late, currentPeriodEnd: new Date('2027-02-01') };
+  assert.equal(currentSubscription([late, next]), next);
+  assert.equal(currentSubscription([next, late]), next);
 });

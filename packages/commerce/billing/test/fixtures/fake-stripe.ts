@@ -337,9 +337,10 @@ export class FakeStripe {
     }
     if (method === 'GET' && path === '/v1/subscriptions') {
       const customer = url.searchParams.get('customer');
-      const all = [...this.subscriptions.values()].filter(
-        (s) => s.customer === customer,
-      );
+      // Newest first, as Stripe lists them.
+      const all = [...this.subscriptions.values()]
+        .filter((s) => s.customer === customer)
+        .reverse();
       const after = url.searchParams.get('starting_after');
       const from = after ? all.findIndex((s) => s.id === after) + 1 : 0;
       const to = from + Number(url.searchParams.get('limit') ?? 10);
