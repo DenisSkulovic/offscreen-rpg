@@ -27,24 +27,13 @@ import {
   type UsageAccountsQuery,
   type SpendingQuery,
 } from '@offscreen/admin/schemas';
-import { SessionService } from '@offscreen/authn';
-import { RefusalError } from '../../http/refusal-codes.js';
-import { uuidParam, VALIDATE } from '../../http/validation.js';
-import { AuthOperations } from '../auth/auth-operations.js';
-import {
-  recheckSession,
-  type AuthenticatedRequest,
-} from '../auth/auth.guard.js';
+import { RefusalError } from '../../http/problems/refusal.errors.js';
+import { uuidParam, VALIDATE } from '../../http/validation.pipe.js';
+import type { AuthenticatedRequest } from '../auth/auth.guard.js';
 import { OwnerTagGuard } from '../auth/owner-tag.guard.js';
+import { SessionCheckService } from '../auth/session-check.service.js';
 
 export const ADMIN_OPERATIONS = Symbol('ADMIN_OPERATIONS');
-
-function valueOrRefusal<T>(result: AdminResult<T>): T {
-  if (!result.ok) {
-    throw new RefusalError(result.code);
-  }
-  return result.value;
-}
 
 /** Local staff routes. Grants, audit and every decision live in `@offscreen/admin`. */
 @Controller('admin')
@@ -52,29 +41,33 @@ function valueOrRefusal<T>(result: AdminResult<T>): T {
 export class AdminController {
   constructor(
     @Inject(ADMIN_OPERATIONS) private readonly admin: AdminOperationsService,
-    @Inject(SessionService) private readonly identity: SessionService,
-    private readonly authOperations: AuthOperations,
+    private readonly checks: SessionCheckService,
   ) {}
 
   private caller(request: AuthenticatedRequest): AdminCaller {
     return {
       actorId: request.user.id,
-      recheckSession: recheckSession(
-        this.identity,
-        this.authOperations,
-        request,
-      ),
+      recheckSession: this.checks.recheck(request),
     };
+  }
+
+  private valueOrRefusal<T>(result: AdminResult<T>): T {
+    if (!result.ok) {
+      throw new RefusalError(result.code);
+    }
+    return result.value;
   }
 
   @Get('me')
   async me(@Req() request: AuthenticatedRequest) {
-    return valueOrRefusal(await this.admin.me(this.caller(request)));
+    return this.valueOrRefusal(await this.admin.me(this.caller(request)));
   }
 
   @Get('accounts')
   async accounts(@Req() request: AuthenticatedRequest) {
-    return valueOrRefusal(await this.admin.listAccounts(this.caller(request)));
+    return this.valueOrRefusal(
+      await this.admin.listAccounts(this.caller(request)),
+    );
   }
 
   @Get('accounts/:userId')
@@ -83,7 +76,7 @@ export class AdminController {
     @Param('userId', { schema: userIdSchema, pipes: [VALIDATE] })
     userId: string,
   ) {
-    return valueOrRefusal(
+    return this.valueOrRefusal(
       await this.admin.readAccount(this.caller(request), userId),
     );
   }
@@ -94,7 +87,7 @@ export class AdminController {
     @Param('userId', { schema: userIdSchema, pipes: [VALIDATE] })
     userId: string,
   ) {
-    return valueOrRefusal(
+    return this.valueOrRefusal(
       await this.admin.readUsage(this.caller(request), userId),
     );
   }
@@ -107,7 +100,7 @@ export class AdminController {
     @Query({ schema: spendingQuerySchema, pipes: [VALIDATE] })
     query: SpendingQuery,
   ) {
-    return valueOrRefusal(
+    return this.valueOrRefusal(
       await this.admin.readSpending(this.caller(request), userId, query),
     );
   }
@@ -122,7 +115,7 @@ export class AdminController {
     @Body({ schema: setAllowanceSchema, pipes: [VALIDATE] })
     change: SetAllowance,
   ) {
-    return valueOrRefusal(
+    return this.valueOrRefusal(
       await this.admin.setAllowance(this.caller(request), {
         ...change,
         targetUserId,
@@ -137,14 +130,14 @@ export class AdminController {
     @Query({ schema: usageAccountsQuerySchema, pipes: [VALIDATE] })
     query: UsageAccountsQuery,
   ) {
-    return valueOrRefusal(
+    return this.valueOrRefusal(
       await this.admin.listUsageAccounts(this.caller(request), query),
     );
   }
 
   @Get('freeze')
   async platformFreeze(@Req() request: AuthenticatedRequest) {
-    return valueOrRefusal(
+    return this.valueOrRefusal(
       await this.admin.readPlatformFreeze(this.caller(request)),
     );
   }
@@ -157,7 +150,7 @@ export class AdminController {
     @Body({ schema: setPlatformFreezeSchema, pipes: [VALIDATE] })
     change: SetPlatformFreeze,
   ) {
-    return valueOrRefusal(
+    return this.valueOrRefusal(
       await this.admin.setPlatformFreeze(this.caller(request), {
         ...change,
         commandId,
@@ -175,7 +168,7 @@ export class AdminController {
     @Body({ schema: setFreezeSchema, pipes: [VALIDATE] })
     change: SetFreeze,
   ) {
-    return valueOrRefusal(
+    return this.valueOrRefusal(
       await this.admin.setFreeze(this.caller(request), {
         ...change,
         targetUserId,

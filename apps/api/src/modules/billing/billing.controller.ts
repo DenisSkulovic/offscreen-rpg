@@ -9,7 +9,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { type CheckoutResult, type PortalResult } from '@offscreen/billing';
-import { RefusalError } from '../../http/refusal-codes.js';
+import { RefusalError } from '../../http/problems/refusal.errors.js';
 import type { AuthenticatedRequest } from '../auth/auth.guard.js';
 import { OwnerTagGuard } from '../auth/owner-tag.guard.js';
 import { BILLING, type BillingRuntime } from './billing.providers.js';
@@ -31,7 +31,7 @@ export class BillingController {
   @Post('checkout')
   @HttpCode(200)
   async checkout(@Req() request: AuthenticatedRequest) {
-    return redirect(
+    return this.redirect(
       await this.billing.services.checkout.startCheckout({
         userId: request.user.id,
         returnUrl: this.billing.returnUrl,
@@ -42,7 +42,7 @@ export class BillingController {
   @Post('portal')
   @HttpCode(200)
   async portal(@Req() request: AuthenticatedRequest) {
-    return redirect(
+    return this.redirect(
       await this.billing.services.checkout.openPortal({
         userId: request.user.id,
         returnUrl: this.billing.returnUrl,
@@ -55,17 +55,17 @@ export class BillingController {
   refresh(@Req() request: AuthenticatedRequest) {
     return this.billing.services.membership.refreshAccount(request.user.id);
   }
-}
 
-function redirect(result: CheckoutResult | PortalResult): { url: string } {
-  switch (result.status) {
-    case 'redirect':
-      return { url: result.url };
-    case 'already_subscribed':
-    case 'no_customer':
-    case 'retry_later':
-      throw new RefusalError(result.status);
-    case 'failed':
-      throw new RefusalError('billing_failed');
+  private redirect(result: CheckoutResult | PortalResult): { url: string } {
+    switch (result.status) {
+      case 'redirect':
+        return { url: result.url };
+      case 'already_subscribed':
+      case 'no_customer':
+      case 'retry_later':
+        throw new RefusalError(result.status);
+      case 'failed':
+        throw new RefusalError('billing_failed');
+    }
   }
 }

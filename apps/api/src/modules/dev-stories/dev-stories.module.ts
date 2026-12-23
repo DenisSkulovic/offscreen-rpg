@@ -1,7 +1,8 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import { DevEventsController } from './dev-events.controller.js';
 import { DevInspectionController } from './dev-inspection.controller.js';
-import { DEV_INSPECTION, type DevInspection } from './dev-stories.providers.js';
+import { DEV_INSPECTION } from './dev-stories.providers.js';
+import type { DevInspection } from '../story-play/story-play.providers.js';
 
 /** Registered only in the `development-poc` deployment; elsewhere the routes do not exist. */
 @Module({})

@@ -9,16 +9,16 @@ import {
 } from '@nestjs/common';
 import type { StoryPlay } from '@offscreen/story-play';
 import { z } from 'zod';
-import { RefusalError } from '../../http/refusal-codes.js';
-import { uuidParam, VALIDATE } from '../../http/validation.js';
+import { RefusalError } from '../../http/problems/refusal.errors.js';
+import { uuidParam, VALIDATE } from '../../http/validation.pipe.js';
 import { type AuthenticatedRequest } from '../auth/auth.guard.js';
 import { OwnerTagGuard } from '../auth/owner-tag.guard.js';
+import { served } from './refusal.mapper.js';
 import {
   cursorQuery,
   numberParam,
-  served,
   type CursorQuery,
-} from './story-play.http.js';
+} from './story-play.schema.js';
 import { STORY_PLAY } from './story-play.providers.js';
 
 const libraryQuery = z.strictObject({

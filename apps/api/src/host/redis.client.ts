@@ -1,35 +1,33 @@
 import { Inject, Injectable, type OnApplicationShutdown } from '@nestjs/common';
 import { createRedisClient, type RedisClient } from '@offscreen/cache';
 import type { Logger } from '@offscreen/observability';
+import { PROCESS_REDIS } from './host.providers.js';
 
 /**
  * The process's one Redis client, for the shared rate-limit counts and the story hints; undefined
  * without `REDIS_URL`. It connects in the background: Redis is optional, so startup and readiness
  * never wait for it.
  */
-export function openProcessRedis(
-  url: string | undefined,
-  logger: Logger,
-): RedisClient | undefined {
-  if (url === undefined) {
-    return undefined;
+export class ProcessRedisClient {
+  open(url: string | undefined, logger: Logger): RedisClient | undefined {
+    if (url === undefined) {
+      return undefined;
+    }
+    const report = (): undefined => {
+      logger.warn('redis connection error');
+    };
+    const redis = createRedisClient(url, report);
+    void redis.connect().catch(report);
+    return redis;
   }
-  const report = (): undefined => {
-    logger.warn('redis connection error');
-  };
-  const redis = createRedisClient(url, report);
-  void redis.connect().catch(report);
-  return redis;
-}
 
-/** Idempotent, so a failed startup and the app's shutdown may both call it. */
-export function closeProcessRedis(redis: RedisClient | undefined): void {
-  if (redis?.isOpen) {
-    redis.destroy();
+  /** Idempotent, so a failed startup and the app's shutdown may both call it. */
+  close(redis: RedisClient | undefined): void {
+    if (redis?.isOpen) {
+      redis.destroy();
+    }
   }
 }
-
-export const PROCESS_REDIS = Symbol('PROCESS_REDIS');
 
 /** The app closes the client it was given, after the story connections (a leaf module) close. */
 @Injectable()
@@ -39,6 +37,6 @@ export class ProcessRedisLifecycle implements OnApplicationShutdown {
   ) {}
 
   onApplicationShutdown(): void {
-    closeProcessRedis(this.redis);
+    new ProcessRedisClient().close(this.redis);
   }
 }

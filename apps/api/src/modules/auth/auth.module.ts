@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { SessionService } from '@offscreen/authn';
 import { OwnerQueryTagGuard, OwnerTagGuard } from './owner-tag.guard.js';
 import { IdentityController } from './identity.controller.js';
+import { SessionCheckService } from './session-check.service.js';
 
 @Module({})
 export class AuthModule {
@@ -16,9 +17,10 @@ export class AuthModule {
         OwnerTagGuard,
         OwnerQueryTagGuard,
         { provide: SessionService, useValue: input.sessions },
+        SessionCheckService,
       ],
-      // SessionService too: a guard is built in the module of the controller that names it.
-      exports: [OwnerTagGuard, OwnerQueryTagGuard, SessionService],
+      // SessionCheckService too: AuthGuard and the event and staff controllers are built outside this module.
+      exports: [OwnerTagGuard, OwnerQueryTagGuard, SessionCheckService],
     };
   }
 }

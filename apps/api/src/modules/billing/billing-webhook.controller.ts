@@ -1,12 +1,12 @@
 import { Controller, HttpCode, Inject, Post, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { RefusalError } from '../../http/refusal-codes.js';
+import { RefusalError } from '../../http/problems/refusal.errors.js';
 import { Public } from '../auth/auth.guard.js';
 import { BILLING, type BillingRuntime } from './billing.providers.js';
 
 /**
  * Stripe's webhook (API-77). Its signature, not a session, authenticates it; the body arrives
- * raw (`configure-http.ts`). The event is stored before `200`, and processed after the response.
+ * raw (`request-pipeline.module.ts`). The event is stored before `200`, and processed after the response.
  */
 @Controller('billing/webhook')
 export class BillingWebhookController {

@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Database } from '@offscreen/db';
-import { DATABASE, LOCAL_ADMIN, ON_SHUTDOWN } from '../database-token.js';
+import { DATABASE, LOCAL_ADMIN, ON_SHUTDOWN } from './host.providers.js';
 import type { LocalAdmin } from '../modules/admin/admin.module.js';
-import { AuthOperations } from '../modules/auth/auth-operations.js';
+import { AuthOperations } from '../modules/auth/auth-operations.state.js';
 
 /** Native shutdown order: Nest stops accepting and drains, admitted auth and Admin work settles, the database pools close, then telemetry. */
 @Injectable()

@@ -1,10 +1,7 @@
-import {
-  startTelemetry,
-  type TelemetryOptions,
-} from '@offscreen/observability/startup';
-import { isApiSpan } from './bootstrap/request-span-admission.js';
+import { startTelemetry } from '@offscreen/observability/startup';
+import { apiTelemetryOptions } from './observation/telemetry-options.mapper.js';
 import { readTelemetryConfig } from './config/telemetry.js';
-import type { OpenLocalAdmin } from './bootstrap/local-admin.js';
+import type { OpenLocalAdmin } from './host/api-host.service.js';
 import type { LocalInspectionRegistration } from './app.module.js';
 
 /** What only the local development entries add; the release entry passes nothing. */
@@ -13,23 +10,6 @@ export type LocalStartup = Readonly<{
   /** A loader, so the inspection routes import Nest only after telemetry has started. */
   loadLocalInspection?: () => Promise<LocalInspectionRegistration>;
 }>;
-
-export function apiTelemetryOptions(
-  config: ReturnType<typeof readTelemetryConfig>,
-): TelemetryOptions {
-  return {
-    serviceName: 'game-api',
-    enabled: config.enabled,
-    endpoint: config.endpoint,
-    deployment: config.deployment,
-    // Request traces are for local development only, where every request is sampled.
-    // Elsewhere logs and metrics still follow `enabled`.
-    traces: config.deployment === 'development',
-    sampleRatio: 1,
-    admitSpan: isApiSpan,
-    postgres: config.deployment === 'development',
-  };
-}
 
 /** The one startup of every entry file (`main.ts`, `dev-main.ts`, `admin-dev-main.ts`). */
 export async function startApi(
@@ -40,9 +20,25 @@ export async function startApi(
   const config = readTelemetryConfig(env);
   const telemetry = startTelemetry(apiTelemetryOptions(config));
 
-  const { run } = await import('./server.js');
-  await run({ env, level: config.level }, telemetry.shutdown, {
-    openLocalAdmin,
-    localInspection: await loadLocalInspection?.(),
+  const { createLogger } = await import('@offscreen/observability');
+  const { ApiHostService } = await import('./host/api-host.service.js');
+  const { HostTlsClient } = await import('./config/host-tls.client.js');
+  const { ProcessEndClient } = await import('./host/process-end.client.js');
+  const { ProcessRedisClient } = await import('./host/redis.client.js');
+  const { StoryRuntimeService } =
+    await import('./host/story-runtime/story-runtime.service.js');
+  const localInspection = await loadLocalInspection?.();
+  const logger = createLogger({
+    serviceName: 'game-api',
+    level: config.level,
   });
+  const host = new ApiHostService(
+    logger,
+    new StoryRuntimeService(logger),
+    new ProcessEndClient(),
+    new ProcessRedisClient(),
+    new HostTlsClient(),
+    telemetry.shutdown,
+  );
+  await host.start(env, { openLocalAdmin, localInspection });
 }

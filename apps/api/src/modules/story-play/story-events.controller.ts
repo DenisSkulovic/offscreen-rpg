@@ -8,18 +8,15 @@ import {
   UseGuards,
   type MessageEvent,
 } from '@nestjs/common';
-import { SessionService } from '@offscreen/authn';
 import type { StoryPlay } from '@offscreen/story-play';
 import type { Observable } from 'rxjs';
-import { RefusalError } from '../../http/refusal-codes.js';
-import { uuidParam, VALIDATE } from '../../http/validation.js';
-import { AuthOperations } from '../auth/auth-operations.js';
-import {
-  sessionStillCurrent,
-  type AuthenticatedRequest,
-} from '../auth/auth.guard.js';
+import { RefusalError } from '../../http/problems/refusal.errors.js';
+import { uuidParam, VALIDATE } from '../../http/validation.pipe.js';
+import type { AuthenticatedRequest } from '../auth/auth.guard.js';
 import { OwnerQueryTagGuard } from '../auth/owner-tag.guard.js';
-import { messages, served } from './story-play.http.js';
+import { SessionCheckService } from '../auth/session-check.service.js';
+import { EventStream } from './event-stream.state.js';
+import { served } from './refusal.mapper.js';
 import { STORY_PLAY } from './story-play.providers.js';
 
 /** `EventSource` sends no header, so this controller has no header guard: the owner tag is `?owner=`. */
@@ -27,8 +24,7 @@ import { STORY_PLAY } from './story-play.providers.js';
 export class StoryEventsController {
   constructor(
     @Inject(STORY_PLAY) private readonly storyPlay: StoryPlay | undefined,
-    @Inject(SessionService) private readonly identity: SessionService,
-    private readonly sessions: AuthOperations,
+    private readonly checks: SessionCheckService,
   ) {}
 
   /** Authorization and the subscription limits are decided before any header is written. */
@@ -59,10 +55,11 @@ export class StoryEventsController {
         abort.signal,
       ),
     );
-    return messages(notices, ({ storyId: id }) => ({ storyId: id }), {
+    const stream = new EventStream({
       response,
       abort,
-      stillCurrent: sessionStillCurrent(this.identity, this.sessions, request),
+      stillCurrent: this.checks.stillStands(request),
     });
+    return stream.messages(notices, ({ storyId: id }) => ({ storyId: id }));
   }
 }

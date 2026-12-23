@@ -1,5 +1,5 @@
-// The only spans the API exports: the server span of `request-metrics.ts` and the operation
-// spans of `operation-tracing.ts`. Anything else a library creates in this process is dropped
+// The only spans the API exports: the server span of `request-metrics.middleware.ts` and the operation
+// spans of `operation-trace.client.ts`. Anything else a library creates in this process is dropped
 // before it is queued. The Collector checks the same shapes again
 // (`infra/platform/observability/dev/collector.yaml`).
 //
@@ -10,8 +10,8 @@ import {
   SpanStatusCode,
 } from '@opentelemetry/api';
 import type { ReadableSpan } from '@offscreen/observability/startup';
-import { OPERATION_NAMES, OPERATION_SCOPE } from './operation-tracing.js';
-import { isListedRoute, requestSpanName } from './request-outcome.js';
+import { OPERATION_NAMES, OPERATION_SCOPE } from './operation-trace.client.js';
+import { isListedRoute, requestSpanName } from './request-outcome.rules.js';
 
 // One runtime enum, two declarations: ReadableSpan is typed against the CommonJS typings of
 // @opentelemetry/api, this module imports the ES-module ones. The numeric values are the same.
@@ -52,39 +52,58 @@ function isRootOrJoined({ parentSpanContext: parent }: ReadableSpan): boolean {
   );
 }
 
-export function isRequestSpan(span: ReadableSpan): boolean {
+type RequestAttributes = Readonly<{
+  method: string;
+  route: string | undefined;
+  status: number | undefined;
+  outcome: 'completed' | 'aborted';
+}>;
+
+const isListedOrAbsent = (
+  method: string,
+  route: unknown,
+): route is string | undefined =>
+  route === undefined ||
+  (typeof route === 'string' && isListedRoute(method, route));
+
+const isStatusOrAbsent = (status: unknown): status is number | undefined =>
+  status === undefined ||
+  (typeof status === 'number' &&
+    Number.isInteger(status) &&
+    status >= 100 &&
+    status <= 599);
+
+/** The request span's attributes if each holds a value the middleware can record. */
+function readRequestAttributes({
+  attributes,
+}: ReadableSpan): RequestAttributes | undefined {
   const {
     'http.request.method': method,
     'http.route': route,
     'http.response.status_code': status,
     'offscreen.http.outcome': outcome,
-  } = span.attributes;
+  } = attributes;
   if (typeof method !== 'string' || !METHOD.test(method)) {
-    return false;
+    return undefined;
   }
   if (outcome !== 'completed' && outcome !== 'aborted') {
-    return false;
+    return undefined;
   }
-  if (
-    route !== undefined &&
-    (typeof route !== 'string' || !isListedRoute(method, route))
-  ) {
-    return false;
-  }
-  if (
-    status !== undefined &&
-    (typeof status !== 'number' ||
-      !Number.isInteger(status) ||
-      status < 100 ||
-      status > 599)
-  ) {
-    return false;
-  }
-  // A completed response always has a status.
-  if (outcome === 'completed' && status === undefined) {
-    return false;
-  }
+  return isListedOrAbsent(method, route) && isStatusOrAbsent(status)
+    ? { method, route, status, outcome }
+    : undefined;
+}
 
+export function isRequestSpan(span: ReadableSpan): boolean {
+  const request = readRequestAttributes(span);
+  // A completed response always has a status.
+  if (
+    !request ||
+    (request.outcome === 'completed' && request.status === undefined)
+  ) {
+    return false;
+  }
+  const { method, route, status, outcome } = request;
   const failed =
     outcome === 'completed' && status !== undefined && status >= 500;
   return (

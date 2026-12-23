@@ -1,9 +1,4 @@
-import {
-  Global,
-  Injectable,
-  Module,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 
 /**
  * Accounts for the entry points that hold database and provider work: the Better Auth
@@ -37,8 +32,3 @@ export class AuthOperations {
     await Promise.allSettled([...this.pending]);
   }
 }
-
-/** One instance for the auth mount, the session guard and the readiness probe. */
-@Global()
-@Module({ providers: [AuthOperations], exports: [AuthOperations] })
-export class AuthOperationsModule {}

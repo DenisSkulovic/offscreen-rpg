@@ -5,7 +5,7 @@ import {
   type NestExpressApplication,
 } from '@nestjs/platform-express';
 import express from 'express';
-import type { HostTlsOptions } from './config/host-tls.js';
+import type { HostTlsOptions } from './config/host-tls.client.js';
 import type { Logger } from '@offscreen/observability';
 import {
   createBillingServices,
@@ -17,12 +17,12 @@ import type { Auth, SessionService } from '@offscreen/authn';
 import { buildAppModule } from './app.module.js';
 import type { StoryRuntimeDependencies } from './modules/story-play/story-play.providers.js';
 import type { BuildAppModuleInput } from './app.module.js';
-import { configureHttp } from './bootstrap/configure-http.js';
-import { NestLogger } from './bootstrap/nest-logger.js';
-import { requestLogging } from './bootstrap/request-logging.js';
-import { requestMetricsAndSpan } from './bootstrap/request-metrics.js';
-import { closeConnectionsOnDrain } from './bootstrap/connection-drain.js';
-import { assignRequestId } from './bootstrap/request-id.js';
+import { configureHttp } from './http/request-pipeline.module.js';
+import { NestLogger } from './observation/nest-log.client.js';
+import { requestLogging } from './observation/request-log.middleware.js';
+import { RequestMetricsMiddleware } from './observation/request-metrics.middleware.js';
+import { ConnectionDrain } from './host/connection-drain.state.js';
+import { assignRequestId } from './http/request-id.middleware.js';
 
 /**
  * Policy (API-64): a client gets 10 s to send its headers and 30 s for the whole request; an
@@ -87,7 +87,8 @@ export async function createApp(
     server.enable('case sensitive routing');
     server.set('trust proxy', options.trustedProxyHops ?? 0);
     server.use(assignRequestId);
-    server.use(requestMetricsAndSpan());
+    const requestMetrics = new RequestMetricsMiddleware();
+    server.use(requestMetrics.use.bind(requestMetrics));
     if (options.logger) {
       server.use(requestLogging(options.logger));
     }
@@ -118,7 +119,7 @@ export async function createApp(
       nestOptions(options),
     );
     Object.assign(app.getHttpServer(), SERVER_TIMEOUTS);
-    closeConnectionsOnDrain(app.getHttpServer());
+    new ConnectionDrain(app.getHttpServer()).watch();
     configureHttp(app, {
       origin,
       auth: authn.auth,

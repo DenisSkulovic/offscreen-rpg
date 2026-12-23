@@ -1,7 +1,7 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import type { Database } from '@offscreen/db';
 import { createDocumentCollectionServices } from '@offscreen/document-collections';
-import { DATABASE } from '../../database-token.js';
+import { DATABASE } from '../../host/host.providers.js';
 import { CollectionsController } from './collections.controller.js';
 import {
   COLLECTION_OPERATIONS,

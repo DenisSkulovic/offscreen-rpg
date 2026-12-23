@@ -5,8 +5,8 @@ import {
   HealthIndicatorService,
 } from '@nestjs/terminus';
 import type { Database } from '@offscreen/db';
-import { DATABASE } from '../database-token.js';
-import { AuthOperations } from '../modules/auth/auth-operations.js';
+import { DATABASE } from '../host/host.providers.js';
+import { AuthOperations } from '../modules/auth/auth-operations.state.js';
 import { Public } from '../modules/auth/auth.guard.js';
 
 /** Container probes. Served outside the `/api` prefix and never reached through the Gateway. */

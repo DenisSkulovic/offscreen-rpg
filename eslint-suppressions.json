@@ -1,37 +1,4 @@
 {
-  "apps/api/src/bootstrap/local-admin.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/api/src/bootstrap/request-metrics.ts": {
-    "max-params": {
-      "count": 1
-    }
-  },
-  "apps/api/src/bootstrap/request-span-admission.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "apps/api/src/bootstrap/story-runtime.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/api/src/http/problem-details.filter.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "apps/api/src/modules/collections/collections.controller.ts": {
-    "max-params": {
-      "count": 1
-    }
-  },
   "packages/web/design-system/src/components/combobox.tsx": {
     "max-lines": {
       "count": 1

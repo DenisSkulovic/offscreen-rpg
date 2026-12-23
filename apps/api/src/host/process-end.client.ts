@@ -1,0 +1,34 @@
+import type { Logger } from '@offscreen/observability';
+
+/** The process's signals, its fatal errors and its exit (API-60). */
+export class ProcessEndClient {
+  /** SIGTERM or SIGINT starts the stop; one that rejects ends the process nonzero. */
+  onStopSignal(stop: () => Promise<void>): void {
+    const onSignal = () => {
+      stop().catch(() => {
+        this.exitAfterOutput(1);
+      });
+    };
+    process.once('SIGTERM', onSignal);
+    process.once('SIGINT', onSignal);
+  }
+
+  /**
+   * A rejection or exception nothing handled leaves the process in an unknown state: one fixed
+   * record, then a nonzero exit for the orchestrator to restart. Nothing from the error is logged.
+   */
+  exitOnFatalError(logger: Logger): void {
+    const fatal = () => {
+      logger.error('api fatal error');
+      this.exitAfterOutput(1);
+    };
+    process.once('unhandledRejection', fatal);
+    process.once('uncaughtException', fatal);
+  }
+
+  /** Ends the process once what was written to stdout has been handed to the system. */
+  exitAfterOutput(code: number): void {
+    process.exitCode = code;
+    process.stdout.write('', () => process.exit(code));
+  }
+}

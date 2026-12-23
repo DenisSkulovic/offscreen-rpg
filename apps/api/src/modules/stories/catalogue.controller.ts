@@ -7,9 +7,9 @@ import {
 } from '@offscreen/story-play/schemas';
 import type { StorytellerServices } from '@offscreen/storyteller';
 import { z } from 'zod';
-import { DATABASE } from '../../database-token.js';
-import { RefusalError } from '../../http/refusal-codes.js';
-import { VALIDATE } from '../../http/validation.js';
+import { DATABASE } from '../../host/host.providers.js';
+import { RefusalError } from '../../http/problems/refusal.errors.js';
+import { VALIDATE } from '../../http/validation.pipe.js';
 import type { AuthenticatedRequest } from '../auth/auth.guard.js';
 import { OwnerTagGuard } from '../auth/owner-tag.guard.js';
 

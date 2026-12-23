@@ -9,11 +9,13 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { z } from 'zod';
-import { uuidParam, VALIDATE } from '../../http/validation.js';
+import { uuidParam, VALIDATE } from '../../http/validation.pipe.js';
 import { type AuthenticatedRequest } from '../auth/auth.guard.js';
 import { OwnerTagGuard } from '../auth/owner-tag.guard.js';
-import { numberParam, served } from '../story-play/story-play.http.js';
-import { DEV_INSPECTION, type DevInspection } from './dev-stories.providers.js';
+import { served } from '../story-play/refusal.mapper.js';
+import { numberParam } from '../story-play/story-play.schema.js';
+import { DEV_INSPECTION } from './dev-stories.providers.js';
+import type { DevInspection } from '../story-play/story-play.providers.js';
 
 const changesQuery = z.strictObject({
   cursor: z.string().min(1).max(512).optional(),

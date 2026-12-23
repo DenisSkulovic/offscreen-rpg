@@ -3,7 +3,7 @@ import { problemSchema } from './wire';
 
 describe('the shared problem schema', () => {
   it('WH-26 the shared schema accepts the error body the API sends, whatever else it carries', () => {
-    // As `apps/api/src/http/problem-details.filter.ts` renders it (API-41, API-42).
+    // As `apps/api/src/http/problems/problem.client.ts` renders it (API-41, API-42).
     const body = {
       type: 'about:blank',
       title: 'Conflict',

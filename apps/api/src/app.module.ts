@@ -5,16 +5,19 @@ import type { RedisClient } from '@offscreen/cache';
 import type { Database } from '@offscreen/db';
 import type { SessionService } from '@offscreen/authn';
 import type { Logger } from '@offscreen/observability';
-import { DATABASE, LOCAL_ADMIN, ON_SHUTDOWN } from './database-token.js';
-import { DatabaseLifecycle } from './bootstrap/database-lifecycle.js';
 import {
+  DATABASE,
+  LOCAL_ADMIN,
+  ON_SHUTDOWN,
   PROCESS_REDIS,
-  ProcessRedisLifecycle,
-} from './bootstrap/process-redis.js';
-import { AuthOperationsModule } from './modules/auth/auth-operations.js';
+} from './host/host.providers.js';
+import { DatabaseLifecycle } from './host/database.providers.js';
+import { ProcessRedisLifecycle } from './host/redis.client.js';
+import { AuthOperationsModule } from './modules/auth/auth-operations.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { AuthGuard } from './modules/auth/auth.guard.js';
-import { RateLimitGuard, rateLimitModule } from './http/rate-limit.js';
+import { RateLimitGuard } from './http/limits/rate-limit.guard.js';
+import { rateLimitModule } from './http/limits/rate-limit.module.js';
 import { HealthModule } from './health/health.module.js';
 import { AdminModule, type LocalAdmin } from './modules/admin/admin.module.js';
 import { CollectionsModule } from './modules/collections/collections.module.js';
@@ -29,7 +32,7 @@ import type { StoryRuntimeDependencies } from './modules/story-play/story-play.p
 export class AppModule {}
 
 /**
- * Supplied only by the local development entries (`bootstrap/local-inspection.ts`). This
+ * Supplied only by the local development entries (`host/local-inspection.ts`). This
  * module must not import the inspection routes: the release image is built without them.
  */
 export type LocalInspectionRegistration = (input: {

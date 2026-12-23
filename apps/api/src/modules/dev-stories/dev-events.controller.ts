@@ -9,27 +9,19 @@ import {
   UseGuards,
   type MessageEvent,
 } from '@nestjs/common';
-import { SessionService } from '@offscreen/authn';
 import type { InspectionFrame } from '@offscreen/story-play/schemas';
 import type { Observable } from 'rxjs';
 import { z } from 'zod';
-import { RefusalError } from '../../http/refusal-codes.js';
-import { uuidParam, VALIDATE } from '../../http/validation.js';
-import { AuthOperations } from '../auth/auth-operations.js';
-import {
-  sessionStillCurrent,
-  type AuthenticatedRequest,
-} from '../auth/auth.guard.js';
+import { RefusalError } from '../../http/problems/refusal.errors.js';
+import { uuidParam, VALIDATE } from '../../http/validation.pipe.js';
+import type { AuthenticatedRequest } from '../auth/auth.guard.js';
 import { OwnerQueryTagGuard } from '../auth/owner-tag.guard.js';
-import { messages, served } from '../story-play/story-play.http.js';
-import {
-  frames,
-  heartbeats,
-  interleave,
-  previewFrames,
-  single,
-} from './dev-frames.js';
-import { DEV_INSPECTION, type DevInspection } from './dev-stories.providers.js';
+import { SessionCheckService } from '../auth/session-check.service.js';
+import { EventStream } from '../story-play/event-stream.state.js';
+import { served } from '../story-play/refusal.mapper.js';
+import { DevFrames } from './dev-frames.state.js';
+import { DEV_INSPECTION } from './dev-stories.providers.js';
+import type { DevInspection } from '../story-play/story-play.providers.js';
 
 /** `owner` is the stream's owner-tag query field (`EventSource` sends no header). */
 const eventsQuery = z.strictObject({
@@ -46,8 +38,7 @@ type EventsQuery = z.infer<typeof eventsQuery>;
 export class DevEventsController {
   constructor(
     @Inject(DEV_INSPECTION) private readonly dev: DevInspection,
-    @Inject(SessionService) private readonly identity: SessionService,
-    private readonly sessions: AuthOperations,
+    private readonly checks: SessionCheckService,
   ) {}
 
   @Sse(':storyId/events')
@@ -74,9 +65,10 @@ export class DevEventsController {
     const changes = served(
       await this.dev.inspection.events(developer, storyId, abort.signal),
     );
+    const frames = new DevFrames(query.owner, abort.signal);
     const sources: AsyncIterable<InspectionFrame>[] = [
-      frames(changes, query.owner),
-      heartbeats(abort.signal),
+      frames.changes(changes),
+      frames.heartbeats(),
     ];
     if (query.attempt !== undefined) {
       const previews = await this.dev.inspection.preview(
@@ -86,14 +78,15 @@ export class DevEventsController {
       );
       sources.push(
         'refused' in previews
-          ? single({ type: 'preview-unavailable' })
-          : previewFrames(previews, query.attempt),
+          ? frames.previewUnavailable()
+          : frames.previews(previews, query.attempt),
       );
     }
-    return messages(interleave(sources), (frame) => frame, {
+    const stream = new EventStream({
       response,
       abort,
-      stillCurrent: sessionStillCurrent(this.identity, this.sessions, request),
+      stillCurrent: this.checks.stillStands(request),
     });
+    return stream.messages(frames.interleave(sources), (frame) => frame);
   }
 }

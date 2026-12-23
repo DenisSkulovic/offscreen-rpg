@@ -63,24 +63,3 @@ export const RETRY_AFTER_SECONDS: Partial<Record<RefusalCode, number>> = {
 export function isRefusalCode(value: unknown): value is RefusalCode {
   return typeof value === 'string' && Object.hasOwn(REFUSAL_STATUS, value);
 }
-
-/** What a controller throws for an expected refusal; the global filter renders it. */
-export class RefusalError extends Error {
-  constructor(
-    readonly code: RefusalCode,
-    /** `maximum` (maximum_changed), the only field a refusal adds. */
-    readonly extra?: { readonly maximum?: string },
-  ) {
-    super(code);
-    this.name = 'RefusalError';
-  }
-}
-
-/** A stored body that could not be read, as the public refusal. */
-export function contentRefusal(
-  outcome: 'erased' | 'corrupt' | 'busy',
-): RefusalError {
-  return new RefusalError(
-    outcome === 'busy' ? 'content_busy' : 'content_unavailable',
-  );
-}

@@ -6,7 +6,7 @@ import {
   knownMethod,
   knownRoute,
   sentStatus,
-} from './request-outcome.js';
+} from './request-outcome.rules.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** The only fields of a completion record; a value outside its bounds is omitted. */

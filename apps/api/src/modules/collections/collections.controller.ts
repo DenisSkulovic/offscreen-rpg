@@ -17,9 +17,10 @@ import {
   type DocumentRangeQuery,
   type DocumentsQuery,
 } from '@offscreen/document-collections/schemas';
-import { omit } from '../../http/omit.js';
-import { RefusalError } from '../../http/refusal-codes.js';
-import { uuidParam, VALIDATE } from '../../http/validation.js';
+import { z } from 'zod';
+import { omit } from '../../http/omit.mapper.js';
+import { RefusalError } from '../../http/problems/refusal.errors.js';
+import { uuidParam, VALIDATE } from '../../http/validation.pipe.js';
 import type { AuthenticatedRequest } from '../auth/auth.guard.js';
 import { OwnerTagGuard } from '../auth/owner-tag.guard.js';
 import {
@@ -28,6 +29,13 @@ import {
 } from './collections.providers.js';
 
 const PRIVATE = 'private, no-store';
+
+const documentParams = z.object({
+  collectionId: uuidParam,
+  edition: editionParamSchema,
+  documentId: uuidParam,
+});
+type DocumentParams = z.output<typeof documentParams>;
 
 /** The ordinary catalogue and the exact-edition preview. */
 @Controller('collections')
@@ -86,12 +94,8 @@ export class CollectionsController {
   @Header('Cache-Control', PRIVATE)
   async document(
     @Req() request: AuthenticatedRequest,
-    @Param('collectionId', { schema: uuidParam, pipes: [VALIDATE] })
-    collectionId: string,
-    @Param('edition', { schema: editionParamSchema, pipes: [VALIDATE] })
-    edition: number,
-    @Param('documentId', { schema: uuidParam, pipes: [VALIDATE] })
-    documentId: string,
+    @Param({ schema: documentParams, pipes: [VALIDATE] })
+    { collectionId, edition, documentId }: DocumentParams,
     @Query({ schema: documentRangeQuerySchema, pipes: [VALIDATE] })
     query: DocumentRangeQuery,
   ) {

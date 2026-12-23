@@ -9,11 +9,12 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { StoryPlay } from '@offscreen/story-play';
-import { RefusalError } from '../../http/refusal-codes.js';
-import { uuidParam, VALIDATE } from '../../http/validation.js';
+import { RefusalError } from '../../http/problems/refusal.errors.js';
+import { uuidParam, VALIDATE } from '../../http/validation.pipe.js';
 import { type AuthenticatedRequest } from '../auth/auth.guard.js';
 import { OwnerQueryTagGuard } from '../auth/owner-tag.guard.js';
-import { numberParam, served } from './story-play.http.js';
+import { served } from './refusal.mapper.js';
+import { numberParam } from './story-play.schema.js';
 import { STORY_PLAY } from './story-play.providers.js';
 
 /** An `<img>` sends no header, so this controller has no header guard: the owner tag is `?owner=`. */

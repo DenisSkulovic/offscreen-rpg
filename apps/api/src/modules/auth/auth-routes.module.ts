@@ -6,10 +6,9 @@ import express, {
 } from 'express';
 import { toNodeHandler } from '@offscreen/authn';
 import type { Auth } from '@offscreen/authn';
-import type { Logger } from '@offscreen/observability';
-import { sendProblem } from '../../http/problem-details.filter.js';
-import { RefusalError } from '../../http/refusal-codes.js';
-import type { AuthOperations } from './auth-operations.js';
+import type { ProblemClient } from '../../http/problems/problem.client.js';
+import { RefusalError } from '../../http/problems/refusal.errors.js';
+import type { AuthOperations } from './auth-operations.state.js';
 
 /**
  * The three Better Auth operations the product uses, mounted by exact method and path.
@@ -22,13 +21,13 @@ export function mountAuthRoutes(
     auth,
     operations,
     limit,
-    logger,
+    problems,
   }: Readonly<{
     auth: Auth;
     operations: AuthOperations;
     /** The per-address rate limit of these public routes. */
     limit: RequestHandler;
-    logger?: Logger | undefined;
+    problems: ProblemClient;
   }>,
 ): void {
   const nativeHandler = toNodeHandler(auth);
@@ -37,11 +36,11 @@ export function mountAuthRoutes(
     try {
       settled = operations.run(() => nativeHandler(request, response));
     } catch {
-      sendProblem(new RefusalError('unavailable'), request, response, logger);
+      problems.send(new RefusalError('unavailable'), request, response);
       return;
     }
     settled.catch((error: unknown) => {
-      sendProblem(error, request, response, logger);
+      problems.send(error, request, response);
     });
   };
   const json = express.json({ limit: '64kb' });

@@ -1,7 +1,7 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import type { Database } from '@offscreen/db';
 import { createStorytellerServices } from '@offscreen/storyteller';
-import { DATABASE } from '../../database-token.js';
+import { DATABASE } from '../../host/host.providers.js';
 import type { StoryRuntimeDependencies } from '../story-play/story-play.providers.js';
 import {
   CatalogueController,

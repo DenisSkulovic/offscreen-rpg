@@ -11,29 +11,19 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { StoryPlay } from '@offscreen/story-play';
-import { traceOperation } from '../../bootstrap/operation-tracing.js';
-import { RefusalError } from '../../http/refusal-codes.js';
-import { StoryWork } from '../../http/rate-limit.js';
-import { uuidParam, VALIDATE } from '../../http/validation.js';
+import { traceOperation } from '../../observation/operation-trace.client.js';
+import { RefusalError } from '../../http/problems/refusal.errors.js';
+import { StoryWork } from '../../http/limits/rate-limit.guard.js';
+import { uuidParam, VALIDATE } from '../../http/validation.pipe.js';
 import { type AuthenticatedRequest } from '../auth/auth.guard.js';
 import { OwnerTagGuard } from '../auth/owner-tag.guard.js';
+import { served } from './refusal.mapper.js';
 import {
   cursorQuery,
   numberParam,
-  served,
   type CursorQuery,
-} from './story-play.http.js';
+} from './story-play.schema.js';
 import { STORY_PLAY } from './story-play.providers.js';
-
-/** A start that was admitted has a valid body, so its key is a string. */
-function clientKeyOf(body: unknown): string {
-  return typeof body === 'object' &&
-    body !== null &&
-    'clientKey' in body &&
-    typeof body.clientKey === 'string'
-    ? body.clientKey
-    : '';
-}
 
 /** Every route authenticates, calls one Story Play method and maps its refusal (API-31 to API-34). */
 @Controller('stories')
@@ -48,6 +38,16 @@ export class StoryPlayController {
       throw new RefusalError('unavailable');
     }
     return this.storyPlay;
+  }
+
+  /** A start that was admitted has a valid body, so its key is a string. */
+  private clientKeyOf(body: unknown): string {
+    return typeof body === 'object' &&
+      body !== null &&
+      'clientKey' in body &&
+      typeof body.clientKey === 'string'
+      ? body.clientKey
+      : '';
   }
 
   @Post()
@@ -65,7 +65,7 @@ export class StoryPlayController {
       ),
     );
     // Admitted and replayed alike answer with the start's state (SP-18).
-    return play.reading.readStart(actor, clientKeyOf(body));
+    return play.reading.readStart(actor, this.clientKeyOf(body));
   }
 
   /** The maximum a start would draw, before the first click (SP-200). */
