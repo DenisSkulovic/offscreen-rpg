@@ -20,7 +20,7 @@ The AI SDK itself throws when a step that offered no tools gets a tool call, so 
 
 ```sh
 pnpm --filter @offscreen/models build
-pnpm --filter @offscreen/models typecheck   # source, then the tests (tsconfig.test.json)
+pnpm --filter @offscreen/models typecheck   # source and tests
 pnpm test:unit --filter=@offscreen/models        # specs beside the files, then test/public
 ```
 

@@ -82,6 +82,23 @@ test('BIL-3 BIL-4 a new account gets one Customer that carries only our user id,
   assert.deepEqual([...fake.customers.values()].map(ownerOf), [USER]);
 });
 
+test('BIL-7 what is in flight is read in the transaction that holds the account lock', async (t) => {
+  const { checkout, records } = made([
+    { ...mapping(null), times: 2 },
+    lock,
+    inFlight(),
+    stored(operationRow('customer')),
+    mapped,
+    moves('succeeded', 'cus_1'),
+    mapping('cus_1'),
+  ]);
+  const locked = t.mock.method(records, 'lockAccount');
+  const read = t.mock.method(records, 'findOpen');
+  await checkout.ensureCustomer(USER);
+  const tx = must(locked.mock.calls[0]).arguments[0];
+  assert.equal(must(read.mock.calls[0]).arguments[2], tx);
+});
+
 test('BIL-3 a Customer mapped by someone else under the lock is used', async () => {
   const { checkout, fake } = made([
     mapping(null),
