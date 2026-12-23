@@ -1,4 +1,4 @@
-// Checks before an operation (AGT-48, AGT-49): cancellation, unsafe keys, size.
+// Checks before an operation (AGT-48, AGT-49): cancellation, size, unsafe keys.
 import { jsonText } from '../canonical-json.mapper.js';
 import type { ToolOutcome } from '../ports/ports.types.js';
 import type { InvocationResult } from './invocation.types.js';
@@ -14,19 +14,16 @@ const encoder = new TextEncoder();
 export const byteLength = (value: unknown): number =>
   encoder.encode(jsonText(value) ?? '').length;
 
-function hasUnsafeKey(value: unknown, depth = 0): boolean {
-  if (depth > 16) {
-    return true;
-  }
+function hasUnsafeKey(value: unknown): boolean {
   if (Array.isArray(value)) {
-    return value.some((item) => hasUnsafeKey(item, depth + 1));
+    return value.some(hasUnsafeKey);
   }
   if (value !== null && typeof value === 'object') {
     return Reflect.ownKeys(value).some(
       (key) =>
         typeof key === 'symbol' ||
         UNSAFE_KEYS.has(key) ||
-        hasUnsafeKey(Reflect.get(value, key), depth + 1),
+        hasUnsafeKey(Reflect.get(value, key)),
     );
   }
   return false;
@@ -58,7 +55,7 @@ export const issuesDetail = (
     .join(',')
     .slice(0, 200);
 
-/** Refusals decided before any validation or operation: cancellation, unsafe keys, size. Undefined means proceed. */
+/** Refusals decided before any validation or operation: cancellation, size, unsafe keys. Undefined means proceed. */
 export function prevalidateRaw(
   raw: unknown,
   maxInputBytes: number,
@@ -70,14 +67,15 @@ export function prevalidateRaw(
       disposition: { kind: 'known-no-effect' },
     };
   }
-  if (hasUnsafeKey(raw)) {
-    return recoverable('invalid-input', 'unsafe-key');
-  }
-  let size: number;
   try {
-    size = byteLength(raw);
+    // The size first: it refuses an input that contains itself, whose keys have no end.
+    if (byteLength(raw) > maxInputBytes) {
+      return recoverable('input-too-large');
+    }
+    return hasUnsafeKey(raw)
+      ? recoverable('invalid-input', 'unsafe-key')
+      : undefined;
   } catch {
     return recoverable('invalid-input', 'not-json');
   }
-  return size > maxInputBytes ? recoverable('input-too-large') : undefined;
 }
