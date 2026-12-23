@@ -109,7 +109,8 @@ async function newProfile(owner: string, skillVersionIds: string[] = []) {
   return { profileId: r.profileId, revisionId: r.revisionId };
 }
 async function newSource(owner = alice, title = 'Lore') {
-  const r = await createDocumentCollectionServices(db).collections.create(
+  const r = await createDocumentCollectionServices().collections.create(
+    db,
     owner,
     {
       operationId: randomUUID(),
@@ -264,7 +265,7 @@ test('3 replay after the source was retired or revoked succeeds without re-adopt
   const src = await newSource(alice, 'Shared lore');
   assert.equal(
     (
-      await createDocumentCollectionServices(db).grants.setRole(alice, {
+      await createDocumentCollectionServices().collections.setRole(db, alice, {
         collectionId: src.collectionId,
         operationId: randomUUID(),
         userId: 'bob',
@@ -275,7 +276,8 @@ test('3 replay after the source was retired or revoked succeeds without re-adopt
   );
   const i = input(pin, { references: [src] });
   const first = await made(bob, i);
-  const revoked = await createDocumentCollectionServices(db).grants.revoke(
+  const revoked = await createDocumentCollectionServices().collections.revoke(
+    db,
     alice,
     {
       collectionId: src.collectionId,
@@ -341,8 +343,8 @@ test('4 adoption racing a source retire and revoke resolves cleanly without dead
     const racer =
       round % 2 === 0
         ? retire(src.collectionId).then(() => 'retired')
-        : createDocumentCollectionServices(db)
-            .grants.revoke(alice, {
+        : createDocumentCollectionServices()
+            .collections.revoke(db, alice, {
               collectionId: src.collectionId,
               operationId: randomUUID(),
               userId: 'alice',
@@ -454,7 +456,8 @@ test("4 a save whose second source is unavailable rolls back the first source's 
   const second = must(sorted[1]);
   // Adoption admits references in collection-id order: `first` is pinned and indexed before
   // `second` is refused.
-  const edit = await createDocumentCollectionServices(db).edits.applyBatch(
+  const edit = await createDocumentCollectionServices().writing.applyBatch(
+    db,
     alice,
     {
       collectionId: first.collectionId,
@@ -977,7 +980,8 @@ test('STY-45 9 a repeat replays after the chosen profile moved on or a source ga
   });
   assert.equal(saved.status, 'applied', JSON.stringify(saved));
   // The source gains an edition: its current edition is no longer the one stored.
-  const batch = await createDocumentCollectionServices(db).edits.applyBatch(
+  const batch = await createDocumentCollectionServices().writing.applyBatch(
+    db,
     alice,
     {
       collectionId: src.collectionId,

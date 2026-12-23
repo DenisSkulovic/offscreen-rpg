@@ -1,7 +1,7 @@
 import type { z } from 'zod';
 import type {
   Actor,
-  createTransactionWriteServices,
+  DocumentCollectionServices,
 } from '@offscreen/document-collections';
 import type { Db, Tx } from '@offscreen/db';
 import type { ConfigurationService } from '../configuration/configuration.service.js';
@@ -23,9 +23,7 @@ import {
   type InvalidInput,
 } from '../story/story.types.js';
 
-type ManagedCollections = ReturnType<
-  typeof createTransactionWriteServices
->['managed'];
+type ManagedCollections = DocumentCollectionServices['managed'];
 
 type CreationInput = z.infer<typeof createStorySchema>;
 

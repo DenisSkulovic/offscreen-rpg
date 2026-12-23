@@ -22,7 +22,7 @@ const ref = {
 
 test('DC-47 a throwing authorize refuses every read with no data query', async () => {
   const fake = scriptedDatabase();
-  const fs = createDocumentCollectionServices(fake.db).mountEdition({
+  const fs = createDocumentCollectionServices().mountEdition(fake.db, {
     edition: ref,
     authorize: () => {
       return Promise.reject(new Error('denied'));
@@ -66,7 +66,7 @@ const fileRead = (text: string, indexed = text): ExpectedStatement[] => [
 test('DC-47 DC-60 DC-77 authorize runs first in the one repeatable-read transaction that reads the whole file', async () => {
   const fake = scriptedDatabase(fileRead('hello'));
   let authorizations = 0;
-  const fs = createDocumentCollectionServices(fake.db).mountEdition({
+  const fs = createDocumentCollectionServices().mountEdition(fake.db, {
     edition: ref,
     authorize: () => {
       authorizations += 1;
@@ -86,7 +86,7 @@ test('DC-47 DC-60 DC-77 authorize runs first in the one repeatable-read transact
 test('DC-62 the view reports the document id of the body a read returned', async () => {
   const fake = scriptedDatabase(fileRead('hello'));
   const reads: unknown[] = [];
-  const fs = createDocumentCollectionServices(fake.db).mountEdition({
+  const fs = createDocumentCollectionServices().mountEdition(fake.db, {
     edition: ref,
     authorize: () => Promise.resolve(),
     onRead: (read) => reads.push(read),
@@ -97,21 +97,22 @@ test('DC-62 the view reports the document id of the body a read returned', async
 
 test('DC-67 DC-76 indexed text that does not match its digest is never returned; with no committed body the file read fails', async () => {
   const fs = // No stored text answers the fallback decode.
-    createDocumentCollectionServices(
+    createDocumentCollectionServices().mountEdition(
       scriptedDatabase([
         ...fileRead('original', 'tampered'),
         storedChains(ref.collectionId, ['text-1'], []),
       ]).db,
-    ).mountEdition({
-      edition: ref,
-      authorize: () => Promise.resolve(),
-    });
+      {
+        edition: ref,
+        authorize: () => Promise.resolve(),
+      },
+    );
   await assert.rejects(fs.readFile('/a.md'), CorruptContentError);
 });
 
 test('DC-61 writes refuse with PermissionError and no transaction opens', async () => {
   const fake = scriptedDatabase();
-  const fs = createDocumentCollectionServices(fake.db).mountEdition({
+  const fs = createDocumentCollectionServices().mountEdition(fake.db, {
     edition: ref,
     authorize: () => Promise.resolve(),
   });
@@ -132,7 +133,7 @@ test('DC-61 writes refuse with PermissionError and no transaction opens', async 
 
 test('DC-61 there is no resolveAbsolutePath or host path surface', async () => {
   const fake = scriptedDatabase([editionCheck(ref)]);
-  const fs = createDocumentCollectionServices(fake.db).mountEdition({
+  const fs = createDocumentCollectionServices().mountEdition(fake.db, {
     edition: ref,
     authorize: () => Promise.resolve(),
   });
@@ -153,7 +154,7 @@ test('DC-60 readdir derives immediate children and directories from document pat
       { path: 'notes/deep/c.md', utf8Bytes: 3, modifiedAt: stamp },
     ]),
   ]);
-  const fs = createDocumentCollectionServices(fake.db).mountEdition({
+  const fs = createDocumentCollectionServices().mountEdition(fake.db, {
     edition: ref,
     authorize: () => Promise.resolve(),
   });
@@ -167,7 +168,7 @@ test('DC-61 a path that is not a valid document path is not found, never resolve
   for (const bad of ['../etc/passwd', '/a/../b', 'a\\b', 'C:\\x', 'a\0b']) {
     // Only the edition check runs: looking a document up by that path would be refused.
     const fake = scriptedDatabase([editionCheck(ref)]);
-    const fs = createDocumentCollectionServices(fake.db).mountEdition({
+    const fs = createDocumentCollectionServices().mountEdition(fake.db, {
       edition: ref,
       authorize: () => Promise.resolve(),
     });
@@ -185,12 +186,13 @@ test('DC-60 exists and stat answer for a file and for a directory derived from p
     modifiedAt: stamp,
   };
   const fs = (...reads: ExpectedStatement[]) =>
-    createDocumentCollectionServices(
+    createDocumentCollectionServices().mountEdition(
       scriptedDatabase([editionCheck(ref), ...reads]).db,
-    ).mountEdition({
-      edition: ref,
-      authorize: () => Promise.resolve(),
-    });
+      {
+        edition: ref,
+        authorize: () => Promise.resolve(),
+      },
+    );
   const under = (folder: string, rows: Record<string, unknown>[]) => [
     liveDocuments(ref, rows, `${folder}/`),
     liveDocuments(ref, [], folder),

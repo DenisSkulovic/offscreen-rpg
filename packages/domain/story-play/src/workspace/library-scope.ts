@@ -3,11 +3,11 @@ import { LocalToolRefusal } from '@offscreen/agents/composition';
 import {
   type DocumentHistoryVersion,
   type EditionRef,
-  createSnapshotReadServices,
+  createDocumentCollectionServices,
 } from '@offscreen/document-collections';
 import type { Db, Tx } from '@offscreen/db';
 
-const content = createSnapshotReadServices();
+const content = createDocumentCollectionServices();
 
 /** One Library the Storyteller reads, at the edition the step captured (SP-55). */
 interface LibraryScope extends EditionRef {
@@ -84,7 +84,7 @@ export const inSnapshot = <T>(
 
 /** The document at an exact path as of the edition, or a refusal. */
 export async function documentAt(tx: Tx, ref: EditionRef, path: string) {
-  const page = await content.exactReads.listDocumentsByPathAt(tx, {
+  const page = await content.reading.listDocumentsByPathAt(tx, {
     ref,
     path,
     limit: 1,
@@ -103,7 +103,7 @@ export async function versionsOf(
   const newestFirst: DocumentHistoryVersion[] = [];
   let beforeEdition: number | undefined;
   do {
-    const page = await content.history.readDocumentHistory(
+    const page = await content.reading.readDocumentHistory(
       tx,
       ref,
       documentId,

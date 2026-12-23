@@ -1,4 +1,4 @@
-import { MAX_PAGE } from './page.rules.js';
+import { MAX_PAGE } from '../versions/page.rules.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

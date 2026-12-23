@@ -11,22 +11,26 @@ interface Actor {
 }
 
 type Operation = (
+  db: unknown,
   actor: Actor,
   input: unknown,
 ) => Promise<Result & { collectionId?: string; edition?: number }>;
 
 interface Services {
-  readonly collections: { create: Operation };
-  readonly edits: { applyBatch: Operation };
-  readonly grants: { setRole: Operation; revoke: Operation };
+  readonly collections: {
+    create: Operation;
+    setRole: Operation;
+    revoke: Operation;
+  };
+  readonly writing: { applyBatch: Operation };
 }
 
-const collections = (db: unknown) =>
-  loadFrom<{ createDocumentCollectionServices(db: unknown): Services }>(
+const documentCollections = () =>
+  loadFrom<{ createDocumentCollectionServices(): Services }>(
     'packages/platform/document-collections',
     './dist/src/index.js',
     ['createDocumentCollectionServices'],
-  ).createDocumentCollectionServices(db);
+  ).createDocumentCollectionServices();
 
 function expectKind<T extends Result>(result: T, ...kinds: string[]): T {
   if (!kinds.includes(result.kind)) {
@@ -44,10 +48,10 @@ export async function seedCollection(
   ownerUserId: string,
   options: { title?: string; editions?: number } = {},
 ): Promise<{ collectionId: string; edition: number }> {
-  const api = collections(db);
+  const api = documentCollections();
   const actor = { userId: ownerUserId };
   const created = expectKind(
-    await api.collections.create(actor, {
+    await api.collections.create(db, actor, {
       operationId: randomUUID(),
       title: options.title ?? 'E2E reference',
     }),
@@ -57,7 +61,7 @@ export async function seedCollection(
   let edition = 0;
   for (let index = 1; index <= (options.editions ?? 1); index += 1) {
     const committed = expectKind(
-      await api.edits.applyBatch(actor, {
+      await api.writing.applyBatch(db, actor, {
         collectionId,
         operationId: randomUUID(),
         baseEdition: edition,
@@ -86,7 +90,8 @@ export async function setMember(
   role: 'owner' | 'editor' | 'reader',
 ): Promise<void> {
   expectKind(
-    await collections(db).grants.setRole(
+    await documentCollections().collections.setRole(
+      db,
       { userId: ownerUserId },
       {
         collectionId,
@@ -108,7 +113,8 @@ export async function revokeMember(
   userId: string,
 ): Promise<void> {
   expectKind(
-    await collections(db).grants.revoke(
+    await documentCollections().collections.revoke(
+      db,
       { userId: ownerUserId },
       {
         collectionId,

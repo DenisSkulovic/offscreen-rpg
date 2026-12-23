@@ -1,7 +1,7 @@
 import { eq, and } from 'drizzle-orm';
 import {
   type EditionChange,
-  createSnapshotReadServices,
+  createDocumentCollectionServices,
 } from '@offscreen/document-collections';
 import type { Tx } from '@offscreen/db';
 import { createStoryServices } from '@offscreen/stories';
@@ -9,7 +9,7 @@ import { storyPassage } from '../db/tables/progression.js';
 
 const { stories } = createStoryServices();
 
-const content = createSnapshotReadServices();
+const content = createDocumentCollectionServices();
 
 export interface PublishedChange {
   readonly documentId: string;
@@ -55,7 +55,7 @@ export async function readPublishedChanges(
   if (passage === undefined || libraryId === undefined) {
     return undefined;
   }
-  const read = await content.editionChanges.readEditionChanges(
+  const read = await content.reading.readEditionChanges(
     db,
     { collectionId: libraryId, edition: passage.edition ?? 0 },
     { afterDocumentId: at.cursor, limit: PAGE + 1 },

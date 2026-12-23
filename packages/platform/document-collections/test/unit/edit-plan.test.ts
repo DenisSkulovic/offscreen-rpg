@@ -2,7 +2,7 @@
 // (DC-68, DC-69), when an edit is a no-op and when its paths collide (DC-17).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { prepareBody } from '../../src/bodies/body.rules.js';
+import { prepareBody } from '../../src/texts/body.rules.js';
 import {
   findPathCollision,
   isNoOpEdit,

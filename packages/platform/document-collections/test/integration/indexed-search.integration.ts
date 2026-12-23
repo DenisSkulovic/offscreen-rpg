@@ -31,14 +31,10 @@ import {
   runGrep,
 } from '../fixtures/search.js';
 import { must } from '../fixtures/must.js';
-import {
-  createSnapshotReadServices,
-  createTransactionWriteServices,
-} from '../../src/document-collections.module.js';
 
-const { adoption } = createTransactionWriteServices();
+const { adoption } = createDocumentCollectionServices();
 
-const snapshot = createSnapshotReadServices();
+const snapshot = createDocumentCollectionServices();
 
 let fx: CollectionsFixture | undefined;
 let db: Db;
@@ -90,7 +86,8 @@ const search = (
   query: string,
   extra = {},
 ) =>
-  createDocumentCollectionServices(db).search.searchDocuments(
+  createDocumentCollectionServices().search.searchDocuments(
+    db,
     refOf(collectionId, edition),
     {
       query,
@@ -319,12 +316,15 @@ test('migration 0005 migrates bodies, pins, shared bodies and chunks of a popula
       [charlieCollectionId, 1, docs.c1, bodies.bs],
     ];
     for (const [collectionId, edition, documentId, text] of expected) {
-      const read = await createDocumentCollectionServices(
-        db,
-      ).documents.readDocument(alice, {
-        ref: refOf(collectionId, edition),
-        documentId,
-      });
+      const read =
+        await createDocumentCollectionServices().members.readDocument(
+          db,
+          alice,
+          {
+            ref: refOf(collectionId, edition),
+            documentId,
+          },
+        );
       assert.ok(read.kind === 'ok', JSON.stringify(read));
       assert.equal(read.text, text);
     }
@@ -557,7 +557,7 @@ test('DC-81 a CodecBusyError while indexing an adopted edition rolls back the ca
   try {
     // An exact read of the same historical body is busy too: not missing, corrupt or empty.
     await assert.rejects(
-      createDocumentCollectionServices(db).documents.readDocument(alice, {
+      createDocumentCollectionServices().members.readDocument(db, alice, {
         ref: refOf(id, 1),
         documentId: must(made.changed[0]).documentId,
       }),
@@ -602,7 +602,8 @@ test('DC-74 a grant revoked between the snapshot and the grant FOR SHARE fails 4
   await main();
   const id = await newCollection(db, 'retry');
   await commit(db, id, [create('a.md', 'retry body text')]);
-  const added = await createDocumentCollectionServices(db).grants.setRole(
+  const added = await createDocumentCollectionServices().collections.setRole(
+    db,
     alice,
     {
       collectionId: id,
@@ -622,14 +623,12 @@ test('DC-74 a grant revoked between the snapshot and the grant FOR SHARE fails 4
     const attempt = attempts.length;
     attempts.push(undefined);
     if (attempt === 0) {
-      const revoked = await createDocumentCollectionServices(db).grants.revoke(
-        alice,
-        {
+      const revoked =
+        await createDocumentCollectionServices().collections.revoke(db, alice, {
           collectionId: id,
           operationId: op(),
           userId: 'bob',
-        },
-      );
+        });
       assert.equal(revoked.kind, 'grant-revoked');
     }
     try {
@@ -655,14 +654,14 @@ test('DC-74 a grant revoked between the snapshot and the grant FOR SHARE fails 4
   );
 
   // The same rule holds for the provider's read transactions.
-  await createDocumentCollectionServices(db).grants.setRole(alice, {
+  await createDocumentCollectionServices().collections.setRole(db, alice, {
     collectionId: id,
     operationId: op(),
     userId: 'bob',
     role: 'reader',
   });
   attempts.length = 0;
-  const fs = createDocumentCollectionServices(db).mountEdition({
+  const fs = createDocumentCollectionServices().mountEdition(db, {
     edition: refOf(id, 1),
     authorize: authorizeBob,
   });
@@ -832,11 +831,7 @@ test('DC-52 DC-59 DC-76 indexed, on-demand and working ranking give the same sco
     ],
   );
   const working = await db.transaction((tx) =>
-    snapshot.workingRanking.rankWorkingBodies(
-      tx,
-      [{ id: 'w', text: body }],
-      'Dragon',
-    ),
+    snapshot.search.rankWorkingBodies(tx, [{ id: 'w', text: body }], 'Dragon'),
   );
   assert.ok(working.kind === 'ok');
   assert.deepEqual(

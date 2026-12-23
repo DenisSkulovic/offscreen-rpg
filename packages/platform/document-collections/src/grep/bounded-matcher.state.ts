@@ -1,5 +1,5 @@
 import type { Worker } from 'node:worker_threads';
-import { errorField } from '../search/statement-timeout.rules.js';
+import { errorField } from '../operations/statement-timeout.rules.js';
 import { BoundedMatchStopped } from './grep.errors.js';
 import type { BoundedMatchStop } from './grep.types.js';
 import type { ExtractedLines, LineBounds } from './lines.rules.js';

@@ -77,7 +77,8 @@ export async function newSource(
   db: Db,
   owner: string,
 ): Promise<{ collectionId: string; edition: number }> {
-  const r = await createDocumentCollectionServices(db).collections.create(
+  const r = await createDocumentCollectionServices().collections.create(
+    db,
     { userId: owner },
     { operationId: randomUUID(), title: 'Lore' },
   );

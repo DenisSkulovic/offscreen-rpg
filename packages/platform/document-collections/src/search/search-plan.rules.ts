@@ -1,7 +1,7 @@
-import type { EditionRef } from '../editions/edition.types.js';
-import { MAX_PAGE } from '../editions/page.rules.js';
+import type { EditionRef } from '../versions/edition.types.js';
+import { MAX_PAGE } from '../versions/page.rules.js';
 import { cursorBinding, decodeCursor, encodeCursor } from './cursor.rules.js';
-import { normalizeMaskedIds } from './mask.rules.js';
+import { normalizeMaskedIds } from '../masks/mask.rules.js';
 import { validateQuery } from './query.rules.js';
 import type {
   CursorKey,

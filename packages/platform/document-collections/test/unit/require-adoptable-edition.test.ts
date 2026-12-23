@@ -6,9 +6,9 @@ import {
 } from '@offscreen/db/testing';
 import { lockedRoot, membership } from '../fixtures/statements.js';
 import { type Actor } from '../../src/index.js';
-import { createTransactionWriteServices } from '../../src/document-collections.module.js';
+import { createDocumentCollectionServices } from '../../src/document-collections.module.js';
 
-const { adoption } = createTransactionWriteServices();
+const { adoption } = createDocumentCollectionServices();
 
 const alice: Actor = { userId: 'alice' };
 const ID = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';

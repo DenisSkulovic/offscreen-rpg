@@ -1,6 +1,6 @@
 import {
   type EditionRef,
-  createSnapshotReadServices,
+  createDocumentCollectionServices,
 } from '@offscreen/document-collections';
 import type { Db, Tx } from '@offscreen/db';
 import { createStoryServices } from '@offscreen/stories';
@@ -12,7 +12,7 @@ import { allow, inSnapshot } from './workspace/library-scope.js';
 
 const { stories } = createStoryServices();
 
-const content = createSnapshotReadServices();
+const content = createDocumentCollectionServices();
 
 type AtHand = StepContext['atHand'][number];
 
@@ -22,7 +22,7 @@ async function atHandEntry(
   ref: EditionRef,
   path: string,
 ): Promise<AtHand[]> {
-  const listed = await content.exactReads.listDocumentsByPathAt(tx, {
+  const listed = await content.reading.listDocumentsByPathAt(tx, {
     ref,
     path,
     limit: 1,
@@ -32,7 +32,7 @@ async function atHandEntry(
   if (found === undefined) {
     return [];
   }
-  const read = await content.exactReads.readDocumentAt(tx, {
+  const read = await content.reading.readDocumentAt(tx, {
     ref,
     documentId: found.documentId,
     versionId: found.versionId,

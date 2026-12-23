@@ -13,12 +13,9 @@ import {
   storedChains,
 } from '../fixtures/statements.js';
 import { CorruptContentError, digestOf } from '@offscreen/text-versioning';
-import {
-  createDocumentCollectionServices,
-  createSnapshotReadServices,
-} from '../../src/document-collections.module.js';
+import { createDocumentCollectionServices } from '../../src/document-collections.module.js';
 
-const snapshot = createSnapshotReadServices();
+const snapshot = createDocumentCollectionServices();
 
 /** A database of these statements; reads run inside one transaction. */
 function fakeTx(...expected: ExpectedStatement[]) {
@@ -73,7 +70,7 @@ test('DC-47 a throwing authorize refuses both exact reads before any query', asy
   };
   await assert.rejects(
     fake.within((tx) =>
-      snapshot.exactReads.readDocumentAt(tx, {
+      snapshot.reading.readDocumentAt(tx, {
         ref,
         documentId: 'd',
         authorize,
@@ -83,7 +80,7 @@ test('DC-47 a throwing authorize refuses both exact reads before any query', asy
   );
   await assert.rejects(
     fake.within((tx) =>
-      snapshot.exactReads.listDocumentsAt(tx, { ref, authorize }),
+      snapshot.reading.listDocumentsAt(tx, { ref, authorize }),
     ),
     /denied/,
   );
@@ -93,7 +90,7 @@ test('DC-39 a missing edition is not available and reads no document', async () 
   const fake = fakeTx(editionCheck(ref, false));
   assert.deepEqual(
     await fake.within((tx) =>
-      snapshot.exactReads.readDocumentAt(tx, {
+      snapshot.reading.readDocumentAt(tx, {
         ref,
         documentId: 'd',
         authorize: allow,
@@ -104,7 +101,7 @@ test('DC-39 a missing edition is not available and reads no document', async () 
   const again = fakeTx(editionCheck(ref, false));
   assert.deepEqual(
     await again.within((tx) =>
-      snapshot.exactReads.listDocumentsAt(tx, { ref, authorize: allow }),
+      snapshot.reading.listDocumentsAt(tx, { ref, authorize: allow }),
     ),
     {
       kind: 'not-available',
@@ -116,7 +113,7 @@ test('DC-39 a version that is not live at the named edition is not available', a
   const fake = fakeTx(editionCheck(ref), liveDocuments(ref, [], 'd', 'old'));
   assert.deepEqual(
     await fake.within((tx) =>
-      snapshot.exactReads.readDocumentAt(tx, {
+      snapshot.reading.readDocumentAt(tx, {
         ref,
         documentId: 'd',
         versionId: 'old',
@@ -142,7 +139,7 @@ test('DC-40 a list page ends at its limit and continues after its last path', as
     liveDocuments(ref, [row('a'), row('b'), row('c')], 3),
   );
   const page = await fake.within((tx) =>
-    snapshot.exactReads.listDocumentsAt(tx, {
+    snapshot.reading.listDocumentsAt(tx, {
       ref,
       limit: 2,
       authorize: allow,
@@ -171,7 +168,7 @@ test('DC-47 the listing for consumers names each text digest and the one for mem
     editionCheck(ref),
     liveDocuments(ref, [listed]),
   ).within((tx) =>
-    snapshot.exactReads.listDocumentsAt(tx, { ref, authorize: allow }),
+    snapshot.reading.listDocumentsAt(tx, { ref, authorize: allow }),
   );
   assert.deepEqual(consumer, { kind: 'ok', documents: [listed] });
 
@@ -181,9 +178,12 @@ test('DC-47 the listing for consumers names each text digest and the one for mem
     editionCheck(ref),
     liveDocuments(ref, [listed]),
   );
-  const members = await createDocumentCollectionServices(
-    member.db,
-  ).documents.listDocuments({ userId: 'u-1' }, { ref });
+  const members =
+    await createDocumentCollectionServices().members.listDocuments(
+      member.db,
+      { userId: 'u-1' },
+      { ref },
+    );
   assert.deepEqual(members, { kind: 'ok', documents: [summary] });
 });
 
@@ -194,7 +194,8 @@ test('DC-39 the listing for members is not available to a non-member or for a mi
   ]) {
     const fake = fakeTx(root, ...reads);
     assert.deepEqual(
-      await createDocumentCollectionServices(fake.db).documents.listDocuments(
+      await createDocumentCollectionServices().members.listDocuments(
+        fake.db,
         { userId: 'u-1' },
         { ref },
       ),
@@ -207,7 +208,7 @@ test('DC-41 a range read is exact, and an out-of-bounds or pair-splitting range 
   const text = 'a😀b'; // UTF-16 length 4
   const read = (range: { start: number; end?: number }) =>
     fakeTx(...readOf(text)).within((tx) =>
-      snapshot.exactReads.readDocumentAt(tx, {
+      snapshot.reading.readDocumentAt(tx, {
         ref,
         documentId: 'doc-1',
         range,
@@ -215,7 +216,7 @@ test('DC-41 a range read is exact, and an out-of-bounds or pair-splitting range 
       }),
     );
   const whole = await fakeTx(...readOf(text)).within((tx) =>
-    snapshot.exactReads.readDocumentAt(tx, {
+    snapshot.reading.readDocumentAt(tx, {
       ref,
       documentId: 'doc-1',
       authorize: allow,
@@ -246,7 +247,7 @@ test('DC-41 a range read is exact, and an out-of-bounds or pair-splitting range 
 
 test('DC-45 a document read carries its document id and version id', async () => {
   const got = await fakeTx(...readOf('hello')).within((tx) =>
-    snapshot.exactReads.readDocumentAt(tx, {
+    snapshot.reading.readDocumentAt(tx, {
       ref,
       documentId: 'doc-1',
       authorize: allow,
@@ -271,7 +272,7 @@ test('DC-44 metadata returns only the exact (document, version) pairs live at th
     ),
   );
   const got = await fake.within((tx) =>
-    snapshot.versionMetadata.readVersionMetadata(tx, ref, [
+    snapshot.reading.readVersionMetadata(tx, ref, [
       { documentId: 'd1', versionId: 'v1' },
       { documentId: 'd2', versionId: 'v2' },
     ]),
@@ -291,7 +292,7 @@ test('DC-76 a missing body fails the read with an integrity error, not not-avail
   );
   await assert.rejects(
     fake.within((tx) =>
-      snapshot.exactReads.readDocumentAt(tx, {
+      snapshot.reading.readDocumentAt(tx, {
         ref,
         documentId: 'doc-1',
         authorize: allow,
@@ -313,7 +314,7 @@ test('DC-67 DC-76 indexed text that does not match its digest is never returned;
   ];
   await assert.rejects(
     fakeTx(...tampered).within((tx) =>
-      snapshot.exactReads.readDocumentAt(tx, {
+      snapshot.reading.readDocumentAt(tx, {
         ref,
         documentId: 'doc-1',
         authorize: allow,

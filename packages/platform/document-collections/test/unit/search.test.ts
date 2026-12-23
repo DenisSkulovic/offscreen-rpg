@@ -16,8 +16,7 @@ import {
 import { must } from '../fixtures/must.js';
 import { normalizedMaskedIds } from '../fixtures/masked.js';
 
-import { SnapshotTransactionService } from '../../src/operations/snapshot-transaction.service.js';
-import { MAX_MASKED_DOCUMENTS } from '../../src/search/mask.rules.js';
+import { MAX_MASKED_DOCUMENTS } from '../../src/masks/mask.rules.js';
 import {
   MAX_QUERY_LENGTH,
   likeContains,
@@ -39,12 +38,9 @@ import {
   decodeCursor,
   encodeCursor,
 } from '../../src/search/cursor.rules.js';
-import {
-  createDocumentCollectionServices,
-  createSnapshotReadServices,
-} from '../../src/document-collections.module.js';
+import { createDocumentCollectionServices } from '../../src/document-collections.module.js';
 
-const snapshot = createSnapshotReadServices();
+const snapshot = createDocumentCollectionServices();
 
 const ref = {
   collectionId: '00000000-0000-4000-8000-000000000001',
@@ -201,9 +197,7 @@ test('metadata statement escapes, covers path title and labels, and orders by pa
 test('DC-59 DC-89 rankWorkingBodies refuses ill-formed, duplicate, over 500 or over 64 MiB working texts before SQL', async () => {
   const { db } = scriptedDatabase();
   const refused = async (bodies: { id: string; text: string }[]) =>
-    db.transaction((tx) =>
-      snapshot.workingRanking.rankWorkingBodies(tx, bodies, 'x'),
-    );
+    db.transaction((tx) => snapshot.search.rankWorkingBodies(tx, bodies, 'x'));
   const reason = (r: Awaited<ReturnType<typeof refused>>) =>
     r.kind === 'invalid-bodies' ? r.reason : r.kind;
   assert.equal(
@@ -276,7 +270,7 @@ test('DC-53 DC-88 an empty, too-long, NUL or no-positive-term query and a malfor
     ['a\0b', 'nul'],
   ] as const) {
     assert.deepEqual(
-      await createDocumentCollectionServices(db).search.searchDocuments(ref, {
+      await createDocumentCollectionServices().search.searchDocuments(db, ref, {
         ...base,
         query,
       }),
@@ -286,7 +280,7 @@ test('DC-53 DC-88 an empty, too-long, NUL or no-positive-term query and a malfor
   }
   assert.equal(
     (
-      await createDocumentCollectionServices(db).search.searchDocuments(ref, {
+      await createDocumentCollectionServices().search.searchDocuments(db, ref, {
         ...base,
         query: 'a\ud800',
         mode: 'metadata',
@@ -295,7 +289,7 @@ test('DC-53 DC-88 an empty, too-long, NUL or no-positive-term query and a malfor
     'invalid-query',
   );
   assert.deepEqual(
-    await createDocumentCollectionServices(db).search.searchDocuments(ref, {
+    await createDocumentCollectionServices().search.searchDocuments(db, ref, {
       ...base,
       query: 'x',
       cursor: 'garbage!',
@@ -318,13 +312,15 @@ test('DC-53 DC-88 an empty, too-long, NUL or no-positive-term query and a malfor
     ]);
     assert.equal(
       (
-        await createDocumentCollectionServices(
+        await createDocumentCollectionServices().search.searchDocuments(
           accepted.db,
-        ).search.searchDocuments(ref, {
-          ...base,
-          query,
-          mode,
-        })
+          ref,
+          {
+            ...base,
+            query,
+            mode,
+          },
+        )
       ).kind,
       'ok',
     );
@@ -345,18 +341,22 @@ test('DC-58 DC-88 search and history refuse a mask over 5,000 ids or with a non-
     const { db } = scriptedDatabase();
     for (const mode of ['content', 'metadata'] as const) {
       assert.deepEqual(
-        await createDocumentCollectionServices(db).search.searchDocuments(ref, {
-          query: 'x',
-          mode,
-          limit: 5,
-          maskedDocumentIds,
-          authorize: authorizeOk,
-        }),
+        await createDocumentCollectionServices().search.searchDocuments(
+          db,
+          ref,
+          {
+            query: 'x',
+            mode,
+            limit: 5,
+            maskedDocumentIds,
+            authorize: authorizeOk,
+          },
+        ),
         { kind: 'invalid-query', reason },
       );
     }
     assert.deepEqual(
-      await snapshot.history.readDocumentHistory(db, ref, ID, {
+      await snapshot.reading.readDocumentHistory(db, ref, ID, {
         authorize: authorizeOk,
         maskedDocumentIds,
       }),
@@ -371,7 +371,8 @@ test('DC-58 DC-88 search and history refuse a mask over 5,000 ids or with a non-
   const limitIds = new Set([...tooMany].slice(0, MAX_MASKED_DOCUMENTS));
   assert.equal(
     (
-      await createDocumentCollectionServices(atLimit.db).search.searchDocuments(
+      await createDocumentCollectionServices().search.searchDocuments(
+        atLimit.db,
         ref,
         {
           query: 'x',
@@ -389,7 +390,7 @@ test('DC-58 DC-88 search and history refuse a mask over 5,000 ids or with a non-
 test('DC-47 DC-39 authorize runs first; a throw reads nothing and reaches the caller; a missing edition is not-available', async () => {
   const denied = scriptedDatabase();
   await assert.rejects(
-    createDocumentCollectionServices(denied.db).search.searchDocuments(ref, {
+    createDocumentCollectionServices().search.searchDocuments(denied.db, ref, {
       query: 'x',
       mode: 'content',
       limit: 5,
@@ -403,7 +404,8 @@ test('DC-47 DC-39 authorize runs first; a throw reads nothing and reaches the ca
   // No search statement for a missing edition: it would be refused.
   const missing = scriptedDatabase([editionCheck(ref, false)]);
   assert.deepEqual(
-    await createDocumentCollectionServices(missing.db).search.searchDocuments(
+    await createDocumentCollectionServices().search.searchDocuments(
+      missing.db,
       ref,
       {
         query: 'x',
@@ -437,14 +439,17 @@ test('DC-50 a page gets a next cursor from the limit-th row; a limit over 100 re
         answer: found,
       },
     ]).db;
-  const result = await createDocumentCollectionServices(
-    ranked(rows, 2),
-  ).search.searchDocuments(ref, {
-    query: 'dragon',
-    mode: 'content',
-    limit: 2,
-    authorize: authorizeOk,
-  });
+  const result =
+    await createDocumentCollectionServices().search.searchDocuments(
+      ranked(rows, 2),
+      ref,
+      {
+        query: 'dragon',
+        mode: 'content',
+        limit: 2,
+        authorize: authorizeOk,
+      },
+    );
   assert.ok(result.kind === 'ok');
   assert.equal(result.items.length, 2);
   assert.equal(result.items[0]?.line, 5);
@@ -457,14 +462,17 @@ test('DC-50 a page gets a next cursor from the limit-th row; a limit over 100 re
     ...rows[0],
     path: `q${String(n).padStart(3, '0')}`,
   }));
-  const clamped = await createDocumentCollectionServices(
-    ranked(many, 100),
-  ).search.searchDocuments(ref, {
-    query: 'dragon',
-    mode: 'content',
-    limit: 1000,
-    authorize: authorizeOk,
-  });
+  const clamped =
+    await createDocumentCollectionServices().search.searchDocuments(
+      ranked(many, 100),
+      ref,
+      {
+        query: 'dragon',
+        mode: 'content',
+        limit: 1000,
+        authorize: authorizeOk,
+      },
+    );
   assert.ok(clamped.kind === 'ok');
   assert.equal(clamped.items.length, 100);
   assert.equal(
@@ -483,7 +491,7 @@ test('DC-78 DC-89 a statement timeout is reported as incomplete, not as no match
     },
   ]);
   assert.deepEqual(
-    await createDocumentCollectionServices(db).search.searchDocuments(ref, {
+    await createDocumentCollectionServices().search.searchDocuments(db, ref, {
       query: 'x',
       mode: 'metadata',
       limit: 5,
@@ -503,7 +511,7 @@ test('DC-59 rankWorkingBodies refuses bad queries and bodies; ranks by score the
   ]);
   const rank = (bodies: { id: string; text: string }[], query: string) =>
     db.transaction((tx) =>
-      snapshot.workingRanking.rankWorkingBodies(tx, bodies, query),
+      snapshot.search.rankWorkingBodies(tx, bodies, query),
     );
   assert.equal((await rank([], '-x')).kind, 'invalid-query');
   assert.equal(
@@ -525,7 +533,7 @@ test('DC-59 rankWorkingBodies refuses bad queries and bodies; ranks by score the
 test('DC-42 DC-47 documentHistory authorizes first, validates the edition and the cursor', async () => {
   const denied = scriptedDatabase();
   await assert.rejects(
-    snapshot.history.readDocumentHistory(denied.db, ref, ID, {
+    snapshot.reading.readDocumentHistory(denied.db, ref, ID, {
       authorize: () => {
         return Promise.reject(new Error('denied'));
       },
@@ -534,13 +542,13 @@ test('DC-42 DC-47 documentHistory authorizes first, validates the edition and th
   );
   const missing = scriptedDatabase([editionCheck(ref, false)]);
   assert.deepEqual(
-    await snapshot.history.readDocumentHistory(missing.db, ref, ID, {
+    await snapshot.reading.readDocumentHistory(missing.db, ref, ID, {
       authorize: authorizeOk,
     }),
     { kind: 'not-available' },
   );
   assert.deepEqual(
-    await snapshot.history.readDocumentHistory(missing.db, ref, ID, {
+    await snapshot.reading.readDocumentHistory(missing.db, ref, ID, {
       authorize: authorizeOk,
       beforeEdition: 0,
     }),
@@ -562,7 +570,7 @@ test('DC-42 DC-47 documentHistory authorizes first, validates the edition and th
       answer: versions,
     },
   ]);
-  const page = await snapshot.history.readDocumentHistory(paged.db, ref, ID, {
+  const page = await snapshot.reading.readDocumentHistory(paged.db, ref, ID, {
     authorize: authorizeOk,
     limit: 2,
   });
@@ -570,7 +578,7 @@ test('DC-42 DC-47 documentHistory authorizes first, validates the edition and th
   assert.equal(page.versions.length, 2);
   assert.equal(page.nextBeforeEdition, 2);
   assert.deepEqual(
-    await snapshot.history.readDocumentHistory(paged.db, ref, 'not-a-uuid', {
+    await snapshot.reading.readDocumentHistory(paged.db, ref, 'not-a-uuid', {
       authorize: authorizeOk,
     }),
     { kind: 'not-available' },
@@ -660,9 +668,11 @@ test('DC-50 DC-52 DC-78 DC-89 on-demand ranked search: localized line, score/pat
     limit: 2,
     authorize: authorizeOk,
   };
-  const first = await createDocumentCollectionServices(
+  const first = await createDocumentCollectionServices().search.searchDocuments(
     fake.db,
-  ).search.searchDocuments(ref, input);
+    ref,
+    input,
+  );
   assert.ok(first.kind === 'ok');
   assert.deepEqual(
     first.items.map((i) => i.path),
@@ -680,12 +690,15 @@ test('DC-50 DC-52 DC-78 DC-89 on-demand ranked search: localized line, score/pat
     'the 65 MiB body is beyond the prefix bound',
   );
   assert.ok(first.nextCursor !== undefined);
-  const second = await createDocumentCollectionServices(
-    fake.db,
-  ).search.searchDocuments(ref, {
-    ...input,
-    cursor: first.nextCursor,
-  });
+  const second =
+    await createDocumentCollectionServices().search.searchDocuments(
+      fake.db,
+      ref,
+      {
+        ...input,
+        cursor: first.nextCursor,
+      },
+    );
   assert.ok(second.kind === 'ok');
   assert.deepEqual(
     second.items.map((i) => i.path),
@@ -705,14 +718,17 @@ test('DC-78 on-demand ranked search: a whole edition within the bounds is not in
     versions: onDemandVersions.slice(0, 3),
     scores: { 1: 0.5, 2: 0.5, 3: 0.9 },
   });
-  const result = await createDocumentCollectionServices(
-    fake.db,
-  ).search.searchDocuments(ref, {
-    query: 'dragon',
-    mode: 'content',
-    limit: 10,
-    authorize: authorizeOk,
-  });
+  const result =
+    await createDocumentCollectionServices().search.searchDocuments(
+      fake.db,
+      ref,
+      {
+        query: 'dragon',
+        mode: 'content',
+        limit: 10,
+        authorize: authorizeOk,
+      },
+    );
   assert.ok(result.kind === 'ok');
   assert.equal(result.items.length, 3);
   assert.equal('incomplete' in result, false);
@@ -723,15 +739,18 @@ test('DC-78 DC-89 on-demand ranked search: the statement budget returns incomple
     versions: onDemandVersions.slice(0, 3),
     decodeDelayMs: 25,
   });
-  const result = await createDocumentCollectionServices(
-    fake.db,
-  ).search.searchDocuments(ref, {
-    query: 'dragon',
-    mode: 'content',
-    limit: 10,
-    authorize: authorizeOk,
-    statementTimeoutMs: 5,
-  });
+  const result =
+    await createDocumentCollectionServices().search.searchDocuments(
+      fake.db,
+      ref,
+      {
+        query: 'dragon',
+        mode: 'content',
+        limit: 10,
+        authorize: authorizeOk,
+        statementTimeoutMs: 5,
+      },
+    );
   assert.deepEqual(result, { kind: 'ok', items: [], incomplete: true });
 });
 
@@ -748,10 +767,11 @@ test('negative: the on-demand selection never references collection_search_*', (
 test('a serialization failure (40001, also wrapped as a cause) retries the whole transaction once, then throws', async () => {
   const wrapped = () =>
     Object.assign(new Error('Failed query'), { cause: { code: '40001' } });
-  const transactions = new SnapshotTransactionService(scriptedDatabase([]).db);
+  const { reading } = createDocumentCollectionServices();
+  const { db } = scriptedDatabase([]);
   let calls = 0;
   assert.equal(
-    await transactions.readSnapshot(() => {
+    await reading.readSnapshot(db, () => {
       if (++calls === 1) {
         return Promise.reject(wrapped());
       }
@@ -762,7 +782,7 @@ test('a serialization failure (40001, also wrapped as a cause) retries the whole
   assert.equal(calls, 2);
   calls = 0;
   await assert.rejects(
-    transactions.readSnapshot(() => {
+    reading.readSnapshot(db, () => {
       calls += 1;
       return Promise.reject(wrapped());
     }),
@@ -771,7 +791,7 @@ test('a serialization failure (40001, also wrapped as a cause) retries the whole
   assert.equal(calls, 2, 'a second failure is thrown');
   calls = 0;
   await assert.rejects(
-    transactions.readSnapshot(() => {
+    reading.readSnapshot(db, () => {
       calls += 1;
       return Promise.reject(
         Object.assign(new Error('other'), { code: '23505' }),
@@ -781,7 +801,7 @@ test('a serialization failure (40001, also wrapped as a cause) retries the whole
   );
   assert.equal(calls, 1, 'other errors are not retried');
   calls = 0;
-  await transactions.readSnapshot(() => {
+  await reading.readSnapshot(db, () => {
     if (++calls === 1) {
       return Promise.reject(
         Object.assign(new Error('direct'), { code: '40001' }),
@@ -801,7 +821,7 @@ test('searchDocuments retries its whole transaction once on a serialization fail
     },
   ]);
   await assert.rejects(
-    createDocumentCollectionServices(db).search.searchDocuments(ref, {
+    createDocumentCollectionServices().search.searchDocuments(db, ref, {
       query: 'x',
       mode: 'metadata',
       limit: 5,
@@ -856,7 +876,7 @@ test('DC-59 rankWorkingBodies localizes the line in a non-first best chunk (CRLF
   );
   const rank = (query: string) =>
     db.transaction((tx) =>
-      snapshot.workingRanking.rankWorkingBodies(tx, [{ id: 'w', text }], query),
+      snapshot.search.rankWorkingBodies(tx, [{ id: 'w', text }], query),
     );
   const ranked = await rank('Dragon');
   assert.ok(ranked.kind === 'ok');

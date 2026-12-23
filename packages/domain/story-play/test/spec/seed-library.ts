@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   prepareManagedEdition,
-  createTransactionWriteServices,
+  createDocumentCollectionServices,
 } from '@offscreen/document-collections';
 import type { Db } from '@offscreen/db';
 import { createStoryServices } from '@offscreen/stories';
@@ -37,11 +37,12 @@ export async function seedLibrary(
     const batch = documents.slice(from, from + BATCH);
     await db.transaction(async (tx) => {
       const { libraryId } = await captures.readForAdmission(tx, storyId);
-      const current = await createTransactionWriteServices().managed.getEdition(
-        tx,
-        manager,
-        libraryId,
-      );
+      const current =
+        await createDocumentCollectionServices().managed.getEdition(
+          tx,
+          manager,
+          libraryId,
+        );
       if (current.kind !== 'ok') {
         throw new Error('harness seed: the story Library edition is missing');
       }
@@ -61,7 +62,7 @@ export async function seedLibrary(
         throw new Error(`harness seed refused: ${prepared.issues.join('; ')}`);
       }
       const committed =
-        await createTransactionWriteServices().managed.commitEdition(
+        await createDocumentCollectionServices().managed.commitEdition(
           tx,
           manager,
           prepared.prepared,

@@ -1,35 +1,75 @@
 import { UnsupportedGrepPatternError } from '@mastra/core/workspace';
 import type { Tx } from '@offscreen/db';
-import type { EditionRepository } from '../editions/edition.repository.js';
-import type { EditionRef } from '../editions/edition.types.js';
+import { digestOf } from '@offscreen/text-versioning';
+import { normalizeMaskedIds } from '../masks/mask.rules.js';
 import {
   NOT_AVAILABLE,
   type NotAvailable,
 } from '../operations/operation.types.js';
-import { normalizeMaskedIds } from '../search/mask.rules.js';
+import { isStatementTimeout } from '../operations/statement-timeout.rules.js';
+import type { DocumentTextService } from '../texts/document-text.service.js';
+import type { EditionRepository } from '../versions/edition.repository.js';
+import type { EditionRef } from '../versions/edition.types.js';
+import type {
+  BoundedMatcher,
+  BoundedMatchOptions,
+} from './bounded-matcher.state.js';
 import { isPgNarrowable, toCandidateSql } from './dialect.rules.js';
 import {
   toScanOptions,
   type GrepEditionOptions,
 } from './grep-options.mapper.js';
 import { buildCandidateWhere } from './grep-page.mapper.js';
-import type { GrepPageService } from './grep-page.service.js';
-import type { GrepScanService } from './grep-scan.service.js';
-import { GrepMaskError } from './grep.errors.js';
-import type { GrepEditionResult, PageScope } from './grep.types.js';
+import type { GrepPageRepository } from './grep-page.repository.js';
+import { GrepTally } from './grep-tally.state.js';
+import {
+  BoundedMatchStopped,
+  DecodeDeadlineError,
+  GrepMaskError,
+} from './grep.errors.js';
+import { decodeBatches } from './grep.rules.js';
+import type {
+  CandidateRow,
+  GrepEditionResult,
+  IncompleteReason,
+  PageCursor,
+  PageFetcher,
+  PageQuery,
+  PageScope,
+  ScanOptions,
+} from './grep.types.js';
+import type { MatchWorkerClient } from './match-worker.client.js';
 
 /** The longest accepted pattern (the dialect bound). */
 const MAX_GREP_PATTERN_LENGTH = 1000;
 
-/** Greps one exact edition in the caller's snapshot. */
+type StoredRow = CandidateRow & {
+  readonly textId: string;
+  readonly digest: string;
+};
+
+/** A function, so a signal that aborts during an await is not narrowed to `false`. */
+const isAborted = (signal: AbortSignal | undefined): boolean =>
+  signal?.aborted === true;
+
+/**
+ * Exact text search of one edition in the caller's snapshot: pages in a fixed order (path `C`,
+ * document id), each within the time that remains, each body matched by the operation's worker
+ * matcher, so one call always yields the same prefix. The only non-structural bound is the
+ * statement timeout, which surfaces from a page as a 57014 error and is reported, not hidden.
+ */
 export class GrepService {
   constructor(
     private readonly editions: Pick<
       EditionRepository,
       'exists' | 'isIndexed' | 'readIsolationLevel'
     >,
-    private readonly pages: Pick<GrepPageService, 'fetcherFor'>,
-    private readonly scans: GrepScanService,
+    private readonly pages: Pick<
+      GrepPageRepository,
+      'setStatementTimeout' | 'findIndexed' | 'findOnDemand'
+    >,
+    private readonly texts: Pick<DocumentTextService, 'readBodies'>,
+    private readonly workers: Pick<MatchWorkerClient, 'startMatcher'>,
   ) {}
 
   /**
@@ -74,10 +114,42 @@ export class GrepService {
       deadlineAt: options.deadlineAt,
       signal: options.signal,
     };
-    return this.scans.scanPages(
-      this.pages.fetcherFor(tx, scope),
-      toScanOptions(options),
-    );
+    return this.scanPages(this.fetcherFor(tx, scope), toScanOptions(options));
+  }
+
+  /** The matcher of one grep operation: a permit, then one worker thread. */
+  boundedMatch(options: BoundedMatchOptions): Promise<BoundedMatcher> {
+    return this.workers.startMatcher(options);
+  }
+
+  /** The bounded page loop over the pages `fetchPage` answers. */
+  async scanPages(
+    fetchPage: PageFetcher,
+    scan: ScanOptions,
+  ): Promise<GrepEditionResult> {
+    const tally = new GrepTally(scan);
+    let after: PageCursor | undefined;
+    if (tally.isFull) {
+      return tally.toResult();
+    }
+    for (;;) {
+      const page = await this.nextPage(fetchPage, scan, after);
+      if (typeof page === 'string') {
+        return tally.toResult(page);
+      }
+      const stop = await this.scanPage(page, scan, tally);
+      if (stop !== undefined) {
+        return tally.toResult(stop === 'done' ? undefined : stop);
+      }
+      const last = page.at(-1);
+      if (
+        last === undefined ||
+        (page.length < scan.pageSize && last.byteCut !== true)
+      ) {
+        return tally.toResult();
+      }
+      after = { path: last.path, documentId: last.documentId };
+    }
   }
 
   /** Refuses anything but a REPEATABLE READ snapshot; false when the edition does not exist. */
@@ -89,5 +161,169 @@ export class GrepService {
       );
     }
     return this.editions.exists(tx, ref);
+  }
+
+  /**
+   * The fetcher of one edition's pages. A savepoint per page: a statement timeout aborts only
+   * the page, so the enclosing transaction stays usable and commits.
+   */
+  private fetcherFor(tx: Tx, scope: PageScope): PageFetcher {
+    return (after, size, maxBytes) =>
+      tx.transaction((page) =>
+        this.fetch(page, scope, {
+          where: scope.where,
+          after,
+          size,
+          maxBytes,
+        }),
+      );
+  }
+
+  private async fetch(
+    page: Tx,
+    scope: PageScope,
+    q: PageQuery,
+  ): Promise<CandidateRow[]> {
+    await this.budget(page, scope);
+    return scope.source === 'indexed'
+      ? this.verify(page, scope, await this.pages.findIndexed(page, q))
+      : this.decode(page, scope, q);
+  }
+
+  /** Whether the operation was aborted or its `performance.now()` deadline has passed. */
+  private isOutOfTime(scope: PageScope): boolean {
+    return (
+      scope.signal?.aborted === true || performance.now() >= scope.deadlineAt
+    );
+  }
+
+  /** Bounds the page's statements by the time that remains; none remaining stops before the query. */
+  private async budget(page: Tx, scope: PageScope): Promise<void> {
+    if (this.isOutOfTime(scope)) {
+      throw new DecodeDeadlineError();
+    }
+    const remaining = Math.max(
+      1,
+      Math.floor(scope.deadlineAt - performance.now()),
+    );
+    await this.pages.setStatementTimeout(page, remaining);
+  }
+
+  /** The on-demand page's bodies, decoded in bounded batches; missing text is a failure. */
+  private async decode(
+    page: Tx,
+    scope: PageScope,
+    q: PageQuery,
+  ): Promise<CandidateRow[]> {
+    const rows = await this.pages.findOnDemand(page, q);
+    const texts = new Map<string, string>();
+    for (const batch of decodeBatches(rows)) {
+      if (this.isOutOfTime(scope)) {
+        throw new DecodeDeadlineError();
+      }
+      for (const [textId, text] of await this.texts.readBodies(
+        page,
+        scope.collectionId,
+        batch,
+      )) {
+        texts.set(textId, text);
+      }
+    }
+    return rows.map(({ textId, ...row }): CandidateRow => {
+      const text = texts.get(textId);
+      if (text === undefined) {
+        throw new Error('document text is missing');
+      }
+      return { ...row, text };
+    });
+  }
+
+  /**
+   * Indexed text is derived, never the authority for returned text (DC-67): a text that does
+   * not hash to its digest is replaced by its committed body, decoded and verified by
+   * the body reader (DC-76), and counted at its own size against the scan budget (DC-90).
+   */
+  private async verify(
+    page: Tx,
+    scope: PageScope,
+    rows: readonly StoredRow[],
+  ): Promise<CandidateRow[]> {
+    const stale = rows
+      .filter((row) => digestOf(row.text) !== row.digest)
+      .map((row) => row.textId);
+    if (stale.length === 0) {
+      return [...rows];
+    }
+    if (this.isOutOfTime(scope)) {
+      throw new DecodeDeadlineError();
+    }
+    const committed = await this.texts.readBodies(
+      page,
+      scope.collectionId,
+      stale,
+    );
+    return rows.map((row) => {
+      const text = committed.get(row.textId);
+      return text === undefined
+        ? row
+        : { ...row, text, utf8Bytes: Buffer.byteLength(text) };
+    });
+  }
+
+  /** The next page, or why the scan stops before it: an abort or the time budget. */
+  private async nextPage(
+    fetchPage: PageFetcher,
+    scan: ScanOptions,
+    after: PageCursor | undefined,
+  ): Promise<readonly CandidateRow[] | IncompleteReason> {
+    if (isAborted(scan.signal)) {
+      return 'aborted';
+    }
+    if (performance.now() >= scan.deadlineAt) {
+      return 'statement-timeout';
+    }
+    try {
+      return await fetchPage(after, scan.pageSize, scan.pageMaxBytes);
+    } catch (error) {
+      if (isStatementTimeout(error)) {
+        return isAborted(scan.signal) ? 'aborted' : 'statement-timeout';
+      }
+      throw error;
+    }
+  }
+
+  /** Matches one page into the tally: `done` at the caller's cap, a reason at a scan bound. */
+  private async scanPage(
+    page: readonly CandidateRow[],
+    scan: ScanOptions,
+    tally: GrepTally,
+  ): Promise<'done' | IncompleteReason | undefined> {
+    for (const row of page) {
+      if (!tally.admit(row)) {
+        return 'scan-bytes';
+      }
+      const extracted = await this.matchRow(scan, row.text, tally);
+      if (typeof extracted === 'string') {
+        return extracted;
+      }
+      tally.record(row, extracted);
+      // The caller's own cap: done, and not incomplete.
+      if (tally.isFull || extracted.truncatedBy === 'maxTotalMatches') {
+        return 'done';
+      }
+    }
+    return undefined;
+  }
+
+  /** One body's matches within the remaining caps, or why the matcher stopped. */
+  private async matchRow(scan: ScanOptions, text: string, tally: GrepTally) {
+    try {
+      return await scan.matcher.matchBody(text, tally.nextBounds());
+    } catch (error) {
+      if (error instanceof BoundedMatchStopped) {
+        return error.reason === 'deadline' ? 'statement-timeout' : error.reason;
+      }
+      throw error;
+    }
   }
 }

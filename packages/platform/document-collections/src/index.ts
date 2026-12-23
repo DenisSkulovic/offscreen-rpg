@@ -2,7 +2,7 @@
 // the read-only Mastra filesystem view, grep and ranked search. Table declarations are on the
 // `./db` subpath for migrations and foreign keys only.
 // Collections, reads, searches, edits, adoption and managed editions are services; the
-// module creates them.
+// module's one factory creates them.
 export type {
   ListCollectionItem,
   ListCollectionsOptions,
@@ -17,32 +17,25 @@ export type { EditResult } from './documents/edit.types.js';
 // Pure edition rules, for a consumer that checks a batch before it commits one.
 export { MAX_BATCH_BYTES, MAX_BATCH_CHANGES } from './documents/batch.rules.js';
 export { pathSetCollision, pathViolation } from './documents/path.rules.js';
-export {
-  createDocumentCollectionServices,
-  createSnapshotReadServices,
-  createTransactionWriteServices,
-} from './document-collections.module.js';
-export type {
-  DocumentCollectionServices,
-  SnapshotReadServices,
-} from './document-collections.module.js';
+export { createDocumentCollectionServices } from './document-collections.module.js';
+export type { DocumentCollectionServices } from './document-collections.module.js';
 export type {
   DocumentSummary,
   EditionRef,
   ExactAuthorize,
-} from './editions/edition.types.js';
-export type { VersionOfDocument } from './editions/version-metadata.service.js';
-export type { PathListing } from './editions/exact-read.service.js';
-export type { EditionChange } from './editions/edition-change.service.js';
+} from './versions/edition.types.js';
+export type { VersionOfDocument } from './editions/edition-reading.service.js';
+export type { PathListing } from './editions/edition-reading.service.js';
+export type { EditionChange } from './editions/edition-reading.service.js';
 export type {
   DocumentHistoryResult,
   DocumentHistoryVersion,
-} from './editions/history.service.js';
+} from './editions/edition-reading.service.js';
 export {
   decodePathCursor,
   encodePathCursor,
-} from './editions/path-cursor.rules.js';
-export { windowUtf16 } from './editions/range.rules.js';
+} from './member-reading/path-cursor.rules.js';
+export { windowUtf16 } from './texts/range.rules.js';
 export type { Actor, GrantRole } from './operations/operation.types.js';
 export type { AdoptableEdition } from './adoption/adoption.types.js';
 export { prepareManagedEdition } from './managed/managed-preparation.rules.js';
@@ -50,7 +43,7 @@ export type {
   ManagerContext,
   PreparedManagedEdition,
 } from './managed/managed.types.js';
-export type { EditionFilesystemOptions } from './adapters/mastra-filesystem/edition-filesystem.service.js';
+export type { EditionFilesystemOptions } from './adapters/mastra-filesystem/edition-filesystem.tool.js';
 export type { GrepEditionOptions } from './grep/grep-options.mapper.js';
 export type { BoundedMatchStop, GrepEditionResult } from './grep/grep.types.js';
 export type {

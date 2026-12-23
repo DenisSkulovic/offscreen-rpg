@@ -6,10 +6,7 @@ import {
 } from '@offscreen/db/testing';
 import { lockedRoot, membership } from '../fixtures/statements.js';
 import { canonicalDigest } from '../../src/operations/operation-digest.rules.js';
-import {
-  createDocumentCollectionServices,
-  createTransactionWriteServices,
-} from '../../src/index.js';
+import { createDocumentCollectionServices } from '../../src/index.js';
 
 const id = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
 const op = '4f3a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6d';
@@ -67,9 +64,11 @@ test('DC-5 a role change writes what differs and keeps the last owner', async ()
       { statement: 'update "collection_grant"', optional: true },
       recorded,
     ]);
-    const result = await createDocumentCollectionServices(
+    const result = await createDocumentCollectionServices().collections.setRole(
       fake.db,
-    ).grants.setRole(alice, { ...command, role });
+      alice,
+      { ...command, role },
+    );
     assert.equal(result.kind, kind);
     assert.equal(writes(fake.statements), wrote, kind);
   }
@@ -89,9 +88,11 @@ test('DC-5 a revocation removes a member, never the last owner', async () => {
       { statement: 'delete from "collection_grant"', optional: true },
       recorded,
     ]);
-    const result = await createDocumentCollectionServices(
+    const result = await createDocumentCollectionServices().collections.revoke(
       fake.db,
-    ).grants.revoke(alice, command);
+      alice,
+      command,
+    );
     assert.equal(result.kind, kind);
     assert.equal(writes(fake.statements), wrote, kind);
   }
@@ -135,9 +136,11 @@ test('DC-9 DC-31 an owner write refuses a retired root, a non-owner and a non-me
   ];
   for (const { script, expected } of cases) {
     const fake = scriptedDatabase(script);
-    const result = await createDocumentCollectionServices(
+    const result = await createDocumentCollectionServices().collections.revoke(
       fake.db,
-    ).grants.revoke(alice, command);
+      alice,
+      command,
+    );
     assert.deepEqual(result, expected);
     assert.equal(writes(fake.statements), 0);
   }
@@ -158,15 +161,19 @@ test('DC-8 retiring and restoring change the root only when its state differs', 
       { statement: 'update "document_collection"', optional: true },
       recorded,
     ]);
-    const result = await createDocumentCollectionServices(fake.db).lifecycle[
-      change
-    ](alice, { collectionId: id, operationId: op });
+    const result = await createDocumentCollectionServices().collections[change](
+      fake.db,
+      alice,
+      { collectionId: id, operationId: op },
+    );
     assert.deepEqual(result, { kind, replayed: false });
     assert.equal(writes(fake.statements), kind === 'unchanged' ? 0 : 1);
   }
-  const invalid = await createDocumentCollectionServices(
+  const invalid = await createDocumentCollectionServices().collections.retire(
     scriptedDatabase().db,
-  ).lifecycle.retire(alice, {});
+    alice,
+    {},
+  );
   assert.equal(invalid.kind, 'invalid-input');
 });
 
@@ -186,16 +193,18 @@ test('DC-2 a repeated creation returns its root without a second genesis, or con
     ['other', { kind: 'operation-conflict' }],
   ] as const) {
     const fake = scriptedDatabase(earlier(digest));
-    const result = await createDocumentCollectionServices(
+    const result = await createDocumentCollectionServices().collections.create(
       fake.db,
-    ).collections.create(alice, input);
+      alice,
+      input,
+    );
     assert.deepEqual(result, expected);
     assert.equal(writes(fake.statements), 1);
   }
 });
 
 test('DC-32 a managed root is claimed with its genesis and no grant; bad input writes nothing', async () => {
-  const { managed } = createTransactionWriteServices();
+  const { managed } = createDocumentCollectionServices();
   const fake = scriptedDatabase([
     {
       statement: 'insert into "document_collection"',
@@ -218,7 +227,7 @@ test('DC-32 a managed root is claimed with its genesis and no grant; bad input w
 });
 
 test('DC-98 only the manager scope reads a managed collection', async () => {
-  const { managed } = createTransactionWriteServices();
+  const { managed } = createDocumentCollectionServices();
   const head = { edition: 2, title: 'Lore', createdAt: 'then' };
   for (const [row, editions, expected] of [
     [{ mode: 'managed', managerScopeId: 'story-1' }, [head], 'ok'],
@@ -242,7 +251,7 @@ test('DC-98 only the manager scope reads a managed collection', async () => {
 });
 
 test('DC-33 a prepared edition is committed only by the manager that prepared it', async () => {
-  const { managed } = createTransactionWriteServices();
+  const { managed } = createDocumentCollectionServices();
   const fake = scriptedDatabase();
   const result = await fake.db.transaction((tx) =>
     managed.commitEdition(tx, manager, {

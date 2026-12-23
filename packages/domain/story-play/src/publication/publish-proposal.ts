@@ -1,8 +1,7 @@
 import { and, count, eq } from 'drizzle-orm';
 import {
   prepareManagedEdition,
-  createSnapshotReadServices,
-  createTransactionWriteServices,
+  createDocumentCollectionServices,
 } from '@offscreen/document-collections';
 import { createStoryServices } from '@offscreen/stories';
 import type { Tx } from '@offscreen/db';
@@ -13,8 +12,8 @@ import { MEDIA_TYPE, managerOf } from './library-manager.js';
 
 const { captures } = createStoryServices();
 
-const content = createSnapshotReadServices();
-const { managed } = createTransactionWriteServices();
+const content = createDocumentCollectionServices();
+const { managed } = content;
 
 export interface Live {
   readonly documentId: string;
@@ -31,7 +30,7 @@ export async function liveDocuments(
   const live = new Map<string, Live>();
   let afterPath: string | undefined;
   do {
-    const page = await content.exactReads.listDocumentsAt(tx, {
+    const page = await content.reading.listDocumentsAt(tx, {
       ref: { collectionId, edition },
       ...(afterPath === undefined ? {} : { afterPath }),
       authorize: () => Promise.resolve(),

@@ -24,13 +24,10 @@ import {
   runGrep,
 } from '../fixtures/search.js';
 import { must } from '../fixtures/must.js';
-import { chunkBounds } from '../../src/bodies/body.rules.js';
-import {
-  createDocumentCollectionServices,
-  createSnapshotReadServices,
-} from '../../src/document-collections.module.js';
+import { chunkBounds } from '../../src/texts/body.rules.js';
+import { createDocumentCollectionServices } from '../../src/document-collections.module.js';
 
-const snapshot = createSnapshotReadServices();
+const snapshot = createDocumentCollectionServices();
 
 let fx: CollectionsFixture | undefined;
 let db: Db;
@@ -54,7 +51,7 @@ async function search(
     mode?: 'content' | 'metadata';
   } = {},
 ) {
-  return createDocumentCollectionServices(db).search.searchDocuments(ref, {
+  return createDocumentCollectionServices().search.searchDocuments(db, ref, {
     query,
     mode: extra.mode ?? 'content',
     limit: extra.limit ?? 100,
@@ -394,7 +391,7 @@ describe('lexical specimen cases', () => {
       ['manuscript/distant.md'],
     );
     const ranked = await db.transaction((tx) =>
-      snapshot.workingRanking.rankWorkingBodies(
+      snapshot.search.rankWorkingBodies(
         tx,
         [{ id: 'd', text: SPEC.distant.body }],
         'Mara lighthouse',
@@ -450,7 +447,8 @@ describe('lexical specimen cases', () => {
         ).rows[0]?.n,
       );
     const before = await count();
-    const stale = await createDocumentCollectionServices(db).edits.applyBatch(
+    const stale = await createDocumentCollectionServices().writing.applyBatch(
+      db,
       alice,
       {
         collectionId: lexWriterCollectionId,
@@ -490,7 +488,7 @@ describe('lexical specimen cases', () => {
     );
     assert.deepEqual(masked, ['sister']);
     const ranked = await db.transaction((tx) =>
-      snapshot.workingRanking.rankWorkingBodies(
+      snapshot.search.rankWorkingBodies(
         tx,
         [
           { id: captain, text: 'Mara trusts the captain.' },
@@ -505,7 +503,7 @@ describe('lexical specimen cases', () => {
       [captain],
     );
     const draft = await db.transaction((tx) =>
-      snapshot.workingRanking.rankWorkingBodies(
+      snapshot.search.rankWorkingBodies(
         tx,
         [{ id: 'new', text: 'Fresh private draft.' }],
         'draft',
@@ -769,7 +767,7 @@ describe('websearch semantics on a small body and an 8 MiB multi-chunk body', ()
         having count(*) > 0`);
       const indexed = await items(big.ref, query);
       const working = await db.transaction((tx) =>
-        snapshot.workingRanking.rankWorkingBodies(
+        snapshot.search.rankWorkingBodies(
           tx,
           [{ id: 'b', text: big.text }],
           query,
@@ -800,7 +798,7 @@ describe('websearch semantics on a small body and an 8 MiB multi-chunk body', ()
       'alpha -beta',
     ]) {
       const working = await db.transaction((tx) =>
-        snapshot.workingRanking.rankWorkingBodies(tx, texts, query),
+        snapshot.search.rankWorkingBodies(tx, texts, query),
       );
       assert.ok(working.kind === 'ok');
       const stored = await db.execute<{ id: string; score: string }>(sql`
@@ -1059,7 +1057,7 @@ describe('masked ids are case-insensitive UUIDs', () => {
       reason: 'invalid-masked-id',
     });
     assert.deepEqual(
-      await snapshot.history.readDocumentHistory(db, ref, id, {
+      await snapshot.reading.readDocumentHistory(db, ref, id, {
         authorize: ok,
         maskedDocumentIds: new Set([id.toUpperCase()]),
       }),
@@ -1072,19 +1070,19 @@ describe('authorize first, nonexistent and future editions', () => {
   test('DC-47 search and history run authorize once and a throwing authorize reaches the caller', async () => {
     const probe = authorizeProbe();
     const ref = refOf(lexWriterCollectionId, 2);
-    await createDocumentCollectionServices(db).search.searchDocuments(ref, {
+    await createDocumentCollectionServices().search.searchDocuments(db, ref, {
       query: 'Mara',
       mode: 'content',
       limit: 5,
       authorize: probe.authorize,
     });
-    await createDocumentCollectionServices(db).search.searchDocuments(ref, {
+    await createDocumentCollectionServices().search.searchDocuments(db, ref, {
       query: 'notes',
       mode: 'metadata',
       limit: 5,
       authorize: probe.authorize,
     });
-    await snapshot.history.readDocumentHistory(
+    await snapshot.reading.readDocumentHistory(
       db,
       ref,
       must(idOfKey.get('m')),
@@ -1095,14 +1093,15 @@ describe('authorize first, nonexistent and future editions', () => {
     assert.equal(probe.calls, 3);
     for (const run of [
       () =>
-        createDocumentCollectionServices(db).search.searchDocuments(ref, {
+        createDocumentCollectionServices().search.searchDocuments(db, ref, {
           query: 'Mara',
           mode: 'content',
           limit: 5,
           authorize: refusingAuthorize,
         }),
       () =>
-        createDocumentCollectionServices(db).search.searchDocuments(
+        createDocumentCollectionServices().search.searchDocuments(
+          db,
           refOf(lexWriterCollectionId, 99),
           {
             query: 'Mara',
@@ -1112,14 +1111,14 @@ describe('authorize first, nonexistent and future editions', () => {
           },
         ),
       () =>
-        createDocumentCollectionServices(db).search.searchDocuments(ref, {
+        createDocumentCollectionServices().search.searchDocuments(db, ref, {
           query: 'a',
           mode: 'metadata',
           limit: 5,
           authorize: refusingAuthorize,
         }),
       () =>
-        snapshot.history.readDocumentHistory(db, ref, must(idOfKey.get('m')), {
+        snapshot.reading.readDocumentHistory(db, ref, must(idOfKey.get('m')), {
           authorize: refusingAuthorize,
         }),
     ]) {
@@ -1149,7 +1148,7 @@ describe('authorize first, nonexistent and future editions', () => {
         { kind: 'not-available' },
       );
       assert.deepEqual(
-        await snapshot.history.readDocumentHistory(
+        await snapshot.reading.readDocumentHistory(
           db,
           refOf(coll, edition),
           id,
@@ -1197,7 +1196,7 @@ describe('authorize first, nonexistent and future editions', () => {
       edition: number,
       options: { beforeEdition?: number; limit?: number } = {},
     ) => {
-      const r = await snapshot.history.readDocumentHistory(
+      const r = await snapshot.reading.readDocumentHistory(
         db,
         refOf(historyId, edition),
         d.documentId,
@@ -1238,7 +1237,7 @@ describe('authorize first, nonexistent and future editions', () => {
     );
     assert.equal(p2.nextBeforeEdition, undefined);
     assert.deepEqual(
-      await snapshot.history.readDocumentHistory(
+      await snapshot.reading.readDocumentHistory(
         db,
         refOf(historyId, 5),
         d.documentId,
@@ -1249,7 +1248,7 @@ describe('authorize first, nonexistent and future editions', () => {
       { kind: 'not-available' },
     );
     assert.deepEqual(
-      await snapshot.history.readDocumentHistory(
+      await snapshot.reading.readDocumentHistory(
         db,
         refOf(historyId, 4),
         'not-a-uuid',
@@ -1260,7 +1259,7 @@ describe('authorize first, nonexistent and future editions', () => {
       { kind: 'not-available' },
     );
     assert.deepEqual(
-      await snapshot.history.readDocumentHistory(
+      await snapshot.reading.readDocumentHistory(
         db,
         refOf(historyId, 4),
         d.documentId,

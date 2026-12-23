@@ -6,9 +6,9 @@ import {
   collectionDocumentVersion,
   collectionSearchText,
 } from '../db/index.js';
-import { liveAt } from '../editions/edition-scope.mapper.js';
-import type { EditionRef } from '../editions/edition.types.js';
-import { maskedOut } from '../search/mask.mapper.js';
+import { liveAt } from '../versions/edition-scope.mapper.js';
+import type { EditionRef } from '../versions/edition.types.js';
+import { maskedOut } from '../masks/mask.mapper.js';
 import type { PageQuery, PageSource } from './grep.types.js';
 
 // The PostgreSQL page queries of grep: candidate scope and keyset pages.

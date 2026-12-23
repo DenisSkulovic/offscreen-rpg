@@ -11,7 +11,6 @@ import {
   prepareManagedEdition,
   type EditResult,
   createDocumentCollectionServices,
-  createTransactionWriteServices,
 } from '../../src/index.js';
 
 import { canonicalDigest } from '../../src/operations/operation-digest.rules.js';
@@ -22,12 +21,11 @@ import {
   sqlErrorCode,
   type CollectionsFixture,
 } from '../fixtures/postgres.js';
-import { chunkBounds } from '../../src/bodies/body.rules.js';
-import { createSnapshotReadServices } from '../../src/document-collections.module.js';
+import { chunkBounds } from '../../src/texts/body.rules.js';
 
-const { adoption } = createTransactionWriteServices();
+const { adoption } = createDocumentCollectionServices();
 
-const snapshot = createSnapshotReadServices();
+const snapshot = createDocumentCollectionServices();
 
 let fx: CollectionsFixture | undefined;
 let db: Db;
@@ -47,7 +45,8 @@ const op = () => randomUUID();
 const NOT_AVAILABLE_RESULT = { kind: 'not-available' };
 
 async function newCollection(actor = alice, title = 'Story') {
-  const result = await createDocumentCollectionServices(db).collections.create(
+  const result = await createDocumentCollectionServices().collections.create(
+    db,
     actor,
     {
       operationId: op(),
@@ -73,16 +72,23 @@ async function batch(
 ) {
   const { actor, ...rest } = extra;
   // The base is the head as the owner sees it, unless the case names one.
-  const head = await createDocumentCollectionServices(
+  const head =
+    await createDocumentCollectionServices().members.getCurrentEdition(
+      db,
+      alice,
+      collectionId,
+    );
+  return createDocumentCollectionServices().writing.applyBatch(
     db,
-  ).editions.getCurrentEdition(alice, collectionId);
-  return createDocumentCollectionServices(db).edits.applyBatch(actor ?? alice, {
-    collectionId,
-    operationId: op(),
-    baseEdition: head.kind === 'ok' ? head.edition : 0,
-    changes,
-    ...rest,
-  });
+    actor ?? alice,
+    {
+      collectionId,
+      operationId: op(),
+      baseEdition: head.kind === 'ok' ? head.edition : 0,
+      changes,
+      ...rest,
+    },
+  );
 }
 
 function committed(result: EditResult) {
@@ -126,14 +132,16 @@ const members = async (collectionId: string) =>
 test('DC-1 DC-30 creation makes a private collection at genesis edition 0 with the actor as only Owner; a repeat replays, a different title conflicts', async () => {
   const operationId = op();
   const title = '😀'.repeat(200); // the longest one, in characters (DC-86)
-  const first = await createDocumentCollectionServices(db).collections.create(
+  const first = await createDocumentCollectionServices().collections.create(
+    db,
     alice,
     {
       operationId,
       title,
     },
   );
-  const again = await createDocumentCollectionServices(db).collections.create(
+  const again = await createDocumentCollectionServices().collections.create(
+    db,
     alice,
     {
       operationId,
@@ -144,7 +152,7 @@ test('DC-1 DC-30 creation makes a private collection at genesis edition 0 with t
   assert.equal(again.collectionId, first.collectionId);
   assert.equal(again.replayed, true);
   assert.deepEqual(
-    await createDocumentCollectionServices(db).collections.create(alice, {
+    await createDocumentCollectionServices().collections.create(db, alice, {
       operationId,
       title: 'Two',
     }),
@@ -152,14 +160,18 @@ test('DC-1 DC-30 creation makes a private collection at genesis edition 0 with t
       kind: 'operation-conflict',
     },
   );
-  const head = await createDocumentCollectionServices(
-    db,
-  ).editions.getCurrentEdition(alice, first.collectionId);
+  const head =
+    await createDocumentCollectionServices().members.getCurrentEdition(
+      db,
+      alice,
+      first.collectionId,
+    );
   assert.ok(head.kind === 'ok');
   assert.deepEqual([head.edition, head.title], [0, title]);
   assert.deepEqual(await members(first.collectionId), [['alice', 'owner']]);
   assert.deepEqual(
-    await createDocumentCollectionServices(db).editions.getCurrentEdition(
+    await createDocumentCollectionServices().members.getCurrentEdition(
+      db,
       mallory,
       first.collectionId,
     ),
@@ -169,7 +181,7 @@ test('DC-1 DC-30 creation makes a private collection at genesis edition 0 with t
   const shared = op();
   const raced = await Promise.all(
     [1, 2, 3].map(() =>
-      createDocumentCollectionServices(db).collections.create(bob, {
+      createDocumentCollectionServices().collections.create(db, bob, {
         operationId: shared,
         title: 'Race',
       }),
@@ -186,19 +198,20 @@ test('DC-73 a non-member and a missing collection get the same not-available ans
   const id = await newCollection();
   const missing = randomUUID();
   const read = (actor: { userId: string }, collectionId: string) =>
-    createDocumentCollectionServices(db).editions.getCurrentEdition(
+    createDocumentCollectionServices().members.getCurrentEdition(
+      db,
       actor,
       collectionId,
     );
   assert.deepEqual(await read(mallory, id), await read(mallory, missing));
   assert.deepEqual(
-    await createDocumentCollectionServices(db).grants.setRole(mallory, {
+    await createDocumentCollectionServices().collections.setRole(db, mallory, {
       collectionId: id,
       operationId: op(),
       userId: 'x',
       role: 'reader',
     }),
-    await createDocumentCollectionServices(db).grants.setRole(mallory, {
+    await createDocumentCollectionServices().collections.setRole(db, mallory, {
       collectionId: missing,
       operationId: op(),
       userId: 'x',
@@ -209,14 +222,18 @@ test('DC-73 a non-member and a missing collection get the same not-available ans
 
 test('DC-7 DC-75 demoting or revoking the last Owner returns last-owner and changes nothing, also under concurrent demotions', async () => {
   const id = await newCollection();
-  const self = await createDocumentCollectionServices(db).grants.revoke(alice, {
-    collectionId: id,
-    operationId: op(),
-    userId: 'alice',
-  });
+  const self = await createDocumentCollectionServices().collections.revoke(
+    db,
+    alice,
+    {
+      collectionId: id,
+      operationId: op(),
+      userId: 'alice',
+    },
+  );
   assert.deepEqual(self, { kind: 'last-owner' });
   assert.deepEqual(
-    await createDocumentCollectionServices(db).grants.setRole(alice, {
+    await createDocumentCollectionServices().collections.setRole(db, alice, {
       collectionId: id,
       operationId: op(),
       userId: 'alice',
@@ -229,7 +246,8 @@ test('DC-7 DC-75 demoting or revoking the last Owner returns last-owner and chan
     [['alice', 'owner']],
     'refusals change nothing',
   );
-  const added = await createDocumentCollectionServices(db).grants.setRole(
+  const added = await createDocumentCollectionServices().collections.setRole(
+    db,
     alice,
     {
       collectionId: id,
@@ -242,13 +260,13 @@ test('DC-7 DC-75 demoting or revoking the last Owner returns last-owner and chan
 
   // Each demotion alone is legal; together they would leave no owner.
   const results = await Promise.all([
-    createDocumentCollectionServices(db).grants.setRole(alice, {
+    createDocumentCollectionServices().collections.setRole(db, alice, {
       collectionId: id,
       operationId: op(),
       userId: 'bob',
       role: 'reader',
     }),
-    createDocumentCollectionServices(db).grants.setRole(bob, {
+    createDocumentCollectionServices().collections.setRole(db, bob, {
       collectionId: id,
       operationId: op(),
       userId: 'alice',
@@ -271,7 +289,7 @@ test('DC-7 DC-75 demoting or revoking the last Owner returns last-owner and chan
 test('DC-3 DC-4 DC-30 an Owner adds, changes and revokes a role; a repeat replays and a different input under the same id conflicts', async () => {
   const id = await newCollection();
   const grant = (operationId: string, userId: string, role: string) =>
-    createDocumentCollectionServices(db).grants.setRole(alice, {
+    createDocumentCollectionServices().collections.setRole(db, alice, {
       collectionId: id,
       operationId,
       userId,
@@ -303,7 +321,7 @@ test('DC-3 DC-4 DC-30 an Owner adds, changes and revokes a role; a repeat replay
   });
   const revokeId = op();
   const revoke = (userId: string, operationId = op()) =>
-    createDocumentCollectionServices(db).grants.revoke(alice, {
+    createDocumentCollectionServices().collections.revoke(db, alice, {
       collectionId: id,
       operationId,
       userId,
@@ -329,7 +347,7 @@ test('DC-5 DC-6 an Editor changes content; a non-Owner changing membership or a 
     ['bob', 'editor'],
     ['carl', 'reader'],
   ] as const) {
-    await createDocumentCollectionServices(db).grants.setRole(alice, {
+    await createDocumentCollectionServices().collections.setRole(db, alice, {
       collectionId: id,
       operationId: op(),
       userId,
@@ -339,7 +357,7 @@ test('DC-5 DC-6 an Editor changes content; a non-Owner changing membership or a 
   const before = await members(id);
   for (const actor of [bob, { userId: 'carl' }]) {
     assert.deepEqual(
-      await createDocumentCollectionServices(db).grants.setRole(actor, {
+      await createDocumentCollectionServices().collections.setRole(db, actor, {
         collectionId: id,
         operationId: op(),
         userId: 'carol',
@@ -348,7 +366,7 @@ test('DC-5 DC-6 an Editor changes content; a non-Owner changing membership or a 
       { kind: 'forbidden' },
     );
     assert.deepEqual(
-      await createDocumentCollectionServices(db).grants.revoke(actor, {
+      await createDocumentCollectionServices().collections.revoke(db, actor, {
         collectionId: id,
         operationId: op(),
         userId: 'alice',
@@ -361,9 +379,12 @@ test('DC-5 DC-6 an Editor changes content; a non-Owner changing membership or a 
     await batch(id, [create('a.md', 'x')], { actor: { userId: 'carl' } }),
     { kind: 'forbidden' },
   );
-  const head = await createDocumentCollectionServices(
-    db,
-  ).editions.getCurrentEdition(alice, id);
+  const head =
+    await createDocumentCollectionServices().members.getCurrentEdition(
+      db,
+      alice,
+      id,
+    );
   assert.ok(head.kind === 'ok' && head.edition === 0, 'nothing committed');
   assert.equal(
     (await batch(id, [create('a.md', 'x')], { actor: bob })).kind,
@@ -373,7 +394,7 @@ test('DC-5 DC-6 an Editor changes content; a non-Owner changing membership or a 
 
 test('DC-31 a repeat resolves for a demoted member and after retirement; a former member gets not-available', async () => {
   const id = await newCollection();
-  await createDocumentCollectionServices(db).grants.setRole(alice, {
+  await createDocumentCollectionServices().collections.setRole(db, alice, {
     collectionId: id,
     operationId: op(),
     userId: 'bob',
@@ -387,8 +408,13 @@ test('DC-31 a repeat resolves for a demoted member and after retirement; a forme
     role: 'reader',
   };
   assert.equal(
-    (await createDocumentCollectionServices(db).grants.setRole(bob, grantInput))
-      .kind,
+    (
+      await createDocumentCollectionServices().collections.setRole(
+        db,
+        bob,
+        grantInput,
+      )
+    ).kind,
     'grant-added',
   );
   const editInput = {
@@ -398,25 +424,37 @@ test('DC-31 a repeat resolves for a demoted member and after retirement; a forme
     changes: [create('b.md', 'by bob')],
   };
   const edited = committed(
-    await createDocumentCollectionServices(db).edits.applyBatch(bob, editInput),
+    await createDocumentCollectionServices().writing.applyBatch(
+      db,
+      bob,
+      editInput,
+    ),
   );
 
   // Demoted to Reader: both repeats still resolve to the stored outcome.
-  await createDocumentCollectionServices(db).grants.setRole(alice, {
+  await createDocumentCollectionServices().collections.setRole(db, alice, {
     collectionId: id,
     operationId: op(),
     userId: 'bob',
     role: 'reader',
   });
   assert.deepEqual(
-    await createDocumentCollectionServices(db).grants.setRole(bob, grantInput),
+    await createDocumentCollectionServices().collections.setRole(
+      db,
+      bob,
+      grantInput,
+    ),
     {
       kind: 'grant-added',
       replayed: true,
     },
   );
   assert.deepEqual(
-    await createDocumentCollectionServices(db).edits.applyBatch(bob, editInput),
+    await createDocumentCollectionServices().writing.applyBatch(
+      db,
+      bob,
+      editInput,
+    ),
     {
       ...edited,
       replayed: true,
@@ -431,14 +469,15 @@ test('DC-31 a repeat resolves for a demoted member and after retirement; a forme
     changes: [create('a.md', 'by alice')],
   };
   const aliceEdit = committed(
-    await createDocumentCollectionServices(db).edits.applyBatch(
+    await createDocumentCollectionServices().writing.applyBatch(
+      db,
       alice,
       aliceInput,
     ),
   );
   assert.equal(
     (
-      await createDocumentCollectionServices(db).lifecycle.retire(alice, {
+      await createDocumentCollectionServices().collections.retire(db, alice, {
         collectionId: id,
         operationId: op(),
       })
@@ -446,7 +485,8 @@ test('DC-31 a repeat resolves for a demoted member and after retirement; a forme
     'collection-retired',
   );
   assert.deepEqual(
-    await createDocumentCollectionServices(db).edits.applyBatch(
+    await createDocumentCollectionServices().writing.applyBatch(
+      db,
       alice,
       aliceInput,
     ),
@@ -463,7 +503,7 @@ test('DC-31 a repeat resolves for a demoted member and after retirement; a forme
   // Revoked: a former member's repeat is not available.
   assert.equal(
     (
-      await createDocumentCollectionServices(db).grants.revoke(alice, {
+      await createDocumentCollectionServices().collections.revoke(db, alice, {
         collectionId: id,
         operationId: op(),
         userId: 'bob',
@@ -472,11 +512,19 @@ test('DC-31 a repeat resolves for a demoted member and after retirement; a forme
     'grant-revoked',
   );
   assert.deepEqual(
-    await createDocumentCollectionServices(db).grants.setRole(bob, grantInput),
+    await createDocumentCollectionServices().collections.setRole(
+      db,
+      bob,
+      grantInput,
+    ),
     NOT_AVAILABLE_RESULT,
   );
   assert.deepEqual(
-    await createDocumentCollectionServices(db).edits.applyBatch(bob, editInput),
+    await createDocumentCollectionServices().writing.applyBatch(
+      db,
+      bob,
+      editInput,
+    ),
     NOT_AVAILABLE_RESULT,
   );
 });
@@ -517,18 +565,24 @@ test('DC-18 DC-20 DC-25 DC-26 DC-69 swaps, path conflicts, remove and restore ke
   assert.equal(clash.kind, 'path-conflict');
   const dup = await batch(id, [create('a.md', 'y')], { baseEdition: 2 });
   assert.equal(dup.kind, 'path-conflict');
-  const current = await createDocumentCollectionServices(
-    db,
-  ).editions.getCurrentEdition(alice, id);
+  const current =
+    await createDocumentCollectionServices().members.getCurrentEdition(
+      db,
+      alice,
+      id,
+    );
   assert.equal(current.kind === 'ok' && current.edition, 2);
 
   // Remove then restore keeps the identity under a fresh version.
-  const history = await createDocumentCollectionServices(
-    db,
-  ).editions.listDocumentHistory(alice, {
-    collectionId: id,
-    documentId: a.documentId,
-  });
+  const history =
+    await createDocumentCollectionServices().members.listDocumentHistory(
+      db,
+      alice,
+      {
+        collectionId: id,
+        documentId: a.documentId,
+      },
+    );
   assert.ok(history.kind === 'ok');
   const open = must(history.versions.find((v) => v.toEdition === null));
   const removed = committed(
@@ -547,7 +601,7 @@ test('DC-18 DC-20 DC-25 DC-26 DC-69 swaps, path conflicts, remove and restore ke
   assert.deepEqual(removed.removed, [a.documentId]);
   // Remove ends the current version only: the earlier edition still holds the text.
   const readA = (edition: number) =>
-    createDocumentCollectionServices(db).documents.readDocument(alice, {
+    createDocumentCollectionServices().members.readDocument(db, alice, {
       ref: { collectionId: id, edition },
       documentId: a.documentId,
     });
@@ -619,9 +673,12 @@ test('DC-18 DC-20 DC-25 DC-26 DC-69 swaps, path conflicts, remove and restore ke
     { baseEdition: 5 },
   );
   assert.equal(occupied.kind, 'path-conflict');
-  const head = await createDocumentCollectionServices(
-    db,
-  ).editions.getCurrentEdition(alice, id);
+  const head =
+    await createDocumentCollectionServices().members.getCurrentEdition(
+      db,
+      alice,
+      id,
+    );
   assert.ok(
     head.kind === 'ok' && head.edition === 5,
     'refusals commit nothing',
@@ -635,7 +692,7 @@ test('DC-21 DC-24 DC-28 A to B to A makes a third version, the first expectation
   );
   const toB = must(
     committed(
-      await createDocumentCollectionServices(db).edits.editDocument(alice, {
+      await createDocumentCollectionServices().writing.editDocument(db, alice, {
         collectionId: id,
         operationId: op(),
         documentId: first.documentId,
@@ -646,7 +703,7 @@ test('DC-21 DC-24 DC-28 A to B to A makes a third version, the first expectation
   );
   const backToA = must(
     committed(
-      await createDocumentCollectionServices(db).edits.editDocument(alice, {
+      await createDocumentCollectionServices().writing.editDocument(db, alice, {
         collectionId: id,
         operationId: op(),
         documentId: first.documentId,
@@ -656,7 +713,8 @@ test('DC-21 DC-24 DC-28 A to B to A makes a third version, the first expectation
     ).changed[0],
   );
   assert.notEqual(backToA.versionId, first.versionId);
-  const stale = await createDocumentCollectionServices(db).edits.editDocument(
+  const stale = await createDocumentCollectionServices().writing.editDocument(
+    db,
     alice,
     {
       collectionId: id,
@@ -679,7 +737,8 @@ test('DC-21 DC-24 DC-28 A to B to A makes a third version, the first expectation
     body: 'A',
   };
   assert.deepEqual(
-    await createDocumentCollectionServices(db).edits.editDocument(
+    await createDocumentCollectionServices().writing.editDocument(
+      db,
       alice,
       sameBody,
     ),
@@ -690,7 +749,8 @@ test('DC-21 DC-24 DC-28 A to B to A makes a third version, the first expectation
   );
   // The operation id is spent on the no-op outcome.
   assert.deepEqual(
-    await createDocumentCollectionServices(db).edits.editDocument(
+    await createDocumentCollectionServices().writing.editDocument(
+      db,
       alice,
       sameBody,
     ),
@@ -700,7 +760,7 @@ test('DC-21 DC-24 DC-28 A to B to A makes a third version, the first expectation
     },
   );
   assert.deepEqual(
-    await createDocumentCollectionServices(db).edits.editDocument(alice, {
+    await createDocumentCollectionServices().writing.editDocument(db, alice, {
       ...sameBody,
       body: 'D',
     }),
@@ -708,9 +768,12 @@ test('DC-21 DC-24 DC-28 A to B to A makes a third version, the first expectation
       kind: 'operation-conflict',
     },
   );
-  const head = await createDocumentCollectionServices(
-    db,
-  ).editions.getCurrentEdition(alice, id);
+  const head =
+    await createDocumentCollectionServices().members.getCurrentEdition(
+      db,
+      alice,
+      id,
+    );
   assert.ok(head.kind === 'ok');
   assert.equal(head.edition, 3);
   // Three versions, each with its body; untraced: equal bodies share one content row (A and B only).
@@ -735,7 +798,7 @@ test('DC-21 DC-23 DC-75 concurrent edits of one version: exactly one wins; an ed
   const y = must(made.changed.find((c) => c.path === 'y.md'));
   const edits = await Promise.all(
     ['x1', 'x2'].map((body) =>
-      createDocumentCollectionServices(db).edits.editDocument(alice, {
+      createDocumentCollectionServices().writing.editDocument(db, alice, {
         collectionId: id,
         operationId: op(),
         documentId: x.documentId,
@@ -745,7 +808,8 @@ test('DC-21 DC-23 DC-75 concurrent edits of one version: exactly one wins; an ed
     ),
   );
   assert.deepEqual(edits.map((e) => e.kind).sort(), ['committed', 'conflict']);
-  const other = await createDocumentCollectionServices(db).edits.editDocument(
+  const other = await createDocumentCollectionServices().writing.editDocument(
+    db,
     alice,
     {
       collectionId: id,
@@ -772,16 +836,24 @@ test('DC-30 DC-80 a repeated operation returns the stored edition and a differen
     changes: [create('r.md', 'replay')],
   };
   const first = committed(
-    await createDocumentCollectionServices(db).edits.applyBatch(alice, input),
+    await createDocumentCollectionServices().writing.applyBatch(
+      db,
+      alice,
+      input,
+    ),
   );
   const again = committed(
-    await createDocumentCollectionServices(db).edits.applyBatch(alice, input),
+    await createDocumentCollectionServices().writing.applyBatch(
+      db,
+      alice,
+      input,
+    ),
   );
   assert.equal(again.replayed, true);
   assert.equal(again.edition, first.edition);
   assert.equal(again.changed[0]?.versionId, first.changed[0]?.versionId);
   assert.deepEqual(
-    await createDocumentCollectionServices(db).edits.applyBatch(alice, {
+    await createDocumentCollectionServices().writing.applyBatch(db, alice, {
       ...input,
       changes: [create('r.md', 'different')],
     }),
@@ -824,7 +896,7 @@ test('DC-22 DC-23 DC-30 a batch needs its exact base unless it edits one existin
     body,
   });
   const baseless = (changes: unknown[], extra: object = {}) =>
-    createDocumentCollectionServices(db).edits.applyBatch(alice, {
+    createDocumentCollectionServices().writing.applyBatch(db, alice, {
       collectionId: id,
       operationId: op(),
       changes,
@@ -848,7 +920,8 @@ test('DC-22 DC-23 DC-30 a batch needs its exact base unless it edits one existin
     changes: [update(a, 'a1'), update(b, 'b1')],
   };
   const both = committed(
-    await createDocumentCollectionServices(db).edits.applyBatch(
+    await createDocumentCollectionServices().writing.applyBatch(
+      db,
       alice,
       bothInput,
     ),
@@ -889,7 +962,8 @@ test('DC-22 DC-23 DC-30 a batch needs its exact base unless it edits one existin
   );
   // The base edition 1 is long gone; the repeat still returns the committed edition.
   assert.deepEqual(
-    await createDocumentCollectionServices(db).edits.applyBatch(
+    await createDocumentCollectionServices().writing.applyBatch(
+      db,
       alice,
       bothInput,
     ),
@@ -917,12 +991,15 @@ test('a baseless batch committed before the exact-base rule replays exactly and 
     operationId: legacyOp,
     changes: [create('legacy-1.md', 'l1'), create('legacy-2.md', 'l2')],
   };
-  const head = await createDocumentCollectionServices(
-    db,
-  ).editions.getCurrentEdition(alice, id);
+  const head =
+    await createDocumentCollectionServices().members.getCurrentEdition(
+      db,
+      alice,
+      id,
+    );
   assert.ok(head.kind === 'ok');
   const original = committed(
-    await createDocumentCollectionServices(db).edits.applyBatch(alice, {
+    await createDocumentCollectionServices().writing.applyBatch(db, alice, {
       ...legacy,
       baseEdition: head.edition,
     }),
@@ -939,13 +1016,17 @@ test('a baseless batch committed before the exact-base rule replays exactly and 
   );
   const editions = await effects();
   const replayed = committed(
-    await createDocumentCollectionServices(db).edits.applyBatch(alice, legacy),
+    await createDocumentCollectionServices().writing.applyBatch(
+      db,
+      alice,
+      legacy,
+    ),
   );
   assert.equal(replayed.replayed, true);
   assert.equal(replayed.edition, original.edition);
   assert.deepEqual(replayed.changed, original.changed);
   assert.deepEqual(
-    await createDocumentCollectionServices(db).edits.applyBatch(alice, {
+    await createDocumentCollectionServices().writing.applyBatch(db, alice, {
       ...legacy,
       changes: [create('legacy-1.md', 'other')],
     }),
@@ -962,7 +1043,7 @@ test('DC-30 DC-32 DC-34 DC-35 managed creation and publication: scope, exact bas
   const manager = { scopeId: 'story-1', actorId: 'play' };
   const createInput = { operationId: op(), title: 'Managed' };
   const created = await db.transaction((tx) =>
-    createTransactionWriteServices().managed.createCollection(
+    createDocumentCollectionServices().managed.createCollection(
       tx,
       manager,
       createInput,
@@ -972,7 +1053,7 @@ test('DC-30 DC-32 DC-34 DC-35 managed creation and publication: scope, exact bas
   const id = created.collectionId;
   assert.deepEqual(
     await db.transaction((tx) =>
-      createTransactionWriteServices().managed.createCollection(
+      createDocumentCollectionServices().managed.createCollection(
         tx,
         manager,
         createInput,
@@ -982,7 +1063,8 @@ test('DC-30 DC-32 DC-34 DC-35 managed creation and publication: scope, exact bas
   );
   // Every ordinary operation refuses a managed collection.
   assert.deepEqual(
-    await createDocumentCollectionServices(db).editions.getCurrentEdition(
+    await createDocumentCollectionServices().members.getCurrentEdition(
+      db,
       alice,
       id,
     ),
@@ -994,7 +1076,7 @@ test('DC-30 DC-32 DC-34 DC-35 managed creation and publication: scope, exact bas
     kind: 'not-available',
   });
   assert.deepEqual(
-    await createDocumentCollectionServices(db).grants.setRole(alice, {
+    await createDocumentCollectionServices().collections.setRole(db, alice, {
       collectionId: id,
       operationId: op(),
       userId: 'alice',
@@ -1030,7 +1112,7 @@ test('DC-30 DC-32 DC-34 DC-35 managed creation and publication: scope, exact bas
   await assert.rejects(
     db.transaction(async (tx) => {
       const result =
-        await createTransactionWriteServices().managed.commitEdition(
+        await createDocumentCollectionServices().managed.commitEdition(
           tx,
           manager,
           prepared.prepared,
@@ -1061,7 +1143,7 @@ test('DC-30 DC-32 DC-34 DC-35 managed creation and publication: scope, exact bas
 
   // Committing for real, then a stale base and a foreign scope are refused.
   const ok = await db.transaction((tx) =>
-    createTransactionWriteServices().managed.commitEdition(
+    createDocumentCollectionServices().managed.commitEdition(
       tx,
       manager,
       prepared.prepared,
@@ -1070,7 +1152,7 @@ test('DC-30 DC-32 DC-34 DC-35 managed creation and publication: scope, exact bas
   assert.equal(committed(ok).edition, 1);
   assert.deepEqual(
     await db.transaction((tx) =>
-      createTransactionWriteServices().managed.commitEdition(
+      createDocumentCollectionServices().managed.commitEdition(
         tx,
         manager,
         prepared.prepared,
@@ -1087,7 +1169,7 @@ test('DC-30 DC-32 DC-34 DC-35 managed creation and publication: scope, exact bas
   assert.ok(stale.kind === 'ok');
   assert.deepEqual(
     await db.transaction((tx) =>
-      createTransactionWriteServices().managed.commitEdition(
+      createDocumentCollectionServices().managed.commitEdition(
         tx,
         manager,
         stale.prepared,
@@ -1105,7 +1187,7 @@ test('DC-30 DC-32 DC-34 DC-35 managed creation and publication: scope, exact bas
   assert.ok(other.kind === 'ok');
   assert.deepEqual(
     await db.transaction((tx) =>
-      createTransactionWriteServices().managed.commitEdition(
+      createDocumentCollectionServices().managed.commitEdition(
         tx,
         foreign,
         other.prepared,
@@ -1124,7 +1206,7 @@ test('DC-30 DC-32 DC-34 DC-35 managed creation and publication: scope, exact bas
   assert.equal(
     committed(
       await db.transaction((tx) =>
-        createTransactionWriteServices().managed.commitEdition(
+        createDocumentCollectionServices().managed.commitEdition(
           tx,
           manager,
           empty.prepared,
@@ -1167,9 +1249,12 @@ test('DC-63 DC-64 adoption admission needs a current role on an active ordinary 
 test('DC-101 adopting the current edition pins the edition current under the root lock, with its title', async () => {
   const id = await newCollection();
   committed(await batch(id, [create('a.md', 'a')]));
-  const head = await createDocumentCollectionServices(
-    db,
-  ).editions.getCurrentEdition(alice, id);
+  const head =
+    await createDocumentCollectionServices().members.getCurrentEdition(
+      db,
+      alice,
+      id,
+    );
   assert.ok(head.kind === 'ok');
   const current = head.edition;
   assert.ok(current > 0);
@@ -1231,7 +1316,7 @@ test('DC-39 DC-40 DC-41 exact edition reads, listing and a UTF-16 range over a 2
   ).changed;
   const big = must(made.find((c) => c.path === 'big.md'));
   committed(
-    await createDocumentCollectionServices(db).edits.editDocument(alice, {
+    await createDocumentCollectionServices().writing.editDocument(db, alice, {
       collectionId: id,
       operationId: op(),
       documentId: big.documentId,
@@ -1240,7 +1325,8 @@ test('DC-39 DC-40 DC-41 exact edition reads, listing and a UTF-16 range over a 2
     }),
   );
 
-  const old = await createDocumentCollectionServices(db).documents.readDocument(
+  const old = await createDocumentCollectionServices().members.readDocument(
+    db,
     alice,
     {
       ref: { collectionId: id, edition: 1 },
@@ -1250,7 +1336,8 @@ test('DC-39 DC-40 DC-41 exact edition reads, listing and a UTF-16 range over a 2
   assert.ok(old.kind === 'ok');
   assert.equal(old.text, body);
   assert.equal(old.utf16Length, body.length);
-  const now = await createDocumentCollectionServices(db).documents.readDocument(
+  const now = await createDocumentCollectionServices().members.readDocument(
+    db,
     alice,
     {
       ref: { collectionId: id, edition: 2 },
@@ -1260,16 +1347,18 @@ test('DC-39 DC-40 DC-41 exact edition reads, listing and a UTF-16 range over a 2
   assert.ok(now.kind === 'ok' && now.text.endsWith('tail'));
 
   const start = body.indexOf('😀', 1_000_000);
-  const range = await createDocumentCollectionServices(
+  const range = await createDocumentCollectionServices().members.readDocument(
     db,
-  ).documents.readDocument(alice, {
-    ref: { collectionId: id, edition: 1 },
-    documentId: big.documentId,
-    range: { start, end: start + 2 },
-  });
+    alice,
+    {
+      ref: { collectionId: id, edition: 1 },
+      documentId: big.documentId,
+      range: { start, end: start + 2 },
+    },
+  );
   assert.deepEqual(range.kind === 'ok' && range.text, '😀');
   assert.deepEqual(
-    await createDocumentCollectionServices(db).documents.readDocument(alice, {
+    await createDocumentCollectionServices().members.readDocument(db, alice, {
       ref: { collectionId: id, edition: 1 },
       documentId: big.documentId,
       range: { start: start + 1, end: start + 3 },
@@ -1277,31 +1366,34 @@ test('DC-39 DC-40 DC-41 exact edition reads, listing and a UTF-16 range over a 2
     { kind: 'invalid-range' },
   );
 
-  const listed = await createDocumentCollectionServices(
+  const listed = await createDocumentCollectionServices().members.listDocuments(
     db,
-  ).documents.listDocuments(alice, {
-    ref: { collectionId: id, edition: 1 },
-  });
+    alice,
+    {
+      ref: { collectionId: id, edition: 1 },
+    },
+  );
   assert.ok(listed.kind === 'ok');
   assert.deepEqual(
     listed.documents.map((d) => d.path),
     ['big.md', 'small.md'],
   );
   assert.deepEqual(
-    await createDocumentCollectionServices(db).documents.listDocuments(
+    await createDocumentCollectionServices().members.listDocuments(
+      db,
       mallory,
       { ref: { collectionId: id, edition: 1 } },
     ),
     { kind: 'not-available' },
   );
   assert.deepEqual(
-    await createDocumentCollectionServices(db).documents.listDocuments(alice, {
+    await createDocumentCollectionServices().members.listDocuments(db, alice, {
       ref: { collectionId: id, edition: 99 },
     }),
     { kind: 'not-available' },
   );
   assert.deepEqual(
-    await createDocumentCollectionServices(db).documents.readDocument(alice, {
+    await createDocumentCollectionServices().members.readDocument(db, alice, {
       ref: { collectionId: id, edition: 99 },
       documentId: big.documentId,
     }),
@@ -1320,7 +1412,7 @@ test('DC-47 DC-60 DC-61 DC-62 DC-77 the filesystem view reads after authorize in
   ).changed;
   const seen: string[] = [];
   const reads: { documentId: string; path: string }[] = [];
-  const fs = createDocumentCollectionServices(db).mountEdition({
+  const fs = createDocumentCollectionServices().mountEdition(db, {
     edition: { collectionId: id, edition: 1 },
     onRead: (read) => reads.push({ ...read }),
     authorize: async (tx) => {
@@ -1377,7 +1469,7 @@ test('DC-47 DC-60 DC-61 DC-62 DC-77 the filesystem view reads after authorize in
     /\/home|\/tmp|\/var/,
   );
 
-  const refusing = createDocumentCollectionServices(db).mountEdition({
+  const refusing = createDocumentCollectionServices().mountEdition(db, {
     edition: { collectionId: id, edition: 1 },
     authorize: () => Promise.reject(new Error('not authorized')),
   });
@@ -1404,7 +1496,8 @@ const stillPending = async (promise: Promise<unknown>, ms = 400) => {
 async function sharedReader() {
   const id = await newCollection();
   committed(await batch(id, [create('a.md', 'first')]));
-  const added = await createDocumentCollectionServices(db).grants.setRole(
+  const added = await createDocumentCollectionServices().collections.setRole(
+    db,
     alice,
     {
       collectionId: id,
@@ -1418,7 +1511,7 @@ async function sharedReader() {
 }
 
 const revokeBob = (id: string) =>
-  createDocumentCollectionServices(db).grants.revoke(alice, {
+  createDocumentCollectionServices().collections.revoke(db, alice, {
     collectionId: id,
     operationId: op(),
     userId: 'bob',
@@ -1428,7 +1521,7 @@ test('DC-74 a revocation waits for an admitted filesystem read and refuses every
   const id = await sharedReader();
   let revoke: ReturnType<typeof revokeBob> | undefined;
   let blockedDuringRead = false;
-  const fs = createDocumentCollectionServices(db).mountEdition({
+  const fs = createDocumentCollectionServices().mountEdition(db, {
     edition: { collectionId: id, edition: 1 },
     authorize: async (tx) => {
       const locked = await tx.execute(
@@ -1446,7 +1539,7 @@ test('DC-74 a revocation waits for an admitted filesystem read and refuses every
   assert.equal((await must(revoke)).kind, 'grant-revoked');
 
   // The revoke committed first: the same provider now refuses, locking authorize included.
-  const lockingRefusal = createDocumentCollectionServices(db).mountEdition({
+  const lockingRefusal = createDocumentCollectionServices().mountEdition(db, {
     edition: { collectionId: id, edition: 1 },
     authorize: async (tx) => {
       const rows = await tx.execute(
@@ -1459,7 +1552,8 @@ test('DC-74 a revocation waits for an admitted filesystem read and refuses every
   });
   await assert.rejects(lockingRefusal.readdir('/'), /revoked/);
   assert.deepEqual(
-    await createDocumentCollectionServices(db).editions.getCurrentEdition(
+    await createDocumentCollectionServices().members.getCurrentEdition(
+      db,
       bob,
       id,
     ),
@@ -1486,7 +1580,7 @@ test('DC-74 an ordinary read racing a revocation never returns content committed
   await deletedRow;
   // An edit commits after the revoke began (edition 3), so bob must never see it.
   const edited = committed(
-    await createDocumentCollectionServices(db).edits.editDocument(alice, {
+    await createDocumentCollectionServices().writing.editDocument(db, alice, {
       collectionId: id,
       operationId: op(),
       documentId: doc.documentId,
@@ -1494,7 +1588,8 @@ test('DC-74 an ordinary read racing a revocation never returns content committed
       body: 'after revoke',
     }),
   );
-  const read = createDocumentCollectionServices(db).documents.readDocument(
+  const read = createDocumentCollectionServices().members.readDocument(
+    db,
     bob,
     {
       ref: { collectionId: id, edition: edited.edition },
@@ -1542,12 +1637,14 @@ async function chunkCase(label: string, text: string) {
       `${label} chunk ${String(index)}`,
     );
   });
-  const read = await createDocumentCollectionServices(
+  const read = await createDocumentCollectionServices().members.readDocument(
     db,
-  ).documents.readDocument(alice, {
-    ref: { collectionId: id, edition: 1 },
-    documentId: must(made.changed[0]).documentId,
-  });
+    alice,
+    {
+      ref: { collectionId: id, edition: 1 },
+      documentId: must(made.changed[0]).documentId,
+    },
+  );
   assert.ok(read.kind === 'ok');
   assert.equal(read.text, text);
   console.log(
@@ -1695,7 +1792,7 @@ test('DC-43 edition changes list added, removed, changed and moved documents in 
     page: { afterDocumentId?: string; limit: number },
   ) =>
     db.transaction((tx) =>
-      snapshot.editionChanges.readEditionChanges(
+      snapshot.reading.readEditionChanges(
         tx,
         { collectionId: id, edition },
         page,
@@ -1732,7 +1829,7 @@ test('DC-43 edition changes list added, removed, changed and moved documents in 
   const other = await newCollection();
   assert.deepEqual(
     await db.transaction((tx) =>
-      snapshot.editionChanges.readEditionChanges(
+      snapshot.reading.readEditionChanges(
         tx,
         { collectionId: other, edition: next.edition },
         { limit: 10 },
@@ -1744,7 +1841,7 @@ test('DC-43 edition changes list added, removed, changed and moved documents in 
   // An empty managed checkpoint is an edition with no changes.
   const manager = { scopeId: 'changes-scope', actorId: 'play' };
   const managed = await db.transaction((tx) =>
-    createTransactionWriteServices().managed.createCollection(tx, manager, {
+    createDocumentCollectionServices().managed.createCollection(tx, manager, {
       operationId: op(),
       title: 'Managed',
     }),
@@ -1759,7 +1856,7 @@ test('DC-43 edition changes list added, removed, changed and moved documents in 
   assert.ok(empty.kind === 'ok');
   committed(
     await db.transaction((tx) =>
-      createTransactionWriteServices().managed.commitEdition(
+      createDocumentCollectionServices().managed.commitEdition(
         tx,
         manager,
         empty.prepared,
@@ -1768,7 +1865,7 @@ test('DC-43 edition changes list added, removed, changed and moved documents in 
   );
   assert.deepEqual(
     await db.transaction((tx) =>
-      snapshot.editionChanges.readEditionChanges(
+      snapshot.reading.readEditionChanges(
         tx,
         { collectionId: managed.collectionId, edition: 1 },
         { limit: 10 },
@@ -1816,7 +1913,7 @@ test('DC-44 version metadata resolves only exact pairs live at the named edition
     pairs: { documentId: string; versionId: string }[],
   ) =>
     db.transaction((tx) =>
-      snapshot.versionMetadata.readVersionMetadata(
+      snapshot.reading.readVersionMetadata(
         tx,
         { collectionId: id, edition },
         pairs,
@@ -1869,9 +1966,12 @@ test('DC-28 DC-30 a title change alone commits an edition; the same title again 
   const [aRaw] = committed(await batch(id, [create('a.md', 'a0')])).changed;
   const a = must(aRaw);
   const head = async () => {
-    const current = await createDocumentCollectionServices(
-      db,
-    ).editions.getCurrentEdition(alice, id);
+    const current =
+      await createDocumentCollectionServices().members.getCurrentEdition(
+        db,
+        alice,
+        id,
+      );
     assert.ok(current.kind === 'ok');
     return current.edition;
   };
@@ -1899,7 +1999,11 @@ test('DC-28 DC-30 a title change alone commits an edition; the same title again 
     changes: [sameBody],
   };
   const first = committed(
-    await createDocumentCollectionServices(db).edits.applyBatch(alice, retitle),
+    await createDocumentCollectionServices().writing.applyBatch(
+      db,
+      alice,
+      retitle,
+    ),
   );
   assert.equal(first.edition, base + 1);
   assert.deepEqual(first.changed, []);
@@ -1912,7 +2016,11 @@ test('DC-28 DC-30 a title change alone commits an edition; the same title again 
   assert.equal(edition?.title, 'Renamed');
   // Replay returns the original outcome.
   assert.deepEqual(
-    await createDocumentCollectionServices(db).edits.applyBatch(alice, retitle),
+    await createDocumentCollectionServices().writing.applyBatch(
+      db,
+      alice,
+      retitle,
+    ),
     {
       ...first,
       replayed: true,
@@ -1920,7 +2028,7 @@ test('DC-28 DC-30 a title change alone commits an edition; the same title again 
   );
   // The same title again is a no-op, and a stale base conflicts.
   assert.deepEqual(
-    await createDocumentCollectionServices(db).edits.applyBatch(alice, {
+    await createDocumentCollectionServices().writing.applyBatch(db, alice, {
       ...retitle,
       operationId: op(),
       baseEdition: first.edition,
@@ -1928,7 +2036,7 @@ test('DC-28 DC-30 a title change alone commits an edition; the same title again 
     { kind: 'no-op', replayed: false },
   );
   assert.deepEqual(
-    await createDocumentCollectionServices(db).edits.applyBatch(alice, {
+    await createDocumentCollectionServices().writing.applyBatch(db, alice, {
       ...retitle,
       operationId: op(),
       title: 'Again',

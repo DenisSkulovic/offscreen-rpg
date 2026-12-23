@@ -1,6 +1,6 @@
 import type { Tx } from '@offscreen/db';
-import type { RootClaimService } from '../collections/root-claim.service.js';
-import type { EditionCommitService } from '../documents/edition-commit.service.js';
+import type { CollectionService } from '../collections/collection.service.js';
+import type { EditionWritingService } from '../documents/edition-writing.service.js';
 import type { EditResult } from '../documents/edit.types.js';
 import { canonicalDigest } from '../operations/operation-digest.rules.js';
 import {
@@ -19,9 +19,9 @@ import type {
 /** The managed collections of a trusted consumer, inside the consumer's transaction. */
 export class ManagedCollectionService {
   constructor(
-    private readonly roots: RootClaimService,
+    private readonly collections: Pick<CollectionService, 'claimRoot'>,
     private readonly managed: ManagedCollectionRepository,
-    private readonly editionCommits: EditionCommitService,
+    private readonly writing: Pick<EditionWritingService, 'commit'>,
   ) {}
 
   /**
@@ -51,7 +51,7 @@ export class ManagedCollectionService {
       { userId: manager.actorId },
       { scopeId: manager.scopeId, title },
     );
-    return this.roots.claimRoot(
+    return this.collections.claimRoot(
       tx,
       {
         creatorUserId: manager.actorId,
@@ -81,7 +81,7 @@ export class ManagedCollectionService {
     ) {
       return OPERATION_CONFLICT;
     }
-    return this.editionCommits.commit(
+    return this.writing.commit(
       tx,
       { userId: manager.actorId },
       {

@@ -59,9 +59,11 @@ test('DC-2 DC-86 an empty, overlong or NUL title or a non-UUID operation id is i
     { operationId: 'not-a-uuid', title: 'Folklore' },
   ]) {
     const fake = scriptedDatabase();
-    const result = await createDocumentCollectionServices(
+    const result = await createDocumentCollectionServices().collections.create(
       fake.db,
-    ).collections.create(alice, input);
+      alice,
+      input,
+    );
     assert.equal(result.kind, 'invalid-input', JSON.stringify(input));
     assert.deepEqual(fake.statements, []);
   }
@@ -79,12 +81,14 @@ test('DC-2 DC-86 an empty, overlong or NUL title or a non-UUID operation id is i
         values: ['alice', 'owner'],
       },
     ]);
-    const created = await createDocumentCollectionServices(
+    const created = await createDocumentCollectionServices().collections.create(
       db,
-    ).collections.create(alice, {
-      operationId: uuid,
-      title,
-    });
+      alice,
+      {
+        operationId: uuid,
+        title,
+      },
+    );
     assert.equal(created.kind, 'created');
   }
 });
@@ -100,7 +104,8 @@ test('DC-3 a role other than owner, editor or reader is invalid-input and opens 
     const fake = scriptedDatabase();
     assert.equal(
       (
-        await createDocumentCollectionServices(fake.db).grants.setRole(
+        await createDocumentCollectionServices().collections.setRole(
+          fake.db,
           alice,
           grant(role),
         )
@@ -114,7 +119,8 @@ test('DC-3 a role other than owner, editor or reader is invalid-input and opens 
     const { db } = scriptedDatabase([lockedRoot(uuid, [])]);
     assert.equal(
       (
-        await createDocumentCollectionServices(db).grants.setRole(
+        await createDocumentCollectionServices().collections.setRole(
+          db,
           alice,
           grant(role),
         )
@@ -134,7 +140,8 @@ test('membership commands reject unknown members, bad ids and empty users before
     const fake = scriptedDatabase();
     assert.equal(
       (
-        await createDocumentCollectionServices(fake.db).grants.revoke(
+        await createDocumentCollectionServices().collections.revoke(
+          fake.db,
           alice,
           input,
         )

@@ -23,14 +23,14 @@ import {
 import { must } from './must.js';
 import { type GrepEditionOptions } from '../../src/grep/grep-options.mapper.js';
 import { type LineBounds } from '../../src/grep/lines.rules.js';
-import { createSnapshotReadServices } from '../../src/document-collections.module.js';
 
-const snapshot = createSnapshotReadServices();
+const snapshot = createDocumentCollectionServices();
 
 export const alice = { userId: 'alice' };
 
 export async function newCollection(db: Db, title = 'Story'): Promise<string> {
-  const result = await createDocumentCollectionServices(db).collections.create(
+  const result = await createDocumentCollectionServices().collections.create(
+    db,
     alice,
     {
       operationId: randomUUID(),
@@ -74,9 +74,12 @@ export async function headEdition(
   db: Db,
   collectionId: string,
 ): Promise<number> {
-  const head = await createDocumentCollectionServices(
-    db,
-  ).editions.getCurrentEdition(alice, collectionId);
+  const head =
+    await createDocumentCollectionServices().members.getCurrentEdition(
+      db,
+      alice,
+      collectionId,
+    );
   assert.equal(head.kind, 'ok', JSON.stringify(head));
   return head.edition;
 }
@@ -87,7 +90,7 @@ export async function commit(
   changes: unknown[],
 ): Promise<Committed> {
   return committed(
-    await createDocumentCollectionServices(db).edits.applyBatch(alice, {
+    await createDocumentCollectionServices().writing.applyBatch(db, alice, {
       collectionId,
       operationId: randomUUID(),
       baseEdition: await headEdition(db, collectionId),
@@ -179,7 +182,7 @@ export async function grepOutcome(
   const matcher = {
     matchBody: async (text: string, bounds?: LineBounds) =>
       (
-        await (opened ??= snapshot.matchers.boundedMatch({
+        await (opened ??= snapshot.grep.boundedMatch({
           source: options.pattern,
           flags: options.caseSensitive ? 'g' : 'gi',
           deadlineAt,

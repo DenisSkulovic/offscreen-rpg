@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { EditionRef } from '../editions/edition.types.js';
+import type { EditionRef } from '../versions/edition.types.js';
 import type { CursorKey, SearchMode } from './search.types.js';
 
 const MAX_CURSOR_LENGTH = 4096;

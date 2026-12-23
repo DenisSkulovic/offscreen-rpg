@@ -1,15 +1,53 @@
+import { Worker } from 'node:worker_threads';
+import path from 'node:path';
+import {
+  BoundedMatcher,
+  type BoundedMatchOptions,
+} from './bounded-matcher.state.js';
 import { BoundedMatchStopped } from './grep.errors.js';
 import type { BoundedMatchStop } from './grep.types.js';
 
 /** Per-process cap on concurrent grep workers; waiting counts against the caller's deadline. */
 const MAX_GREP_WORKERS = 2;
 
-/** A per-process semaphore (FIFO). Waiting is bounded by the caller's deadline and signal. */
-export class MatchPermitService {
+const RESOURCE_LIMITS = Object.freeze({
+  maxOldGenerationSizeMb: 64,
+  maxYoungGenerationSizeMb: 16,
+  stackSizeMb: 4,
+});
+
+/**
+ * Starts the worker thread of one grep operation's matcher, under the cap of this instance: the
+ * module creates one per process. Waiting for a permit is FIFO and bounded by the caller's
+ * deadline and signal.
+ */
+export class MatchWorkerClient {
   private active = 0;
   private readonly waiters: (() => void)[] = [];
 
-  acquire(deadlineAt: number, signal: AbortSignal | undefined): Promise<void> {
+  async startMatcher(options: BoundedMatchOptions): Promise<BoundedMatcher> {
+    const { source, flags, deadlineAt, signal } = options;
+    new RegExp(source, flags); // an invalid pattern is the caller's error, before any permit or thread
+    await this.acquirePermit(deadlineAt, signal);
+    const release = () => {
+      this.releasePermit();
+    };
+    let worker: Worker;
+    try {
+      worker = new Worker(path.join(__dirname, 'match-worker.entry.js'), {
+        resourceLimits: RESOURCE_LIMITS,
+      });
+    } catch (error) {
+      release();
+      throw error;
+    }
+    return new BoundedMatcher(worker, options, release);
+  }
+
+  private acquirePermit(
+    deadlineAt: number,
+    signal: AbortSignal | undefined,
+  ): Promise<void> {
     if (signal?.aborted === true) {
       return Promise.reject(new BoundedMatchStopped('aborted'));
     }
@@ -20,7 +58,7 @@ export class MatchPermitService {
     return this.wait(deadlineAt, signal);
   }
 
-  release(): void {
+  private releasePermit(): void {
     this.active -= 1;
     this.waiters.shift()?.();
   }

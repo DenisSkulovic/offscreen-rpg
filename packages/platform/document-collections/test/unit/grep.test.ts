@@ -11,6 +11,8 @@ import { normalizedMaskedIds } from '../fixtures/masked.js';
 import { GrepMaskError } from '../../src/grep/grep.errors.js';
 import {
   type BodyMatcher,
+  type PageQuery,
+  type PageScope,
   type CandidateRow,
   type PageFetcher,
   type ScanOptions,
@@ -23,20 +25,36 @@ import {
 import { decodeBatches } from '../../src/grep/grep.rules.js';
 import { isPgNarrowable } from '../../src/grep/dialect.rules.js';
 import { extractLines } from '../../src/grep/lines.rules.js';
-import { EditionRepository } from '../../src/editions/edition.repository.js';
-import type { GrepPageService } from '../../src/grep/grep-page.service.js';
+import { EditionRepository } from '../../src/versions/edition.repository.js';
+import type { GrepPageRepository } from '../../src/grep/grep-page.repository.js';
 import { GrepService } from '../../src/grep/grep.service.js';
-import { createSnapshotReadServices } from '../../src/document-collections.module.js';
-import { GrepScanService } from '../../src/grep/grep-scan.service.js';
+import { MatchWorkerClient } from '../../src/grep/match-worker.client.js';
+import { createDocumentCollectionServices } from '../../src/document-collections.module.js';
 
-const snapshot = createSnapshotReadServices();
-/** Grep over the real edition reads, with the page fetcher replaced. */
-const grepWith = (fetcherFor: GrepPageService['fetcherFor']) =>
-  new GrepService(
+const snapshot = createDocumentCollectionServices();
+/** Grep over the real edition reads, with the page statements replaced by ones that find nothing. */
+const grepWith = (
+  onPage: (where: PageQuery['where'], source: PageScope['source']) => void,
+) => {
+  const found = (source: PageScope['source']) => (_page: Tx, q: PageQuery) => {
+    onPage(q.where, source);
+    return Promise.resolve([]);
+  };
+  const pages: Pick<
+    GrepPageRepository,
+    'setStatementTimeout' | 'findIndexed' | 'findOnDemand'
+  > = {
+    setStatementTimeout: () => Promise.resolve(),
+    findIndexed: found('indexed'),
+    findOnDemand: found('on-demand'),
+  };
+  return new GrepService(
     new EditionRepository(),
-    { fetcherFor },
-    new GrepScanService(),
+    pages,
+    snapshot.texts,
+    new MatchWorkerClient(),
   );
+};
 
 const MID = 'aaaaaaaa-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
 const ref = {
@@ -118,7 +136,7 @@ test('pages in order, logical paths, only matching documents are returned', asyn
     row('c.md', 'no'),
     row('d.md', 'foo'),
   ]);
-  const out = await new GrepScanService().scanPages(fetch, scan());
+  const out = await snapshot.grep.scanPages(fetch, scan());
   assert.deepEqual(
     out.results.map((r) => r.path),
     ['a.md', 'b.md', 'd.md'],
@@ -134,7 +152,7 @@ test('DC-78 maxTotalMatches ends the scan WITHOUT incomplete; a later document i
     row('b', 'foo'),
     row('c', 'foo'),
   ]);
-  const out = await new GrepScanService().scanPages(
+  const out = await snapshot.grep.scanPages(
     fetch,
     scan({ maxTotalMatches: 2, pageSize: 1 }),
   );
@@ -146,7 +164,7 @@ test('DC-78 maxTotalMatches ends the scan WITHOUT incomplete; a later document i
 
 test('maxTotalMatches mid-document keeps the prefix and is not incomplete', async () => {
   const { fetch } = stubFetcher([row('a', 'foo\nfoo\nfoo')]);
-  const out = await new GrepScanService().scanPages(
+  const out = await snapshot.grep.scanPages(
     fetch,
     scan({ maxTotalMatches: 2 }),
   );
@@ -156,11 +174,11 @@ test('maxTotalMatches mid-document keeps the prefix and is not incomplete', asyn
 
 test('DC-78 DC-90 the scan-byte bound reports incomplete with the deterministic prefix', async () => {
   const rows = [row('a', 'foo'), row('b', 'foo'), row('c', 'foo')];
-  const first = await new GrepScanService().scanPages(
+  const first = await snapshot.grep.scanPages(
     stubFetcher(rows).fetch,
     scan({ maxScanBytes: 7 }),
   );
-  const second = await new GrepScanService().scanPages(
+  const second = await snapshot.grep.scanPages(
     stubFetcher([...rows].reverse()).fetch,
     scan({ maxScanBytes: 7 }),
   );
@@ -187,7 +205,7 @@ test('page byte cap: a single 8 MiB document still yields its row, pages stay bo
     second.map((r) => r.path),
     ['b'],
   ); // over budget alone, but the first row
-  const out = await new GrepScanService().scanPages(
+  const out = await snapshot.grep.scanPages(
     fetch,
     scan({ pageSize: 500, pageMaxBytes: 1024, maxScanBytes: 100_000_000 }),
   );
@@ -207,7 +225,7 @@ test('the same call yields the same prefix whatever the page size or page byte b
   const rows = Array.from({ length: 23 }, (_, i) =>
     row(`d/${String(i).padStart(2, '0')}`, `foo ${'y'.repeat(i * 3)}`),
   );
-  const reference = await new GrepScanService().scanPages(
+  const reference = await snapshot.grep.scanPages(
     stubFetcher(rows).fetch,
     scan({ pageSize: 500, maxScanBytes: 150 }),
   );
@@ -215,7 +233,7 @@ test('the same call yields the same prefix whatever the page size or page byte b
   for (const pageSize of [1, 2, 7, 500]) {
     for (const pageMaxBytes of [1, 40, 1000, 32 * 1024 * 1024]) {
       assert.deepEqual(
-        await new GrepScanService().scanPages(
+        await snapshot.grep.scanPages(
           stubFetcher(rows).fetch,
           scan({ pageSize, pageMaxBytes, maxScanBytes: 150 }),
         ),
@@ -275,7 +293,7 @@ test('DC-56 DC-78 a statement timeout (57014, also wrapped as a cause) is incomp
         wrap ? Object.assign(new Error('Failed query'), { cause: err }) : err,
       );
     };
-    const out = await new GrepScanService().scanPages(fetch, scan());
+    const out = await snapshot.grep.scanPages(fetch, scan());
     assert.equal(out.incomplete, 'statement-timeout');
     assert.deepEqual(
       out.results.map((r) => r.path),
@@ -285,7 +303,7 @@ test('DC-56 DC-78 a statement timeout (57014, also wrapped as a cause) is incomp
   const boom: PageFetcher = () => {
     return Promise.reject(new Error('other'));
   };
-  await assert.rejects(new GrepScanService().scanPages(boom, scan()), /other/);
+  await assert.rejects(snapshot.grep.scanPages(boom, scan()), /other/);
 });
 
 test('narrowing decision: astral-sensitive `.`/`[^` and non-ASCII /i fall back to no narrowing', () => {
@@ -377,7 +395,6 @@ test('DC-77 grepEdition refuses a transaction that is not one REPEATABLE READ sn
         (tx) =>
           grepWith(() => {
             fetcherBuilt = true;
-            return stubFetcher([]).fetch;
           }).grepEdition(tx, ref, {
             pattern: 'foo',
             path: '',
@@ -397,10 +414,9 @@ test('grepEdition: an on-demand edition is never narrowed and never reads collec
   let source: string | undefined;
   await inSnapshot(
     (tx) =>
-      grepWith((_tx, { where, source: pageSource }) => {
+      grepWith((where, pageSource) => {
         seen = new PgDialect().sqlToQuery(must(where));
         source = pageSource;
-        return stubFetcher([]).fetch;
       }).grepEdition(tx, ref, {
         pattern: '^foo',
         path: '',
@@ -431,7 +447,7 @@ test('DC-55 DC-88 a pattern over 1,000 characters, with NUL or outside the diale
     );
   }
   await inSnapshot((tx) =>
-    grepWith(() => stubFetcher([]).fetch).grepEdition(tx, ref, {
+    grepWith(() => undefined).grepEdition(tx, ref, {
       pattern: 'a'.repeat(1000),
       path: '',
       caseSensitive: true,
@@ -472,9 +488,8 @@ test('DC-58 DC-88 grep refuses a mask over 5,000 ids or with a non-UUID id befor
 test('grepEdition: a narrowable pattern is passed to PostgreSQL with the (?n) source', async () => {
   let seen: { sql: string; params: unknown[] } | undefined;
   await inSnapshot((tx) =>
-    grepWith((_tx, { where }) => {
+    grepWith((where) => {
       seen = new PgDialect().sqlToQuery(must(where));
-      return stubFetcher([]).fetch;
     }).grepEdition(tx, ref, {
       pattern: '^foo',
       path: '',
@@ -492,7 +507,6 @@ test('DC-57 a grep of an edition that does not exist returns not-available and i
     (tx) =>
       grepWith(() => {
         fetcherBuilt = true;
-        return stubFetcher([]).fetch;
       }).grepEdition(tx, ref, {
         pattern: 'foo',
         path: '',

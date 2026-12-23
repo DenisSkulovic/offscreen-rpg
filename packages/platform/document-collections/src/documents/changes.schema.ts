@@ -54,7 +54,7 @@ export const batchSchema = z.strictObject({
   collectionId: z.uuid(),
   operationId: z.uuid(),
   // Optional here, required at commit for every batch except one existing-document edit;
-  // enforced after receipt replay (`EditionCommitService`).
+  // enforced after receipt replay (`EditionWritingService`).
   baseEdition: z.number().int().min(0).optional(),
   title: title.optional(),
   changes: z.array(

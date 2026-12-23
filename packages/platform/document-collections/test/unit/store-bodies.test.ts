@@ -17,13 +17,11 @@ import {
   encodeFull,
 } from '@offscreen/text-versioning';
 
-import { BodyStoreService } from '../../src/documents/body-store.service.js';
 import { requireBodyTextId } from '../../src/documents/edit-plan.rules.js';
-import { prepareBody } from '../../src/bodies/body.rules.js';
-import { createIndexingServices } from '../../src/document-collections.module.js';
+import { prepareBody } from '../../src/texts/body.rules.js';
+import { createDocumentCollectionServices } from '../../src/document-collections.module.js';
 
-const indexing = createIndexingServices();
-const bodyStore = new BodyStoreService(indexing.bodies);
+const { texts } = createDocumentCollectionServices();
 
 const COLLECTION = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
 const ID_A = '00000000-0000-4000-8000-00000000000a';
@@ -63,7 +61,7 @@ test('DC-67: a body already live in the collection is reused and nothing is inse
     ...storingTexts(COLLECTION),
   ]);
   const ids = await db.transaction((tx) =>
-    bodyStore.storeBodies(tx, COLLECTION, [{ body }, { body }]),
+    texts.storeBodies(tx, COLLECTION, [{ body }, { body }]),
   );
   assert.deepEqual([...ids], [[body.sha256, ID_A]]);
 });
@@ -76,7 +74,7 @@ test('DC-67: a new body is stored as a text of the collection and its id returne
     storedText(COLLECTION),
   ]);
   const ids = await db.transaction((tx) =>
-    bodyStore.storeBodies(tx, COLLECTION, [{ body }]),
+    texts.storeBodies(tx, COLLECTION, [{ body }]),
   );
   assert.match(ids.get(body.sha256) ?? '', /^[0-9a-f-]{36}$/);
 });
@@ -92,7 +90,7 @@ test('DC-76: a base the store cannot read fails the edit as an integrity error',
   ]);
   const ids = await db
     .transaction((tx) =>
-      bodyStore.storeBodies(tx, COLLECTION, [{ body, baseTextId: ID_B }]),
+      texts.storeBodies(tx, COLLECTION, [{ body, baseTextId: ID_B }]),
     )
     .catch((error: unknown) => error);
   assert.ok(ids instanceof CorruptContentError);
@@ -123,7 +121,7 @@ test('DC-67: a body edited from a readable base is stored as a delta of it', asy
     { ...storedText(COLLECTION), values: [COLLECTION, 'zstd-delta', ID_B] },
   ]);
   const ids = await db.transaction((tx) =>
-    bodyStore.storeBodies(tx, COLLECTION, [{ body, baseTextId: ID_B }]),
+    texts.storeBodies(tx, COLLECTION, [{ body, baseTextId: ID_B }]),
   );
   assert.equal(ids.size, 1);
 });
@@ -136,7 +134,7 @@ test('DC-70: storing a body into an erased collection fails; nothing is live', a
     storedText(COLLECTION),
   ]);
   await assert.rejects(
-    db.transaction((tx) => bodyStore.storeBodies(tx, COLLECTION, [{ body }])),
+    db.transaction((tx) => texts.storeBodies(tx, COLLECTION, [{ body }])),
     /Collection content is erased/,
   );
 });
@@ -155,7 +153,7 @@ test('DC-76: a body is read from its derived search text only when it hashes to 
   ]);
   await assert.rejects(
     db.transaction((tx) =>
-      indexing.bodies.readBodies(tx, COLLECTION, [ID_A, ID_B, ID_A]),
+      texts.readBodies(tx, COLLECTION, [ID_A, ID_B, ID_A]),
     ),
     CorruptContentError,
   );
@@ -171,22 +169,18 @@ test('DC-76: a body the search text does not cover is read through the store', a
     ),
     storedChains(COLLECTION, [ID_B], [stored]),
   ]);
-  const texts = await db.transaction((tx) =>
-    indexing.bodies.readBodies(tx, COLLECTION, [ID_A, ID_B]),
+  const read = await db.transaction((tx) =>
+    texts.readBodies(tx, COLLECTION, [ID_A, ID_B]),
   );
   assert.deepEqual(
-    [...texts],
+    [...read],
     [
       [ID_A, 'derived'],
       [ID_B, 'stored'],
     ],
   );
   assert.equal(
-    (
-      await db.transaction((tx) =>
-        indexing.bodies.readBodies(tx, COLLECTION, []),
-      )
-    ).size,
+    (await db.transaction((tx) => texts.readBodies(tx, COLLECTION, []))).size,
     0,
   );
 });
@@ -203,16 +197,14 @@ test('DC-76 and DC-94: an erased, missing or over-long-chain body fails as an in
   for (const rows of [[erased], []]) {
     const { db } = throughStore(rows);
     await assert.rejects(
-      db.transaction((tx) =>
-        indexing.bodies.readBodies(tx, COLLECTION, [ID_A]),
-      ),
+      db.transaction((tx) => texts.readBodies(tx, COLLECTION, [ID_A])),
       CorruptContentError,
     );
   }
   const truncated = { ...(await chainRow(ID_A, 'deep')), base_id: ID_B };
   const { db } = throughStore([truncated]);
   await assert.rejects(
-    db.transaction((tx) => indexing.bodies.readBodies(tx, COLLECTION, [ID_A])),
+    db.transaction((tx) => texts.readBodies(tx, COLLECTION, [ID_A])),
     CorruptContentError,
   );
 });

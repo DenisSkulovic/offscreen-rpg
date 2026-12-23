@@ -1,5 +1,5 @@
 import type { FileEntry, ListOptions } from '@mastra/core/workspace';
-import { pathViolation } from '../../documents/path.rules.js';
+import { pathViolation } from '../documents/path.rules.js';
 
 export interface Listed {
   readonly path: string;

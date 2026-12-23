@@ -1126,12 +1126,12 @@ export async function provision(
           await publishHarnessSkill(fixture.runtime),
         ]),
       async referenceLibrary(actor) {
-        const created = await createDocumentCollectionServices(
-          fixture.runtime,
-        ).collections.create(
-          { userId: actor.userId },
-          { operationId: randomUUID(), title: 'Reference' },
-        );
+        const created =
+          await createDocumentCollectionServices().collections.create(
+            fixture.runtime,
+            { userId: actor.userId },
+            { operationId: randomUUID(), title: 'Reference' },
+          );
         if (created.kind !== 'created') {
           throw new Error(`harness library: ${JSON.stringify(created)}`);
         }
@@ -1140,25 +1140,25 @@ export async function provision(
         return {
           libraryId: collectionId,
           async publish(path, text) {
-            const result = await createDocumentCollectionServices(
-              fixture.runtime,
-            ).edits.applyBatch(
-              { userId: actor.userId },
-              {
-                collectionId,
-                operationId: randomUUID(),
-                baseEdition: edition,
-                changes: [
-                  {
-                    kind: 'create' as const,
-                    path,
-                    title: path,
-                    mediaType: 'text/markdown',
-                    body: text,
-                  },
-                ],
-              },
-            );
+            const result =
+              await createDocumentCollectionServices().writing.applyBatch(
+                fixture.runtime,
+                { userId: actor.userId },
+                {
+                  collectionId,
+                  operationId: randomUUID(),
+                  baseEdition: edition,
+                  changes: [
+                    {
+                      kind: 'create' as const,
+                      path,
+                      title: path,
+                      mediaType: 'text/markdown',
+                      body: text,
+                    },
+                  ],
+                },
+              );
             if (result.kind !== 'committed') {
               throw new Error(`harness publish: ${JSON.stringify(result)}`);
             }

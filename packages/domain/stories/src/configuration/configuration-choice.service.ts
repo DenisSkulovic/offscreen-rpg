@@ -1,6 +1,6 @@
 import type {
   Actor,
-  createTransactionWriteServices,
+  DocumentCollectionServices,
 } from '@offscreen/document-collections';
 import type { ProfilePin, ProfilePinService } from '@offscreen/storyteller';
 import type { Tx } from '@offscreen/db';
@@ -22,7 +22,7 @@ import {
 } from './reference.rules.js';
 
 type SourceAdoption = Pick<
-  ReturnType<typeof createTransactionWriteServices>['adoption'],
+  DocumentCollectionServices['adoption'],
   'adoptCurrentEdition' | 'requireAdoptableEdition'
 >;
 

@@ -144,14 +144,17 @@ test(
     const run = async (kind: 'search' | 'grep', q: string) => {
       const t = process.hrtime.bigint();
       if (kind === 'search') {
-        const r = await createDocumentCollectionServices(
-          db,
-        ).search.searchDocuments(ref, {
-          query: q,
-          mode: 'content',
-          limit: 100,
-          authorize: () => Promise.resolve(),
-        });
+        const r =
+          await createDocumentCollectionServices().search.searchDocuments(
+            db,
+            ref,
+            {
+              query: q,
+              mode: 'content',
+              limit: 100,
+              authorize: () => Promise.resolve(),
+            },
+          );
         assert.ok(r.kind === 'ok' && r.incomplete === undefined);
       } else {
         const r = await runGrep(db, ref, {

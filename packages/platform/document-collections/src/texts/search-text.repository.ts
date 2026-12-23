@@ -4,6 +4,13 @@ import type { Tx } from '@offscreen/db';
 const uuidArray = (values: readonly string[]) =>
   sql`${sql.param([...values])}::uuid[]`;
 
+/** A derived search text beside the digest of the live body it was made from. */
+export interface IndexedBody extends Record<string, unknown> {
+  text_id: string;
+  text: string;
+  digest: string;
+}
+
 /** One chunk row of an indexed text. */
 export interface SearchChunk {
   readonly ordinal: number;
@@ -12,8 +19,23 @@ export interface SearchChunk {
   readonly text: string;
 }
 
-/** Writes and removes the derived search text of bodies and its chunk rows. */
-export class SearchIndexRepository {
+/** Reads, writes and removes the derived search text of bodies and its chunk rows. */
+export class SearchTextRepository {
+  async findIndexed(
+    tx: Tx,
+    collectionId: string,
+    textIds: readonly string[],
+  ): Promise<IndexedBody[]> {
+    const { rows } = await tx.execute<IndexedBody>(sql`
+      select s.text_id, s.text, t.digest
+      from collection_search_text s
+      join stored_text t
+        on t.scope_id = s.collection_id and t.id = s.text_id and t.erased_at is null
+      where s.collection_id = ${collectionId}
+        and s.text_id = any(${sql.param(textIds)}::uuid[])`);
+    return rows;
+  }
+
   async findPresent(
     tx: Tx,
     collectionId: string,

@@ -1,4 +1,4 @@
-import type { PreparedBody } from '../bodies/body.rules.js';
+import type { PreparedBody } from '../texts/body.rules.js';
 
 /** A change after validation: bodies hashed. A create's document id is allocated at commit. */
 export type PreparedChange =

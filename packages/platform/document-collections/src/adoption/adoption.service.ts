@@ -1,7 +1,7 @@
 import type { Tx } from '@offscreen/db';
-import type { EditionRepository } from '../editions/edition.repository.js';
-import type { SearchIndexService } from '../indexing/search-index.service.js';
+import type { EditionRepository } from '../versions/edition.repository.js';
 import type { CollectionLockRepository } from '../operations/collection-lock.repository.js';
+import type { DocumentTextService } from '../texts/document-text.service.js';
 import {
   NOT_AVAILABLE,
   type Actor,
@@ -27,7 +27,7 @@ export class AdoptionService {
     private readonly locks: CollectionLockRepository,
     private readonly editions: Pick<EditionRepository, 'readIsolationLevel'>,
     private readonly pins: AdoptionRepository,
-    private readonly index: SearchIndexService,
+    private readonly texts: Pick<DocumentTextService, 'ensureIndexed'>,
   ) {}
 
   requireAdoptableEdition(
@@ -86,7 +86,7 @@ export class AdoptionService {
     const mode = choosePinMode(unindexed);
     const recorded = await this.pins.insertPin(tx, pin, mode);
     if (mode === 'eager' && recorded) {
-      await this.index.ensureIndexed(
+      await this.texts.ensureIndexed(
         tx,
         pin.collectionId,
         new Map(unindexed.map((row) => [row.text_id, undefined])),

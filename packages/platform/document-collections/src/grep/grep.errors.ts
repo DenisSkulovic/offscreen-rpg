@@ -1,5 +1,5 @@
 import { FilesystemError } from '@mastra/core/workspace';
-import { QUERY_CANCELED } from '../search/statement-timeout.rules.js';
+import { QUERY_CANCELED } from '../operations/statement-timeout.rules.js';
 import type { BoundedMatchStop } from './grep.types.js';
 
 /**

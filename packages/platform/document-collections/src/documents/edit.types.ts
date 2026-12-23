@@ -1,4 +1,4 @@
-import type { PreparedBody } from '../bodies/body.rules.js';
+import type { PlannedBody } from '../texts/body.rules.js';
 import type {
   Actor,
   Forbidden,
@@ -75,12 +75,6 @@ export interface NewVersion {
   bodyTextId?: string;
 }
 
-/** A body to store, with the stored text of the version it replaces (its delta base) when it has one. */
-export interface PlannedBody {
-  body: PreparedBody;
-  baseTextId?: string;
-}
-
 /** What one edition closes, opens and stores. */
 export interface EditPlan {
   closes: OpenVersion[];
@@ -96,4 +90,24 @@ export interface WriteOperation {
   readonly actor: Actor;
   readonly action: OperationAction;
   readonly digest: string;
+}
+
+/** An admitted write, a replayed edition to read back, or the final answer. */
+export type Admission =
+  | { readonly kind: 'admitted' }
+  | { readonly kind: 'replayed'; readonly edition: number }
+  | { readonly kind: 'answered'; readonly result: EditResult };
+
+export type ChangePlan =
+  | {
+      readonly kind: 'plan';
+      readonly plan: EditPlan;
+      readonly open: ReadonlyMap<string, OpenVersion>;
+    }
+  | EditConflict;
+
+export interface NewEdition {
+  readonly edition: number;
+  readonly title: string;
+  readonly plan: EditPlan;
 }

@@ -7,8 +7,8 @@ import {
   scriptedDatabase,
   type ExpectedStatement,
 } from '@offscreen/db/testing';
-import { prepareBody } from '../../src/bodies/body.rules.js';
-import { createTransactionWriteServices } from '../../src/document-collections.module.js';
+import { prepareBody } from '../../src/texts/body.rules.js';
+import { createDocumentCollectionServices } from '../../src/document-collections.module.js';
 import { prepareBatch } from '../../src/documents/batch.rules.js';
 import {
   liveTexts,
@@ -175,7 +175,7 @@ const written: ExpectedStatement[] = [
 
 function commit(script: ExpectedStatement[]) {
   const scripted = scriptedDatabase(script);
-  const { editionCommits } = createTransactionWriteServices();
+  const { writing: editionCommits } = createDocumentCollectionServices();
   const result = scripted.db.transaction((tx) =>
     editionCommits.commit(tx, { userId: 'alice' }, { batch, digest: 'd1' }),
   );

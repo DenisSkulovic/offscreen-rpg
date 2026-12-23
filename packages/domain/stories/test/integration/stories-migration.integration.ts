@@ -90,12 +90,12 @@ async function seedStory(
   admin: Client,
   currentRevision: number,
 ) {
-  const collection = await createDocumentCollectionServices(
-    fx.runtime,
-  ).collections.create(
-    { userId: 'alice' },
-    { operationId: randomUUID(), title: 'Managed' },
-  );
+  const collection =
+    await createDocumentCollectionServices().collections.create(
+      fx.runtime,
+      { userId: 'alice' },
+      { operationId: randomUUID(), title: 'Managed' },
+    );
   assert.ok(collection.kind === 'created');
   const storyId = randomUUID();
   await admin.query(

@@ -27,7 +27,8 @@ export class CollectionsModule {
           provide: COLLECTION_OPERATIONS,
           useValue: {
             ...createCollectionOperations(
-              createDocumentCollectionServices(input.database.db),
+              createDocumentCollectionServices(),
+              input.database.db,
             ),
             ...input.operations,
           },

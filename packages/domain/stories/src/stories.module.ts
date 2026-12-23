@@ -1,4 +1,4 @@
-import { createTransactionWriteServices } from '@offscreen/document-collections';
+import { createDocumentCollectionServices } from '@offscreen/document-collections';
 import { createStorytellerServices } from '@offscreen/storyteller';
 import { AdmissionCaptureService } from './configuration/admission-capture.service.js';
 import { ConfigurationChoiceService } from './configuration/configuration-choice.service.js';
@@ -27,7 +27,7 @@ export function createStoryServices(): StoryServices {
   const members = new MemberRepository();
   const configurations = new ConfigurationRepository();
   const storyteller = createStorytellerServices();
-  const collections = createTransactionWriteServices();
+  const collections = createDocumentCollectionServices();
   const receipts = new RequestReceiptService(
     new ReceiptRepository(),
     stories,

@@ -40,6 +40,13 @@ export interface DocumentPage<Listed = DocumentSummary> {
   readonly nextAfterPath?: string;
 }
 
+/** One document to read at an edition; `versionId` pins the version. */
+export interface DocumentSelection {
+  readonly documentId: string;
+  readonly versionId?: string | undefined;
+  readonly range?: TextRange | undefined;
+}
+
 export type DocumentRead =
   | (DocumentSummary & {
       readonly kind: 'ok';

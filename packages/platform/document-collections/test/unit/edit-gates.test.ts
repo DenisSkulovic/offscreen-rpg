@@ -10,12 +10,12 @@ import {
 import { lockedRoot, membership } from '../fixtures/statements.js';
 import { prepareBatch } from '../../src/documents/batch.rules.js';
 import type { EditAccess } from '../../src/documents/edit.types.js';
-import { createTransactionWriteServices } from '../../src/document-collections.module.js';
+import { createDocumentCollectionServices } from '../../src/document-collections.module.js';
 
 const COLLECTION = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
 const OPERATION = '4f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6d';
 const actor = { userId: 'alice' };
-const { editionCommits } = createTransactionWriteServices();
+const { writing: editionCommits } = createDocumentCollectionServices();
 
 /** What the edit finds, in the order it asks; a fact left out must not be asked for. */
 interface World {

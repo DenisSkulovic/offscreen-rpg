@@ -5,9 +5,9 @@ import {
   collectionSearchChunk,
   collectionSearchText,
 } from '../db/index.js';
-import { liveAt } from '../editions/edition-scope.mapper.js';
-import type { EditionRef } from '../editions/edition.types.js';
-import { maskedOut } from './mask.mapper.js';
+import { liveAt } from '../versions/edition-scope.mapper.js';
+import type { EditionRef } from '../versions/edition.types.js';
+import { maskedOut } from '../masks/mask.mapper.js';
 import { likeContains } from './query.rules.js';
 import type { CursorKey, WorkingChunkRow } from './search.types.js';
 

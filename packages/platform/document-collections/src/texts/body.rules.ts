@@ -10,6 +10,12 @@ export interface PreparedBody {
   readonly text: string;
 }
 
+/** A body to store, with the stored text of the version it replaces (its delta base) when it has one. */
+export interface PlannedBody {
+  body: PreparedBody;
+  baseTextId?: string;
+}
+
 export type BodyCheck =
   | { readonly kind: 'ok'; readonly body: PreparedBody }
   | {

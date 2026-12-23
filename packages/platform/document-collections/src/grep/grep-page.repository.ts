@@ -12,11 +12,11 @@ export class GrepPageRepository {
     );
   }
 
-  findIndexed(page: Tx, q: PageQuery) {
-    return buildPageQuery(page, q);
+  async findIndexed(page: Tx, q: PageQuery) {
+    return await buildPageQuery(page, q);
   }
 
-  findOnDemand(page: Tx, q: PageQuery) {
-    return buildOnDemandPageQuery(page, q);
+  async findOnDemand(page: Tx, q: PageQuery) {
+    return await buildOnDemandPageQuery(page, q);
   }
 }

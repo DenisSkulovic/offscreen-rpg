@@ -38,7 +38,8 @@ const sha = (text: string) =>
   createHash('sha256').update(text, 'utf8').digest('hex');
 
 async function newCollection(): Promise<string> {
-  const result = await createDocumentCollectionServices(db).collections.create(
+  const result = await createDocumentCollectionServices().collections.create(
+    db,
     alice,
     {
       operationId: op(),
@@ -91,7 +92,7 @@ async function createAndEdit(
   for (const text of texts) {
     if (!current) {
       const made = committed(
-        await createDocumentCollectionServices(db).edits.applyBatch(alice, {
+        await createDocumentCollectionServices().writing.applyBatch(db, alice, {
           collectionId,
           operationId: op(),
           baseEdition: await headOf(collectionId),
@@ -107,7 +108,7 @@ async function createAndEdit(
       continue;
     }
     const result = committed(
-      await createDocumentCollectionServices(db).edits.editDocument(alice, {
+      await createDocumentCollectionServices().writing.editDocument(db, alice, {
         collectionId,
         operationId: op(),
         documentId: current.documentId,
@@ -124,20 +125,25 @@ async function createAndEdit(
 
 /** The current edition, the base of the next batch. */
 async function headOf(collectionId: string): Promise<number> {
-  const head = await createDocumentCollectionServices(
-    db,
-  ).editions.getCurrentEdition(alice, collectionId);
+  const head =
+    await createDocumentCollectionServices().members.getCurrentEdition(
+      db,
+      alice,
+      collectionId,
+    );
   assert.ok(head.kind === 'ok', JSON.stringify(head));
   return head.edition;
 }
 
 async function readAt(collectionId: string, v: Version): Promise<string> {
-  const read = await createDocumentCollectionServices(
+  const read = await createDocumentCollectionServices().members.readDocument(
     db,
-  ).documents.readDocument(alice, {
-    ref: { collectionId, edition: v.edition },
-    documentId: v.documentId,
-  });
+    alice,
+    {
+      ref: { collectionId, edition: v.edition },
+      documentId: v.documentId,
+    },
+  );
   assert.ok(read.kind === 'ok', JSON.stringify(read));
   return read.text;
 }
@@ -284,7 +290,7 @@ test('DC-23 DC-75 concurrent edits of two documents sharing one stored body both
   const collectionId = await newCollection();
   const shared = prose('shared');
   const made = committed(
-    await createDocumentCollectionServices(db).edits.applyBatch(alice, {
+    await createDocumentCollectionServices().writing.applyBatch(db, alice, {
       collectionId,
       operationId: op(),
       baseEdition: await headOf(collectionId),
@@ -301,7 +307,7 @@ test('DC-23 DC-75 concurrent edits of two documents sharing one stored body both
     `${shared}\nconcurrent edit ${String(n)}`;
   const results = await Promise.all(
     made.changed.map((c, i) =>
-      createDocumentCollectionServices(db).edits.editDocument(alice, {
+      createDocumentCollectionServices().writing.editDocument(db, alice, {
         collectionId,
         operationId: op(),
         documentId: c.documentId,
@@ -314,12 +320,14 @@ test('DC-23 DC-75 concurrent edits of two documents sharing one stored body both
   for (const [i, result] of done.entries()) {
     const change = must(made.changed[i]);
     const text = edited(change, i);
-    const read = await createDocumentCollectionServices(
+    const read = await createDocumentCollectionServices().members.readDocument(
       db,
-    ).documents.readDocument(alice, {
-      ref: { collectionId, edition: result.edition },
-      documentId: change.documentId,
-    });
+      alice,
+      {
+        ref: { collectionId, edition: result.edition },
+        documentId: change.documentId,
+      },
+    );
     assert.ok(read.kind === 'ok' && read.text === text);
   }
   const dependents = Number(
@@ -343,7 +351,7 @@ test('DC-67 the same body in two collections is stored once per collection; an i
   const [one, two] = [await newCollection(), await newCollection()];
   for (const id of [one, two]) {
     committed(
-      await createDocumentCollectionServices(db).edits.applyBatch(alice, {
+      await createDocumentCollectionServices().writing.applyBatch(db, alice, {
         collectionId: id,
         operationId: op(),
         baseEdition: await headOf(id),
@@ -361,7 +369,7 @@ test('DC-67 the same body in two collections is stored once per collection; an i
   assert.deepEqual((await scopes()).sort(), [one, two].sort());
 
   committed(
-    await createDocumentCollectionServices(db).edits.applyBatch(alice, {
+    await createDocumentCollectionServices().writing.applyBatch(db, alice, {
       collectionId: one,
       operationId: op(),
       baseEdition: await headOf(one),

@@ -1,4 +1,4 @@
-import type { PreparedBody } from '../bodies/body.rules.js';
+import type { PreparedBody } from '../texts/body.rules.js';
 import type { PreparedChange } from './changes.types.js';
 import type {
   ChangedVersion,
