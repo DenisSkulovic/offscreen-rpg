@@ -1,5 +1,5 @@
 import type { ImageGenerator } from '@offscreen/images';
-import type { ImageJobFailure } from './failures.types.js';
+import type { ImageJobFailure } from '../db/image-job-failure.types.js';
 import {
   IMAGE_JOB_SEND_MARGIN_MS,
   readDeadlineMs,

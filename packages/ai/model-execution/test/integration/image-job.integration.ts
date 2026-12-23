@@ -8,7 +8,7 @@ import {
   DISPOSAL_BUDGET_MS,
   createStoredImageServices,
 } from '../../src/index.js';
-import { ImageJobDisposalRepository } from '../../src/image-job/disposal.repository.js';
+import { ImageJobRepository } from '../../src/image-job/image-job.repository.js';
 import { servicesOf } from '../fixtures/services.js';
 import { funded } from '../fixtures/funded.js';
 import { provision, type Fixture } from '../fixtures/postgres.js';
@@ -77,7 +77,7 @@ const run = (dispose: ImageGenerator['dispose']) =>
     db: fx.runtime,
     generators: { scripted: generator(dispose) },
     storage: new MemoryObjectStorage(),
-  }).disposals.drain(limits, new AbortController().signal);
+  }).images.drain(limits, new AbortController().signal);
 
 describe('MEX-28, MEX-50, MEX-51 the job record', () => {
   it('a job is pending with its route and deadline, listed for recovery, and one per operation', async () => {
@@ -175,7 +175,7 @@ describe('MEX-47 to MEX-49, MEX-52 the disposal queue', () => {
         db: fx.runtime,
         generators: { scripted: generator(dispose) },
         storage: new MemoryObjectStorage(),
-      }).disposals.drain(
+      }).images.drain(
         { rows: 2, budgetMs: DISPOSAL_BUDGET_MS },
         new AbortController().signal,
       );
@@ -207,7 +207,10 @@ describe('MEX-47 to MEX-49, MEX-52 the disposal queue', () => {
     await run(async () => {
       if (first) {
         first = false;
-        await new ImageJobDisposalRepository(fx.runtime).rearm(id);
+        await new ImageJobRepository(
+          fx.runtime,
+          () => new Date(),
+        ).rearmDisposal(id);
       }
       return { kind: 'disposed' };
     });

@@ -18,7 +18,7 @@ export const toReservationOutcome = (amountMicrousd: bigint): Outcome => ({
 /** MEX-40: an image job costs exactly what the provider states, zero included; none when it states no exact cost. */
 export const toStatedOutcome = (
   charge: ChargeEvidence | undefined,
-): Outcome | undefined =>
+): (Outcome & { readonly effectId: string }) | undefined =>
   charge?.state === 'exact'
     ? {
         costUsd: charge.costUsd,

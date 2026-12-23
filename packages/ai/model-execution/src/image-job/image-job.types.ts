@@ -2,7 +2,7 @@ import type { ChargeEvidence, ImageGenerator } from '@offscreen/images';
 import type { Tx } from '@offscreen/db';
 import type { AttemptView, FinanceLock } from '@offscreen/usage/composition';
 import type { modelImageJob, modelImageJobDisposal } from '../db/index.js';
-import type { ImageJobFailure } from './failures.types.js';
+import type { ImageJobFailure } from '../db/image-job-failure.types.js';
 import type { JobNoticeState } from './job-notice.state.js';
 
 /** What `admit` answers (MEX-32): the subject may go on, may not, or no longer exists. */

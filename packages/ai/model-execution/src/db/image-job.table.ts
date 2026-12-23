@@ -11,7 +11,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { usageOperation } from '@offscreen/usage/db';
-import { IMAGE_JOB_FAILURES } from '../image-job/failures.types.js';
+import { IMAGE_JOB_FAILURES } from './image-job-failure.types.js';
 import { ts } from './timestamp.table.js';
 
 const IMAGE_JOB_STATES = ['pending', 'delivered', 'failed'] as const;

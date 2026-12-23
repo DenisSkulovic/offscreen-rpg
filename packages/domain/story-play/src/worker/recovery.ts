@@ -71,7 +71,7 @@ async function recoverIllustrations(
 
 /** SP-218: disposed jobs' stored images and provider jobs are deleted, oldest first up to the row limit. */
 async function disposeIllustrations(
-  disposals: StoredImageServices['disposals'] | undefined,
+  disposals: StoredImageServices['images'] | undefined,
   rows: number | undefined,
   signal: AbortSignal,
 ): Promise<void> {
@@ -122,7 +122,7 @@ export function createRecoveryActivities(
             signal,
           }),
           recoverIllustrations(deps, signal),
-          disposeIllustrations(stored?.disposals, deps.limits?.rows, signal),
+          disposeIllustrations(stored?.images, deps.limits?.rows, signal),
           correctCosts(deps, signal),
         ]);
         const failed = passes.flatMap((pass) =>

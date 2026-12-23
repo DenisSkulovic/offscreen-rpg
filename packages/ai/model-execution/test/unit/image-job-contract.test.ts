@@ -53,7 +53,7 @@ const accepted = (requestId: string) =>
   }).db;
 
 const complete = (deps: JobDeps) =>
-  stepsOf(deps).tracking.finish(JOB, { kind: 'completed' }, signal());
+  stepsOf(deps).completion.finish(JOB, { kind: 'completed' }, signal());
 
 /** Finishes a completed job whose consumer answers `admit` as given. */
 async function end(admit: Parameters<typeof consumerOf>[0]) {
@@ -119,7 +119,7 @@ it('MEX-45: the closed set of failure reasons is the one the requirement lists',
   const line = text.split('\n').find((l) => l.startsWith('- **MEX-45**')) ?? '';
   const listed = [...line.matchAll(/`([a-z_]+)`/gu)].map((m) => m[1]);
   const source = readFileSync(
-    path.join(__dirname, '../../../src/image-job/failures.types.ts'),
+    path.join(__dirname, '../../../src/db/image-job-failure.types.ts'),
     'utf8',
   );
   const union = /IMAGE_JOB_FAILURES = \[([^\]]*)\]/u.exec(source)?.[1] ?? '';

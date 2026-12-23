@@ -38,7 +38,7 @@ const signal = (): AbortSignal => Context.current().cancellationSignal;
 export function createIllustrationActivities(
   deps: IllustrationActivityDeps,
 ): IllustrationActivities {
-  const { submission, tracking } = createImageJobServices({
+  const { submission, completion } = createImageJobServices({
     db: deps.db,
     usage: deps.usage,
     clock: deps.clock,
@@ -49,8 +49,8 @@ export function createIllustrationActivities(
   return {
     imageJobAuthorize: ({ jobId }) => submission.authorize(jobId),
     imageJobSubmit: ({ jobId }) => submission.submit(jobId, signal()),
-    imageJobStatus: ({ jobId }) => tracking.status(jobId, signal()),
-    imageJobCancel: ({ jobId }) => tracking.cancel(jobId, signal()),
-    imageJobFinish: ({ jobId, end }) => tracking.finish(jobId, end, signal()),
+    imageJobStatus: ({ jobId }) => submission.status(jobId, signal()),
+    imageJobCancel: ({ jobId }) => completion.cancel(jobId, signal()),
+    imageJobFinish: ({ jobId, end }) => completion.finish(jobId, end, signal()),
   };
 }

@@ -1,37 +1,23 @@
 import type { Db } from '@offscreen/db';
 import type { ObjectStorage } from '@offscreen/object-storage';
 import type { UsageServices } from '@offscreen/usage/composition';
-import { ImageJobAuthorizationService } from './image-job/authorization.service.js';
-import { ImageJobCompletionService } from './image-job/completion.service.js';
-import { ImageDeliveryService } from './image-job/delivery.service.js';
-import { ImageJobDispatchService } from './image-job/dispatch.service.js';
-import { ImageDisposalDrainService } from './image-job/disposal-drain.service.js';
-import { ImageJobDisposalRepository } from './image-job/disposal.repository.js';
-import { ImageStoreService } from './image-job/image-store.service.js';
+import { CallBudgetService } from './call-budget/call-budget.service.js';
+import { ImageJobCompletionService } from './completion/image-job-completion.service.js';
+import { ModelCallService } from './funded-call/model-call.service.js';
 import { ImageJobRepository } from './image-job/image-job.repository.js';
+import { ImageJobService } from './image-job/image-job.service.js';
 import type {
   ImageGenerators,
   ImageJobConsumer,
 } from './image-job/image-job.types.js';
-import { JobEndingService } from './image-job/job-ending.service.js';
-import { JobFundingService } from './image-job/job-funding.service.js';
-import { JobImageService } from './image-job/job-image.service.js';
-import { ImageJobRecordService } from './image-job/job-record.service.js';
-import { JobTransactionService } from './image-job/job-transaction.service.js';
-import { ImageSendGateService } from './image-job/send-gate.service.js';
-import { ImageSendService } from './image-job/send.service.js';
-import { ImageJobSubmissionService } from './image-job/submission.service.js';
-import { ImageJobTrackingService } from './image-job/tracking.service.js';
-import { CallBudgetService } from './call-budget/call-budget.service.js';
-import { ModelCallService } from './funded-call/model-call.service.js';
 import { ModelCallRepository } from './model-call/model-call.repository.js';
 import { CostReconciliationService } from './reconciling-costs/cost-reconciliation.service.js';
 import type { CostSupplier } from './reconciling-costs/reconciliation.types.js';
 import { CallRecoveryService } from './recovery/call-recovery.service.js';
 import { CallSendingService } from './sending/call-sending.service.js';
+import { StoredImageService } from './stored-image/stored-image.service.js';
+import { ImageJobSubmissionService } from './submission/image-job-submission.service.js';
 import { CallTelemetryClient } from './telemetry/call-telemetry.client.js';
-import { AttemptSettlementService } from './settling/attempt-settlement.service.js';
-import { ModelFinanceService } from './settling/finance.service.js';
 
 /** What the application supplies. */
 interface ModelExecutionSetup {
@@ -47,7 +33,7 @@ export interface ModelExecutionServices {
   readonly recovery: CallRecoveryService;
   readonly reconciliation: CostReconciliationService;
   /** The consumer's records of image jobs. */
-  readonly imageJobs: ImageJobRecordService;
+  readonly imageJobs: ImageJobService;
 }
 
 /** Creates the services of funded text-model calls and connects them. */
@@ -73,9 +59,11 @@ export function createModelExecutionServices({
     ),
     recovery,
     reconciliation: new CostReconciliationService(db, usage, suppliers),
-    imageJobs: new ImageJobRecordService(
+    imageJobs: new ImageJobService(
+      db,
+      usage,
+      'records-only',
       new ImageJobRepository(db, clock),
-      new ImageJobDisposalRepository(db),
     ),
   };
 }
@@ -92,7 +80,7 @@ interface ImageJobSetup {
 
 export interface ImageJobServices {
   readonly submission: ImageJobSubmissionService;
-  readonly tracking: ImageJobTrackingService;
+  readonly completion: ImageJobCompletionService;
 }
 
 /** Creates the services of an image job's steps and connects them (MEX-30). */
@@ -105,56 +93,24 @@ export function createImageJobServices({
   consumer,
 }: ImageJobSetup): ImageJobServices {
   const jobs = new ImageJobRepository(db, clock);
-  const disposals = new ImageJobDisposalRepository(db);
-  const transactions = new JobTransactionService(
-    new ModelFinanceService(db, usage.finance),
-    consumer,
-  );
-  const funding = new JobFundingService(
-    db,
-    usage,
-    new AttemptSettlementService(usage),
-  );
-  const ending = new JobEndingService(transactions, funding, jobs, disposals);
-  const dispatch = new ImageJobDispatchService(
-    funding,
-    ending,
-    new ImageSendGateService(transactions, jobs, ending, clock),
-    new ImageSendService(db, jobs, disposals, ending),
-  );
+  const records = new ImageJobService(db, usage, consumer, jobs);
   const completion = new ImageJobCompletionService(
-    transactions,
-    funding,
-    ending,
-    new ImageDeliveryService(
-      transactions,
-      funding,
-      jobs,
-      new ImageStoreService(storage, disposals),
-    ),
+    records,
+    jobs,
+    generators,
+    new StoredImageService(jobs, generators, storage),
   );
   return {
-    submission: new ImageJobSubmissionService(
-      jobs,
-      new ImageJobAuthorizationService(
-        transactions,
-        funding,
-        ending,
-        generators,
-      ),
-      dispatch,
-      generators,
-    ),
-    tracking: new ImageJobTrackingService(jobs, generators, clock, completion),
+    submission: new ImageJobSubmissionService(records, jobs, generators, clock),
+    completion,
   };
 }
 
 export interface StoredImageServices {
-  readonly images: JobImageService;
-  readonly disposals: ImageDisposalDrainService;
+  readonly images: StoredImageService;
 }
 
-/** Creates the services that read and delete the stored images of jobs. */
+/** Creates the service that reads and deletes the stored images of jobs, without the story's hooks. */
 export function createStoredImageServices({
   db,
   generators,
@@ -165,12 +121,8 @@ export function createStoredImageServices({
   readonly storage: ObjectStorage;
 }): StoredImageServices {
   return {
-    images: new JobImageService(
+    images: new StoredImageService(
       new ImageJobRepository(db, () => new Date()),
-      storage,
-    ),
-    disposals: new ImageDisposalDrainService(
-      new ImageJobDisposalRepository(db),
       generators,
       storage,
     ),

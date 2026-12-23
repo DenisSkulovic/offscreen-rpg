@@ -50,7 +50,7 @@ async function statusOf(
 ): Promise<ImageJobStatus> {
   const server = serverOf(RECORDED, row ? [found(row)] : []);
   const db = row ? server.db : serverOf({}).db;
-  const step = await stepsOf({ ...deps, db }).tracking.status(JOB, abort);
+  const step = await stepsOf({ ...deps, db }).submission.status(JOB, abort);
   if (step.next === 'finish') {
     return step.end;
   }
@@ -76,7 +76,7 @@ async function finish(
   if (options.preStore) {
     await deps.storage.putIfAbsent(KEY, options.preStore, 'image/png');
   }
-  await stepsOf(deps).tracking.finish(JOB, end, signal());
+  await stepsOf(deps).completion.finish(JOB, end, signal());
   const failure = setOf(failedWrite(statements)).failure;
   return {
     statements,
@@ -358,9 +358,9 @@ it('MEX-39: a submitted job past its deadline is cancelled once; one with no req
     found(jobOf({ requestId: 'req-1' })),
   ]);
   const deps = depsOf(db, spy);
-  await stepsOf(deps).tracking.cancel(JOB, signal());
+  await stepsOf(deps).completion.cancel(JOB, signal());
   const unsent = serverOf(RECORDED, [found(jobOf({ requestId: null }))]);
-  await stepsOf(depsOf(unsent.db, spy)).tracking.cancel(JOB, signal());
+  await stepsOf(depsOf(unsent.db, spy)).completion.cancel(JOB, signal());
   assert.deepEqual(calls, ['req-1']);
   assert.deepEqual(written([...statements, ...unsent.statements]), []);
 });

@@ -59,7 +59,7 @@ async function drain(
   const logged: unknown[][] = [];
   console.error = (...args: unknown[]) => void logged.push(args);
   try {
-    await storedOf(deps).disposals.drain(
+    await storedOf(deps).images.drain(
       { rows: 5, budgetMs: options.budgetMs ?? DISPOSAL_BUDGET_MS },
       options.signal ?? new AbortController().signal,
     );
@@ -125,7 +125,7 @@ it('MEX-48: a pass reads the oldest first by last attempt (else queueing) then i
     );
     return deleteObject(key, signal);
   };
-  await storedOf(deps).disposals.drain(
+  await storedOf(deps).images.drain(
     { rows: 5, budgetMs: DISPOSAL_BUDGET_MS },
     new AbortController().signal,
   );

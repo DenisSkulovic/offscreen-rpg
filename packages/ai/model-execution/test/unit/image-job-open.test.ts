@@ -91,9 +91,9 @@ it('MEX-38, MEX-39: a status past the deadline answers cancel, and the cancellat
     ],
   });
   const late = { ...depsOf(db, generatorWith()), clock: () => NOW };
-  const { tracking } = stepsOf(late);
-  assert.deepEqual(await tracking.status(JOB, signal()), { next: 'cancel' });
-  assert.deepEqual(await tracking.cancel(JOB, signal()), {
+  const { submission, completion } = stepsOf(late);
+  assert.deepEqual(await submission.status(JOB, signal()), { next: 'cancel' });
+  assert.deepEqual(await completion.cancel(JOB, signal()), {
     next: 'finish',
     end: { kind: 'timeout' },
   });
@@ -101,14 +101,14 @@ it('MEX-38, MEX-39: a status past the deadline answers cancel, and the cancellat
 
 it('MEX-30: the steps of a job that does not exist end, read as lost and send nothing', async () => {
   const { db, statements } = serverOf({});
-  const { submission, tracking } = stepsOf(depsOf(db, generatorWith()));
+  const { submission, completion } = stepsOf(depsOf(db, generatorWith()));
   assert.deepEqual(await submission.authorize(JOB), { next: 'end' });
   assert.deepEqual(await submission.submit(JOB, signal()), { next: 'end' });
-  assert.deepEqual(await tracking.status(JOB, signal()), {
+  assert.deepEqual(await submission.status(JOB, signal()), {
     next: 'finish',
     end: { kind: 'lost' },
   });
-  assert.deepEqual(await tracking.cancel(JOB, signal()), { next: 'end' });
-  await tracking.finish(JOB, { kind: 'lost' }, signal());
+  assert.deepEqual(await completion.cancel(JOB, signal()), { next: 'end' });
+  await completion.finish(JOB, { kind: 'lost' }, signal());
   assert.equal(writes(statements, 'update', 'model_image_job').length, 0);
 });
