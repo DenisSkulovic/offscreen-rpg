@@ -7,24 +7,53 @@ import schemas from '@offscreen/stories/schemas';
 // Post-build check of the public surface through the package's own export map. The package
 // is CommonJS, so each default import is the whole module.
 
-test('STY-1 the root exposes exactly the server operations and their two markers', () => {
+test('STY-1 the root exposes exactly the two factories and the two markers', () => {
   assert.deepEqual(Object.keys(root).sort(), [
     'AuthorityDenied',
     'StoryCreationRefused',
-    'createStory',
-    'createStoryInTransaction',
-    'listMemberStories',
-    'lockStoryRoot',
-    'readCaptureForAdmission',
-    'readCreation',
-    'readCurrentParticipant',
-    'readStoryLibraryId',
-    'readStoryTitle',
-    'removeMember',
-    'requireCurrentParticipant',
-    'saveConfiguration',
-    'setCapabilities',
+    'createStoryServices',
+    'createStoryTransactionServices',
   ]);
+});
+
+test('STY-1 the factories hold exactly the operations', () => {
+  const operations = (services) =>
+    Object.entries(services)
+      .flatMap(([name, service]) =>
+        Object.getOwnPropertyNames(Object.getPrototypeOf(service))
+          .filter((method) => method !== 'constructor')
+          .map((method) => `${name}.${method}`),
+      )
+      .sort();
+  const inTransaction = [
+    'captures.readForAdmission',
+    'creation.createInTransaction',
+    'creationReplays.read',
+    'listing.listForMember',
+    'participants.readCurrent',
+    'participants.requireCurrent',
+    'stories.lockRoot',
+    'stories.readLibraryId',
+    'stories.readTitle',
+  ];
+  const own = [
+    'configurations.save',
+    'creator.create',
+    'members.remove',
+    'members.setCapabilities',
+  ];
+  const published = (services) =>
+    operations(services).filter((name) =>
+      [...inTransaction, ...own].includes(name),
+    );
+  assert.deepEqual(
+    published(root.createStoryTransactionServices()),
+    inTransaction,
+  );
+  assert.deepEqual(
+    published(root.createStoryServices({})),
+    [...inTransaction, ...own].sort(),
+  );
 });
 
 test('STY-2 ./db exposes exactly the five tables and four constants', () => {
