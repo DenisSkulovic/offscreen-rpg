@@ -41,6 +41,10 @@ test('PIX-26 disposed only when every output file reports no exception; anything
     [results(), { kind: 'disposed' }],
     [results(null), { kind: 'disposed' }],
     [results(null, null), { kind: 'disposed' }],
+    [
+      answered(200, { cdn_delete_results: [{ link: 'a' }] }),
+      { kind: 'disposed' },
+    ],
     [results(null, 'denied'), unavailable],
     [results('denied', null), unavailable],
     [answered(200, {}), unavailable],
