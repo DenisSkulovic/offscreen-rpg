@@ -1,7 +1,8 @@
 // Browser-safe request and response shapes of the catalogue and preview routes. Zod only.
 import { z } from 'zod';
 
-// Zod's own maximum counts characters; these two bounds are UTF-16 units (DC-87, DC-88).
+// These two bounds are UTF-16 units (DC-87, DC-88). Zod's own maximum counts characters: it is what
+// the API's OpenAPI page shows.
 const titleFilter = z
   .string()
   .max(200)

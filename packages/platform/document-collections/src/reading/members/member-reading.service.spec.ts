@@ -256,7 +256,7 @@ test('DC-41 DC-45 a member reads a document whole, with its ids', async () => {
   assert.equal(read.utf16Length, 5);
 });
 
-test('DC-85 DC-92 a preview read returns one window with its ids and path', async () => {
+test('DC-87 DC-92 a preview read returns one window with its ids and path', async () => {
   const text = 'a'.repeat(32 * 1024 + 3);
   const fake = scriptedDatabase(bodyReads(text));
   const window = await members.previewDocument(fake.db, actor, {

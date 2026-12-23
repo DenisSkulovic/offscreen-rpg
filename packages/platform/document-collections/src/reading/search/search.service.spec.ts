@@ -211,7 +211,7 @@ test('DC-78 DC-89 a statement timeout is reported as incomplete, not as no match
   assert.equal(control.at(-1), 'commit');
 });
 
-test('DC-13 any other failure of a search statement reaches the caller', async () => {
+test('DC-78 any other failure of a search statement reaches the caller', async () => {
   await assert.rejects(
     search.searchDocuments(
       scriptedDatabase(failing('XX000')).db,

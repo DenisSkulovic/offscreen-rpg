@@ -43,10 +43,12 @@ const second = release(
 );
 const headId = '00000000-0000-4000-8000-000000000002';
 const operator = { operator: 'op', sourceRef: null };
+/** STL-34: a publisher and an availability change hold the root alone. */
+const lockedRoot = /from "storyteller_profile" where .* for update$/s;
 const rootHolding = (key: string) => [
   { statement: 'insert into "storyteller_profile"', values: [novelistId] },
   {
-    statement: 'from "storyteller_profile" where',
+    statement: lockedRoot,
     values: [novelistId],
     answer: storedRows([
       storedRow(storytellerProfile, {
@@ -249,7 +251,7 @@ test('STL-25 stored skill bytes that are not the skill refuse the publication be
 });
 
 const rootRow = (key: string, archived: boolean) => ({
-  statement: 'from "storyteller_profile" where',
+  statement: lockedRoot,
   values: [novelistId],
   answer: storedRows([
     storedRow(storytellerProfile, {
@@ -264,10 +266,10 @@ const rootRow = (key: string, archived: boolean) => ({
 test('STL-28 archiving a built-in changes only a root that is its own and not already archived', async () => {
   const archive = (...facts: Parameters<typeof scriptedDatabase>[0] & {}) =>
     builtins.setArchived(scriptedDatabase(facts).db, 'novelist', true);
-  assert.deepEqual(
-    await archive({ statement: 'from "storyteller_profile" where' }),
-    { status: 'refused', code: 'not-found' },
-  );
+  assert.deepEqual(await archive({ statement: lockedRoot }), {
+    status: 'refused',
+    code: 'not-found',
+  });
   assert.deepEqual(await archive(rootRow('other', false)), {
     status: 'refused',
     code: 'integrity',
@@ -301,9 +303,7 @@ test('STL-26 STL-28 a lost COMMIT answer leaves availability unknown; a failure 
   );
   assert.deepEqual(
     await builtins.setArchived(
-      scriptedDatabase([
-        { statement: 'from "storyteller_profile" where', answer: lost },
-      ]).db,
+      scriptedDatabase([{ statement: lockedRoot, answer: lost }]).db,
       'novelist',
       true,
     ),

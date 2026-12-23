@@ -223,6 +223,7 @@ test('STL-37 STL-42 a completed copy replays without its source being read', asy
   });
   assert.ok(result.status === 'applied' && result.replayed);
   assert.equal(queries().length, 3);
+  assert.ok(queries()[1]?.text.endsWith('for share'));
 });
 
 test('STL-16 STL-40 a new copy needs current read access to the source', async () => {
