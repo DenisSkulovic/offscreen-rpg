@@ -5,7 +5,7 @@ import { ApiError } from '@offscreen/web-http';
  * (the HTTP contract).
  */
 const PRE_ADMISSION_STATUS: ReadonlyMap<string, number> = new Map([
-  ['invalid_input', 400],
+  ['invalid_request', 400],
   ['allowance_used_up', 402],
   ['not_found', 404],
   ['already_chosen', 409],

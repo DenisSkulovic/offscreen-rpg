@@ -6,7 +6,7 @@ import type { StartOutcome } from './start.types';
  * (the HTTP contract). `start_conflict` is not: the start may exist.
  */
 const PRE_ADMISSION_STATUS: ReadonlyMap<string, number> = new Map([
-  ['invalid_input', 400],
+  ['invalid_request', 400],
   ['allowance_used_up', 402],
   ['not_found', 404],
   ['maximum_changed', 409],

@@ -176,9 +176,6 @@
                 }
               }
             }
-          },
-          "429": {
-            "$ref": "#/components/responses/rate_limited"
           }
         },
         "security": [],
@@ -221,9 +218,6 @@
                 }
               }
             }
-          },
-          "429": {
-            "$ref": "#/components/responses/rate_limited"
           },
           "503": {
             "description": "The Health Check is not successful",
@@ -2813,7 +2807,7 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/invalid_input-invalid_request-web_owner_malformed"
+            "$ref": "#/components/responses/invalid_request-web_owner_malformed"
           },
           "401": {
             "$ref": "#/components/responses/unauthenticated"
@@ -2866,16 +2860,6 @@
         "parameters": [
           {
             "name": "cursor",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 512
-            }
-          },
-          {
-            "name": "before",
             "required": false,
             "in": "query",
             "schema": {
@@ -2945,7 +2929,7 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/invalid_input-invalid_request-web_owner_malformed"
+            "$ref": "#/components/responses/invalid_request-web_owner_malformed"
           },
           "401": {
             "$ref": "#/components/responses/unauthenticated"
@@ -3010,7 +2994,7 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/invalid_input-invalid_request-web_owner_malformed"
+            "$ref": "#/components/responses/invalid_request-web_owner_malformed"
           },
           "401": {
             "$ref": "#/components/responses/unauthenticated"
@@ -3054,7 +3038,9 @@
             "required": true,
             "in": "path",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
             }
           }
         ],
@@ -3258,7 +3244,7 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/invalid_input-invalid_request-web_owner_malformed"
+            "$ref": "#/components/responses/invalid_request-web_owner_malformed"
           },
           "401": {
             "$ref": "#/components/responses/unauthenticated"
@@ -3371,7 +3357,7 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/invalid_input-invalid_request-web_owner_malformed"
+            "$ref": "#/components/responses/invalid_request-web_owner_malformed"
           },
           "401": {
             "$ref": "#/components/responses/unauthenticated"
@@ -3484,7 +3470,7 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/invalid_input-invalid_request-web_owner_malformed"
+            "$ref": "#/components/responses/invalid_request-web_owner_malformed"
           },
           "401": {
             "$ref": "#/components/responses/unauthenticated"
@@ -3903,16 +3889,6 @@
               "minLength": 1,
               "maxLength": 512
             }
-          },
-          {
-            "name": "before",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 512
-            }
           }
         ],
         "responses": {
@@ -3983,7 +3959,7 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/invalid_input-invalid_request-web_owner_malformed"
+            "$ref": "#/components/responses/invalid_request-web_owner_malformed"
           },
           "401": {
             "$ref": "#/components/responses/unauthenticated"
@@ -4231,16 +4207,6 @@
           },
           {
             "name": "cursor",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 512
-            }
-          },
-          {
-            "name": "before",
             "required": false,
             "in": "query",
             "schema": {
@@ -6130,31 +6096,6 @@
                   "properties": {
                     "code": {
                       "enum": ["internal_error"]
-                    }
-                  }
-                }
-              ]
-            }
-          }
-        }
-      },
-      "invalid_input-invalid_request-web_owner_malformed": {
-        "description": "`invalid_input`, `invalid_request`, `web_owner_malformed`",
-        "content": {
-          "application/problem+json": {
-            "schema": {
-              "allOf": [
-                {
-                  "$ref": "#/components/schemas/Problem"
-                },
-                {
-                  "properties": {
-                    "code": {
-                      "enum": [
-                        "invalid_input",
-                        "invalid_request",
-                        "web_owner_malformed"
-                      ]
                     }
                   }
                 }

@@ -27,6 +27,7 @@ const ROUTES: Readonly<Record<string, ReadonlySet<string>>> = {
     '/api/admin/accounts',
     '/api/admin/accounts/:userId',
     '/api/admin/accounts/:userId/usage',
+    '/api/admin/accounts/:userId/usage/spending',
     '/api/admin/usage-accounts',
     '/api/admin/freeze',
     '/api/billing',
@@ -45,6 +46,7 @@ const ROUTES: Readonly<Record<string, ReadonlySet<string>>> = {
     '/api/stories/:storyId',
     '/api/stories/:storyId/passages',
     '/api/stories/:storyId/passages/:number',
+    '/api/stories/:storyId/passages/:number/illustration',
     '/api/stories/:storyId/passages/:number/library',
     '/api/stories/:storyId/passages/:number/library/:documentId',
     '/api/stories/:storyId/passages/:number/library/:documentId/history',
@@ -59,6 +61,7 @@ const ROUTES: Readonly<Record<string, ReadonlySet<string>>> = {
     '/api/billing/webhook',
     '/api/stories',
     '/api/stories/:storyId/passages/:number/choice',
+    '/api/stories/:storyId/passages/:number/illustration',
     '/api/stories/:storyId/attempts/:attemptId/retry',
   ]),
   PUT: new Set([

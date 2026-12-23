@@ -16,11 +16,11 @@ A developer opens one page on the local API and studies every route: what it is 
 
 - **Kind of change:** requirements change. "An OpenAPI document" was listed under Not required; the owner reversed it on 2026-12-23.
 - **Requirements built to:** API-80 to API-82 of [`apps/api`](../../../apps/api/REQUIREMENTS.md); SP-150 of [Story Play](../../../packages/domain/story-play/REQUIREMENTS.md), whose command answers had no response schema.
-- **Unchanged and judging:** API-2, API-14, API-23, API-32, API-34, API-41, API-79. No route changes what it takes, answers or refuses.
+- **Unchanged and judging:** API-2, API-14, API-23, API-32, API-34, API-41, API-79.
 
 ## Scope
 
-The description, its kept copy and the page of the Nest API. Not Web's server, not a generated client, and no change to any route: what looked odd is listed below.
+The description, its kept copy and the page of the Nest API. Not Web's server and not a generated client. What looked odd on the way is fixed too, listed below.
 
 ## Specification impact
 
@@ -58,11 +58,11 @@ Requirements, failing tests, code, independent review, then landing on `main`.
 
 ## Progress
 
-Built and reviewed. Open: the signed-in journey, and the points below.
+Built and reviewed. Open: the signed-in journey, and the point below.
 
 ## Review
 
-An independent review of the built result found no changed behavior and two High findings: the paid commands did not state `outcome_unknown`, and three staff routes did not state `not_available`. Both are fixed, with `content_busy` on text reads, the webhook's body and header, and API-17, which left out the webhook. `refuses` is now required, so a route that says nothing does not compile. What stays loose: the document adds `invalid_request` to every route with an input, also to the two of point 3, and does not say that a body sent to a route that takes none can be refused.
+An independent review of the built result found no changed behavior and two High findings: the paid commands did not state `outcome_unknown`, and three staff routes did not state `not_available`. Both are fixed, with `content_busy` on text reads, the webhook's body and header, and API-17, which left out the webhook. `refuses` is now required, so a route that says nothing does not compile. What stays loose: the document does not say that a body sent to a route that takes none can be refused.
 
 ## Found while describing the routes
 
@@ -73,13 +73,15 @@ Fixed here, because a true description needed it:
 - One controller held the commands and the reads of a story. The reads are in `story-reading.controller.ts`.
 - The README's route table named routes that no longer exist. `openapi.json` replaces it.
 
-Open, none of it changed here:
+Then fixed on the owner's word of 2026-12-23, each requirement first:
 
-1. **Two codes for the same mistake.** A malformed body answers `invalid_input` on the story commands, which Story Play validates, and `invalid_request` everywhere else.
-2. **Lists accept a cursor they ignore.** Every story list accepts both `cursor` and `before` and reads only one, so the wrong name returns the first page instead of `400`.
-3. **Two inputs without an API schema** (API-14): the client key of `GET /api/stories/starts/{clientKey}` and `mode` of `GET /api/stories/start-offer`.
-4. **Three routes without a name in telemetry:** both illustration routes and the operator's spending page are missing in `observation/request-outcome.rules.ts`. The illustration request, which spends allowance, also has no operation span, unlike the other three commands.
-5. **Two routes nobody calls:** Web never reads the documents of a collection or one of them; it only lists collections. No capability is proposed for removal: the reading screen is not built.
-6. **The probes are rate limited** with every other route, 300 a minute for each address, so a busy prober behind one address could be told `429`.
-7. **The refusal codes have no list in the requirements.** API-41 calls the table closed; only the code holds it.
-8. **The release image carries the page's assets,** about 13 MB, without serving them: the package that describes routes depends on them.
+- **Lists ignored a cursor** (API-14). Every story list accepted both `cursor` and `before` and read one. The archive sent `cursor` to the passage list, which read `before`, so its second page was the first again. The name is `cursor` everywhere now, and any other field is refused.
+- **Two codes for malformed input** (API-41). It is `invalid_request` on every route. The bodies of the story commands, the start key and the mode of the start offer are validated before the handler (API-14).
+- **Telemetry** (API-50, API-51). The three missing routes are listed, a test compares the list with `openapi.json`, and an illustration request has its span.
+- **Probes** are not rate limited (API-28).
+- **The refusal codes** are listed under API-41, and a test holds every one to a route. Three that nothing could answer are gone, and so is a validation pipe answering `422` that no route used.
+- **The release image** holds none of the page's assets (IMG-4). It was built once, and the application loads in it.
+
+Open:
+
+- **Two routes nobody calls:** the documents of a collection, and one of them. They serve a preview of a collection before it is attached. No product specification asks for that preview yet, so whether it is built is the owner's decision.

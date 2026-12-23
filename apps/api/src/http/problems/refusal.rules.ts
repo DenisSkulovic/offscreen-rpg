@@ -1,14 +1,12 @@
 /**
- * The one closed table of public refusal codes and their HTTP status (FSX §4.1).
- * A Change that adds a refusal adds its code here; `RefusalError` accepts nothing else.
+ * The one closed table of public refusal codes and their HTTP status (API-41).
+ * A new refusal is added there, then here; `RefusalError` accepts nothing else.
  */
 export const REFUSAL_STATUS = {
   invalid_request: 400,
   web_owner_malformed: 400,
   unauthenticated: 401,
   forbidden: 403,
-  inspection_not_permitted: 403,
-  hold_not_permitted: 403,
   invalid_origin: 403,
   // Billing's refusals (API-76, API-77).
   invalid_signature: 400,
@@ -24,7 +22,6 @@ export const REFUSAL_STATUS = {
   freeze_revision_mismatch: 409,
   freeze_command_conflict: 409,
   // Story Play's refusals (E1 HTTP contract); `not_found` is the story's one concealed absence.
-  invalid_input: 400,
   allowance_used_up: 402,
   not_found: 404,
   start_conflict: 409,
@@ -46,7 +43,6 @@ export const REFUSAL_STATUS = {
   internal_error: 500,
   unavailable: 503,
   outcome_unknown: 503,
-  content_unavailable: 503,
   content_busy: 503,
 } as const satisfies Record<string, number>;
 

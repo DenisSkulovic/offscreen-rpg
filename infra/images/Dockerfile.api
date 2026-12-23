@@ -39,6 +39,8 @@ RUN find . -path '*/dist/.tsbuildinfo' -delete \
     && rm -rf node_modules/.cache
 RUN --mount=type=cache,target=/pnpm/store \
     pnpm install --frozen-lockfile --prod --config.confirmModulesPurge=false
+# The assets of the API's description page, which only local entry points serve (IMG-4).
+RUN rm -rf node_modules/.pnpm/swagger-ui-dist@*
 
 FROM docker.io/library/node:24.19.0-bookworm-slim@sha256:a9f5f7c91a432850b2a8a7797adf5eadb6c733ceed61167806cee7ea7fbc29df AS runtime
 ARG BUILD_ID

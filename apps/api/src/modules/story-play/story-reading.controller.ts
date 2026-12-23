@@ -16,11 +16,7 @@ import {
 import { type AuthenticatedRequest } from '../auth/auth.guard.js';
 import { RequireOwnerTag } from '../auth/owner-tag.guard.js';
 import { served } from './refusal.mapper.js';
-import {
-  cursorQuery,
-  numberParam,
-  type CursorQuery,
-} from './story-play.schema.js';
+import { pageQuery, numberParam, type PageQuery } from './story-play.schema.js';
 import { STORY_PLAY } from './story-play.providers.js';
 
 /** A user's stories and their passages, as they stand now (API-31, API-34). */
@@ -43,11 +39,11 @@ export class StoryReadingController {
   @DescribeRoute({
     summary: "Lists the user's stories",
     answer: storyPageSchema,
-    refuses: ['invalid_input'],
+    refuses: [],
   })
   async list(
     @Req() request: AuthenticatedRequest,
-    @Query({ schema: cursorQuery, pipes: [VALIDATE] }) query: CursorQuery,
+    @Query({ schema: pageQuery, pipes: [VALIDATE] }) query: PageQuery,
   ): Promise<AnswerOf<typeof storyPageSchema>> {
     return served(
       await this.reading().listStories(
@@ -78,18 +74,18 @@ export class StoryReadingController {
   @DescribeRoute({
     summary: 'Lists the passages of a story, latest first',
     answer: passagePageSchema,
-    refuses: ['invalid_input', 'not_found', 'content_busy'],
+    refuses: ['not_found', 'content_busy'],
   })
   async passages(
     @Req() request: AuthenticatedRequest,
     @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
-    @Query({ schema: cursorQuery, pipes: [VALIDATE] }) query: CursorQuery,
+    @Query({ schema: pageQuery, pipes: [VALIDATE] }) query: PageQuery,
   ): Promise<AnswerOf<typeof passagePageSchema>> {
     return served(
       await this.reading().listPassages(
         { userId: request.user.id },
         storyId,
-        query.before,
+        query.cursor,
       ),
     );
   }

@@ -345,7 +345,7 @@ test('API-28 an ordinary authenticated route is limited per account', async () =
   );
 });
 
-/** Two API processes; `send` launches a quote through the one at `index`. */
+/** Two API processes; `quote` starts a story through the one at `index`. */
 async function withTwoApis(redis, run) {
   await withApi(
     async (first) => {
@@ -360,7 +360,12 @@ async function withTwoApis(redis, run) {
                 origin: ORIGIN,
                 'content-type': 'application/json',
               },
-              body: JSON.stringify({}),
+              body: JSON.stringify({
+                clientKey: 'k1',
+                mode: 'live',
+                maximum: '5',
+                prompt: 'Begin.',
+              }),
             });
           await run(quote);
         },

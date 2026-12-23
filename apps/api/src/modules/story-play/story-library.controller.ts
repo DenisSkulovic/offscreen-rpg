@@ -11,11 +11,7 @@ import { uuidParam, VALIDATE } from '../../http/validation.pipe.js';
 import { type AuthenticatedRequest } from '../auth/auth.guard.js';
 import { RequireOwnerTag } from '../auth/owner-tag.guard.js';
 import { served } from './refusal.mapper.js';
-import {
-  cursorQuery,
-  numberParam,
-  type CursorQuery,
-} from './story-play.schema.js';
+import { pageQuery, numberParam, type PageQuery } from './story-play.schema.js';
 import { STORY_PLAY } from './story-play.providers.js';
 import { ApiTags } from '@nestjs/swagger';
 import {
@@ -62,7 +58,7 @@ export class StoryLibraryController {
     @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
     @Param('number', { schema: numberParam, pipes: [VALIDATE] })
     passage: number,
-    @Query({ schema: cursorQuery, pipes: [VALIDATE] }) query: CursorQuery,
+    @Query({ schema: pageQuery, pipes: [VALIDATE] }) query: PageQuery,
   ): Promise<AnswerOf<typeof libraryPageSchema>> {
     return served(
       await this.play().library.listForParticipant(

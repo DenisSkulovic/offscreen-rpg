@@ -171,12 +171,9 @@ function completeOperation(
     (requirement) => Object.keys(requirement).length > 0,
   );
   const completed = { ...operation, security };
-  // The probes are outside `/api`: only the rate limit stands before them.
+  // The probes are outside `/api` and nothing stands before them.
   if (!path.startsWith('/api/')) {
-    return {
-      ...completed,
-      responses: { ...operation.responses, ...toResponses(['rate_limited']) },
-    };
+    return completed;
   }
   const ownCodes = Array.isArray(own) ? own.filter(isRefusalCode) : [];
   return {

@@ -12,5 +12,8 @@ export function served<T>(result: T | Refusal): T {
   if (result.refused === 'maximum_changed') {
     throw new RefusalError(result.refused, { maximum: result.maximum });
   }
-  throw new RefusalError(result.refused);
+  // Story Play's own name for what every route answers as `invalid_request` (API-41).
+  throw new RefusalError(
+    result.refused === 'invalid_input' ? 'invalid_request' : result.refused,
+  );
 }

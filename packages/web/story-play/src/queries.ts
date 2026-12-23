@@ -165,13 +165,13 @@ export type PassagePage =
     }
   | Refused;
 
-/** Newest first; `before` is the server's cursor. */
+/** Newest first. */
 export function passagePagesOptions(ownerTag: string, storyId: string) {
   return infiniteQueryOptions({
     queryKey: storyKeys.passages(ownerTag, storyId),
     queryFn: ({ client, signal, pageParam }): Promise<PassagePage> =>
       readHistory(client, signal, ownerTag, storyId, async () => {
-        const query = pageParam ? `?before=${segment(pageParam)}` : '';
+        const query = pageParam ? `?cursor=${segment(pageParam)}` : '';
         const page = await call(
           `${segment(storyId)}/passages${query}`,
           passagePageSchema,

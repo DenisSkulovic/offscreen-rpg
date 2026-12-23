@@ -1,12 +1,11 @@
-import { z } from 'zod';
 import {
   chosenOptionSchema,
   illustrationRequestedSchema,
-  MODES,
   nextAttemptSchema,
   startInputSchema,
   startOfferSchema,
   startStateSchema,
+  type StartInput,
 } from '@offscreen/story-play/schemas';
 import {
   Body,
@@ -28,9 +27,13 @@ import { RequireOwnerTag } from '../auth/owner-tag.guard.js';
 import { served } from './refusal.mapper.js';
 import {
   choiceBody,
+  clientKeyParam,
   illustrationBody,
+  modeParam,
   numberParam,
   retryBody,
+  type ChoiceBody,
+  type MaximumBody,
 } from './story-play.schema.js';
 import { STORY_PLAY } from './story-play.providers.js';
 import { ApiTags } from '@nestjs/swagger';
@@ -56,16 +59,6 @@ export class StoryPlayController {
     return this.storyPlay;
   }
 
-  /** A start that was admitted has a valid body, so its key is a string. */
-  private clientKeyOf(body: unknown): string {
-    return typeof body === 'object' &&
-      body !== null &&
-      'clientKey' in body &&
-      typeof body.clientKey === 'string'
-      ? body.clientKey
-      : '';
-  }
-
   @Post()
   @StoryWork()
   @DescribeRoute({
@@ -75,7 +68,6 @@ export class StoryPlayController {
     status: 202,
     answer: startStateSchema,
     refuses: [
-      'invalid_input',
       'profile_unavailable',
       'start_conflict',
       'not_found',
@@ -90,7 +82,7 @@ export class StoryPlayController {
   })
   async start(
     @Req() request: AuthenticatedRequest,
-    @Body({ schema: startInputSchema }) body: unknown,
+    @Body({ schema: startInputSchema, pipes: [VALIDATE] }) body: StartInput,
   ): Promise<AnswerOf<typeof startStateSchema>> {
     const play = this.play();
     const actor = { userId: request.user.id };
@@ -100,7 +92,7 @@ export class StoryPlayController {
       ),
     );
     // Admitted and replayed alike answer with the start's state (SP-18).
-    return play.reading.readStart(actor, this.clientKeyOf(body));
+    return play.reading.readStart(actor, body.clientKey);
   }
 
   /** The maximum a start would draw, before the first click (SP-200). */
@@ -108,10 +100,10 @@ export class StoryPlayController {
   @DescribeRoute({
     summary: 'Reads what a start would cost at most',
     answer: startOfferSchema,
-    refuses: ['invalid_input', 'mode_unavailable'],
+    refuses: ['mode_unavailable'],
   })
   startOffer(
-    @Query('mode', { schema: z.enum(MODES) }) mode: unknown,
+    @Query('mode', { schema: modeParam, pipes: [VALIDATE] }) mode: string,
   ): AnswerOf<typeof startOfferSchema> {
     return served(this.play().reading.readStartOffer(mode));
   }
@@ -125,7 +117,8 @@ export class StoryPlayController {
   })
   async readStart(
     @Req() request: AuthenticatedRequest,
-    @Param('clientKey') clientKey: string,
+    @Param('clientKey', { schema: clientKeyParam, pipes: [VALIDATE] })
+    clientKey: string,
   ): Promise<AnswerOf<typeof startStateSchema>> {
     return this.play().reading.readStart(
       { userId: request.user.id },
@@ -142,7 +135,6 @@ export class StoryPlayController {
     status: 202,
     answer: chosenOptionSchema,
     refuses: [
-      'invalid_input',
       'not_found',
       'out_of_date',
       'not_offered',
@@ -160,15 +152,14 @@ export class StoryPlayController {
     @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
     @Param('number', { schema: numberParam, pipes: [VALIDATE] })
     passage: number,
-    @Body({ schema: choiceBody }) body: unknown,
+    @Body({ schema: choiceBody, pipes: [VALIDATE] }) body: ChoiceBody,
   ): Promise<AnswerOf<typeof chosenOptionSchema>> {
     const play = this.play();
-    const input = typeof body === 'object' && body !== null ? body : {};
     return served(
       await this.operations.traceOperation('story.choose', () =>
         play.commands.choose(
           { userId: request.user.id },
-          { ...input, storyId, passage },
+          { ...body, storyId, passage },
         ),
       ),
     );
@@ -183,7 +174,6 @@ export class StoryPlayController {
     status: 202,
     answer: nextAttemptSchema,
     refuses: [
-      'invalid_input',
       'not_found',
       'not_retryable',
       'mode_unavailable',
@@ -199,15 +189,14 @@ export class StoryPlayController {
     @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
     @Param('attemptId', { schema: uuidParam, pipes: [VALIDATE] })
     attemptId: string,
-    @Body({ schema: retryBody }) body: unknown,
+    @Body({ schema: retryBody, pipes: [VALIDATE] }) body: MaximumBody,
   ): Promise<AnswerOf<typeof nextAttemptSchema>> {
     const play = this.play();
-    const input = typeof body === 'object' && body !== null ? body : {};
     return served(
       await this.operations.traceOperation('story.retry', () =>
         play.commands.retry(
           { userId: request.user.id },
-          { ...input, storyId, attemptId },
+          { ...body, storyId, attemptId },
         ),
       ),
     );
@@ -221,7 +210,6 @@ export class StoryPlayController {
     status: 202,
     answer: illustrationRequestedSchema,
     refuses: [
-      'invalid_input',
       'not_found',
       'maximum_changed',
       'allowance_used_up',
@@ -235,13 +223,15 @@ export class StoryPlayController {
     @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
     @Param('number', { schema: numberParam, pipes: [VALIDATE] })
     passage: number,
-    @Body({ schema: illustrationBody }) body: unknown,
+    @Body({ schema: illustrationBody, pipes: [VALIDATE] }) body: MaximumBody,
   ): Promise<AnswerOf<typeof illustrationRequestedSchema>> {
-    const input = typeof body === 'object' && body !== null ? body : {};
+    const play = this.play();
     return served(
-      await this.play().illustrations.request(
-        { userId: request.user.id },
-        { ...input, storyId, passage },
+      await this.operations.traceOperation('story.illustrate', () =>
+        play.illustrations.request(
+          { userId: request.user.id },
+          { ...body, storyId, passage },
+        ),
       ),
     );
   }

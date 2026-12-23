@@ -6,6 +6,7 @@ import {
   HealthCheckService,
   HealthIndicatorService,
 } from '@nestjs/terminus';
+import { SkipThrottle } from '@nestjs/throttler';
 import type { Database } from '@offscreen/db';
 import { DATABASE } from '../host/host.providers.js';
 import { AuthOperations } from '../modules/auth/auth-operations.state.js';
@@ -18,6 +19,8 @@ const liveSchema = z.strictObject({ status: z.string() });
 @ApiTags('Health')
 @Controller('healthz')
 @Public()
+// A refused probe would take a healthy process out of service (API-28).
+@SkipThrottle({ route: true })
 export class HealthController {
   constructor(
     private readonly health: HealthCheckService,

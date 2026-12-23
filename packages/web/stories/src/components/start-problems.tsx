@@ -5,7 +5,7 @@ const REFUSALS = new Map<string, string>([
   ['writing_unavailable', 'Writing is unavailable right now. Try again soon.'],
   ['writing_paused', 'Writing is paused for now.'],
   ['profile_unavailable', 'That Storyteller is unavailable; choose another.'],
-  ['invalid_input', 'Your Story Prompt or choices could not be accepted.'],
+  ['invalid_request', 'Your Story Prompt or choices could not be accepted.'],
 ]);
 
 function refusalText(refused: string): string {
