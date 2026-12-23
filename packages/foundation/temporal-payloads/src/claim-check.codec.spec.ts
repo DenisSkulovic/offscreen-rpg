@@ -201,6 +201,19 @@ test('TP-11 TP-22 a reference decodes with its size as the read limit; a mismatc
   );
 });
 
+test('TP-11 an object larger than its reference fails for good, not as a storage failure to retry', async () => {
+  const { encode, decode, memory, overwrite } = setup();
+  const [stored] = await encode([sized(threshold * 2)]);
+  const { sha256: hash, size } = reference(must(stored).data);
+  const key = `temporal/ns/${hash}`;
+  const bytes = await memory.get(key, size);
+  await overwrite(key, Buffer.concat([bytes, Buffer.from([0])]));
+  await assert.rejects(
+    decode([must(stored)]),
+    decodeError('claim check blob does not match its reference'),
+  );
+});
+
 test('TP-11 a reference whose size differs from its object fails although the digest matches', async () => {
   const { storage, overwrite } = recordingStorage();
   const bytes = serialize(small());
