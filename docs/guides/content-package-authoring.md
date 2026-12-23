@@ -20,10 +20,10 @@ The [`@offscreen/content-packages` requirement set](../../packages/domain/conten
 
 2. Record the change in `releases.json`. A changed item gets a new `version` and a new inventory entry; never edit a recorded digest. To withdraw an item, set its entry's `listed` to `false`, and delete its files only after that.
 
-3. Build the package and run its tests against the content. `--force` is required: Turbo's test inputs do not include `content/`, so a content-only edit can otherwise return a cached result.
+3. Build the package and run its integration tests, which read `content/starter`.
 
    ```sh
-   pnpm test:unit --filter=@offscreen/content-packages
+   pnpm test:integration --filter=@offscreen/content-packages
    ```
 
    A new or changed item without a matching entry fails with `release-unrecorded`, or with `release-mismatch`, whose message names the computed digest to record.

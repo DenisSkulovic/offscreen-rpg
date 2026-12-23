@@ -23,6 +23,8 @@ The release-owned data and summaries are deeply frozen once, before the release 
 
 ```bash
 pnpm test:unit --filter=@offscreen/content-packages
+pnpm test:integration --filter=@offscreen/content-packages
 ```
 
-This builds the package and runs its tests, including a read of the real `content/starter` release. Turbo's test inputs do not include `content/`, so a content-only edit can return a cached result.
+Unit specs sit beside their files. The integration tests read real folders,
+including the real `content/starter` release; neither needs a service.
