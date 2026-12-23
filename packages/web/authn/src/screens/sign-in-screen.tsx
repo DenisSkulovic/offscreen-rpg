@@ -1,6 +1,6 @@
 import { Card, CardContent, CardHeader } from '@offscreen/design-system';
 import Link from 'next/link';
-import { SignInButton } from './components/sign-in-button';
+import { SignInButton } from '../components/sign-in-button';
 
 export function SignInScreen({ failed }: Readonly<{ failed: boolean }>) {
   return (

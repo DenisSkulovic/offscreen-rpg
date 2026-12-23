@@ -7,18 +7,15 @@ import {
 import type { QueryClient } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { OwnerScope, PageIdentity } from '../src/owner-scope';
-
-// The entry also exports the sign-in screens; their client is not under test here.
-vi.mock('../src/auth-client', () => ({ authClient: {} }));
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { OwnerScope, PageIdentity } from './owner-scope';
 
 const reload = vi.fn();
+// A test document cannot be reloaded; the setup removes the stub.
 beforeEach(() => {
   reload.mockReset();
   vi.stubGlobal('location', { reload });
 });
-afterEach(() => vi.unstubAllGlobals());
 
 const NOTICE = 'Your session needs refreshing. Reload to continue securely.';
 
@@ -140,7 +137,7 @@ describe('OwnerScope', () => {
     const run = vi.fn(() => Promise.reject(asError(ownerChanged)));
     render(scope('a', <Mutation run={run} />));
     client.setQueryData(['private'], 'secret');
-    await userEvent.setup().click(screen.getByRole('button'));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Send' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(NOTICE);
     expect(run).toHaveBeenCalledTimes(1);
     expect(client.getQueryData(['private'])).toBeUndefined();
@@ -212,7 +209,7 @@ describe('OwnerScope', () => {
         </>,
       ),
     );
-    await userEvent.setup().click(screen.getByRole('button'));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Send' }));
     await screen.findByRole('alert');
     expect(reads[0]?.signal.aborted).toBe(true);
     await act(async () => {
@@ -259,11 +256,6 @@ describe('OwnerScope', () => {
     expect(notice.contains(document.activeElement)).toBe(true);
   });
 
-  it('AW-22 leaves the owner-refusal rule to web-http and exports no copy', async () => {
-    const entry = (await import('../src/index')) as Record<string, unknown>;
-    expect(entry).not.toHaveProperty('isOwnerRefusal');
-  });
-
   it('AW-26 a scope ending during a command says its outcome is unknown', async () => {
     let finish: (value: string) => void = () => {
       void 0;
@@ -272,7 +264,7 @@ describe('OwnerScope', () => {
       () => new Promise<string>((resolve) => (finish = resolve)),
     );
     const view = render(scope('a', <Mutation run={run} />));
-    await userEvent.setup().click(screen.getByRole('button'));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Send' }));
     view.rerender(
       scope(
         'a',

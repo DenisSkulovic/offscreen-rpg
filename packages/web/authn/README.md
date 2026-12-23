@@ -12,9 +12,7 @@ Browser sign-in and account screens, and the session owner scope that fences pri
 
 ## Where to start
 
-- `src/owner-scope.tsx`: `OwnerScope` holds one query client per session owner tag and removes the page's private state when the session ends or changes; `PageIdentity` supplies the tag to feature packages.
-- `src/auth-client.ts`: the Better Auth browser client.
-- `src/sign-in-screen.tsx`, `src/account-screen.tsx`.
+The [file list](REQUIREMENTS.md#files) names every source file and its job.
 
 ## Development
 

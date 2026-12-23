@@ -1,7 +1,7 @@
 import type { CurrentUser } from '@offscreen/authn/schemas';
 import Link from 'next/link';
 import { Card, CardContent, CardHeader } from '@offscreen/design-system';
-import { SignOutButton } from './components/sign-out-button';
+import { SignOutButton } from '../components/sign-out-button';
 
 export function AccountScreen({ user }: Readonly<{ user: CurrentUser }>) {
   return (
