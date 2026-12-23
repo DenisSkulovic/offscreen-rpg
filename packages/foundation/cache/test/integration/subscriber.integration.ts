@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { createRedisClient } from '../../src/client.js';
-import {
-  createSubscriber,
-  type RedisSubscriber,
-} from '../../src/subscriber.js';
+import { createRedisClient } from '../../src/command.client.js';
+import { createSubscriber } from '../../src/subscriber.module.js';
+import type { RedisSubscriber } from '../../src/subscriber.types.js';
 import {
   startStubRedis,
   until,

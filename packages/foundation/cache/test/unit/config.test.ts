@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readRedisConfig } from '../../src/config.js';
+import { readRedisConfig } from '../../src/redis-config.rules.js';
 
 const read = (redisUrl?: string) =>
   readRedisConfig(redisUrl === undefined ? {} : { REDIS_URL: redisUrl });
