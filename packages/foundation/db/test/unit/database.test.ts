@@ -40,3 +40,17 @@ test('DB-8 close is idempotent and the pool refuses work after close', async () 
   await first;
   await assert.rejects(database.checkConnection());
 });
+
+test('DB-3 the operations are properties of the database, so a copy of it keeps them', async () => {
+  const database = createDatabase(config, () => {
+    void 0;
+  });
+  // A host copies the database with spread to add its own cleanup to close (OBS-18).
+  assert.deepEqual(
+    Object.keys(database).filter((name) =>
+      ['db', 'checkConnection', 'close'].includes(name),
+    ),
+    ['db', 'checkConnection', 'close'],
+  );
+  await database.close();
+});
