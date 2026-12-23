@@ -1,6 +1,6 @@
 # Authentication screens requirements
 
-Component requirements of `@offscreen/authn-web`, ID prefix `AW`. **Owns:** the browser side of signing in and out, the account screen with the participant's personal settings, and the owner scope that confines every page's private browser state to one session. **Does not own:** sessions, the provider exchange, trusted origins and display-settings storage ([Authn](../../platform/authn/REQUIREMENTS.md)); the server-side session read and the redirect to sign-in ([WEB-10 to WEB-15](../../../apps/web/REQUIREMENTS.md)); how the settings are applied to a page ([WEB-50](../../../apps/web/REQUIREMENTS.md), [DS-8](../design-system/REQUIREMENTS.md)); keeping what a visitor typed before signing in (the screen that holds the text, today [stories-web](../stories/REQUIREMENTS.md)). The source map and development notes are in the [README](README.md).
+Component requirements of `@offscreen/authn-web`, ID prefix `AW`. **Owns:** the browser side of signing in and out, the account screen with the participant's personal settings, and the owner scope that confines every page's private browser state to one session. **Does not own:** sessions, the provider exchange, trusted origins and display-settings storage ([Authn](../../platform/authn/REQUIREMENTS.md)); the server-side session read and the redirect to sign-in ([WEB-10 to WEB-15](../../../apps/web/REQUIREMENTS.md)); how the settings are applied to a page ([WEB-50](../../../apps/web/REQUIREMENTS.md), [DS-8](../design-system/REQUIREMENTS.md)); keeping what a visitor typed before signing in (the screen that holds the text, today [stories-web](../stories/REQUIREMENTS.md)). The files are listed under [Files](#files); development notes and known gaps are in the [README](README.md).
 
 ## Purpose
 
@@ -42,6 +42,28 @@ Let a visitor sign in and out honestly, let a participant see their account and 
 - **AW-20** No read and no command under the scope is retried unless the owning feature asks for it.
 - **AW-21** Any other failure is left to the owning feature: it does not end the scope or clear its cache.
 - **AW-22** Feature packages decide whether a failure is an owner refusal through `isOwnerRefusal` from `@offscreen/web-http` ([WH-23](../http/REQUIREMENTS.md)), not a copy of the rule. This package uses that same export.
+
+## Files
+
+Authentication screens are exactly these files ([what this section is](../../../.agents/rules/service-structure.md#the-file-list), [the kinds of a web package](../../../.agents/rules/stack-web.md#web-package-shape)).
+
+| Folder        | Holds                                                     | May import from           |
+| ------------- | --------------------------------------------------------- | ------------------------- |
+| `screens/`    | What the sign-in and account pages mount                  | `components/`             |
+| `components/` | The sign-in and sign-out controls and the owner scope     | `./`                      |
+| `./`          | The public entry, the vendor client and the plain modules | `components/`, `screens/` |
+
+| File                               | Its job                                                                                                                                                      | Must not hold                                                                                                       |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `index.ts`                         | The root entry: exports exactly the two screens, the owner scope, the page identity and the return-destination rule (AW-22, AW-27).                          | Anything but exports                                                                                                |
+| `auth-client.ts`                   | The one Better Auth browser client, on Web's own `/api/auth` (AW-1, AW-6).                                                                                   | What a sign-in or sign-out does with its answer (`components/sign-in-button.tsx`, `components/sign-out-button.tsx`) |
+| `return-destination.ts`            | Which return destination is a path on Web's own origin in every decoding (AW-5).                                                                             | Where a visitor goes without one (`components/sign-in-button.tsx`)                                                  |
+| `components/owner-scope.tsx`       | The owner scope and the page identity: one query cache per session incarnation, how it ends, what it aborts and the notice it shows (AW-15 to AW-21, AW-26). | Which failure is an owner refusal (`@offscreen/web-http`)                                                           |
+| `components/sign-in-button.tsx`    | The provider sign-in control: where the sign-in returns and comes back on failure, its pending status and its alert (AW-1 to AW-5, AW-14).                   | The rule for an acceptable destination (`return-destination.ts`)                                                    |
+| `components/sign-out-button.tsx`   | The sign-out control: leaves only after the server confirms, with its pending status and its alert (AW-6 to AW-8, AW-14).                                    | Guarding one attempt at a time and returning focus (`components/use-account-action.ts`)                             |
+| `components/use-account-action.ts` | One sign-in or sign-out attempt at a time: pending, failed, retry and the return of focus to the control (AW-2, AW-3, AW-7, AW-8, AW-14).                    | The request or the wording (`components/sign-in-button.tsx`, `components/sign-out-button.tsx`)                      |
+| `screens/account-screen.tsx`       | The account page: the person's name and email, the membership link and the sign-out control (AW-9).                                                          | The sign-out request (`components/sign-out-button.tsx`)                                                             |
+| `screens/sign-in-screen.tsx`       | The sign-in page: the failure notice, the provider control and the way home (AW-1, AW-4, AW-14).                                                             | Reading the query for the notice (`apps/web`, WEB-15)                                                               |
 
 ## Invariants
 
