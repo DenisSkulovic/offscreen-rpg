@@ -8,7 +8,7 @@ Store immutable byte objects in a private S3-compatible bucket, written once and
 
 ## Required behavior
 
-**Setting and composition.** Constrained by the platform's binding (OS-4 in the [object storage platform](../../../infra/kubernetes/platform/object-storage/REQUIREMENTS.md#required-behavior)) and by [one owner per fact](../../../AGENTS.md#before-you-change-code-every-role): the API and Worker read the same setting the same way, because each reads the objects the other writes. The interface specification is `ObjectStorageConfig` in [`src/config.ts`](src/config.ts).
+**Setting and composition.** Constrained by the platform's binding (OS-4 in the [object storage platform](../../../infra/kubernetes/platform/object-storage/REQUIREMENTS.md#required-behavior)) and by [one owner per fact](../../../AGENTS.md#before-you-change-code-every-role): the API and Worker read the same setting the same way, because each reads the objects the other writes. The interface specification is `ObjectStorageConfig` in [`src/object-storage-config.rules.ts`](src/object-storage-config.rules.ts).
 
 - **OBJ-1** `readObjectStorageConfig(env)` returns the bucket and region from `OBJECT_STORAGE_BUCKET` and `OBJECT_STORAGE_REGION`, the endpoint from `OBJECT_STORAGE_ENDPOINT` when set, the key prefix from `OBJECT_STORAGE_PREFIX` when set, and path-style addressing when `OBJECT_STORAGE_FORCE_PATH_STYLE` is `true` (off when unset or `false`).
 - **OBJ-2** If the bucket or region is unset or empty, the endpoint is not an `http:` or `https:` URL, or the path-style setting is neither `true` nor `false`, the call throws an error that names the setting but not its value, and returns nothing.
@@ -64,6 +64,34 @@ Store immutable byte objects in a private S3-compatible bucket, written once and
 
 - **OBJ-33** `@offscreen/object-storage` exports at runtime exactly `createObjectStorage`, `maximumObjectBytes`, `ObjectStorageError` and `readObjectStorageConfig`, and the types `ObjectStorage`, `ObjectStorageConfig`, `ObjectStorageErrorCode` and `PutIfAbsentResult`; `@offscreen/object-storage/testing` exports exactly `MemoryObjectStorage`. Nothing else is exported.
 
+## Services
+
+This package has no service, because it only connects to an S3-compatible bucket: a client for it, its in-memory double and the rules both share, with no operation of its own to orchestrate.
+
+## Files
+
+Paths are relative to `src/`.
+
+| Folder     | Holds                                        | May import from |
+| ---------- | -------------------------------------------- | --------------- |
+| `./`       | Object storage over one S3-compatible bucket | none            |
+| `testing/` | The in-memory double, the `./testing` export | `./`            |
+
+| File                                      | Its job                                                                                                                                                | Must not hold                                                  |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
+| `index.ts`                                | The package's public names (OBJ-33)                                                                                                                    | The test double: `testing/index.ts`                            |
+| `object-storage.types.ts`                 | The `ObjectStorage` port, `PutIfAbsentResult`, the owned storage a host destroys and the object ceiling (OBJ-30)                                       | Checking an input: `object-storage.rules.ts`                   |
+| `object-storage.errors.ts`                | `ObjectStorageError` and its codes (OBJ-25)                                                                                                            | Which failure gets which code: the client that sees it         |
+| `object-storage.rules.ts`                 | The input and declared-length rules both storages share (OBJ-7, OBJ-9, OBJ-14 to OBJ-20)                                                               | Anything of the S3 SDK: `s3-error.rules.ts`                    |
+| `object-storage-config.rules.ts`          | `ObjectStorageConfig` and `readObjectStorageConfig` (OBJ-1, OBJ-2)                                                                                     | Building the client: `object-storage.module.ts`                |
+| `object-storage.module.ts`                | `createObjectStorage`: the SDK client with one attempt per call, and the storage over it (OBJ-3, OBJ-4)                                                | A storage operation: `s3-object-storage.client.ts`             |
+| `s3-object-storage.client.ts`             | `S3ObjectStorage`: conditional create, bounded read, delete and destroy on one bucket (OBJ-6, OBJ-8, OBJ-10 to OBJ-13, OBJ-18, OBJ-28, OBJ-32, OBJ-34) | Reading a body: `object-body.state.ts`                         |
+| `object-body.state.ts`                    | One response body being read into one destination, settled before it returns (OBJ-16, OBJ-17, OBJ-19, OBJ-22, OBJ-24, OBJ-31)                          | Sending a request: `s3-object-storage.client.ts`               |
+| `call-deadline.state.ts`                  | One call's deadline joined with the caller's signal (OBJ-21 to OBJ-23)                                                                                 | What an abort means to a caller: `s3-object-storage.client.ts` |
+| `s3-error.rules.ts`                       | What an S3 failure says: its status, and whether the key does not exist                                                                                | The codes callers get: `object-storage.errors.ts`              |
+| `testing/index.ts`                        | The `./testing` export                                                                                                                                 | Behavior: the file beside it                                   |
+| `testing/memory-object-storage.client.ts` | `MemoryObjectStorage`, the contract in memory (OBJ-26, OBJ-27)                                                                                         | Anything a production host needs                               |
+
 ## Invariants
 
 - **OBJ-28** The storage that `createObjectStorage` returns sends only object creation, read and delete requests. It never overwrites or lists objects.
@@ -73,7 +101,7 @@ Store immutable byte objects in a private S3-compatible bucket, written once and
 
 - **OBJ-30** **Limit:** an object is at most the object ceiling, `maximumObjectBytes` (32 MiB), on write and on read. Temporal Payloads relies on the value (TP-14, TP-22).
 - **OBJ-31** **Limit:** a read holds at most `maxBytes` of the object's body in memory.
-- **Policy:** the call deadline: `requestDeadlineMs` in [`src/s3-object-storage.ts`](src/s3-object-storage.ts).
+- **Policy:** the call deadline: `requestDeadlineMs` in [`src/call-deadline.state.ts`](src/call-deadline.state.ts).
 
 ## Not required
 
