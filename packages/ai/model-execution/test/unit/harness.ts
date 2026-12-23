@@ -72,6 +72,8 @@ export interface World {
   attempts?: readonly SeededAttempt[];
   /** Whether `update model_call` moved a row. */
   updateMoves: boolean;
+  /** Whether the row is erased before it can be read back after the insert. */
+  lostAfterInsert?: boolean;
   /** The scope the first check finds bound to the operation; the row's own when absent. */
   bound?: string;
   /** An error answered to the statement whose text includes the key; it must be asked. */
@@ -172,7 +174,9 @@ function storedCalls(world: World, events: Events): ExpectedStatement[] {
       optional: true,
       answer: () => {
         events.push('insert model_call');
-        world.row ??= callRow();
+        if (!world.lostAfterInsert) {
+          world.row ??= callRow();
+        }
         return [];
       },
     },

@@ -107,6 +107,16 @@ describe('the call and its record', () => {
     assert.equal(s.seen.invoked, 0);
   });
 
+  it('MEX-2 a call erased with its story right after it was recorded fails as deadline and sends nothing', async () => {
+    const s = await scenario({ world: { lostAfterInsert: true } });
+    assert.deepEqual(await runModelCall(s.deps, s.input), {
+      kind: 'failed',
+      reason: 'deadline',
+    });
+    assert.deepEqual(s.usage.calls, []);
+    assert.equal(s.seen.invoked, 0);
+  });
+
   it('MEX-2 MEX-9 a recorded call that reached its stored deadline is not reserved or sent', async () => {
     const s = await scenario({
       world: { row: callRow({ deadline: NOW.toISOString() }) },
