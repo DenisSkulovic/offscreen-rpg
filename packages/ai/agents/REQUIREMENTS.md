@@ -10,7 +10,7 @@ Let a domain package give a model a bounded task: alternate model steps with cal
 
 **Admission.** Constrained by [model tools and agent execution](../../../docs/system/security-boundaries.md#model-tools-and-agent-execution). The interface specification is the types exported by [`src/turn/index.ts`](src/turn/index.ts).
 
-- **AGT-1** `runTurn(definition, admitted, ports)` takes a trusted definition (instructions, tool descriptors, terminal, ceilings), an admitted task (turn id, input, limits) and host ports (generate one step, invoke one tool, read the clock, observe cancellation), and resolves to an outcome. It does not throw for anything a port or the model does.
+- **AGT-1** A turn service made by `createTurnService(ports)` runs one turn with `takeTurn(definition, admitted)`. It takes a trusted definition (instructions, tool descriptors, terminal, ceilings), an admitted task (turn id, input, limits) and host ports (generate one step, invoke one tool, read the clock, observe cancellation), and resolves to an outcome. It does not throw for anything a port or the model does.
 - **AGT-2** If the definition fails validation (AGT-42), the turn id or input is missing or empty, or a limit is missing, extra, not a safe integer, negative, or zero where it must be positive, the turn ends with `invalid-admission` and no port is called. Limits are refused, never clamped.
 - **AGT-3** The definition's ceilings lower the admitted step and tool-attempt limits, never raise them. If the lowered limits leave no step, an output allowance no larger than the final reserve, or, under a tool terminal, fewer steps or attempts than the reserved submissions plus one, the turn ends with `invalid-admission` and no port is called.
 - **AGT-4** If the initial context is over a context cap, the turn ends with `context-limit` and no port is called.
@@ -106,12 +106,12 @@ Let a domain package give a model a bounded task: alternate model steps with cal
 - **AGT-55** If the signal aborts while the operation runs, the outcome is `cancelled` with the known effect, or `unknown`; the output is not returned.
 - **AGT-56** An `unknown` outcome carries the operation's recovery reference, or the effect key when it gave none.
 - **AGT-57** The invocation result keeps the reported effect apart from the model-visible outcome.
-- **AGT-76** `settleInvocation` applies AGT-49 to AGT-57 to an operation and output check the caller supplies, for a tool that validates its input itself. Story Play settles its file reads with it.
+- **AGT-76** `createToolServices().settlement.settle` applies AGT-49 to AGT-57 to an operation and output check the caller supplies, for a tool that validates its input itself. Story Play settles its file reads with it.
 
 **Mastra workspace and skill tools.** Constrained by [writing skills](../../../docs/product/storyteller/library-and-workbench.md#writing-skills-and-research-assistants).
 
-- **AGT-58** `workspaceToolBindings` binds Mastra's file tools as `read_file`, `list_files` and `grep` (reads) and `write_file`, `edit_file` and `delete` (writes), and `move_file` (a write; Mastra has no move tool, so Agents builds it on the filesystem's `moveFile`). `move_file` takes `source` and `destination` paths in the workspace and makes one `moveFile` call that overwrites nothing: an existing destination is refused as `recoverable` `file-exists`, a missing source as `recoverable` `file-not-found`, each with effect `none`. One call is one mutation under one AGT-44 effect key. No other Mastra workspace tool is bound.
-- **AGT-59** `skillToolBindings` binds `skill` and `skill_read` as reads over the workspace's skills; `skill_search` is not bound. Reading a skill runs nothing.
+- **AGT-58** `createToolServices().workspaceTools.bindFileTools` binds Mastra's file tools as `read_file`, `list_files` and `grep` (reads) and `write_file`, `edit_file` and `delete` (writes), and `move_file` (a write; Mastra has no move tool, so Agents builds it on the filesystem's `moveFile`). `move_file` takes `source` and `destination` paths in the workspace and makes one `moveFile` call that overwrites nothing: an existing destination is refused as `recoverable` `file-exists`, a missing source as `recoverable` `file-not-found`, each with effect `none`. One call is one mutation under one AGT-44 effect key. No other Mastra workspace tool is bound.
+- **AGT-59** `createToolServices().workspaceTools.bindSkillTools` binds `skill` and `skill_read` as reads over the workspace's skills; `skill_search` is not bound. Reading a skill runs nothing.
 - **AGT-60** A workspace whose tool configuration differs from `WORKSPACE_TOOLS_CONFIG` (another tool enabled, hooks or background execution, read-before-write off), or that has no static filesystem, is refused: binding throws, and a call given such a workspace returns `failed` `workspace-config-mismatch` with effect `none`.
 - **AGT-79** The composition entry exports Mastra's `Workspace` and its filesystem error classes (`FileNotFoundError`, `FileExistsError`, `IsDirectoryError`) and filesystem types, from the same module instance its workspace tools use, so a domain's filesystem throws errors Mastra's tools recognize. A domain package imports them from here, never from `@mastra/core` (for SP-70).
 - **AGT-61** An input key the Mastra tool does not declare is refused as `recoverable` `invalid-input` before the tool runs. A valid input runs with Mastra's own schema defaults applied.
@@ -123,13 +123,13 @@ Let a domain package give a model a bounded task: alternate model steps with cal
 
 **Public surface.** The entries of the package's export map are the contract consumers import.
 
-- **AGT-77** `@offscreen/agents/turn` exports at runtime exactly `CONTEXT_CAPS`, `assembleModelContext` and `runTurn`. Nothing else is exported.
-- **AGT-78** `@offscreen/agents/composition` exports at runtime exactly `FileExistsError`, `FileNotFoundError`, `IsDirectoryError`, `LocalToolRefusal`, `MASTRA_TOOL_VERSION`, `WORKSPACE_TOOLS_CONFIG`, `Workspace`, `bindLocalTool`, `composeAgent`, `settleInvocation`, `skillToolBindings` and `workspaceToolBindings` (the Mastra names per AGT-79). Nothing else is exported.
+- **AGT-77** `@offscreen/agents/turn` exports at runtime exactly `CONTEXT_CAPS`, `assembleModelContext` and `createTurnService`. Nothing else is exported.
+- **AGT-78** `@offscreen/agents/composition` exports at runtime exactly `FileExistsError`, `FileNotFoundError`, `IsDirectoryError`, `LocalToolRefusal`, `MASTRA_TOOL_VERSION`, `WORKSPACE_TOOLS_CONFIG`, `Workspace`, `bindLocalTool`, `composeAgent` and `createToolServices` (the Mastra names per AGT-79). Nothing else is exported.
 
 ## Invariants
 
 - **AGT-67** No model output, tool result or admitted input adds a tool, widens an allowlist, changes the terminal or raises a limit.
-- **AGT-68** `runTurn` is deterministic: the same inputs and port results give the same port calls in the same order and the same outcome. It reads time only through the clock port and uses no randomness or I/O.
+- **AGT-68** A turn is deterministic: the same inputs and port results give the same port calls in the same order and the same outcome. It reads time only through the clock port and uses no randomness or I/O.
 - **AGT-69** The `./turn` entry loads no Node built-in and no runtime code of `ai`, Zod, Mastra or Temporal, so it runs as Workflow code.
 - **AGT-70** Everything that crosses a port or the turn boundary is plain JSON data, with no functions, class instances, secrets or handles. Tool bindings are process-local and never serialized. (inspection)
 - **AGT-71** Agents names no error, type or code of another unit; a host's refusals reach it only as `LocalToolRefusal` or through the host's refusal mapping. (inspection)
