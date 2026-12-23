@@ -120,13 +120,11 @@ export class StreamGuard {
   private async admitHeaders(headers: unknown): Promise<void> {
     try {
       if (headers !== undefined) {
-        this.addMetadata(measureValue(headers));
+        this.addMeasured(headers);
       }
     } catch (error) {
-      const stopped =
-        error instanceof StreamGuardError ? error : this.halt('unmeasurable');
       await this.cancellation?.catch(() => undefined);
-      throw stopped;
+      throw error;
     }
   }
 
@@ -183,10 +181,6 @@ export class StreamGuard {
     if (this.textUnits > this.limits.textUnits) {
       throw this.halt('text-limit');
     }
-    if (part.type === 'text-delta') {
-      this.addMetadata(measureValue(charge.measured));
-      return;
-    }
     this.addMeasured(charge.measured);
   }
 
@@ -201,19 +195,17 @@ export class StreamGuard {
   }
 
   private addMeasured(value: unknown): void {
-    try {
-      this.addMetadata(measureValue(value));
-    } catch (error) {
-      throw error instanceof StreamGuardError && error.code === 'unmeasurable'
-        ? this.halt('unmeasurable')
-        : error;
+    this.metadataBytes += this.measure(value);
+    if (this.metadataBytes > this.limits.metadataBytes) {
+      throw this.halt('metadata-limit');
     }
   }
 
-  private addMetadata(bytes: number): void {
-    this.metadataBytes += bytes;
-    if (this.metadataBytes > this.limits.metadataBytes) {
-      throw this.halt('metadata-limit');
+  private measure(value: unknown): number {
+    try {
+      return measureValue(value);
+    } catch {
+      throw this.halt('unmeasurable');
     }
   }
 
