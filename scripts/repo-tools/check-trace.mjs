@@ -4,22 +4,14 @@
 // With --target, a finding the target tree does not have blocks too: a candidate never adds a
 // violation, while existing ones stay reported until fixed (engineering environment, no hidden debt).
 // Link resolution of the sets is owned by `pnpm docs:links` (remark-validate-links), not here.
-import { execFileSync, execSync } from 'node:child_process';
-import {
-  existsSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fileListFindings } from './check-trace-files.mjs';
 import { missingSections } from './check-trace-sections.mjs';
 import { serviceListFindings } from './check-trace-services.mjs';
 import { specFindings } from './check-trace-specs.mjs';
+import { findingsAt } from './check-trace-target.mjs';
 
 const args = process.argv.slice(2);
 const targetAt = args.indexOf('--target');
@@ -222,36 +214,7 @@ if (process.env.TRACE_JSON) {
   process.exit(0);
 }
 
-// The target's findings, from its tree extracted beside this one. A shallow CI checkout fetches it.
-const targetFindings = (() => {
-  if (!target) return undefined;
-  const git = (...a) =>
-    execFileSync('git', ['-C', root, ...a], { encoding: 'utf8' });
-  try {
-    git('rev-parse', '--verify', '-q', `${target}^{commit}`);
-  } catch {
-    git('fetch', '-q', '--depth=1', 'origin', target.replace(/^origin\//, ''));
-  }
-  const ref = (() => {
-    try {
-      return git('rev-parse', '--verify', '-q', `${target}^{commit}`).trim();
-    } catch {
-      return 'FETCH_HEAD';
-    }
-  })();
-  const tree = mkdtempSync(join(tmpdir(), 'check-trace-'));
-  try {
-    execSync(`git -C "${root}" archive ${ref} | tar -x -C "${tree}"`);
-    const out = execFileSync(process.execPath, [self, tree], {
-      encoding: 'utf8',
-      env: { ...process.env, TRACE_JSON: '1' },
-      maxBuffer: 64 * 1024 * 1024,
-    });
-    return new Set(JSON.parse(out));
-  } finally {
-    rmSync(tree, { recursive: true, force: true });
-  }
-})();
+const targetFindings = target && findingsAt(target, { root, self });
 const added = targetFindings
   ? findings.filter((f) => !targetFindings.has(key(f)))
   : [];

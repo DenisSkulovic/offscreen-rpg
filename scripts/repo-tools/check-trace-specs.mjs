@@ -8,37 +8,39 @@ const SPEC = /\.spec\.[cm]?[jt]sx?$/;
 const UNIT_TEST = /\.(spec|test)\.[cm]?[jt]sx?$/;
 const stem = (path) => path.replace(/(\.spec)?\.[cm]?[jt]sx?$/, '');
 
-function checkUnit({ root, unit, paths }, report) {
-  const inSource = paths.filter((path) => path.startsWith('src/'));
-  const specs = inSource.filter((path) => SPEC.test(path));
+// Every file with logic, outside the fakes, has a spec of its name beside it.
+function checkLogic({ unit, inSource, specs }, report) {
   const tested = new Set(specs.map(stem));
-  const sources = new Set(
-    inSource.filter((path) => !UNIT_TEST.test(path)).map(stem),
-  );
-  for (const path of inSource)
-    if (
-      LOGIC.test(path) &&
-      !path.startsWith('src/testing/') &&
-      !tested.has(stem(path))
-    )
+  for (const path of inSource.filter((file) => LOGIC.test(file)))
+    if (!path.startsWith('src/testing/') && !tested.has(stem(path)))
       report(
         `${unit}/${path} has no ${basename(stem(path))}.spec.ts beside it`,
       );
+}
+
+// Every spec tests the file it is named after.
+function checkSpecs({ root, unit, inSource, specs }, report) {
+  const sources = new Set(
+    inSource.filter((path) => !UNIT_TEST.test(path)).map(stem),
+  );
   for (const spec of specs) {
     const name = basename(stem(spec));
+    const text = readFileSync(join(root, unit, spec), 'utf8');
     if (!sources.has(stem(spec)))
       report(`${unit}/${spec} has no file ${name} beside it`);
-    else if (
-      !readFileSync(join(root, unit, spec), 'utf8').includes(`'./${name}.js'`)
-    )
+    else if (!text.includes(`'./${name}.js'`))
       report(`${unit}/${spec} does not import ./${name}.js`);
   }
-  for (const path of paths)
-    if (
-      UNIT_TEST.test(path) &&
-      !path.startsWith('test/public/') &&
-      !(path.startsWith('src/') && SPEC.test(path))
-    )
+}
+
+function checkUnit({ root, unit, paths }, report) {
+  const inSource = paths.filter((path) => path.startsWith('src/'));
+  const specs = inSource.filter((path) => SPEC.test(path));
+  checkLogic({ unit, inSource, specs }, report);
+  checkSpecs({ root, unit, inSource, specs }, report);
+  const allowed = new Set(specs);
+  for (const path of paths.filter((file) => UNIT_TEST.test(file)))
+    if (!allowed.has(path) && !path.startsWith('test/public/'))
       report(
         `${unit}/${path} is a unit test outside src/ specs and test/public/`,
       );
