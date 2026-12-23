@@ -37,7 +37,7 @@ const TEST_CALL =
   /\b(it|test|describe)((?:\.\w+)*)\(\s*(['"`])((?:\\.|(?!\3)[^\\])*)\3(\s*,\s*\{[^}]*\btodo\b)?/g;
 // `it.each(table)('title', …)`: the title follows the table's closing parenthesis.
 const TABLE_CALL =
-  /\b(it|test|describe)((?:\.\w+)*\.each)\([\s\S]*?\)\(\s*(['"`])((?:\\.|(?!\3)[^\\])*)\3/g;
+  /\b(it|test|describe)((?:\.\w+)*\.each)(?:<[^\n]*>)?\([\s\S]*?\)\(\s*(['"`])((?:\\.|(?!\3)[^\\])*)\3/g;
 
 const walk = (dir, out = []) => {
   for (const name of readdirSync(dir)) {

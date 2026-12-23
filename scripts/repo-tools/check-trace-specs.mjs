@@ -3,30 +3,48 @@
 import { readFileSync } from 'node:fs';
 import { basename, extname, join, relative } from 'node:path';
 
-const LOGIC =
-  /\.(service|rules|mapper|schema|state|tool|controller|guard|filter|http)\.tsx?$/;
-// The frontend's names carry no kind, so there every file has logic but these.
-const FRONTEND = /^(packages\/web\/[^/]+|apps\/web)$/;
-const DECLARES = /(^|\/)index\.tsx?$|\.(types|styles|d)\.ts$/;
-// A route file of the web app may have a spec beside it.
-const ROUTE = /^(app\/|proxy\.)/;
+const LOGIC = /\.(service|rules|mapper|schema|state|tool)\.tsx?$/;
+// Most names in the frontend and the API carry no kind, so there every file has logic but these.
+const NO_LOGIC = [
+  [
+    /^(packages\/web\/[^/]+|apps\/web)$/,
+    /(^|\/)index\.ts$|\.(types|styles|d)\.ts$/,
+  ],
+  [
+    /^apps\/api$/,
+    /(^|\/)index\.ts$|\.(module|providers|types|d)\.ts$|^src\/(main|[a-z-]+-main|app|server|start-[a-z-]+)\.ts$/,
+  ],
+];
+// Next's own files, in app/ or in the root of the web app, may have a spec beside them.
+const NEXT = /^(app\/|[^/]+$)/;
+const STORY = /^stories\/([^/]+)\.stories\.tsx$/;
 const SPEC = /\.spec\.[cm]?[jt]sx?$/;
 const UNIT_TEST = /\.(spec|test)\.[cm]?[jt]sx?$/;
 // Imports a value from the file: a comment or a type import tests nothing.
-const imports = (text, name) =>
-  new RegExp(
-    `^import\\s(?!type\\b)[^;]*?from '\\./${name.replaceAll('.', '\\.')}(\\.js)?'`,
+const imports = (text, name) => {
+  const file = name.replaceAll('.', '\\.');
+  const from = new RegExp(
+    `^import\\s(?!type\\b)([^;]*?)\\sfrom '\\./${file}(\\.js)?'`,
     'm',
-  ).test(text);
-const hasLogic = (unit, path) =>
-  FRONTEND.test(unit)
-    ? /\.tsx?$/.test(path) && !UNIT_TEST.test(path) && !DECLARES.test(path)
+  );
+  const names = from.exec(text)?.[1].replace(/[{}\s]*\btype\s+\w+[\s,}]*/g, '');
+  return Boolean(names?.trim());
+};
+const hasLogic = (unit, path) => {
+  const exempt = NO_LOGIC.find(([units]) => units.test(unit))?.[1];
+  return exempt
+    ? /\.tsx?$/.test(path) && !UNIT_TEST.test(path) && !exempt.test(path)
     : LOGIC.test(path);
+};
 const stem = (path) => path.replace(/(\.spec)?\.[cm]?[jt]sx?$/, '');
 
 // Every file with logic, outside the fakes, has a spec of its name beside it.
-function checkLogic({ unit, inSource, specs }, report) {
-  const tested = new Set(specs.map(stem));
+function checkLogic({ unit, paths, inSource, specs }, report) {
+  // A primitive of the design system is proven by its story, in a real browser.
+  const stories = paths
+    .filter((path) => unit.endsWith('/design-system') && STORY.test(path))
+    .map((path) => path.replace(STORY, 'src/components/$1'));
+  const tested = new Set([...specs.map(stem), ...stories]);
   for (const path of inSource.filter((file) => hasLogic(unit, file)))
     if (!path.startsWith('src/testing/') && !tested.has(stem(path)))
       report(
@@ -54,9 +72,9 @@ function checkUnit({ root, unit, paths }, report) {
   const specs = paths.filter(
     (path) =>
       SPEC.test(path) &&
-      (path.startsWith('src/') || (unit === 'apps/web' && ROUTE.test(path))),
+      (path.startsWith('src/') || (unit === 'apps/web' && NEXT.test(path))),
   );
-  checkLogic({ unit, inSource, specs }, report);
+  checkLogic({ unit, paths, inSource, specs }, report);
   checkSpecs({ root, unit, paths, specs }, report);
   const allowed = new Set(specs);
   for (const path of paths.filter((file) => UNIT_TEST.test(file)))
