@@ -11,6 +11,7 @@ import {
   type Worker,
   type WorkerOptions,
 } from '@temporalio/worker';
+import { sdkRecord } from '../worker-record.rules.js';
 
 // Core's metric names, without the SDK's default `temporal_` prefix.
 const WORKFLOW_TASK_FAILED = 'workflow_task_execution_failed';
@@ -27,7 +28,7 @@ export class TemporalWorkerClient {
   ) {}
 
   /**
-   * The SDK runtime with its own logger, unchanged, and Temporal Core's metrics, buffered. A unit
+   * The SDK runtime with its own logger, without errors and content (WRK-35), and Temporal Core's metrics, buffered. A unit
    * the SDK could not run is reported (WRK-13): an Activity it could not start, which only its
    * logger reports and its retry policy bounds; and a failed Workflow task, for any reason
    * including an input it could not decode, which only Core's metrics report and the Workflow's
@@ -86,7 +87,8 @@ export class TemporalWorkerClient {
         ) {
           unrunnable(meta?.activityType, 1);
         }
-        super.log(level, message, meta);
+        const record = sdkRecord(message, meta);
+        super.log(level, record.message, record.fields);
       }
     })('INFO');
   }
