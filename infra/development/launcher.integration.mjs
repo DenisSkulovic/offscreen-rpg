@@ -13,6 +13,7 @@ import {
   realpathSync,
   renameSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -88,6 +89,7 @@ before(async () => {
     'infra/development/config.mjs',
     'infra/development/scripted-route.json',
     'infra/development/observability-query.mjs',
+    'infra/development/data-viewer.sql',
     'infra/development/host-identity.mjs',
     'infra/development/docker-identity.mjs',
     'compose.phoenix.yaml',
@@ -726,6 +728,59 @@ test('admin accepts only its two exact forms and setup needs the owned healthy d
   );
   assert.match(stopped.stderr, /^dev admin: /m);
   assert.doesNotMatch(stopped.log, / exec -T postgres /);
+});
+
+test('DEV-22 DEV-24 DEV-25 data admits only its three forms and needs the owned healthy database', async () => {
+  for (const args of [
+    [],
+    ['bogus'],
+    ['query'],
+    ['query', 'select 1', 'x'],
+    ['connect', 'x'],
+    ['map', 'x'],
+    ['map', '8791', 'x'],
+  ]) {
+    const result = await run(['data', ...args]);
+    assert.notEqual(result.status, 0, args.join(' '));
+    assert.equal(result.log, '', args.join(' '));
+  }
+  for (const args of [['query', 'select 1'], ['connect'], ['map']]) {
+    const result = await run(
+      ['data', ...args],
+      mutate((s) => {
+        s.container.health = { Status: 'starting' };
+      }),
+    );
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /PostgreSQL/);
+    assert.doesNotMatch(result.log, / exec | run /);
+  }
+});
+
+test('DEV-22 DEV-23 query passes the one statement to psql as the read-only login', async () => {
+  const statement = "select 'a b' from story; \\d story";
+  const { status, log, stderr } = await run(['data', 'query', statement]);
+  assert.equal(status, 0, stderr);
+  assert.ok(
+    log.endsWith(
+      ` exec -T --user nobody postgres psql -X -v ON_ERROR_STOP=1 -P pager=off -U game_viewer -d game -c ${statement}\n`,
+    ),
+    log,
+  );
+});
+
+test('DEV-25 connect says where the password is and shows it nowhere', async () => {
+  const { status, stdout, stderr, log } = await run(['data', 'connect']);
+  assert.equal(status, 0, stderr);
+  const file = join(tree, '.offscreen-dev-runtime/data/viewer-password');
+  const password = readFileSync(file, 'utf8').trim();
+  assert.match(password, /^[0-9a-f]{32}$/);
+  assert.equal(statSync(file).mode & 0o777, 0o600);
+  for (const part of ['127.0.0.1', ports.pg, 'game', 'game_viewer', file])
+    assert.ok(stdout.includes(part), part);
+  assert.ok(!`${stdout}${stderr}${log}`.includes(password));
+  await run(['data', 'connect']);
+  assert.equal(readFileSync(file, 'utf8').trim(), password);
 });
 
 test('api-dev checks the database and identity first, then watches the API without role secrets', async () => {

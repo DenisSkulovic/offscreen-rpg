@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { areaMaps, withoutPublic } from './data-map.mjs';
+
+const table = (name, ...targets) => ({
+  name,
+  constraints: Object.fromEntries([
+    [`${name}_pkey`, { type: 'PRIMARY KEY', columnNames: ['id'] }],
+    ...targets.map((target) => [
+      `${name}_${target}_fkey`,
+      { type: 'FOREIGN KEY', targetTableName: target },
+    ]),
+  ]),
+});
+const schemaOf = (...tables) => ({
+  tables: Object.fromEntries(tables.map((entry) => [entry.name, entry])),
+  enums: {},
+});
+
+test('DEV-24 an area shows its own tables and the ones they point to, and no line to a table it does not show', () => {
+  const { maps } = areaMaps(
+    schemaOf(
+      table('story', 'document_collection'),
+      table('story_step', 'story'),
+      table('document_collection', 'user'),
+      table('user'),
+    ),
+  );
+  const stories = maps.find((map) => map.area === 'stories');
+  assert.deepEqual(Object.keys(stories.schema.tables), [
+    'story',
+    'story_step',
+    'document_collection',
+  ]);
+  assert.equal(stories.own, 2);
+  assert.deepEqual(
+    Object.keys(stories.schema.tables.document_collection.constraints),
+    ['document_collection_pkey'],
+  );
+});
+
+test('DEV-24 the map of all holds every table, and a table of no area is named', () => {
+  const schema = schemaOf(table('story'), table('something_new'));
+  const { maps, unplaced } = areaMaps(schema);
+  assert.equal(maps[0].area, 'all');
+  assert.deepEqual(maps[0].schema, schema);
+  assert.deepEqual(unplaced, ['something_new']);
+});
+
+test('DEV-24 storyteller tables are not taken for story tables', () => {
+  const { maps } = areaMaps(schemaOf(table('storyteller_profile')));
+  assert.equal(
+    maps.some((map) => map.area === 'stories'),
+    false,
+  );
+  assert.equal(maps.find((map) => map.area === 'storyteller').own, 1);
+});
+
+test('DEV-24 names lose the public schema and keep any other', () => {
+  assert.equal(
+    withoutPublic(
+      '{"name":"public.story","def":"FOREIGN KEY (a) REFERENCES public.b(id)","other":"admin.access_audit"}',
+    ),
+    '{"name":"story","def":"FOREIGN KEY (a) REFERENCES b(id)","other":"admin.access_audit"}',
+  );
+});
