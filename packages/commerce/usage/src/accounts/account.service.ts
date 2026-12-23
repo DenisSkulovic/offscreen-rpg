@@ -1,4 +1,4 @@
-import type { Db, Tx } from '@offscreen/db';
+import type { Tx } from '@offscreen/db';
 import type { FinanceLock } from '../finance/finance-lock.state.js';
 import {
   denied,
@@ -17,7 +17,6 @@ import {
   userInput,
   type SetFreezeInput,
 } from './account.schema.js';
-import type { FreezeState } from './account.types.js';
 
 export interface Payer {
   readonly status: 'payer';
@@ -105,11 +104,6 @@ export class AccountService {
       exists: await this.accounts.accountExists(tx, accountId),
       frozen: await this.isFrozen(tx, accountId),
     });
-  }
-
-  /** USG-36: the platform's freeze alone. */
-  readPlatformFreeze(db: Db): Promise<FreezeState | null> {
-    return this.accounts.findLatestFreeze(db, null);
   }
 
   private async recordFreeze(

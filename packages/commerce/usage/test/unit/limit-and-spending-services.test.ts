@@ -7,8 +7,10 @@ import { FinanceTransactionService } from '../../src/finance/finance-transaction
 import type { Limit } from '../../src/limits/limit.rules.js';
 import { MeterRepository } from '../../src/meters/meter.repository.js';
 import { LimitService } from '../../src/limits/limit.service.js';
-import { AccountSpendingRepository } from '../../src/reading/account-spending.repository.js';
-import { AccountSpendingService } from '../../src/reading/account-spending.service.js';
+import { UsageReportRepository } from '../../src/reports/usage-report.repository.js';
+import { UsageReportService } from '../../src/reports/usage-report.service.js';
+import { DatabaseClockRepository } from '../../src/finance/database-clock.repository.js';
+import { LimitRepository } from '../../src/limits/limit.repository.js';
 import { limitRow } from '../fixtures/limit-row.js';
 
 const finance = new FinanceTransactionService({
@@ -147,9 +149,18 @@ test('USG-65 spending is refused for invalid input, missing without an account, 
       held_microusd: '1',
     }),
   ]);
-  const service = new AccountSpendingService(
-    new AccountRepository(),
-    new AccountSpendingRepository(),
+  const accounts = new AccountRepository();
+  const clock = new DatabaseClockRepository();
+  const service = new UsageReportService(
+    new UsageReportRepository(),
+    accounts,
+    new LimitService(
+      new LimitRepository(),
+      new MeterRepository(),
+      accounts,
+      clock,
+    ),
+    clock,
   );
   const read = (userId: string, limit: number) =>
     service.readAccountSpending(

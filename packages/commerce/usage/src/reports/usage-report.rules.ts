@@ -4,7 +4,7 @@ import {
   type AllocationMoney,
   type Route,
 } from '../meters/meter.rules.js';
-import type { OperationView } from './operation-view.types.js';
+import type { OperationView } from './usage-report.types.js';
 
 type AllocationTotals = Pick<
   OperationView,

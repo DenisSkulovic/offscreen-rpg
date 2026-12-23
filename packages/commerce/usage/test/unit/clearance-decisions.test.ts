@@ -7,7 +7,7 @@ import { decideDeliverability } from '../../src/operations/operation.rules.js';
 import {
   sortByRoute,
   totalAllocations,
-} from '../../src/reading/operation-view.rules.js';
+} from '../../src/reports/usage-report.rules.js';
 
 test('USG-58 an open operation is deliverable with nothing reserved or authorized, and every reason is named', () => {
   for (const [states, reasons] of [

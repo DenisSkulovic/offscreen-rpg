@@ -26,10 +26,10 @@ export interface SettlingAttempt {
   readonly costBasis: 'reported' | 'estimated' | null;
 }
 
-export const costOf = (outcome: Outcome): string =>
+export const readCostUsd = (outcome: Outcome): string =>
   canonicalDecimal(parseDecimal(outcome.costUsd));
 
-export const basisOf = (outcome: Outcome) => outcome.basis ?? 'reported';
+export const readCostBasis = (outcome: Outcome) => outcome.basis ?? 'reported';
 
 /**
  * USG-24: whether an attempt takes the identity its provider named before the cost is known.
@@ -140,13 +140,13 @@ export type Corrected = Omit<
 >;
 
 /** USG-25: a cost above the reservation is booked in full. */
-const overrunOf = (
+const listOverrunWarnings = (
   attempt: SettlingAttempt,
   costMicrousd: bigint,
 ): SettlementWarning[] =>
   costMicrousd > attempt.amountMicrousd ? ['overrun'] : [];
 
-const kept = (
+const keepCost = (
   learnedEffectId: string | null,
   warnings: readonly SettlementWarning[] = [],
 ): SettlementDecision => ({ kind: 'kept', learnedEffectId, warnings });
@@ -156,7 +156,7 @@ function decideReported(
   attempt: SettlingAttempt,
   outcome: Outcome,
 ): SettlementDecision {
-  const decided = decideCorrection(attempt, costOf(outcome));
+  const decided = decideCorrection(attempt, readCostUsd(outcome));
   if (decided.kind === 'refused') {
     return decided;
   }
@@ -167,11 +167,14 @@ function decideReported(
     ...decided,
     outcome,
     effectId: attempt.effectId ?? outcome.effectId,
-    warnings: overrunOf(attempt, decided.costMicrousd),
+    warnings: listOverrunWarnings(attempt, decided.costMicrousd),
   };
 }
 
-const namesOther = (attempt: SettlingAttempt, outcome: Outcome): boolean =>
+const namesAnotherEffect = (
+  attempt: SettlingAttempt,
+  outcome: Outcome,
+): boolean =>
   outcome.effectId !== null && outcome.effectId !== attempt.effectId;
 
 /** USG-27: an estimated attempt learns the identity it lacks and takes its own reported cost. */
@@ -181,13 +184,13 @@ function decideEstimated(
   effectClaimed: boolean,
 ): SettlementDecision {
   const learns = attempt.effectId === null && !effectClaimed;
-  if (basisOf(outcome) === 'estimated') {
-    return kept(learns ? outcome.effectId : null);
+  if (readCostBasis(outcome) === 'estimated') {
+    return keepCost(learns ? outcome.effectId : null);
   }
   // A cost of another effect is not this attempt's.
-  return learns || !namesOther(attempt, outcome)
+  return learns || !namesAnotherEffect(attempt, outcome)
     ? decideReported(attempt, outcome)
-    : kept(null, ['report_ignored']);
+    : keepCost(null, ['report_ignored']);
 }
 
 /** USG-27: a reported cost stays; another reported result is warned about. */
@@ -196,15 +199,15 @@ function decideRepeated(
   outcome: Outcome,
   effectClaimed: boolean,
 ): SettlementDecision {
-  if (basisOf(outcome) === 'estimated') {
-    return kept(null);
+  if (readCostBasis(outcome) === 'estimated') {
+    return keepCost(null);
   }
   // An identity left out when the attempt settled is no other effect (USG-26).
   const leftOut = attempt.effectId === null && effectClaimed;
   const same =
-    (leftOut || !namesOther(attempt, outcome)) &&
-    decideCorrection(attempt, costOf(outcome)).kind !== 'conflict';
-  return kept(null, same ? [] : ['report_ignored']);
+    (leftOut || !namesAnotherEffect(attempt, outcome)) &&
+    decideCorrection(attempt, readCostUsd(outcome)).kind !== 'conflict';
+  return keepCost(null, same ? [] : ['report_ignored']);
 }
 
 function decideBooked(
@@ -213,7 +216,7 @@ function decideBooked(
   effectClaimed: boolean,
 ): SettlementDecision {
   const outcome = effectClaimed ? { ...named, effectId: null } : named;
-  const costUsd = costOf(outcome);
+  const costUsd = readCostUsd(outcome);
   const costMicrousd = microusdCeil(parseDecimal(costUsd));
   if (costMicrousd > MAX_BIGINT) {
     return { kind: 'refused', reason: 'invalid_input' };
@@ -223,7 +226,7 @@ function decideBooked(
   const effectId = outcome.contradictoryEffect
     ? null
     : (outcome.effectId ?? attempt.effectId);
-  const costBasis = basisOf(outcome);
+  const costBasis = readCostBasis(outcome);
   return {
     kind: 'booked',
     outcome,
@@ -234,7 +237,7 @@ function decideBooked(
     readAgain: costBasis === 'estimated' && effectId !== null,
     warnings: [
       ...(effectClaimed ? (['effect_claimed'] as const) : []),
-      ...overrunOf(attempt, costMicrousd),
+      ...listOverrunWarnings(attempt, costMicrousd),
     ],
   };
 }

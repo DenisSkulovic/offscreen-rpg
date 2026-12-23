@@ -1,10 +1,10 @@
 import { denied } from '../finance/refusal.types.js';
-import { effectInput, settleInput } from '../settling/settlement.schema.js';
+import { effectInput, settleInput } from '../settlement/settlement.schema.js';
 import {
   decideEffect,
   decideSettlement,
   type SettlementDecision,
-} from '../settling/settlement.rules.js';
+} from '../settlement/settlement.rules.js';
 import { correctHeld, type HeldAttempt } from './fake-ledger.mapper.js';
 import type { FakeLedgerState, Rules } from './fake-ledger.state.js';
 

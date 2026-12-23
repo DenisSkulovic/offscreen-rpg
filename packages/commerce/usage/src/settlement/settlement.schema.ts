@@ -2,12 +2,15 @@ import { z } from 'zod';
 import { COST_BASES } from '../db/tables/column.table.js';
 import { MoneyFormatError } from '../money/money.errors.js';
 import { parseDecimal } from '../money/money.rules.js';
-import { text, uuid } from '../finance/usage-value.schema.js';
+import { MAX_PAGE, text, uuid } from '../finance/usage-value.schema.js';
 
 // Policy of USG-47 (REQUIREMENTS.md). Export it if a producer must check the same limit before sending.
 const MAX_MEASUREMENTS = 20;
 
-export const cost = z
+/** Policy of USG-73 (REQUIREMENTS.md). */
+const MAX_CLAIM_SECONDS = 3_600;
+
+const cost = z
   .string()
   .max(64)
   .refine((value) => {
@@ -22,7 +25,7 @@ export const cost = z
     }
   }, 'exact decimal USD');
 
-export const measurements = z
+const measurements = z
   .record(text(), z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER))
   .refine(
     (value) => Object.keys(value).length <= MAX_MEASUREMENTS,
@@ -57,3 +60,25 @@ export const effectInput = z.strictObject({
   effectId: text(),
 });
 export type EffectInput = z.input<typeof effectInput>;
+
+/** USG-73: how many due reads one claim takes, and how long it keeps them from another. */
+export const claimInput = z.strictObject({
+  provider: text(),
+  limit: z.number().int().min(1).max(MAX_PAGE),
+  claimSeconds: z.number().int().min(1).max(MAX_CLAIM_SECONDS),
+});
+export type ClaimInput = z.input<typeof claimInput>;
+
+export const correctInput = z.strictObject({
+  attemptId: uuid,
+  costUsd: cost,
+  measurements: measurements.optional(),
+});
+export type CorrectInput = z.input<typeof correctInput>;
+
+export const postponeInput = z.strictObject({
+  attemptId: uuid,
+  /** The record found under the attempt's effect identity belongs to another model or host. */
+  otherIdentity: z.literal(true).optional(),
+});
+export type PostponeInput = z.input<typeof postponeInput>;

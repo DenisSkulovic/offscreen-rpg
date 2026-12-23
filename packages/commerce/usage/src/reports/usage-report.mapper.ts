@@ -1,11 +1,33 @@
-import { WINDOWS } from '../db/tables/index.js';
+import { WINDOWS, type usageAttempt } from '../db/tables/index.js';
 import type { CountedLimit } from '../limits/limit.rules.js';
 import { buildScopeKey } from '../meters/meter.rules.js';
-import type { LimitUsage } from './account-usage.types.js';
+import type { AttemptView, LimitUsage } from './usage-report.types.js';
+
+export function toAttemptView(
+  attempt: typeof usageAttempt.$inferSelect,
+  settledBy: string | null,
+): AttemptView {
+  return {
+    attemptId: attempt.id,
+    attemptKey: attempt.attemptKey,
+    source: attempt.source,
+    provider: attempt.provider,
+    item: attempt.item,
+    host: attempt.host,
+    state: attempt.state,
+    amountMicrousd: attempt.amountMicrousd,
+    effectId: attempt.effectId,
+    costUsd: attempt.costUsd,
+    costMicrousd: attempt.costMicrousd,
+    costBasis: attempt.costBasis,
+    measurements: attempt.measurements ?? null,
+    settledBy,
+  };
+}
 
 /** The counted limits as the reads report them: the account's, then the platform's, in a stable order. */
 export function toLimitUsages(counted: readonly CountedLimit[]): LimitUsage[] {
-  const order = (c: CountedLimit) =>
+  const buildSortKey = (c: CountedLimit) =>
     JSON.stringify([
       c.limit.accountId === null,
       buildScopeKey(c.limit),
@@ -13,7 +35,7 @@ export function toLimitUsages(counted: readonly CountedLimit[]): LimitUsage[] {
       c.limit.durationMinutes,
     ]);
   return [...counted]
-    .sort((a, b) => order(a).localeCompare(order(b)))
+    .sort((a, b) => buildSortKey(a).localeCompare(buildSortKey(b)))
     .map((c) => ({
       accountId: c.limit.accountId,
       scope: {

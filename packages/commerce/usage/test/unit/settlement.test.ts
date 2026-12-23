@@ -15,7 +15,7 @@ import {
   usageAttempt,
   usageOperation,
 } from '../../src/db/tables/index.js';
-import type { Outcome } from '../../src/settling/settlement.schema.js';
+import type { Outcome } from '../../src/settlement/settlement.schema.js';
 import {
   financeTransaction,
   moveMeters,

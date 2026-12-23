@@ -129,7 +129,7 @@ export class AttemptService {
     if ('status' in owned) {
       return owned;
     }
-    const decided = decideRelease(owned.attempt, input.notSent === true);
+    const decided = decideRelease(owned.attempt, parsed.data.notSent === true);
     if (decided.write) {
       await this.returnReservation(tx, owned);
     }

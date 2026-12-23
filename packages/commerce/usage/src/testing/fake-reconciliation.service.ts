@@ -4,9 +4,9 @@ import {
   claimInput,
   correctInput,
   postponeInput,
-} from '../reconciling/reconciliation.schema.js';
-import { decidePostponement } from '../reconciling/reconciliation.rules.js';
-import { decideCorrection } from '../settling/settlement.rules.js';
+} from '../settlement/settlement.schema.js';
+import { decidePostponement } from '../settlement/reconciliation.rules.js';
+import { decideCorrection } from '../settlement/settlement.rules.js';
 import { correctHeld, type HeldAttempt } from './fake-ledger.mapper.js';
 import type { FakeLedgerState, Rules } from './fake-ledger.state.js';
 

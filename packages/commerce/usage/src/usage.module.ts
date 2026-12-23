@@ -10,19 +10,10 @@ import { LimitService } from './limits/limit.service.js';
 import { MeterRepository } from './meters/meter.repository.js';
 import { OperationRepository } from './operations/operation.repository.js';
 import { OperationService } from './operations/operation.service.js';
-import { AccountListService } from './reading/account-list.service.js';
-import { AccountSpendingRepository } from './reading/account-spending.repository.js';
-import { AccountSpendingService } from './reading/account-spending.service.js';
-import { AccountTotalsRepository } from './reading/account-totals.repository.js';
-import { AccountUsageService } from './reading/account-usage.service.js';
-import { LimitUsageService } from './reading/limit-usage.service.js';
-import { OperationViewRepository } from './reading/operation-view.repository.js';
-import { OperationViewService } from './reading/operation-view.service.js';
-import { ReconciliationRepository } from './reconciling/reconciliation.repository.js';
-import { ReconciliationService } from './reconciling/reconciliation.service.js';
-import { CostCorrectionService } from './settling/cost-correction.service.js';
-import { SettlementRepository } from './settling/settlement.repository.js';
-import { SettlementService } from './settling/settlement.service.js';
+import { UsageReportRepository } from './reports/usage-report.repository.js';
+import { UsageReportService } from './reports/usage-report.service.js';
+import { SettlementRepository } from './settlement/settlement.repository.js';
+import { SettlementService } from './settlement/settlement.service.js';
 import type {
   AdministrationServices,
   SeedingServices,
@@ -55,10 +46,11 @@ export function createUsageServices(): UsageServices {
     operationRepository,
     accounts,
   );
-  const settlements = new SettlementRepository();
-  const corrections = new CostCorrectionService(
+  const settlement = new SettlementService(
+    new SettlementRepository(),
+    attemptRepository,
     operationRepository,
-    settlements,
+    clock,
   );
   return {
     finance: new FinanceTransactionService(new FinanceLockRepository()),
@@ -66,82 +58,62 @@ export function createUsageServices(): UsageServices {
     admission: operations,
     operations,
     attempts,
-    settlement: new SettlementService(
-      attemptRepository,
-      operationRepository,
-      settlements,
-      corrections,
-    ),
-    reconciliation: new ReconciliationService(
-      new ReconciliationRepository(),
-      attemptRepository,
-      corrections,
-      clock,
-    ),
+    settlement,
+    reconciliation: settlement,
     clearance: {
       deliverability: operations.deliverability.bind(operations),
       attemptClearance: attempts.attemptClearance.bind(attempts),
     },
-    reads: createUsageReadServices().operationViews,
+    reads: new UsageReportService(
+      new UsageReportRepository(),
+      accountRepository,
+      limits,
+      clock,
+    ),
   };
 }
 
 /** Creates the read-only views. */
 export function createUsageReadServices(): UsageReadServices {
-  return {
-    operationViews: new OperationViewService(new OperationViewRepository()),
-  };
+  const { operationViews } = createAdministrationServices();
+  return { operationViews };
 }
 
 /** Creates the services an operator works with: accounts, limits, freezes and their reads. */
 export function createAdministrationServices(): AdministrationServices {
+  const clock = new DatabaseClockRepository();
   const accountRepository = new AccountRepository();
   const accounts = new AccountService(accountRepository);
-  const reconciliations = new ReconciliationRepository();
-  const clock = new DatabaseClockRepository();
   const limits = new LimitService(
     new LimitRepository(),
     new MeterRepository(),
     accountRepository,
     clock,
   );
-  const limitUsage = new LimitUsageService(limits, clock);
+  const reports = new UsageReportService(
+    new UsageReportRepository(),
+    accountRepository,
+    limits,
+    clock,
+  );
   return {
-    ...createUsageReadServices(),
     finance: new FinanceTransactionService(new FinanceLockRepository()),
     accounts,
     limits,
-    freezes: accounts,
-    accountList: new AccountListService(
-      accountRepository,
-      new AccountTotalsRepository(),
-      reconciliations,
-    ),
-    accountUsage: new AccountUsageService(
-      accountRepository,
-      limitUsage,
-      reconciliations,
-    ),
-    accountSpending: new AccountSpendingService(
-      accountRepository,
-      new AccountSpendingRepository(),
-    ),
-    limitUsage,
+    freezes: {
+      setFreeze: accounts.setFreeze.bind(accounts),
+      readPlatformFreeze: reports.readPlatformFreeze.bind(reports),
+    },
+    operationViews: reports,
+    accountList: reports,
+    accountUsage: reports,
+    accountSpending: reports,
+    limitUsage: reports,
   };
 }
 
 /** Creates the operations that seed accounts, limits and freezes in integration tests (USG-60). */
 export function createSeedingServices(): SeedingServices {
-  const accountRepository = new AccountRepository();
-  const accounts = new AccountService(accountRepository);
-  return {
-    accounts,
-    limits: new LimitService(
-      new LimitRepository(),
-      new MeterRepository(),
-      accountRepository,
-      new DatabaseClockRepository(),
-    ),
-    freezes: accounts,
-  };
+  const { accounts, limits, freezes } = createAdministrationServices();
+  return { accounts, limits, freezes };
 }

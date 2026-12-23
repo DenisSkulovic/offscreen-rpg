@@ -7,8 +7,8 @@ import {
   decideSettlement,
   type SettlementDecision,
   type SettlingAttempt,
-} from '../../src/settling/settlement.rules.js';
-import type { Outcome } from '../../src/settling/settlement.schema.js';
+} from '../../src/settlement/settlement.rules.js';
+import type { Outcome } from '../../src/settlement/settlement.schema.js';
 
 const attempt = (values: Partial<SettlingAttempt> = {}): SettlingAttempt => ({
   state: 'authorized',

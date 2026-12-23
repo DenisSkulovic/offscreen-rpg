@@ -1,0 +1,127 @@
+import type { FreezeState } from '../accounts/account.types.js';
+import type { WINDOWS } from '../db/tables/index.js';
+import type { Refusal } from '../finance/refusal.types.js';
+import type { Mode } from '../finance/usage-value.schema.js';
+import type { Scope } from '../meters/meter.rules.js';
+
+/* The operator's list of paying accounts (USG-71). */
+
+export interface ModeTotals {
+  /** The lifetime limit over all spending, or none. */
+  readonly allowanceMicrousd: bigint | null;
+  readonly spentMicrousd: bigint;
+  /** What of it is an estimate that may still be corrected. */
+  readonly provisionalMicrousd: bigint;
+}
+
+export interface ListedAccount {
+  readonly userId: string;
+  readonly createdAt: string;
+  readonly frozen: boolean;
+  readonly modes: Readonly<Record<Mode, ModeTotals>>;
+}
+
+/* The account reads (USG-36, USG-65). */
+
+export interface LimitUsage {
+  /** The account the limit belongs to; none for the platform's. */
+  readonly accountId: string | null;
+  readonly scope: Scope;
+  readonly window: (typeof WINDOWS)[number];
+  /** Whole minutes of an `elapsed` window; null for every other window. */
+  readonly durationMinutes: number | null;
+  readonly limitMicrousd: bigint;
+  readonly version: number;
+  /** The current period; none for `lifetime`, and none for an elapsed limit with no current window. */
+  readonly periodStart: string | null;
+  readonly periodEnd: string | null;
+  /** What the limit counts: settled in its current window plus everything held in its scope. */
+  readonly countedMicrousd: bigint;
+  readonly settledMicrousd: bigint;
+  readonly heldMicrousd: bigint;
+  readonly remainingMicrousd: bigint;
+}
+
+export type AccountUsage =
+  | { readonly status: 'account_missing' }
+  | {
+      readonly status: 'account';
+      readonly accountId: string;
+      /** The account's own latest freeze change; the platform's is `readPlatformFreeze`'s. */
+      readonly freeze: FreezeState | null;
+      readonly mode: Mode;
+      /** What of the account's settled money is an estimate that may still be corrected. */
+      readonly provisionalMicrousd: bigint;
+      /** The account's limits, then the platform's, in this mode. */
+      readonly limits: readonly LimitUsage[];
+    };
+
+export interface ScopeSpending extends Scope {
+  readonly settledMicrousd: bigint;
+  readonly heldMicrousd: bigint;
+}
+
+export type AccountSpending =
+  | { readonly status: 'account_missing' }
+  | { readonly status: 'page'; readonly scopes: readonly ScopeSpending[] }
+  | Refusal;
+
+/* One operation (USG-35). */
+
+export interface AttemptView {
+  readonly attemptId: string;
+  readonly attemptKey: string;
+  readonly source: string;
+  readonly provider: string;
+  readonly item: string;
+  /** The upstream execution host, when it was known before dispatch. */
+  readonly host: string | null;
+  readonly state: 'reserved' | 'authorized' | 'settled' | 'released';
+  readonly amountMicrousd: bigint;
+  readonly effectId: string | null;
+  /** The provider's exact USD cost, once settled. */
+  readonly costUsd: string | null;
+  readonly costMicrousd: bigint | null;
+  /** Whether the provider stated the cost or the caller estimated it, once settled. */
+  readonly costBasis: 'reported' | 'estimated' | null;
+  readonly measurements: Readonly<Record<string, number>> | null;
+  /** Who booked the cost: `runtime`, or the operator who resolved it in an earlier version. */
+  readonly settledBy: string | null;
+}
+
+export interface AllocationView {
+  readonly source: string;
+  readonly provider: string;
+  readonly item: string;
+  readonly capMicrousd: bigint;
+  readonly settledMicrousd: bigint;
+  readonly reservedMicrousd: bigint;
+}
+
+export interface OperationView {
+  readonly operationId: string;
+  readonly taskKey: string;
+  readonly mode: Mode;
+  readonly accountId: string;
+  readonly actorId: string;
+  readonly purpose: string;
+  readonly storyId: string | null;
+  readonly execution: string | null;
+  readonly capMicrousd: bigint;
+  readonly maxAttempts: number;
+  readonly deadline: string;
+  readonly openedAt: string;
+  readonly closedAt: string | null;
+  readonly outcome: 'delivered' | 'failed' | null;
+  /** The exact sum of the settled costs, plain decimal USD. */
+  readonly settledUsd: string;
+  /** Sums over the operation's allocations. */
+  readonly settledMicrousd: bigint;
+  readonly reservedMicrousd: bigint;
+  readonly unreservedMicrousd: bigint;
+  readonly heldMicrousd: bigint;
+  /** The routes the cap was split into, in route order. */
+  readonly allocations: readonly AllocationView[];
+  /** In attempt creation order. */
+  readonly attempts: readonly AttemptView[];
+}

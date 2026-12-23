@@ -1,6 +1,6 @@
 import { denied, type Refusal } from '../finance/refusal.types.js';
 import type { Decided } from '../operations/operation.rules.js';
-import type { SettlingAttempt } from '../settling/settlement.rules.js';
+import type { SettlingAttempt } from './settlement.rules.js';
 
 /*
  * When the provider's record of an estimated attempt is read again (USG-75), decided from what was

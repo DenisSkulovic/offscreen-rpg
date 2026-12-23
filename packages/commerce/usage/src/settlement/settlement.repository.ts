@@ -1,17 +1,33 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, lte, ne, sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
-import { usageAttempt, usageSettlement } from '../db/tables/index.js';
-import type { Outcome } from './settlement.schema.js';
 import type { AttemptRow } from '../attempts/attempt.repository.js';
+import { iso } from '../db/instant-text.mapper.js';
+import { usageAttempt, usageSettlement } from '../db/tables/index.js';
 import {
-  basisOf,
-  costOf,
+  readCostBasis,
+  readCostUsd,
   type Corrected,
   type SettlementDecision,
 } from './settlement.rules.js';
+import type { Outcome } from './settlement.schema.js';
 
-/** What the outcome of a provider call reads and writes on its attempt and its settlement record. */
+/** An estimated attempt whose provider record is to be read. */
+export interface DueReconciliation {
+  readonly attemptId: string;
+  readonly effectId: string;
+  readonly source: string;
+  readonly provider: string;
+  readonly item: string;
+  readonly host: string | null;
+  readonly amountMicrousd: bigint;
+  readonly endedAt: string;
+}
+
+/**
+ * What the outcome of a provider call reads and writes on its attempt and its settlement record,
+ * and which estimates wait for their provider's record.
+ */
 export class SettlementRepository {
   /** USG-26: whether another attempt of the same provider already holds this effect identity. */
   async isEffectClaimed(
@@ -45,8 +61,8 @@ export class SettlementRepository {
       reporter: 'runtime',
       ...entry,
       effectId: outcome.effectId,
-      costUsd: costOf(outcome),
-      basis: basisOf(outcome),
+      costUsd: readCostUsd(outcome),
+      basis: readCostBasis(outcome),
       measurements: outcome.measurements ?? null,
       priceList: outcome.priceList ?? null,
     });
@@ -112,6 +128,60 @@ export class SettlementRepository {
     await tx
       .update(usageAttempt)
       .set({ effectId, reconcileAfter: sql`now()` })
+      .where(eq(usageAttempt.id, attemptId));
+  }
+
+  /** The due reads of one provider, the longest due first. */
+  findDue(
+    tx: Tx,
+    provider: string,
+    limit: number,
+  ): Promise<DueReconciliation[]> {
+    return tx
+      .select({
+        attemptId: usageAttempt.id,
+        // Only an attempt with an identity has a read due (USG-68).
+        effectId: sql<string>`${usageAttempt.effectId}`,
+        source: usageAttempt.source,
+        provider: usageAttempt.provider,
+        item: usageAttempt.item,
+        host: usageAttempt.host,
+        amountMicrousd: usageAttempt.amountMicrousd,
+        endedAt: sql<string>`${iso(sql`${usageAttempt.endedAt}`)}`,
+      })
+      .from(usageAttempt)
+      .where(
+        and(
+          eq(usageAttempt.provider, provider),
+          lte(usageAttempt.reconcileAfter, sql`now()`),
+        ),
+      )
+      .orderBy(asc(usageAttempt.reconcileAfter), asc(usageAttempt.id))
+      .limit(limit);
+  }
+
+  /** Moves claimed reads ahead by the claim's length. */
+  async postponeClaimed(
+    tx: Tx,
+    attemptIds: readonly string[],
+    claimSeconds: number,
+  ): Promise<void> {
+    await tx
+      .update(usageAttempt)
+      .set({
+        reconcileAfter: sql`now() + make_interval(secs => ${claimSeconds})`,
+      })
+      .where(inArray(usageAttempt.id, [...attemptIds]));
+  }
+
+  async setNextRead(
+    tx: Tx,
+    attemptId: string,
+    readAfter: string | null,
+  ): Promise<void> {
+    await tx
+      .update(usageAttempt)
+      .set({ reconcileAfter: readAfter })
       .where(eq(usageAttempt.id, attemptId));
   }
 }

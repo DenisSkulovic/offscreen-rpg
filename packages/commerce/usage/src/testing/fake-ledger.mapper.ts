@@ -10,11 +10,11 @@ import {
 import {
   sortByRoute,
   totalAllocations,
-} from '../reading/operation-view.rules.js';
+} from '../reports/usage-report.rules.js';
 import type {
   AttemptView,
   OperationView,
-} from '../reading/operation-view.types.js';
+} from '../reports/usage-report.types.js';
 
 /* The accounts, operations and attempts the fake Usage holds in memory, and their public view. */
 

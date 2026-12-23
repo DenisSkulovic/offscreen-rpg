@@ -5,7 +5,7 @@ import {
   releaseInput,
   reserveInput,
 } from '../../src/attempts/attempt.schema.js';
-import { settleInput } from '../../src/settling/settlement.schema.js';
+import { settleInput } from '../../src/settlement/settlement.schema.js';
 
 const attemptId = '00000000-0000-4000-8000-000000000001';
 const settle = (outcome: unknown) =>
