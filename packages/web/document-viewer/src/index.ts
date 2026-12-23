@@ -1,1 +1,4 @@
-export { DocumentViewer, type DocumentViewerProps } from './document-viewer';
+export {
+  DocumentViewer,
+  type DocumentViewerProps,
+} from './components/document-viewer';
