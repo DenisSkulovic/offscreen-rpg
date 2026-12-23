@@ -35,6 +35,9 @@ const TEST_FILE =
   /\.(test|spec|integration)\.[cm]?[jt]sx?$|[\\/]tests?[\\/].*\.[cm]?[jt]sx?$/;
 const TEST_CALL =
   /\b(it|test|describe)((?:\.\w+)*)\(\s*(['"`])((?:\\.|(?!\3)[^\\])*)\3(\s*,\s*\{[^}]*\btodo\b)?/g;
+// `it.each(table)('title', …)`: the title follows the table's closing parenthesis.
+const TABLE_CALL =
+  /\b(it|test|describe)((?:\.\w+)*\.each)\([\s\S]*?\)\(\s*(['"`])((?:\\.|(?!\3)[^\\])*)\3/g;
 
 const walk = (dir, out = []) => {
   for (const name of readdirSync(dir)) {
@@ -140,7 +143,10 @@ function recordCitation(id, file, unit, expectedFail) {
 function scanTestFile(file) {
   const unit = unitOf(file);
   const source = readFileSync(file, 'utf8');
-  for (const m of source.matchAll(TEST_CALL)) {
+  for (const m of [
+    ...source.matchAll(TEST_CALL),
+    ...source.matchAll(TABLE_CALL),
+  ]) {
     const [, kind, modifiers, , title, todoOption] = m;
     const expectedFail =
       Boolean(todoOption) || /\b(fails|todo)\b/.test(modifiers);
