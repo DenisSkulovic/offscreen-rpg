@@ -34,7 +34,7 @@ Stories owns a story's persistent identity, who may administer, read or play it,
 
 - **STY-8** A configuration holds the direction, the profile pin, the storyteller prompt if the participant edited one, and the references, and nothing else that shapes the writing. A request that carries any other creative field is refused.
 
-- **STY-9** The storyteller prompt is the text that replaces the pinned profile's body for this story. It is kept exactly and never truncated or repaired; it is within the bound of a profile body ([Storyteller](../storyteller/README.md#bounds)), and a text outside it is refused as `invalid-input` before any write. Absent means the profile's own body. A creation without one has the same intent as before this field existed, so receipts stored earlier still replay.
+- **STY-9** The storyteller prompt is the text that replaces the pinned profile's body for this story. It is kept exactly and never truncated or repaired; it is within the bound of a profile body ([Storyteller](../storyteller/REQUIREMENTS.md#bounds)), and a text outside it is refused as `invalid-input` before any write. Absent means the profile's own body. A creation without one has the same intent as before this field existed, so receipts stored earlier still replay.
 - **STY-10** A saved configuration carries the storyteller prompt forward unchanged while its profile is the same, including a newer revision of it, and drops it when another profile is chosen.
 
 **Admission capture.**
