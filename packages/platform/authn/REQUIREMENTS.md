@@ -8,7 +8,7 @@ Establish who is making a request: a stable local user behind a verified, databa
 
 ## Required behavior
 
-**Configuration.** Constrained by [secrets and credentials](../../../docs/system/security-boundaries.md#secrets-and-credentials) and [development and release separation](../../../docs/system/security-boundaries.md#development-and-release-separation). The interface specification is the variable schema in [`src/config.ts`](src/config.ts).
+**Configuration.** Constrained by [secrets and credentials](../../../docs/system/security-boundaries.md#secrets-and-credentials) and [development and release separation](../../../docs/system/security-boundaries.md#development-and-release-separation). The interface specification is the variable schema in [`src/config/auth-config.schema.ts`](src/config/auth-config.schema.ts).
 
 - **AN-1** `readAuthConfig(env)` returns the origin, the secret, the GitHub client credentials and the optional cookie prefix from `APP_ORIGIN`, `BETTER_AUTH_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and `BETTER_AUTH_COOKIE_PREFIX`. It reads only the `env` it is given.
 - **AN-2** If `APP_ORIGIN` is not a bare origin served over HTTPS, or over HTTP on `localhost` or `127.0.0.1`, `readAuthConfig` throws.
@@ -39,7 +39,7 @@ Establish who is making a request: a stable local user behind a verified, databa
 - **AN-20** If any other failure occurs, or the session's user does not fit the projection, it rejects. It never returns `authenticated` on a failure.
 - **AN-21** Every read verifies the session in the database: no cached session is used and no read extends the session's expiry, on whichever instance it runs.
 
-**Browser-safe projection.** The interface specification is `currentUserSchema` in [`src/schemas.ts`](src/schemas.ts).
+**Browser-safe projection.** The interface specification is `currentUserSchema` in [`src/schemas/current-user.schema.ts`](src/schemas/current-user.schema.ts).
 
 - **AN-22** The projection is exactly the user id, display name, email, session incarnation tag and display settings (AN-54), and `currentUserSchema` refuses any other field. It never carries a session id, session token, cookie, provider token or secret. (not built: the display settings)
 
@@ -49,7 +49,7 @@ Establish who is making a request: a stable local user behind a verified, databa
 - **AN-55** Updating display settings for the verified actor stores exactly the given values for that user only and returns them; the next session read returns them. (not built)
 - **AN-56** If an update names a setting or a value outside the allowed set, it is refused and no setting changes. (not built)
 
-**Session incarnation tag.** Constrained by [authentication](../../../docs/system/identity-and-access.md#authentication) (the marker that detects a changed session) and used by the API as its [session incarnation](../../../apps/api/REQUIREMENTS.md#required-behavior). The interface specification is the tag format and header name in [`src/schemas.ts`](src/schemas.ts) and [`src/owner-tag.ts`](src/owner-tag.ts).
+**Session incarnation tag.** Constrained by [authentication](../../../docs/system/identity-and-access.md#authentication) (the marker that detects a changed session) and used by the API as its [session incarnation](../../../apps/api/REQUIREMENTS.md#required-behavior). The interface specification is the tag format and header name in [`src/schemas/current-user.schema.ts`](src/schemas/current-user.schema.ts) and [`src/session/owner-tag.rules.ts`](src/session/owner-tag.rules.ts).
 
 - **AN-23** A session's tag is the same at every read on every instance configured with the same secret. It differs for every other session, including a new sign-in of the same user, and under another secret.
 - **AN-24** The tag is a keyed one-way derivation of the user and session under a key derived from the secret, so it reveals neither the session id nor the secret. (analysis)
@@ -80,10 +80,10 @@ Establish who is making a request: a stable local user behind a verified, databa
 
 Authn is these two services ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)). A statement no row names holds for the package as a whole: configuration and sign-in are carried out by the Better Auth instance, which `BetterAuthClient` sets up.
 
-| Service                            | Responsible for                                                                                                                | Statements                                   | May call | Not its job                               |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- | -------- | ----------------------------------------- |
-| `SessionService` (not built)       | Who is asking: reads and verifies the session and its owner tag, confirms revocation before sign-out, removes expired sessions | AN-17 to AN-21, AN-23 to AN-29, AN-41, AN-51 | none     | Setting up sign-in, which is the client's |
-| `UserDirectoryService` (not built) | What Admin may know about users: name and sign-up time, and the one user with an exact email                                   | AN-31 to AN-34                               | none     | Deciding who may ask, which is Admin's    |
+| Service                | Responsible for                                                                                                                | Statements                                   | May call | Not its job                               |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- | -------- | ----------------------------------------- |
+| `SessionService`       | Who is asking: reads and verifies the session and its owner tag, confirms revocation before sign-out, removes expired sessions | AN-17 to AN-21, AN-23 to AN-29, AN-41, AN-51 | none     | Setting up sign-in, which is the client's |
+| `UserDirectoryService` | What Admin may know about users: name and sign-up time, and the one user with an exact email                                   | AN-31 to AN-34                               | none     | Deciding who may ask, which is Admin's    |
 
 ## Files
 
@@ -99,28 +99,28 @@ Authn is exactly these files ([what this section is](../../../.agents/rules/serv
 | `better-auth/` | Setting up the Better Auth instance                | `config/`, `db/`, `session/` |
 | `./`           | The package entry and the wiring                   | every folder                 |
 
-| File                                            | Its job                                                                                                                                          | Must not hold                                                                 |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
-| `index.ts`                                      | The package entry: the create functions, the two services, the owner-tag rules, the types and the three Better Auth pieces a host needs (AN-58). | Wiring (`authn.module.ts`)                                                    |
-| `authn.module.ts` (not built)                   | `createAuthnServices`, `createUserDirectory` and `authOptions`, which gives the fixed options to schema generation and test fixtures.            | Any option of the instance (`better-auth/better-auth.client.ts`)              |
-| `schemas/current-user.schema.ts` (not built)    | Declares the projection of the signed-in user and the tag format (AN-22).                                                                        | Deriving a tag (`session/owner-tag.rules.ts`)                                 |
-| `config/auth-config.schema.ts` (not built)      | Declares the environment variables and what each may hold (AN-2, AN-3, AN-5).                                                                    | The error and the returned shape (`config/auth-config.rules.ts`)              |
-| `config/auth-config.rules.ts` (not built)       | `readAuthConfig`: returns the configuration or refuses it, naming variables and no value (AN-1, AN-4).                                           | Reading the process environment (the caller passes it)                        |
-| `db/auth.table.ts` (not built)                  | Declares the five identity tables and their relations, the `./db` entry (AN-35 to AN-39). Generated.                                             | Queries (the repositories)                                                    |
-| `db/drizzle.mapper.ts` (not built)              | Declares the database type the adapter accepts and narrows it to this package's Drizzle type.                                                    | Queries (the repositories)                                                    |
-| `session/session.service.ts` (not built)        | `SessionService`: the verified session read, the confirmed revocation before sign-out and the pruning of expired sessions.                       | Which request paths call it (`better-auth/better-auth.client.ts`)             |
-| `session/session.repository.ts` (not built)     | `SessionRepository`: deletes the sessions that have expired.                                                                                     | Revoking a session, which the SDK does (`session/session.service.ts` asks it) |
-| `session/session.types.ts` (not built)          | Declares the actor, the outcomes of a read and what the service uses of the instance.                                                            | The projection (`schemas/current-user.schema.ts`)                             |
-| `session/owner-tag.rules.ts` (not built)        | Derives the tag key and a session's tag, and classifies a caller's header values (AN-23 to AN-25).                                               | The HTTP refusal for each outcome (the API)                                   |
-| `users/user-directory.service.ts` (not built)   | `UserDirectoryService`: an empty list reads nothing, and an email names a user only if exactly one has it (AN-31 to AN-33).                      | The queries (`users/user.repository.ts`)                                      |
-| `users/user.repository.ts` (not built)          | `UserRepository`: selects id, name and sign-up time, or ids by email.                                                                            | Deciding what a result means (`users/user-directory.service.ts`)              |
-| `users/user-summary.mapper.ts` (not built)      | Converts a user row to the summary Admin receives.                                                                                               | Selecting columns (`users/user.repository.ts`)                                |
-| `better-auth/better-auth.client.ts` (not built) | `BetterAuthClient`: the fixed options, the account and session hooks and the request hook of the instance (AN-6, AN-7, AN-42, AN-48, AN-50).     | What refuses a sign-in input (`better-auth/sign-in.rules.ts`)                 |
-| `better-auth/sign-in.rules.ts` (not built)      | Refuses caller-chosen OAuth inputs and a redirect URL that no header can carry (AN-8, AN-9).                                                     | Revoking at sign-out (`session/session.service.ts`)                           |
+| File                                | Its job                                                                                                                                          | Must not hold                                                                 |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| `index.ts`                          | The package entry: the create functions, the two services, the owner-tag rules, the types and the three Better Auth pieces a host needs (AN-58). | Wiring (`authn.module.ts`)                                                    |
+| `authn.module.ts`                   | `createAuthnServices`, `createUserDirectory` and `authOptions`, which gives the fixed options to schema generation and test fixtures.            | Any option of the instance (`better-auth/better-auth.client.ts`)              |
+| `schemas/current-user.schema.ts`    | Declares the projection of the signed-in user and the tag format (AN-22).                                                                        | Deriving a tag (`session/owner-tag.rules.ts`)                                 |
+| `config/auth-config.schema.ts`      | Declares the environment variables and what each may hold (AN-2, AN-3, AN-5).                                                                    | The error and the returned shape (`config/auth-config.rules.ts`)              |
+| `config/auth-config.rules.ts`       | `readAuthConfig`: returns the configuration or refuses it, naming variables and no value (AN-1, AN-4).                                           | Reading the process environment (the caller passes it)                        |
+| `db/auth.table.ts`                  | Declares the five identity tables and their relations, the `./db` entry (AN-35 to AN-39). Generated.                                             | Queries (the repositories)                                                    |
+| `db/drizzle.mapper.ts`              | Declares the database type the adapter accepts and narrows it to this package's Drizzle type.                                                    | Queries (the repositories)                                                    |
+| `session/session.service.ts`        | `SessionService`: the verified session read, the confirmed revocation before sign-out and the pruning of expired sessions.                       | Which request paths call it (`better-auth/better-auth.client.ts`)             |
+| `session/session.repository.ts`     | `SessionRepository`: deletes the sessions that have expired.                                                                                     | Revoking a session, which the SDK does (`session/session.service.ts` asks it) |
+| `session/session.types.ts`          | Declares the actor, the outcomes of a read and what the service uses of the instance.                                                            | The projection (`schemas/current-user.schema.ts`)                             |
+| `session/owner-tag.rules.ts`        | Derives the tag key and a session's tag, and classifies a caller's header values (AN-23 to AN-25).                                               | The HTTP refusal for each outcome (the API)                                   |
+| `users/user-directory.service.ts`   | `UserDirectoryService`: an empty list reads nothing, and an email names a user only if exactly one has it (AN-31 to AN-33).                      | The queries (`users/user.repository.ts`)                                      |
+| `users/user.repository.ts`          | `UserRepository`: selects id, name and sign-up time, or ids by email.                                                                            | Deciding what a result means (`users/user-directory.service.ts`)              |
+| `users/user-summary.mapper.ts`      | Converts a user row to the summary Admin receives.                                                                                               | Selecting columns (`users/user.repository.ts`)                                |
+| `better-auth/better-auth.client.ts` | `BetterAuthClient`: the fixed options, the account and session hooks and the request hook of the instance (AN-6, AN-7, AN-42, AN-48, AN-50).     | What refuses a sign-in input (`better-auth/sign-in.rules.ts`)                 |
+| `better-auth/sign-in.rules.ts`      | Refuses caller-chosen OAuth inputs and a redirect URL that no header can carry (AN-8, AN-9).                                                     | Revoking at sign-out (`session/session.service.ts`)                           |
 
 ## Owned data
 
-Constrained by the [information view](../../../docs/architecture/information.md) and [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md). The interface specification is [`src/db/tables.ts`](src/db/tables.ts), exported as `@offscreen/authn/db` for [`tools/db-migrations`](../../../tools/db-migrations/README.md), and the migrations generated from it.
+Constrained by the [information view](../../../docs/architecture/information.md) and [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md). The interface specification is [`src/db/auth.table.ts`](src/db/auth.table.ts), exported as `@offscreen/authn/db` for [`tools/db-migrations`](../../../tools/db-migrations/README.md), and the migrations generated from it.
 
 - **AN-35** `@offscreen/authn/db` declares every table, column and constraint the instance uses, so the migrations generated from it give the instance a complete store. (inspection)
 - **AN-36** The package is the only reader and writer of its tables. Other units use the exports above; none joins or references them. (inspection)
@@ -144,9 +144,9 @@ Retention: an expired session, expired OAuth state and an idle rate-limit counte
 ## Bounds
 
 - **AN-47** **Limit:** a session authenticates for at most its lifetime from issue; no operation extends it.
-- **Policy:** 7 days: `session.expiresIn` in [`src/auth.ts`](src/auth.ts).
+- **Policy:** 7 days: `session.expiresIn` in [`src/better-auth/better-auth.client.ts`](src/better-auth/better-auth.client.ts).
 - **AN-48** **Limit:** requests to the instance are counted per client network address and path in the store, so a limit holds across instances. A request over the limit is answered 429 and does nothing. The host supplies the client address in `x-offscreen-client-ip` and never passes on a caller's value.
-- **Policy:** 60 requests per 60 s: `rateLimit` in [`src/auth.ts`](src/auth.ts); sign-in start 3 per 10 s: the SDK's built-in rule, not overridden.
+- **Policy:** 60 requests per 60 s: `rateLimit` in [`src/better-auth/better-auth.client.ts`](src/better-auth/better-auth.client.ts); sign-in start 3 per 10 s: the SDK's built-in rule, not overridden.
 - **AN-49** **Limit:** each GitHub call during a callback settles within the provider deadline, without retry. A callback whose call reaches it issues no session.
 - **Policy:** 5 s: the exact-version patch of `@better-auth/core` ([patches](../../../patches/README.md)); no native option bounds the token exchange.
 

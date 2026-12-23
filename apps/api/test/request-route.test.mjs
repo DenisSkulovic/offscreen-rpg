@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { metrics } from '@opentelemetry/api';
 import { MeterProvider, MetricReader } from '@opentelemetry/sdk-metrics';
-import { createAuth, deriveOwnerTag } from '@offscreen/authn';
+import { createAuthnServices, deriveOwnerTag } from '@offscreen/authn';
 import { createLogger } from '@offscreen/observability';
 import { createApp } from '../dist/src/app.js';
 import { createLocalInspection } from '../dist/src/bootstrap/local-inspection.js';
@@ -92,7 +92,7 @@ async function observed(run, { signedIn = false, events } = {}) {
       void 0;
     },
   };
-  const auth = createAuth(database.db, {
+  const { auth, sessions } = createAuthnServices(database.db, {
     origin: ORIGIN,
     secret: 'request-route-placeholder-secret-12345',
     githubClientId: 'test',
@@ -102,7 +102,7 @@ async function observed(run, { signedIn = false, events } = {}) {
   if (signedIn) {
     auth.api.getSession = async () => ({ user, session: { id: 's-1' } });
   }
-  const app = await createApp(database, auth, ORIGIN, {
+  const app = await createApp(database, { auth, sessions }, ORIGIN, {
     logger,
     admin: {
       operations: {},

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createAdminServices } from '@offscreen/admin';
-import { createAuth, deriveOwnerTag } from '@offscreen/authn';
+import { createAuthnServices, deriveOwnerTag } from '@offscreen/authn';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createApp } from '../dist/src/app.js';
 import { inMemory, settle } from './fixtures/in-memory.mjs';
@@ -51,7 +51,7 @@ async function withApp({ admin, events = [] }, run) {
     db: scriptedDatabase().db,
     close: async () => void events.push('runtime pool closed'),
   };
-  const auth = createAuth(database.db, {
+  const { auth, sessions: identity } = createAuthnServices(database.db, {
     origin: ORIGIN,
     secret: 'admin-routes-only-placeholder-secret-12',
     githubClientId: 'test',
@@ -67,7 +67,7 @@ async function withApp({ admin, events = [] }, run) {
     if (next instanceof Error) throw next;
     return next;
   };
-  const app = await createApp(database, auth, ORIGIN, {
+  const app = await createApp(database, { auth, sessions: identity }, ORIGIN, {
     admin,
     onShutdown: async () => void events.push('telemetry flushed'),
   });

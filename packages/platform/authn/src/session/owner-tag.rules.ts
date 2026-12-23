@@ -1,5 +1,5 @@
 import { createHmac, hkdfSync, timingSafeEqual } from 'node:crypto';
-import { OWNER_TAG_PATTERN } from './schemas.js';
+import { OWNER_TAG_PATTERN } from '../schemas/current-user.schema.js';
 
 export const OWNER_TAG_HEADER = 'x-offscreen-owner';
 

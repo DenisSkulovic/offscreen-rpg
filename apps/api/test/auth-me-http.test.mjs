@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
 import { createApp } from '../dist/src/app.js';
-import { APIError, createAuth, deriveOwnerTag } from '@offscreen/authn';
+import {
+  APIError,
+  createAuthnServices,
+  deriveOwnerTag,
+} from '@offscreen/authn';
 import { inMemory } from './fixtures/in-memory.mjs';
 
 const ORIGIN = 'http://localhost:3000';
@@ -15,7 +19,7 @@ const database = {
 };
 
 function testAuth() {
-  return createAuth(database.db, {
+  return createAuthnServices(database.db, {
     origin: ORIGIN,
     secret: SECRET,
     githubClientId: 'test',
@@ -24,8 +28,8 @@ function testAuth() {
 }
 
 async function withServedApp(run) {
-  const auth = testAuth();
-  const app = await createApp(database, auth, ORIGIN);
+  const { auth, sessions } = testAuth();
+  const app = await createApp(database, { auth, sessions }, ORIGIN);
   const { fetch, url: origin } = await inMemory(app);
   try {
     return await run({ fetch, origin });
@@ -42,7 +46,7 @@ test('API-18 anonymous GET /api/me returns 401', async () => {
 });
 
 test('API-22 valid session returns safe user DTO', async () => {
-  const auth = testAuth();
+  const { auth, sessions } = testAuth();
   const getSession = mock.method(auth.api, 'getSession', async () => ({
     user: {
       id: 'user-1',
@@ -51,7 +55,7 @@ test('API-22 valid session returns safe user DTO', async () => {
     },
     session: { id: 'session-1' },
   }));
-  const app = await createApp(database, auth, ORIGIN);
+  const app = await createApp(database, { auth, sessions }, ORIGIN);
   const { fetch, url: origin } = await inMemory(app);
   try {
     const response = await fetch(`${origin}/api/me`, {
@@ -75,14 +79,14 @@ test('API-22 valid session returns safe user DTO', async () => {
 });
 
 test('API-18 API-43 known storage failure produces sanitized 503 and an unexpected one sanitized 500', async () => {
-  const auth = testAuth();
+  const { auth, sessions } = testAuth();
   const getSession = mock.method(auth.api, 'getSession', async () => {
     throw APIError.from('INTERNAL_SERVER_ERROR', {
       code: 'FAILED_TO_GET_SESSION',
       message: 'postgres://leaked credential',
     });
   });
-  const app = await createApp(database, auth, ORIGIN);
+  const app = await createApp(database, { auth, sessions }, ORIGIN);
   const { fetch, url: origin } = await inMemory(app);
   try {
     const response = await fetch(`${origin}/api/me`, {
@@ -99,11 +103,11 @@ test('API-18 API-43 known storage failure produces sanitized 503 and an unexpect
 });
 
 test('API-18 API-43 an unexpected session failure is a sanitized 500', async () => {
-  const auth = testAuth();
+  const { auth, sessions } = testAuth();
   const getSession = mock.method(auth.api, 'getSession', async () => {
     throw new Error('postgres://leaked credential');
   });
-  const app = await createApp(database, auth, ORIGIN);
+  const app = await createApp(database, { auth, sessions }, ORIGIN);
   const { fetch, url: origin } = await inMemory(app);
   try {
     const response = await fetch(`${origin}/api/me`, {

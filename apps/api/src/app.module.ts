@@ -3,7 +3,7 @@ import { Module, type DynamicModule } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import type { RedisClient } from '@offscreen/cache';
 import type { Database } from '@offscreen/db';
-import type { Auth } from '@offscreen/authn';
+import type { SessionService } from '@offscreen/authn';
 import type { Logger } from '@offscreen/observability';
 import { DATABASE, LOCAL_ADMIN, ON_SHUTDOWN } from './database-token.js';
 import { DatabaseLifecycle } from './bootstrap/database-lifecycle.js';
@@ -40,7 +40,7 @@ export type LocalInspectionRegistration = (input: {
 
 export type BuildAppModuleInput = Readonly<{
   database: Database;
-  auth: Auth;
+  sessions: SessionService;
   logger?: Logger | undefined;
   onShutdown?: (() => Promise<void>) | undefined;
   /** Absent in hosts without story routes (auth and health tests). */
@@ -58,7 +58,7 @@ export type BuildAppModuleInput = Readonly<{
 }>;
 
 export function buildAppModule(input: BuildAppModuleInput): DynamicModule {
-  const auth = AuthModule.register({ auth: input.auth });
+  const auth = AuthModule.register({ sessions: input.sessions });
   const storyRegistration = input.story && {
     auth,
     database: input.database,

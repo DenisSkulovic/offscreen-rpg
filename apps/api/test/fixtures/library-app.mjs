@@ -1,4 +1,4 @@
-import { createAuth, deriveOwnerTag } from '@offscreen/authn';
+import { createAuthnServices, deriveOwnerTag } from '@offscreen/authn';
 import { createApp } from '../../dist/src/app.js';
 import { inMemory } from './in-memory.mjs';
 
@@ -13,7 +13,7 @@ export async function withApp(options, run) {
     },
     db: options.db ?? {},
   };
-  const auth = createAuth(database.db, {
+  const { auth, sessions } = createAuthnServices(database.db, {
     origin: ORIGIN,
     secret: 'library-routes-only-placeholder-secret-12',
     githubClientId: 'test',
@@ -23,7 +23,7 @@ export async function withApp(options, run) {
     user: { id: 'user-1', name: 'Ada', email: 'ada@example.com' },
     session: { id: 's-1' },
   });
-  const app = await createApp(database, auth, ORIGIN, options);
+  const app = await createApp(database, { auth, sessions }, ORIGIN, options);
   const { fetch, url } = await inMemory(app);
   const owner = deriveOwnerTag(auth.ownerTagKey, 'user-1', 's-1');
   try {

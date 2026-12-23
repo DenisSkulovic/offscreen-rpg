@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createApp } from '@offscreen/api/app';
 import { betterAuth } from 'better-auth';
-import { authOptions, deriveOwnerTagKey } from '@offscreen/authn';
+import {
+  authOptions,
+  createAuthnServices,
+  deriveOwnerTagKey,
+} from '@offscreen/authn';
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
 
 test('email sign-in is not a runtime path', async () => {
@@ -16,19 +20,22 @@ test('email sign-in is not a runtime path', async () => {
   );
   const origin = 'http://localhost:3000';
   const secret = 'integration-only-not-a-runtime-secret-1234';
+  const config = {
+    origin,
+    secret,
+    githubClientId: 'client',
+    githubClientSecret: 'secret',
+  };
   const instance = betterAuth({
-    ...authOptions(database.db, {
-      origin,
-      secret,
-      githubClientId: 'client',
-      githubClientSecret: 'secret',
-    }),
+    ...authOptions(database.db, config),
     rateLimit: { enabled: false },
   });
   const auth = Object.assign(instance, {
     ownerTagKey: deriveOwnerTagKey(secret),
   });
-  const app = await createApp(database, auth, origin);
+  // The session reads of a product instance over the same store and secret.
+  const { sessions } = createAuthnServices(database.db, config);
+  const app = await createApp(database, { auth, sessions }, origin);
   try {
     await app.listen(0, '127.0.0.1');
     const bound = await app.getUrl();

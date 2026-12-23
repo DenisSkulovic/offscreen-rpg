@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
 import { createApp } from '@offscreen/api/app';
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
-import { createAuth } from '@offscreen/authn';
+import { createAuthnServices } from '@offscreen/authn';
 
 test('API binds a real HTTP listener and closes cleanly', async () => {
   const database = createDatabase(
@@ -13,13 +13,17 @@ test('API binds a real HTTP listener and closes cleanly', async () => {
       void 0;
     },
   );
-  const auth = createAuth(database.db, {
+  const { auth, sessions } = createAuthnServices(database.db, {
     origin: 'http://localhost:3000',
     secret: 'bootstrap-only-placeholder-secret-1234',
     githubClientId: 'test',
     githubClientSecret: 'test',
   });
-  const app = await createApp(database, auth, 'http://localhost:3000');
+  const app = await createApp(
+    database,
+    { auth, sessions },
+    'http://localhost:3000',
+  );
   try {
     await app.listen(0, '127.0.0.1');
     const origin = await app.getUrl();

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { HttpException, NotFoundException } from '@nestjs/common';
-import { createAuth } from '@offscreen/authn';
+import { createAuthnServices } from '@offscreen/authn';
 import { createLogger } from '@offscreen/observability';
 import { AuthorityDenied } from '@offscreen/stories';
 import { createApp } from '../dist/src/app.js';
@@ -30,13 +30,13 @@ async function withThrowing(run, { logger } = {}) {
     },
     db: {},
   };
-  const auth = createAuth(database.db, {
+  const { auth, sessions } = createAuthnServices(database.db, {
     origin: ORIGIN,
     secret: 'problem-details-only-placeholder-secret',
     githubClientId: 'test',
     githubClientSecret: 'test',
   });
-  const app = await createApp(database, auth, ORIGIN, { logger });
+  const app = await createApp(database, { auth, sessions }, ORIGIN, { logger });
   let thrown;
   app
     .getHttpAdapter()

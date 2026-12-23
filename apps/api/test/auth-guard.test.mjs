@@ -5,7 +5,12 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { APIError, deriveOwnerTag, deriveOwnerTagKey } from '@offscreen/authn';
+import {
+  APIError,
+  SessionService,
+  deriveOwnerTag,
+  deriveOwnerTagKey,
+} from '@offscreen/authn';
 import { AuthGuard } from '../dist/src/modules/auth/auth.guard.js';
 import { AuthOperations } from '../dist/src/modules/auth/auth-operations.js';
 
@@ -13,7 +18,7 @@ const KEY = deriveOwnerTagKey('auth-guard-placeholder-secret-1234567890');
 
 function guardFor(getSession) {
   return new AuthGuard(
-    { api: { getSession }, ownerTagKey: KEY },
+    new SessionService(() => ({ api: { getSession }, ownerTagKey: KEY })),
     new AuthOperations(),
     new Reflector(),
   );

@@ -1,5 +1,5 @@
 import { betterAuth } from 'better-auth';
-import { authOptions } from '../src/auth.js';
+import { authOptions } from '../src/authn.module.js';
 
 // Schema generation is offline: no database is ever touched and the credentials are
 // placeholders, never runtime values.

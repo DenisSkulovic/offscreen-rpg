@@ -2,7 +2,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { z } from 'zod';
-import { createAuth, resolveSession } from '../../src/index.js';
 import {
   Jar,
   SESSION_COOKIE,
@@ -20,6 +19,7 @@ import {
   CONFIG,
   type Client,
   type Instance,
+  instanceOver,
 } from './fixture.js';
 
 let auth: Instance;
@@ -33,7 +33,8 @@ const read = (
   jar: Jar,
   extra: Record<string, string> = {},
   on: Instance = auth,
-) => resolveSession(on, new Headers({ cookie: jar.header(), ...extra }));
+) =>
+  on.sessions.resolveSession(new Headers({ cookie: jar.header(), ...extra }));
 const expiry = async (token: string) =>
   (
     await rowsOf(
@@ -85,7 +86,7 @@ test('AN-18 no cookie, a forged signature, and an unknown, expired or revoked se
 
 test('AN-19 an unreachable store is unavailable', async () => {
   const { jar } = await github.signIn({ id: 304, email: 'a304@example.test' });
-  const down = createAuth(unreachableStore().db, CONFIG);
+  const down = instanceOver(unreachableStore().db, CONFIG);
   assert.deepEqual(await read(jar, {}, down), { status: 'unavailable' });
 });
 

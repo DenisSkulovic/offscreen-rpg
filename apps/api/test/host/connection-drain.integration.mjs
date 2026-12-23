@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { connect as tlsConnect } from 'node:tls';
-import { createAuth } from '@offscreen/authn';
+import { createAuthnServices } from '@offscreen/authn';
 import { createApp } from '../../dist/src/app.js';
 import { shutDownGracefully } from '../../dist/src/bootstrap/process-lifecycle.js';
 import { tlsPair } from '../fixtures/tls-pair.mjs';
@@ -22,7 +22,7 @@ function testAuth() {
     },
     db: {},
   };
-  const auth = createAuth(database.db, {
+  const { auth, sessions } = createAuthnServices(database.db, {
     origin: ORIGIN,
     secret: 'http-contract-only-placeholder-secret-12',
     githubClientId: 'test',
@@ -32,7 +32,7 @@ function testAuth() {
     headers.get('cookie')?.includes(COOKIE)
       ? { user: USER, session: { id: 's-1' } }
       : null;
-  return { database, auth };
+  return { database, auth, sessions };
 }
 
 // A raw HTTP/1.1 connection, so the test decides what each connection carries and when. Like a
@@ -77,7 +77,7 @@ for (const tls of [false, true]) {
     `API-65 API-58 a kept-alive, an unused and a busy connection do not hold the drain past its deadline${tls ? ', over TLS' : ''}`,
     { timeout: 10_000 },
     async () => {
-      const { database, auth } = testAuth();
+      const { database, auth, sessions } = testAuth();
       let lookups = 0;
       let reached;
       let release;
@@ -92,7 +92,7 @@ for (const tls of [false, true]) {
         return { user: USER, session: { id: 's-1' } };
       };
       const pair = tls && tlsPair(tlsDir, 'drain');
-      const app = await createApp(database, auth, ORIGIN, {
+      const app = await createApp(database, { auth, sessions }, ORIGIN, {
         ...(pair && {
           httpsOptions: {
             key: readFileSync(pair.key),
@@ -133,7 +133,7 @@ test(
   'API-58 requests pipelined on one connection before the drain are all answered, and one sent during it does no harm',
   { timeout: 10_000 },
   async (t) => {
-    const { database, auth } = testAuth();
+    const { database, auth, sessions } = testAuth();
     let lookups = 0;
     let release;
     const released = new Promise((resolve) => (release = resolve));
@@ -142,7 +142,7 @@ test(
       await released;
       return { user: USER, session: { id: 's-1' } };
     };
-    const app = await createApp(database, auth, ORIGIN);
+    const app = await createApp(database, { auth, sessions }, ORIGIN);
     await app.listen(0, '127.0.0.1');
     const server = app.getHttpServer();
     const connection = await rawConnection(server.address().port, false);

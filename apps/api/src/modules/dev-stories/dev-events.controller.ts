@@ -9,7 +9,7 @@ import {
   UseGuards,
   type MessageEvent,
 } from '@nestjs/common';
-import type { Auth } from '@offscreen/authn';
+import { SessionService } from '@offscreen/authn';
 import type { InspectionFrame } from '@offscreen/story-play/schemas';
 import type { Observable } from 'rxjs';
 import { z } from 'zod';
@@ -17,7 +17,6 @@ import { RefusalError } from '../../http/refusal-codes.js';
 import { uuidParam, VALIDATE } from '../../http/validation.js';
 import { AuthOperations } from '../auth/auth-operations.js';
 import {
-  AUTH,
   sessionStillCurrent,
   type AuthenticatedRequest,
 } from '../auth/auth.guard.js';
@@ -47,7 +46,7 @@ type EventsQuery = z.infer<typeof eventsQuery>;
 export class DevEventsController {
   constructor(
     @Inject(DEV_INSPECTION) private readonly dev: DevInspection,
-    @Inject(AUTH) private readonly auth: Auth,
+    @Inject(SessionService) private readonly identity: SessionService,
     private readonly sessions: AuthOperations,
   ) {}
 
@@ -94,7 +93,7 @@ export class DevEventsController {
     return messages(interleave(sources), (frame) => frame, {
       response,
       abort,
-      stillCurrent: sessionStillCurrent(this.auth, this.sessions, request),
+      stillCurrent: sessionStillCurrent(this.identity, this.sessions, request),
     });
   }
 }

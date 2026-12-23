@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import 'reflect-metadata';
 import { Controller, Get, Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { createAuth, deriveOwnerTag } from '@offscreen/authn';
+import { createAuthnServices, deriveOwnerTag } from '@offscreen/authn';
 import { SubscriptionLimitReached } from '@offscreen/story-play';
 import { createApp } from '../dist/src/app.js';
 import {
@@ -27,7 +27,7 @@ function testAuth() {
     },
     db: {},
   };
-  const auth = createAuth(database.db, {
+  const { auth, sessions } = createAuthnServices(database.db, {
     origin: ORIGIN,
     secret: 'http-contract-only-placeholder-secret-12',
     githubClientId: 'test',
@@ -41,13 +41,13 @@ function testAuth() {
         session: { id: 's-2' },
       },
     })[headers.get('cookie')] ?? null;
-  return { database, auth };
+  return { database, auth, sessions };
 }
 
 /** The real app, answered in memory; `call` adds nothing the caller did not ask for. */
 async function withApi(run, options = {}) {
-  const { database, auth } = testAuth();
-  const app = await createApp(database, auth, ORIGIN, options);
+  const { database, auth, sessions } = testAuth();
+  const app = await createApp(database, { auth, sessions }, ORIGIN, options);
   const { fetch, url } = await inMemory(app);
   const owner = deriveOwnerTag(auth.ownerTagKey, USER.id, 's-1');
   const call = (path, init = {}) => fetch(`${url}${path}`, init);
@@ -161,14 +161,14 @@ test('API-16 a route declared neither public nor authenticated requires a sessio
     Reflect.getOwnPropertyDescriptor(UndeclaredController.prototype, 'open'),
   );
   Reflect.decorate([Controller('undeclared')], UndeclaredController);
-  const { database, auth } = testAuth();
+  const { database, sessions } = testAuth();
   function Root() {
     void 0;
   }
   Reflect.decorate(
     [
       Module({
-        imports: [buildAppModule({ database, auth })],
+        imports: [buildAppModule({ database, sessions })],
         controllers: [UndeclaredController],
       }),
     ],
@@ -397,7 +397,7 @@ test('API-30 with one trusted hop each forwarded address is its own caller', asy
 });
 
 test('API-65 work still running at the drain deadline is abandoned and reported as forced', async (t) => {
-  const { database, auth } = testAuth();
+  const { database, auth, sessions } = testAuth();
   let reached;
   const held = new Promise((resolve) => (reached = resolve));
   auth.api.getSession = () => {
@@ -405,7 +405,7 @@ test('API-65 work still running at the drain deadline is abandoned and reported 
     // A session lookup that never settles.
     return new Promise(() => undefined);
   };
-  const app = await createApp(database, auth, ORIGIN);
+  const app = await createApp(database, { auth, sessions }, ORIGIN);
   const { fetch, url } = await inMemory(app);
   const client = new AbortController();
   const pending = fetch(`${url}/api/me`, {

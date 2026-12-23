@@ -9,18 +9,18 @@
       "default": "./dist/src/index.js"
     },
     "./schemas": {
-      "types": "./dist/src/schemas.d.ts",
-      "default": "./dist/src/schemas.js"
+      "types": "./dist/src/schemas/current-user.schema.d.ts",
+      "default": "./dist/src/schemas/current-user.schema.js"
     },
     "./db": {
-      "types": "./dist/src/db/tables.d.ts",
-      "default": "./dist/src/db/tables.js"
+      "types": "./dist/src/db/auth.table.d.ts",
+      "default": "./dist/src/db/auth.table.js"
     }
   },
   "scripts": {
     "build": "node node_modules/@offscreen/config/bin/tsc-build.mjs -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "schema:generate": "auth generate --config scripts/auth.generate.ts --output src/db/tables.ts --yes",
+    "schema:generate": "auth generate --config scripts/auth.generate.ts --output src/db/auth.table.ts --yes",
     "test:unit": "rm -rf build && tsc -p tsconfig.test.json && c8 --reporter=json-summary --reporter=json --reporter=text-summary --report-dir coverage node node_modules/@offscreen/config/bin/unit-test.mjs '{build,scripts,test}/**/*.test.{js,mjs}'",
     "test:integration": "rm -rf build && tsc -p tsconfig.test.json && node --test --test-concurrency=1 '{build,scripts}/**/*.integration.{js,mjs}'",
     "lint": "eslint . --max-warnings 0",

@@ -2,7 +2,7 @@
 // decided before Billing touches storage (signature, mode, session, owner tag, registration).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createAuth, deriveOwnerTag } from '@offscreen/authn';
+import { createAuthnServices, deriveOwnerTag } from '@offscreen/authn';
 import { createStripeClient } from '@offscreen/billing';
 import { createApp } from '../dist/src/app.js';
 import { readConfig } from '../dist/src/config/env.schema.js';
@@ -30,7 +30,7 @@ async function withApp(run, { billing = true, signedIn = false } = {}) {
     db: {},
     checkConnection: async () => undefined,
   };
-  const auth = createAuth(database.db, {
+  const { auth, sessions } = createAuthnServices(database.db, {
     origin: ORIGIN,
     secret: 'billing-route-placeholder-secret-12345',
     githubClientId: 'test',
@@ -39,7 +39,7 @@ async function withApp(run, { billing = true, signedIn = false } = {}) {
   if (signedIn) {
     auth.api.getSession = async () => ({ user, session: { id: 's-1' } });
   }
-  const app = await createApp(database, auth, ORIGIN, {
+  const app = await createApp(database, { auth, sessions }, ORIGIN, {
     billing: billing ? CONFIG : undefined,
   });
   const { fetch, url } = await inMemory(app);

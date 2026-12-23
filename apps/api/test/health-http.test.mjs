@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createApp } from '../dist/src/app.js';
-import { createAuth } from '@offscreen/authn';
+import { createAuthnServices } from '@offscreen/authn';
 import { inMemory } from './fixtures/in-memory.mjs';
 
 const ORIGIN = 'http://localhost:3000';
@@ -14,13 +14,13 @@ async function withApp(checkConnection, run) {
     db: {},
     checkConnection,
   };
-  const auth = createAuth(database.db, {
+  const { auth, sessions } = createAuthnServices(database.db, {
     origin: ORIGIN,
     secret: 'health-http-only-placeholder-secret-123',
     githubClientId: 'test',
     githubClientSecret: 'test',
   });
-  const app = await createApp(database, auth, ORIGIN);
+  const app = await createApp(database, { auth, sessions }, ORIGIN);
   const client = await inMemory(app);
   try {
     return await run(client);

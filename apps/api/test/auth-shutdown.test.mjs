@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
 import { createApp } from '../dist/src/app.js';
-import { createAuth } from '@offscreen/authn';
+import { createAuthnServices } from '@offscreen/authn';
 import { AuthOperations } from '../dist/src/modules/auth/auth-operations.js';
 import { inMemory, settle } from './fixtures/in-memory.mjs';
 
@@ -22,14 +22,14 @@ async function harness(configure) {
     },
     close: async () => void events.push('db.close'),
   };
-  const auth = createAuth(database.db, {
+  const { auth, sessions } = createAuthnServices(database.db, {
     origin: ORIGIN,
     secret: 'auth-shutdown-placeholder-secret-1234567',
     githubClientId: 'test',
     githubClientSecret: 'test',
   });
   configure(auth, events);
-  const app = await createApp(database, auth, ORIGIN);
+  const app = await createApp(database, { auth, sessions }, ORIGIN);
   return { app, events, ...(await inMemory(app)) };
 }
 

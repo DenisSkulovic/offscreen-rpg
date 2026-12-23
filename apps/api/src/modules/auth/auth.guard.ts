@@ -8,12 +8,10 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
-import { resolveSession, type Auth } from '@offscreen/authn';
+import { SessionService } from '@offscreen/authn';
 import type { CurrentUser } from '@offscreen/authn/schemas';
 import { traceOperation } from '../../bootstrap/operation-tracing.js';
 import { AuthOperations } from './auth-operations.js';
-
-export const AUTH = Symbol('AUTH');
 
 const IS_PUBLIC = 'offscreen:public';
 
@@ -24,7 +22,7 @@ export type AuthenticatedRequest = Request & { user: CurrentUser };
 
 /** Only the cookie crosses into the SDK; no other caller header can influence the lookup. */
 function lookupSession(
-  auth: Auth,
+  sessions: SessionService,
   operations: AuthOperations,
   request: Request,
 ) {
@@ -32,7 +30,7 @@ function lookupSession(
   if (request.headers.cookie) {
     headers.set('cookie', request.headers.cookie);
   }
-  return operations.run(() => resolveSession(auth, headers));
+  return operations.run(() => sessions.resolveSession(headers));
 }
 
 /**
@@ -40,13 +38,13 @@ function lookupSession(
  * The owner tag binds user and session, so a different session of the same user is `changed`.
  */
 export function recheckSession(
-  auth: Auth,
+  sessions: SessionService,
   operations: AuthOperations,
   request: AuthenticatedRequest,
 ): () => Promise<'current' | 'changed' | 'unauthenticated' | 'unavailable'> {
   const { id, ownerTag } = request.user;
   return async () => {
-    const now = await lookupSession(auth, operations, request);
+    const now = await lookupSession(sessions, operations, request);
     if (now.status !== 'authenticated') {
       return now.status;
     }
@@ -58,11 +56,11 @@ export function recheckSession(
 
 /** The same look, for a response stream that only needs yes or no. */
 export function sessionStillCurrent(
-  auth: Auth,
+  sessions: SessionService,
   operations: AuthOperations,
   request: AuthenticatedRequest,
 ): () => Promise<boolean> {
-  const recheck = recheckSession(auth, operations, request);
+  const recheck = recheckSession(sessions, operations, request);
   return async () => (await recheck()) === 'current';
 }
 
@@ -73,7 +71,7 @@ export function sessionStillCurrent(
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(
-    @Inject(AUTH) private readonly auth: Auth,
+    @Inject(SessionService) private readonly sessions: SessionService,
     private readonly operations: AuthOperations,
     private readonly reflector: Reflector,
   ) {}
@@ -89,7 +87,7 @@ export class AuthGuard implements CanActivate {
     }
     const request = context.switchToHttp().getRequest<Request>();
     const resolution = await traceOperation('auth.verify_session', () =>
-      lookupSession(this.auth, this.operations, request),
+      lookupSession(this.sessions, this.operations, request),
     );
     if (resolution.status === 'unavailable') {
       throw new ServiceUnavailableException('Identity service unavailable');

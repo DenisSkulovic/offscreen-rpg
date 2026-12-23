@@ -3,12 +3,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { test } from 'node:test';
 import { z } from 'zod';
-import {
-  createAuth,
-  findUserIdByEmailForAdminSetup,
-  readUserSummaryForAdmin,
-  readUserSummariesForAdmin,
-} from '../../src/index.js';
+import { createUserDirectory } from '../../src/index.js';
 import {
   CONFIG,
   Jar,
@@ -22,6 +17,7 @@ import {
   useNativeStore,
   type Client,
   type Instance,
+  instanceOver,
 } from './fixture.js';
 
 let auth: Instance;
@@ -98,8 +94,8 @@ test('AN-31 AN-32 AN-33 the administration reads return exactly the requested, e
   await github.signIn({ id: 404, email: 'a404@example.test' });
   await github.signIn({ id: 405, email: 'a405@example.test' });
   const [a, b] = [await userIdFor(404), await userIdFor(405)];
-  const store = runtimeStore().db;
-  const listed = await readUserSummariesForAdmin(store, [a, 'no-such-user']);
+  const users = createUserDirectory(runtimeStore().db);
+  const listed = await users.readSummaries([a, 'no-such-user']);
   assert.equal(listed.length, 1);
   const [record] = listed;
   assert.deepEqual(Object.keys(record ?? {}).sort(), [
@@ -111,27 +107,16 @@ test('AN-31 AN-32 AN-33 the administration reads return exactly the requested, e
   assert.equal(record.name, 'User 404');
   assert.ok(!Number.isNaN(Date.parse(record.createdAt)));
   assert.deepEqual(
-    (await readUserSummariesForAdmin(store, [a, b]))
-      .map((row) => row.userId)
-      .sort(),
+    (await users.readSummaries([a, b])).map((row) => row.userId).sort(),
     [a, b].sort(),
   );
-  assert.deepEqual(await readUserSummaryForAdmin(store, b), {
-    ...(await readUserSummariesForAdmin(store, [b]))[0],
+  assert.deepEqual(await users.readSummary(b), {
+    ...(await users.readSummaries([b]))[0],
   });
-  assert.equal(await readUserSummaryForAdmin(store, 'no-such-user'), undefined);
-  assert.equal(
-    await findUserIdByEmailForAdminSetup(store, 'a404@example.test'),
-    a,
-  );
-  assert.equal(
-    await findUserIdByEmailForAdminSetup(store, 'A404@example.test'),
-    undefined,
-  );
-  assert.equal(
-    await findUserIdByEmailForAdminSetup(store, 'nobody@example.test'),
-    undefined,
-  );
+  assert.equal(await users.readSummary('no-such-user'), undefined);
+  assert.equal(await users.findUserIdByEmail('a404@example.test'), a);
+  assert.equal(await users.findUserIdByEmail('A404@example.test'), undefined);
+  assert.equal(await users.findUserIdByEmail('nobody@example.test'), undefined);
 });
 
 // ---- Rate limits -----------------------------------------------------------------------------
@@ -204,7 +189,7 @@ test('AN-45 the instance sends no telemetry, though the SDK would if it were on'
   process.env.BETTER_AUTH_TELEMETRY_ENDPOINT = `http://127.0.0.1:${String(portOf(sink))}/t`;
   const settle = () => new Promise((done) => setTimeout(done, 500));
   try {
-    const product = createAuth(runtimeStore().db, CONFIG);
+    const product = instanceOver(runtimeStore().db, CONFIG);
     await product.$context;
     await client(product).signIn({ id: 406, email: 'a406@example.test' });
     await settle();

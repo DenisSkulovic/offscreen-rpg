@@ -242,7 +242,9 @@ async function signIn(id) {
   const signature = createHmac('sha256', apiEnv.BETTER_AUTH_SECRET)
     .update(token)
     .digest('base64');
-  const authn = load('packages/platform/authn')('./dist/src/owner-tag.js');
+  const authn = load('packages/platform/authn')(
+    './dist/src/session/owner-tag.rules.js',
+  );
   const headers = {
     cookie: `${apiEnv.BETTER_AUTH_COOKIE_PREFIX}.session_token=${encodeURIComponent(`${token}.${signature}`)}`,
     'x-offscreen-owner': authn.deriveOwnerTag(

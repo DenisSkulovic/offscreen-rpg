@@ -180,7 +180,7 @@ export function localDatabase(root, io = {}) {
 
     findUserIdByEmail: (email) =>
       asRuntime((db, { authn }) =>
-        authn.findUserIdByEmailForAdminSetup(db, email),
+        authn.createUserDirectory(db).findUserIdByEmail(email),
       ),
 
     adminRoleExists: () =>

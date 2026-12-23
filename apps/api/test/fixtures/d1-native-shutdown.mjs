@@ -137,7 +137,8 @@ async function run(telemetryConfig, shutdownTelemetry) {
   const { readHostTlsOptions } =
     await import('../../dist/src/config/host-tls.js');
   const { readConfig } = await import('../../dist/src/config/env.schema.js');
-  const { createAuth, readAuthConfig } = await import('@offscreen/authn');
+  const { createAuthnServices, readAuthConfig } =
+    await import('@offscreen/authn');
   const { AuthOperations } =
     await import('../../dist/src/modules/auth/auth-operations.js');
 
@@ -169,7 +170,7 @@ async function run(telemetryConfig, shutdownTelemetry) {
     observeDatabase(database);
     app = await createApp(
       database,
-      createAuth(database.db, authConfig),
+      createAuthnServices(database.db, authConfig),
       authConfig.origin,
       {
         logger,

@@ -17,7 +17,7 @@ import {
 import { createStoryRuntime } from './bootstrap/story-runtime.js';
 import { readHostTlsOptions } from './config/host-tls.js';
 import { readConfig } from './config/env.schema.js';
-import { createAuth, readAuthConfig } from '@offscreen/authn';
+import { createAuthnServices, readAuthConfig } from '@offscreen/authn';
 
 /** What only the local development entries pass. */
 type LocalParts = Readonly<{
@@ -61,7 +61,7 @@ export async function run(
     });
     app = await createApp(
       database,
-      createAuth(database.db, authConfig),
+      createAuthnServices(database.db, authConfig),
       authConfig.origin,
       {
         logger,

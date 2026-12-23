@@ -27,12 +27,11 @@ import {
   type UsageAccountsQuery,
   type SpendingQuery,
 } from '@offscreen/admin/schemas';
-import type { Auth } from '@offscreen/authn';
+import { SessionService } from '@offscreen/authn';
 import { RefusalError } from '../../http/refusal-codes.js';
 import { uuidParam, VALIDATE } from '../../http/validation.js';
 import { AuthOperations } from '../auth/auth-operations.js';
 import {
-  AUTH,
   recheckSession,
   type AuthenticatedRequest,
 } from '../auth/auth.guard.js';
@@ -53,14 +52,18 @@ function valueOrRefusal<T>(result: AdminResult<T>): T {
 export class AdminController {
   constructor(
     @Inject(ADMIN_OPERATIONS) private readonly admin: AdminOperationsService,
-    @Inject(AUTH) private readonly auth: Auth,
+    @Inject(SessionService) private readonly identity: SessionService,
     private readonly authOperations: AuthOperations,
   ) {}
 
   private caller(request: AuthenticatedRequest): AdminCaller {
     return {
       actorId: request.user.id,
-      recheckSession: recheckSession(this.auth, this.authOperations, request),
+      recheckSession: recheckSession(
+        this.identity,
+        this.authOperations,
+        request,
+      ),
     };
   }
 

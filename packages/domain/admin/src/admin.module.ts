@@ -1,3 +1,4 @@
+import { createUserDirectory } from '@offscreen/authn';
 import type { Db } from '@offscreen/db';
 import { createAdministrationServices } from '@offscreen/usage/administration';
 import { AccessRepository } from './access/access.repository.js';
@@ -48,7 +49,12 @@ export function createAdminServices({
   reportFailure?: ReportFailure;
 }): AdminOperationsService {
   const log = new FailureLog(reportFailure);
-  const records = new AccessRepository(db, usageDb, environment);
+  const records = new AccessRepository(
+    db,
+    usageDb,
+    environment,
+    createUserDirectory(db),
+  );
   const access = new AccessService({ environment, grants }, now, log, records);
   const usage = new UsageClient(usageDb, createAdministrationServices());
   return new AdminOperationsService(

@@ -2,7 +2,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { z } from 'zod';
-import { resolveSession } from '../../src/index.js';
 import {
   Jar,
   SENTINEL,
@@ -37,8 +36,7 @@ const accounts = (githubId: number) =>
     `SELECT count(*)::int n FROM account WHERE provider_id = 'github' AND account_id = '${String(githubId)}'`,
   );
 const userIdOf = async (jar: Jar) => {
-  const read = await resolveSession(
-    auth,
+  const read = await auth.sessions.resolveSession(
     new Headers({ cookie: jar.header() }),
   );
   return read.status === 'authenticated' ? read.actor.userId : read.status;
@@ -164,7 +162,7 @@ test('AN-11 AN-23 AN-37 a later sign-in reaches the same user under a new sessio
   assert.notEqual(id, 'a102@example.test');
   assert.notEqual(tokenOf(first.jar), tokenOf(second.jar));
   const read = (jar: Jar, on: Instance = auth) =>
-    resolveSession(on, new Headers({ cookie: jar.header() }));
+    on.sessions.resolveSession(new Headers({ cookie: jar.header() }));
   const tagOf = async (jar: Jar, on?: Instance) => {
     const result = await read(jar, on);
     assert.ok(result.status === 'authenticated');

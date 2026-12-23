@@ -8,7 +8,7 @@ import process from 'node:process';
 import { after, before, describe, it } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL, URL } from 'node:url';
-import { createAuth, deriveOwnerTag } from '@offscreen/authn';
+import { createAuthnServices, deriveOwnerTag } from '@offscreen/authn';
 import { createApp } from '../../dist/src/app.js';
 
 const { fetch, AbortController, TextDecoder } = globalThis;
@@ -39,12 +39,13 @@ before(async () => {
       void 0;
     },
   };
-  auth = createAuth(harness.db, {
+  const authn = createAuthnServices(harness.db, {
     origin: ORIGIN,
     secret: 'story-play-http-placeholder-secret-123',
     githubClientId: 'test',
     githubClientSecret: 'test',
   });
+  auth = authn.auth;
   // Fixture sessions: the cookie names the user and the session.
   auth.api.getSession = async ({ headers }) => {
     const cookie = headers.get?.('cookie') ?? headers.cookie;
@@ -57,7 +58,7 @@ before(async () => {
         }
       : null;
   };
-  app = await createApp(database, auth, ORIGIN, {
+  app = await createApp(database, authn, ORIGIN, {
     story: { storyPlay: harness.play },
   });
   await app.listen(0, '127.0.0.1');

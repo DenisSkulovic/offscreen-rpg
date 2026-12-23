@@ -11,7 +11,7 @@ import { request } from 'node:https';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { createAuth } from '@offscreen/authn';
+import { createAuthnServices } from '@offscreen/authn';
 import { createApp } from '../../dist/src/app.js';
 import { readHostTlsOptions } from '../../dist/src/config/host-tls.js';
 import { tlsPair } from '../fixtures/tls-pair.mjs';
@@ -71,13 +71,13 @@ test('API-9 createApp serves native HTTPS on loopback without a database query',
     },
   };
   const origin = 'http://localhost:3000';
-  const auth = createAuth(database.db, {
+  const { auth, sessions } = createAuthnServices(database.db, {
     origin,
     secret: 'host-tls-only-placeholder-secret-123',
     githubClientId: 'test',
     githubClientSecret: 'test',
   });
-  const app = await createApp(database, auth, origin, {
+  const app = await createApp(database, { auth, sessions }, origin, {
     httpsOptions: readHostTlsOptions(env(a)),
   });
   try {

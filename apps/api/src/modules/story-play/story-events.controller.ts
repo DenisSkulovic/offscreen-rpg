@@ -8,14 +8,13 @@ import {
   UseGuards,
   type MessageEvent,
 } from '@nestjs/common';
-import type { Auth } from '@offscreen/authn';
+import { SessionService } from '@offscreen/authn';
 import type { StoryPlay } from '@offscreen/story-play';
 import type { Observable } from 'rxjs';
 import { RefusalError } from '../../http/refusal-codes.js';
 import { uuidParam, VALIDATE } from '../../http/validation.js';
 import { AuthOperations } from '../auth/auth-operations.js';
 import {
-  AUTH,
   sessionStillCurrent,
   type AuthenticatedRequest,
 } from '../auth/auth.guard.js';
@@ -28,7 +27,7 @@ import { STORY_PLAY } from './story-play.providers.js';
 export class StoryEventsController {
   constructor(
     @Inject(STORY_PLAY) private readonly storyPlay: StoryPlay | undefined,
-    @Inject(AUTH) private readonly auth: Auth,
+    @Inject(SessionService) private readonly identity: SessionService,
     private readonly sessions: AuthOperations,
   ) {}
 
@@ -59,7 +58,7 @@ export class StoryEventsController {
     return messages(notices, ({ storyId: id }) => ({ storyId: id }), {
       response,
       abort,
-      stillCurrent: sessionStillCurrent(this.auth, this.sessions, request),
+      stillCurrent: sessionStillCurrent(this.identity, this.sessions, request),
     });
   }
 }

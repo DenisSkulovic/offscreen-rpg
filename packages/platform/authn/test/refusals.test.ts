@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createHmac } from 'node:crypto';
 import { scriptedDatabase } from '@offscreen/db/testing';
-import { APIError, createAuth, resolveSession } from '../src/index.js';
+import { APIError, SessionService, createAuthnServices } from '../src/index.js';
+import { SessionRepository } from '../src/session/session.repository.js';
+import type { SessionSource } from '../src/session/session.types.js';
 
 const config = {
   origin: 'http://localhost:3000',
@@ -14,10 +16,10 @@ const config = {
 };
 const TOKEN = 'unknown-session-token';
 /** An instance whose store must not be read. */
-const unread = () => createAuth(scriptedDatabase().db, config);
+const unread = () => createAuthnServices(scriptedDatabase().db, config);
 /** An instance whose store fails the read of the cookie's session. */
 const storeDown = () =>
-  createAuth(
+  createAuthnServices(
     scriptedDatabase([
       {
         statement: 'from "session" where "session"."token" = $1',
@@ -54,7 +56,7 @@ test('AN-8 a start request with caller-chosen OAuth inputs is refused with 400 b
     'additionalData',
   ]) {
     const error = await refusal(
-      unread().api.signInSocial({
+      unread().auth.api.signInSocial({
         body: { provider: 'github', [field]: 'x' },
         headers: new Headers({ origin: config.origin }),
       }),
@@ -71,7 +73,7 @@ test('AN-9 a callback URL that cannot be sent as a Location header is refused wi
     'errorCallbackURL',
   ]) {
     const error = await refusal(
-      unread().api.signInSocial({
+      unread().auth.api.signInSocial({
         body: {
           provider: 'github',
           [field]: '/ok\r\nSet-Cookie: x=1',
@@ -86,7 +88,7 @@ test('AN-9 a callback URL that cannot be sent as a Location header is refused wi
 
 test('AN-28 a sign-out whose session cannot be confirmed revoked answers 503 SIGN_OUT_UNAVAILABLE', async () => {
   const down = await refusal(
-    storeDown().api.signOut({
+    storeDown().auth.api.signOut({
       headers: new Headers({
         origin: config.origin,
         cookie: signedCookie(),
@@ -99,32 +101,35 @@ test('AN-28 a sign-out whose session cannot be confirmed revoked answers 503 SIG
 
 test('AN-19 AN-18 the read answers unavailable when the store cannot answer and unauthenticated without a cookie', async () => {
   const cookie = new Headers({ cookie: signedCookie() });
-  assert.deepEqual(await resolveSession(storeDown(), cookie), {
+  assert.deepEqual(await storeDown().sessions.resolveSession(cookie), {
     status: 'unavailable',
   });
-  assert.deepEqual(await resolveSession(unread(), new Headers()), {
+  assert.deepEqual(await unread().sessions.resolveSession(new Headers()), {
     status: 'unauthenticated',
   });
 });
 
 test('AN-17 AN-18 a session read answers authenticated for a session and unauthenticated for none', async () => {
-  type SessionSource = Parameters<typeof resolveSession>[0];
-  const source = (
+  const sessions = (
     session: Awaited<ReturnType<SessionSource['api']['getSession']>>,
-  ): SessionSource => ({
-    ownerTagKey: unread().ownerTagKey,
-    api: { getSession: () => Promise.resolve(session) },
-  });
-  assert.deepEqual(await resolveSession(source(null), new Headers()), {
+  ) =>
+    new SessionService(
+      () => ({
+        ownerTagKey: unread().auth.ownerTagKey,
+        api: {
+          getSession: () => Promise.resolve(session),
+          revokeSession: () => Promise.resolve({ status: false }),
+        },
+      }),
+      new SessionRepository(scriptedDatabase().db),
+    );
+  assert.deepEqual(await sessions(null).resolveSession(new Headers()), {
     status: 'unauthenticated',
   });
-  const read = await resolveSession(
-    source({
-      user: { id: 'u1', name: 'Ada', email: 'ada@example.com' },
-      session: { id: 's1' },
-    }),
-    new Headers(),
-  );
+  const read = await sessions({
+    user: { id: 'u1', name: 'Ada', email: 'ada@example.com' },
+    session: { id: 's1', token: 'session-token' },
+  }).resolveSession(new Headers());
   assert.ok(read.status === 'authenticated');
   assert.equal(read.actor.userId, 'u1');
 });

@@ -6,7 +6,7 @@ import { createLogger } from '@offscreen/observability';
 import { createApp } from '../dist/src/app.js';
 import { requestLogging } from '../dist/src/bootstrap/request-logging.js';
 import { assignRequestId } from '../dist/src/bootstrap/request-id.js';
-import { createAuth } from '@offscreen/authn';
+import { createAuthnServices } from '@offscreen/authn';
 import { inMemory } from './fixtures/in-memory.mjs';
 
 const ORIGIN = 'http://localhost:3000';
@@ -26,14 +26,14 @@ test('API-48 API-62 completion logs carry only safe fields, for success, 404, re
       void 0;
     },
   };
-  const auth = createAuth(database.db, {
+  const { auth, sessions } = createAuthnServices(database.db, {
     origin: ORIGIN,
     secret: 'request-logging-placeholder-secret-1234',
     githubClientId: 'test',
     githubClientSecret: 'test',
   });
   let flushed = 0;
-  const app = await createApp(database, auth, ORIGIN, {
+  const app = await createApp(database, { auth, sessions }, ORIGIN, {
     logger,
     onShutdown: async () => void flushed++,
   });

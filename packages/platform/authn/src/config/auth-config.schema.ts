@@ -19,7 +19,7 @@ const cookiePrefixField = z
   .regex(/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/)
   .optional();
 
-const authEnvSchema = z.object({
+export const authEnvSchema = z.object({
   APP_ORIGIN: originField,
   BETTER_AUTH_SECRET: z.string().min(32),
   GITHUB_CLIENT_ID: z.string().min(1),
@@ -31,23 +31,3 @@ const authEnvSchema = z.object({
     .refine((value) => ['', '0', 'false'].includes(value.toLowerCase()))
     .optional(),
 });
-
-export function readAuthConfig(env: Record<string, string | undefined>) {
-  const result = authEnvSchema.safeParse(env);
-  if (!result.success) {
-    throw new Error(
-      `Invalid authentication configuration: ${result.error.issues.map((issue) => issue.path.join('.')).join(', ')}`,
-    );
-  }
-  return {
-    origin: result.data.APP_ORIGIN,
-    secret: result.data.BETTER_AUTH_SECRET,
-    githubClientId: result.data.GITHUB_CLIENT_ID,
-    githubClientSecret: result.data.GITHUB_CLIENT_SECRET,
-    ...(result.data.BETTER_AUTH_COOKIE_PREFIX
-      ? { cookiePrefix: result.data.BETTER_AUTH_COOKIE_PREFIX }
-      : {}),
-  };
-}
-
-export type AuthConfig = ReturnType<typeof readAuthConfig>;

@@ -1,8 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import {
-  readUserSummaryForAdmin,
-  readUserSummariesForAdmin,
-} from '@offscreen/authn';
+import type { UserDirectoryService } from '@offscreen/authn';
 import type { Db, Executor } from '@offscreen/db';
 import { sql } from 'drizzle-orm';
 import { accessAudit } from '../db/access-audit.table.js';
@@ -32,6 +29,10 @@ export class AccessRepository {
     /** The `game_admin_allowance` login, whose clock decides when a read may start. */
     private readonly usageDb: Db,
     private readonly environment: string,
+    private readonly users: Pick<
+      UserDirectoryService,
+      'readSummary' | 'readSummaries'
+    >,
   ) {}
 
   /**
@@ -57,14 +58,11 @@ export class AccessRepository {
   }
 
   findSummary(userId: string) {
-    return inStep('account-lookup', readUserSummaryForAdmin(this.db, userId));
+    return inStep('account-lookup', this.users.readSummary(userId));
   }
 
   findSummaries(userIds: string[]) {
-    return inStep(
-      'account-lookup',
-      readUserSummariesForAdmin(this.db, userIds),
-    );
+    return inStep('account-lookup', this.users.readSummaries(userIds));
   }
 
   /**

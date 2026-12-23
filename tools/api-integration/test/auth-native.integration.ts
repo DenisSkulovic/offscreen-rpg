@@ -13,7 +13,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { after, before, test } from 'node:test';
 import { createApp } from '@offscreen/api/app';
-import { createAuth } from '@offscreen/authn';
+import { createAuthnServices } from '@offscreen/authn';
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
 import { applyMigrations } from '@offscreen/db/migrate';
 
@@ -54,7 +54,6 @@ const created = { roles: [] as string[], database: false };
 let admin: Sql | undefined; // superuser, on the server's maintenance database
 let inspect: Sql; // superuser, on the test database: faults and assertions
 let app: Awaited<ReturnType<typeof createApp>> | undefined;
-let auth: ReturnType<typeof createAuth>;
 let base = '';
 
 // ---- GitHub stand-in and outbound traffic ----------------------------------------------------
@@ -257,13 +256,13 @@ async function replica() {
     events.push('db.close');
     await close();
   };
-  const replicaAuth = createAuth(database.db, {
+  const replica = createAuthnServices(database.db, {
     origin: ORIGIN,
     secret: SECRET,
     githubClientId: 'synthetic-client',
     githubClientSecret: 'synthetic-secret',
   });
-  const instance = await createApp(database, replicaAuth, ORIGIN);
+  const instance = await createApp(database, replica, ORIGIN);
   await instance.listen(0, '127.0.0.1');
   return { instance, url: await instance.getUrl(), events };
 }
@@ -349,13 +348,13 @@ before(async () => {
     return realFetch(input, init);
   };
   const database = connect(urlFor('game_runtime'));
-  auth = createAuth(database.db, {
+  const authn = createAuthnServices(database.db, {
     origin: ORIGIN,
     secret: SECRET,
     githubClientId: 'synthetic-client',
     githubClientSecret: 'synthetic-secret',
   });
-  app = await createApp(database, auth, ORIGIN);
+  app = await createApp(database, authn, ORIGIN);
   await app.listen(0, '127.0.0.1');
   base = await app.getUrl();
 });
@@ -408,13 +407,13 @@ test('through the API mount, sign-in gives /api/me the session user, and sign-ou
 test('an unreachable identity store answers 503, not unauthenticated', async () => {
   const { jar } = await signIn({ id: 105, email: 'a105@example.test' });
   const down = connect('postgresql://game_runtime:x@127.0.0.1:1/none');
-  const downAuth = createAuth(down.db, {
+  const downAuthn = createAuthnServices(down.db, {
     origin: ORIGIN,
     secret: SECRET,
     githubClientId: 'c',
     githubClientSecret: 's',
   });
-  const downApp = await createApp(down, downAuth, ORIGIN);
+  const downApp = await createApp(down, downAuthn, ORIGIN);
   try {
     await downApp.listen(0, '127.0.0.1');
     const response = await fetch(`${await downApp.getUrl()}/api/me`, {

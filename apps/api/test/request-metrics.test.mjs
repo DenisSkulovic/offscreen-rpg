@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import express from 'express';
 import { metrics, trace } from '@opentelemetry/api';
 import { MeterProvider, MetricReader } from '@opentelemetry/sdk-metrics';
-import { createAuth } from '@offscreen/authn';
+import { createAuthnServices } from '@offscreen/authn';
 import { createLogger } from '@offscreen/observability';
 import { createApp } from '../dist/src/app.js';
 import { requestMetricsAndSpan } from '../dist/src/bootstrap/request-metrics.js';
@@ -242,13 +242,15 @@ for (const [name, logger] of [
       },
     };
     const origin = 'http://localhost:3000';
-    const auth = createAuth(database.db, {
+    const { auth, sessions } = createAuthnServices(database.db, {
       origin,
       secret: 'request-metrics-placeholder-secret-1234',
       githubClientId: 'test',
       githubClientSecret: 'test',
     });
-    const app = await createApp(database, auth, origin, { logger });
+    const app = await createApp(database, { auth, sessions }, origin, {
+      logger,
+    });
     const { fetch, url } = await inMemory(app);
     await fetch(`${url}/healthz/live`);
     await fetch(`${url}/api/nothing-here`);

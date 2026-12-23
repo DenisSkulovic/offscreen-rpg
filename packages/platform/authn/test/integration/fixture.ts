@@ -13,7 +13,7 @@ import type { Server } from 'node:http';
 import { z } from 'zod';
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
 import { applyMigrations } from '@offscreen/db/migrate';
-import { createAuth, type AuthConfig } from '../../src/index.js';
+import { createAuthnServices, type AuthConfig } from '../../src/index.js';
 
 // build/test/integration -> repository root.
 const MIGRATIONS = resolve(
@@ -41,7 +41,8 @@ export const CONFIG: AuthConfig = {
 };
 
 type Store = ReturnType<typeof createDatabase>;
-export type Instance = ReturnType<typeof createAuth>;
+/** The instance with the session service the host asks who is asking. */
+export type Instance = ReturnType<typeof instance>;
 
 const connect = (url: string) =>
   createDatabase(readDatabaseConfig({ DATABASE_URL: url }), () => {
@@ -292,8 +293,13 @@ export function runtimeStore(url = runtimeUrl): Store {
 }
 
 /** A further instance over its own pool of the same database, as another replica. */
-export function instance(config: Partial<AuthConfig> = {}): Instance {
-  return createAuth(runtimeStore().db, { ...CONFIG, ...config });
+export function instance(config: Partial<AuthConfig> = {}) {
+  return instanceOver(runtimeStore().db, { ...CONFIG, ...config });
+}
+
+export function instanceOver(db: Store['db'], config: AuthConfig) {
+  const { auth, sessions } = createAuthnServices(db, config);
+  return Object.assign(auth, { sessions });
 }
 
 /** Everything written to stdout and stderr while `run` executes; the writes still go out. */

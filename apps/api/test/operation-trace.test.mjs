@@ -34,7 +34,8 @@ startTelemetry({
 // Imported after telemetry started, as `start-api.ts` does.
 const { context, ROOT_CONTEXT, SpanKind, SpanStatusCode, trace } =
   await import('@opentelemetry/api');
-const { createAuth, deriveOwnerTag } = await import('@offscreen/authn');
+const { createAuthnServices, deriveOwnerTag } =
+  await import('@offscreen/authn');
 const { createLogger } = await import('@offscreen/observability');
 const { createApp } = await import('../dist/src/app.js');
 
@@ -73,14 +74,14 @@ async function withApp(storyPlay, run) {
     },
     db: {},
   };
-  const auth = createAuth(database.db, {
+  const { auth, sessions } = createAuthnServices(database.db, {
     origin: ORIGIN,
     secret: 'operation-trace-placeholder-secret-12345',
     githubClientId: 'test',
     githubClientSecret: 'test',
   });
   auth.api.getSession = async () => ({ user: USER, session: { id: 's-1' } });
-  const app = await createApp(database, auth, ORIGIN, {
+  const app = await createApp(database, { auth, sessions }, ORIGIN, {
     logger: createLogger(
       { serviceName: 'game-api' },
       { write: (line) => lines.push(JSON.parse(line)) },

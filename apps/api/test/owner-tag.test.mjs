@@ -3,8 +3,12 @@ import { test } from 'node:test';
 import 'reflect-metadata';
 import { Controller, Get, Module, UseGuards } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { deriveOwnerTag, deriveOwnerTagKey } from '@offscreen/authn';
-import { AuthGuard, AUTH } from '../dist/src/modules/auth/auth.guard.js';
+import {
+  SessionService,
+  deriveOwnerTag,
+  deriveOwnerTagKey,
+} from '@offscreen/authn';
+import { AuthGuard } from '../dist/src/modules/auth/auth.guard.js';
 import { AuthOperations } from '../dist/src/modules/auth/auth-operations.js';
 import { OwnerTagGuard } from '../dist/src/modules/auth/owner-tag.guard.js';
 import { inMemory } from './fixtures/in-memory.mjs';
@@ -46,7 +50,7 @@ async function startApp() {
           AuthGuard,
           OwnerTagGuard,
           AuthOperations,
-          { provide: AUTH, useValue: auth },
+          { provide: SessionService, useValue: new SessionService(() => auth) },
         ],
       }),
     ],

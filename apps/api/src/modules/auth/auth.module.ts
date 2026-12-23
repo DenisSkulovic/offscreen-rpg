@@ -1,23 +1,24 @@
 import type { DynamicModule } from '@nestjs/common';
 import { Module } from '@nestjs/common';
-import type { Auth } from '@offscreen/authn';
-import { AUTH } from './auth.guard.js';
+import { SessionService } from '@offscreen/authn';
 import { OwnerQueryTagGuard, OwnerTagGuard } from './owner-tag.guard.js';
 import { IdentityController } from './identity.controller.js';
 
 @Module({})
 export class AuthModule {
-  static register(input: Readonly<{ auth: Auth }>): DynamicModule {
+  static register(
+    input: Readonly<{ sessions: SessionService }>,
+  ): DynamicModule {
     return {
       module: AuthModule,
       controllers: [IdentityController],
       providers: [
         OwnerTagGuard,
         OwnerQueryTagGuard,
-        { provide: AUTH, useValue: input.auth },
+        { provide: SessionService, useValue: input.sessions },
       ],
-      // AUTH too: a guard is built in the module of the controller that names it.
-      exports: [OwnerTagGuard, OwnerQueryTagGuard, AUTH],
+      // SessionService too: a guard is built in the module of the controller that names it.
+      exports: [OwnerTagGuard, OwnerQueryTagGuard, SessionService],
     };
   }
 }

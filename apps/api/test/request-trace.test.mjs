@@ -31,7 +31,8 @@ const { traceIntoExecutions } =
   await import('../dist/src/bootstrap/execution-trace.js');
 const { MeterProvider, MetricReader } =
   await import('@opentelemetry/sdk-metrics');
-const { createAuth, deriveOwnerTag } = await import('@offscreen/authn');
+const { createAuthnServices, deriveOwnerTag } =
+  await import('@offscreen/authn');
 const { createLogger } = await import('@offscreen/observability');
 const { createApp } = await import('../dist/src/app.js');
 const { createLocalInspection } =
@@ -87,7 +88,7 @@ test('API-49 API-51 API-52 each request is one new server span, one observation 
       void 0;
     },
   };
-  const auth = createAuth(database.db, {
+  const { auth, sessions } = createAuthnServices(database.db, {
     origin: ORIGIN,
     secret: 'request-trace-placeholder-secret-12345',
     githubClientId: 'test',
@@ -121,7 +122,7 @@ test('API-49 API-51 API-52 each request is one new server span, one observation 
       }),
     };
   };
-  const app = await createApp(database, auth, ORIGIN, {
+  const app = await createApp(database, { auth, sessions }, ORIGIN, {
     logger,
     localInspection: createLocalInspection(),
     story: { dev: { inspectors: [], inspection: { events } } },
