@@ -12,9 +12,8 @@ import {
   usageLimit,
   usageMeter,
 } from '../../src/db/tables/index.js';
-import { FreezeRepository } from '../../src/freezing/freeze.repository.js';
-import { FreezeService } from '../../src/freezing/freeze.service.js';
-import { LedgerRepository } from '../../src/ledger/ledger.repository.js';
+import { AccountRepository } from '../../src/accounts/account.repository.js';
+import { AccountService } from '../../src/accounts/account.service.js';
 import {
   listUsageAccounts,
   readAccountUsage,
@@ -24,10 +23,7 @@ import {
 } from '../fixtures/administration.js';
 import { financeTransaction, lockPayer } from '../fixtures/funded.js';
 
-const freezes = new FreezeService(
-  new FreezeRepository(),
-  new LedgerRepository(),
-);
+const accounts = new AccountService(new AccountRepository());
 
 const ACCOUNT = '00000000-0000-4000-8000-000000000001';
 const CHANGE = '00000000-0000-4000-8000-000000000002';
@@ -220,10 +216,15 @@ test('USG-69, USG-70 with no record spending is not frozen; a latest frozen chan
     [[recorded(lifted), recorded({ ...lifted, account_id: null })], false],
   ];
   for (const [latest, expected] of cases) {
-    assert.equal(
-      await freezes.isFrozen(server({ latest }).db, ACCOUNT),
-      expected,
+    const { db } = server({
+      accounts: [row(usageAccount, { id: ACCOUNT })],
+      latest,
+    });
+    const refusal = await financeTransaction(db, (tx) =>
+      accounts.readSpendingRefusal(tx, ACCOUNT),
     );
+    assert.ok(refusal.status === 'committed');
+    assert.equal(refusal.value === 'frozen', expected);
   }
   assert.equal(await readPlatformFreeze(server().db), null);
   assert.deepEqual(

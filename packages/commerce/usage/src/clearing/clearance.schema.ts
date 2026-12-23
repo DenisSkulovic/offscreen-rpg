@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { text, uuid } from '../values/usage-value.schema.js';
+import { text, uuid } from '../finance/usage-value.schema.js';
 
 export const attemptClearanceInput = z.strictObject({
   operationId: uuid,

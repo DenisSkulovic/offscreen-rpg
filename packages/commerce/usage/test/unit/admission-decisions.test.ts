@@ -2,13 +2,22 @@
 // USG-64), decided from plain values.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { CountedLimit } from '../../src/counting/limit-count.rules.js';
+import { scriptedDatabase } from '@offscreen/db/testing';
 import {
   admissionRefusal,
   applicableLimits,
+  type CountedLimit,
+} from '../../src/limits/limit.rules.js';
+import {
   replayedOpening,
   windowsToJoin,
 } from '../../src/admitting/admission.rules.js';
+import { AdmissionRepository } from '../../src/admitting/admission.repository.js';
+import { AdmissionService } from '../../src/admitting/admission.service.js';
+import { denied } from '../../src/finance/refusal.types.js';
+import { MeterRepository } from '../../src/meters/meter.repository.js';
+import { financeTransaction } from '../fixtures/funded.js';
+import { LOCK } from '../fixtures/scripted-ledger.js';
 import { openInput } from '../../src/admitting/admission.schema.js';
 import { LIMIT_ACCOUNT as ACCOUNT, limitRow } from '../fixtures/limit-row.js';
 
@@ -41,7 +50,6 @@ const refusalOf = (
 ) => {
   const limits = room.map(([values, left]) => counted(limitRow(values), left));
   return admissionRefusal({
-    payer: undefined,
     activeLimits: limits.map(({ limit }) => limit),
     counted: limits,
     allocations: [alloc(TEXT, 400n), alloc(LARGE, 400n), alloc(IMAGE, 300n)],
@@ -104,7 +112,6 @@ test('USG-10 the account’s limits refuse before the platform’s', () => {
 
 test('USG-8 a limit lowered below what it counts refuses the smallest opening', () => {
   const refusal = admissionRefusal({
-    payer: undefined,
     activeLimits: [allowance],
     counted: [counted(allowance, -500n)],
     allocations: [alloc(TEXT, 1n)],
@@ -112,17 +119,25 @@ test('USG-8 a limit lowered below what it counts refuses the smallest opening', 
   assert.equal(refusal, 'account_limit_exceeded');
 });
 
-test('USG-13 USG-70 a payer that cannot spend is refused before any limit', () => {
+test('USG-13 USG-70 a payer that cannot spend is refused before any limit', async () => {
   for (const payer of ['payer_missing', 'frozen'] as const) {
-    assert.equal(
-      admissionRefusal({
-        payer,
-        activeLimits: [],
-        counted: [],
-        allocations: [alloc(TEXT, 1n)],
-      }),
-      payer,
+    const admissions = new AdmissionService(
+      { readSpendingRefusal: () => Promise.resolve(payer) },
+      { checkFit: () => Promise.resolve(denied('account_limit_exceeded')) },
+      new AdmissionRepository(new MeterRepository()),
+      { readTime: () => Promise.resolve('2026-12-22T10:00:00.000000Z') },
     );
+    const answer = await financeTransaction(
+      scriptedDatabase([...LOCK]).db,
+      (tx, fin) =>
+        admissions.checkHeadroom(tx, fin, {
+          accountId: ACCOUNT,
+          mode: 'scripted',
+          allocations: [alloc(TEXT, 1n)],
+        }),
+    );
+    assert.ok(answer.status === 'committed');
+    assert.deepEqual(answer.value, denied(payer));
   }
 });
 

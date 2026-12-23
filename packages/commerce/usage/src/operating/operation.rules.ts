@@ -4,7 +4,7 @@ import {
   type Conflict,
   type DenyReason,
   type Refusal,
-} from '../finance/refusal.rules.js';
+} from '../finance/refusal.types.js';
 import type { Route } from '../meters/meter.rules.js';
 
 /* What may be done with one operation, decided from what was read (USG-14 to USG-20, USG-33). */
@@ -68,18 +68,6 @@ export function decideClosing(
     );
   }
   return { answer: { status: 'closed' }, write: true };
-}
-
-/** USG-13, USG-70: why the account cannot spend, if it cannot. */
-export function payerRefusal(payer: {
-  readonly exists: boolean;
-  /** Whether the account or the platform is frozen. */
-  readonly frozen: boolean;
-}): DenyReason | undefined {
-  if (!payer.exists) {
-    return 'payer_missing';
-  }
-  return payer.frozen ? 'frozen' : undefined;
 }
 
 export interface SpendingOperation {

@@ -19,7 +19,7 @@ export type {
   DenyReason,
   FinanceResult,
   Refusal,
-} from '../finance/refusal.rules.js';
+} from '../finance/refusal.types.js';
 export type { AttemptClearance } from '../clearing/clearance.rules.js';
 export type { DueReconciliation } from '../reconciling/reconciliation.repository.js';
 export type {
@@ -39,4 +39,4 @@ export type {
   PostponeInput,
 } from '../reconciling/reconciliation.schema.js';
 export type { EffectInput, Outcome } from '../settling/settlement.schema.js';
-export type { Mode } from '../values/usage-value.schema.js';
+export type { Mode } from '../finance/usage-value.schema.js';

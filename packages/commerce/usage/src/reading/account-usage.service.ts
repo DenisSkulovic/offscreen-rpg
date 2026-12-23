@@ -1,8 +1,7 @@
 import type { Db, Executor } from '@offscreen/db';
 import type { AccountRepository } from '../accounts/account.repository.js';
-import type { FreezeRepository } from '../freezing/freeze.repository.js';
 import type { ReconciliationRepository } from '../reconciling/reconciliation.repository.js';
-import type { Mode } from '../values/usage-value.schema.js';
+import type { Mode } from '../finance/usage-value.schema.js';
 import type { AccountUsage } from './account-usage.types.js';
 import type { LimitUsageService } from './limit-usage.service.js';
 
@@ -15,7 +14,6 @@ export class AccountUsageService {
   constructor(
     private readonly accounts: AccountRepository,
     private readonly limits: LimitUsageService,
-    private readonly freezes: FreezeRepository,
     private readonly reconciliations: ReconciliationRepository,
   ) {}
 
@@ -42,7 +40,7 @@ export class AccountUsageService {
     return {
       status: 'account',
       accountId: account.id,
-      freeze: await this.freezes.findLatest(db, account.id),
+      freeze: await this.accounts.findLatestFreeze(db, account.id),
       mode,
       provisionalMicrousd: provisional(account.id, mode),
       limits,

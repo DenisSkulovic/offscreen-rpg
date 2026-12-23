@@ -2,7 +2,7 @@ import type { Db, Tx } from '@offscreen/db';
 import { decideFailure } from './database-failure.rules.js';
 import type { FinanceLockRepository } from './finance-lock.repository.js';
 import { FinanceLock } from './finance-lock.state.js';
-import type { FinanceResult } from './refusal.rules.js';
+import type { FinanceResult } from './refusal.types.js';
 
 /**
  * The one transaction runner for every change to money. It takes Usage's lock first, so

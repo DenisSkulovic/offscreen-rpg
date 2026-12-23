@@ -2,7 +2,7 @@
 // (USG-16 to USG-21, USG-57), over a scripted driver; `operation-decisions` proves the decisions.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { denied } from '../../src/finance/refusal.rules.js';
+import { denied } from '../../src/finance/refusal.types.js';
 import {
   authorizeAttempt,
   releaseAttempt,

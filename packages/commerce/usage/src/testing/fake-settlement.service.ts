@@ -1,4 +1,4 @@
-import { denied } from '../finance/refusal.rules.js';
+import { denied } from '../finance/refusal.types.js';
 import { effectInput, settleInput } from '../settling/settlement.schema.js';
 import {
   decideEffect,

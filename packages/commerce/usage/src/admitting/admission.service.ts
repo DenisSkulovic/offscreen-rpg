@@ -4,23 +4,18 @@ import {
   denied,
   type Conflict,
   type Refusal,
-} from '../finance/refusal.rules.js';
+} from '../finance/refusal.types.js';
+import type { DatabaseClockRepository } from '../finance/database-clock.repository.js';
 import {
   headroomInput,
   openInput,
   type HeadroomInput,
   type OpenInput,
 } from './admission.schema.js';
-import type { LedgerRepository } from '../ledger/ledger.repository.js';
-import type { MeterRepository } from '../meters/meter.repository.js';
-import { positionOf } from '../meters/meter.rules.js';
-import type { AdmissionCheckService } from './admission-check.service.js';
+import type { AccountService } from '../accounts/account.service.js';
+import type { LimitService } from '../limits/limit.service.js';
 import type { AdmissionRepository } from './admission.repository.js';
-import {
-  replayedOpening,
-  windowsToJoin,
-  type Opening,
-} from './admission.rules.js';
+import { replayedOpening, windowsToJoin } from './admission.rules.js';
 
 type Opened =
   | { readonly status: 'opened' | 'existing'; readonly operationId: string }
@@ -35,10 +30,10 @@ type Opened =
  */
 export class AdmissionService {
   constructor(
-    private readonly admissions: AdmissionCheckService,
+    private readonly accounts: Pick<AccountService, 'readSpendingRefusal'>,
+    private readonly limits: Pick<LimitService, 'checkFit'>,
     private readonly openings: AdmissionRepository,
-    private readonly meters: MeterRepository,
-    private readonly ledger: Pick<LedgerRepository, 'readClockTime'>,
+    private readonly clock: Pick<DatabaseClockRepository, 'readTime'>,
   ) {}
 
   /** USG-63: the admission time is read once, after the lock is held. */
@@ -48,12 +43,7 @@ export class AdmissionService {
     input: OpenInput,
   ): Promise<Opened> {
     fin.assertHolds(tx);
-    return this.openOperationAt(
-      tx,
-      fin,
-      input,
-      await this.ledger.readClockTime(tx),
-    );
+    return this.openOperationAt(tx, fin, input, await this.clock.readTime(tx));
   }
 
   /** USG-9 to USG-13: holds every allocation against every applicable limit at `at`, or refuses. */
@@ -78,17 +68,15 @@ export class AdmissionService {
     if (replay !== undefined) {
       return replay;
     }
-    const admitted = await this.admissions.checkAdmission(tx, open, at);
+    const admitted = await this.checkAdmission(tx, open, at);
     if ('status' in admitted) {
       return admitted;
     }
-    const op = await this.openings.insertOperation(tx, open, { deadline, at });
-    await this.openings.recordWindows(
-      tx,
-      op.id,
-      windowsToJoin(admitted.counted, at),
-    );
-    await this.holdAllocations(tx, op, open.allocations);
+    const op = await this.openings.insertOperation(tx, open, {
+      deadline,
+      at,
+      windows: windowsToJoin(admitted.counted, at),
+    });
     return { status: 'opened', operationId: op.id };
   }
 
@@ -98,12 +86,7 @@ export class AdmissionService {
     input: HeadroomInput,
   ): Promise<{ readonly status: 'ok' } | Refusal> {
     fin.assertHolds(tx);
-    return this.checkHeadroomAt(
-      tx,
-      fin,
-      input,
-      await this.ledger.readClockTime(tx),
-    );
+    return this.checkHeadroomAt(tx, fin, input, await this.clock.readTime(tx));
   }
 
   /** USG-12: whether an operation with these allocations would be admitted at `at`. Writes nothing. */
@@ -118,30 +101,22 @@ export class AdmissionService {
     if (!parsed.success) {
       return denied('invalid_input');
     }
-    const admitted = await this.admissions.checkAdmission(tx, parsed.data, at);
+    const admitted = await this.checkAdmission(tx, parsed.data, at);
     return 'status' in admitted ? admitted : { status: 'ok' };
   }
 
-  /** USG-9: holds each allocation in every scope it belongs to. */
-  private async holdAllocations(
+  /** USG-13, USG-70: a payer that cannot spend is refused before any limit is looked at. */
+  private async checkAdmission(
     tx: Tx,
-    op: Parameters<MeterRepository['moveMeters']>[1]['op'],
-    allocations: Opening['allocations'],
-  ): Promise<void> {
-    for (const a of allocations) {
-      await this.meters.moveMeters(tx, {
-        op,
-        route: a,
-        before: undefined,
-        after: positionOf(
-          { closed: false },
-          {
-            capMicrousd: a.maxMicrousd,
-            settledMicrousd: 0n,
-            reservedMicrousd: 0n,
-          },
-        ),
-      });
-    }
+    asked: Parameters<LimitService['checkFit']>[1],
+    at: string,
+  ) {
+    const refusal = await this.accounts.readSpendingRefusal(
+      tx,
+      asked.accountId,
+    );
+    return refusal === undefined
+      ? this.limits.checkFit(tx, asked, at)
+      : denied(refusal);
   }
 }

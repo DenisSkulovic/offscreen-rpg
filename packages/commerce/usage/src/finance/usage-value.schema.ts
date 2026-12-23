@@ -43,3 +43,6 @@ export const scopeInput = z
       scope.item === null || (scope.source !== null && scope.provider !== null),
     'an item names its source and provider',
   );
+
+/** Which operator changed a limit or a freeze, and why. */
+export const operatorRecord = { operatorId: text(), reason: text(1024) };

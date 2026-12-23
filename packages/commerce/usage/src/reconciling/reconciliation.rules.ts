@@ -1,4 +1,4 @@
-import { denied, type Refusal } from '../finance/refusal.rules.js';
+import { denied, type Refusal } from '../finance/refusal.types.js';
 import type { Decided } from '../operating/operation.rules.js';
 import type { SettlingAttempt } from '../settling/settlement.rules.js';
 

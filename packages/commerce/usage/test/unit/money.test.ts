@@ -4,7 +4,6 @@ import { MoneyFormatError } from '../../src/money/money.errors.js';
 import {
   MAX_BIGINT,
   canonicalDecimal,
-  fitsBigint,
   microusdCeil,
   parseDecimal,
 } from '../../src/money/money.rules.js';
@@ -53,12 +52,9 @@ test('USG-41 micro-USD rounds up exactly once, including submicro and exponent f
 test('USG-41 amounts beyond the bigint reservation domain are exact, not clipped', () => {
   const edge = micro('9223372036854.775807');
   assert.equal(edge, MAX_BIGINT);
-  assert.equal(fitsBigint(edge), true);
   const over = micro('9223372036854.775808');
   assert.equal(over, MAX_BIGINT + 1n);
-  assert.equal(fitsBigint(over), false);
   assert.equal(micro('1e18'), 10n ** 24n);
-  assert.equal(fitsBigint(micro('1e18')), false);
 });
 
 test('syntactically invalid or unsafe amounts are rejected without echoing input', () => {

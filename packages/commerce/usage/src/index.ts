@@ -6,7 +6,7 @@ export type {
   AttemptView,
   OperationView,
 } from './reading/operation-view.types.js';
-export type { Mode } from './values/usage-value.schema.js';
+export type { Mode } from './finance/usage-value.schema.js';
 export type { Outcome } from './settling/settlement.schema.js';
 export type {
   CommitUnknown,
@@ -14,4 +14,4 @@ export type {
   DenyReason,
   FinanceResult,
   Refusal,
-} from './finance/refusal.rules.js';
+} from './finance/refusal.types.js';

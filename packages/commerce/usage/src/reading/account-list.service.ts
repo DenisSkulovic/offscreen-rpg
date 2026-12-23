@@ -1,8 +1,7 @@
 import type { Db, Executor } from '@offscreen/db';
 import type { AccountRepository } from '../accounts/account.repository.js';
-import type { FreezeRepository } from '../freezing/freeze.repository.js';
 import type { ReconciliationRepository } from '../reconciling/reconciliation.repository.js';
-import type { Mode } from '../values/usage-value.schema.js';
+import type { Mode } from '../finance/usage-value.schema.js';
 import type { ListedAccount, ModeTotals } from './account-list.types.js';
 import type { AccountTotalsRepository } from './account-totals.repository.js';
 
@@ -10,7 +9,6 @@ export class AccountListService {
   constructor(
     private readonly accounts: AccountRepository,
     private readonly totals: AccountTotalsRepository,
-    private readonly freezes: FreezeRepository,
     private readonly reconciliations: ReconciliationRepository,
   ) {}
 
@@ -38,7 +36,7 @@ export class AccountListService {
     );
     const listed: ListedAccount[] = [];
     for (const account of accounts) {
-      const freeze = await this.freezes.findLatest(db, account.id);
+      const freeze = await this.accounts.findLatestFreeze(db, account.id);
       listed.push({
         userId: account.userId,
         createdAt: account.createdAt,

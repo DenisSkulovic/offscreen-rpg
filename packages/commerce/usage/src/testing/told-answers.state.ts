@@ -1,4 +1,4 @@
-import type { Refusal } from '../finance/refusal.rules.js';
+import type { Refusal } from '../finance/refusal.types.js';
 import type { UsageServices } from '../usage-services.types.js';
 
 /* What a case tells the fake Usage to answer, and what the fake was asked. */

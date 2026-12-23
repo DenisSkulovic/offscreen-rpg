@@ -6,22 +6,32 @@ import {
   scriptedDatabase,
   type ExpectedStatement,
 } from '@offscreen/db/testing';
-import { LimitCountRepository } from '../../src/counting/limit-count.repository.js';
+import { AccountRepository } from '../../src/accounts/account.repository.js';
+import { LimitRepository } from '../../src/limits/limit.repository.js';
 import {
   countOne,
   type Basis,
-  type LimitRow,
-} from '../../src/counting/limit-count.rules.js';
-import { CalendarRepository } from '../../src/counting/calendar.repository.js';
-import { LimitCountingService } from '../../src/counting/limit-counting.service.js';
-import { LedgerRepository } from '../../src/ledger/ledger.repository.js';
+  type Limit,
+} from '../../src/limits/limit.rules.js';
+import { MeterRepository } from '../../src/meters/meter.repository.js';
+import { LimitService } from '../../src/limits/limit.service.js';
+import { DatabaseClockRepository } from '../../src/finance/database-clock.repository.js';
 import { readAccountUsage } from '../fixtures/administration.js';
-import { scopeKeyOf } from '../../src/meters/meter.rules.js';
+import { buildScopeKey } from '../../src/meters/meter.rules.js';
 import { LIMIT_ACCOUNT as ACCOUNT, limitRow } from '../fixtures/limit-row.js';
 
-const counts = new LimitCountRepository();
-const counting = new LimitCountingService(counts, new CalendarRepository());
-const ledger = new LedgerRepository();
+const clock = new DatabaseClockRepository();
+
+/** The service whose active limits are exactly `active`; everything else is read from the database. */
+const counting = (active: Limit[]) =>
+  new LimitService(
+    Object.assign(new LimitRepository(), {
+      readActiveLimits: () => Promise.resolve(active),
+    }),
+    new MeterRepository(),
+    new AccountRepository(),
+    clock,
+  );
 
 const METER = '00000000-0000-4000-8000-000000000003';
 const AT = '2026-12-22T10:00:00.000000Z';
@@ -29,7 +39,7 @@ const AT = '2026-12-22T10:00:00.000000Z';
 const limit = limitRow;
 const LIMIT = limit().id;
 
-const everything = scopeKeyOf({ source: null, provider: null, item: null });
+const everything = buildScopeKey({ source: null, provider: null, item: null });
 const PERIODS = {
   day: { start: 'day-start', end: 'day-end' },
   week: { start: 'week-start', end: 'week-end' },
@@ -52,7 +62,7 @@ const basis = (values: Partial<Basis> = {}): Basis => ({
   ...values,
 });
 
-const figures = (row: LimitRow, read: Basis) => {
+const figures = (row: Limit, read: Basis) => {
   const counted = countOne(row, read);
   return {
     settled: counted.settledMicrousd,
@@ -206,9 +216,9 @@ function reads() {
 const live = { mode: 'live', accountId: ACCOUNT, at: AT } as const;
 
 test('USG-6 USG-63 each limit is counted from what its own window needs, and nothing else is read', async () => {
-  const counts = async (...limits: LimitRow[]) => {
+  const counts = async (...limits: Limit[]) => {
     const { db, asked } = reads();
-    const counted = await counting.countLimits(db, live, limits);
+    const counted = await counting(limits).countActiveLimits(db, live);
     return { counted: counted.map((c) => c.countedMicrousd), asked };
   };
   const day = limit({ window: 'day' });
@@ -235,9 +245,7 @@ test('USG-6 USG-63 each limit is counted from what its own window needs, and not
 
 test('USG-63 no admission goes on without the database’s time', async () => {
   await assert.rejects(
-    ledger.readClockTime(
-      scriptedDatabase([{ statement: 'clock_timestamp()' }]).db,
-    ),
+    clock.readTime(scriptedDatabase([{ statement: 'clock_timestamp()' }]).db),
     /the clock was not read/,
   );
 });
@@ -260,7 +268,7 @@ test('USG-36 without an account only the platform’s limits are asked for', asy
     const { db, statements } = scriptedDatabase([
       { statement: 'from "usage_limit"', values: ['live'] },
     ]);
-    await counting.readActiveLimits(db, 'live', accountId);
+    await new LimitRepository().readActiveLimits(db, 'live', accountId);
     const [statement] = statements;
     assert.ok(statement);
     return {

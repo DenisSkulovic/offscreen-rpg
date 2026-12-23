@@ -1,70 +1,12 @@
-import type { CountedLimit, LimitRow } from '../counting/limit-count.rules.js';
+import type { CountedLimit } from '../limits/limit.rules.js';
 import type { openInput } from './admission.schema.js';
-import { scopeKeyOf, scopesOf, type Route } from '../meters/meter.rules.js';
-import {
-  conflict,
-  type Conflict,
-  type DenyReason,
-} from '../finance/refusal.rules.js';
+import type { Route } from '../meters/meter.rules.js';
+import { conflict, type Conflict } from '../finance/refusal.types.js';
 
-/* Whether an operation may open (USG-9 to USG-13, USG-64), decided from what was read. */
+/* What a repeated opening answers and which windows a new one joins (USG-11, USG-64). */
 
 export type Opening = ReturnType<typeof openInput.parse>;
 type Allocations = Opening['allocations'];
-
-/** What each scope would hold beyond today if every allocation were admitted, by scope key. */
-function demandOf(allocations: Allocations): Map<string, bigint> {
-  const demand = new Map<string, bigint>();
-  for (const route of allocations) {
-    for (const key of scopesOf(route).map(scopeKeyOf)) {
-      demand.set(key, (demand.get(key) ?? 0n) + route.maxMicrousd);
-    }
-  }
-  return demand;
-}
-
-/** USG-9: the limits whose scope is one of the five of any of the allocations. */
-export function applicableLimits(
-  limits: readonly LimitRow[],
-  allocations: Allocations,
-): LimitRow[] {
-  const demand = demandOf(allocations);
-  return limits.filter((limit) => demand.has(scopeKeyOf(limit)));
-}
-
-/** USG-10: the account's lifetime limit of scope everything; without it there is nothing to spend. */
-const isAllowance = (limit: LimitRow): boolean =>
-  limit.accountId !== null &&
-  limit.window === 'lifetime' &&
-  limit.source === null &&
-  limit.provider === null &&
-  limit.item === null;
-
-/** USG-10, USG-12: why the allocations are not admitted. The account's limits come before the platform's. */
-export function admissionRefusal(facts: {
-  readonly payer: DenyReason | undefined;
-  readonly activeLimits: readonly LimitRow[];
-  /** What the applicable ones of them count now. */
-  readonly counted: readonly CountedLimit[];
-  readonly allocations: Allocations;
-}): DenyReason | undefined {
-  const { payer, activeLimits, counted, allocations } = facts;
-  if (payer !== undefined) {
-    return payer;
-  }
-  if (!activeLimits.some(isAllowance)) {
-    return 'account_limit_exceeded';
-  }
-  const demand = demandOf(allocations);
-  const exceeded = counted.filter(
-    ({ limit, remainingMicrousd }) =>
-      remainingMicrousd < (demand.get(scopeKeyOf(limit)) ?? 0n),
-  );
-  if (exceeded.some(({ limit }) => limit.accountId !== null)) {
-    return 'account_limit_exceeded';
-  }
-  return exceeded.length > 0 ? 'platform_limit_exceeded' : undefined;
-}
 
 interface OpenedOperation extends Pick<
   Opening,

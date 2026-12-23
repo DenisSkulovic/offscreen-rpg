@@ -1,6 +1,6 @@
 import type { Tx } from '@offscreen/db';
 import type { MeterRepository } from '../meters/meter.repository.js';
-import { positionOf } from '../meters/meter.rules.js';
+import { describePosition } from '../meters/meter.rules.js';
 import type { LedgerRepository } from './ledger.repository.js';
 import type { AllocationRow, OperationRow } from './ledger.types.js';
 
@@ -23,8 +23,8 @@ export class AllocationMoneyService {
     await this.meters.moveMeters(tx, {
       op,
       route: after,
-      before: positionOf(state, before),
-      after: positionOf(state, after),
+      before: describePosition(state, before),
+      after: describePosition(state, after),
     });
     return after;
   }

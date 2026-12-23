@@ -9,7 +9,7 @@ import {
   denied,
   type DenyReason,
   type Refusal,
-} from '../finance/refusal.rules.js';
+} from '../finance/refusal.types.js';
 import type { AttemptState } from '../attempting/attempt.rules.js';
 import type { Decided } from '../operating/operation.rules.js';
 

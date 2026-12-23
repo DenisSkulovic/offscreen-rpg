@@ -1,15 +1,15 @@
 import type { Db, Executor } from '@offscreen/db';
-import type { LimitCountingService } from '../counting/limit-counting.service.js';
-import type { LedgerRepository } from '../ledger/ledger.repository.js';
-import type { Mode } from '../values/usage-value.schema.js';
+import type { DatabaseClockRepository } from '../finance/database-clock.repository.js';
+import type { LimitService } from '../limits/limit.service.js';
+import type { Mode } from '../finance/usage-value.schema.js';
 import type { LimitUsage } from './account-usage.types.js';
 import { toLimitUsages } from './limit-usage.mapper.js';
 
 /** What every active limit of a payer counts now. */
 export class LimitUsageService {
   constructor(
-    private readonly counting: LimitCountingService,
-    private readonly ledger: Pick<LedgerRepository, 'readClockTime'>,
+    private readonly limits: LimitService,
+    private readonly clock: Pick<DatabaseClockRepository, 'readTime'>,
   ) {}
 
   /**
@@ -35,12 +35,12 @@ export class LimitUsageService {
     mode: Mode,
     accountId: string | null,
   ): Promise<LimitUsage[]> {
-    const at = await this.ledger.readClockTime(db);
-    const counted = await this.counting.countLimits(
-      db,
-      { mode, accountId, at },
-      await this.counting.readActiveLimits(db, mode, accountId),
-    );
+    const at = await this.clock.readTime(db);
+    const counted = await this.limits.countActiveLimits(db, {
+      mode,
+      accountId,
+      at,
+    });
     return toLimitUsages(counted);
   }
 }

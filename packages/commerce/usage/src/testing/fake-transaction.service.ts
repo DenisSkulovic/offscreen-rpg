@@ -1,7 +1,7 @@
 import type { Db, Tx } from '@offscreen/db';
 import type { FinanceLock } from '../finance/finance-lock.state.js';
 import type { FinanceTransactionService } from '../finance/finance-transaction.service.js';
-import { denied, type FinanceResult } from '../finance/refusal.rules.js';
+import { denied, type FinanceResult } from '../finance/refusal.types.js';
 import type { FakeGateService } from './fake-gate.service.js';
 import type { FakeLedgerState } from './fake-ledger.state.js';
 

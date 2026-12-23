@@ -2,7 +2,7 @@ import {
   decideAttemptClearance,
   decideDeliverability,
 } from '../clearing/clearance.rules.js';
-import { denied } from '../finance/refusal.rules.js';
+import { denied } from '../finance/refusal.types.js';
 import {
   attemptClearanceInput,
   deliverabilityInput,

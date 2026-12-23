@@ -4,8 +4,7 @@ import type { AttemptService } from './attempting/attempt.service.js';
 import type { ClearanceService } from './clearing/clearance.service.js';
 import type { FinanceTransactionService } from './finance/finance-transaction.service.js';
 import type { OperationService } from './operating/operation.service.js';
-import type { FreezeService } from './freezing/freeze.service.js';
-import type { LimitService } from './limiting/limit.service.js';
+import type { LimitService } from './limits/limit.service.js';
 import type { AccountListService } from './reading/account-list.service.js';
 import type { AccountSpendingService } from './reading/account-spending.service.js';
 import type { AccountUsageService } from './reading/account-usage.service.js';
@@ -52,7 +51,7 @@ export interface AdministrationServices extends UsageReadServices {
   readonly finance: Pick<FinanceTransactionService, 'financeTransaction'>;
   readonly accounts: Pick<AccountService, 'createAccount'>;
   readonly limits: LimitService;
-  readonly freezes: Pick<FreezeService, 'setFreeze' | 'readPlatformFreeze'>;
+  readonly freezes: Pick<AccountService, 'setFreeze' | 'readPlatformFreeze'>;
   readonly accountList: AccountListService;
   readonly accountUsage: AccountUsageService;
   readonly accountSpending: AccountSpendingService;

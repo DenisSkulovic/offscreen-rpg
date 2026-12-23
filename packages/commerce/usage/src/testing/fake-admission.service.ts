@@ -1,8 +1,8 @@
 import { replayedOpening } from '../admitting/admission.rules.js';
-import { denied } from '../finance/refusal.rules.js';
+import { denied } from '../finance/refusal.types.js';
 import { openInput } from '../admitting/admission.schema.js';
 import { userInput } from '../accounts/account.schema.js';
-import { payerRefusal } from '../operating/operation.rules.js';
+import { payerRefusal } from '../accounts/account.rules.js';
 import { operationOf } from './fake-ledger.mapper.js';
 import type { FakeLedgerState, Rules } from './fake-ledger.state.js';
 

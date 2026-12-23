@@ -6,7 +6,7 @@ import {
   routePart,
   text,
   uuid,
-} from '../values/usage-value.schema.js';
+} from '../finance/usage-value.schema.js';
 
 /** The bound of USG-67: a payer's operation has 1 to 8 allocations. */
 const MAX_ALLOCATIONS = 8;

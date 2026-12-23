@@ -6,11 +6,14 @@ import {
   usageOperation,
   usageOperationWindow,
 } from '../db/tables/index.js';
-import { PLATFORM_TIME_ZONE } from '../meters/meter.rules.js';
+import type { MeterRepository } from '../meters/meter.repository.js';
+import { describePosition, PLATFORM_TIME_ZONE } from '../meters/meter.rules.js';
 import type { JoinedWindow, Opening } from './admission.rules.js';
 
 /** What opening an operation reads and writes. */
 export class AdmissionRepository {
+  constructor(private readonly meters: MeterRepository) {}
+
   /** The operation the task key already has, with its allocations. */
   async findByTaskKey(tx: Tx, taskKey: string, deadline: string) {
     const [held] = await tx
@@ -29,12 +32,30 @@ export class AdmissionRepository {
     return held && { ...held, operationId: held.id, allocations };
   }
 
+  /**
+   * Writes an admitted operation with its allocations, records the elapsed windows it is counted
+   * in (USG-64) and holds each allocation in every scope it belongs to (USG-9).
+   */
   async insertOperation(
     tx: Tx,
     open: Opening,
-    when: { readonly deadline: string; readonly at: string },
+    admitted: {
+      readonly deadline: string;
+      readonly at: string;
+      readonly windows: readonly JoinedWindow[];
+    },
   ) {
-    const { deadline, at } = when;
+    const op = await this.insertRows(tx, open, admitted);
+    await this.recordWindows(tx, op.id, admitted.windows);
+    await this.holdAllocations(tx, op, open.allocations);
+    return op;
+  }
+
+  private async insertRows(
+    tx: Tx,
+    open: Opening,
+    { deadline, at }: { readonly deadline: string; readonly at: string },
+  ) {
     const [op] = await tx
       .insert(usageOperation)
       .values({
@@ -70,8 +91,8 @@ export class AdmissionRepository {
     return op;
   }
 
-  /** Records the elapsed windows the operation is counted in, creating those it opens (USG-64). */
-  async recordWindows(
+  /** Records each window the operation is counted in, creating those it opens. */
+  private async recordWindows(
     tx: Tx,
     operationId: string,
     windows: readonly JoinedWindow[],
@@ -86,6 +107,28 @@ export class AdmissionRepository {
       await tx
         .insert(usageOperationWindow)
         .values({ operationId, limitId, startsAt });
+    }
+  }
+
+  private async holdAllocations(
+    tx: Tx,
+    op: Parameters<MeterRepository['moveMeters']>[1]['op'],
+    allocations: Opening['allocations'],
+  ): Promise<void> {
+    for (const a of allocations) {
+      await this.meters.moveMeters(tx, {
+        op,
+        route: a,
+        before: undefined,
+        after: describePosition(
+          { closed: false },
+          {
+            capMicrousd: a.maxMicrousd,
+            settledMicrousd: 0n,
+            reservedMicrousd: 0n,
+          },
+        ),
+      });
     }
   }
 }

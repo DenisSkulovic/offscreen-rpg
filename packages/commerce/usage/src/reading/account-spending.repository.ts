@@ -1,8 +1,8 @@
 import { and, asc, eq, gt } from 'drizzle-orm';
 import type { Executor } from '@offscreen/db';
 import { usageMeter } from '../db/tables/index.js';
-import { scopeKeyOf, type Scope } from '../meters/meter.rules.js';
-import type { Mode } from '../values/usage-value.schema.js';
+import { buildScopeKey, type Scope } from '../meters/meter.rules.js';
+import type { Mode } from '../finance/usage-value.schema.js';
 
 export class AccountSpendingRepository {
   /** The account's meters in `mode`, in scope-key order, strictly after `after`. */
@@ -27,7 +27,7 @@ export class AccountSpendingRepository {
         and(
           eq(usageMeter.mode, mode),
           eq(usageMeter.accountId, accountId),
-          after ? gt(usageMeter.scopeKey, scopeKeyOf(after)) : undefined,
+          after ? gt(usageMeter.scopeKey, buildScopeKey(after)) : undefined,
         ),
       )
       .orderBy(asc(usageMeter.scopeKey))

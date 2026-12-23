@@ -22,7 +22,7 @@ export interface Scope {
 }
 
 /** The five scopes a route belongs to, widest first (USG-62). */
-export const scopesOf = ({ source, provider, item }: Route): Scope[] => [
+export const listScopes = ({ source, provider, item }: Route): Scope[] => [
   { source: null, provider: null, item: null },
   { source, provider: null, item: null },
   { source: null, provider, item: null },
@@ -31,8 +31,19 @@ export const scopesOf = ({ source, provider, item }: Route): Scope[] => [
 ];
 
 /** The stored `usage_meter.scope_key` of a scope. */
-export const scopeKeyOf = (scope: Scope): string =>
+export const buildScopeKey = (scope: Scope): string =>
   [scope.source ?? '', scope.provider ?? '', scope.item ?? ''].join(SEPARATOR);
+
+/** The money of one stored meter. */
+export interface MeterMoney {
+  readonly id: string;
+  readonly settled: bigint;
+  readonly held: bigint;
+}
+
+/** How a meter just read is looked up: by its payer (none for the platform) and scope key. */
+export const buildMeterKey = (accountId: string | null, scopeKey: string) =>
+  `${accountId ?? ''}|${scopeKey}`;
 
 /** What an allocation puts into the meters. */
 export interface Position {
@@ -51,7 +62,7 @@ export interface AllocationMoney {
   readonly reservedMicrousd: bigint;
 }
 
-export function positionOf(
+export function describePosition(
   op: OperationState,
   allocation: AllocationMoney,
 ): Position {

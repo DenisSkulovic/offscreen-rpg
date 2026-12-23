@@ -4,7 +4,7 @@ import {
   denied,
   type Conflict,
   type Refusal,
-} from '../finance/refusal.rules.js';
+} from '../finance/refusal.types.js';
 import {
   bindInput,
   closeInput,
@@ -14,7 +14,7 @@ import {
 import type { LedgerRepository } from '../ledger/ledger.repository.js';
 import type { AllocationRow } from '../ledger/ledger.types.js';
 import type { MeterRepository } from '../meters/meter.repository.js';
-import { positionOf, type Route } from '../meters/meter.rules.js';
+import { describePosition, type Route } from '../meters/meter.rules.js';
 import type { OperationRepository } from './operation.repository.js';
 import {
   decideBinding,
@@ -95,8 +95,8 @@ export class OperationService {
       await this.meters.moveMeters(tx, {
         op: closed,
         route: before,
-        before: positionOf({ closed: false }, before),
-        after: positionOf({ closed: closed.closedAt !== null }, after),
+        before: describePosition({ closed: false }, before),
+        after: describePosition({ closed: closed.closedAt !== null }, after),
       });
     }
   }

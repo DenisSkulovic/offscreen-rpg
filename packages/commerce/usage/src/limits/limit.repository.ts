@@ -1,18 +1,18 @@
 import { randomUUID } from 'node:crypto';
-import { and, count, eq, isNull, sql } from 'drizzle-orm';
+import { and, count, eq, isNull, or, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
-import type { Tx } from '@offscreen/db';
+import type { Executor, Tx } from '@offscreen/db';
+import { iso } from '../db/instant-text.mapper.js';
 import { usageLimit, usageLimitChange } from '../db/tables/index.js';
-import type { LimitChange } from './limit-change.rules.js';
+import type { Mode } from '../finance/usage-value.schema.js';
+import type { CountedLimit, Limit, LimitChange } from './limit.rules.js';
 
 const sameAs = (column: AnyPgColumn, value: string | number | null) =>
   value === null ? isNull(column) : eq(column, value);
 
 const at = (instant: string) => sql`${instant}::timestamptz`;
 
-export type Limit = typeof usageLimit.$inferSelect;
-
-/** The limits and the record of their changes. */
+/** The limits, the record of their changes and their elapsed windows. */
 export class LimitRepository {
   /** The limit the change names, or undefined while it does not exist. */
   async findNamed(
@@ -36,7 +36,10 @@ export class LimitRepository {
     return current;
   }
 
-  async countActive(tx: Tx, { mode, accountId }: LimitChange): Promise<number> {
+  async readActiveCount(
+    tx: Tx,
+    { mode, accountId }: LimitChange,
+  ): Promise<number> {
     const [row] = await tx
       .select({ n: count() })
       .from(usageLimit)
@@ -124,5 +127,70 @@ export class LimitRepository {
       reason: change.reason,
       changedAt: at(written.changedAt),
     });
+  }
+
+  /** The newest window of each elapsed limit, and whether it is current at `at`. */
+  async readNewestWindows(
+    db: Executor,
+    at: string,
+    limitIds: readonly string[],
+  ): Promise<Map<string, NonNullable<CountedLimit['newestWindow']>>> {
+    if (limitIds.length === 0) {
+      return new Map();
+    }
+    const { rows } = await db.execute<{
+      limit_id: string;
+      starts_at: string;
+      ends_at: string;
+      settled: string;
+      current: boolean;
+    }>(sql`
+    select l.id::text as limit_id, ${iso(sql`w.starts_at`)} as starts_at,
+      ${iso(sql`w.ends_at`)} as ends_at, w.settled_microusd::text as settled,
+      w.ends_at > ${at}::timestamptz as current
+    from (values ${sql.join(
+      limitIds.map((id) => sql`(${id}::uuid)`),
+      sql`, `,
+    )}) as l(id)
+    -- One primary-key lookup per limit (USG-49): its newest window, however many it has had.
+    cross join lateral (
+      select starts_at, ends_at, settled_microusd from usage_limit_window
+      where limit_id = l.id order by starts_at desc limit 1
+    ) w`);
+    return new Map(
+      rows.map((row) => [
+        row.limit_id,
+        {
+          startsAt: row.starts_at,
+          endsAt: row.ends_at,
+          settledMicrousd: BigInt(row.settled),
+          current: row.current,
+        },
+      ]),
+    );
+  }
+
+  /** The active limits of the platform and one account in `mode`: at most 64 rows. */
+  async readActiveLimits(
+    db: Executor,
+    mode: Mode,
+    /** The account whose limits apply beside the platform's; none for the platform's alone. */
+    accountId: string | null,
+  ): Promise<Limit[]> {
+    return db
+      .select()
+      .from(usageLimit)
+      .where(
+        and(
+          eq(usageLimit.mode, mode),
+          isNull(usageLimit.retiredAt),
+          accountId === null
+            ? isNull(usageLimit.accountId)
+            : or(
+                isNull(usageLimit.accountId),
+                eq(usageLimit.accountId, accountId),
+              ),
+        ),
+      );
   }
 }

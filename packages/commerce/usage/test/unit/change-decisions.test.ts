@@ -5,12 +5,12 @@ import { test } from 'node:test';
 import {
   freezeRefusal,
   replayedFreeze,
-} from '../../src/freezing/freeze.rules.js';
+} from '../../src/accounts/account.rules.js';
 import {
   limitChangeRefusal,
   replayedLimitChange,
   type LimitChange,
-} from '../../src/limiting/limit-change.rules.js';
+} from '../../src/limits/limit.rules.js';
 import { LIMIT_ACCOUNT as ACCOUNT } from '../fixtures/limit-row.js';
 
 const scope = { source: 'llm', provider: 'openrouter', item: 'model-a' };

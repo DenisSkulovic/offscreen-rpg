@@ -80,7 +80,7 @@ export function canonicalDecimal(value: Decimal): string {
 
 /**
  * Micro-USD for one decimal USD amount, rounded up exactly once. The result may
- * exceed the bigint reservation domain; use {@link fitsBigint} before storing.
+ * exceed the bigint reservation domain ({@link MAX_BIGINT}).
  */
 export function microusdCeil(value: Decimal): bigint {
   const shift = value.exponent + MICROUSD_PER_USD_EXPONENT;
@@ -89,8 +89,4 @@ export function microusdCeil(value: Decimal): bigint {
   }
   const divisor = 10n ** BigInt(-shift);
   return (value.coefficient + divisor - 1n) / divisor;
-}
-
-export function fitsBigint(microusd: bigint): boolean {
-  return microusd >= 0n && microusd <= MAX_BIGINT;
 }

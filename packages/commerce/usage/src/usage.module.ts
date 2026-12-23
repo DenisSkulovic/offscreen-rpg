@@ -1,24 +1,18 @@
 import { AccountRepository } from './accounts/account.repository.js';
 import { AccountService } from './accounts/account.service.js';
-import { AdmissionCheckService } from './admitting/admission-check.service.js';
 import { AdmissionRepository } from './admitting/admission.repository.js';
 import { AdmissionService } from './admitting/admission.service.js';
 import { AttemptRepository } from './attempting/attempt.repository.js';
 import { AttemptService } from './attempting/attempt.service.js';
 import { ClearanceRepository } from './clearing/clearance.repository.js';
 import { ClearanceService } from './clearing/clearance.service.js';
-import { CalendarRepository } from './counting/calendar.repository.js';
-import { LimitCountRepository } from './counting/limit-count.repository.js';
-import { LimitCountingService } from './counting/limit-counting.service.js';
+import { DatabaseClockRepository } from './finance/database-clock.repository.js';
 import { FinanceLockRepository } from './finance/finance-lock.repository.js';
 import { FinanceTransactionService } from './finance/finance-transaction.service.js';
-import { FreezeRepository } from './freezing/freeze.repository.js';
-import { FreezeService } from './freezing/freeze.service.js';
 import { AllocationMoneyService } from './ledger/allocation-money.service.js';
 import { LedgerRepository } from './ledger/ledger.repository.js';
-import { PayerStandingService } from './ledger/payer-standing.service.js';
-import { LimitRepository } from './limiting/limit.repository.js';
-import { LimitService } from './limiting/limit.service.js';
+import { LimitRepository } from './limits/limit.repository.js';
+import { LimitService } from './limits/limit.service.js';
 import { MeterRepository } from './meters/meter.repository.js';
 import { OperationRepository } from './operating/operation.repository.js';
 import { OperationService } from './operating/operation.service.js';
@@ -48,33 +42,32 @@ export function createUsageServices(): UsageServices & {
 } {
   const ledger = new LedgerRepository();
   const meters = new MeterRepository();
-  const payers = new PayerStandingService(
-    ledger,
-    new FreezeService(new FreezeRepository(), ledger),
+  const clock = new DatabaseClockRepository();
+  const accountRepository = new AccountRepository();
+  const accounts = new AccountService(accountRepository);
+  const limits = new LimitService(
+    new LimitRepository(),
+    meters,
+    accountRepository,
+    clock,
   );
   const money = new AllocationMoneyService(ledger, meters);
   const settlements = new SettlementRepository();
   const corrections = new CostCorrectionService(ledger, settlements, money);
   return {
     finance: new FinanceTransactionService(new FinanceLockRepository()),
-    payers: new AccountService(new AccountRepository()),
+    payers: accounts,
     admission: new AdmissionService(
-      new AdmissionCheckService(
-        payers,
-        new LimitCountingService(
-          new LimitCountRepository(),
-          new CalendarRepository(),
-        ),
-      ),
-      new AdmissionRepository(),
-      meters,
-      ledger,
+      accounts,
+      limits,
+      new AdmissionRepository(meters),
+      clock,
     ),
     operations: new OperationService(new OperationRepository(), ledger, meters),
     attempts: new AttemptService(
       new AttemptRepository(),
       ledger,
-      payers,
+      accounts,
       money,
     ),
     settlement: new SettlementService(ledger, settlements, money, corrections),
@@ -82,6 +75,7 @@ export function createUsageServices(): UsageServices & {
       new ReconciliationRepository(),
       ledger,
       corrections,
+      clock,
     ),
     clearance: new ClearanceService(new ClearanceRepository()),
     reads: createUsageReadServices().operationViews,
@@ -97,37 +91,35 @@ export function createUsageReadServices(): UsageReadServices {
 
 /** Creates the services an operator works with: accounts, limits, freezes and their reads. */
 export function createAdministrationServices(): AdministrationServices {
-  const ledger = new LedgerRepository();
-  const accounts = new AccountRepository();
-  const freezes = new FreezeRepository();
+  const accountRepository = new AccountRepository();
+  const accounts = new AccountService(accountRepository);
   const reconciliations = new ReconciliationRepository();
-  const limitUsage = new LimitUsageService(
-    new LimitCountingService(
-      new LimitCountRepository(),
-      new CalendarRepository(),
-    ),
-    ledger,
+  const clock = new DatabaseClockRepository();
+  const limits = new LimitService(
+    new LimitRepository(),
+    new MeterRepository(),
+    accountRepository,
+    clock,
   );
+  const limitUsage = new LimitUsageService(limits, clock);
   return {
     ...createUsageReadServices(),
     finance: new FinanceTransactionService(new FinanceLockRepository()),
-    accounts: new AccountService(accounts),
-    limits: new LimitService(new LimitRepository(), ledger),
-    freezes: new FreezeService(freezes, ledger),
+    accounts,
+    limits,
+    freezes: accounts,
     accountList: new AccountListService(
-      accounts,
+      accountRepository,
       new AccountTotalsRepository(),
-      freezes,
       reconciliations,
     ),
     accountUsage: new AccountUsageService(
-      accounts,
+      accountRepository,
       limitUsage,
-      freezes,
       reconciliations,
     ),
     accountSpending: new AccountSpendingService(
-      accounts,
+      accountRepository,
       new AccountSpendingRepository(),
     ),
     limitUsage,
@@ -136,10 +128,16 @@ export function createAdministrationServices(): AdministrationServices {
 
 /** Creates the operations that seed accounts, limits and freezes in integration tests (USG-60). */
 export function createSeedingServices(): SeedingServices {
-  const ledger = new LedgerRepository();
+  const accountRepository = new AccountRepository();
+  const accounts = new AccountService(accountRepository);
   return {
-    accounts: new AccountService(new AccountRepository()),
-    limits: new LimitService(new LimitRepository(), ledger),
-    freezes: new FreezeService(new FreezeRepository(), ledger),
+    accounts,
+    limits: new LimitService(
+      new LimitRepository(),
+      new MeterRepository(),
+      accountRepository,
+      new DatabaseClockRepository(),
+    ),
+    freezes: accounts,
   };
 }

@@ -1,4 +1,4 @@
-import type { Mode } from '../values/usage-value.schema.js';
+import type { Mode } from '../finance/usage-value.schema.js';
 
 /* Read-only views (USG-35, USG-36). */
 

@@ -1,11 +1,12 @@
 import type { Tx } from '@offscreen/db';
+import type { DatabaseClockRepository } from '../finance/database-clock.repository.js';
 import type { FinanceLock } from '../finance/finance-lock.state.js';
 import {
   conflict,
   denied,
   type Conflict,
   type Refusal,
-} from '../finance/refusal.rules.js';
+} from '../finance/refusal.types.js';
 import {
   claimInput,
   correctInput,
@@ -48,11 +49,9 @@ type CorrectionAnswer =
 export class ReconciliationService {
   constructor(
     private readonly reconciliations: ReconciliationRepository,
-    private readonly ledger: Pick<
-      LedgerRepository,
-      'lockAttempt' | 'readClockTime'
-    >,
+    private readonly ledger: Pick<LedgerRepository, 'lockAttempt'>,
     private readonly corrections: CostCorrectionService,
+    private readonly clock: Pick<DatabaseClockRepository, 'readTime'>,
   ) {}
 
   /**
@@ -130,7 +129,7 @@ export class ReconciliationService {
       return denied('attempt_missing');
     }
     const { answer, write } = decidePostponement(attempt, {
-      now: Date.parse(await this.ledger.readClockTime(tx)),
+      now: Date.parse(await this.clock.readTime(tx)),
       otherIdentity: parsed.data.otherIdentity === true,
     });
     if (write) {

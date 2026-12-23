@@ -1,17 +1,29 @@
-import type { SetFreezeInput } from './freeze.schema.js';
 import {
   conflict,
   type Conflict,
   type DenyReason,
-} from '../finance/refusal.rules.js';
+} from '../finance/refusal.types.js';
+import type { SetFreezeInput } from './account.schema.js';
 
-/* Whether a change of a freeze is recorded (USG-69), decided from what was read. */
+/* Whether a payer may spend, and whether a change of a freeze is recorded, decided from what was read. */
+
+/** USG-13, USG-70: why the account cannot spend, if it cannot. */
+export function payerRefusal(payer: {
+  readonly exists: boolean;
+  /** Whether the account or the platform is frozen. */
+  readonly frozen: boolean;
+}): DenyReason | undefined {
+  if (!payer.exists) {
+    return 'payer_missing';
+  }
+  return payer.frozen ? 'frozen' : undefined;
+}
 
 type RecordedFreeze = Omit<SetFreezeInput, 'changeId' | 'expectedVersion'> & {
   readonly version: number;
 };
 
-/** The earlier answer to this change identity, if it was used. */
+/** USG-69: the earlier answer to this change identity, if it was used. */
 export function replayedFreeze(
   recorded: RecordedFreeze | undefined,
   change: SetFreezeInput,
@@ -31,7 +43,7 @@ export function replayedFreeze(
   return same ? { status: 'existing', version: recorded.version } : conflict;
 }
 
-/** Why a new change is not recorded, if it is not. */
+/** USG-69: why a new change is not recorded, if it is not. */
 export function freezeRefusal(
   change: SetFreezeInput,
   facts: {

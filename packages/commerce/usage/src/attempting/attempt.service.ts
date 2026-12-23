@@ -4,7 +4,7 @@ import {
   denied,
   type Conflict,
   type Refusal,
-} from '../finance/refusal.rules.js';
+} from '../finance/refusal.types.js';
 import {
   attemptInput,
   releaseInput,
@@ -16,7 +16,7 @@ import {
 import type { AllocationMoneyService } from '../ledger/allocation-money.service.js';
 import type { LedgerRepository } from '../ledger/ledger.repository.js';
 import type { AttemptRow, OperationRow } from '../ledger/ledger.types.js';
-import type { PayerStandingService } from '../ledger/payer-standing.service.js';
+import type { AccountService } from '../accounts/account.service.js';
 import { boundTo } from '../operating/operation.rules.js';
 import type { AttemptRepository } from './attempt.repository.js';
 import {
@@ -46,7 +46,7 @@ export class AttemptService {
   constructor(
     private readonly attempts: AttemptRepository,
     private readonly ledger: LedgerRepository,
-    private readonly payers: PayerStandingService,
+    private readonly accounts: AccountService,
     private readonly money: AllocationMoneyService,
   ) {}
 
@@ -101,7 +101,7 @@ export class AttemptService {
     const decided = decideAuthorization(
       attempt,
       op,
-      await this.payers.readRefusal(tx, op.accountId),
+      await this.accounts.readSpendingRefusal(tx, op.accountId),
     );
     if (decided.write) {
       await this.attempts.markAuthorized(tx, attempt.id);
@@ -156,7 +156,7 @@ export class AttemptService {
     const allocation = allocationToReserve({
       op,
       allocation: await this.ledger.lockAllocation(tx, op.id, call),
-      payer: await this.payers.readRefusal(tx, op.accountId),
+      payer: await this.accounts.readSpendingRefusal(tx, op.accountId),
       amountMicrousd: call.amountMicrousd,
     });
     if ('status' in allocation) {

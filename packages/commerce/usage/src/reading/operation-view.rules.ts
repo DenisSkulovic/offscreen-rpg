@@ -1,5 +1,5 @@
 import {
-  positionOf,
+  describePosition,
   type AllocationMoney,
   type Route,
 } from '../meters/meter.rules.js';
@@ -17,7 +17,7 @@ export function totalAllocations(
 ): AllocationTotals {
   const sum = (amount: (a: AllocationMoney) => bigint) =>
     allocations.reduce((total, a) => total + amount(a), 0n);
-  const heldMicrousd = sum((a) => positionOf({ closed }, a).held);
+  const heldMicrousd = sum((a) => describePosition({ closed }, a).held);
   const reservedMicrousd = sum((a) => a.reservedMicrousd);
   return {
     settledMicrousd: sum((a) => a.settledMicrousd),

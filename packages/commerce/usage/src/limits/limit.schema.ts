@@ -3,17 +3,14 @@ import { WINDOWS } from '../db/tables/index.js';
 import {
   micro,
   mode,
+  operatorRecord,
   scopeInput,
-  text,
   uuid,
-} from '../values/usage-value.schema.js';
+} from '../finance/usage-value.schema.js';
 
 /** The bounds of USG-67: an elapsed window lasts 60 to 527,040 whole minutes. */
 const MIN_ELAPSED_MINUTES = 60;
 const MAX_ELAPSED_MINUTES = 527_040;
-
-/** Who changes a limit or a freeze, and why. */
-export const limitRecord = { operatorId: text(), reason: text(1024) };
 
 /** What names a limit and records its change: the same for setting and retiring. */
 const limitName = {
@@ -47,7 +44,7 @@ export const setLimitInput = z
     ...limitName,
     amountMicrousd: micro,
     expectedVersion: z.number().int().positive().nullable(),
-    ...limitRecord,
+    ...operatorRecord,
   })
   .refine(hasValidDuration, DURATION_RULE);
 export type SetLimitInput = z.input<typeof setLimitInput>;
@@ -56,7 +53,7 @@ export const retireLimitInput = z
   .strictObject({
     ...limitName,
     expectedVersion: z.number().int().positive(),
-    ...limitRecord,
+    ...operatorRecord,
   })
   .refine(hasValidDuration, DURATION_RULE);
 export type RetireLimitInput = z.input<typeof retireLimitInput>;

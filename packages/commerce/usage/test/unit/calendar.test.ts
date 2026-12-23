@@ -4,9 +4,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { scriptedDatabase } from '@offscreen/db/testing';
-import { CalendarRepository } from '../../src/counting/calendar.repository.js';
+import { MeterRepository } from '../../src/meters/meter.repository.js';
 
-const calendars = new CalendarRepository();
+const calendars = new MeterRepository();
 
 const row = {
   day: '2026-03-29',

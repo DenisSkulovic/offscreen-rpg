@@ -1,6 +1,6 @@
 import type { Db } from '@offscreen/db';
 import type { AccountRepository } from '../accounts/account.repository.js';
-import { denied } from '../finance/refusal.rules.js';
+import { denied } from '../finance/refusal.types.js';
 import type { AccountSpendingRepository } from './account-spending.repository.js';
 import type { AccountSpending } from './account-usage.types.js';
 import { spendingInput, type SpendingInput } from './spending.schema.js';

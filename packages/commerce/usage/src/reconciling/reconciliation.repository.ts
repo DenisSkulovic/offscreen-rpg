@@ -1,8 +1,8 @@
 import { and, asc, eq, inArray, isNotNull, lte, sql } from 'drizzle-orm';
 import type { Executor, Tx } from '@offscreen/db';
-import { iso } from '../counting/instant-text.mapper.js';
+import { iso } from '../db/instant-text.mapper.js';
 import { usageAttempt, usageOperation } from '../db/tables/index.js';
-import type { Mode } from '../values/usage-value.schema.js';
+import type { Mode } from '../finance/usage-value.schema.js';
 
 /** An estimated attempt whose provider record is to be read. */
 export interface DueReconciliation {

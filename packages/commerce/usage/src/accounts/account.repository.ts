@@ -1,10 +1,18 @@
 import { randomUUID } from 'node:crypto';
-import { asc, eq, gt } from 'drizzle-orm';
+import { asc, desc, eq, gt, isNull } from 'drizzle-orm';
 import type { Executor, Tx } from '@offscreen/db';
-import { usageAccount } from '../db/tables/index.js';
+import { usageAccount, usageFreezeChange } from '../db/tables/index.js';
+import type { FreezeState } from './account.types.js';
 
 type AccountRow = typeof usageAccount.$inferSelect;
 
+/** The freeze changes of one account, or of the platform for null. */
+const matchFreezeChanges = (accountId: string | null) =>
+  accountId === null
+    ? isNull(usageFreezeChange.accountId)
+    : eq(usageFreezeChange.accountId, accountId);
+
+/** The paying accounts and the record of the freezes. */
 export class AccountRepository {
   async findByUser(
     db: Executor,
@@ -26,6 +34,14 @@ export class AccountRepository {
     return account;
   }
 
+  async accountExists(tx: Tx, accountId: string): Promise<boolean> {
+    const [account] = await tx
+      .select({ id: usageAccount.id })
+      .from(usageAccount)
+      .where(eq(usageAccount.id, accountId));
+    return account !== undefined;
+  }
+
   async insertIfAbsent(tx: Tx, userId: string): Promise<void> {
     await tx
       .insert(usageAccount)
@@ -45,5 +61,38 @@ export class AccountRepository {
       .where(after === null ? undefined : gt(usageAccount.userId, after))
       .orderBy(asc(usageAccount.userId))
       .limit(size);
+  }
+
+  /** The latest freeze change of the account, or of the platform for null; null when nothing was recorded. */
+  async findLatestFreeze(
+    db: Executor,
+    accountId: string | null,
+  ): Promise<FreezeState | null> {
+    const [latest] = await db
+      .select()
+      .from(usageFreezeChange)
+      .where(matchFreezeChanges(accountId))
+      .orderBy(desc(usageFreezeChange.version))
+      .limit(1);
+    if (latest === undefined) {
+      return null;
+    }
+    const { frozen, version, operatorId, reason, changedAt } = latest;
+    return { frozen, version, operatorId, reason, changedAt };
+  }
+
+  async findFreezeByChangeId(tx: Tx, changeId: string) {
+    const [recorded] = await tx
+      .select()
+      .from(usageFreezeChange)
+      .where(eq(usageFreezeChange.changeId, changeId));
+    return recorded;
+  }
+
+  async insertFreeze(
+    tx: Tx,
+    change: typeof usageFreezeChange.$inferInsert,
+  ): Promise<void> {
+    await tx.insert(usageFreezeChange).values(change);
   }
 }

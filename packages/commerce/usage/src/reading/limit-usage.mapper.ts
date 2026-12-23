@@ -1,6 +1,6 @@
 import { WINDOWS } from '../db/tables/index.js';
-import type { CountedLimit } from '../counting/limit-count.rules.js';
-import { scopeKeyOf } from '../meters/meter.rules.js';
+import type { CountedLimit } from '../limits/limit.rules.js';
+import { buildScopeKey } from '../meters/meter.rules.js';
 import type { LimitUsage } from './account-usage.types.js';
 
 /** The counted limits as the reads report them: the account's, then the platform's, in a stable order. */
@@ -8,7 +8,7 @@ export function toLimitUsages(counted: readonly CountedLimit[]): LimitUsage[] {
   const order = (c: CountedLimit) =>
     JSON.stringify([
       c.limit.accountId === null,
-      scopeKeyOf(c.limit),
+      buildScopeKey(c.limit),
       WINDOWS.indexOf(c.limit.window),
       c.limit.durationMinutes,
     ]);

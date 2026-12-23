@@ -13,12 +13,12 @@ import {
   boundTo,
   decideBinding,
   decideClosing,
-  payerRefusal,
   spendingRefusal,
   type OperationFacts,
 } from '../../src/operating/operation.rules.js';
+import { payerRefusal } from '../../src/accounts/account.rules.js';
 import { ATTEMPT_STATES } from '../../src/db/tables/index.js';
-import type { DenyReason } from '../../src/finance/refusal.rules.js';
+import type { DenyReason } from '../../src/finance/refusal.types.js';
 
 const denied = (reason: DenyReason) => ({ status: 'denied', reason });
 const only = (answer: object) => ({ answer, write: false });

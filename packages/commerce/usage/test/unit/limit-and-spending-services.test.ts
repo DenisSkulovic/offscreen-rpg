@@ -4,8 +4,9 @@ import { scriptedDatabase, storedRow, storedRows } from '@offscreen/db/testing';
 import { AccountRepository } from '../../src/accounts/account.repository.js';
 import { usageAccount, usageMeter } from '../../src/db/tables/index.js';
 import { FinanceTransactionService } from '../../src/finance/finance-transaction.service.js';
-import type { Limit } from '../../src/limiting/limit.repository.js';
-import { LimitService } from '../../src/limiting/limit.service.js';
+import type { Limit } from '../../src/limits/limit.rules.js';
+import { MeterRepository } from '../../src/meters/meter.repository.js';
+import { LimitService } from '../../src/limits/limit.service.js';
 import { AccountSpendingRepository } from '../../src/reading/account-spending.repository.js';
 import { AccountSpendingService } from '../../src/reading/account-spending.service.js';
 import { limitRow } from '../fixtures/limit-row.js';
@@ -31,9 +32,11 @@ function limits(current?: Partial<Limit>) {
   const stored: Limit | undefined = current && limitRow(current);
   const service = new LimitService(
     {
+      readActiveLimits: () => Promise.resolve([]),
+      readNewestWindows: () => Promise.resolve(new Map()),
       findChange: () => Promise.resolve(undefined),
       findNamed: () => Promise.resolve(stored),
-      countActive: () => Promise.resolve(0),
+      readActiveCount: () => Promise.resolve(0),
       insert: () => {
         written.push('insert');
         return Promise.resolve('new');
@@ -47,10 +50,9 @@ function limits(current?: Partial<Limit>) {
         return Promise.resolve();
       },
     },
-    {
-      accountExists: () => Promise.resolve(true),
-      readClockTime: () => Promise.resolve(AT),
-    },
+    new MeterRepository(),
+    { accountExists: () => Promise.resolve(true) },
+    { readTime: () => Promise.resolve(AT) },
   );
   /** One call inside its own finance transaction. */
   const call = async <T>(

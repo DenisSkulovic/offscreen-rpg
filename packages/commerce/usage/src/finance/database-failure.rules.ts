@@ -1,4 +1,4 @@
-import { denied, type CommitUnknown, type Refusal } from './refusal.rules.js';
+import { denied, type CommitUnknown, type Refusal } from './refusal.types.js';
 
 /**
  * The SQLSTATE of a database failure: a five-character `code` on an error that also has

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { userInput } from '../accounts/account.schema.js';
-import { MAX_PAGE, mode, scopeInput } from '../values/usage-value.schema.js';
+import { MAX_PAGE, mode, scopeInput } from '../finance/usage-value.schema.js';
 
 /** USG-65: one page of an account's scopes, after the scope the last page ended with (none: the first page). */
 export const spendingInput = z.strictObject({

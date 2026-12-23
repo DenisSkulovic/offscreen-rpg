@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { cost, measurements } from '../settling/settlement.schema.js';
-import { MAX_PAGE, text, uuid } from '../values/usage-value.schema.js';
+import { MAX_PAGE, text, uuid } from '../finance/usage-value.schema.js';
 
 /** Policy of USG-73 (REQUIREMENTS.md). */
 const MAX_CLAIM_SECONDS = 3_600;

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { micro, text, uuid } from '../values/usage-value.schema.js';
+import { micro, text, uuid } from '../finance/usage-value.schema.js';
 
 export const reserveInput = z.strictObject({
   operationId: uuid,

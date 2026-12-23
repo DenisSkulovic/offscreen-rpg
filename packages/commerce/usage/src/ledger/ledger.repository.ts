@@ -1,8 +1,6 @@
 import { and, eq, getTableColumns, sql } from 'drizzle-orm';
-import type { Executor, Tx } from '@offscreen/db';
-import { iso } from '../counting/instant-text.mapper.js';
+import type { Tx } from '@offscreen/db';
 import {
-  usageAccount,
   usageAllocation,
   usageAttempt,
   usageOperation,
@@ -25,26 +23,6 @@ const allocationOfRoute = (operationId: string, route: Route) =>
 
 /** The rows several operations lock and change, and the facts they all read. */
 export class LedgerRepository {
-  /** The admission time: read once, after the finance lock is held. */
-  async readClockTime(db: Executor): Promise<string> {
-    const { rows } = await db.execute<{ at: string }>(
-      sql`select ${iso(sql`clock_timestamp()`)} as at`,
-    );
-    const [row] = rows;
-    if (row === undefined) {
-      throw new Error('the clock was not read');
-    }
-    return row.at;
-  }
-
-  async accountExists(tx: Tx, accountId: string): Promise<boolean> {
-    const [account] = await tx
-      .select({ id: usageAccount.id })
-      .from(usageAccount)
-      .where(eq(usageAccount.id, accountId));
-    return account !== undefined;
-  }
-
   /** The operation, locked, with whether its deadline has passed. */
   async lockOperation(
     tx: Tx,

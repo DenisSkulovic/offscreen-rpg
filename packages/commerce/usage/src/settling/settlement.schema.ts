@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { COST_BASES } from '../db/tables/column.table.js';
 import { MoneyFormatError } from '../money/money.errors.js';
 import { parseDecimal } from '../money/money.rules.js';
-import { text, uuid } from '../values/usage-value.schema.js';
+import { text, uuid } from '../finance/usage-value.schema.js';
 
 // Policy of USG-47 (REQUIREMENTS.md). Export it if a producer must check the same limit before sending.
 const MAX_MEASUREMENTS = 20;
