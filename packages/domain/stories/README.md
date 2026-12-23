@@ -9,11 +9,10 @@ with frozen collection references, and idempotency receipts.
 - `./db` exports the Drizzle tables (`src/db/stories.table.ts`). Cross-package foreign
   keys use only the public `./db` exports of `@offscreen/document-collections`
   and `@offscreen/storyteller`.
-- The root exports the two factories, the
-  `AuthorityDenied` and `StoryCreationRefused` refusals, and the service, input,
-  capture and result types. `createStoryTransactionServices` creates what runs in a
-  caller's transaction; `createStoryServices(db)` adds the operations that own
-  theirs.
+- The root exports the factory `createStoryServices`, the `AuthorityDenied` and
+  `StoryCreationRefused` refusals, and the service, input, capture and result
+  types. No service holds a database: an operation that opens its own transaction
+  takes the database as its first argument.
 - `./schemas` exports the browser-safe definitions (Zod only): story limits and the list
   request and response shapes. Server code imports these from `./schemas` too.
 

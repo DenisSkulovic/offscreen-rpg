@@ -14,6 +14,11 @@ Runtime dependencies: `zod` and `@offscreen/stories`, through its browser-safe `
 
 The release-owned data and summaries are deeply frozen once, before the release is exposed, and typed `readonly`. Package tests import internal modules from `dist` directly.
 
+## Known gaps
+
+- **Line endings.** CPK-7 requires LF line endings, and nothing checks them: a
+  template body with CRLF is accepted.
+
 ## Build and test
 
 ```bash
