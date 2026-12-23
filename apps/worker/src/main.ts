@@ -1,4 +1,4 @@
 // Generic bounded Worker host: one role per process; the role's package owns the work.
-import { startWorker } from './start-worker.js';
+import { createWorkerHost } from './worker.module.js';
 
-await startWorker(process.env, (code) => process.exit(code));
+await createWorkerHost((code) => process.exit(code)).startProcess(process.env);
