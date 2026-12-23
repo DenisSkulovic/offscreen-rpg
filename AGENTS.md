@@ -23,7 +23,7 @@ There is no third kind in which behavior changes and the specification is forgot
 
 1. Read the requirements that apply to the assignment, including the non-functional ones: security, authorization, privacy, financial integrity, concurrency, durability, recovery, idempotency, performance, capacity and operability. Do this before analyzing the implementation. A planner summary, a subtask summary or the current code is not that reading.
 2. Decide which kind of change this is.
-3. For a requirements change, explore the target together with its design, obtain the decisions that kind of change requires, and write the accepted target into the specifications before production implementation. Specify required behavior and public contracts, not incidental structure (private helpers, component counts, file layout); otherwise every simplification would rewrite the specification for no change in what the system must do.
+3. For a requirements change, explore the target together with its design, obtain the decisions that kind of change requires, and write the accepted target into the specifications before production implementation. Specify required behavior, public contracts and the [service list](.agents/rules/service-structure.md#the-service-list), not incidental structure below it (private helpers, rules, repositories, file layout); otherwise every simplification would rewrite the specification for no change in what the system must do.
 4. Write or change the specification tests for the affected statements and see them fail against the current code ([test-driven development](#test-driven-development-only)).
 5. Then assess and change the code against those requirements, with the simplest implementation that satisfies all of them, until the specification tests pass.
 6. Verify completeness, necessity and correctness against the requirements, not against inherited behavior or the author's summary. A statement without passing verification is unverified, not met.
@@ -45,7 +45,7 @@ Size, urgency, a complaint in conversation, a removal, a UI tweak, documentation
 
 ## Service structure, no loose functions
 
-**NOT NEGOTIABLE.** All server-side logic is written as named service classes that receive their dependencies through the constructor. The public method reads as the steps of the algorithm; each step is a method of the same or an injected service; pure decisions sit in `*.rules.ts`, database access in `*.repository.ts`, wiring in `*.module.ts`. Every file is one such kind, named by its suffix. No loose functions scattered over files, no `config` or `deps` bag handed from call to call. Read the [service structure rule](.agents/rules/service-structure.md) before you write server-side code.
+**NOT NEGOTIABLE.** All server-side logic is written as named service classes that receive their dependencies through the constructor. The public method reads as the steps of the algorithm; each step is a method of the same or an injected service; pure decisions sit in `*.rules.ts`, database access in `*.repository.ts`, wiring in `*.module.ts`. Every file is one such kind, named by its suffix. No loose functions scattered over files, no `config` or `deps` bag handed from call to call. **Each package's requirement set lists its services**, usually one to four, with what each is responsible for; the owner approves the list before code, and a service not on it does not exist. Read the [service structure rule](.agents/rules/service-structure.md) before you write server-side code.
 
 ## Rules stand above existing code
 

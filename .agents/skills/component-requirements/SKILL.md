@@ -40,8 +40,9 @@ Every statement in the set must be traceable to the first three rows or to an ow
    - the unit's existing `README.md`, `REQUIREMENTS.md` or `CONTRACT.md`, as **claims to check**, not as authority.
 3. **Harvest.** Read the exports, the persisted schema, the tests and how each consumer uses the unit. List candidate statements, each with its source. Code and tests are evidence here: they show what exists and what consumers rely on. Then list what a conventional unit of this kind would also be expected to guarantee (failure behavior, bounds, data lifecycle, concurrency) and is missing; those are proposals for the owner.
 4. **Classify** every harvested fact using the table in [classification](#classification). Most facts in an existing README are not requirements.
-5. **Write** the set from the [template](assets/REQUIREMENTS.md), following [statement practice](#statement-practice). Group required behavior by capability. Open each group with its source when it is not the unit's own purpose ("Constrained by …"). Give each statement its ID and, when it is not verified by a test, its verification method. Approved proposals go in; unapproved ones stay in the issue record.
-6. **Specify in tests.** Map every existing test to the IDs it proves:
+5. **Propose the services.** For a unit with server-side logic, write its [service list](../../rules/service-structure.md#the-service-list) from the statements, not from the classes that exist, and get the owner's approval. Assign every statement of required behavior to one service.
+6. **Write** the set from the [template](assets/REQUIREMENTS.md), following [statement practice](#statement-practice). Group required behavior by capability. Open each group with its source when it is not the unit's own purpose ("Constrained by …"). Give each statement its ID and, when it is not verified by a test, its verification method. Approved proposals go in; unapproved ones stay in the issue record.
+7. **Specify in tests.** Map every existing test to the IDs it proves:
    - a test that proves statements becomes a specification test: retitle it with the IDs, and rewrite it against the public contract when it asserts internals;
    - a test of a hard internal algorithm stays as an implementation test, without an ID;
    - a test with no statement is listed for the owner (a missing requirement) or deleted (noise), and the handoff says which.
@@ -50,10 +51,10 @@ Every statement in the set must be traceable to the first three rows or to an ow
 
    Then write a specification test for every test-verified statement that has none. When the current code does not meet a statement, mark the statement `(not built)` and its test as an expected failure with the runner's native feature (`it.fails` in Vitest, the `todo` option in `node:test`) naming the statement; conformance work removes the mark. Run the unit's tests: everything else passes.
 
-7. **Move, don't drop.** Content that is not a requirement goes to its home in the same change: source map and known gaps to the README, rationale to a code comment or decision record, operating steps to the README's operating section or a guide. Retire the old document only after every unique claim has a home.
-8. **Link the set** from the README's first lines: `Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).` Rename nothing: an existing `CONTRACT.md` keeps its name.
-9. **Self-audit** with the [checklist](#self-audit) and fix every failure.
-10. **Hand off** a short list: proposals awaiting the owner, statements with a Needs clarification note, statements traced only to a consumer (for the owner to confirm), `(not built)` statements with their expected-failure tests, untraced tests and their disposition, content you moved and where, and behavior you found that no source requires.
+8. **Move, don't drop.** Content that is not a requirement goes to its home in the same change: source map and known gaps to the README, rationale to a code comment or decision record, operating steps to the README's operating section or a guide. Retire the old document only after every unique claim has a home.
+9. **Link the set** from the README's first lines: `Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).` Rename nothing: an existing `CONTRACT.md` keeps its name.
+10. **Self-audit** with the [checklist](#self-audit) and fix every failure.
+11. **Hand off** a short list: proposals awaiting the owner, statements with a Needs clarification note, statements traced only to a consumer (for the owner to confirm), `(not built)` statements with their expected-failure tests, untraced tests and their disposition, content you moved and where, and behavior you found that no source requires.
 
 One unit per change. Work from providers to consumers (foundation, platform, then domain, web, apps, tools), so that a consumer's set can link to its providers instead of restating them.
 
@@ -136,3 +137,4 @@ Before handing off, check each item and fix every failure. `pnpm check:trace` en
 14. Every mechanism in the unit is exercised by a specification test or listed as a lead (unexercised, with its disposition: missing test, missing statement or removal).
 15. Every specification test names only IDs that exist; every other test is an implementation test or is listed as untraced; the unit's tests pass apart from the marked expected failures of `(not built)` statements.
 16. A unit that persists state has Owned data, and its schema is linked, not copied.
+17. A unit with server-side logic has Services: every service file has a row, every statement of required behavior one owner, no calls in a circle, and more than four services their reason.

@@ -1,12 +1,32 @@
 # Service structure | named services, injected dependencies, one kind per file
 
-**Owns:** the one structure all server-side logic has: the kinds of file, what each may do, how a service is written and wired, how things are named, and what an agent does with code that does not comply. **Does not own:** which package or app a responsibility belongs to ([architecture boundaries](architecture-boundaries.md)), general TypeScript and naming craft ([code quality](code-quality.md)), queries and tables ([stack data](stack-data.md)), Nest and Temporal mechanics ([stack server](stack-server.md)), or test kinds and stubs ([testing](testing.md)).
+**Owns:** the one structure all server-side logic has: the list of a package's services, the kinds of file, what each may do, how a service is written and wired, how things are named, and what an agent does with code that does not comply. **Does not own:** which package or app a responsibility belongs to ([architecture boundaries](architecture-boundaries.md)), general TypeScript and naming craft ([code quality](code-quality.md)), queries and tables ([stack data](stack-data.md)), Nest and Temporal mechanics ([stack server](stack-server.md)), or test kinds and stubs ([testing](testing.md)).
 
 **This is not negotiable.** It is a binding owner decision for every package and for `apps/worker` logic: new code, changed code, any client, any role, any size of change. "The code next to it does it differently", "it is only a small function" and "a function is simpler here" are not reasons. A violation in new or changed code is a **High** finding. Only the owner grants an exception, for a named file.
 
 **Why.** An engineer who opens a package must see from its file names what it does, open one service, and read an operation as a sequence of steps. All logic is one of a few ordinary kinds of work, so each kind has one place and one shape.
 
 **Where it applies.** All logic in the server-side packages and in the Worker. React components and hooks in `packages/web/` follow [stack web](stack-web.md); controllers, guards and modules in `apps/api` follow [Nest's own structure](stack-server.md#nestjs-appsapi). Repository scripts and tests are not services.
+
+## The service list
+
+**A package's services are decided before they are written, and its requirement set names every one.** A requirement says what the package must accomplish; the service list is its parts list. Without it, code splits until nobody can say what a part is for.
+
+The `## Services` section of `REQUIREMENTS.md` holds one row per service:
+
+| Column          | Holds                                                                              |
+| --------------- | ---------------------------------------------------------------------------------- |
+| Service         | The class name in a code span; `(not built)` after it until it exists              |
+| Responsible for | Its one responsibility in a sentence a newcomer understands                        |
+| Statements      | The statement IDs it carries out, as `XX-1, XX-4 to XX-6`; no ID is in two rows    |
+| May call        | The services it may be given through its constructor, or `none`; never in a circle |
+| Not its job     | The nearest thing a reader might expect of it                                      |
+
+- **One to four services is normal.** More needs its reason in the section's first lines: a different consumer, a different transaction, or a size no reader could hold. "The constructor had five parameters" is not one.
+- **A service is a responsibility, not an operation.** `AttemptService` reserves, authorizes and releases. A class with one public method that another service calls is a private method, a rule or a query of its caller, unless it is a real boundary such as a transaction runner.
+- **The owner approves the list and every change to it,** before the code. Adding, splitting, merging or renaming a service starts with an edit to this section. `pnpm check:trace` refuses a service file no row names.
+- **Every statement of required behavior has one owning service,** or the section says it holds for the package as a whole.
+- **The list stops at services.** Repositories, rules, schemas and private methods stay free to change without a requirements edit.
 
 ## The kinds of file
 
@@ -32,8 +52,8 @@ Every source file is one kind, and its suffix says which. The suffix is a promis
 | `index.ts`        | The package's public surface                                                                                                      | Named exports                              | Hold logic                                                    |
 
 - **No other kind exists.** When something fits none of them, first ask which two kinds it mixes and split it. If it is truly a new kind, raise it with the owner; do not invent a suffix or leave the file without one.
-- **Folders are features, files are kinds.** Group by what the product does (`starting-a-story/`, `writing-a-passage/`), with the kinds side by side inside; the few fixed folders are listed in [architecture boundaries](architecture-boundaries.md#packages--standard-internal-shape). No `services/`, `repositories/`, `helpers/` or `shared/` folder.
-- **A kind appears only when there is something in it.** A two-line decision may stay in a private method. Do not create an empty mapper or a repository with nothing to read.
+- **Folders are nouns, files are kinds.** One folder per service, named for the thing it is about (`limits/`, `attempts/`), with its repository, rules and schema beside it. A folder without a service holds one shared mechanism (`money/`, `meters/`). Folders never import each other in a circle. The few fixed folders are listed in [architecture boundaries](architecture-boundaries.md#packages--standard-internal-shape). No `services/`, `repositories/`, `helpers/` or `shared/` folder.
+- **A kind appears only when there is something in it.** A two-line decision stays in a private method, and one service normally has one repository, one rules file and one schema file. Do not create an empty mapper or a repository with nothing to read.
 
 ## How a service is written
 
@@ -64,10 +84,10 @@ export class StartStoryService {
 }
 ```
 
-1. **One operation, or a few that belong together.** Its name says what it does (`StartStoryService`, `PublishPassageService`). A service named for a whole package (`StoryPlayService`) or with "And" in its responsibility is split.
+1. **One responsibility from the [service list](#the-service-list),** with the operations that belong to it. A service named for a whole package (`StoryPlayService`) says nothing and is split.
 2. **The public method is the table of contents.** It reads as named steps at one level of detail. Each step is a private method of the same service, a method of an injected one, or a rule. No raw query, provider call or multi-branch decision sits among the steps.
 3. **Public methods first, then private ones in the order they are called,** so the file reads top to bottom.
-4. **Everything a service needs comes through its constructor,** as `private readonly`, by the name of its role. It imports no other service to construct it and reaches for no global. More than four constructor parameters, which the linter refuses, mean it does several jobs: split it, never pack them into one object.
+4. **Everything a service needs comes through its constructor,** as `private readonly`, by the name of its role. It imports no other service to construct it and reaches for no global. More than four constructor parameters, which the linter refuses, mean its dependencies are cut too fine or it does several jobs: first merge the fragments it is given, and split it only by changing the service list. Never pack them into one object.
 5. **No bags.** No `config`, `deps`, `context` or `options` object that carries services, a transaction or a clock from function to function. That is dependency injection done by hand and hidden. Services are injected. Plain values that belong together form one typed input (`StartStoryInput`), and a transaction with the lock proof that goes with it may travel as one value; neither ever carries a service.
 6. **No state of a request in a field.** One instance serves many callers at once. The actor, the transaction and the input are parameters, never fields. A field is a dependency, fixed configuration or a limit the whole process shares. State that lives for one operation is an object of a `*.state.ts` class created for that operation.
 7. **The outermost service owns the transaction.** It opens it and passes `tx` as the first parameter to the repositories and services that take part. A service that joins one takes `tx` and never opens, commits or retries it. Locks and their order stay visible in the steps. Splitting a file never moves a read outside the lock that protects it.
@@ -111,4 +131,4 @@ The rules in this repository, this one above all, **stand above every pattern ob
 
 A reviewer opens the package cold, without the author's explanation, and answers: from the file names alone, what does it do? Which file holds the operation? Can the operation be retold from the public method? Each "no" is a finding.
 
-These are **High**: a new or changed operation that is not a service; a file without a kind, or doing another kind's job; a bag of dependencies handed through calls; request state in a field; a violation copied from existing code; a violation seen and not raised.
+These are **High**: a service that is not on the approved list, or a list row its class does not keep to; a new or changed operation that is not a service; a file without a kind, or doing another kind's job; a bag of dependencies handed through calls; request state in a field; a violation copied from existing code; a violation seen and not raised.

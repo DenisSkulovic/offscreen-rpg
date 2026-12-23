@@ -34,6 +34,17 @@ Mark an accepted but unbuilt statement `(not built)`.
 - **XX-1** When <trigger>, <subject> <observable result>.
 - **XX-2** If <invalid input or failure>, <response>; <what stays unchanged>.
 
+## Services
+
+<!--
+Only for a unit with server-side logic. One row per service, approved by the owner before code.
+More than four: give the reason here. Say that a statement no row names holds for the unit as a whole.
+-->
+
+| Service         | Responsible for      | Statements | May call | Not its job                           |
+| --------------- | -------------------- | ---------- | -------- | ------------------------------------- |
+| `<Name>Service` | <one responsibility> | XX-1, XX-2 | none     | <nearest thing a reader might expect> |
+
 ## Owned data
 
 <!--
