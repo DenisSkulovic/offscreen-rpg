@@ -5,7 +5,6 @@ import {
   drainImageDisposals,
   pendingImageJobs,
   RECONCILIATION_BUDGET_MS,
-  reconcileCosts,
 } from '@offscreen/model-execution';
 import { ILLUSTRATION_CONSUMER } from '../illustrations/hooks.js';
 import {
@@ -91,12 +90,10 @@ async function disposeIllustrations(
 
 /** SP-221: estimated costs are corrected from the records of the suppliers the host gives. */
 function correctCosts(
-  { config, limits }: RecoveryActivityDeps,
+  { attemptEnds, limits }: RecoveryActivityDeps,
   signal: AbortSignal,
 ): Promise<void> {
-  const { db, usage, suppliers = [] } = config;
-  return reconcileCosts(
-    { db, usage, suppliers },
+  return attemptEnds.modelExecution.reconciliation.reconcileCosts(
     {
       rows: limits?.rows ?? DEFAULT_RECOVERY_LIMITS.rows,
       budgetMs: RECONCILIATION_BUDGET_MS,

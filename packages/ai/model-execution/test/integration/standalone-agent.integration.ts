@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { jsonSchema, tool } from 'ai';
 import { createTurnService, type TurnDefinition } from '@offscreen/agents/turn';
-import { generateStep } from '../../src/index.js';
+import { generateStep } from '../fixtures/services.js';
 import { deps, newScope, wrapped } from '../fixtures/call.js';
 import { funded } from '../fixtures/funded.js';
 import { provision, type Fixture } from '../fixtures/postgres.js';

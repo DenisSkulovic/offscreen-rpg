@@ -8,9 +8,8 @@ import { sql } from 'drizzle-orm';
 import type { StepOutcome } from '@offscreen/models/execution';
 import { eraseScope, readTexts } from '@offscreen/text-versioning/store';
 import { createUsageServices } from '@offscreen/usage/composition';
-import { runModelCall } from '../../src/call.js';
-import { settleOpenCalls } from '../../src/recovery.js';
-import { ModelCallUnacknowledged } from '../../src/types.js';
+import { runModelCall, settleOpenCalls } from '../fixtures/services.js';
+import { ModelCallUnacknowledged } from '../../src/model-call.errors.js';
 import {
   attemptsOf,
   callInput,

@@ -9,7 +9,7 @@ import {
   type FinanceLock,
   type UsageServices,
 } from '@offscreen/usage/composition';
-import { settleImageJob } from '../settle.js';
+import { AttemptSettlementService } from '../settling/attempt-settlement.service.js';
 import { modelImageJob } from '../db/tables.js';
 import { queueDisposal } from './disposal.js';
 import { executionOf } from './policy.js';
@@ -49,7 +49,11 @@ async function settleOrRelease(
   { of, as, charge }: NonNullable<Ending['attempt']>,
 ): Promise<void> {
   if (as === 'settle') {
-    const settled = await settleImageJob(usage, tx, fin, { ...of, charge });
+    const settled = await new AttemptSettlementService(usage).settleImageJob(
+      tx,
+      fin,
+      { ...of, charge },
+    );
     if (settled.status !== 'settled') {
       // The job still ends (MEX-40).
       console.error(`image job: ${row.id} settlement was refused`);

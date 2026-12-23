@@ -67,7 +67,10 @@ async function pass(
   });
   const activities = createRecoveryActivities({
     config: { ...config, usage: usage.services },
-    attemptEnds: createAttemptEndServices(config),
+    attemptEnds: createAttemptEndServices({
+      ...config,
+      usage: usage.services,
+    }),
     lookupExecution: () => Promise.resolve('running'),
   });
   const outcome = await new MockActivityEnvironment()

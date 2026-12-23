@@ -369,6 +369,9 @@ describe('the span of a tool call', () => {
   });
 });
 
+const openCallsOf = (config: Parameters<typeof createAttemptEndServices>[0]) =>
+  createAttemptEndServices(config).modelExecution.openCalls;
+
 describe('the report of an end', () => {
   const calls = [
     usageCall({
@@ -596,14 +599,14 @@ describe('the report of an end', () => {
 
 it('SP-115 SP-112 settling what an ended execution left open asks for its model calls and never for its tool effects', async () => {
   const { config, statements } = configOf({ attempt: {} });
-  await settleAttemptCalls(config, runningAttempt);
+  await settleAttemptCalls(openCallsOf(config), runningAttempt);
   assert.ok(!statements.some(({ text }) => text.includes('story_tool_call')));
 });
 
 it('SP-115 a model call Usage has no attempt for is an error', async () => {
   const { config } = configOf({ attempt: {}, openCall: true });
   await assert.rejects(
-    settleAttemptCalls(config, runningAttempt),
+    settleAttemptCalls(openCallsOf(config), runningAttempt),
     /was not settled/,
   );
 });

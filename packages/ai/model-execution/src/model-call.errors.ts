@@ -1,0 +1,23 @@
+/** A transition was not acknowledged or the database was busy: run again, same call (MEX-20). */
+export class ModelCallUnacknowledged extends Error {
+  constructor(what: string) {
+    super(`model call: ${what} is not acknowledged`);
+    this.name = 'ModelCallUnacknowledged';
+  }
+}
+
+/** The input text could not be stored because the scope is erased; the call is cancelled. */
+export class ScopeErased extends Error {
+  constructor(scopeId: string) {
+    super(`scope ${scopeId} is erased`);
+    this.name = 'ScopeErased';
+  }
+}
+
+/** A call named another text scope than the one its operation is bound to (MEX-3). */
+export class ScopeMismatch extends Error {
+  constructor(operationId: string) {
+    super(`operation ${operationId} has model calls in another scope`);
+    this.name = 'ScopeMismatch';
+  }
+}

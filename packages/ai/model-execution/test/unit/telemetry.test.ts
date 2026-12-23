@@ -11,8 +11,7 @@ import {
   InMemorySpanExporter,
   SimpleSpanProcessor,
 } from '@opentelemetry/sdk-trace-base';
-import { runModelCall } from '../../src/call.js';
-import { settleOpenCalls } from '../../src/recovery.js';
+import { runModelCall, settleOpenCalls } from '../fixtures/services.js';
 import {
   ATTEMPT,
   callRow,

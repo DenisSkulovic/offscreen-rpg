@@ -1,10 +1,11 @@
 import type { Db } from '@offscreen/db';
-import {
-  generateStep,
-  settleOpenCallsIn,
-  type ModelCallInput,
+import type {
+  ModelCallInput,
+  ModelExecutionServices,
+  StepInvoker,
+  StepService,
+  StepSource,
 } from '@offscreen/model-execution';
-import type { StepInvocationService } from '@offscreen/models/execution';
 import { lockStoryRoot } from '@offscreen/stories';
 import type {
   CloseInput,
@@ -20,10 +21,9 @@ export interface AttemptSpending {
   readonly executionRef: string;
 }
 
-type ModelStepSource = Parameters<typeof generateStep>[1];
 /** What a model call needs beyond whose money it spends. */
 export type FundedStepOptions = Omit<
-  ModelStepSource,
+  StepSource,
   'operationId' | 'execution' | 'scope'
 >;
 
@@ -32,7 +32,10 @@ export class AttemptOperationService {
   constructor(
     private readonly db: Db,
     private readonly usage: UsageServices,
-    private readonly clock: () => Date,
+    private readonly models: Pick<
+      ModelExecutionServices,
+      'steps' | 'openCalls'
+    >,
   ) {}
 
   /** For work nobody waits to be refused: what did not commit is an error, in the caller's words. */
@@ -81,14 +84,13 @@ export class AttemptOperationService {
   /** The model calls of an attempt, each paid for from its operation (SP-58). */
   fundModelSteps(
     attempt: AttemptSpending,
-    invoker: Pick<StepInvocationService, 'prepareWire' | 'invoke'>,
+    invoker: StepInvoker,
     options: FundedStepOptions,
-  ): ReturnType<typeof generateStep> {
-    const { db, usage, clock } = this;
-    return generateStep(
-      { db, usage, invoker, clock },
-      { ...this.identifyCalls(attempt), ...options },
-    );
+  ): ReturnType<StepService['generateStep']> {
+    return this.models.steps.generateStep(invoker, {
+      ...this.identifyCalls(attempt),
+      ...options,
+    });
   }
 
   /** Settles the model calls the attempt never saw the end of (SP-64). */
@@ -96,10 +98,11 @@ export class AttemptOperationService {
     { tx, financeLock }: FundedTransaction,
     attempt: AttemptSpending,
   ): Promise<void> {
-    await settleOpenCallsIn(tx, financeLock, {
-      usage: this.usage,
-      ...this.identifyCalls(attempt),
-    });
+    await this.models.openCalls.settleOpenCallsIn(
+      tx,
+      financeLock,
+      this.identifyCalls(attempt),
+    );
   }
 
   async readDeliverability(

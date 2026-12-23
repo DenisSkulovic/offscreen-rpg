@@ -1,4 +1,8 @@
 import { createProfilePinServices } from '@offscreen/storyteller';
+import {
+  createModelExecutionServices,
+  type ModelExecutionServices,
+} from '@offscreen/model-execution';
 import { AttemptAdmissionService } from './admitting-an-attempt/attempt-admission.service.js';
 import { AttemptLaunchService } from './admitting-an-attempt/attempt-launch.service.js';
 import { AttemptRepository } from './admitting-an-attempt/attempt.repository.js';
@@ -103,7 +107,7 @@ export function createStoryPlayServices(
 
 type AttemptEndConfig = Pick<
   StoryPlayConfig,
-  'db' | 'clock' | 'usage' | 'notify' | 'attemptEnded'
+  'db' | 'clock' | 'usage' | 'notify' | 'attemptEnded' | 'suppliers'
 >;
 
 /** What ends an attempt, whether its own run does or recovery or erasure. */
@@ -113,13 +117,21 @@ export interface AttemptEndServices {
   readonly reports: AttemptReportService;
   readonly publishPassage: PublishPassageService;
   readonly failAttempt: FailAttemptService;
+  /** For recovery, until that is a service. */
+  readonly modelExecution: ModelExecutionServices;
 }
 
 export function createAttemptEndServices(
   config: AttemptEndConfig,
 ): AttemptEndServices {
-  const { db, clock } = config;
-  const operations = new AttemptOperationService(db, config.usage, clock);
+  const { db, usage, clock } = config;
+  const modelExecution = createModelExecutionServices({
+    db,
+    usage,
+    clock,
+    suppliers: config.suppliers,
+  });
+  const operations = new AttemptOperationService(db, usage, modelExecution);
   const attempts = new AttemptRunRepository(db, clock);
   const reports = new AttemptReportService(
     attempts,
@@ -138,7 +150,14 @@ export function createAttemptEndServices(
     reports,
   );
   const failAttempt = new FailAttemptService(operations, attempts, reports);
-  return { operations, attempts, reports, publishPassage, failAttempt };
+  return {
+    operations,
+    attempts,
+    reports,
+    publishPassage,
+    failAttempt,
+    modelExecution,
+  };
 }
 
 export interface StoryPlayWorkerServices {

@@ -2,6 +2,7 @@
 // SP-204, SP-224). The rows are fakes and Usage is its fake; what is stored is proved in
 // publication.integration.
 import assert from 'node:assert/strict';
+import { createModelExecutionServices } from '@offscreen/model-execution';
 import { it } from 'node:test';
 import { ChangeNoticeService } from '../../../src/progress/change-notice.service.js';
 import { SealedAttemptService } from '../../../src/publishing-a-passage/sealed-attempt.service.js';
@@ -96,7 +97,15 @@ async function publish({
   );
   const usage = storyUsage({ execution: 'run-1' });
   tell?.(usage);
-  const operations = new AttemptOperationService(db, usage.services, () => NOW);
+  const operations = new AttemptOperationService(
+    db,
+    usage.services,
+    createModelExecutionServices({
+      db,
+      usage: usage.services,
+      clock: () => NOW,
+    }),
+  );
   const service = new PublishPassageService(
     operations,
     new SealedAttemptService(

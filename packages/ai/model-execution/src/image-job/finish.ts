@@ -8,7 +8,7 @@ import {
   createUsageServices,
   type AttemptView,
 } from '@offscreen/usage/composition';
-import { settleImageJob } from '../settle.js';
+import { AttemptSettlementService } from '../settling/attempt-settlement.service.js';
 import { modelImageJob } from '../db/tables.js';
 import { rearmDisposal } from './disposal.js';
 import { refusalOf } from './authorize.js';
@@ -128,10 +128,14 @@ function settle(
 ): Promise<boolean> {
   return inJob(deps, row, 'the settlement', async ({ tx, fin }) => {
     const usage = deps.usage ?? createUsageServices();
-    const settled = await settleImageJob(usage, tx, fin, {
-      ...attempt,
-      charge,
-    });
+    const settled = await new AttemptSettlementService(usage).settleImageJob(
+      tx,
+      fin,
+      {
+        ...attempt,
+        charge,
+      },
+    );
     return settled.status === 'settled';
   });
 }

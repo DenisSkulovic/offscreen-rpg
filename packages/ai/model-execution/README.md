@@ -6,7 +6,7 @@ Makes one paid model call, or runs an agent whose steps are paid model calls, un
 
 ## Entries
 
-- `@offscreen/model-execution`: `generateStep`, `settleOpenCalls`, `settleOpenCallsIn` and the type `ModelCallInput`.
+- `@offscreen/model-execution`: `createModelExecutionServices` (`steps.generateStep`, `openCalls`, `reconciliation`), `RECONCILIATION_BUDGET_MS` and the types its callers use.
 - Image jobs: `createImageJob` (the job's steps, composed with the consumer's hooks), `openImageJob`, `readJobImage`, `disposeImageJobs`, `drainImageDisposals`, `pendingImageJobs` (by consumer key), `imageJobAllocation`, `imageJobQuote` and the policy constants. The consumer's Workflow adapter calls the steps; this package has no Temporal dependency.
 - `@offscreen/model-execution/db`: the `modelCall`, `modelImageJob` and `modelImageJobDisposal` tables, for the migration registry and read-only joins. Only this package writes them.
 
@@ -15,21 +15,20 @@ Makes one paid model call, or runs an agent whose steps are paid model calls, un
 ```text
 src/
   index.ts          # the public entry
-  call.ts           # runModelCall: the per-call sequence and replay
-  transitions.ts    # reserve, release and authorize (with the consumer's admit check)
-  settle.ts         # settlement and early provider-id reports
-  reconcile.ts      # estimated costs corrected from the suppliers' records
-  delivery.ts       # the delivery check of an accepted call
-  recovery.ts       # settleOpenCalls, settleOpenCallsIn
-  step.ts           # generateStep: an Agents step request as a funded call
-  store.ts          # the call row, its recorded input and the scope binding
+  model-execution.module.ts  # createModelExecutionServices
+  funded-call/      # ModelCallService and its steps: record, replay, reserve and authorize,
+                    # dispatch, send, the early provider id, and StepService (an Agents step)
+  settling/         # finance transactions, settlement of the sent call, charge rules
+  open-calls/       # OpenCallService: calls a run never saw the end of
+  reconciling-costs/  # estimated costs corrected from the suppliers' records
+  telemetry/        # the spans of funded calls
   image-job/        # the funded image job: types (consumer hooks), policy, open/read, authorize,
                     # send, status, finish (store and deliver), fail, disposal, activities
   db/tables.ts      # model_call, model_image_job, model_image_job_disposal
 test/integration/   # specification tests in real PostgreSQL with a scripted provider
 ```
 
-Start reading at `runModelCall` in `src/call.ts`, then `authorize` in `src/transitions.ts` and `settle` in `src/settle.ts`.
+Start reading at `ModelCallService` in `src/funded-call/model-call.service.ts`, then `CallDispatchService` beside it and `CallSettlementService` in `src/settling/`.
 
 ## Refuses
 

@@ -2,13 +2,16 @@
 // code with the database scripted and Usage faked where the code calls it.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { runModelCall } from '../../src/call.js';
-import { settleOpenCalls, settleOpenCallsIn } from '../../src/recovery.js';
+import {
+  runModelCall,
+  settleOpenCalls,
+  servicesOf,
+} from '../fixtures/services.js';
 import {
   ModelCallUnacknowledged,
   ScopeMismatch,
-  type Row,
-} from '../../src/types.js';
+} from '../../src/model-call.errors.js';
+import { type Row } from '../../src/model-call.types.js';
 import {
   ATTEMPT,
   OPERATION,
@@ -178,8 +181,7 @@ describe('recovery', () => {
     });
     const { db, usage } = s.deps;
     const committed = await usage.finance.financeTransaction(db, (tx, fin) =>
-      settleOpenCallsIn(tx, fin, {
-        usage,
+      servicesOf({ db, usage }).openCalls.settleOpenCallsIn(tx, fin, {
         operationId: OPERATION,
         execution: s.input.execution,
         scope: scopeOf(s.events),

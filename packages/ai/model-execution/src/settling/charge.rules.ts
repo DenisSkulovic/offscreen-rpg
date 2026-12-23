@@ -40,11 +40,6 @@ export function chargeFor(
     usage: {},
   };
   const conflicting = effectIds.length > 1;
-  if (conflicting) {
-    console.warn(
-      `model call: the reply named several provider ids: ${effectIds.join(', ')}`,
-    );
-  }
   const effectId = identityOf(effectIds);
   const { costUsd, basis } = chargeOf(
     prices,

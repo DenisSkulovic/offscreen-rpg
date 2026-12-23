@@ -25,10 +25,10 @@ import {
 import { modelCall } from '../../src/db/tables.js';
 import type {
   CallScope,
-  ModelCallDeps,
   ModelCallInput,
   Row,
-} from '../../src/types.js';
+} from '../../src/model-call.types.js';
+import type { ModelCallDeps } from '../fixtures/services.js';
 
 export const OPERATION = '00000000-0000-4000-8000-0000000000a1';
 const EXECUTION = 'execution-1';

@@ -1,11 +1,11 @@
-import type { Db, Tx } from '@offscreen/db';
+import type { Span } from '@opentelemetry/api';
+import type { Tx } from '@offscreen/db';
 import type {
   PreparedWire,
   StepInvocationService,
   StepRequest,
   UnitPrices,
 } from '@offscreen/models/execution';
-import type { UsageServices } from '@offscreen/usage/composition';
 import type { modelCall } from './db/tables.js';
 
 /** The consumer's text scope and the lock that serializes every write and erasure of it (TV-27). */
@@ -49,16 +49,8 @@ export interface ModelCallInput {
   readonly prices: UnitPrices;
 }
 
-/** Where the package reaches Usage: the real one unless a unit test gives its fake (USG-72). */
-export interface UsageSource {
-  readonly usage?: UsageServices | undefined;
-}
-
-export interface ModelCallDeps extends UsageSource {
-  readonly db: Db;
-  readonly invoker: Pick<StepInvocationService, 'prepareWire' | 'invoke'>;
-  readonly clock: () => Date;
-}
+/** How a step is prepared and sent: the model's invocation service for the route. */
+export type StepInvoker = Pick<StepInvocationService, 'prepareWire' | 'invoke'>;
 
 /** A tool call a cancelled step proposed and the consumer must now record as never invoked (MEX-15). */
 interface UnusedCall {
@@ -88,40 +80,12 @@ export type ModelCallResult =
   /** An unknown outcome or an unresolved charge: no failure, zero or success. */
   | { readonly kind: 'held' };
 
-/** A transition was not acknowledged or the database was busy: run again, same call (MEX-20). */
-export class ModelCallUnacknowledged extends Error {
-  constructor(what: string) {
-    super(`model call: ${what} is not acknowledged`);
-    this.name = 'ModelCallUnacknowledged';
-  }
-}
-
-/** The input text could not be stored because the scope is erased; the call is cancelled. */
-export class ScopeErased extends Error {
-  constructor(scopeId: string) {
-    super(`scope ${scopeId} is erased`);
-    this.name = 'ScopeErased';
-  }
-}
-
-/** A call named another text scope than the one its operation is bound to (MEX-3). */
-export class ScopeMismatch extends Error {
-  constructor(operationId: string) {
-    super(`operation ${operationId} has model calls in another scope`);
-    this.name = 'ScopeMismatch';
-  }
-}
-
-export const keyOf = (callId: string, attempt: number): string =>
-  `model-call/${callId}/${String(attempt)}`;
-export const attemptOf = (reservationKey: string): number =>
-  Number(reservationKey.slice(reservationKey.lastIndexOf('/') + 1));
-
 export type Row = typeof modelCall.$inferSelect;
 
-/** The call being run: its dependencies, its input and its row. */
+/** The call being run: how it is sent, its input, its row and the span that reports it (MEX-53). */
 export interface Call {
-  readonly deps: ModelCallDeps;
+  readonly invoker: StepInvoker;
   readonly input: ModelCallInput;
   readonly row: Row;
+  readonly span: Span;
 }

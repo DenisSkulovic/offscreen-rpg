@@ -3,11 +3,8 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import type { StepInvocationService } from '@offscreen/models/execution';
-import type {
-  CallScope,
-  ModelCallDeps,
-  ModelCallInput,
-} from '../../src/types.js';
+import type { CallScope, ModelCallInput } from '../../src/model-call.types.js';
+import type { ModelCallDeps } from './services.js';
 import type { Funded } from './funded.js';
 import type { Fixture } from './postgres.js';
 

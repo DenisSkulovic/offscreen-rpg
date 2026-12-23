@@ -11,11 +11,11 @@ import {
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createModelServices } from '@offscreen/models/execution';
 import { fakeUsage, type SeededAttempt } from '@offscreen/usage/testing';
+import { reconcileCosts } from '../fixtures/services.js';
 import {
   RECONCILIATION_BUDGET_MS,
-  reconcileCosts,
   type CostSupplier,
-} from '../../src/reconcile.js';
+} from '../../src/index.js';
 
 const exporter = new InMemorySpanExporter();
 trace.setGlobalTracerProvider(

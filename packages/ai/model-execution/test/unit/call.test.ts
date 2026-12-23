@@ -2,8 +2,11 @@
 // fake holding the attempts (MEX-1 to MEX-10, MEX-12, MEX-20, MEX-26, MEX-27). Provider-free.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { runModelCall } from '../../src/call.js';
-import { ModelCallUnacknowledged, ScopeMismatch } from '../../src/types.js';
+import { runModelCall } from '../fixtures/services.js';
+import {
+  ModelCallUnacknowledged,
+  ScopeMismatch,
+} from '../../src/model-call.errors.js';
 import {
   ATTEMPT,
   CALL_ID,

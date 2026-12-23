@@ -1,10 +1,9 @@
-import { settleOpenCalls } from '@offscreen/model-execution';
+import type { OpenCallService } from '@offscreen/model-execution';
 import { lockStoryRoot } from '@offscreen/stories';
-import type { StoryPlayConfig } from '../story-play-config.types.js';
 
 /** SP-115: settles every model call an attempt that ends left open; it sends nothing. */
 export async function settleAttemptCalls(
-  config: Pick<StoryPlayConfig, 'db' | 'usage'>,
+  openCalls: Pick<OpenCallService, 'settleOpenCalls'>,
   attempt: {
     readonly attemptId: string;
     readonly storyId: string;
@@ -12,8 +11,7 @@ export async function settleAttemptCalls(
     readonly executionRef: string;
   },
 ): Promise<void> {
-  await settleOpenCalls(config.db, {
-    usage: config.usage,
+  await openCalls.settleOpenCalls({
     operationId: attempt.operationId,
     execution: attempt.executionRef,
     traceAttributes: {

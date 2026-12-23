@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { StepRequest } from '@offscreen/agents/turn';
-import { generateStep } from '../../src/step.js';
+import { generateStep } from '../fixtures/services.js';
 import {
   ATTEMPT,
   RESULT_TEXT,

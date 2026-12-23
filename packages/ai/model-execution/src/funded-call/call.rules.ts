@@ -1,0 +1,35 @@
+import { createHash } from 'node:crypto';
+import type { ModelCallResult, Row } from '../model-call.types.js';
+
+const WORK_LIMIT = new Set(['attempts_exhausted', 'envelope_exceeded']);
+
+export const keyOf = (callId: string, attempt: number): string =>
+  `model-call/${callId}/${String(attempt)}`;
+
+export const attemptOf = (reservationKey: string): number =>
+  Number(reservationKey.slice(reservationKey.lastIndexOf('/') + 1));
+
+export const digestOfBytes = (bytes: Uint8Array) =>
+  createHash('sha256').update(bytes).digest('hex');
+
+/** A call in these states may still be sent; any other is resolved from its record. */
+export const isSendable = (row: Row) =>
+  row.state === 'recorded' || row.state === 'reserved';
+
+/** How a final refusal ends the call (MEX-5). */
+export function toFinalRefusal(reason: string): ModelCallResult {
+  if (reason === 'frozen') {
+    return { kind: 'failed', reason: 'paused' };
+  }
+  const other = reason === 'operation_expired' ? 'deadline' : 'model_failure';
+  return {
+    kind: 'failed',
+    reason: WORK_LIMIT.has(reason) ? 'work_limit' : other,
+  };
+}
+
+/** A refused authorization ends the call only for a final reason; otherwise a later run may send. */
+export const toAuthorizationRefusal = (reason: string): ModelCallResult =>
+  ['attempts_exhausted', 'envelope_exceeded', 'frozen'].includes(reason)
+    ? toFinalRefusal(reason)
+    : { kind: 'released' };

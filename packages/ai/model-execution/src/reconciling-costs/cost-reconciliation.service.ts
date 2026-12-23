@@ -1,0 +1,205 @@
+// Correcting estimated costs from the suppliers' records (MEX-55 to MEX-57). The consumer's recovery
+// runs the pass; Usage keeps which attempts are due and applies what a record says.
+import { SpanKind, trace } from '@opentelemetry/api';
+import type { Db, Tx } from '@offscreen/db';
+import type { ChargeRecord } from '@offscreen/models/execution';
+import type {
+  DueReconciliation,
+  FinanceLock,
+  UsageServices,
+} from '@offscreen/usage/composition';
+import { SCOPE } from '../telemetry/telemetry.types.js';
+import type { CostSupplier } from './reconciliation.types.js';
+
+/** What a claim outlasts the pass by: time to record the last answer (MEX-56). */
+const CLAIM_MARGIN_MS = 30_000;
+
+/** What became of one claimed attempt. */
+type Outcome = 'corrected' | 'unchanged' | 'postponed' | 'ended' | 'failed';
+
+/** A fixed text and the attempt's id, never a record or an error's text. */
+const warn = ({ attemptId }: DueReconciliation, text: string) => {
+  console.warn(`reconciliation: attempt ${attemptId}: ${text}`);
+};
+
+/** MEX-55: one bounded pass over the attempts due at each supplier. */
+export class CostReconciliationService {
+  constructor(
+    private readonly db: Db,
+    private readonly usage: Pick<UsageServices, 'finance' | 'reconciliation'>,
+    private readonly suppliers: readonly CostSupplier[],
+  ) {}
+
+  /** Up to `rows` of each supplier, for at most `budgetMs` in all. A claim commits before anything is read. */
+  async reconcileCosts(
+    limits: { readonly rows: number; readonly budgetMs: number },
+    signal: AbortSignal,
+  ): Promise<void> {
+    const { rows, budgetMs } = limits;
+    const until =
+      budgetMs > 0
+        ? AbortSignal.any([signal, AbortSignal.timeout(budgetMs)])
+        : AbortSignal.abort();
+    for (const supplier of this.suppliers) {
+      if (until.aborted) {
+        return;
+      }
+      const attempts = await this.claim(supplier, rows, budgetMs);
+      if (attempts.length > 0) {
+        await this.traced(supplier, attempts.length, () =>
+          this.readAll(supplier, attempts, until),
+        );
+      }
+    }
+  }
+
+  /** A refused or unacknowledged claim leaves its attempts to a later pass. */
+  private async claim(
+    supplier: CostSupplier,
+    rows: number,
+    budgetMs: number,
+  ): Promise<readonly DueReconciliation[]> {
+    const claim = await this.usage.finance.financeTransaction(
+      this.db,
+      (tx, fin) =>
+        this.usage.reconciliation.claimReconciliations(tx, fin, {
+          provider: supplier.supplier,
+          limit: rows,
+          claimSeconds: Math.ceil((budgetMs + CLAIM_MARGIN_MS) / 1000),
+        }),
+    );
+    return claim.status === 'committed' && claim.value.status === 'claimed'
+      ? claim.value.attempts
+      : [];
+  }
+
+  /** Reads each claimed attempt's record once, until the pass has to stop; how many ended each way. */
+  private async readAll(
+    supplier: CostSupplier,
+    claimed: readonly DueReconciliation[],
+    until: AbortSignal,
+  ): Promise<Record<Outcome, number>> {
+    const counts = {
+      corrected: 0,
+      unchanged: 0,
+      postponed: 0,
+      ended: 0,
+      failed: 0,
+    };
+    const stopped = () => until.aborted;
+    for (const due of claimed) {
+      if (stopped()) {
+        break;
+      }
+      const { effectId, item: model, host } = due;
+      const record = await supplier.readCharge(
+        { effectId, model, host },
+        until,
+      );
+      // A read cut short says nothing of the record: the attempt is due again when its claim ends.
+      if (record.kind === 'unavailable' && stopped()) {
+        break;
+      }
+      counts[await this.apply(due, record)] += 1;
+    }
+    return counts;
+  }
+
+  /** MEX-55: a cost corrects, another call's record ends the reads, and anything else postpones them. */
+  private async apply(
+    due: DueReconciliation,
+    record: ChargeRecord,
+  ): Promise<Outcome> {
+    try {
+      return await (record.kind === 'cost'
+        ? this.correct(due, record.costUsd)
+        : this.postpone(due, record.kind === 'other_identity'));
+    } catch {
+      warn(due, 'the answer was not recorded');
+      return 'failed';
+    }
+  }
+
+  private async correct(
+    due: DueReconciliation,
+    costUsd: string,
+  ): Promise<Outcome> {
+    const { attemptId } = due;
+    const answer = await this.inFinance((tx, fin) =>
+      this.usage.reconciliation.correctAttempt(tx, fin, { attemptId, costUsd }),
+    );
+    switch (answer.status) {
+      case 'corrected':
+        if (answer.costMicrousd > due.amountMicrousd) {
+          warn(due, 'the cost is above the reservation');
+        }
+        return 'corrected';
+      case 'conflict':
+        warn(due, 'the record contradicts the cost already reported');
+        return 'unchanged';
+      case 'existing':
+        return 'unchanged';
+      case 'denied':
+        // Such as a cost larger than Usage holds: read again later, and never after a day (USG-75).
+        warn(due, 'the cost was refused');
+        return this.postpone(due, false);
+    }
+  }
+
+  private async postpone(
+    due: DueReconciliation,
+    otherIdentity: boolean,
+  ): Promise<Outcome> {
+    const answer = await this.inFinance((tx, fin) =>
+      this.usage.reconciliation.postponeReconciliation(tx, fin, {
+        attemptId: due.attemptId,
+        ...(otherIdentity && { otherIdentity }),
+      }),
+    );
+    if (answer.status === 'denied') {
+      throw new Error(answer.reason);
+    }
+    if (otherIdentity) {
+      warn(due, 'the record is of another model or host');
+    }
+    return answer.status;
+  }
+
+  /** The body's value; anything but a commit is an error. */
+  private async inFinance<T>(
+    body: (tx: Tx, fin: FinanceLock) => Promise<T>,
+  ): Promise<T> {
+    const result = await this.usage.finance.financeTransaction(this.db, body);
+    if (result.status !== 'committed') {
+      throw new Error(`the transaction is ${result.status}`);
+    }
+    return result.value;
+  }
+
+  /** MEX-57: the span of a pass that found attempts of this supplier due. */
+  private traced(
+    supplier: CostSupplier,
+    claimed: number,
+    read: () => Promise<Record<Outcome, number>>,
+  ): Promise<void> {
+    return trace.getTracer(SCOPE).startActiveSpan(
+      'reconcile costs',
+      {
+        kind: SpanKind.INTERNAL,
+        attributes: {
+          'gen_ai.provider.name': supplier.supplier,
+          'offscreen.reconciliation.claimed': claimed,
+        },
+      },
+      async (span) => {
+        try {
+          for (const [outcome, count] of Object.entries(await read())) {
+            span.setAttribute(`offscreen.reconciliation.${outcome}`, count);
+          }
+        } finally {
+          span.end();
+        }
+      },
+    );
+  }
+}
