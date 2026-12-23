@@ -12,6 +12,7 @@ import {
 } from '../test/fixtures/api';
 import { renderScopedHook } from '../test/fixtures/render';
 import { server } from '../test/server';
+import { storyListQueryOptions } from './queries';
 import { useStart } from './use-start';
 
 const push = vi.fn();
@@ -295,6 +296,44 @@ describe('useStart', () => {
     expect(hook.result.current.outcome).toBe('sent');
     expect(storedRecord()).toBeNull();
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['its answer', arrived, nothing],
+    ['the read after a lost answer', lost, arrived],
+  ])(
+    'STW-49 a start that %s shows arrived after the participant left takes them nowhere',
+    async (_name, answer, read) => {
+      const held = Promise.withResolvers<null>();
+      onPost(async () => {
+        await held.promise;
+        return answer();
+      });
+      onRead(read);
+      const hook = rendered();
+      act(() => {
+        hook.result.current.start(request);
+      });
+      await waitFor(() => {
+        expect(posts).toHaveLength(1);
+      });
+      hook.unmount();
+      held.resolve(null);
+      await waitFor(() => {
+        expect(storedRecord()).toBeNull();
+      });
+      await settle();
+      expect(push).not.toHaveBeenCalled();
+    },
+  );
+
+  it('STW-49 a start that arrived has the story lists read again', async () => {
+    onPost(arrived);
+    const hook = rendered();
+    const { queryKey } = storyListQueryOptions(OWNER_TAG);
+    hook.client.setQueryData(queryKey, { pages: [], pageParams: [] });
+    await started(hook);
+    expect(hook.client.getQueryState(queryKey)?.isInvalidated).toBe(true);
   });
 
   it('STW-20 after a lost answer with the session scope over, nothing is read', async () => {
