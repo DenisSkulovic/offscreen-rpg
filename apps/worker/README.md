@@ -47,6 +47,6 @@ No Worker image or Deployment exists.
 - Not built: no deployment sets a termination grace period to check WRK-58 against. The Overview dashboard's Worker panels have not been shown with a running Worker's data ([OBG-32](../../infra/platform/observability/dev/REQUIREMENTS.md#required-behavior)). How often a failed unit is offered again is bounded by its role's retry policy; Story Play bounds every policy.
 - `offscreen.worker.unit.unstarted` counts every failed attempt or Workflow task, retries included; whether the last one ended the unit is not reported. The SDK's own record of such a start goes to stderr (not exported) without the error's text.
 - The unit metrics and spans are proven against in-memory OpenTelemetry providers and a stand-in Activity context. Their delivery through the Collector from a running Worker is NOT RUN.
-- The Temporal frontend health check behind readiness (WRK-14) and the SDK's forced stop (WRK-21) are proven only against a fake SDK, not against a Temporal server.
+- The Temporal frontend health check behind readiness (WRK-14) is proven beside a Temporal dev server in one started process; the SDK's forced stop (WRK-21) only against a fake SDK.
 - Attempt records and spans have not been seen delivered from a running Worker.
 - Shown only by demonstration or inspection and not demonstrated: competing processes (WRK-5), redelivery after a lost process (WRK-7) and cancellation reaching a handler (WRK-11) on a real Temporal server; the memory and event-loop objective has no numbers.
