@@ -1,6 +1,6 @@
 # Story Workbench requirements
 
-Component requirements of `@offscreen/story-workbench-web`, ID prefix `SWB`. **Owns:** the developer's view of a story's execution evidence in a development deployment, as a full screen or as panels around the player screen: what it shows of the evidence, how it stays honest and current, and what it removes when access ends. **Does not own:** who may inspect, what is disclosed, audit and the event stream ([Story Play development inspection](../../domain/story-play/REQUIREMENTS.md#development-inspection), [operator and developer access](../../../docs/system/identity-and-access.md#operator-and-developer-access)); whether the workbench exists in a build ([WEB-19 to WEB-21](../../../apps/web/REQUIREMENTS.md)); the player screens it surrounds ([story-play-web](../story-play/REQUIREMENTS.md), [stories-web](../stories/REQUIREMENTS.md)); the session fence ([AW-15 to AW-21](../authn/REQUIREMENTS.md)). The source map and development notes are in the [README](README.md).
+Component requirements of `@offscreen/story-workbench-web`, ID prefix `SWB`. **Owns:** the developer's view of a story's execution evidence in a development deployment, as a full screen or as panels around the player screen: what it shows of the evidence, how it stays honest and current, and what it removes when access ends. **Does not own:** who may inspect, what is disclosed, audit and the event stream ([Story Play development inspection](../../domain/story-play/REQUIREMENTS.md#development-inspection), [operator and developer access](../../../docs/system/identity-and-access.md#operator-and-developer-access)); whether the workbench exists in a build ([WEB-19 to WEB-21](../../../apps/web/REQUIREMENTS.md)); the player screens it surrounds ([story-play-web](../story-play/REQUIREMENTS.md), [stories-web](../stories/REQUIREMENTS.md)); the session fence ([AW-15 to AW-21](../authn/REQUIREMENTS.md)). The files are listed under [Files](#files); development notes are in the [README](README.md).
 
 ## Purpose
 
@@ -50,6 +50,40 @@ Let a designated developer see what the Storyteller did for each attempt of a st
 - **SWB-24** `@offscreen/story-workbench-web` exports at runtime exactly `EmbeddedWorkbench` and `WorkbenchScreen`, and nothing else.
 - **SWB-25** `@offscreen/story-workbench-web/server` exports at runtime exactly `loadCanInspect`, and nothing else.
 
+## Files
+
+Story Workbench is exactly these files ([what this section is](../../../.agents/rules/service-structure.md#the-file-list), [the kinds of a web package](../../../.agents/rules/stack-web.md#web-package-shape)).
+
+| Folder        | Holds                                                              | May import from               |
+| ------------- | ------------------------------------------------------------------ | ----------------------------- |
+| `screens/`    | What a workbench page or the development story host mounts         | `components/`, `hooks/`, `./` |
+| `components/` | The layout, the panels and the session that fills them             | `hooks/`, `./`                |
+| `hooks/`      | The stateful behaviors: the stream, the width and the panel choice | `./`                          |
+| `server/`     | The server-only capability check a route asks first                | none                          |
+| `./`          | The public entry, the requests and the plain modules               | `screens/`                    |
+
+| File                                | Its job                                                                                                                                                                       | Must not hold                                                                          |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `index.ts`                          | The root entry: exports exactly `EmbeddedWorkbench` and `WorkbenchScreen` with their props (SWB-24).                                                                          | Anything but exports                                                                   |
+| `attempts.ts`                       | A story's attempts in order, which one is shown for a pick (SWB-6), and whether one is settled.                                                                               | How an attempt is shown (`components/steps-panel.tsx`)                                 |
+| `frames.ts`                         | What a stream message is: the frame it parses to, whether it confirms this owner and story (SWB-7), and how preview pieces join or break (SWB-10).                            | The connection, its timer or what a loss drops (`hooks/use-dev-events.ts`)             |
+| `panels.ts`                         | Which side panels are open: what a saved choice means (SWB-22), and what shows and what a toggle does on a narrow screen (SWB-18).                                            | Reading or writing storage (`hooks/use-panel-choice.ts`)                               |
+| `poll-interval.ts`                  | How long until the next read without a live stream (SWB-9).                                                                                                                   | Whether to poll at all (`components/inspection-session.tsx`)                           |
+| `queries.ts`                        | The inspection read options and cache keys (SWB-5, SWB-23).                                                                                                                   | What a failure means (`refusals.ts`)                                                   |
+| `refusals.ts`                       | Which failure conceals everything read (SWB-2).                                                                                                                               | What disappears when it does (`screens/workbench-screen.tsx`)                          |
+| `start-read.ts`                     | Starts a read from a callback, leaving its failure to the query state.                                                                                                        | Any read's address or options (`queries.ts`)                                           |
+| `hooks/use-dev-events.ts`           | The stream of one story: opening, accepting, silence, loss and recovery, and the reads it drops or repeats (SWB-7 to SWB-10).                                                 | What a frame means (`frames.ts`)                                                       |
+| `hooks/use-is-narrow.ts`            | Whether the window is too narrow for columns (SWB-18).                                                                                                                        | Which panel then shows (`panels.ts`)                                                   |
+| `hooks/use-panel-choice.ts`         | Which panels are open now, and the one thing kept in browser storage (SWB-4, SWB-22).                                                                                         | What the stored text means (`panels.ts`)                                               |
+| `components/files-panel.tsx`        | The documents panel: published documents, Library changes and workspace files, each with its states (SWB-12, SWB-14 to SWB-16).                                               | The changes read (`components/inspection-session.tsx`)                                 |
+| `components/inspection-session.tsx` | The one read of the evidence for the open panels, its polling and the changes of the chosen passage, put into the panel elements; reports concealment (SWB-2, SWB-9, SWB-23). | How evidence looks (`components/files-panel.tsx`, `components/steps-panel.tsx`)        |
+| `components/read-state.tsx`         | A failed read as an alert with its retry (SWB-16).                                                                                                                            | Which read failed or when (`components/files-panel.tsx`, `components/steps-panel.tsx`) |
+| `components/steps-panel.tsx`        | The agent panel: the attempt choice, the attempt, its admitted configuration and the live preview, with their states (SWB-6, SWB-10 to SWB-14, SWB-16, SWB-26).               | Which attempt a pick selects (`attempts.ts`)                                           |
+| `components/workbench-layout.tsx`   | The panel toggles, the resizable side panels and the center that keeps its place (SWB-4, SWB-17, SWB-18).                                                                     | Which panels are open (`screens/workbench-screen.tsx`)                                 |
+| `screens/workbench-screen.tsx`      | The embedded and full workbench: the address-owned selection, the open panels, concealment and where focus goes (SWB-2, SWB-5, SWB-19, SWB-21).                               | The evidence read (`components/inspection-session.tsx`)                                |
+| `server/capabilities.ts`            | `loadCanInspect`: the server-only capability check and what each answer means (SWB-1).                                                                                        | What a route does with the answer (the host, `apps/web`)                               |
+| `server/index.ts`                   | The `server` entry: exports exactly `loadCanInspect` (SWB-25).                                                                                                                | Anything but exports                                                                   |
+
 ## Invariants
 
 - **SWB-22** No evidence is written to browser storage; only which panels are open may persist.
@@ -58,7 +92,7 @@ Let a designated developer see what the Storyteller did for each attempt of a st
 
 ## Bounds
 
-- **Policy:** the polling intervals (2 s while an attempt runs, 15 s otherwise, at most 30 s) and the stream silence limit (30 s): constants in [`src/components/inspection-session.tsx`](src/components/inspection-session.tsx) and [`src/live/use-dev-events.ts`](src/live/use-dev-events.ts). The silence limit is longer than Story Play's heartbeat policy.
+- **Policy:** the polling intervals (2 s while an attempt runs, 15 s otherwise, at most 30 s) and the stream silence limit (30 s): constants in [`src/poll-interval.ts`](src/poll-interval.ts) and [`src/hooks/use-dev-events.ts`](src/hooks/use-dev-events.ts). The silence limit is longer than Story Play's heartbeat policy.
 
 ## Not required
 
