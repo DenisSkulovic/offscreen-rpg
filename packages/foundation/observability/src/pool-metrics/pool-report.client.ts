@@ -2,6 +2,8 @@ import {
   metrics,
   type Attributes,
   type BatchObservableCallback,
+  type BatchObservableResult,
+  type ObservableUpDownCounter,
 } from '@opentelemetry/api';
 
 /** The counts of a native `pg` Pool that are read here. Reading them runs no SQL. */
@@ -16,6 +18,11 @@ export interface PoolCounts {
 
 /** The fixed names of the pools. Never derived from configuration or identity. */
 export type PoolName = 'runtime' | 'admin';
+
+type PoolInstruments = Record<
+  'connections' | 'limit' | 'pending',
+  ObservableUpDownCounter
+>;
 
 /** Reads one pool's counts at every metric export. */
 export class PoolReportClient {
@@ -39,38 +46,9 @@ export class PoolReportClient {
         'db.client.connection.pending_requests',
         '{request}',
       );
-      const named: Attributes = {
-        'db.client.connection.pool.name': this.poolName,
-      };
-
       const read: BatchObservableCallback = (result) => {
         try {
-          const { totalCount, idleCount, waitingCount } = this.pool;
-          const { max } = this.pool.options;
-          if (this.isCount(idleCount)) {
-            result.observe(connections, idleCount, {
-              ...named,
-              'db.client.connection.state': 'idle',
-            });
-          }
-          // "used" is every entry that is not idle, so it includes connections still opening.
-          const used = totalCount - idleCount;
-          if (
-            this.isCount(totalCount) &&
-            this.isCount(idleCount) &&
-            this.isCount(used)
-          ) {
-            result.observe(connections, used, {
-              ...named,
-              'db.client.connection.state': 'used',
-            });
-          }
-          if (this.isCount(max)) {
-            result.observe(limit, max, named);
-          }
-          if (this.isCount(waitingCount)) {
-            result.observe(pending, waitingCount, named);
-          }
+          this.observeCounts(result, { connections, limit, pending });
         } catch {
           // An unreadable pool is not reported.
         }
@@ -89,6 +67,41 @@ export class PoolReportClient {
       return () => {
         void 0;
       };
+    }
+  }
+
+  private observeCounts(
+    result: BatchObservableResult,
+    { connections, limit, pending }: PoolInstruments,
+  ): void {
+    const named: Attributes = {
+      'db.client.connection.pool.name': this.poolName,
+    };
+    const { totalCount, idleCount, waitingCount } = this.pool;
+    const { max } = this.pool.options;
+    if (this.isCount(idleCount)) {
+      result.observe(connections, idleCount, {
+        ...named,
+        'db.client.connection.state': 'idle',
+      });
+    }
+    // "used" is every entry that is not idle, so it includes connections still opening.
+    const used = totalCount - idleCount;
+    if (
+      this.isCount(totalCount) &&
+      this.isCount(idleCount) &&
+      this.isCount(used)
+    ) {
+      result.observe(connections, used, {
+        ...named,
+        'db.client.connection.state': 'used',
+      });
+    }
+    if (this.isCount(max)) {
+      result.observe(limit, max, named);
+    }
+    if (this.isCount(waitingCount)) {
+      result.observe(pending, waitingCount, named);
     }
   }
 
