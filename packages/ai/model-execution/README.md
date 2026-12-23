@@ -12,7 +12,7 @@ Makes one paid model call, or runs an agent whose steps are paid model calls, un
 
 ## Source map
 
-The services and every file are listed in [Services](REQUIREMENTS.md#services) and [Files](REQUIREMENTS.md#files). Start reading at `ModelCallService` in `src/funded-call/model-call.service.ts`, then `CallBudgetService` in `src/call-budget/`. The specification tests in real PostgreSQL with a scripted provider are in `test/integration/`.
+The services and every file are listed in [Services](REQUIREMENTS.md#services) and [Files](REQUIREMENTS.md#files). Start reading at `ModelCallService` in `src/calls/model-call.service.ts`, then `CallBudgetService` in `src/calls/budget/`. The specification tests in real PostgreSQL with a scripted provider are in `test/integration/`.
 
 ## Refuses
 
