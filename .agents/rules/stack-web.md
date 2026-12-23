@@ -75,17 +75,17 @@ packages/web/design-system/               # @offscreen/design-system
 
 - **(B)** Each file is one kind, and does only that:
 
-| File                                  | Its one job                                                                             | Must not                                                                |
-| ------------------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `screens/<name>-screen.tsx`           | What a page mounts: reads its data, decides which state to show and arranges components | Parse a response, build a request, or hold markup a component could own |
-| `components/<name>.tsx`               | Shows its props and reports what the person did                                         | Know the route, or read data its screen already has                     |
-| `use-<name>.ts`                       | One stateful behavior that outgrew its component: a command, a subscription             | Return markup, or hold a decision that needs no React (a plain module)  |
-| `queries.ts`                          | The feature's query options, cache keys and requests, each answer parsed by its schema  | Hold state or wording                                                   |
-| `wire.ts`                             | Schemas of answers the owning package does not export                                   | Repeat a schema the package exports                                     |
-| `<topic>.ts` (`money.ts`, `paths.ts`) | Pure functions of one named topic                                                       | Use React, the network or the clock                                     |
-| `server/<name>.ts`                    | A server-only read or check for a route; starts with `import 'server-only'`             | Be imported by browser code                                             |
-| `<name>.types.ts`, `<name>.styles.ts` | Shared types; shared class names                                                        | Hold logic                                                              |
-| `index.ts`, `server/index.ts`         | The package's exports                                                                   | Hold anything but exports                                               |
+| File                                     | Its one job                                                                                                                     | Must not                                                                |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `screens/<name>-screen.tsx`              | What a page mounts: reads its data, decides which state to show and arranges components                                         | Parse a response, build a request, or hold markup a component could own |
+| `components/<name>.tsx`                  | Shows its props and reports what the person did. A part that loads by itself, such as one page of a list, may read its own data | Know the route, or read data its screen already has                     |
+| `use-<name>.ts`                          | One stateful behavior that outgrew its component: a command, a subscription                                                     | Return markup, or hold a decision that needs no React (a plain module)  |
+| `queries.ts`                             | The feature's query options, cache keys and requests, each answer parsed by its schema                                          | Hold state or wording                                                   |
+| `wire.ts`                                | Schemas of answers the owning package does not export                                                                           | Repeat a schema the package exports                                     |
+| `<topic>.ts` (`money.ts`, `refusals.ts`) | Pure functions of one named topic, with the wording and constants they use                                                      | Use React, the network or the clock                                     |
+| `server/<name>.ts`                       | A server-only read or check for a route; starts with `import 'server-only'`, which its `index.ts` therefore does not repeat     | Be imported by browser code                                             |
+| `<name>.types.ts`, `<name>.styles.ts`    | Shared types; shared class names                                                                                                | Hold logic                                                              |
+| `index.ts`, `server/index.ts`            | The package's exports                                                                                                           | Hold anything but exports                                               |
 
 - **(B)** Every one of them except the last two rows has its spec beside it ([where a test file sits](testing.md#where-a-test-file-sits)).
 - **(D)** Folder names here are the React community's: `screens/`, `components/`, `hooks/` (when more than two), `queries.ts`. Start flat; add a folder when it holds several files.
