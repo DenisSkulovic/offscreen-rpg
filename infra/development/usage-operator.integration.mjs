@@ -19,7 +19,10 @@ test('DEV-18 provisioning against the real Usage ledger', async () => {
     cwd: USAGE,
   });
   const { createTestDatabase } = await import(pathToFileURL(fixture).href);
-  const usage = await import(pathToFileURL(administration).href);
+  const { createAdministrationServices } = await import(
+    pathToFileURL(administration).href
+  );
+  const usage = createAdministrationServices();
   const database = await createTestDatabase();
   try {
     const db = database.owner;
