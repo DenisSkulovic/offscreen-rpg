@@ -1,5 +1,5 @@
 import type { ToolOutcome } from '@offscreen/agents/turn';
-import type { CallTally } from '../attempt-end.types.js';
+import type { CallTally } from '../../story/attempt-end.types.js';
 
 /** What the tool calls of one turn came to: how many, how many refused, and the fate of the last submission. */
 export class ToolCallTally {
