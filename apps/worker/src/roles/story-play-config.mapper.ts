@@ -7,7 +7,6 @@ import { PreviewPublisherClient } from '@offscreen/story-play/inspection';
 import type { StoryWorkflowClient } from '@offscreen/story-play/worker';
 import type { WorkerConfig } from '../config/env.schema.js';
 import type { AttemptEnded } from '../host/worker-host.types.js';
-import type { StoryNoticesClient } from './story-notices.client.js';
 
 /** The role's connections, settings and sink, as its module opened them. */
 interface RoleParts extends Pick<StoryPlayConfig, 'db' | 'suppliers'> {
@@ -20,7 +19,11 @@ interface RoleParts extends Pick<StoryPlayConfig, 'db' | 'suppliers'> {
     StoryWorkflowClient,
     'startAttempt' | 'lookupExecution' | 'startIllustration'
   >;
-  readonly notices: Pick<StoryNoticesClient, 'previews' | 'publishHint'>;
+  readonly notices: {
+    readonly previews:
+      ConstructorParameters<typeof PreviewPublisherClient>[0] | undefined;
+    publishHint(storyId: string): Promise<void>;
+  };
   readonly attemptEnded: AttemptEnded;
 }
 

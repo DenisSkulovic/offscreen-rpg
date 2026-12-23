@@ -82,8 +82,6 @@ test('WRK-52: previews are offered only on their own connection', async () => {
   const { config } = configured({
     notices: {
       previews: {
-        connect: () => Promise.resolve(),
-        destroy: () => undefined,
         publish: (channel: string) => {
           sent.push(channel);
           return Promise.resolve();
