@@ -6,8 +6,11 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
+import { is } from 'drizzle-orm';
+import { PgTable, getTableConfig } from 'drizzle-orm/pg-core';
 import type pg from 'pg';
 import { createMigrationService } from '@offscreen/db/migrate';
+import * as registry from '../src/index';
 import {
   HISTORY,
   ORDINARY,
@@ -255,6 +258,16 @@ const NEW_ROWS = `SELECT id, operation_id, ordinal, scope_id AS story_id, deadli
     reservation_key, usage_attempt_id::text AS physical_attempt_key, state, result_text_id, result_digest, evidence, created_at
   FROM model_call ORDER BY id`;
 
+/** Every table the registry declares, by schema and name. */
+function declaredTables(): string[] {
+  return Object.values(registry)
+    .filter((value) => is(value, PgTable))
+    .map((table) => {
+      const { schema, name } = getTableConfig(table);
+      return `${schema ?? 'public'}.${name}`;
+    });
+}
+
 async function rowsOf(url: string, query: string): Promise<Row[]> {
   return withClient(url, async (client) => {
     const result = await client.query<Row>(query);
@@ -363,6 +376,34 @@ test('0045 leaves a held attempt to recovery: sealed when it carries a proposal,
     run(target.superUrl, [`UPDATE story_attempt SET state = 'held'`]),
     /story_attempt_state_check/,
   );
+});
+
+test('the whole history leaves exactly the declared tables; only usage_archive holds others', async () => {
+  const target = await clone('declared_tables');
+  await migrate(target, HISTORY);
+  const live = await rowsOf(
+    target.superUrl,
+    `SELECT schemaname || '.' || tablename AS name FROM pg_tables
+      WHERE schemaname NOT IN ('pg_catalog', 'information_schema', 'drizzle', 'usage_archive')`,
+  );
+  assert.deepEqual(live.map((row) => row.name).sort(), declaredTables().sort());
+});
+
+test('0046 refuses, and drops nothing, while a replaced Story Play table holds a row', async () => {
+  const target = await clone('replaced_tables');
+  await run(target.superUrl, [
+    'SET session_replication_role = replica',
+    `INSERT INTO story_diagnostic_designation (story_id, user_id, granted_by, purpose)
+      VALUES (gen_random_uuid(), 'user', 'user', 'development-inspection')`,
+  ]);
+  await assert.rejects(migrate(target, HISTORY), (error) =>
+    messages(error).includes('story_diagnostic_designation holds rows'),
+  );
+  const [kept] = await rowsOf(
+    target.superUrl,
+    `SELECT to_regclass('working_set') IS NOT NULL AS kept`,
+  );
+  assert.equal(kept?.kept, true);
 });
 
 test('SP-163 the migration keeps stored tool calls in the order they were shown in, and later ones follow them', async () => {
