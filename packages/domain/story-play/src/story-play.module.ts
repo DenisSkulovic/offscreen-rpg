@@ -41,6 +41,8 @@ import { TurnPreparationService } from './writing-a-passage/turn-preparation.ser
 import { WritePassageService } from './writing-a-passage/write-passage.service.js';
 import type { WriterModels } from './writing-a-passage/writer-model.rules.js';
 
+const stories = createStoryTransactionServices();
+
 export interface StoryPlayServices {
   readonly startStory: StartStoryService;
   readonly chooseOption: ChooseOptionService;
@@ -71,16 +73,13 @@ export function createStoryPlayServices(
     (attemptId) => config.startAttempt(attemptId),
     new ChangeNoticeService((storyId) => config.notify(storyId)),
   );
-  const stories = createStoryTransactionServices();
   const access = new StoryAccessService(stories.stories, stories.participants);
   const settings = new StorySettingRepository();
+  const profiles = createProfilePinServices().capturedRevisions;
   return {
     startStory: new StartStoryService(
       spending,
-      new StoryCreationService(
-        createProfilePinServices().capturedRevisions,
-        stories.creation,
-      ),
+      new StoryCreationService(profiles, stories.creation),
       new OpeningStepService(
         access,
         settings,
@@ -196,7 +195,6 @@ export function createStoryPlayWorkerServices(
   const { db, clock, policy } = config;
   const attemptEnds = createAttemptEndServices(config);
   const { operations, attempts, publishPassage, failAttempt } = attemptEnds;
-  const stories = createStoryTransactionServices();
   const permission = new AttemptPermissionService(
     db,
     attempts,

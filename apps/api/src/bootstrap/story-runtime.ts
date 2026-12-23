@@ -33,6 +33,8 @@ import {
 import { traceIntoExecutions } from './execution-trace.js';
 import type { StoryRuntimeDependencies } from '../modules/story-play/story-play.providers.js';
 
+const { starterReleases } = createContentPackageServices();
+
 /**
  * The process connections of the story routes; empty without story settings. Redis carries
  * content-free hints and, for development inspection, preview text on its own user, so
@@ -54,9 +56,7 @@ export async function createStoryRuntime(
   if (!redis) {
     throw new Error('story settings need the process Redis client');
   }
-  const release = await createContentPackageServices().starterReleases.read(
-    config.starterContentDir,
-  );
+  const release = await starterReleases.read(config.starterContentDir);
   const { address, namespace, taskQueue, payloadKeys } = config.temporal;
   const objects = createObjectStorage(config.objectStorage);
   // The Worker's converter: it must be able to read what this Client starts.
