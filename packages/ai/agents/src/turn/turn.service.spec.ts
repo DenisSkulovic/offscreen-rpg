@@ -1,48 +1,95 @@
-// Specification tests of the agent turn: AGT-1 to AGT-20, AGT-26 to AGT-38, AGT-44, AGT-46,
-// AGT-67 and AGT-68 of REQUIREMENTS.md, through the public `./turn` entry only.
+// Specification of TurnService: the order of a turn, its steps and batches, what each port receives
+// and what every outcome becomes (AGT-1 to AGT-38, AGT-44, AGT-46, AGT-67, AGT-68, AGT-80 to AGT-82).
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'node:test';
+import type { JSONValue, ToolResultPart } from 'ai';
 import {
   DEADLINE,
   EDIT_TOOLS,
-  LIMITS,
   SUBMIT_TOOLS,
-  USAGE,
   answer,
   call,
   createAdmitted,
   createDefinition,
   createScriptedPorts,
+  malformedAdmissions,
   objectAnswer,
   ok,
   proposals,
-  takeTurn,
-} from '../fixtures/scripted-ports.mjs';
+  read,
+  unusableAdmissions,
+  type DefinitionOptions,
+  type Script,
+} from '../../test/fixtures/turn.js';
+import type {
+  StepRequest,
+  ToolOutcome,
+  TurnPorts,
+} from '../ports/ports.types.js';
+import { TurnService } from './turn.service.js';
 
-async function run({
-  tools,
-  terminal,
-  definitionLimits,
-  caps,
-  admitted,
-  ...rest
-} = {}) {
-  const { definition, ...script } = rest;
-  const def =
-    'definition' in rest
-      ? definition
-      : createDefinition({
-          tools,
-          terminal,
-          caps,
-          ...(definitionLimits ? { limits: definitionLimits } : {}),
-        });
-  const scripted = createScriptedPorts(script);
-  const outcome = await takeTurn(def, createAdmitted(admitted), scripted.ports);
+type Setup = DefinitionOptions &
+  Script &
+  Readonly<{ admitted?: Readonly<Record<string, unknown>> }>;
+
+async function run({ generate, invoke, now, admitted, ...definition }: Setup) {
+  const scripted = createScriptedPorts({ generate, invoke, now });
+  const outcome = await new TurnService(scripted.ports).takeTurn(
+    createDefinition(definition),
+    createAdmitted(admitted),
+  );
   return { outcome, ...scripted };
 }
-const calls = (r) => [r.log.generate.length, r.log.invoke.length];
-const read = (id, key = 'k') => call(id, 'read_doc', { key });
+/** A turn given a definition or task the types refuse. */
+async function runRaw(definition: unknown, admitted: unknown) {
+  const scripted = createScriptedPorts();
+  const service = new TurnService(scripted.ports);
+  const running: unknown = Reflect.apply(
+    service.takeTurn.bind(service),
+    undefined,
+    [definition, admitted],
+  );
+  const outcome: unknown = await running;
+  return { outcome, events: scripted.log.events };
+}
+
+const portCalls = (r: Awaited<ReturnType<typeof run>>) => [
+  r.log.generate.length,
+  r.log.invoke.length,
+];
+
+function at<T>(list: readonly T[], index: number): T {
+  const found = list.at(index);
+  assert.ok(found !== undefined, `nothing at ${String(index)}`);
+  return found;
+}
+
+/** The outputs of the tool message a request ends with. */
+function outputs(request: StepRequest): ToolResultPart['output'][] {
+  const last = request.messages.at(-1);
+  assert.ok(last?.role === 'tool');
+  return last.content.map((part) => {
+    assert.ok(part.type === 'tool-result');
+    return part.output;
+  });
+}
+const errorValue = (output: ToolResultPart['output']) => {
+  assert.ok(output.type === 'error-json');
+  const value = output.value;
+  assert.ok(
+    value !== null && typeof value === 'object' && !Array.isArray(value),
+  );
+  return {
+    code: String(Reflect.get(value, 'code')),
+    detail: String(Reflect.get(value, 'detail')),
+  };
+};
+
+const nothing = {
+  notInvoked: [],
+  effects: { applied: [], unresolved: [] },
+  usage: { steps: 0, toolAttempts: 0, inputTokens: 0, outputTokens: 0 },
+};
 
 // ---- Admission ---------------------------------------------------------------------------------
 
@@ -61,115 +108,62 @@ test('AGT-1 AGT-46 a completed turn resolves to the closed outcome', async () =>
     effects: { applied: [], unresolved: [] },
     usage: { steps: 2, toolAttempts: 2, inputTokens: 20, outputTokens: 10 },
   });
-  assert.deepEqual(calls(r), [2, 2]);
+  assert.deepEqual(portCalls(r), [2, 2]);
 });
 
 test('AGT-2 a malformed admission or definition ends with invalid-admission and calls no port', async () => {
-  const bad = [
-    { admitted: { limits: { maxSteps: Number.NaN } } },
-    { admitted: { limits: { maxSteps: Number.POSITIVE_INFINITY } } },
-    { admitted: { limits: { maxToolAttempts: -1 } } },
-    { admitted: { limits: { maxCallsPerStep: 1.5 } } },
-    { admitted: { limits: { maxCallsPerStep: 0 } } },
-    { admitted: { limits: { deadlineAt: '100' } } },
-    { admitted: { limits: { surprise: 1 } } },
-    { admitted: { limits: { submissionAttempts: 1 } } }, // only for a tool terminal
-    { admitted: { turnId: '' } },
-    { admitted: { turnId: 7 } },
-    { admitted: { userInput: '' } },
-    { admitted: { userInput: undefined } },
-    { definition: { ...createDefinition(), tools: [{ name: 'BAD' }] } },
-    { definition: { ...createDefinition(), instructions: 3 } },
-    { definition: null },
-  ];
-  for (const scenario of bad) {
-    const r = await run(scenario);
-    assert.equal(r.outcome.code, 'invalid-admission', JSON.stringify(scenario));
-    assert.deepEqual(r.log.events, [], JSON.stringify(scenario));
+  for (const { label, definition, admitted } of malformedAdmissions()) {
+    const r = await runRaw(definition, admitted);
+    assert.deepEqual(
+      r.outcome,
+      { code: 'invalid-admission', ...nothing },
+      label,
+    );
+    assert.deepEqual(r.events, [], label);
   }
-  const nullLimits = createScriptedPorts();
-  assert.equal(
-    (
-      await takeTurn(
-        createDefinition(),
-        { ...createAdmitted(), limits: null },
-        nullLimits.ports,
-      )
-    ).code,
-    'invalid-admission',
-  );
-  assert.deepEqual(nullLimits.log.events, []);
-  const missing = createAdmitted();
-  delete missing.limits.maxSteps;
-  const scripted = createScriptedPorts();
-  const outcome = await takeTurn(createDefinition(), missing, scripted.ports);
-  assert.equal(outcome.code, 'invalid-admission');
-  assert.deepEqual(scripted.log.events, []);
+});
+
+test('AGT-3 lowered limits that leave no usable turn are invalid-admission before any port call', async () => {
+  for (const { label, definition, admitted } of unusableAdmissions()) {
+    const r = await runRaw(definition, admitted);
+    assert.deepEqual(
+      r.outcome,
+      { code: 'invalid-admission', ...nothing },
+      label,
+    );
+    assert.deepEqual(r.events, [], label);
+  }
 });
 
 test('AGT-3 definition ceilings lower the admitted limits, never raise them', async () => {
   // Ceiling of 2 steps: step 2 is the last allowed, so it is final.
   const lowered = await run({
-    definitionLimits: { maxSteps: 2, maxToolCalls: 4 },
+    limits: { maxSteps: 2, maxToolCalls: 4 },
     generate: [proposals([read('c1')]), answer('done')],
     invoke: [ok()],
   });
   assert.equal(lowered.outcome.code, 'ok');
-  assert.equal(lowered.log.generate[1].finalOnly, true);
+  assert.equal(at(lowered.log.generate, 1).finalOnly, true);
   // A ceiling above the admitted limit does not raise it: 2 admitted steps stay 2.
   const notRaised = await run({
-    definitionLimits: { maxSteps: 100, maxToolCalls: 100 },
-    admitted: { limits: { maxSteps: 2 } },
+    limits: { maxSteps: 100, maxToolCalls: 100 },
+    admitted: { maxSteps: 2 },
     generate: [proposals([read('c1')]), answer('done')],
     invoke: [ok()],
   });
-  assert.equal(notRaised.log.generate[1].finalOnly, true);
+  assert.equal(at(notRaised.log.generate, 1).finalOnly, true);
   // A ceiling of 1 tool call refuses a batch of 2.
   const fewer = await run({
-    definitionLimits: { maxSteps: 4, maxToolCalls: 1 },
+    limits: { maxSteps: 4, maxToolCalls: 1 },
     generate: [proposals([read('c1'), read('c2')]), answer('done')],
   });
   assert.equal(fewer.outcome.code, 'ok');
   assert.equal(fewer.log.invoke.length, 0);
 });
 
-test('AGT-3 lowered limits that leave no usable turn are invalid-admission before any port call', async () => {
-  const cases = [
-    { definitionLimits: { maxSteps: 0, maxToolCalls: 4 } },
-    { admitted: { limits: { finalOutputTokens: 1024 } } }, // no ordinary output allowance
-    { admitted: { limits: { finalOutputTokens: 2000 } } },
-    {
-      tools: SUBMIT_TOOLS,
-      terminal: { tool: 'submit' },
-      admitted: { limits: { submissionAttempts: 3, maxSteps: 3 } },
-    },
-    {
-      tools: SUBMIT_TOOLS,
-      terminal: { tool: 'submit' },
-      admitted: { limits: { submissionAttempts: 2, maxToolAttempts: 2 } },
-    },
-    {
-      tools: SUBMIT_TOOLS,
-      terminal: { tool: 'submit' },
-      admitted: { limits: { submissionAttempts: 4 } },
-    },
-    {
-      tools: SUBMIT_TOOLS,
-      terminal: { tool: 'submit' },
-      admitted: { limits: { submissionAttempts: 0 } },
-    },
-    { tools: SUBMIT_TOOLS, terminal: { tool: 'submit' } }, // submissionAttempts missing
-  ];
-  for (const scenario of cases) {
-    const r = await run(scenario);
-    assert.equal(r.outcome.code, 'invalid-admission', JSON.stringify(scenario));
-    assert.deepEqual(r.log.events, [], JSON.stringify(scenario));
-  }
-});
-
 test('AGT-4 an initial context over a cap ends with context-limit and calls no port', async () => {
   const r = await run({ caps: { inputBytes: 10 } });
-  assert.equal(r.outcome.code, 'context-limit');
+  assert.deepEqual(r.outcome, { code: 'context-limit', ...nothing });
   assert.deepEqual(r.log.events, []);
 });
 
@@ -180,7 +174,7 @@ test('AGT-5 each step makes one generation request and a failed step is never re
     generate: [{ kind: 'failed', code: 'provider-down' }],
   });
   assert.equal(r.outcome.code, 'generation-failed');
-  assert.deepEqual(calls(r), [1, 0]);
+  assert.deepEqual(portCalls(r), [1, 0]);
   assert.equal(r.outcome.usage.steps, 1);
 });
 
@@ -189,7 +183,7 @@ test('AGT-6 AGT-44 a step request carries exactly the step id, context, offered 
     generate: [proposals([read('c1')]), answer('done')],
     invoke: [ok()],
   });
-  const [first, second] = r.log.generate;
+  const first = at(r.log.generate, 0);
   assert.deepEqual(Object.keys(first).sort(), [
     'exposure',
     'finalOnly',
@@ -200,15 +194,15 @@ test('AGT-6 AGT-44 a step request carries exactly the step id, context, offered 
     'terminal',
   ]);
   assert.equal(first.stepId, 'turn-1:s1');
-  assert.equal(second.stepId, 'turn-1:s2');
+  assert.equal(at(r.log.generate, 1).stepId, 'turn-1:s2');
   assert.equal(first.instructions, 'You are a bounded research agent.');
   assert.deepEqual(first.exposure, ['read_doc']);
   assert.equal(first.finalOnly, false);
   assert.equal(first.terminal, 'text');
   assert.deepEqual(first.remaining, {
     deadlineAt: DEADLINE,
-    inputTokens: LIMITS.maxCumulativeInputTokens,
-    outputTokens: LIMITS.maxCumulativeOutputTokens - LIMITS.finalOutputTokens,
+    inputTokens: 32_768,
+    outputTokens: 896, // 1024 less the final reserve of 128
   });
 });
 
@@ -227,11 +221,11 @@ test('AGT-7 each non-answer observation and a throwing port map to their codes',
       },
       'generation-failed',
     ],
-  ];
+  ] as const;
   for (const [observation, code] of cases) {
     const r = await run({ generate: [observation] });
     assert.equal(r.outcome.code, code, JSON.stringify(observation));
-    assert.deepEqual(calls(r), [1, 0]);
+    assert.deepEqual(portCalls(r), [1, 0]);
   }
 });
 
@@ -260,7 +254,7 @@ test('AGT-8 ordinary steps offer the definition tools; the final step offers non
   const tool = await run({
     tools: SUBMIT_TOOLS,
     terminal: { tool: 'submit' },
-    admitted: { limits: { maxSteps: 2, submissionAttempts: 1 } },
+    admitted: { maxSteps: 2, submissionAttempts: 1 },
     generate: [proposals([read('c1')]), proposals([call('c2', 'submit')])],
     invoke: [ok(), ok({ id: 'p1' })],
   });
@@ -278,17 +272,17 @@ test('AGT-9 AGT-67 a call to a tool not offered in the step refuses the batch an
     generate: [proposals([read('c1'), call('c2', 'delete_all')])],
   });
   assert.equal(unknown.outcome.code, 'invalid-proposal');
-  assert.deepEqual(calls(unknown), [1, 0]);
+  assert.deepEqual(portCalls(unknown), [1, 0]);
   // A read tool proposed in the final phase of a tool terminal is not offered there.
   const final = await run({
     tools: SUBMIT_TOOLS,
     terminal: { tool: 'submit' },
-    admitted: { limits: { maxSteps: 2, submissionAttempts: 1 } },
+    admitted: { maxSteps: 2, submissionAttempts: 1 },
     generate: [proposals([read('c1')]), proposals([read('c2')])],
     invoke: [ok()],
   });
   assert.equal(final.outcome.code, 'invalid-proposal');
-  assert.deepEqual(calls(final), [2, 1]);
+  assert.deepEqual(portCalls(final), [2, 1]);
 });
 
 // ---- Proposal batches ----------------------------------------------------------------------------
@@ -298,18 +292,10 @@ test('AGT-10 a structurally invalid batch ends with invalid-proposal and runs no
     [],
     [read('')],
     [read('x'.repeat(129))],
-    [{ toolCallId: 'c1', toolName: 7, input: {} }],
     [read('c1'), call('c2', 'read_doc', { blob: 'x'.repeat(2000) })], // over maxToolInputBytes
-    [call('c1', 'read_doc', { n: 10n })], // not JSON
   ];
   for (const batch of batches) {
-    const observation = {
-      kind: 'proposals',
-      calls: batch,
-      responseMessages: [],
-      usage: USAGE,
-    };
-    const r = await run({ generate: [observation] });
+    const r = await run({ generate: [proposals(batch)] });
     assert.equal(r.outcome.code, 'invalid-proposal', String(batch.length));
     assert.equal(r.log.invoke.length, 0);
     assert.equal(r.outcome.usage.toolAttempts, 0);
@@ -330,9 +316,20 @@ test('AGT-11 a call id repeated in the batch or the task ends with duplicate-con
   assert.equal(inTask.log.invoke.length, 1);
 });
 
+test('AGT-11 a call id of a batch refused for a limit counts as already proposed', async () => {
+  const r = await run({
+    generate: [
+      proposals([read('c1'), read('c2'), read('c3')]),
+      proposals([read('c3')]),
+    ],
+  });
+  assert.equal(r.outcome.code, 'duplicate-conflict');
+  assert.equal(r.log.invoke.length, 0);
+});
+
 test('AGT-12 a batch that would pass the tool-attempt limit runs nothing, names what is left and the turn goes on', async () => {
   const r = await run({
-    admitted: { limits: { maxToolAttempts: 3 } },
+    admitted: { maxToolAttempts: 3 },
     generate: [
       proposals([read('c1'), read('c2')]),
       proposals([read('c3'), read('c4')]),
@@ -344,14 +341,14 @@ test('AGT-12 a batch that would pass the tool-attempt limit runs nothing, names 
   assert.equal(r.log.invoke.length, 2);
   assert.equal(r.outcome.usage.toolAttempts, 2);
   assert.match(
-    JSON.stringify(r.log.generate[2].messages.at(-1)),
+    JSON.stringify(at(r.log.generate, 2).messages.at(-1)),
     /tool-limit.*1 more tool call.*proposed 2/,
   );
   // Under a tool terminal the reserved submission stays available.
   const reserved = await run({
     tools: SUBMIT_TOOLS,
     terminal: { tool: 'submit' },
-    admitted: { limits: { maxToolAttempts: 3, submissionAttempts: 1 } },
+    admitted: { maxToolAttempts: 3, submissionAttempts: 1 },
     generate: [
       proposals([read('c1')]),
       proposals([read('c2'), read('c3')]),
@@ -422,6 +419,26 @@ test('AGT-14 AGT-44 calls run serially in proposal order with ordinals and effec
   ]);
 });
 
+test('AGT-14 a call starts only after the call before it has resolved', async () => {
+  const order: string[] = [];
+  const scripted = createScriptedPorts({
+    generate: [proposals([read('c1'), read('c2')]), answer('done')],
+  });
+  const ports: TurnPorts = {
+    ...scripted.ports,
+    invokeTool: async ({ toolCallId }) => {
+      order.push(`start ${toolCallId}`);
+      for (let turns = 0; turns < 20; turns += 1) {
+        await Promise.resolve();
+      }
+      order.push(`end ${toolCallId}`);
+      return ok();
+    },
+  };
+  await new TurnService(ports).takeTurn(createDefinition(), createAdmitted());
+  assert.deepEqual(order, ['start c1', 'end c1', 'start c2', 'end c2']);
+});
+
 test('AGT-15 ok and recoverable results continue as one tool message in proposal order', async () => {
   const step = proposals([read('c1', 'A'), read('c2', 'B')]);
   const r = await run({
@@ -432,8 +449,7 @@ test('AGT-15 ok and recoverable results continue as one tool message in proposal
     ],
   });
   assert.equal(r.outcome.code, 'ok');
-  const messages = r.log.generate[1].messages;
-  assert.deepEqual(messages.slice(-2), [
+  assert.deepEqual(at(r.log.generate, 1).messages.slice(-2), [
     step.responseMessages[0],
     {
       role: 'tool',
@@ -464,14 +480,14 @@ test('AGT-16 AGT-35 a stopping tool outcome ends the turn with its code and runs
     [{ kind: 'failed', code: 'x', effect: 'none' }, 'effect-failed'],
     [{ kind: 'cancelled', effect: 'none' }, 'cancelled'],
     [{ kind: 'unknown', recoveryRef: 'r-1' }, 'unknown-effect'],
-  ];
+  ] as const;
   for (const [outcome, code] of cases) {
     const r = await run({
       generate: [proposals([read('c1'), read('c2')])],
       invoke: [outcome],
     });
     assert.equal(r.outcome.code, code);
-    assert.deepEqual(calls(r), [1, 1]);
+    assert.deepEqual(portCalls(r), [1, 1]);
     assert.deepEqual(r.outcome.notInvoked, ['turn-1:e1']);
     assert.equal(r.outcome.answer, undefined);
   }
@@ -486,14 +502,16 @@ test('AGT-17 AGT-20 an ok output that is not JSON or over a result limit ends wi
   assert.equal(over.outcome.code, 'effect-failed');
   assert.deepEqual(over.outcome.effects.applied, ['turn-1:e0']);
   const cumulative = await run({
-    admitted: { limits: { maxCumulativeToolResultBytes: 5000 } },
+    admitted: { maxCumulativeToolResultBytes: 5000 },
     generate: [proposals([read('c1'), read('c2')])],
     invoke: [ok({ blob: 'x'.repeat(3000) }), ok({ blob: 'x'.repeat(3000) })],
   });
   assert.equal(cumulative.outcome.code, 'effect-failed');
+  const bigint: Record<string, number> = {};
+  Reflect.set(bigint, 'n', 1n);
   const notJson = await run({
     generate: [proposals([read('c1')])],
-    invoke: [ok({ n: 1n })],
+    invoke: [ok(bigint)],
   });
   assert.equal(notJson.outcome.code, 'effect-failed');
 });
@@ -518,7 +536,7 @@ test('AGT-19 notInvoked lists every reserved key that never reached the tool por
   });
   assert.deepEqual(all.outcome.notInvoked, []);
   const halted = await run({
-    admitted: { limits: { maxCallsPerStep: 3 } },
+    admitted: { maxCallsPerStep: 3 },
     generate: [proposals([read('c1'), read('c2'), read('c3')])],
     invoke: [
       (_call, control) => {
@@ -558,13 +576,107 @@ test('AGT-20 applied effects and unresolved references are listed', async () => 
   assert.deepEqual(cancelledApplied.outcome.effects.applied, ['turn-1:e0']);
 });
 
+// ---- Model context -------------------------------------------------------------------------------
+
+test('AGT-21 each step sees the instructions, one user message holding the input as written, then everything accepted, in order', async () => {
+  const s1 = proposals([read('c1')]);
+  const s2 = proposals([read('c2')]);
+  const r = await run({
+    generate: [s1, s2, answer('done')],
+    invoke: [ok({ n: 1 }), { kind: 'recoverable', code: 'missing' }],
+  });
+  assert.equal(r.outcome.code, 'ok');
+  const first = at(r.log.generate, 0).messages;
+  const second = at(r.log.generate, 1).messages;
+  const third = at(r.log.generate, 2).messages;
+  assert.deepEqual(first, [{ role: 'user', content: 'What do A and B say?' }]);
+  assert.deepEqual(second.slice(0, 1), first);
+  assert.deepEqual(second[1], s1.responseMessages[0]);
+  assert.equal(second[2]?.role, 'tool');
+  assert.equal(third.length, 5);
+  assert.deepEqual(third.slice(0, 3), second);
+  assert.deepEqual(third[3], s2.responseMessages[0]);
+  assert.deepEqual(outputs(at(r.log.generate, 2)), [
+    { type: 'error-json', value: { code: 'missing' } },
+  ]);
+});
+
+test('AGT-22 a response that does not carry exactly the proposed calls ends the turn before any call', async () => {
+  const r = await run({
+    generate: [{ ...proposals([read('c1')]), responseMessages: [] }],
+  });
+  assert.equal(r.outcome.code, 'context-incompatible');
+  assert.deepEqual(portCalls(r), [1, 0]);
+});
+
+test('AGT-22 a text answer that joins the context must be an assistant text message', async () => {
+  const r = await run({
+    terminal: 'object',
+    generate: [
+      {
+        ...answer('draft'),
+        responseMessages: proposals([read('c1')]).responseMessages,
+      },
+    ],
+  });
+  assert.equal(r.outcome.code, 'context-incompatible');
+});
+
+test('AGT-24 AGT-74 accepted messages that take the context over a cap end with context-limit', async () => {
+  const big = await run({
+    caps: { stepBytes: 2000 },
+    generate: [proposals([read('c1')])],
+    invoke: [ok({ text: 'x'.repeat(2000) })],
+  });
+  assert.equal(big.outcome.code, 'context-limit');
+  let deep: JSONValue = { leaf: 1 };
+  for (let i = 0; i < 16; i += 1) {
+    deep = { deep };
+  }
+  const depth = await run({
+    generate: [proposals([read('c1')])],
+    invoke: [ok(deep)],
+  });
+  assert.equal(depth.outcome.code, 'context-limit');
+  const nodes = await run({
+    caps: { jsonNodes: 10 },
+    generate: [proposals([read('c1')])],
+    invoke: [ok({ list: Array.from({ length: 10 }, (_, i) => i) })],
+  });
+  assert.equal(nodes.outcome.code, 'context-limit');
+  const callId = await run({
+    caps: { callIdBytes: 4 },
+    generate: [proposals([read('c12345')])],
+  });
+  assert.equal(callId.outcome.code, 'invalid-proposal');
+});
+
+test('AGT-24 AGT-74 a context of exactly the step cap goes on and one byte more ends the turn', async () => {
+  const script = () => ({
+    generate: [proposals([read('c1')]), answer('done')],
+    invoke: [ok({ text: 'é' })],
+  });
+  const second = at((await run(script())).log.generate, 1);
+  const size = Buffer.byteLength(
+    JSON.stringify({
+      instructions: second.instructions,
+      messages: second.messages,
+    }),
+  );
+  const exact = await run({ ...script(), caps: { stepBytes: size } });
+  assert.equal(exact.outcome.code, 'ok');
+  const over = await run({ ...script(), caps: { stepBytes: size - 1 } });
+  assert.equal(over.outcome.code, 'context-limit');
+  assert.deepEqual(portCalls(over), [1, 1]);
+});
+
 // ---- Terminals -----------------------------------------------------------------------------------
 
 test('AGT-26 the text terminal completes on non-empty text', async () => {
   const r = await run({ generate: [answer('An early answer.')] });
   assert.equal(r.outcome.code, 'ok');
   assert.equal(r.outcome.answer, 'An early answer.');
-  assert.deepEqual(calls(r), [1, 0]);
+  assert.deepEqual(portCalls(r), [1, 0]);
 });
 
 test('AGT-27 the object terminal completes on an object in the final step; earlier text joins the context and forces it', async () => {
@@ -576,30 +688,33 @@ test('AGT-27 the object terminal completes on an object in the final step; earli
   assert.equal(r.outcome.code, 'ok');
   assert.deepEqual(r.outcome.object, { label: 'Alpha' });
   assert.equal(r.outcome.answer, undefined);
-  assert.equal(r.log.generate[1].finalOnly, true);
+  assert.equal(at(r.log.generate, 1).finalOnly, true);
   assert.deepEqual(
-    r.log.generate[1].messages.at(-1),
+    at(r.log.generate, 1).messages.at(-1),
     draft.responseMessages[0],
   );
 });
 
+const SUBMITTING = {
+  tools: SUBMIT_TOOLS,
+  terminal: { tool: 'submit' },
+} as const;
+
 test('AGT-28 the tool terminal completes on an ok submission; nothing more runs', async () => {
   const r = await run({
-    tools: SUBMIT_TOOLS,
-    terminal: { tool: 'submit' },
-    admitted: { limits: { submissionAttempts: 1 } },
+    ...SUBMITTING,
+    admitted: { submissionAttempts: 1 },
     generate: [proposals([call('c1', 'submit', { text: 'p' })])],
     invoke: [ok({ proposal: 'p1' })],
   });
   assert.equal(r.outcome.code, 'ok');
   assert.deepEqual(r.outcome.submitted, { proposal: 'p1' });
   assert.deepEqual(r.outcome.effects.applied, ['turn-1:e0']);
-  assert.deepEqual(calls(r), [1, 1]);
+  assert.deepEqual(portCalls(r), [1, 1]);
   // A recoverable refusal of the submission is corrected in the same turn.
   const corrected = await run({
-    tools: SUBMIT_TOOLS,
-    terminal: { tool: 'submit' },
-    admitted: { limits: { submissionAttempts: 1 } },
+    ...SUBMITTING,
+    admitted: { submissionAttempts: 1 },
     generate: [
       proposals([call('c1', 'submit')]),
       proposals([call('c2', 'submit')]),
@@ -613,35 +728,30 @@ test('AGT-28 the tool terminal completes on an ok submission; nothing more runs'
   // A text answer outside the final phase joins the context and makes the next step final.
   const draft = answer('Here is my passage.');
   const forced = await run({
-    tools: SUBMIT_TOOLS,
-    terminal: { tool: 'submit' },
-    admitted: { limits: { submissionAttempts: 1 } },
+    ...SUBMITTING,
+    admitted: { submissionAttempts: 1 },
     generate: [draft, proposals([call('c1', 'submit')])],
     invoke: [ok({ proposal: 'p3' })],
   });
   assert.equal(forced.outcome.code, 'ok');
-  assert.deepEqual(forced.log.generate[1].exposure, ['submit']);
+  assert.deepEqual(at(forced.log.generate, 1).exposure, ['submit']);
   assert.deepEqual(
-    forced.log.generate[1].messages.at(-1),
+    at(forced.log.generate, 1).messages.at(-1),
     draft.responseMessages[0],
   );
 });
 
-const SUBMITTING = {
-  tools: SUBMIT_TOOLS,
-  terminal: { tool: 'submit' },
-};
-const oneSubmission = (generate, invoke, limits = {}) =>
+const oneSubmission = (
+  generate: Script['generate'],
+  invoke: Script['invoke'],
+  admitted: Readonly<Record<string, unknown>> = {},
+) =>
   run({
     ...SUBMITTING,
-    admitted: {
-      limits: { submissionAttempts: 1, maxCallsPerStep: 4, ...limits },
-    },
+    admitted: { submissionAttempts: 1, maxCallsPerStep: 4, ...admitted },
     generate,
     invoke,
   });
-const outputs = (request) =>
-  request.messages.at(-1).content.map((p) => p.output);
 
 test('AGT-14 AGT-29 the other calls run first and the submission last, whatever its position', async () => {
   const r = await oneSubmission(
@@ -672,10 +782,10 @@ test('AGT-29 a failed call keeps the submission from running and is named; resul
   assert.equal(r.outcome.code, 'ok');
   assert.equal(r.log.invoke.length, 2);
   assert.deepEqual(r.outcome.notInvoked, ['turn-1:e0']);
-  const [submission, other] = outputs(r.log.generate[1]);
-  assert.equal(submission.value.code, 'submission-not-run');
-  assert.match(submission.value.detail, /read_doc.*call 2.*not-found/);
-  assert.equal(other.value.code, 'not-found');
+  const results = outputs(at(r.log.generate, 1)).map(errorValue);
+  assert.equal(at(results, 0).code, 'submission-not-run');
+  assert.match(at(results, 0).detail, /read_doc.*call 2.*not-found/);
+  assert.equal(at(results, 1).code, 'not-found');
 });
 
 test('AGT-29 two submissions in one reply are both refused in words while the other calls run', async () => {
@@ -688,9 +798,9 @@ test('AGT-29 two submissions in one reply are both refused in words while the ot
   );
   assert.equal(r.outcome.code, 'ok');
   assert.deepEqual(r.outcome.notInvoked, ['turn-1:e0', 'turn-1:e2']);
-  const [first, , third] = outputs(r.log.generate[1]);
-  assert.equal(first.value.code, 'several-submissions');
-  assert.match(third.value.detail, /one submission/);
+  const results = outputs(at(r.log.generate, 1));
+  assert.equal(errorValue(at(results, 0)).code, 'several-submissions');
+  assert.match(errorValue(at(results, 2)).detail, /one submission/);
 });
 
 test('AGT-19 AGT-29 a stopping call leaves the later calls and the submission listed in order', async () => {
@@ -702,62 +812,23 @@ test('AGT-19 AGT-29 a stopping call leaves the later calls and the submission li
   assert.deepEqual(r.outcome.notInvoked, ['turn-1:e0', 'turn-1:e2']);
 });
 
-test('AGT-15 a refusal Agents itself gives says what to do', async () => {
-  const codes = [
-    'invalid-input',
-    'input-too-large',
-    'unknown-tool',
-    'too-many-calls',
-    'tool-limit',
-    'file-not-found',
-    'directory-not-found',
-    'file-exists',
-    'is-directory',
-    'not-directory',
-    'directory-not-empty',
-    'read-required',
-    'stale-file',
-    'read-only',
-    'not-applied',
-    'invalid-pattern',
-  ];
-  for (const code of codes) {
-    const r = await run({
-      generate: [proposals([read('c1')]), answer('done')],
-      invoke: [{ kind: 'recoverable', code }],
-    });
-    const [output] = outputs(r.log.generate[1]);
-    assert.ok(output.value.message?.length > 20, code);
-  }
-});
-
 test('AGT-30 an answer of the wrong form ends with invalid-answer; a final-step proposal with invalid-proposal', async () => {
-  const cases = [
+  const bare = { kind: 'answer', responseMessages: [] } as const;
+  const cases: Setup[] = [
     { generate: [answer('')] },
     { generate: [answer('   ')] },
-    {
-      generate: [
-        {
-          kind: 'answer',
-          text: 'a',
-          object: { a: 1 },
-          responseMessages: [],
-          usage: USAGE,
-        },
-      ],
-    },
-    { generate: [{ kind: 'answer', responseMessages: [], usage: USAGE }] },
+    { generate: [{ ...bare, text: 'a', object: { a: 1 } }] },
+    { generate: [bare] },
     { generate: [objectAnswer({ a: 1 })] }, // object under the text terminal
     { terminal: 'object', generate: [objectAnswer({ a: 1 })] }, // object outside the final step
     {
       terminal: 'object',
-      admitted: { limits: { maxSteps: 1 } },
+      admitted: { maxSteps: 1 },
       generate: [answer('text in final step')],
     },
     {
-      tools: SUBMIT_TOOLS,
-      terminal: { tool: 'submit' },
-      admitted: { limits: { maxSteps: 2, submissionAttempts: 1 } },
+      ...SUBMITTING,
+      admitted: { maxSteps: 2, submissionAttempts: 1 },
       generate: [answer('draft'), answer('text in final step')],
     },
   ];
@@ -765,51 +836,37 @@ test('AGT-30 an answer of the wrong form ends with invalid-answer; a final-step 
     const r = await run(scenario);
     assert.equal(r.outcome.code, 'invalid-answer', JSON.stringify(scenario));
     assert.equal(r.outcome.answer, undefined);
+    assert.equal(r.outcome.object, undefined);
   }
   const proposal = await run({
-    admitted: { limits: { maxSteps: 1 } },
+    admitted: { maxSteps: 1 },
     generate: [proposals([read('c1')])],
   });
   assert.equal(proposal.outcome.code, 'invalid-proposal');
   assert.equal(proposal.log.invoke.length, 0);
 });
 
-test('AGT-31 the step is final on the last step, spent attempts or the time reserve, with a finishing instruction', async () => {
-  const lastStep = await run({
-    admitted: { limits: { maxSteps: 1 } },
+test('AGT-31 a final step carries the instructions followed by the instruction to finish', async () => {
+  const r = await run({
+    admitted: { maxSteps: 1 },
     generate: [answer('done')],
   });
-  assert.equal(lastStep.log.generate[0].finalOnly, true);
-  assert.notEqual(
-    lastStep.log.generate[0].instructions,
-    'You are a bounded research agent.',
-  );
-  assert.ok(
-    lastStep.log.generate[0].instructions.startsWith(
-      'You are a bounded research agent.',
-    ),
-  );
-  const attempts = await run({
-    admitted: { limits: { maxToolAttempts: 2 } },
-    generate: [proposals([read('c1'), read('c2')]), answer('done')],
-    invoke: [ok(), ok()],
-  });
-  assert.equal(attempts.log.generate[1].finalOnly, true);
-  const reserve = await run({
-    now: DEADLINE - LIMITS.finalTimeReserveMs,
-    generate: [answer('done')],
-  });
-  assert.equal(reserve.log.generate[0].finalOnly, true);
+  const only = at(r.log.generate, 0);
+  assert.equal(only.finalOnly, true);
+  assert.notEqual(only.instructions, 'You are a bounded research agent.');
+  assert.ok(only.instructions.startsWith('You are a bounded research agent.'));
+});
+
+test('AGT-31 the time left is read from the clock port', async () => {
+  const r = await run({ now: DEADLINE - 1000, generate: [answer('done')] });
+  assert.equal(at(r.log.generate, 0).finalOnly, true);
 });
 
 test('AGT-31 AGT-33 a tool terminal has one final step per reserved submission, then ends with step-limit', async () => {
-  const refused = { kind: 'recoverable', code: 'too-short' };
+  const refused: ToolOutcome = { kind: 'recoverable', code: 'too-short' };
   const r = await run({
-    tools: SUBMIT_TOOLS,
-    terminal: { tool: 'submit' },
-    admitted: {
-      limits: { maxSteps: 4, maxToolAttempts: 3, submissionAttempts: 2 },
-    },
+    ...SUBMITTING,
+    admitted: { maxSteps: 4, maxToolAttempts: 3, submissionAttempts: 2 },
     generate: [
       proposals([read('c1')]),
       proposals([call('c2', 'submit')]),
@@ -828,12 +885,11 @@ test('AGT-31 AGT-33 a tool terminal has one final step per reserved submission, 
 // ---- Stopping ------------------------------------------------------------------------------------
 
 test('AGT-32 cancellation is checked before each step, each call and each answer', async () => {
-  const scripted = createScriptedPorts({ generate: [] });
+  const scripted = createScriptedPorts();
   scripted.control.cancel();
-  const first = await takeTurn(
+  const first = await new TurnService(scripted.ports).takeTurn(
     createDefinition(),
     createAdmitted(),
-    scripted.ports,
   );
   assert.equal(first.code, 'cancelled');
   assert.equal(scripted.log.generate.length, 0);
@@ -863,7 +919,7 @@ test('AGT-32 cancellation is checked before each step, each call and each answer
 });
 
 test('AGT-32 the deadline is checked before each step, each call and each answer', async () => {
-  const past = await run({ now: DEADLINE, generate: [] });
+  const past = await run({ now: DEADLINE });
   assert.equal(past.outcome.code, 'deadline');
   assert.equal(past.log.generate.length, 0);
   const lateAnswer = await run({
@@ -886,6 +942,11 @@ test('AGT-32 the deadline is checked before each step, each call and each answer
   });
   assert.equal(betweenCalls.outcome.code, 'deadline');
   assert.deepEqual(betweenCalls.outcome.notInvoked, ['turn-1:e1']);
+  const justInTime = await run({
+    now: DEADLINE - 1,
+    generate: [answer('done')],
+  });
+  assert.equal(justInTime.outcome.code, 'ok');
 });
 
 test('AGT-34 the first stop is final: a fault is not replaced by a later cancellation', async () => {
@@ -901,106 +962,11 @@ test('AGT-34 the first stop is final: a fault is not replaced by a later cancell
   assert.equal(r.outcome.code, 'effect-denied');
 });
 
-// ---- Token accounting ----------------------------------------------------------------------------
-
-const limits = (over) => ({ admitted: { limits: over } });
-
-test('AGT-36 reported usage is summed and each request offers what remains', async () => {
-  const r = await run({
-    ...limits({
-      maxCumulativeInputTokens: 10_000,
-      maxCumulativeOutputTokens: 1000,
-      finalOutputTokens: 100,
-    }),
-    generate: [
-      proposals([read('c1')], { inputTokens: 1000, outputTokens: 200 }),
-      answer('done', { inputTokens: 1500, outputTokens: 50 }),
-    ],
-    invoke: [ok()],
-  });
-  assert.deepEqual(r.log.generate[1].remaining, {
-    deadlineAt: DEADLINE,
-    inputTokens: 9000,
-    outputTokens: 700,
-  });
-  assert.deepEqual(r.outcome.usage, {
-    steps: 2,
-    toolAttempts: 1,
-    inputTokens: 2500,
-    outputTokens: 250,
-  });
-});
-
-test('AGT-36 the step is final when the input left is under twice the latest step input, or the ordinary output is spent', async () => {
-  const input = await run({
-    ...limits({ maxCumulativeInputTokens: 1000 }),
-    generate: [
-      proposals([read('c1')], { inputTokens: 400, outputTokens: 1 }),
-      answer('done'),
-    ],
-    invoke: [ok()],
-  });
-  assert.equal(input.log.generate[1].finalOnly, true);
-  assert.equal(input.log.generate[1].remaining.inputTokens, 600);
-  const output = await run({
-    ...limits({ maxCumulativeOutputTokens: 200, finalOutputTokens: 50 }),
-    generate: [
-      proposals([read('c1')], { inputTokens: 1, outputTokens: 150 }),
-      answer('done'),
-    ],
-    invoke: [ok()],
-  });
-  assert.equal(output.log.generate[1].finalOnly, true);
-  assert.equal(output.log.generate[1].remaining.outputTokens, 50);
-});
-
-test('AGT-37 an unreported count is counted as everything the step was offered', async () => {
-  const noOutput = await run({
-    ...limits({ maxCumulativeOutputTokens: 300, finalOutputTokens: 100 }),
-    generate: [proposals([read('c1')], { inputTokens: 5 }), answer('done')],
-    invoke: [ok()],
-  });
-  assert.equal(noOutput.log.generate[1].finalOnly, true);
-  assert.equal(noOutput.log.generate[1].remaining.outputTokens, 100);
-  assert.equal(noOutput.outcome.usage.outputTokens, 200 + 5);
-  const noInput = await run({
-    generate: [proposals([read('c1')], null)],
-    invoke: [ok()],
-  });
-  assert.equal(noInput.outcome.code, 'generation-limit');
-  assert.equal(noInput.log.generate.length, 1);
-  assert.equal(
-    noInput.outcome.usage.inputTokens,
-    LIMITS.maxCumulativeInputTokens,
-  );
-});
-
-test('AGT-38 no step is sent once the input allowance is spent or a final step would have no output', async () => {
-  const input = await run({
-    ...limits({ maxCumulativeInputTokens: 1000 }),
-    generate: [proposals([read('c1')], { inputTokens: 1000, outputTokens: 1 })],
-    invoke: [ok()],
-  });
-  assert.equal(input.outcome.code, 'generation-limit');
-  assert.equal(input.log.generate.length, 1);
-  const output = await run({
-    generate: [
-      proposals([read('c1')], {
-        inputTokens: 1,
-        outputTokens: LIMITS.maxCumulativeOutputTokens,
-      }),
-    ],
-    invoke: [ok()],
-  });
-  assert.equal(output.outcome.code, 'generation-limit');
-  assert.equal(output.log.generate.length, 1);
-});
-
 // ---- Invariants ----------------------------------------------------------------------------------
 
 test('AGT-67 tool results and model text cannot add a tool, change the terminal or raise a limit', async () => {
   const r = await run({
-    admitted: { limits: { maxSteps: 3 } },
+    admitted: { maxSteps: 3 },
     generate: [
       proposals([read('c1')]),
       proposals([read('c2')]),
@@ -1024,8 +990,8 @@ test('AGT-67 tool results and model text cannot add a tool, change the terminal 
   assert.equal(r.outcome.code, 'ok');
 });
 
-test('AGT-68 the same inputs and port results give the same port calls and outcome, without wall clock or randomness', async () => {
-  const script = () => ({
+test('AGT-68 the same inputs and port results give the same port calls and outcome, without wall clock or randomness', async (t) => {
+  const script = (): Setup => ({
     tools: EDIT_TOOLS,
     generate: [
       proposals([call('c1', 'read_record'), call('c2', 'edit_record')]),
@@ -1033,23 +999,17 @@ test('AGT-68 the same inputs and port results give the same port calls and outco
     ],
     invoke: [ok(), ok()],
   });
-  const realNow = Date.now;
-  const realRandom = Math.random;
-  Date.now = () => {
+  t.mock.method(Date, 'now', () => {
     throw new Error('wall clock read');
-  };
-  Math.random = () => {
+  });
+  t.mock.method(Math, 'random', () => {
     throw new Error('randomness used');
-  };
-  try {
-    const a = await run(script());
-    const b = await run(script());
-    assert.deepEqual(a.outcome, b.outcome);
-    assert.deepEqual(a.log, b.log);
-  } finally {
-    Date.now = realNow;
-    Math.random = realRandom;
-  }
+  });
+  const a = await run(script());
+  const b = await run(script());
+  assert.equal(a.outcome.code, 'ok');
+  assert.deepEqual(a.outcome, b.outcome);
+  assert.deepEqual(a.log, b.log);
 });
 
 test('AGT-82 a batch over the per-step limit runs nothing, names the limit and the turn goes on', async () => {
@@ -1063,36 +1023,15 @@ test('AGT-82 a batch over the per-step limit runs nothing, names the limit and t
   assert.equal(r.log.invoke.length, 0);
   assert.equal(r.outcome.usage.toolAttempts, 0);
   assert.match(
-    JSON.stringify(r.log.generate[1].messages.at(-1)),
+    JSON.stringify(at(r.log.generate, 1).messages.at(-1)),
     /too-many-calls.*at most 2 .*3/,
-  );
-});
-
-test('AGT-80 AGT-82 each call of an oversized batch is told to the port', async () => {
-  const told = [];
-  const scripted = createScriptedPorts({
-    generate: [
-      proposals([read('c1'), read('c2'), read('c3')]),
-      answer('Done.'),
-    ],
-  });
-  await takeTurn(createDefinition(), createAdmitted(), {
-    ...scripted.ports,
-    callRefused: (refused) => {
-      told.push([refused.ordinal, refused.toolName, refused.code]);
-    },
-  });
-  assert.deepEqual(
-    told,
-    [0, 1, 2].map((ordinal) => [ordinal, 'read_doc', 'too-many-calls']),
   );
 });
 
 test('AGT-81 a text answer under a tool terminal is reminded, within the textReminders limit', async () => {
   const r = await run({
-    tools: SUBMIT_TOOLS,
-    terminal: { tool: 'submit' },
-    admitted: { limits: { submissionAttempts: 1, textReminders: 1 } },
+    ...SUBMITTING,
+    admitted: { submissionAttempts: 1, textReminders: 1 },
     generate: [
       answer('Thinking.'),
       answer('Still thinking.'),
@@ -1101,40 +1040,116 @@ test('AGT-81 a text answer under a tool terminal is reminded, within the textRem
     invoke: [ok({ proposal: 'p1' })],
   });
   assert.equal(r.outcome.code, 'ok');
-  const [first, second, third] = r.log.generate;
-  assert.equal(first.finalOnly, false);
+  const second = at(r.log.generate, 1);
+  assert.equal(at(r.log.generate, 0).finalOnly, false);
   assert.equal(second.finalOnly, false);
   assert.match(
     JSON.stringify(second.messages.at(-1)),
     /must call a tool.*submit/,
   );
-  assert.equal(second.messages.at(-1).role, 'user');
-  assert.equal(third.finalOnly, true);
+  assert.equal(second.messages.at(-1)?.role, 'user');
+  assert.equal(at(r.log.generate, 2).finalOnly, true);
+});
+
+/** Runs a turn whose consumer records each refused call, then throws. */
+async function refusals(script: Script, setup: Setup = {}) {
+  const told: [number, string, string][] = [];
+  const scripted = createScriptedPorts(script);
+  const outcome = await new TurnService({
+    ...scripted.ports,
+    callRefused: (refused) => {
+      told.push([refused.ordinal, refused.toolName, refused.code]);
+      throw new Error('consumer failure');
+    },
+  }).takeTurn(createDefinition(setup), createAdmitted(setup.admitted));
+  return { told, outcome };
+}
+
+test('AGT-80 AGT-82 each call of an oversized batch is told to the port', async () => {
+  const r = await refusals({
+    generate: [
+      proposals([read('c1'), read('c2'), read('c3')]),
+      answer('Done.'),
+    ],
+  });
+  assert.deepEqual(
+    r.told,
+    [0, 1, 2].map((ordinal) => [ordinal, 'read_doc', 'too-many-calls']),
+  );
+  assert.equal(r.outcome.code, 'ok');
 });
 
 test('AGT-80 each call refused without being invoked is told to the port, whose throw changes nothing', async () => {
-  const told = [];
-  const scripted = createScriptedPorts({
-    generate: [
-      proposals([call('c1', 'submit'), call('c2', 'submit')]),
-      proposals([call('c3', 'submit')]),
-    ],
-    invoke: [ok({ proposal: 'p1' })],
-  });
-  const outcome = await takeTurn(
-    createDefinition({ tools: SUBMIT_TOOLS, terminal: { tool: 'submit' } }),
-    createAdmitted({ limits: { submissionAttempts: 1 } }),
+  const r = await refusals(
     {
-      ...scripted.ports,
-      callRefused: (refused) => {
-        told.push([refused.ordinal, refused.toolName, refused.code]);
-        throw new Error('consumer failure');
-      },
+      generate: [
+        proposals([call('c1', 'submit'), call('c2', 'submit')]),
+        proposals([call('c3', 'submit')]),
+      ],
+      invoke: [ok({ proposal: 'p1' })],
     },
+    { ...SUBMITTING, admitted: { submissionAttempts: 1 } },
   );
-  assert.equal(outcome.code, 'ok');
-  assert.deepEqual(told, [
+  assert.equal(r.outcome.code, 'ok');
+  assert.deepEqual(r.told, [
     [0, 'submit', 'several-submissions'],
     [1, 'submit', 'several-submissions'],
   ]);
+});
+
+test('AGT-80 a call over the attempt limit is told with the ordinal it would have had', async () => {
+  const r = await refusals(
+    {
+      generate: [
+        proposals([read('c1'), read('c2')]),
+        proposals([read('c3'), read('c4')]),
+        answer('done'),
+      ],
+      invoke: [ok(), ok()],
+    },
+    { admitted: { maxToolAttempts: 3 } },
+  );
+  assert.deepEqual(r.told, [
+    [2, 'read_doc', 'tool-limit'],
+    [3, 'read_doc', 'tool-limit'],
+  ]);
+});
+
+test('AGT-80 a submission held back by a failed call is told with the ordinal of its place', async () => {
+  const r = await refusals(
+    {
+      generate: [
+        proposals([read('c1'), call('c2', 'submit')]),
+        proposals([call('c3', 'submit')]),
+      ],
+      invoke: [{ kind: 'recoverable', code: 'not-found' }, ok()],
+    },
+    { ...SUBMITTING, admitted: { submissionAttempts: 1 } },
+  );
+  assert.deepEqual(r.told, [[1, 'submit', 'submission-not-run']]);
+  assert.equal(r.outcome.code, 'ok');
+});
+
+test('AGT-1 a turn writes no prompt, answer or tool text to the console', async (t) => {
+  const written = (
+    ['debug', 'error', 'info', 'log', 'trace', 'warn'] as const
+  ).map((level) => t.mock.method(console, level, () => undefined));
+  const failing = () => {
+    throw new Error('secret provider text');
+  };
+  await run({
+    generate: [proposals([read('c1', 'secret-input')])],
+    invoke: [failing],
+  });
+  await run({ generate: [failing] });
+  await refusals({
+    generate: [
+      proposals([read('c1'), read('c2'), read('c3')]),
+      answer('secret answer'),
+    ],
+  });
+  assert.equal(
+    written.reduce((n, method) => n + method.mock.callCount(), 0),
+    0,
+  );
 });

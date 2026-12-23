@@ -39,17 +39,8 @@ No API, Web or Worker source imports Agents directly; the Worker reaches it thro
 
 ## Build and test
 
-`pnpm --filter @offscreen/agents build`, `typecheck` and `test:unit`. Tests import compiled `dist/`. Fixtures in `test/fixtures/` are not exported.
+`pnpm --filter @offscreen/agents build`, `typecheck` and `test:unit`. A unit specification sits beside the file it tests (`src/**/<name>.spec.ts`); shared builders are in `test/fixtures/` and are not exported. `test/public/` tests the built package: its export names, the version it exports, that composing twice over fresh module instances gives the identical definition, and what the `./turn` entry loads (AGT-69).
 
 Every test titled with statement IDs is a specification test of those statements; tests without IDs are implementation tests.
-
-| Test file | Statements |
-| --- | --- |
-| `turn.test.mjs` | AGT-1 to AGT-20, AGT-26 to AGT-38, AGT-44, AGT-46, AGT-67, AGT-68 |
-| `model-context.test.mjs` | AGT-21 to AGT-25, AGT-74 |
-| `composition.test.mjs` | AGT-39 to AGT-43, AGT-75 |
-| `local-tool.test.mjs` | AGT-47 to AGT-57, AGT-76 |
-| `workspace-tools.test.mjs` | AGT-58 to AGT-66 |
-| `turn-closure.test.mjs` | AGT-69 |
 
 AGT-45 and AGT-70 to AGT-72 are verified by inspection; AGT-73 by analysis over the limit statements' tests.
