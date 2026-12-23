@@ -380,14 +380,14 @@ data_connect() {
 }
 
 data_map() {
+  local tables
   data_renew_login
   # tbls takes its whole configuration on stdin, and prints its errors where its answer goes.
-  printf '%s\n' "dsn: postgres://game_viewer:$(data_password)@127.0.0.1:5432/game?sslmode=disable" \
+  tables="$(printf '%s\n' "dsn: postgres://game_viewer:$(data_password)@127.0.0.1:5432/game?sslmode=disable" \
     "exclude: ['drizzle.*', 'usage_archive.*']" \
     | dk run --rm -i --network "container:$COMPOSE_PROJECT_NAME-postgres-1" --memory 256m "$TBLS_IMAGE" \
-      out -c /dev/stdin -t json >"$DATA_DIR/tables.json" \
-    || refuse "the tables could not be read: $(head -c 300 "$DATA_DIR/tables.json")"
-  exec node "$ROOT/infra/development/data-map.mjs" "$DATA_DIR" "$1"
+      out -c /dev/stdin -t json)" || refuse "the tables could not be read: ${tables:0:300}"
+  exec node "$ROOT/infra/development/data-map.mjs" "$1" <<<"$tables"
 }
 
 # The optional observability group (infra/platform/observability/dev/REQUIREMENTS.md): five members in

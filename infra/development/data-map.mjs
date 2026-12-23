@@ -1,17 +1,20 @@
 // The maps of `pnpm dev:data map` (DEV-24): one of every table and one for each area, drawn by Liam ERD from
-// what tbls read in the running database. `node data-map.mjs <folder> <port>` expects <folder>/tables.json.
+// what tbls read in the running database. `node data-map.mjs <port>` takes that on stdin. The pages live in a
+// temporary folder that goes when the command stops.
 import { execFileSync } from 'node:child_process';
 import {
   cpSync,
   createReadStream,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
 import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -138,11 +141,11 @@ a:hover,a:focus-visible{border-color:LinkText}b{text-transform:capitalize}span{f
 <h1>Database map</h1><main>${cards.join('')}</main></html>`;
 }
 
-function build(folder) {
+function build(folder, read) {
   const tables = join(folder, 'tables.json');
   const drawn = join(folder, 'drawn');
   const site = join(folder, 'site');
-  writeFileSync(tables, withoutPublic(readFileSync(tables, 'utf8')));
+  writeFileSync(tables, withoutPublic(read));
   execFileSync(
     'pnpm',
     // prettier-ignore
@@ -152,7 +155,6 @@ function build(folder) {
   const { maps, unplaced } = areaMaps(
     JSON.parse(readFileSync(join(drawn, 'schema.json'), 'utf8')),
   );
-  rmSync(site, { recursive: true, force: true });
   mkdirSync(site);
   for (const { area, schema } of maps) {
     cpSync(drawn, join(site, area), { recursive: true });
@@ -200,12 +202,15 @@ function serve(site, port) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const [folder, port] = process.argv.slice(2);
-  const { site, count, unplaced } = build(folder);
+  const folder = mkdtempSync(join(tmpdir(), 'offscreen-data-map-'));
+  process.on('exit', () => rmSync(folder, { recursive: true, force: true }));
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'])
+    process.on(signal, () => process.exit(0));
+  const { site, count, unplaced } = build(folder, readFileSync(0, 'utf8'));
   console.log(`dev data: ${String(count)} tables drawn`);
   if (unplaced.length > 0)
     console.log(
       `dev data: in no area of data-map.mjs, so only in the map of all: ${unplaced.join(', ')}`,
     );
-  serve(site, port);
+  serve(site, process.argv[2]);
 }
