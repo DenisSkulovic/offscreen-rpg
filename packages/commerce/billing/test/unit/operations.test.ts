@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { operationFailure } from '../../src/checkout/operation.rules.js';
 import {
   errorCode,
   isAmbiguous,
@@ -29,6 +30,17 @@ test('BIL-4 BIL-8 only a server error Stripe typed itself is saved under the key
   assert.equal(isSavedServerError(answered), true);
   assert.equal(isSavedServerError(stripeError({ statusCode: 502 })), false);
   assert.equal(isSavedServerError(new Error('api_error')), false);
+});
+
+test('BIL-8 a server error Stripe answered abandons a checkout, whatever its HTTP status', () => {
+  for (const statusCode of [undefined, 400, 500]) {
+    const answered = stripeError({ rawType: 'api_error', statusCode });
+    assert.deepEqual(operationFailure('checkout', answered), {
+      state: 'abandoned',
+      errorCode: null,
+      result: { status: 'retry_later' },
+    });
+  }
 });
 
 test('BIL-14 an error is recorded by its code or name, never its message', () => {
