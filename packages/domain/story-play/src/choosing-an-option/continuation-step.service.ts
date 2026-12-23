@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { readCaptureForAdmission } from '@offscreen/stories';
+import type { ConfigurationCaptureService } from '@offscreen/stories';
 import type { AttemptAdmissionService } from '../admitting-an-attempt/attempt-admission.service.js';
 import type { ChooseInput } from '../schemas/shapes.js';
 import type { FundedTransaction } from '../spending/spending.service.js';
@@ -26,6 +26,10 @@ export class ContinuationStepService {
     private readonly attempts: Pick<
       AttemptAdmissionService,
       'requireAdmissible' | 'admit'
+    >,
+    private readonly captures: Pick<
+      ConfigurationCaptureService,
+      'readForAdmission'
     >,
   ) {}
 
@@ -61,7 +65,7 @@ export class ContinuationStepService {
     const mode = await this.settings.readMode(tx, storyId);
     this.attempts.requireAdmissible({ kind, mode, maximum });
 
-    const configuration = await readCaptureForAdmission(tx, storyId);
+    const configuration = await this.captures.readForAdmission(tx, storyId);
     const stepId = randomUUID();
     const choice = { storyId, passage, option, actorId: actor.userId, stepId };
     await this.choices.save(tx, choice, configuration);

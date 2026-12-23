@@ -1,11 +1,11 @@
-export type { PreparedTemplate } from './starter-templates/validate.js';
-export { StarterReleaseError } from './starter-release/inventory.js';
+export { createContentPackageServices } from './content-packages.module.js';
+export type { ContentPackageServices } from './content-packages.module.js';
+export type { PreparedTemplate } from './starter-templates/template.rules.js';
+export { StarterReleaseError } from './starter-release/starter-release.errors.js';
+export type { StarterReleaseErrorCode } from './starter-release/starter-release.errors.js';
+export type { StarterReleaseService } from './starter-release/starter-release.service.js';
 export type {
   StarterPin,
-  StarterReleaseErrorCode,
-} from './starter-release/inventory.js';
-export { readStarterRelease } from './starter-release/read.js';
-export type {
   StarterRelease,
   TemplateSummary,
-} from './starter-release/read.js';
+} from './starter-release/starter-release.types.js';

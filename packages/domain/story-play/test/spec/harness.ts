@@ -21,7 +21,7 @@ import {
   type ImageGeneratorConfig,
 } from '@offscreen/images';
 import { MemoryObjectStorage } from '@offscreen/object-storage/testing';
-import { removeMember, saveConfiguration } from '@offscreen/stories';
+import { createStoryServices } from '@offscreen/stories';
 import {
   builtinManifestSchema,
   createSkillPreparationServices,
@@ -998,8 +998,9 @@ export async function provision(
         return page;
       },
       async removeMember(storyId, owner, member) {
-        const result = await removeMember(
+        const result = await createStoryServices(
           fixture.runtime,
+        ).members.remove(
           { userId: owner.userId },
           {
             storyId,
@@ -1063,8 +1064,9 @@ export async function provision(
           'select id from storyteller_profile_revision where profile_id = $1 and revision = $2',
           [revised.id, revised.revision],
         );
-        const result = await saveConfiguration(
+        const result = await createStoryServices(
           fixture.runtime,
+        ).configurations.save(
           { userId: owner.userId },
           {
             storyId,

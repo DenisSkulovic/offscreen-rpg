@@ -4,8 +4,10 @@ import {
   createSnapshotReadServices,
 } from '@offscreen/document-collections';
 import type { Tx } from '@offscreen/db';
-import { readStoryLibraryId } from '@offscreen/stories';
+import { createStoryTransactionServices } from '@offscreen/stories';
 import { storyPassage } from '../db/tables/progression.js';
+
+const { stories } = createStoryTransactionServices();
 
 const content = createSnapshotReadServices();
 
@@ -49,7 +51,7 @@ export async function readPublishedChanges(
         eq(storyPassage.number, at.passage),
       ),
     );
-  const libraryId = await readStoryLibraryId(db, at.storyId);
+  const libraryId = await stories.readLibraryId(db, at.storyId);
   if (passage === undefined || libraryId === undefined) {
     return undefined;
   }

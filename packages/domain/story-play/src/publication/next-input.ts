@@ -3,12 +3,14 @@ import { createSnapshotReadServices } from '@offscreen/document-collections';
 import { assembleModelContext, CONTEXT_CAPS } from '@offscreen/agents/turn';
 import type { Tx } from '@offscreen/db';
 import {
-  readCaptureForAdmission,
   type ConfigurationCapture,
+  createStoryTransactionServices,
 } from '@offscreen/stories';
 import { composeOrientation } from '@offscreen/storyteller';
 import type { Proposal } from '../schemas/proposal.js';
 import { chosenOptionText, stepContext } from '../step-context.js';
+
+const { captures } = createStoryTransactionServices();
 
 const content = createSnapshotReadServices();
 
@@ -116,7 +118,7 @@ export async function nextInputProblems(
     readonly files: ReadonlyMap<string, string>;
   },
 ): Promise<string[]> {
-  const capture = await readCaptureForAdmission(tx, library.storyId);
+  const capture = await captures.readForAdmission(tx, library.storyId);
   const atHand = [];
   for (const path of new Set(proposal.atHand)) {
     const text = await textAfter(

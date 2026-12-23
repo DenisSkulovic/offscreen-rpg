@@ -1,5 +1,5 @@
 import { eq, sql } from 'drizzle-orm';
-import { lockStoryRoot } from '@offscreen/stories';
+import { createStoryTransactionServices } from '@offscreen/stories';
 import { eraseScope } from '@offscreen/text-versioning/store';
 import { z } from 'zod';
 import type { AttemptEndServices } from '../story-play.module.js';
@@ -7,6 +7,8 @@ import type { FundedTransaction } from '../spending/spending.service.js';
 import type { StoryPlayConfig } from '../story-play-config.types.js';
 import { storyIllustration } from '../db/tables/illustrations.js';
 import { NON_FINAL_ATTEMPT_STATES } from '../db/tables/progression.js';
+
+const { stories } = createStoryTransactionServices();
 
 const nonFinal = sql.raw(
   NON_FINAL_ATTEMPT_STATES.map((s) => `'${s}'`).join(', '),
@@ -66,7 +68,7 @@ export async function eraseStory(
   const erasure = await config.usage.finance.financeTransaction(
     config.db,
     async (tx, fin) => {
-      if ((await lockStoryRoot(tx, storyId)) === undefined) {
+      if ((await stories.lockRoot(tx, storyId)) === undefined) {
         return [];
       }
       await eraseScope(tx, storyId);

@@ -1,10 +1,12 @@
 import type { Db } from '@offscreen/db';
-import { readCaptureForAdmission } from '@offscreen/stories';
+import { createStoryTransactionServices } from '@offscreen/stories';
 import type { AttemptOperationService } from '../spending/attempt-operation.service.js';
 import type { FundedTransaction } from '../spending/spending.service.js';
 import type { AttemptRunRepository } from './attempt-run.repository.js';
 import type { RunningAttempt } from './running-attempt.types.js';
 import { requireWriterModel, type WriterModels } from './writer-model.rules.js';
+
+const { captures } = createStoryTransactionServices();
 
 export type BegunAttempt =
   | { readonly kind: 'running'; readonly attempt: RunningAttempt }
@@ -46,7 +48,7 @@ export class BeginAttemptService {
   }: Pick<RunningAttempt, 'storyId' | 'stepId'>): Promise<boolean> {
     const admitted = await this.attempts.findConfigurationRevision(stepId);
     const current = await this.db.transaction((tx) =>
-      readCaptureForAdmission(tx, storyId),
+      captures.readForAdmission(tx, storyId),
     );
     return admitted === current.configurationRevision;
   }

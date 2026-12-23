@@ -1,3 +1,4 @@
+import { createStoryTransactionServices } from '@offscreen/stories';
 import { createProfilePinServices } from '@offscreen/storyteller';
 import {
   createModelExecutionServices,
@@ -70,12 +71,16 @@ export function createStoryPlayServices(
     (attemptId) => config.startAttempt(attemptId),
     new ChangeNoticeService((storyId) => config.notify(storyId)),
   );
-  const access = new StoryAccessService();
+  const stories = createStoryTransactionServices();
+  const access = new StoryAccessService(stories.stories, stories.participants);
   const settings = new StorySettingRepository();
   return {
     startStory: new StartStoryService(
       spending,
-      new StoryCreationService(createProfilePinServices().capturedRevisions),
+      new StoryCreationService(
+        createProfilePinServices().capturedRevisions,
+        stories.creation,
+      ),
       new OpeningStepService(
         access,
         settings,
@@ -87,7 +92,12 @@ export function createStoryPlayServices(
     chooseOption: new ChooseOptionService(
       spending,
       access,
-      new ContinuationStepService(new ChoiceRepository(), settings, attempts),
+      new ContinuationStepService(
+        new ChoiceRepository(),
+        settings,
+        attempts,
+        stories.captures,
+      ),
       launcher,
     ),
     retryStep: new RetryStepService(
@@ -125,13 +135,19 @@ export function createAttemptEndServices(
   config: AttemptEndConfig,
 ): AttemptEndServices {
   const { db, usage, clock } = config;
+  const stories = createStoryTransactionServices();
   const modelExecution = createModelExecutionServices({
     db,
     usage,
     clock,
     suppliers: config.suppliers,
   });
-  const operations = new AttemptOperationService(db, usage, modelExecution);
+  const operations = new AttemptOperationService(
+    db,
+    usage,
+    modelExecution,
+    stories.stories,
+  );
   const attempts = new AttemptRunRepository(db, clock);
   const reports = new AttemptReportService(
     attempts,
@@ -142,14 +158,19 @@ export function createAttemptEndServices(
     operations,
     new SealedAttemptService(
       attempts,
-      new StoryAccessService(),
+      new StoryAccessService(stories.stories, stories.participants),
       operations,
       new ProposalDeliveryService(new PassageRepository(clock), attempts),
     ),
     new ChangeNoticeService((storyId) => config.notify(storyId)),
     reports,
   );
-  const failAttempt = new FailAttemptService(operations, attempts, reports);
+  const failAttempt = new FailAttemptService(
+    operations,
+    attempts,
+    reports,
+    stories.stories,
+  );
   return {
     operations,
     attempts,
@@ -175,10 +196,11 @@ export function createStoryPlayWorkerServices(
   const { db, clock, policy } = config;
   const attemptEnds = createAttemptEndServices(config);
   const { operations, attempts, publishPassage, failAttempt } = attemptEnds;
+  const stories = createStoryTransactionServices();
   const permission = new AttemptPermissionService(
     db,
     attempts,
-    new StoryAccessService(),
+    new StoryAccessService(stories.stories, stories.participants),
   );
   const storyteller = new StorytellerTurnService(
     new TurnPreparationService(

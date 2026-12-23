@@ -6,7 +6,7 @@ import type {
   ModelCallService,
   StepSource,
 } from '@offscreen/model-execution';
-import { lockStoryRoot } from '@offscreen/stories';
+import type { StoryReadingService } from '@offscreen/stories';
 import type {
   CloseInput,
   FinanceResult,
@@ -33,6 +33,7 @@ export class AttemptOperationService {
     private readonly db: Db,
     private readonly usage: UsageServices,
     private readonly models: Pick<ModelExecutionServices, 'calls' | 'budget'>,
+    private readonly stories: Pick<StoryReadingService, 'lockRoot'>,
   ) {}
 
   /** For work nobody waits to be refused: what did not commit is an error, in the caller's words. */
@@ -141,7 +142,7 @@ export class AttemptOperationService {
       scope: {
         id: storyId,
         lock: async (tx) => {
-          await lockStoryRoot(tx, storyId);
+          await this.stories.lockRoot(tx, storyId);
         },
       },
     };

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { deriveAlias } from '../../src/configuration/alias.js';
-import { requestIntent } from '../../src/stories/identity.js';
-import { agrees } from '../../src/stories/read-creation.js';
-import { issuesOf } from '../../src/stories/schemas.js';
+import { deriveAlias } from '../../src/configuration/alias.rules.js';
+import { requestIntent } from '../../src/receipts/identity.rules.js';
+import { agrees } from '../../src/creating-a-story/creation.rules.js';
+import { issuesOf } from '../../src/story/invalid-input.mapper.js';
 import { z } from 'zod';
 
 test('Each reference has a server-chosen, path-safe alias, unique within its revision: a taken alias gets a numeric suffix inside the length limit', () => {

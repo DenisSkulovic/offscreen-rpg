@@ -5,12 +5,14 @@ import { and, eq } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
 import { fitPrompt } from '@offscreen/images';
 import type { Admission, ImageJobConsumer } from '@offscreen/model-execution';
-import { lockStoryRoot } from '@offscreen/stories';
+import { createStoryTransactionServices } from '@offscreen/stories';
 import { scopeErased } from '@offscreen/text-versioning/store';
 import { mayPlay } from '../commands/story.js';
 import { storyIllustration } from '../db/tables/illustrations.js';
 import { storyPassage } from '../db/tables/progression.js';
 import { readTexts } from '../text.js';
+
+const { stories } = createStoryTransactionServices();
 
 /** The key under which Story Play opens and lists its image jobs (MEX-28, MEX-50). */
 export const ILLUSTRATION_CONSUMER = 'story-illustration';
@@ -80,7 +82,7 @@ export function illustrationHooks(deps: {
     async lock(tx, subject) {
       const record = await recordOf(tx, subject);
       if (record !== undefined) {
-        await lockStoryRoot(tx, record.storyId);
+        await stories.lockRoot(tx, record.storyId);
       }
     },
     admit: admitOf,

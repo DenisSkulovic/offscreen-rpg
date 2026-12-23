@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { readStarterRelease } from '../dist/index.js';
+import { createContentPackageServices } from '../dist/index.js';
+
+const { starterReleases } = createContentPackageServices();
+const readStarterRelease = (dir) => starterReleases.read(dir);
 
 const packageRoot = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(packageRoot, '..', '..', '..', '..');

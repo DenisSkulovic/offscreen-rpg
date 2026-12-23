@@ -3,12 +3,14 @@ import {
   createSnapshotReadServices,
 } from '@offscreen/document-collections';
 import type { Db, Tx } from '@offscreen/db';
-import { readStoryLibraryId } from '@offscreen/stories';
+import { createStoryTransactionServices } from '@offscreen/stories';
 import type { StepContext } from '@offscreen/storyteller';
 import { z } from 'zod';
 import type { RunningAttempt } from './writing-a-passage/running-attempt.types.js';
 import { findPassage } from './reads/passages.js';
 import { allow, inSnapshot } from './workspace/library-scope.js';
+
+const { stories } = createStoryTransactionServices();
 
 const content = createSnapshotReadServices();
 
@@ -54,7 +56,7 @@ export async function atHandOf(
 ): Promise<AtHand[]> {
   return inSnapshot(db, async (tx) => {
     const row = await findPassage(tx, context.storyId, passage);
-    const libraryId = await readStoryLibraryId(tx, context.storyId);
+    const libraryId = await stories.readLibraryId(tx, context.storyId);
     if (row === undefined || libraryId === undefined) {
       return [];
     }

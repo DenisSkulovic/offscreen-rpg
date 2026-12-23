@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { createSnapshotReadServices } from '@offscreen/document-collections';
-import { readStoryLibraryId } from '@offscreen/stories';
+import { createStoryTransactionServices } from '@offscreen/stories';
 import type { Actor, Refusal } from '../story-play.types.js';
 import type { Tx } from '@offscreen/db';
 import { mayRead } from '../commands/story.js';
@@ -14,6 +14,8 @@ import {
   type ContentState,
   type Page,
 } from './passages.js';
+
+const { stories } = createStoryTransactionServices();
 
 const content = createSnapshotReadServices();
 
@@ -53,7 +55,7 @@ async function scopeOf(
   if (passage === undefined) {
     return undefined;
   }
-  const libraryId = await readStoryLibraryId(tx, storyId);
+  const libraryId = await stories.readLibraryId(tx, storyId);
   if (libraryId === undefined) {
     return undefined;
   }

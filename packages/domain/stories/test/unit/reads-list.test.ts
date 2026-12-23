@@ -2,17 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { must } from '../fixtures/must.js';
-import {
-  listMemberStories,
-  readCreation,
-  readStoryLibraryId,
-  readStoryTitle,
-} from '../../src/index.js';
-import { memberStorySchema } from '../../src/schemas.js';
+import { createStoryTransactionServices } from '../../src/index.js';
+
+const storyServices = createStoryTransactionServices();
+import { memberStorySchema } from '../../src/schemas/stories.schema.js';
 import {
   decodeStoryCursor,
   encodeStoryCursor,
-} from '../../src/stories/list.js';
+} from '../../src/listing-stories/list-cursor.rules.js';
 
 const id = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -34,7 +31,11 @@ function listing(rows: Record<string, unknown>[], values: readonly unknown[]) {
 
 test('only the actor readable member rows; fallback title; DTO carries nothing else', async () => {
   const { db, statements } = listing([row(1), row(2, '   ')], ['u', true, 21]);
-  const result = await listMemberStories(db, { userId: 'u' }, {});
+  const result = await storyServices.listing.listForMember(
+    db,
+    { userId: 'u' },
+    {},
+  );
   assert.equal(result.kind, 'ok');
   assert.equal(result.nextCursor, undefined);
   assert.equal(must(result.items[1]).title, 'Untitled story');
@@ -46,7 +47,7 @@ test('only the actor readable member rows; fallback title; DTO carries nothing e
 });
 
 test('a further row yields a cursor that resumes after the last returned position', async () => {
-  const first = await listMemberStories(
+  const first = await storyServices.listing.listForMember(
     listing([row(3), row(2), row(1)], ['u', true, 3]).db,
     { userId: 'u' },
     { limit: 2 },
@@ -54,7 +55,7 @@ test('a further row yields a cursor that resumes after the last returned positio
   assert.ok(first.kind === 'ok' && first.nextCursor !== undefined);
   assert.equal(first.items.length, 2);
   const next = listing([], ['u', true, at, id(2)]);
-  await listMemberStories(
+  await storyServices.listing.listForMember(
     next.db,
     { userId: 'u' },
     { cursor: first.nextCursor },
@@ -73,7 +74,11 @@ test('a cursor of another actor or a malformed one is refused before any query',
   });
   for (const cursor of [foreign, badDay, 'not-a-cursor']) {
     assert.deepEqual(
-      await listMemberStories(untouched, { userId: 'u' }, { cursor }),
+      await storyServices.listing.listForMember(
+        untouched,
+        { userId: 'u' },
+        { cursor },
+      ),
       { kind: 'invalid-cursor' },
     );
   }
@@ -83,7 +88,11 @@ test('a cursor of another actor or a malformed one is refused before any query',
 test('limit is bounded and unknown input keys are refused', async () => {
   for (const input of [{ limit: 51 }, { limit: 0 }, { userId: 'x' }]) {
     await assert.rejects(
-      listMemberStories(scriptedDatabase().db, { userId: 'u' }, input),
+      storyServices.listing.listForMember(
+        scriptedDatabase().db,
+        { userId: 'u' },
+        input,
+      ),
     );
   }
 });
@@ -134,7 +143,12 @@ test('STY-4 readCreation replays a request that agrees on the fields it names, a
   for (const request of [undefined, promptRequest]) {
     assert.deepEqual(
       await db.transaction((tx) =>
-        readCreation(tx, { userId: 'u' }, 'key-1', request),
+        storyServices.creationReplays.read(
+          tx,
+          { userId: 'u' },
+          'key-1',
+          request,
+        ),
       ),
       { kind: 'replayed', storyId: id(7) },
     );
@@ -149,7 +163,12 @@ test('STY-4 readCreation reports a conflict when a field differs', async () => {
   ]) {
     assert.deepEqual(
       await db.transaction((tx) =>
-        readCreation(tx, { userId: 'u' }, 'key-1', request),
+        storyServices.creationReplays.read(
+          tx,
+          { userId: 'u' },
+          'key-1',
+          request,
+        ),
       ),
       { kind: 'conflict' },
     );
@@ -160,7 +179,12 @@ test('STY-4 readCreation never replays an intent stored in an earlier format', a
   const { db } = creationDb(true, storedIntent.replace('"v":2', '"v":1'));
   assert.deepEqual(
     await db.transaction((tx) =>
-      readCreation(tx, { userId: 'u' }, 'key-1', promptRequest),
+      storyServices.creationReplays.read(
+        tx,
+        { userId: 'u' },
+        'key-1',
+        promptRequest,
+      ),
     ),
     { kind: 'conflict' },
   );
@@ -170,7 +194,12 @@ test('STY-4 readCreation is none for a removed member, an unused key and an inva
   const removed = creationDb(false);
   assert.deepEqual(
     await removed.db.transaction((tx) =>
-      readCreation(tx, { userId: 'u' }, 'key-1', promptRequest),
+      storyServices.creationReplays.read(
+        tx,
+        { userId: 'u' },
+        'key-1',
+        promptRequest,
+      ),
     ),
     { kind: 'none' },
   );
@@ -179,14 +208,14 @@ test('STY-4 readCreation is none for a removed member, an unused key and an inva
   ]);
   assert.deepEqual(
     await unused.db.transaction((tx) =>
-      readCreation(tx, { userId: 'u' }, 'key-1'),
+      storyServices.creationReplays.read(tx, { userId: 'u' }, 'key-1'),
     ),
     { kind: 'none' },
   );
   const invalid = scriptedDatabase();
   assert.deepEqual(
     await invalid.db.transaction((tx) =>
-      readCreation(tx, { userId: 'u' }, 'k\0'),
+      storyServices.creationReplays.read(tx, { userId: 'u' }, 'k\0'),
     ),
     { kind: 'none' },
   );
@@ -200,7 +229,7 @@ const ofStory = (rows: Record<string, unknown>[]) =>
 
 test('STY-6 the title of a story, the fallback for a blank one, and nothing for a missing story', async () => {
   const title = async (rows: Record<string, unknown>[]) =>
-    readStoryTitle(ofStory(rows), id(1));
+    storyServices.stories.readTitle(ofStory(rows), id(1));
   assert.equal(await title([{ title: 'A lighthouse' }]), 'A lighthouse');
   assert.equal(await title([{ title: '   ' }]), 'Untitled story');
   assert.equal(await title([]), undefined);
@@ -208,7 +237,7 @@ test('STY-6 the title of a story, the fallback for a blank one, and nothing for 
 
 test('STY-7 the Library id of a story, and nothing for a missing story', async () => {
   const libraryId = async (rows: Record<string, unknown>[]) =>
-    readStoryLibraryId(ofStory(rows), id(1));
+    storyServices.stories.readLibraryId(ofStory(rows), id(1));
   assert.equal(await libraryId([{ libraryId: id(2) }]), id(2));
   assert.equal(await libraryId([]), undefined);
 });

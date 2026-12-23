@@ -3,7 +3,7 @@ import {
   createSubscriber,
   type RedisClient,
 } from '@offscreen/cache';
-import { readStarterRelease } from '@offscreen/content-packages';
+import { createContentPackageServices } from '@offscreen/content-packages';
 import type { Db } from '@offscreen/db';
 import {
   createObjectStorage,
@@ -54,7 +54,9 @@ export async function createStoryRuntime(
   if (!redis) {
     throw new Error('story settings need the process Redis client');
   }
-  const release = await readStarterRelease(config.starterContentDir);
+  const release = await createContentPackageServices().starterReleases.read(
+    config.starterContentDir,
+  );
   const { address, namespace, taskQueue, payloadKeys } = config.temporal;
   const objects = createObjectStorage(config.objectStorage);
   // The Worker's converter: it must be able to read what this Client starts.

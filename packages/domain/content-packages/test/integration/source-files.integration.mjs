@@ -12,8 +12,13 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { readSourceFile } from '../../dist/shared/source-files.js';
-import { readStarterRelease } from '../../dist/index.js';
+import { SourceFileClient } from '../../dist/source-files/source-file.client.js';
+import { createContentPackageServices } from '../../dist/index.js';
+
+const { starterReleases } = createContentPackageServices();
+const readStarterRelease = (dir) => starterReleases.read(dir);
+const sourceFiles = new SourceFileClient();
+const readSourceFile = (...args) => sourceFiles.readFile(...args);
 
 async function withTempDir(run) {
   const root = await mkdtemp(join(tmpdir(), 'offscreen-content-packages-'));

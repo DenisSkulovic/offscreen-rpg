@@ -162,6 +162,7 @@ it('SP-22 SP-23 a choice made before is answered with its step, and one that may
       },
       settings,
       attempts,
+      { readForAdmission: () => assert.fail('nothing is captured') },
     );
   assert.deepEqual(
     await funded((funding) =>

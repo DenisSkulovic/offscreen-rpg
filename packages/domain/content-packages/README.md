@@ -87,12 +87,12 @@ Not required at all: a CMS, a database-backed catalogue, user-authored templates
 
 ## Source layout
 
-| Path                         | Responsibility                                                                     |
-| ---------------------------- | ---------------------------------------------------------------------------------- |
-| `src/starter-release/`       | Inventory rule, the release reader and the inventory history comparison            |
-| `src/starter-templates/`     | Template catalogue and digest                                                      |
-| `src/shared/`                | Bounded source reads and the shared key, version, hash and descriptor-text schemas |
-| `scripts/verify-history.mjs` | `verify:history`, the explicit inventory history check                             |
+| Path                         | Responsibility                                                          |
+| ---------------------------- | ----------------------------------------------------------------------- |
+| `src/starter-release/`       | Inventory rules, the release reader and the inventory history comparison |
+| `src/starter-templates/`     | Template catalogue and digest                                           |
+| `src/source-files/`          | Bounded source reads                                                    |
+| `scripts/verify-history.mjs` | `verify:history`, the explicit inventory history check                  |
 
 Runtime dependencies: `zod` and `@offscreen/stories`, through its browser-safe `./schemas` entry only.
 
@@ -100,7 +100,7 @@ Runtime dependencies: `zod` and `@offscreen/stories`, through its browser-safe `
 
 | Export                                                                                                   | Consumer                                                                                                            |
 | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `readStarterRelease`, `StarterRelease`, `StarterPin`                                                     | API boot and templates catalogue                                                                                              |
+| `createContentPackageServices` (`starterReleases.read`), `StarterRelease`, `StarterPin` | API boot and templates catalogue                                                                                              |
 | `TemplateSummary`, `PreparedTemplate` | The shape of `StarterRelease`                                                                                       |
 | `StarterReleaseError`, `StarterReleaseErrorCode`                                                         | The refusal contract (`release-unrecorded`, `release-mismatch`, `release-incomplete`); the API fails its boot on it |
 

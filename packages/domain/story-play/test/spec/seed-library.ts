@@ -8,12 +8,14 @@ import {
   createTransactionWriteServices,
 } from '@offscreen/document-collections';
 import type { Db } from '@offscreen/db';
-import { readCaptureForAdmission } from '@offscreen/stories';
+import { createStoryTransactionServices } from '@offscreen/stories';
 import { storyDocumentClass } from '../../src/db/tables/records.js';
 import {
   managerOf,
   MEDIA_TYPE,
 } from '../../src/publication/library-manager.js';
+
+const { captures } = createStoryTransactionServices();
 
 export interface SeededDocument {
   readonly path: string;
@@ -34,7 +36,7 @@ export async function seedLibrary(
   for (let from = 0; from < documents.length; from += BATCH) {
     const batch = documents.slice(from, from + BATCH);
     await db.transaction(async (tx) => {
-      const { libraryId } = await readCaptureForAdmission(tx, storyId);
+      const { libraryId } = await captures.readForAdmission(tx, storyId);
       const current = await createTransactionWriteServices().managed.getEdition(
         tx,
         manager,

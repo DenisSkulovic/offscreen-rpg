@@ -1,0 +1,186 @@
+import type { z } from 'zod';
+import type {
+  Actor,
+  createTransactionWriteServices,
+} from '@offscreen/document-collections';
+import type { Tx } from '@offscreen/db';
+import {
+  deriveManagedCollectionOperationId,
+  deriveStoryId,
+  intentDigest,
+  requestIntent,
+  type ReceiptIntent,
+} from '../receipts/identity.rules.js';
+import type { ReceiptRepository } from '../receipts/receipt.repository.js';
+import { issuesOf } from '../story/invalid-input.mapper.js';
+import { actorSchema, createStorySchema } from '../story/operation.schema.js';
+import { StoryCreationRefused } from '../story/story.errors.js';
+import {
+  OPERATION_CONFLICT,
+  type CreateStoryResult,
+  type InvalidInput,
+} from '../story/story.types.js';
+import type { CreationReplayService } from './creation-replay.service.js';
+import type { StoryWritingService } from './story-writing.service.js';
+
+type ManagedCollections = ReturnType<
+  typeof createTransactionWriteServices
+>['managed'];
+
+type CreationInput = z.infer<typeof createStorySchema>;
+
+/** One creation: the input, its intent and the story it names. */
+interface Creation {
+  readonly input: CreationInput;
+  readonly request: ReceiptIntent;
+  readonly storyId: string;
+}
+
+/** The single implementation of Story creation, composable in a caller-owned transaction. */
+export class StoryCreationService {
+  constructor(
+    private readonly replays: Pick<CreationReplayService, 'replay'>,
+    private readonly collections: Pick<ManagedCollections, 'createCollection'>,
+    private readonly writer: Pick<StoryWritingService, 'write'>,
+    private readonly receipts: Pick<ReceiptRepository, 'insert'>,
+  ) {}
+
+  /**
+   * Order:
+   *   1. receipt lookup by (actor, action, key): an identical intent replays the stored
+   *      result after a current-membership check and never re-admits sources; a different
+   *      intent is `operation-conflict`. Nothing is written yet;
+   *   2. the managed collection, under an operation id derived from actor and key under its
+   *      own label. Its creation namespace is the unique (creator, operationId) key: a concurrent
+   *      identical request blocks on it until the winner commits, then replays;
+   *   3. story root, owner member, then profile selection and source admission,
+   *      configuration revision 1 and the receipt.
+   * Contract: RETURNS only outcomes that occur before any provisional write (invalid
+   * input, replay, operation-conflict, a removed member's replay) and the success result.
+   * Every refusal after a provisional write THROWS `StoryCreationRefused` out of a savepoint that
+   * covers steps 2-3, so a caller-owned transaction can never commit a partial collection,
+   * story, member, configuration or receipt, even if the caller catches the error.
+   */
+  async createInTransaction(
+    tx: Tx,
+    actor: Actor,
+    input: unknown,
+  ): Promise<CreateStoryResult> {
+    const creation = this.readRequest(actor, input);
+    if ('kind' in creation) {
+      return creation;
+    }
+    const replay = await this.replayEarlier(tx, actor, creation);
+    if (replay) {
+      return replay;
+    }
+    // A native savepoint: a refusal after a provisional write rolls back to it, so even a
+    // caller that catches the thrown error cannot commit a partial Story.
+    return tx.transaction((savepoint) =>
+      this.writeStory(savepoint, actor, creation),
+    );
+  }
+
+  private readRequest(actor: Actor, input: unknown): Creation | InvalidInput {
+    const trusted = actorSchema.safeParse(actor);
+    const parsed = createStorySchema.safeParse(input);
+    if (!trusted.success) {
+      return { kind: 'invalid-input', issues: issuesOf(trusted.error) };
+    }
+    if (!parsed.success) {
+      return { kind: 'invalid-input', issues: issuesOf(parsed.error) };
+    }
+    const { operationId, title, profile, direction, references } = parsed.data;
+    const intent = requestIntent('create-story', actor, {
+      title,
+      profile,
+      direction,
+      references,
+      // Absent stays absent, so an intent without one reads as it did before the field.
+      storytellerPrompt: parsed.data.storytellerPrompt,
+    });
+    return {
+      input: parsed.data,
+      request: { intent, digest: intentDigest(intent) },
+      storyId: deriveStoryId(actor, operationId),
+    };
+  }
+
+  private replayEarlier(tx: Tx, actor: Actor, { input }: Creation) {
+    return this.replays.replay(tx, actor, input.operationId, input);
+  }
+
+  private async writeStory(
+    tx: Tx,
+    actor: Actor,
+    creation: Creation,
+  ): Promise<CreateStoryResult> {
+    const { input, request, storyId } = creation;
+    const managed = await this.createLibrary(tx, actor, creation);
+    // Both outcomes below precede this function's first write.
+    if (managed.kind === 'operation-conflict') {
+      return OPERATION_CONFLICT;
+    }
+    if (managed.kind === 'invalid-input') {
+      throw new Error(
+        `managed collection input refused: ${managed.issues.join('; ')}`,
+      );
+    }
+    if (managed.replayed) {
+      return await this.adoptWinner(tx, actor, creation);
+    }
+
+    await this.writer.write(tx, actor, {
+      id: storyId,
+      title: input.title,
+      managedCollectionId: managed.collectionId,
+      profile: input.profile,
+      references: input.references,
+      direction: input.direction,
+      storytellerPrompt: input.storytellerPrompt ?? null,
+    });
+    const recorded = await this.receipts.insert(tx, actor, {
+      key: input.operationId,
+      action: 'create-story',
+      request,
+      storyId,
+      configurationRevision: 1,
+    });
+    if (!recorded) {
+      throw new StoryCreationRefused(OPERATION_CONFLICT);
+    }
+    return {
+      kind: 'created',
+      storyId,
+      configurationRevision: 1,
+      replayed: false,
+    };
+  }
+
+  private createLibrary(tx: Tx, actor: Actor, { input, storyId }: Creation) {
+    return this.collections.createCollection(
+      tx,
+      { scopeId: `story:${storyId}`, actorId: actor.userId },
+      {
+        operationId: deriveManagedCollectionOperationId(
+          actor,
+          input.operationId,
+        ),
+        title: input.title,
+      },
+    );
+  }
+
+  /** A concurrent identical request committed first; adopt its result. */
+  private async adoptWinner(
+    tx: Tx,
+    actor: Actor,
+    creation: Creation,
+  ): Promise<CreateStoryResult> {
+    const winner = await this.replayEarlier(tx, actor, creation);
+    if (winner) {
+      return winner;
+    }
+    throw new Error('managed collection exists without a story receipt');
+  }
+}

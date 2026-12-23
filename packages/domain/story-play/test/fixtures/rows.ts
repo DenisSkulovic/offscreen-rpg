@@ -4,9 +4,11 @@ import { randomUUID } from 'node:crypto';
 import type { Client } from 'pg';
 import { createDocumentCollectionServices } from '@offscreen/document-collections';
 import type { Db } from '@offscreen/db';
-import { createStoryInTransaction } from '@offscreen/stories';
+import { createStoryTransactionServices } from '@offscreen/stories';
 import { createStorytellerServices } from '@offscreen/storyteller';
 import type { StoryPlayFixture } from './postgres.js';
+
+const { creation } = createStoryTransactionServices();
 
 let n = 0;
 export const key = () =>
@@ -99,7 +101,7 @@ export async function seedStory(
   const owner = options.owner ?? alice;
   const pin = await newProfile(fx.runtime, owner.userId);
   return fx.runtime.transaction(async (tx) => {
-    const created = await createStoryInTransaction(tx, owner, {
+    const created = await creation.createInTransaction(tx, owner, {
       ...storyInput(pin),
       operationId: key(),
     });

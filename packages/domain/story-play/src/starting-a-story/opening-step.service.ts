@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Tx } from '@offscreen/db';
-import { lockStoryRoot, readCaptureForAdmission } from '@offscreen/stories';
+import { createStoryTransactionServices } from '@offscreen/stories';
 import type { AttemptAdmissionService } from '../admitting-an-attempt/attempt-admission.service.js';
 import type { FundedTransaction } from '../spending/spending.service.js';
 import type { StoryAccessService } from '../story-access/story-access.service.js';
@@ -10,6 +10,8 @@ import type {
 } from '../story-setting/story-setting.repository.js';
 import type { Actor } from '../story-play.types.js';
 import type { OpeningStepRepository } from './opening-step.repository.js';
+
+const { captures } = createStoryTransactionServices();
 
 /** The story a start opens, as the participant asked for it. */
 export interface Opening extends StorySetting {
@@ -45,8 +47,8 @@ export class OpeningStepService {
     const kind = 'opening';
     this.attempts.requireAdmissible({ kind, mode, maximum, inspect });
 
-    await lockStoryRoot(tx, storyId);
-    const configuration = await readCaptureForAdmission(tx, storyId, 1);
+    await this.access.lockStory(tx, storyId);
+    const configuration = await captures.readForAdmission(tx, storyId, 1);
     await this.settings.save(tx, storyId, { mode, inspect });
     const stepId = randomUUID();
     await this.steps.save(tx, { stepId, storyId, configuration });

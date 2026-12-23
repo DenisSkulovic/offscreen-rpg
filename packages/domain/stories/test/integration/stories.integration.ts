@@ -1,3 +1,4 @@
+import type { Actor } from '@offscreen/document-collections';
 // WVW-04 T03 native suite. Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only); serial.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
@@ -16,16 +17,30 @@ import type { Db } from '@offscreen/db';
 import {
   AuthorityDenied,
   StoryCreationRefused,
-  createStory,
-  createStoryInTransaction,
-  readCaptureForAdmission,
-  removeMember,
-  requireCurrentParticipant,
-  saveConfiguration,
-  setCapabilities,
+  createStoryServices,
+  createStoryTransactionServices,
 } from '../../src/index.js';
 import { provision, type StoriesFixture } from '../fixtures/postgres.js';
 import { must } from '../fixtures/must.js';
+
+const storyServices = createStoryTransactionServices();
+const createStoryInTransaction = (
+  ...args: Parameters<typeof storyServices.creation.createInTransaction>
+) => storyServices.creation.createInTransaction(...args);
+const readCaptureForAdmission = (
+  ...args: Parameters<typeof storyServices.captures.readForAdmission>
+) => storyServices.captures.readForAdmission(...args);
+const requireCurrentParticipant = (
+  ...args: Parameters<typeof storyServices.participants.requireCurrent>
+) => storyServices.participants.requireCurrent(...args);
+const createStory = (db: Db, actor: Actor, input: unknown) =>
+  createStoryServices(db).creator.create(actor, input);
+const removeMember = (db: Db, actor: Actor, input: unknown) =>
+  createStoryServices(db).members.remove(actor, input);
+const saveConfiguration = (db: Db, actor: Actor, input: unknown) =>
+  createStoryServices(db).configurations.save(actor, input);
+const setCapabilities = (db: Db, actor: Actor, input: unknown) =>
+  createStoryServices(db).members.setCapabilities(actor, input);
 
 let fx: StoriesFixture;
 let db: Db;

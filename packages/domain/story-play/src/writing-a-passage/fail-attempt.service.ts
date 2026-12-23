@@ -1,4 +1,4 @@
-import { lockStoryRoot } from '@offscreen/stories';
+import type { StoryReadingService } from '@offscreen/stories';
 import type { CallTally } from '../attempt-end.types.js';
 import type { FailureReason } from '../schemas/shapes.js';
 import type { AttemptOperationService } from '../spending/attempt-operation.service.js';
@@ -23,6 +23,7 @@ export class FailAttemptService {
     private readonly operations: AttemptOperationService,
     private readonly attempts: AttemptRunRepository,
     private readonly reports: AttemptReportService,
+    private readonly stories: Pick<StoryReadingService, 'lockRoot'>,
   ) {}
 
   /** `tally` counts the tool calls of the run that ends here, for the report (SP-227). */
@@ -57,7 +58,7 @@ export class FailAttemptService {
       return 'other';
     }
     // The story before the attempt, as every settlement locks them.
-    await lockStoryRoot(tx, storyId);
+    await this.stories.lockRoot(tx, storyId);
     const locked = await this.attempts.lock(tx, attemptId);
     if (locked === undefined || !canFail(locked)) {
       return 'other';

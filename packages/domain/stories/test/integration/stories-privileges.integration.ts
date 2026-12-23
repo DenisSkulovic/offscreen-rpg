@@ -1,3 +1,4 @@
+import type { Actor } from '@offscreen/document-collections';
 // WVW-R02 native proof of the migration 0004 least-privilege tail, exercised as the real
 // `game_runtime` role (never the migrator or a superuser). Requires DB_TEST_ADMIN_URL; serial.
 import assert from 'node:assert/strict';
@@ -8,9 +9,12 @@ import { z } from 'zod';
 import { createDocumentCollectionServices } from '@offscreen/document-collections';
 import { createStorytellerServices } from '@offscreen/storyteller';
 import type { Db } from '@offscreen/db';
-import { createStory } from '../../src/index.js';
+import { createStoryServices } from '../../src/index.js';
 import { must } from '../fixtures/must.js';
 import { provision, type StoriesFixture } from '../fixtures/postgres.js';
+
+const createStory = (db: Db, actor: Actor, input: unknown) =>
+  createStoryServices(db).creator.create(actor, input);
 
 let fx: StoriesFixture;
 let rt: Client; // raw connection as game_runtime

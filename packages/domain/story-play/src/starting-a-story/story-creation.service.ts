@@ -1,7 +1,7 @@
 import type { Tx } from '@offscreen/db';
 import {
-  createStoryInTransaction,
   StoryCreationRefused,
+  type StoryCreationService as Stories,
 } from '@offscreen/stories';
 import { UNTITLED_STORY_TITLE } from '@offscreen/stories/schemas';
 import type {
@@ -32,6 +32,7 @@ export interface CreatedStory {
 export class StoryCreationService {
   constructor(
     private readonly revisions: Pick<CapturedRevisionService, 'findPin'>,
+    private readonly stories: Pick<Stories, 'createInTransaction'>,
   ) {}
 
   /** The exact profile revision the participant named, or none when it does not exist (SP-12). */
@@ -54,7 +55,7 @@ export class StoryCreationService {
     story: NewStory,
   ): Promise<CreatedStory | Refusal> {
     try {
-      const creation = await createStoryInTransaction(tx, actor, {
+      const creation = await this.stories.createInTransaction(tx, actor, {
         operationId: story.clientKey,
         title: UNTITLED_STORY_TITLE,
         profile: story.profile,

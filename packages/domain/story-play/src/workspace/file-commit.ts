@@ -1,7 +1,7 @@
 import { and, desc, eq } from 'drizzle-orm';
 import type { ObserveEffect } from '@offscreen/agents/composition';
 import type { Db, Tx } from '@offscreen/db';
-import { lockStoryRoot } from '@offscreen/stories';
+import { createStoryTransactionServices } from '@offscreen/stories';
 import {
   assertStoryLive,
   putText,
@@ -11,6 +11,8 @@ import {
 import { storyStep } from '../db/tables/progression.js';
 import { storyToolCall, storyWorkspaceRevision } from '../db/tables/records.js';
 import { liveFiles, MAX_WORKSPACE_FILES, WorkspaceRefusal } from './files.js';
+
+const { stories } = createStoryTransactionServices();
 
 /** A path's new text, or its deletion when `text` is absent. */
 export type Change =
@@ -68,7 +70,7 @@ async function writeChanges(
 ): Promise<void> {
   const { db, storyId, stepId, attemptId, call } = ctx;
   await db.transaction(async (tx) => {
-    await lockStoryRoot(tx, storyId);
+    await stories.lockRoot(tx, storyId);
     await assertStoryLive(tx, storyId);
     const [step] = await tx
       .select({ published: storyStep.publishedPassage })

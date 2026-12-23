@@ -1,3 +1,5 @@
+import type { Actor } from '@offscreen/document-collections';
+import type { Db } from '@offscreen/db';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
@@ -14,12 +16,8 @@ import {
 } from '@offscreen/storyteller/db';
 import {
   AuthorityDenied,
-  createStory,
-  readCurrentParticipant,
-  removeMember,
-  requireCurrentParticipant,
-  saveConfiguration,
-  setCapabilities,
+  createStoryServices,
+  createStoryTransactionServices,
 } from '../../src/index.js';
 import {
   story,
@@ -27,8 +25,27 @@ import {
   storyConfigurationReference,
   storyMember,
   storyReceipt,
-} from '../../src/db/tables.js';
-import { intentDigest, requestIntent } from '../../src/stories/identity.js';
+} from '../../src/db/stories.table.js';
+import {
+  intentDigest,
+  requestIntent,
+} from '../../src/receipts/identity.rules.js';
+
+const storyServices = createStoryTransactionServices();
+const readCurrentParticipant = (
+  ...args: Parameters<typeof storyServices.participants.readCurrent>
+) => storyServices.participants.readCurrent(...args);
+const requireCurrentParticipant = (
+  ...args: Parameters<typeof storyServices.participants.requireCurrent>
+) => storyServices.participants.requireCurrent(...args);
+const createStory = (db: Db, actor: Actor, input: unknown) =>
+  createStoryServices(db).creator.create(actor, input);
+const removeMember = (db: Db, actor: Actor, input: unknown) =>
+  createStoryServices(db).members.remove(actor, input);
+const saveConfiguration = (db: Db, actor: Actor, input: unknown) =>
+  createStoryServices(db).configurations.save(actor, input);
+const setCapabilities = (db: Db, actor: Actor, input: unknown) =>
+  createStoryServices(db).members.setCapabilities(actor, input);
 
 const id = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;

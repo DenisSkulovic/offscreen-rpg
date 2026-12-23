@@ -1,5 +1,7 @@
 import type { CallBudgetService } from '@offscreen/model-execution';
-import { lockStoryRoot } from '@offscreen/stories';
+import { createStoryTransactionServices } from '@offscreen/stories';
+
+const { stories } = createStoryTransactionServices();
 
 /** SP-115: settles every model call an attempt that ends left open; it sends nothing. */
 export async function settleAttemptCalls(
@@ -21,7 +23,7 @@ export async function settleAttemptCalls(
     scope: {
       id: attempt.storyId,
       lock: async (tx) => {
-        await lockStoryRoot(tx, attempt.storyId);
+        await stories.lockRoot(tx, attempt.storyId);
       },
     },
   });

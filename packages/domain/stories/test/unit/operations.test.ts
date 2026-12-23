@@ -2,8 +2,14 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { scriptedDatabase, type Statement } from '@offscreen/db/testing';
-import { AuthorityDenied, requireCurrentParticipant } from '../../src/index.js';
-import { deriveAlias, slugify } from '../../src/configuration/alias.js';
+import {
+  AuthorityDenied,
+  createStoryServices,
+  createStoryTransactionServices,
+} from '../../src/index.js';
+
+const storyServices = createStoryTransactionServices();
+import { deriveAlias, slugify } from '../../src/configuration/alias.rules.js';
 import {
   MANAGED_COLLECTION_OPERATION_LABEL,
   STORY_ID_LABEL,
@@ -12,18 +18,16 @@ import {
   deriveStoryId,
   intentDigest,
   requestIntent,
-} from '../../src/stories/identity.js';
+} from '../../src/receipts/identity.rules.js';
 import {
   decodeDirection,
   encodeDirection,
-  writeConfiguration,
-} from '../../src/configuration/write-configuration.js';
+} from '../../src/configuration/direction.mapper.js';
+import { ConfigurationRepository } from '../../src/configuration/configuration.repository.js';
 import {
   createStorySchema,
   saveConfigurationSchema,
-} from '../../src/stories/schemas.js';
-import { createStoryInTransaction } from '../../src/stories/create-story.js';
-import { saveConfiguration } from '../../src/configuration/save-configuration.js';
+} from '../../src/story/operation.schema.js';
 
 const uuid = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -238,7 +242,7 @@ test('requireCurrentParticipant validates its input before any query', async () 
   const { db } = scriptedDatabase();
   await db.transaction(async (tx) => {
     await assert.rejects(() =>
-      requireCurrentParticipant(tx, {
+      storyServices.participants.requireCurrent(tx, {
         storyId: 'nope',
         userId: 'u',
         capability: 'read',
@@ -247,10 +251,16 @@ test('requireCurrentParticipant validates its input before any query', async () 
     const unknownCapability: unknown = 'admin';
     await assert.rejects(() =>
       Promise.resolve(
-        Reflect.apply(requireCurrentParticipant, undefined, [
-          tx,
-          { storyId: uuid(3), userId: 'u', capability: unknownCapability },
-        ]),
+        Reflect.apply(
+          storyServices.participants.requireCurrent.bind(
+            storyServices.participants,
+          ),
+          undefined,
+          [
+            tx,
+            { storyId: uuid(3), userId: 'u', capability: unknownCapability },
+          ],
+        ),
       ),
     );
   });
@@ -258,7 +268,7 @@ test('requireCurrentParticipant validates its input before any query', async () 
 
 test('operation key and actor id refuse NUL and lone surrogates', async () => {
   const { keySchema, actorSchema } =
-    await import('../../src/stories/schemas.js');
+    await import('../../src/story/operation.schema.js');
   assert.equal(keySchema.safeParse('k\0').success, false);
   assert.equal(keySchema.safeParse('k\ud800').success, false);
   assert.equal(keySchema.safeParse('ok-key').success, true);
@@ -304,11 +314,14 @@ test('STY-8 a creation or save that carries any other creative field is refused 
   assert.equal(saveConfigurationSchema.safeParse(save).success, true);
   for (const extra of otherCreativeFields) {
     const created = await db.transaction((tx) =>
-      createStoryInTransaction(tx, { userId: 'u1' }, { ...base, ...extra }),
+      storyServices.creation.createInTransaction(
+        tx,
+        { userId: 'u1' },
+        { ...base, ...extra },
+      ),
     );
     assert.equal(created.kind, 'invalid-input', JSON.stringify(extra));
-    const saved = await saveConfiguration(
-      db,
+    const saved = await createStoryServices(db).configurations.save(
       { userId: 'u1' },
       { ...save, ...extra },
     );
@@ -342,12 +355,12 @@ test('STY-9 a configuration revision is written with its storyteller prompt exac
     direction: 'go',
   };
   await db.transaction(async (tx) => {
-    await writeConfiguration(tx, {
+    await new ConfigurationRepository().insert(tx, {
       ...revision,
       storytellerPrompt: ' Speak like a pirate.\n',
       references: [{ collectionId: uuid(11), edition: 0, alias: 'lore' }],
     });
-    await writeConfiguration(tx, {
+    await new ConfigurationRepository().insert(tx, {
       ...revision,
       storytellerPrompt: null,
       references: [],

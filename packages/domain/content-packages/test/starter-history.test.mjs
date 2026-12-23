@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { inventoryHistoryProblems } from '../dist/starter-release/history.js';
+import { inventoryHistoryProblems } from '../dist/starter-release/history.rules.js';
 
 const entry = (fields) => ({
   kind: 'experience',

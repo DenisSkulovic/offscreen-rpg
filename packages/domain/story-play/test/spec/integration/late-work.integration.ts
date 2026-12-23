@@ -1,5 +1,5 @@
 // Specification: work that finishes after the story was erased, SP-204 (PROPOSAL "Late work after a
-// story is erased"; R1 is the first SP-204 case in erasure.integration.ts). Each case holds `lockStoryRoot` in one connection while the work waits for it
+// story is erased"; R1 is the first SP-204 case in erasure.integration.ts). Each case holds the story root lock in one connection while the work waits for it
 // in another, so the interleaving is exact: the wait is observed in `pg_locks`, never slept.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -7,7 +7,7 @@ import { after, before, describe, it } from 'node:test';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '@offscreen/db';
-import { lockStoryRoot } from '@offscreen/stories';
+import { createStoryTransactionServices } from '@offscreen/stories';
 import { eraseScope } from '@offscreen/text-versioning/store';
 import { createAttemptEndServices } from '../../../src/story-play.module.js';
 import { commitChanges } from '../../../src/workspace/file-commit.js';
@@ -23,6 +23,8 @@ import {
 } from '../harness.js';
 import { isRefusal, type Result } from '../target.js';
 import { tablesContaining } from './stored-data.js';
+
+const { stories } = createStoryTransactionServices();
 
 let h: Harness;
 before(async () => {
@@ -77,7 +79,7 @@ function holdingRoot(storyId: string) {
     locked = resolve;
   });
   const done = h.db.transaction(async (tx) => {
-    await lockStoryRoot(tx, storyId);
+    await stories.lockRoot(tx, storyId);
     locked();
     await (
       await next
@@ -171,7 +173,7 @@ describe('late work after erasure', () => {
     const before = await liveTexts(storyId);
     await assert.rejects(
       h.db.transaction(async (tx) => {
-        await lockStoryRoot(tx, storyId);
+        await stories.lockRoot(tx, storyId);
         return putText(tx, storyId, await prepareText('written too late'));
       }),
       StoryErased,
@@ -211,7 +213,7 @@ describe('late work after erasure', () => {
       'interrupted',
     );
     await h.db.transaction(async (tx) => {
-      await lockStoryRoot(tx, storyId);
+      await stories.lockRoot(tx, storyId);
       await eraseInline(tx, storyId, false);
     });
     assert.deepEqual(
@@ -248,7 +250,7 @@ describe('late work after erasure', () => {
       [storyId],
     );
     await h.db.transaction(async (tx) => {
-      await lockStoryRoot(tx, storyId);
+      await stories.lockRoot(tx, storyId);
       await eraseInline(tx, storyId, false);
     });
     const outcome = await runtime.invokeTool({
@@ -367,7 +369,7 @@ describe('late work after erasure', () => {
     const ids: string[] = [];
     let previous: { id: string; text: string } | undefined;
     await h.db.transaction(async (tx) => {
-      await lockStoryRoot(tx, storyId);
+      await stories.lockRoot(tx, storyId);
       for (let level = 0; level < 5; level += 1) {
         const text = `${base}\nrevision ${String(level)}`;
         const id = await putText(

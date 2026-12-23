@@ -1,6 +1,6 @@
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import { createProfilePinServices } from '@offscreen/storyteller';
-import { listMemberStories, readStoryTitle } from '@offscreen/stories';
+import { createStoryTransactionServices } from '@offscreen/stories';
 import { stepStateOf } from '../commands/read-start.js';
 import type { Actor, Mode, Refusal } from '../story-play.types.js';
 import type { StoryPlayConfig } from '../story-play-config.types.js';
@@ -16,6 +16,8 @@ import { storyPassage, storyStep } from '../db/tables/progression.js';
 import { pinnedCaptureSchema } from './stored.js';
 import type { StepState } from '../schemas/shapes.js';
 import { notFound, passageOf, type Page, type Passage } from './passages.js';
+
+const { stories, listing } = createStoryTransactionServices();
 
 const storyteller = createProfilePinServices();
 
@@ -63,7 +65,7 @@ export async function readStory(
   if (!(await mayRead(tx, actor, storyId))) {
     return notFound();
   }
-  const title = await readStoryTitle(tx, storyId);
+  const title = await stories.readTitle(tx, storyId);
   if (title === undefined) {
     return notFound();
   }
@@ -108,7 +110,7 @@ export async function listStories(
   actor: Actor,
   cursor?: string,
 ): Promise<Page<StorySummary> | Refusal> {
-  const page = await listMemberStories(tx, actor, { cursor });
+  const page = await listing.listForMember(tx, actor, { cursor });
   if (page.kind === 'invalid-cursor') {
     return { refused: 'invalid_input' };
   }

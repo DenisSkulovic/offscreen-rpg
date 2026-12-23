@@ -3,8 +3,14 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { StarterReleaseError, readStarterRelease } from '../dist/index.js';
+import {
+  StarterReleaseError,
+  createContentPackageServices,
+} from '../dist/index.js';
 import { editFiles } from '@offscreen/config/edited-files';
+
+const { starterReleases } = createContentPackageServices();
+const readStarterRelease = (dir) => starterReleases.read(dir);
 
 const maximumStarterBodyBytes = 256 * 1024;
 

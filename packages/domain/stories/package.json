@@ -8,12 +8,12 @@
       "default": "./dist/src/index.js"
     },
     "./db": {
-      "types": "./dist/src/db/tables.d.ts",
-      "default": "./dist/src/db/tables.js"
+      "types": "./dist/src/db/stories.table.d.ts",
+      "default": "./dist/src/db/stories.table.js"
     },
     "./schemas": {
-      "types": "./dist/src/schemas.d.ts",
-      "default": "./dist/src/schemas.js"
+      "types": "./dist/src/schemas/stories.schema.d.ts",
+      "default": "./dist/src/schemas/stories.schema.js"
     }
   },
   "scripts": {

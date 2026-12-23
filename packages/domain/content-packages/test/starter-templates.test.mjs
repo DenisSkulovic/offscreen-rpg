@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { TextEncoder } from 'node:util';
-import { templateCatalogueSchema } from '../dist/starter-templates/schema.js';
-import { validateTemplates as validate } from '../dist/starter-templates/validate.js';
+import { templateCatalogueSchema } from '../dist/starter-templates/template-catalogue.schema.js';
+import { validateTemplates as validate } from '../dist/starter-templates/template.rules.js';
 
 const validateTemplates = (input, bodies) =>
   validate(templateCatalogueSchema.parse(input), bodies);

@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core';
-import * as tables from '../../src/db/tables.js';
+import * as tables from '../../src/db/stories.table.js';
 
 const cfg = (table: PgTable) => getTableConfig(table);
 

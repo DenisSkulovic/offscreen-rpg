@@ -4,12 +4,14 @@ import {
   createSnapshotReadServices,
   createTransactionWriteServices,
 } from '@offscreen/document-collections';
-import { readCaptureForAdmission } from '@offscreen/stories';
+import { createStoryTransactionServices } from '@offscreen/stories';
 import type { Tx } from '@offscreen/db';
 import type { storyAttempt, storyStep } from '../db/tables/progression.js';
 import { storyDocumentClass } from '../db/tables/records.js';
 import { SPOILER_DOCUMENT_LIMIT, type Proposal } from '../schemas/proposal.js';
 import { MEDIA_TYPE, managerOf } from './library-manager.js';
+
+const { captures } = createStoryTransactionServices();
 
 const content = createSnapshotReadServices();
 const { managed } = createTransactionWriteServices();
@@ -47,7 +49,7 @@ export async function liveDocuments(
 }
 
 export async function currentEdition(tx: Tx, storyId: string, actorId: string) {
-  const { libraryId } = await readCaptureForAdmission(tx, storyId);
+  const { libraryId } = await captures.readForAdmission(tx, storyId);
   const current = await managed.getEdition(
     tx,
     managerOf(storyId, actorId),

@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { Db } from '@offscreen/db';
 import { createImageGenerator } from '@offscreen/images';
 import { openRouterRouting } from '@offscreen/models/execution';
-import { readCaptureForAdmission } from '@offscreen/stories';
+import { createStoryTransactionServices } from '@offscreen/stories';
 import {
   composeOrientation,
   createProfilePinServices,
@@ -26,6 +26,8 @@ import {
   type WriterRoute,
   type WriterRoutes,
 } from './schemas/writer-routes.js';
+
+const { captures } = createStoryTransactionServices();
 
 const storyteller = createProfilePinServices();
 
@@ -152,7 +154,7 @@ export function orientationOf(
       throw new Error('the step to orient does not exist');
     }
     const capture = await db.transaction((tx) =>
-      readCaptureForAdmission(tx, context.storyId, step.revision),
+      captures.readForAdmission(tx, context.storyId, step.revision),
     );
     const profile = await storyteller.capturedRevisions.readRevision(db, {
       profileId: capture.profile.profileId,

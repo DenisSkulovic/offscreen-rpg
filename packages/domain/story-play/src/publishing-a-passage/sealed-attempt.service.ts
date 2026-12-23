@@ -1,4 +1,3 @@
-import { lockStoryRoot } from '@offscreen/stories';
 import { scopeErased } from '@offscreen/text-versioning/store';
 import type { StepRow } from '../publication/publish-proposal.js';
 import type { SealedTexts } from '../publication/sealed-texts.js';
@@ -61,7 +60,7 @@ export class SealedAttemptService {
     if (storyId === undefined) {
       return { outcome: { state: 'refused' }, endedAttempt: false };
     }
-    await lockStoryRoot(tx, storyId);
+    await this.access.lockStory(tx, storyId);
     const row = await this.attempts.lockWithStep(tx, attemptId);
     if (row === undefined) {
       return { outcome: { state: 'refused' }, storyId, endedAttempt: false };

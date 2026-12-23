@@ -1,5 +1,6 @@
 // Specification: when a running attempt must stop (SP-64, SP-131, SP-207). The rows are scripted.
 import assert from 'node:assert/strict';
+import { createStoryTransactionServices } from '@offscreen/stories';
 import { it } from 'node:test';
 import { storyAttempt } from '../../../src/db/tables/progression.js';
 import { StoryAccessService } from '../../../src/story-access/story-access.service.js';
@@ -16,6 +17,8 @@ import {
   rowOf,
   serverOf,
 } from './illustration-fixtures.js';
+
+const { stories, participants } = createStoryTransactionServices();
 
 const attempt = {
   attemptId: ATTEMPT,
@@ -42,7 +45,7 @@ function permissionOver(state: string, asked: Date | null, canPlay: boolean) {
     story_member: [memberRow(canPlay)],
   });
   const attempts = new AttemptRunRepository(db, () => NOW);
-  const access = new StoryAccessService();
+  const access = new StoryAccessService(stories, participants);
   return {
     permission: new AttemptPermissionService(db, attempts, access),
     statements,

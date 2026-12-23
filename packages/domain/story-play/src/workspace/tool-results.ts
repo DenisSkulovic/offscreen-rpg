@@ -1,11 +1,13 @@
 import { and, eq, isNull } from 'drizzle-orm';
 import type { ToolInvocation, ToolOutcome } from '@offscreen/agents/turn';
 import type { Db } from '@offscreen/db';
-import { lockStoryRoot } from '@offscreen/stories';
+import { createStoryTransactionServices } from '@offscreen/stories';
 import { scopeErased } from '@offscreen/text-versioning/store';
 import { putText, readTexts, prepareText } from '../text.js';
 import { storyToolCall } from '../db/tables/records.js';
 import { recordedToolCall } from './tool-calls.js';
+
+const { stories } = createStoryTransactionServices();
 
 type CallRow = NonNullable<Awaited<ReturnType<typeof recordedToolCall>>>;
 
@@ -87,7 +89,7 @@ export async function recordCall(
       ? undefined
       : await prepareText(JSON.stringify(outcome));
   return db.transaction(async (tx) => {
-    await lockStoryRoot(tx, storyId);
+    await stories.lockRoot(tx, storyId);
     const erased = await scopeErased(tx, storyId);
     const resultTextId =
       prepared === undefined || erased
