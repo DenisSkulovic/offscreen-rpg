@@ -3,7 +3,7 @@ import {
   humanTextSchema,
   releaseVersionSchema,
   starterKeySchema,
-} from '../starter-release/descriptor.schema.js';
+} from '../descriptors/descriptor.schema.js';
 
 export const starterTemplatesFormat = 'offscreen.starter-templates.v1';
 

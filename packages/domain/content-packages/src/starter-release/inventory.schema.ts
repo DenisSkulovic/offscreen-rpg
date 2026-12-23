@@ -3,7 +3,7 @@ import {
   contentHashSchema,
   releaseVersionSchema,
   starterKeySchema,
-} from './descriptor.schema.js';
+} from '../descriptors/descriptor.schema.js';
 import { inventoryIdentity } from './inventory-identity.rules.js';
 
 const starterReleasesFormat = 'offscreen.starter-releases.v1';
