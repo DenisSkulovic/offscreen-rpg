@@ -1,6 +1,6 @@
 # Web HTTP requirements
 
-Component requirements of `@offscreen/web-http`, ID prefix `WH`. **Owns:** the one JSON-over-Fetch transport every web package uses to call the API, in the browser and from server loaders: what a call sends, when it counts as acknowledged, its deadline and cancellation, and the error it reports. **Does not own:** endpoint paths, response schemas, the meaning of a business error, query keys, caching, retry and recovery policy (the calling web package); the session and the host's own session read ([WEB-10](../../../apps/web/REQUIREMENTS.md)); the API's routes and problem codes ([API](../../../apps/api/README.md)). The source map and development notes are in the [README](README.md).
+Component requirements of `@offscreen/web-http`, ID prefix `WH`. **Owns:** the one JSON-over-Fetch transport every web package uses to call the API, in the browser and from server loaders: what a call sends, when it counts as acknowledged, its deadline and cancellation, and the error it reports. **Does not own:** endpoint paths, response schemas, the meaning of a business error, query keys, caching, retry and recovery policy (the calling web package); the session and the host's own session read ([WEB-10](../../../apps/web/REQUIREMENTS.md)); the API's routes and problem codes ([API](../../../apps/api/README.md)). The source files are listed in [Files](#files); development notes are in the [README](README.md).
 
 ## Purpose
 
@@ -51,7 +51,26 @@ One small, native Fetch transport, so that no web package writes its own request
 ## Bounds
 
 - **WH-22** **Limit:** a response body larger than the response size limit is not decoded; the call fails with `response_too_large` and the status ([no unbounded read](../../../docs/system/performance-and-capacity.md#invariants)).
-- **Policy:** the read deadline (10 s), the write deadline (15 s) and the response size limit (4 MiB): `GET_DEADLINE_MS`, `WRITE_DEADLINE_MS` and `RESPONSE_LIMIT_BYTES` in [`src/request.ts`](src/request.ts).
+- **Policy:** the read deadline (10 s), the write deadline (15 s) and the response size limit (4 MiB): `GET_DEADLINE_MS`, `WRITE_DEADLINE_MS` and `RESPONSE_LIMIT_BYTES` in [`src/json-client.ts`](src/json-client.ts).
+
+## Files
+
+Web HTTP is exactly these files ([what this section is](../../../.agents/rules/service-structure.md#the-file-list), [the kinds of a web package](../../../.agents/rules/stack-web.md#web-package-shape)).
+
+| Folder    | Holds                                               | May import from |
+| --------- | --------------------------------------------------- | --------------- |
+| `./`      | The browser entry, the client and the plain modules | none            |
+| `server/` | The server-only entry                               | `./`            |
+
+| File              | Its job                                                                                                                                                                                                                               | Must not hold                                                             |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `index.ts`        | The browser entry: exports exactly the root names (WH-24).                                                                                                                                                                            | Anything but exports                                                      |
+| `json-client.ts`  | The one way to the API, from the browser or a server origin: what is sent, the one request, its deadline and cancellation, the bounded body and the failure of a call that stopped (WH-2 to WH-4, WH-6, WH-8, WH-14 to WH-19, WH-22). | What input may be sent (`input.ts`) or what an answer means (`answer.ts`) |
+| `answer.ts`       | What an answer that arrived whole means: the accepted body, or the error for a wrong body, another success or a refusal (WH-10 to WH-13).                                                                                             | Reading the response or the deadline (`json-client.ts`)                   |
+| `api-error.ts`    | The error a failed call is reported as, with its fixed message, and which failures are owner refusals (WH-20, WH-23).                                                                                                                 | Which code a failure gets (`answer.ts`, `json-client.ts`)                 |
+| `input.ts`        | Which path, server origin and header value may be sent, and the `TypeError` for invalid input (WH-1, WH-5, WH-7).                                                                                                                     | Which headers a call carries (`json-client.ts`)                           |
+| `wire.ts`         | `problemSchema`, the one schema of the API's error body (WH-26).                                                                                                                                                                      | The check that its status is the HTTP status (`answer.ts`)                |
+| `server/index.ts` | The `server` entry, `server-only`: exports exactly the server names, with the origin request as `requestJson` (WH-6, WH-21, WH-25).                                                                                                   | A request of its own (`json-client.ts`)                                   |
 
 ## Not required
 
