@@ -10,7 +10,7 @@ Turn one admitted generation step into either a validated result or a truthful a
 
 **Transport.** The interface specification is `TransportConfig` and `Transport` in [`src/execution/transport.ts`](src/execution/transport.ts).
 
-- **MOD-1** `createTransport` refuses a configuration with an unknown kind, a base URL that is not HTTP(S), an endpoint other than `/chat/completions`, or a byte bound that is not a positive safe integer, before any I/O.
+- **MOD-1** `createModelServices` refuses a configuration with an unknown kind, a base URL that is not HTTP(S), an endpoint other than `/chat/completions`, or a byte bound that is not a positive safe integer, before any I/O.
 - **MOD-38** A transport reports the billing supplier it sends through, independent of any route configuration: a live transport `openrouter`, a scripted transport `scripted`. Consumer: Story Play's start-up check ([SP-203](../../domain/story-play/REQUIREMENTS.md#required-behavior)).
 - **MOD-2** A request to any URL other than the configured endpoint, with any method other than `POST`, or larger than the request bound is refused with `TransportRefused` before the permit is asked and before anything is sent.
 - **MOD-3** Before any I/O, the transport passes the exact request bytes to the caller's synchronous permit port. If the port does not return `true`, nothing is sent and the call fails with `TransportRefused`. The bytes sent are exactly the bytes the port saw.
@@ -22,7 +22,7 @@ Turn one admitted generation step into either a validated result or a truthful a
 
 - **MOD-7** `prepareWire(request)` returns the exact bytes `invoke` would send for the same request, with their SHA-256 and size. It asks no permit, sends nothing and records no trace span. Two calls with the same request return the same bytes.
 - **MOD-8** Every request carries the configured model, the configured provider routing and the request's output-token cap. Nothing in a request's instructions, messages or tools changes the model, the routing, provider options or headers.
-- **MOD-9** `createStepInvoker` refuses routing that allows fallbacks, does not require the parameters, allows data collection, does not require zero data retention, or does not name a non-empty provider allowlist.
+- **MOD-9** `createModelServices` refuses routing that allows fallbacks, does not require the parameters, allows data collection, does not require zero data retention, or does not name a non-empty provider allowlist.
 - **MOD-10** Tools are sent as schemas only, with `tool_choice: auto`. A step with no tools sends neither tools nor a tool choice.
 
 **Invocation.** Constrained by [unknown tools and invalid inputs are refused](../../../docs/system/security-boundaries.md#model-tools-and-agent-execution). The interface specification is `StepRequest`, `InvokeContext` and `StepOutcome` in [`src/execution/step-invoker.ts`](src/execution/step-invoker.ts).
@@ -47,7 +47,7 @@ Turn one admitted generation step into either a validated result or a truthful a
 **Supplier evidence.** Constrained by [a known charge is recorded once, at the exact supplier amount, matched by the supplier's durable identity](../../../docs/system/financial-integrity.md#required-behavior).
 
 - **MOD-21** After a possibly sent step, the outcome's `evidence` carries what the reply itself stated: the effect ids seen, the token counts, the finish reason, the supplier's cost text, and the HTTP status of a refused or failed response. A step reads nothing from the provider's record of it, so no step waits for the provider's price.
-- **MOD-22** `readCharge(transport, call)` reads the provider's record of one earlier call and answers its cost, exactly as the provider wrote it, when the record has the call's effect id, model and execution host, is not bring-your-own-key and states a nonnegative USD decimal (no more than 64 characters). A cancelled call, a finish reason that is not terminal and missing token counts do not matter. A record that names another model or host answers `other_identity`, and its cost is never taken; for a call whose host was not recorded, any host is another. Everything else answers `unavailable` with a fixed reason: no record, a failed or refused read, a record of another id, one that is incomplete or malformed, bring-your-own-key, or a transport with no provider to ask.
+- **MOD-22** `charges.readCharge(call, signal)` reads the provider's record of one earlier call and answers its cost, exactly as the provider wrote it, when the record has the call's effect id, model and execution host, is not bring-your-own-key and states a nonnegative USD decimal (no more than 64 characters). A cancelled call, a finish reason that is not terminal and missing token counts do not matter. A record that names another model or host answers `other_identity`, and its cost is never taken; for a call whose host was not recorded, any host is another. Everything else answers `unavailable` with a fixed reason: no record, a failed or refused read, a record of another id, one that is incomplete or malformed, bring-your-own-key, or a transport with no provider to ask.
 - **MOD-24** `readCharge` sends at most one request and never throws. It does not read again: the caller decides when.
 
 **Prepared native step.** Selected by the [generation-step design](https://github.com/DenisSkulovic/offscreen-rpg/blob/ec3f474089452d50f87eb65d5253837ffdcf5c98/work/archive/2026-12/story-play/2026-12-19--story-play-generation-step/PROPOSAL.md) for the Story Play renewal; Story Play composes the step's lifecycle around it ([SP-58, SP-65 to SP-69](../../domain/story-play/REQUIREMENTS.md#the-storytellers-step)).
@@ -59,7 +59,7 @@ Turn one admitted generation step into either a validated result or a truthful a
 
 **Public surface.** The declared exports of `package.json`; a runtime name not listed here is not exported.
 
-- **MOD-33** `@offscreen/models/execution` exports at runtime exactly `TransportRefused`, `chargeOf`, `createStepInvoker`, `createTransport`, `openRouterRouting`, `quoteMicrousd` and `readCharge`. A step invoker offers exactly `prepareWire` and `invoke`: there is no way to send a step whose result is not validated.
+- **MOD-33** `@offscreen/models/execution` exports at runtime exactly `TransportRefused`, `chargeOf`, `createModelServices`, `openRouterRouting` and `quoteMicrousd`. `createModelServices` creates the services of one route: `steps`, whose operations are exactly `prepareWire` and `invoke`, and `charges`, which reads the supplier's records. So there is no way to send a step whose result is not validated.
 - **MOD-34** `@offscreen/models/package.json` exposes the package manifest.
 
 ## Invariants
