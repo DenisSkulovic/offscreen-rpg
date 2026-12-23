@@ -89,7 +89,7 @@ const member = (userId: string, can?: Capabilities): ExpectedStatement => ({
   ),
 });
 
-test('Participation: read and play each need their own capability, and an absent member is refused like one without it', async () => {
+test('STY-24 STY-25 STY-44 Participation: read and play each need their own capability, and an absent member is refused like one without it', async () => {
   for (const check of [requireCurrentParticipant, readCurrentParticipant]) {
     for (const [can, capability, granted] of [
       [[false, true, false], 'read', true],
@@ -115,7 +115,7 @@ const admins = (n: number): ExpectedStatement => ({
 const target = { storyId, userId: 'alice' };
 const demoted = { ...target, canAdmin: false, canRead: true, canPlay: true };
 
-test('Participation: the last administrator is neither removed nor stripped of administration; with another one both apply', async () => {
+test('STY-26 Participation: the last administrator is neither removed nor stripped of administration; with another one both apply', async () => {
   const facts = (n: number) => [
     root(1),
     member('alice', [true, true, true]),
@@ -139,7 +139,7 @@ test('Participation: the last administrator is neither removed nor stripped of a
   });
 });
 
-test('Participation: a missing story, a non-member, a non-administrator and a missing target all get not-available', async () => {
+test('STY-26 STY-44 Participation: a missing story, a non-member, a non-administrator and a missing target all get not-available', async () => {
   for (const facts of [
     [root()],
     [root(1), member('alice')],
@@ -193,7 +193,7 @@ const receipt = (
 });
 const asV1 = (intent: string) => intent.replace(/"v":2}$/, '"v":1}');
 
-test('Idempotency: a save replays its first result after later revisions; a different or earlier-format intent conflicts, whatever its digest', async () => {
+test('STY-29 STY-30 Idempotency: a save replays its first result after later revisions; a different or earlier-format intent conflicts, whatever its digest', async () => {
   const after = (stored: ExpectedStatement) =>
     saveConfiguration(
       scriptedDatabase([root(3), member('alice', [true, true, true]), stored])
@@ -217,7 +217,7 @@ test('Idempotency: a save replays its first result after later revisions; a diff
   }
 });
 
-test('Idempotency: a creation replays for a current member, conflicts on another intent, and tells a removed member nothing', async () => {
+test('STY-29 STY-31 Idempotency: a creation replays for a current member, conflicts on another intent, and tells a removed member nothing', async () => {
   const again = (intent: string, can?: Capabilities) =>
     createStory(
       scriptedDatabase([
@@ -279,7 +279,7 @@ const unused = (action: string): ExpectedStatement => ({
   values: ['alice', action, 'k'],
 });
 
-test('Configuration revisions: only a current administrator of an existing story saves, and only on the current revision', async () => {
+test('STY-18 Configuration revisions: only a current administrator of an existing story saves, and only on the current revision', async () => {
   for (const [facts, outcome] of [
     [[root()], { kind: 'not-available' }],
     [[root(1), member('alice')], { kind: 'not-available' }],
@@ -452,7 +452,7 @@ test('Configuration revisions: a changed profile or a new reference that is not 
   }
 });
 
-test('STY-10 Configuration revisions: a save with another profile drops the storyteller prompt and carries an unchanged reference under its alias without a recheck', async () => {
+test('STY-10 STY-19 Configuration revisions: a save with another profile drops the storyteller prompt and carries an unchanged reference under its alias without a recheck', async () => {
   const { db } = scriptedDatabase([
     ...current,
     ...selectable,
@@ -573,7 +573,7 @@ const adoptable = (
 ];
 const pinned = { ...creation, profile: chosen, operationId: 'k' };
 
-test('STY-5 a refused creation names the profile or the position of the reference, and rolls back', async () => {
+test('STY-5 STY-15 a refused creation names the profile or the position of the reference, and rolls back', async () => {
   for (const [facts, change, outcome] of [
     [
       [profileRoot()],
@@ -606,7 +606,7 @@ test('STY-5 a refused creation names the profile or the position of the referenc
   }
 });
 
-test('Creation: default is the current default revision, and each reference its current edition under an alias of its own, in request order', async () => {
+test('STY-16 Creation: default is the current default revision, and each reference its current edition under an alias of its own, in request order', async () => {
   const referenced: unknown[] = [];
   const { db } = scriptedDatabase([
     ...beginning,

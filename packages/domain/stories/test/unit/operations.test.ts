@@ -42,7 +42,7 @@ const base = {
   references: [] as unknown[],
 };
 
-test('create input: at most four references', () => {
+test('STY-11 create input: at most four references', () => {
   const four = { ...base, references: [1, 2, 3, 4].map(refId) };
   assert.equal(createStorySchema.safeParse(four).success, true);
   const five = { ...base, references: [1, 2, 3, 4, 5].map(refId) };
@@ -161,7 +161,7 @@ test('collision suffix keeps the alias within 48 characters', () => {
   assert.ok(second.endsWith('-2'));
 });
 
-test('derived ids are deterministic, valid UUIDs, and domain-separated', () => {
+test('STY-17 derived ids are deterministic, valid UUIDs, and domain-separated', () => {
   const actor = { userId: 'u1' };
   const story = deriveStoryId(actor, 'k');
   const op = deriveManagedCollectionOperationId(actor, 'k');

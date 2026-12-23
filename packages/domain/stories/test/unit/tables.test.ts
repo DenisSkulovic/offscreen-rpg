@@ -7,7 +7,7 @@ import * as tables from '../../src/db/stories.table.js';
 
 const cfg = (table: PgTable) => getTableConfig(table);
 
-test('five relations', () => {
+test('STY-12 five relations', () => {
   const names = [
     tables.story,
     tables.storyMember,

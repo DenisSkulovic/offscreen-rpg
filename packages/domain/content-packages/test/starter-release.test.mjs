@@ -35,7 +35,7 @@ function inventoryAfter(edit) {
   return { 'releases.json': JSON.stringify(inventory) };
 }
 
-test('the fixture release reads and lists, and offers no pin resolution', async () => {
+test('CPK-3 CPK-4 the fixture release reads and lists, and offers no pin resolution', async () => {
   const release = await readStarterRelease(fixture);
   assert.equal(Object.isFrozen(release), true);
   assert.equal(release.listTemplates().length, 1);
@@ -45,7 +45,7 @@ test('the fixture release reads and lists, and offers no pin resolution', async 
   assert.equal('resolveTemplate' in release, false);
 });
 
-test('one edited byte with an unchanged inventory is refused at read', async (t) => {
+test('CPK-2 CPK-14 one edited byte with an unchanged inventory is refused at read', async (t) => {
   await assert.rejects(
     readEdited(t, { [bodyPath]: 'The tide went out and did not return!\n' }),
     (error) => {
@@ -72,7 +72,7 @@ test('an item missing from the inventory is refused as unrecorded', async (t) =>
   );
 });
 
-test('a delisted entry is hidden', async (t) => {
+test('CPK-5 a delisted entry is hidden', async (t) => {
   const edits = inventoryAfter(({ entries }) => {
     for (const entry of entries) entry.listed = false;
   });
@@ -103,7 +103,7 @@ for (const [name, edits, problem] of [
     /exceeds byte limit/,
   ],
 ]) {
-  test(`${name} is refused`, async (t) => {
+  test(`CPK-17 ${name} is refused`, async (t) => {
     await assert.rejects(readEdited(t, edits), problem);
   });
 }
@@ -144,7 +144,7 @@ test('a delisted entry of the retired experience kind needs no files', async (t)
   assert.equal((await readEdited(t, edits)).listTemplates().length, 1);
 });
 
-test('returned values are frozen and later reads are unchanged', async () => {
+test('CPK-15 returned values are frozen and later reads are unchanged', async () => {
   const release = await readStarterRelease(fixture);
   const snapshot = () => JSON.stringify(release.listTemplates());
   const before = snapshot();

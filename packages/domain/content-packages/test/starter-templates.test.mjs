@@ -32,7 +32,7 @@ function files(extra = {}) {
   ]);
 }
 
-test('five synthetic templates match a hand-computed digest vector', () => {
+test('CPK-13 five synthetic templates match a hand-computed digest vector', () => {
   const prepared = validateTemplates(catalogue(), files());
   assert.equal(prepared.length, 5);
   const body = enc('Premise one\n');
@@ -54,7 +54,7 @@ test('five synthetic templates match a hand-computed digest vector', () => {
   assert.equal(new Set(prepared.map((t) => t.digest)).size, 5);
 });
 
-test('a template is its key, version, title, summary and text; a suggested profile is refused', () => {
+test('CPK-6 a template is its key, version, title, summary and text; a suggested profile is refused', () => {
   assert.deepEqual(Object.keys(validateTemplates(catalogue(), files())[0]), [
     'key',
     'version',
@@ -68,7 +68,7 @@ test('a template is its key, version, title, summary and text; a suggested profi
   assert.throws(() => templateCatalogueSchema.parse(suggesting));
 });
 
-test('templates refuse oversize, malformed, duplicate and missing input', () => {
+test('CPK-7 CPK-9 templates refuse oversize, malformed, duplicate and missing input', () => {
   assert.doesNotThrow(() =>
     validateTemplates(catalogue(), files({ 'one.md': enc('a'.repeat(24000)) })),
   );
@@ -95,7 +95,7 @@ test('templates refuse oversize, malformed, duplicate and missing input', () => 
   assert.throws(() => validateTemplates(catalogue(), missing));
 });
 
-test('template metadata refuses NUL, lone surrogates and out-of-range versions', () => {
+test('CPK-8 template metadata refuses NUL, lone surrogates and out-of-range versions', () => {
   const withFirst = (fields) => {
     const value = catalogue();
     value.templates[0] = { ...value.templates[0], ...fields };

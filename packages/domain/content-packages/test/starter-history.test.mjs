@@ -16,7 +16,7 @@ const inventory = (...entries) => ({
 });
 const earlier = inventory(entry({}), entry({ kind: 'template', key: 'tide' }));
 
-test('delisting and appending a new version keep the history', () => {
+test('CPK-10 CPK-11 delisting and appending a new version keep the history', () => {
   assert.deepEqual(
     inventoryHistoryProblems(
       earlier,

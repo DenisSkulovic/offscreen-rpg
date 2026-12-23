@@ -16,7 +16,7 @@ test('STY-1 the root exposes exactly the two factories and the two markers', () 
   ]);
 });
 
-test('STY-1 the factories hold exactly the operations', () => {
+test('STY-1 the factories hold exactly the operations', async () => {
   const operations = (services) =>
     Object.entries(services)
       .flatMap(([name, service]) =>
@@ -28,17 +28,17 @@ test('STY-1 the factories hold exactly the operations', () => {
   const inTransaction = [
     'captures.readForAdmission',
     'creation.createInTransaction',
-    'creationReplays.read',
-    'listing.listForMember',
-    'participants.readCurrent',
-    'participants.requireCurrent',
+    'members.readCurrent',
+    'members.requireCurrent',
+    'receipts.readCreation',
+    'stories.listForMember',
     'stories.lockRoot',
     'stories.readLibraryId',
     'stories.readTitle',
   ];
   const own = [
     'configurations.save',
-    'creator.create',
+    'creation.create',
     'members.remove',
     'members.setCapabilities',
   ];
@@ -46,9 +46,16 @@ test('STY-1 the factories hold exactly the operations', () => {
     operations(services).filter((name) =>
       [...inTransaction, ...own].includes(name),
     );
+  const joining = root.createStoryTransactionServices();
   assert.deepEqual(
-    published(root.createStoryTransactionServices()),
-    inTransaction,
+    inTransaction.filter((name) => !operations(joining).includes(name)),
+    [],
+  );
+  // Without a database an operation that opens its own transaction is refused.
+  const storyId = '00000000-0000-4000-8000-000000000001';
+  await assert.rejects(
+    joining.members.remove({ userId: 'a' }, { storyId, userId: 'b' }),
+    /join the caller's transaction/,
   );
   assert.deepEqual(
     published(root.createStoryServices({})),

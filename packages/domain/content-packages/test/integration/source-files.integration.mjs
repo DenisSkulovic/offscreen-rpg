@@ -39,7 +39,7 @@ test('readSourceFile reads nested regular files with exact bytes', async () => {
   });
 });
 
-test('readSourceFile rejects traversal, symlinks, directories and byte limits', async () => {
+test('CPK-18 readSourceFile rejects traversal, symlinks, directories and byte limits', async () => {
   await withTempDir(async (root) => {
     const source = join(root, 'source');
     const outside = join(root, 'outside');

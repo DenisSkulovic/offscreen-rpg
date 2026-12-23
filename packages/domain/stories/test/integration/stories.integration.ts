@@ -186,7 +186,7 @@ async function bounded<T>(p: Promise<T>, ms = 15000): Promise<T> {
   ]);
 }
 
-test('1 createStory is atomic: non-adoptable and retired sources leave no rows', async () => {
+test('STY-13 STY-39 1 createStory is atomic: non-adoptable and retired sources leave no rows', async () => {
   const pin = await newProfile('alice');
   const gone = await newSource();
   await retire(gone.collectionId);
@@ -224,7 +224,7 @@ test('1 createStory is atomic: a fault at the receipt insert leaves no rows', as
   }
 });
 
-test('2 two concurrent identical creations converge on one story', async () => {
+test('STY-32 2 two concurrent identical creations converge on one story', async () => {
   const pin = await newProfile('alice');
   const i = input(pin);
   const before = await counts();
@@ -321,7 +321,7 @@ test('3 replay after the source was retired or revoked succeeds without re-adopt
   );
 });
 
-test('4 saveConfiguration CAS race: one winner, one stale-revision', async () => {
+test('STY-32 STY-41 4 saveConfiguration CAS race: one winner, one stale-revision', async () => {
   const pin = await newProfile('alice');
   const s = await made(alice, input(pin));
   const [a, b] = await bounded(
@@ -508,7 +508,7 @@ test("4 a save whose second source is unavailable rolls back the first source's 
   assert.deepEqual(await indexWrites(), { pins: 0, texts: 0, chunks: 0 });
 });
 
-test('5 a carried-forward reference survives a source retire and keeps its alias; aliases suffix; revisions are immutable', async () => {
+test('STY-20 STY-40 STY-45 5 a carried-forward reference survives a source retire and keeps its alias; aliases suffix; revisions are immutable', async () => {
   const pin = await newProfile('alice');
   const sources = [];
   for (let k = 0; k < 4; k++) {
@@ -581,7 +581,7 @@ test('6 NEGATIVE: the composite FK rejects a mismatched (profile, revision) pair
   );
 });
 
-test('7 a share-locked participant check blocks removeMember until it commits; then a new check is refused', async () => {
+test('STY-25 STY-42 STY-43 7 a share-locked participant check blocks removeMember until it commits; then a new check is refused', async () => {
   const pin = await newProfile('alice');
   const s = await made(alice, input(pin));
   await addMember(s.storyId, 'bob', [false, true, true]);
@@ -694,7 +694,7 @@ test('7 a member who is no administrator does not make the last administrator re
   );
 });
 
-test('STY-8 a capture holds the Library, the configuration of its revision and nothing else that shapes the writing', async () => {
+test('STY-8 STY-22 STY-23 a capture holds the Library, the configuration of its revision and nothing else that shapes the writing', async () => {
   const files: Record<string, string> = {
     'craft/SKILL.md':
       '---\nname: craft\ndescription: Craft guidance.\n---\nWrite with restraint.\n',
@@ -797,7 +797,7 @@ test('STY-8 a capture holds the Library, the configuration of its revision and n
   assert.equal((await captured(s.storyId)).profile.revisionId, pin.revisionId);
 });
 
-test('b a caller rollback after a successful creation leaves no rows', async () => {
+test('STY-14 b a caller rollback after a successful creation leaves no rows', async () => {
   const pin = await newProfile('alice');
   const src = await newSource();
   const before = await counts();
@@ -816,7 +816,7 @@ test('b a caller rollback after a successful creation leaves no rows', async () 
   assert.deepEqual(await counts(), before);
 });
 
-test('c a late refusal throws and a caller that swallows it still commits nothing partial', async () => {
+test('STY-14 c a late refusal throws and a caller that swallows it still commits nothing partial', async () => {
   const gone = await newSource();
   await retire(gone.collectionId);
   const pin = await newProfile('alice');
@@ -864,7 +864,7 @@ test('c a late refusal throws and a caller that swallows it still commits nothin
   assert.deepEqual(await counts(), before);
 });
 
-test('e premise text round-trips exactly, including NUL, up to 24000 units', async () => {
+test('STY-46 e premise text round-trips exactly, including NUL, up to 24000 units', async () => {
   const pin = await newProfile('alice');
   const texts = [
     'quote " back\\slash \n newline \t tab   sep',
@@ -962,7 +962,7 @@ test('STY-10 a save carries the storyteller prompt while the profile is the same
   );
 });
 
-test('9 a repeat replays after the chosen profile moved on or a source gained an edition', async () => {
+test('STY-45 9 a repeat replays after the chosen profile moved on or a source gained an edition', async () => {
   const owner = await newProfile('alice');
   const src = await newSource(alice, 'Lore');
   const i = input(owner, { references: [src] });

@@ -6,7 +6,7 @@ import { agrees } from '../../src/creating-a-story/creation.rules.js';
 import { issuesOf } from '../../src/story/invalid-input.mapper.js';
 import { z } from 'zod';
 
-test('Each reference has a server-chosen, path-safe alias, unique within its revision: a taken alias gets a numeric suffix inside the length limit', () => {
+test('STY-21 Each reference has a server-chosen, path-safe alias, unique within its revision: a taken alias gets a numeric suffix inside the length limit', () => {
   assert.equal(deriveAlias('The Bell', new Set()), 'the-bell');
   assert.equal(deriveAlias('The Bell', new Set(['the-bell'])), 'the-bell-2');
   assert.equal(

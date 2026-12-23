@@ -29,7 +29,7 @@ function listing(rows: Record<string, unknown>[], values: readonly unknown[]) {
   ]);
 }
 
-test('only the actor readable member rows; fallback title; DTO carries nothing else', async () => {
+test('STY-28 STY-48 only the actor readable member rows; fallback title; DTO carries nothing else', async () => {
   const { db, statements } = listing([row(1), row(2, '   ')], ['u', true, 21]);
   const result = await storyServices.listing.listForMember(
     db,
@@ -240,4 +240,27 @@ test('STY-7 the Library id of a story, and nothing for a missing story', async (
     storyServices.stories.readLibraryId(ofStory(rows), id(1));
   assert.equal(await libraryId([{ libraryId: id(2) }]), id(2));
   assert.equal(await libraryId([]), undefined);
+});
+
+// Selected intent without an implementation; each becomes a test when it is built.
+test('STY-22 a participant edits the configuration of a started story', {
+  todo: true,
+});
+test('STY-27 a participant changes or removes a member', { todo: true });
+test('STY-33 an account saves, reads, replaces and deletes a draft', {
+  todo: true,
+});
+test('STY-34 a draft keeps its text exactly and refuses one above the bound', {
+  todo: true,
+});
+test('STY-35 an account lists only its own drafts', { todo: true });
+test('STY-36 a repeated save replays and a stale one is refused', {
+  todo: true,
+});
+test('STY-37 starting from a draft removes it in the same transaction', {
+  todo: true,
+});
+test('STY-38 a draft is personal data', { todo: true });
+test('STY-49 authorized erasure reaches every copy Stories holds', {
+  todo: true,
 });
