@@ -578,6 +578,8 @@ test("a service's constructor may have six parameters and every other function f
     `export function run(${names(count)}) {}\n`,
     `export const run = function (${names(count)}) {};\n`,
     `export class A { constructor() { const run = (${names(count)}) => 1; } }\n`,
+    `export declare function run(${names(count)}): void;\n`,
+    `export type Run = (${names(count)}) => void;\n`,
   ];
   assert.equal(await refusals('a.service.ts', constructed(6)), 0);
   assert.equal(await refusals('a.service.ts', constructed(7)), 1);
