@@ -25,7 +25,7 @@ export class StoriesModule {
         { provide: DATABASE, useValue: input.database },
         {
           provide: STORYTELLER,
-          useValue: createStorytellerServices(input.database.db),
+          useValue: createStorytellerServices(),
         },
         {
           provide: STARTER_RELEASE,

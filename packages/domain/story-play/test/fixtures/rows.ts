@@ -56,7 +56,7 @@ export interface Pin {
 }
 
 export async function newProfile(db: Db, owner: string): Promise<Pin> {
-  const r = await createStorytellerServices(db).creation.create({
+  const r = await createStorytellerServices().creation.create(db, {
     actorId: owner,
     requestKey: key(),
     content: {

@@ -8,16 +8,13 @@ import { canonicalDigest } from '../../src/canonical.rules.js';
 import { skillBlob } from '../../src/db/tables/index.js';
 import { SKILL_LIMITS } from '../../src/skills/skill-profile.rules.js';
 import { PostgresBlobStore } from '../../src/skills/skill-blob-store.repository.js';
-import { SkillBlobRepository } from '../../src/skills/skill-blob.repository.js';
+import { SkillRepository } from '../../src/skills/skill.repository.js';
 import {
   hasTreeDigest,
   listBlobHashes,
   matchesTreeBlobs,
 } from '../../src/skills/skill-tree.rules.js';
-import {
-  createSkillPreparationServices,
-  createStorytellerPublishingServices,
-} from '../../src/storyteller.module.js';
+import { createStorytellerServices } from '../../src/storyteller.module.js';
 import { must } from '../fixtures/must.js';
 import { memorySource, skillMd } from '../fixtures/skills/memory-source.js';
 
@@ -28,11 +25,10 @@ const bundle = (extra: Record<string, string> = {}, name = 'pacing') => ({
 });
 
 async function prepared(files: Record<string, string>, name = 'pacing') {
-  const result =
-    await createSkillPreparationServices().skillPreparation.prepare(
-      memorySource(files),
-      name,
-    );
+  const result = await createStorytellerServices().skills.prepare(
+    memorySource(files),
+    name,
+  );
   assert.equal(result.status, 'prepared');
   return result.skill;
 }
@@ -115,7 +111,7 @@ test('an intact tree matches its digest and blobs; a tampered blob or tree does 
 test('a new skill version takes the next number of its name, and none is recorded over altered stored bytes', async () => {
   const skill = await prepared(bundle());
   const persist = (alter: (content: string) => string, recorded: boolean) =>
-    createStorytellerPublishingServices(
+    createStorytellerServices().skills.persist(
       scriptedDatabase([
         { statement: 'pg_advisory_xact_lock' },
         { statement: 'from "skill_version"', values: [skill.digest] },
@@ -148,7 +144,8 @@ test('a new skill version takes the next number of its name, and none is recorde
             ]
           : []),
       ]).db,
-    ).skillPublishing.persist(skill);
+      skill,
+    );
   const result = await persist((content) => content, true);
   assert.ok(result.status === 'published' && result.created);
   assert.equal(result.version, 3);
@@ -189,10 +186,7 @@ test('persistPreparedSkill refuses reuse when the stored tree fails verification
       answer: [existing],
     },
   ]);
-  const result =
-    await createStorytellerPublishingServices(db).skillPublishing.persist(
-      skill,
-    );
+  const result = await createStorytellerServices().skills.persist(db, skill);
   assert.deepEqual(result, { status: 'refused', code: 'integrity-mismatch' });
 });
 
@@ -235,9 +229,10 @@ test('skill integrity: a wrong tree digest or bytes that are not the tree are re
     },
   ]) {
     assert.deepEqual(
-      await createStorytellerPublishingServices(
+      await createStorytellerServices().skills.persist(
         scriptedDatabase().db,
-      ).skillPublishing.persist(bad),
+        bad,
+      ),
       refused,
     );
   }
@@ -246,7 +241,7 @@ test('skill integrity: a wrong tree digest or bytes that are not the tree are re
 test('PostgresBlobStore has no deletion path', async () => {
   const store = new PostgresBlobStore(
     scriptedDatabase().db,
-    new SkillBlobRepository(),
+    new SkillRepository(),
   );
   await assert.rejects(store.delete(), /never deleted/);
   await assert.rejects(store.dangerouslyClearAll(), /never cleared/);
@@ -255,18 +250,17 @@ test('PostgresBlobStore has no deletion path', async () => {
 test('storing or reading no blob asks the database nothing', async () => {
   const store = new PostgresBlobStore(
     scriptedDatabase().db,
-    new SkillBlobRepository(),
+    new SkillRepository(),
   );
   await store.putMany([]);
   assert.equal((await store.getMany([])).size, 0);
 });
 
 async function refusal(files: Record<string, string>) {
-  const result =
-    await createSkillPreparationServices().skillPreparation.prepare(
-      memorySource(files),
-      'pacing',
-    );
+  const result = await createStorytellerServices().skills.prepare(
+    memorySource(files),
+    'pacing',
+  );
   assert.equal(result.status, 'refused');
   return result;
 }
@@ -311,11 +305,10 @@ test('a missing SKILL.md, a bad name and a binary file are refused', async () =>
     (await refusal({ 'pacing/references/a.md': 'x\n' })).code,
     'missing-skill-md',
   );
-  const badName =
-    await createSkillPreparationServices().skillPreparation.prepare(
-      memorySource({ 'Bad_Name/SKILL.md': skillMd('Bad_Name') }),
-      'Bad_Name',
-    );
+  const badName = await createStorytellerServices().skills.prepare(
+    memorySource({ 'Bad_Name/SKILL.md': skillMd('Bad_Name') }),
+    'Bad_Name',
+  );
   assert.deepEqual(
     badName.status === 'refused' && badName.code,
     'invalid-name',
@@ -330,10 +323,7 @@ test('a skill whose files cannot be read is refused as unreadable, not as missin
     readFile: () => Promise.reject(new Error('EACCES')),
   };
   assert.deepEqual(
-    await createSkillPreparationServices().skillPreparation.prepare(
-      source,
-      'pacing',
-    ),
+    await createStorytellerServices().skills.prepare(source, 'pacing'),
     {
       status: 'refused',
       code: 'unreadable-skill',
@@ -360,13 +350,12 @@ test('Bounds, skill version: SKILL.md of at most 64 KiB, and a nonblank descript
   });
   assert.equal(big.code, 'file-too-large');
   for (const description of ['   ', 'd'.repeat(1025)]) {
-    const result =
-      await createSkillPreparationServices().skillPreparation.prepare(
-        memorySource({
-          'pacing/SKILL.md': `---\nname: pacing\ndescription: "${description}"\n---\nBody\n`,
-        }),
-        'pacing',
-      );
+    const result = await createStorytellerServices().skills.prepare(
+      memorySource({
+        'pacing/SKILL.md': `---\nname: pacing\ndescription: "${description}"\n---\nBody\n`,
+      }),
+      'pacing',
+    );
     assert.equal(
       result.status === 'refused' && result.code,
       'invalid-description',

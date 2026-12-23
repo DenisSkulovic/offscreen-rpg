@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { test } from 'node:test';
 import { LocalSkillSource } from '@mastra/core/workspace';
-import { createSkillPreparationServices } from '@offscreen/storyteller';
+import { createStorytellerServices } from '@offscreen/storyteller';
 import {
   readBoundedBytes,
   ReleaseValidationError,
@@ -86,11 +86,10 @@ async function treeWithSkill(): Promise<string> {
     join(dir, 'SKILL.md'),
     '---\nname: fixture-craft\ndescription: Craft guidance for a test.\n---\n# Craft\nWrite plainly.\n',
   );
-  const prepared =
-    await createSkillPreparationServices().skillPreparation.prepare(
-      new LocalSkillSource({ basePath: join(base, 'skills') }),
-      'fixture-craft',
-    );
+  const prepared = await createStorytellerServices().skills.prepare(
+    new LocalSkillSource({ basePath: join(base, 'skills') }),
+    'fixture-craft',
+  );
   assert.ok(prepared.status === 'prepared');
   const manifestPath = join(base, 'profiles/novelist/profile.json');
   const manifest = readManifest(manifestPath);

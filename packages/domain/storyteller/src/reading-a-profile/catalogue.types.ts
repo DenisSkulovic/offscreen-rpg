@@ -1,5 +1,4 @@
 import type { MemberRole, ProfileKind } from '../db/tables/index.js';
-import type { ProfilePin } from '../schemas/storyteller.schema.js';
 
 export interface ProfileListItem {
   id: string;
@@ -39,13 +38,3 @@ export interface SelectableProfilePage {
   /** Opaque keyset cursor; undefined on the last page. */
   nextCursor?: string;
 }
-
-export type DefaultProfileResult =
-  | { status: 'unavailable' }
-  | ({
-      status: 'available';
-      pin: ProfilePin;
-    } & Pick<
-      SelectableProfileListItem,
-      'kind' | 'builtinKey' | 'name' | 'description' | 'presentation'
-    >);

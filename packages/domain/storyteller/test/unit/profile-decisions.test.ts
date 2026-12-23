@@ -6,10 +6,7 @@ import {
   storedRows,
   type ExpectedStatement,
 } from '@offscreen/db/testing';
-import {
-  createProfilePinServices,
-  createStorytellerServices,
-} from '../../src/index.js';
+import { createStorytellerServices } from '../../src/index.js';
 import {
   storytellerProfile,
   storytellerProfileMember,
@@ -75,7 +72,8 @@ const skills: ExpectedStatement = {
 test('a public reader reads the current head by its revision id and no older one, and no history', async () => {
   const older = scriptedDatabase([root(), member(), exact(2), head(3)]);
   assert.deepEqual(
-    await createStorytellerServices(older.db).reading.getRevision(
+    await createStorytellerServices().reading.getRevision(
+      older.db,
       'bob',
       profileId,
       id(2),
@@ -89,7 +87,8 @@ test('a public reader reads the current head by its revision id and no older one
     head(3),
     skills,
   ]);
-  const read = await createStorytellerServices(current.db).reading.getRevision(
+  const read = await createStorytellerServices().reading.getRevision(
+    current.db,
     'bob',
     profileId,
     id(3),
@@ -97,7 +96,8 @@ test('a public reader reads the current head by its revision id and no older one
   assert.equal(read.status, 'ok');
   const history = scriptedDatabase([root(), member()]);
   assert.deepEqual(
-    await createStorytellerServices(history.db).reading.listHistory(
+    await createStorytellerServices().reading.listHistory(
+      history.db,
       'bob',
       profileId,
     ),
@@ -110,14 +110,14 @@ test('a public reader reads the current head by its revision id and no older one
 test('STL-21 STL-33 a captured revision that is missing or does not match its digest is an integrity failure', async () => {
   const pin = { profileId, revisionId: id(2) };
   await assert.rejects(
-    createProfilePinServices().capturedRevisions.readRevision(
+    createStorytellerServices().pins.readRevision(
       scriptedDatabase([missing(2)]).db,
       pin,
     ),
     /profile revision missing/,
   );
   await assert.rejects(
-    createProfilePinServices().capturedRevisions.readRevision(
+    createStorytellerServices().pins.readRevision(
       scriptedDatabase([exact(2, 'f'.repeat(64))]).db,
       pin,
     ),
@@ -127,7 +127,7 @@ test('STL-21 STL-33 a captured revision that is missing or does not match its di
 
 test('the default is unavailable when the built-in is archived or its body does not match', async () => {
   const found = (patch: object) =>
-    createProfilePinServices().defaultProfile.find(
+    createStorytellerServices().pins.findDefault(
       scriptedDatabase([
         {
           statement: 'from "storyteller_profile"',
@@ -158,7 +158,7 @@ test('a pin of a revision the profile does not have is not selectable', async ()
   const { db } = scriptedDatabase([root(), member('OWNER'), missing(2)]);
   assert.deepEqual(
     await db.transaction((tx) =>
-      createProfilePinServices().selection.requireSelectable(tx, 'alice', {
+      createStorytellerServices().pins.requireSelectable(tx, 'alice', {
         profileId,
         revisionId: id(2),
       }),
@@ -176,7 +176,7 @@ test('a public reader may copy only the current head', async () => {
     head(3),
   ]);
   assert.deepEqual(
-    await createStorytellerServices(db).copies.clone({
+    await createStorytellerServices().creation.clone(db, {
       ...scope,
       sourceProfileId: profileId,
       sourceRevisionId: id(2),
@@ -201,7 +201,7 @@ test('a retried create is answered only to a member of the profile it made', asy
     member(),
   ]);
   assert.deepEqual(
-    await createStorytellerServices(db).creation.create({
+    await createStorytellerServices().creation.create(db, {
       ...scope,
       content: {
         name: 'Dry wit',
@@ -224,7 +224,7 @@ test('restoring a revision the profile does not have is refused', async () => {
     missing(1),
   ]);
   assert.deepEqual(
-    await createStorytellerServices(db).revisions.restore({
+    await createStorytellerServices().changes.restore(db, {
       ...scope,
       profileId,
       expectedRevisionId: id(3),

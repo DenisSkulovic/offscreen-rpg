@@ -67,17 +67,20 @@ const migrateToHead = (fx: StoriesFixture) =>
   );
 
 async function seedProfile(fx: StoriesFixture) {
-  const profile = await createStorytellerServices(fx.runtime).creation.create({
-    actorId: 'alice',
-    requestKey: randomUUID(),
-    content: {
-      name: 'P',
-      description: 'd',
-      body: 'b',
-      presentation: {},
-      skillVersionIds: [],
+  const profile = await createStorytellerServices().creation.create(
+    fx.runtime,
+    {
+      actorId: 'alice',
+      requestKey: randomUUID(),
+      content: {
+        name: 'P',
+        description: 'd',
+        body: 'b',
+        presentation: {},
+        skillVersionIds: [],
+      },
     },
-  });
+  );
   assert.ok(profile.status === 'applied' && profile.revisionId);
   return { profileId: profile.profileId, revisionId: profile.revisionId };
 }

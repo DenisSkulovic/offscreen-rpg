@@ -15,33 +15,24 @@ export type {
   PublishResult,
   SkillRefusal,
 } from './skills/skill.types.js';
-export {
-  createProfilePinServices,
-  createSkillPreparationServices,
-  createStorytellerPublishingServices,
-  createStorytellerServices,
-} from './storyteller.module.js';
-export type {
-  ProfilePinServices,
-  SkillPreparationServices,
-  StorytellerPublishingServices,
-  StorytellerServices,
-} from './storyteller.module.js';
-export type { PublishBuiltinService } from './builtins/publish-builtin.service.js';
-export type { BuiltinAvailabilityService } from './builtins/builtin-availability.service.js';
-export type { BuiltinReleaseService } from './builtins/builtin-release.service.js';
-export type { SkillPreparationService } from './skills/skill-preparation.service.js';
+export { createStorytellerServices } from './storyteller.module.js';
+export type { StorytellerServices } from './storyteller.module.js';
+export type { ProfileReadingService } from './reading-a-profile/profile-reading.service.js';
+export type { ProfileCreationService } from './creating-a-profile/profile-creation.service.js';
+export type { ProfileChangeService } from './changing-a-profile/profile-change.service.js';
+export type { BuiltinPublishingService } from './builtins/builtin-publishing.service.js';
 export type { SkillPublishingService } from './skills/skill-publishing.service.js';
-export type { SkillSourceService } from './skills/skill-source.service.js';
-export type { CapturedRevisionService } from './selecting-a-profile/captured-revision.service.js';
-export type { ProfileRevisionCapture } from './selecting-a-profile/captured-revision.service.js';
-export type { SelectionResult } from './selecting-a-profile/profile-selection.service.js';
-export type { CloneProfileInput } from './creating-a-profile/profile-copy.service.js';
 export type {
-  DefaultProfileResult,
+  ProfilePinService,
+  ProfileRevisionCapture,
+  SelectionResult,
+} from './selecting-a-profile/profile-pin.service.js';
+export type { DefaultProfileResult } from './selecting-a-profile/default-profile.rules.js';
+export type { CloneProfileInput } from './creating-a-profile/profile-creation.service.js';
+export type {
   SelectableProfileListItem,
   SelectableProfilePage,
-} from './browsing-profiles/catalogue.types.js';
+} from './reading-a-profile/catalogue.types.js';
 export type { MutationResult, Refusal } from './profiles/profile.types.js';
 export {
   PROFILE_LIMITS,

@@ -24,8 +24,6 @@ import { MemoryObjectStorage } from '@offscreen/object-storage/testing';
 import { createStoryServices } from '@offscreen/stories';
 import {
   builtinManifestSchema,
-  createSkillPreparationServices,
-  createStorytellerPublishingServices,
   type PreparedSkill,
   createStorytellerServices,
 } from '@offscreen/storyteller';
@@ -668,11 +666,10 @@ async function publishNovelist(db: Db, revised = false): Promise<void> {
   const source = new LocalSkillSource({ basePath: join(content, 'skills') });
   const skills: PreparedSkill[] = [];
   for (const entry of declared.skills) {
-    const prepared =
-      await createSkillPreparationServices().skillPreparation.prepare(
-        source,
-        entry.name,
-      );
+    const prepared = await createStorytellerServices().skills.prepare(
+      source,
+      entry.name,
+    );
     if (prepared.status !== 'prepared') {
       throw new Error(`skill ${entry.name}: ${prepared.status}`);
     }
@@ -686,9 +683,8 @@ async function publishNovelist(db: Db, revised = false): Promise<void> {
         profileBodySha256: createHash('sha256').update(body).digest('hex'),
       }
     : declared;
-  const result = await createStorytellerPublishingServices(
+  const result = await createStorytellerServices().builtins.publish(
     db,
-  ).publication.publish(
     { operator: 'harness', sourceRef: null },
     { manifest, body, skills },
   );
@@ -706,9 +702,8 @@ async function publishHarnessSkill(db: Db): Promise<string> {
       join(dir, 'harness-craft/SKILL.md'),
       '---\nname: harness-craft\ndescription: Craft guidance for the harness.\n---\nWrite plainly.\n',
     );
-    const published = await createStorytellerPublishingServices(
+    const published = await createStorytellerServices().skills.publish(
       db,
-    ).skillPublishing.publish(
       new LocalSkillSource({ basePath: dir }),
       'harness-craft',
     );
@@ -876,19 +871,20 @@ export async function provision(
       body: string,
       skillVersionIds: string[] = [],
     ) => {
-      const created = await createStorytellerServices(
+      const created = await createStorytellerServices().creation.create(
         fixture.runtime,
-      ).creation.create({
-        actorId: actor.userId,
-        requestKey: randomUUID(),
-        content: {
-          name: 'Harness profile',
-          description: 'A harness profile',
-          body,
-          presentation: {},
-          skillVersionIds,
+        {
+          actorId: actor.userId,
+          requestKey: randomUUID(),
+          content: {
+            name: 'Harness profile',
+            description: 'A harness profile',
+            body,
+            presentation: {},
+            skillVersionIds,
+          },
         },
-      });
+      );
       if (created.status !== 'applied') {
         throw new Error(`harness profile: ${JSON.stringify(created)}`);
       }

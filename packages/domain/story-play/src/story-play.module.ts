@@ -1,5 +1,5 @@
 import { createStoryServices } from '@offscreen/stories';
-import { createProfilePinServices } from '@offscreen/storyteller';
+import { createStorytellerServices } from '@offscreen/storyteller';
 import {
   createModelExecutionServices,
   type ModelExecutionServices,
@@ -75,7 +75,7 @@ export function createStoryPlayServices(
   );
   const access = new StoryAccessService(stories.stories, stories.members);
   const settings = new StorySettingRepository();
-  const profiles = createProfilePinServices().capturedRevisions;
+  const profiles = createStorytellerServices().pins;
   return {
     startStory: new StartStoryService(
       spending,
@@ -204,7 +204,7 @@ export function createStoryPlayWorkerServices(
       db,
       policy,
       orientationOf(config),
-      createProfilePinServices().skillSources,
+      createStorytellerServices().pins,
     ),
     permission,
     new ModelStepService(

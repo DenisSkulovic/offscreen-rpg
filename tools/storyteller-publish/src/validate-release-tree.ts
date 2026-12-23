@@ -5,7 +5,7 @@ import { LocalSkillSource } from '@mastra/core/workspace';
 import {
   builtinManifestSchema,
   builtinReleaseDigest,
-  createSkillPreparationServices,
+  createStorytellerServices,
   PROFILE_LIMITS,
   profileBodySchema,
   type PreparedBuiltinProfile,
@@ -78,13 +78,13 @@ async function prepareAllSkills(
   skillsDir: string,
 ): Promise<Map<string, PreparedSkill>> {
   const byName = new Map<string, PreparedSkill>();
-  const { skillPreparation } = createSkillPreparationServices();
+  const { skills } = createStorytellerServices();
   const skillSource = new LocalSkillSource({ basePath: skillsDir });
   const skillDirs = (await entriesOrNone(skillsDir))
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name);
   for (const skillDirName of skillDirs) {
-    const prepared = await skillPreparation.prepare(skillSource, skillDirName);
+    const prepared = await skills.prepare(skillSource, skillDirName);
     if (prepared.status === 'refused') {
       fail('skill-refused', `skill ${skillDirName}: ${prepared.code}`);
     }

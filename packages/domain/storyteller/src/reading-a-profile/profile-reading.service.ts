@@ -1,9 +1,12 @@
 import type { Db, Tx } from '@offscreen/db';
 import type { MemberRole, ProfileKind } from '../db/tables/index.js';
 import {
+  cataloguePage,
   decodeHistoryCursor,
   encodeHistoryCursor,
-} from '../browsing-profiles/cursor.rules.js';
+  readPageInput,
+  type PageOptions,
+} from './cursor.rules.js';
 import { PROFILE_LIMITS } from '../schemas/storyteller.schema.js';
 import { pageLimitSchema, uuidSchema } from '../profiles/profile.schema.js';
 import type { ProfileRepository } from '../profiles/profile.repository.js';
@@ -15,6 +18,9 @@ import {
   canReadHistory,
   type ProfileAccess,
 } from '../profiles/sharing.rules.js';
+import { toListItem, toSelectableItem } from './catalogue.mapper.js';
+import type { CatalogueRepository } from './catalogue.repository.js';
+import type { ProfilePage, SelectableProfilePage } from './catalogue.types.js';
 import { toRevisionView, type RevisionView } from './revision-view.mapper.js';
 
 interface ProfileView {
@@ -39,9 +45,11 @@ interface RevisionHistoryPage {
 }
 
 const notAvailable = { status: 'not-available' } as const;
+const invalidCursor = { status: 'invalid-cursor' } as const;
 
 /**
- * Single-profile reads. Each is one transaction that locks the root FOR SHARE
+ * The paged profile lists, ordered by `(created_at, id)`, and single-profile
+ * reads. Each single read is one transaction that locks the root FOR SHARE
  * first. Public and archived state live on the root, and membership mutations
  * take it FOR UPDATE first, so a role change, removal, public or archive change
  * waits for the read (or committed before it) and no later statement sees
@@ -49,19 +57,68 @@ const notAvailable = { status: 'not-available' } as const;
  */
 export class ProfileReadingService {
   constructor(
-    private readonly db: Db,
     private readonly profiles: Pick<ProfileRepository, 'lock' | 'findRole'>,
     private readonly revisions: Pick<
       RevisionRepository,
       'findHead' | 'findExact' | 'listNewest' | 'listSkillIds' | 'groupSkillIds'
     >,
+    private readonly catalogue: Pick<
+      CatalogueRepository,
+      'listProfiles' | 'listSelectable'
+    >,
   ) {}
 
+  /**
+   * `active` (default): built-ins, the actor's own and shared profiles and
+   * public ones. `archived`: only archived custom profiles the actor owns.
+   */
+  async list(
+    db: Db,
+    actorId: string,
+    options: PageOptions & { status?: 'active' | 'archived' } = {},
+  ): Promise<ProfilePage | typeof invalidCursor> {
+    const input = readPageInput(options);
+    if (!input) {
+      return invalidCursor;
+    }
+    const rows = await this.catalogue.listProfiles(db, actorId, {
+      ...input,
+      status: options.status ?? 'active',
+    });
+    const page = cataloguePage(rows, input.limit);
+    return {
+      items: page.rows.map(toListItem),
+      ...(page.nextCursor === undefined ? {} : { nextCursor: page.nextCursor }),
+    };
+  }
+
+  /**
+   * Profiles a player may newly select, with exact head revision metadata (E2
+   * §3.1 step 5). Advisory only: selection authorizes again when it is used.
+   */
+  async listSelectable(
+    db: Db,
+    actorId: string,
+    options: PageOptions = {},
+  ): Promise<SelectableProfilePage | typeof invalidCursor> {
+    const input = readPageInput(options);
+    if (!input) {
+      return invalidCursor;
+    }
+    const rows = await this.catalogue.listSelectable(db, actorId, input);
+    const page = cataloguePage(rows, input.limit);
+    return {
+      items: page.rows.map(toSelectableItem),
+      ...(page.nextCursor === undefined ? {} : { nextCursor: page.nextCursor }),
+    };
+  }
+
   getProfile(
+    db: Db,
     actorId: string,
     profileId: string,
   ): Promise<ReadResult<ProfileView>> {
-    return this.db.transaction(async (tx): Promise<ReadResult<ProfileView>> => {
+    return db.transaction(async (tx): Promise<ReadResult<ProfileView>> => {
       const found = await this.lockReadable(tx, actorId, profileId);
       if (!found) {
         return notAvailable;
@@ -91,6 +148,7 @@ export class ProfileReadingService {
    * gets no history. A revision appended between pages is not in later pages.
    */
   async listHistory(
+    db: Db,
     actorId: string,
     profileId: string,
     options: { limit?: number; cursor?: string } = {},
@@ -109,7 +167,7 @@ export class ProfileReadingService {
     if (options.cursor !== undefined && below === undefined) {
       return { status: 'invalid-cursor' };
     }
-    return this.db.transaction(async (tx) => {
+    return db.transaction(async (tx) => {
       const found = await this.lockReadable(tx, actorId, profileId);
       if (!found || !canReadHistory(found.access)) {
         return notAvailable;
@@ -120,11 +178,12 @@ export class ProfileReadingService {
 
   /** Exact `(profile, revision)`; a public reader may read only the current head. */
   getRevision(
+    db: Db,
     actorId: string,
     profileId: string,
     revisionId: string,
   ): Promise<ReadResult<RevisionView> | { status: 'stale-revision' }> {
-    return this.db.transaction(
+    return db.transaction(
       async (
         tx,
       ): Promise<ReadResult<RevisionView> | { status: 'stale-revision' }> => {

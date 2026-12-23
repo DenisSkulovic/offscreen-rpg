@@ -306,14 +306,9 @@ test('the publish recovery path: an unknown outcome settles only on the exact re
       failure: { operation: 'profile', phase: 'commit', sqlstate: '08006' },
     } as const);
   const run = (
-    read: PublicationSteps['builtinReleases']['read'],
-    publish: PublicationSteps['publication']['publish'] = unknown,
-  ) =>
-    publishProfile(
-      { publication: { publish }, builtinReleases: { read } },
-      context,
-      profile,
-    );
+    read: PublicationSteps['readRelease'],
+    publish: PublicationSteps['publish'] = unknown,
+  ) => publishProfile({ publish, readRelease: read }, context, profile);
   const found = (manifestDigest: string) => () =>
     Promise.resolve({
       profileId: 'p',
@@ -383,27 +378,23 @@ test('an unexpected publication error prints no message, fails the run and does 
   const lines: string[] = [];
   const ok = await publishAll(
     {
-      publication: {
-        publish: (_context, profile) => {
-          if (profile.manifest.key === must(first).manifest.key) {
-            return Promise.reject(
-              new Error(`Failed query: insert ... params: ${secret}`, {
-                cause: Object.assign(new Error(secret), { code: '23505' }),
-              }),
-            );
-          }
-          return Promise.resolve({
-            status: 'published',
-            profileId: 'p',
-            revisionId: 'r',
-            sourceSequence: profile.manifest.sourceSequence,
-            manifestDigest: 'd',
-          });
-        },
+      publish: (_context, profile) => {
+        if (profile.manifest.key === must(first).manifest.key) {
+          return Promise.reject(
+            new Error(`Failed query: insert ... params: ${secret}`, {
+              cause: Object.assign(new Error(secret), { code: '23505' }),
+            }),
+          );
+        }
+        return Promise.resolve({
+          status: 'published',
+          profileId: 'p',
+          revisionId: 'r',
+          sourceSequence: profile.manifest.sourceSequence,
+          manifestDigest: 'd',
+        });
       },
-      builtinReleases: {
-        read: () => Promise.reject(new Error('no readback')),
-      },
+      readRelease: () => Promise.reject(new Error('no readback')),
     },
     { operator: 'ops', sourceRef: null },
     validated.profiles.slice(0, 2),

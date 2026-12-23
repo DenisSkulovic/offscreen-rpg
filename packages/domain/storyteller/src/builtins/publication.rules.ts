@@ -4,6 +4,7 @@ import {
   profileContentSchema,
   type ProfileContent,
 } from '../profiles/profile.schema.js';
+import type { ProfileRoot } from '../profiles/profile.types.js';
 import { profileBodySchema } from '../schemas/storyteller.schema.js';
 import {
   builtinManifestSchema,
@@ -91,4 +92,22 @@ export function decideRecordedRelease(
   return recorded.manifestDigest === release.manifestDigest
     ? { status: 'replayed', ...release, revisionId: recorded.revisionId }
     : { status: 'refused', code: 'conflict' };
+}
+
+/** What archiving or restoring a built-in does to the root found under its id. */
+export function decideAvailabilityChange(
+  root: ProfileRoot | undefined,
+  expected: { profileId: string; key: string; archived: boolean },
+): 'not-found' | 'integrity' | 'unchanged' | 'change' {
+  if (!root) {
+    return 'not-found';
+  }
+  if (
+    root.kind !== 'builtin' ||
+    root.builtinKey !== expected.key ||
+    root.id !== expected.profileId
+  ) {
+    return 'integrity';
+  }
+  return root.isArchived === expected.archived ? 'unchanged' : 'change';
 }

@@ -14,17 +14,16 @@ export async function publishBuiltinStorytellers(url: string): Promise<void> {
         skills: { name: string }[];
       };
     };
-    createSkillPreparationServices(): {
-      skillPreparation: {
+    createStorytellerServices(): {
+      skills: {
         prepare(
           source: unknown,
           name: string,
         ): Promise<{ status: string; skill?: unknown }>;
       };
-    };
-    createStorytellerPublishingServices(db: unknown): {
-      publication: {
+      builtins: {
         publish(
+          db: unknown,
           context: { operator: string; sourceRef: string | null },
           prepared: unknown,
         ): Promise<{ status: string }>;
@@ -32,8 +31,7 @@ export async function publishBuiltinStorytellers(url: string): Promise<void> {
     };
   }>(OWNER, './dist/src/index.js', [
     'builtinManifestSchema',
-    'createSkillPreparationServices',
-    'createStorytellerPublishingServices',
+    'createStorytellerServices',
   ]);
   // The skill source is resolved from the owning package's installed tree.
   const { LocalSkillSource } = loadFrom<{
@@ -43,8 +41,7 @@ export async function publishBuiltinStorytellers(url: string): Promise<void> {
   const content = join(REPO_ROOT, 'content/storyteller');
   const source = new LocalSkillSource({ basePath: join(content, 'skills') });
   const database = openDatabase(url);
-  const { skillPreparation } = api.createSkillPreparationServices();
-  const { publication } = api.createStorytellerPublishingServices(database.db);
+  const { skills: preparation, builtins } = api.createStorytellerServices();
   try {
     for (const key of await readdir(join(content, 'profiles'))) {
       const dir = join(content, 'profiles', key);
@@ -54,13 +51,14 @@ export async function publishBuiltinStorytellers(url: string): Promise<void> {
       const body = await readFile(join(dir, manifest.profileFile), 'utf8');
       const skills = [];
       for (const entry of manifest.skills) {
-        const prepared = await skillPreparation.prepare(source, entry.name);
+        const prepared = await preparation.prepare(source, entry.name);
         if (prepared.status !== 'prepared') {
           throw new Error(`skill ${entry.name}: ${prepared.status}`);
         }
         skills.push(prepared.skill);
       }
-      const result = await publication.publish(
+      const result = await builtins.publish(
+        database.db,
         { operator: 'e2e', sourceRef: null },
         { manifest, body, skills },
       );

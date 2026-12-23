@@ -38,14 +38,15 @@ export class CatalogueController {
     @Query({ schema: profilesQuery, pipes: [VALIDATE] })
     query: z.infer<typeof profilesQuery>,
   ) {
-    const page = await this.storyteller.catalogue.listSelectable(
+    const page = await this.storyteller.reading.listSelectable(
+      this.database.db,
       request.user.id,
       query.cursor === undefined ? {} : { cursor: query.cursor },
     );
     if ('status' in page) {
       throw new RefusalError('invalid_request');
     }
-    const found = await this.storyteller.defaultProfile.find(this.database.db);
+    const found = await this.storyteller.pins.findDefault(this.database.db);
     return catalogueProfilesSchema.parse({
       default: found.status === 'available' ? found.pin : null,
       ...page,

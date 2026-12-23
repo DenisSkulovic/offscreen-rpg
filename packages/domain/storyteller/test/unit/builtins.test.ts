@@ -3,10 +3,7 @@ import { test } from 'node:test';
 import { TransactionRollbackError } from 'drizzle-orm';
 import { scriptedDatabase, storedRow, storedRows } from '@offscreen/db/testing';
 import type { PreparedBuiltinProfile } from '../../src/builtins/builtin.types.js';
-import {
-  createSkillPreparationServices,
-  createStorytellerPublishingServices,
-} from '../../src/storyteller.module.js';
+import { createStorytellerServices } from '../../src/storyteller.module.js';
 import {
   skillBlob,
   skillVersion,
@@ -156,11 +153,10 @@ test('manifest and custom content share name and description rules', () => {
 });
 
 async function preparedFrom(files: Record<string, string>, name: string) {
-  const prepared =
-    await createSkillPreparationServices().skillPreparation.prepare(
-      memorySource(files),
-      name,
-    );
+  const prepared = await createStorytellerServices().skills.prepare(
+    memorySource(files),
+    name,
+  );
   assert.equal(prepared.status, 'prepared');
   return prepared.skill;
 }
@@ -228,9 +224,11 @@ test('publication integrity: an invalid body, or a body or skill set that does n
   ];
   for (const [label, prepared, code] of cases) {
     assert.deepEqual(
-      await createStorytellerPublishingServices(
+      await createStorytellerServices().builtins.publish(
         scriptedDatabase().db,
-      ).publication.publish({ operator: 'op', sourceRef: null }, prepared),
+        { operator: 'op', sourceRef: null },
+        prepared,
+      ),
       { status: 'refused', code },
       label,
     );
@@ -285,9 +283,11 @@ test('a recorded release replays, other content under its sequence conflicts, an
   };
   const manifestDigest = builtinReleaseDigest(second.manifest);
   const publish = (...facts: Parameters<typeof scriptedDatabase>[0] & {}) =>
-    createStorytellerPublishingServices(
+    createStorytellerServices().builtins.publish(
       scriptedDatabase(facts).db,
-    ).publication.publish(operator, second);
+      operator,
+      second,
+    );
   assert.deepEqual(
     await publish(...rootHolding('novelist'), recorded(manifestDigest)),
     {
@@ -314,7 +314,7 @@ test('a recorded release replays, other content under its sequence conflicts, an
 
 test('a new release of unchanged content records the head revision; a lost COMMIT answer is unknown, not refused', async () => {
   const publish = (commit?: Error) =>
-    createStorytellerPublishingServices(
+    createStorytellerServices().builtins.publish(
       scriptedDatabase([
         ...rootHolding('novelist'),
         highestRecorded(1),
@@ -343,7 +343,9 @@ test('a new release of unchanged content records the head revision; a lost COMMI
         },
         ...(commit ? [{ statement: /^commit/i, answer: commit }] : []),
       ]).db,
-    ).publication.publish(operator, second);
+      operator,
+      second,
+    );
   const published = await publish();
   assert.ok(published.status === 'published');
   assert.equal(published.revisionId, headId);
@@ -365,10 +367,7 @@ test('a skill that cannot be stored ends the publication before the profile, nam
     },
   ]);
   assert.deepEqual(
-    await createStorytellerPublishingServices(db).publication.publish(
-      operator,
-      withSkill,
-    ),
+    await createStorytellerServices().builtins.publish(db, operator, withSkill),
     {
       status: 'not-published',
       failure: { operation: 'skill', skill: 'scene-beats', sqlstate: '55P03' },
@@ -430,9 +429,11 @@ test('the first release of a profile appends revision 1 with its stored skill; a
     },
     { statement: 'insert into "storyteller_builtin_release"' },
   ]);
-  const result = await createStorytellerPublishingServices(
+  const result = await createStorytellerServices().builtins.publish(
     db,
-  ).publication.publish(operator, withSkill);
+    operator,
+    withSkill,
+  );
   assert.equal(result.status, 'published');
   const failing = scriptedDatabase([
     ...stored,
@@ -442,7 +443,8 @@ test('the first release of a profile appends revision 1 with its stored skill; a
     },
   ]);
   assert.deepEqual(
-    await createStorytellerPublishingServices(failing.db).publication.publish(
+    await createStorytellerServices().builtins.publish(
+      failing.db,
       operator,
       withSkill,
     ),
@@ -462,10 +464,7 @@ test('stored skill bytes that are not the skill refuse the publication before th
     { statement: 'from "skill_blob"' },
   ]);
   assert.deepEqual(
-    await createStorytellerPublishingServices(db).publication.publish(
-      operator,
-      withSkill,
-    ),
+    await createStorytellerServices().builtins.publish(db, operator, withSkill),
     {
       status: 'refused',
       code: 'integrity-mismatch',

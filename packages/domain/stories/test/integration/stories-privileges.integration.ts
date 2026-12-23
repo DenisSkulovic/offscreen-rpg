@@ -118,7 +118,7 @@ test('game_runtime is an ordinary role with no inherited or PUBLIC bypass', asyn
 
 test('real runtime DML attempts match the matrix (denied is SQLSTATE 42501)', async () => {
   // Parents through the real operations, as the runtime role.
-  const prof = await createStorytellerServices(db).creation.create({
+  const prof = await createStorytellerServices().creation.create(db, {
     actorId: 'alice',
     requestKey: randomUUID(),
     content: {

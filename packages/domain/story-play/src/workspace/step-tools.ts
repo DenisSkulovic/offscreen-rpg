@@ -2,7 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { LocalToolBinding } from '@offscreen/agents/composition';
 import type { Db } from '@offscreen/db';
-import type { SkillSourceService } from '@offscreen/storyteller';
+import type { ProfilePinService } from '@offscreen/storyteller';
 import { storyPassage, storyStep } from '../db/tables/progression.js';
 import { workspaceBindings } from './bindings.js';
 
@@ -29,7 +29,7 @@ export async function stepToolBindings(o: {
   readonly storyId: string;
   readonly stepId: string;
   readonly attemptId: string;
-  readonly skillSources: Pick<SkillSourceService, 'open'>;
+  readonly skillSources: Pick<ProfilePinService, 'openSkills'>;
 }): Promise<LocalToolBinding[]> {
   const { db, storyId, stepId } = o;
   const [step] = await db
@@ -55,7 +55,7 @@ export async function stepToolBindings(o: {
     // Skill tools exist only when the captured revision has skills (SP-54).
     ...(skillVersionIds.length === 0
       ? {}
-      : { skillSource: await o.skillSources.open(db, skillVersionIds) }),
+      : { skillSource: await o.skillSources.openSkills(db, skillVersionIds) }),
     libraries: {
       own: { collectionId: capture.libraryId, edition: base?.edition ?? 0 },
       references: capture.references,

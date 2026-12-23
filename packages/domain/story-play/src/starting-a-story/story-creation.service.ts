@@ -4,10 +4,7 @@ import {
   type StoryCreationService as Stories,
 } from '@offscreen/stories';
 import { UNTITLED_STORY_TITLE } from '@offscreen/stories/schemas';
-import type {
-  CapturedRevisionService,
-  ProfilePin,
-} from '@offscreen/storyteller';
+import type { ProfilePin, ProfilePinService } from '@offscreen/storyteller';
 import type { StartInput } from '../schemas/shapes.js';
 import { Refused } from '../story-play.errors.js';
 import type { Actor, Refusal } from '../story-play.types.js';
@@ -31,7 +28,7 @@ export interface CreatedStory {
 /** Creates stories through Stories, whose refusals it answers in Story Play's words (SP-12, SP-39). */
 export class StoryCreationService {
   constructor(
-    private readonly revisions: Pick<CapturedRevisionService, 'findPin'>,
+    private readonly revisions: Pick<ProfilePinService, 'findPin'>,
     private readonly stories: Pick<Stories, 'createInTransaction'>,
   ) {}
 

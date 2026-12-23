@@ -1,7 +1,7 @@
 import { BlobStore } from '@mastra/core/storage';
 import type { StorageBlobEntry } from '@mastra/core/storage';
 import type { Executor } from '@offscreen/db';
-import type { SkillBlobRepository } from './skill-blob.repository.js';
+import type { SkillRepository } from './skill.repository.js';
 
 /**
  * Mastra's content-addressed `BlobStore` on the `skill_blob` table, over one
@@ -10,7 +10,7 @@ import type { SkillBlobRepository } from './skill-blob.repository.js';
 export class PostgresBlobStore extends BlobStore {
   constructor(
     private readonly db: Executor,
-    private readonly blobs: SkillBlobRepository,
+    private readonly blobs: Pick<SkillRepository, 'insertBlobs' | 'findBlobs'>,
   ) {
     super();
   }
@@ -25,7 +25,7 @@ export class PostgresBlobStore extends BlobStore {
   }
 
   putMany(entries: StorageBlobEntry[]): Promise<void> {
-    return this.blobs.insert(this.db, entries);
+    return this.blobs.insertBlobs(this.db, entries);
   }
 
   async get(hash: string): Promise<StorageBlobEntry | null> {
@@ -37,7 +37,7 @@ export class PostgresBlobStore extends BlobStore {
   }
 
   getMany(hashes: string[]): Promise<Map<string, StorageBlobEntry>> {
-    return this.blobs.find(this.db, hashes);
+    return this.blobs.findBlobs(this.db, hashes);
   }
 
   delete(): Promise<boolean> {

@@ -7,7 +7,7 @@ import { openRouterRouting } from '@offscreen/models/execution';
 import { createStoryServices } from '@offscreen/stories';
 import {
   composeOrientation,
-  createProfilePinServices,
+  createStorytellerServices,
 } from '@offscreen/storyteller';
 import type { RunningAttempt } from './writing-a-passage/running-attempt.types.js';
 import type { Briefing } from './writing-a-passage/turn-preparation.service.js';
@@ -29,7 +29,7 @@ import {
 
 const { captures } = createStoryServices();
 
-const storyteller = createProfilePinServices();
+const { pins } = createStorytellerServices();
 
 /** The deadline of one step: the Worker's shutdown grace time exceeds it. */
 export const STEP_DEADLINE_MS = 5 * 60_000;
@@ -156,7 +156,7 @@ export function orientationOf(
     const capture = await db.transaction((tx) =>
       captures.readForAdmission(tx, context.storyId, step.revision),
     );
-    const profile = await storyteller.capturedRevisions.readRevision(db, {
+    const profile = await pins.readRevision(db, {
       profileId: capture.profile.profileId,
       revisionId: capture.profile.revisionId,
     });

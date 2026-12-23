@@ -5,7 +5,7 @@ import { describe, it } from 'node:test';
 import { composeAgent } from '@offscreen/agents/composition';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createModelServices } from '@offscreen/models/execution';
-import { createProfilePinServices } from '@offscreen/storyteller';
+import { createStorytellerServices } from '@offscreen/storyteller';
 import { z } from 'zod';
 import { submitBinding } from '../../../src/attempt/submit.js';
 import { workspaceBindings } from '../../../src/workspace/bindings.js';
@@ -59,7 +59,7 @@ async function sentTools({ withSkills = false } = {}): Promise<
         references: [],
       },
       ...(withSkills && {
-        skillSource: await createProfilePinServices().skillSources.open(
+        skillSource: await createStorytellerServices().pins.openSkills(
           scripted.db,
           [],
         ),

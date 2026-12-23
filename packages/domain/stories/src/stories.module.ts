@@ -1,5 +1,5 @@
 import { createTransactionWriteServices } from '@offscreen/document-collections';
-import { createProfilePinServices } from '@offscreen/storyteller';
+import { createStorytellerServices } from '@offscreen/storyteller';
 import { AdmissionCaptureService } from './configuration/admission-capture.service.js';
 import { ConfigurationChoiceService } from './configuration/configuration-choice.service.js';
 import { ConfigurationRepository } from './configuration/configuration.repository.js';
@@ -26,7 +26,7 @@ export function createStoryServices(): StoryServices {
   const stories = new StoryRepository();
   const members = new MemberRepository();
   const configurations = new ConfigurationRepository();
-  const storyteller = createProfilePinServices();
+  const storyteller = createStorytellerServices();
   const collections = createTransactionWriteServices();
   const receipts = new RequestReceiptService(
     new ReceiptRepository(),
@@ -35,11 +35,7 @@ export function createStoryServices(): StoryServices {
   );
   const settings = new ConfigurationService(
     receipts,
-    new ConfigurationChoiceService(
-      storyteller.defaultProfile,
-      storyteller.selection,
-      collections.adoption,
-    ),
+    new ConfigurationChoiceService(storyteller.pins, collections.adoption),
     configurations,
     stories,
   );
@@ -55,7 +51,7 @@ export function createStoryServices(): StoryServices {
     captures: new AdmissionCaptureService(
       stories,
       configurations,
-      storyteller.capturedRevisions,
+      storyteller.pins,
     ),
     members: new MembershipService(stories, members),
     stories: new StoryReadingService(stories),

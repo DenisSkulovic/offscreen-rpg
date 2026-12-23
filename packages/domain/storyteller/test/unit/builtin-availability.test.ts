@@ -3,10 +3,7 @@ import { test } from 'node:test';
 import { scriptedDatabase, storedRow, storedRows } from '@offscreen/db/testing';
 import { builtinRootId } from '../../src/builtins/builtin-identity.rules.js';
 import { skillVersion, storytellerProfile } from '../../src/db/tables/index.js';
-import {
-  createProfilePinServices,
-  createStorytellerPublishingServices,
-} from '../../src/storyteller.module.js';
+import { createStorytellerServices } from '../../src/storyteller.module.js';
 
 const novelistId = builtinRootId('novelist');
 const rootRow = (key: string, archived: boolean) => ({
@@ -24,9 +21,11 @@ const rootRow = (key: string, archived: boolean) => ({
 
 test('archiving a built-in changes only a root that is its own and not already archived', async () => {
   const archive = (...facts: Parameters<typeof scriptedDatabase>[0] & {}) =>
-    createStorytellerPublishingServices(
+    createStorytellerServices().builtins.setArchived(
       scriptedDatabase(facts).db,
-    ).builtinAvailability.setArchived('novelist', true);
+      'novelist',
+      true,
+    );
   assert.deepEqual(
     await archive({ statement: 'from "storyteller_profile" where' }),
     { status: 'refused', code: 'not-found' },
@@ -52,20 +51,24 @@ test('archiving a built-in changes only a root that is its own and not already a
 test('a lost COMMIT answer leaves availability unknown; a failure before COMMIT leaves it unchanged', async () => {
   const lost = Object.assign(new Error('lost'), { code: '08006' });
   assert.deepEqual(
-    await createStorytellerPublishingServices(
+    await createStorytellerServices().builtins.setArchived(
       scriptedDatabase([
         rootRow('novelist', true),
         { statement: /^commit/i, answer: lost },
       ]).db,
-    ).builtinAvailability.setArchived('novelist', true),
+      'novelist',
+      true,
+    ),
     { status: 'unknown', failure: { phase: 'commit', sqlstate: '08006' } },
   );
   assert.deepEqual(
-    await createStorytellerPublishingServices(
+    await createStorytellerServices().builtins.setArchived(
       scriptedDatabase([
         { statement: 'from "storyteller_profile" where', answer: lost },
       ]).db,
-    ).builtinAvailability.setArchived('novelist', true),
+      'novelist',
+      true,
+    ),
     {
       status: 'not-changed',
       failure: { phase: 'before-commit', sqlstate: '08006' },
@@ -75,7 +78,7 @@ test('a lost COMMIT answer leaves availability unknown; a failure before COMMIT 
 
 test('a built-in release resolves to its pin only under the exact manifest digest', async () => {
   const resolve = (digest: string) =>
-    createStorytellerPublishingServices(
+    createStorytellerServices().builtins.resolveRelease(
       scriptedDatabase([
         {
           statement: 'from "storyteller_builtin_release"',
@@ -89,7 +92,8 @@ test('a built-in release resolves to its pin only under the exact manifest diges
           ]),
         },
       ]).db,
-    ).builtinReleases.resolve({ key: 'novelist', sourceSequence: 2, digest });
+      { key: 'novelist', sourceSequence: 2, digest },
+    );
   assert.deepEqual(await resolve('a'.repeat(64)), {
     profileId: 'p',
     revisionId: 'r',
@@ -99,7 +103,7 @@ test('a built-in release resolves to its pin only under the exact manifest diges
 
 test('a skill source refuses a missing version and two versions of one skill name', async () => {
   const source = (names: readonly string[], ids: readonly string[]) =>
-    createProfilePinServices().skillSources.open(
+    createStorytellerServices().pins.openSkills(
       scriptedDatabase([
         {
           statement: 'from "skill_version"',

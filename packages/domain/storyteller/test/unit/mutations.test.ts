@@ -72,13 +72,14 @@ const digest = requestDigest('save', {
 
 test('a retried save returns its stored result without looking at the head; other input under the key conflicts', async () => {
   const retried = (stored: string) =>
-    createStorytellerServices(
+    createStorytellerServices().changes.save(
       scriptedDatabase([
         root,
         roleOf('alice', 'EDITOR'),
         receipt('save', stored),
       ]).db,
-    ).revisions.save(save);
+      save,
+    );
   assert.deepEqual(await retried(digest), {
     status: 'applied',
     profileId,
@@ -93,7 +94,7 @@ test('a retried save returns its stored result without looking at the head; othe
 test('a save by someone who may no longer edit is not-available before any receipt is read', async () => {
   for (const role of [undefined, 'READER'] as const) {
     const { db } = scriptedDatabase([root, roleOf('alice', role)]);
-    assert.deepEqual(await createStorytellerServices(db).revisions.save(save), {
+    assert.deepEqual(await createStorytellerServices().changes.save(db, save), {
       status: 'not-available',
     });
   }
@@ -112,7 +113,7 @@ test('a new save from a revision that is no longer the head is stale', async () 
       ]),
     },
   ]);
-  assert.deepEqual(await createStorytellerServices(db).revisions.save(save), {
+  assert.deepEqual(await createStorytellerServices().changes.save(db, save), {
     status: 'stale-revision',
     headRevisionId: id(3),
   });
@@ -147,11 +148,11 @@ test('the last owner is neither demoted nor removed; with another owner both app
     ]);
     const target = { ...scope, targetUserId: 'alice' };
     const result = await (action === 'set-member'
-      ? createStorytellerServices(db).members.setMember({
+      ? createStorytellerServices().changes.setMember(db, {
           ...target,
           role: 'EDITOR',
         })
-      : createStorytellerServices(db).members.removeMember(target));
+      : createStorytellerServices().changes.removeMember(db, target));
     return result.status;
   };
   for (const action of ['set-member', 'remove-member'] as const) {
@@ -165,14 +166,14 @@ test('visibility: enabling names the expected head and disabling names none, or 
     { isPublic: true },
     { isPublic: false, expectedRevisionId: id(2) },
   ]) {
-    const { availability } = createStorytellerServices(scriptedDatabase().db);
+    const { db } = scriptedDatabase();
+    const { changes } = createStorytellerServices();
     await assert.rejects(
       Promise.resolve(
-        Reflect.apply(
-          availability.setVisibility.bind(availability),
-          undefined,
-          [{ ...scope, ...change }],
-        ),
+        Reflect.apply(changes.setVisibility.bind(changes), undefined, [
+          db,
+          { ...scope, ...change },
+        ]),
       ),
     );
   }
@@ -180,7 +181,7 @@ test('visibility: enabling names the expected head and disabling names none, or 
 
 test('a save of a profile that does not exist is not-available', async () => {
   const { db } = scriptedDatabase([{ ...root, answer: [] }]);
-  assert.deepEqual(await createStorytellerServices(db).revisions.save(save), {
+  assert.deepEqual(await createStorytellerServices().changes.save(db, save), {
     status: 'not-available',
   });
 });
@@ -220,7 +221,8 @@ test('saving the head unchanged returns the head; changed text appends the next 
         answer: [{ id: id(9) }],
       },
     ]);
-    const result = await createStorytellerServices(script.db).revisions.save(
+    const result = await createStorytellerServices().changes.save(
+      script.db,
       save,
     );
     assert.ok(result.status === 'applied' && !result.replayed);
@@ -232,7 +234,7 @@ test('saving the head unchanged returns the head; changed text appends the next 
 
 test('a save naming a skill version that is not stored, or two of one name, is refused before it is written', async () => {
   const saved = (names: string[]) =>
-    createStorytellerServices(
+    createStorytellerServices().changes.save(
       scriptedDatabase([
         root,
         roleOf('alice', 'EDITOR'),
@@ -250,10 +252,11 @@ test('a save naming a skill version that is not stored, or two of one name, is r
           answer: names.map((name) => ({ name })),
         },
       ]).db,
-    ).revisions.save({
-      ...save,
-      content: { ...content, skillVersionIds: [id(5), id(6)] },
-    });
+      {
+        ...save,
+        content: { ...content, skillVersionIds: [id(5), id(6)] },
+      },
+    );
   assert.deepEqual(await saved(['pacing']), { status: 'unknown-skill' });
   assert.deepEqual(await saved(['pacing', 'pacing']), {
     status: 'ambiguous-skill',

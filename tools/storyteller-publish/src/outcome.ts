@@ -2,9 +2,15 @@ import {
   sqlstateOf,
   type PublishFailure,
   type SetBuiltinAvailabilityResult,
-  type StorytellerPublishingServices,
+  type PublishBuiltinResult,
 } from '@offscreen/storyteller';
 import type { ValidatedProfile } from './validate-release-tree.js';
+
+/** Who publishes, and from which source revision. */
+interface PublicationContext {
+  operator: string;
+  sourceRef: string | null;
+}
 
 /** One stdout line per key, and whether the command's intent is settled. */
 export interface Outcome {
@@ -45,7 +51,7 @@ export const unexpected = (key: string, error: unknown): Outcome => ({
  */
 export async function publishAll(
   services: PublicationSteps,
-  context: { operator: string; sourceRef: string | null },
+  context: PublicationContext,
   profiles: ValidatedProfile[],
   run: { report: (outcome: Outcome) => void },
 ): Promise<boolean> {
@@ -58,16 +64,16 @@ export async function publishAll(
   return ok;
 }
 
-/** The services a publication uses. */
+/** The two operations a publication uses, on the operator's database. */
 export interface PublicationSteps {
-  readonly publication: Pick<
-    StorytellerPublishingServices['publication'],
-    'publish'
-  >;
-  readonly builtinReleases: Pick<
-    StorytellerPublishingServices['builtinReleases'],
-    'read'
-  >;
+  readonly publish: (
+    context: PublicationContext,
+    profile: ValidatedProfile,
+  ) => Promise<PublishBuiltinResult>;
+  readonly readRelease: (
+    key: string,
+    sourceSequence: number,
+  ) => Promise<{ manifestDigest: string } | undefined>;
 }
 
 async function readbackOf(
@@ -75,7 +81,7 @@ async function readbackOf(
   profile: ValidatedProfile,
 ): Promise<'match' | 'absent' | 'mismatch' | 'failed'> {
   try {
-    const release = await services.builtinReleases.read(
+    const release = await services.readRelease(
       profile.manifest.key,
       profile.manifest.sourceSequence,
     );
@@ -97,13 +103,13 @@ async function readbackOf(
  */
 export async function publishProfile(
   services: PublicationSteps,
-  context: { operator: string; sourceRef: string | null },
+  context: PublicationContext,
   profile: ValidatedProfile,
 ): Promise<Outcome> {
   const key = profile.manifest.key;
   let outcome;
   try {
-    outcome = await services.publication.publish(context, profile);
+    outcome = await services.publish(context, profile);
   } catch (error) {
     return unexpected(key, error);
   }

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { scriptedDatabase, storedRow, storedRows } from '@offscreen/db/testing';
-import { createProfilePinServices } from '@offscreen/storyteller';
+import { createStorytellerServices } from '@offscreen/storyteller';
 import { storyPassage, storyStep } from '../../../src/db/tables/progression.js';
 import { TurnPreparationService } from '../../../src/writing-a-passage/turn-preparation.service.js';
 
@@ -71,9 +71,9 @@ async function prepare(
     () =>
       Promise.resolve({ instructions: 'be brief', userInput: 'the choice' }),
     {
-      open: (executor, ids) => {
+      openSkills: (executor, ids) => {
         opened.push(ids);
-        return createProfilePinServices().skillSources.open(executor, []);
+        return createStorytellerServices().pins.openSkills(executor, []);
       },
     },
   );

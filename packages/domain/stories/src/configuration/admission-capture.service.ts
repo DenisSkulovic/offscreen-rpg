@@ -1,4 +1,4 @@
-import type { ProfilePinServices } from '@offscreen/storyteller';
+import type { ProfilePinService } from '@offscreen/storyteller';
 import type { Tx } from '@offscreen/db';
 import type { StoryRepository } from '../story/story.repository.js';
 import type { ConfigurationRepository } from './configuration.repository.js';
@@ -36,10 +36,7 @@ export class AdmissionCaptureService {
       ConfigurationRepository,
       'find' | 'listReferences'
     >,
-    private readonly revisions: Pick<
-      ProfilePinServices['capturedRevisions'],
-      'readRevision'
-    >,
+    private readonly revisions: Pick<ProfilePinService, 'readRevision'>,
   ) {}
 
   /**

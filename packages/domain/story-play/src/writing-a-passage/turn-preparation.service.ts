@@ -3,7 +3,7 @@ import {
   type LocalToolBinding,
 } from '@offscreen/agents/composition';
 import type { Db } from '@offscreen/db';
-import type { SkillSourceService } from '@offscreen/storyteller';
+import type { ProfilePinService } from '@offscreen/storyteller';
 import { submitBinding } from '../attempt/submit.js';
 import type { ExecutionPolicy } from '../story-play.types.js';
 import { stepToolBindings } from '../workspace/step-tools.js';
@@ -27,7 +27,7 @@ export class TurnPreparationService {
     private readonly composeBriefing: (
       attempt: RunningAttempt,
     ) => Promise<Briefing>,
-    private readonly skillSources: Pick<SkillSourceService, 'open'>,
+    private readonly skillSources: Pick<ProfilePinService, 'openSkills'>,
   ) {}
 
   /**

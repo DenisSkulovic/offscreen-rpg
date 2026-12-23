@@ -4,8 +4,11 @@ import { scriptedDatabase } from '@offscreen/db/testing';
 import { canonicalDigest } from '../../src/canonical.rules.js';
 import { builtinRootId } from '../../src/builtins/builtin-identity.rules.js';
 import { createStorytellerServices } from '../../src/index.js';
-import { DefaultProfileService } from '../../src/browsing-profiles/default-profile.service.js';
-import { DEFAULT_BUILTIN_KEY } from '../../src/browsing-profiles/default-profile.rules.js';
+import { ProfilePinService } from '../../src/selecting-a-profile/profile-pin.service.js';
+import { DEFAULT_BUILTIN_KEY } from '../../src/selecting-a-profile/default-profile.rules.js';
+import { ProfileRepository } from '../../src/profiles/profile.repository.js';
+import { RevisionRepository } from '../../src/profiles/revision.repository.js';
+import { SkillRepository } from '../../src/skills/skill.repository.js';
 import { PROFILE_LIMITS } from '../../src/schemas/storyteller.schema.js';
 import {
   PROFILE_ROOT_NAMESPACE,
@@ -129,13 +132,18 @@ test('a profile has no setting beside its text: creative defaults are refused', 
 
 test('the default profile is looked up as the novelist built-in root', async () => {
   const asked: unknown[] = [];
-  const service = new DefaultProfileService({
-    findBuiltinHead: (_executor, profileId, key) => {
-      asked.push(profileId, key);
-      return Promise.resolve(undefined);
+  const service = new ProfilePinService(
+    new ProfileRepository(),
+    new RevisionRepository(),
+    {
+      findBuiltinHead: (_executor, profileId, key) => {
+        asked.push(profileId, key);
+        return Promise.resolve(undefined);
+      },
     },
-  });
-  assert.deepEqual(await service.find(scriptedDatabase().db), {
+    new SkillRepository(),
+  );
+  assert.deepEqual(await service.findDefault(scriptedDatabase().db), {
     status: 'unavailable',
   });
   assert.equal(DEFAULT_BUILTIN_KEY, 'novelist');
@@ -179,13 +187,15 @@ test('STL-9 a selectable entry carries the instructions of its head revision', a
       answer: [row, row],
     },
   ]);
-  const page = await createStorytellerServices(db).catalogue.listSelectable(
+  const page = await createStorytellerServices().reading.listSelectable(
+    db,
     'alice',
     { limit: 1 },
   );
   assert.ok('items' in page && page.nextCursor !== undefined);
   assert.equal(page.items[0]?.instructions, 'Narrate plainly.');
-  const next = await createStorytellerServices(db).catalogue.listSelectable(
+  const next = await createStorytellerServices().reading.listSelectable(
+    db,
     'alice',
     {
       cursor: page.nextCursor,

@@ -1,5 +1,7 @@
 import { canonicalJson } from '../canonical.rules.js';
+import { toProfileContent } from './content.mapper.js';
 import type { ProfileContent } from './profile.schema.js';
+import type { RevisionRow } from './profile.types.js';
 
 /** Order of selected skills is not meaningful; the digest sorts it. */
 export function normalizeContent(content: ProfileContent): ProfileContent {
@@ -15,7 +17,7 @@ export const isSameContent = (a: ProfileContent, b: ProfileContent): boolean =>
 
 /**
  * A captured skill set must exist and mount: stored versions with distinct
- * names, the rule `SkillSourceService` enforces. `names` are the stored names of
+ * names, the rule `ProfilePinService.openSkills` enforces. `names` are the stored names of
  * the `selected` unique ids.
  */
 export function decideSkillSetRefusal(
@@ -27,3 +29,14 @@ export function decideSkillSetRefusal(
   }
   return new Set(names).size === names.length ? undefined : 'ambiguous-skill';
 }
+
+/** Whether normalized `content` equals the head's content exactly. */
+export const isHeadContent = (
+  head: RevisionRow,
+  skillVersionIds: string[],
+  content: ProfileContent,
+): boolean =>
+  isSameContent(
+    normalizeContent(toProfileContent(head, skillVersionIds)),
+    content,
+  );

@@ -7,8 +7,8 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import {
   builtinManifestSchema,
-  createSkillPreparationServices,
   type PreparedBuiltinProfile,
+  createStorytellerServices,
 } from '../../src/index.js';
 import { memorySource, skillMd } from './skills/memory-source.js';
 
@@ -42,11 +42,10 @@ export async function withFixtureSkills(
 ): Promise<PreparedBuiltinProfile> {
   const skills = await Promise.all(
     names.map(async (name) => {
-      const prepared =
-        await createSkillPreparationServices().skillPreparation.prepare(
-          memorySource({ [`${name}/SKILL.md`]: skillMd(name) }),
-          name,
-        );
+      const prepared = await createStorytellerServices().skills.prepare(
+        memorySource({ [`${name}/SKILL.md`]: skillMd(name) }),
+        name,
+      );
       assert.ok(prepared.status === 'prepared', name);
       return prepared.skill;
     }),

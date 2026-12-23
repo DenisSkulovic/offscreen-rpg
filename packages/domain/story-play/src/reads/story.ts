@@ -1,5 +1,5 @@
 import { and, desc, eq, isNull } from 'drizzle-orm';
-import { createProfilePinServices } from '@offscreen/storyteller';
+import { createStorytellerServices } from '@offscreen/storyteller';
 import { createStoryServices } from '@offscreen/stories';
 import { stepStateOf } from '../commands/read-start.js';
 import type { Actor, Mode, Refusal } from '../story-play.types.js';
@@ -19,7 +19,7 @@ import { notFound, passageOf, type Page, type Passage } from './passages.js';
 
 const { stories } = createStoryServices();
 
-const storyteller = createProfilePinServices();
+const { pins } = createStorytellerServices();
 
 export interface StoryView {
   readonly storyId: string;
@@ -140,7 +140,7 @@ async function profileNameOf(
   const { profileId, revisionId } = pinnedCaptureSchema.parse(
     step.capture,
   ).profile;
-  const revision = await storyteller.capturedRevisions.readRevision(tx, {
+  const revision = await pins.readRevision(tx, {
     profileId,
     revisionId,
   });

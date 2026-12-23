@@ -121,8 +121,11 @@ export class RevisionRepository {
     return grouped;
   }
 
-  /** The names of the stored skill versions among `ids`. */
+  /** The names of the stored skill versions among `ids`; no read for none. */
   async listSkillNames(tx: Tx, ids: readonly string[]): Promise<string[]> {
+    if (ids.length === 0) {
+      return [];
+    }
     const rows = await tx
       .select({ name: skillVersion.name })
       .from(skillVersion)

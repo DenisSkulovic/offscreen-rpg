@@ -2,7 +2,7 @@ import type {
   Actor,
   createTransactionWriteServices,
 } from '@offscreen/document-collections';
-import type { ProfilePin, ProfilePinServices } from '@offscreen/storyteller';
+import type { ProfilePin, ProfilePinService } from '@offscreen/storyteller';
 import type { Tx } from '@offscreen/db';
 import { StoryCreationRefused } from '../story/story.errors.js';
 import {
@@ -35,13 +35,9 @@ export interface CreationChoices {
 /** Turns a chosen profile and chosen references into the exact versions a revision pins. */
 export class ConfigurationChoiceService {
   constructor(
-    private readonly defaultProfile: Pick<
-      ProfilePinServices['defaultProfile'],
-      'find'
-    >,
-    private readonly selection: Pick<
-      ProfilePinServices['selection'],
-      'requireSelectable'
+    private readonly pins: Pick<
+      ProfilePinService,
+      'findDefault' | 'requireSelectable'
     >,
     private readonly sources: SourceAdoption,
   ) {}
@@ -79,7 +75,7 @@ export class ConfigurationChoiceService {
     ) {
       return current;
     }
-    const selection = await this.selection.requireSelectable(
+    const selection = await this.pins.requireSelectable(
       tx,
       actor.userId,
       named,
@@ -116,7 +112,7 @@ export class ConfigurationChoiceService {
     profile: CreationChoices['profile'],
   ): Promise<ProfilePin> {
     const named = await this.namePin(tx, profile);
-    const selection = await this.selection.requireSelectable(
+    const selection = await this.pins.requireSelectable(
       tx,
       actor.userId,
       named,
@@ -138,7 +134,7 @@ export class ConfigurationChoiceService {
     if (profile !== 'default') {
       return profile;
     }
-    const current = await this.defaultProfile.find(tx);
+    const current = await this.pins.findDefault(tx);
     if (current.status !== 'available') {
       throw new StoryCreationRefused(PROFILE_NOT_AVAILABLE);
     }

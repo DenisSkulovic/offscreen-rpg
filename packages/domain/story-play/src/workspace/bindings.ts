@@ -63,7 +63,7 @@ export interface StorytellerWorkspaceOptions {
   readonly storyId: string;
   readonly stepId: string;
   readonly attemptId: string;
-  /** The skills of the captured profile revision, from Storyteller's `SkillSourceService`. */
+  /** The skills of the captured profile revision, from Storyteller's `ProfilePinService`. */
   readonly skillSource?: SkillSource;
   /** The Libraries the step reads: the story's own at the base, and the capture's references. */
   readonly libraries: Pick<LibraryToolsOptions, 'own' | 'references'>;
