@@ -6,14 +6,7 @@ Shared application observability for Node processes: a Pino logger, one OpenTele
 
 ## Source map
 
-| Export | Module | Holds |
-| --- | --- | --- |
-| `.` | `src/index.ts` | `createLogger`: Pino with `service`, level names and ISO time, writing to a stdout destination that drops lines instead of waiting |
-| `./config` | `src/config.ts` | `readTelemetryConfig(env)`: `LOG_LEVEL`, `OTEL_SDK_DISABLED`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `DEPLOYMENT_ENVIRONMENT` |
-| `./startup` | `src/startup.ts`, `src/postgres-metrics.ts` | `startTelemetry`: the native `NodeSDK` with OTLP/gRPC exporters for logs, metrics and admitted spans; Pino and runtime instrumentation; with `postgres: true`, the `pg` instrumentation reduced by views to one duration histogram and no spans |
-| `./pool-metrics` | `src/pool-metrics.ts` | `withPoolMetrics`: observable gauges read from the `pg` pool's own counts at each export |
-| `./agent-tracing` | `src/agent-tracing.ts` | `startAgentTracing`: a private `BasicTracerProvider` with an OTLP/HTTP protobuf exporter and bearer key; `record` validates against the caller's vocabulary and builds the span itself |
-| — | `src/shutdown.ts` | The shutdown bound shared by both providers |
+The files under `src/`, and what each is for, are listed in [Files](REQUIREMENTS.md#files), with the folder each export of the package comes from.
 
 ## Using it
 

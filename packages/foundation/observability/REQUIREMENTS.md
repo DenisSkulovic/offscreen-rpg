@@ -13,7 +13,7 @@ Give every Node application process one way to write local structured logs and, 
 - **OBS-1** `createLogger({ serviceName, level })` returns a logger that writes each record at or above `level` as one JSON object per line to stdout, with the fields `service` (the service name), `level` (the level's name), `time` (ISO 8601) and `msg`, plus the record's own fields. Records below `level` are not written.
 - **OBS-2** If stdout has failed, is waiting to drain, or the line would take unsent stdout data past the stdout bound, the line is dropped. Logging never throws and never waits for stdout.
 
-**Configuration.** The interface specification is the variable schema in [`src/config.ts`](src/config.ts).
+**Configuration.** The interface specification is the variable schema in [`src/telemetry/telemetry-config.schema.ts`](src/telemetry/telemetry-config.schema.ts).
 
 - **OBS-3** `readTelemetryConfig(env)` returns the log level from `LOG_LEVEL` (default `info`), export enabled only when `OTEL_SDK_DISABLED` is `false`, the endpoint from `OTEL_EXPORTER_OTLP_ENDPOINT` and the deployment name from `DEPLOYMENT_ENVIRONMENT`. It reads only the `env` it is given.
 - **OBS-4** If a variable is invalid, `readTelemetryConfig` throws an error that names the variables and contains none of their values.
@@ -43,7 +43,7 @@ Give every Node application process one way to write local structured logs and, 
 - **OBS-20** `close()` of the returned database stops the pool reporting and then closes the pool as the original `close` does.
 - **OBS-21** With telemetry off, or when reading or reporting the pool fails, the database behaves exactly as without `withPoolMetrics`.
 
-**Metadata tracer.** Constrained by [Storyteller attempts are observable in development](../../../docs/system/observability-and-operability.md#telemetry). The interface specification is the vocabulary and record types in [`src/agent-tracing.ts`](src/agent-tracing.ts).
+**Metadata tracer.** Constrained by [Storyteller attempts are observable in development](../../../docs/system/observability-and-operability.md#telemetry). The interface specification is the vocabulary and record types in [`src/agent-tracing/agent-tracing.types.ts`](src/agent-tracing/agent-tracing.types.ts).
 
 - **OBS-22** `startAgentTracing({ endpoint, apiKey, serviceName, projectName, vocabulary, onDiagnostic })` returns a tracer when both an endpoint and a key are given, and `undefined`, without a diagnostic, when neither is.
 - **OBS-23** If only one of endpoint and key is given, the endpoint is not an `http` URL on a loopback address or an `https` URL, either carries credentials or is malformed, or the process environment sets OTLP exporter headers, `startAgentTracing` reports `agent_tracing_config_invalid` and returns `undefined`. No diagnostic contains a configured value.
@@ -61,6 +61,47 @@ Give every Node application process one way to write local structured logs and, 
 - **OBS-39** `@offscreen/observability/pool-metrics` exports `withPoolMetrics`.
 - **OBS-40** `@offscreen/observability/agent-tracing` exports `startAgentTracing`.
 
+## Services
+
+This package has no service, because it only connects a process to stdout and to OpenTelemetry: clients, rules and their wiring, with no operation of its own to orchestrate.
+
+## Files
+
+Paths are relative to `src/`.
+
+| Folder           | Holds                                                                          | May import from |
+| ---------------- | ------------------------------------------------------------------------------ | --------------- |
+| `./`             | The package root export                                                        | `logging/`      |
+| `logging/`       | The local structured logger                                                    | none            |
+| `telemetry/`     | The one OpenTelemetry SDK of a process, the `./config` and `./startup` exports | `shutdown/`     |
+| `pool-metrics/`  | The database pool metrics, the `./pool-metrics` export                         | none            |
+| `agent-tracing/` | The metadata tracer, the `./agent-tracing` export                              | `shutdown/`     |
+| `shutdown/`      | The bound of a telemetry shutdown, shared by both providers                    | none            |
+
+| File                                        | Its job                                                                                                                                   | Must not hold                                                            |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `index.ts`                                  | The `.` export (OBS-36)                                                                                                                   | Behavior: `logging/`                                                     |
+| `logging/logger.module.ts`                  | `createLogger` and `createStdoutDestination` (OBS-1)                                                                                      | Dropping lines: `logging/stdout-destination.client.ts`                   |
+| `logging/stdout-destination.client.ts`      | `StdoutDestination`: writing to stdout or dropping the line (OBS-2, OBS-32)                                                               | The record's shape: `logging/logger.module.ts`                           |
+| `telemetry/telemetry.module.ts`             | `startTelemetry`: off, refused or started, and never failing the host; registered before what it patches loads (OBS-6, OBS-13)            | Any import of Pino, `pg` or a framework, which must load after the start |
+| `telemetry/telemetry-config.schema.ts`      | The variables `readTelemetryConfig` accepts                                                                                               | Reading them: `telemetry/telemetry-config.rules.ts`                      |
+| `telemetry/telemetry-config.rules.ts`       | `readTelemetryConfig`, the `./config` export (OBS-3, OBS-4)                                                                               | Starting anything: `telemetry/telemetry.module.ts`                       |
+| `telemetry/telemetry-options.rules.ts`      | Whether the endpoint and ratio of enabled telemetry are acceptable (OBS-7)                                                                | Reading the environment: `telemetry/telemetry-config.rules.ts`           |
+| `telemetry/telemetry.types.ts`              | `TelemetryOptions`, `Telemetry` and the export batch bounds                                                                               | Behavior: the files beside it                                            |
+| `telemetry/node-sdk.client.ts`              | The native `NodeSDK` with its exporters, instrumentations and import hook, and its bounded stop (OBS-8 to OBS-10, OBS-12, OBS-14, OBS-35) | Which span is exported: `telemetry/span-export.client.ts`                |
+| `telemetry/span-export.client.ts`           | The span processor: admitted spans into the batch queue (OBS-11, OBS-31)                                                                  | Removing attributes: `telemetry/span.mapper.ts`                          |
+| `telemetry/span.mapper.ts`                  | A span reduced to the listed attribute keys (OBS-34)                                                                                      | Deciding admission: `telemetry/span-export.client.ts`                    |
+| `telemetry/postgres-metrics.client.ts`      | The `pg` instrumentation reduced to one histogram and no spans (OBS-15)                                                                   | The pool's counts: `pool-metrics/pool-report.client.ts`                  |
+| `pool-metrics/pool-metrics.module.ts`       | `withPoolMetrics`: the same database with its report stopped on close (OBS-18, OBS-20, OBS-21)                                            | Reading counts: `pool-metrics/pool-report.client.ts`                     |
+| `pool-metrics/pool-report.client.ts`        | The observed instruments that read one pool at each export, and their removal (OBS-19)                                                    | Anything of the database besides its pool counts                         |
+| `agent-tracing/agent-tracing.module.ts`     | `startAgentTracing`: no tracer, a diagnostic or a tracer with its private provider (OBS-22 to OBS-24)                                     | Recording: `agent-tracing/agent-tracer.client.ts`                        |
+| `agent-tracing/agent-tracer.client.ts`      | `AgentTracer`: one span per admitted record, the first refusal and the shutdown report (OBS-25, OBS-27, OBS-28)                           | What the vocabulary admits: `agent-tracing/vocabulary.rules.ts`          |
+| `agent-tracing/observed-exporter.client.ts` | The exporter that remembers a failed export                                                                                               | Reporting it: `agent-tracing/agent-tracer.client.ts`                     |
+| `agent-tracing/agent-tracing.rules.ts`      | Whether an endpoint, key and ambient headers are acceptable (OBS-23)                                                                      | Records: `agent-tracing/vocabulary.rules.ts`                             |
+| `agent-tracing/vocabulary.rules.ts`         | The attributes of a record the vocabulary admits, or none (OBS-26, OBS-30)                                                                | Spans and providers: `agent-tracing/agent-tracer.client.ts`              |
+| `agent-tracing/agent-tracing.types.ts`      | The vocabulary, record, option and diagnostic types                                                                                       | Behavior: the files beside it                                            |
+| `shutdown/bounded-shutdown.state.ts`        | One stop, settled within the shutdown bound (OBS-14, OBS-28)                                                                              | What is stopped: its callers                                             |
+
 ## Invariants
 
 - **OBS-29** Export failure, an unreachable or failing endpoint and queue overflow never throw into, block or change the caller; they lose telemetry only ([telemetry never changes an outcome](../../../docs/system/observability-and-operability.md#invariants)).
@@ -70,7 +111,7 @@ Give every Node application process one way to write local structured logs and, 
 
 - **OBS-31** **Limit:** every queue that holds telemetry in the process has a fixed capacity and every export attempt a timeout; at capacity, new items are dropped.
 - **OBS-32** **Limit:** at most the stdout bound of unsent log data is held; further lines are dropped (OBS-2).
-- **Policy:** process SDK queue, batch and export timeout, and metric interval: `BATCH` and `METRIC_INTERVAL_MS` in [`src/startup.ts`](src/startup.ts); metadata tracer batching: `BATCH` in [`src/agent-tracing.ts`](src/agent-tracing.ts); the stdout bound: `MAX_PENDING_BYTES` in [`src/index.ts`](src/index.ts); the shutdown bound: `SHUTDOWN_TIMEOUT_MS` in [`src/shutdown.ts`](src/shutdown.ts).
+- **Policy:** process SDK queue, batch and export timeout, and metric interval: `BATCH` in [`src/telemetry/telemetry.types.ts`](src/telemetry/telemetry.types.ts) and `METRIC_INTERVAL_MS` in [`src/telemetry/node-sdk.client.ts`](src/telemetry/node-sdk.client.ts); metadata tracer batching: `BATCH` in [`src/agent-tracing/agent-tracer.client.ts`](src/agent-tracing/agent-tracer.client.ts); the stdout bound: `MAX_PENDING_BYTES` in [`src/logging/stdout-destination.client.ts`](src/logging/stdout-destination.client.ts); the shutdown bound: `SHUTDOWN_TIMEOUT_MS` in [`src/shutdown/bounded-shutdown.state.ts`](src/shutdown/bounded-shutdown.state.ts).
 
 > **Needs clarification:** telemetry's overhead on the application (CPU, memory, latency) has no quantitative objective. Owner's decision.
 
