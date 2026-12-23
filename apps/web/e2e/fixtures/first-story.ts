@@ -4,7 +4,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect } from './test';
 
 /**
- * No funding provider exists (`apps/worker/src/roles/story-play.ts`): every writer admission is refused.
+ * No funding provider exists (`apps/worker/src/roles/story-play.module.ts`): every writer admission is refused.
  * A `fixme` carrying this text cannot pass until a test-owned funding seam exists.
  */
 export const FUNDING = '[BLOCKED: test-owned funding seam]';

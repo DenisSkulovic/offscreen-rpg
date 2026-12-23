@@ -2,7 +2,6 @@
 // `harness.test.mjs` loads this file with Node's type stripping.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 
 /** Pinned Temporal CLI 1.10.1; `harness.test.mjs` asserts equality with the models durable fixture. */
 export const TEMPORAL_CLI_SHA256 =
@@ -21,12 +20,6 @@ export const REQUIRED_ENV = [
 
 const PROVIDER_KEY =
   /^(OPENROUTER|OPENAI|ANTHROPIC|GOOGLE|GEMINI|MISTRAL|COHERE|GROQ|XAI|DEEPSEEK|TOGETHER|FIREWORKS|AZURE_OPENAI)_(.*_)?(API_KEY|KEY|TOKEN|AUTH_TOKEN)$/;
-
-/** Source that must exist before a stack can be assembled. Absent means a predecessor is not joined. */
-export const PRODUCER_FILES = [
-  'apps/worker/src/roles/story-play.ts',
-  'apps/worker/src/config/env.schema.ts',
-];
 
 export interface Preconditions {
   readonly adminUrl: string;
@@ -57,7 +50,6 @@ export function isLoopbackUrl(value: string): boolean {
 /** Throws with variable names only; values may carry credentials. */
 export function checkPreconditions(
   env: Record<string, string | undefined>,
-  repoRoot: string,
 ): Preconditions {
   const missing = REQUIRED_ENV.filter((name) => !env[name]);
   if (missing.length > 0) {
@@ -97,13 +89,6 @@ export function checkPreconditions(
   ) {
     throw new NotRunError('TEMPORAL_CLI digest differs from the pinned CLI');
   }
-  const absent = PRODUCER_FILES.filter(
-    (file) => !existsSync(join(repoRoot, file)),
-  );
-  if (absent.length > 0) {
-    throw new NotRunError(`predecessor source missing: ${absent.join(', ')}`);
-  }
-
   return {
     adminUrl,
     redisUrl,

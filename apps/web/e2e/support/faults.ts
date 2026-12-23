@@ -4,7 +4,6 @@
 import { connect, createServer, type Server, type Socket } from 'node:net';
 import { checkPreconditions } from './preconditions';
 import { startStack, type Stack } from './stack';
-import { REPO_ROOT } from './workspace';
 
 export const FAULT_DATABASE = 'E2E_FAULT_DB_ADMIN_URL';
 
@@ -20,10 +19,10 @@ export async function startFaultStack(): Promise<FaultStack> {
   if (!adminUrl) {
     throw new Error(`NOT RUN: unset ${FAULT_DATABASE}`);
   }
-  const pre = checkPreconditions(
-    { ...process.env, DB_TEST_ADMIN_URL: adminUrl },
-    REPO_ROOT,
-  );
+  const pre = checkPreconditions({
+    ...process.env,
+    DB_TEST_ADMIN_URL: adminUrl,
+  });
   const upstream = new URL(pre.redisUrl);
   const sockets = new Set<Socket>();
   let server: Server | undefined;

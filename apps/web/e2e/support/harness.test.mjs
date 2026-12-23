@@ -60,28 +60,28 @@ test('missing variables, provider keys and remote targets are NOT RUN', () => {
     E2E_S3_SECRET_ACCESS_KEY: 's',
   };
   assert.throws(
-    () => checkPreconditions({}, root),
+    () => checkPreconditions({}),
     /NOT RUN: unset DB_TEST_ADMIN_URL, CACHE_TEST_REDIS_URL, TEMPORAL_CLI/,
   );
   assert.throws(
-    () => checkPreconditions({ ...env, TEMPORAL_CLI: undefined }, root),
+    () => checkPreconditions({ ...env, TEMPORAL_CLI: undefined }),
     /NOT RUN: unset TEMPORAL_CLI/,
   );
   assert.throws(
-    () => checkPreconditions({ ...env, OPENROUTER_API_KEY: 'k' }, root),
+    () => checkPreconditions({ ...env, OPENROUTER_API_KEY: 'k' }),
     /OPENROUTER_API_KEY/,
   );
   assert.throws(
     () =>
-      checkPreconditions(
-        { ...env, DB_TEST_ADMIN_URL: 'postgres://db.example/postgres' },
-        root,
-      ),
+      checkPreconditions({
+        ...env,
+        DB_TEST_ADMIN_URL: 'postgres://db.example/postgres',
+      }),
     /not a loopback/,
   );
-  assert.throws(() => checkPreconditions(env, root), /existing absolute path/);
+  assert.throws(() => checkPreconditions(env), /existing absolute path/);
   assert.throws(
-    () => checkPreconditions({ ...env, TEMPORAL_CLI: process.execPath }, root),
+    () => checkPreconditions({ ...env, TEMPORAL_CLI: process.execPath }),
     /digest/,
   );
 });
