@@ -242,6 +242,24 @@ test('MOD-29: a response whose headers cannot be measured is refused', async () 
     code('unmeasurable'),
   );
   assert.equal(log.pulls, 0);
+  assert.equal(guard.state().stopReason, 'unmeasurable');
+  assert.equal(log.cancels, 1);
+});
+
+test('MOD-29: a text part whose metadata cannot be measured stops the stream and cancels the source', async () => {
+  const guard = new StreamGuard(small());
+  const { error, log } = await run(guard, [
+    {
+      type: 'text-delta',
+      id: '1',
+      delta: 'a',
+      providerMetadata: { x: Object.assign({ y: '' }, { y: 1n }) },
+    },
+  ]);
+  assert.ok(code('unmeasurable')(error));
+  assert.equal(guard.state().stopReason, 'unmeasurable');
+  await guard.sourceCancellation();
+  assert.equal(log.cancels, 1);
 });
 
 test('MOD-29: a part that cannot be measured stops the stream and cancels the source', async () => {
