@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { editFiles } from '@offscreen/config/edited-files';
 import { createContentPackageServices } from '../../dist/index.js';
 
 const { starterReleases } = createContentPackageServices();
@@ -36,11 +37,12 @@ test('content/starter reads as a release of five templates', async () => {
 });
 
 test('CPK-17 an oversized body is refused', async (t) => {
-  editFiles(t, fixture, {
-    'templates/sample-template.md': Buffer.alloc(
-      maximumStarterBodyBytes + 1,
-      0x61,
-    ),
-  });
-  await assert.rejects(readStarterRelease(fixture), /exceeds byte limit/);
+  const release = mkdtempSync(join(tmpdir(), 'starter-'));
+  t.after(() => rmSync(release, { recursive: true, force: true }));
+  cpSync(fixture, release, { recursive: true });
+  writeFileSync(
+    join(release, 'templates/sample-template.md'),
+    Buffer.alloc(maximumStarterBodyBytes + 1, 0x61),
+  );
+  await assert.rejects(readStarterRelease(release), /exceeds byte limit/);
 });
