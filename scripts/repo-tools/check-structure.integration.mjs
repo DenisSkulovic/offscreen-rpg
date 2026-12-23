@@ -14,6 +14,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
+import { ESLint } from 'eslint';
 
 const GATE = new URL('./check-structure.mjs', import.meta.url).pathname;
 // Passing the control check means reaching the lint step, which the stub `pnpm` fails.
@@ -531,4 +532,22 @@ test("compares only changed files with the target's version", () => {
   const read = readFileSync(trace, 'utf8');
   assert.match(read, /show [0-9a-f]+:scripts\/edited\.mjs/);
   assert.doesNotMatch(read, /show [0-9a-f]+:scripts\/old\.mjs/);
+});
+
+test('a service file may have 500 lines and any other file 300', async () => {
+  const root = new URL('../..', import.meta.url).pathname;
+  const eslint = new ESLint({
+    cwd: root,
+    overrideConfigFile: join(root, 'eslint.quality.config.mjs'),
+  });
+  const isRefused = async (file, lines) => {
+    const [{ messages }] = await eslint.lintText('//\n'.repeat(lines), {
+      filePath: join(root, 'packages/domain/admin/src', file),
+    });
+    return messages.some(({ ruleId }) => ruleId === 'max-lines');
+  };
+  assert.equal(await isRefused('a.service.ts', 500), false);
+  assert.equal(await isRefused('a.service.ts', 501), true);
+  assert.equal(await isRefused('a.rules.ts', 300), false);
+  assert.equal(await isRefused('a.rules.ts', 301), true);
 });
