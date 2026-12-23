@@ -1,6 +1,6 @@
 # Billing web requirements
 
-Component requirements of `@offscreen/billing-web`, ID prefix `BLW`. **Owns:** the [membership page](../../../docs/product/experience/membership.md)'s screen, its loader and its two actions. **Does not own:** the route and its access boundary (`apps/web`), the view's schema and meaning ([Billing](../../commerce/billing/REQUIREMENTS.md) BIL-21, BIL-28), the API routes ([API-76](../../../apps/api/REQUIREMENTS.md)) or the transport ([web-http](../http/REQUIREMENTS.md)). The source map is in the [README](README.md).
+Component requirements of `@offscreen/billing-web`, ID prefix `BLW`. **Owns:** the [membership page](../../../docs/product/experience/membership.md)'s screen, its loader and its two actions. **Does not own:** the route and its access boundary (`apps/web`), the view's schema and meaning ([Billing](../../commerce/billing/REQUIREMENTS.md) BIL-21, BIL-28), the API routes ([API-76](../../../apps/api/REQUIREMENTS.md)) or the transport ([web-http](../http/REQUIREMENTS.md)). The source map is [Files](#files).
 
 ## Purpose
 
@@ -14,3 +14,26 @@ Show the participant their own membership and let them start or manage it on Str
 - **BLW-4** Subscribe posts `/api/billing/checkout` and Manage membership `/api/billing/portal`, each with the owner tag, and on success sends the browser to the returned URL. While a request is in flight its button is disabled, so one click sends one request. A refusal is shown as a message and the page stays.
 - **BLW-5** When the page is opened with `checkout=returned`, the screen posts `/api/billing/refresh` once, shows "confirming your membership" until it answers, and then shows the refreshed view. Opening the page this way never shows the membership as active by itself.
 - **BLW-6** `@offscreen/billing-web` exports exactly `BillingScreen` and, from `./server`, `loadBilling`.
+
+## Files
+
+Billing Web is exactly these files ([what this section is](../../../.agents/rules/service-structure.md#the-file-list), [the kinds of a web package](../../../.agents/rules/stack-web.md#web-package-shape)).
+
+| Folder     | Holds                                                | May import from |
+| ---------- | ---------------------------------------------------- | --------------- |
+| `screens/` | What the membership page mounts                      | `./`            |
+| `server/`  | The server-only read the membership route does first | `./`            |
+| `./`       | The public entry, the hooks and the plain modules    | `screens/`      |
+
+| File                         | Its job                                                                                                                               | Must not hold                                                      |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `index.ts`                   | The root entry: exports exactly `BillingScreen` (BLW-6).                                                                              | Anything but exports                                               |
+| `billing.types.ts`           | `BillingLoad`: what the server read hands the screen (BLW-1, BLW-3).                                                                  | How the answers of the API become one (`server/billing-loader.ts`) |
+| `membership-status.ts`       | The one sentence that says where the membership stands (BLW-2).                                                                       | Which actions the view offers (`screens/billing-screen.tsx`)       |
+| `refusals.ts`                | What the participant is told when Subscribe or Manage membership fails (BLW-4).                                                       | What the page does after a failure (`use-membership-action.ts`)    |
+| `use-membership-action.ts`   | The Subscribe or Manage membership request, and leaving for the returned address (BLW-4).                                             | The wording of a refused action (`refusals.ts`)                    |
+| `use-refresh-on-return.ts`   | The one confirmation after Checkout and the view it answers (BLW-5).                                                                  | Subscribe or Manage membership (`use-membership-action.ts`)        |
+| `wire.ts`                    | The API's billing path and the schema of the address that Checkout and the Portal answer (BLW-4).                                     | The membership view's schema (`@offscreen/billing/schemas`)        |
+| `screens/billing-screen.tsx` | The membership page: which state is shown, the two actions, the test-mode notice and the reload after a failed load (BLW-2 to BLW-5). | The sentence for a membership state (`membership-status.ts`)       |
+| `server/billing-loader.ts`   | `loadBilling`: the server-only read of the membership view and what each failure means (BLW-1).                                       | What the page says for each result (`screens/billing-screen.tsx`)  |
+| `server/index.ts`            | The `server` entry: exports exactly `loadBilling` (BLW-6).                                                                            | Anything but exports                                               |
