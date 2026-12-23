@@ -48,9 +48,16 @@ test('MEX-22 the services of funded calls are calls, their budget, reconciliatio
   ]);
   assertOffers(services.calls, ['runModelCall', 'generateStep']);
   assertOffers(services.budget, ['settleOpenCalls', 'settleOpenCallsIn']);
+  assertOffers(services.imageJobs, [
+    'quote',
+    'open',
+    'listPending',
+    'queueDisposals',
+    'read',
+  ]);
 });
 
-test('MEX-22 the services of an image job are submission and completion, and stored images are read and drained', () => {
+test('MEX-22 the services of an image job are submission and completion, and stored images are drained', () => {
   const hook = () => undefined;
   const parts = { db: {}, generators: {}, storage: {} };
   const job = main.createImageJobServices({
@@ -70,5 +77,5 @@ test('MEX-22 the services of an image job are submission and completion, and sto
   assertOffers(job.completion, ['cancel', 'finish']);
   const stored = main.createStoredImageServices(parts);
   assert.deepEqual(Object.keys(stored), ['images']);
-  assertOffers(stored.images, ['read', 'drain']);
+  assertOffers(stored.images, ['drain']);
 });
