@@ -1,7 +1,7 @@
 // The durable harness: the in-process harness plus the real Workflows on the Temporal test
 // server (VERIFICATION.md, Durable). The Temporal CLI path is `TEMPORAL_CLI`.
 import assert from 'node:assert/strict';
-import { createAttemptEndServices } from '../../src/story-play.module.js';
+import { createStoryPlayWorkerServices } from '../../src/story-play.module.js';
 import { sql } from 'drizzle-orm';
 import { Context } from '@temporalio/activity';
 import { WorkflowFailedError } from '@temporalio/client';
@@ -80,34 +80,28 @@ export async function provisionDurable(
   const lookup = lookupExecutionWith(env.client);
   const { illustrations } = config;
   const startIllustrationReal = startIllustrationWith(env.client, TASK_QUEUE);
-  const recovery = createRecoveryActivities({
-    // Recovery starts illustrations for real, where the in-process config only records the start.
-    config:
-      illustrations === undefined
-        ? config
-        : {
-            ...config,
-            illustrations: {
-              ...illustrations,
-              startIllustration: startIllustrationReal,
-            },
+  // Recovery starts illustrations for real, where the in-process config only records the start.
+  const recovery = createRecoveryActivities(
+    createStoryPlayWorkerServices(
+      {
+        ...config,
+        ...(illustrations && {
+          illustrations: {
+            ...illustrations,
+            startIllustration: startIllustrationReal,
           },
-    attemptEnds: createAttemptEndServices(config),
-    lookupExecution: (attempt) =>
-      lookupsFail
-        ? Promise.reject(new Error('injected lookup failure'))
-        : lookup(attempt),
-  });
+        }),
+        lookupExecution: (attempt) =>
+          lookupsFail
+            ? Promise.reject(new Error('injected lookup failure'))
+            : lookup(attempt),
+      },
+      {},
+    ).recovery,
+  );
+  const { imageJobs } = createStoryPlayWorkerServices(config, {});
   const activities = {
-    ...(illustrations === undefined
-      ? {}
-      : createIllustrationActivities({
-          db: config.db,
-          usage: config.usage,
-          illustrations,
-          clock: config.clock,
-          notify: (storyId) => config.notify(storyId),
-        })),
+    ...(imageJobs && createIllustrationActivities(imageJobs)),
     ...createAttemptActivities(h.internals.passageWriter()),
     async recoveryPass() {
       if (stalls) {

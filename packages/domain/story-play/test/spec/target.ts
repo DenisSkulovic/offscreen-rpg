@@ -1,9 +1,7 @@
+import type { StoryPlayConfig } from '../../src/story-play-config.types.js';
 // The target public surface of Story Play (work/open/story-play-renewal/E1-INTERFACE.md),
 // written as types so the specification tests compile before the package provides it.
 // Construction replaces this file with re-exports from the package's own entries.
-import type { Db } from '@offscreen/db';
-import type { UsageServices } from '@offscreen/usage/composition';
-import type { WriterRoutes } from '../../src/schemas/writer-routes.js';
 
 export type Microusd = string;
 export interface Actor {
@@ -269,21 +267,6 @@ export interface ExecutionPolicy {
   readonly continuation: Readonly<Record<Mode, StepPolicy>>;
 }
 
-export interface StoryPlayConfig {
-  readonly db: Db;
-  readonly usage: UsageServices;
-  readonly policy: ExecutionPolicy;
-  /** The writer routes; admission derives the operation's allocation from the mode's route (SP-202). */
-  readonly routes: WriterRoutes;
-  readonly modes: readonly Mode[];
-  readonly deployment: 'development' | 'release';
-  startAttempt(attemptId: string): Promise<void>;
-  notify(storyId: string): void | Promise<void>;
-  /** SP-224: the host's attempt-end report. */
-  readonly attemptEnded?: (report: AttemptEndReport) => void | Promise<void>;
-  readonly clock: () => Date;
-}
-
 /** One attempt-end report, as the host receives it (SP-224). */
 export interface AttemptEndReport {
   readonly storyId: string;
@@ -402,11 +385,6 @@ export type InspectionEvent =
       readonly developerId: string;
     }
   | { readonly type: 'changed' };
-export interface ChangeHub {
-  announce(storyId: string): void;
-  announceAll(): void;
-  subscribe(storyId: string, signal: AbortSignal): AsyncIterable<void>;
-}
 export interface Inspection {
   listSteps(
     developer: Actor,
@@ -429,27 +407,12 @@ export interface Inspection {
     signal: AbortSignal,
   ): Promise<Result<AsyncIterable<InspectionEvent>>>;
 }
-export interface InspectionConfig {
-  readonly db: Db;
-  readonly usage: UsageServices;
-  readonly deployment: 'development' | 'release';
-  readonly allowlist: readonly string[];
-  /** Where attempts report previews (the hub of `createPreviewHub`). */
-  readonly previews: PreviewHub;
-  readonly changes: ChangeHub;
-}
-/** The delivery of the live previews a process receives to its inspectors. */
-export interface PreviewHub {
-  readonly receive: (attemptId: string, batch: PreviewBatch) => void;
-  subscribe(
-    attemptId: string,
-    signal: AbortSignal,
-    permit: () => Promise<boolean>,
-  ): AsyncIterable<PreviewBatch>;
-}
-
 interface RootEntry {
   readonly createStoryPlay: (config: StoryPlayConfig) => StoryPlay;
+  /** The package's own development inspection for this configuration; null in a release. */
+  readonly createInspecting: (
+    config: StoryPlayConfig,
+  ) => (Inspection & PreviewIntake) | null;
   readonly STORY_PLAY_REFUSALS: readonly RefusalCode[];
 }
 
@@ -467,12 +430,6 @@ interface ProposalEntry {
 const NOT_BUILT =
   'not built: the renewed Story Play surface does not exist yet';
 
-interface InspectionEntry {
-  readonly createInspection: (config: InspectionConfig) => Inspection | null;
-  readonly createPreviewHub: () => PreviewHub;
-  readonly createChangeHub: () => ChangeHub;
-}
-
 function provides<T extends object>(
   entry: object,
   names: readonly (keyof T & string)[],
@@ -482,28 +439,90 @@ function provides<T extends object>(
   );
 }
 
+/** Where an inspection takes the previews of the writing processes. */
+interface PreviewIntake {
+  receivePreviews(source: {
+    subscribePattern(
+      pattern: string,
+      listener: (message: string | null, channel: string | null) => void,
+    ): Promise<() => Promise<void>>;
+  }): Promise<() => Promise<void>>;
+}
+
+/** The services the root entry's create function returns, in the types the cases are written in. */
+interface Built {
+  readonly commands: Pick<StoryPlay, 'start' | 'choose' | 'retry'>;
+  readonly reading: Pick<
+    StoryPlay,
+    'readStart' | 'readStory' | 'listStories' | 'listPassages' | 'readPassage'
+  > & {
+    readStartOffer(
+      mode: unknown,
+    ): Awaited<ReturnType<StoryPlay['readStartOffer']>>;
+  };
+  readonly library: {
+    readonly listForParticipant: StoryPlay['readLibrary'];
+    readonly readForParticipant: StoryPlay['readLibraryDocument'];
+    readonly readHistory: StoryPlay['readLibraryHistory'];
+  };
+  readonly illustrations: {
+    readonly request: StoryPlay['requestIllustration'];
+    readonly readImage: StoryPlay['readIllustration'];
+  };
+  readonly progress: Pick<StoryPlay, 'subscribe'>;
+  readonly erasure: { erase(storyId: string): Promise<void> };
+  readonly inspection: (Inspection & PreviewIntake) | null;
+}
+
+interface PackageEntry {
+  readonly createStoryPlay: (config: StoryPlayConfig) => Built;
+  readonly STORY_PLAY_REFUSALS: readonly RefusalCode[];
+}
+
+/** Only the user id of an actor is used, as a host passes it on. */
+const toActor = ({ userId }: Actor): Actor => ({ userId });
+
+/** The package's services under the names the specification cases call them by. */
+function asStoryPlay(built: Built): StoryPlay {
+  const { commands, reading, library, illustrations, progress } = built;
+  return {
+    start: (actor, input) => commands.start(toActor(actor), input),
+    choose: (actor, input) => commands.choose(toActor(actor), input),
+    retry: (actor, input) => commands.retry(toActor(actor), input),
+    readStart: (actor, key) => reading.readStart(toActor(actor), key),
+    readStartOffer: (_actor, mode) =>
+      Promise.resolve(reading.readStartOffer(mode)),
+    readStory: (actor, id) => reading.readStory(toActor(actor), id),
+    listStories: (actor, cursor) => reading.listStories(toActor(actor), cursor),
+    listPassages: (actor, id, before) =>
+      reading.listPassages(toActor(actor), id, before),
+    readPassage: (actor, id, number) =>
+      reading.readPassage(toActor(actor), id, number),
+    requestIllustration: (actor, input) =>
+      illustrations.request(toActor(actor), input),
+    readIllustration: (actor, at) =>
+      illustrations.readImage(toActor(actor), at),
+    readLibrary: (actor, at) => library.listForParticipant(toActor(actor), at),
+    readLibraryDocument: (actor, at) =>
+      library.readForParticipant(toActor(actor), at),
+    readLibraryHistory: (actor, at) => library.readHistory(toActor(actor), at),
+    eraseStory: (storyId) => built.erasure.erase(storyId),
+    subscribe: (actor, id, signal) =>
+      progress.subscribe(toActor(actor), id, signal),
+  };
+}
+
 /** Loads the package's root entry; fails each test that needs it until construction provides it. */
 export async function loadStoryPlay(): Promise<RootEntry> {
   const entry: object = await import('../../src/index.js');
-  if (!provides<RootEntry>(entry, ['createStoryPlay'])) {
+  if (!provides<PackageEntry>(entry, ['createStoryPlay'])) {
     throw new Error(NOT_BUILT);
   }
-  return entry;
-}
-
-/** Loads the `./inspection` entry. */
-export async function loadInspection(): Promise<InspectionEntry> {
-  const entry: object = await import('../../src/inspection/index.js');
-  if (
-    !provides<InspectionEntry>(entry, [
-      'createInspection',
-      'createPreviewHub',
-      'createChangeHub',
-    ])
-  ) {
-    throw new Error(NOT_BUILT);
-  }
-  return entry;
+  return {
+    ...entry,
+    createStoryPlay: (config) => asStoryPlay(entry.createStoryPlay(config)),
+    createInspecting: (config) => entry.createStoryPlay(config).inspection,
+  };
 }
 
 /** Loads the proposal rules from the `./schemas` entry. */

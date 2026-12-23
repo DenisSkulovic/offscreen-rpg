@@ -4,10 +4,10 @@ import type { Db } from '@offscreen/db';
 import { createModelExecutionServices } from '@offscreen/model-execution';
 import { MemoryObjectStorage } from '@offscreen/object-storage/testing';
 import { createStoryServices } from '@offscreen/stories';
-import { composeStoryPlayConfig } from '../../../src/compose.js';
+import { composeStoryPlayConfig } from '../../../src/story-play-config.module.js';
 import { SpendingService } from '../../../src/spending/spending.service.js';
 import { StoryAccessService } from '../../../src/story/story-access.service.js';
-import type { IllustrationJob } from '../../../src/story-play-config.types.js';
+import type { IllustrationStart } from '../../../src/story/story-host.types.js';
 import { writerRoutesSchema } from '../../../src/schemas/writer-routes.js';
 import { NOW, storyUsage } from './illustration-fixtures.js';
 
@@ -32,7 +32,7 @@ export function configOver(
   db: Db,
   options: {
     deployment?: 'development' | 'release';
-    start?: (job: IllustrationJob) => Promise<void>;
+    start?: (job: IllustrationStart) => Promise<void>;
     notify?: (storyId: string) => void | Promise<void>;
     usage?: ReturnType<typeof storyUsage>;
     routes?: typeof routes;

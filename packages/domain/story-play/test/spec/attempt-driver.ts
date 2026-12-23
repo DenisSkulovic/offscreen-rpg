@@ -15,22 +15,21 @@ import {
   createUsageServices,
   type UsageServices,
 } from '@offscreen/usage/composition';
-import type { RecoveryRun } from '../../src/attempt/index.js';
-import type { PreviewSink } from '../../src/inspection/index.js';
-import {
-  createAttemptEndServices,
-  createStoryPlayWorkerServices,
-} from '../../src/story-play.module.js';
-import { BeginAttemptService } from '../../src/writing-a-passage/begin-attempt.service.js';
+import { createStoryPlayWorkerServices } from '../../src/story-play.module.js';
+import type { StoryHost } from '../../src/story/story-host.types.js';
 import type {
   AttemptEnd as ProductEnd,
   WritePassageService,
-} from '../../src/writing-a-passage/write-passage.service.js';
+} from '../../src/writing/write-passage.service.js';
 import {
+  requireWriterModel,
   toReservationRoute,
-  type WriterModel,
-  type WriterModels,
-} from '../../src/writing-a-passage/writer-model.rules.js';
+} from '../../src/writing/turn/model-step/writer-model.rules.js';
+import type {
+  WriterModel,
+  WriterModels,
+} from '../../src/writing/turn/model-step/writer-model.types.js';
+import { partsOf } from './parts.js';
 import type { StoryPlayConfig } from '../../src/story-play-config.types.js';
 import type { WriterRoute } from '../../src/schemas/writer-routes.js';
 import {
@@ -62,33 +61,6 @@ export class FaultInjected extends Error {
     super(`injected fault: ${fault.at}`);
     this.name = 'FaultInjected';
   }
-}
-
-export type RecoveryPorts = RecoveryRun;
-
-interface RecoveryEntry {
-  recoverAttempts(ports: RecoveryPorts): Promise<void>;
-}
-
-const NOT_BUILT = 'not built: the attempt recovery does not exist yet';
-const RECOVERY = '../../src/attempt/index.js';
-
-async function loadRecovery(): Promise<RecoveryEntry> {
-  // A variable specifier: recovery is T04's and may not exist while this file is typechecked.
-  const specifier: string = RECOVERY;
-  const entry: unknown = await import(specifier);
-  if (!isRecoveryEntry(entry)) {
-    throw new Error(NOT_BUILT);
-  }
-  return entry;
-}
-
-function isRecoveryEntry(entry: unknown): entry is RecoveryEntry {
-  return (
-    typeof entry === 'object' &&
-    entry !== null &&
-    typeof Reflect.get(entry, 'recoverAttempts') === 'function'
-  );
 }
 
 /** Maps the product's end of an attempt to the harness's. */
@@ -130,7 +102,7 @@ export interface DriverEnvironment {
     storyId: string,
   ) => Promise<string>;
   readonly startAttempt: (attemptId: string) => Promise<void>;
-  readonly preview: PreviewSink;
+  readonly preview: NonNullable<StoryHost['preview']>;
   readonly sql: (
     text: string,
     params?: readonly unknown[],
@@ -296,6 +268,11 @@ export function createDriver(env: DriverEnvironment) {
     };
   }
 
+  const withPreview = (config: StoryPlayConfig): StoryPlayConfig => ({
+    ...config,
+    preview: env.preview,
+  });
+
   const driver = {
     /** Durable runs: serves every attempt from this script until another is bound (else the latest). */
     bind(storyteller: ScriptedStoryteller): void {
@@ -312,14 +289,13 @@ export function createDriver(env: DriverEnvironment) {
         return Promise.resolve(invokerOf(state));
       };
       return createStoryPlayWorkerServices(
-        { ...env.config, usage },
+        withPreview({ ...env.config, usage }),
         modelsOver({
           prepareWire: async (request) =>
             (await current()).prepareWire(request),
           invoke: async (request, ctx) =>
             (await current()).invoke(request, ctx),
         }),
-        env.preview,
       ).writePassage;
     },
 
@@ -348,13 +324,11 @@ export function createDriver(env: DriverEnvironment) {
       const controller = new AbortController();
       if (options?.execution !== undefined) {
         // The attempt already runs under its own execution; the named one is another.
-        const { operations, attempts } = createAttemptEndServices(env.config);
-        await new BeginAttemptService(
-          env.db,
-          operations,
-          attempts,
-          modelsOver(invokerOf(state)),
-        ).begin(attemptId, `execution-${attemptId}`);
+        const models = modelsOver(invokerOf(state));
+        await partsOf(env.config).attempts.begin(
+          { attemptId, executionRef: `execution-${attemptId}` },
+          (mode) => requireWriterModel(models, mode),
+        );
       }
       if (!triggers) {
         await installFaultTriggers(env);
@@ -381,9 +355,8 @@ export function createDriver(env: DriverEnvironment) {
       const db =
         fault?.at === 'seal_unacknowledged' ? losingTheSeal(env.db) : env.db;
       const { writePassage: writer } = createStoryPlayWorkerServices(
-        { ...env.config, usage, db },
+        withPreview({ ...env.config, usage, db }),
         modelsOver(invoker),
-        env.preview,
       );
       try {
         const end = await writer.write({
@@ -406,7 +379,6 @@ export function createDriver(env: DriverEnvironment) {
     },
 
     async recover(engine?: RecoverOptions): Promise<void> {
-      const entry = await loadRecovery();
       const ended = engine?.executionEnded;
       let answer: 'ended' | 'running' | 'unknown' = 'unknown';
       if (ended === true) {
@@ -415,22 +387,28 @@ export function createDriver(env: DriverEnvironment) {
         answer = 'running';
       }
       const examined = engine?.examined ?? [];
-      await entry.recoverAttempts({
-        config: env.config,
-        attemptEnds: createAttemptEndServices(env.config),
-        lookupExecution: ({ attemptId }) => {
-          examined.push(attemptId);
-          return engine?.lookup?.(attemptId) ?? Promise.resolve(answer);
+      const lookupExecution: StoryHost['lookupExecution'] = ({ attemptId }) => {
+        examined.push(attemptId);
+        return engine?.lookup?.(attemptId) ?? Promise.resolve(answer);
+      };
+      // Only the attempts: without illustrations and suppliers the pass has no upkeep to do.
+      const { recovery } = createStoryPlayWorkerServices(
+        {
+          ...env.config,
+          illustrations: undefined,
+          suppliers: undefined,
+          lookupExecution,
+          startAttempt: (attemptId) => {
+            examined.push(attemptId);
+            return env.startAttempt(attemptId);
+          },
         },
-        startAttempt: (attemptId) => {
-          examined.push(attemptId);
-          return env.startAttempt(attemptId);
-        },
-        ...(engine?.rows === undefined
-          ? {}
-          : { limits: { rows: engine.rows } }),
-        ...(engine?.signal === undefined ? {} : { signal: engine.signal }),
-      });
+        {},
+      );
+      await recovery.recover(
+        engine?.rows === undefined ? {} : { rows: engine.rows },
+        engine?.signal ?? new AbortController().signal,
+      );
     },
 
     /** A prompt story at passage `passages`, made through the public commands and scripted attempts. */

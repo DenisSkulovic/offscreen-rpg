@@ -1,5 +1,6 @@
 // Specification: a participant's request, a passage's offer and image, the restart of pending
 // illustrations and the discarding of a story's records (SP-208 to SP-213, SP-217, SP-218, SP-221).
+import { getTableConfig } from 'drizzle-orm/pg-core';
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { fakeUsage, type FakeUsage } from '@offscreen/usage/testing';
@@ -400,4 +401,33 @@ it('SP-218: erasing a story deletes its illustration records and queues the disp
 it('SP-218: a story without illustrations has no job to dispose of', async () => {
   const run = await eraseOver([]);
   assert.deepEqual(run.jobs.queued, [[]]);
+});
+
+it('SP-210, SP-212: the illustration table allows one live record per passage and one record per job, and ties both to what they name', () => {
+  const config = getTableConfig(storyIllustration);
+  const unique = config.indexes.map((i) => i.config);
+  const live = unique.find(
+    (i) => i.name === 'story_illustration_live_passage_idx',
+  );
+  assert.equal(live?.unique, true);
+  assert.deepEqual(
+    live.columns.map((c) => ('name' in c ? c.name : '')),
+    ['story_id', 'passage_number'],
+  );
+  assert.ok(
+    live.where !== undefined,
+    'a failed record does not hold the passage',
+  );
+  assert.equal(
+    unique.find((i) => i.name === 'story_illustration_job_id_idx')?.unique,
+    true,
+  );
+  assert.deepEqual(config.foreignKeys.map((f) => f.getName()).sort(), [
+    'story_illustration_job_id_fkey',
+    'story_illustration_story_id_passage_number_fkey',
+  ]);
+  assert.deepEqual(
+    config.checks.map((c) => c.name),
+    ['story_illustration_state_check'],
+  );
 });

@@ -3,7 +3,11 @@
 // VERIFICATION.md, Integration. Each test makes its own participants and stories.
 import { and, eq, sql } from 'drizzle-orm';
 import { storyToolCall } from '../../../src/db/tables/records.js';
-import { answerOf } from '../../../src/workspace/tool-results.js';
+import {
+  decideRecordedAnswer,
+  parseStoredOutcome,
+} from '../../../src/writing/turn/tool-calls/tool-call.rules.js';
+import { partsOf } from '../parts.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
@@ -1019,7 +1023,13 @@ describe('documents already in the Library are not published again', () => {
       );
     assert.ok(edit !== undefined);
     assert.equal(edit.state, 'not_invoked');
-    const replayed = await answerOf(h.db, storyId, edit);
+    assert.ok(edit.resultTextId !== null);
+    const kept = await partsOf(h.internals.config).calls.readResult(
+      storyId,
+      edit.resultTextId,
+    );
+    assert.ok(kept !== undefined);
+    const replayed = decideRecordedAnswer(edit.state, parseStoredOutcome(kept));
     assert.equal(replayed.kind, 'recoverable');
   });
 

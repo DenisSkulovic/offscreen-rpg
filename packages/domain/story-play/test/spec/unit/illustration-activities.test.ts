@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { MockActivityEnvironment } from '@temporalio/testing';
-import { createIllustrationActivities } from '../../../src/illustrations/activities.js';
+import { createIllustrationActivities } from '../../../src/worker/illustration.activities.js';
+import { createStoryPlayWorkerServices } from '../../../src/story-play.module.js';
 import { configOver } from './illustration-config.js';
 import { storedRows, type Statement } from '@offscreen/db/testing';
 import type { FakeUsage } from '@offscreen/usage/testing';
@@ -12,7 +13,6 @@ import { modelImageJob } from '@offscreen/model-execution/db';
 import {
   ILLUSTRATION,
   JOB,
-  NOW,
   OPERATION,
   rowOf,
   serverOf,
@@ -27,14 +27,9 @@ function activities(
 ) {
   const { db, statements } = serverOf(tables, extra);
   const { config } = configOver(db, usage && { usage });
-  assert.ok(config.illustrations !== undefined);
-  const deps = {
-    db,
-    usage: config.usage,
-    illustrations: config.illustrations,
-    clock: () => NOW,
-  };
-  return { statements, activities: createIllustrationActivities(deps) };
+  const { imageJobs } = createStoryPlayWorkerServices(config, {});
+  assert.ok(imageJobs !== undefined);
+  return { statements, activities: createIllustrationActivities(imageJobs) };
 }
 
 const lookups = (statements: readonly Statement[]) =>

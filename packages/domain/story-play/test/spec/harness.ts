@@ -36,14 +36,14 @@ import { provision as provisionDatabase } from '../fixtures/postgres.js';
 import { REPO_ROOT } from '../fixtures/repo-root.js';
 import { createDriver } from './attempt-driver.js';
 import { seedLibrary, type SeededDocument } from './seed-library.js';
-import type { WritePassageService } from '../../src/writing-a-passage/write-passage.service.js';
+import type { WritePassageService } from '../../src/writing/write-passage.service.js';
 import type { StoryPlayConfig } from '../../src/story-play-config.types.js';
 import {
   usageRouteOf,
   type WriterRoute,
 } from '../../src/schemas/writer-routes.js';
 import { holdClearance, leaveCallOpen, openCalls } from './usage-evidence.js';
-import { loadInspection, loadStoryPlay } from './target.js';
+import { loadStoryPlay } from './target.js';
 import type {
   AttemptEndReport,
   Actor,
@@ -413,9 +413,6 @@ export interface DurableHarness extends Harness {
   }>;
 }
 
-const NOT_BUILT =
-  'not built: the Story Play specification harness is written with the construction';
-
 const MODES: readonly Mode[] = ['live', 'scripted'];
 const PLATFORM_LIMIT = 1_000_000_000_000n;
 const DEFAULT_ALLOWANCE = '50000000';
@@ -720,7 +717,7 @@ export async function provision(
   options: ProvisionOptions = {},
 ): Promise<Harness> {
   // Fails first, without a database, until the package provides `createStoryPlay`.
-  const { createStoryPlay } = await loadStoryPlay();
+  const { createStoryPlay, createInspecting } = await loadStoryPlay();
   const fixture = await provisionDatabase();
   const admin = new Client({ connectionString: fixture.migratorUrl });
   const ownerDatabase = createDatabase(
@@ -914,8 +911,10 @@ export async function provision(
            for each row execute function harness_audit_fails()`,
       );
     }
-    const inspectionEntry = await loadInspection().catch(() => undefined);
-    const previews = inspectionEntry?.createPreviewHub();
+    /** The preview channel between the writer and every inspection made below. */
+    const previewFeeds = new Set<
+      (message: string | null, channel: string | null) => void
+    >();
     const previewCounts = new Map<string, number>();
     const previewed: string[] = [];
     const driver = createDriver({
@@ -949,7 +948,10 @@ export async function provision(
         previewed.push(text);
         const number = (previewCounts.get(attemptId) ?? 0) + 1;
         previewCounts.set(attemptId, number);
-        previews?.receive(attemptId, { from: number, to: number, text });
+        const batch = JSON.stringify({ from: number, to: number, text });
+        for (const feed of previewFeeds) {
+          feed(batch, `preview:${attemptId}`);
+        }
       },
       sql,
     });
@@ -1218,20 +1220,21 @@ export async function provision(
       startedStory: (owner, passages, mode) =>
         driver.startedStory(owner, passages, mode),
       inspection(developer) {
-        if (options.deployment === 'release') {
-          return null;
-        }
-        if (inspectionEntry === undefined || previews === undefined) {
-          return notBuilt();
-        }
-        return inspectionEntry.createInspection({
-          db: fixture.runtime,
-          usage,
-          deployment: options.deployment ?? 'development',
-          allowlist: [developer.userId],
-          previews,
-          changes: inspectionEntry.createChangeHub(),
+        const inspection = createInspecting({
+          ...config,
+          inspectors: [developer.userId],
         });
+        inspection
+          ?.receivePreviews({
+            subscribePattern: (_pattern, listener) => {
+              previewFeeds.add(listener);
+              return Promise.resolve(() => Promise.resolve());
+            },
+          })
+          .catch((error: unknown) => {
+            throw error;
+          });
+        return inspection;
       },
       audits: async () =>
         (
@@ -1257,10 +1260,6 @@ export async function provision(
     await cleanup();
     throw error;
   }
-}
-
-function notBuilt(): never {
-  throw new Error(NOT_BUILT);
 }
 
 /** A model step calling tools. */

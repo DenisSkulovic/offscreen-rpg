@@ -3,11 +3,8 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { scriptedDatabase } from '@offscreen/db/testing';
-import {
-  composeStoryPlayConfig,
-  providerRouting,
-} from '../../../src/compose.js';
-import { createChangeHub } from '../../../src/inspection/change-hub.js';
+import { composeStoryPlayConfig } from '../../../src/story-play-config.module.js';
+import { providerRouting } from '../../../src/writing/turn/model-step/writer-model.rules.js';
 import type { WriterRoute } from '../../../src/schemas/writer-routes.js';
 import { routes } from './illustration-config.js';
 
@@ -29,7 +26,7 @@ it('SP-206: a live route carries max_price and a scripted route has none', () =>
   assert.ok(!('max_price' in providerRouting(route, 'scripted')));
 });
 
-it('SP-148 SP-224 the change stream and the end reports the host gives are used, and none is made up for a host that gives none', () => {
+it('SP-181 SP-224 the preview and end reports the host gives are used, and none is made up', () => {
   const host = {
     db: scriptedDatabase().db,
     routes,
@@ -37,13 +34,13 @@ it('SP-148 SP-224 the change stream and the end reports the host gives are used,
     startAttempt: () => Promise.resolve(),
     notify: () => undefined,
   } as const;
-  const changes = createChangeHub();
+  const preview = () => Promise.resolve();
   const attemptEnded = () => Promise.resolve();
-  const given = composeStoryPlayConfig({ ...host, changes, attemptEnded });
-  assert.equal(given.changes, changes);
+  const given = composeStoryPlayConfig({ ...host, preview, attemptEnded });
+  assert.equal(given.preview, preview);
   assert.equal(given.attemptEnded, attemptEnded);
   const bare = composeStoryPlayConfig(host);
-  assert.ok(!('changes' in bare) && !('attemptEnded' in bare));
+  assert.ok(!('preview' in bare) && !('attemptEnded' in bare));
 });
 
 it('SP-110 deadlines are judged by the present time unless the host gives a clock', (t) => {

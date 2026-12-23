@@ -2,11 +2,10 @@
 // their open calls settled (SP-115) and their operations closed; a running one is asked to cancel.
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { createAttemptEndServices } from '../../../src/story-play.module.js';
+import { createStoryPlay } from '../../../src/story-play.module.js';
 import { modelCall } from '@offscreen/model-execution/db';
 import type { FakeUsage } from '@offscreen/usage/testing';
 import { storyAttempt } from '../../../src/db/tables/progression.js';
-import { eraseStory } from '../../../src/progress/erase-story.js';
 import { configOver } from './illustration-config.js';
 import {
   ATTEMPT,
@@ -80,8 +79,7 @@ function eraseOver(
       notified.push(id);
     },
   });
-  const again = () =>
-    eraseStory(createAttemptEndServices(config), config, STORY);
+  const again = () => createStoryPlay(config).erasure.erase(STORY);
   const closedAs = () => usage.operation(OPERATION)?.outcome;
   return { statements, notified, usage, closedAs, again, done: again() };
 }

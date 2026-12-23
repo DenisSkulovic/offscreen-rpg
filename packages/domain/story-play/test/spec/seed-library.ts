@@ -10,10 +10,7 @@ import {
 import type { Db } from '@offscreen/db';
 import { createStoryServices } from '@offscreen/stories';
 import { storyDocumentClass } from '../../src/db/tables/records.js';
-import {
-  managerOf,
-  MEDIA_TYPE,
-} from '../../src/publication/library-manager.js';
+import { MEDIA_TYPE } from '../../src/writing/publication/library-change.mapper.js';
 
 const { captures } = createStoryServices();
 
@@ -32,7 +29,7 @@ export async function seedLibrary(
   storyId: string,
   documents: readonly SeededDocument[],
 ): Promise<void> {
-  const manager = managerOf(storyId, owner.userId);
+  const manager = { scopeId: `story:${storyId}`, actorId: owner.userId };
   for (let from = 0; from < documents.length; from += BATCH) {
     const batch = documents.slice(from, from + BATCH);
     await db.transaction(async (tx) => {

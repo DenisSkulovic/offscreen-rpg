@@ -3,14 +3,14 @@
 // whatever becomes of the others (SP-221). The cost correction and the drain are MEX-55's and MEX-48's.
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { createAttemptEndServices } from '../../../src/story-play.module.js';
+import { createStoryPlayWorkerServices } from '../../../src/story-play.module.js';
 import { MockActivityEnvironment } from '@temporalio/testing';
 import { scriptedDatabase, type ScriptedAnswer } from '@offscreen/db/testing';
 import { fakeUsage } from '@offscreen/usage/testing';
-import { composeStoryPlayConfig } from '../../../src/compose.js';
-import { DEFAULT_RECOVERY_LIMITS } from '../../../src/attempt/index.js';
+import { composeStoryPlayConfig } from '../../../src/story-play-config.module.js';
+import { DEFAULT_RECOVERY_LIMITS } from '../../../src/writing/recovery/recovery.rules.js';
 import type { StoryPlayConfig } from '../../../src/story-play-config.types.js';
-import { createRecoveryActivities } from '../../../src/worker/recovery.js';
+import { createRecoveryActivities } from '../../../src/worker/recovery.activities.js';
 import { configOver, routes } from './illustration-config.js';
 
 const OPERATION = '00000000-0000-4000-8000-0000000000a1';
@@ -65,14 +65,16 @@ async function pass(
     suppliers: given,
     clock: () => NOW,
   });
-  const activities = createRecoveryActivities({
-    config: { ...config, usage: usage.services },
-    attemptEnds: createAttemptEndServices({
-      ...config,
-      usage: usage.services,
-    }),
-    lookupExecution: () => Promise.resolve('running'),
-  });
+  const activities = createRecoveryActivities(
+    createStoryPlayWorkerServices(
+      {
+        ...config,
+        usage: usage.services,
+        lookupExecution: () => Promise.resolve('running'),
+      },
+      {},
+    ).recovery,
+  );
   const outcome = await new MockActivityEnvironment()
     .run(() => activities.recoveryPass())
     .then(
@@ -126,12 +128,13 @@ async function illustrationPass(
       return illustrationId === 'one' ? first(worker) : Promise.resolve();
     },
   });
-  const activities = createRecoveryActivities({
-    config,
-    attemptEnds: createAttemptEndServices(config),
-    lookupExecution: () => Promise.resolve('running'),
-    ...(limits && { limits }),
-  });
+  const activities = createRecoveryActivities(
+    createStoryPlayWorkerServices(
+      { ...config, lookupExecution: () => Promise.resolve('running') },
+      {},
+    ).recovery,
+    limits,
+  );
   const outcome = await worker
     .run(() => activities.recoveryPass())
     .then(

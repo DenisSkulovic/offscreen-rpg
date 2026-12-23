@@ -1,8 +1,8 @@
 // Specification: what a step's stored capture keeps of the two prompts (SP-222, SP-146).
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { toStepCapture } from '../../../src/admitting-an-attempt/step-capture.mapper.js';
-import { stepContext } from '../../../src/step-context.js';
+import { toStepCapture } from '../../../src/steps/admission/step-capture.mapper.js';
+import { stepContext } from '../../../src/story/step-context.mapper.js';
 
 const capture = {
   storyId: 's',

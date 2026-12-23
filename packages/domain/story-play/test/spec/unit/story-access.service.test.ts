@@ -50,3 +50,18 @@ it('SP-33 a read runs in one repeatable read snapshot', async () => {
   await access.inSnapshot(() => Promise.resolve());
   assert.ok(statements.some(({ text }) => /repeatable read/i.test(text)));
 });
+
+it('SP-99 a failed membership read is an error, never the answer that the story is not there', async () => {
+  const { db } = scriptedDatabase([
+    {
+      statement: 'from "story_member"',
+      answer: new Error('connection lost'),
+    },
+  ]);
+  const access = new StoryAccessService(db, stories, members);
+  for (const check of ['mayRead', 'mayPlay'] as const) {
+    await assert.rejects(
+      access.inTransaction((tx) => access[check](tx, actor, STORY)),
+    );
+  }
+});

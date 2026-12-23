@@ -1,8 +1,7 @@
 // Specification: erasing a story closes the attempts it ends (SP-131).
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { createAttemptEndServices } from '../../../src/story-play.module.js';
-import { eraseStory } from '../../../src/progress/erase-story.js';
+import { createStoryPlay } from '../../../src/story-play.module.js';
 import { storyAttempt } from '../../../src/db/tables/progression.js';
 import { configOver } from './illustration-config.js';
 import {
@@ -49,14 +48,12 @@ async function eraseOver(extra: Extra) {
       return Promise.resolve();
     },
   });
-  const failure: unknown = await eraseStory(
-    createAttemptEndServices(config),
-    config,
-    STORY,
-  ).then(
-    () => undefined,
-    (error: unknown) => error,
-  );
+  const failure: unknown = await createStoryPlay(config)
+    .erasure.erase(STORY)
+    .then(
+      () => undefined,
+      (error: unknown) => error,
+    );
   return { statements, notified, failure };
 }
 

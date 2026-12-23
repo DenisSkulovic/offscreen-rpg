@@ -8,17 +8,14 @@ import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '@offscreen/db';
 import { createStoryServices } from '@offscreen/stories';
-import { createAttemptEndServices } from '../../../src/story-play.module.js';
-import { commitChanges } from '../../../src/workspace/file-commit.js';
 import { createStorytellerServices } from '@offscreen/storyteller';
-import { stepToolBindings } from '../../../src/workspace/step-tools.js';
-import { createToolRuntime } from '../../../src/workspace/tool-runtime.js';
-import {
-  prepareText,
-  putText,
-  storyTexts,
-  StoryErased,
-} from '../../../src/text.js';
+import { createTextStore } from '@offscreen/text-versioning/store';
+import { storedTextId } from '../../../src/story/stored-text.rules.js';
+import { FileTool } from '../../../src/writing/turn/workspace/file.tool.js';
+import type { StoryTool } from '../../../src/tools/story-tool.types.js';
+import { ToolCallService } from '../../../src/writing/turn/tool-calls/tool-call.service.js';
+import { StoryErased } from '../../../src/story/story-play.errors.js';
+import { partsOf } from '../parts.js';
 import {
   provision,
   submitting,
@@ -53,6 +50,46 @@ async function choosing(owner: Participant, storyId: string) {
   const id = h.started.at(-1);
   assert.ok(id !== undefined);
   return id;
+}
+
+const storyTexts = createTextStore();
+const prepareText = storyTexts.prepareText.bind(storyTexts);
+
+/** Saves a text without asking whether the story lives, so the store's backstop answers. */
+async function putText(
+  tx: Tx,
+  storyId: string,
+  prepared: Awaited<ReturnType<typeof prepareText>>,
+): Promise<string> {
+  return storedTextId(
+    storyId,
+    await storyTexts.putTexts(tx, storyId, [prepared]),
+  );
+}
+
+/** The calls of an attempt over these tools, as a turn of its continuation binds them. */
+async function boundTools(
+  tools: readonly StoryTool[],
+  attempt: { storyId: string; attemptId: string; stepId: string },
+) {
+  const { calls, access } = partsOf(h.internals.config);
+  return await new ToolCallService(tools, calls, access).bind({
+    attempt: {
+      ...attempt,
+      kind: 'continuation',
+      mode: 'scripted',
+      actorId: 'actor',
+      operationId: 'operation',
+      executionRef: `execution-${attempt.attemptId}`,
+      startedAt: h.clock.now(),
+      capMicrousd: 0,
+    },
+    own: { collectionId: attempt.storyId, edition: 0 },
+    references: [],
+    skillVersionIds: [],
+    nextPolicy: { steps: 1, toolCalls: 1, tokens: 1 },
+    signal: new AbortController().signal,
+  });
 }
 
 /** A story at passage 1 with a continuation attempt admitted (not run). */
@@ -221,7 +258,7 @@ describe('late work after erasure', () => {
       await eraseInline(tx, storyId, false);
     });
     assert.deepEqual(
-      await createAttemptEndServices(h.internals.config).publishPassage.publish(
+      await partsOf(h.internals.config).publication.publish(
         attemptId,
         `execution-${attemptId}`,
       ),
@@ -236,19 +273,16 @@ describe('late work after erasure', () => {
       [attemptId],
     );
     assert.ok(row !== undefined);
-    const runtime = createToolRuntime({
-      db: h.db,
-      storyId,
-      attemptId,
-      signal: new AbortController().signal,
-      bindings: await stepToolBindings({
-        db: h.db,
-        storyId,
-        stepId: row.step_id,
-        attemptId,
-        skillSources: createStorytellerServices().pins,
-      }),
-    });
+    const runtime = await boundTools(
+      [
+        new FileTool(
+          partsOf(h.internals.config).workspace,
+          createStorytellerServices().pins,
+          h.db,
+        ),
+      ],
+      { storyId, attemptId, stepId: row.step_id },
+    );
     const [before] = await h.rows<{ n: string }>(
       'select count(*)::text as n from story_workspace_revision where story_id = $1',
       [storyId],
@@ -257,7 +291,7 @@ describe('late work after erasure', () => {
       await stories.lockRoot(tx, storyId);
       await eraseInline(tx, storyId, false);
     });
-    const outcome = await runtime.invokeTool({
+    const outcome = await runtime.invoke({
       ordinal: 1,
       toolName: 'write_file',
       toolCallId: 'c1',
@@ -282,15 +316,15 @@ describe('late work after erasure', () => {
     assert.ok(step !== undefined);
     const held = holdingRoot(storyId);
     await held.ready;
-    const commit = commitChanges(
+    const commit = partsOf(h.internals.config).workspace.commit(
       {
-        db: h.db,
         storyId,
         stepId: step.step_id,
         attemptId,
-        call: { effectKey: 'k', tool: 'write_file', inputDigest: 'd' },
+        effectKey: 'k',
+        tool: 'write_file',
+        inputDigest: 'd',
       },
-      () => undefined,
       [{ path: 'a.md', text: await prepareText('late revision') }],
     );
     const refused = assert.rejects(commit, StoryErased);
@@ -307,30 +341,32 @@ describe('late work after erasure', () => {
 
   it('R3b a tool whose effect already happened races an erasure: the row has no result text and the agent receives cancelled', async () => {
     const { storyId, attemptId } = await admitted();
-    const runtime = createToolRuntime({
-      db: h.db,
+    const tool: StoryTool = {
+      bind: () =>
+        Promise.resolve([
+          {
+            name: 'write_file',
+            kind: 'write',
+            definition: {
+              description: 'writes a file',
+              inputSchema: z.object({}),
+            },
+            invoke: async () => {
+              await h.play.eraseStory(storyId);
+              return {
+                outcome: { kind: 'ok', output: 'late result' },
+                disposition: { kind: 'known-applied', receiptRef: 'r' },
+              };
+            },
+          },
+        ]),
+    };
+    const runtime = await boundTools([tool], {
       storyId,
       attemptId,
-      signal: new AbortController().signal,
-      bindings: [
-        {
-          name: 'write_file',
-          kind: 'write',
-          definition: {
-            description: 'writes a file',
-            inputSchema: z.object({}),
-          },
-          invoke: async () => {
-            await h.play.eraseStory(storyId);
-            return {
-              outcome: { kind: 'ok', output: 'late result' },
-              disposition: { kind: 'known-applied', receiptRef: 'r' },
-            };
-          },
-        },
-      ],
+      stepId: 'step',
     });
-    const outcome = await runtime.invokeTool({
+    const outcome = await runtime.invoke({
       ordinal: 1,
       toolName: 'write_file',
       toolCallId: 'c1',

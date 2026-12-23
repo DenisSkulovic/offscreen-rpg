@@ -192,6 +192,11 @@ it('SP-204 nothing is written for a story that was erased, before or under the l
   assert.deepEqual([...under.saved, ...before.saved], []);
 });
 
+it('SP-194 a passage given inline is not read from the store', async () => {
+  const { delivered } = await publish({ files: new Error('read the store') });
+  assert.notEqual(delivered(), undefined);
+});
+
 it('SP-194 a passage file over the length limit is refused before the attempt is ended', async () => {
   const { outcome, delivered } = await publish({
     row: sealedRow({ proposal: { ...proposal, passage: { file: 'p.md' } } }),
