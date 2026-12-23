@@ -27,7 +27,7 @@ export function readParentContext(headers: Headers): Context {
 }
 
 /** Unique per attempt series: an Activity ID is unique only within its Workflow run. */
-export function toUnitId(info: ActivityInfo): string {
+function toUnitId(info: ActivityInfo): string {
   const run = info.workflowExecution;
   return run === undefined
     ? [info.activityId, info.activityRunId].filter(Boolean).join('/')
