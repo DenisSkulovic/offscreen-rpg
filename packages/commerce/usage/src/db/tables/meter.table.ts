@@ -10,8 +10,8 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { usageAccount } from './accounts.js';
-import { micro, MODES, oneOf, scopePart, scopeShape } from './columns.js';
+import { usageAccount } from './account.table.js';
+import { micro, MODES, oneOf, scopePart, scopeShape } from './column.table.js';
 
 export const usageMeter = pgTable(
   'usage_meter',

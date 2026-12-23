@@ -8,7 +8,7 @@ import {
   readPlatformFreeze,
   setFreeze,
   setLimit,
-} from '../../src/account-administration.js';
+} from '../fixtures/administration.js';
 import {
   closeOperation,
   openOperation,

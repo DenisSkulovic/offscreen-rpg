@@ -10,7 +10,7 @@ import {
   usageAttempt,
   usageOperation,
 } from '../../src/db/tables/index.js';
-import { readOperation } from '../../src/reads.js';
+import { readOperation } from '../fixtures/administration.js';
 
 const OPERATION = '00000000-0000-4000-8000-000000000001';
 const STATED = '00000000-0000-4000-8000-000000000002';

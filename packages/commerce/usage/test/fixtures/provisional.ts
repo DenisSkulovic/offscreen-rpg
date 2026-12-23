@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { Client } from 'pg';
 import type { Db } from '@offscreen/db';
-import * as administration from '../../src/account-administration.js';
+import * as administration from './administration.js';
 import * as composition from './funded.js';
 import * as root from '../../src/index.js';
 import { authorizeAttempt, bindExecution, settleAttempt } from './funded.js';

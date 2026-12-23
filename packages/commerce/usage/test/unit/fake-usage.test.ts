@@ -6,7 +6,7 @@ import { it } from 'node:test';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createUsageServices } from '../../src/composition/index.js';
 import { ToldAnswers } from '../../src/testing/told-answers.state.js';
-import { fakeUsage } from '../../src/testing.js';
+import { fakeUsage } from '../../src/testing/index.js';
 import { usageContract } from '../fixtures/usage-contract.js';
 
 const { db } = scriptedDatabase();

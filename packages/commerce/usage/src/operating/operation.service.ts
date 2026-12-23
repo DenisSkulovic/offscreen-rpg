@@ -10,7 +10,7 @@ import {
   closeInput,
   type BindInput,
   type CloseInput,
-} from '../inputs.js';
+} from './operation.schema.js';
 import type { LedgerRepository } from '../ledger/ledger.repository.js';
 import type { AllocationRow } from '../ledger/ledger.types.js';
 import type { MeterRepository } from '../meters/meter.repository.js';

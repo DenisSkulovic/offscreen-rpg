@@ -10,7 +10,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { usageAccount } from './accounts.js';
+import { usageAccount } from './account.table.js';
 import {
   bytes,
   LIMIT_CHANGES,
@@ -21,8 +21,8 @@ import {
   scopeShape,
   ts,
   WINDOWS,
-} from './columns.js';
-import { usageOperation } from './operations.js';
+} from './column.table.js';
+import { usageOperation } from './operation.table.js';
 
 /**
  * One limit: a mode, the platform (no account) or one account, a consumption scope (each part

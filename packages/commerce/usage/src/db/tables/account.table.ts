@@ -9,7 +9,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { bytes, ts } from './columns.js';
+import { bytes, ts } from './column.table.js';
 
 /** A user's paying account. */
 export const usageAccount = pgTable(

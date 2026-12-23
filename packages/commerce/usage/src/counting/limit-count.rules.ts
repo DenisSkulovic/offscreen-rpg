@@ -1,6 +1,6 @@
-import type { Calendar } from '../calendar.js';
+import type { Calendar } from './calendar.types.js';
 import type { usageLimit } from '../db/tables/index.js';
-import type { Mode } from '../inputs.js';
+import type { Mode } from '../values/usage-value.schema.js';
 import { scopeKeyOf } from '../meters/meter.rules.js';
 
 /*

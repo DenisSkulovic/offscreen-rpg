@@ -1,4 +1,4 @@
-import type { SetFreezeInput } from '../freeze.js';
+import type { SetFreezeInput } from './freeze.schema.js';
 import {
   conflict,
   type Conflict,

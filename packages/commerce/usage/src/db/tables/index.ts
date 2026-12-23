@@ -5,18 +5,18 @@
  * append-only ones, from the runtime role.
  */
 
-export { ATTEMPT_STATES, MODES, WINDOWS } from './columns.js';
-export { usageAccount, usageFreezeChange } from './accounts.js';
+export { ATTEMPT_STATES, MODES, WINDOWS } from './column.table.js';
+export { usageAccount, usageFreezeChange } from './account.table.js';
 export {
   usageAttempt,
   usageAllocation,
   usageOperation,
   usageSettlement,
-} from './operations.js';
+} from './operation.table.js';
 export {
   usageLimit,
   usageLimitChange,
   usageLimitWindow,
   usageOperationWindow,
-} from './limits.js';
-export { usageMeter, usageMeterDay } from './meters.js';
+} from './limit.table.js';
+export { usageMeter, usageMeterDay } from './meter.table.js';

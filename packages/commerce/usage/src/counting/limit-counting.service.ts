@@ -1,6 +1,7 @@
 import type { Executor } from '@offscreen/db';
-import { calendarOf, calendarSums, type Calendar } from '../calendar.js';
-import type { Mode } from '../inputs.js';
+import type { CalendarRepository } from './calendar.repository.js';
+import type { Calendar } from './calendar.types.js';
+import type { Mode } from '../values/usage-value.schema.js';
 import { scopeKeyOf } from '../meters/meter.rules.js';
 import type { LimitCountRepository } from './limit-count.repository.js';
 import {
@@ -15,7 +16,10 @@ import {
 
 /** Reads what each limit counts at one admission time, for admission and the reads alike. */
 export class LimitCountingService {
-  constructor(private readonly counts: LimitCountRepository) {}
+  constructor(
+    private readonly counts: LimitCountRepository,
+    private readonly calendars: CalendarRepository,
+  ) {}
 
   readActiveLimits(
     db: Executor,
@@ -50,7 +54,7 @@ export class LimitCountingService {
     const calendar = limits.some((l) =>
       ['day', 'week', 'month'].includes(l.window),
     )
-      ? await calendarOf(db, at)
+      ? await this.calendars.readCalendar(db, at)
       : undefined;
     const sums = await this.readSums(db, calendar, meters, limits);
     const windows = await this.counts.readNewestWindows(
@@ -73,6 +77,6 @@ export class LimitCountingService {
     const meterIds = limits.flatMap(
       (l) => meters.get(meterOf(l.accountId, scopeKeyOf(l)))?.id ?? [],
     );
-    return calendarSums(db, calendar, meterIds);
+    return this.calendars.readSettledSums(db, calendar, meterIds);
   }
 }

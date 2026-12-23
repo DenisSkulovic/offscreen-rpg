@@ -1,9 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { readUserSummaryForAdmin } from '@offscreen/authn';
 import {
-  readAccountSpending,
-  readAccountUsage,
-  readPlatformFreeze,
   type FreezeState,
   type LimitUsage,
   type Mode,
@@ -33,6 +30,9 @@ import {
 } from './schemas.js';
 
 /* The staff reads of Usage's figures: both modes of an account, and later pages of spending. */
+
+/** Where Usage's figures are read: its login and its services. */
+type UsageSource = Pick<AdminDependencies, 'usageDb' | 'usage'>;
 
 /** Scopes shown in one page of spending. */
 const PAGE_SIZE = 50;
@@ -68,12 +68,12 @@ const limitOf = (limit: LimitUsage) => ({
  * Throws when Usage refuses.
  */
 async function spendingPageOf(
-  usageDb: AdminDependencies['usageDb'],
+  { usageDb, usage }: UsageSource,
   userId: string,
   mode: Mode,
   after: UsageScope | null,
 ) {
-  const page = await readAccountSpending(usageDb, {
+  const page = await usage.accountSpending.readAccountSpending(usageDb, {
     userId,
     mode,
     after,
@@ -99,13 +99,12 @@ async function spendingPageOf(
 }
 
 /** One mode of the user's Usage account, or missingAccount. Throws on any failure. */
-async function readMode(
-  usageDb: AdminDependencies['usageDb'],
-  userId: string,
-  mode: Mode,
-) {
-  const usage = await readAccountUsage(usageDb, { userId, mode });
-  const spending = await spendingPageOf(usageDb, userId, mode, null);
+async function readMode(source: UsageSource, userId: string, mode: Mode) {
+  const usage = await source.usage.accountUsage.readAccountUsage(
+    source.usageDb,
+    { userId, mode },
+  );
+  const spending = await spendingPageOf(source, userId, mode, null);
   if (usage.status === 'account_missing' || spending.status !== 'page') {
     return undefined;
   }
@@ -131,13 +130,15 @@ export const freezeOf = (state: FreezeState | null) =>
 
 /** Both modes of the user's Usage account, or missingAccount. Throws on any failure. */
 async function readBothModes(
-  usageDb: AdminDependencies['usageDb'],
+  source: UsageSource,
   userId: string,
   observedAt: string,
 ): Promise<unknown> {
-  const scripted = await readMode(usageDb, userId, 'scripted');
-  const live = await readMode(usageDb, userId, 'live');
-  const platformFreeze = freezeOf(await readPlatformFreeze(usageDb));
+  const scripted = await readMode(source, userId, 'scripted');
+  const live = await readMode(source, userId, 'live');
+  const platformFreeze = freezeOf(
+    await source.usage.freezes.readPlatformFreeze(source.usageDb),
+  );
   if (!scripted || !live) {
     return { status: 'missingAccount', platformFreeze, observedAt };
   }
@@ -228,8 +229,7 @@ export function readUsage(
 ): Promise<AdminResult<AccountUsage>> {
   return readFromUsage(dependencies, caller, targetUserId, {
     schema: accountUsageSchema,
-    read: (observedAt) =>
-      readBothModes(dependencies.usageDb, targetUserId, observedAt),
+    read: (observedAt) => readBothModes(dependencies, targetUserId, observedAt),
   });
 }
 
@@ -244,7 +244,7 @@ export function readSpending(
     schema: spendingPageSchema,
     read: async (observedAt) => {
       const page = await spendingPageOf(
-        dependencies.usageDb,
+        dependencies,
         targetUserId,
         mode,
         after,

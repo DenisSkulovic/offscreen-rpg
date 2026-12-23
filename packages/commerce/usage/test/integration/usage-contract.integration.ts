@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, afterEach, before } from 'node:test';
-import { setFreeze } from '../../src/freeze.js';
+import { setFreeze } from '../fixtures/administration.js';
 import { services } from '../fixtures/funded.js';
 import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
 import { assertReconciled } from '../fixtures/reconcile.js';

@@ -30,12 +30,7 @@ import {
   publishBuiltinProfile,
   publishSkill,
 } from '@offscreen/storyteller';
-import {
-  createAccount,
-  retireLimit,
-  setLimit,
-  setFreeze,
-} from '@offscreen/usage/testing';
+import { createSeedingServices } from '@offscreen/usage/testing';
 import {
   createUsageServices,
   type FinanceLock,
@@ -68,6 +63,7 @@ import type {
 } from './target.js';
 
 const usage = createUsageServices();
+const seeding = createSeedingServices();
 
 type ScriptedImageScript = Extract<
   ImageGeneratorConfig,
@@ -541,7 +537,7 @@ async function setUsageLimit(
     accountId === null ? [mode, window] : [mode, window, accountId],
   );
   const result = await run(money.owner, (tx, fin) =>
-    setLimit(tx, fin, {
+    seeding.limits.setLimit(tx, fin, {
       changeId: randomUUID(),
       mode,
       accountId,
@@ -563,7 +559,7 @@ async function newParticipant(
 ): Promise<Participant> {
   const userId = `user-${randomUUID()}`;
   const account = await run(money.runtime, (tx, fin) =>
-    createAccount(tx, fin, userId),
+    seeding.accounts.createAccount(tx, fin, userId),
   );
   if (account.status !== 'account') {
     throw new Error(`harness account: ${JSON.stringify(account)}`);
@@ -584,7 +580,7 @@ async function newParticipant(
         [accountId],
       );
       const result = await run(money.owner, (tx, fin) =>
-        setFreeze(tx, fin, {
+        seeding.freezes.setFreeze(tx, fin, {
           changeId: randomUUID(),
           accountId,
           frozen,
@@ -603,7 +599,7 @@ async function newParticipant(
         [accountId],
       );
       const result = await run(money.owner, (tx, fin) =>
-        retireLimit(tx, fin, {
+        seeding.limits.retireLimit(tx, fin, {
           changeId: randomUUID(),
           mode: 'live',
           accountId,

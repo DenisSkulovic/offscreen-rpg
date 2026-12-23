@@ -1,18 +1,20 @@
 import { randomUUID } from 'node:crypto';
-import type { Mode } from '../inputs.js';
+import type { Mode } from '../values/usage-value.schema.js';
 import type { Route } from '../meters/meter.rules.js';
 import {
   canonicalDecimal,
   microusdCeil,
   parseDecimal,
   type Decimal,
-} from '../money.js';
+} from '../money/money.rules.js';
 import {
-  inRouteOrder,
-  totalsOf,
-  type AttemptView,
-  type OperationView,
-} from '../reads.js';
+  sortByRoute,
+  totalAllocations,
+} from '../reading/operation-view.rules.js';
+import type {
+  AttemptView,
+  OperationView,
+} from '../reading/operation-view.types.js';
 
 /* The accounts, operations and attempts the fake Usage holds in memory, and their public view. */
 
@@ -166,14 +168,14 @@ function totalUsd(costs: readonly string[]): string {
 
 /** USG-35: the operation as `readOperation` shows it. */
 export function viewOf(op: HeldOperation): OperationView {
-  const allocations = inRouteOrder(
+  const allocations = sortByRoute(
     op.allocations.map((allocation) => spendingOf(op, allocation)),
   );
   return {
     ...op,
     capMicrousd: sum(allocations.map((a) => a.capMicrousd)),
     settledUsd: totalUsd(op.attempts.flatMap((a) => a.costUsd ?? [])),
-    ...totalsOf(op.closedAt !== null, allocations),
+    ...totalAllocations(op.closedAt !== null, allocations),
     allocations,
     attempts: op.attempts.map(
       ({ endedAt: _endedAt, reconcileAfter: _reconcileAfter, ...attempt }) =>

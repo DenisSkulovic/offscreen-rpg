@@ -7,7 +7,7 @@ import { after, afterEach, before, test } from 'node:test';
 import {
   listUsageAccounts,
   readAccountUsage,
-} from '../../src/account-administration.js';
+} from '../fixtures/administration.js';
 import {
   claimReconciliations,
   closeOperation,

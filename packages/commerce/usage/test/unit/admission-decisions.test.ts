@@ -9,7 +9,7 @@ import {
   replayedOpening,
   windowsToJoin,
 } from '../../src/admitting/admission.rules.js';
-import { openInput } from '../../src/inputs.js';
+import { openInput } from '../../src/admitting/admission.schema.js';
 import { LIMIT_ACCOUNT as ACCOUNT, limitRow } from '../fixtures/limit-row.js';
 
 const TEXT = { source: 'llm', provider: 'openrouter', item: 'model-a' };

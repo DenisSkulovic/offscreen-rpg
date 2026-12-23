@@ -1,6 +1,10 @@
 import type { z } from 'zod';
 import { conflict, denied } from '../finance/refusal.rules.js';
-import { claimInput, correctInput, postponeInput } from '../inputs.js';
+import {
+  claimInput,
+  correctInput,
+  postponeInput,
+} from '../reconciling/reconciliation.schema.js';
 import { decidePostponement } from '../reconciling/reconciliation.rules.js';
 import { decideCorrection } from '../settling/settlement.rules.js';
 import { correctHeld, type HeldAttempt } from './fake-ledger.mapper.js';

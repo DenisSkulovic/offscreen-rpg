@@ -1,6 +1,6 @@
 // The local operator's Usage actions: scripted limits, live accounts and their allowance. Used by
 // the `pnpm dev:play` provisioning scripts, which log in as the migrator (the only login besides local Admin that may set
-// limits), and by the end-to-end stack. Each action takes the built
+// limits), and by the end-to-end stack. Each action takes the services of the built
 // `@offscreen/usage/administration` module and a database, and writes in one Usage finance
 // transaction. Only an amount the operator names replaces a limit.
 import { randomUUID } from 'node:crypto';
@@ -27,15 +27,16 @@ const LIVE_ACTOR = {
   reason: 'local live account provisioning',
 };
 
-/** The migrator's database (from `DATABASE_URL`) and the built administration module. */
+/** The migrator's database (from `DATABASE_URL`) and Usage's administration services. */
 export async function openUsage(root) {
   const load = (path) => import(pathToFileURL(join(root, path)).href);
   const { createDatabase, readDatabaseConfig } = await load(
     'packages/foundation/db/dist/src/index.js',
   );
-  const usage = await load(
+  const { createAdministrationServices } = await load(
     'packages/commerce/usage/dist/src/account-administration.js',
   );
+  const usage = createAdministrationServices();
   const database = createDatabase(
     readDatabaseConfig({ ...process.env, DB_POOL_MAX: '1' }),
     () => undefined,
@@ -45,7 +46,7 @@ export async function openUsage(root) {
 
 /** Runs `body` in one finance transaction; anything thrown in it rolls everything back. */
 async function inTransaction(usage, db, body) {
-  const result = await usage.financeTransaction(db, body);
+  const result = await usage.finance.financeTransaction(db, body);
   if (result.status !== 'committed') {
     throw new Error(
       `Usage transaction ${result.status}${result.reason ? `: ${result.reason}` : ''}`,
@@ -56,7 +57,7 @@ async function inTransaction(usage, db, body) {
 
 /** Sets a limit where its mode, scope and window has none. Returns whether it set one. */
 async function setLimitIfAbsent(usage, tx, fin, limit, actor) {
-  const result = await usage.setLimit(tx, fin, {
+  const result = await usage.limits.setLimit(tx, fin, {
     changeId: randomUUID(),
     expectedVersion: null,
     scope: ALL_USAGE,
@@ -80,7 +81,7 @@ const scriptedAccountLimit = (accountId) => ({
 
 /** The platform's all-usage limits in one mode, by window, through Usage's platform read. */
 async function readPlatformLimits(usage, db, mode) {
-  const { limits } = await usage.readPlatformLimits(db, { mode });
+  const { limits } = await usage.limitUsage.readPlatformLimits(db, { mode });
   return Object.fromEntries(
     limits
       .filter(
@@ -125,7 +126,7 @@ export function provisionScripted(usage, db) {
 /** For the end-to-end stack: a fresh user's account with its scripted allowance. */
 export function fundScriptedAccount(usage, db, userId) {
   return inTransaction(usage, db, async (tx, fin) => {
-    const account = await usage.createAccount(tx, fin, userId);
+    const account = await usage.accounts.createAccount(tx, fin, userId);
     if (account.status !== 'account')
       throw new Error(`Usage createAccount: ${account.reason}`);
     const limit = scriptedAccountLimit(account.accountId);
@@ -149,7 +150,10 @@ export function parseUsd(text) {
  * It never unfreezes spending.
  */
 export async function provisionLive(usage, db, userId, amountMicrousd) {
-  const before = await usage.readAccountUsage(db, { userId, mode: 'live' });
+  const before = await usage.accountUsage.readAccountUsage(db, {
+    userId,
+    mode: 'live',
+  });
   // A retired allowance keeps its version, which Usage's account read does not list. Read
   // before the transaction: the script's pool has one connection.
   const [current] = (
@@ -161,13 +165,13 @@ export async function provisionLive(usage, db, userId, amountMicrousd) {
     )
   ).rows;
   return inTransaction(usage, db, async (tx, fin) => {
-    const account = await usage.createAccount(tx, fin, userId);
+    const account = await usage.accounts.createAccount(tx, fin, userId);
     if (account.status !== 'account')
       throw new Error(`Usage createAccount: ${account.reason}`);
     const { accountId } = account;
     let limitsSet = 0;
     if (amountMicrousd !== undefined) {
-      const result = await usage.setLimit(tx, fin, {
+      const result = await usage.limits.setLimit(tx, fin, {
         changeId: randomUUID(),
         mode: 'live',
         accountId,

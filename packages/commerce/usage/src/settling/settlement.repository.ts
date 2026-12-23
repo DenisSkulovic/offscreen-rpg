@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { and, eq, ne, sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import { usageAttempt, usageSettlement } from '../db/tables/index.js';
-import type { Outcome } from '../inputs.js';
+import type { Outcome } from './settlement.schema.js';
 import type { AttemptRow } from '../ledger/ledger.types.js';
 import {
   basisOf,

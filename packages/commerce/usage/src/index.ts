@@ -1,11 +1,13 @@
 // Public root: read-only views and the shared types. Changes to money go through
 // `@offscreen/usage/composition` (Story Play) and `@offscreen/usage/administration` (Admin).
-export {
-  readOperation,
-  type AttemptView,
-  type OperationView,
-} from './reads.js';
-export type { Mode, Outcome } from './inputs.js';
+export { createUsageReadServices } from './usage.module.js';
+export type { OperationViewService } from './reading/operation-view.service.js';
+export type {
+  AttemptView,
+  OperationView,
+} from './reading/operation-view.types.js';
+export type { Mode } from './values/usage-value.schema.js';
+export type { Outcome } from './settling/settlement.schema.js';
 export type {
   CommitUnknown,
   Conflict,

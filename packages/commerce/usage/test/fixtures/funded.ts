@@ -19,8 +19,9 @@ export const financeTransaction = <T>(
   body: (tx: Tx, fin: FinanceLock) => Promise<T>,
 ) => services.finance.financeTransaction(db, body);
 
-export const lockPayer: UsageServices['payers']['lockPayer'] = payers.lockPayer;
-export const readOperation = reads.readOperation;
+export const lockPayer: UsageServices['payers']['lockPayer'] =
+  payers.lockPayer.bind(payers);
+export const readOperation = reads.readOperation.bind(reads);
 export const openOperation = admission.openOperation.bind(admission);
 export const openOperationAt = admission.openOperationAt.bind(admission);
 export const checkHeadroom = admission.checkHeadroom.bind(admission);

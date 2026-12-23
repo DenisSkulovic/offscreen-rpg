@@ -296,8 +296,12 @@ async function holdTable(table, mode = 'exclusive') {
  */
 async function withUsage(body) {
   const usageModule = load('packages/commerce/usage');
-  const admin = usageModule('./dist/src/account-administration.js');
-  const composition = usageModule('./dist/src/composition/index.js');
+  const admin = usageModule(
+    './dist/src/account-administration.js',
+  ).createAdministrationServices();
+  const composition = usageModule(
+    './dist/src/composition/index.js',
+  ).createUsageServices();
   const { createDatabase, readDatabaseConfig } = load('packages/foundation/db')(
     './dist/src/index.js',
   );
@@ -311,7 +315,7 @@ async function withUsage(body) {
     },
   );
   const run = async (work) => {
-    const result = await admin.financeTransaction(migrator.db, work);
+    const result = await admin.finance.financeTransaction(migrator.db, work);
     assert.equal(
       result.status,
       'committed',
@@ -338,12 +342,12 @@ async function createUserAndUsageAccount() {
 
   await withUsage(async ({ admin, run }) => {
     const account = await run((tx, fin) =>
-      admin.createAccount(tx, fin, userId),
+      admin.accounts.createAccount(tx, fin, userId),
     );
     assert.equal(account.status, 'account');
     for (const window of ['lifetime', 'day']) {
       const set = await run((tx, fin) =>
-        admin.setLimit(tx, fin, {
+        admin.limits.setLimit(tx, fin, {
           changeId: randomUUID(),
           mode: 'scripted',
           accountId: null,
@@ -864,7 +868,7 @@ test('a grant that expires mid-request stops the answer, not a change already au
 async function addSettledAndUnresolvedSpend(accountId) {
   await withUsage(async ({ admin, composition, db, run }) => {
     // Room for both operations: the limit the earlier tests left is smaller than their caps.
-    const figures = await admin.readAccountUsage(db, {
+    const figures = await admin.accountUsage.readAccountUsage(db, {
       userId,
       mode: 'scripted',
     });
@@ -872,7 +876,7 @@ async function addSettledAndUnresolvedSpend(accountId) {
       (l) => l.accountId !== null && l.window === 'lifetime',
     );
     const raised = await run((tx, fin) =>
-      admin.setLimit(tx, fin, {
+      admin.limits.setLimit(tx, fin, {
         changeId: randomUUID(),
         mode: 'scripted',
         accountId,
@@ -888,7 +892,7 @@ async function addSettledAndUnresolvedSpend(accountId) {
     const route = { source: 'e2e', provider: 'scripted', item: 'e2e/scripted' };
     const send = async (task, capMicrousd, outcome) => {
       const opened = await run((tx, fin) =>
-        composition.openOperation(tx, fin, {
+        composition.admission.openOperation(tx, fin, {
           taskKey: `e2e/${task}`,
           mode: 'scripted',
           accountId,
@@ -903,11 +907,14 @@ async function addSettledAndUnresolvedSpend(accountId) {
       assert.equal(opened.status, 'opened');
       const { operationId } = opened;
       const bound = await run((tx, fin) =>
-        composition.bindExecution(tx, fin, { operationId, execution: task }),
+        composition.operations.bindExecution(tx, fin, {
+          operationId,
+          execution: task,
+        }),
       );
       assert.equal(bound.status, 'bound');
       const reserved = await run((tx, fin) =>
-        composition.reserveAttempt(tx, fin, {
+        composition.attempts.reserveAttempt(tx, fin, {
           operationId,
           execution: task,
           attemptKey: task,
@@ -918,12 +925,15 @@ async function addSettledAndUnresolvedSpend(accountId) {
       assert.equal(reserved.status, 'reserved');
       const { attemptId } = reserved;
       const authorized = await run((tx, fin) =>
-        composition.authorizeAttempt(tx, fin, { attemptId, execution: task }),
+        composition.attempts.authorizeAttempt(tx, fin, {
+          attemptId,
+          execution: task,
+        }),
       );
       assert.equal(authorized.status, 'authorized');
       if (outcome !== undefined) {
         const settled = await run((tx, fin) =>
-          composition.settleAttempt(tx, fin, { attemptId, outcome }),
+          composition.settlement.settleAttempt(tx, fin, { attemptId, outcome }),
         );
         assert.equal(settled.status, 'settled');
       }

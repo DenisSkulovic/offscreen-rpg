@@ -1,10 +1,10 @@
-import type { Outcome } from '../inputs.js';
+import type { Outcome } from './settlement.schema.js';
 import {
   canonicalDecimal,
   MAX_BIGINT,
   microusdCeil,
   parseDecimal,
-} from '../money.js';
+} from '../money/money.rules.js';
 import {
   denied,
   type DenyReason,

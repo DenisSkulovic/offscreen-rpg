@@ -12,7 +12,7 @@ import {
   type AttemptInput,
   type ReleaseInput,
   type ReserveInput,
-} from '../inputs.js';
+} from './attempt.schema.js';
 import type { AllocationMoneyService } from '../ledger/allocation-money.service.js';
 import type { LedgerRepository } from '../ledger/ledger.repository.js';
 import type { AttemptRow, OperationRow } from '../ledger/ledger.types.js';

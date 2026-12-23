@@ -6,7 +6,7 @@ import {
   settleInput,
   type EffectInput,
   type SettleInput,
-} from '../inputs.js';
+} from './settlement.schema.js';
 import type { AllocationMoneyService } from '../ledger/allocation-money.service.js';
 import type { LedgerRepository } from '../ledger/ledger.repository.js';
 import type { AttemptRow } from '../ledger/ledger.types.js';

@@ -5,11 +5,13 @@ import { test } from 'node:test';
 import {
   headroomInput,
   openInput,
-  reserveInput,
+} from '../../src/admitting/admission.schema.js';
+import { reserveInput } from '../../src/attempting/attempt.schema.js';
+import {
   retireLimitInput,
-  scopeInput,
   setLimitInput,
-} from '../../src/inputs.js';
+} from '../../src/limiting/limit.schema.js';
+import { scopeInput } from '../../src/values/usage-value.schema.js';
 
 const accountId = '00000000-0000-4000-8000-000000000001';
 const changeId = '00000000-0000-4000-8000-000000000002';

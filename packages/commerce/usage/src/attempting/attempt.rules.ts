@@ -1,5 +1,5 @@
 import type { ATTEMPT_STATES } from '../db/tables/index.js';
-import type { reserveInput } from '../inputs.js';
+import type { reserveInput } from './attempt.schema.js';
 import type { AllocationMoney, Route } from '../meters/meter.rules.js';
 import {
   conflict,

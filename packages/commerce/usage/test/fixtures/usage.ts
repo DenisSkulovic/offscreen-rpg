@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { Client } from 'pg';
 import type { Db, Tx } from '@offscreen/db';
-import { createAccount, setLimit } from '../../src/account-administration.js';
+import { createAccount, setLimit } from './administration.js';
 import {
   authorizeAttempt,
   bindExecution,

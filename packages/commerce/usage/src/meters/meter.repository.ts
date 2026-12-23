@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { sql, type SQL } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
-import type { Mode } from '../inputs.js';
+import type { Mode } from '../values/usage-value.schema.js';
 import {
   scopeKeyOf,
   scopesOf,

@@ -1,5 +1,5 @@
 import type { LimitRow } from '../counting/limit-count.rules.js';
-import type { setLimitInput } from '../inputs.js';
+import type { setLimitInput } from './limit.schema.js';
 import {
   conflict,
   type Conflict,

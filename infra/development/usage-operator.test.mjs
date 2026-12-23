@@ -1,5 +1,5 @@
 // The local operator's Usage actions against an in-memory stand-in for the built
-// `@offscreen/usage/administration` module.
+// `@offscreen/usage/administration` services.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
@@ -49,7 +49,7 @@ function fakeUsage({ accounts = [], limits = {}, retired = {} } = {}) {
       },
     },
   };
-  const usage = {
+  const operations = {
     async financeTransaction(on, body) {
       assert.equal(on, db);
       const before = {
@@ -125,6 +125,13 @@ function fakeUsage({ accounts = [], limits = {}, retired = {} } = {}) {
         limits,
       };
     },
+  };
+  const usage = {
+    finance: { financeTransaction: operations.financeTransaction },
+    accounts: { createAccount: operations.createAccount },
+    limits: { setLimit: operations.setLimit },
+    limitUsage: { readPlatformLimits: operations.readPlatformLimits },
+    accountUsage: { readAccountUsage: operations.readAccountUsage },
   };
   return { usage, db, state, key };
 }

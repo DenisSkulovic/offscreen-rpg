@@ -42,11 +42,6 @@
       "count": 1
     }
   },
-  "packages/commerce/usage/src/money.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "packages/domain/content-packages/src/shared/source-files.ts": {
     "complexity": {
       "count": 1

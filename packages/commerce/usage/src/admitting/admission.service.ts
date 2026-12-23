@@ -10,7 +10,7 @@ import {
   openInput,
   type HeadroomInput,
   type OpenInput,
-} from '../inputs.js';
+} from './admission.schema.js';
 import type { LedgerRepository } from '../ledger/ledger.repository.js';
 import type { MeterRepository } from '../meters/meter.repository.js';
 import { positionOf } from '../meters/meter.rules.js';

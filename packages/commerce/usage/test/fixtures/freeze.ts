@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { setFreeze } from '../../src/account-administration.js';
+import { setFreeze } from './administration.js';
 import { run } from './usage.js';
 import type { TestDatabase } from './database.js';
 

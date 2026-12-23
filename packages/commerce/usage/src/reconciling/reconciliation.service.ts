@@ -13,7 +13,7 @@ import {
   type ClaimInput,
   type CorrectInput,
   type PostponeInput,
-} from '../inputs.js';
+} from './reconciliation.schema.js';
 import type { LedgerRepository } from '../ledger/ledger.repository.js';
 import type { CostCorrectionService } from '../settling/cost-correction.service.js';
 import { decideCorrection } from '../settling/settlement.rules.js';

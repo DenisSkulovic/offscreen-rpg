@@ -1,6 +1,6 @@
 import { and, eq, getTableColumns, sql } from 'drizzle-orm';
 import type { Executor, Tx } from '@offscreen/db';
-import { iso } from '../calendar.js';
+import { iso } from '../counting/instant-text.mapper.js';
 import {
   usageAccount,
   usageAllocation,

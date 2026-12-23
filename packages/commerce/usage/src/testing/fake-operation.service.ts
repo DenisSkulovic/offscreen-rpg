@@ -5,10 +5,9 @@ import {
 import { denied } from '../finance/refusal.rules.js';
 import {
   attemptClearanceInput,
-  bindInput,
-  closeInput,
   deliverabilityInput,
-} from '../inputs.js';
+} from '../clearing/clearance.schema.js';
+import { bindInput, closeInput } from '../operating/operation.schema.js';
 import { decideBinding, decideClosing } from '../operating/operation.rules.js';
 import { viewOf } from './fake-ledger.mapper.js';
 import type { FakeLedgerState, Rules } from './fake-ledger.state.js';

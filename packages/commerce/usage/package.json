@@ -20,8 +20,8 @@
       "default": "./dist/src/db/tables/index.js"
     },
     "./testing": {
-      "types": "./dist/src/testing.d.ts",
-      "default": "./dist/src/testing.js"
+      "types": "./dist/src/testing/index.d.ts",
+      "default": "./dist/src/testing/index.js"
     }
   },
   "scripts": {

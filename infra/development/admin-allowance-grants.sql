@@ -1,6 +1,6 @@
 -- Everything the local `game_admin_allowance` login may do, and nothing else. Applied by local Admin
 -- setup after the role exists and migrations ran; it adds no other grants. The queries that need these
--- columns are Usage's `readAccountUsage` and `readAccountSpending` (account-usage.ts, counting.ts, reconciliation.ts) and `setLimit` (limits.ts),
+-- columns are Usage's `readAccountUsage` and `readAccountSpending` (reading/, counting/, reconciling/) and `setLimit` (limiting/),
 -- called by packages/domain/admin. No table-wide grants: a new column stays closed. Drizzle names every
 -- column of an insert, so inserts list them all. This login opens, reserves, settles and resolves nothing.
 GRANT CONNECT ON DATABASE game TO game_admin_allowance;

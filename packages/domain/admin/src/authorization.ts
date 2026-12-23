@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Db, Executor } from '@offscreen/db';
+import type { AdministrationServices } from '@offscreen/usage/administration';
 import { unexpiredAtDatabase, writeAccessAudit } from './db/queries.js';
 import type { ReportFailure } from './failures.js';
 import {
@@ -173,6 +174,7 @@ export type AdminDependencies = Readonly<{
   db: Db;
   /** The `game_admin_allowance` login: Usage reads and account limit changes. */
   usageDb: Db;
+  usage: AdministrationServices;
   environment: string;
   access: AccessRules;
   now: () => Date;

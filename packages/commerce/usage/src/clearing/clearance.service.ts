@@ -6,7 +6,7 @@ import {
   deliverabilityInput,
   type AttemptClearanceInput,
   type DeliverabilityInput,
-} from '../inputs.js';
+} from './clearance.schema.js';
 import type { ClearanceRepository } from './clearance.repository.js';
 import {
   decideAttemptClearance,

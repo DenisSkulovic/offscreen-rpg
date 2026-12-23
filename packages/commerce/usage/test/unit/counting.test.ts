@@ -12,14 +12,15 @@ import {
   type Basis,
   type LimitRow,
 } from '../../src/counting/limit-count.rules.js';
+import { CalendarRepository } from '../../src/counting/calendar.repository.js';
 import { LimitCountingService } from '../../src/counting/limit-counting.service.js';
 import { LedgerRepository } from '../../src/ledger/ledger.repository.js';
-import { readAccountUsage } from '../../src/account-usage.js';
+import { readAccountUsage } from '../fixtures/administration.js';
 import { scopeKeyOf } from '../../src/meters/meter.rules.js';
 import { LIMIT_ACCOUNT as ACCOUNT, limitRow } from '../fixtures/limit-row.js';
 
 const counts = new LimitCountRepository();
-const counting = new LimitCountingService(counts);
+const counting = new LimitCountingService(counts, new CalendarRepository());
 const ledger = new LedgerRepository();
 
 const METER = '00000000-0000-4000-8000-000000000003';

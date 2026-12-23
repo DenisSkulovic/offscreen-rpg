@@ -8,7 +8,11 @@ import {
   type Reservation,
 } from '../attempting/attempt.rules.js';
 import { denied, type Refusal } from '../finance/refusal.rules.js';
-import { attemptInput, releaseInput, reserveInput } from '../inputs.js';
+import {
+  attemptInput,
+  releaseInput,
+  reserveInput,
+} from '../attempting/attempt.schema.js';
 import { boundTo, payerRefusal } from '../operating/operation.rules.js';
 import {
   attemptOf,

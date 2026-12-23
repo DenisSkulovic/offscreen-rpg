@@ -1,4 +1,5 @@
 import type { Db } from '@offscreen/db';
+import { createAdministrationServices } from '@offscreen/usage/administration';
 import { listAccounts, readAccount } from './accounts.js';
 import { setAllowance, type SetAllowanceCommand } from './allowance.js';
 import {
@@ -137,6 +138,7 @@ export function createAdminOperations({
   const dependencies: AdminDependencies = {
     db,
     usageDb,
+    usage: createAdministrationServices(),
     environment,
     access: createAccessRules(environment, grants, now, reportFailure),
     now,

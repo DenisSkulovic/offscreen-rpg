@@ -1,4 +1,3 @@
-import { createAccount, setLimit } from '@offscreen/usage/administration';
 import {
   refused,
   type AdminCaller,
@@ -33,19 +32,20 @@ const REFUSALS = new Map<string, AdminRefusalCode>([
 /** The account, created in this transaction when the command names none, then its limit. */
 const writeLimit =
   (
+    { usage }: AdminDependencies,
     actorId: string,
     { targetUserId, commandId, ...body }: SetAllowanceCommand,
   ): UsageChange['write'] =>
   async (tx, fin) => {
     let { accountId } = body;
     if (accountId === null) {
-      const account = await createAccount(tx, fin, targetUserId);
+      const account = await usage.accounts.createAccount(tx, fin, targetUserId);
       if (account.status !== 'account') {
         return account;
       }
       accountId = account.accountId;
     }
-    return setLimit(tx, fin, {
+    return usage.limits.setLimit(tx, fin, {
       changeId: commandId,
       mode: body.mode,
       accountId,
@@ -80,7 +80,7 @@ export function setAllowance(
       step: 'allowance-write',
       refusals: REFUSALS,
       conflictCode: 'allowance_command_conflict',
-      write: writeLimit(caller.actorId, {
+      write: writeLimit(dependencies, caller.actorId, {
         ...body.data,
         targetUserId,
         commandId,

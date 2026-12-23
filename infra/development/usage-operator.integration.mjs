@@ -50,8 +50,8 @@ test('DEV-18 provisioning against the real Usage ledger', async () => {
         [userId],
       )
     ).rows;
-    await usage.financeTransaction(db, (tx, fin) =>
-      usage.retireLimit(tx, fin, {
+    await usage.finance.financeTransaction(db, (tx, fin) =>
+      usage.limits.retireLimit(tx, fin, {
         changeId: randomUUID(),
         mode: 'live',
         accountId: account.id,

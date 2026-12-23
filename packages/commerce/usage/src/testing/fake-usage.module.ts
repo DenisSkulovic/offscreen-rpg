@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { after } from 'node:test';
 import { FinanceTransactionService } from '../finance/finance-transaction.service.js';
-import type { OperationView } from '../reads.js';
+import type { OperationView } from '../reading/operation-view.types.js';
 import type { UsageServices } from '../usage-services.types.js';
 import { FakeAdmissionService } from './fake-admission.service.js';
 import { FakeAttemptService } from './fake-attempt.service.js';

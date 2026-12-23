@@ -6,10 +6,11 @@ import {
   createUsageServices,
   type FinanceLock,
 } from '@offscreen/usage/composition';
-import { createAccount, setLimit } from '@offscreen/usage/testing';
+import { createSeedingServices } from '@offscreen/usage/testing';
 import type { Fixture } from './postgres.js';
 
 const usage = createUsageServices();
+const seeding = createSeedingServices();
 
 async function run<T>(
   db: Db,
@@ -36,7 +37,7 @@ async function limit(
   );
   const version = rows[0]?.version;
   await run(fx.owner, (tx, fin) =>
-    setLimit(tx, fin, {
+    seeding.limits.setLimit(tx, fin, {
       changeId: randomUUID(),
       mode: 'scripted',
       accountId,
@@ -60,7 +61,7 @@ export async function funded(
   options: { readonly cap?: bigint; readonly maxAttempts?: number } = {},
 ): Promise<Funded> {
   const account = await run(fx.runtime, (tx, fin) =>
-    createAccount(tx, fin, `user-${randomUUID()}`),
+    seeding.accounts.createAccount(tx, fin, `user-${randomUUID()}`),
   );
   if (account.status !== 'account') {
     throw new Error(`account: ${JSON.stringify(account)}`);

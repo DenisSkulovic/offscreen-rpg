@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, afterEach, before, test } from 'node:test';
-import { createAccount, setLimit } from '../../src/account-administration.js';
+import { createAccount, setLimit } from '../fixtures/administration.js';
 import {
   authorizeAttempt,
   bindExecution,

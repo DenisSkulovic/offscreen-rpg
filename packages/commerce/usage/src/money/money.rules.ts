@@ -4,6 +4,8 @@
  * rational division that rounds up.
  */
 
+import { MoneyFormatError } from './money.errors.js';
+
 /** Largest value of a PostgreSQL bigint reservation column. */
 export const MAX_BIGINT = 9223372036854775807n;
 
@@ -13,14 +15,6 @@ const MAX_MANTISSA_DIGITS = 32;
 const MAX_EXPONENT = 18;
 const MICROUSD_PER_USD_EXPONENT = 6;
 
-export class MoneyFormatError extends Error {
-  constructor(reason: string) {
-    // The rejected text is deliberately not echoed.
-    super(`Invalid decimal amount: ${reason}`);
-    this.name = 'MoneyFormatError';
-  }
-}
-
 /** value = coefficient * 10^exponent; normalized so equivalent spellings are equal. */
 export interface Decimal {
   readonly coefficient: bigint;
@@ -29,13 +23,18 @@ export interface Decimal {
   readonly lexeme: string;
 }
 
-export function parseDecimal(lexeme: string): Decimal {
+function assertDecimalText(lexeme: string): void {
   if (lexeme.length === 0 || lexeme.length > MAX_LEXEME_LENGTH) {
     throw new MoneyFormatError('length');
   }
   if (!DECIMAL_PATTERN.test(lexeme)) {
     throw new MoneyFormatError('syntax');
   }
+}
+
+/** The mantissa's digits on each side of the point, and the written exponent. */
+function splitLexeme(lexeme: string) {
+  assertDecimalText(lexeme);
   const exponentAt = lexeme.search(/[eE]/);
   const mantissa = exponentAt === -1 ? lexeme : lexeme.slice(0, exponentAt);
   const written = exponentAt === -1 ? 0n : BigInt(lexeme.slice(exponentAt + 1));
@@ -46,8 +45,13 @@ export function parseDecimal(lexeme: string): Decimal {
   if (whole.length + fraction.length > MAX_MANTISSA_DIGITS) {
     throw new MoneyFormatError('mantissa');
   }
+  return { whole, fraction, written: Number(written) };
+}
+
+export function parseDecimal(lexeme: string): Decimal {
+  const { whole, fraction, written } = splitLexeme(lexeme);
   let coefficient = BigInt(whole + fraction);
-  let exponent = Number(written) - fraction.length;
+  let exponent = written - fraction.length;
   if (coefficient === 0n) {
     return { coefficient: 0n, exponent: 0, lexeme };
   }

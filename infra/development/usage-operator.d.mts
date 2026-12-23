@@ -1,5 +1,5 @@
 // The slice of `usage-operator.mjs` the end-to-end harness (TypeScript) calls.
-/** The built `@offscreen/usage/administration` module; the harness passes it through untouched. */
+/** The services of `@offscreen/usage/administration`; the harness passes them through untouched. */
 export type UsageAdministration = Record<string, unknown>;
 export function provisionScripted(
   usage: UsageAdministration,

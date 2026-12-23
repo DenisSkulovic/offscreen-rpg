@@ -1,5 +1,5 @@
 import { denied } from '../finance/refusal.rules.js';
-import { effectInput, settleInput } from '../inputs.js';
+import { effectInput, settleInput } from '../settling/settlement.schema.js';
 import {
   decideEffect,
   decideSettlement,

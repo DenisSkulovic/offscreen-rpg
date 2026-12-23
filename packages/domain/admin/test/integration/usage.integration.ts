@@ -3,11 +3,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
-import {
-  createAccount,
-  financeTransaction,
-  setLimit,
-} from '@offscreen/usage/administration';
+import { createAdministrationServices } from '@offscreen/usage/administration';
 import type { AdminCaller, SessionCheck } from '../../src/authorization.js';
 import { checkRuntimeDatabaseRole } from '../../src/db/permissions.js';
 import { createAdminOperations } from '../../src/operations.js';
@@ -18,6 +14,7 @@ const ENVIRONMENT = 'offscreen-0123456789abcdef';
 const DESIGNATION = '3f0c6a52-8d1e-4b7a-9c53-1a2b3c4d5e6f';
 const FAR = '2999-01-01T00:00:00.000Z';
 
+const usage = createAdministrationServices();
 let testDb: TestDatabase;
 let accountId: string;
 
@@ -89,25 +86,27 @@ before(async () => {
        ('player', 'Player', 'player@example.test'),
        ('other', 'Other', 'other@example.test')`,
   );
-  const opened = await financeTransaction(testDb.db, (tx, fin) =>
-    createAccount(tx, fin, 'player'),
+  const opened = await usage.finance.financeTransaction(testDb.db, (tx, fin) =>
+    usage.accounts.createAccount(tx, fin, 'player'),
   );
   assert.ok(opened.status === 'committed');
   const value = opened.value;
   assert.ok(value.status === 'account');
   accountId = value.accountId;
   // A platform limit in live mode only, set by the provisioning login.
-  const platform = await financeTransaction(testDb.owner, (tx, fin) =>
-    setLimit(tx, fin, {
-      changeId: randomUUID(),
-      mode: 'live',
-      accountId: null,
-      window: 'day',
-      amountMicrousd: 7n,
-      expectedVersion: null,
-      operatorId: 'setup',
-      reason: 'setup',
-    }),
+  const platform = await usage.finance.financeTransaction(
+    testDb.owner,
+    (tx, fin) =>
+      usage.limits.setLimit(tx, fin, {
+        changeId: randomUUID(),
+        mode: 'live',
+        accountId: null,
+        window: 'day',
+        amountMicrousd: 7n,
+        expectedVersion: null,
+        operatorId: 'setup',
+        reason: 'setup',
+      }),
   );
   assert.equal(platform.status, 'committed');
 });

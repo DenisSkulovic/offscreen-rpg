@@ -1,5 +1,5 @@
 import type { CountedLimit, LimitRow } from '../counting/limit-count.rules.js';
-import type { openInput } from '../inputs.js';
+import type { openInput } from './admission.schema.js';
 import { scopeKeyOf, scopesOf, type Route } from '../meters/meter.rules.js';
 import {
   conflict,

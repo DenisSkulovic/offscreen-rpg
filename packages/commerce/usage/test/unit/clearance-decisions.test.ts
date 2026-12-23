@@ -6,7 +6,10 @@ import {
   decideAttemptClearance,
   decideDeliverability,
 } from '../../src/clearing/clearance.rules.js';
-import { inRouteOrder, totalsOf } from '../../src/reads.js';
+import {
+  sortByRoute,
+  totalAllocations,
+} from '../../src/reading/operation-view.rules.js';
 
 test('USG-58 an open operation is deliverable with nothing reserved or authorized, and every reason is named', () => {
   for (const [states, reasons] of [
@@ -64,13 +67,13 @@ const money = (cap: bigint, settled: bigint, reserved: bigint) => ({
 
 test('USG-35 USG-42 while open, what is settled and held is the cap; closed, only reservations stay held', () => {
   const allocations = [money(1_000n, 124n, 300n), money(500n, 0n, 0n)];
-  assert.deepEqual(totalsOf(false, allocations), {
+  assert.deepEqual(totalAllocations(false, allocations), {
     settledMicrousd: 124n,
     reservedMicrousd: 300n,
     unreservedMicrousd: 1_076n,
     heldMicrousd: 1_376n,
   });
-  assert.deepEqual(totalsOf(true, allocations), {
+  assert.deepEqual(totalAllocations(true, allocations), {
     settledMicrousd: 124n,
     reservedMicrousd: 300n,
     unreservedMicrousd: 0n,
@@ -80,7 +83,7 @@ test('USG-35 USG-42 while open, what is settled and held is the cap; closed, onl
 
 test('USG-25 USG-42 an overrun allocation leaves nothing and takes nothing from another', () => {
   assert.deepEqual(
-    totalsOf(false, [money(100n, 1_500n, 0n), money(500n, 0n, 0n)]),
+    totalAllocations(false, [money(100n, 1_500n, 0n), money(500n, 0n, 0n)]),
     {
       settledMicrousd: 1_500n,
       reservedMicrousd: 0n,
@@ -102,5 +105,5 @@ test('USG-35 allocations are shown in route order, whatever order they were read
     route('llm', 'openrouter', 'a'),
     route('llm', 'openrouter', 'b'),
   ];
-  assert.deepEqual(inRouteOrder([...ordered].reverse()), ordered);
+  assert.deepEqual(sortByRoute([...ordered].reverse()), ordered);
 });

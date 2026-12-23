@@ -14,7 +14,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { usageAccount } from './accounts.js';
+import { usageAccount } from './account.table.js';
 import {
   bytes,
   COST_BASES,
@@ -23,7 +23,7 @@ import {
   MODES,
   oneOf,
   ts,
-} from './columns.js';
+} from './column.table.js';
 
 export const usageOperation = pgTable(
   'usage_operation',

@@ -1,9 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import {
-  listUsageAccounts as listAccountsOfUsage,
-  readPlatformFreeze as readFreezeOfPlatform,
-  setFreeze as setUsageFreeze,
-} from '@offscreen/usage/administration';
+import type { ListedAccount } from '@offscreen/usage/administration';
 import {
   checkUntargeted,
   ENTER_CONTROL,
@@ -74,7 +70,7 @@ function change(
       refusals: REFUSALS,
       conflictCode: 'freeze_command_conflict',
       write: (tx, fin) =>
-        setUsageFreeze(tx, fin, {
+        dependencies.usage.freezes.setFreeze(tx, fin, {
           changeId: commandId,
           accountId: target?.accountId ?? null,
           frozen: body.frozen,
@@ -130,12 +126,12 @@ export async function readPlatformFreeze(
   if (!allowed.ok) {
     return allowed;
   }
-  const { usageDb, access, now } = dependencies;
+  const { usageDb, usage, access, now } = dependencies;
   const state = await readWhileGranted(
     dependencies,
     caller,
     allowed.permission,
-    () => readFreezeOfPlatform(usageDb),
+    () => usage.freezes.readPlatformFreeze(usageDb),
   );
   if (!state.ok) {
     return state;
@@ -151,10 +147,11 @@ export async function readPlatformFreeze(
   return refusal ? refused(refusal) : succeeded(response);
 }
 
-type UsageRows = Awaited<ReturnType<typeof listAccountsOfUsage>>;
-
 /** Usage was asked for one row more than the page, so `next` is set only when more exist. */
-function pageOf(rows: UsageRows, observedAt: string): UsageAccounts {
+function pageOf(
+  rows: readonly ListedAccount[],
+  observedAt: string,
+): UsageAccounts {
   const shown = rows.slice(0, PAGE_SIZE);
   return usageAccountsSchema.parse({
     accounts: shown.map((account) => ({
@@ -185,13 +182,13 @@ export async function listUsageAccounts(
   if (!parsed.success) {
     return refused('invalid_request');
   }
-  const { db, usageDb, environment, access, now } = dependencies;
+  const { db, usageDb, usage, environment, access, now } = dependencies;
   const read = await readWhileGranted(
     dependencies,
     caller,
     allowed.permission,
     () =>
-      listAccountsOfUsage(usageDb, {
+      usage.accountList.listUsageAccounts(usageDb, {
         after: parsed.data.after ?? null,
         limit: PAGE_SIZE + 1,
       }),

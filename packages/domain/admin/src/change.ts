@@ -1,8 +1,7 @@
-import {
-  financeTransaction,
-  readAccountUsage,
-  type FinanceLock,
-  type FinanceResult,
+import type { Tx } from '@offscreen/db';
+import type {
+  FinanceLock,
+  FinanceResult,
 } from '@offscreen/usage/administration';
 import {
   checkTarget,
@@ -27,8 +26,6 @@ import type { AdminAction } from './schemas.js';
  * Once Usage may have written, no answer may say that: anything unexpected from then on is
  * `outcome_unknown`.
  */
-
-type Tx = Parameters<Parameters<typeof financeTransaction>[1]>[0];
 
 /** What Usage's change functions answer. */
 export type UsageAnswer =
@@ -129,7 +126,7 @@ async function admitChange(
  * right before commit. An expired grant, and any answer that saved nothing, rolls back.
  */
 async function write(
-  { usageDb, access }: AdminDependencies,
+  { usageDb, usage, access }: AdminDependencies,
   caller: AdminCaller,
   change: UsageChange,
   permission: Permission,
@@ -140,7 +137,7 @@ async function write(
     }
   };
   try {
-    return await financeTransaction(usageDb, async (tx, fin) => {
+    return await usage.finance.financeTransaction(usageDb, async (tx, fin) => {
       await boundTransaction(tx);
       await authorize(tx);
       const answer = await change.write(tx, fin);
@@ -192,17 +189,20 @@ function answerOf(
 
 /** A named account must be the target user's own: accounts are never deleted or moved. */
 async function namesTheirAccount(
-  { usageDb }: AdminDependencies,
+  { usageDb, usage }: AdminDependencies,
   { targetUserId, accountId }: UsageChange,
 ): Promise<boolean> {
   if (targetUserId === null || accountId === null) {
     return true;
   }
-  const usage = await inStep(
+  const account = await inStep(
     'account-lookup',
-    readAccountUsage(usageDb, { userId: targetUserId, mode: 'live' }),
+    usage.accountUsage.readAccountUsage(usageDb, {
+      userId: targetUserId,
+      mode: 'live',
+    }),
   );
-  return usage.status === 'account' && usage.accountId === accountId;
+  return account.status === 'account' && account.accountId === accountId;
 }
 
 /** One change being made: who asks for what, over which dependencies. */
