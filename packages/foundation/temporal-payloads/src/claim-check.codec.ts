@@ -15,6 +15,7 @@ import {
 import { CLAIM_THRESHOLD_BYTES, encodingKey } from './payload.types.js';
 
 const claimEncoding = 'offscreen/claim-v1';
+const MISMATCH = 'claim check blob does not match its reference';
 
 const text = new TextEncoder();
 const namespacePattern = /^[A-Za-z0-9._-]{1,128}$/;
@@ -78,16 +79,19 @@ export class ClaimCheckCodec implements PayloadCodec {
       const bytes = await this.storage
         .get(this.keyFor(sha256), size)
         .catch((error: unknown) => {
-          // A missing object never comes back; any other storage failure may.
-          if (error instanceof ObjectStorageError && error.code === 'missing') {
-            throw new PayloadDecodeError('claim check blob is missing');
+          // A missing or larger object stays so; any other storage failure may pass.
+          if (error instanceof ObjectStorageError) {
+            if (error.code === 'missing') {
+              throw new PayloadDecodeError('claim check blob is missing');
+            }
+            if (error.code === 'too-large') {
+              throw new PayloadDecodeError(MISMATCH);
+            }
           }
           throw error;
         });
       if (bytes.byteLength !== size || this.hashContent(bytes) !== sha256) {
-        throw new PayloadDecodeError(
-          'claim check blob does not match its reference',
-        );
+        throw new PayloadDecodeError(MISMATCH);
       }
       out.push(decodePayload(bytes));
     }
