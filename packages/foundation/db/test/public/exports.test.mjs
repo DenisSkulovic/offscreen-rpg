@@ -14,11 +14,11 @@ test('DB-45 the root exposes exactly the two runtime names', () => {
   ]);
 });
 
-test('DB-45 ./migrate exposes exactly the runner and its two errors', () => {
+test('DB-45 ./migrate exposes exactly the service factory and its two errors', () => {
   assert.deepEqual(Object.keys(migrate).sort(), [
     'MigrationRefusedError',
     'MigrationUnconfirmedError',
-    'applyMigrations',
+    'createMigrationService',
   ]);
 });
 
