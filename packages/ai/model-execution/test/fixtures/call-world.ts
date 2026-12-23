@@ -1,4 +1,4 @@
-// Builders shared by the unit specifications: a scripted database under the package's own
+// Builders shared by the unit specifications of calls: a scripted database under the package's own
 // statements, Usage's fake holding what the calls reserved, and a scripted invoker.
 // Nothing here connects to a database or a provider.
 import { createHash, randomUUID } from 'node:crypto';
@@ -28,7 +28,7 @@ import type {
   ModelCallInput,
   Row,
 } from '../../src/calls/record/model-call.types.js';
-import type { ModelCallDeps } from '../fixtures/services.js';
+import type { ModelCallDeps } from './services.js';
 
 const textStore = createTextStore();
 

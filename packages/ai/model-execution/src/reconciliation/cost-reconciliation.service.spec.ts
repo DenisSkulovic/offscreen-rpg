@@ -11,11 +11,11 @@ import {
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createModelServices } from '@offscreen/models/execution';
 import { fakeUsage, type SeededAttempt } from '@offscreen/usage/testing';
-import { reconcileCosts } from '../fixtures/services.js';
+import { CostReconciliationService } from './cost-reconciliation.service.js';
 import {
   RECONCILIATION_BUDGET_MS,
   type CostSupplier,
-} from '../../src/index.js';
+} from './reconciliation.types.js';
 
 const exporter = new InMemorySpanExporter();
 trace.setGlobalTracerProvider(
@@ -103,12 +103,11 @@ function setup(attempts: readonly SeededAttempt[], answers: Answers) {
       signal?: AbortSignal;
     } = {},
   ) =>
-    reconcileCosts(
-      {
-        db,
-        usage: usage.services,
-        suppliers: over.suppliers ?? [supplier],
-      },
+    new CostReconciliationService(
+      db,
+      usage.services,
+      over.suppliers ?? [supplier],
+    ).reconcileCosts(
       {
         rows: over.rows ?? 10,
         budgetMs: over.budgetMs ?? RECONCILIATION_BUDGET_MS,
@@ -298,4 +297,31 @@ it('MEX-55 MEX-56 a pass takes nothing once its time is spent, and a read cut sh
     'claimReconciliations',
     'read gen-1',
   ]);
+});
+
+it('MEX-55 MEX-56 the pass is bounded by its budget, and its claim outlasts it by 30 seconds', async (t) => {
+  const spent = new AbortController();
+  const timeout = t.mock.method(AbortSignal, 'timeout', () => spent.signal);
+  const s = setup([estimate(1), estimate(2)], {
+    'gen-1': () => {
+      spent.abort();
+      return record('gen-1', '0.0003');
+    },
+  });
+  await s.pass({ budgetMs: 1_001 });
+  // The first deadline asked for is the pass's; each read sets its own after it.
+  assert.deepEqual(timeout.mock.calls[0]?.arguments, [1_001]);
+  assert.deepEqual(s.usage.inputsOf('claimReconciliations'), [
+    { provider: 'openrouter', limit: 10, claimSeconds: 32 },
+  ]);
+  assert.equal(s.events.filter((event) => event.startsWith('read')).length, 1);
+});
+
+it('MEX-57 a cost reported already is counted unchanged', async () => {
+  const s = setup([estimate(1)], {
+    'gen-1': () => record('gen-1', '0.0003'),
+  });
+  s.usage.answer('correctAttempt', { status: 'existing' });
+  await s.pass();
+  assert.deepEqual(counted(), counts({ claimed: 1, unchanged: 1 }));
 });

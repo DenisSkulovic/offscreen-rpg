@@ -1,38 +1,58 @@
-// Specification: a job is authorized under the consumer's lock, then submitted at most once after a
-// fresh check; whatever is not provably unsent costs its quote (MEX-33 to MEX-37, MEX-29).
+// Specification: a job is authorized under the consumer's lock, submitted at most once after a
+// fresh check and then read; whatever is not provably unsent costs its quote (MEX-30, MEX-33 to
+// MEX-38), with the database scripted, Usage faked and the package's own services real.
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import type { ImageGenerator } from '@offscreen/images';
+import { modelImageJob } from '../../db/index.js';
 import {
-  decidePollMs,
-  readDeadlineMs,
-} from '../../src/images/image-job-policy.rules.js';
-import { END, SUBMIT } from '../../src/images/image-job-step.rules.js';
-import type { ImageJobRow } from '../../src/images/image-job.types.js';
-import {
-  NOW,
-  depsOf,
-  generatorWith,
-  jobOf,
-  serverOf,
-  failedWrite,
-  signal,
   ATTEMPT,
   AT_QUOTE,
+  JOB,
+  NOW,
   RECORDED,
   attemptState,
+  delegatingTo,
+  depsOf,
+  failedWrite,
+  found,
+  generatorWith,
+  jobOf,
   jobUsage,
   reportsOf,
+  requestIdOf,
+  rowOf,
+  serverOf,
+  signal,
   writes,
-  type ConsumerOptions,
-  delegatingTo,
-  found,
-  stepsOf,
   written,
+  type ConsumerOptions,
   type JobDeps,
-  JOB,
-} from './image-job-fixtures.js';
-import { setOf } from './harness.js';
+} from '../../../test/fixtures/image-job.js';
+import { setOf } from '../../../test/fixtures/call-world.js';
+import { END, SUBMIT } from '../image-job-step.rules.js';
+import { ImageJobRepository } from '../image-job.repository.js';
+import { ImageJobService } from '../image-job.service.js';
+import type { ImageJobRow, ImageJobStatus } from '../image-job.types.js';
+import { ImageJobSubmissionService } from './image-job-submission.service.js';
+
+function submissionOf(deps: JobDeps) {
+  const jobs = new ImageJobRepository(deps.db, deps.clock);
+  const records = new ImageJobService(
+    deps.db,
+    deps.usage,
+    deps.consumer,
+    jobs,
+    deps.generators,
+    deps.storage,
+  );
+  return new ImageJobSubmissionService(
+    records,
+    jobs,
+    deps.generators,
+    deps.clock,
+  );
+}
 
 interface Options extends ConsumerOptions {
   row?: Partial<ImageJobRow>;
@@ -44,7 +64,7 @@ interface Options extends ConsumerOptions {
   extra?: Parameters<typeof serverOf>[1];
 }
 
-const authorize = (deps: JobDeps) => stepsOf(deps).submission.authorize(JOB);
+const authorize = (deps: JobDeps) => submissionOf(deps).authorize(JOB);
 
 /** One submission step against one state of Usage and the consumer; the sends it made are counted. */
 async function step(options: Options = {}) {
@@ -65,7 +85,7 @@ async function step(options: Options = {}) {
     ...depsOf(db, generator, options),
     clock: () => options.now ?? NOW,
   };
-  const next = await stepsOf(deps).submission.submit(JOB, signal());
+  const next = await submissionOf(deps).submit(JOB, signal());
   const failed = failedWrite(statements);
   return {
     next,
@@ -87,22 +107,6 @@ const submissionsSet = (
   writes(statements, 'update', 'model_image_job').filter(
     (s) => s.values[0] === value,
   );
-it('MEX-29: a job runs at most 10 minutes from its record, so a restart never extends it', () => {
-  assert.equal(
-    readDeadlineMs(jobOf({ deadline: '2026-06-01T12:10:00.000Z' })),
-    Date.parse('2026-06-01T12:10:00.000Z'),
-  );
-});
-
-it('MEX-38: a scripted job is polled every 2 seconds, a live one every 5', () => {
-  assert.equal(decidePollMs(generatorWith()), 2_000);
-  assert.equal(
-    decidePollMs(delegatingTo(generatorWith(), { supplier: 'fal' })),
-    5_000,
-  );
-  assert.equal(decidePollMs(undefined), 5_000);
-});
-
 it('MEX-34: a job that is not pending is not authorized, and one past authorization goes straight to its submission', async () => {
   for (const [row, expected] of [
     [jobOf({ state: 'failed' }), END],
@@ -186,7 +190,7 @@ it('MEX-36, MEX-43: a job of unknown outcome fails at its quote, keeping its req
     found(jobOf({ submission: 'sending', requestId: 'req-1' })),
   ]);
   const deps = depsOf(db, generatorWith(), { admit: ['gone'] });
-  const next = await stepsOf(deps).submission.submit(JOB, signal());
+  const next = await submissionOf(deps).submit(JOB, signal());
   assert.deepEqual(next, END);
   assert.deepEqual(reportsOf(deps.funded), [AT_QUOTE]);
   assert.equal(setOf(failedWrite(statements)).failure, 'submission_unknown');
@@ -408,4 +412,138 @@ it('MEX-35, MEX-47: a job that ended while it was sent records its request id an
     writes(statements, 'insert into', 'model_image_job_disposal').length,
     1,
   );
+});
+
+/** One status read of a job, as the answer the Workflow's next step carries. */
+async function statusOf(
+  deps: JobDeps,
+  row: ImageJobRow | undefined,
+  abort: AbortSignal,
+): Promise<ImageJobStatus> {
+  const server = serverOf(RECORDED, row ? [found(row)] : []);
+  const db = row ? server.db : serverOf({}).db;
+  const step = await submissionOf({ ...deps, db }).status(JOB, abort);
+  if (step.next === 'finish') {
+    return step.end;
+  }
+  return { kind: step.next === 'cancel' ? 'timeout' : 'waiting' };
+}
+
+it('MEX-38, MEX-39: a status read is lost without a request id or generator, a timeout past the deadline, and waiting or completed otherwise', async () => {
+  const generator = generatorWith({ delayMs: 10_000 }, () => NOW.getTime());
+  const requestId = await requestIdOf(generator);
+  const live = jobOf({ requestId, submission: 'accepted' });
+  const statusAt = (
+    clock: () => Date,
+    row: ReturnType<typeof jobOf> | undefined,
+    withGenerator: typeof generator | undefined,
+  ) => {
+    const { db } = serverOf(RECORDED);
+    return statusOf({ ...depsOf(db, withGenerator), clock }, row, signal());
+  };
+  assert.deepEqual(await statusAt(() => NOW, live, generator), {
+    kind: 'waiting',
+  });
+  assert.deepEqual(
+    await statusAt(() => new Date(NOW.getTime() + 600_000), live, generator),
+    { kind: 'timeout' },
+  );
+  for (const row of [
+    jobOf({ requestId: null }),
+    jobOf({ requestId, state: 'failed' }),
+    undefined,
+  ]) {
+    assert.deepEqual(await statusAt(() => NOW, row, generator), {
+      kind: 'lost',
+    });
+  }
+  assert.deepEqual(await statusAt(() => NOW, live, undefined), {
+    kind: 'lost',
+  });
+  const late = generatorWith({ delayMs: 10_000 }, () => NOW.getTime() + 20_000);
+  const { db } = serverOf(RECORDED);
+  assert.deepEqual(
+    await statusOf(depsOf(db, late), jobOf({ requestId }), signal()),
+    { kind: 'completed' },
+  );
+});
+
+it('MEX-40: a failed provider job carries its charge evidence to the last Activity', async () => {
+  const failing = generatorWith({ result: 'failure' });
+  const { db } = serverOf(RECORDED);
+  const status = await statusOf(
+    depsOf(db, failing),
+    jobOf({ requestId: await requestIdOf(failing) }),
+    signal(),
+  );
+  assert.equal(status.kind, 'failed');
+});
+
+it('MEX-38, MEX-39: a status past the deadline answers cancel', async () => {
+  const { db } = serverOf({
+    model_image_job: [
+      rowOf(modelImageJob, {
+        id: JOB,
+        state: 'pending',
+        submission: 'accepted',
+        request_id: 'req-1',
+        route: 'scripted',
+        deadline: NOW.toISOString(),
+      }),
+    ],
+  });
+  assert.deepEqual(
+    await submissionOf(depsOf(db, generatorWith())).status(JOB, signal()),
+    { next: 'cancel' },
+  );
+});
+
+it('MEX-30: the submission steps of a job that does not exist end, read as lost and send nothing', async () => {
+  const { db, statements } = serverOf({});
+  const submission = submissionOf(depsOf(db, generatorWith()));
+  assert.deepEqual(await submission.authorize(JOB), { next: 'end' });
+  assert.deepEqual(await submission.submit(JOB, signal()), { next: 'end' });
+  assert.deepEqual(await submission.status(JOB, signal()), {
+    next: 'finish',
+    end: { kind: 'lost' },
+  });
+  assert.equal(writes(statements, 'update', 'model_image_job').length, 0);
+});
+
+it('MEX-30: a composition without a generator map fails at composition', () => {
+  const deps = depsOf(serverOf({}).db, generatorWith());
+  assert.throws(
+    () =>
+      Reflect.apply(submissionOf, undefined, [{ ...deps, generators: null }]),
+    /no generator map/u,
+  );
+});
+
+it('MEX-35, MEX-38: the send gets a permit and the caller’s signal, and a status read asks for the job’s request with it', async () => {
+  const base = generatorWith();
+  const given: unknown[] = [];
+  const spy = delegatingTo(base, {
+    submit: (job, options) => {
+      given.push([options.permit('body'), options.signal]);
+      return base.submit(job, options);
+    },
+    status: (requestId, options) => {
+      given.push([requestId, options?.signal]);
+      return Promise.resolve({ kind: 'running' });
+    },
+  });
+  const abort = signal();
+  const sending = serverOf(RECORDED, [found(jobOf())]);
+  await submissionOf(depsOf(sending.db, spy)).submit(JOB, abort);
+  const reading = serverOf(RECORDED, [
+    found(jobOf({ requestId: 'req-1', submission: 'accepted' })),
+  ]);
+  assert.deepEqual(
+    await submissionOf(depsOf(reading.db, spy)).status(JOB, abort),
+    { next: 'poll', pollMs: 2_000 },
+  );
+  assert.deepEqual(given, [
+    [true, abort],
+    ['req-1', abort],
+  ]);
 });

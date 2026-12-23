@@ -1,57 +1,68 @@
 // Specification: the last Activity of a job settles its cost, then stores and delivers the image
-// or fails the job; status reads, the deadline cancel and the stored image's read-back (MEX-38 to
-// MEX-46).
+// or fails the job, and a job past its deadline is cancelled (MEX-30, MEX-39 to MEX-43), with the
+// database scripted, Usage faked and the package's own services real.
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import type {
-  ImageJobEnd,
-  ImageJobRow,
-  ImageJobStatus,
-} from '../../src/images/image-job.types.js';
+import { modelImageJob } from '../../db/index.js';
 import {
-  JOB,
-  NOW,
-  SUBJECT,
-  depsOf,
-  generatorWith,
-  jobOf,
-  requestIdOf,
-  serverOf,
-  failedWrite,
-  signal,
   ATTEMPT,
   AT_QUOTE,
+  JOB,
+  NOW,
   RECORDED,
+  SUBJECT,
   attemptState,
   closedAs,
+  type consumerOf,
+  delegatingTo,
+  depsOf,
+  failedWrite,
+  found,
+  generatorWith,
+  jobOf,
   jobUsage,
   reportsOf,
+  requestIdOf,
+  rowOf,
+  serverOf,
+  signal,
+  storedJob,
   writes,
-  type ConsumerOptions,
-  delegatingTo,
-  found,
-  stepsOf,
   written,
+  type ConsumerOptions,
   type JobDeps,
-} from './image-job-fixtures.js';
-import { captureLog, refusal, setOf } from './harness.js';
+} from '../../../test/fixtures/image-job.js';
+import {
+  captureLog,
+  refusal,
+  setOf,
+} from '../../../test/fixtures/call-world.js';
+import type { ImageGenerator } from '@offscreen/images';
+import { ImageJobRepository } from '../image-job.repository.js';
+import { ImageJobService } from '../image-job.service.js';
+import type { ImageJobEnd } from '../image-job.types.js';
+import { StoredImageService } from '../storage/stored-image.service.js';
+import { ImageJobCompletionService } from './image-job-completion.service.js';
+
+function completionOf(deps: JobDeps) {
+  const jobs = new ImageJobRepository(deps.db, deps.clock);
+  const records = new ImageJobService(
+    deps.db,
+    deps.usage,
+    deps.consumer,
+    jobs,
+    deps.generators,
+    deps.storage,
+  );
+  return new ImageJobCompletionService(
+    records,
+    jobs,
+    deps.generators,
+    new StoredImageService(jobs, deps.generators, deps.storage),
+  );
+}
 
 const KEY = `image-jobs/${JOB}`;
-
-/** One status read of a job, as the answer the Workflow's next step carries. */
-async function statusOf(
-  deps: JobDeps,
-  row: ImageJobRow | undefined,
-  abort: AbortSignal,
-): Promise<ImageJobStatus> {
-  const server = serverOf(RECORDED, row ? [found(row)] : []);
-  const db = row ? server.db : serverOf({}).db;
-  const step = await stepsOf({ ...deps, db }).submission.status(JOB, abort);
-  if (step.next === 'finish') {
-    return step.end;
-  }
-  return { kind: step.next === 'cancel' ? 'timeout' : 'waiting' };
-}
 
 /** The job's end, run against one state of Usage; what was written, stored and told is returned. */
 async function finish(
@@ -72,7 +83,7 @@ async function finish(
   if (options.preStore) {
     await deps.storage.putIfAbsent(KEY, options.preStore, 'image/png');
   }
-  await stepsOf(deps).completion.finish(JOB, end, signal());
+  await completionOf(deps).finish(JOB, end, signal());
   const failure = setOf(failedWrite(statements)).failure;
   return {
     statements,
@@ -291,56 +302,6 @@ it('MEX-43, MEX-47: a job that is gone after it stored its image queues its requ
   assert.ok((await stored(storage)).byteLength > 0);
 });
 
-it('MEX-38, MEX-39: a status read is lost without a request id or generator, a timeout past the deadline, and waiting or completed otherwise', async () => {
-  const generator = generatorWith({ delayMs: 10_000 }, () => NOW.getTime());
-  const requestId = await requestIdOf(generator);
-  const live = jobOf({ requestId, submission: 'accepted' });
-  const statusAt = (
-    clock: () => Date,
-    row: ReturnType<typeof jobOf> | undefined,
-    withGenerator: typeof generator | undefined,
-  ) => {
-    const { db } = serverOf(RECORDED);
-    return statusOf({ ...depsOf(db, withGenerator), clock }, row, signal());
-  };
-  assert.deepEqual(await statusAt(() => NOW, live, generator), {
-    kind: 'waiting',
-  });
-  assert.deepEqual(
-    await statusAt(() => new Date(NOW.getTime() + 600_000), live, generator),
-    { kind: 'timeout' },
-  );
-  for (const row of [
-    jobOf({ requestId: null }),
-    jobOf({ requestId, state: 'failed' }),
-    undefined,
-  ]) {
-    assert.deepEqual(await statusAt(() => NOW, row, generator), {
-      kind: 'lost',
-    });
-  }
-  assert.deepEqual(await statusAt(() => NOW, live, undefined), {
-    kind: 'lost',
-  });
-  const late = generatorWith({ delayMs: 10_000 }, () => NOW.getTime() + 20_000);
-  const { db } = serverOf(RECORDED);
-  assert.deepEqual(
-    await statusOf(depsOf(db, late), jobOf({ requestId }), signal()),
-    { kind: 'completed' },
-  );
-});
-
-it('MEX-40: a failed provider job carries its charge evidence to the last Activity', async () => {
-  const failing = generatorWith({ result: 'failure' });
-  const { db } = serverOf(RECORDED);
-  const status = await statusOf(
-    depsOf(db, failing),
-    jobOf({ requestId: await requestIdOf(failing) }),
-    signal(),
-  );
-  assert.equal(status.kind, 'failed');
-});
-
 it('MEX-39: a submitted job past its deadline is cancelled once; one with no request id sends nothing', async () => {
   const generator = generatorWith();
   const calls: string[] = [];
@@ -354,9 +315,204 @@ it('MEX-39: a submitted job past its deadline is cancelled once; one with no req
     found(jobOf({ requestId: 'req-1' })),
   ]);
   const deps = depsOf(db, spy);
-  await stepsOf(deps).completion.cancel(JOB, signal());
+  await completionOf(deps).cancel(JOB, signal());
   const unsent = serverOf(RECORDED, [found(jobOf({ requestId: null }))]);
-  await stepsOf(depsOf(unsent.db, spy)).completion.cancel(JOB, signal());
+  await completionOf(depsOf(unsent.db, spy)).cancel(JOB, signal());
   assert.deepEqual(calls, ['req-1']);
   assert.deepEqual(written([...statements, ...unsent.statements]), []);
+});
+
+/** The database holding one accepted job. */
+const accepted = (requestId: string) =>
+  serverOf({
+    model_image_job: [storedJob(jobOf({ requestId, submission: 'accepted' }))],
+  }).db;
+
+const complete = (deps: JobDeps) =>
+  completionOf(deps).finish(JOB, { kind: 'completed' }, signal());
+
+/** Finishes a completed job whose consumer answers `admit` as given. */
+async function end(admit: Parameters<typeof consumerOf>[0]) {
+  const generator = generatorWith();
+  const db = accepted(await requestIdOf(generator));
+  const deps = depsOf(db, generator, admit);
+  await complete(deps);
+  return { closed: closedAs(deps.funded), calls: deps.calls };
+}
+
+it('MEX-43: a delivered image closes the operation delivered, calls finish(delivered) and then tells the consumer after the commit', async () => {
+  const { closed, calls } = await end({});
+  assert.equal(closed, 'delivered');
+  assert.deepEqual(calls.outcomes, [{ kind: 'delivered' }]);
+  assert.equal(calls.notified.length, 1);
+});
+
+it('MEX-43: a subject that stopped is closed failed and finished as failed, never delivered', async () => {
+  const { closed, calls } = await end({ admit: ['continue', 'stop'] });
+  assert.equal(closed, 'failed');
+  assert.deepEqual(calls.outcomes, [{ kind: 'failed', reason: 'stopped' }]);
+});
+
+it('MEX-43: a subject that is gone is closed failed and finished with nothing', async () => {
+  const { closed, calls } = await end({ admit: ['continue', 'gone'] });
+  assert.equal(closed, 'failed');
+  assert.deepEqual(calls.outcomes, []);
+  assert.deepEqual(calls.notified, []);
+});
+
+it('MEX-43: a delivery that is not clear is closed failed and finished as failed, never delivered', async () => {
+  const generator = generatorWith();
+  const db = accepted(await requestIdOf(generator));
+  const usage = jobUsage();
+  usage.answer('deliverability', { status: 'closed' });
+  const deps = depsOf(db, generator, { usage });
+  await complete(deps);
+  assert.equal(closedAs(deps.funded), 'failed');
+  assert.deepEqual(deps.calls.outcomes, [
+    { kind: 'failed', reason: 'delivery_blocked' },
+  ]);
+});
+
+it('MEX-43: a delivered image closes the operation delivered, calls finish(delivered) and then tells the consumer after the commit', async () => {
+  const { closed, calls } = await end({});
+  assert.equal(closed, 'delivered');
+  assert.deepEqual(calls.outcomes, [{ kind: 'delivered' }]);
+  assert.equal(calls.notified.length, 1);
+});
+
+it('MEX-43: a subject that stopped is closed failed and finished as failed, never delivered', async () => {
+  const { closed, calls } = await end({ admit: ['continue', 'stop'] });
+  assert.equal(closed, 'failed');
+  assert.deepEqual(calls.outcomes, [{ kind: 'failed', reason: 'stopped' }]);
+});
+
+it('MEX-43: a subject that is gone is closed failed and finished with nothing', async () => {
+  const { closed, calls } = await end({ admit: ['continue', 'gone'] });
+  assert.equal(closed, 'failed');
+  assert.deepEqual(calls.outcomes, []);
+  assert.deepEqual(calls.notified, []);
+});
+
+it('MEX-43: a delivery that is not clear is closed failed and finished as failed, never delivered', async () => {
+  const generator = generatorWith();
+  const db = accepted(await requestIdOf(generator));
+  const usage = jobUsage();
+  usage.answer('deliverability', { status: 'closed' });
+  const deps = depsOf(db, generator, { usage });
+  await complete(deps);
+  assert.equal(closedAs(deps.funded), 'failed');
+  assert.deepEqual(deps.calls.outcomes, [
+    { kind: 'failed', reason: 'delivery_blocked' },
+  ]);
+});
+
+it('MEX-38, MEX-39: the cancellation of a job past its deadline answers a finish as timed out', async () => {
+  const { db } = serverOf({
+    model_image_job: [
+      rowOf(modelImageJob, {
+        id: JOB,
+        state: 'pending',
+        submission: 'accepted',
+        request_id: 'req-1',
+        route: 'scripted',
+        deadline: NOW.toISOString(),
+      }),
+    ],
+  });
+  assert.deepEqual(
+    await completionOf(depsOf(db, generatorWith())).cancel(JOB, signal()),
+    { next: 'finish', end: { kind: 'timeout' } },
+  );
+});
+
+it('MEX-30: the completion of a job that does not exist ends and writes nothing', async () => {
+  const { db, statements } = serverOf({});
+  const completion = completionOf(depsOf(db, generatorWith()));
+  assert.deepEqual(await completion.cancel(JOB, signal()), { next: 'end' });
+  await completion.finish(JOB, { kind: 'lost' }, signal());
+  assert.equal(writes(statements, 'update', 'model_image_job').length, 0);
+});
+
+it('MEX-39: a cancellation that fails does not fail the job, unless the caller aborted', async () => {
+  const failing = delegatingTo(generatorWith(), {
+    cancel: () => Promise.reject(new Error('down')),
+  });
+  const { db } = serverOf(RECORDED, [found(jobOf({ requestId: 'req-1' }))]);
+  const completion = completionOf(depsOf(db, failing));
+  assert.deepEqual(await completion.cancel(JOB, signal()), {
+    next: 'finish',
+    end: { kind: 'timeout' },
+  });
+  await assert.rejects(completion.cancel(JOB, AbortSignal.abort()), /down/u);
+});
+
+/** Finishes a completed job against a generator with these operations replaced. */
+async function finishWith(
+  replaced: (base: ImageGenerator) => Partial<ImageGenerator>,
+) {
+  const base = generatorWith();
+  const requestId = await requestIdOf(base);
+  const { db, statements } = serverOf(RECORDED, [
+    found(jobOf({ requestId, submission: 'accepted' })),
+  ]);
+  const deps = depsOf(db, delegatingTo(base, replaced(base)));
+  const abort = signal();
+  await completionOf(deps).finish(JOB, { kind: 'completed' }, abort);
+  return { deps, abort, failure: setOf(failedWrite(statements)).failure };
+}
+
+it('MEX-40, MEX-41: a result that is invalid or unavailable fails the job by its reason', async () => {
+  for (const [result, failure] of [
+    [{ kind: 'invalid' }, 'image_invalid'],
+    [{ kind: 'unavailable' }, 'result_unavailable'],
+  ] as const) {
+    const run = await finishWith(() => ({
+      result: () =>
+        Promise.resolve(
+          result.kind === 'invalid'
+            ? {
+                ...result,
+                reason: 'type',
+                charge: { state: 'exact', costUsd: '0.02', effectId: 'r' },
+              }
+            : { ...result, reason: 'transport' },
+        ),
+    }));
+    assert.equal(run.failure, failure);
+    // An invalid image is still charged at what the provider stated.
+    assert.deepEqual(
+      reportsOf(run.deps.funded),
+      result.kind === 'invalid'
+        ? [{ costUsd: '0.02', basis: 'reported', effectId: 'r' }]
+        : [AT_QUOTE],
+    );
+  }
+});
+
+it('MEX-29, MEX-42: the image is asked for and acquired at 1024 by 768 with the caller’s signal', async () => {
+  const given: unknown[] = [];
+  const run = await finishWith((base) => ({
+    result: (requestId, options) => {
+      given.push(options?.signal);
+      return base.result(requestId, options);
+    },
+    acquire: (image, expected, options) => {
+      given.push(expected, options?.signal);
+      return base.acquire(image, expected, options);
+    },
+  }));
+  assert.deepEqual(given, [run.abort, { width: 1024, height: 768 }, run.abort]);
+});
+
+it('MEX-30: a job that is no longer pending is not finished or cancelled', async () => {
+  const { db, statements } = serverOf(RECORDED, [
+    found(jobOf({ state: 'delivered', requestId: 'req-1' })),
+  ]);
+  const deps = depsOf(db, generatorWith());
+  await completionOf(deps).finish(JOB, { kind: 'lost' }, signal());
+  assert.deepEqual(await completionOf(deps).cancel(JOB, signal()), {
+    next: 'end',
+  });
+  assert.deepEqual(written(statements), []);
+  assert.deepEqual(deps.funded.calls, []);
 });

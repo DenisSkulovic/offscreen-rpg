@@ -25,7 +25,7 @@ import {
 } from '../../src/index.js';
 import type { Db } from '@offscreen/db';
 import { modelImageJob } from '../../src/db/index.js';
-import { setOf } from './harness.js';
+import { setOf } from './call-world.js';
 
 export const SUBJECT = '00000000-0000-4000-8000-000000000001';
 export const JOB = '00000000-0000-4000-8000-000000000002';

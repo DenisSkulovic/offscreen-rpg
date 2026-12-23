@@ -1,0 +1,73 @@
+// Specification: the decisions about a call's keys, state, cutoff and refusals (MEX-5, MEX-8 to
+// MEX-10).
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
+import { callRow } from '../../../test/fixtures/call-world.js';
+import {
+  attemptOf,
+  digestOfBytes,
+  isPastCutoff,
+  isSendable,
+  keyOf,
+  toAuthorizationRefusal,
+  toFinalRefusal,
+} from './call.rules.js';
+
+it('MEX-5 MEX-10 a reservation key names its call and try, and the try is read back past nine', () => {
+  assert.equal(keyOf('c', 2), 'model-call/c/2');
+  assert.equal(attemptOf('model-call/c/12'), 12);
+});
+
+it('MEX-8 the permit’s digest is the sha256 of the bytes', () => {
+  assert.equal(
+    digestOfBytes(new TextEncoder().encode('abc')),
+    'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+  );
+});
+
+it('MEX-10 only a recorded or reserved call may still be sent', () => {
+  const sendable = (
+    [
+      'recorded',
+      'reserved',
+      'authorized',
+      'accepted',
+      'settled',
+      'released',
+    ] as const
+  ).filter((state) => isSendable(callRow({ state })));
+  assert.deepEqual(sendable, ['recorded', 'reserved']);
+});
+
+it('MEX-9 reaching the deadline is past it, and a millisecond before is not', () => {
+  const row = callRow({ deadline: '2026-12-20T10:00:00.000Z' });
+  assert.equal(isPastCutoff(row, new Date('2026-12-20T09:59:59.999Z')), false);
+  assert.equal(isPastCutoff(row, new Date('2026-12-20T10:00:00.000Z')), true);
+});
+
+it('MEX-5 a final refusal ends the call by its reason', () => {
+  for (const [reason, expected] of [
+    ['frozen', 'paused'],
+    ['operation_expired', 'deadline'],
+    ['attempts_exhausted', 'work_limit'],
+    ['envelope_exceeded', 'work_limit'],
+    ['operation_closed', 'model_failure'],
+  ] as const) {
+    assert.deepEqual(toFinalRefusal(reason), {
+      kind: 'failed',
+      reason: expected,
+    });
+  }
+});
+
+it('MEX-6 MEX-8 a refused authorization ends the call only for an exhausted or frozen allocation', () => {
+  for (const [reason, expected] of [
+    ['attempts_exhausted', { kind: 'failed', reason: 'work_limit' }],
+    ['envelope_exceeded', { kind: 'failed', reason: 'work_limit' }],
+    ['frozen', { kind: 'failed', reason: 'paused' }],
+    ['operation_expired', { kind: 'released' }],
+    ['operation_closed', { kind: 'released' }],
+  ] as const) {
+    assert.deepEqual(toAuthorizationRefusal(reason), expected);
+  }
+});

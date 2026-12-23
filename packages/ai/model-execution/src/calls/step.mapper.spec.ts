@@ -1,0 +1,101 @@
+// Specification: an agent step request as a call input, and a stored result as an observation
+// (MEX-21).
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
+import type { StepRequest } from '@offscreen/agents/turn';
+import { PRICES, inputOf } from '../../test/fixtures/call-world.js';
+import { toCallInput, toObservation } from './step.mapper.js';
+import type { StepSource } from './step.types.js';
+
+const request: StepRequest = {
+  stepId: 'turn-1:s12',
+  instructions: 'Be brief',
+  messages: [{ role: 'user', content: 'hi' }],
+  exposure: ['look'],
+  finalOnly: false,
+  terminal: { tool: 'finish' },
+  remaining: {
+    deadlineAt: Date.parse('2026-12-20T10:01:00.000Z'),
+    inputTokens: 1000,
+    outputTokens: 77,
+  },
+};
+
+const given = inputOf([]);
+const signal = new AbortController().signal;
+const tools = {};
+const asked: unknown[] = [];
+const source: StepSource = {
+  operationId: given.operationId,
+  execution: given.execution,
+  scope: given.scope,
+  admit: given.admit,
+  route: given.route,
+  quote: given.quote,
+  prices: PRICES,
+  signal,
+  toolsFor: (exposure) => {
+    asked.push(exposure);
+    return tools;
+  },
+};
+
+it('MEX-21 the call is built from the step: its number, recorded input, deadline, output cap, offered tools and the turn abort signal', () => {
+  const input = toCallInput(source, request);
+  assert.deepEqual(input, {
+    operationId: given.operationId,
+    execution: given.execution,
+    ordinal: 12,
+    scope: given.scope,
+    admit: given.admit,
+    route: given.route,
+    inputText:
+      '{"instructions":"Be brief","messages":[{"role":"user","content":"hi"}],"exposure":["look"]}',
+    deadline: new Date('2026-12-20T10:01:00.000Z'),
+    request: {
+      maxOutputTokens: 77,
+      instructions: 'Be brief',
+      messages: [{ role: 'user', content: 'hi' }],
+      toolChoice: 'auto',
+      tools,
+      abortSignal: signal,
+    },
+    quote: given.quote,
+    prices: PRICES,
+  });
+  assert.equal(input.request.abortSignal, signal);
+  assert.deepEqual(asked, [['look']]);
+});
+
+it('MEX-53 the consumer’s identifiers go with the call', () => {
+  const traceAttributes = { 'offscreen.story.id': 'story-1' };
+  assert.equal(
+    toCallInput({ ...source, traceAttributes }, request).traceAttributes,
+    traceAttributes,
+  );
+});
+
+it('MEX-21 a stored answer or proposals are the observation as stored', () => {
+  for (const stored of [
+    { kind: 'answer', responseMessages: [] },
+    { kind: 'proposals', calls: [], responseMessages: [] },
+  ]) {
+    assert.deepEqual(toObservation(JSON.stringify(stored)), stored);
+  }
+});
+
+it('MEX-21 a stored result that is not a step observation is a defect, not an observation', () => {
+  for (const stored of [
+    { kind: 'answer' },
+    { kind: 'proposals', responseMessages: [] },
+    { kind: 'refused', responseMessages: [] },
+    null,
+    'answer',
+  ]) {
+    assert.throws(
+      () => toObservation(JSON.stringify(stored)),
+      /not an observation/,
+      JSON.stringify(stored),
+    );
+  }
+});
