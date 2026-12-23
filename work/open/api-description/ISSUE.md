@@ -45,12 +45,12 @@ Requirements, failing tests, code, independent review, then landing on `main`.
 
 ## Verification plan
 
-| What                                           | How                                       | Result                        |
-| ---------------------------------------------- | ----------------------------------------- | ----------------------------- |
-| Each route is described completely             | API unit tests, 305                       | PASS                          |
-| The page loads locally and nowhere else        | API integration tests, 103 and 1 todo     | PASS, before the review fixes |
-| The page works under the real security headers | Chromium, one route tried without session | PASS                          |
-| A signed-in developer tries a route            | The local applications                    | NOT RUN                       |
+| What                                           | How                                       | Result  |
+| ---------------------------------------------- | ----------------------------------------- | ------- |
+| Each route is described completely             | API unit tests, 305                       | PASS    |
+| The page loads locally and nowhere else        | API integration tests, 103 and 1 todo     | PASS    |
+| The page works under the real security headers | Chromium, one route tried without session | PASS    |
+| A signed-in developer tries a route            | The local applications                    | NOT RUN |
 
 ## Footprint
 
