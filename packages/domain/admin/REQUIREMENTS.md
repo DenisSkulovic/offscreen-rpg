@@ -28,7 +28,7 @@ Let an explicitly designated local operator find the accounts they were granted,
 
 **Public surface.** Each entry of the package's export map exports exactly the runtime names below and nothing else.
 
-- **AD-1** `@offscreen/admin` exports at runtime exactly `allowanceRoleExists`, `checkAllowanceDatabaseRole`, `checkRuntimeDatabaseRole`, `createAdminOperations`, `errorCode`, `expectedAllowanceRights`, `readLocalAdminProfile`. Nothing else is exported.
+- **AD-1** `@offscreen/admin` exports at runtime exactly `createAdminLoginServices`, `createAdminServices`, `errorCode`, `expectedAllowanceRights`. Nothing else is exported.
 - **AD-2** `@offscreen/admin/schemas` exports at runtime exactly `accountUsageSchema`, `adminAccountSchema`, `adminAccountsSchema`, `adminActionSchema`, `adminGrantSchema`, `adminGrantsSchema`, `adminMeSchema`, `adminProblemSchema`, `allowanceReceiptSchema`, `environmentSchema`, `freezeReceiptSchema`, `lowercaseUuidSchema`, `modeSchema`, `platformFreezeSchema`, `setAllowanceSchema`, `setFreezeSchema`, `setPlatformFreezeSchema`, `spendingPageSchema`, `spendingQuerySchema`, `usageAccountsQuerySchema`, `usageAccountsSchema`, `userIdSchema`. Nothing else is exported.
 - **AD-3** `@offscreen/admin/db` exports at runtime exactly `accessAudit`, `adminSchema`. Nothing else is exported.
 
