@@ -128,7 +128,8 @@ test('CFG-13 neither a case, a hook nor a subtest raises the limit', () => {
        test('has subtests', async (t) => { await t.test('subtest', { timeout: 5000 }, () => wait(600)); });`,
     ),
     'raised',
-    'subtest',
+    // The limit of the case around a subtest can end both, and then only that case is named.
+    '(subtest|has subtests)',
   );
   refused(
     runNode("before(() => wait(600), { timeout: 5000 }); test('x', () => {});"),
