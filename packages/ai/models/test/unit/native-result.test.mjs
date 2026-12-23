@@ -1,9 +1,11 @@
-// Specification tests of what `invoke` makes of one native result (MOD-12 to MOD-18, MOD-30). The native call is
-// scripted, for results the AI SDK adapter does not produce at the pinned version but `invoke` must never accept.
+// Specification tests of what a step makes of one native result (MOD-12 to MOD-18, MOD-30). Native results the AI SDK
+// adapter does not produce at the pinned version, but a step must never accept, go to the outcome rule; the stops go
+// through `invoke` over a scripted provider stream.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { StepInvocationService } from '../../dist/execution/step/step-invocation.service.js';
+import { toSentOutcome } from '../../dist/execution/step/step-outcome.rules.js';
 
 const CLEANUP_MS = 2_000;
 const tick = () => new Promise((resolve) => setImmediate(resolve));
@@ -44,54 +46,76 @@ const proposal = (calls = [call()], over = {}) =>
     ...over,
   });
 
-/** One step over a native call that asks the permit and then answers as scripted; `sends` counts the calls. */
-function step(answer, { deadlineIn = 10_000, ...over } = {}) {
+const CAPS = { events: 10, textUnits: 10, metadataBytes: 10, rawBytes: 10 };
+
+const requestOf = (over) => ({
+  instructions: 'be brief',
+  messages: [{ role: 'user', content: 'x' }],
+  toolChoice: 'auto',
+  tools: { read: {} },
+  maxOutputTokens: 1,
+  ...over,
+});
+/** The outcome of a sent step whose native call answered this. */
+const outcomeOf = (result, over) =>
+  toSentOutcome(requestOf(over), {
+    sent: { threw: false, native: result },
+    effectIds: [],
+    cause: undefined,
+  });
+const verdictOf = ({ result }) =>
+  result.code === undefined ? result.kind : `${result.kind} ${result.code}`;
+/** The outcome's kind and code of a possibly sent step. */
+function verdict(result, over) {
+  const outcome = outcomeOf(result, over);
+  assert.equal(outcome.possiblySent, true);
+  return verdictOf(outcome);
+}
+
+/** The SDK's completed step of a plain answer, and a provider stream that ends with it. */
+const completed = (t) => ({
+  finishReason: 'stop',
+  text: t,
+  toolCalls: [],
+  content: [{ type: 'text', text: t }],
+  response: { messages: text(t).responseMessages },
+  usage: { totalTokens: 5 },
+});
+const ended = async () => ({ done: true });
+const reader = (read) => ({ read, cancel: async () => undefined });
+const answered = (hooks, t = 'late') => {
+  hooks.onStepEnd(completed(t));
+  return reader(ended);
+};
+
+/** One step over a provider whose stream asks the permit and then answers as scripted; `sends` counts the streams. */
+function step(stream, { deadlineIn = 10_000 } = {}) {
   const caller = new AbortController();
   const run = { caller, sends: 0 };
-  const nativeStep = {
-    invokeNative: async (request, ports) => {
+  const provider = {
+    openStream: (request, ports, _guard, hooks) => {
       run.sends += 1;
       ports.consume(new Uint8Array(1));
-      return typeof answer === 'function'
-        ? answer(request.abortSignal, caller)
-        : answer;
+      return stream(hooks, request.abortSignal, caller);
     },
   };
   run.outcome = new StepInvocationService(
-    nativeStep,
-    undefined,
-    undefined,
+    provider,
+    CAPS,
     CLEANUP_MS,
-  ).invoke(
-    {
-      instructions: 'be brief',
-      messages: [{ role: 'user', content: 'x' }],
-      toolChoice: 'auto',
-      tools: { read: {} },
-      maxOutputTokens: 1,
-      abortSignal: caller.signal,
-      ...over,
-    },
-    { deadlineAt: Date.now() + deadlineIn, consume: () => true },
-  );
+    undefined,
+  ).invoke(requestOf({ abortSignal: caller.signal }), {
+    deadlineAt: Date.now() + deadlineIn,
+    consume: () => true,
+  });
   return run;
-}
-/** The outcome's kind and code, after checking that the step was sent once and no more. */
-async function verdict(answer, over) {
-  const run = step(answer, over);
-  const { result, possiblySent } = await run.outcome;
-  assert.equal(run.sends, 1);
-  assert.equal(possiblySent, true);
-  return result.code === undefined
-    ? result.kind
-    : `${result.kind} ${result.code}`;
 }
 
 // ---- validation ---------------------------------------------------------------------------------------------------
 
-test('MOD-12: an object step whose result carries no object fails', async () => {
+test('MOD-12: an object step whose result carries no object fails', () => {
   assert.equal(
-    await verdict(text('x'), { tools: undefined, output: {} }),
+    verdict(text('x'), { tools: undefined, output: {} }),
     'failed object-missing',
   );
 });
@@ -116,14 +140,14 @@ const malformedCalls = {
   ],
 };
 for (const [name, [result, code]] of Object.entries(malformedCalls)) {
-  test(`MOD-13: proposals with ${name} fail the step`, async () => {
-    assert.equal(await verdict(result), `failed ${code}`);
+  test(`MOD-13: proposals with ${name} fail the step`, () => {
+    assert.equal(verdict(result), `failed ${code}`);
   });
 }
 
-test('MOD-13: a call in a step without tools is refused', async () => {
+test('MOD-13: a call in a step without tools is refused', () => {
   assert.equal(
-    await verdict(proposal(), { tools: undefined }),
+    verdict(proposal(), { tools: undefined }),
     'refused final-only-proposal',
   );
 });
@@ -150,8 +174,8 @@ const unsupported = {
   ],
 };
 for (const [name, [result, code]] of Object.entries(unsupported)) {
-  test(`MOD-14: ${name} fails the step`, async () => {
-    assert.equal(await verdict(result), `failed ${code}`);
+  test(`MOD-14: ${name} fails the step`, () => {
+    assert.equal(verdict(result), `failed ${code}`);
   });
 }
 
@@ -165,10 +189,10 @@ const marked = (options, metadata = MARK) =>
     responseMessages: reply({ ...part(), ...options }),
   });
 
-test('MOD-15: the empty marker corroborated by the native content is carried as it came', async () => {
+test('MOD-15: the empty marker corroborated by the native content is carried as it came', () => {
   for (const key of ['providerOptions', 'providerMetadata']) {
     const result = marked({ [key]: MARK });
-    const outcome = await step(result).outcome;
+    const outcome = outcomeOf(result);
     assert.equal(outcome.result.kind, 'proposals');
     assert.deepEqual(outcome.result.responseMessages, result.responseMessages);
   }
@@ -221,11 +245,8 @@ const unsupportedState = {
   }),
 };
 for (const [name, result] of Object.entries(unsupportedState)) {
-  test(`MOD-15: continuation state with ${name} fails the step`, async () => {
-    assert.equal(
-      await verdict(result),
-      'failed unsupported-continuation-state',
-    );
+  test(`MOD-15: continuation state with ${name} fails the step`, () => {
+    assert.equal(verdict(result), 'failed unsupported-continuation-state');
   });
 }
 
@@ -246,39 +267,53 @@ const uncertain = {
     text('', { cleanup: 'unconfirmed' }),
     'cleanup-unconfirmed',
   ],
-  'a native call that threw': [
-    () => Promise.reject(new Error('x')),
-    'native-threw',
-  ],
-  'no result': [() => null, 'native-malformed'],
+  'no result': [null, 'native-malformed'],
   'content that is not a list': [
     text('x', { content: 'no' }),
     'native-malformed',
   ],
-  'a result that cannot be read': [throwing, 'native-malformed'],
+  'a result that cannot be read': [throwing(), 'native-malformed'],
 };
-for (const [name, [answer, code]] of Object.entries(uncertain)) {
-  test(`MOD-18: ${name} is unknown`, async () => {
-    assert.equal(await verdict(answer), `unknown ${code}`);
+for (const [name, [result, code]] of Object.entries(uncertain)) {
+  test(`MOD-18: ${name} is unknown`, () => {
+    assert.equal(verdict(result), `unknown ${code}`);
   });
 }
 
-test('MOD-18: a complete reply is accepted though its token count is unreadable', async () => {
+test('MOD-18: a native call that threw is unknown', async () => {
+  const run = step(() => {
+    throw new Error('x');
+  });
+  const outcome = await run.outcome;
+  assert.equal(run.sends, 1);
+  assert.equal(outcome.possiblySent, true);
+  assert.equal(verdictOf(outcome), 'unknown native-threw');
+});
+
+test('MOD-18: a complete reply is accepted though its token count is unreadable', () => {
   assert.equal(
-    await verdict(text('x', { quantity: { state: 'unresolved' } })),
+    verdict(text('x', { quantity: { state: 'unresolved' } })),
     'answer',
   );
 });
 
 // ---- stopping, on virtual time ------------------------------------------------------------------------------------
 
-const onAbort = (signal) =>
-  new Promise((resolve) => {
-    signal.addEventListener('abort', () => resolve(text('late')), {
-      once: true,
-    });
-  });
-const never = () => new Promise(() => undefined);
+const onAbort = (hooks, signal) =>
+  reader(
+    () =>
+      new Promise((resolve) => {
+        signal.addEventListener(
+          'abort',
+          () => {
+            hooks.onStepEnd(completed('late'));
+            resolve({ done: true });
+          },
+          { once: true },
+        );
+      }),
+  );
+const never = () => reader(() => new Promise(() => undefined));
 function virtualTime(t) {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 100_000_000 });
   return async (ms) => {
@@ -296,6 +331,7 @@ test('MOD-16: the step stops at its deadline, not before, and an answer complete
   await advance(4_999);
   assert.equal(returned, false);
   await advance(1);
+  assert.equal(run.sends, 1);
   assert.deepEqual((await run.outcome).result, {
     kind: 'failed',
     code: 'deadline-exhausted',
@@ -305,7 +341,9 @@ test('MOD-16: the step stops at its deadline, not before, and an answer complete
 test('MOD-16: an answer completed by the abort is cancelled, also when the deadline has passed as well', async (t) => {
   virtualTime(t);
   const cancelled = { kind: 'cancelled', code: 'caller-abort' };
-  const early = step((_signal, caller) => (caller.abort(), text('late')));
+  const early = step(
+    (hooks, _signal, caller) => (caller.abort(), answered(hooks)),
+  );
   assert.deepEqual((await early.outcome).result, cancelled);
   const both = step(onAbort, { deadlineIn: 5_000 });
   await tick();
@@ -317,7 +355,7 @@ test('MOD-16: an answer completed by the abort is cancelled, also when the deadl
 test('MOD-30: a native call that ignores the stop is unknown exactly at the cleanup bound', async (t) => {
   const advance = virtualTime(t);
   let returned = false;
-  const run = step((_signal, caller) => (caller.abort(), never()));
+  const run = step((_hooks, _signal, caller) => (caller.abort(), never()));
   void run.outcome.then(() => (returned = true));
   await advance(CLEANUP_MS - 1);
   assert.equal(returned, false);
@@ -330,19 +368,19 @@ test('MOD-30: a native call that ignores the stop is unknown exactly at the clea
 test('MOD-17: a native call that ends without asking the permit is proven unsent, whatever ended it', async () => {
   const unasked = async (abort) => {
     const caller = new AbortController();
-    const nativeStep = {
-      invokeNative: async () => {
+    const provider = {
+      openStream: (_request, _ports, _guard, hooks) => {
         if (abort) {
           caller.abort();
         }
-        return text('x');
+        return answered(hooks, 'x');
       },
     };
     const outcome = await new StepInvocationService(
-      nativeStep,
-      undefined,
-      undefined,
+      provider,
+      CAPS,
       CLEANUP_MS,
+      undefined,
     ).invoke(
       { toolChoice: 'none', messages: [], abortSignal: caller.signal },
       { deadlineAt: Date.now() + 10_000, consume: () => true },

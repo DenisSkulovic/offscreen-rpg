@@ -159,10 +159,11 @@ test('MOD-9: routing that could fall back, collect or retain data, or has no all
 
 test('MOD-33: a step invoker offers exactly prepareWire and invoke', () => {
   const methods = Object.getOwnPropertyNames(Object.getPrototypeOf(invoker));
-  // `sendOnce` is private to the type: nothing outside the service can name it.
+  // `sendOnce` and `invokeNative` are private to the type: nothing outside the service can name them.
   assert.deepEqual(methods.sort(), [
     'constructor',
     'invoke',
+    'invokeNative',
     'prepareWire',
     'sendOnce',
   ]);
