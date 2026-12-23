@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import {
   decodePathCursor,
   encodePathCursor,
-} from '../../src/member-reading/path-cursor.rules.js';
+} from '../../src/reading/members/path-cursor.rules.js';
 
 test('DC-53 a continuation that is not an object, is foreign or carries a NUL path is refused', () => {
   const view = ['c', 2];

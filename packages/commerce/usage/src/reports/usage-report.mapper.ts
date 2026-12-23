@@ -1,6 +1,6 @@
 import { WINDOWS, type usageAttempt } from '../db/tables/index.js';
-import type { CountedLimit } from '../limits/limit.rules.js';
-import { buildScopeKey } from '../meters/meter.rules.js';
+import type { CountedLimit } from '../allowance/limits/limit.rules.js';
+import { buildScopeKey } from '../allowance/meters/meter.rules.js';
 import type { AttemptView, LimitUsage } from './usage-report.types.js';
 
 export function toAttemptView(

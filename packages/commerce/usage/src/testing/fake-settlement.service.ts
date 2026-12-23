@@ -1,19 +1,19 @@
 import type { z } from 'zod';
 import { conflict, denied } from '../transaction/refusal.rules.js';
-import { decidePostponement } from '../settlement/reconciliation.rules.js';
+import { decidePostponement } from '../spending/settlement/reconciliation.rules.js';
 import {
   claimInput,
   correctInput,
   effectInput,
   postponeInput,
   settleInput,
-} from '../settlement/settlement.schema.js';
+} from '../spending/settlement/settlement.schema.js';
 import {
   decideCorrection,
   decideEffect,
   decideSettlement,
   type SettlementDecision,
-} from '../settlement/settlement.rules.js';
+} from '../spending/settlement/settlement.rules.js';
 import type { HeldAttempt } from './fake-ledger.mapper.js';
 import type { FakeLedgerState, Rules } from './fake-ledger.state.js';
 

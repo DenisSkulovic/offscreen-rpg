@@ -4,8 +4,8 @@
 export { createAdministrationServices } from '../usage.module.js';
 export type { AdministrationServices } from '../usage-services.types.js';
 export type { FinanceTransactionService } from '../transaction/finance-transaction.service.js';
-export type { AccountService } from '../accounts/account.service.js';
-export type { LimitService } from '../limits/limit.service.js';
+export type { AccountService } from '../allowance/accounts/account.service.js';
+export type { LimitService } from '../allowance/limits/limit.service.js';
 export type { UsageReportService } from '../reports/usage-report.service.js';
 export type { FinanceLock } from '../transaction/finance-lock.state.js';
 export type { FinanceResult } from '../transaction/refusal.rules.js';
@@ -21,11 +21,11 @@ export type {
   ListedAccount,
   ScopeSpending,
 } from '../reports/usage-report.types.js';
-export type { FreezeState } from '../accounts/account.rules.js';
-export type { SetFreezeInput } from '../accounts/account.schema.js';
+export type { FreezeState } from '../allowance/accounts/account.rules.js';
+export type { SetFreezeInput } from '../allowance/accounts/account.schema.js';
 export type {
   RetireLimitInput,
   SetLimitInput,
-} from '../limits/limit.schema.js';
+} from '../allowance/limits/limit.schema.js';
 export type { SpendingInput } from '../reports/usage-report.schema.js';
 export type { Mode } from '../input/input-value.schema.js';

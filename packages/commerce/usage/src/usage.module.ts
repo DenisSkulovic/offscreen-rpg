@@ -1,19 +1,19 @@
-import { AccountRepository } from './accounts/account.repository.js';
-import { AccountService } from './accounts/account.service.js';
-import { AttemptRepository } from './attempts/attempt.repository.js';
-import { AttemptService } from './attempts/attempt.service.js';
+import { AccountRepository } from './allowance/accounts/account.repository.js';
+import { AccountService } from './allowance/accounts/account.service.js';
+import { AttemptRepository } from './spending/attempts/attempt.repository.js';
+import { AttemptService } from './spending/attempts/attempt.service.js';
 import { DatabaseClockRepository } from './db/database-clock.repository.js';
 import { FinanceLockRepository } from './transaction/finance-lock.repository.js';
 import { FinanceTransactionService } from './transaction/finance-transaction.service.js';
-import { LimitRepository } from './limits/limit.repository.js';
-import { LimitService } from './limits/limit.service.js';
-import { MeterRepository } from './meters/meter.repository.js';
-import { OperationRepository } from './operations/operation.repository.js';
-import { OperationService } from './operations/operation.service.js';
+import { LimitRepository } from './allowance/limits/limit.repository.js';
+import { LimitService } from './allowance/limits/limit.service.js';
+import { MeterRepository } from './allowance/meters/meter.repository.js';
+import { OperationRepository } from './spending/operations/operation.repository.js';
+import { OperationService } from './spending/operations/operation.service.js';
 import { UsageReportRepository } from './reports/usage-report.repository.js';
 import { UsageReportService } from './reports/usage-report.service.js';
-import { SettlementRepository } from './settlement/settlement.repository.js';
-import { SettlementService } from './settlement/settlement.service.js';
+import { SettlementRepository } from './spending/settlement/settlement.repository.js';
+import { SettlementService } from './spending/settlement/settlement.service.js';
 import type {
   AdministrationServices,
   FundedWorkServices,

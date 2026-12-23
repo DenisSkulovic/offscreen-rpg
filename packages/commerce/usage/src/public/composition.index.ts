@@ -3,12 +3,12 @@
 export { createUsageServices } from '../usage.module.js';
 export type { UsageServices } from '../usage-services.types.js';
 export type { FinanceTransactionService } from '../transaction/finance-transaction.service.js';
-export type { OperationService } from '../operations/operation.service.js';
-export type { AttemptService } from '../attempts/attempt.service.js';
+export type { OperationService } from '../spending/operations/operation.service.js';
+export type { AttemptService } from '../spending/attempts/attempt.service.js';
 export type {
   Settled,
   SettlementService,
-} from '../settlement/settlement.service.js';
+} from '../spending/settlement/settlement.service.js';
 export type { FinanceLock } from '../transaction/finance-lock.state.js';
 export type {
   CommitUnknown,
@@ -17,8 +17,8 @@ export type {
   FinanceResult,
   Refusal,
 } from '../transaction/refusal.rules.js';
-export type { AttemptClearance } from '../attempts/attempt.rules.js';
-export type { DueReconciliation } from '../settlement/settlement.repository.js';
+export type { AttemptClearance } from '../spending/attempts/attempt.rules.js';
+export type { DueReconciliation } from '../spending/settlement/settlement.repository.js';
 export type {
   AttemptView,
   OperationView,
@@ -27,16 +27,16 @@ export type {
   CloseInput,
   DeliverabilityInput,
   OpenInput,
-} from '../operations/operation.schema.js';
+} from '../spending/operations/operation.schema.js';
 export type {
   AttemptClearanceInput,
   ReserveInput,
-} from '../attempts/attempt.schema.js';
+} from '../spending/attempts/attempt.schema.js';
 export type {
   ClaimInput,
   CorrectInput,
   EffectInput,
   Outcome,
   PostponeInput,
-} from '../settlement/settlement.schema.js';
+} from '../spending/settlement/settlement.schema.js';
 export type { Mode } from '../input/input-value.schema.js';

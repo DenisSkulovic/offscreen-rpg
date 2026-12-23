@@ -16,28 +16,28 @@ import {
 import { must } from '../fixtures/must.js';
 import { normalizedMaskedIds } from '../fixtures/masked.js';
 
-import { MAX_MASKED_DOCUMENTS } from '../../src/masks/mask.rules.js';
+import { MAX_MASKED_DOCUMENTS } from '../../src/reading/masks/mask.rules.js';
 import {
   MAX_QUERY_LENGTH,
   likeContains,
   localizeLine,
   positiveTerms,
-} from '../../src/search/query.rules.js';
+} from '../../src/reading/search/query.rules.js';
 import {
   MAX_WORKING_BODIES,
   rankingPrefix,
   workingChunkRows,
-} from '../../src/search/ranking-bounds.rules.js';
+} from '../../src/reading/search/ranking-bounds.rules.js';
 import {
   buildContentStatement,
   buildMetadataStatement,
   buildOnDemandSelection,
-} from '../../src/search/search-statement.mapper.js';
+} from '../../src/reading/search/search-statement.mapper.js';
 import {
   cursorBinding,
   decodeCursor,
   encodeCursor,
-} from '../../src/search/cursor.rules.js';
+} from '../../src/reading/search/cursor.rules.js';
 import { createDocumentCollectionServices } from '../../src/document-collections.module.js';
 
 const snapshot = createDocumentCollectionServices();

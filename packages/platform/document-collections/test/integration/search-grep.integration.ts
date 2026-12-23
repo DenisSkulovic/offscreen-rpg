@@ -23,12 +23,12 @@ import {
   runGrep,
 } from '../fixtures/search.js';
 import { must } from '../fixtures/must.js';
-import { type GrepEditionOptions } from '../../src/grep/grep-options.mapper.js';
+import { type GrepEditionOptions } from '../../src/reading/grep/grep-options.mapper.js';
 import {
   isPgNarrowable,
   toCandidateSql,
-} from '../../src/grep/dialect.rules.js';
-import { extractLines } from '../../src/grep/lines.rules.js';
+} from '../../src/reading/grep/dialect.rules.js';
+import { extractLines } from '../../src/reading/grep/lines.rules.js';
 
 let ids: Map<string, string>;
 let collectionId: string;

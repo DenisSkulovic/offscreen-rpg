@@ -8,8 +8,8 @@ import {
   type ExpectedStatement,
 } from '@offscreen/db/testing';
 import { lockedRoot, membership } from '../fixtures/statements.js';
-import { prepareBatch } from '../../src/documents/batch.rules.js';
-import type { EditAccess } from '../../src/documents/edit.types.js';
+import { prepareBatch } from '../../src/writing/editions/batch.rules.js';
+import type { EditAccess } from '../../src/writing/editions/edit.types.js';
 import { createDocumentCollectionServices } from '../../src/document-collections.module.js';
 
 const COLLECTION = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';

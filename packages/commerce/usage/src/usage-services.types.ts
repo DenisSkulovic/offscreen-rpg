@@ -1,10 +1,10 @@
-import type { AccountService } from './accounts/account.service.js';
-import type { AttemptService } from './attempts/attempt.service.js';
+import type { AccountService } from './allowance/accounts/account.service.js';
+import type { AttemptService } from './spending/attempts/attempt.service.js';
 import type { FinanceTransactionService } from './transaction/finance-transaction.service.js';
-import type { LimitService } from './limits/limit.service.js';
-import type { OperationService } from './operations/operation.service.js';
+import type { LimitService } from './allowance/limits/limit.service.js';
+import type { OperationService } from './spending/operations/operation.service.js';
 import type { UsageReportService } from './reports/usage-report.service.js';
-import type { SettlementService } from './settlement/settlement.service.js';
+import type { SettlementService } from './spending/settlement/settlement.service.js';
 
 /** What a consumer of funded work asks of Usage, and what a unit test fakes (USG-54, USG-72). */
 export interface UsageServices {

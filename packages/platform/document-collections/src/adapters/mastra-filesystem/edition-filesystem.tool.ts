@@ -13,7 +13,7 @@ import type {
   EditionRef,
   ExactAuthorize,
 } from '../../versions/edition.types.js';
-import type { EditionReadingService } from '../../editions/edition-reading.service.js';
+import type { EditionReadingService } from '../../reading/editions/edition-reading.service.js';
 
 export interface EditionFilesystemOptions {
   readonly edition: EditionRef;

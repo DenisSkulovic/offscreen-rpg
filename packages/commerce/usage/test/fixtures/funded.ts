@@ -1,7 +1,7 @@
 // The services of funded work, one instance for the tests, with each operation callable by name.
 import type { Db, Tx } from '@offscreen/db';
-import { AccountRepository } from '../../src/accounts/account.repository.js';
-import { AccountService } from '../../src/accounts/account.service.js';
+import { AccountRepository } from '../../src/allowance/accounts/account.repository.js';
+import { AccountService } from '../../src/allowance/accounts/account.service.js';
 import {
   createUsageServices,
   type FinanceLock,
@@ -9,12 +9,12 @@ import {
   type UsageServices,
 } from '../../src/public/composition.index.js';
 import { DatabaseClockRepository } from '../../src/db/database-clock.repository.js';
-import { LimitRepository } from '../../src/limits/limit.repository.js';
-import { LimitService } from '../../src/limits/limit.service.js';
-import { MeterRepository } from '../../src/meters/meter.repository.js';
-import { OperationRepository } from '../../src/operations/operation.repository.js';
-import { OperationService } from '../../src/operations/operation.service.js';
-import type { HeadroomInput } from '../../src/operations/operation.schema.js';
+import { LimitRepository } from '../../src/allowance/limits/limit.repository.js';
+import { LimitService } from '../../src/allowance/limits/limit.service.js';
+import { MeterRepository } from '../../src/allowance/meters/meter.repository.js';
+import { OperationRepository } from '../../src/spending/operations/operation.repository.js';
+import { OperationService } from '../../src/spending/operations/operation.service.js';
+import type { HeadroomInput } from '../../src/spending/operations/operation.schema.js';
 
 export type * from '../../src/public/composition.index.js';
 

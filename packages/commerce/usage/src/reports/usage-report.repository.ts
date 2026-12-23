@@ -9,7 +9,7 @@ import {
   usageSettlement,
 } from '../db/tables/index.js';
 import type { Mode } from '../input/input-value.schema.js';
-import { buildScopeKey, type Scope } from '../meters/meter.rules.js';
+import { buildScopeKey, type Scope } from '../allowance/meters/meter.rules.js';
 
 export type OperationSelector =
   { readonly operationId: string } | { readonly taskKey: string };

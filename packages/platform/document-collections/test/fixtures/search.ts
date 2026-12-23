@@ -21,8 +21,8 @@ import {
 } from '../../src/index.js';
 
 import { must } from './must.js';
-import { type GrepEditionOptions } from '../../src/grep/grep-options.mapper.js';
-import { type LineBounds } from '../../src/grep/lines.rules.js';
+import { type GrepEditionOptions } from '../../src/reading/grep/grep-options.mapper.js';
+import { type LineBounds } from '../../src/reading/grep/lines.rules.js';
 
 const snapshot = createDocumentCollectionServices();
 

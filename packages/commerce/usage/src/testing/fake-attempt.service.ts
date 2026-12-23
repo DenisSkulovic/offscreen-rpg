@@ -7,16 +7,16 @@ import {
   replayedReservation,
   verifiedReservation,
   type Reservation,
-} from '../attempts/attempt.rules.js';
+} from '../spending/attempts/attempt.rules.js';
 import { denied, type Refusal } from '../transaction/refusal.rules.js';
 import {
   attemptClearanceInput,
   attemptInput,
   releaseInput,
   reserveInput,
-} from '../attempts/attempt.schema.js';
-import { payerRefusal } from '../accounts/account.rules.js';
-import { boundTo } from '../operations/operation.rules.js';
+} from '../spending/attempts/attempt.schema.js';
+import { payerRefusal } from '../allowance/accounts/account.rules.js';
+import { boundTo } from '../spending/operations/operation.rules.js';
 import {
   buildHeldAttempt,
   onRoute,

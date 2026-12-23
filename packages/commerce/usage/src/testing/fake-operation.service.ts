@@ -1,17 +1,17 @@
-import { payerRefusal } from '../accounts/account.rules.js';
+import { payerRefusal } from '../allowance/accounts/account.rules.js';
 import { denied } from '../transaction/refusal.rules.js';
 import {
   decideBinding,
   decideClosing,
   decideDeliverability,
   replayedOpening,
-} from '../operations/operation.rules.js';
+} from '../spending/operations/operation.rules.js';
 import {
   bindInput,
   closeInput,
   deliverabilityInput,
   openInput,
-} from '../operations/operation.schema.js';
+} from '../spending/operations/operation.schema.js';
 import { buildHeldOperation } from './fake-ledger.mapper.js';
 import type { FakeLedgerState, Rules } from './fake-ledger.state.js';
 

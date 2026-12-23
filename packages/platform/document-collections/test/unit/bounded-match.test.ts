@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { type CandidateRow } from '../../src/grep/grep.types.js';
+import { type CandidateRow } from '../../src/reading/grep/grep.types.js';
 import { createDocumentCollectionServices } from '../../src/document-collections.module.js';
 
 const snapshot = createDocumentCollectionServices();
@@ -10,7 +10,7 @@ const snapshot = createDocumentCollectionServices();
 const soon = (ms: number): number => performance.now() + ms;
 
 test('smoke: the emitted worker file exists beside match-worker.client.js and answers one match', async () => {
-  const dist = path.join(__dirname, '../../src/grep');
+  const dist = path.join(__dirname, '../../src/reading/grep');
   assert.ok(existsSync(path.join(dist, 'match-worker.entry.js')));
   assert.ok(existsSync(path.join(dist, 'match-worker.client.js')));
   const matcher = await snapshot.grep.boundedMatch({
@@ -193,7 +193,7 @@ test('scanPages keeps collected matches and reports the incomplete shape: deadli
               return matcher.matchBody(text, bounds);
             }
             const { BoundedMatchStopped } =
-              await import('../../src/grep/grep.errors.js');
+              await import('../../src/reading/grep/grep.errors.js');
             throw new BoundedMatchStopped(stop);
           },
         },

@@ -9,9 +9,12 @@ import {
   planCurrent,
   planRestore,
   toCommittedResult,
-} from '../../src/documents/edit-plan.rules.js';
-import type { EditPlan, OpenVersion } from '../../src/documents/edit.types.js';
-import { choosePinMode } from '../../src/adoption/pin-mode.rules.js';
+} from '../../src/writing/editions/edit-plan.rules.js';
+import type {
+  EditPlan,
+  OpenVersion,
+} from '../../src/writing/editions/edit.types.js';
+import { choosePinMode } from '../../src/collections/adoption/pin-mode.rules.js';
 
 const empty = (): EditPlan => ({
   closes: [],

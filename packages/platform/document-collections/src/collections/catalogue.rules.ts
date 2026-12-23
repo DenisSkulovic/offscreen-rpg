@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import type { CatalogueScope } from '../adoption/eligibility-filter.mapper.js';
-import { readCursorPayload } from '../search/cursor.rules.js';
+import type { CatalogueScope } from './adoption/eligibility-filter.mapper.js';
+import { readCursorPayload } from '../reading/search/cursor.rules.js';
 import type { Actor } from '../operations/operation.types.js';
 import type { CursorKey, ListCollectionsResult } from './catalogue.types.js';
 

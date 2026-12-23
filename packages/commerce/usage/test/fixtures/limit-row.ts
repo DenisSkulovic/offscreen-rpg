@@ -1,4 +1,4 @@
-import type { Limit } from '../../src/limits/limit.rules.js';
+import type { Limit } from '../../src/allowance/limits/limit.rules.js';
 
 export const LIMIT_ACCOUNT = '00000000-0000-4000-8000-000000000001';
 

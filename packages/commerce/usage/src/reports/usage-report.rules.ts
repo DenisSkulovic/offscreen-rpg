@@ -3,7 +3,7 @@ import {
   describePosition,
   type AllocationMoney,
   type Route,
-} from '../meters/meter.rules.js';
+} from '../allowance/meters/meter.rules.js';
 import type { OperationView } from './usage-report.types.js';
 
 type AllocationTotals = Pick<

@@ -9,7 +9,7 @@ import {
 } from '@offscreen/db/testing';
 import { prepareBody } from '../../src/texts/body.rules.js';
 import { createDocumentCollectionServices } from '../../src/document-collections.module.js';
-import { prepareBatch } from '../../src/documents/batch.rules.js';
+import { prepareBatch } from '../../src/writing/editions/batch.rules.js';
 import {
   liveTexts,
   lockedRoot,

@@ -5,7 +5,7 @@ import { lockedRoot } from '../fixtures/statements.js';
 
 import { MAX_TEXT_BYTES } from '@offscreen/text-versioning';
 import { MAX_BODY_BYTES } from '../../src/db/index.js';
-import { prepareBatch } from '../../src/documents/batch.rules.js';
+import { prepareBatch } from '../../src/writing/editions/batch.rules.js';
 import { pathSetCollision } from '../../src/index.js';
 import {
   CHUNK_MAX_CP,

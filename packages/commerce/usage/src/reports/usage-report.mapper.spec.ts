@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { usageAttempt } from '../db/tables/index.js';
-import type { CountedLimit, Limit } from '../limits/limit.rules.js';
+import type { CountedLimit, Limit } from '../allowance/limits/limit.rules.js';
 import { toAttemptView, toLimitUsages } from './usage-report.mapper.js';
 import {
   LIMIT_ACCOUNT as ACCOUNT,

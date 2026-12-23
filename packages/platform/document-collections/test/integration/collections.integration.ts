@@ -14,7 +14,7 @@ import {
 } from '../../src/index.js';
 
 import { canonicalDigest } from '../../src/operations/operation-digest.rules.js';
-import { prepareBatch } from '../../src/documents/batch.rules.js';
+import { prepareBatch } from '../../src/writing/editions/batch.rules.js';
 import { must } from '../fixtures/must.js';
 import {
   provision,

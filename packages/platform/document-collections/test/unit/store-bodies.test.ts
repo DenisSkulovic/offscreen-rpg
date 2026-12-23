@@ -17,7 +17,7 @@ import {
   calculateDigest,
 } from '@offscreen/text-versioning';
 
-import { requireBodyTextId } from '../../src/documents/edit-plan.rules.js';
+import { requireBodyTextId } from '../../src/writing/editions/edit-plan.rules.js';
 import { prepareBody } from '../../src/texts/body.rules.js';
 import { createDocumentCollectionServices } from '../../src/document-collections.module.js';
 

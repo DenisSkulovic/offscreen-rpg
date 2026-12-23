@@ -5,11 +5,11 @@ import { must } from '../fixtures/must.js';
 import {
   hasCurrentGrant,
   isAdoptableRoot,
-} from '../../src/adoption/eligibility.rules.js';
+} from '../../src/collections/adoption/eligibility.rules.js';
 import {
   adoptableRootWhere,
   catalogueScopeGrantWhere,
-} from '../../src/adoption/eligibility-filter.mapper.js';
+} from '../../src/collections/adoption/eligibility-filter.mapper.js';
 import type { LockedRoot } from '../../src/operations/operation.types.js';
 
 const dialect = new PgDialect();

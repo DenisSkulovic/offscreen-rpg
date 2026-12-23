@@ -1,0 +1,38 @@
+import { z } from 'zod';
+import { text, uuid } from '../../input/input-value.schema.js';
+import { micro } from '../../money/money.schema.js';
+
+export const reserveInput = z.strictObject({
+  operationId: uuid,
+  execution: text(),
+  attemptKey: text(),
+  source: text(),
+  provider: text(),
+  item: text(),
+  /** The upstream execution host, when known before dispatch: evidence only. */
+  host: text().optional(),
+  amountMicrousd: micro,
+  /** Only verify the stored attempt of this key; never allocate (USG-57). */
+  expect: z.literal('existing').optional(),
+});
+export type ReserveInput = z.input<typeof reserveInput>;
+
+export const attemptInput = z.strictObject({
+  attemptId: uuid,
+  execution: text(),
+});
+export type AttemptInput = z.input<typeof attemptInput>;
+
+/** `notSent` is Models' proof that the request was never sent (USG-21). */
+export const releaseInput = attemptInput.extend({
+  notSent: z.literal(true).optional(),
+});
+export type ReleaseInput = z.input<typeof releaseInput>;
+
+export const attemptClearanceInput = z.strictObject({
+  operationId: uuid,
+  attemptKey: text(),
+  /** The execution the operation is bound to. */
+  binding: text(),
+});
+export type AttemptClearanceInput = z.input<typeof attemptClearanceInput>;

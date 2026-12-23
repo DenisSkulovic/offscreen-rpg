@@ -8,7 +8,7 @@ import { scriptedDatabase } from '@offscreen/db/testing';
 import { editionCheck, indexedEdition } from '../fixtures/statements.js';
 import { must } from '../fixtures/must.js';
 import { normalizedMaskedIds } from '../fixtures/masked.js';
-import { GrepMaskError } from '../../src/grep/grep.errors.js';
+import { GrepMaskError } from '../../src/reading/grep/grep.errors.js';
 import {
   type BodyMatcher,
   type PageQuery,
@@ -16,19 +16,19 @@ import {
   type CandidateRow,
   type PageFetcher,
   type ScanOptions,
-} from '../../src/grep/grep.types.js';
+} from '../../src/reading/grep/grep.types.js';
 import {
   buildCandidateWhere,
   buildOnDemandPageQuery,
   buildPageQuery,
-} from '../../src/grep/grep-page.mapper.js';
-import { decodeBatches } from '../../src/grep/grep.rules.js';
-import { isPgNarrowable } from '../../src/grep/dialect.rules.js';
-import { extractLines } from '../../src/grep/lines.rules.js';
+} from '../../src/reading/grep/grep-page.mapper.js';
+import { decodeBatches } from '../../src/reading/grep/grep.rules.js';
+import { isPgNarrowable } from '../../src/reading/grep/dialect.rules.js';
+import { extractLines } from '../../src/reading/grep/lines.rules.js';
 import { EditionRepository } from '../../src/versions/edition.repository.js';
-import type { GrepPageRepository } from '../../src/grep/grep-page.repository.js';
-import { GrepService } from '../../src/grep/grep.service.js';
-import { MatchWorkerClient } from '../../src/grep/match-worker.client.js';
+import type { GrepPageRepository } from '../../src/reading/grep/grep-page.repository.js';
+import { GrepService } from '../../src/reading/grep/grep.service.js';
+import { MatchWorkerClient } from '../../src/reading/grep/match-worker.client.js';
 import { createDocumentCollectionServices } from '../../src/document-collections.module.js';
 
 const snapshot = createDocumentCollectionServices();

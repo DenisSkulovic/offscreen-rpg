@@ -1,4 +1,4 @@
-import { userInput } from '../accounts/account.schema.js';
+import { userInput } from '../allowance/accounts/account.schema.js';
 import { denied } from '../transaction/refusal.rules.js';
 import type { FakeLedgerState, Rules } from './fake-ledger.state.js';
 

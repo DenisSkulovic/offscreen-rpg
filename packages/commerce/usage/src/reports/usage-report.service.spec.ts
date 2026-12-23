@@ -8,7 +8,7 @@ import {
   storedRow as row,
   storedRows,
 } from '@offscreen/db/testing';
-import { AccountRepository } from '../accounts/account.repository.js';
+import { AccountRepository } from '../allowance/accounts/account.repository.js';
 import { DatabaseClockRepository } from '../db/database-clock.repository.js';
 import {
   usageAccount,
@@ -17,9 +17,9 @@ import {
   usageMeter,
   usageOperation,
 } from '../db/tables/index.js';
-import { LimitRepository } from '../limits/limit.repository.js';
-import { LimitService } from '../limits/limit.service.js';
-import { MeterRepository } from '../meters/meter.repository.js';
+import { LimitRepository } from '../allowance/limits/limit.repository.js';
+import { LimitService } from '../allowance/limits/limit.service.js';
+import { MeterRepository } from '../allowance/meters/meter.repository.js';
 import { UsageReportRepository } from './usage-report.repository.js';
 import { UsageReportService } from './usage-report.service.js';
 import {

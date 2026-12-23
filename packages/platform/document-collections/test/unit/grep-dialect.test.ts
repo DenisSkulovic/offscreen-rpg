@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { UnsupportedGrepPatternError } from '@mastra/core/workspace';
-import { toCandidateSql } from '../../src/grep/dialect.rules.js';
+import { toCandidateSql } from '../../src/reading/grep/dialect.rules.js';
 
 test('subset patterns produce a newline-sensitive predicate and the exact matcher', () => {
   for (const p of [

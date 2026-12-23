@@ -2,7 +2,7 @@ import { and, asc, desc, eq, gt, inArray, lt, sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import { storedText } from '@offscreen/text-versioning/db';
 import { collectionDocumentVersion, collectionEdition } from '../db/index.js';
-import { maskedOut } from '../masks/mask.mapper.js';
+import { maskedOut } from '../reading/masks/mask.mapper.js';
 import { liveAt } from './edition-scope.mapper.js';
 import type { EditionRef } from './edition.types.js';
 

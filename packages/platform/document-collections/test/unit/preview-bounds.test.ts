@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import {
   decodePathCursor,
   encodePathCursor,
-} from '../../src/member-reading/path-cursor.rules.js';
+} from '../../src/reading/members/path-cursor.rules.js';
 import { MAX_WINDOW_UNITS, windowUtf16 } from '../../src/texts/range.rules.js';
 
 test('a window is bounded, explicit and never clips a requested end', () => {
