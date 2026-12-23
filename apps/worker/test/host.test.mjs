@@ -92,62 +92,6 @@ test('WRK-36: declared role messages keep their text and others become worker di
   assert.doesNotMatch(JSON.stringify(records), /secret-/);
 });
 
-test('WRK-37: unit start and end records carry their level and fields', async (t) => {
-  const failed = {
-    activity: 'publish',
-    durationMs: 3,
-    failureCode: 'story_play_activity_failed',
-  };
-  const { records } = await host(t, async (_log, reportActivity) => {
-    reportActivity({ activity: 'publish', event: 'started' });
-    reportActivity({ activity: 'publish', event: 'completed', durationMs: 1 });
-    reportActivity({ activity: 'publish', event: 'cancelled', durationMs: 2 });
-    reportActivity({ ...failed, event: 'failed' });
-  });
-  const written = records.slice(1, -1).map((record) => {
-    const kept = { ...record };
-    delete kept.service;
-    delete kept.time;
-    return kept;
-  });
-  const info = (msg, fields) => ({
-    level: 'info',
-    msg,
-    activity: 'publish',
-    ...fields,
-  });
-  assert.deepEqual(written, [
-    info('activity started'),
-    info('activity completed', { durationMs: 1 }),
-    info('activity cancelled', { durationMs: 2 }),
-    { level: 'error', msg: 'activity failed', ...failed },
-  ]);
-});
-
-test('WRK-37: a unit that returned is recorded at info whatever its outcome fields', async (t) => {
-  const held = {
-    activity: 'closeFinance',
-    durationMs: 4,
-    outcome: 'held',
-    reason: 'open_incident',
-  };
-  const pass = { activity: 'reconcile', durationMs: 5, failed: 2, started: 0 };
-  const { records } = await host(t, async (_log, reportActivity) => {
-    reportActivity({ ...held, event: 'completed' });
-    reportActivity({ ...pass, event: 'completed' });
-  });
-  const written = records.slice(1, -1).map((record) => {
-    const kept = { ...record };
-    delete kept.service;
-    delete kept.time;
-    return kept;
-  });
-  assert.deepEqual(written, [
-    { level: 'info', msg: 'activity completed', ...held },
-    { level: 'info', msg: 'activity completed', ...pass },
-  ]);
-});
-
 test('WRK-64: each attempt-end report is one record with exactly its fields, warn unless published', async (t) => {
   const identity = {
     storyId: '6f1b3c1e-1111-4222-8333-444455556666',

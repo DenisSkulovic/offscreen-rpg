@@ -18,8 +18,9 @@ import {
   CancelledFailure,
   defaultPayloadConverter,
 } from '@temporalio/common';
-import { hostWorker } from '../dist/host.js';
-import { activityUnits } from '../dist/transports/temporal-units.js';
+import { UnitObservationService } from '../dist/host/queue/observation/unit-observation.service.js';
+import { toUnitLogRecord } from '../dist/host/queue/observation/unit-record.mapper.js';
+import { TaskQueueService } from '../dist/host/queue/task-queue.service.js';
 
 class Reader extends MetricReader {
   onForceFlush() {
@@ -38,7 +39,39 @@ trace.setGlobalTracerProvider(
 context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
 propagation.setGlobalPropagator(new W3CTraceContextPropagator());
 
-const execute = activityUnits('story-play', 'story-play-queue');
+const records = [];
+const logger = createLogger(
+  { serviceName: 'game-worker' },
+  { write: (line) => records.push(JSON.parse(line)) },
+);
+
+/** The interceptor the queue hands to the Worker it creates, over a stand-in SDK. */
+async function interceptor() {
+  let options;
+  const temporal = {
+    installRuntime: () => undefined,
+    connect: async () => ({}),
+    createWorker: async (given) => {
+      options = given;
+      return { getState: () => 'INITIALIZED' };
+    },
+    isServing: async () => true,
+  };
+  const queue = new TaskQueueService(
+    temporal,
+    new UnitObservationService(logger),
+    {
+      WORKER_ROLE: 'story-play',
+      TEMPORAL_TASK_QUEUE: 'story-play-queue',
+      WORKER_ACTIVITY_SLOTS: 1,
+      HEALTH_READY_TIMEOUT_MS: 1000,
+    },
+  );
+  await queue.open({});
+  return options.interceptors.activity[0];
+}
+
+const execute = await interceptor();
 const SOURCE = {
   'messaging.system': 'temporal',
   'messaging.destination.name': 'story-play-queue',
@@ -101,17 +134,8 @@ const countBy = (dataPoints, key) =>
     .sort(([a], [b]) => a.localeCompare(b));
 
 test('WRK-38: unit start and end records carry role, source, unit kind, unit identity and attempt', async () => {
-  const records = [];
-  const logger = createLogger(
-    { serviceName: 'game-worker' },
-    { write: (line) => records.push(JSON.parse(line)) },
-  );
-  await hostWorker(logger, async (log, report) => {
-    await activity({ attempt: 2 })(async () => {
-      report({ activity: 'publish', event: 'started' });
-      report({ activity: 'publish', event: 'completed', durationMs: 3 });
-    });
-  });
+  records.length = 0;
+  await activity({ attempt: 2 })(async () => 'done');
   const units = records.filter(({ msg }) => msg.startsWith('activity '));
   assert.equal(units.length, 2);
   for (const record of units) {
@@ -329,36 +353,26 @@ test.todo(
   'WRK-59: a Workflow passes the trace context it was started with on to each Activity it schedules',
 );
 
-test('WRK-37 WRK-38: the host itself records the start and the end of each unit it runs', async () => {
-  const records = [];
-  const logger = createLogger(
-    { serviceName: 'game-worker' },
-    { write: (line) => records.push(JSON.parse(line)) },
-  );
-  await hostWorker(logger, async (_log, report) => {
-    const { inbound } = activityUnits(
-      'story-play',
-      'story-play-queue',
-      report,
-    )({
-      info: {
-        activityType: 'attemptRun',
-        activityId: '7',
-        attempt: 1,
-        workflowExecution: { workflowId: 'wf-1', runId: 'run-1' },
-        currentAttemptScheduledTimestampMs: Date.now(),
-        scheduledTimestampMs: Date.now(),
-        scheduleToCloseTimeoutMs: 0,
-        retryPolicy: { maximumAttempts: 3 },
-      },
-    });
-    await inbound.execute({ args: [], headers: {} }, async () => 'done');
-    await assert.rejects(
-      inbound.execute({ args: [], headers: {} }, async () => {
-        throw new Error('secret-unit-error');
-      }),
-    );
+test('WRK-37 WRK-38: the queue records the start and the end of each unit it runs', async () => {
+  records.length = 0;
+  const { inbound } = execute({
+    info: {
+      activityType: 'attemptRun',
+      activityId: '7',
+      attempt: 1,
+      workflowExecution: { workflowId: 'wf-1', runId: 'run-1' },
+      currentAttemptScheduledTimestampMs: Date.now(),
+      scheduledTimestampMs: Date.now(),
+      scheduleToCloseTimeoutMs: 0,
+      retryPolicy: { maximumAttempts: 3 },
+    },
   });
+  await inbound.execute({ args: [], headers: {} }, async () => 'done');
+  await assert.rejects(
+    inbound.execute({ args: [], headers: {} }, async () => {
+      throw new Error('secret-unit-error');
+    }),
+  );
   const units = records.filter(({ msg }) => msg.startsWith('activity '));
   assert.deepEqual(
     units.map(({ level, msg, activity: kind, unitId }) => [
@@ -376,4 +390,69 @@ test('WRK-37 WRK-38: the host itself records the start and the end of each unit 
   );
   assert.equal(typeof units[1].durationMs, 'number');
   assert.doesNotMatch(JSON.stringify(records), /secret-/);
+});
+
+const IDENTITY = {
+  role: 'story-play',
+  system: 'temporal',
+  source: 'story-play-queue',
+  unitKind: 'publish',
+  unitId: 'wf-1/run-1/7',
+  attempt: 2,
+};
+const carried = {
+  role: 'story-play',
+  system: 'temporal',
+  source: 'story-play-queue',
+  unitId: 'wf-1/run-1/7',
+  attempt: 2,
+};
+
+test('WRK-37: unit start and end records carry their level and fields', () => {
+  const failed = {
+    activity: 'publish',
+    durationMs: 3,
+    failureCode: 'story_play_activity_failed',
+  };
+  const written = [
+    { activity: 'publish', event: 'started' },
+    { activity: 'publish', event: 'completed', durationMs: 1 },
+    { activity: 'publish', event: 'cancelled', durationMs: 2 },
+    { ...failed, event: 'failed' },
+  ].map((record) => toUnitLogRecord(record, IDENTITY));
+  const info = (message, fields) => ({
+    level: 'info',
+    message,
+    fields: { activity: 'publish', ...fields, ...carried },
+  });
+  assert.deepEqual(written, [
+    info('activity started'),
+    info('activity completed', { durationMs: 1 }),
+    info('activity cancelled', { durationMs: 2 }),
+    {
+      level: 'error',
+      message: 'activity failed',
+      fields: { ...failed, ...carried },
+    },
+  ]);
+});
+
+test('WRK-37: a unit that returned is recorded at info whatever its outcome fields', () => {
+  const held = {
+    activity: 'closeFinance',
+    durationMs: 4,
+    outcome: 'held',
+    reason: 'open_incident',
+  };
+  const pass = { activity: 'reconcile', durationMs: 5, failed: 2, started: 0 };
+  assert.deepEqual(
+    [held, pass].map((fields) =>
+      toUnitLogRecord({ ...fields, event: 'completed' }, IDENTITY),
+    ),
+    [held, pass].map((fields) => ({
+      level: 'info',
+      message: 'activity completed',
+      fields: { ...fields, ...carried },
+    })),
+  );
 });
