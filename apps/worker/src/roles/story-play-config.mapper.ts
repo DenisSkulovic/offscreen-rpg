@@ -1,0 +1,54 @@
+import type { ObjectStorage } from '@offscreen/object-storage';
+import {
+  composeStoryPlayConfig,
+  type StoryPlayConfig,
+} from '@offscreen/story-play';
+import { PreviewPublisherClient } from '@offscreen/story-play/inspection';
+import type { StoryWorkflowClient } from '@offscreen/story-play/worker';
+import type { WorkerConfig } from '../config/env.schema.js';
+import type { AttemptEnded } from '../host/worker-host.types.js';
+import type { StoryNoticesClient } from './story-notices.client.js';
+
+/** The role's connections, settings and sink, as its module opened them. */
+interface RoleParts extends Pick<StoryPlayConfig, 'db' | 'suppliers'> {
+  readonly storage: ObjectStorage;
+  readonly settings: Pick<
+    WorkerConfig,
+    'OFFSCREEN_DEPLOYMENT' | 'writerRoutes'
+  >;
+  readonly workflows: Pick<
+    StoryWorkflowClient,
+    'startAttempt' | 'lookupExecution' | 'startIllustration'
+  >;
+  readonly notices: Pick<StoryNoticesClient, 'previews' | 'publishHint'>;
+  readonly attemptEnded: AttemptEnded;
+}
+
+/** Story Play's settings over the role's connections. */
+export function toStoryPlayConfig(role: RoleParts): StoryPlayConfig {
+  const { db, storage, settings, workflows, notices } = role;
+  const publisher =
+    notices.previews && new PreviewPublisherClient(notices.previews);
+  return composeStoryPlayConfig({
+    db,
+    // Development only where the deployment is one (WRK-53).
+    deployment:
+      settings.OFFSCREEN_DEPLOYMENT === 'development-poc'
+        ? 'development'
+        : 'release',
+    routes: settings.writerRoutes,
+    startAttempt: (attemptId) => workflows.startAttempt(attemptId),
+    lookupExecution: (attempt) => workflows.lookupExecution(attempt),
+    ...(publisher && {
+      preview: (attemptId: string, text: string) =>
+        publisher.publish(attemptId, text),
+    }),
+    attemptEnded: role.attemptEnded,
+    illustrations: {
+      storage,
+      startIllustration: (job) => workflows.startIllustration(job),
+    },
+    suppliers: role.suppliers,
+    notify: (storyId) => notices.publishHint(storyId),
+  });
+}

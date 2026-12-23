@@ -35,13 +35,6 @@ function required<T>(value: T | undefined, name: string): T {
   return value;
 }
 
-/** What Story Play is told of the deployment: development only where it is one. */
-export function toDeployment(
-  deployment: WorkerConfig['OFFSCREEN_DEPLOYMENT'],
-): 'development' | 'release' {
-  return deployment === 'development-poc' ? 'development' : 'release';
-}
-
 export function toLiveTransport(
   config: Routes & Pick<WorkerConfig, 'MODELS_API_KEY'>,
 ): TransportConfig {

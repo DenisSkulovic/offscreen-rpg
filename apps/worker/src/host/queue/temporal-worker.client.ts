@@ -3,6 +3,7 @@
 import proto from '@temporalio/proto';
 import {
   DefaultLogger,
+  LogTimestamp,
   MetricsBuffer,
   type LogLevel,
   type LogMetadata,
@@ -28,7 +29,8 @@ export class TemporalWorkerClient {
   ) {}
 
   /**
-   * The SDK runtime with its own logger, without errors and content (WRK-35), and Temporal Core's metrics, buffered. A unit
+   * The SDK runtime with its own logger and Core's records through it, without errors and content
+   * (WRK-35), and Temporal Core's metrics, buffered. A unit
    * the SDK could not run is reported (WRK-13): an Activity it could not start, which only its
    * logger reports and its retry policy bounds; and a failed Workflow task, for any reason
    * including an input it could not decode, which only Core's metrics report and the Workflow's
@@ -47,7 +49,11 @@ export class TemporalWorkerClient {
     this.runtime.install({
       shutdownSignals: [],
       logger: this.reportingLogger(unrunnable),
-      telemetryOptions: { metrics: { buffer, metricPrefix: '' } },
+      telemetryOptions: {
+        metrics: { buffer, metricPrefix: '' },
+        // Core would otherwise print its own records to stdout, past the logger above.
+        logging: { forward: {}, filter: { core: 'WARN', other: 'ERROR' } },
+      },
     });
   }
 
@@ -88,7 +94,13 @@ export class TemporalWorkerClient {
           unrunnable(meta?.activityType, 1);
         }
         const record = sdkRecord(message, meta);
-        super.log(level, record.message, record.fields);
+        if (record) {
+          const loggedAt: unknown = meta?.[LogTimestamp];
+          super.log(level, record.message, {
+            ...record.fields,
+            [LogTimestamp]: loggedAt,
+          });
+        }
       }
     })('INFO');
   }

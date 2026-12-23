@@ -5,12 +5,7 @@ import {
   type ModelServices,
 } from '@offscreen/models/execution';
 import { createObjectStorage } from '@offscreen/object-storage';
-import {
-  composeStoryPlayConfig,
-  type Mode,
-  type StoryPlayConfig,
-} from '@offscreen/story-play';
-import { PreviewPublisherClient } from '@offscreen/story-play/inspection';
+import { type Mode } from '@offscreen/story-play';
 import {
   createStoryPlayWorkerServices,
   StoryWorkflowClient,
@@ -23,10 +18,10 @@ import type { HostedRole } from '../host/queue/task-queue.types.js';
 import type { AttemptEnded, RoleLog } from '../host/worker-host.types.js';
 import { ScriptModuleClient } from './script-module.client.js';
 import { StoryNoticesClient } from './story-notices.client.js';
+import { toStoryPlayConfig } from './story-play-config.mapper.js';
 import {
   checkSuppliers,
   readDatabaseSettings,
-  toDeployment,
   toLiveTransport,
   toModelOptions,
   toScriptedTransport,
@@ -105,40 +100,6 @@ async function openResources(
   };
 }
 
-type Resources = Awaited<ReturnType<typeof openResources>>;
-
-/** Story Play's settings over the role's connections. */
-function createStoryPlayConfig(
-  { objects, database, notices }: Resources,
-  config: WorkerConfig,
-  told: Pick<StoryPlayConfig, 'suppliers'> & {
-    readonly workflows: StoryWorkflowClient;
-    readonly attemptEnded: AttemptEnded;
-  },
-): StoryPlayConfig {
-  const { workflows, attemptEnded, suppliers } = told;
-  const publisher =
-    notices.previews && new PreviewPublisherClient(notices.previews);
-  return composeStoryPlayConfig({
-    db: database.db,
-    deployment: toDeployment(config.OFFSCREEN_DEPLOYMENT),
-    routes: config.writerRoutes,
-    startAttempt: (attemptId) => workflows.startAttempt(attemptId),
-    lookupExecution: (attempt) => workflows.lookupExecution(attempt),
-    ...(publisher && {
-      preview: (attemptId: string, text: string) =>
-        publisher.publish(attemptId, text),
-    }),
-    attemptEnded,
-    illustrations: {
-      storage: objects,
-      startIllustration: (job) => workflows.startIllustration(job),
-    },
-    suppliers,
-    notify: (storyId) => notices.publishHint(storyId),
-  });
-}
-
 /** Refuses its settings before it opens anything. */
 export async function createStoryPlayRole(
   env: Record<string, string | undefined>,
@@ -151,10 +112,14 @@ export async function createStoryPlayRole(
   const resources = await openResources(databaseConfig, config, log);
   const { client, database, dataConverter } = resources;
   const workflows = new StoryWorkflowClient(client, config.TEMPORAL_TASK_QUEUE);
-  const storyPlay = createStoryPlayConfig(resources, config, {
+  const storyPlay = toStoryPlayConfig({
+    db: database.db,
+    storage: resources.objects,
+    settings: config,
     workflows,
-    attemptEnded,
+    notices: resources.notices,
     suppliers,
+    attemptEnded,
   });
   const services = createStoryPlayWorkerServices(
     storyPlay,
