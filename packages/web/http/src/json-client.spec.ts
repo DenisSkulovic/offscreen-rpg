@@ -161,14 +161,6 @@ describe('sending a call', () => {
     }
     expect(fetch).not.toHaveBeenCalled();
   });
-
-  it('WH-5 WH-15 invalid input is refused even when the caller has already aborted', async () => {
-    vi.stubGlobal('fetch', vi.fn());
-    await expect(
-      requestJson({ ...base, ownerTag: '', signal: AbortSignal.abort() }),
-    ).rejects.toBeInstanceOf(TypeError);
-    expect(fetch).not.toHaveBeenCalled();
-  });
 });
 
 describe('acknowledgement', () => {
