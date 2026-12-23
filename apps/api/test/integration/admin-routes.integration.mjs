@@ -250,6 +250,46 @@ test('API-14 API-20 the routes pass the session user and validated input to the 
   });
 });
 
+test('API-14 API-20 the freeze routes pass the session user, target, command id and body', async () => {
+  const seen = [];
+  const record =
+    (name) =>
+    async (caller, ...rest) => {
+      seen.push([name, caller.actorId, ...rest]);
+      return { ok: true, value: {} };
+    };
+  const admin = fakeAdmin({
+    setFreeze: record('setFreeze'),
+    setPlatformFreeze: record('setPlatformFreeze'),
+  });
+  const change = {
+    frozen: true,
+    expectedVersion: null,
+    reason: 'local development',
+  };
+  await withApp({ admin }, async ({ call }) => {
+    for (const [path, body] of [
+      [`accounts/user-2/usage/freeze/${COMMAND}`, { ...change, accountId: ID }],
+      [`freeze/${COMMAND}`, change],
+    ]) {
+      assert.equal((await call('PUT', path, { body })).status, 200, path);
+    }
+    assert.deepEqual(seen, [
+      [
+        'setFreeze',
+        'user-1',
+        {
+          ...change,
+          accountId: ID,
+          targetUserId: 'user-2',
+          commandId: COMMAND,
+        },
+      ],
+      ['setPlatformFreeze', 'user-1', { ...change, commandId: COMMAND }],
+    ]);
+  });
+});
+
 test('API-41 each refusal code has its HTTP status', async () => {
   let code;
   const admin = fakeAdmin({

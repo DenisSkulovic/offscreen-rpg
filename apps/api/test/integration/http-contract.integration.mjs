@@ -14,6 +14,7 @@ import { inMemory, settle } from '../fixtures/in-memory.mjs';
 const ORIGIN = 'http://localhost:3000';
 const COOKIE = 'x.session_token=1';
 const OTHER_COOKIE = 'x.session_token=2';
+const MORE_COOKIES = ['x.session_token=3', 'x.session_token=4'];
 const USER = { id: 'user-1', name: 'Ada', email: 'ada@example.com' };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -31,14 +32,17 @@ function testAuth() {
     githubClientId: 'test',
     githubClientSecret: 'test',
   });
-  auth.api.getSession = async ({ headers }) =>
-    ({
-      [COOKIE]: { user: USER, session: { id: 's-1' } },
-      [OTHER_COOKIE]: {
-        user: { ...USER, id: 'user-2' },
-        session: { id: 's-2' },
+  const accounts = new Map(
+    [COOKIE, OTHER_COOKIE, ...MORE_COOKIES].map((cookie, index) => [
+      cookie,
+      {
+        user: { ...USER, id: `user-${index + 1}` },
+        session: { id: `s-${index + 1}` },
       },
-    })[headers.get('cookie')] ?? null;
+    ]),
+  );
+  auth.api.getSession = async ({ headers }) =>
+    accounts.get(headers.get('cookie')) ?? null;
   return { database, auth, sessions };
 }
 
@@ -213,6 +217,73 @@ test('API-27 API-45 story creation is limited per account with Retry-After', asy
       assert.ok(limited, 'no 429 within 100 starts');
       assert.equal((await limited.json()).code, 'rate_limited');
       assert.match(limited.headers.get('retry-after') ?? '', /^\d+$/);
+    },
+    { story: {} },
+  );
+});
+
+/** Asks for a story start, which is story work, as `cookie` through a proxy from `address`. */
+const startStory = (call, cookie, address) =>
+  call('/api/stories', {
+    method: 'POST',
+    headers: {
+      cookie,
+      origin: ORIGIN,
+      'content-type': 'application/json',
+      ...(address && { 'x-forwarded-for': address }),
+    },
+    body: '{}',
+  });
+
+/** The statuses of `count` requests, sent one after another. */
+async function statusesOf(count, send) {
+  const statuses = [];
+  for (let index = 0; index < count; index += 1) {
+    const response = await send(index);
+    await response.arrayBuffer();
+    statuses.push(response.status);
+  }
+  return statuses;
+}
+
+test('API-27 the 21st story work of one account is refused, from whatever address', async () => {
+  await withApi(
+    async ({ call }) => {
+      const statuses = await statusesOf(21, (index) =>
+        startStory(call, COOKIE, `203.0.113.${index + 1}`),
+      );
+      assert.ok(!statuses.slice(0, 20).includes(429), String(statuses));
+      assert.equal(statuses[20], 429);
+    },
+    { story: {}, trustedProxyHops: 1 },
+  );
+});
+
+test('API-27 the 61st story work from one address is refused, whatever the account', async () => {
+  await withApi(
+    async ({ call }) => {
+      const cookies = [COOKIE, OTHER_COOKIE, ...MORE_COOKIES];
+      // 20 each of the first three accounts, then the first request of the fourth.
+      const statuses = await statusesOf(61, (index) =>
+        startStory(call, cookies[Math.floor(index / 20)]),
+      );
+      assert.ok(!statuses.slice(0, 60).includes(429), String(statuses));
+      assert.equal(statuses[60], 429);
+    },
+    { story: {} },
+  );
+});
+
+test('API-27 API-28 ordinary routes are not counted towards the story-work limits', async () => {
+  await withApi(
+    async ({ call }) => {
+      // More than either story-work limit, from one account and one address.
+      const reads = await statusesOf(61, () =>
+        call('/api/me', { headers: { cookie: COOKIE } }),
+      );
+      assert.deepEqual([...new Set(reads)], [200]);
+      const starts = await statusesOf(20, () => startStory(call, COOKIE));
+      assert.ok(!starts.includes(429), String(starts));
     },
     { story: {} },
   );

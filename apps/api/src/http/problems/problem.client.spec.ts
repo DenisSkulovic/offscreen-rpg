@@ -12,6 +12,62 @@ import { REFUSAL_STATUS, isRefusalCode } from './refusal.rules.js';
 
 const ID = '3f2b8c1e-9a4d-4c6f-8e2a-1b7d5f9c0a3e';
 
+// Written out, not read from the source table: a changed status there must fail here.
+const CODES_BY_STATUS = {
+  400: [
+    'invalid_request',
+    'web_owner_malformed',
+    'invalid_signature',
+    'livemode_refused',
+    'invalid_input',
+  ],
+  401: ['unauthenticated'],
+  402: ['allowance_used_up'],
+  403: [
+    'forbidden',
+    'inspection_not_permitted',
+    'hold_not_permitted',
+    'invalid_origin',
+  ],
+  404: ['not_available', 'not_found'],
+  409: [
+    'already_subscribed',
+    'no_customer',
+    'allowance_revision_mismatch',
+    'allowance_command_conflict',
+    'allowance_unavailable',
+    'freeze_revision_mismatch',
+    'freeze_command_conflict',
+    'start_conflict',
+    'already_chosen',
+    'out_of_date',
+    'maximum_changed',
+    'not_retryable',
+    'web_owner_changed',
+  ],
+  413: ['body_too_large'],
+  415: ['unsupported_media_type'],
+  422: [
+    'profile_unavailable',
+    'mode_unavailable',
+    'inspection_unavailable',
+    'not_offered',
+  ],
+  428: ['web_owner_required'],
+  429: ['rate_limited'],
+  500: ['internal_error'],
+  502: ['billing_failed'],
+  503: [
+    'retry_later',
+    'writing_unavailable',
+    'writing_paused',
+    'unavailable',
+    'outcome_unknown',
+    'content_unavailable',
+    'content_busy',
+  ],
+};
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 
@@ -55,9 +111,15 @@ test('API-41 API-45 every table code is answered as Problem Details with its sta
     rate_limited: '5',
     retry_later: '5',
   };
-  for (const code of Object.keys(REFUSAL_STATUS)) {
+  const expected = Object.entries(CODES_BY_STATUS).flatMap(([status, codes]) =>
+    codes.map((code) => ({ code, status: Number(status) })),
+  );
+  assert.deepEqual(
+    expected.map(({ code }) => code).sort(),
+    Object.keys(REFUSAL_STATUS).sort(),
+  );
+  for (const { code, status } of expected) {
     assert.ok(isRefusalCode(code));
-    const status = REFUSAL_STATUS[code];
     // A package refusal is the same value without the class.
     for (const thrown of [new RefusalError(code), { code }]) {
       const answer = sent(thrown);

@@ -17,7 +17,10 @@ const IDS = [
   '22222222-2222-4222-8222-222222222222',
 ];
 
-/** Every route the API registers, which is what telemetry may name. */
+/**
+ * The routes telemetry may name (`ROUTES` in `src/observation/request-outcome.rules.ts`). Not
+ * every registered route: the account spending and passage illustration routes are not listed.
+ */
 const TEMPLATES = `
 GET /healthz/live
 GET /healthz/ready
@@ -27,6 +30,8 @@ GET /api/admin/me
 GET /api/admin/accounts
 GET /api/admin/accounts/:userId
 GET /api/admin/accounts/:userId/usage
+GET /api/admin/usage-accounts
+GET /api/admin/freeze
 GET /api/billing
 GET /api/collections
 GET /api/collections/:collectionId/editions/:edition/documents
@@ -57,6 +62,8 @@ POST /api/stories
 POST /api/stories/:storyId/passages/:number/choice
 POST /api/stories/:storyId/attempts/:attemptId/retry
 PUT /api/admin/accounts/:userId/usage/allowance/:commandId
+PUT /api/admin/accounts/:userId/usage/freeze/:commandId
+PUT /api/admin/freeze/:commandId
 `
   .trim()
   .split('\n');
