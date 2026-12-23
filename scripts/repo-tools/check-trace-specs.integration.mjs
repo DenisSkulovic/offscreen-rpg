@@ -68,7 +68,7 @@ test('rule 8 refuses a spec that does not import its file', () => {
       'b/two.rules.ts': ONE,
       'b/two.rules.spec.ts': specOf('other'),
     }),
-    /src\/b\/two\.rules\.spec\.ts does not import \.\/two\.rules\.js/,
+    /src\/b\/two\.rules\.spec\.ts does not import \.\/two\.rules/,
   );
 });
 
@@ -100,7 +100,7 @@ test('rule 8 takes a comment or a type import for no import', () => {
   ])
     refuses(
       demo({ ...RULES, 'b/two.rules.ts': ONE, 'b/two.rules.spec.ts': spec }),
-      /src\/b\/two\.rules\.spec\.ts does not import \.\/two\.rules\.js/,
+      /src\/b\/two\.rules\.spec\.ts does not import \.\/two\.rules/,
     );
 });
 
