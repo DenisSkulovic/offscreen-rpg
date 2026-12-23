@@ -25,3 +25,27 @@ test('MEX-22 the main entry exports the services of funded calls and the image j
     'modelImageJobDisposal',
   ]);
 });
+
+const methods = (service) =>
+  Object.getOwnPropertyNames(Object.getPrototypeOf(service));
+const assertOffers = (service, names) => {
+  for (const name of names) {
+    assert.ok(methods(service).includes(name), name);
+  }
+};
+
+test('MEX-22 the services of funded calls are calls, their recovery, reconciliation and the image job records', () => {
+  const services = main.createModelExecutionServices({
+    db: {},
+    usage: {},
+    clock: () => new Date(),
+  });
+  assert.deepEqual(Object.keys(services).sort(), [
+    'calls',
+    'imageJobs',
+    'reconciliation',
+    'recovery',
+  ]);
+  assertOffers(services.calls, ['runModelCall', 'generateStep']);
+  assertOffers(services.recovery, ['settleOpenCalls', 'settleOpenCallsIn']);
+});
