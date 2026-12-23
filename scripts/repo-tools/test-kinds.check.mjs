@@ -134,10 +134,14 @@ test('a unit with specs in its src/ runs them', () => {
       (file) => /^((?:apps|packages)\/.*?)\/src\/.*\.spec\./u.exec(file)?.[1],
     )
     .filter(Boolean);
-  const idle = [...new Set(units)].filter(
-    (unit) =>
-      !scriptsOf(`${unit}/package.json`)['test:unit']?.includes('{spec,test}'),
-  );
+  // Vitest takes its files from its configuration, the other script from its pattern.
+  const runs = (unit) => {
+    const script = scriptsOf(`${unit}/package.json`)['test:unit'] ?? '';
+    return script.includes('unit-test-vitest')
+      ? /'src\/\*\*\/\*\.spec\./u.test(read(`${unit}/vitest.config.ts`))
+      : script.includes('{spec,test}');
+  };
+  const idle = [...new Set(units)].filter((unit) => !runs(unit));
   assert.deepEqual(idle, []);
 });
 

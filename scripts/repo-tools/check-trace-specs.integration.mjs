@@ -104,6 +104,56 @@ test('rule 8 takes a comment or a type import for no import', () => {
     );
 });
 
+const web = (src) =>
+  run({ 'packages/web/demo': { set: BASE, src: { ...RULES, ...src } } });
+
+test('rule 8 wants a spec for every frontend file but exports, types and styles', () => {
+  accepts(
+    web({
+      'index.ts': ONE,
+      'server/index.ts': ONE,
+      'a/one.types.ts': ONE,
+      'a/link.styles.ts': ONE,
+      'a/shim.d.ts': ONE,
+      'components/card.tsx': ONE,
+      'components/card.spec.tsx': "import { one } from './card';\n",
+    }),
+  );
+  const files = ['screens/now-screen.tsx', 'use-start.ts', 'queries.ts'];
+  refuses(
+    web(Object.fromEntries(files.map((file) => [file, ONE]))),
+    /now-screen\.tsx has no now-screen\.spec\.tsx beside it/,
+    /use-start\.ts has no use-start\.spec\.ts beside it/,
+    /queries\.ts has no queries\.spec\.ts beside it/,
+  );
+});
+
+test("rule 8 wants a spec for each of Nest's kinds", () => {
+  const kinds = ['controller', 'guard', 'filter', 'http'];
+  const src = Object.fromEntries(kinds.map((k) => [`b/two.${k}.ts`, ONE]));
+  refuses(
+    demo({ ...RULES, ...src, 'b/two.providers.ts': ONE }),
+    ...kinds.map((k) => new RegExp(`two\\.${k}\\.ts has no two\\.${k}\\.spec`)),
+    /unit test elsewhere: 4\n/,
+  );
+});
+
+test('rule 8 accepts a spec beside a route file and refuses one without its file', () => {
+  const app = (tests) => run({ 'apps/web': { set: BASE, src: RULES, tests } });
+  accepts(
+    app({
+      '../app/home/page.tsx': ONE,
+      '../app/home/page.spec.tsx': "import Page from './page';\n",
+      '../proxy.ts': ONE,
+      '../proxy.spec.ts': "import { proxy } from './proxy';\n",
+    }),
+  );
+  refuses(
+    app({ '../app/home/page.spec.tsx': ONE }),
+    /app\/home\/page\.spec\.tsx has no file page beside it/,
+  );
+});
+
 test('compiled files in a build folder are not read', () => {
   accepts(demo(RULES, { '../build/src/a/one.rules.spec.js': ONE }));
 });
