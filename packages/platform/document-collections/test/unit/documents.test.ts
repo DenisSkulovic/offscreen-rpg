@@ -5,14 +5,15 @@ import { lockedRoot } from '../fixtures/statements.js';
 
 import { MAX_TEXT_BYTES } from '@offscreen/text-versioning';
 import { MAX_BODY_BYTES } from '../../src/db/tables.js';
-import { prepareBatch } from '../../src/documents/changes.js';
-import { applyBatch, pathSetCollision } from '../../src/index.js';
+import { prepareBatch } from '../../src/documents/batch.rules.js';
+import { pathSetCollision } from '../../src/index.js';
 import {
   CHUNK_MAX_CP,
   chunkBounds,
   chunkTexts,
   prepareBody,
 } from '../../src/bodies/body.rules.js';
+import { createDocumentCollectionServices } from '../../src/document-collections.module.js';
 
 const uuid = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
 const alice = { userId: 'alice' };
@@ -32,7 +33,10 @@ const batch = (changes: unknown[]) => ({
 /** Asserts the batch is refused as invalid-input before any statement, a BEGIN included. */
 async function refused(input: unknown, label: string) {
   const { db, statements } = scriptedDatabase();
-  const { kind } = await applyBatch(db, alice, input);
+  const { kind } = await createDocumentCollectionServices(db).edits.applyBatch(
+    alice,
+    input,
+  );
   assert.equal(kind, 'invalid-input', label);
   assert.deepEqual(statements, [], label);
 }
@@ -40,7 +44,10 @@ async function refused(input: unknown, label: string) {
 /** Asserts the batch passes validation and reaches the collection, which is not there. */
 async function admitted(input: unknown, label: string) {
   const { db } = scriptedDatabase([lockedRoot(uuid, [])]);
-  const { kind } = await applyBatch(db, alice, input);
+  const { kind } = await createDocumentCollectionServices(db).edits.applyBatch(
+    alice,
+    input,
+  );
   assert.equal(kind, 'not-available', label);
 }
 
@@ -167,8 +174,9 @@ test('DC-86 a title over 200 characters, a media type over 255, more than 32 lab
 });
 
 test('DC-83 a refusal names fields and rules, never document text', async () => {
-  const result = await applyBatch(
+  const result = await createDocumentCollectionServices(
     scriptedDatabase().db,
+  ).edits.applyBatch(
     alice,
     batch([create('a', 'secret-body\ud800'), create('a/../b', 'secret-two')]),
   );

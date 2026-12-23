@@ -17,11 +17,13 @@ import {
   encodeFull,
 } from '@offscreen/text-versioning';
 
-import { bodyTextIdOf, storeBodies } from '../../src/documents/store-bodies.js';
+import { BodyStoreService } from '../../src/documents/body-store.service.js';
+import { requireBodyTextId } from '../../src/documents/edit-plan.rules.js';
 import { prepareBody } from '../../src/bodies/body.rules.js';
 import { createIndexingServices } from '../../src/document-collections.module.js';
 
 const indexing = createIndexingServices();
+const bodyStore = new BodyStoreService(indexing.bodies);
 
 const COLLECTION = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
 const ID_A = '00000000-0000-4000-8000-00000000000a';
@@ -48,10 +50,10 @@ async function chainRow(id: string, text: string, erased = false) {
 
 test('DC-67: a version without a stored body is refused; one with a body returns its id', () => {
   assert.throws(
-    () => bodyTextIdOf({ bodyTextId: undefined }),
+    () => requireBodyTextId({ bodyTextId: undefined }),
     /body was not stored/,
   );
-  assert.equal(bodyTextIdOf({ bodyTextId: ID_A }), ID_A);
+  assert.equal(requireBodyTextId({ bodyTextId: ID_A }), ID_A);
 });
 
 test('DC-67: a body already live in the collection is reused and nothing is inserted', async () => {
@@ -61,7 +63,7 @@ test('DC-67: a body already live in the collection is reused and nothing is inse
     ...storingTexts(COLLECTION),
   ]);
   const ids = await db.transaction((tx) =>
-    storeBodies(tx, COLLECTION, [{ body }, { body }]),
+    bodyStore.storeBodies(tx, COLLECTION, [{ body }, { body }]),
   );
   assert.deepEqual([...ids], [[body.sha256, ID_A]]);
 });
@@ -74,7 +76,7 @@ test('DC-67: a new body is stored as a text of the collection and its id returne
     storedText(COLLECTION),
   ]);
   const ids = await db.transaction((tx) =>
-    storeBodies(tx, COLLECTION, [{ body }]),
+    bodyStore.storeBodies(tx, COLLECTION, [{ body }]),
   );
   assert.match(ids.get(body.sha256) ?? '', /^[0-9a-f-]{36}$/);
 });
@@ -90,7 +92,7 @@ test('DC-76: a base the store cannot read fails the edit as an integrity error',
   ]);
   const ids = await db
     .transaction((tx) =>
-      storeBodies(tx, COLLECTION, [{ body, baseTextId: ID_B }]),
+      bodyStore.storeBodies(tx, COLLECTION, [{ body, baseTextId: ID_B }]),
     )
     .catch((error: unknown) => error);
   assert.ok(ids instanceof CorruptContentError);
@@ -121,7 +123,7 @@ test('DC-67: a body edited from a readable base is stored as a delta of it', asy
     { ...storedText(COLLECTION), values: [COLLECTION, 'zstd-delta', ID_B] },
   ]);
   const ids = await db.transaction((tx) =>
-    storeBodies(tx, COLLECTION, [{ body, baseTextId: ID_B }]),
+    bodyStore.storeBodies(tx, COLLECTION, [{ body, baseTextId: ID_B }]),
   );
   assert.equal(ids.size, 1);
 });
@@ -134,7 +136,7 @@ test('DC-70: storing a body into an erased collection fails; nothing is live', a
     storedText(COLLECTION),
   ]);
   await assert.rejects(
-    db.transaction((tx) => storeBodies(tx, COLLECTION, [{ body }])),
+    db.transaction((tx) => bodyStore.storeBodies(tx, COLLECTION, [{ body }])),
     /Collection content is erased/,
   );
 });

@@ -3,12 +3,14 @@ import { test } from 'node:test';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { must } from '../fixtures/must.js';
 import {
-  adoptableRootWhere,
-  catalogueScopeGrantWhere,
   hasCurrentGrant,
   isAdoptableRoot,
-} from '../../src/adoption/eligibility.js';
-import type { LockedRoot } from '../../src/operations.js';
+} from '../../src/adoption/eligibility.rules.js';
+import {
+  adoptableRootWhere,
+  catalogueScopeGrantWhere,
+} from '../../src/adoption/eligibility-filter.mapper.js';
+import type { LockedRoot } from '../../src/operations/operation.types.js';
 
 const dialect = new PgDialect();
 const render = (fragment: ReturnType<typeof adoptableRootWhere>) =>

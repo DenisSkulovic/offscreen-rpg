@@ -1,6 +1,6 @@
 import type { Tx } from '@offscreen/db';
 import type { BodyReadService } from '../bodies/body-read.service.js';
-import { NOT_AVAILABLE } from '../operations.js';
+import { NOT_AVAILABLE } from '../operations/operation.types.js';
 import type { EditionDocumentRepository } from './edition-document.repository.js';
 import type { DocumentRead, EditionRef, TextRange } from './edition.types.js';
 import { sliceUtf16 } from './range.rules.js';

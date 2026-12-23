@@ -1,5 +1,18 @@
 import type { WorkspaceFilesystem } from '@mastra/core/workspace';
 import type { Db } from '@offscreen/db';
+import { AdoptionRepository } from './adoption/adoption.repository.js';
+import { AdoptionService } from './adoption/adoption.service.js';
+import { BodyStoreService } from './documents/body-store.service.js';
+import { ChangePlanService } from './documents/change-plan.service.js';
+import { DocumentEditService } from './documents/document-edit.service.js';
+import { EditionCommitService } from './documents/edition-commit.service.js';
+import { EditionWriteRepository } from './documents/edition-write.repository.js';
+import { EditionWriterService } from './documents/edition-writer.service.js';
+import { VersionStateRepository } from './documents/version-state.repository.js';
+import { WriteAdmissionService } from './documents/write-admission.service.js';
+import { CollectionLockRepository } from './operations/collection-lock.repository.js';
+import { OperationReceiptRepository } from './operations/operation-receipt.repository.js';
+import { SnapshotTransactionService } from './operations/snapshot-transaction.service.js';
 import { EditionFileRepository } from './adapters/mastra-filesystem/edition-file.repository.js';
 import {
   EditionFilesystem,
@@ -51,8 +64,40 @@ export function createIndexingServices() {
   return { bodies, searchIndex };
 }
 
-/** For the writes that are not services yet; each runs in its caller's transaction. */
-export const { bodies: bodyReader, searchIndex } = createIndexingServices();
+/**
+ * The writes that run in a transaction the caller holds: adoption admission and the locked
+ * edition commit that ordinary edits and managed publication share.
+ */
+export function createTransactionWriteServices() {
+  const { bodies, searchIndex } = createIndexingServices();
+  const locks = new CollectionLockRepository();
+  const receipts = new OperationReceiptRepository();
+  const editionWrites = new EditionWriteRepository();
+  return {
+    adoption: new AdoptionService(
+      locks,
+      new EditionRepository(),
+      new AdoptionRepository(),
+      searchIndex,
+    ),
+    editionCommits: new EditionCommitService(
+      new WriteAdmissionService(locks, receipts),
+      new ChangePlanService(new VersionStateRepository()),
+      new EditionWriterService(
+        receipts,
+        editionWrites,
+        new BodyStoreService(bodies),
+        searchIndex,
+      ),
+      editionWrites,
+    ),
+  };
+}
+
+/** For the collection and managed writes, which are not services yet. */
+export const { editionCommits } = createTransactionWriteServices();
+export const locks = new CollectionLockRepository();
+export const operationReceipts = new OperationReceiptRepository();
 
 /** The reads that run in a transaction the caller holds, or need no database at all. */
 export function createSnapshotReadServices() {
@@ -91,7 +136,7 @@ export function createSnapshotReadServices() {
   };
 }
 
-/** Creates every read and search service over one database, once per process. */
+/** Creates every read, search and ordinary edit service over one database, once per process. */
 export function createDocumentCollectionServices(db: Db) {
   const snapshot = createSnapshotReadServices();
   const { bodies } = createIndexingServices();
@@ -109,8 +154,13 @@ export function createDocumentCollectionServices(db: Db) {
     editions,
     bodies,
   );
+  const transactions = new SnapshotTransactionService(db);
   return {
     ...snapshot,
+    edits: new DocumentEditService(
+      db,
+      createTransactionWriteServices().editionCommits,
+    ),
     documents: ordinaryDocuments,
     editions: new OrdinaryEditionService(
       access,
@@ -118,10 +168,10 @@ export function createDocumentCollectionServices(db: Db) {
       new DocumentVersionRepository(),
     ),
     previews: new PreviewService(ordinaryDocuments),
-    search: new SearchService(db, snapshot.snapshotSearch),
+    search: new SearchService(transactions, snapshot.snapshotSearch),
     /** A read-only Mastra view of one edition, for the consumer whose authorization it runs. */
     mountEdition: (mount: EditionFilesystemOptions): WorkspaceFilesystem =>
-      new EditionFilesystem(db, editions, tree, mount),
+      new EditionFilesystem(transactions, editions, tree, mount),
   };
 }
 

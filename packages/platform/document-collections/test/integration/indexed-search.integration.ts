@@ -12,12 +12,7 @@ import {
   encodeFull,
 } from '@offscreen/text-versioning';
 import type { Db } from '@offscreen/db';
-import {
-  requireAdoptableEdition,
-  revokeGrant,
-  setGrantRole,
-  type SearchItem,
-} from '../../src/index.js';
+import { revokeGrant, setGrantRole, type SearchItem } from '../../src/index.js';
 import {
   provision,
   sqlErrorCode,
@@ -36,7 +31,10 @@ import { must } from '../fixtures/must.js';
 import {
   createDocumentCollectionServices,
   createSnapshotReadServices,
+  createTransactionWriteServices,
 } from '../../src/document-collections.module.js';
+
+const { adoption } = createTransactionWriteServices();
 
 const snapshot = createSnapshotReadServices();
 
@@ -80,7 +78,7 @@ const indexedMode = async (collectionId: string, edition: number) =>
   )[0]?.mode;
 const adopt = (collectionId: string, edition: number) =>
   db.transaction((tx) =>
-    requireAdoptableEdition(tx, alice, { collectionId, edition }),
+    adoption.requireAdoptableEdition(tx, alice, { collectionId, edition }),
   );
 const paths = (items: readonly SearchItem[]) =>
   items.map((item) => item.path).sort();
@@ -433,7 +431,10 @@ test('adopting an older edition indexes its digests and a later edit does not pr
   await assert.rejects(
     db.transaction(
       (tx) =>
-        requireAdoptableEdition(tx, alice, { collectionId: id, edition: 2 }),
+        adoption.requireAdoptableEdition(tx, alice, {
+          collectionId: id,
+          edition: 2,
+        }),
       {
         isolationLevel: 'repeatable read',
       },
@@ -543,7 +544,7 @@ test('DC-81 a CodecBusyError while indexing an adopted edition rolls back the ca
       await tx.execute(
         sql`insert into collection_grant (collection_id, user_id, role) values (${id}, ${marker}, 'reader')`,
       );
-      await requireAdoptableEdition(tx, alice, {
+      await adoption.requireAdoptableEdition(tx, alice, {
         collectionId: id,
         edition: 1,
       });

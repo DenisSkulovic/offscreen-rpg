@@ -1,14 +1,14 @@
 import { and, count, eq } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
 import { collectionGrant } from '../db/tables.js';
+import { locks } from '../document-collections.module.js';
+import { canonicalDigest } from '../operations/operation-digest.rules.js';
 import {
   RETIRED,
-  canonicalDigest,
-  readGrantRole,
   type Actor,
   type GrantRole,
   type Retired,
-} from '../operations.js';
+} from '../operations/operation.types.js';
 import { runOwnerWrite, type OwnerWriteResult } from './owner-write.js';
 import {
   invalidInput,
@@ -68,7 +68,7 @@ export async function setGrantRole(
         if (root.retiredAt !== null) {
           return RETIRED;
         }
-        const target = await readGrantRole(tx, collectionId, userId);
+        const target = await locks.readGrantRole(tx, collectionId, userId);
         if (target === role) {
           return 'grant-unchanged';
         }
@@ -128,7 +128,7 @@ export async function revokeGrant(
         if (root.retiredAt !== null) {
           return RETIRED;
         }
-        const target = await readGrantRole(tx, collectionId, userId);
+        const target = await locks.readGrantRole(tx, collectionId, userId);
         if (target === undefined) {
           return 'grant-unchanged';
         }

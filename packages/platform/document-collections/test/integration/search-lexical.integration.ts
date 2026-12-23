@@ -8,11 +8,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { sql } from 'drizzle-orm';
 import type { Db } from '@offscreen/db';
-import {
-  applyBatch,
-  type EditionRef,
-  type SearchItem,
-} from '../../src/index.js';
+import { type EditionRef, type SearchItem } from '../../src/index.js';
 import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
 import {
   alice,
@@ -454,19 +450,22 @@ describe('lexical specimen cases', () => {
         ).rows[0]?.n,
       );
     const before = await count();
-    const stale = await applyBatch(db, alice, {
-      collectionId: lexWriterCollectionId,
-      operationId: randomUUID(),
-      baseEdition: await headEdition(db, lexWriterCollectionId),
-      changes: [
-        create('rollback/new.md', 'rollback-marker body'),
-        {
-          kind: 'remove',
-          documentId: randomUUID(),
-          expectedVersionId: randomUUID(),
-        },
-      ],
-    });
+    const stale = await createDocumentCollectionServices(db).edits.applyBatch(
+      alice,
+      {
+        collectionId: lexWriterCollectionId,
+        operationId: randomUUID(),
+        baseEdition: await headEdition(db, lexWriterCollectionId),
+        changes: [
+          create('rollback/new.md', 'rollback-marker body'),
+          {
+            kind: 'remove',
+            documentId: randomUUID(),
+            expectedVersionId: randomUUID(),
+          },
+        ],
+      },
+    );
     assert.equal(stale.kind, 'conflict');
     assert.equal(await count(), before);
     const marker = await db.execute<{ n: string }>(

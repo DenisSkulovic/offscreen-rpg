@@ -8,11 +8,8 @@ import { sql } from 'drizzle-orm';
 import { Client } from 'pg';
 import type { Db } from '@offscreen/db';
 import {
-  applyBatch,
   createCollection,
-  editDocument,
   listCollections,
-  requireAdoptableEdition,
   restoreCollection,
   retireCollection,
   revokeGrant,
@@ -24,7 +21,10 @@ import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
 import {
   createDocumentCollectionServices,
   createSnapshotReadServices,
+  createTransactionWriteServices,
 } from '../../src/document-collections.module.js';
+
+const { adoption } = createTransactionWriteServices();
 
 const snapshot = createSnapshotReadServices();
 
@@ -87,7 +87,7 @@ async function commitAs(
   changes: unknown[],
   extra: object = {},
 ): Promise<EditResult> {
-  return applyBatch(db, actor, {
+  return createDocumentCollectionServices(db).edits.applyBatch(actor, {
     collectionId,
     operationId: op(),
     baseEdition: await headOf(actor, collectionId),
@@ -177,7 +177,7 @@ test('DC-5 DC-29 DC-46 Readers and Editors read every retained edition; an Edito
   const one = committed(await commitAs(owner, id, [create('a.md', 'one')]));
   const doc = must(one.changed[0]);
   committed(
-    await editDocument(db, editor, {
+    await createDocumentCollectionServices(db).edits.editDocument(editor, {
       collectionId: id,
       operationId: op(),
       documentId: doc.documentId,
@@ -407,7 +407,7 @@ test('DC-9 a retired collection: Owners read, other members get not-available, w
   // Edits and membership changes are refused as retired.
   for (const writer of [owner, editor]) {
     assert.deepEqual(
-      await applyBatch(db, writer, {
+      await createDocumentCollectionServices(db).edits.applyBatch(writer, {
         collectionId: id,
         operationId: op(),
         baseEdition: 1,
@@ -437,7 +437,9 @@ test('DC-9 a retired collection: Owners read, other members get not-available, w
   // No new adoption, and the catalogue leaves it out.
   for (const actor of [owner, reader]) {
     assert.deepEqual(
-      await db.transaction((tx) => requireAdoptableEdition(tx, actor, ref)),
+      await db.transaction((tx) =>
+        adoption.requireAdoptableEdition(tx, actor, ref),
+      ),
       NOT_AVAILABLE,
     );
   }
@@ -676,7 +678,7 @@ test('DC-79 a committed adoption keeps reading its exact edition after a later e
   );
   const pin = { collectionId: id, edition: 1 };
   committed(
-    await editDocument(db, owner, {
+    await createDocumentCollectionServices(db).edits.editDocument(owner, {
       collectionId: id,
       operationId: op(),
       documentId: doc.documentId,
@@ -689,7 +691,7 @@ test('DC-79 a committed adoption keeps reading its exact edition after a later e
   // while the admission is open waits for the consumer's commit.
   let revocation: ReturnType<typeof revokeGrant> | undefined;
   const admitted = await db.transaction(async (tx) => {
-    const result = await requireAdoptableEdition(tx, reader, pin);
+    const result = await adoption.requireAdoptableEdition(tx, reader, pin);
     revocation = revokeGrant(db, owner, {
       collectionId: id,
       operationId: op(),
@@ -722,7 +724,9 @@ test('DC-79 a committed adoption keeps reading its exact edition after a later e
   );
   // A new admission after the revocation is refused.
   assert.deepEqual(
-    await db.transaction((tx) => requireAdoptableEdition(tx, reader, pin)),
+    await db.transaction((tx) =>
+      adoption.requireAdoptableEdition(tx, reader, pin),
+    ),
     NOT_AVAILABLE,
   );
 });
@@ -830,7 +834,7 @@ test('DC-40 DC-41 DC-45 DC-87 DC-92 pages hold at most 100 items with a bound co
   for (let i = 0; i < pageSize; i += 1) {
     current = must(
       committed(
-        await editDocument(db, owner, {
+        await createDocumentCollectionServices(db).edits.editDocument(owner, {
           collectionId: id,
           operationId: op(),
           documentId: current.documentId,

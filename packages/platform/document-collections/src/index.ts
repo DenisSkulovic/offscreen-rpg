@@ -15,15 +15,15 @@ export {
   retireCollection,
 } from './collections/lifecycle.js';
 export type { RestoreResult, RetireResult } from './collections/lifecycle.js';
-export { applyBatch, editDocument } from './documents/edit.js';
-export type { EditResult } from './documents/edit.js';
+export type { EditResult } from './documents/edit.types.js';
 // Pure edition rules, for a consumer that checks a batch before it commits one.
-export { MAX_BATCH_BYTES, MAX_BATCH_CHANGES } from './documents/changes.js';
-export { pathSetCollision, pathViolation } from './documents/path.js';
-// The reads and searches are services; the module creates them.
+export { MAX_BATCH_BYTES, MAX_BATCH_CHANGES } from './documents/batch.rules.js';
+export { pathSetCollision, pathViolation } from './documents/path.rules.js';
+// Reads, searches, edits and adoption are services; the module creates them.
 export {
   createDocumentCollectionServices,
   createSnapshotReadServices,
+  createTransactionWriteServices,
 } from './document-collections.module.js';
 export type {
   DocumentCollectionServices,
@@ -46,12 +46,8 @@ export {
   encodePathCursor,
 } from './editions/path-cursor.rules.js';
 export { windowUtf16 } from './editions/range.rules.js';
-export type { Actor, GrantRole } from './operations.js';
-export {
-  adoptCurrentEdition,
-  requireAdoptableEdition,
-} from './adoption/require-adoptable-edition.js';
-export type { AdoptableEdition } from './adoption/require-adoptable-edition.js';
+export type { Actor, GrantRole } from './operations/operation.types.js';
+export type { AdoptableEdition } from './adoption/adoption.types.js';
 export {
   commitManagedEdition,
   createManagedCollection,

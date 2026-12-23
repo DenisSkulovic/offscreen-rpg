@@ -7,13 +7,13 @@ import {
   type ListOptions,
   type WorkspaceFilesystem,
 } from '@mastra/core/workspace';
-import type { Db, Tx } from '@offscreen/db';
+import type { Tx } from '@offscreen/db';
 import type { EditionRepository } from '../../editions/edition.repository.js';
 import type {
   EditionRef,
   ExactAuthorize,
 } from '../../editions/edition.types.js';
-import { retryOnSerializationFailure } from '../../operations.js';
+import type { SnapshotTransactionService } from '../../operations/snapshot-transaction.service.js';
 import type { EditionTreeService } from './edition-tree.service.js';
 
 export interface EditionFilesystemOptions {
@@ -52,7 +52,7 @@ export class EditionFilesystem implements WorkspaceFilesystem {
   readonly readOnly = true;
 
   constructor(
-    private readonly db: Db,
+    private readonly transactions: SnapshotTransactionService,
     private readonly editions: Pick<EditionRepository, 'exists'>,
     private readonly tree: EditionTreeService,
     private readonly mount: EditionFilesystemOptions,
@@ -131,17 +131,12 @@ export class EditionFilesystem implements WorkspaceFilesystem {
    * may take share row locks, so it cannot be read-only). The read performs no mutation.
    */
   private inReadTransaction<T>(read: (tx: Tx) => Promise<T> | T): Promise<T> {
-    return retryOnSerializationFailure(() =>
-      this.db.transaction(
-        async (tx) => {
-          await this.mount.authorize(tx);
-          if (!(await this.editions.exists(tx, this.mount.edition))) {
-            throw new FileNotFoundError('/');
-          }
-          return read(tx);
-        },
-        { isolationLevel: 'repeatable read' },
-      ),
-    );
+    return this.transactions.readSnapshot(async (tx) => {
+      await this.mount.authorize(tx);
+      if (!(await this.editions.exists(tx, this.mount.edition))) {
+        throw new FileNotFoundError('/');
+      }
+      return read(tx);
+    });
   }
 }

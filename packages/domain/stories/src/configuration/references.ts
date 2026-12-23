@@ -1,10 +1,11 @@
 import {
-  adoptCurrentEdition,
-  requireAdoptableEdition,
+  createTransactionWriteServices,
   type Actor,
 } from '@offscreen/document-collections';
 import type { Tx } from '@offscreen/db';
 import { deriveAlias } from './alias.js';
+
+const { adoption: sources } = createTransactionWriteServices();
 
 /** A reference as requested: an exact edition, or `current` for the one current at admission. */
 export interface RequestedReference {
@@ -31,8 +32,8 @@ async function admitFresh(
   for (const ref of fresh) {
     const adoption =
       ref.edition === 'current'
-        ? await adoptCurrentEdition(tx, actor, ref.collectionId)
-        : await requireAdoptableEdition(tx, actor, {
+        ? await sources.adoptCurrentEdition(tx, actor, ref.collectionId)
+        : await sources.requireAdoptableEdition(tx, actor, {
             collectionId: ref.collectionId,
             edition: ref.edition,
           });
@@ -51,7 +52,7 @@ async function admitFresh(
  * Resolves the requested references for a new configuration revision.
  * Unchanged references (same collection and edition as `carried`) keep their
  * edition and alias with no source recheck. New or changed ones are admitted
- * with `requireAdoptableEdition` under source-root locks taken in sorted
+ * with the adoption service under source-root locks taken in sorted
  * collection-id order, then get a server-derived alias in request order.
  * Returns the request position of the first source that is not adoptable instead of references.
  */

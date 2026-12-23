@@ -110,33 +110,6 @@
       "count": 1
     }
   },
-  "packages/platform/document-collections/src/documents/changes.ts": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/platform/document-collections/src/documents/edit.ts": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
-    },
-    "max-params": {
-      "count": 1
-    }
-  },
-  "packages/platform/document-collections/src/documents/path.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "packages/platform/document-collections/src/managed/managed.ts": {
     "max-lines-per-function": {
       "count": 1

@@ -1,5 +1,8 @@
 import type { Tx } from '@offscreen/db';
-import { NOT_AVAILABLE, type NotAvailable } from '../operations.js';
+import {
+  NOT_AVAILABLE,
+  type NotAvailable,
+} from '../operations/operation.types.js';
 import type { EditionChangeRepository } from './edition-change.repository.js';
 import type { EditionRepository } from './edition.repository.js';
 import type { EditionRef } from './edition.types.js';

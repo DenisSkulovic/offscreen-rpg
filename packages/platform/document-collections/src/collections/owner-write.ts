@@ -1,12 +1,9 @@
 import type { Tx } from '@offscreen/db';
+import { locks, operationReceipts } from '../document-collections.module.js';
 import {
   FORBIDDEN,
   NOT_AVAILABLE,
   OPERATION_CONFLICT,
-  findReceipt,
-  insertReceipt,
-  lockRoot,
-  readGrantRole,
   type Actor,
   type Forbidden,
   type LockedRoot,
@@ -14,7 +11,7 @@ import {
   type OperationAction,
   type OperationConflict,
   type OperationResultKind,
-} from '../operations.js';
+} from '../operations/operation.types.js';
 
 export type OwnerWriteResult<K extends OperationResultKind> =
   | { readonly kind: K; readonly replayed: boolean }
@@ -46,15 +43,19 @@ export async function runOwnerWrite<
   change: (root: LockedRoot) => Promise<K | R>,
 ): Promise<OwnerWriteResult<K> | R> {
   const { action, collectionId, operationId, digest, kinds } = write;
-  const root = await lockRoot(tx, collectionId);
+  const root = await locks.lockRoot(tx, collectionId);
   if (root?.mode !== 'ordinary') {
     return NOT_AVAILABLE;
   }
-  const actorRole = await readGrantRole(tx, collectionId, actor.userId);
+  const actorRole = await locks.readGrantRole(tx, collectionId, actor.userId);
   if (actorRole === undefined) {
     return NOT_AVAILABLE;
   }
-  const receipt = await findReceipt(tx, collectionId, operationId);
+  const receipt = await operationReceipts.findReceipt(
+    tx,
+    collectionId,
+    operationId,
+  );
   if (receipt !== undefined) {
     const kind = kinds.find((k) => k === receipt.resultKind);
     return receipt.digest === digest && kind !== undefined
@@ -68,7 +69,7 @@ export async function runOwnerWrite<
   if (typeof kind !== 'string') {
     return kind;
   }
-  await insertReceipt(tx, {
+  await operationReceipts.insertReceipt(tx, {
     collectionId,
     operationId,
     actor,

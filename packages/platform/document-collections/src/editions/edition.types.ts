@@ -1,5 +1,5 @@
 import type { Tx } from '@offscreen/db';
-import type { NotAvailable } from '../operations.js';
+import type { NotAvailable } from '../operations/operation.types.js';
 
 /** The exact immutable pair every ordinary read selects. */
 export interface EditionRef {

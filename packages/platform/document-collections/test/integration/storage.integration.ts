@@ -7,12 +7,7 @@ import { after, before, test } from 'node:test';
 import { Client } from 'pg';
 import { CorruptContentError } from '@offscreen/text-versioning';
 import type { Db } from '@offscreen/db';
-import {
-  applyBatch,
-  createCollection,
-  editDocument,
-  type EditResult,
-} from '../../src/index.js';
+import { createCollection, type EditResult } from '../../src/index.js';
 import { editTrace } from '../fixtures/edit-trace.js';
 import { must } from '../fixtures/must.js';
 import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
@@ -91,7 +86,7 @@ async function createAndEdit(
   for (const text of texts) {
     if (!current) {
       const made = committed(
-        await applyBatch(db, alice, {
+        await createDocumentCollectionServices(db).edits.applyBatch(alice, {
           collectionId,
           operationId: op(),
           baseEdition: await headOf(collectionId),
@@ -107,7 +102,7 @@ async function createAndEdit(
       continue;
     }
     const result = committed(
-      await editDocument(db, alice, {
+      await createDocumentCollectionServices(db).edits.editDocument(alice, {
         collectionId,
         operationId: op(),
         documentId: current.documentId,
@@ -284,7 +279,7 @@ test('DC-23 DC-75 concurrent edits of two documents sharing one stored body both
   const collectionId = await newCollection();
   const shared = prose('shared');
   const made = committed(
-    await applyBatch(db, alice, {
+    await createDocumentCollectionServices(db).edits.applyBatch(alice, {
       collectionId,
       operationId: op(),
       baseEdition: await headOf(collectionId),
@@ -301,7 +296,7 @@ test('DC-23 DC-75 concurrent edits of two documents sharing one stored body both
     `${shared}\nconcurrent edit ${String(n)}`;
   const results = await Promise.all(
     made.changed.map((c, i) =>
-      editDocument(db, alice, {
+      createDocumentCollectionServices(db).edits.editDocument(alice, {
         collectionId,
         operationId: op(),
         documentId: c.documentId,
@@ -343,7 +338,7 @@ test('DC-67 the same body in two collections is stored once per collection; an i
   const [one, two] = [await newCollection(), await newCollection()];
   for (const id of [one, two]) {
     committed(
-      await applyBatch(db, alice, {
+      await createDocumentCollectionServices(db).edits.applyBatch(alice, {
         collectionId: id,
         operationId: op(),
         baseEdition: await headOf(id),
@@ -361,7 +356,7 @@ test('DC-67 the same body in two collections is stored once per collection; an i
   assert.deepEqual((await scopes()).sort(), [one, two].sort());
 
   committed(
-    await applyBatch(db, alice, {
+    await createDocumentCollectionServices(db).edits.applyBatch(alice, {
       collectionId: one,
       operationId: op(),
       baseEdition: await headOf(one),

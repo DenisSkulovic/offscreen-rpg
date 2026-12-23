@@ -182,14 +182,14 @@ The interface specification is the schema module [`src/db/tables.ts`](src/db/tab
 Every limit is enforced: a request beyond it is refused before any effect, or a retrieval ends `incomplete`; nothing is silently truncated. The values are policy in the named constants, adjustable with evidence.
 
 - **DC-84** **Limit:** a document body is at most `MAX_BODY_BYTES` (8 MiB of UTF-8) ([`src/db/tables.ts`](src/db/tables.ts)).
-- **DC-85** **Limit:** a batch, ordinary or managed, holds at most `MAX_BATCH_CHANGES` (256) changes and `MAX_BATCH_BYTES` (8 MiB) of bodies ([`src/documents/changes.ts`](src/documents/changes.ts)).
-- **DC-86** **Limit:** a path is at most 320 UTF-16 units, 1,024 UTF-8 bytes and 16 segments; a title at most 200 characters, a media type 255, at most 32 labels of 64 characters ([`src/schemas/limits.ts`](src/schemas/limits.ts), [`src/documents/changes.ts`](src/documents/changes.ts)).
+- **DC-85** **Limit:** a batch, ordinary or managed, holds at most `MAX_BATCH_CHANGES` (256) changes and `MAX_BATCH_BYTES` (8 MiB) of bodies ([`src/documents/batch.rules.ts`](src/documents/batch.rules.ts)).
+- **DC-86** **Limit:** a path is at most 320 UTF-16 units, 1,024 UTF-8 bytes and 16 segments; a title at most 200 characters, a media type 255, at most 32 labels of 64 characters ([`src/schemas/limits.ts`](src/schemas/limits.ts), [`src/documents/changes.schema.ts`](src/documents/changes.schema.ts)).
 - **DC-87** **Limit:** a preview read returns at most `MAX_WINDOW_UNITS` (32 Ki UTF-16 units) ([`src/editions/range.rules.ts`](src/editions/range.rules.ts)); a page of the catalogue, documents, history or edition changes holds at most 100 items.
 - **DC-88** **Limit:** a search query and a grep pattern are at most 1,000 characters, a catalogue title filter 200 UTF-16 units; an exclusion set at most `MAX_MASKED_DOCUMENTS` (5,000) ids ([`src/search/mask.rules.ts`](src/search/mask.rules.ts)).
 - **DC-89** **Limit:** one ranked search runs within its statement budget (`DEFAULT_SEARCH_TIMEOUT_MS`, 10 s, [`src/search/search-plan.rules.ts`](src/search/search-plan.rules.ts)), and ranks at most `MAX_WORKING_BODIES` (500) bodies and `MAX_WORKING_TOTAL_BYTES` (64 MiB) of unindexed or working text ([`src/search/ranking-bounds.rules.ts`](src/search/ranking-bounds.rules.ts)).
 - **DC-90** **Limit:** one grep examines at most `MAX_SCAN_BYTES` (64 MiB) of bodies and ends by the caller's deadline ([`src/grep/grep-options.mapper.ts`](src/grep/grep-options.mapper.ts)).
 - **DC-93** **Limit:** a copy holds at most `MAX_COPY_DOCUMENTS` (5,000) documents; a larger source edition returns `too-large` and creates nothing. `(not built)`
-- **Policy:** an adopted edition whose unindexed text is within 64 MiB and 500 bodies is indexed at admission; a larger one is searched on demand under DC-89 (`requireAdoptableEdition` in [`src/adoption/`](src/adoption/require-adoptable-edition.ts)).
+- **Policy:** an adopted edition whose unindexed text is within 64 MiB and 500 bodies is indexed at admission; a larger one is searched on demand under DC-89 (`AdoptionService` in [`src/adoption/`](src/adoption/adoption.service.ts)).
 
 > **Needs clarification:** latency, capacity and lock-hold objectives for search, grep, edits and adoption. None is selected or measured; the owner selects them with a stated workload ([performance and capacity](../../../docs/system/performance-and-capacity.md)).
 

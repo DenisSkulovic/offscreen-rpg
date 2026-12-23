@@ -1,5 +1,8 @@
 import type { Tx } from '@offscreen/db';
-import { NOT_AVAILABLE, type NotAvailable } from '../operations.js';
+import {
+  NOT_AVAILABLE,
+  type NotAvailable,
+} from '../operations/operation.types.js';
 import { normalizeMaskedIds, type MaskRefusal } from '../search/mask.rules.js';
 import { withoutDigests } from './document-listing.mapper.js';
 import type { DocumentListingService } from './document-listing.service.js';

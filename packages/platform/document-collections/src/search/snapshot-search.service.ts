@@ -1,7 +1,7 @@
 import type { Tx } from '@offscreen/db';
 import type { EditionRepository } from '../editions/edition.repository.js';
 import type { EditionRef } from '../editions/edition.types.js';
-import { NOT_AVAILABLE } from '../operations.js';
+import { NOT_AVAILABLE } from '../operations/operation.types.js';
 import type { IndexedSearchService } from './indexed-search.service.js';
 import type { OnDemandSearchService } from './on-demand-search.service.js';
 import {

@@ -1,4 +1,4 @@
-import type { NotAvailable } from '../operations.js';
+import type { NotAvailable } from '../operations/operation.types.js';
 import type { Tx } from '@offscreen/db';
 
 export type SearchMode = 'content' | 'metadata';

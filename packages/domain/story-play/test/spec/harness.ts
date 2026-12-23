@@ -14,7 +14,10 @@ import {
   type Db,
   type Tx,
 } from '@offscreen/db';
-import { applyBatch, createCollection } from '@offscreen/document-collections';
+import {
+  createCollection,
+  createDocumentCollectionServices,
+} from '@offscreen/document-collections';
 import {
   createImageGenerator,
   type ImageGenerator,
@@ -1143,8 +1146,9 @@ export async function provision(
         return {
           libraryId: collectionId,
           async publish(path, text) {
-            const result = await applyBatch(
+            const result = await createDocumentCollectionServices(
               fixture.runtime,
+            ).edits.applyBatch(
               { userId: actor.userId },
               {
                 collectionId,

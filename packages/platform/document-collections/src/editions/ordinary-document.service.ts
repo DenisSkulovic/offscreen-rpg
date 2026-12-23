@@ -1,4 +1,8 @@
-import { NOT_AVAILABLE, type Actor, type NotAvailable } from '../operations.js';
+import {
+  NOT_AVAILABLE,
+  type Actor,
+  type NotAvailable,
+} from '../operations/operation.types.js';
 import { withoutDigests } from './document-listing.mapper.js';
 import type { DocumentListingService } from './document-listing.service.js';
 import type {

@@ -6,12 +6,12 @@ import {
   collectionGrant,
   documentCollection,
 } from '../db/tables.js';
+import { canonicalDigest } from '../operations/operation-digest.rules.js';
 import {
   OPERATION_CONFLICT,
-  canonicalDigest,
   type Actor,
   type OperationConflict,
-} from '../operations.js';
+} from '../operations/operation.types.js';
 import {
   createCollectionSchema,
   invalidInput,

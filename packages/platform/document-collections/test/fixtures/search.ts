@@ -13,7 +13,6 @@ import {
 } from '@mastra/core/workspace';
 import type { Db, Tx } from '@offscreen/db';
 import {
-  applyBatch,
   createCollection,
   type BoundedMatcher,
   type EditionRef,
@@ -88,7 +87,7 @@ export async function commit(
   changes: unknown[],
 ): Promise<Committed> {
   return committed(
-    await applyBatch(db, alice, {
+    await createDocumentCollectionServices(db).edits.applyBatch(alice, {
       collectionId,
       operationId: randomUUID(),
       baseEdition: await headEdition(db, collectionId),

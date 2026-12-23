@@ -38,12 +38,23 @@ export function pathViolation(path: string): PathReason | undefined {
   if (path.normalize('NFC') !== path) {
     return 'not-nfc';
   }
-  if (path.length === 0 || path.length > DOCUMENT_LIMITS.pathUnits) {
-    return path.length === 0 ? 'empty-segment' : 'too-long';
+  return lengthViolation(path) ?? contentViolation(path);
+}
+
+function lengthViolation(path: string): PathReason | undefined {
+  if (path.length === 0) {
+    return 'empty-segment';
   }
-  if (Buffer.byteLength(path, 'utf8') > DOCUMENT_LIMITS.pathBytes) {
+  if (
+    path.length > DOCUMENT_LIMITS.pathUnits ||
+    Buffer.byteLength(path, 'utf8') > DOCUMENT_LIMITS.pathBytes
+  ) {
     return 'too-long';
   }
+  return undefined;
+}
+
+function contentViolation(path: string): PathReason | undefined {
   if (hasForbiddenCharacter(path)) {
     return 'forbidden-character';
   }

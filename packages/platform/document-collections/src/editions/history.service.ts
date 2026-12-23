@@ -1,5 +1,8 @@
 import type { Db, Tx } from '@offscreen/db';
-import { NOT_AVAILABLE, type NotAvailable } from '../operations.js';
+import {
+  NOT_AVAILABLE,
+  type NotAvailable,
+} from '../operations/operation.types.js';
 import { normalizeMaskedIds, type MaskRefusal } from '../search/mask.rules.js';
 import type { DocumentVersionRepository } from './document-version.repository.js';
 import type { EditionRepository } from './edition.repository.js';

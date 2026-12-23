@@ -16,7 +16,7 @@ import {
 import { must } from '../fixtures/must.js';
 import { normalizedMaskedIds } from '../fixtures/masked.js';
 
-import { retryOnSerializationFailure } from '../../src/operations.js';
+import { SnapshotTransactionService } from '../../src/operations/snapshot-transaction.service.js';
 import { MAX_MASKED_DOCUMENTS } from '../../src/search/mask.rules.js';
 import {
   MAX_QUERY_LENGTH,
@@ -748,9 +748,10 @@ test('negative: the on-demand selection never references collection_search_*', (
 test('a serialization failure (40001, also wrapped as a cause) retries the whole transaction once, then throws', async () => {
   const wrapped = () =>
     Object.assign(new Error('Failed query'), { cause: { code: '40001' } });
+  const transactions = new SnapshotTransactionService(scriptedDatabase([]).db);
   let calls = 0;
   assert.equal(
-    await retryOnSerializationFailure(() => {
+    await transactions.readSnapshot(() => {
       if (++calls === 1) {
         return Promise.reject(wrapped());
       }
@@ -761,7 +762,7 @@ test('a serialization failure (40001, also wrapped as a cause) retries the whole
   assert.equal(calls, 2);
   calls = 0;
   await assert.rejects(
-    retryOnSerializationFailure(() => {
+    transactions.readSnapshot(() => {
       calls += 1;
       return Promise.reject(wrapped());
     }),
@@ -770,7 +771,7 @@ test('a serialization failure (40001, also wrapped as a cause) retries the whole
   assert.equal(calls, 2, 'a second failure is thrown');
   calls = 0;
   await assert.rejects(
-    retryOnSerializationFailure(() => {
+    transactions.readSnapshot(() => {
       calls += 1;
       return Promise.reject(
         Object.assign(new Error('other'), { code: '23505' }),
@@ -780,7 +781,7 @@ test('a serialization failure (40001, also wrapped as a cause) retries the whole
   );
   assert.equal(calls, 1, 'other errors are not retried');
   calls = 0;
-  await retryOnSerializationFailure(() => {
+  await transactions.readSnapshot(() => {
     if (++calls === 1) {
       return Promise.reject(
         Object.assign(new Error('direct'), { code: '40001' }),

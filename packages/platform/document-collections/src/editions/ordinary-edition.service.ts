@@ -1,4 +1,8 @@
-import { NOT_AVAILABLE, type Actor, type NotAvailable } from '../operations.js';
+import {
+  NOT_AVAILABLE,
+  type Actor,
+  type NotAvailable,
+} from '../operations/operation.types.js';
 import type { DocumentVersionRepository } from './document-version.repository.js';
 import type { EditionRepository } from './edition.repository.js';
 import { clampLimit, splitPage } from './page.rules.js';

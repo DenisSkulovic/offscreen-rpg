@@ -2,7 +2,10 @@ import { UnsupportedGrepPatternError } from '@mastra/core/workspace';
 import type { Tx } from '@offscreen/db';
 import type { EditionRepository } from '../editions/edition.repository.js';
 import type { EditionRef } from '../editions/edition.types.js';
-import { NOT_AVAILABLE, type NotAvailable } from '../operations.js';
+import {
+  NOT_AVAILABLE,
+  type NotAvailable,
+} from '../operations/operation.types.js';
 import { normalizeMaskedIds } from '../search/mask.rules.js';
 import { isPgNarrowable, toCandidateSql } from './dialect.rules.js';
 import {

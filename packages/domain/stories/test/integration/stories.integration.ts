@@ -6,7 +6,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { sql } from 'drizzle-orm';
 import { Client } from 'pg';
 import {
-  applyBatch,
+  createDocumentCollectionServices,
   createCollection,
   revokeGrant,
   setGrantRole,
@@ -438,20 +438,23 @@ test("4 a save whose second source is unavailable rolls back the first source's 
   const second = must(sorted[1]);
   // Adoption admits references in collection-id order: `first` is pinned and indexed before
   // `second` is refused.
-  const edit = await applyBatch(db, alice, {
-    collectionId: first.collectionId,
-    operationId: randomUUID(),
-    baseEdition: first.edition,
-    changes: [
-      {
-        kind: 'create',
-        path: 'lore.md',
-        title: 'Lore',
-        mediaType: 'text/markdown',
-        body: 'The river remembers every name.',
-      },
-    ],
-  });
+  const edit = await createDocumentCollectionServices(db).edits.applyBatch(
+    alice,
+    {
+      collectionId: first.collectionId,
+      operationId: randomUUID(),
+      baseEdition: first.edition,
+      changes: [
+        {
+          kind: 'create',
+          path: 'lore.md',
+          title: 'Lore',
+          mediaType: 'text/markdown',
+          body: 'The river remembers every name.',
+        },
+      ],
+    },
+  );
   assert.equal(edit.kind, 'committed', JSON.stringify(edit));
   const edition = edit.edition;
   await retire(second.collectionId);
@@ -956,20 +959,23 @@ test('9 a repeat replays after the chosen profile moved on or a source gained an
   });
   assert.equal(saved.status, 'applied', JSON.stringify(saved));
   // The source gains an edition: its current edition is no longer the one stored.
-  const batch = await applyBatch(db, alice, {
-    collectionId: src.collectionId,
-    operationId: randomUUID(),
-    baseEdition: src.edition,
-    changes: [
-      {
-        kind: 'create',
-        path: 'lore.md',
-        title: 'Lore',
-        mediaType: 'text/markdown',
-        body: 'The river remembers every name.',
-      },
-    ],
-  });
+  const batch = await createDocumentCollectionServices(db).edits.applyBatch(
+    alice,
+    {
+      collectionId: src.collectionId,
+      operationId: randomUUID(),
+      baseEdition: src.edition,
+      changes: [
+        {
+          kind: 'create',
+          path: 'lore.md',
+          title: 'Lore',
+          mediaType: 'text/markdown',
+          body: 'The river remembers every name.',
+        },
+      ],
+    },
+  );
   assert.equal(batch.kind, 'committed', JSON.stringify(batch));
   const before = await counts();
   assert.deepEqual(await createStory(db, alice, i), {

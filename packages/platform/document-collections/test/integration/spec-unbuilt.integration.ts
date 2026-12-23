@@ -11,13 +11,11 @@ import { sql } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
 import * as collections from '../../src/index.js';
 import {
-  applyBatch,
   commitManagedEdition,
   createCollection,
   createManagedCollection,
   listCollections,
   prepareManagedEdition,
-  requireAdoptableEdition,
   retireCollection,
   setGrantRole,
   type EditResult,
@@ -28,7 +26,10 @@ import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
 import {
   createDocumentCollectionServices,
   createSnapshotReadServices,
+  createTransactionWriteServices,
 } from '../../src/document-collections.module.js';
+
+const { adoption } = createTransactionWriteServices();
 
 const snapshot = createSnapshotReadServices();
 
@@ -107,7 +108,7 @@ async function commitAs(
   collectionId: string,
   changes: unknown[],
 ): Promise<EditResult> {
-  return applyBatch(db, actor, {
+  return createDocumentCollectionServices(db).edits.applyBatch(actor, {
     collectionId,
     operationId: op(),
     baseEdition: await headOf(actor, collectionId),
@@ -239,12 +240,15 @@ test(
     });
     assert.ok(read.kind === 'ok' && read.text === 'b');
     assert.deepEqual(await readAs(stranger, id, 1), NOT_AVAILABLE);
-    const edit = await applyBatch(db, stranger, {
-      collectionId: id,
-      operationId: op(),
-      baseEdition: second.edition,
-      changes: [create('c.md', 'c')],
-    });
+    const edit = await createDocumentCollectionServices(db).edits.applyBatch(
+      stranger,
+      {
+        collectionId: id,
+        operationId: op(),
+        baseEdition: second.edition,
+        changes: [create('c.md', 'c')],
+      },
+    );
     assert.notEqual(edit.kind, 'committed');
     assert.equal(await headOf(owner, id), second.edition);
   },
@@ -259,8 +263,11 @@ test(
     const id = await publicCollection(owner);
     const pin = { collectionId: id, edition: 1 };
     assert.equal(
-      (await db.transaction((tx) => requireAdoptableEdition(tx, stranger, pin)))
-        .kind,
+      (
+        await db.transaction((tx) =>
+          adoption.requireAdoptableEdition(tx, stranger, pin),
+        )
+      ).kind,
       'ok',
     );
     const copied = await copy(stranger, id, 1);
@@ -272,7 +279,9 @@ test(
 
     assert.deepEqual(await readAs(stranger, id, 1), NOT_AVAILABLE);
     assert.deepEqual(
-      await db.transaction((tx) => requireAdoptableEdition(tx, stranger, pin)),
+      await db.transaction((tx) =>
+        adoption.requireAdoptableEdition(tx, stranger, pin),
+      ),
       NOT_AVAILABLE,
     );
     assert.deepEqual(await copy(stranger, id, 1), NOT_AVAILABLE);
@@ -311,13 +320,18 @@ test(
     const id = await publicCollection(owner);
     const pin = { collectionId: id, edition: 1 };
     assert.deepEqual(
-      await db.transaction((tx) => requireAdoptableEdition(tx, stranger, pin)),
+      await db.transaction((tx) =>
+        adoption.requireAdoptableEdition(tx, stranger, pin),
+      ),
       { kind: 'ok', pin },
     );
     committed(await commitAs(owner, id, [create('b.md', 'b')]));
     assert.equal(
-      (await db.transaction((tx) => requireAdoptableEdition(tx, stranger, pin)))
-        .kind,
+      (
+        await db.transaction((tx) =>
+          adoption.requireAdoptableEdition(tx, stranger, pin),
+        )
+      ).kind,
       'conflict',
     );
   },
@@ -385,7 +399,7 @@ test(
     const first = committed(await commitAs(owner, id, [create('a.md', 'v1')]));
     const doc = must(first.changed[0]);
     const second = committed(
-      await applyBatch(db, owner, {
+      await createDocumentCollectionServices(db).edits.applyBatch(owner, {
         collectionId: id,
         operationId: op(),
         changes: [

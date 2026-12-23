@@ -1,5 +1,9 @@
 import type { Db, Tx } from '@offscreen/db';
-import { NOT_AVAILABLE, type Actor, type NotAvailable } from '../operations.js';
+import {
+  NOT_AVAILABLE,
+  type Actor,
+  type NotAvailable,
+} from '../operations/operation.types.js';
 import type { ReadAccessRepository } from './read-access.repository.js';
 import { canRead } from './read-access.rules.js';
 

@@ -1,7 +1,8 @@
 import { eq, sql } from 'drizzle-orm';
 import type { Db } from '@offscreen/db';
 import { documentCollection } from '../db/tables.js';
-import { canonicalDigest, type Actor } from '../operations.js';
+import { canonicalDigest } from '../operations/operation-digest.rules.js';
+import type { Actor } from '../operations/operation.types.js';
 import { runOwnerWrite, type OwnerWriteResult } from './owner-write.js';
 import {
   invalidInput,

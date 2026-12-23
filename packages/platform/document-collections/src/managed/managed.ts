@@ -4,15 +4,17 @@ import { z } from 'zod';
 import type { Tx } from '@offscreen/db';
 import { titleSchema } from '../collections/validation.js';
 import { collectionEdition, documentCollection } from '../db/tables.js';
-import { commitEdit, type EditResult } from '../documents/edit.js';
-import { prepareBatch, type PreparedBatch } from '../documents/changes.js';
+import { editionCommits } from '../document-collections.module.js';
+import { prepareBatch } from '../documents/batch.rules.js';
+import type { PreparedBatch } from '../documents/changes.types.js';
+import type { EditResult } from '../documents/edit.types.js';
+import { canonicalDigest } from '../operations/operation-digest.rules.js';
 import {
   NOT_AVAILABLE,
   OPERATION_CONFLICT,
-  canonicalDigest,
   type NotAvailable,
   type OperationConflict,
-} from '../operations.js';
+} from '../operations/operation.types.js';
 
 /**
  * Trusted manager context, built by the consuming owner after it has verified its own
@@ -201,12 +203,14 @@ export async function commitManagedEdition(
   ) {
     return OPERATION_CONFLICT;
   }
-  return commitEdit(
+  return editionCommits.commit(
     tx,
     { userId: manager.actorId },
-    prepared.batch,
-    prepared.digest,
-    { kind: 'managed', scopeId: manager.scopeId },
+    {
+      batch: prepared.batch,
+      digest: prepared.digest,
+      access: { kind: 'managed', scopeId: manager.scopeId },
+    },
   );
 }
 

@@ -5,7 +5,10 @@ import {
   type ExpectedStatement,
 } from '@offscreen/db/testing';
 import { lockedRoot, membership } from '../fixtures/statements.js';
-import { requireAdoptableEdition, type Actor } from '../../src/index.js';
+import { type Actor } from '../../src/index.js';
+import { createTransactionWriteServices } from '../../src/document-collections.module.js';
+
+const { adoption } = createTransactionWriteServices();
 
 const alice: Actor = { userId: 'alice' };
 const ID = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
@@ -14,7 +17,9 @@ const pin = { collectionId: ID, edition: 0 };
 /** The statements of one admission; a role of undefined is no membership. */
 function admit(...expected: ExpectedStatement[]) {
   const { db } = scriptedDatabase(expected);
-  return db.transaction((tx) => requireAdoptableEdition(tx, alice, pin));
+  return db.transaction((tx) =>
+    adoption.requireAdoptableEdition(tx, alice, pin),
+  );
 }
 
 const root = (mode: string, retiredAt: string | null = null) => ({

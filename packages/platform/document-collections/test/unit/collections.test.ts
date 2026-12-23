@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { lockedRoot } from '../fixtures/statements.js';
-import { canonicalDigest } from '../../src/operations.js';
+import { canonicalDigest } from '../../src/operations/operation-digest.rules.js';
 import {
   createCollection,
   revokeGrant,

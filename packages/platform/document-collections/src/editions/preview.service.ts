@@ -1,4 +1,4 @@
-import type { Actor, NotAvailable } from '../operations.js';
+import type { Actor, NotAvailable } from '../operations/operation.types.js';
 import type { DocumentSummary, EditionRef } from './edition.types.js';
 import type { OrdinaryDocumentService } from './ordinary-document.service.js';
 import { decodePathCursor, encodePathCursor } from './path-cursor.rules.js';

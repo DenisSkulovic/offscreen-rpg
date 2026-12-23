@@ -8,12 +8,14 @@ import {
   type ExpectedStatement,
 } from '@offscreen/db/testing';
 import { lockedRoot, membership } from '../fixtures/statements.js';
-import { prepareBatch } from '../../src/documents/changes.js';
-import { commitEdit, type EditAccess } from '../../src/documents/edit.js';
+import { prepareBatch } from '../../src/documents/batch.rules.js';
+import type { EditAccess } from '../../src/documents/edit.types.js';
+import { createTransactionWriteServices } from '../../src/document-collections.module.js';
 
 const COLLECTION = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
 const OPERATION = '4f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6d';
 const actor = { userId: 'alice' };
+const { editionCommits } = createTransactionWriteServices();
 
 /** What the edit finds, in the order it asks; a fact left out must not be asked for. */
 interface World {
@@ -86,7 +88,9 @@ async function run(
 ) {
   const { db } = world(w);
   const batch = batchOf(changes, baseEdition);
-  return db.transaction((tx) => commitEdit(tx, actor, batch, digest, access));
+  return db.transaction((tx) =>
+    editionCommits.commit(tx, actor, { batch, digest, access }),
+  );
 }
 
 test('DC-24: a collection that is absent, managed or without the member reads as not-available alike', async () => {

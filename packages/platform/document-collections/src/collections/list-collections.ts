@@ -5,14 +5,14 @@ import {
   adoptableRootWhere,
   catalogueScopeGrantWhere,
   type CatalogueScope,
-} from '../adoption/eligibility.js';
+} from '../adoption/eligibility-filter.mapper.js';
 import {
   collectionEdition,
   collectionGrant,
   documentCollection,
 } from '../db/tables.js';
-import type { Actor, NotAvailable } from '../operations.js';
-import { NOT_AVAILABLE } from '../operations.js';
+import type { Actor, NotAvailable } from '../operations/operation.types.js';
+import { NOT_AVAILABLE } from '../operations/operation.types.js';
 import { likeContains } from '../search/query.rules.js';
 
 const DEFAULT_LIMIT = 50;
