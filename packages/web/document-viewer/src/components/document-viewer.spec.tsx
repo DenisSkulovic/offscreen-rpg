@@ -41,6 +41,24 @@ describe('modes', () => {
     expect(document.querySelector('b')).toBeNull();
   });
 
+  it('DV-5 a focused link keeps focus when the viewer re-renders', () => {
+    const viewer = () => (
+      <DocumentViewer
+        body="[Go](https://example.com/doc)"
+        label="Doc"
+        mode="markdown"
+        headingLevel={1}
+        state="ready"
+      />
+    );
+    const { rerender } = render(viewer());
+    const link = screen.getByRole('link', { name: 'Go' });
+    link.focus();
+    rerender(viewer());
+    expect(link).toHaveFocus();
+    expect(screen.getByRole('link', { name: 'Go' })).toBe(link);
+  });
+
   it.todo('DV-8 prose reflows at 320 px and 200 % text (browser suite)');
 });
 
