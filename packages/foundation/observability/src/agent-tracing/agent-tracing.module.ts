@@ -8,7 +8,7 @@ import {
   BatchSpanProcessor,
 } from '@opentelemetry/sdk-trace-base';
 import { AgentTracer } from './agent-tracer.client.js';
-import { isAcceptedConfig } from './agent-tracing.rules.js';
+import { decideAgentTracing } from './agent-tracing.rules.js';
 import type {
   AgentTracing,
   AgentTracingDiagnostic,
@@ -37,18 +37,14 @@ export function startAgentTracing(
       // A failing diagnostic callback changes nothing.
     }
   };
-  const { endpoint, apiKey } = options;
-  if (!endpoint && !apiKey) {
+  const decision = decideAgentTracing(options, process.env);
+  if (decision.kind !== 'start') {
+    if (decision.kind === 'refused') {
+      report(decision.diagnostic);
+    }
     return undefined;
   }
-  if (
-    !endpoint ||
-    !apiKey ||
-    !isAcceptedConfig(endpoint, apiKey, process.env)
-  ) {
-    report('agent_tracing_config_invalid');
-    return undefined;
-  }
+  const { endpoint, apiKey } = decision;
 
   const exporter = new ObservedExporter(
     new OTLPTraceExporter({

@@ -1,5 +1,7 @@
+import type { TelemetryOptions } from './telemetry.types.js';
+
 /** The endpoint's origin; a missing or non-HTTP endpoint is refused without echoing it. */
-export function readEndpointOrigin(configured: string | undefined): string {
+function readEndpointOrigin(configured: string | undefined): string {
   if (!configured) {
     throw new Error('Telemetry is enabled without an endpoint.');
   }
@@ -16,10 +18,26 @@ export function readEndpointOrigin(configured: string | undefined): string {
 }
 
 /** The sample ratio, every trace when none is given. */
-export function readSampleRatio(configured: number | undefined): number {
+function readSampleRatio(configured: number | undefined): number {
   const ratio = configured ?? 1;
   if (!(ratio >= 0 && ratio <= 1)) {
     throw new Error('Telemetry sample ratio must be within 0..1.');
   }
   return ratio;
+}
+
+/**
+ * `undefined` while telemetry is not enabled; otherwise what it starts with. An enabled but
+ * unacceptable configuration throws.
+ */
+export function decideTelemetry(
+  options: Pick<TelemetryOptions, 'enabled' | 'endpoint' | 'sampleRatio'>,
+): { readonly origin: string; readonly ratio: number } | undefined {
+  if (options.enabled !== true) {
+    return undefined;
+  }
+  return {
+    origin: readEndpointOrigin(options.endpoint),
+    ratio: readSampleRatio(options.sampleRatio),
+  };
 }

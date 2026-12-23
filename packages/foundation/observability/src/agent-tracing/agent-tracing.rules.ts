@@ -1,3 +1,5 @@
+import type { AgentTracingDiagnostic } from './agent-tracing.types.js';
+
 const MAX_API_KEY_LENGTH = 512;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '[::1]', 'localhost']);
 
@@ -31,7 +33,7 @@ function hasAmbientExporterHeaders(env: NodeJS.ProcessEnv): boolean {
   ].some((headers) => headers?.trim());
 }
 
-export function isAcceptedConfig(
+function isAcceptedConfig(
   endpoint: string,
   apiKey: string,
   env: NodeJS.ProcessEnv,
@@ -41,4 +43,33 @@ export function isAcceptedConfig(
     isAcceptedKey(apiKey) &&
     !hasAmbientExporterHeaders(env)
   );
+}
+
+export type AgentTracingDecision =
+  | { readonly kind: 'off' }
+  | { readonly kind: 'refused'; readonly diagnostic: AgentTracingDiagnostic }
+  | {
+      readonly kind: 'start';
+      readonly endpoint: string;
+      readonly apiKey: string;
+    };
+
+/** Off without an endpoint and a key, refused with only one or an unsafe one, else started. */
+export function decideAgentTracing(
+  {
+    endpoint,
+    apiKey,
+  }: {
+    readonly endpoint?: string | undefined;
+    readonly apiKey?: string | undefined;
+  },
+  env: NodeJS.ProcessEnv,
+): AgentTracingDecision {
+  if (!endpoint && !apiKey) {
+    return { kind: 'off' };
+  }
+  if (!endpoint || !apiKey || !isAcceptedConfig(endpoint, apiKey, env)) {
+    return { kind: 'refused', diagnostic: 'agent_tracing_config_invalid' };
+  }
+  return { kind: 'start', endpoint, apiKey };
 }

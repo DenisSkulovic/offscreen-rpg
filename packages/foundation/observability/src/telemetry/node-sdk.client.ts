@@ -46,7 +46,18 @@ export class NodeSdkClient implements Telemetry {
     private readonly ratio: number,
   ) {}
 
+  /** A start that fails leaves export off and the host running. */
   start(): Telemetry {
+    try {
+      this.launch();
+    } catch {
+      // Telemetry is optional.
+      process.stderr.write('telemetry failed to start; export is off\n');
+    }
+    return this;
+  }
+
+  private launch(): void {
     // ESM imports of CommonJS packages (Pino) bypass `require` patching; the import hook makes
     // instrumentation effective for modules loaded after this point.
     if (this.options.esmHook !== false) {
@@ -97,7 +108,6 @@ export class NodeSdkClient implements Telemetry {
     }
     postgres?.withoutSpans();
     this.sdk = sdk;
-    return this;
   }
 
   /** An own property, so a host may pass it on by itself. */
