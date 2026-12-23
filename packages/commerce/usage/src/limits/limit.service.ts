@@ -7,7 +7,7 @@ import {
   type Conflict,
   type Refusal,
 } from '../transaction/refusal.rules.js';
-import type { Mode } from '../transaction/input-value.schema.js';
+import type { Mode } from '../input/input-value.schema.js';
 import type { MeterRepository } from '../meters/meter.repository.js';
 import {
   buildMeterKey,

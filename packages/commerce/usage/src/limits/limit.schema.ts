@@ -1,10 +1,6 @@
 import { z } from 'zod';
 import { WINDOWS } from '../db/tables/index.js';
-import {
-  mode,
-  operatorRecord,
-  uuid,
-} from '../transaction/input-value.schema.js';
+import { mode, operatorRecord, uuid } from '../input/input-value.schema.js';
 import { micro } from '../money/money.schema.js';
 import { scopeInput } from '../meters/scope.schema.js';
 

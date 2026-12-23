@@ -4,7 +4,7 @@ import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { Executor, Tx } from '@offscreen/db';
 import { iso } from '../db/instant-text.mapper.js';
 import { usageLimit, usageLimitChange } from '../db/tables/index.js';
-import type { Mode } from '../transaction/input-value.schema.js';
+import type { Mode } from '../input/input-value.schema.js';
 import type { CountedLimit, Limit, LimitChange } from './limit.rules.js';
 
 const sameAs = (column: AnyPgColumn, value: string | number | null) =>

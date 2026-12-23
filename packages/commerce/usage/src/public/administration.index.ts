@@ -28,4 +28,4 @@ export type {
   SetLimitInput,
 } from '../limits/limit.schema.js';
 export type { SpendingInput } from '../reports/usage-report.schema.js';
-export type { Mode } from '../transaction/input-value.schema.js';
+export type { Mode } from '../input/input-value.schema.js';

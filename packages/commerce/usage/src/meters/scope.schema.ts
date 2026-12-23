@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { text } from '../transaction/input-value.schema.js';
+import { text } from '../input/input-value.schema.js';
 
 /** A scope part or route part: the scope key's separator U+001F never appears in one. */
 export const routePart = text().refine(

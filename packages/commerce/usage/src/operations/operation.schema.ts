@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { mode, text, uuid } from '../transaction/input-value.schema.js';
+import { mode, text, uuid } from '../input/input-value.schema.js';
 import { micro } from '../money/money.schema.js';
 import { routePart } from '../meters/scope.schema.js';
 import { buildRouteKey } from '../meters/meter.rules.js';

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { sql, type SQL } from 'drizzle-orm';
 import type { Executor, Tx } from '@offscreen/db';
 import type { Calendar } from '../db/calendar.types.js';
-import type { Mode } from '../transaction/input-value.schema.js';
+import type { Mode } from '../input/input-value.schema.js';
 import {
   buildMeterKey,
   buildScopeKey,

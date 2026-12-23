@@ -1,7 +1,7 @@
 import type { FreezeState } from '../accounts/account.rules.js';
 import type { WINDOWS } from '../db/tables/index.js';
 import type { Refusal } from '../transaction/refusal.rules.js';
-import type { Mode } from '../transaction/input-value.schema.js';
+import type { Mode } from '../input/input-value.schema.js';
 import type { Scope } from '../meters/meter.rules.js';
 
 /* The operator's list of paying accounts (USG-71). */

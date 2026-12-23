@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { COST_BASES } from '../db/tables/column.table.js';
 import { MoneyFormatError } from '../money/money.errors.js';
 import { parseDecimal } from '../money/money.rules.js';
-import { MAX_PAGE, text, uuid } from '../transaction/input-value.schema.js';
+import { MAX_PAGE, text, uuid } from '../input/input-value.schema.js';
 
 // Policy of USG-47 (REQUIREMENTS.md). Export it if a producer must check the same limit before sending.
 const MAX_MEASUREMENTS = 20;
@@ -36,7 +36,7 @@ const measurements = z
 const costBasis = z.enum(COST_BASES);
 
 /** What a provider call cost (USG-22). */
-export const outcome = z.strictObject({
+const outcome = z.strictObject({
   costUsd: cost,
   /** Null when the provider gave the call no identity. */
   effectId: text().nullable(),

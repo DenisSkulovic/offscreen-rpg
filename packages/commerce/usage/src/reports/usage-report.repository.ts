@@ -8,7 +8,7 @@ import {
   usageOperation,
   usageSettlement,
 } from '../db/tables/index.js';
-import type { Mode } from '../transaction/input-value.schema.js';
+import type { Mode } from '../input/input-value.schema.js';
 import { buildScopeKey, type Scope } from '../meters/meter.rules.js';
 
 export type OperationSelector =

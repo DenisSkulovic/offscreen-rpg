@@ -4,7 +4,7 @@ import {
   type Conflict,
   type DenyReason,
 } from '../transaction/refusal.rules.js';
-import type { Mode } from '../transaction/input-value.schema.js';
+import type { Mode } from '../input/input-value.schema.js';
 import {
   buildMeterKey,
   buildScopeKey,

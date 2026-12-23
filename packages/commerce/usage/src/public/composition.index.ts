@@ -39,4 +39,4 @@ export type {
   Outcome,
   PostponeInput,
 } from '../settlement/settlement.schema.js';
-export type { Mode } from '../transaction/input-value.schema.js';
+export type { Mode } from '../input/input-value.schema.js';
