@@ -89,6 +89,21 @@ test('rule 8 refuses a unit test outside test/public, wherever it sits', () => {
   );
 });
 
+test('rule 8 leaves end-to-end specs alone', () => {
+  accepts(demo(RULES, { '../e2e/journey.spec.ts': ONE }));
+});
+
+test('rule 8 takes a comment or a type import for no import', () => {
+  for (const spec of [
+    "// './two.rules.js'\n",
+    "import type { Two } from './two.rules.js';\n",
+  ])
+    refuses(
+      demo({ ...RULES, 'b/two.rules.ts': ONE, 'b/two.rules.spec.ts': spec }),
+      /src\/b\/two\.rules\.spec\.ts does not import \.\/two\.rules\.js/,
+    );
+});
+
 test('compiled files in a build folder are not read', () => {
   accepts(demo(RULES, { '../build/src/a/one.rules.spec.js': ONE }));
 });

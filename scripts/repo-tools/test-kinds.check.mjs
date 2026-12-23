@@ -128,6 +128,19 @@ test('every test file is named after a kind its unit has a script for', () => {
   assert.deepEqual(lost, []);
 });
 
+test('a unit with specs in its src/ runs them', () => {
+  const units = files
+    .map(
+      (file) => /^((?:apps|packages)\/.*?)\/src\/.*\.spec\./u.exec(file)?.[1],
+    )
+    .filter(Boolean);
+  const idle = [...new Set(units)].filter(
+    (unit) =>
+      !scriptsOf(`${unit}/package.json`)['test:unit']?.includes('{spec,test}'),
+  );
+  assert.deepEqual(idle, []);
+});
+
 test('every CI job runs the test commands listed for it, and no other job runs any', () => {
   const found = files
     .filter((file) => /^\.github\/workflows\/.*\.ya?ml$/u.test(file))

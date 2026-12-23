@@ -65,8 +65,12 @@ export const passes = (r) => {
   assert.equal(r.status, 0, r.out);
   assert.match(r.out, AGREE);
 };
-/** Rule 6 alone finds nothing; another rule may refuse the same sample. */
-export const listAgrees = (r) => assert.match(r.out, AGREE);
+/** Only rule 8, which reads the same sample's test files, may refuse it. */
+export const listAgrees = (r) => {
+  assert.match(r.out, AGREE);
+  for (const rule of [2, 5])
+    assert.match(r.out, new RegExp(`rule ${rule} FAIL: .*: 0\\n`));
+};
 export const refuses = (r, ...findings) => {
   assert.equal(r.status, 1, r.out);
   for (const finding of findings) assert.match(r.out, finding);
