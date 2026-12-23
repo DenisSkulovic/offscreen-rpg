@@ -34,7 +34,13 @@ const policy = {
 
 async function prepare(
   skillVersionIds: readonly string[],
-  steps: 'stored' | 'missing' = 'stored',
+  {
+    step = 'stored',
+    basePassage = true,
+  }: {
+    readonly step?: 'stored' | 'missing';
+    readonly basePassage?: boolean;
+  } = {},
 ) {
   const capture = {
     libraryId: 'library',
@@ -46,14 +52,16 @@ async function prepare(
       statement: 'from "story_step"',
       values: ['step'],
       answer: storedRows(
-        steps === 'stored' ? [storedRow(storyStep, { base: 2, capture })] : [],
+        step === 'stored' ? [storedRow(storyStep, { base: 2, capture })] : [],
       ),
     },
     {
       statement: 'from "story_passage"',
       values: ['story', 2],
-      optional: steps === 'missing',
-      answer: storedRows([storedRow(storyPassage, { library_edition: 7 })]),
+      optional: step === 'missing',
+      answer: storedRows(
+        basePassage ? [storedRow(storyPassage, { library_edition: 7 })] : [],
+      ),
     },
   ]);
   const opened: (readonly string[])[] = [];
@@ -100,5 +108,14 @@ it('SP-53 SP-197 the turn has the briefing of its step and the bounds of its kin
 });
 
 it('SP-53 a step that is gone prepares no turn', async () => {
-  await assert.rejects(prepare([], 'missing'), /the step does not exist/);
+  await assert.rejects(
+    prepare([], { step: 'missing' }),
+    /the step does not exist/,
+  );
+});
+
+it('SP-54 a step with no passage before it is prepared with the same tools', async () => {
+  const opening = await prepare([], { basePassage: false });
+  const later = await prepare([]);
+  assert.deepEqual(opening.turn.names, later.turn.names);
 });

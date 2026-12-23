@@ -226,3 +226,17 @@ it('SP-140 an attempt that has not run says its calls are not there to be record
     toolCalls: 'not applicable',
   });
 });
+
+it('SP-140 a release has no inspection at all', () => {
+  const { db, statements } = serverOf({}, []);
+  const inspection = createInspection({
+    db,
+    usage: storyUsage().services,
+    deployment: 'release',
+    allowlist: [USER],
+    previews: createPreviewHub(),
+    changes: createChangeHub(),
+  });
+  assert.equal(inspection, null);
+  assert.equal(statements.length, 0);
+});
