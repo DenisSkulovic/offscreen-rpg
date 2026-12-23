@@ -42,7 +42,7 @@ One package is converted at a time where they share files or callers; independen
 
 ## Recorded for later issues
 
-- **SERVICES-03, protected controls.** `eslint.config.mjs` forbids importing `settleAttempt` outside Model Execution's settlement file. Usage exports services now, so the rule matches nothing: replace it with one on the method name. `.dependency-cruiser.cjs` names the built path of `packages/commerce/usage/src/account-administration.ts`, which therefore still has no kind.
+- **SERVICES-03, protected controls.** `eslint.config.mjs` forbids importing `settleAttempt` outside Model Execution's settlement file. Usage exports services now, so the rule matches nothing: replace it with one on the method name.
 - **Models, possible defect kept as it was.** In `step/stream-guard.state.ts` a text part whose extra metadata cannot be measured fails the step without stopping the guard or cancelling the source; every other part does both. A fix starts with its failing test.
 
 ## Acceptance

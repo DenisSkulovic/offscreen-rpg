@@ -35,7 +35,6 @@ Starting symbols: `financeTransaction`, `openOperation`, `authorizeAttempt`, `se
 - **Story Play reads a whole operation for one figure.** Development inspection calls `readOperation` (five queries) for each attempt's settled cost, and `AttemptOperationService.read` does the same for the operation's mode; a light read would serve both.
 - **The account list reads each account's freeze with its own query**, up to 100 a page.
 - **Page sizes are bounded two ways.** The account list clamps an out-of-range page size, while the spending read refuses it.
-- **One entry is named unlike the others.** `account-administration.ts` serves `@offscreen/usage/administration`, while its siblings are `composition/index.ts` and `testing/index.ts`; a dependency rule names the built path, so a rename changes that control too.
 - **One operation is read without a snapshot.** `readOperation` runs its queries one after another, so a settlement committed between them can give totals that disagree; the account reads use one snapshot.
 - **One global lock.** All of Usage's changes serialize on advisory lock `714092631`.
 - **Production roles.** Database roles and grants for production are not selected; the runtime login's limits revoke is the only Usage-specific grant in the shipped migrations.
