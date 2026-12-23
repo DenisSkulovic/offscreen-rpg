@@ -23,7 +23,7 @@ Maintenance against the baseline: the requirements of each package stay valid an
 | SERVICES-05                  | Usage                                                                                                                                                         | 02         |
 | SERVICES-06                  | Document Collections                                                                                                                                          | 02         |
 | SERVICES-08                  | Done: Agents                                                                                                                                                  | 02         |
-| SERVICES-09                  | Models                                                                                                                                                        | 02         |
+| SERVICES-09                  | Done: Models                                                                                                                                                  | 02         |
 | SERVICES-10                  | Model Execution                                                                                                                                               | 05, 09     |
 | SERVICES-11                  | Storyteller                                                                                                                                                   | 02         |
 | SERVICES-12                  | Stories and Content Packages                                                                                                                                  | 06, 11     |
