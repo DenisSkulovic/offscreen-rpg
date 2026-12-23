@@ -2,7 +2,7 @@ import type {
   billingInvoice,
   billingSubscription,
 } from '../db/tables/billing.table.js';
-import type { Operation } from '../operating/operation.types.js';
+import type { Operation } from '../checkout/checkout.types.js';
 import {
   currentSubscription,
   hasEnded,

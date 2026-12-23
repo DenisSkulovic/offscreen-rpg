@@ -1,20 +1,69 @@
-import type { Tx } from '@offscreen/db';
-import { FEATURES } from './feature.types.js';
+import type { Executor, Tx } from '@offscreen/db';
+import { toFeatureView } from './feature-view.mapper.js';
 import type { FeatureRepository } from './feature.repository.js';
-import { denied, isSameChange } from './feature.rules.js';
+import { denied, isHeld, isSameChange } from './feature.rules.js';
 import {
+  accountSchema,
   changeSchema,
+  lookupSchema,
   type Change,
   type SetFeatureInput,
 } from './feature.schema.js';
-import type { SetFeatureResult, State } from './feature.types.js';
+import {
+  FEATURE_NAMES,
+  FEATURES,
+  type FeatureCheck,
+  type FeaturesRead,
+  type SetFeatureResult,
+  type State,
+} from './feature.types.js';
 
 /** Thrown inside the savepoint to undo the state move when the change identity is taken. */
 class ChangeIdTaken extends Error {}
 
-/** Operators' changes to one account's feature (ENT-6, ENT-7, ENT-9, ENT-12, ENT-16). */
-export class FeatureChangeService {
+/**
+ * Which features an account holds, and operators' changes to them (ENT-2, ENT-6, ENT-7,
+ * ENT-9, ENT-10, ENT-12, ENT-16). Every read runs on the caller's executor and no database
+ * error is caught, so an unreadable state fails the caller's transaction instead of
+ * answering from a default (ENT-14).
+ */
+export class FeatureService {
   constructor(private readonly features: FeatureRepository) {}
+
+  /** ENT-2: whether the account holds the feature. */
+  async checkFeature(
+    db: Executor,
+    input: { readonly userId: string; readonly feature: string },
+  ): Promise<FeatureCheck> {
+    const parsed = lookupSchema.safeParse(input);
+    if (!parsed.success) {
+      return denied('invalid_input');
+    }
+    const { userId, feature } = parsed.data;
+    const state = await this.features.findState(db, userId, feature);
+    return isHeld(feature, state)
+      ? { status: 'held' }
+      : denied('feature_not_held');
+  }
+
+  /** ENT-10: every catalog feature of one account. */
+  async readFeatures(
+    db: Executor,
+    input: { readonly userId: string },
+  ): Promise<FeaturesRead> {
+    const parsed = accountSchema.safeParse(input);
+    if (!parsed.success) {
+      return denied('invalid_input');
+    }
+    const rows = await this.features.listWithLastChange(db, parsed.data.userId);
+    const byFeature = new Map(rows.map((row) => [row.state.feature, row]));
+    return {
+      status: 'features',
+      features: FEATURE_NAMES.map((name) =>
+        toFeatureView(name, byFeature.get(name)),
+      ),
+    };
+  }
 
   /**
    * ENT-6, ENT-7, ENT-9: records one operator's change. A change identity already recorded

@@ -2,7 +2,10 @@ import type Stripe from 'stripe';
 
 /** Every call Billing makes to Stripe, with the parameters it sends. */
 export class BillingStripeClient {
-  constructor(private readonly stripe: Stripe) {}
+  constructor(
+    private readonly stripe: Stripe,
+    private readonly webhookSecret: string,
+  ) {}
 
   createCustomer(
     request: Stripe.CustomerCreateParams,
@@ -41,12 +44,12 @@ export class BillingStripeClient {
   }
 
   /** The event of a delivery whose signature matches its exact bytes; throws otherwise. */
-  verifyEvent(
-    rawBody: Buffer | string,
-    signature: string,
-    secret: string,
-  ): Stripe.Event {
-    return this.stripe.webhooks.constructEvent(rawBody, signature, secret);
+  verifyEvent(rawBody: Buffer | string, signature: string): Stripe.Event {
+    return this.stripe.webhooks.constructEvent(
+      rawBody,
+      signature,
+      this.webhookSecret,
+    );
   }
 
   retrieveSubscription(subscriptionId: string): Promise<Stripe.Subscription> {

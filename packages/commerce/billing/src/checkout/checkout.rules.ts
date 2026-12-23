@@ -1,5 +1,11 @@
 import type Stripe from 'stripe';
-import type { Operation } from '../operating/operation.types.js';
+import type {
+  AppliedSession,
+  CheckoutResult,
+  Operation,
+  OperationOutcome,
+} from './checkout.types.js';
+import { ALREADY_SUBSCRIBED } from './checkout.types.js';
 import { idOf } from '../stripe/stripe-object.rules.js';
 
 const MINUTE_MS = 60_000;
@@ -45,14 +51,66 @@ export function checkoutRequest(input: {
   };
 }
 
-/** A session that may be handed out: test-mode, of the requested Customer, with a URL. */
-export function canHandOut(
-  session: Pick<Stripe.Checkout.Session, 'livemode' | 'customer' | 'url'>,
+/** Only a test-mode session of the requested Customer, with a URL, is handed out (BIL-5). */
+export function createdSession(
+  session: Pick<
+    Stripe.Checkout.Session,
+    'id' | 'livemode' | 'customer' | 'url' | 'expires_at'
+  >,
   customer: Stripe.Checkout.SessionCreateParams['customer'],
-): session is typeof session & { readonly url: string } {
-  return (
-    !session.livemode &&
-    idOf(session.customer) === customer &&
-    Boolean(session.url)
-  );
+): {
+  readonly state: 'open' | 'failed';
+  readonly fields: OperationOutcome;
+  readonly result: CheckoutResult;
+} {
+  const { url } = session;
+  if (session.livemode || idOf(session.customer) !== customer || !url) {
+    return {
+      state: 'failed',
+      fields: { errorCode: 'unexpected_session' },
+      result: { status: 'failed', code: 'unexpected_session' },
+    };
+  }
+  return {
+    state: 'open',
+    fields: {
+      stripeObjectId: session.id,
+      url,
+      expiresAt: new Date(session.expires_at * 1000),
+    },
+    result: { status: 'redirect', url },
+  };
+}
+
+/** What a session settles its operation as, and which subscription to read (BIL-9, BIL-20). */
+export function readSession(
+  session: Pick<Stripe.Checkout.Session, 'status' | 'subscription'>,
+): {
+  readonly state: AppliedSession['state'];
+  readonly settled: 'succeeded' | 'expired' | null;
+  readonly subscriptionId: string | null;
+} {
+  if (session.status === 'complete') {
+    return {
+      state: 'complete',
+      settled: 'succeeded',
+      subscriptionId: idOf(session.subscription),
+    };
+  }
+  return session.status === 'expired'
+    ? { state: 'expired', settled: 'expired', subscriptionId: null }
+    : { state: 'open', settled: null, subscriptionId: null };
+}
+
+/** The answer for a session checked with Stripe (BIL-9). */
+export function resolvedSession(
+  state: AppliedSession['state'],
+  url: string | null,
+): CheckoutResult | { readonly status: 'expired' } {
+  if (state === 'complete') {
+    return ALREADY_SUBSCRIBED;
+  }
+  return state === 'expired'
+    ? { status: 'expired' }
+    : { status: 'redirect', url: url ?? '' };
 }

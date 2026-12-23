@@ -1,6 +1,7 @@
 import { and, desc, eq, notInArray, sql } from 'drizzle-orm';
-import type { Executor } from '@offscreen/db';
+import type { Db, Tx } from '@offscreen/db';
 import {
+  billingCustomer,
   billingInvoice,
   billingSubscription,
   billingSyncTicket,
@@ -9,8 +10,10 @@ import { ENDED_STATUSES } from './projection.types.js';
 
 /** The local projection of Stripe subscriptions and invoices (BIL-16 to BIL-19). */
 export class ProjectionRepository {
-  async nextTicket(db: Executor): Promise<bigint> {
-    const result = await db.execute<{ ticket: string }>(
+  constructor(private readonly db: Db) {}
+
+  async nextTicket(): Promise<bigint> {
+    const result = await this.db.execute<{ ticket: string }>(
       sql`select nextval(${billingSyncTicket.seqName}) as ticket`,
     );
     return BigInt(String(result.rows[0]?.ticket));
@@ -18,10 +21,9 @@ export class ProjectionRepository {
 
   /** A row a later sync wrote is left as it is (BIL-18). */
   async saveSubscription(
-    db: Executor,
     row: typeof billingSubscription.$inferInsert,
   ): Promise<void> {
-    await db
+    await this.db
       .insert(billingSubscription)
       .values(row)
       .onConflictDoUpdate({
@@ -32,11 +34,8 @@ export class ProjectionRepository {
   }
 
   /** Under the same ticket rule as a subscription (BIL-19). */
-  async saveInvoice(
-    db: Executor,
-    row: typeof billingInvoice.$inferInsert,
-  ): Promise<void> {
-    await db
+  async saveInvoice(row: typeof billingInvoice.$inferInsert): Promise<void> {
+    await this.db
       .insert(billingInvoice)
       .values(row)
       .onConflictDoUpdate({
@@ -46,8 +45,9 @@ export class ProjectionRepository {
       });
   }
 
-  async hasUnendedSubscription(db: Executor, userId: string): Promise<boolean> {
-    const rows = await db
+  /** Read within `tx` when the caller decides under a lock. */
+  async hasUnendedSubscription(userId: string, tx?: Tx): Promise<boolean> {
+    const rows = await (tx ?? this.db)
       .select({ id: billingSubscription.stripeSubscriptionId })
       .from(billingSubscription)
       .where(
@@ -60,16 +60,16 @@ export class ProjectionRepository {
     return rows.length > 0;
   }
 
-  listSubscriptions(db: Executor, userId: string) {
-    return db
+  listSubscriptions(userId: string) {
+    return this.db
       .select()
       .from(billingSubscription)
       .where(eq(billingSubscription.userId, userId))
       .orderBy(desc(billingSubscription.syncedAt));
   }
 
-  async findInvoice(db: Executor, userId: string, invoiceId: string) {
-    const [invoice] = await db
+  async findInvoice(userId: string, invoiceId: string) {
+    const [invoice] = await this.db
       .select()
       .from(billingInvoice)
       .where(
@@ -79,5 +79,29 @@ export class ProjectionRepository {
         ),
       );
     return invoice;
+  }
+
+  /** The account a Customer is mapped to (BIL-17). */
+  async findCustomerOwner(customerId: string): Promise<string | null> {
+    const [row] = await this.db
+      .select({ userId: billingCustomer.userId })
+      .from(billingCustomer)
+      .where(eq(billingCustomer.stripeCustomerId, customerId));
+    return row?.userId ?? null;
+  }
+
+  async markCustomerSynced(customerId: string): Promise<void> {
+    await this.db
+      .update(billingCustomer)
+      .set({ syncedAt: sql`now()` })
+      .where(eq(billingCustomer.stripeCustomerId, customerId));
+  }
+
+  listLeastRecentlySynced(limit: number) {
+    return this.db
+      .select({ id: billingCustomer.stripeCustomerId })
+      .from(billingCustomer)
+      .orderBy(sql`${billingCustomer.syncedAt} asc nulls first`)
+      .limit(limit);
   }
 }

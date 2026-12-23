@@ -1,4 +1,5 @@
-import type { Operation } from '../operating/operation.types.js';
+import type Stripe from 'stripe';
+import type { Operation } from './checkout.types.js';
 import { SAVED_SERVER_ERROR } from '../stripe/stripe-error.rules.js';
 
 const MINUTE_MS = 60_000;
@@ -26,4 +27,16 @@ export function customerNotFound(
   return now - operation.updatedAt.getTime() < SEARCH_LAG_MS
     ? 'retry_later'
     : 'abandoned';
+}
+
+/** The search result that is the account's own Customer (BIL-4). */
+export function ownCustomer(
+  found: {
+    readonly data: readonly Stripe.Customer[];
+  },
+  userId: string,
+): Stripe.Customer | null {
+  return (
+    found.data.find((c) => c.metadata.storyhand_user_id === userId) ?? null
+  );
 }

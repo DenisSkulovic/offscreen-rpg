@@ -1,15 +1,14 @@
 import { and, eq, isNull, lt, or, sql } from 'drizzle-orm';
-import type { Executor } from '@offscreen/db';
+import type { Db } from '@offscreen/db';
 import { billingEvent } from '../db/tables/billing.table.js';
 import type { EventOutcome } from './event.types.js';
 
 export class EventRepository {
+  constructor(private readonly db: Db) {}
+
   /** False when the event is already stored. */
-  async insert(
-    db: Executor,
-    event: typeof billingEvent.$inferInsert,
-  ): Promise<boolean> {
-    const inserted = await db
+  async insert(event: typeof billingEvent.$inferInsert): Promise<boolean> {
+    const inserted = await this.db
       .insert(billingEvent)
       .values(event)
       .onConflictDoNothing()
@@ -18,8 +17,8 @@ export class EventRepository {
   }
 
   /** A claim, so the webhook request and the sweep never process one event at once. */
-  async claim(db: Executor, eventId: string) {
-    const [claimed] = await db
+  async claim(eventId: string) {
+    const [claimed] = await this.db
       .update(billingEvent)
       .set({
         claimedAt: sql`now()`,
@@ -40,12 +39,8 @@ export class EventRepository {
     return claimed ?? null;
   }
 
-  async finish(
-    db: Executor,
-    eventId: string,
-    outcome: EventOutcome,
-  ): Promise<void> {
-    await db
+  async finish(eventId: string, outcome: EventOutcome): Promise<void> {
+    await this.db
       .update(billingEvent)
       .set({ processedAt: sql`now()`, outcome, claimedAt: null })
       .where(eq(billingEvent.stripeEventId, eventId));
@@ -53,11 +48,10 @@ export class EventRepository {
 
   /** Releases the claim with the error; `final` also marks the event processed as failed. */
   async releaseWithError(
-    db: Executor,
     eventId: string,
     error: { readonly code: string; readonly final: boolean },
   ): Promise<void> {
-    await db
+    await this.db
       .update(billingEvent)
       .set({
         lastError: error.code,
@@ -67,8 +61,8 @@ export class EventRepository {
       .where(eq(billingEvent.stripeEventId, eventId));
   }
 
-  listUnprocessed(db: Executor, limit: number) {
-    return db
+  listUnprocessed(limit: number) {
+    return this.db
       .select({ id: billingEvent.stripeEventId })
       .from(billingEvent)
       .where(

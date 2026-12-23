@@ -25,7 +25,7 @@ export class BillingController {
   @Get()
   @Header('Cache-Control', PRIVATE)
   read(@Req() request: AuthenticatedRequest) {
-    return this.billing.services.accountViews.readBilling(request.user.id);
+    return this.billing.services.membership.readBilling(request.user.id);
   }
 
   @Post('checkout')
@@ -43,7 +43,7 @@ export class BillingController {
   @HttpCode(200)
   async portal(@Req() request: AuthenticatedRequest) {
     return redirect(
-      await this.billing.services.portal.openPortal({
+      await this.billing.services.checkout.openPortal({
         userId: request.user.id,
         returnUrl: this.billing.returnUrl,
       }),
@@ -53,7 +53,7 @@ export class BillingController {
   @Post('refresh')
   @HttpCode(200)
   refresh(@Req() request: AuthenticatedRequest) {
-    return this.billing.services.accountRefresh.refreshAccount(request.user.id);
+    return this.billing.services.membership.refreshAccount(request.user.id);
   }
 }
 

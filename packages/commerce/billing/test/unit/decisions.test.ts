@@ -7,10 +7,10 @@ import {
   customerStep,
 } from '../../src/checkout/customer.rules.js';
 import { afterEventError, eventObject } from '../../src/events/event.rules.js';
-import { subscriptionFacts } from '../../src/projection/projection.mapper.js';
 import {
   currentSubscription,
   projectionOwner,
+  subscriptionFacts,
 } from '../../src/projection/projection.rules.js';
 import { SAVED_SERVER_ERROR } from '../../src/stripe/stripe-error.rules.js';
 

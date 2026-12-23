@@ -23,8 +23,8 @@ export class BillingWebhookController {
     if (!Buffer.isBuffer(body)) {
       throw new RefusalError('unsupported_media_type');
     }
-    const { eventReceipts, eventProcessing } = this.billing.services;
-    const result = await eventReceipts.receiveEvent(
+    const { stripeEvents } = this.billing.services;
+    const result = await stripeEvents.receiveEvent(
       body,
       request.header('stripe-signature'),
     );
@@ -32,7 +32,7 @@ export class BillingWebhookController {
       throw new RefusalError(result.status);
     }
     response.once('finish', () => {
-      eventProcessing.processEvent(result.eventId).catch(() => {
+      stripeEvents.processEvent(result.eventId).catch(() => {
         // The event stays stored and unprocessed; the reconcile sweep retries it.
         this.billing.logger?.warn('billing event processing failed');
       });
