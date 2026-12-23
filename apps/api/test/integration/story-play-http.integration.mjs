@@ -59,7 +59,7 @@ before(async () => {
       : null;
   };
   app = await createApp(database, authn, ORIGIN, {
-    story: { storyPlay: harness.play },
+    story: { storyPlay: harness.services },
   });
   await app.listen(0, '127.0.0.1');
   url = await app.getUrl();

@@ -16,10 +16,7 @@ import {
   type StoryPlay,
 } from '@offscreen/story-play';
 import { offscreenDeploymentSchema } from '@offscreen/story-play/schemas';
-import {
-  startAttemptWith,
-  startIllustrationWith,
-} from '@offscreen/story-play/worker';
+import { StoryWorkflowClient } from '@offscreen/story-play/worker';
 import { createDataConverter } from '@offscreen/temporal-payloads';
 import { Client, Connection } from '@temporalio/client';
 import {
@@ -73,16 +70,16 @@ export async function createStoryRuntime(
   const deployment = offscreenDeploymentSchema
     .optional()
     .parse(env.OFFSCREEN_DEPLOYMENT);
-  const start = startAttemptWith(client, taskQueue);
+  const workflows = new StoryWorkflowClient(client, taskQueue);
   const storyPlayConfig = composeStoryPlayConfig({
     db,
     deployment: deployment === 'development-poc' ? 'development' : 'release',
     routes: config.writerRoutes,
     inspectors: inspectionConfig.DEV_INSPECTORS ?? [],
-    illustrations: illustrationsOf(objects, client, taskQueue, logger),
+    illustrations: illustrationsOf(objects, workflows, logger),
     // A failed start is left to recovery (API-33); only this fixed text is logged.
     startAttempt: (attemptId) =>
-      start(attemptId).catch(() => {
+      workflows.startAttempt(attemptId).catch(() => {
         logger.warn('story play attempt start failed; left to recovery');
       }),
     notify: hintOf(redis),
@@ -130,16 +127,16 @@ function hintOf(redis: RedisClient) {
 /** Live generation stays disabled: the composer offers only the development generator (SP-211). */
 function illustrationsOf(
   storage: ObjectStorage,
-  client: Client,
-  taskQueue: string,
+  workflows: StoryWorkflowClient,
   logger: Logger,
 ) {
-  const start = startIllustrationWith(client, taskQueue);
   return {
     storage,
     // A failed start is left to recovery (SP-221); only this fixed text is logged.
-    startIllustration: (job: Parameters<typeof start>[0]) =>
-      start(job).catch(() => {
+    startIllustration: (
+      job: Parameters<StoryWorkflowClient['startIllustration']>[0],
+    ) =>
+      workflows.startIllustration(job).catch(() => {
         logger.warn('story play illustration start failed; left to recovery');
       }),
   };

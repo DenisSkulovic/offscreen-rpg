@@ -41,20 +41,22 @@ import type { StoryPlayConfig } from '../../src/story-play-config.types.js';
 import { usageRouteOf } from '../../src/schemas/writer-route.rules.js';
 import { type WriterRoute } from '../../src/schemas/writer-routes.schema.js';
 import { holdClearance, leaveCallOpen, openCalls } from './usage-evidence.js';
-import { loadStoryPlay } from './target.js';
-import type {
-  AttemptEndReport,
-  Actor,
-  ExecutionPolicy,
-  Inspection,
-  Microusd,
-  Mode,
-  Option,
-  Page,
-  Proposal,
-  StoryPlay,
-  StorySummary,
-  StorytellerTool,
+import {
+  asStoryPlay,
+  loadStoryPlay,
+  type Built,
+  type AttemptEndReport,
+  type Actor,
+  type ExecutionPolicy,
+  type Inspection,
+  type Microusd,
+  type Mode,
+  type Option,
+  type Page,
+  type Proposal,
+  type StoryPlay,
+  type StorySummary,
+  type StorytellerTool,
 } from './target.js';
 
 const usage = createUsageServices();
@@ -177,6 +179,8 @@ export interface HarnessInternals {
 export interface Harness {
   readonly internals: HarnessInternals;
   readonly play: StoryPlay;
+  /** The same services as an app receives them. */
+  readonly services: Built;
   readonly db: Db;
   /** Attempt ids passed to `startAttempt`, in order. */
   readonly started: readonly string[];
@@ -845,7 +849,8 @@ export async function provision(
       clock: () => clock.now(),
     };
     const attemptEnds: AttemptEndReport[] = [];
-    const play = createStoryPlay(config);
+    const services = createStoryPlay(config);
+    const play = asStoryPlay(services);
 
     const revisionOf = async (profileId: string, revisionId: string) => {
       const [row] = await sql<{ revision: number; body: string }>(
@@ -961,6 +966,7 @@ export async function provision(
           driver.bind(storyteller);
         },
       },
+      services,
       play,
       db: fixture.runtime,
       started,

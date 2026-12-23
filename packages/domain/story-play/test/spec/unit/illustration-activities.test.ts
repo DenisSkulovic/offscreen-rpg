@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { MockActivityEnvironment } from '@temporalio/testing';
 import { createIllustrationActivities } from '../../../src/worker/illustration.activities.js';
-import { createStoryPlayWorkerServices } from '../../../src/story-play.module.js';
+import { createStoryPlayWorkerServices } from '../../../src/story-play-worker.module.js';
 import { configOver } from './illustration-config.js';
 import { storedRows, type Statement } from '@offscreen/db/testing';
 import type { FakeUsage } from '@offscreen/usage/testing';

@@ -1,5 +1,3 @@
-// Temporal for Story Play: what starts the Workflows, looks an execution up and keeps the recovery
-// schedule.
 import {
   ScheduleAlreadyRunning,
   WorkflowExecutionAlreadyStartedError,
@@ -22,91 +20,61 @@ export const STORY_RECOVERY_SCHEDULE_ID = 'story-play-recovery';
 
 /** The Workflow's type and id: one Workflow per attempt, started at most once. */
 const WORKFLOW_TYPE = 'storyAttemptWorkflow';
+const ILLUSTRATION_WORKFLOW_TYPE = 'storyIllustrationWorkflow';
 export const storyAttemptWorkflowId = (attemptId: string): string =>
   `story-attempt-${attemptId}`;
 
-/**
- * `StoryHost.startAttempt` over Temporal. The committed attempt row is the start intent;
- * a repeated start is harmless, and a lost one is found by recovery.
- */
-export function startAttemptWith(
-  client: Pick<Client, 'workflow'>,
-  taskQueue: string,
-): (attemptId: string) => Promise<void> {
-  return async (attemptId) => {
-    try {
-      await client.workflow.start(WORKFLOW_TYPE, {
-        workflowId: storyAttemptWorkflowId(attemptId),
-        taskQueue,
-        args: [{ attemptId }],
-        workflowRunTimeout: ATTEMPT_RUN_TIMEOUT_MS,
-        // A closed execution may start again (one that ended before it began the attempt, SP-110); the
-        // attempt's own state decides what a run does, and a live execution is never started twice.
-        workflowIdReusePolicy: 'ALLOW_DUPLICATE',
-      });
-    } catch (error) {
-      if (!(error instanceof WorkflowExecutionAlreadyStartedError)) {
-        throw error;
-      }
-    }
-  };
-}
+type LookupExecution = NonNullable<StoryHost['lookupExecution']>;
 
-const ILLUSTRATION_WORKFLOW_TYPE = 'storyIllustrationWorkflow';
+/** Temporal for Story Play: starts its Workflows, looks an execution up and keeps the recovery schedule. */
+export class StoryWorkflowClient {
+  constructor(
+    private readonly temporal: Pick<Client, 'workflow' | 'schedule'>,
+    private readonly taskQueue: string,
+  ) {}
 
-/**
- * `StoryHost.startIllustration` over Temporal. The committed job row is the
- * start intent; a repeated start finds the job's own submission guard and sends nothing twice
- * (SP-215).
- */
-export function startIllustrationWith(
-  client: Pick<Client, 'workflow'>,
-  taskQueue: string,
-): (job: IllustrationStart) => Promise<void> {
-  return async ({ illustrationId, jobId }) => {
-    try {
-      await client.workflow.start(ILLUSTRATION_WORKFLOW_TYPE, {
-        workflowId: `illustration/${illustrationId}`,
-        taskQueue,
-        args: [{ jobId }],
-        workflowRunTimeout: IMAGE_JOB_LIFETIME_MS,
-        workflowIdReusePolicy: 'ALLOW_DUPLICATE',
-      });
-    } catch (error) {
-      if (!(error instanceof WorkflowExecutionAlreadyStartedError)) {
-        throw error;
-      }
-    }
-  };
-}
-
-/** The Workflow id and run id an execution reference names; a reference without a run names no run. */
-function parts(
-  attemptId: string,
-  executionRef: string | null,
-): readonly [string, string | undefined] {
-  if (executionRef === null) {
-    return [storyAttemptWorkflowId(attemptId), undefined];
+  /**
+   * `StoryHost.startAttempt`. The committed attempt row is the start intent; a repeated start is
+   * harmless, and a lost one is found by recovery.
+   */
+  async startAttempt(attemptId: string): Promise<void> {
+    // A closed execution may start again (one that ended before it began the attempt, SP-110); the
+    // attempt's own state decides what a run does, and a live execution is never started twice.
+    await this.startOnce(WORKFLOW_TYPE, {
+      workflowId: storyAttemptWorkflowId(attemptId),
+      args: [{ attemptId }],
+      workflowRunTimeout: ATTEMPT_RUN_TIMEOUT_MS,
+    });
   }
-  const slash = executionRef.indexOf('/');
-  return slash < 0
-    ? [executionRef, undefined]
-    : [executionRef.slice(0, slash), executionRef.slice(slash + 1)];
-}
 
-/**
- * SP-111: the engine's answer about an attempt's execution (`<workflowId>/<runId>`). A run that
- * is closed has ended; one the engine does not know is `unknown`. For an attempt never bound, the
- * answer is about its Workflow id: none, or a closed one, means no execution will run it.
- * A failed lookup throws.
- */
-export function lookupExecutionWith(
-  client: Pick<Client, 'workflow'>,
-): NonNullable<StoryHost['lookupExecution']> {
-  return async ({ attemptId, executionRef }) => {
-    const [workflowId, runId] = parts(attemptId, executionRef);
+  /**
+   * `StoryHost.startIllustration`. The committed job row is the start intent; a repeated start
+   * finds the job's own submission guard and sends nothing twice (SP-215).
+   */
+  async startIllustration({
+    illustrationId,
+    jobId,
+  }: IllustrationStart): Promise<void> {
+    await this.startOnce(ILLUSTRATION_WORKFLOW_TYPE, {
+      workflowId: `illustration/${illustrationId}`,
+      args: [{ jobId }],
+      workflowRunTimeout: IMAGE_JOB_LIFETIME_MS,
+    });
+  }
+
+  /**
+   * SP-111: the engine's answer about an attempt's execution (`<workflowId>/<runId>`). A run that
+   * is closed has ended; one the engine does not know is `unknown`. For an attempt never bound, the
+   * answer is about its Workflow id: none, or a closed one, means no execution will run it.
+   * A failed lookup throws.
+   */
+  async lookupExecution({
+    attemptId,
+    executionRef,
+  }: Parameters<LookupExecution>[0]): ReturnType<LookupExecution> {
+    const [workflowId, runId] = this.splitReference(attemptId, executionRef);
     try {
-      const { status } = await client.workflow
+      const { status } = await this.temporal.workflow
         .getHandle(workflowId, runId)
         .describe();
       return status.name === 'RUNNING' ? 'running' : 'ended';
@@ -116,45 +84,80 @@ export function lookupExecutionWith(
       }
       throw error;
     }
-  };
-}
+  }
 
-/**
- * Creates the recovery schedule, or brings an existing one to the wanted interval and run
- * timeout. A pass still running skips the next (overlap SKIP). Safe from every worker at start.
- */
-export async function ensureRecoverySchedule(
-  client: Pick<Client, 'schedule'>,
-  taskQueue: string,
-  limits: Partial<RecoveryLimits> = {},
-): Promise<void> {
-  const { intervalMs, runTimeoutMs } = {
-    ...DEFAULT_RECOVERY_LIMITS,
-    ...limits,
-  };
-  const wanted = {
-    spec: { intervals: [{ every: intervalMs }] },
-    action: {
-      type: 'startWorkflow' as const,
-      workflowType: RECOVERY_WORKFLOW_TYPE,
-      workflowId: STORY_RECOVERY_SCHEDULE_ID,
-      taskQueue,
-      workflowRunTimeout: runTimeoutMs,
-      args: [] as [],
-    },
-    policies: { overlap: 'SKIP' as const },
-  };
-  try {
-    await client.schedule.create({
-      scheduleId: STORY_RECOVERY_SCHEDULE_ID,
-      ...wanted,
-    });
-  } catch (error) {
-    if (!(error instanceof ScheduleAlreadyRunning)) {
-      throw error;
+  /**
+   * Creates the recovery schedule, or brings an existing one to the wanted interval and run
+   * timeout. A pass still running skips the next (overlap SKIP). Safe from every worker at start.
+   */
+  async keepRecoverySchedule(
+    limits: Partial<RecoveryLimits> = {},
+  ): Promise<void> {
+    const { intervalMs, runTimeoutMs } = {
+      ...DEFAULT_RECOVERY_LIMITS,
+      ...limits,
+    };
+    const wanted = {
+      spec: { intervals: [{ every: intervalMs }] },
+      action: {
+        type: 'startWorkflow' as const,
+        workflowType: RECOVERY_WORKFLOW_TYPE,
+        workflowId: STORY_RECOVERY_SCHEDULE_ID,
+        taskQueue: this.taskQueue,
+        workflowRunTimeout: runTimeoutMs,
+        args: [] as [],
+      },
+      policies: { overlap: 'SKIP' as const },
+    };
+    const { schedule } = this.temporal;
+    try {
+      await schedule.create({
+        scheduleId: STORY_RECOVERY_SCHEDULE_ID,
+        ...wanted,
+      });
+    } catch (error) {
+      if (!(error instanceof ScheduleAlreadyRunning)) {
+        throw error;
+      }
+      await schedule
+        .getHandle(STORY_RECOVERY_SCHEDULE_ID)
+        .update((previous) => ({ ...previous, ...wanted }));
     }
-    await client.schedule
-      .getHandle(STORY_RECOVERY_SCHEDULE_ID)
-      .update((previous) => ({ ...previous, ...wanted }));
+  }
+
+  /** An execution already running under the id is the one wanted. */
+  private async startOnce(
+    workflowType: string,
+    options: {
+      readonly workflowId: string;
+      readonly args: unknown[];
+      readonly workflowRunTimeout: number;
+    },
+  ): Promise<void> {
+    try {
+      await this.temporal.workflow.start(workflowType, {
+        ...options,
+        taskQueue: this.taskQueue,
+        workflowIdReusePolicy: 'ALLOW_DUPLICATE',
+      });
+    } catch (error) {
+      if (!(error instanceof WorkflowExecutionAlreadyStartedError)) {
+        throw error;
+      }
+    }
+  }
+
+  /** The Workflow id and run id an execution reference names; a reference without a run names no run. */
+  private splitReference(
+    attemptId: string,
+    executionRef: string | null,
+  ): readonly [string, string | undefined] {
+    if (executionRef === null) {
+      return [storyAttemptWorkflowId(attemptId), undefined];
+    }
+    const slash = executionRef.indexOf('/');
+    return slash < 0
+      ? [executionRef, undefined]
+      : [executionRef.slice(0, slash), executionRef.slice(slash + 1)];
   }
 }

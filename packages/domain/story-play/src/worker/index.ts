@@ -8,20 +8,17 @@ export type { RecoveryActivities } from './recovery.activities.js';
 export { createIllustrationActivities } from './illustration.activities.js';
 export type { IllustrationActivities } from './illustration.activities.js';
 export {
-  ensureRecoverySchedule,
-  lookupExecutionWith,
-  startAttemptWith,
-  startIllustrationWith,
   STORY_RECOVERY_SCHEDULE_ID,
   storyAttemptWorkflowId,
+  StoryWorkflowClient,
 } from './story-workflow.client.js';
 
 /** The file the Worker bundles for the Workflow sandbox. */
 export const attemptWorkflowsPath = join(__dirname, 'story-play.workflow.js');
 
 export { STEP_DEADLINE_MS } from '../story-play-config.module.js';
-export { createStoryPlayWorkerServices } from '../story-play.module.js';
-export type { StoryPlayWorkerServices } from '../story-play.module.js';
+export { createStoryPlayWorkerServices } from '../story-play-worker.module.js';
+export type { StoryPlayWorkerServices } from '../story-play-worker.module.js';
 export {
   providerRouting,
   toWriterModels,

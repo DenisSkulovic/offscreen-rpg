@@ -3,7 +3,7 @@
 // whatever becomes of the others (SP-221). The cost correction and the drain are MEX-55's and MEX-48's.
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { createStoryPlayWorkerServices } from '../../../src/story-play.module.js';
+import { createStoryPlayWorkerServices } from '../../../src/story-play-worker.module.js';
 import { MockActivityEnvironment } from '@temporalio/testing';
 import { scriptedDatabase, type ScriptedAnswer } from '@offscreen/db/testing';
 import { fakeUsage } from '@offscreen/usage/testing';

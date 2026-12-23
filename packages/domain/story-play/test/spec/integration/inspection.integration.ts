@@ -13,7 +13,19 @@ import {
   type Harness,
   type Participant,
 } from '../harness.js';
+import { InspectionService } from '../../../src/watching/inspection/inspection.service.js';
 import { isRefusal, type Inspection, type Result } from '../target.js';
+
+/** Everything the service offers; the compiler refuses a member that is missing here. */
+const OFFERED: Record<keyof InspectionService, 'a read' | 'news it is told'> = {
+  events: 'a read',
+  listChanges: 'a read',
+  listSteps: 'a read',
+  preview: 'a read',
+  announce: 'news it is told',
+  announceAll: 'news it is told',
+  receivePreviews: 'news it is told',
+};
 
 const PROMPT = 'A harbor town where the bells ring backwards.';
 
@@ -322,12 +334,14 @@ describe('a developer who inspects', () => {
     await h.runAttempt(attemptId, h.storyteller([MODEL_FAILURE]));
     const developer = await h.addMember(storyId, owner, ['read']);
     const inspection = inspectionOf(h, developer);
-    assert.deepEqual(Object.keys(inspection).sort(), [
-      'events',
-      'listChanges',
-      'listSteps',
-      'preview',
-    ]);
+    const { constructor: _service, ...offered } =
+      Object.getOwnPropertyDescriptors(InspectionService.prototype);
+    assert.deepEqual(
+      Object.keys(offered)
+        .filter((name) => name in OFFERED)
+        .sort(),
+      Object.keys(OFFERED).sort(),
+    );
 
     const view = granted(await h.play.readStory(owner, storyId));
     assert.ok(view.continuation?.state === 'failed');

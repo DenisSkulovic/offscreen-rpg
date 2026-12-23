@@ -1,20 +1,18 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { StoryWorkflowClient } from '@offscreen/story-play/worker';
 import { storyPlayWorkload } from '../dist/roles/story-play-workload.js';
 
 function setup(create) {
   const created = [];
-  const client = {
-    schedule: {
-      create: (options) => {
-        created.push(options);
-        return create?.() ?? Promise.resolve();
-      },
+  const schedule = {
+    create: (options) => {
+      created.push(options);
+      return create?.() ?? Promise.resolve();
     },
   };
   const workload = storyPlayWorkload({
-    client,
-    taskQueue: 'story-play',
+    workflows: new StoryWorkflowClient({ schedule }, 'story-play'),
     services: {
       writePassage: { write: () => Promise.reject(new Error('not used')) },
       recovery: { recover: () => Promise.reject(new Error('not used')) },
@@ -37,8 +35,7 @@ test('WRK-62: illustration Activities are registered only where illustrations ar
   const without = setup().workload;
   assert.equal(without.activities.imageJobAuthorize, undefined);
   const workload = storyPlayWorkload({
-    client: { schedule: {} },
-    taskQueue: 'q',
+    workflows: {},
     services: {
       writePassage: { write: () => Promise.reject(new Error('unused')) },
       recovery: { recover: () => Promise.reject(new Error('unused')) },

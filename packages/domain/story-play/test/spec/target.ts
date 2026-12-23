@@ -408,7 +408,7 @@ export interface Inspection {
   ): Promise<Result<AsyncIterable<InspectionEvent>>>;
 }
 interface RootEntry {
-  readonly createStoryPlay: (config: StoryPlayConfig) => StoryPlay;
+  readonly createStoryPlay: (config: StoryPlayConfig) => Built;
   /** The package's own development inspection for this configuration; null in a release. */
   readonly createInspecting: (
     config: StoryPlayConfig,
@@ -450,7 +450,7 @@ interface PreviewIntake {
 }
 
 /** The services the root entry's create function returns, in the types the cases are written in. */
-interface Built {
+export interface Built {
   readonly commands: Pick<StoryPlay, 'start' | 'choose' | 'retry'>;
   readonly reading: Pick<
     StoryPlay,
@@ -483,7 +483,7 @@ interface PackageEntry {
 const toActor = ({ userId }: Actor): Actor => ({ userId });
 
 /** The package's services under the names the specification cases call them by. */
-function asStoryPlay(built: Built): StoryPlay {
+export function asStoryPlay(built: Built): StoryPlay {
   const { commands, reading, library, illustrations, progress } = built;
   return {
     start: (actor, input) => commands.start(toActor(actor), input),
@@ -520,7 +520,6 @@ export async function loadStoryPlay(): Promise<RootEntry> {
   }
   return {
     ...entry,
-    createStoryPlay: (config) => asStoryPlay(entry.createStoryPlay(config)),
     createInspecting: (config) => entry.createStoryPlay(config).inspection,
   };
 }

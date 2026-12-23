@@ -15,7 +15,7 @@ import {
   createUsageServices,
   type UsageServices,
 } from '@offscreen/usage/composition';
-import { createStoryPlayWorkerServices } from '../../src/story-play.module.js';
+import { createStoryPlayWorkerServices } from '../../src/story-play-worker.module.js';
 import type { StoryHost } from '../../src/story/story-host.types.js';
 import type {
   AttemptEnd as ProductEnd,

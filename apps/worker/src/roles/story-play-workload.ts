@@ -5,13 +5,12 @@ import {
   createAttemptActivities,
   createIllustrationActivities,
   createRecoveryActivities,
-  ensureRecoverySchedule,
   type AttemptActivities,
   type IllustrationActivities,
   type RecoveryActivities,
   type StoryPlayWorkerServices,
+  type StoryWorkflowClient,
 } from '@offscreen/story-play/worker';
-import type { Client } from '@temporalio/client';
 
 export interface StoryPlayWorkload {
   readonly workflowsPath: string;
@@ -23,8 +22,7 @@ export interface StoryPlayWorkload {
 
 export function storyPlayWorkload(deps: {
   readonly services: StoryPlayWorkerServices;
-  readonly client: Pick<Client, 'schedule'>;
-  readonly taskQueue: string;
+  readonly workflows: Pick<StoryWorkflowClient, 'keepRecoverySchedule'>;
 }): StoryPlayWorkload {
   const { imageJobs, writePassage, recovery } = deps.services;
   return {
@@ -35,6 +33,6 @@ export function storyPlayWorkload(deps: {
       ...(imageJobs && createIllustrationActivities(imageJobs)),
       ...createRecoveryActivities(recovery),
     },
-    start: () => ensureRecoverySchedule(deps.client, deps.taskQueue),
+    start: () => deps.workflows.keepRecoverySchedule(),
   };
 }

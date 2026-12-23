@@ -21,11 +21,9 @@ import { checkTransportSuppliers } from '@offscreen/story-play/schemas';
 import { PreviewPublisherClient } from '@offscreen/story-play/inspection';
 import {
   createStoryPlayWorkerServices,
-  lookupExecutionWith,
   toWriterModels,
   providerRouting,
-  startAttemptWith,
-  startIllustrationWith,
+  StoryWorkflowClient,
 } from '@offscreen/story-play/worker';
 import { createDataConverter } from '@offscreen/temporal-payloads';
 import { Client, Connection } from '@temporalio/client';
@@ -243,6 +241,7 @@ export async function createStoryPlayRole(
   );
   const { cache, previews } = openRedis(config, log);
   const publisher = previews && new PreviewPublisherClient(previews);
+  const workflows = new StoryWorkflowClient(client, config.TEMPORAL_TASK_QUEUE);
   const storyPlay = composeStoryPlayConfig({
     db: database.db,
     deployment:
@@ -250,8 +249,8 @@ export async function createStoryPlayRole(
         ? 'development'
         : 'release',
     routes: config.writerRoutes,
-    startAttempt: startAttemptWith(client, config.TEMPORAL_TASK_QUEUE),
-    lookupExecution: lookupExecutionWith(client),
+    startAttempt: (attemptId) => workflows.startAttempt(attemptId),
+    lookupExecution: (attempt) => workflows.lookupExecution(attempt),
     ...(publisher && {
       preview: (attemptId: string, text: string) =>
         publisher.publish(attemptId, text),
@@ -259,10 +258,7 @@ export async function createStoryPlayRole(
     attemptEnded,
     illustrations: {
       storage: objects,
-      startIllustration: startIllustrationWith(
-        client,
-        config.TEMPORAL_TASK_QUEUE,
-      ),
+      startIllustration: (job) => workflows.startIllustration(job),
     },
     suppliers: models.suppliers,
     // Content-free and best effort (SP-180).
@@ -279,11 +275,7 @@ export async function createStoryPlayRole(
 
   return {
     dataConverter,
-    ...storyPlayWorkload({
-      client,
-      taskQueue: config.TEMPORAL_TASK_QUEUE,
-      services,
-    }),
+    ...storyPlayWorkload({ workflows, services }),
     checkReady: () => database.checkConnection(),
     async close(): Promise<void> {
       cache?.destroy();
